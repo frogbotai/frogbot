@@ -108,8 +108,29 @@
   }
 
   .fb-composer__start > *,
-  .fb-composer__end > * {
+  .fb-composer__end > *,
+  .fb-composer__extras > * {
     flex-shrink: 0;
+  }
+
+  .fb-composer__extras {
+    display: contents;
+  }
+
+  .fb-composer__extras[hidden] {
+    display: none;
+  }
+
+  .fb-composer__controls--recording .fb-composer__start {
+    flex: 0 0 auto;
+  }
+
+  .fb-composer__controls--recording .fb-composer__end {
+    flex: 1 1 0;
+  }
+
+  .fb-composer__end > .fb-mic-control--recording {
+    flex: 1 1 0;
   }
 
   .fb-composer__controls .fb-composer-select__trigger,
@@ -187,6 +208,10 @@
     cursor: default;
     color: var(--color-text-disabled);
     background-color: var(--color-bg-disabled);
+  }
+
+  .fb-composer__submit[data-uploading] {
+    cursor: progress;
   }
 
   .fb-composer__submit:disabled .fb-composer__action-icon {

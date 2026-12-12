@@ -229,6 +229,7 @@ export const uiComponentExports: Readonly<Record<string, ReadonlySet<string>>> =
     'renderFilters',
     'renderTable',
     'resolveFilterOptions',
+    'getPreferences',
     'upsertPreferences',
     'handlePreview',
     'handleLivePreview',

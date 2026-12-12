@@ -1,10 +1,51 @@
-import { DefaultTemplate } from '@frogbotai/ui/admin/rsc';
+import { DefaultTemplate, getPreferences, upsertPreferences } from '@frogbotai/ui/admin/rsc';
 import { attachRegisteredFrogBot } from 'frogbot/internal';
 import type { AdminViewServerProps } from 'payload';
 
 import { Inbox, type InboxItem } from '../client/Inbox.js';
-import { INBOX_LIMIT, INBOX_MAX, inboxLimit, notificationsCustomKey } from '../shared.js';
+import {
+  INBOX_LIMIT,
+  INBOX_MAX,
+  INBOX_PREFERENCE_KEY,
+  inboxLimit,
+  notificationsCustomKey,
+} from '../shared.js';
 import type { NotificationsConfig } from '../types.js';
+
+type InboxFilter = 'all' | 'unread';
+
+type InboxPreference = { filter?: InboxFilter };
+
+function toFilter(value: unknown): InboxFilter | undefined {
+  return value === 'all' || value === 'unread' ? value : undefined;
+}
+
+async function resolveFilter(
+  req: AdminViewServerProps['initPageResult']['req'],
+  asked: InboxFilter | undefined,
+): Promise<InboxFilter> {
+  if (!req.user) return asked ?? 'all';
+
+  const saved = await getPreferences<InboxPreference>(
+    INBOX_PREFERENCE_KEY,
+    req.payload,
+    req.user.id,
+    req.user.collection,
+  );
+
+  const last = toFilter(saved?.value?.filter);
+
+  if (!asked) return last ?? 'all';
+  if (asked !== last) {
+    await upsertPreferences<InboxPreference>({
+      key: INBOX_PREFERENCE_KEY,
+      req,
+      value: { filter: asked },
+    });
+  }
+
+  return asked;
+}
 
 function param(value: unknown): string | undefined {
   return typeof value === 'string' ? value : Array.isArray(value) ? String(value[0]) : undefined;
@@ -12,7 +53,8 @@ function param(value: unknown): string | undefined {
 
 /**
  * The inbox at `/admin/notifications`: the signed-in user's notifications, newest first, read with
- * their own access. `?filter=unread` shows unread ones only, and `?limit=` how many.
+ * their own access. `?filter=unread` shows unread ones only, and `?limit=` how many. With no
+ * `?filter=`, it opens on the tab the user last picked.
  */
 export async function InboxView(props: AdminViewServerProps) {
   const { initPageResult, params, payload, searchParams } = props;
@@ -20,7 +62,7 @@ export async function InboxView(props: AdminViewServerProps) {
   const options = payload.config.custom?.[notificationsCustomKey] as
     NotificationsConfig | undefined;
 
-  const filter = param(searchParams?.filter) === 'unread' ? 'unread' : 'all';
+  const filter = await resolveFilter(req, toFilter(param(searchParams?.filter)));
   const limit = inboxLimit(param(searchParams?.limit));
   const slug = options && req.user?.collection === options.userSlug ? options.slug : undefined;
   const mine = { user: { equals: req.user?.id } };

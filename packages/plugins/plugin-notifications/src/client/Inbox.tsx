@@ -55,8 +55,8 @@ const time = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle
 
 /**
  * Notifications, newest first, with an All and Unread switch and Mark all read. Opening one marks
- * it read, then follows its link. Each control is a URL (`?filter=unread`, `?limit=`), so a custom
- * view can render `Inbox` with its own query.
+ * it read, then follows its link. Each control is a URL (`?filter=all`, `?filter=unread`, `?limit=`),
+ * so a custom view can render `Inbox` with its own query.
  */
 export function Inbox({ filter = 'all', items, more, slug, unread = 0 }: InboxProps) {
   const { config } = useConfig();
@@ -66,7 +66,7 @@ export function Inbox({ filter = 'all', items, more, slug, unread = 0 }: InboxPr
   const query = (next: { filter?: string; limit?: number }) => {
     const params = new URLSearchParams();
 
-    if (next.filter === 'unread') params.set('filter', 'unread');
+    if (next.filter) params.set('filter', next.filter);
     if (next.limit) params.set('limit', String(next.limit));
 
     return params.size ? `?${params.toString()}` : '?';
@@ -169,7 +169,7 @@ export function Inbox({ filter = 'all', items, more, slug, unread = 0 }: InboxPr
           </p>
           <p>
             {filter === 'unread' ? (
-              <PayloadLink href={query({})}>Show all</PayloadLink>
+              <PayloadLink href={query({ filter: 'all' })}>Show all</PayloadLink>
             ) : (
               'Mentions and updates for you show up here.'
             )}

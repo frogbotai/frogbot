@@ -104,6 +104,7 @@ export const adminIconExports = [
   'GoBackwardIcon',
   'GoForwardIcon',
   'GraduationCapIcon',
+  'GripVerticalIcon',
   'HandCoinsIcon',
   'HeadsetIcon',
   'HeartIcon',

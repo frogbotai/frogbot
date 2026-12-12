@@ -127,10 +127,7 @@ test('keeps a collapsed group collapsed after a reload, and reset clears it', as
 
   await group(page, 'Lead').getByRole('button', { name: 'Collapse Lead' }).click();
 
-  await page
-    .getByRole('navigation', { name: 'Collection views' })
-    .getByRole('button', { name: 'View menu' })
-    .click();
+  await page.locator('.list-controls').getByRole('button', { name: 'More options' }).click();
 
   await page.getByRole('menuitem', { name: 'Reset to default' }).click();
 

@@ -39,17 +39,18 @@
   .fb-attachments__previews {
     position: relative;
     width: 100%;
-    margin-bottom: 1rem;
+    margin-bottom: 0.75rem;
   }
 
   .fb-attachments__scroll {
     display: flex;
     flex-direction: row;
     align-items: flex-end;
+    box-sizing: border-box;
     width: 0;
     min-width: 100%;
     margin: 0;
-    padding: 0;
+    padding: 0.25rem;
     gap: 0.5rem;
     overflow-x: auto;
     list-style: none;

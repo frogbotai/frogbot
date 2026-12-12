@@ -8,6 +8,7 @@ import { type BedrockMantleProvider, createBedrockMantle } from '@ai-sdk/amazon-
 import { readEnv } from '../../shared/runtimeDetection.js';
 import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
 import type { ProviderDefinition } from '../types.js';
+import { bedrockTokenCounter } from './countTokens.js';
 
 export type BedrockConfig = Omit<AmazonBedrockProviderSettings, 'fetch' | 'generateId'>;
 
@@ -111,6 +112,11 @@ export const bedrockProvider: ProviderDefinition<'bedrock', BedrockConfig, Amazo
 
       const provider = ((modelId: string) => languageModel(modelId)) as AmazonBedrockProvider;
 
-      return Object.assign(provider, standard, { languageModel });
+      const countTokens = bedrockTokenCounter({
+        settings,
+        languageModel: (modelId) => standard.languageModel(modelId),
+      });
+
+      return Object.assign(provider, standard, { languageModel, countTokens });
     },
   };

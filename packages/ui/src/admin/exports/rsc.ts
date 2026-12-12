@@ -49,6 +49,7 @@ export { getColumns } from '@payloadcms/ui/rsc';
 export { renderFilters } from '@payloadcms/ui/rsc';
 export { renderTable } from '@payloadcms/ui/rsc';
 export { resolveFilterOptions } from '@payloadcms/ui/rsc';
+export { getPreferences } from '@payloadcms/ui/rsc';
 export { upsertPreferences } from '@payloadcms/ui/rsc';
 export { handlePreview } from '@payloadcms/ui/rsc';
 export { handleLivePreview } from '@payloadcms/ui/rsc';

@@ -264,15 +264,15 @@ describe('Chat', () => {
     );
   });
 
-  it('sends context parts with each message until their chip is removed', async () => {
+  it('sends a custom context part with each message until its chip is removed', async () => {
     const context = {
-      type: 'data-panel-context' as const,
-      data: { kind: 'asset', id: '12', label: 'report.pdf' },
+      type: 'data-ticket' as const,
+      data: { id: 'T-4', label: 'Ticket T-4' },
     };
 
     render(<Chat agent="support" contextParts={[context]} />);
 
-    expect(screen.getByRole('list', { name: 'Context' }).textContent).toBe('report.pdf');
+    expect(screen.getByRole('list', { name: 'Context' }).textContent).toBe('Ticket T-4');
 
     type('Summarise');
     press('Enter');
@@ -284,7 +284,7 @@ describe('Chat', () => {
       }),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove report.pdf' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ticket T-4' }));
 
     expect(screen.queryByRole('list', { name: 'Context' })).toBeNull();
 
@@ -299,10 +299,63 @@ describe('Chat', () => {
     );
   });
 
-  it('sends a selection once, then drops its chip until the person selects again', async () => {
+  it('sends what the panel shows with each message without a chip in the composer', async () => {
+    const context = {
+      type: 'data-panel-context' as const,
+      data: { kind: 'artifact', id: '7', label: 'Project Planning Draft' },
+    };
+
+    render(<Chat agent="support" contextParts={[context]} />);
+
+    expect(screen.queryByRole('list', { name: 'Context' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove Project Planning Draft' })).toBeNull();
+
+    type('Summarise');
+    press('Enter');
+
+    await waitFor(() =>
+      expect(state.sendMessage).toHaveBeenCalledWith({
+        parts: [{ type: 'text', text: 'Summarise' }, context],
+        metadata: { source: 'ui' },
+      }),
+    );
+
+    type('Again');
+    press('Enter');
+
+    await waitFor(() =>
+      expect(state.sendMessage).toHaveBeenLastCalledWith({
+        parts: [{ type: 'text', text: 'Again' }, context],
+        metadata: { source: 'ui' },
+      }),
+    );
+  });
+
+  it('shows no chip for a panel pointer with a selection and sends it with the selection', async () => {
     const selected = {
       type: 'data-panel-context' as const,
       data: { kind: 'artifact', id: '2', label: 'Plan', selection: 'Risks paragraph' },
+    };
+
+    render(<Chat agent="support" contextParts={[selected]} />);
+
+    expect(screen.queryByRole('list', { name: 'Context' })).toBeNull();
+
+    type('Shorten it');
+    press('Enter');
+
+    await waitFor(() =>
+      expect(state.sendMessage).toHaveBeenLastCalledWith({
+        parts: [{ type: 'text', text: 'Shorten it' }, selected],
+        metadata: { source: 'ui' },
+      }),
+    );
+  });
+
+  it('sends a custom selection once, then drops its chip until the selection changes', async () => {
+    const selected = {
+      type: 'data-note' as const,
+      data: { id: '2', label: 'Plan', selection: 'Risks paragraph' },
     };
 
     const { rerender } = render(<Chat agent="support" contextParts={[selected]} />);

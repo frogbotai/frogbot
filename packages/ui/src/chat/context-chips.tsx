@@ -6,7 +6,8 @@ import CloseIcon from '../icons/icons/CloseIcon.js';
 /**
  * A part `Chat` sends with every message, shown as a removable chip named by `data.label`. A part
  * with `data.selection` shows the selected text too, and is sent once: the chip goes away after
- * the message it went with, until the person selects something else.
+ * the message it went with, until the person selects something else. The side panel's own
+ * `data-panel-context` part is the exception: see `isPanelPointer`.
  */
 export type ChatContextPart = {
   type: `data-${string}`;
@@ -24,9 +25,21 @@ export function contextSelection(part: ChatContextPart): string | undefined {
   return typeof selection === 'string' && selection.trim() ? selection.trim() : undefined;
 }
 
+/**
+ * Whether `part` is what the side panel shows. The panel beside the chat already names it, so it
+ * shows no chip in the composer and goes with every message while the panel is open, with any
+ * text the person selected in it.
+ */
+export function isPanelPointer(part: ChatContextPart): boolean {
+  return part.type === 'data-panel-context';
+}
+
 const QUOTE_LIMIT = 40;
 
-/** The composer's chips for the context sent with the next message, each with a remove button. */
+/**
+ * The composer's chips for the context sent with the next message, each with a remove button. The
+ * side panel's `data-panel-context` part shows no chip.
+ */
 export function ContextChips({
   onRemove,
   parts,
@@ -34,11 +47,13 @@ export function ContextChips({
   onRemove: (part: ChatContextPart) => void;
   parts: readonly ChatContextPart[];
 }) {
-  if (!parts.length) return null;
+  const shown = parts.filter((part) => !isPanelPointer(part));
+
+  if (!shown.length) return null;
 
   return (
     <ul aria-label="Context" className="fb-context-chips">
-      {parts.map((part) => {
+      {shown.map((part) => {
         const selection = contextSelection(part);
         const quote =
           selection && selection.length > QUOTE_LIMIT

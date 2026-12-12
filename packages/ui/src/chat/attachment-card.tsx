@@ -10,7 +10,7 @@ import LoadingIcon from '../icons/icons/LoadingIcon.js';
 import RefreshIcon from '../icons/icons/RefreshIcon.js';
 
 export type AttachmentCardState =
-  'uploading' | 'ready' | 'text' | 'refused' | 'failed' | 'too-large';
+  'uploading' | 'loading' | 'ready' | 'text' | 'refused' | 'failed' | 'too-large' | 'unavailable';
 
 export type AttachmentCardProps = {
   name: string;
@@ -20,6 +20,9 @@ export type AttachmentCardProps = {
   text?: string;
   size?: number;
   reason?: string;
+  /** Download link fallback when the card cannot open in the side panel. */
+  href?: string;
+  download?: string;
   /** Opens the attachment, as in the chat's side panel; without it, the card doesn't open. */
   onOpen?: () => void;
   onRemove?: () => void;
@@ -32,11 +35,13 @@ const PREVIEW_CHARACTERS = 500;
 
 const STATE_WORDS: Record<AttachmentCardState, string> = {
   uploading: 'uploading',
+  loading: 'loading',
   ready: 'ready',
   text: 'ready',
   refused: "won't be sent",
   failed: 'upload failed',
   'too-large': 'too large to upload',
+  unavailable: 'unavailable',
 };
 
 const PROBLEMS: Partial<Record<AttachmentCardState, { heading: string; reason: string }>> = {
@@ -110,12 +115,36 @@ function TextPreview({
   );
 }
 
+function LoadingPreview() {
+  return (
+    <div className="fb-attachment-card__body fb-attachment-card__skeleton" aria-hidden="true">
+      <span className="fb-attachment-card__skeleton-block" />
+      <span className="fb-attachment-card__skeleton-line" />
+      <span className="fb-attachment-card__skeleton-line fb-attachment-card__skeleton-line--short" />
+    </div>
+  );
+}
+
+function UnavailablePreview({ name }: { name: string }) {
+  return (
+    <div className="fb-attachment-card__body fb-attachment-card__unavailable">
+      <FileIcon aria-hidden="true" className="fb-attachment-card__unavailable-icon" />
+      <span className="fb-attachment-card__name">{name}</span>
+      <span className="fb-attachment-card__unavailable-label">Unavailable</span>
+    </div>
+  );
+}
+
 function MediaPreview({
+  download,
+  href,
   name,
   onOpen,
   preview,
   state,
 }: {
+  download?: string;
+  href?: string;
   name: string;
   onOpen?: () => void;
   preview?: ReactNode;
@@ -126,10 +155,10 @@ function MediaPreview({
 
   if (preview) {
     const body = (
-      <>
+      <span className="fb-attachment-card__frame">
         {preview}
         {uploading && <UploadOverlay name={name} />}
-      </>
+      </span>
     );
 
     return open ? (
@@ -153,18 +182,33 @@ function MediaPreview({
     </>
   );
 
-  return open ? (
-    <button
-      type="button"
-      aria-label={`Open ${name}`}
-      className="fb-attachment-card__body fb-attachment-card__file fb-attachment-card__open fb-slide-up-1"
-      onClick={onOpen}
-    >
-      {body}
-    </button>
-  ) : (
-    <div className="fb-attachment-card__body fb-attachment-card__file">{body}</div>
-  );
+  if (open) {
+    return (
+      <button
+        type="button"
+        aria-label={`Open ${name}`}
+        className="fb-attachment-card__body fb-attachment-card__file fb-attachment-card__open fb-slide-up-1"
+        onClick={onOpen}
+      >
+        {body}
+      </button>
+    );
+  }
+
+  if (href && !uploading) {
+    return (
+      <a
+        href={href}
+        download={download}
+        aria-label={name}
+        className="fb-attachment-card__body fb-attachment-card__file fb-attachment-card__open fb-slide-up-1"
+      >
+        {body}
+      </a>
+    );
+  }
+
+  return <div className="fb-attachment-card__body fb-attachment-card__file">{body}</div>;
 }
 
 function LargeFileTag({ hint }: { hint: string }) {
@@ -191,6 +235,8 @@ export function LargeFileHint({ size }: { size: number }) {
 }
 
 export function AttachmentCard({
+  download,
+  href,
   name,
   state,
   typeLabel,
@@ -208,8 +254,10 @@ export function AttachmentCard({
   const hintId = `${id}-hint`;
 
   const problem = PROBLEMS[state];
-  const large = !problem && isLargeFile(size);
+  const quiet = state === 'loading' || state === 'unavailable';
+  const large = !problem && !quiet && isLargeFile(size);
   const hint = large ? largeFileHint(size) : undefined;
+  const hasText = Boolean(text?.trim());
 
   const label = [name, typeLabel, STATE_WORDS[state]].filter(Boolean).join(', ');
   const describedBy = problem ? `${headingId} ${reasonId}` : hint ? hintId : undefined;
@@ -227,7 +275,7 @@ export function AttachmentCard({
       role="group"
       aria-label={label}
       aria-describedby={describedBy}
-      aria-busy={state === 'uploading' || undefined}
+      aria-busy={state === 'uploading' || state === 'loading' || undefined}
       data-testid="attachment-card"
       data-state={state}
       className={classes}
@@ -254,10 +302,21 @@ export function AttachmentCard({
             </button>
           )}
         </div>
-      ) : state === 'text' || text !== undefined ? (
+      ) : state === 'loading' ? (
+        <LoadingPreview />
+      ) : state === 'unavailable' ? (
+        <UnavailablePreview name={name} />
+      ) : (state === 'text' || text !== undefined) && hasText ? (
         <TextPreview name={name} onOpen={onOpen} state={state} text={text} />
       ) : (
-        <MediaPreview name={name} onOpen={onOpen} preview={preview} state={state} />
+        <MediaPreview
+          download={download}
+          href={href}
+          name={name}
+          onOpen={onOpen}
+          preview={preview}
+          state={state}
+        />
       )}
       {(typeLabel || hint) && (
         <div className="fb-attachment-card__tags">
@@ -274,6 +333,7 @@ export function AttachmentCard({
         <button
           type="button"
           aria-label={`Remove ${name}`}
+          onMouseDown={(event) => event.preventDefault()}
           onClick={onRemove}
           className="fb-attachment-card__remove fb-slide-up-1"
         >

@@ -4,6 +4,7 @@ import {
   createAnthropicAws,
 } from '@ai-sdk/anthropic-aws';
 
+import { anthropicTokenCounter } from '../countTokens.js';
 import type { ProviderDefinition } from '../types.js';
 
 export type AnthropicAwsConfig = Omit<
@@ -46,5 +47,9 @@ export const anthropicAwsProvider = {
       ...(workspaceId && { workspaceId }),
     };
   },
-  build: (cfg) => createAnthropicAws(cfg),
+  build: (cfg): AnthropicAwsProvider => {
+    const provider = createAnthropicAws(cfg);
+
+    return Object.assign(provider, { countTokens: anthropicTokenCounter(provider) });
+  },
 } satisfies ProviderDefinition<'anthropic-aws', AnthropicAwsConfig, AnthropicAwsProvider>;

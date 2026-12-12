@@ -20,7 +20,6 @@ import {
   type ComposerModelInput,
   useAttachments,
 } from '../attachments.js';
-import { AudioWaveform } from '../audio-waveform.js';
 import { useChatProvider } from '../provider.js';
 import { ComposerAddMenu } from './add-menu.js';
 import {
@@ -117,6 +116,16 @@ function toError(error: unknown) {
   return error instanceof Error ? error : new Error(String(error));
 }
 
+function hasDraggedFiles(event: DragEvent<HTMLFormElement>): boolean {
+  const { dataTransfer } = event;
+
+  if (!dataTransfer) return false;
+
+  const types = dataTransfer.types ? Array.from(dataTransfer.types) : [];
+
+  return types.includes('Files') || dataTransfer.files.length > 0;
+}
+
 export function Composer({
   AddMenu = ComposerAddMenu,
   menuItems,
@@ -158,7 +167,7 @@ export function Composer({
   );
 
   const [dragging, setDragging] = useState(false);
-  const [audioData, setAudioData] = useState<Float32Array | null>();
+  const [recording, setRecording] = useState(false);
   const [dictationShown, setDictationShown] = useState(false);
   const submitting = useRef(false);
   const attachments = useAttachments({ adapter, modelInputs, modelName });
@@ -252,7 +261,7 @@ export function Composer({
 
     if (!filled || attachments.uploading) return true;
 
-    const keys = attachments.items.map(({ key }) => key);
+    const keys = attachments.sendableKeys;
 
     attachments.hold(keys);
     history.add(next);
@@ -264,7 +273,7 @@ export function Composer({
 
   const send = (next: ComposerPrompt) => {
     const current = state.current;
-    const sent = current.attachments.items.map(({ key }) => key);
+    const sent = current.attachments.sendableKeys;
     const filled = Boolean(next.text.trim()) || current.attachments.toSend.length > 0;
 
     if (!filled || current.pending || current.attachments.uploading) return;
@@ -293,7 +302,10 @@ export function Composer({
     const touched =
       Boolean(typed.text.trim()) ||
       typed.mentions.length > 0 ||
-      attachments.items.some(({ key }) => !sent.includes(key));
+      attachments.items.some(
+        (item) =>
+          (Boolean(item.attachment) || item.state === 'uploading') && !sent.includes(item.key),
+      );
 
     if (touched) {
       attachments.clear(sent);
@@ -378,15 +390,36 @@ export function Composer({
   };
 
   const handleDrag = (event: DragEvent<HTMLFormElement>) => {
+    if (disabled || !attachments.storage) {
+      setDragging(false);
+
+      return;
+    }
+
+    if (event.type === 'dragleave') {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+
+      return;
+    }
+
+    if (!hasDraggedFiles(event)) {
+      setDragging(false);
+
+      return;
+    }
+
     event.preventDefault();
-    if (!disabled) setDragging(event.type === 'dragenter' || event.type === 'dragover');
+    setDragging(true);
   };
 
   const slashable = !prompt.text.trim() && (commands ?? []).some((command) => !command.disabled);
 
   const [promptFocus] = useState<PromptFocus>(() => ({
     requested: false,
-    focus: () => editorRef.current?.focus(),
+    focus: () => {
+      editorRef.current?.getRootElement()?.focus();
+      editorRef.current?.focus();
+    },
   }));
 
   const openCommands = () => {
@@ -423,6 +456,7 @@ export function Composer({
   const controls: ComposerControls = {
     disabled: Boolean(disabled),
     sendable: sendable && !attachments.uploading,
+    uploading: attachments.uploading,
     pending,
     queueing: queueing && Boolean(onQueue),
     submit: () => submit(),
@@ -431,7 +465,7 @@ export function Composer({
     openCommands: slashable ? openCommands : undefined,
     appendText,
     insertText,
-    setWaveform: setAudioData,
+    setRecording,
     submitLabel: submitContent,
     stopLabel: stopContent,
   };
@@ -447,13 +481,17 @@ export function Composer({
       onDragOver={handleDrag}
       onDragLeave={handleDrag}
       onDrop={(event) => {
-        event.preventDefault();
         setDragging(false);
-        if (!disabled) void attachments.add(Array.from(event.dataTransfer.files));
+
+        if (disabled || !attachments.storage || !hasDraggedFiles(event)) return;
+
+        event.preventDefault();
+        void attachments.add(Array.from(event.dataTransfer.files));
       }}
     >
       <AttachmentList
         items={attachments.items}
+        onFocusComposer={promptFocus.focus}
         remove={attachments.remove}
         retry={attachments.retry}
         status={attachments.status}
@@ -468,7 +506,6 @@ export function Composer({
       >
         <div className="fb-composer__gradient-container fb-glow__ring">
           <div className="fb-composer__panel">
-            {audioData !== undefined && <AudioWaveform audioData={audioData} />}
             <ComposerEditor
               ariaLabel={ariaLabel}
               autoFocus={autoFocus}
@@ -484,14 +521,20 @@ export function Composer({
             <ComposerControlsProvider value={controls}>
               <PromptFocusProvider value={promptFocus}>
                 <ComposerDictationContext value={dictation}>
-                  <div className="fb-composer__controls">
+                  <div
+                    className={`fb-composer__controls${recording ? ' fb-composer__controls--recording' : ''}`}
+                  >
                     <div className="fb-composer__start">
                       <AddMenu>{menuItems}</AddMenu>
-                      {afterAddMenu}
+                      <div className="fb-composer__extras" hidden={recording}>
+                        {afterAddMenu}
+                      </div>
                     </div>
                     <div className="fb-composer__end">
-                      {beforeModelPicker}
-                      {modelPicker}
+                      <div className="fb-composer__extras" hidden={recording}>
+                        {beforeModelPicker}
+                        {modelPicker}
+                      </div>
                       <MicButton />
                       <SendButton />
                     </div>

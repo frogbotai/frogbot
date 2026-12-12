@@ -124,7 +124,7 @@ An adapter is a `ChatPlatformAdapter` object. The first five members are require
 
 ### Live dictation
 
-With `dictate`, the microphone passes its `MediaStream` to the adapter while it records, and the adapter calls `onText({ text, final })` as text arrives. `text` is the whole current segment, never a delta: each call with `final: false` replaces the last unsettled words, which show faded in the prompt, and a call with `final: true` settles them. Stopping the microphone ends the stream's tracks and aborts `signal`, which means "no more audio": report what is left, then resolve. The UI waits up to 2 seconds for that, then keeps what it has. A rejection before Stop shows its message beside the microphone and drops the unsettled words; one after Stop is ignored. Sending while dictating stops dictation first and sends the words shown.
+With `dictate`, the microphone passes its `MediaStream` to the adapter while it records, and the adapter calls `onText({ text, final })` as text arrives. `text` is the whole current segment, never a delta: each call with `final: false` replaces the last unsettled words, which show faded in the prompt, and a call with `final: true` settles them. Stopping the microphone ends the stream's tracks and aborts `signal`, which means "no more audio": report what is left, then resolve. The UI waits up to 8 seconds for that, showing "Finishing…", then keeps what it has. A rejection before Stop shows its message beside the microphone and drops the unsettled words; one after Stop is ignored. Sending while dictating stops dictation first and sends the words shown.
 
 The browser's own speech recognition needs no server:
 
@@ -151,7 +151,39 @@ const adapter: ChatPlatformAdapter = {
 }
 ```
 
-A cloud speech service takes the audio from `stream`: send it over the service's streaming connection, and map its partial and final results to `onText`.
+A cloud speech service takes the audio from `stream`. Most streaming services want raw PCM rather than a compressed clip, and `pcmChunks(stream, { sampleRate })` from `@frogbotai/ui/chat` gives it: mono 16-bit little-endian samples at `sampleRate`, in chunks of 100 ms. It starts capturing when you call it and holds the chunks until you read them, so call it before the socket opens: what the person says while it connects isn't lost. It ends once the microphone stops and it has handed over the last audio, so a loop over it needs no `signal`:
+
+```ts
+import { type ChatPlatformAdapter, pcmChunks, preparePcmChunks } from '@frogbotai/ui/chat'
+
+void preparePcmChunks({ sampleRate: 16000 })
+
+const adapter: ChatPlatformAdapter = {
+  ...createRestChatAdapter(),
+  dictate: ({ stream, onText }) =>
+    new Promise((resolve, reject) => {
+      const audio = pcmChunks(stream, { sampleRate: 16000 })
+      const socket = new WebSocket('wss://speech.example.com/stream?sample_rate=16000')
+
+      const send = async () => {
+        for await (const chunk of audio) socket.send(chunk)
+
+        socket.send(JSON.stringify({ type: 'end' }))
+      }
+
+      socket.onopen = () => void send().catch(reject)
+      socket.onmessage = ({ data }) => {
+        const { text, isFinal } = JSON.parse(data)
+
+        onText({ text, final: isFinal })
+      }
+      socket.onerror = () => reject(new Error('Dictation failed'))
+      socket.onclose = () => resolve()
+    }),
+}
+```
+
+Keep the service's credentials on your server, for example by having it sign a short-lived socket URL. `pcmChunks` converts the audio in an `AudioWorklet` loaded from its own file, `pcm-worklet.js`, next to it in the package, so a strict Content Security Policy, such as a browser extension's, allows it. It loads once per sample rate and stays loaded, suspended between dictations; `preparePcmChunks({ sampleRate })` loads it ahead of time, so the first dictation starts at once too. Bundlers that handle `new URL('./file', import.meta.url)`, as Next.js does, copy that file into the build.
 
 Adapters report failures the UI recovers from as a `ChatAdapterError`, exported from `@frogbotai/ui/chat`, with a `code`:
 

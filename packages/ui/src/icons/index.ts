@@ -105,6 +105,7 @@ export { default as GiftIcon } from './icons/GiftIcon.js';
 export { default as GoBackwardIcon } from './icons/GoBackwardIcon.js';
 export { default as GoForwardIcon } from './icons/GoForwardIcon.js';
 export { default as GraduationCapIcon } from './icons/GraduationCapIcon.js';
+export { default as GripVerticalIcon } from './icons/GripVerticalIcon.js';
 export { default as HandCoinsIcon } from './icons/HandCoinsIcon.js';
 export { default as HeadsetIcon } from './icons/HeadsetIcon.js';
 export { default as HeartIcon } from './icons/HeartIcon.js';

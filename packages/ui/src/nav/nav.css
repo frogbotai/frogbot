@@ -177,6 +177,7 @@
   }
 
   .fb-app-sidebar:not(.fb-app-sidebar--collapsed) .fb-app-sidebar__item:focus-visible,
+  .fb-app-sidebar:not(.fb-app-sidebar--collapsed) .fb-nav-section__toggle:focus-visible,
   .fb-app-sidebar:not(.fb-app-sidebar--collapsed) .fb-nav-item:focus-visible {
     outline-offset: -2px;
   }
@@ -235,13 +236,11 @@
     display: flex;
     flex-direction: column;
     gap: 1px;
+    margin-inline-end: -4px;
     min-height: 0;
+    overflow-x: hidden;
     overflow-y: auto;
-    scrollbar-width: none;
-  }
-
-  .fb-app-sidebar__nav::-webkit-scrollbar {
-    display: none;
+    padding-inline-end: 4px;
   }
 
   .fb-app-sidebar__group {
@@ -484,6 +483,13 @@
     cursor: default;
   }
 
+  .fb-nav-section__title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .fb-nav-section__indicator {
     flex: 0 0 auto;
     transition: transform 200ms ease-out;
@@ -518,12 +524,8 @@
     min-height: 0;
     margin-inline-end: -4px;
     padding-inline-end: 4px;
+    overflow-x: hidden;
     overflow-y: auto;
-    scrollbar-width: none;
-  }
-
-  .fb-nav-section__scroll::-webkit-scrollbar {
-    display: none;
   }
 
   .fb-nav-item {

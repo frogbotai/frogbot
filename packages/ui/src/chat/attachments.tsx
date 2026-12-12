@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { useSidePanel } from '../components/side-panel-host.js';
 import { ChatAdapterError, type ChatPlatformAdapter } from './adapter.js';
@@ -135,9 +135,12 @@ export function useAttachments({
         ...(item.origin ? { origin: item.origin } : {}),
       };
 
+      const text = uploaded.text ?? item.text;
+      const hasText = Boolean(text?.trim());
+
       update(item.key, {
-        state: item.kind === 'text' ? 'text' : 'ready',
-        text: uploaded.text ?? item.text,
+        state: item.kind === 'text' && hasText ? 'text' : 'ready',
+        text: hasText ? text : undefined,
         attachment: reference,
       });
 
@@ -303,6 +306,7 @@ export function useAttachments({
     release: (keys: number[]) => setHeld(keys, false),
     remove,
     retry,
+    sendableKeys: items.flatMap((item) => (item.attachment ? [item.key] : [])),
     status,
     storage,
     toSend: items.flatMap((item) => (item.attachment ? [item.attachment] : [])),
@@ -312,16 +316,56 @@ export function useAttachments({
 
 export function AttachmentList({
   items,
+  onFocusComposer,
   remove,
   retry,
   status,
 }: {
   items: AttachmentItem[];
+  onFocusComposer?: () => void;
   remove: (key: number) => void;
   retry: (key: number) => void;
   status: string;
 }) {
   const panel = useSidePanel();
+  const listRef = useRef<HTMLDivElement>(null);
+  const focusNext = useRef<{ key: number | null } | null>(null);
+
+  useLayoutEffect(() => {
+    const pending = focusNext.current;
+
+    if (!pending) return;
+
+    focusNext.current = null;
+
+    if (pending.key !== null) {
+      const target = listRef.current?.querySelector<HTMLButtonElement>(
+        `[data-attachment-key="${pending.key}"] .fb-attachment-card__remove`,
+      );
+
+      if (target) {
+        target.focus();
+
+        return;
+      }
+    }
+
+    onFocusComposer?.();
+  }, [items, onFocusComposer]);
+
+  const handleRemove = (key: number, index: number) => {
+    const card = listRef.current?.querySelector(`[data-attachment-key="${key}"]`);
+    const active = document.activeElement;
+    const shouldMoveFocus = Boolean(
+      (card && active && card.contains(active)) || !active || active === document.body,
+    );
+
+    if (shouldMoveFocus) {
+      focusNext.current = { key: items[index + 1]?.key ?? items[index - 1]?.key ?? null };
+    }
+
+    remove(key);
+  };
 
   const opener = (item: AttachmentItem) => {
     const blob =
@@ -340,9 +384,19 @@ export function AttachmentList({
       </div>
       {items.length > 0 && (
         <div className="fb-attachments__previews">
-          <div role="list" aria-label="Attachments" className="fb-attachments__scroll">
-            {items.map((item) => (
-              <div key={item.key} role="listitem" className="fb-attachments__card">
+          <div
+            ref={listRef}
+            role="list"
+            aria-label="Attachments"
+            className="fb-attachments__scroll"
+          >
+            {items.map((item, index) => (
+              <div
+                key={item.key}
+                role="listitem"
+                data-attachment-key={item.key}
+                className="fb-attachments__card"
+              >
                 <AttachmentCard
                   name={item.name}
                   state={item.state}
@@ -352,7 +406,7 @@ export function AttachmentList({
                   size={item.size}
                   reason={item.reason}
                   onOpen={opener(item)}
-                  onRemove={() => remove(item.key)}
+                  onRemove={() => handleRemove(item.key, index)}
                   onRetry={
                     item.state === 'failed' && item.source ? () => retry(item.key) : undefined
                   }

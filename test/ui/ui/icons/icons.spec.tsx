@@ -229,6 +229,7 @@ const iconNames = [
   'SparklesIcon',
   'TrendingDownIcon',
   'TrendingUpIcon',
+  'GripVerticalIcon',
 ] as const;
 
 describe('firmware icons', () => {

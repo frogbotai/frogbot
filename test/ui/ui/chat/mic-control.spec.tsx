@@ -3,6 +3,7 @@ import { $getRoot, UNDO_COMMAND } from 'lexical';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Composer } from '../../../../packages/ui/src/chat/composer/composer';
+import { STOP_WAIT_MS } from '../../../../packages/ui/src/chat/dictation';
 import { MicControl } from '../../../../packages/ui/src/chat/mic-control';
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
 import { createRestChatAdapter } from '../../../../packages/ui/src/chat/rest/adapter';
@@ -27,7 +28,10 @@ class Recorder {
 const stream = { getTracks: () => [{ stop: vi.fn() }] } as unknown as MediaStream;
 
 describe('MicControl', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   function adapter(
     transcribe: Promise<Response> | Response,
@@ -67,7 +71,7 @@ describe('MicControl', () => {
 
     await waitFor(() => expect(value.fetch).toHaveBeenCalled());
 
-    expect(screen.queryByRole('button', { name: 'Use microphone' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Dictate' })).toBeNull();
   });
 
   it('uses the manifest capability and posts multipart audio', async () => {
@@ -86,10 +90,8 @@ describe('MicControl', () => {
       </ChatProvider>,
     );
 
-    const button = await screen.findByRole('button', { name: 'Use microphone' });
-    fireEvent.click(button);
-    await waitFor(() => expect(button.parentElement?.className).toContain('animate-pulse'));
-    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole('button', { name: 'Dictate' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop dictation' }));
     await waitFor(() => expect(onText).toHaveBeenCalledWith({ text: 'hello', partial: '' }));
     const [, init] = value.fetch.mock.calls.find(([url]) =>
       String(url).endsWith('/v1/audio/transcriptions'),
@@ -100,7 +102,7 @@ describe('MicControl', () => {
     expect((init.body as FormData).get('file')).toBeInstanceOf(File);
   });
 
-  it('shows one ring while recording, then a busy spinner and a status while transcribing', async () => {
+  it('grows into a recorder while recording, then shows Finishing with a busy Stop until the text arrives', async () => {
     vi.stubGlobal('MediaRecorder', Recorder);
 
     vi.stubGlobal('navigator', {
@@ -115,44 +117,61 @@ describe('MicControl', () => {
     );
 
     const onText = vi.fn();
+    const onRecordingChange = vi.fn();
     const { container } = render(
       <ChatProvider adapter={value.adapter}>
-        <MicControl onText={onText} />
+        <MicControl onText={onText} onRecordingChange={onRecordingChange} />
       </ChatProvider>,
     );
 
-    const button = await screen.findByRole('button', { name: 'Use microphone' });
-    const indicator = button.parentElement as HTMLElement;
-    const status = screen.getByRole('status');
+    const mic = await screen.findByRole('button', { name: 'Dictate' });
 
-    expect(status.textContent).toBe('');
-    expect(button.contains(status)).toBe(false);
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(mic.contains(screen.getByRole('status'))).toBe(false);
+    expect(container.querySelector('.fb-mic-control--recording')).toBeNull();
+    expect(onRecordingChange).toHaveBeenLastCalledWith(false);
 
-    fireEvent.click(button);
-    await waitFor(() => expect(indicator.className).toContain('fb-mic-control__indicator--active'));
+    fireEvent.click(mic);
+    const stop = await screen.findByRole('button', { name: 'Stop dictation' });
+    const recorder = container.querySelector('.fb-mic-control.fb-mic-control--recording');
 
-    expect(button.hasAttribute('aria-busy')).toBe(false);
-    expect(container.querySelector('.fb-mic-control__spinner')).toBeNull();
+    expect(recorder).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Dictate' })).toBeNull();
+    expect(recorder?.querySelector('.fb-mic-control__lane .fb-dictation-waveform')).toBeTruthy();
+    expect(recorder?.querySelector('.fb-mic-control__time')?.textContent).toBe('0:00');
+    expect(recorder?.querySelector('.fb-mic-control__finishing')).toBeNull();
+    expect(stop.hasAttribute('aria-busy')).toBe(false);
+    expect(stop.querySelector('.fb-mic-control__spinner')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Listening');
+    expect(onRecordingChange).toHaveBeenLastCalledWith(true);
 
-    fireEvent.click(button);
-    await waitFor(() => expect(button.getAttribute('aria-busy')).toBe('true'));
+    fireEvent.click(stop);
+    await waitFor(() => expect(stop.getAttribute('aria-busy')).toBe('true'));
 
-    expect(button).toHaveProperty('disabled', true);
-    expect(indicator.className).not.toContain('fb-mic-control__indicator--active');
-    expect(indicator.className).not.toContain('animate-pulse');
-    expect(button.querySelector('.fb-mic-control__spinner')).toBeTruthy();
-    expect(button.querySelector('.fb-mic-control__icon')).toBeNull();
-    expect(status.textContent).toBe('Transcribing…');
+    expect(stop.getAttribute('aria-disabled')).toBe('true');
+    expect(stop.querySelector('.fb-mic-control__spinner')).toBeTruthy();
+    expect(container.querySelector('.fb-dictation-waveform')).toBeNull();
+    expect(container.querySelector('.fb-mic-control__finishing')?.textContent).toBe('Finishing…');
+    expect(container.querySelector('.fb-mic-control__time')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Finishing dictation');
+    expect(onRecordingChange).toHaveBeenLastCalledWith(true);
+
+    fireEvent.click(stop);
+
+    expect(
+      value.fetch.mock.calls.filter(([url]) => String(url).endsWith('/v1/audio/transcriptions')),
+    ).toHaveLength(1);
 
     respond(Response.json({ text: 'hello' }));
     await waitFor(() => expect(onText).toHaveBeenCalledWith({ text: 'hello', partial: '' }));
-    await waitFor(() => expect(status.textContent).toBe(''));
+    await screen.findByRole('button', { name: 'Dictate' });
 
-    expect(button.hasAttribute('aria-busy')).toBe(false);
-    expect(button.querySelector('.fb-mic-control__icon')).toBeTruthy();
+    expect(container.querySelector('.fb-mic-control--recording')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(onRecordingChange).toHaveBeenLastCalledWith(false);
   });
 
-  it('renders the waveform above the input only while recording and appends the text', async () => {
+  it('counts the recording time in minutes and seconds', async () => {
     vi.stubGlobal('MediaRecorder', Recorder);
 
     vi.stubGlobal('navigator', {
@@ -162,25 +181,66 @@ describe('MicControl', () => {
     const value = adapter(Response.json({ text: 'hello' }));
     const { container } = render(
       <ChatProvider adapter={value.adapter}>
-        <Composer onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />
+        <MicControl onText={vi.fn()} />
+      </ChatProvider>,
+    );
+
+    const mic = await screen.findByRole('button', { name: 'Dictate' });
+
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+
+    await act(async () => {
+      fireEvent.click(mic);
+      await Promise.resolve();
+    });
+
+    await vi.waitFor(() =>
+      expect(container.querySelector('.fb-mic-control__time')?.textContent).toBe('0:00'),
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(65_000);
+    });
+
+    expect(container.querySelector('.fb-mic-control__time')?.textContent).toBe('1:05');
+  });
+
+  it('hides the pickers and widens the row while recording, then appends the text', async () => {
+    vi.stubGlobal('MediaRecorder', Recorder);
+
+    vi.stubGlobal('navigator', {
+      mediaDevices: { getUserMedia: vi.fn().mockResolvedValue(stream) },
+    });
+
+    const value = adapter(Response.json({ text: 'hello' }));
+    const { container } = render(
+      <ChatProvider adapter={value.adapter}>
+        <Composer
+          onSubmit={vi.fn()}
+          submitContent="Send"
+          stopContent="Stop"
+          modelPicker={<button type="button">Model</button>}
+        />
       </ChatProvider>,
     );
 
     type('Say ');
 
-    const button = await screen.findByRole('button', { name: 'Use microphone' });
+    const controls = container.querySelector('.fb-composer__controls') as HTMLElement;
+    const pickers = container.querySelector('.fb-composer__extras') as HTMLElement;
 
-    expect(container.querySelector('.fb-audio-waveform')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Dictate' }));
+    await waitFor(() => expect(pickers.hidden).toBe(true));
 
-    fireEvent.click(button);
-    await waitFor(() => expect(container.querySelector('.fb-audio-waveform')).toBeTruthy());
-    const panel = container.querySelector('.fb-composer__panel') as HTMLElement;
+    expect(controls.classList.contains('fb-composer__controls--recording')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Model' })).toBeNull();
 
-    expect(panel.firstElementChild?.className).toBe('fb-audio-waveform');
-
-    fireEvent.click(button);
-    await waitFor(() => expect(container.querySelector('.fb-audio-waveform')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Stop dictation' }));
     await waitFor(() => expect(composerText()).toBe('Say hello'));
+    await waitFor(() => expect(pickers.hidden).toBe(false));
+
+    expect(controls.classList.contains('fb-composer__controls--recording')).toBe(false);
+    expect(screen.getByRole('button', { name: 'Model' })).toBeTruthy();
   });
 
   it('hides when transcription is unavailable', async () => {
@@ -200,7 +260,7 @@ describe('MicControl', () => {
 
     await waitFor(() => expect(value.fetch).toHaveBeenCalled());
 
-    expect(screen.queryByRole('button', { name: 'Use microphone' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Dictate' })).toBeNull();
   });
 
   it('surfaces gateway and empty transcript errors', async () => {
@@ -220,12 +280,11 @@ describe('MicControl', () => {
       </ChatProvider>,
     );
 
-    const button = await screen.findByRole('button', { name: 'Use microphone' });
-    fireEvent.click(button);
-    await waitFor(() => expect(button.parentElement?.className).toContain('animate-pulse'));
-    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole('button', { name: 'Dictate' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop dictation' }));
 
     expect(await screen.findByText('Transcription denied')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Dictate' })).toBeTruthy();
   });
 
   describe('with dictate', () => {
@@ -234,10 +293,12 @@ describe('MicControl', () => {
     function dictating({
       getUserMedia = vi.fn().mockResolvedValue(stream),
       onStart,
+      resolveOnAbort = true,
       transcribe = false,
     }: {
       getUserMedia?: () => Promise<MediaStream>;
       onStart?: (options: Options) => void;
+      resolveOnAbort?: boolean;
       transcribe?: boolean;
     } = {}) {
       vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } });
@@ -250,7 +311,7 @@ describe('MicControl', () => {
           new Promise<void>((resolve, reject) => {
             calls.push(options);
             fail = reject;
-            options.signal.addEventListener('abort', () => resolve());
+            if (resolveOnAbort) options.signal.addEventListener('abort', () => resolve());
             onStart?.(options);
           }),
       );
@@ -265,7 +326,7 @@ describe('MicControl', () => {
       const say = (text: string, final = false) => act(() => calls.at(-1)?.onText({ text, final }));
       const partial = () => view.container.querySelector('.fb-composer__partial')?.textContent;
       const start = async () => {
-        fireEvent.click(await screen.findByRole('button', { name: 'Use microphone' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Dictate' }));
         await waitFor(() => expect(dictate).toHaveBeenCalledOnce());
       };
 
@@ -303,18 +364,55 @@ describe('MicControl', () => {
       expect(value.partial()).toBe(' world');
       expect(composerText()).toBe('Say hello');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Use microphone' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Stop dictation' }));
       await waitFor(() => expect(composerText()).toBe('Say hello world'));
 
       expect(value.signal()?.aborted).toBe(true);
       expect(value.partial()).toBeUndefined();
     });
 
+    it('shows Finishing after Stop until the wait for the last words runs out', async () => {
+      const value = dictating({ resolveOnAbort: false });
+      await value.start();
+      value.say('slow service');
+      vi.useFakeTimers();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Stop dictation' }));
+
+      expect(value.signal()?.aborted).toBe(true);
+      expect(value.container.querySelector('.fb-mic-control__status')?.textContent).toBe(
+        'Finishing dictation',
+      );
+      expect(value.container.querySelector('.fb-mic-control__finishing')).toBeTruthy();
+      expect(value.container.querySelector('.fb-composer__extras')?.hasAttribute('hidden')).toBe(
+        true,
+      );
+
+      act(() => {
+        vi.advanceTimersByTime(STOP_WAIT_MS - 1);
+      });
+
+      expect(screen.queryByRole('button', { name: 'Dictate' })).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+
+      vi.useRealTimers();
+
+      await screen.findByRole('button', { name: 'Dictate' });
+
+      expect(composerText()).toBe('slow service');
+      expect(value.container.querySelector('.fb-composer__extras')?.hasAttribute('hidden')).toBe(
+        false,
+      );
+    });
+
     it('runs only dictate when the adapter can also transcribe', async () => {
       const value = dictating({ transcribe: true });
       await value.start();
       value.say('live', true);
-      fireEvent.click(screen.getByRole('button', { name: 'Use microphone' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Stop dictation' }));
       await waitFor(() => expect(composerText()).toBe('live'));
 
       expect(
@@ -349,7 +447,7 @@ describe('MicControl', () => {
       value.say('one');
       value.say('one two', true);
       value.say('three');
-      fireEvent.click(screen.getByRole('button', { name: 'Use microphone' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Stop dictation' }));
       await waitFor(() => expect(composerText()).toBe('Note: one two three'));
 
       act(() => {
@@ -380,13 +478,13 @@ describe('MicControl', () => {
 
       const view = render(<App />);
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Use microphone' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Dictate' }));
       await waitFor(() => expect(calls).toHaveLength(1));
       act(() => calls[0]?.onText({ text: 'hello', final: true }));
       act(() => calls[0]?.onText({ text: 'wor', final: false }));
       view.rerender(<App />);
       act(() => calls[0]?.onText({ text: 'world', final: true }));
-      fireEvent.click(screen.getByRole('button', { name: 'Use microphone' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Stop dictation' }));
 
       await waitFor(() => expect(composerText()).toBe('hello world'));
 
@@ -400,7 +498,7 @@ describe('MicControl', () => {
       value.say('alpha');
       type('!');
       value.say('alpha beta', true);
-      fireEvent.click(screen.getByRole('button', { name: 'Use microphone' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Stop dictation' }));
       await waitFor(() => expect(value.signal()?.aborted).toBe(true));
 
       for (let step = 0; step < 4; step++) {
@@ -425,7 +523,7 @@ describe('MicControl', () => {
       });
 
       value.say('beta gamma', true);
-      fireEvent.click(screen.getByRole('button', { name: 'Use microphone' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Stop dictation' }));
 
       await waitFor(() => expect(composerText()).toBe('Note alpha beta gamma'));
 
@@ -445,12 +543,12 @@ describe('MicControl', () => {
       expect(value.partial()).toBeUndefined();
     });
 
-    const mic = () => screen.getByRole('button', { name: 'Use microphone' });
+    const mic = () => screen.getByRole('button', { name: 'Dictate' });
 
     const stopped = async (value: ReturnType<typeof dictating>) => {
-      fireEvent.click(mic());
+      fireEvent.click(screen.getByRole('button', { name: 'Stop dictation' }));
       await waitFor(() => expect(value.partial()).toBeUndefined());
-      await waitFor(() => expect(mic().hasAttribute('disabled')).toBe(false));
+      await screen.findByRole('button', { name: 'Dictate' });
     };
 
     const fixWord = (word: string, offset: number, insert: string) =>
@@ -563,7 +661,7 @@ describe('MicControl', () => {
         getUserMedia: () => new Promise<MediaStream>((resolve) => grants.push(resolve)),
       });
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Use microphone' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Dictate' }));
       fireEvent.click(mic());
 
       await act(() => {

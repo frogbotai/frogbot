@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, type ReactNode, use } from 'react';
+import { createContext, type ReactNode, use, useId } from 'react';
 
 import { DropdownMenuItem } from '../../components/dropdown-menu.js';
 import createLucideIcon from '../../icons/createLucideIcon.js';
@@ -18,6 +18,8 @@ export type ComposerControls = {
   disabled: boolean;
   /** There is text or an attachment to send, and no upload is still running. */
   sendable: boolean;
+  /** At least one attachment is still uploading. */
+  uploading: boolean;
   /** A reply is running. */
   pending: boolean;
   /** A send goes to the queue instead of starting a turn. */
@@ -38,8 +40,8 @@ export type ComposerControls = {
    * never focused.
    */
   insertText: (text: string) => void;
-  /** Shows a recording waveform over the prompt; `undefined` hides it. */
-  setWaveform: (audioData: Float32Array | null | undefined) => void;
+  /** Tells the composer the microphone is recording, so the row makes room for its recorder. */
+  setRecording: (recording: boolean) => void;
   submitLabel: ReactNode;
   stopLabel: ReactNode;
 };
@@ -87,14 +89,14 @@ export function ComposerMenuItem({ children, disabled, icon, onSelect }: Compose
 
 /** The default `MicButton`: dictates or transcribes into the prompt at the caret when the app can. */
 export function ComposerMicButton() {
-  const { appendText, disabled, setWaveform } = useComposer();
+  const { appendText, disabled, setRecording } = useComposer();
   const dictation = use(ComposerDictationContext);
 
   if (disabled) return null;
 
   return (
     <MicControl
-      onWaveformChange={setWaveform}
+      onRecordingChange={setRecording}
       onText={dictation?.write ?? (({ partial, text }) => appendText(text + partial))}
     />
   );
@@ -105,8 +107,10 @@ export function ComposerMicButton() {
  * reply runs it becomes Stop, with a Queue button beside it once there is something to queue.
  */
 export function ComposerSendButton() {
-  const { disabled, pending, queueing, sendable, stop, stopLabel, submit, submitLabel } =
+  const { disabled, pending, queueing, sendable, stop, stopLabel, submit, submitLabel, uploading } =
     useComposer();
+
+  const uploadingId = useId();
 
   if (disabled) return null;
 
@@ -145,16 +149,27 @@ export function ComposerSendButton() {
 
   if (queueing) return queue || null;
 
+  const uploadingHint = uploading ? 'Waiting for attachments to finish uploading' : undefined;
+
   return (
     <button
       key="submit"
       type="submit"
       disabled={!sendable}
+      title={uploadingHint}
+      aria-busy={uploading || undefined}
+      aria-describedby={uploading ? uploadingId : undefined}
+      data-uploading={uploading ? '' : undefined}
       className="fb-composer__action fb-composer__submit fb-slide-up-1"
       aria-label={typeof submitLabel === 'string' ? submitLabel : 'Submit'}
     >
       <ArrowUpIcon className="fb-composer__action-icon" />
       <span className="fb-composer__sr-only">{submitLabel}</span>
+      {uploadingHint && (
+        <span id={uploadingId} className="fb-composer__sr-only">
+          {uploadingHint}
+        </span>
+      )}
     </button>
   );
 }

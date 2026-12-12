@@ -20,7 +20,13 @@ test.beforeAll(async () => {
   ]);
 });
 
-test.use({ viewport: { width: 1440, height: 900 } });
+test.use({
+  launchOptions: {
+    args: ['--disable-features=OverlayScrollbar,OverlayScrollbars'],
+    ignoreDefaultArgs: ['--hide-scrollbars'],
+  },
+  viewport: { width: 1440, height: 900 },
+});
 
 const open = async (page: Page) => {
   await renderGallery(page, { css, js, theme: 'light', admin: false });
@@ -59,6 +65,37 @@ async function expectRowStaysInside(
   await page.mouse.move(bounds.right + 200, 10);
   await expect.poll(async () => (await box(label)).left).toBeCloseTo(labelAtRest.left, 1);
 }
+
+test.describe('narrow sidebar with classic scrollbars', () => {
+  test.use({ viewport: { width: 1024, height: 240 } });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`the sidebar only scrolls vertically with a focused row action, ${theme}`, async ({
+      page,
+    }) => {
+      await renderGallery(page, { css, js, theme, admin: false });
+
+      const nav = page.locator('.fb-app-sidebar__nav');
+      const row = nav.locator('.fb-recent-chats__item').first();
+      const action = row.locator('.fb-chat-row-actions__trigger');
+
+      await row.getByRole('link').press('Tab');
+      await expect(action).toBeFocused();
+      await expect(action).toBeInViewport({ ratio: 1 });
+      await expect(action).toHaveCSS('opacity', '1');
+
+      const size = await nav.evaluate((element: HTMLElement) => ({
+        horizontal: element.scrollWidth - element.clientWidth,
+        vertical: element.scrollHeight - element.clientHeight,
+        gutter: element.offsetWidth - element.clientWidth,
+      }));
+
+      expect(size.vertical).toBeGreaterThan(0);
+      expect(size.gutter).toBeGreaterThan(0);
+      expect(size.horizontal).toBe(0);
+    });
+  }
+});
 
 test('a hovered Recents row stays inside the sidebar and slides only its label', async ({
   page,

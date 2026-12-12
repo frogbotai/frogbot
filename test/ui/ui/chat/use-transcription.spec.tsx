@@ -28,21 +28,6 @@ class Recorder {
 
 const track = { stop: vi.fn() };
 const stream = { getTracks: () => [track] } as unknown as MediaStream;
-const close = vi.fn();
-const connect = vi.fn();
-const getFloatTimeDomainData = vi.fn((data: Float32Array) => data.fill(0.5));
-const analyser = {
-  fftSize: 0,
-  frequencyBinCount: 128,
-  getFloatTimeDomainData,
-  smoothingTimeConstant: 0,
-};
-
-class Context {
-  close = close;
-  createAnalyser = vi.fn(() => analyser);
-  createMediaStreamSource = vi.fn(() => ({ connect }));
-}
 
 describe('useTranscription', () => {
   afterEach(() => {
@@ -51,9 +36,6 @@ describe('useTranscription', () => {
     vi.restoreAllMocks();
     Recorder.instances = [];
     track.stop.mockClear();
-    close.mockClear();
-    connect.mockClear();
-    getFloatTimeDomainData.mockClear();
   });
 
   function setup(getUserMedia = vi.fn().mockResolvedValue(stream), text = 'spoken words') {
@@ -84,68 +66,26 @@ describe('useTranscription', () => {
     expect(track.stop).toHaveBeenCalledOnce();
   });
 
-  it('samples audio and tears the analyser down on stop', async () => {
-    const frame = vi.fn<(callback: FrameRequestCallback) => number>();
-    const cancel = vi.fn();
-    vi.stubGlobal('AudioContext', Context);
-    vi.stubGlobal('requestAnimationFrame', frame);
-    vi.stubGlobal('cancelAnimationFrame', cancel);
+  it('exposes the live stream only while recording', async () => {
     const result = setup();
+
+    expect(result.result.current.stream).toBeNull();
+
     await act(() => result.result.current.start());
 
-    expect(analyser.fftSize).toBe(256);
-    expect(analyser.smoothingTimeConstant).toBe(0.8);
-    expect(connect).toHaveBeenCalledWith(analyser);
-
-    act(() => frame.mock.calls[0]?.[0](0));
-
-    expect(result.result.current.audioData?.[0]).toBe(0.5);
+    expect(result.result.current.stream).toBe(stream);
 
     act(() => result.result.current.stop());
     await waitFor(() => expect(result.result.current.status).toBe('idle'));
 
-    expect(cancel).toHaveBeenCalled();
-    expect(close).toHaveBeenCalledOnce();
-    expect(result.result.current.audioData).toBeNull();
+    expect(result.result.current.stream).toBeNull();
   });
 
-  it('closes the analyser when unmounted', async () => {
-    vi.stubGlobal('AudioContext', Context);
-
-    vi.stubGlobal(
-      'requestAnimationFrame',
-      vi.fn(() => 1),
-    );
-
-    vi.stubGlobal('cancelAnimationFrame', vi.fn());
-    const result = setup();
-    await act(() => result.result.current.start());
-    result.unmount();
-
-    expect(close).toHaveBeenCalledOnce();
-  });
-
-  it('continues recording when the analyser cannot initialize', async () => {
-    vi.stubGlobal(
-      'AudioContext',
-      class {
-        constructor() {
-          throw new Error('Unavailable');
-        }
-      },
-    );
-
-    const result = setup();
+  it('leaves the stream null when the microphone is refused', async () => {
+    const result = setup(vi.fn().mockRejectedValue(new Error('Denied')));
     await act(() => result.result.current.start());
 
-    expect(result.result.current.status).toBe('recording');
-    expect(result.result.current.audioData).toBeNull();
-
-    act(() => result.result.current.stop());
-
-    await waitFor(() =>
-      expect(result.onText).toHaveBeenCalledWith({ text: 'spoken words', partial: '' }),
-    );
+    expect(result.result.current.stream).toBeNull();
   });
 
   it('surfaces permission errors and returns idle', async () => {
@@ -240,9 +180,13 @@ describe('useTranscription', () => {
 
       expect(value.options().stream).toBe(stream);
       expect(value.result.current.status).toBe('recording');
+      expect(value.result.current.stream).toBe(stream);
       expect(Recorder.instances).toHaveLength(0);
 
       act(() => value.result.current.stop());
+
+      expect(value.result.current.stream).toBeNull();
+
       await waitFor(() => expect(value.result.current.status).toBe('idle'));
 
       expect(value.transcribe).not.toHaveBeenCalled();
