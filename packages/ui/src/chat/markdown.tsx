@@ -115,7 +115,25 @@ const components: Record<MessageRole, Components> = {
   user: createComponents('user'),
 };
 
-const remarkPlugins = [remarkGfm, remarkBreaks];
+type MarkdownNode = { type: string; value?: string; children?: MarkdownNode[] };
+
+const CELL_BREAK = /^<br\s*\/?>$/i;
+
+function remarkCellBreaks() {
+  const walk = (node: MarkdownNode, inCell: boolean) => {
+    node.children?.forEach((child, index, children) => {
+      if (inCell && child.type === 'html' && CELL_BREAK.test(child.value ?? '')) {
+        children[index] = { type: 'break' };
+      } else {
+        walk(child, inCell || child.type === 'tableCell');
+      }
+    });
+  };
+
+  return (tree: MarkdownNode) => walk(tree, false);
+}
+
+const remarkPlugins = [remarkGfm, remarkBreaks, remarkCellBreaks];
 
 const keepUrl = (url: string) => url;
 

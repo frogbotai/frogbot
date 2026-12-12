@@ -119,6 +119,20 @@ Paragraph with **strong**, *emphasis*, ~~removed~~, [link](https://example.com),
     expect(table?.parentElement?.className).toBe('fb-markdown__table-container');
   });
 
+  it('shows <br> in a table cell as a line break, and as text in code or outside a table', () => {
+    const { container } = render(
+      <Markdown>{'| A | B |\n| - | - |\n| one<br>two | `x<br>y` |\n\nplain <br> text'}</Markdown>,
+    );
+
+    const [first, second] = container.querySelectorAll('td');
+
+    expect(first?.querySelector('br')).not.toBeNull();
+    expect(first?.textContent).not.toContain('<br>');
+    expect(second?.querySelector('br')).toBeNull();
+    expect(second?.textContent).toBe('x<br>y');
+    expect(screen.getByText(/plain <br> text/)).toBeTruthy();
+  });
+
   it('renders horizontal rules', () => {
     const { container } = render(<Markdown>---</Markdown>);
 

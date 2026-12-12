@@ -1,9 +1,11 @@
 'use client';
 
+import { $createCodeNode, $isCodeNode } from '@lexical/code-core';
 import { $isLinkNode, TOGGLE_LINK_COMMAND } from '@lexical/link';
 import {
   $isListNode,
   INSERT_CHECK_LIST_COMMAND,
+  INSERT_ORDERED_LIST_COMMAND,
   INSERT_UNORDERED_LIST_COMMAND,
   ListNode,
   REMOVE_LIST_COMMAND,
@@ -16,11 +18,14 @@ import {
   $isQuoteNode,
 } from '@lexical/rich-text';
 import { $setBlocksType } from '@lexical/selection';
+import { $findTableNode } from '@lexical/table';
 import { $findMatchingParent, $getNearestNodeOfType, mergeRegister } from '@lexical/utils';
 import {
   $createParagraphNode,
   $getSelection,
+  $isParagraphNode,
   $isRangeSelection,
+  $isRootNode,
   BLUR_COMMAND,
   COMMAND_PRIORITY_LOW,
   FOCUS_COMMAND,
@@ -50,13 +55,17 @@ import ChevronDownIcon from '../../../icons/icons/ChevronDownIcon.js';
 import CodeIcon from '../../../icons/icons/CodeIcon.js';
 import LinkIcon from '../../../icons/icons/LinkIcon.js';
 import ListIcon from '../../../icons/icons/ListIcon.js';
+import ListNumberedIcon from '../../../icons/icons/ListNumberedIcon.js';
 import SparkleIcon from '../../../icons/icons/SparkleIcon.js';
+import TableIcon from '../../../icons/icons/TableIcon.js';
+import { $insertTable } from './document-table.js';
 import { linkAddress } from './link-address.js';
 
 const baseClass = 'fb-document-toolbar';
 const GAP = 8;
 
-type Block = 'paragraph' | 'h1' | 'h2' | 'h3' | 'quote' | 'bullet' | 'check' | 'other';
+type Block =
+  'paragraph' | 'h1' | 'h2' | 'h3' | 'quote' | 'code' | 'bullet' | 'number' | 'check' | 'other';
 
 const BLOCKS = [
   { block: 'paragraph', label: 'Text' },
@@ -64,6 +73,23 @@ const BLOCKS = [
   { block: 'h2', label: 'Heading 2' },
   { block: 'h3', label: 'Heading 3' },
   { block: 'quote', label: 'Quote' },
+  { block: 'code', label: 'Code block' },
+] as const;
+
+const LISTS = [
+  {
+    block: 'bullet',
+    label: 'Bulleted list',
+    command: INSERT_UNORDERED_LIST_COMMAND,
+    Icon: ListIcon,
+  },
+  {
+    block: 'number',
+    label: 'Numbered list',
+    command: INSERT_ORDERED_LIST_COMMAND,
+    Icon: ListNumberedIcon,
+  },
+  { block: 'check', label: 'Checklist', command: INSERT_CHECK_LIST_COMMAND, Icon: CheckListIcon },
 ] as const;
 
 const MARKS: readonly { format: TextFormatType; label: string; glyph: ReactNode }[] = [
@@ -75,34 +101,40 @@ const MARKS: readonly { format: TextFormatType; label: string; glyph: ReactNode 
 
 type Shown = {
   block: Block;
+  caret: boolean;
   formats: ReadonlySet<TextFormatType>;
+  inTable: boolean;
   link: boolean;
 };
 
 function $readShown(): Shown | undefined {
   const selection = $getSelection();
 
-  if (!$isRangeSelection(selection) || selection.isCollapsed()) return undefined;
+  if (!$isRangeSelection(selection)) return undefined;
 
   const anchor = selection.anchor.getNode();
   const top = anchor.getKey() === 'root' ? anchor : anchor.getTopLevelElementOrThrow();
+  const caret = selection.isCollapsed();
+
+  if (caret && !(($isParagraphNode(top) || $isRootNode(top)) && top.isEmpty())) return undefined;
+
   const list = $getNearestNodeOfType(anchor, ListNode);
   const block: Block = $isListNode(list)
-    ? list.getListType() === 'check'
-      ? 'check'
-      : list.getListType() === 'bullet'
-        ? 'bullet'
-        : 'other'
+    ? (LISTS.find(({ block }) => block === list.getListType())?.block ?? 'other')
     : $isHeadingNode(top)
       ? ((['h1', 'h2', 'h3'] as const).find((tag) => tag === top.getTag()) ?? 'other')
       : $isQuoteNode(top)
         ? 'quote'
-        : top.getType() === 'paragraph'
-          ? 'paragraph'
-          : 'other';
+        : $isCodeNode(top)
+          ? 'code'
+          : top.getType() === 'paragraph'
+            ? 'paragraph'
+            : 'other';
 
   return {
     block,
+    caret,
+    inTable: Boolean($findTableNode(anchor)),
     formats: new Set(
       MARKS.map(({ format }) => format).filter((format) => selection.hasFormat(format)),
     ),
@@ -121,7 +153,9 @@ function setBlock(editor: LexicalEditor, block: (typeof BLOCKS)[number]['block']
         ? $createParagraphNode()
         : block === 'quote'
           ? $createQuoteNode()
-          : $createHeadingNode(block),
+          : block === 'code'
+            ? $createCodeNode()
+            : $createHeadingNode(block),
     );
   });
 }
@@ -134,24 +168,34 @@ function scrollParent(node: HTMLElement): HTMLElement | undefined {
   return undefined;
 }
 
-function domRange(root: HTMLElement): Range | undefined {
+function selectionRect(root: HTMLElement): DOMRect | undefined {
   const selection = root.ownerDocument.getSelection();
 
-  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return undefined;
+  if (!selection || selection.rangeCount === 0) return undefined;
 
   const range = selection.getRangeAt(0);
 
-  return root.contains(range.commonAncestorContainer) ? range : undefined;
+  if (!root.contains(range.commonAncestorContainer)) return undefined;
+  if (typeof range.getBoundingClientRect !== 'function') return undefined;
+
+  const rect = range.getBoundingClientRect();
+  const line = range.startContainer;
+  const block = line instanceof Element ? line : line.parentElement;
+
+  return rect.height === 0 && block ? block.getBoundingClientRect() : rect;
 }
 
 /**
  * The formatting toolbar that floats over a selection in the document editor: text style, inline
- * marks, link, lists and Ask, which moves focus to the chat with the selection attached.
+ * marks, link, lists, Insert table and Ask, which moves focus to the chat with the selection
+ * attached. A click into an empty line shows the block actions alone, so a table or list can start
+ * there, even in an empty document.
  */
 export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
   const [editor] = useLexicalComposerContext();
   const [shown, setShown] = useState<Shown>();
   const [dragging, setDragging] = useState(false);
+  const [pointer, setPointer] = useState(false);
   const [linking, setLinking] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [blurred, setBlurred] = useState(false);
@@ -205,11 +249,17 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
         }),
         editor.registerRootListener((root, previous) => {
           const down = (event: PointerEvent) => {
-            if (event.button === 0) setDragging(true);
+            if (event.button !== 0) return;
+
+            setDragging(true);
+            setPointer(true);
           };
+          const key = () => setPointer(false);
 
           previous?.removeEventListener('pointerdown', down);
+          previous?.removeEventListener('keydown', key);
           root?.addEventListener('pointerdown', down);
+          root?.addEventListener('keydown', key);
         }),
       ),
     [editor, keeps],
@@ -232,11 +282,10 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
 
     if (!root || !node || !(frame instanceof HTMLElement)) return;
 
-    const range = domRange(root);
+    const rect = selectionRect(root);
 
-    if (!range || typeof range.getBoundingClientRect !== 'function') return;
+    if (!rect) return;
 
-    const rect = range.getBoundingClientRect();
     const origin = frame.getBoundingClientRect();
     const ceiling = Math.max(origin.top, scrollParent(frame)?.getBoundingClientRect().top ?? 0);
     const fitsAbove = rect.top - node.offsetHeight - GAP >= ceiling;
@@ -249,7 +298,7 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
     setPosition({ top, left: Math.min(Math.max(0, rect.left - origin.left), widest) });
   }, [editor]);
 
-  const visible = Boolean(shown) && !dragging && !blurred;
+  const visible = Boolean(shown) && !dragging && !blurred && (!shown?.caret || pointer);
 
   useLayoutEffect(() => {
     if (visible && !linking && !menuOpen) place();
@@ -346,76 +395,82 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
               ref={menu}
               onCloseAutoFocus={(event) => event.preventDefault()}
             >
-              {BLOCKS.map(({ block, label }) => (
-                <DropdownMenuItem key={block} onSelect={() => setBlock(editor, block)}>
-                  {label}
-                </DropdownMenuItem>
-              ))}
+              {BLOCKS.filter(({ block }) => !(shown.inTable && block === 'code')).map(
+                ({ block, label }) => (
+                  <DropdownMenuItem key={block} onSelect={() => setBlock(editor, block)}>
+                    {label}
+                  </DropdownMenuItem>
+                ),
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
           <span aria-hidden className={`${baseClass}__separator`} />
-          {MARKS.map(({ format, glyph, label }) => (
+          {shown.caret ? null : (
+            <>
+              {MARKS.map(({ format, glyph, label }) => (
+                <button
+                  aria-label={label}
+                  aria-pressed={shown.formats.has(format)}
+                  className={`${baseClass}__button fb-slide-up-1`}
+                  key={format}
+                  onClick={run(() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, format))}
+                  title={label}
+                  type="button"
+                >
+                  {glyph}
+                </button>
+              ))}
+              <button
+                aria-label={shown.link ? 'Remove link' : 'Link'}
+                aria-pressed={shown.link}
+                className={`${baseClass}__button fb-slide-up-1`}
+                onClick={() => {
+                  if (shown.link) {
+                    run(() => editor.dispatchCommand(TOGGLE_LINK_COMMAND, null))();
+
+                    return;
+                  }
+
+                  setLinkError(false);
+                  setLinking(true);
+                }}
+                title={shown.link ? 'Remove link' : 'Link'}
+                type="button"
+              >
+                <LinkIcon aria-hidden size={16} />
+              </button>
+              <span aria-hidden className={`${baseClass}__separator`} />
+            </>
+          )}
+          {LISTS.map(({ block, command, Icon, label }) => (
             <button
               aria-label={label}
-              aria-pressed={shown.formats.has(format)}
+              aria-pressed={shown.block === block}
               className={`${baseClass}__button fb-slide-up-1`}
-              key={format}
-              onClick={run(() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, format))}
+              key={block}
+              onClick={run(() =>
+                shown.block === block
+                  ? editor.dispatchCommand(REMOVE_LIST_COMMAND, undefined)
+                  : editor.dispatchCommand(command, undefined),
+              )}
               title={label}
               type="button"
             >
-              {glyph}
+              <Icon aria-hidden size={16} />
             </button>
           ))}
-          <button
-            aria-label={shown.link ? 'Remove link' : 'Link'}
-            aria-pressed={shown.link}
-            className={`${baseClass}__button fb-slide-up-1`}
-            onClick={() => {
-              if (shown.link) {
-                run(() => editor.dispatchCommand(TOGGLE_LINK_COMMAND, null))();
-
-                return;
-              }
-
-              setLinkError(false);
-              setLinking(true);
-            }}
-            title={shown.link ? 'Remove link' : 'Link'}
-            type="button"
-          >
-            <LinkIcon aria-hidden size={16} />
-          </button>
-          <span aria-hidden className={`${baseClass}__separator`} />
-          <button
-            aria-label="Bulleted list"
-            aria-pressed={shown.block === 'bullet'}
-            className={`${baseClass}__button fb-slide-up-1`}
-            onClick={run(() =>
-              shown.block === 'bullet'
-                ? editor.dispatchCommand(REMOVE_LIST_COMMAND, undefined)
-                : editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined),
-            )}
-            title="Bulleted list"
-            type="button"
-          >
-            <ListIcon aria-hidden size={16} />
-          </button>
-          <button
-            aria-label="Checklist"
-            aria-pressed={shown.block === 'check'}
-            className={`${baseClass}__button fb-slide-up-1`}
-            onClick={run(() =>
-              shown.block === 'check'
-                ? editor.dispatchCommand(REMOVE_LIST_COMMAND, undefined)
-                : editor.dispatchCommand(INSERT_CHECK_LIST_COMMAND, undefined),
-            )}
-            title="Checklist"
-            type="button"
-          >
-            <CheckListIcon aria-hidden size={16} />
-          </button>
-          {onAsk ? (
+          {shown.inTable ? null : (
+            <button
+              aria-label="Insert table"
+              className={`${baseClass}__button fb-slide-up-1`}
+              onClick={run(() => editor.update($insertTable))}
+              title="Insert table"
+              type="button"
+            >
+              <TableIcon aria-hidden size={16} />
+            </button>
+          )}
+          {onAsk && !shown.caret ? (
             <>
               <span aria-hidden className={`${baseClass}__separator`} />
               <button

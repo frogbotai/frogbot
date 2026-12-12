@@ -1,5 +1,7 @@
 import { createHeadlessEditor } from '@lexical/headless';
+import { $isTableNode } from '@lexical/table';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { $getRoot } from 'lexical';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ChatPlatformAdapter } from '../../../../packages/ui/src/chat/adapter';
@@ -100,6 +102,47 @@ describe('document kind markdown', () => {
         'tablerow',
       ]),
     );
+  });
+});
+
+describe('document kind tables', () => {
+  it('writes a line break in a cell as <br> and reads it back, two in a row included', () => {
+    const table = '| A | B |\n| :--- | ---: |\n| one<br>two | x<br><br>y |';
+
+    expect(roundTrip(table)).toBe(table);
+    expect(
+      load(table)
+        .getEditorState()
+        .read(() => $getRoot().getTextContent()),
+    ).toContain('one\ntwo');
+  });
+
+  it('keeps <br> as text in inline code, escaped, and outside a table', () => {
+    const editor = load('| A | B |\n| --- | --- |\n| `x<br>y` | \\<br> |\n\nplain <br>');
+    const text = editor.getEditorState().read(() => $getRoot().getTextContent());
+
+    expect(text).toContain('x<br>y');
+    expect(text).toContain('<br>\n\nplain <br>');
+    expect(roundTrip('| A | B |\n| --- | --- |\n| `x<br>y` | &#60;br> |')).toBe(
+      '| A | B |\n| --- | --- |\n| `x<br>y` | &#60;br> |',
+    );
+  });
+
+  it('writes the divider after the first row whatever its cells say', () => {
+    const editor = load('| A | B |\n| :--- | --- |\n| 1 | 2 |');
+
+    editor.update(
+      () => {
+        const table = $getRoot().getFirstChild();
+
+        if (!$isTableNode(table)) return;
+
+        table.getFirstChild()?.remove();
+      },
+      { discrete: true },
+    );
+
+    expect(editor.getEditorState().read($exportDocument)).toBe('| 1 | 2 |\n| :--- | --- |');
   });
 });
 

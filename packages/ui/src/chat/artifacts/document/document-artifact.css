@@ -7,7 +7,7 @@
     position: relative;
   }
 
-  .fb-document > :not(.fb-document-toolbar) {
+  .fb-document > :not(.fb-document-toolbar, .fb-document-table__menu, .fb-document-table__add) {
     margin-inline: auto;
     max-width: var(--fb-document-max-width);
   }
@@ -25,6 +25,65 @@
     padding: 0.25rem;
     position: absolute;
     z-index: 2;
+  }
+
+  /* The cell menu's button sits inside the selected cell's top right corner. */
+  .fb-document-table__menu {
+    align-items: center;
+    background: var(--color-bg-elevated);
+    border: 1px solid var(--color-border);
+    border-radius: var(--fb-radius-sm);
+    color: var(--color-icon-secondary);
+    cursor: pointer;
+    display: inline-flex;
+    height: 1.25rem;
+    justify-content: center;
+    padding: 0;
+    position: absolute;
+    transform: translate(calc(-100% - 0.25rem), 0.25rem);
+    width: 1.25rem;
+    z-index: 1;
+  }
+
+  .fb-document-table__menu:hover,
+  .fb-document-table__menu[data-state="open"] {
+    background: var(--color-bg-hover);
+  }
+
+  /* Add buttons along the table's bottom and right edges, shown while the last row or column is hovered. */
+  .fb-document-table__add {
+    align-items: center;
+    background: var(--color-bg-secondary);
+    border: 0;
+    border-radius: var(--fb-radius-sm);
+    color: var(--color-icon-secondary);
+    cursor: pointer;
+    display: inline-flex;
+    justify-content: center;
+    padding: 0;
+    position: absolute;
+    z-index: 1;
+  }
+
+  .fb-document-table__add:hover {
+    background: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+
+  .fb-document-table__add--row {
+    height: 1rem;
+    transform: translateY(0.25rem);
+  }
+
+  .fb-document-table__add--column {
+    transform: translateX(0.25rem);
+    width: 1rem;
+  }
+
+  .fb-document-table__menu:focus-visible,
+  .fb-document-table__add:focus-visible {
+    outline: var(--accessibility-outline);
+    outline-offset: var(--accessibility-outline-offset);
   }
 
   /* Until the selection is measured, so it never shows at a wrong spot. */

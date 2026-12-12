@@ -125,6 +125,7 @@ export const adminIconExports = [
   'LinkIcon',
   'LinkSquareIcon',
   'ListIcon',
+  'ListNumberedIcon',
   'LoadingIcon',
   'LockCheckIcon',
   'LockIcon',
