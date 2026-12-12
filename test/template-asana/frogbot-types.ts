@@ -139,18 +139,18 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_01011831".
+ * via the `definition` "LexicalNodes_A61051A9".
  */
-export type LexicalNodes_01011831 =
+export type LexicalNodes_A61051A9 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_01011831>
+  | SerializedParagraphNode<LexicalNodes_A61051A9>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'files'>
   | SerializedUploadNode<'exports'>
   | SerializedUploadNode<'imports'>
-  | SerializedQuoteNode<LexicalNodes_01011831>
+  | SerializedQuoteNode<LexicalNodes_A61051A9>
   | SerializedRelationshipNode<
       | 'projects'
       | 'tasks'
@@ -165,11 +165,11 @@ export type LexicalNodes_01011831 =
       | 'frogbot-autonumbers'
       | 'frogbot-autonumber-keys'
     >
-  | SerializedAutoLinkNode<LexicalNodes_01011831, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_01011831, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_01011831>
-  | SerializedListItemNode<LexicalNodes_01011831>
-  | SerializedHeadingNode<LexicalNodes_01011831>;
+  | SerializedAutoLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_A61051A9>
+  | SerializedListItemNode<LexicalNodes_A61051A9>
+  | SerializedHeadingNode<LexicalNodes_A61051A9>;
 
 export interface Config {
   auth: {
@@ -374,15 +374,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -689,7 +683,7 @@ export interface Comment {
   mentions?: (number | User)[] | null;
   bodyField?: string | null;
   notified?: (number | User)[] | null;
-  body_0?: LexicalRichText<LexicalNodes_01011831> | null;
+  body_0?: LexicalRichText<LexicalNodes_A61051A9> | null;
   body?:
     | {
         [k: string]: unknown;

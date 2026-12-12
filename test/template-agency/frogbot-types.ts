@@ -139,20 +139,20 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_1E8EF8DE".
+ * via the `definition` "LexicalNodes_A61051A9".
  */
-export type LexicalNodes_1E8EF8DE =
+export type LexicalNodes_A61051A9 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_1E8EF8DE>
+  | SerializedParagraphNode<LexicalNodes_A61051A9>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'files'>
   | SerializedUploadNode<'media'>
   | SerializedUploadNode<'exports'>
   | SerializedUploadNode<'imports'>
   | SerializedUploadNode<'frogbot-chat-assets'>
-  | SerializedQuoteNode<LexicalNodes_1E8EF8DE>
+  | SerializedQuoteNode<LexicalNodes_A61051A9>
   | SerializedRelationshipNode<
       | 'projects'
       | 'tasks'
@@ -181,11 +181,11 @@ export type LexicalNodes_1E8EF8DE =
       | 'frogbot-autonumbers'
       | 'frogbot-autonumber-keys'
     >
-  | SerializedAutoLinkNode<LexicalNodes_1E8EF8DE, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_1E8EF8DE, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_1E8EF8DE>
-  | SerializedListItemNode<LexicalNodes_1E8EF8DE>
-  | SerializedHeadingNode<LexicalNodes_1E8EF8DE>;
+  | SerializedAutoLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_A61051A9>
+  | SerializedListItemNode<LexicalNodes_A61051A9>
+  | SerializedHeadingNode<LexicalNodes_A61051A9>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -597,15 +597,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -897,7 +891,7 @@ export interface Update {
   project: number | Project;
   health?: ('on-track' | 'at-risk' | 'off-track') | null;
   author?: (number | null) | User;
-  body?: LexicalRichText<LexicalNodes_1E8EF8DE> | null;
+  body?: LexicalRichText<LexicalNodes_A61051A9> | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -946,7 +940,7 @@ export interface Playbook {
   id: number;
   title: string;
   category?: ('sales' | 'delivery' | 'design' | 'operations' | 'people') | null;
-  body?: LexicalRichText<LexicalNodes_1E8EF8DE> | null;
+  body?: LexicalRichText<LexicalNodes_A61051A9> | null;
   bodyText?: string | null;
   createdBy?: {
     relationTo: 'users';
@@ -1157,7 +1151,7 @@ export interface Comment {
   mentions?: (number | User)[] | null;
   bodyField?: string | null;
   notified?: (number | User)[] | null;
-  body_0?: LexicalRichText<LexicalNodes_1E8EF8DE> | null;
+  body_0?: LexicalRichText<LexicalNodes_A61051A9> | null;
   body?:
     | {
         [k: string]: unknown;

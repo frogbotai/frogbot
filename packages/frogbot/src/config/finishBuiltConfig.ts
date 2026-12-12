@@ -1,0 +1,25 @@
+import type { SanitizedConfig } from 'payload';
+
+import { coordinateAuthEndpoints } from '../auth/endpoints.js';
+import { validateSignInFields } from '../auth/signIn/validate.js';
+import { wrapCollectionAccess } from '../collections/config/sanitize.js';
+import { withTimestampCells } from '../fields/config/timestamps.js';
+import { dropHierarchyContentsJoin } from './dropHierarchyContentsJoin.js';
+import { hideBuiltInGraphQL } from './hideBuiltInGraphQL.js';
+import type { AttachFrogBot } from './wrapRequest.js';
+
+/**
+ * FrogBot's changes to the config Payload built: each collection's access, timestamp cells and auth
+ * endpoints, then the hierarchy contents join and built-in GraphQL types FrogBot leaves out.
+ */
+export function finishBuiltConfig(built: SanitizedConfig, attachFrogBot: AttachFrogBot): void {
+  for (const collection of built.collections) {
+    if (collection.custom?.frogbot?.signInCollection) validateSignInFields(collection);
+    wrapCollectionAccess(collection, attachFrogBot);
+    withTimestampCells(collection);
+    coordinateAuthEndpoints({ collection, attachFrogBot });
+  }
+
+  dropHierarchyContentsJoin(built);
+  hideBuiltInGraphQL(built);
+}

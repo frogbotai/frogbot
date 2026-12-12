@@ -46,6 +46,7 @@ The root editor supplies the default configuration for top-level [Rich Text fiel
 | --- | --- | --- | --- |
 | `admin` | `LexicalFieldAdminProps` | `{}` | Admin Panel display options for the editor. See [Admin customization](#admin-customization). |
 | `features` | `FeatureProviderServer[] \| (args) => FeatureProviderServer[]` | Recommended defaults | Features enabled in this editor. An array replaces the defaults entirely. A function receives the values in [Feature function arguments](#feature-function-arguments) and returns the array to use. See [Official features](/rich-text/official-features) for the built-in set. |
+| `interfaceName` | `string` | Hash-based name, such as `LexicalNodes_AC598A10` | Name of the generated type for this editor's nodes. The default name changes whenever the editor's configuration changes; set this to keep it stable. Type generation throws if two editors share a name but generate different types. |
 | `lexical` | `EditorConfig` | `{ namespace: 'lexical', theme: <built-in theme> }` | Lexical editor configuration. When set, it replaces the built-in configuration, so `namespace` and `theme` are both required. The Admin Panel editor reads only `namespace` and `theme`; `disableEvents` and `dom` are accepted by the type but not used. |
 | `views` | `string \| { path: string; exportName?: string }` | None | Experimental. [Component path](/custom-components/overview#component-paths) to an export of type `LexicalEditorViewMap`. If the path does not resolve, the editor renders without views. See [Views](/rich-text/views). |
 

@@ -286,6 +286,18 @@ export function sanitizeCollection(
 
   if (auth && c.versions === undefined) out.versions = false;
 
+  if (c.admin && Object.hasOwn(c.admin, 'defaultDocumentLayout')) {
+    throw new Error(
+      `[frogbot] Collection '${c.slug}' admin.defaultDocumentLayout isn't a FrogBot option: the first entry in admin.views is the default view, so list a gallery view first for a grid. See https://docs.frogbot.ai/admin/collection-gallery.`,
+    );
+  }
+
+  if (c.admin?.components && Object.hasOwn(c.admin.components, 'Icon')) {
+    throw new Error(
+      `[frogbot] Collection '${c.slug}' admin.components.Icon isn't a FrogBot option: set admin.icon to a built-in icon name or a component path. See https://docs.frogbot.ai/admin/admin-navigation#collection-icons-and-placement.`,
+    );
+  }
+
   if (typeof c.auth === 'object') {
     if (Object.hasOwn(c.auth, 'useAPIKey')) {
       throw new Error(

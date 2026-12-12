@@ -23,7 +23,7 @@ function mismatch(feature: string, expected: string, db: object): Error {
   );
 }
 
-function isDrizzleAdapter(db: object): db is DrizzleAdapter {
+export function isDrizzleAdapter(db: object): db is DrizzleAdapter {
   return named(db, 'postgres', 'sqlite');
 }
 

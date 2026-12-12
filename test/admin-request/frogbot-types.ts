@@ -139,20 +139,20 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_41826806".
+ * via the `definition` "LexicalNodes_5EAC3FC5".
  */
-export type LexicalNodes_41826806 =
+export type LexicalNodes_5EAC3FC5 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_41826806>
+  | SerializedParagraphNode<LexicalNodes_5EAC3FC5>
   | SerializedBlockNode<Callout>
   | SerializedUploadNode<'files'>
   | SerializedUploadNode<'admin-request-assets', LexicalUploadFields_7C90EEAC>
-  | SerializedAutoLinkNode<LexicalNodes_41826806, LexicalLinkFields_0AC21CD7>
-  | SerializedLinkNode<LexicalNodes_41826806, LexicalLinkFields_0AC21CD7>
+  | SerializedAutoLinkNode<LexicalNodes_5EAC3FC5, LexicalLinkFields_0AC21CD7>
+  | SerializedLinkNode<LexicalNodes_5EAC3FC5, LexicalLinkFields_0AC21CD7>
   | SerializedHorizontalRuleNode
-  | SerializedQuoteNode<LexicalNodes_41826806>
+  | SerializedQuoteNode<LexicalNodes_5EAC3FC5>
   | SerializedRelationshipNode<
       | 'users'
       | 'admin-request-pages'
@@ -160,9 +160,9 @@ export type LexicalNodes_41826806 =
       | 'frogbot-waitpoints'
       | 'folders'
     >
-  | SerializedListNode<LexicalNodes_41826806>
-  | SerializedListItemNode<LexicalNodes_41826806>
-  | SerializedHeadingNode<LexicalNodes_41826806>;
+  | SerializedListNode<LexicalNodes_5EAC3FC5>
+  | SerializedListItemNode<LexicalNodes_5EAC3FC5>
+  | SerializedHeadingNode<LexicalNodes_5EAC3FC5>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -284,15 +284,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -371,7 +365,7 @@ export interface AdminRequestPage {
   image?: (number | null) | File;
   color?: ('red' | 'green') | null;
   layout?: Hero[] | null;
-  body?: LexicalRichText<LexicalNodes_41826806> | null;
+  body?: LexicalRichText<LexicalNodes_5EAC3FC5> | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;

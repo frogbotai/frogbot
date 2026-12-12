@@ -79,9 +79,12 @@ export const importExportPlugin = definePlugin<ImportExportPluginOptions>({
 
     const payloadPlugin = payloadImportExportPlugin(pluginOptions);
 
-    return wrapPayloadPlugin(async (payloadConfig) =>
-      withColumnMapping(mapComponentPaths(await payloadPlugin(payloadConfig), toFrogBotPath)),
-    )(config);
+    return wrapPayloadPlugin(async (payloadConfig) => {
+      const appCollections = new Set(payloadConfig.collections?.map(({ slug }) => slug));
+      const built = mapComponentPaths(await payloadPlugin(payloadConfig), toFrogBotPath);
+
+      return withColumnMapping(withoutDocumentLayout(built, appCollections));
+    })(config);
   },
 });
 
@@ -107,6 +110,19 @@ function withColumnMapping(config: Config): Config {
         return task.slug === exportTaskSlug ? withExportTaskDrafts(task) : task;
       }),
     },
+  };
+}
+
+function withoutDocumentLayout(config: Config, appCollections: Set<string>): Config {
+  return {
+    ...config,
+    collections: config.collections?.map((collection) => {
+      if (appCollections.has(collection.slug) || !collection.admin) return collection;
+
+      const { defaultDocumentLayout: _layout, ...admin } = collection.admin;
+
+      return { ...collection, admin };
+    }),
   };
 }
 

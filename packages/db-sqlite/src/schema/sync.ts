@@ -1,6 +1,7 @@
 import { is } from 'drizzle-orm';
 import { getTableConfig, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { FrogBotSanitizedConfig, SchemaSyncResult } from 'frogbot';
+import { convertRowIDs } from 'frogbot/internal';
 import { BasePayload } from 'payload';
 
 import {
@@ -218,6 +219,8 @@ async function pushPasses(
   reconciled: Reconciled,
   query: Query | undefined,
 ): Promise<PushResult> {
+  await convertRowIDs(adapter);
+
   const { pushSchema } = await adapter.requireDrizzleKit();
   const building = newColumns(adapter.schema);
   const applied: string[] = [];

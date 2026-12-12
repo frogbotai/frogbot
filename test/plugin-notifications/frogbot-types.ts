@@ -62,13 +62,13 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_5C2A8086".
+ * via the `definition` "LexicalNodes_A61051A9".
  */
-export type LexicalNodes_5C2A8086 =
+export type LexicalNodes_A61051A9 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_5C2A8086>
+  | SerializedParagraphNode<LexicalNodes_A61051A9>
   | SerializedHorizontalRuleNode
   | {
       type: 'upload';
@@ -79,15 +79,15 @@ export type LexicalNodes_5C2A8086 =
       version?: number;
       [k: string]: unknown;
     }
-  | SerializedQuoteNode<LexicalNodes_5C2A8086>
+  | SerializedQuoteNode<LexicalNodes_A61051A9>
   | SerializedRelationshipNode<
       'users' | 'deals' | 'notifications' | 'comments' | 'frogbot-waitpoints'
     >
-  | SerializedAutoLinkNode<LexicalNodes_5C2A8086, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_5C2A8086, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_5C2A8086>
-  | SerializedListItemNode<LexicalNodes_5C2A8086>
-  | SerializedHeadingNode<LexicalNodes_5C2A8086>;
+  | SerializedAutoLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_A61051A9>
+  | SerializedListItemNode<LexicalNodes_A61051A9>
+  | SerializedHeadingNode<LexicalNodes_A61051A9>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -199,15 +199,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -269,7 +263,7 @@ export interface Comment {
   mentions?: (number | User)[] | null;
   bodyField?: string | null;
   notified?: (number | User)[] | null;
-  body_0?: LexicalRichText<LexicalNodes_5C2A8086> | null;
+  body_0?: LexicalRichText<LexicalNodes_A61051A9> | null;
   body?:
     | {
         [k: string]: unknown;

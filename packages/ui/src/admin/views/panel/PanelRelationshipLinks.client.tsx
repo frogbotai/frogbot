@@ -98,7 +98,11 @@ export function PanelRelationshipLinks() {
       for (const toggler of panel.querySelectorAll<HTMLElement>(TOGGLER)) {
         if (toggler.classList.contains(PANEL_OPEN_CLASS) || !resolve(toggler)) continue;
 
-        const title = toggler.closest('[title]')?.getAttribute('title');
+        const titled =
+          toggler.closest('[title]') ??
+          toggler.closest(`.${SINGLE}`)?.querySelector(`.${SINGLE}__text[title]`);
+
+        const title = titled?.getAttribute('title');
         toggler.classList.add(PANEL_OPEN_CLASS);
         if (title) toggler.setAttribute('aria-label', `Open ${title}`);
       }

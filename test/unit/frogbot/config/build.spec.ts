@@ -79,6 +79,14 @@ describe('frogbot buildConfig', () => {
       );
     });
 
+    it("rejects Payload's `localAPI` and points to `onInit`", async () => {
+      const config = { ...makeConfig(), localAPI: [() => {}] } as unknown as FrogBotConfig;
+
+      await expect(buildConfig(config)).rejects.toThrowError(
+        "[frogbot] `localAPI` isn't a FrogBot option: FrogBot builds its own Local API. Run startup code in `onInit`, which gets the FrogBot instance.",
+      );
+    });
+
     it('rejects an empty `globals` list in the app config', async () => {
       const config = { ...makeConfig(), globals: [] } as unknown as FrogBotConfig;
 

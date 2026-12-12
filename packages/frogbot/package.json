@@ -39,6 +39,11 @@
       "import": "./dist/exports/migrations-upgrade-0.34.js",
       "default": "./dist/exports/migrations-upgrade-0.34.js"
     },
+    "./migrations/upgrade-0.45": {
+      "types": "./dist/exports/migrations-upgrade-0.45.d.ts",
+      "import": "./dist/exports/migrations-upgrade-0.45.js",
+      "default": "./dist/exports/migrations-upgrade-0.45.js"
+    },
     "./aggregate": {
       "types": "./dist/exports/aggregate.d.ts",
       "import": "./dist/exports/aggregate.js",
@@ -197,6 +202,11 @@
         "types": "./dist/exports/migrations-upgrade-0.34.d.ts",
         "import": "./dist/exports/migrations-upgrade-0.34.js",
         "default": "./dist/exports/migrations-upgrade-0.34.js"
+      },
+      "./migrations/upgrade-0.45": {
+        "types": "./dist/exports/migrations-upgrade-0.45.d.ts",
+        "import": "./dist/exports/migrations-upgrade-0.45.js",
+        "default": "./dist/exports/migrations-upgrade-0.45.js"
       },
       "./aggregate": {
         "types": "./dist/exports/aggregate.d.ts",

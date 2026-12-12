@@ -172,6 +172,27 @@ The next `migrate:create` drops the old columns.
 
 Folders from earlier versions (`payload-folders`) aren't carried over: files keep everything else, and come back unfiled.
 
+#### SQL array and block row IDs (0.45)
+
+From 0.45, every SQL array and block table (including `users_sessions`, where sign-ins live) keeps its row ID in a `_uuid` column and uses a generated `id` as its primary key. Records return the same row IDs as before. MongoDB needs nothing.
+
+| Your app                                                                   | What to do                                                |
+| -------------------------------------------------------------------------- | --------------------------------------------------------- |
+| No migrations (`frogbot dev`, `frogbot up`, Dojo without `prodMigrations`) | Nothing. The first start or sync converts the tables.     |
+| Migrations                                                                 | Create the conversion before any other migration (below). |
+
+```bash
+npx frogbot migrate:create row_ids --file frogbot/migrations/upgrade-0.45
+npx frogbot migrate:create schema --skip-empty
+npx frogbot migrate
+```
+
+The conversion reads your latest migration snapshot, or the database when the app has no snapshot yet. The second command creates a migration only if the rest of the schema changed too.
+
+<Banner type="warning">
+  Back up the database first. The conversion only goes forward: to undo it, restore the backup.
+</Banner>
+
 ### Status
 
 The `migrate:status` command will check the status of migrations and output a table of which migrations have been run,
