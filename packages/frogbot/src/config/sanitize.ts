@@ -71,6 +71,7 @@ import { attachFrogBotInstance } from './attachFrogBot.js';
 import { toBuildError } from './buildError.js';
 import { buildPayloadConfig } from './buildPayloadConfig.js';
 import { declareWidgetFields } from './declareWidgetFields.js';
+import { dropHierarchyContentsJoin } from './dropHierarchyContentsJoin.js';
 import { hideBuiltInGraphQL } from './hideBuiltInGraphQL.js';
 import { resolveFrogBotRunner } from './resolveFrogBotRunner.js';
 import { rewriteComponentPaths } from './rewriteComponentPaths.js';
@@ -536,7 +537,7 @@ export function sanitize(
 
       hideBuiltInGraphQL(built);
 
-      return rewriteComponentPaths(declareWidgetFields(built));
+      return rewriteComponentPaths(declareWidgetFields(dropHierarchyContentsJoin(built)));
     })
     .catch((error: unknown) => {
       throw toBuildError(error);

@@ -258,9 +258,6 @@ export interface Config {
       invoices: 'invoices';
       meetings: 'meetings';
     };
-    folders: {
-      _h_contents: 'folders' | 'files';
-    };
   };
   collectionsSelect: {
     projects: ProjectsSelect;
@@ -965,20 +962,6 @@ export interface Folder {
   deletedAt?: string | null;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
-  _h_contents?: {
-    docs?: (
-      | {
-          relationTo?: 'folders';
-          value: number | Folder;
-        }
-      | {
-          relationTo?: 'files';
-          value: number | File;
-        }
-    )[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
-  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2194,7 +2177,6 @@ export interface FoldersSelect {
   deletedAt?: boolean;
   _h_slugPath?: boolean;
   _h_titlePath?: boolean;
-  _h_contents?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
