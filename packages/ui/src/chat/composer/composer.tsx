@@ -1,6 +1,6 @@
 'use client';
 
-import { $getRoot, type LexicalEditor } from 'lexical';
+import { $getRoot, $getSelection, type LexicalEditor } from 'lexical';
 import {
   type ComponentType,
   type DragEvent,
@@ -29,6 +29,8 @@ import {
   ComposerControlsProvider,
   ComposerMicButton,
   ComposerSendButton,
+  type PromptFocus,
+  PromptFocusProvider,
 } from './controls.js';
 import { ComposerEditor } from './editor.js';
 import { defaultComposerFeatures } from './features.js';
@@ -354,17 +356,41 @@ export function Composer({
 
   const slashable = !prompt.text.trim() && (commands ?? []).some((command) => !command.disabled);
 
+  const [promptFocus] = useState<PromptFocus>(() => ({
+    requested: false,
+    focus: () => editorRef.current?.focus(),
+  }));
+
   const openCommands = () => {
     const editor = editorRef.current;
+
+    promptFocus.requested = true;
 
     editor?.update(() => $writePrompt({ text: '/', mentions: [] }));
     editor?.focus();
   };
 
-  const appendText = (text: string) =>
+  const appendText = (text: string) => {
+    if (disabled) return;
+
     editorRef.current?.update(() => {
       $getRoot().selectEnd().insertRawText(text);
     });
+  };
+
+  const insertText = (text: string) => {
+    const editor = editorRef.current;
+
+    if (disabled || !editor) return;
+
+    editor.update(() => {
+      ($getSelection() ?? $getRoot().selectEnd()).insertRawText(text);
+    });
+
+    promptFocus.requested = true;
+
+    editor.focus();
+  };
 
   const controls: ComposerControls = {
     disabled: Boolean(disabled),
@@ -376,6 +402,7 @@ export function Composer({
     addFiles: attachments.storage ? (files) => void attachments.add(files) : undefined,
     openCommands: slashable ? openCommands : undefined,
     appendText,
+    insertText,
     setWaveform: setAudioData,
     submitLabel: submitContent,
     stopLabel: stopContent,
@@ -427,18 +454,20 @@ export function Composer({
               placeholder={placeholder}
             />
             <ComposerControlsProvider value={controls}>
-              <div className="fb-composer__controls">
-                <div className="fb-composer__start">
-                  <AddMenu>{menuItems}</AddMenu>
-                  {afterAddMenu}
+              <PromptFocusProvider value={promptFocus}>
+                <div className="fb-composer__controls">
+                  <div className="fb-composer__start">
+                    <AddMenu>{menuItems}</AddMenu>
+                    {afterAddMenu}
+                  </div>
+                  <div className="fb-composer__end">
+                    {beforeModelPicker}
+                    {modelPicker}
+                    <MicButton />
+                    <SendButton />
+                  </div>
                 </div>
-                <div className="fb-composer__end">
-                  {beforeModelPicker}
-                  {modelPicker}
-                  <MicButton />
-                  <SendButton />
-                </div>
-              </div>
+              </PromptFocusProvider>
             </ComposerControlsProvider>
           </div>
         </div>

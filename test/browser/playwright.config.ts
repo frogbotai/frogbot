@@ -476,6 +476,7 @@ const testProjects = [
     testMatch: [
       'adminErrors.browser.spec.ts',
       'boxSizing.browser.spec.ts',
+      'composerInsert.browser.spec.ts',
       'composerSize.browser.spec.ts',
       'generalPicker.browser.spec.ts',
       'iconGeometry.browser.spec.ts',
