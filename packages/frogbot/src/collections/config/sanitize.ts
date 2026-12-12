@@ -4,6 +4,7 @@ import type {
   PayloadRequest,
 } from 'payload';
 
+import { validateAdminIcon } from '../../admin/icons.js';
 import type { CollectionView } from '../../admin/views/types.js';
 import { buildAggregateEndpoints } from '../../aggregate/endpoints.js';
 import { sessionAgeHooks, validateMaxSessionAge } from '../../auth/sessionAge.js';
@@ -355,11 +356,12 @@ export function sanitizeCollection(
       ...(takesSignIn ? { signInCollection: true } : {}),
       ...(signIn.length
         ? {
-            signIn: signIn.map((method) => ({
-              slug: method.slug,
-              piece: method.piece,
-              label: pieceInstanceDefinition(method).label,
-            })),
+            signIn: signIn.map((method) => {
+              const { label, icon } = pieceInstanceDefinition(method);
+              validateAdminIcon(icon);
+
+              return { slug: method.slug, piece: method.piece, label, ...(icon ? { icon } : {}) };
+            }),
           }
         : {}),
     },

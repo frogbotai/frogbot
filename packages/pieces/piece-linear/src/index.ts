@@ -115,6 +115,7 @@ const linearChannel = {
 export const createLinear = definePiece({
   slug: 'linear',
   label: 'Linear',
+  icon: 'brand-linear',
   admin: {
     description: 'Manage Linear issues, projects, comments, and webhooks',
     group: 'Productivity',

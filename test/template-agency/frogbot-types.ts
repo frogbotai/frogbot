@@ -139,20 +139,20 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_A15D9294".
+ * via the `definition` "LexicalNodes_1E8EF8DE".
  */
-export type LexicalNodes_A15D9294 =
+export type LexicalNodes_1E8EF8DE =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_A15D9294>
+  | SerializedParagraphNode<LexicalNodes_1E8EF8DE>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'files'>
   | SerializedUploadNode<'media'>
   | SerializedUploadNode<'exports'>
   | SerializedUploadNode<'imports'>
   | SerializedUploadNode<'frogbot-chat-assets'>
-  | SerializedQuoteNode<LexicalNodes_A15D9294>
+  | SerializedQuoteNode<LexicalNodes_1E8EF8DE>
   | SerializedRelationshipNode<
       | 'projects'
       | 'tasks'
@@ -170,7 +170,6 @@ export type LexicalNodes_A15D9294 =
       | 'notifications'
       | 'comments'
       | 'folders'
-      | 'drive-pending'
       | 'drive-marks'
       | 'chats'
       | 'messages'
@@ -182,11 +181,11 @@ export type LexicalNodes_A15D9294 =
       | 'frogbot-autonumbers'
       | 'frogbot-autonumber-keys'
     >
-  | SerializedAutoLinkNode<LexicalNodes_A15D9294, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_A15D9294, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_A15D9294>
-  | SerializedListItemNode<LexicalNodes_A15D9294>
-  | SerializedHeadingNode<LexicalNodes_A15D9294>;
+  | SerializedAutoLinkNode<LexicalNodes_1E8EF8DE, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_1E8EF8DE, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_1E8EF8DE>
+  | SerializedListItemNode<LexicalNodes_1E8EF8DE>
+  | SerializedHeadingNode<LexicalNodes_1E8EF8DE>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -226,7 +225,6 @@ export interface Config {
     notifications: Notification;
     comments: Comment;
     folders: Folder;
-    'drive-pending': DrivePending;
     'drive-marks': DriveMark;
     chats: Chat;
     messages: Message;
@@ -278,7 +276,6 @@ export interface Config {
     notifications: NotificationsSelect;
     comments: CommentsSelect;
     folders: FoldersSelect;
-    'drive-pending': DrivePendingSelect;
     'drive-marks': DriveMarksSelect;
     chats: ChatsSelect;
     messages: MessagesSelect;
@@ -313,8 +310,6 @@ export interface Config {
       createCollectionImport: TaskCreateCollectionImport;
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
       'send-email': TaskSendEmail;
-      'drive-recompute': TaskDriveRecompute;
-      'drive-backfill': TaskDriveBackfill;
       'drive-text': TaskDriveText;
       'drive-purge': TaskDrivePurge;
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
@@ -824,22 +819,13 @@ export interface Task {
  */
 export interface File {
   id: number;
-  owner?: (number | null) | User;
-  grants?:
-    | {
-        to: 'user' | 'role' | 'everyone';
-        user?: (number | null) | User;
-        role?: string | null;
-        level: 'view' | 'edit';
-        id?: string | null;
-      }[]
-    | null;
-  readers?: string[] | null;
-  editors?: string[] | null;
-  drivePending?: string | null;
   name?: string | null;
   sha256?: string | null;
   text?: string | null;
+  owner?: (number | null) | User;
+  viewers?: (number | User)[] | null;
+  editors?: (number | User)[] | null;
+  everyone?: ('view' | 'edit') | null;
   _h_folders?: (number | null) | Folder;
   createdBy?: {
     relationTo: 'users';
@@ -884,18 +870,9 @@ export interface Folder {
   _h_folders?: (number | null) | Folder;
   name: string;
   owner?: (number | null) | User;
-  grants?:
-    | {
-        to: 'user' | 'role' | 'everyone';
-        user?: (number | null) | User;
-        role?: string | null;
-        level: 'view' | 'edit';
-        id?: string | null;
-      }[]
-    | null;
-  readers?: string[] | null;
-  editors?: string[] | null;
-  drivePending?: string | null;
+  viewers?: (number | User)[] | null;
+  editors?: (number | User)[] | null;
+  everyone?: ('view' | 'edit') | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -920,7 +897,7 @@ export interface Update {
   project: number | Project;
   health?: ('on-track' | 'at-risk' | 'off-track') | null;
   author?: (number | null) | User;
-  body?: LexicalRichText<LexicalNodes_A15D9294> | null;
+  body?: LexicalRichText<LexicalNodes_1E8EF8DE> | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -969,7 +946,7 @@ export interface Playbook {
   id: number;
   title: string;
   category?: ('sales' | 'delivery' | 'design' | 'operations' | 'people') | null;
-  body?: LexicalRichText<LexicalNodes_A15D9294> | null;
+  body?: LexicalRichText<LexicalNodes_1E8EF8DE> | null;
   bodyText?: string | null;
   createdBy?: {
     relationTo: 'users';
@@ -1180,7 +1157,7 @@ export interface Comment {
   mentions?: (number | User)[] | null;
   bodyField?: string | null;
   notified?: (number | User)[] | null;
-  body_0?: LexicalRichText<LexicalNodes_A15D9294> | null;
+  body_0?: LexicalRichText<LexicalNodes_1E8EF8DE> | null;
   body?:
     | {
         [k: string]: unknown;
@@ -1190,27 +1167,6 @@ export interface Comment {
     | number
     | boolean
     | null;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "drive-pending".
- */
-export interface DrivePending {
-  id: number;
-  folder: string;
-  token: string;
-  readers?: string[] | null;
-  editors?: string[] | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -1761,22 +1717,13 @@ export interface UsersSelect {
  * via the `definition` "files_select".
  */
 export interface FilesSelect {
-  owner?: boolean;
-  grants?:
-    | boolean
-    | {
-        to?: boolean;
-        user?: boolean;
-        role?: boolean;
-        level?: boolean;
-        id?: boolean;
-      };
-  readers?: boolean;
-  editors?: boolean;
-  drivePending?: boolean;
   name?: boolean;
   sha256?: boolean;
   text?: boolean;
+  owner?: boolean;
+  viewers?: boolean;
+  editors?: boolean;
+  everyone?: boolean;
   _h_folders?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
@@ -2009,18 +1956,9 @@ export interface FoldersSelect {
   _h_folders?: boolean;
   name?: boolean;
   owner?: boolean;
-  grants?:
-    | boolean
-    | {
-        to?: boolean;
-        user?: boolean;
-        role?: boolean;
-        level?: boolean;
-        id?: boolean;
-      };
-  readers?: boolean;
+  viewers?: boolean;
   editors?: boolean;
-  drivePending?: boolean;
+  everyone?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -2028,20 +1966,6 @@ export interface FoldersSelect {
   deletedAt?: boolean;
   _h_slugPath?: boolean;
   _h_titlePath?: boolean;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "drive-pending_select".
- */
-export interface DrivePendingSelect {
-  folder?: boolean;
-  token?: boolean;
-  readers?: boolean;
-  editors?: boolean;
-  createdBy?: boolean;
-  updatedBy?: boolean;
-  updatedAt?: boolean;
-  createdAt?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2461,26 +2385,6 @@ export interface TaskSendEmail {
     subject: string;
     text: string;
     html: string;
-  };
-  output?: unknown;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TaskDrive-recompute".
- */
-export interface TaskDriveRecompute {
-  input: {
-    folder: string;
-  };
-  output?: unknown;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TaskDrive-backfill".
- */
-export interface TaskDriveBackfill {
-  input: {
-    owner?: string | null;
   };
   output?: unknown;
 }

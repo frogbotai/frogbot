@@ -64,6 +64,7 @@ export const asanaOAuth = {
 export const createAsana = definePiece({
   slug: 'asana',
   label: 'Asana',
+  icon: 'brand-asana',
   admin: {
     description:
       'Import Asana workspaces, projects, tasks, comments and attachments, create tasks, and react to task changes',
