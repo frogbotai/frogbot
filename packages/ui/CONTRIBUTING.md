@@ -1,6 +1,6 @@
 # UI Component Conventions
 
-Read the [root contribution guide](../../CONTRIBUTING.md) first for shared coding, blank-line, Firmware parity, color-token, and verification rules. This file adds package-specific conventions.
+Read the [root contribution guide](../../CONTRIBUTING.md) first for shared coding, blank-line, color-token, and verification rules. This file adds package-specific conventions.
 
 ## Organization
 
@@ -19,7 +19,6 @@ Read the [root contribution guide](../../CONTRIBUTING.md) first for shared codin
 
 ## Components
 
-- Preserve the accessible behavior and DOM structure of the Firmware source.
 - Use Radix primitives for headless behavior and add only the package required by that component.
 - Keep component props compatible with the underlying element or Radix primitive.
 
@@ -33,12 +32,6 @@ Read the [root contribution guide](../../CONTRIBUTING.md) first for shared codin
 - Wrap every rule in a new CSS file in `@layer frogbot { … }`.
 - Define tokens only in `src/theme.css`. Colors use the [color tokens](../../CONTRIBUTING.md#domain-rules); dark mode comes from them, never from `light-dark()` or `[data-theme]` selectors in component CSS.
 - Don't add top-level `@layer` order statements outside `src/layers.css`.
-
-## Firmware Ports
-
-- Treat the matching file in Firmware `packages/ui/src/elements` as the visual and interaction specification.
-- Re-derive Firmware's utility styles as BEM CSS against FrogBot tokens rather than copying utility classes.
-- Record every intentional visual or behavioral deviation in the implementation ticket.
 
 ## Verification
 

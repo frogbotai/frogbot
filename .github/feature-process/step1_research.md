@@ -39,7 +39,7 @@ Status: Draft | Done (<date>)
 | Current FrogBot behaviour                 | This repo: public API, implementation, types, callers, tests, fixtures                                        |
 | Collections, fields, access, hooks, admin | `~/code/payload`; `~/code/payload-ai` for AI integration patterns                                             |
 | AI SDK options, providers, wire format    | The installed `ai` and `@ai-sdk/*` source first, then `~/code/ai`; note any version skew                      |
-| Admin and chat UI                         | `~/code/firmware` (`apps/web`, `apps/desktop`, `packages/app`, `packages/ui`) is the UI spec                  |
+| Admin and chat UI                         | This repo's closest existing surface; `~/code/firmware` only for how a feature used to behave                 |
 | Coordinator and sub-agent UI              | `~/code/orca` (`stablyai/orca`, MIT): main thread, worker panes, handoffs; code may be copied with its notice |
 | Gateway translation, schemas, streaming   | Both `~/code/hebo-gateway` and `~/code/portkey-gateway-embed`                                                 |
 | Client requests, SSE, retries, errors     | `~/code/hermes-agent` and the matching opencode line                                                          |
