@@ -547,6 +547,7 @@ const testProjects = [
     testMatch: [
       'asana.browser.spec.ts',
       'asanaPolish.browser.spec.ts',
+      'driveShare.browser.spec.ts',
       'navSidebar.browser.spec.ts',
       'recordDates.browser.spec.ts',
     ],

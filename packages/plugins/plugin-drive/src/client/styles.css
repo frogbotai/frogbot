@@ -94,6 +94,7 @@
     .fb-drive__layout:has(> .fb-side-panel-host) .fb-drive__view {
       width: 2.25rem;
       justify-content: center;
+      gap: 0;
       padding-inline: 0;
       font-size: 0;
     }
@@ -407,6 +408,23 @@
     font-size: var(--fb-text-sm);
   }
 
+  .fb-drive-share-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: var(--spacing-field);
+  }
+
+  * + .fb-drive-share-field {
+    margin-top: var(--spacing-field);
+  }
+
+  .fb-drive-share-field__title {
+    margin: 0;
+    font-size: var(--fb-text-base);
+    font-weight: 600;
+  }
+
   .fb-drive-share {
     display: flex;
     flex-direction: column;
@@ -419,6 +437,7 @@
     color: var(--color-text-secondary);
   }
 
+  .fb-drive-share__general,
   .fb-drive-share__inherited {
     display: flex;
     flex-direction: column;
@@ -458,6 +477,11 @@
 
   .fb-drive-share__select {
     width: 7rem;
+    flex: none;
+  }
+
+  .fb-drive-share__general-select {
+    width: 100%;
   }
 
   .fb-drive-share__add {
@@ -471,7 +495,17 @@
   .fb-drive-share__controls,
   .fb-drive-share__form {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
+  }
+
+  .fb-drive-share__form > input {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+
+  .fb-drive-share__form > :not(input) {
+    flex: none;
   }
 
   .fb-drive-share__match {

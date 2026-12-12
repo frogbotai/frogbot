@@ -13,30 +13,21 @@ export const staticDir = path.join(os.tmpdir(), `frogbot-drive-int-${randomUUID(
 export type DriveUser = {
   id: DocID;
   email: string;
-  roles: string[];
   headers: Record<string, string>;
   doc: Doc;
 };
 
 export type Doc = Record<string, unknown> & { id: DocID };
 
-export async function signUp(
-  booted: BootedFrogBot,
-  name: string,
-  roles: string[] = [],
-): Promise<DriveUser> {
+export async function signUp(booted: BootedFrogBot, name: string): Promise<DriveUser> {
   const credentials = { email: `${name}@frogbot.local`, password: `${name}-password` };
-  const created = await booted.restClient.post<{ doc: Doc }>('/api/users', {
-    ...credentials,
-    roles,
-  });
+  const created = await booted.restClient.post<{ doc: Doc }>('/api/users', credentials);
 
   const login = await booted.restClient.post<{ token: string }>('/api/users/login', credentials);
 
   return {
     id: created.body.doc.id,
     email: credentials.email,
-    roles,
     headers: { Authorization: `JWT ${login.body.token}` },
     doc: { ...created.body.doc, collection: 'users' },
   };
@@ -99,13 +90,18 @@ export async function share(
   booted: BootedFrogBot,
   as: DriveUser,
   item: { kind: 'file' | 'folder'; id: DocID },
-  grants: Record<string, unknown>[],
+  {
+    viewers = [],
+    editors = [],
+    everyone = null,
+  }: { viewers?: DocID[]; editors?: DocID[]; everyone?: 'view' | 'edit' | null },
 ) {
-  return booted.restClient.post<{ grants?: unknown[]; code?: string }>(
-    '/api/drive/share',
-    { item, grants },
-    { headers: as.headers },
-  );
+  return booted.restClient.post<{
+    viewers?: DocID[];
+    editors?: DocID[];
+    everyone?: string | null;
+    code?: string;
+  }>('/api/drive/share', { item, viewers, editors, everyone }, { headers: as.headers });
 }
 
 export async function runJobs(booted: BootedFrogBot, req?: FrogBotRequest): Promise<void> {

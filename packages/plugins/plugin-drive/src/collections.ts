@@ -12,35 +12,25 @@ import { Forbidden, ValidationError } from 'payload';
 
 import { canEditFolder, driveAccess } from './access.js';
 import { driveError } from './errors.js';
-import { recomputeBelow, syncVersions } from './recompute.js';
 import {
   type DriveItemDoc,
-  type DriveLists,
   type DriveRuntime,
-  itemLists,
   loadItem,
-  parentLists,
   parentOf,
-  PENDING_SLUG,
   relationId,
-  sameList,
+  sharingOf,
   TEXT_TASK,
   trimPeople,
 } from './runtime.js';
-import type { DriveGrant, DriveItemKind } from './types.js';
-
-const CHANGED_CONTEXT_KEY = 'driveChangedFolders';
-
-const CHANGED_FILES_CONTEXT_KEY = 'driveChangedFiles';
-
-type FileAccess = DriveLists & { drivePending: string | null };
+import type { DriveItemKind } from './types.js';
+import { forgetVisible } from './visible.js';
 
 /** Set by Drive's own purge and restore, the only paths allowed past these guards. */
 export const PURGE_CONTEXT_KEY = 'drivePurge';
 
 export const RESTORE_CONTEXT_KEY = 'driveRestore';
 
-const RESERVED = ['owner', 'grants', 'readers', 'editors', 'drivePending'];
+const RESERVED = ['share', 'owner', 'viewers', 'editors', 'everyone'];
 
 const FILE_RESERVED = ['name', 'sha256', 'text'];
 
@@ -58,8 +48,6 @@ function shareAccess(runtime: DriveRuntime, kind: DriveItemKind): FieldAccess {
   };
 }
 
-const ACCESS_FILTER = { frogbot: { accessFilter: true } };
-
 const SYSTEM_ONLY: FieldAccess = () => false;
 
 function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
@@ -67,64 +55,52 @@ function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
 
   return [
     {
+      name: 'share',
+      type: 'ui',
+      label: 'Share',
+      admin: {
+        position: 'sidebar',
+        disabled: { column: true, filter: true, groupBy: true, bulkEdit: true },
+        components: {
+          Field: { path: '@frogbotai/plugin-drive/client#ShareField', clientProps: { kind } },
+        },
+      },
+    },
+    {
       name: 'owner',
       type: 'relationship',
       relationTo: runtime.usersSlug,
       index: true,
       access: { create: SYSTEM_ONLY, update: SYSTEM_ONLY },
-      admin: { readOnly: true, position: 'sidebar' },
+      admin: { readOnly: true, components: { Field: '@frogbotai/ui/admin#NullField' } },
       hooks: { beforeChange: [refuseUneditableParent(runtime)] },
     },
     {
-      name: 'grants',
-      type: 'array',
-      access: { create: access, update: access },
-      admin: { position: 'sidebar' },
-      fields: [
-        {
-          name: 'to',
-          type: 'select',
-          required: true,
-          defaultValue: 'user',
-          options: ['user', 'role', 'everyone'],
-        },
-        {
-          name: 'user',
-          type: 'relationship',
-          relationTo: runtime.usersSlug,
-          admin: { condition: (_, sibling) => sibling?.to === 'user' },
-        },
-        {
-          name: 'role',
-          type: 'text',
-          admin: { condition: (_, sibling) => sibling?.to === 'role' },
-        },
-        {
-          name: 'level',
-          type: 'select',
-          required: true,
-          defaultValue: 'view',
-          options: ['view', 'edit'],
-        },
-      ],
-    },
-    {
-      name: 'readers',
-      type: 'text',
+      name: 'viewers',
+      type: 'relationship',
+      relationTo: runtime.usersSlug,
       hasMany: true,
-      hidden: true,
       index: true,
-      custom: ACCESS_FILTER,
+      access: { create: access, update: access },
+      admin: { disabled: true },
     },
     {
       name: 'editors',
-      type: 'text',
+      type: 'relationship',
+      relationTo: runtime.usersSlug,
       hasMany: true,
-      hidden: true,
       index: true,
-      custom: ACCESS_FILTER,
+      access: { create: access, update: access },
+      admin: { disabled: true },
     },
-    { name: 'drivePending', type: 'text', hidden: true, index: true, custom: ACCESS_FILTER },
+    {
+      name: 'everyone',
+      type: 'select',
+      options: ['view', 'edit'],
+      index: true,
+      access: { create: access, update: access },
+      admin: { disabled: true },
+    },
   ];
 }
 
@@ -157,13 +133,51 @@ function nameOf(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
-function changedFolders(req: FrogBotRequest): Set<string> {
-  return ((req.context[CHANGED_CONTEXT_KEY] as Set<string> | undefined) ??= new Set());
+function sharingKey(
+  runtime: DriveRuntime,
+  doc: Record<string, unknown> | undefined,
+  withParent = true,
+): string {
+  const { viewers, editors, everyone } = sharingOf(doc ?? {});
+  const sorted = (ids: unknown[]) => ids.map(String).sort();
+
+  return JSON.stringify([
+    sorted(viewers),
+    sorted(editors),
+    everyone,
+    withParent ? String(parentOf(runtime, doc ?? {}) ?? '') : '',
+  ]);
 }
 
-function changedFiles(req: FrogBotRequest): Map<string, FileAccess> {
-  return ((req.context[CHANGED_FILES_CONTEXT_KEY] as Map<string, FileAccess> | undefined) ??=
-    new Map());
+async function syncVersions(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  doc: Record<string, unknown>,
+): Promise<void> {
+  const payloadReq = toPayloadRequest(req);
+  const sharing = {
+    ...sharingOf(doc),
+    [runtime.folderField]: parentOf(runtime, doc) ?? null,
+  };
+
+  const { docs } = await req.frogbot.db.findVersions({
+    collection: runtime.filesSlug,
+    where: { parent: { equals: doc.id } },
+    pagination: false,
+    req: payloadReq,
+  });
+
+  for (const row of docs as { id: DocID; version: Record<string, unknown> }[]) {
+    if (sharingKey(runtime, row.version) === sharingKey(runtime, doc)) continue;
+
+    await req.frogbot.db.updateVersion({
+      collection: runtime.filesSlug,
+      id: row.id,
+      versionData: { version: { ...row.version, ...sharing } },
+      req: payloadReq,
+      returning: false,
+    });
+  }
 }
 
 function ownerOf(
@@ -279,8 +293,8 @@ export function withDrive(
     access: { ...collection.access, ...access },
     fields: [
       ...collection.fields,
-      ...driveFields(runtime, kind),
       ...(kind === 'file' ? fileFields() : []),
+      ...driveFields(runtime, kind),
     ],
     hooks: {
       ...hooks,
@@ -320,7 +334,7 @@ export function withDrive(
             original && req.context.isRestoringVersion === true
               ? {
                   ...incoming,
-                  grants: original.grants ?? [],
+                  ...sharingOf(original),
                   [runtime.folderField]: original[runtime.folderField] ?? null,
                 }
               : incoming;
@@ -335,44 +349,7 @@ export function withDrive(
           }
 
           const owner = ownerOf(runtime, req, operation, data, original);
-          const parentList = await parentLists(runtime, req, parent);
-          const lists = itemLists({
-            owner,
-            grants: (data.grants ?? original?.grants) as DriveGrant[] | undefined,
-            parent: parentList,
-          });
-
-          if (
-            kind === 'folder' &&
-            original &&
-            !(
-              sameList(original.readers, lists.readers) && sameList(original.editors, lists.editors)
-            )
-          ) {
-            changedFolders(req).add(String(original.id));
-          }
-
-          const next: Record<string, unknown> = {
-            ...data,
-            owner: relationId(owner) ?? null,
-            ...lists,
-            drivePending: parentList?.pending ?? null,
-          };
-
-          if (
-            kind === 'file' &&
-            original &&
-            !(
-              sameList(original.readers, lists.readers) &&
-              sameList(original.editors, lists.editors) &&
-              (original.drivePending ?? null) === next.drivePending
-            )
-          ) {
-            changedFiles(req).set(String(original.id), {
-              ...lists,
-              drivePending: (next.drivePending as string | null) ?? null,
-            });
-          }
+          const next: Record<string, unknown> = { ...data, owner: relationId(owner) ?? null };
 
           if (kind === 'file') {
             const restoring = original !== undefined && req.context.isRestoringVersion === true;
@@ -401,21 +378,18 @@ export function withDrive(
         ...(hooks.afterChange ?? []),
         async ({ doc, previousDoc, operation, req }) => {
           const item = doc as DriveItemDoc;
+          const changed = (withParent: boolean) =>
+            operation === 'update' &&
+            sharingKey(runtime, item, withParent) !==
+              sharingKey(runtime, previousDoc as DriveItemDoc, withParent);
 
           if (kind === 'folder') {
-            if (changedFolders(req).delete(String(item.id))) {
-              await recomputeBelow(runtime, req, item.id);
-            }
+            if (operation === 'create' || changed(true)) forgetVisible(req);
 
             return doc;
           }
 
-          const access = changedFiles(req).get(String(item.id));
-
-          if (access) {
-            changedFiles(req).delete(String(item.id));
-            await syncVersions(runtime, req, item.id, access);
-          }
+          if (changed(true)) await syncVersions(runtime, req, item);
 
           const sha = item.sha256 as string | undefined;
           const before = (previousDoc as DriveItemDoc | undefined)?.sha256;
@@ -459,21 +433,4 @@ async function withDuplicate(
   const [match] = docs as { id: DocID; filename?: string }[];
 
   return match ? { ...doc, duplicateOf: { id: match.id, filename: match.filename ?? '' } } : doc;
-}
-
-/** The hidden collection that lists folders whose subtree a job is still recomputing. */
-export function pendingCollection(): CollectionConfig {
-  return {
-    slug: PENDING_SLUG,
-    admin: { hidden: true },
-    access: { create: () => false, read: () => false, update: () => false, delete: () => false },
-    custom: { frogbot: { internal: true } },
-    graphQL: false,
-    fields: [
-      { name: 'folder', type: 'text', required: true, index: true },
-      { name: 'token', type: 'text', required: true, index: true },
-      { name: 'readers', type: 'text', hasMany: true },
-      { name: 'editors', type: 'text', hasMany: true },
-    ],
-  };
 }

@@ -165,19 +165,21 @@ export type LexicalNodes_A61051A9 =
       | 'updates'
       | 'playbooks'
       | 'users'
+      | 'api-keys'
+      | 'usage-logs'
+      | 'deep-research-runs'
       | 'plugin-ai-policy-spend'
       | 'audit-logs'
       | 'notifications'
       | 'comments'
       | 'folders'
-      | 'drive-pending'
       | 'drive-marks'
       | 'chats'
       | 'messages'
       | 'frogbot-chat-turns'
       | 'frogbot-chat-artifacts'
-      | 'usage-logs'
       | 'frogbot-waitpoints'
+      | 'frogbot-memories'
       | 'frogbot-autonumbers'
       | 'frogbot-autonumber-keys'
     >
@@ -220,20 +222,22 @@ export interface Config {
     media: Media;
     exports: Export;
     imports: Import;
+    'api-keys': ApiKey;
+    'usage-logs': UsageLog;
+    'deep-research-runs': DeepResearchRun;
     'plugin-ai-policy-spend': PluginAiPolicySpend;
     'audit-logs': AuditLog;
     notifications: Notification;
     comments: Comment;
     folders: Folder;
-    'drive-pending': DrivePending;
     'drive-marks': DriveMark;
     chats: Chat;
     messages: Message;
     'frogbot-chat-assets': FrogBotChatAsset;
     'frogbot-chat-turns': FrogBotChatTurn;
     'frogbot-chat-artifacts': FrogBotChatArtifact;
-    'usage-logs': UsageLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
+    'frogbot-memories': FrogBotMemory;
     'frogbot-autonumbers': FrogBotAutonumber;
     'frogbot-autonumber-keys': FrogBotAutonumberKey;
   };
@@ -274,20 +278,22 @@ export interface Config {
     media: MediaSelect;
     exports: ExportsSelect;
     imports: ImportsSelect;
+    'api-keys': ApiKeysSelect;
+    'usage-logs': UsageLogsSelect;
+    'deep-research-runs': DeepResearchRunsSelect;
     'plugin-ai-policy-spend': PluginAiPolicySpendSelect;
     'audit-logs': AuditLogsSelect;
     notifications: NotificationsSelect;
     comments: CommentsSelect;
     folders: FoldersSelect;
-    'drive-pending': DrivePendingSelect;
     'drive-marks': DriveMarksSelect;
     chats: ChatsSelect;
     messages: MessagesSelect;
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
     'frogbot-chat-turns': FrogBotChatTurnsSelect;
     'frogbot-chat-artifacts': FrogBotChatArtifactsSelect;
-    'usage-logs': UsageLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
+    'frogbot-memories': FrogBotMemoriesSelect;
     'frogbot-autonumbers': FrogBotAutonumbersSelect;
     'frogbot-autonumber-keys': FrogBotAutonumberKeysSelect;
   };
@@ -299,6 +305,8 @@ export interface Config {
   globalsSelect: {};
   locale: null;
   widgets: {
+    numbers: NumbersWidget;
+    projects: ProjectsWidget;
     welcome: WelcomeWidget;
     collections: CollectionsWidget;
     'collection-query': CollectionQueryWidget;
@@ -308,11 +316,12 @@ export interface Config {
   user: User;
   jobs: {
     tasks: {
+      'mark-overdue-invoices': TaskMarkOverdueInvoices;
       createCollectionExport: TaskCreateCollectionExport;
       createCollectionImport: TaskCreateCollectionImport;
+      'deep-research': TaskDeepResearch;
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
-      'drive-recompute': TaskDriveRecompute;
-      'drive-backfill': TaskDriveBackfill;
+      'send-email': TaskSendEmail;
       'drive-text': TaskDriveText;
       'drive-purge': TaskDrivePurge;
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
@@ -438,6 +447,10 @@ export interface Client {
   country?: string | null;
   taxId?: string | null;
   paymentTerms?: ('on-receipt' | 'net-15' | 'net-30' | 'net-60') | null;
+  /**
+   * What the studio bills per hour. The assistant drafts invoices at this rate. (decimal amount in USD, in whole units, not minor units such as cents)
+   */
+  hourlyRate?: number | null;
   notes?: string | null;
   contacts?: {
     docs?: (number | Contact)[];
@@ -614,6 +627,79 @@ export interface PluginAiPolicySpend {
   period: string;
   amount: number;
   user?: (number | null) | User;
+  apiKey?: (number | null) | ApiKey;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "api-keys".
+ */
+export interface ApiKey {
+  id: number;
+  name: string;
+  owner: number | User;
+  prefix: string;
+  tokenHash: string;
+  lastUsedAt?: string | null;
+  revokedAt?: string | null;
+  /**
+   * The key stops working at this time. Empty when it never expires.
+   */
+  expiresAt?: string | null;
+  /**
+   * Requests made with this key can mint and rotate keys no broader than it.
+   */
+  canMint?: boolean | null;
+  /**
+   * The key that minted this one. Empty when a signed-in session did.
+   */
+  mintedBy?: (number | null) | ApiKey;
+  /**
+   * Decimal amount in USD, in whole units, not minor units such as cents
+   */
+  totalCostUSD?: number | null;
+  models?:
+    | (
+        | 'openai/gpt-4o-mini-transcribe'
+        | 'openai/gpt-4o-transcribe'
+        | 'openai/gpt-5.2'
+        | 'openai/gpt-5.2-pro'
+        | 'openai/gpt-5.4'
+        | 'openai/gpt-5.4-mini'
+        | 'openai/gpt-5.4-pro'
+        | 'openai/gpt-5.5'
+        | 'openai/gpt-5.5-pro'
+        | 'openai/gpt-5.6'
+        | 'openai/gpt-5.6-luna'
+        | 'openai/gpt-5.6-sol'
+        | 'openai/gpt-5.6-terra'
+        | 'openai/gpt-6-astra'
+        | 'openai/gpt-6-astra-healthcare'
+        | 'openai/gpt-6-luna'
+        | 'openai/gpt-6-sol'
+        | 'openai/gpt-6.1-sol'
+        | 'openai/gpt-6.1-sol-healthcare'
+        | 'openai/gpt-6.1-terra'
+        | 'openai/gpt-6.2-astra'
+        | 'openai/gpt-6.2-astra-healthcare'
+        | 'openai/gpt-6.2-sol'
+        | 'openai/gpt-6.2-sol-healthcare'
+        | 'openai/text-embedding-3-large'
+        | 'openai/text-embedding-3-small'
+        | 'openai/text-embedding-ada-002'
+        | 'openai/whisper-1'
+      )[]
+    | null;
+  /**
+   * Decimal amount in USD, in whole units, not minor units such as cents
+   */
+  monthlyBudget?: number | null;
+  spendCounter?: (number | null) | PluginAiPolicySpend;
+  /**
+   * Decimal amount in USD, in whole units, not minor units such as cents
+   */
+  spendThisPeriodUSD?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -709,6 +795,11 @@ export interface Invoice {
    * The sum of the lines, hours times rate. (decimal amount in USD, in whole units, not minor units such as cents)
    */
   total?: number | null;
+  /**
+   * The Stripe link the client pays with, made when the invoice is sent. (web address, for example https://example.com or example.com)
+   */
+  payUrl?: string | null;
+  stripePaymentLinkId?: string | null;
   paidAt?: string | null;
   notes?: string | null;
   createdBy?: {
@@ -807,22 +898,13 @@ export interface Task {
  */
 export interface File {
   id: number;
-  owner?: (number | null) | User;
-  grants?:
-    | {
-        to: 'user' | 'role' | 'everyone';
-        user?: (number | null) | User;
-        role?: string | null;
-        level: 'view' | 'edit';
-        id?: string | null;
-      }[]
-    | null;
-  readers?: string[] | null;
-  editors?: string[] | null;
-  drivePending?: string | null;
   name?: string | null;
   sha256?: string | null;
   text?: string | null;
+  owner?: (number | null) | User;
+  viewers?: (number | User)[] | null;
+  editors?: (number | User)[] | null;
+  everyone?: ('view' | 'edit') | null;
   _h_folders?: (number | null) | Folder;
   createdBy?: {
     relationTo: 'users';
@@ -867,18 +949,9 @@ export interface Folder {
   _h_folders?: (number | null) | Folder;
   name: string;
   owner?: (number | null) | User;
-  grants?:
-    | {
-        to: 'user' | 'role' | 'everyone';
-        user?: (number | null) | User;
-        role?: string | null;
-        level: 'view' | 'edit';
-        id?: string | null;
-      }[]
-    | null;
-  readers?: string[] | null;
-  editors?: string[] | null;
-  drivePending?: string | null;
+  viewers?: (number | User)[] | null;
+  editors?: (number | User)[] | null;
+  everyone?: ('view' | 'edit') | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -1109,6 +1182,127 @@ export interface Import {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "usage-logs".
+ */
+export interface UsageLog {
+  id: number;
+  apiKey?: (number | null) | ApiKey;
+  user?: (number | null) | User;
+  chat?: (number | null) | Chat;
+  requestId: string;
+  runId?: string | null;
+  model: string;
+  operation:
+    | 'chat.completions'
+    | 'messages'
+    | 'responses'
+    | 'embeddings'
+    | 'images'
+    | 'speech'
+    | 'transcriptions'
+    | 'videos'
+    | 'rerank'
+    | 'evaluate';
+  inputTokens: number;
+  outputTokens: number;
+  cachedInputTokens?: number | null;
+  cacheWriteTokens?: number | null;
+  reasoningTokens?: number | null;
+  totalTokens: number;
+  /**
+   * Decimal amount in USD, in whole units, not minor units such as cents
+   */
+  costUSD: number;
+  finishReason?: string | null;
+  requestedAt: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "chats".
+ */
+export interface Chat {
+  id: number;
+  title?: string | null;
+  user?: (number | null) | User;
+  agent?: string | null;
+  parentChat?: (number | null) | Chat;
+  kind?: 'consult' | null;
+  channel?: string | null;
+  externalId?: string | null;
+  channelKey?: string | null;
+  channelThread?: import('frogbot').ChannelThreadReference;
+  channelLabel?: string | null;
+  lastMessageAt?: string | null;
+  autoApprove?: boolean | null;
+  instructions?: import('frogbot').ChatBaseline;
+  todos?: import('frogbot/tools').TodoItem[];
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "deep-research-runs".
+ */
+export interface DeepResearchRun {
+  id: number;
+  title: string;
+  question: string;
+  folder?: string | null;
+  user: number | User;
+  chat?: string | null;
+  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+  phase?: ('searching' | 'writing') | null;
+  topics?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  recent?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  finishNow?: boolean | null;
+  attempt?: number | null;
+  sources?: number | null;
+  failedSearches?: number | null;
+  cited?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  file?: string | null;
+  report?: (number | null) | File;
+  markdown?: string | null;
+  error?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "audit-logs".
  */
 export interface AuditLog {
@@ -1200,27 +1394,6 @@ export interface Comment {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "drive-pending".
- */
-export interface DrivePending {
-  id: number;
-  folder: string;
-  token: string;
-  readers?: string[] | null;
-  editors?: string[] | null;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "drive-marks".
  */
 export interface DriveMark {
@@ -1240,30 +1413,6 @@ export interface DriveMark {
   } | null;
   updatedAt: string;
   createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "chats".
- */
-export interface Chat {
-  id: number;
-  title?: string | null;
-  user?: (number | null) | User;
-  agent?: string | null;
-  parentChat?: (number | null) | Chat;
-  kind?: 'consult' | null;
-  channel?: string | null;
-  externalId?: string | null;
-  channelKey?: string | null;
-  channelThread?: import('frogbot').ChannelThreadReference;
-  channelLabel?: string | null;
-  lastMessageAt?: string | null;
-  autoApprove?: boolean | null;
-  instructions?: import('frogbot').ChatBaseline;
-  todos?: import('frogbot/tools').TodoItem[];
-  updatedAt: string;
-  createdAt: string;
-  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1380,43 +1529,6 @@ export interface FrogBotChatArtifact {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "usage-logs".
- */
-export interface UsageLog {
-  id: number;
-  user?: (number | null) | User;
-  chat?: (number | null) | Chat;
-  requestId: string;
-  runId?: string | null;
-  model: string;
-  operation:
-    | 'chat.completions'
-    | 'messages'
-    | 'responses'
-    | 'embeddings'
-    | 'images'
-    | 'speech'
-    | 'transcriptions'
-    | 'videos'
-    | 'rerank'
-    | 'evaluate';
-  inputTokens: number;
-  outputTokens: number;
-  cachedInputTokens?: number | null;
-  cacheWriteTokens?: number | null;
-  reasoningTokens?: number | null;
-  totalTokens: number;
-  /**
-   * Decimal amount in USD, in whole units, not minor units such as cents
-   */
-  costUSD: number;
-  finishReason?: string | null;
-  requestedAt: string;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "frogbot-waitpoints".
  */
 export interface FrogBotWaitpoint {
@@ -1442,6 +1554,22 @@ export interface FrogBotWaitpoint {
   dispatched: boolean;
   dispatchOwner?: string | null;
   dispatchLeaseUntil?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-memories".
+ */
+export interface FrogBotMemory {
+  id: number;
+  bucket: string;
+  scope: string;
+  key?: string | null;
+  slot: string;
+  text: string;
+  fingerprint: string;
+  pinned: boolean;
   updatedAt: string;
   createdAt: string;
 }
@@ -1569,6 +1697,7 @@ export interface ClientsSelect {
   country?: boolean;
   taxId?: boolean;
   paymentTerms?: boolean;
+  hourlyRate?: boolean;
   notes?: boolean;
   contacts?: boolean;
   deals?: boolean;
@@ -1657,6 +1786,8 @@ export interface InvoicesSelect {
         id?: boolean;
       };
   total?: boolean;
+  payUrl?: boolean;
+  stripePaymentLinkId?: boolean;
   paidAt?: boolean;
   notes?: boolean;
   createdBy?: boolean;
@@ -1739,22 +1870,13 @@ export interface UsersSelect {
  * via the `definition` "files_select".
  */
 export interface FilesSelect {
-  owner?: boolean;
-  grants?:
-    | boolean
-    | {
-        to?: boolean;
-        user?: boolean;
-        role?: boolean;
-        level?: boolean;
-        id?: boolean;
-      };
-  readers?: boolean;
-  editors?: boolean;
-  drivePending?: boolean;
   name?: boolean;
   sha256?: boolean;
   text?: boolean;
+  owner?: boolean;
+  viewers?: boolean;
+  editors?: boolean;
+  everyone?: boolean;
   _h_folders?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
@@ -1917,6 +2039,80 @@ export interface ImportsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "api-keys_select".
+ */
+export interface ApiKeysSelect {
+  name?: boolean;
+  owner?: boolean;
+  prefix?: boolean;
+  tokenHash?: boolean;
+  lastUsedAt?: boolean;
+  revokedAt?: boolean;
+  expiresAt?: boolean;
+  canMint?: boolean;
+  mintedBy?: boolean;
+  totalCostUSD?: boolean;
+  models?: boolean;
+  monthlyBudget?: boolean;
+  spendCounter?: boolean;
+  spendThisPeriodUSD?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "usage-logs_select".
+ */
+export interface UsageLogsSelect {
+  apiKey?: boolean;
+  user?: boolean;
+  chat?: boolean;
+  requestId?: boolean;
+  runId?: boolean;
+  model?: boolean;
+  operation?: boolean;
+  inputTokens?: boolean;
+  outputTokens?: boolean;
+  cachedInputTokens?: boolean;
+  cacheWriteTokens?: boolean;
+  reasoningTokens?: boolean;
+  totalTokens?: boolean;
+  costUSD?: boolean;
+  finishReason?: boolean;
+  requestedAt?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "deep-research-runs_select".
+ */
+export interface DeepResearchRunsSelect {
+  title?: boolean;
+  question?: boolean;
+  folder?: boolean;
+  user?: boolean;
+  chat?: boolean;
+  status?: boolean;
+  phase?: boolean;
+  topics?: boolean;
+  recent?: boolean;
+  finishNow?: boolean;
+  attempt?: boolean;
+  sources?: boolean;
+  failedSearches?: boolean;
+  cited?: boolean;
+  file?: boolean;
+  report?: boolean;
+  markdown?: boolean;
+  error?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "plugin-ai-policy-spend_select".
  */
 export interface PluginAiPolicySpendSelect {
@@ -1924,6 +2120,7 @@ export interface PluginAiPolicySpendSelect {
   period?: boolean;
   amount?: boolean;
   user?: boolean;
+  apiKey?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }
@@ -1987,18 +2184,9 @@ export interface FoldersSelect {
   _h_folders?: boolean;
   name?: boolean;
   owner?: boolean;
-  grants?:
-    | boolean
-    | {
-        to?: boolean;
-        user?: boolean;
-        role?: boolean;
-        level?: boolean;
-        id?: boolean;
-      };
-  readers?: boolean;
+  viewers?: boolean;
   editors?: boolean;
-  drivePending?: boolean;
+  everyone?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -2007,20 +2195,6 @@ export interface FoldersSelect {
   _h_slugPath?: boolean;
   _h_titlePath?: boolean;
   _h_contents?: boolean;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "drive-pending_select".
- */
-export interface DrivePendingSelect {
-  folder?: boolean;
-  token?: boolean;
-  readers?: boolean;
-  editors?: boolean;
-  createdBy?: boolean;
-  updatedBy?: boolean;
-  updatedAt?: boolean;
-  createdAt?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2161,29 +2335,6 @@ export interface FrogBotChatArtifactsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "usage-logs_select".
- */
-export interface UsageLogsSelect {
-  user?: boolean;
-  chat?: boolean;
-  requestId?: boolean;
-  runId?: boolean;
-  model?: boolean;
-  operation?: boolean;
-  inputTokens?: boolean;
-  outputTokens?: boolean;
-  cachedInputTokens?: boolean;
-  cacheWriteTokens?: boolean;
-  reasoningTokens?: boolean;
-  totalTokens?: boolean;
-  costUSD?: boolean;
-  finishReason?: boolean;
-  requestedAt?: boolean;
-  updatedAt?: boolean;
-  createdAt?: boolean;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "frogbot-waitpoints_select".
  */
 export interface FrogBotWaitpointsSelect {
@@ -2200,6 +2351,21 @@ export interface FrogBotWaitpointsSelect {
   dispatched?: boolean;
   dispatchOwner?: boolean;
   dispatchLeaseUntil?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-memories_select".
+ */
+export interface FrogBotMemoriesSelect {
+  bucket?: boolean;
+  scope?: boolean;
+  key?: boolean;
+  slot?: boolean;
+  text?: boolean;
+  fingerprint?: boolean;
+  pinned?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }
@@ -2224,6 +2390,26 @@ export interface FrogBotAutonumberKeysSelect {
   record?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "numbers_widget".
+ */
+export interface NumbersWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "projects_widget".
+ */
+export interface ProjectsWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2268,11 +2454,12 @@ export interface CollectionQueryWidget {
       | 'media'
       | 'exports'
       | 'imports'
+      | 'api-keys'
+      | 'usage-logs'
       | 'audit-logs'
       | 'comments'
       | 'folders'
-      | 'chats'
-      | 'usage-logs';
+      | 'chats';
     where?:
       | {
           [k: string]: unknown;
@@ -2312,11 +2499,12 @@ export interface ActivityWidget {
           | 'media'
           | 'exports'
           | 'imports'
+          | 'api-keys'
+          | 'usage-logs'
           | 'audit-logs'
           | 'comments'
           | 'folders'
           | 'chats'
-          | 'usage-logs'
         )[]
       | null;
   };
@@ -2331,6 +2519,16 @@ export interface UploadDropzoneWidget {
     excludedCollections?: ('files' | 'media' | 'exports' | 'imports')[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskMark-overdue-invoices".
+ */
+export interface TaskMarkOverdueInvoices {
+  input?: unknown;
+  output: {
+    marked: number;
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2399,6 +2597,17 @@ export interface TaskCreateCollectionImport {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskDeep-research".
+ */
+export interface TaskDeepResearch {
+  input: {
+    run: string;
+    attempt?: number | null;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "TaskPluginAiPolicyResetSpend".
  */
 export interface TaskPluginAiPolicyResetSpend {
@@ -2407,21 +2616,14 @@ export interface TaskPluginAiPolicyResetSpend {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TaskDrive-recompute".
+ * via the `definition` "TaskSend-email".
  */
-export interface TaskDriveRecompute {
+export interface TaskSendEmail {
   input: {
-    folder: string;
-  };
-  output?: unknown;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TaskDrive-backfill".
- */
-export interface TaskDriveBackfill {
-  input: {
-    owner?: string | null;
+    to: string;
+    subject: string;
+    text: string;
+    html: string;
   };
   output?: unknown;
 }
@@ -2643,6 +2845,7 @@ export interface LexicalRichText<TNode> {
 declare module 'frogbot' {
   export interface GeneratedTypes extends Config {
     agents: {
+      assistant: unknown;
       general: unknown;
     };
     models:

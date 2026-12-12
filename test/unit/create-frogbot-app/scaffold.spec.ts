@@ -540,16 +540,20 @@ export default buildConfig({
 describe('agency scaffold output', () => {
   const agency = { ...templateOptions, template: getTemplate('agency') };
 
-  it('keeps the agent and the AI policy plugin with a provider', () => {
+  it('keeps the assistant, memory, deep research and the AI policy plugin with a provider', () => {
     const dest = copyTemplate(templatePath('agency'));
 
     applyTemplate(dest, { ...agency, ai: 'openai' });
 
     const config = readConfig(dest);
 
-    expect(config).toContain('agents: [general()]');
+    expect(config).toContain('agents: [assistant, general()]');
+    expect(config).toContain('memory: databaseMemory({ access: memoryAccess })');
+    expect(config).toContain('deepResearchPlugin({');
     expect(config).toMatch(/plugins: \[\s*aiPolicyPlugin\(\),\s*dojo\(\),\s*roles,/);
+    expect(fs.existsSync(path.join(dest, 'src', 'agents', 'tools', 'draftInvoice.ts'))).toBe(true);
     expect(readPackage(dest).dependencies).toHaveProperty('@frogbotai/plugin-ai-policy');
+    expect(readPackage(dest).dependencies).toHaveProperty('@frogbotai/plugin-deep-research');
   });
 
   it('drops the AI parts and keeps every collection, the seed and the panel for none', () => {
@@ -559,8 +563,13 @@ describe('agency scaffold output', () => {
 
     const config = readConfig(dest);
 
-    expect(config).not.toMatch(/aiPolicyPlugin|agents|ai:|tools:/);
+    expect(config).not.toMatch(
+      /aiPolicyPlugin|agents|assistant|ai:|tools:|memory|Memory|deepResearch|BraveSearch/,
+    );
     expect(config).toMatch(/plugins: \[\s*dojo\(\),\s*roles,\s*auditLogPlugin\(/);
+    expect(config).toMatch(
+      /apiKeysPlugin\(\),\s*mcpPlugin\(\),\s*\.\.\.launchKit\(launchKeys\(\)\),?\s*\]/,
+    );
     expect(config).toContain(
       'collections: [\n    Projects,\n    Tasks,\n    Meetings,\n    Clients,\n    Contacts,\n    Deals,\n    TimeEntries,\n    Invoices,\n    Updates,\n    Playbooks,\n    Users,\n    Files,\n    Media,\n  ]',
     );
@@ -570,7 +579,11 @@ describe('agency scaffold output', () => {
     expect(fs.existsSync(path.join(dest, 'src', 'seed', 'files', 'lumen-proposal.docx'))).toBe(
       true,
     );
+    expect(fs.existsSync(path.join(dest, 'src', 'agents'))).toBe(false);
     expect(readPackage(dest).dependencies).not.toHaveProperty('@frogbotai/plugin-ai-policy');
+    expect(readPackage(dest).dependencies).not.toHaveProperty('@frogbotai/plugin-deep-research');
+    expect(readPackage(dest).dependencies).not.toHaveProperty('@frogbotai/piece-brave-search');
+    expect(readPackage(dest).dependencies).toHaveProperty('@frogbotai/plugin-mcp');
   });
 
   it('ships small sample images and files, and a seed that imports nothing --ai none deletes', () => {

@@ -31,8 +31,16 @@ export const Deals: CollectionConfig = {
         type: 'board',
         groupBy: 'stage',
         collapsed: ['lost'],
-        defaultFields: ['name', 'client', 'amount', 'closeDate', 'owner'],
+        defaultFields: [
+          'name',
+          'client',
+          'amount',
+          'probability',
+          'closeDate',
+          'owner',
+        ],
         components: {
+          Card: '/components/DealCard#DealCard',
           ColumnHeader: '/components/AmountHeader#AmountHeader',
         },
       },
@@ -82,7 +90,7 @@ export const Deals: CollectionConfig = {
         { label: 'Lost', value: 'lost', color: 'red' },
       ],
     },
-    moneyField({ name: 'amount', currency: 'USD' }),
+    moneyField({ name: 'amount', currency: 'USD', precision: 0 }),
     percentField({ name: 'probability' }),
     { name: 'closeDate', type: 'date', admin: dayOnly },
     {

@@ -32,9 +32,9 @@ The agency template runs a small studio that does client work. Every collection 
 | Work    | Meetings   | A week calendar with work hours, plus a list                                                     |
 | Clients | Clients    | A list, plus a logo gallery and a board by lifecycle                                             |
 | Clients | Contacts   | A list                                                                                           |
-| Clients | Deals      | A board by stage with each column's total, plus a list                                           |
+| Clients | Deals      | A board by stage with each column's total and a card that leads with the amount, plus a list     |
 | Billing | Time       | A list grouped by project with hours totals, which people edit in place                           |
-| Billing | Invoices   | A list grouped by status, plus a board with totals. References such as `INV-0007` and totals fill in themselves |
+| Billing | Invoices   | A list grouped by status, plus a board with totals and a Revenue tab that charts billed and paid. References such as `INV-0007` and totals fill in themselves |
 | Team    | Updates    | Project status posts, newest first, with drafts                                                  |
 | Team    | Playbooks  | How-to pages with drafts and search over the text                                                |
 
@@ -45,6 +45,33 @@ The agency template runs a small studio that does client work. Every collection 
 | `member`  | Read and edit the work. Can't see deals or invoices, and adds and edits only their own time.                  |
 
 The rules live in `src/roles.ts`. Comments, notifications, an audit log, a Drive and CSV import and export come with it.
+
+Home shows each person their open tasks and hours this week, their tasks, the projects with a bar of tasks done and today's meetings. Admins and managers also see unpaid invoices, the open pipeline and the invoices to chase.
+
+Three rules run in code, as hooks in `src/hooks/rules.ts` and a job in `src/jobs/markOverdue.ts`:
+
+| When | What happens |
+| ---- | ------------ |
+| A task gets a new assignee | The assignee is notified, unless they assigned it to themselves. |
+| An update is published for the first time | Its health becomes the project's health, and the project's lead and members are notified, except its author. Publishing it again after an edit does neither. |
+| Every day at 6 AM | Sent invoices past their due date become Overdue, and each client's owner is notified if they are an admin or a manager. |
+
+The chat opens on an **Assistant** that answers from the studio's records and does the everyday jobs with the signed-in person's own access: `my_week`, `project_summary`, `create_task`, `log_time`, and, for admins and managers, `draft_invoice`, which asks for approval first. It searches playbooks, tasks and clients, remembers studio-wide facts that only admins and managers change, adds deep research when `BRAVE_API_KEY` is set, and the app serves MCP to clients with an [API key](/plugins/api-keys). With `--ai none` the assistant, memory and deep research are left out.
+
+### Sign-in, email and payments
+
+Each piece turns on when its keys are in `.env`. With none set, the app has no Google button, sends no email and makes no pay links. The code is in `src/launch/`.
+
+| Keys | What turns on |
+| ---- | ------------- |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | **Continue with Google** on the sign-in page, for people already in the app. See [Sign-in](/authentication/sign-in). |
+| `RESEND_API_KEY` | Every notification is emailed to its person, and an invoice marked **Sent** is emailed to the client's billing email. See [Email](/email/overview). |
+| `SERVER_URL` | The app's public address, such as `https://studio.example.com`. Emails link into the app only when it is set, and Google sign-in returns there. |
+| `EMAIL_FROM`, `EMAIL_FROM_NAME` | The sender, by default `onboarding@resend.dev` as "Pondside Studio". Resend delivers that default only to your own account's address; verify a domain to email clients. |
+| `STRIPE_SECRET_KEY` | A single-use Stripe pay link for the total on each sent invoice. |
+| `STRIPE_WEBHOOK_SECRET` | Paying through the link marks the invoice **Paid**. The webhook is `POST /api/stripe/webhooks`; see [Stripe](/plugins/stripe). |
+
+Sample records never send email or make pay links.
 
 ## The gateway template
 

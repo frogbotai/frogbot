@@ -19,6 +19,7 @@ export type SampleClient = {
   country?: string;
   taxId?: string;
   paymentTerms?: 'on-receipt' | 'net-15' | 'net-30' | 'net-60';
+  hourlyRate?: number;
   notes?: string;
   contacts: Array<{ name: string; email: string; jobTitle: string }>;
 };
@@ -27,6 +28,7 @@ export type SampleClient = {
 export const CLIENTS: SampleClient[] = [
   {
     name: 'Lumen Labs',
+    hourlyRate: 150,
     logo: 'lumen-labs.webp',
     lifecycle: 'active',
     industry: 'Software',
@@ -61,6 +63,7 @@ export const CLIENTS: SampleClient[] = [
   },
   {
     name: 'Harbor & Pine',
+    hourlyRate: 135,
     logo: 'harbor-and-pine.webp',
     lifecycle: 'active',
     industry: 'Retail',
@@ -85,6 +88,7 @@ export const CLIENTS: SampleClient[] = [
   },
   {
     name: 'Quillstone Health',
+    hourlyRate: 150,
     logo: 'quillstone-health.webp',
     lifecycle: 'active',
     industry: 'Healthcare',
@@ -109,6 +113,7 @@ export const CLIENTS: SampleClient[] = [
   },
   {
     name: 'Brightfield Schools',
+    hourlyRate: 140,
     logo: 'brightfield-schools.webp',
     lifecycle: 'paused',
     industry: 'Education',
@@ -132,6 +137,7 @@ export const CLIENTS: SampleClient[] = [
   },
   {
     name: 'Kestrel Freight',
+    hourlyRate: 150,
     logo: 'kestrel-freight.webp',
     lifecycle: 'lead',
     industry: 'Logistics',
@@ -152,6 +158,7 @@ export const CLIENTS: SampleClient[] = [
   },
   {
     name: 'Orbit Finance',
+    hourlyRate: 150,
     logo: 'orbit-finance.webp',
     lifecycle: 'past',
     industry: 'Finance',
@@ -191,6 +198,7 @@ export const CLIENTS: SampleClient[] = [
   },
   {
     name: 'Tidewater Robotics',
+    hourlyRate: 145,
     logo: 'tidewater-robotics.webp',
     lifecycle: 'active',
     industry: 'Robotics',

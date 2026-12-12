@@ -4,7 +4,7 @@
 
 An app for a small studio that does client work: projects, tasks, meetings, clients and contacts,
 deals, time, invoices and playbooks, each on the view that suits it, with roles, a Drive, comments,
-notifications and a chat. A **Load sample records** button fills it with the work of Pondside
+notifications and an assistant that knows the studio's work. A **Load sample records** button fills it with the work of Pondside
 Studio. It runs on SQLite, PostgreSQL or MongoDB. No Docker is required.
 
 <!-- /ai -->
@@ -52,9 +52,9 @@ sample records** on Home.
 | Work    | Meetings   | A week calendar with work hours; also a list                                                 |
 | Clients | Clients    | A list; also a logo gallery and a board by lifecycle                                         |
 | Clients | Contacts   | A list                                                                                       |
-| Clients | Deals      | A board by stage with each column's total; also a list                                       |
+| Clients | Deals      | A board by stage with each column's total and its own card; also a list                      |
 | Billing | Time       | A list grouped by project with hours totals, edited in place                                 |
-| Billing | Invoices   | A list grouped by status; also a board with totals                                           |
+| Billing | Invoices   | A list grouped by status; also a board with totals and a Revenue tab                         |
 | Team    | Updates    | Project status posts, newest first, with drafts                                              |
 | Team    | Playbooks  | How-to pages with drafts and search over their text                                          |
 
@@ -64,8 +64,48 @@ A few fields fill in themselves:
 - A time entry's person: whoever logs it.
 - A subtask's project: its parent's. Moving a task moves its subtasks.
 
+Home (`src/components/home/`) shows each person their open tasks and hours this week, their tasks,
+the projects and today's meetings. Admins and managers also see unpaid invoices, the open pipeline
+and the invoices to chase. The Revenue tab on Invoices (`src/components/revenue/`) charts what was
+billed and paid, and splits it by client.
+
+Three rules run by themselves. Change them in `src/hooks/rules.ts` and `src/jobs/markOverdue.ts`:
+
+- Assigning a task notifies the new assignee, unless you assigned it to yourself.
+- Publishing an update for the first time sets the project's health to the update's, and notifies
+  the project's lead and members. Publishing it again after an edit does neither.
+- Every day at 6 AM, sent invoices past their due date become Overdue, and each client's owner is
+  notified if they are an admin or a manager.
+
 Click a task to open it in the side panel, with **Mark complete**, subtasks, attachments, and
 **Comments** and **Activity** tabs.
+
+<!-- ai -->
+
+## The assistant
+
+The chat opens on the **Assistant**. It answers from the studio's records and does the everyday jobs
+with the signed-in person's own access, so a member never sees deal or invoice money through it.
+
+| Ask                                            | Tool              | Who              |
+| ---------------------------------------------- | ----------------- | ---------------- |
+| "What's on my plate this week?"                | `my_week`         | Everyone         |
+| "How is the Freight portal going?"             | `project_summary` | Everyone         |
+| "Add a task to the website project for Friday" | `create_task`     | Everyone         |
+| "Log 2 hours on the website project"           | `log_time`        | Everyone         |
+| "Draft an invoice for Kestrel Freight"         | `draft_invoice`   | Admins, managers |
+
+- `draft_invoice` bills unbilled, billable time at the client's **Hourly rate**, and asks you to
+  approve the client, hours and total first.
+- It searches playbooks, tasks and clients, and a cited record opens beside the chat.
+- It remembers. Everyone reads the studio's shared memories; only admins and managers change them.
+  The sample records add three.
+- Set `BRAVE_API_KEY` in `.env` to add deep research on the web.
+- **API keys** and MCP are on, so Claude Code or another MCP client can work with the app's records.
+
+The agent is in `src/agents/assistant.ts` and its tools in `src/agents/tools/`.
+
+<!-- /ai -->
 
 ## Sample records
 
@@ -117,6 +157,33 @@ such as an export from another tool or a spreadsheet, and match each column to a
 runs as you, so your role's rules apply. **Export** in the same place downloads a CSV or JSON file.
 See [Import and export](https://docs.frogbot.ai/plugins/import-export).
 
+## Sign-in, email and payments
+
+Three pieces turn on when you set their keys in `.env`, and restart. With none set, the app runs as
+it is: no Google button, no email, no pay links. The code is in `src/launch/`.
+
+| Keys                                       | What turns on                                                                                                                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | **Continue with Google** on the sign-in page. It signs in people already in the app, matched by email; it doesn't let strangers sign up.                                  |
+| `RESEND_API_KEY`                           | Email through [Resend](https://resend.com): every notification goes to its person too, and an invoice marked **Sent** goes to the client's billing email.                 |
+| `STRIPE_SECRET_KEY`                        | A **Pay link** on each sent invoice: a Stripe page where the client pays the total by card, once. A changed total gets a new link; a paid or void invoice loses its link. |
+| `STRIPE_WEBHOOK_SECRET`                    | Paying through the link marks the invoice **Paid**, dated that day.                                                                                                       |
+
+- **Google**: create an OAuth client (type _Web application_) in Google Cloud and add the redirect
+  URI `http://localhost:3000/api/users/sign-in/google/callback`, or your app's address in place of
+  `http://localhost:3000`.
+- **Email**: set `SERVER_URL` to the app's public address, such as `https://studio.example.com`,
+  so emails link into the app; without it they carry no app link. Mail comes from `EMAIL_FROM`, as `EMAIL_FROM_NAME` (default "Pondside Studio"). The
+  default sender, `onboarding@resend.dev`, only delivers to your own Resend account's address;
+  [verify a domain](https://resend.com/docs/dashboard/domains/introduction) to email clients.
+- **Stripe**: use a test key (`sk_test_...`) to try it. To mark invoices paid locally, run
+  `stripe listen --forward-to localhost:3000/api/stripe/webhooks` with the
+  [Stripe CLI](https://docs.stripe.com/stripe-cli) and set the `whsec_...` secret it prints. When
+  deployed, add a webhook endpoint at `https://<your app>/api/stripe/webhooks` for
+  `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
+
+Sample records never send mail or make pay links.
+
 ## Project layout
 
 | Path                            | Description                                                        |
@@ -125,6 +192,7 @@ See [Import and export](https://docs.frogbot.ai/plugins/import-export).
 | `src/collections/`              | One file per collection, with its fields and views                 |
 | `src/hooks/`                    | Invoice references and totals, playbook search text, subtask moves |
 | `src/components/`               | Board column totals and the sample records panel                   |
+| `src/launch/`                   | Google sign-in, email and Stripe pay links, each on with its keys  |
 | `src/roles.ts`                  | The roles and who can do what                                      |
 | `src/importExport.ts`           | Which collections import and export                                |
 | `src/seed/`                     | The sample records, their images and files, and `POST /api/seed`   |
