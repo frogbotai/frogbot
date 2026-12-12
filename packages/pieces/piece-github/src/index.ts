@@ -143,6 +143,7 @@ const githubChannel = {
 export const createGithub = definePiece({
   slug: 'github',
   label: 'GitHub',
+  icon: 'brand-git-hub',
   admin: {
     description: 'Manage GitHub issues, branches, comments, gists, and repository events',
     group: 'Developer Tools',

@@ -146,6 +146,7 @@ export const jiraOAuth = {
 export const createJira = definePiece({
   slug: 'jira',
   label: 'Jira',
+  icon: 'brand-jira',
   admin: {
     description: 'Create, search and update Jira Cloud issues, comments and attachments',
     group: 'Productivity',

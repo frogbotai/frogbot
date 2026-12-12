@@ -67,6 +67,7 @@ export { zoomScopes };
 export const createZoom = definePiece({
   slug: 'zoom',
   label: 'Zoom',
+  icon: 'brand-zoom',
   admin: {
     description: 'Manage Zoom meetings and registrants',
     group: 'Communication',

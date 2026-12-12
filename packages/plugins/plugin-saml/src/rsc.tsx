@@ -32,7 +32,6 @@ export function SamlSignInButtons({
     <SignInButtonsClient
       methods={(buttons as { slug: string; label: string }[]).map(({ slug, label }) => ({
         slug,
-        piece: slug,
         label: t('frogbot:continueWith', { label }),
       }))}
       authorizePath={`${config.routes.api.replace(/\/+$/, '')}/${encodeURIComponent(collection.slug)}/saml`}

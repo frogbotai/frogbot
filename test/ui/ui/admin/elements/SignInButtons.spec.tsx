@@ -90,7 +90,7 @@ describe('admin sign-in buttons', () => {
   it('renders only the admin collection methods using configured paths and safe metadata', () => {
     const view = SignInButtons(props() as never)!;
 
-    expect(view.props.methods).toEqual([{ ...methods[0], label: 'Continue with Google' }]);
+    expect(view.props.methods).toEqual([{ slug: 'work', label: 'Continue with Google' }]);
     expect(JSON.stringify(view.props)).not.toContain('private-secret');
 
     render(view);

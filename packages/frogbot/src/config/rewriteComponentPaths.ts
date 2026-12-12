@@ -14,6 +14,13 @@ type SettingsComponents = {
   icon?: PayloadComponent;
 };
 
+/** The admin metadata of a collection's sign-in methods, whose `icon` may be a component path. */
+export const signInMethods = (collection: { custom?: Record<string, unknown> }) => {
+  const methods = (collection.custom?.frogbot as { signIn?: unknown } | undefined)?.signIn;
+
+  return Array.isArray(methods) ? (methods as { icon?: PayloadComponent }[]) : [];
+};
+
 export type ComponentPathMap = (path: string, exportName?: string) => string;
 
 function rewritePath(path: string, exportName?: string): string {
@@ -249,6 +256,11 @@ export function mapComponentPaths<T extends Config | SanitizedConfig>(
     };
 
     if (collectionAdmin?.icon) collectionAdmin.icon = mapComponent(collectionAdmin.icon, map);
+
+    for (const method of signInMethods(collection)) {
+      if (method.icon) method.icon = mapComponent(method.icon, map);
+    }
+
     if (collection.admin?.components) {
       collection.admin.components = mapComponents(
         collection.admin.components,

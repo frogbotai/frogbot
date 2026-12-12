@@ -1,3 +1,4 @@
+import type { AdminIcon } from 'frogbot';
 import {
   definePiece,
   discoverOidc,
@@ -18,6 +19,11 @@ export type OidcOptions = {
   slug?: string;
   /** The button text after "Continue with". Defaults to `SSO`. */
   label?: string;
+  /**
+   * The button's icon: a built-in icon name such as `key-round`, or a component path such as
+   * `./src/components/AcmeMark#AcmeMark`. Defaults to none.
+   */
+  icon?: AdminIcon;
   /**
    * Accept the provider's email when it sends no `email_verified` claim. An email marked
    * unverified is still refused. Only for a provider whose directory you control, where people
@@ -242,6 +248,7 @@ export function defineOidc({
   oauth,
   slug,
   label,
+  icon,
   trustEmail,
   claims: claimOption,
   groupsClaim: groupsClaimOption,
@@ -293,6 +300,7 @@ export function defineOidc({
   const create = definePiece({
     slug: piece,
     label,
+    ...(icon ? { icon } : {}),
     auth: oidcAuth,
     client: ({ auth }: { auth: unknown }) => oidcAuth.parse(auth),
     oauth: recipe,

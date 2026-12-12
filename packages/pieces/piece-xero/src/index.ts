@@ -49,6 +49,7 @@ const xeroOAuth: PieceOAuthRecipe<
 export const createXero = definePiece({
   slug: 'xero',
   label: 'Xero',
+  icon: 'brand-xero',
   admin: { description: 'Manage Xero accounting records and events', group: 'Accounting' },
   auth: xeroAuth,
   options: xeroOptions,

@@ -73,6 +73,7 @@ export const googleDriveScopes = {
 export const createGoogleDrive = definePiece({
   slug: 'google-drive',
   label: 'Google Drive',
+  icon: 'brand-google',
   admin: {
     description: 'Store, find, organize, and share Google Drive files',
     group: 'Content and Files',
