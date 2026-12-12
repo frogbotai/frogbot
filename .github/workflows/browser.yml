@@ -40,15 +40,17 @@ jobs:
               --project rich-text --project live-preview --project plugin-seo
               --project plugin-import-export --project sign-in-two-factor --project linked-accounts
               --project sign-in-passwords --project sign-in-only --project first-user-blank
-              --project first-user-fields --project roles-synced
+              --project first-user-fields --project roles-synced --project saml
             browsers: chromium
           # Sign-in setup projects run in Chromium. chat-assets-webkit runs after chat-assets and
           # chat-assets-firefox on the same server, so its group needs all three browsers.
           - group: firefox
-            projects: --project question-firefox --project custom-field-firefox
+            projects: --project question-firefox --project custom-field-firefox --project saml-firefox
             browsers: chromium firefox
           - group: webkit
-            projects: --project question-webkit --project custom-field-webkit --project chat-assets-webkit
+            projects: >-
+              --project question-webkit --project custom-field-webkit --project chat-assets-webkit
+              --project saml-webkit
             browsers: chromium firefox webkit
     name: browser (${{ matrix.group }})
     steps:
