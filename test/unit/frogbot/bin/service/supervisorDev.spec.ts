@@ -87,10 +87,12 @@ async function superviseDev(
   dir: string,
   {
     mode = 'dev' as const,
+    autostart = false,
     prepare = () => {},
     build = () => Promise.resolve(),
   }: {
     mode?: 'dev' | 'production';
+    autostart?: boolean;
     prepare?: () => void;
     build?: (call: number) => Promise<void>;
   } = {},
@@ -99,11 +101,12 @@ async function superviseDev(
   const port = await freePort();
   const env = { ...process.env, XDG_STATE_HOME: folder('frogbot-supervisor-dev-state-') };
   const calls: Calls = { prepare: 0, build: 0, devStarts: 0 };
+  const serverEnvs: NodeJS.ProcessEnv[] = [];
 
   await supervise({
     dir,
     port,
-    autostart: false,
+    autostart,
     env,
     mode,
     runtimes: {
@@ -114,7 +117,11 @@ async function superviseDev(
 
           return build(calls.build);
         },
-        start: (app: App, _slot, serverPort) => server(PROD_SERVER, app.dir, serverPort),
+        start: (app: App, _slot, serverPort) => {
+          serverEnvs.push(app.env);
+
+          return server(PROD_SERVER, app.dir, serverPort);
+        },
       },
       dev: {
         prepare: () => {
@@ -125,6 +132,7 @@ async function superviseDev(
         },
         start: (app: App, _slot, serverPort) => {
           calls.devStarts += 1;
+          serverEnvs.push(app.env);
 
           return server(DEV_SERVER, app.dir, serverPort);
         },
@@ -139,7 +147,7 @@ async function superviseDev(
   const registration = () => readRegistration(registrationFile(serviceId(dir), env))!;
   const get = async () => (await fetch(`http://127.0.0.1:${port}/`)).text();
 
-  return { calls, registration, get, port };
+  return { calls, registration, get, port, serverEnvs };
 }
 
 function requestMode(dir: string, mode: 'dev' | 'production') {
@@ -172,6 +180,17 @@ const alive = (pid: number | undefined) => {
 };
 
 describe('the supervisor in dev mode', { timeout: 90_000 }, () => {
+  it('marks the servers it starts for local sign-in, except with autostart', async () => {
+    const dev = await superviseDev(app('frogbot-dev-local-sign-in-'));
+    const hosted = await superviseDev(app('frogbot-autostart-local-sign-in-'), {
+      mode: 'production',
+      autostart: true,
+    });
+
+    expect(dev.serverEnvs.map((env) => env.FROGBOT_LOCAL_SIGN_IN)).toEqual(['1']);
+    expect(hosted.serverEnvs.map((env) => env.FROGBOT_LOCAL_SIGN_IN)).toEqual(['0']);
+  });
+
   it('leaves src/ edits to hot reload and runs no build', async () => {
     const dir = app('frogbot-dev-src-');
     const { calls, registration, get } = await superviseDev(dir);

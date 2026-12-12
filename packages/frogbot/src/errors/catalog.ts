@@ -117,6 +117,12 @@ const authErrors = {
     exit: 3,
     docs: '/authentication/operations#unlock',
   },
+  'auth.local-user': {
+    status: 404,
+    title: 'No user to sign in as on this computer.',
+    hint: "`admin.autoLogin` names a user that doesn't exist. Create it with `frogbot users create <email>`, name another user, or set `admin.autoLogin: false`.",
+    docs: '/authentication/overview#auto-login',
+  },
   'auth.unverified-email': {
     status: 403,
     title: "This account's email isn't verified.",

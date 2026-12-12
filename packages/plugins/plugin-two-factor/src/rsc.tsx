@@ -27,8 +27,6 @@ export function TwoFactorLoginView({ initPageResult, params, searchParams }: Adm
   if (user) server.redirect(redirect);
 
   const auth = payload.collections[config.admin.user]?.config.auth;
-  const autoLogin = typeof config.admin.autoLogin === 'object' ? config.admin.autoLogin : undefined;
-  const prefill = autoLogin?.prefillOnly ? autoLogin : undefined;
   const serverProps = {
     i18n,
     locale,
@@ -46,14 +44,7 @@ export function TwoFactorLoginView({ initPageResult, params, searchParams }: Adm
         <Logo {...serverProps} />
       </div>
       {RenderServerComponent({ Component: beforeLogin, importMap: payload.importMap, serverProps })}
-      {!auth?.disableLocalStrategy && (
-        <TwoFactorLoginForm
-          prefillEmail={prefill?.email}
-          prefillPassword={prefill?.password}
-          prefillUsername={prefill?.username}
-          redirect={redirect}
-        />
-      )}
+      {!auth?.disableLocalStrategy && <TwoFactorLoginForm redirect={redirect} />}
       {RenderServerComponent({ Component: afterLogin, importMap: payload.importMap, serverProps })}
     </>
   );

@@ -21,9 +21,6 @@ import { email, formatAdminURL, getLoginOptions, username } from 'payload/shared
 import { errorMessage } from './request.js';
 
 export type TwoFactorLoginFormProps = {
-  prefillEmail?: string;
-  prefillPassword?: string;
-  prefillUsername?: string;
   /** The safe admin path to land on after sign-in, also posted as `returnTo` for the code page. */
   redirect: string;
 };
@@ -69,12 +66,7 @@ function LoginField({ type }: { type: 'email' | 'emailOrUsername' | 'username' }
  * The admin password form with the two-factor step: a sign-in that needs a code goes to the
  * plugin's code page, which continues to `redirect` afterwards.
  */
-export function TwoFactorLoginForm({
-  prefillEmail,
-  prefillPassword,
-  prefillUsername,
-  redirect,
-}: TwoFactorLoginFormProps) {
+export function TwoFactorLoginForm({ redirect }: TwoFactorLoginFormProps) {
   const { config, getEntityConfig } = useConfig();
   const { t } = useTranslation();
   const { setUser } = useAuth();
@@ -101,12 +93,11 @@ export function TwoFactorLoginForm({
         ? 'username'
         : 'email';
 
+  const empty = () => ({ initialValue: undefined, valid: true, value: undefined });
   const initialState: FormState = {
-    password: { initialValue: prefillPassword, valid: true, value: prefillPassword },
+    password: empty(),
     returnTo: { initialValue: redirect, valid: true, value: redirect },
-    ...(loginWithUsername
-      ? { username: { initialValue: prefillUsername, valid: true, value: prefillUsername } }
-      : { email: { initialValue: prefillEmail, valid: true, value: prefillEmail } }),
+    ...(loginWithUsername ? { username: empty() } : { email: empty() }),
   };
 
   const handleResponse: Handler = async (response, _successToast, errorToast) => {
