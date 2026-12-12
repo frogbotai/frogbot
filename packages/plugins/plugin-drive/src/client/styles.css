@@ -94,6 +94,7 @@
     .fb-drive__layout:has(> .fb-side-panel-host) .fb-drive__view {
       width: 2.25rem;
       justify-content: center;
+      gap: 0;
       padding-inline: 0;
       font-size: 0;
     }
