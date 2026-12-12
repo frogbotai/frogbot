@@ -11,6 +11,7 @@ class PcmProcessor extends AudioWorkletProcessor {
     this.position = 0;
     this.sum = 0;
     this.count = 0;
+    this.value = 0;
     this.port.onmessage = () => this.send(true);
   }
 
@@ -26,11 +27,16 @@ class PcmProcessor extends AudioWorkletProcessor {
       this.count += 1;
       this.position += 1;
 
-      if (this.position >= this.step) {
+      while (this.position >= this.step) {
         this.position -= this.step;
-        this.write(this.sum / this.count);
-        this.sum = 0;
-        this.count = 0;
+
+        if (this.count > 0) {
+          this.value = this.sum / this.count;
+          this.sum = 0;
+          this.count = 0;
+        }
+
+        this.write(this.value);
       }
     }
 

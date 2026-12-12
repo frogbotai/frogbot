@@ -322,6 +322,22 @@ describe('pcm-worklet.js', () => {
     expect(samples(chunk)[1]).toBe(0);
   });
 
+  it('upsamples when the context runs below the requested rate', async () => {
+    const { processor } = await loadProcessor(44100, 48000);
+
+    for (let i = 0; i < 441; i += 1) processor.process([[new Float32Array(100).fill(0.25)]]);
+
+    processor.port.onmessage();
+
+    const total = posted(processor).reduce((sum, message) => sum + samples(message).length, 0);
+
+    expect(total).toBeGreaterThanOrEqual(47999);
+    expect(total).toBeLessThanOrEqual(48000);
+    expect(posted(processor).every((message) => samples(message).every((s) => s === 8192))).toBe(
+      true,
+    );
+  });
+
   it('keeps time with silence when the input has no channels', async () => {
     const { processor } = await loadProcessor(16000, 16000);
 

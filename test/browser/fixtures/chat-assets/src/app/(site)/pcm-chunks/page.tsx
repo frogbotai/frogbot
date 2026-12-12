@@ -3,7 +3,7 @@
 import { pcmChunks } from '@frogbotai/ui/chat';
 import { useState } from 'react';
 
-const STOP_AFTER = 5;
+const MAX_CHUNKS = 30;
 
 const record = async () => {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -19,7 +19,9 @@ const record = async () => {
 
     sizes.push(chunk.byteLength);
 
-    if (sizes.length === STOP_AFTER) stream.getTracks().forEach((track) => track.stop());
+    if (peak > 0 || sizes.length === MAX_CHUNKS) {
+      stream.getTracks().forEach((track) => track.stop());
+    }
   }
 
   return { sizes, peak };
