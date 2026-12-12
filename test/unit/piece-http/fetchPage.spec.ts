@@ -158,6 +158,13 @@ describe('withoutDataImages', () => {
       '<img src="">',
     );
   });
+
+  it('removes a base64 image wrapped across lines, and nothing after it', () => {
+    expect(withoutDataImages('![x](data:image/png;base64,AAAA\nBBBB\r\n  CCCC==) after')).toBe(
+      '![x]() after',
+    );
+    expect(withoutDataImages('see data:image/png;base64,AAAA and more')).toBe('see  and more');
+  });
 });
 
 describe('fetchPage long pages', () => {
@@ -204,6 +211,19 @@ describe('fetchPage long pages', () => {
 
     expect(result.content).toBe('![logo]()\n\nAfter');
     expect(result.truncated).toBe(false);
+  });
+
+  it('removes a line-wrapped base64 image src before counting', async () => {
+    const base64 = Array.from({ length: 2000 }, () => 'QUFB'.repeat(16)).join('\n');
+    const url = await serve(
+      `<html><body><img alt="logo" src="data:image/png;base64,${base64}"><p>After</p></body></html>`,
+      'text/html',
+    );
+
+    await expect(fetchPage({ url })).resolves.toMatchObject({
+      content: '![logo]()\n\nAfter',
+      truncated: false,
+    });
   });
 
   it('rejects a maxCharacters over 45,000 and an offset past the end', async () => {
