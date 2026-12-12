@@ -545,6 +545,37 @@ describe('Drive sharing', () => {
     expect(kept.everyone ?? null).toBeNull();
   });
 
+  it('refuses a viewer or a canShare-refused editor of a trashed item with 403, like restore does', async () => {
+    const noshare = await signUp(booted, 'noshare');
+    const box = await folder(booted, ana, 'Box');
+    const item = { kind: 'folder' as const, id: box.id };
+
+    await share(booted, ana, item, { viewers: [sam.id], editors: [noshare.id] });
+
+    await booted.restClient.post(
+      '/api/drive/purge',
+      { items: [item], mode: 'trash' },
+      { headers: ana.headers },
+    );
+
+    const restore = await booted.restClient.post(
+      '/api/drive/restore',
+      { items: [item] },
+      { headers: sam.headers },
+    );
+
+    expect(restore.status).toBe(403);
+
+    for (const person of [sam, noshare]) {
+      const refused = await share(booted, person, item, { everyone: 'edit' });
+
+      expect({ status: refused.status, code: refused.body.code }).toEqual({
+        status: 403,
+        code: 'drive.forbidden',
+      });
+    }
+  });
+
   it('lets an all-access person past Drive but not past the collection, with their own views unchanged', async () => {
     const admin = await signUp(booted, 'admin');
     const adminBlocked = await signUp(booted, 'adminblocked');
