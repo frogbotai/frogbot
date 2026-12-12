@@ -23,10 +23,18 @@ Object.defineProperty(navigator, 'mediaDevices', {
     getUserMedia: () => {
       const context = new AudioContext();
       const tone = context.createOscillator();
+      const voice = context.createGain();
+      const syllables = context.createOscillator();
+      const depth = context.createGain();
       const output = context.createMediaStreamDestination();
 
-      tone.connect(output);
+      voice.gain.value = 0.25;
+      depth.gain.value = 0.25;
+      syllables.frequency.value = 3.2;
+      syllables.connect(depth).connect(voice.gain);
+      tone.connect(voice).connect(output);
       tone.start();
+      syllables.start();
 
       return Promise.resolve(output.stream);
     },

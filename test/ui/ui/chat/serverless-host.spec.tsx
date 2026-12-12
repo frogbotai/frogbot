@@ -191,7 +191,7 @@ describe('a chat host without a FrogBot server', { timeout: 20_000 }, () => {
 
     expect(screen.queryByRole('button', { name: 'Branch' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add files' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Use microphone' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Dictate' })).toBeNull();
 
     await user.click(history().getByRole('button', { name: 'Chat actions' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
