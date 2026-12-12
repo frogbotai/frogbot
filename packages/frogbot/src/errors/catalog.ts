@@ -183,7 +183,7 @@ const docErrors = {
     status: 404,
     title: "The file isn't on disk.",
     hint: "Move the files into the collection's `upload.staticDir`, or set `upload.staticDir` to the folder that holds them.",
-    docs: '/upload/overview',
+    docs: '/upload/overview#collection-upload-options',
   },
   'upload.delete-failed': {
     status: 500,

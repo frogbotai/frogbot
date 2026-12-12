@@ -69,7 +69,7 @@ export function missingFileHandler(slug: string): UploadHandler {
 
 async function hasEntries(folder: string, ignore: Set<string> = new Set()): Promise<boolean> {
   return readdir(folder).then(
-    (entries) => entries.some((entry) => !ignore.has(entry)),
+    (entries) => entries.some((entry) => !entry.startsWith('.') && !ignore.has(entry)),
     () => false,
   );
 }
