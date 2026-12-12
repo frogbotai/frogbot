@@ -72,8 +72,7 @@ export async function InboxView(props: AdminViewServerProps) {
       viewActions={payload.config.admin.components?.actions}
       visibleEntities={initPageResult.visibleEntities}
     >
-      <div className="gutter--left gutter--right fb-inbox-view">
-        <h1 className="fb-inbox-view__title">Notifications</h1>
+      <div className="fb-inbox-view">
         <Inbox
           filter={filter}
           items={items}

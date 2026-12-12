@@ -1,6 +1,6 @@
 @layer frogbot {
   .fb-nav-shell {
-    background: var(--color-bg);
+    background: var(--sidebar);
     border-right: 1px solid var(--color-border);
     flex-shrink: 0;
     height: 100vh;
@@ -42,7 +42,7 @@
   }
 
   .fb-nav {
-    background: var(--color-bg);
+    background: var(--sidebar);
     color: var(--color-text);
     display: block;
     height: 100%;
@@ -115,7 +115,7 @@
 
   .fb-app-sidebar--collapsed .fb-nav-item {
     justify-content: center;
-    padding: 8px;
+    padding: 6px 8px;
   }
 
   .fb-app-sidebar--collapsed .fb-nav-item__label {
@@ -124,7 +124,7 @@
 
   .fb-app-sidebar--collapsed .fb-app-sidebar__item {
     justify-content: center;
-    padding: 8px;
+    padding: 6px 8px;
   }
 
   .fb-app-sidebar__header {
@@ -291,8 +291,8 @@
   .fb-app-sidebar__item svg {
     color: var(--color-text-secondary);
     flex: 0 0 auto;
-    height: 18px;
-    width: 18px;
+    height: var(--sidebar-icon-size);
+    width: var(--sidebar-icon-size);
   }
 
   .fb-app-sidebar__item--active svg {
@@ -302,9 +302,9 @@
   .fb-app-sidebar__item svg.fb-app-sidebar__icon {
     box-sizing: border-box;
     flex: 0 0 auto;
-    height: 18px;
+    height: var(--sidebar-icon-size);
     padding: 0;
-    width: 18px;
+    width: var(--sidebar-icon-size);
   }
 
   .fb-app-sidebar__shortcut {
@@ -534,10 +534,10 @@
     align-items: center;
     color: var(--color-text-secondary);
     display: flex;
-    flex: 0 0 18px;
-    height: 18px;
+    flex: 0 0 var(--sidebar-icon-size);
+    height: var(--sidebar-icon-size);
     justify-content: center;
-    width: 18px;
+    width: var(--sidebar-icon-size);
   }
 
   .fb-nav-item--active .fb-nav-item__icon {
@@ -546,8 +546,8 @@
 
   .fb-nav-item__icon-svg,
   .fb-nav-item__icon > svg {
-    height: 18px;
-    width: 18px;
+    height: var(--sidebar-icon-size);
+    width: var(--sidebar-icon-size);
   }
 
   .fb-nav-item__label {

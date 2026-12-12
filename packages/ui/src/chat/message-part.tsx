@@ -52,7 +52,7 @@ export function MessagePart({ fallback, part, renderData, role }: MessagePartPro
 
   if (known.type === 'source-url' || known.type === 'source-document') return null;
 
-  if (part.type === 'step-start') return null;
+  if (part.type === 'step-start' || part.type === 'custom') return null;
 
   return fallback ? (
     fallback(part)

@@ -5,10 +5,13 @@ import { z } from 'zod';
 
 import { sendHttpRequest } from '../client.js';
 import { defineAction } from '../define.js';
+import { MAX_PART_JSON_BYTES, pagePart, withoutDataImages } from './pagePart.js';
 
 export const MAX_PAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_TIMEOUT_SECONDS = 120;
 const DEFAULT_TIMEOUT_SECONDS = 30;
+const DEFAULT_MAX_CHARACTERS = 40_000;
+const MAX_CHARACTERS = 45_000;
 const HEAD_LENGTH = 64 * 1024;
 const TITLE_LENGTH = 300;
 
@@ -27,15 +30,35 @@ const inputSchema = z.object({
     .describe(
       `Seconds to wait, at most ${MAX_TIMEOUT_SECONDS}. Defaults to ${DEFAULT_TIMEOUT_SECONDS}.`,
     ),
+  maxCharacters: z
+    .number()
+    .int()
+    .positive()
+    .max(MAX_CHARACTERS)
+    .default(DEFAULT_MAX_CHARACTERS)
+    .describe(
+      `The most characters of content to return, at most ${MAX_CHARACTERS}. Defaults to ${DEFAULT_MAX_CHARACTERS}. A longer page returns truncated: true and nextOffset; pass that as offset to read on.`,
+    ),
+  offset: z
+    .number()
+    .int()
+    .nonnegative()
+    .default(0)
+    .describe(
+      'Where to start in the converted content, in characters. Use the nextOffset of the previous call. Defaults to 0.',
+    ),
 });
 
 const output = z.object({
   url: z.string(),
   status: z.number().int(),
   contentType: z.string(),
-  content: z.string(),
   title: z.string().optional(),
   favicon: z.string().optional(),
+  truncated: z.boolean(),
+  totalCharacters: z.number().int(),
+  nextOffset: z.number().int().optional(),
+  content: z.string(),
 });
 
 const accept: Record<Format, string> = {
@@ -139,16 +162,8 @@ function pageTitle(html: string): string | undefined {
   return Array.from(title).slice(0, TITLE_LENGTH).join('').trimEnd() || undefined;
 }
 
-async function readCapped(response: Response, url: string): Promise<string> {
-  const tooLarge = () =>
-    new Error(`Refused to read ${url}: the page is larger than ${MAX_PAGE_BYTES} bytes.`);
-
-  if (Number(response.headers.get('content-length')) > MAX_PAGE_BYTES) {
-    await response.body?.cancel().catch(() => undefined);
-    throw tooLarge();
-  }
-
-  if (!response.body) return '';
+async function readCapped(response: Response): Promise<{ text: string; cut: boolean }> {
+  if (!response.body) return { text: '', cut: false };
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let total = 0;
@@ -157,16 +172,19 @@ async function readCapped(response: Response, url: string): Promise<string> {
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    total += value.byteLength;
-    if (total > MAX_PAGE_BYTES) {
+
+    if (total + value.byteLength > MAX_PAGE_BYTES) {
+      text += decoder.decode(value.subarray(0, MAX_PAGE_BYTES - total), { stream: true });
       await reader.cancel().catch(() => undefined);
-      throw tooLarge();
+
+      return { text, cut: true };
     }
 
+    total += value.byteLength;
     text += decoder.decode(value, { stream: true });
   }
 
-  return text + decoder.decode();
+  return { text: text + decoder.decode(), cut: false };
 }
 
 export const fetchPage = defineAction({
@@ -212,25 +230,54 @@ export const fetchPage = defineAction({
       );
     }
 
-    const body = await readCapped(response, input.url);
+    const { text: body, cut } = await readCapped(response);
     const isHtml = /html/i.test(contentType) || (!contentType && /^\s*</.test(body));
-    const content =
+    const converted = withoutDataImages(
       !isHtml || input.format === 'html'
         ? body
         : input.format === 'markdown'
           ? toMarkdown(body)
-          : toText(body);
+          : toText(body),
+    );
 
     const favicon = isHtml ? pageFavicon(body, finalUrl) : undefined;
     const title = isHtml ? pageTitle(body) : undefined;
-
-    return {
+    const head = {
       url: finalUrl,
       status: response.status,
       contentType,
-      content,
       ...(title ? { title } : {}),
       ...(favicon ? { favicon } : {}),
+    };
+
+    const headBytes = Buffer.byteLength(
+      JSON.stringify(
+        {
+          ...head,
+          truncated: false,
+          totalCharacters: converted.length,
+          nextOffset: converted.length,
+          content: '',
+        },
+        null,
+        2,
+      ),
+      'utf8',
+    );
+
+    const { content, nextOffset } = pagePart({
+      text: converted,
+      offset: input.offset,
+      maxCharacters: input.maxCharacters,
+      maxBytes: MAX_PART_JSON_BYTES - headBytes,
+    });
+
+    return {
+      ...head,
+      truncated: cut || nextOffset !== undefined,
+      totalCharacters: converted.length,
+      ...(nextOffset === undefined ? {} : { nextOffset }),
+      content,
     };
   },
 });

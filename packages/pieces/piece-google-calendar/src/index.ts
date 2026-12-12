@@ -29,6 +29,7 @@ export { googleCalendarScopes };
 export const createGoogleCalendar = definePiece({
   slug: 'google-calendar',
   label: 'Google Calendar',
+  icon: 'brand-google',
   admin: {
     description: 'Manage calendar events, attendees, and availability',
     group: 'Productivity',

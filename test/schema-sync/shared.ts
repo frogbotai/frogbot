@@ -29,6 +29,45 @@ export const dropDealColumns: AfterSchemaInit = ({ schema }) => ({
   },
 });
 
+/** `deals` gaining a required `flag` whose default is set in JavaScript, so its column has no SQL default. */
+export const addFlagWithoutSqlDefault: AfterSchemaInit = ({ schema }) => ({
+  ...schema,
+  tables: {
+    ...schema.tables,
+    deals: sqliteTable('deals', {
+      id: integer('id').primaryKey(),
+      title: text('title'),
+      company: text('company'),
+      updatedAt: text('updated_at').notNull(),
+      createdAt: text('created_at').notNull(),
+      flag: integer('flag')
+        .notNull()
+        .$defaultFn(() => 1),
+    }),
+  },
+});
+
+/** A connections table as 0.38 made it. */
+export const oldConnections: CollectionConfig = {
+  slug: 'conns',
+  fields: [
+    { name: 'piece', type: 'text', required: true },
+    { name: 'status', type: 'select', options: ['a', 'b'], defaultValue: 'a', required: true },
+  ],
+};
+
+/** The same table as 0.42 reshaped it: new columns, one with a falsy default, and a loosened one. */
+export const newConnections: CollectionConfig = {
+  slug: 'conns',
+  fields: [
+    { name: 'app', type: 'text', index: true, defaultValue: '' },
+    { name: 'holder', type: 'text', required: true },
+    { name: 'piece', type: 'text', required: true },
+    { name: 'status', type: 'select', options: ['a', 'b'] },
+    { name: 'isDefault', type: 'checkbox', defaultValue: false, required: true },
+  ],
+};
+
 /** Builds a fresh config on `db` (the sync takes over its adapter's `init`), then syncs it. */
 export async function sync(
   db: string,

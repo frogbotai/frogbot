@@ -18,6 +18,26 @@ async function openPreview(page: Page) {
   await expect(toggler).toHaveClass(/live-preview-toggler--active/);
 }
 
+async function toolbarSpacing(page: Page) {
+  const toolbar = page.locator('.live-preview-toolbar');
+
+  await expect(toolbar.locator('button').last()).toBeVisible();
+
+  return toolbar.evaluate((bar) => {
+    const box = bar.getBoundingClientRect();
+    const buttons = [...bar.querySelectorAll('button')]
+      .map((button) => button.getBoundingClientRect())
+      .filter((button) => button.height > 0);
+
+    const border = parseFloat(getComputedStyle(bar).borderBottomWidth);
+
+    return {
+      above: Math.min(...buttons.map((button) => button.top)) - box.top,
+      below: box.bottom - border - Math.max(...buttons.map((button) => button.bottom)),
+    };
+  });
+}
+
 test.describe('live preview', () => {
   test.use({ viewport });
 
@@ -76,6 +96,30 @@ test.describe('live preview', () => {
     await expect(title).toHaveText('Home', { timeout: 30_000 });
     await page.locator('#field-title').fill('Home (Edited)');
     await expect(title).toHaveText('Home (Edited)', { timeout: 15_000 });
+  });
+
+  test('the docked toolbar has equal space above and below its buttons', async ({ page }) => {
+    await openPreview(page);
+
+    const { above, below } = await toolbarSpacing(page);
+
+    expect(above).toBeGreaterThanOrEqual(8);
+    expect(below).toBeCloseTo(above, 0);
+  });
+
+  test('the draggable toolbar has equal space above and below its buttons', async ({ page }) => {
+    await openPreview(page);
+
+    await page
+      .locator('.live-preview-toolbar')
+      .evaluate((bar) =>
+        bar.classList.replace('live-preview-toolbar--static', 'live-preview-toolbar--draggable'),
+      );
+
+    const { above, below } = await toolbarSpacing(page);
+
+    expect(above).toBeGreaterThanOrEqual(8);
+    expect(below).toBeCloseTo(above, 0);
   });
 
   test('anonymous visitors cannot read the preview page directly', async ({ browser, baseURL }) => {

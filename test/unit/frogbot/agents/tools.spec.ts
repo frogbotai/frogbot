@@ -95,26 +95,53 @@ describe('toAISDKTools output cap', () => {
     });
   });
 
-  it('cuts a result past the byte limit at a whole line, counting UTF-8 bytes', async () => {
+  it('cuts a result past the byte limit inside the crossing line, on a UTF-8 boundary', async () => {
     const line = 'ü'.repeat(99);
     const output = (await modelSees(lookup(() => numbered(400, () => line)))) as {
       value: string;
     };
 
-    const kept = Math.floor((MAX_TOOL_OUTPUT_BYTES + 1) / (Buffer.byteLength(line) + 1));
+    const whole = Math.floor((MAX_TOOL_OUTPUT_BYTES + 1) / (Buffer.byteLength(line) + 1));
+    const kept = output.value.slice(0, output.value.lastIndexOf('\n'));
+    const last = kept.slice(kept.lastIndexOf('\n') + 1);
 
-    expect(output.value).toBe(
-      `${numbered(kept, () => line)}\n[showing lines 1-${kept} of 400; output truncated]`,
-    );
-    expect(Buffer.byteLength(output.value.slice(0, output.value.lastIndexOf('\n')))).toBeLessThan(
-      MAX_TOOL_OUTPUT_BYTES,
-    );
+    expect(kept.startsWith(numbered(whole, () => line))).toBe(true);
+    expect(
+      output.value.endsWith(
+        `[showing lines 1-${whole + 1} of 400, line ${whole + 1} cut; output truncated]`,
+      ),
+    ).toBe(true);
+    expect(last).toMatch(/^ü+$/);
+    expect(Buffer.byteLength(kept)).toBeLessThanOrEqual(MAX_TOOL_OUTPUT_BYTES);
+    expect(Buffer.byteLength(kept)).toBeGreaterThan(MAX_TOOL_OUTPUT_BYTES - 2);
   });
 
-  it('sends only the note for a single line over the byte limit', async () => {
+  it('keeps the start of a single line over the byte limit', async () => {
     const output = await modelSees(lookup(() => 'x'.repeat(MAX_TOOL_OUTPUT_BYTES + 1)));
 
-    expect(output).toEqual({ type: 'text', value: '[showing 0 lines of 1; output truncated]' });
+    expect(output).toEqual({
+      type: 'text',
+      value: `${'x'.repeat(MAX_TOOL_OUTPUT_BYTES)}\n[showing lines 1-1 of 1, line 1 cut; output truncated]`,
+    });
+  });
+
+  it('never splits a multi-byte character when cutting a line', async () => {
+    const output = (await modelSees(lookup(() => '😀'.repeat(MAX_TOOL_OUTPUT_BYTES)))) as {
+      value: string;
+    };
+
+    const kept = output.value.slice(0, output.value.lastIndexOf('\n'));
+
+    expect(kept).toBe('😀'.repeat(MAX_TOOL_OUTPUT_BYTES / 4));
+  });
+
+  it('keeps the start of a long string field in a JSON result (fetchPage shape)', async () => {
+    const content = Array.from({ length: 4000 }, (_, i) => `Line ${i} of the page.`).join('\n');
+    const output = await modelSees(
+      lookup(() => ({ url: 'https://example.com', status: 200, title: 'Docs', content })),
+    );
+
+    expect(JSON.stringify(output)).toContain('Line 0 of the page.');
   });
 
   it('cuts a large JSON result at whole lines of its indented form', async () => {

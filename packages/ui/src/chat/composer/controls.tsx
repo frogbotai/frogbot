@@ -29,8 +29,14 @@ export type ComposerControls = {
   addFiles: ((files: File[]) => void) | undefined;
   /** Types `/` to open the command list; absent when the composer has text or there are no commands. */
   openCommands: (() => void) | undefined;
-  /** Adds text at the end of the prompt, as the microphone does. */
+  /** Adds text at the end of the prompt, wherever the caret is, as the microphone does. */
   appendText: (text: string) => void;
+  /**
+   * Puts text where the person is typing, replacing any selected text, and focuses the prompt with
+   * the caret after it. The text goes where the caret last was, or at the end if the prompt was
+   * never focused.
+   */
+  insertText: (text: string) => void;
   /** Shows a recording waveform over the prompt; `undefined` hides it. */
   setWaveform: (audioData: Float32Array | null | undefined) => void;
   submitLabel: ReactNode;
@@ -40,6 +46,17 @@ export type ComposerControls = {
 const ComposerControlsContext = createContext<ComposerControls | undefined>(undefined);
 
 export const ComposerControlsProvider = ComposerControlsContext;
+
+/** An action asked for the prompt's focus; the + menu gives it back when it closes. */
+export type PromptFocus = { requested: boolean; focus: () => void };
+
+const PromptFocusContext = createContext<PromptFocus>({ requested: false, focus: () => {} });
+
+export const PromptFocusProvider = PromptFocusContext;
+
+export function usePromptFocus(): PromptFocus {
+  return use(PromptFocusContext);
+}
 
 /** The composer's state and actions, for a custom `AddMenu`, `MicButton`, `SendButton` or menu item. */
 export function useComposer(): ComposerControls {

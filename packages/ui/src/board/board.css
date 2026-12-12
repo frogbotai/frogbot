@@ -323,10 +323,9 @@
     white-space: nowrap;
   }
 
+  /* No border at rest: the dashed placeholder or overlay marks a lane only while it would take the card. */
   .frog-board__empty {
     align-items: center;
-    border: 1px dashed var(--special-border-translucent-strong);
-    border-radius: 6px;
     color: var(--color-text-tertiary);
     display: flex;
     font-size: 13px;

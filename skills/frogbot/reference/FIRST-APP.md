@@ -54,7 +54,7 @@ The app comes with this skill. Read its `SKILL.md` before you edit, and follow i
 ## 3. Build the first version
 
 - Collections for the things they named, each with an `admin.icon` and `useAsTitle`. Read [COLLECTIONS.md](COLLECTIONS.md), [FIELDS.md](FIELDS.md) and [ADMIN-DESIGN.md](ADMIN-DESIGN.md).
-- A list view, plus one board or calendar where the data has a status or a date.
+- For each collection, the first view its work needs and at most one more: a board where records move through stages, a calendar or timeline where dates drive the work, a gallery where the picture is the point, a list otherwise. See [DESIGN-JUDGMENT.md](DESIGN-JUDGMENT.md#1-name-the-shape-of-each-collections-work).
 - 5 to 10 sample records that look like their work, from a run-once script that only adds to empty collections. `agency`, `crm` and `asana` have their own: the dashboard's sample data button, or `POST /api/seed` signed in.
 - Their CSV files, when they gave any.
 - Then run the steps in "Before You Finish" in `SKILL.md`.

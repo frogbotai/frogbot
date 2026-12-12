@@ -2,7 +2,15 @@
 
 import './Notifications.css';
 
-import { Button, PayloadLink, SetStepNav, toast, useConfig, useRouter } from '@frogbotai/ui/admin';
+import {
+  Button,
+  PayloadLink,
+  SetStepNav,
+  toast,
+  useConfig,
+  useRouter,
+  ViewTabs,
+} from '@frogbotai/ui/admin';
 import { useState } from 'react';
 
 /** A notification as the inbox shows it. */
@@ -108,24 +116,16 @@ export function Inbox({ filter = 'all', items, more, slug, unread = 0 }: InboxPr
     router.refresh();
   };
 
-  const tab = (value: 'all' | 'unread', label: string) => (
-    <PayloadLink
-      aria-current={filter === value ? 'page' : undefined}
-      className={`fb-inbox__tab${filter === value ? ' fb-inbox__tab--active' : ''}`}
-      href={query({ filter: value })}
-    >
-      {label}
-    </PayloadLink>
-  );
+  const tabs = [
+    { label: 'All', slug: 'all' },
+    { label: unread ? `Unread (${unread})` : 'Unread', slug: 'unread' },
+  ].map((tab) => ({ ...tab, active: filter === tab.slug, href: query({ filter: tab.slug }) }));
 
   return (
     <>
-      <SetStepNav nav={[{ label: 'Notifications' }]} />
+      <SetStepNav nav={[{ label: <h1 className="fb-view-title">Notifications</h1> }]} />
       <div className="fb-inbox__toolbar">
-        <nav aria-label="Show" className="fb-inbox__tabs">
-          {tab('all', 'All')}
-          {tab('unread', unread ? `Unread (${unread})` : 'Unread')}
-        </nav>
+        <ViewTabs collectionSlug={slug} tabs={tabs} />
         {unread && markedAll !== items ? (
           <Button
             buttonStyle="secondary"
@@ -177,15 +177,17 @@ export function Inbox({ filter = 'all', items, more, slug, unread = 0 }: InboxPr
         </div>
       )}
       {more ? (
-        <Button
-          buttonStyle="secondary"
-          el="link"
-          margin={false}
-          size="medium"
-          url={query({ filter, limit: more })}
-        >
-          Load more
-        </Button>
+        <div className="fb-inbox__more">
+          <Button
+            buttonStyle="secondary"
+            el="link"
+            margin={false}
+            size="medium"
+            url={query({ filter, limit: more })}
+          >
+            Load more
+          </Button>
+        </div>
       ) : null}
     </>
   );

@@ -558,7 +558,8 @@ The composer row holds the + button, then `afterAddMenu`, then on the right `bef
 | `stop` | `(() => void) \| undefined` | Stops the running reply. |
 | `addFiles` | `((files: File[]) => void) \| undefined` | Adds attachments; absent without file storage. |
 | `openCommands` | `(() => void) \| undefined` | Types `/` to open the command list; absent when there is text or no command. |
-| `appendText` | `(text: string) => void` | Adds text at the end of the prompt. |
+| `appendText` | `(text: string) => void` | Adds text at the end of the prompt, wherever the caret is. |
+| `insertText` | `(text: string) => void` | Puts text at the caret, replacing any selection, and focuses the prompt. The text goes where the caret last was, or at the end if the prompt was never focused. |
 | `setWaveform` | `(audio: Float32Array \| null \| undefined) => void` | Shows a recording waveform; `undefined` hides it. |
 | `submitLabel`, `stopLabel` | `ReactNode` | The `submitContent` and `stopContent` labels. |
 
@@ -575,6 +576,26 @@ export function SendButton() {
   )
 }
 ```
+
+A control placed in `afterAddMenu` or `beforeModelPicker` reads the composer the same way. This snippet button puts a placeholder where the person is typing:
+
+```tsx
+import { useComposer } from '@frogbotai/ui/chat'
+
+function SnippetButton() {
+  const { disabled, insertText } = useComposer()
+
+  return (
+    <button type="button" disabled={disabled} onClick={() => insertText('{customer name}')}>
+      Insert name
+    </button>
+  )
+}
+
+<Chat agent="support" afterAddMenu={<SnippetButton />} />
+```
+
+Both text methods do nothing while the composer is `disabled`.
 
 `ComposerAddMenu`, `ComposerMicButton` and `ComposerSendButton` are the built-in ones, to wrap rather than rebuild.
 

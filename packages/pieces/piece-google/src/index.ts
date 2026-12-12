@@ -55,6 +55,7 @@ const googleAuth = z.object({ accessToken: z.string().min(1).meta({ secret: true
 export const createGoogle = definePiece({
   slug: 'google',
   label: 'Google',
+  icon: 'brand-google',
   auth: googleAuth,
   client: ({ auth }: { auth: unknown }) => googleAuth.parse(auth),
   oauth: googleOAuth,

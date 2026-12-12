@@ -119,7 +119,7 @@ describe('FrogBotNav', () => {
     ]);
     expect(items.map(({ icon }) => html(icon))).toEqual(
       [TileIcon, FolderIcon, RobotIcon, SettingIcon].map((Icon) =>
-        renderToStaticMarkup(createElement(Icon, { size: 18 })),
+        renderToStaticMarkup(createElement(Icon, { size: 20 })),
       ),
     );
   });

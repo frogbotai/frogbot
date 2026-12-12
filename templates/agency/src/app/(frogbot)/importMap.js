@@ -82,8 +82,6 @@ import { RecentsSection as RecentsSection_a9b31afd548db1251f21130da6e46588 } fro
 import { DocumentArtifact as DocumentArtifact_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { PageArtifact as PageArtifact_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { TodoToolRender as TodoToolRender_2c719b98e38ed5e4255b99adee478a55 } from '@frogbotai/ui/chat';
-import { DeepResearchCard as DeepResearchCard_be970123db5d2256ab368df8bbf2d7f8 } from '@frogbotai/plugin-deep-research/client';
-import { QuestionToolRender as QuestionToolRender_2c719b98e38ed5e4255b99adee478a55 } from '@frogbotai/ui/chat';
 import { ArtifactToolCard as ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { MemoryView as MemoryView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { NotificationsBell as NotificationsBell_62d784baad230d85fe82a00495e99c91 } from '@frogbotai/plugin-notifications/rsc';
@@ -270,10 +268,6 @@ export const importMap = {
     PageArtifact_395d333d57d27aa90e40fbb9937dfbfd,
   '@frogbotai/ui/chat#TodoToolRender':
     TodoToolRender_2c719b98e38ed5e4255b99adee478a55,
-  '@frogbotai/plugin-deep-research/client#DeepResearchCard':
-    DeepResearchCard_be970123db5d2256ab368df8bbf2d7f8,
-  '@frogbotai/ui/chat#QuestionToolRender':
-    QuestionToolRender_2c719b98e38ed5e4255b99adee478a55,
   '@frogbotai/ui/chat/artifacts#ArtifactToolCard':
     ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd,
   '@frogbotai/ui/admin/rsc#MemoryView':

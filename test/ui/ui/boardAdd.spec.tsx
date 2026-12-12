@@ -12,6 +12,10 @@ const state = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
 }));
 
+vi.mock('../../../packages/ui/src/admin/fields/RelationshipCell/provider.client.js', () => ({
+  RelationshipProvider: ({ children }: { children: unknown }) => children,
+}));
+
 vi.mock('@payloadcms/ui', () => ({
   RelationshipProvider: ({ children }: { children: unknown }) => children,
   useConfig: () => ({

@@ -152,3 +152,49 @@ test('shows the empty state on a page past the last one', async ({ page }) => {
   await expect(page.locator('.no-results')).toBeVisible();
   await expect(page.locator('.collection-gallery__card')).toHaveCount(0);
 });
+
+test('never shows "<No Owner>" while relationship values load, and keeps card heights', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    const check = () => {
+      if (document.body?.textContent?.includes('<No ')) seen.push(document.body.textContent);
+    };
+
+    (window as unknown as { noLabelSeen: string[] }).noLabelSeen = seen;
+
+    new MutationObserver(check).observe(document, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+  });
+
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await page.goto('/collections/companies/gallery');
+
+  const lastValue = card(page, 'Lakeshore Clinics').locator('.fb-card__field-value').last();
+
+  await expect(lastValue.locator('.fb-shimmer')).toHaveCount(1);
+  const before = (await lastValue.boundingBox())!.height;
+
+  await lastValue.scrollIntoViewIfNeeded();
+  await expect(lastValue).toHaveText('Browser Tester');
+  expect((await lastValue.boundingBox())!.height).toBe(before);
+
+  await page.mouse.wheel(0, 10_000);
+  await expect(page.locator('.collection-gallery .fb-shimmer')).toHaveCount(0);
+  await expect(card(page, 'Minimal company').locator('.fb-card__field-value').last()).toBeEmpty();
+  expect(
+    await page.evaluate(() => (window as unknown as { noLabelSeen: string[] }).noLabelSeen),
+  ).toEqual([]);
+});
+
+test('shows no "<No Owner>" in the companies list', async ({ page }) => {
+  await page.goto('/collections/companies');
+
+  await expect(page.locator('.collection-list')).toContainText('Browser Tester');
+  await expect(page.locator('.collection-list .fb-shimmer')).toHaveCount(0);
+  await expect(page.locator('.collection-list')).not.toContainText('<No Owner>');
+});

@@ -190,15 +190,19 @@
   }
 
   .fb-message .fb-markdown__heading-2 {
+    font-size: var(--fb-text-base);
+    line-height: 150%;
+  }
+
+  .fb-message .fb-markdown__heading-3 {
     font-size: 0.9375rem;
     line-height: 150%;
   }
 
-  .fb-message .fb-markdown__heading-3,
   .fb-message .fb-markdown__heading-4,
   .fb-message .fb-markdown__heading-5,
   .fb-message .fb-markdown__heading-6 {
-    font-size: 0.8125rem;
+    font-size: var(--fb-text-sm);
     line-height: 150%;
   }
 

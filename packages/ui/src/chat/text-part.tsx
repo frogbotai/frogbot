@@ -1,5 +1,6 @@
 import type { TextUIPart } from 'ai';
 
+import { AnswerLinks } from './linked-records.js';
 import { Markdown } from './markdown.js';
 import { useLive, usePacedText } from './use-paced-text.js';
 
@@ -15,7 +16,9 @@ export function TextPart({
 
   return (
     <div data-part="text" data-state={part.state}>
-      <Markdown role={role}>{text}</Markdown>
+      <AnswerLinks>
+        <Markdown role={role}>{text}</Markdown>
+      </AnswerLinks>
     </div>
   );
 }

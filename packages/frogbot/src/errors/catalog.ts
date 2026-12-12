@@ -179,6 +179,12 @@ const docErrors = {
     hint: "Check the storage adapter's settings and credentials in the server log.",
     docs: '/upload/overview',
   },
+  'upload.file-missing': {
+    status: 404,
+    title: "The file isn't on disk.",
+    hint: "Move the files into the collection's `upload.staticDir`, or set `upload.staticDir` to the folder that holds them.",
+    docs: '/upload/overview#collection-upload-options',
+  },
   'upload.delete-failed': {
     status: 500,
     title: "The file couldn't be deleted.",

@@ -7,7 +7,7 @@ import { HIERARCHY_CONTENTS_FIELD } from 'payload/shared';
  * contained collection's read access filters on a has-many relationship: Payload's join across
  * several collections can only filter on plain columns.
  */
-export function dropHierarchyContentsJoin(built: SanitizedConfig): SanitizedConfig {
+export function dropHierarchyContentsJoin(built: SanitizedConfig): void {
   for (const collection of built.collections) {
     const isContents = (field: { name?: string; type: string }) =>
       field.type === 'join' && field.name === HIERARCHY_CONTENTS_FIELD;
@@ -21,6 +21,4 @@ export function dropHierarchyContentsJoin(built: SanitizedConfig): SanitizedConf
       (join) => join.field.name !== HIERARCHY_CONTENTS_FIELD,
     );
   }
-
-  return built;
 }
