@@ -33,7 +33,7 @@ export default buildConfig({
 - Typing markdown makes headings, lists, task lists (`[ ] ` at the start of a line), quotes, code and rules as you go. Tables and footnotes are read from markdown, not made while typing, so a half-typed `| a |` stays text.
 - The bar has **Copy**, and its ••• menu has **Source**, to edit the markdown itself, **Download markdown**, and **Save to Files** when the app has a [files collection](/upload/files).
 - When the person selects text, the composer chip quotes it, and the next message sends it to the model. The chip goes away once the message is sent, until the person selects something else.
-- A selection also shows a formatting toolbar above it: text style (text, headings, quote), bold, italic, strikethrough, code, link, bulleted list, checklist, and **Ask**, which moves focus to the chat's message box with the selection attached. A link typed without a scheme, such as `example.com`, gets `https://`.
+- A selection also shows a formatting toolbar above it: text style (text, headings, quote), bold, italic, strikethrough, code, link, bulleted list, checklist, and **Ask**, which moves focus to the chat's message box with the selection attached. A link can point only at a web, email or phone address. One typed without a scheme is completed: `example.com` gets `https://`, `ada@example.com` gets `mailto:` and `+1 555 0100` gets `tel:`. Anything else, such as `javascript:`, is refused with a message under the field.
 - The text column stops at a readable width and centers in a wide panel. Change it with the `--fb-document-max-width` CSS variable (default `36rem`, about 75 characters a line), for example `.fb-document { --fb-document-max-width: 48rem; }`.
 
 ## The page kind

@@ -110,6 +110,7 @@
     "@frogbotai/ui": "workspace:*",
     "@hono/node-server": "^1.13.7",
     "@lexical/headless": "0.53.0",
+    "@lexical/link": "0.53.0",
     "@payloadcms/db-mongodb": "catalog:",
     "@payloadcms/drizzle": "catalog:",
     "@payloadcms/graphql": "catalog:",

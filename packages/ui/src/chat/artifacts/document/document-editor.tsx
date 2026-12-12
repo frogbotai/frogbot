@@ -20,6 +20,7 @@ import {
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { DocumentToolbar } from './document-toolbar.js';
+import { isLinkAddress } from './link-address.js';
 import {
   $exportDocument,
   $importDocument,
@@ -150,7 +151,7 @@ export function DocumentEditor({
       <HistoryPlugin />
       <ListPlugin />
       <CheckListPlugin />
-      <LinkPlugin />
+      <LinkPlugin validateUrl={isLinkAddress} />
       <TablePlugin />
       <MarkdownShortcutPlugin transformers={[...documentShortcutTransformers]} />
       <MarkdownSync markdown={markdown} onChange={onChange} onSelection={onSelection} />

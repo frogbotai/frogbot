@@ -33,6 +33,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -50,6 +51,7 @@ import CodeIcon from '../../../icons/icons/CodeIcon.js';
 import LinkIcon from '../../../icons/icons/LinkIcon.js';
 import ListIcon from '../../../icons/icons/ListIcon.js';
 import SparkleIcon from '../../../icons/icons/SparkleIcon.js';
+import { linkAddress } from './link-address.js';
 
 const baseClass = 'fb-document-toolbar';
 const GAP = 8;
@@ -124,23 +126,6 @@ function setBlock(editor: LexicalEditor, block: (typeof BLOCKS)[number]['block']
   });
 }
 
-const LINK_SCHEMES = new Set(['http:', 'https:', 'mailto:', 'tel:']);
-
-/** The address to link to, with `https://` added when it has no scheme; `undefined` for a scheme a link shouldn't use, such as `javascript:`. */
-export function linkAddress(typed: string): string | undefined {
-  const text = typed.trim();
-
-  if (!text) return undefined;
-
-  const scheme = /^([a-z][a-z\d+.-]*):/i.exec(text)?.[1];
-
-  if (scheme && !/^\d+$/.test(text.slice(scheme.length + 1).split('/')[0] ?? '')) {
-    return LINK_SCHEMES.has(`${scheme.toLowerCase()}:`) ? text : undefined;
-  }
-
-  return `https://${text}`;
-}
-
 function scrollParent(node: HTMLElement): HTMLElement | undefined {
   for (let current = node.parentElement; current; current = current.parentElement) {
     if (/(auto|scroll)/.test(getComputedStyle(current).overflowY)) return current;
@@ -174,6 +159,15 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
   const [position, setPosition] = useState<{ top: number; left: number }>();
   const toolbar = useRef<HTMLDivElement>(null);
   const linkInput = useRef<HTMLInputElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const errorId = useId();
+
+  const keeps = useCallback(
+    (next: EventTarget | null) =>
+      next instanceof Node &&
+      [editor.getRootElement(), toolbar.current, menu.current].some((area) => area?.contains(next)),
+    [editor],
+  );
 
   useEffect(() => {
     if (linking) linkInput.current?.focus();
@@ -191,12 +185,7 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
         editor.registerCommand(
           BLUR_COMMAND,
           (event) => {
-            const next = event.relatedTarget;
-            const kept =
-              next instanceof Element &&
-              (Boolean(toolbar.current?.contains(next)) || Boolean(next.closest('[role="menu"]')));
-
-            if (!kept) setBlurred(true);
+            if (!keeps(event.relatedTarget)) setBlurred(true);
 
             return false;
           },
@@ -223,7 +212,7 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
           root?.addEventListener('pointerdown', down);
         }),
       ),
-    [editor],
+    [editor, keeps],
   );
 
   useEffect(() => {
@@ -298,6 +287,9 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
     <div
       aria-label="Formatting"
       className={baseClass}
+      onBlur={(event) => {
+        if (!keeps(event.relatedTarget)) setBlurred(true);
+      }}
       onMouseDown={(event) => {
         if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
       }}
@@ -321,13 +313,18 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
               setLinkError(false);
               editor.focus();
             }}
+            aria-describedby={linkError ? errorId : undefined}
             aria-invalid={linkError || undefined}
             onChange={() => setLinkError(false)}
             placeholder="Paste a link"
-            title={linkError ? 'Use a web, email or phone link' : undefined}
             inputMode="url"
             type="text"
           />
+          {linkError ? (
+            <span className={`${baseClass}__error`} id={errorId}>
+              Use a web, email or phone link
+            </span>
+          ) : null}
         </form>
       ) : (
         <>
@@ -344,7 +341,11 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
               {blockLabel}
               <ChevronDownIcon aria-hidden size={14} />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" onCloseAutoFocus={(event) => event.preventDefault()}>
+            <DropdownMenuContent
+              align="start"
+              ref={menu}
+              onCloseAutoFocus={(event) => event.preventDefault()}
+            >
               {BLOCKS.map(({ block, label }) => (
                 <DropdownMenuItem key={block} onSelect={() => setBlock(editor, block)}>
                   {label}
@@ -370,11 +371,16 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
             aria-label={shown.link ? 'Remove link' : 'Link'}
             aria-pressed={shown.link}
             className={`${baseClass}__button fb-slide-up-1`}
-            onClick={() =>
-              shown.link
-                ? run(() => editor.dispatchCommand(TOGGLE_LINK_COMMAND, null))()
-                : setLinking(true)
-            }
+            onClick={() => {
+              if (shown.link) {
+                run(() => editor.dispatchCommand(TOGGLE_LINK_COMMAND, null))();
+
+                return;
+              }
+
+              setLinkError(false);
+              setLinking(true);
+            }}
             title={shown.link ? 'Remove link' : 'Link'}
             type="button"
           >

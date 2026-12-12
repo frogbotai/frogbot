@@ -245,3 +245,18 @@ test('clicking outside the document hides the toolbar', async ({ page }) => {
   await composerInput(page).click();
   await expect(toolbar).toBeHidden();
 });
+
+test('clicking the chat while the link field is open hides the toolbar', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await openDocument(page);
+  await selectText(page, 'A good tool');
+
+  const toolbar = page.getByRole('toolbar', { name: 'Formatting' });
+
+  await toolbar.getByRole('button', { name: 'Link' }).click();
+  await page.getByRole('textbox', { name: 'Link address' }).click();
+  await composerInput(page).click();
+  await expect(composerInput(page)).toBeFocused();
+  await expect(toolbar).toBeHidden();
+});

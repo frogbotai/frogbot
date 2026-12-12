@@ -115,6 +115,18 @@
     width: 16rem;
   }
 
+  .fb-document-toolbar__link {
+    align-items: center;
+    display: flex;
+  }
+
+  .fb-document-toolbar__error {
+    color: var(--color-text-danger);
+    font-size: var(--fb-text-xs);
+    padding-inline: 0.25rem 0.5rem;
+    white-space: nowrap;
+  }
+
   .fb-document__saved {
     color: var(--color-text-secondary);
     font-size: var(--fb-text-sm);
