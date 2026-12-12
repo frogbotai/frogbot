@@ -109,19 +109,19 @@ test('a mention lights the bell; opening it in the inbox marks it read and opens
 });
 
 test('the inbox reopens on the tab the user last picked', async ({ page }) => {
-  await page.goto('/admin/notifications');
+  await page.goto('/notifications');
 
   const tabs = page.getByRole('navigation', { name: 'Collection views' });
 
   await tabs.getByRole('link', { name: /^Unread/ }).click();
   await page.waitForURL(/\?filter=unread$/);
-  await page.goto('/admin/notifications');
+  await page.goto('/notifications');
 
   await expect(tabs.getByRole('link', { name: /^Unread/ })).toHaveAttribute('aria-current', 'page');
 
   await tabs.getByRole('link', { name: 'All' }).click();
   await page.waitForURL(/\?filter=all$/);
-  await page.goto('/admin/notifications');
+  await page.goto('/notifications');
 
   await expect(tabs.getByRole('link', { name: 'All' })).toHaveAttribute('aria-current', 'page');
 });
