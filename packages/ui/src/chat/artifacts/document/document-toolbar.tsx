@@ -254,6 +254,7 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
             setDragging(true);
             setPointer(true);
           };
+
           const key = () => setPointer(false);
 
           previous?.removeEventListener('pointerdown', down);
