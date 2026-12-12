@@ -244,4 +244,83 @@ describe('opening an attachment', () => {
     expect(screen.queryByRole('button', { name: 'Open app.js' })).toBeNull();
     expect(screen.getByText('code')).toBeTruthy();
   });
+
+  it('falls back to a clickable file tile when a text card has no text preview', async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+
+    const card = renderCard({
+      name: 'report.docx',
+      state: 'text',
+      typeLabel: 'DOCX',
+      text: '   ',
+      onOpen,
+    });
+
+    expect(card.querySelector('.fb-attachment-card__snippet')).toBeNull();
+    expect(within(card).getByText('report.docx')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Open report.docx' }));
+
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders a download link fallback when href is provided without onOpen', () => {
+    renderCard({
+      name: 'report.pdf',
+      state: 'ready',
+      typeLabel: 'PDF',
+      href: '/files/report.pdf',
+      download: 'report.pdf',
+    });
+
+    const link = screen.getByRole('link', { name: 'report.pdf' });
+
+    expect(link.getAttribute('href')).toBe('/files/report.pdf');
+    expect(link.getAttribute('download')).toBe('report.pdf');
+  });
+
+  it('wraps image previews in a clipping frame and keeps Remove from stealing focus on mousedown', () => {
+    const card = renderCard({
+      name: 'photo.png',
+      state: 'ready',
+      preview: <img src="blob:photo" alt="photo.png" />,
+      onOpen: vi.fn(),
+      onRemove: vi.fn(),
+    });
+
+    expect(
+      card.querySelector('.fb-attachment-card__preview .fb-attachment-card__frame img'),
+    ).toBeTruthy();
+
+    const remove = screen.getByRole('button', { name: 'Remove photo.png' });
+    const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+
+    remove.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('renders a quiet skeleton for loading and a quiet tile for unavailable without live alerts', () => {
+    const { rerender } = render(<AttachmentCard name="report.pdf" state="loading" />);
+
+    const loading = screen.getByRole('group', { name: 'report.pdf, loading' });
+
+    expect(loading.getAttribute('aria-busy')).toBe('true');
+    expect(loading.dataset.state).toBe('loading');
+    expect(loading.querySelector('.fb-attachment-card__skeleton')).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    rerender(<AttachmentCard name="report.pdf" state="unavailable" />);
+
+    const unavailable = screen.getByRole('group', { name: 'report.pdf, unavailable' });
+
+    expect(unavailable.dataset.state).toBe('unavailable');
+    expect(unavailable.getAttribute('aria-busy')).toBeNull();
+    expect(within(unavailable).getByText('report.pdf')).toBeTruthy();
+    expect(within(unavailable).getByText('Unavailable')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(within(unavailable).queryByRole('button')).toBeNull();
+  });
 });

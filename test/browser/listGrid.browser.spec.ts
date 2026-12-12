@@ -448,10 +448,7 @@ test('switches row height, keeps it after reload, and Reset to default clears it
   expect(await rowHeight(page)).toBe(56);
   expect(await width(header(page, 'company'))).toBe(resized);
 
-  await page
-    .getByRole('navigation', { name: 'Collection views' })
-    .getByRole('button', { name: 'View menu' })
-    .click();
+  await page.locator('.list-controls').getByRole('button', { name: 'More options' }).click();
 
   await page.getByRole('menuitem', { name: 'Reset to default' }).click();
   await expect(page.locator('.fb-list-grid')).toHaveAttribute('data-row-height', 'default');

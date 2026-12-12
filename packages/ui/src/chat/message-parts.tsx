@@ -1,11 +1,18 @@
 'use client';
 
 import type { ChatDetail } from '@frogbotai/protocol';
-import { isToolUIPart, type UIMessage } from 'ai';
+import {
+  isFileUIPart,
+  isReasoningFileUIPart,
+  isTextUIPart,
+  isToolUIPart,
+  type UIMessage,
+} from 'ai';
 import { createContext, type ReactNode, use, useState } from 'react';
 
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
 import ListIcon from '../icons/icons/ListIcon.js';
+import { kindFrom } from './attachment-kind.js';
 import type { DataPartValue } from './data-part.js';
 import { MessagePart } from './message-part.js';
 import { fallbackSummary, isSkippedPart, type PartRun, partRuns, runKey } from './part-runs.js';
@@ -111,6 +118,67 @@ function serverSummary(
   return undefined;
 }
 
+function asFileReference(
+  part: Part,
+): { filename?: string; id: string | number; mediaType?: string } | undefined {
+  const candidate = part as { filename?: unknown; id?: unknown; mediaType?: unknown; type: string };
+
+  if (
+    candidate.type !== 'file-reference' ||
+    (typeof candidate.id !== 'string' && typeof candidate.id !== 'number')
+  ) {
+    return undefined;
+  }
+
+  return {
+    filename: typeof candidate.filename === 'string' ? candidate.filename : undefined,
+    id: candidate.id,
+    mediaType: typeof candidate.mediaType === 'string' ? candidate.mediaType : undefined,
+  };
+}
+
+function isAttachmentPart(part: Part): boolean {
+  if (isFileUIPart(part) || isReasoningFileUIPart(part)) return true;
+
+  if (asFileReference(part)) return true;
+
+  return part.type === 'data-paste';
+}
+
+function isImageAttachmentPart(part: Part): boolean {
+  if (isFileUIPart(part) || isReasoningFileUIPart(part)) {
+    return part.mediaType.startsWith('image/');
+  }
+
+  const reference = asFileReference(part);
+
+  if (reference) {
+    return (
+      kindFrom({
+        filename: reference.filename,
+        mediaType: reference.mediaType,
+      }) === 'image'
+    );
+  }
+
+  return false;
+}
+
+function isHiddenUserPart(part: Part): boolean {
+  if (
+    part.type === 'data-mention' ||
+    part.type === 'data-panel-context' ||
+    part.type === 'source-url' ||
+    part.type === 'source-document' ||
+    part.type === 'step-start' ||
+    part.type === 'custom'
+  ) {
+    return true;
+  }
+
+  return isTextUIPart(part) && !part.text.trim();
+}
+
 /**
  * A message's parts at the chat's detail level. `normal` folds each run of tool and thinking parts
  * into one worded line that opens to one line per step, each opening to its card, and shows a lone
@@ -126,6 +194,47 @@ export function MessageParts({ dataRenderer, id, parts, role }: MessagePartsProp
   const renderPart = (part: Part, index: number) => (
     <MessagePart key={`${id}-${index}`} part={part} role={role} renderData={dataRenderer?.(part)} />
   );
+
+  if (role === 'user') {
+    const images: Array<{ part: Part; index: number }> = [];
+    const files: Array<{ part: Part; index: number }> = [];
+    const bubble: Array<{ part: Part; index: number }> = [];
+
+    parts.forEach((part, index) => {
+      if (isAttachmentPart(part)) {
+        if (isImageAttachmentPart(part)) images.push({ part, index });
+        else files.push({ part, index });
+
+        return;
+      }
+
+      if (!isHiddenUserPart(part)) bubble.push({ part, index });
+    });
+
+    if (images.length === 0 && files.length === 0) return parts.map(renderPart);
+
+    return (
+      <>
+        <div className="fb-message__attachments" data-message-attachments="">
+          {images.length > 0 && (
+            <div className="fb-message__images">
+              {images.map(({ part, index }) => renderPart(part, index))}
+            </div>
+          )}
+          {files.length > 0 && (
+            <div className="fb-message__files">
+              {files.map(({ part, index }) => renderPart(part, index))}
+            </div>
+          )}
+        </div>
+        {bubble.length > 0 && (
+          <div className="fb-message__bubble">
+            {bubble.map(({ part, index }) => renderPart(part, index))}
+          </div>
+        )}
+      </>
+    );
+  }
 
   if (!detail || detail.level === 'verbose' || role !== 'assistant') {
     return parts.map(renderPart);

@@ -84,7 +84,7 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `renderMessage` | `(message: UIMessage) => ReactNode` | FrogBot's message rendering | Replaces how each message renders, including its actions and editor. |
 | `userMessageActions` | `ComponentType<MessageActionsSlotProps> \| false` | Copy and Edit | Actions for user messages. See [Message actions](#message-actions). |
 | `assistantMessageActions` | `ComponentType<MessageActionsSlotProps> \| false` | Copy and Branch | Actions for assistant messages. |
-| `contextParts` | `ChatContextPart[]` | `[]` | Parts sent with every message, each a removable chip in the composer named by its `data.label`. The admin chat passes what the side panel shows. See [Context the agent gets](/chat/side-panel#context-the-agent-gets). |
+| `contextParts` | `ChatContextPart[]` | `[]` | Parts sent with every message, each a removable chip in the composer named by its `data.label`. The side panel's own `data-panel-context` part shows no chip and sends only the open item pointer, since the panel already shows the item. The admin chat passes what the side panel shows. See [Context the agent gets](/chat/side-panel#context-the-agent-gets). |
 | `panel` | `ReactNode` | `ChatPanel` | What the side panel shows while something is open. See [Chat side panel](/chat/side-panel). |
 
 ## Dock
@@ -552,6 +552,7 @@ The composer row holds the + button, then `afterAddMenu`, then on the right `bef
 | --- | --- | --- |
 | `disabled` | `boolean` | The composer takes no input; the built-in buttons hide. |
 | `sendable` | `boolean` | There is text or an attachment to send, and no upload is running. |
+| `uploading` | `boolean` | At least one attachment is still uploading. |
 | `pending` | `boolean` | A reply is running. |
 | `queueing` | `boolean` | A send goes to the queue. |
 | `submit` | `() => void` | Sends the prompt, or queues it while `queueing`. |

@@ -127,7 +127,7 @@ With `panel: 'auto'` the panel opens when a call starts, only if it's closed: th
 
 ## Context the agent gets
 
-What the panel shows goes with your next message as a chip in the composer, named after the item. Remove the chip to send without it. The message carries a `data-panel-context` part, `{ kind, id, label, selection? }`, and the model reads it as a pointer:
+What the panel shows goes with each message you send while it's open. The composer shows no pill for it or for text highlighted inside it, because the panel beside the chat already shows the item; close the panel to send without it. The message carries a `data-panel-context` part, `{ kind, id, label }`, and the model reads it as a pointer:
 
 ```text
 Open in the side panel: {"kind":"record","id":"posts/3","label":"Launch plan"}

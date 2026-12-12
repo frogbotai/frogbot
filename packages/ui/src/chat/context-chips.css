@@ -1,4 +1,8 @@
 @layer frogbot {
+  .fb-composer__start > .fb-context-chips {
+    flex-shrink: 1;
+  }
+
   .fb-context-chips {
     display: flex;
     gap: 0.25rem;
@@ -19,6 +23,7 @@
     gap: 0.125rem;
     line-height: var(--fb-text-xs--line-height);
     max-width: 12rem;
+    min-width: 0;
     padding: 0.125rem 0.125rem 0.125rem 0.5rem;
   }
 

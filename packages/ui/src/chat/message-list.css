@@ -11,8 +11,6 @@
     height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-bg-tertiary) transparent;
     scrollbar-gutter: stable both-edges;
     scroll-padding-top: var(--fb-chat-pin-offset, 2.5rem);
   }

@@ -424,7 +424,8 @@ test('an unsupported file shows a red card, is never uploaded, and the message s
   expect(parts).toEqual([{ type: 'text', text: 'Summarise the report.' }]);
   expect(uploads).toHaveLength(0);
 
-  await expect(composerCard(page)).toHaveCount(0);
+  await expect(composerCard(page)).toHaveCount(1);
+  await expect(composerCard(page)).toHaveAttribute('data-state', 'refused');
 
   const texts = await providerUserTexts(request);
 
@@ -544,7 +545,8 @@ test("a Word document that can't be read shows a red card without Retry, and the
     expect.objectContaining({ filename: 'notes.md' }),
   ]);
 
-  await expect(composerCard(page)).toHaveCount(0);
+  await expect(composerCard(page)).toHaveCount(1);
+  await expect(composerCard(page)).toHaveAttribute('data-state', 'refused');
 
   const texts = await providerUserTexts(request);
 

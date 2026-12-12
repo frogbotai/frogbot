@@ -654,20 +654,14 @@ test.describe('bands', () => {
     await page.goto(timeline());
     await expect(bar(page, tasks.plan.title)).toBeVisible();
 
-    await page
-      .getByRole('navigation', { name: 'Collection views' })
-      .getByRole('button', { name: 'View menu' })
-      .click();
+    await page.locator('.list-controls').getByRole('button', { name: 'More options' }).click();
 
     await page.getByRole('menuitem', { name: 'Collapse all' }).click();
 
     await expect(page.locator('.frog-timeline__bar')).toHaveCount(0);
     await expect(page.locator('.frog-timeline__band-label--collapsed')).toHaveCount(3);
 
-    await page
-      .getByRole('navigation', { name: 'Collection views' })
-      .getByRole('button', { name: 'View menu' })
-      .click();
+    await page.locator('.list-controls').getByRole('button', { name: 'More options' }).click();
 
     await page.getByRole('menuitem', { name: 'Expand all' }).click();
 
