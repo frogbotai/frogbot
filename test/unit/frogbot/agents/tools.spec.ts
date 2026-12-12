@@ -117,6 +117,15 @@ describe('toAISDKTools output cap', () => {
     expect(output).toEqual({ type: 'text', value: '[showing 0 lines of 1; output truncated]' });
   });
 
+  it('keeps the start of a long string field in a JSON result (fetchPage shape)', async () => {
+    const content = Array.from({ length: 4000 }, (_, i) => `Line ${i} of the page.`).join('\n');
+    const output = await modelSees(
+      lookup(() => ({ url: 'https://example.com', status: 200, title: 'Docs', content })),
+    );
+
+    expect(JSON.stringify(output)).toContain('Line 0 of the page.');
+  });
+
   it('cuts a large JSON result at whole lines of its indented form', async () => {
     const output = await modelSees(
       lookup(() => ({ rows: Array.from({ length: 3000 }, (_, i) => i) })),
