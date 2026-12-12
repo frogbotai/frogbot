@@ -63,6 +63,7 @@ const slackWebhook = {
 export const createSlack = definePiece({
   slug: 'slack',
   label: 'Slack',
+  icon: 'brand-slack',
   admin: {
     description: 'Manage Slack messages, files, channels, users, groups, and workspace events',
     group: 'Communication',
