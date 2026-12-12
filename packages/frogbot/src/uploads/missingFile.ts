@@ -25,6 +25,10 @@ function shown(target: string, cwd: string): string {
 }
 
 function moveHint(slug: string): string {
+  if (slug === 'files') {
+    return "Move the files in files/ into files/files, or set upload.staticDir: 'files'.";
+  }
+
   return `Move them (mv ${slug} files/${slug}) or set upload.staticDir: '${slug}'.`;
 }
 
@@ -63,9 +67,9 @@ export function missingFileHandler(slug: string): UploadHandler {
   return handler;
 }
 
-async function hasEntries(folder: string): Promise<boolean> {
+async function hasEntries(folder: string, ignore: Set<string> = new Set()): Promise<boolean> {
   return readdir(folder).then(
-    (entries) => entries.length > 0,
+    (entries) => entries.some((entry) => !ignore.has(entry)),
     () => false,
   );
 }
@@ -83,13 +87,19 @@ export async function warnMovedStaticDirs({
   logger: WarnLogger;
   cwd?: string;
 }): Promise<void> {
-  for (const { slug, upload } of collections) {
-    if (typeof upload !== 'object' || upload.disableLocalStorage) continue;
+  const isLocalDefault = ({ slug, upload }: UploadCollection) =>
+    typeof upload === 'object' &&
+    !upload.disableLocalStorage &&
+    upload.staticDir === `files/${slug}`;
 
+  const local = collections.filter(isLocalDefault);
+  const newFolders = new Set(local.map(({ slug }) => slug));
+
+  for (const { slug } of local) {
     const folder = `files/${slug}`;
+    const ignore = slug === 'files' ? newFolders : new Set<string>();
 
-    if (upload.staticDir !== folder) continue;
-    if (!(await hasEntries(path.resolve(cwd, slug)))) continue;
+    if (!(await hasEntries(path.resolve(cwd, slug), ignore))) continue;
     if (await hasEntries(path.resolve(cwd, folder))) continue;
 
     logger.warn(
