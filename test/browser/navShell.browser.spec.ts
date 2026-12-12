@@ -81,12 +81,21 @@ test.describe('nav shell on desktop', () => {
     await noHorizontalOverflow(page);
   });
 
-  test('has no Search item by default', async ({ page }) => {
+  test('starts with Search, New chat and the Agents section by default', async ({ page }) => {
     await loadWithSidebarOpen(page);
 
-    await expect(
-      page.locator('.fb-app-sidebar').getByRole('button', { name: 'Search' }),
-    ).toHaveCount(0);
+    const nav = page.locator('.fb-app-sidebar__nav');
+
+    await expect(nav.getByRole('button', { name: 'Search' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'New chat', exact: true })).toHaveAttribute(
+      'href',
+      '/collections/chats/create',
+    );
+
+    const agents = page.locator('#frogbot-nav-section-agents');
+
+    await expect(agents.getByRole('link')).not.toHaveCount(0);
+    await expect(agents.getByRole('link').first()).toHaveAttribute('href', /^\/agents\/[^/]+$/);
   });
 
   test('collections section links to the configured collections, without Users', async ({
@@ -153,7 +162,6 @@ test.describe('nav shell on desktop', () => {
         .getByRole('link', { name: 'Chats' }),
     ).toHaveCount(1);
     await expect(shell(page).getByText('Collections', { exact: true })).toHaveCount(1);
-    await expect(shell(page).getByRole('link', { name: 'New Chat' })).toHaveCount(0);
     await expect(page.locator('#frogbot-nav-section-recents')).toHaveCount(0);
   });
 

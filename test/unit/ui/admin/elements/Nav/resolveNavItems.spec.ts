@@ -3,6 +3,7 @@ import type { ImportMap, SanitizedConfig, ServerProps } from 'payload';
 import { describe, expect, it, vi } from 'vitest';
 
 import { validateAdminIcon } from '../../../../../../packages/frogbot/src/admin/icons';
+import { isNavLink } from '../../../../../../packages/frogbot/src/admin/navItems';
 import { buildPaletteModel } from '../../../../../../packages/ui/src/admin/elements/CommandPalette/buildPaletteModel';
 import { buildNavModel } from '../../../../../../packages/ui/src/admin/elements/Nav/buildNavModel';
 import { resolveNavItems } from '../../../../../../packages/ui/src/admin/elements/Nav/resolveNavItems';
@@ -50,7 +51,14 @@ describe('resolveNavItems', () => {
       viewType: 'document',
     });
 
-    const modelProps = { config: built, i18n, navItems: items, permissions, visibleEntities };
+    const modelProps = {
+      config: built,
+      i18n,
+      navItems: items.filter(isNavLink),
+      permissions,
+      visibleEntities,
+    };
+
     const versions = { label: 'Versions', path: '/admin/collections/posts/7/versions' };
 
     expect(buildNavModel(modelProps).items).toEqual([versions]);
@@ -58,6 +66,22 @@ describe('resolveNavItems', () => {
       expect.objectContaining({ group: null, ...versions }),
     );
     expect(navItems).toHaveBeenCalledOnce();
+  });
+
+  it('returns import-mapped components among the links, and leaves them out of the rail model and the palette', async () => {
+    const link = { label: 'Docs', path: '/admin/docs' };
+    const built = config(() => ['./Icon#Icon', { exportName: 'Icon', path: './Icon' }, link]);
+    const items = await resolveNavItems({ config: built, importMap });
+
+    expect(items).toEqual(['./Icon#Icon', { exportName: 'Icon', path: './Icon' }, link]);
+
+    const links = items.filter(isNavLink);
+    const modelProps = { config: built, i18n, navItems: links, permissions, visibleEntities };
+
+    expect(buildNavModel(modelProps).items).toEqual([link]);
+    expect(buildPaletteModel(modelProps).rows.filter(({ group }) => group === null)).toEqual([
+      expect.objectContaining(link),
+    ]);
   });
 
   it('awaits an async navItems function', async () => {
@@ -91,7 +115,12 @@ describe('resolveNavItems', () => {
   });
 
   it.each([
-    ['a missing label', { path: '/a' }, 'index 0: it needs a label.'],
+    [
+      'a component that is not in the import map',
+      { path: '/a' },
+      'index 0: {"path":"/a"} is neither a { label, path } link nor a component path in the import map.',
+    ],
+    ['an empty label', { label: '', path: '/a' }, 'index 0: it needs a label.'],
     ['a missing path', { label: 'A' }, "index 0 ('A'): it needs a path."],
     [
       'an unknown icon name',

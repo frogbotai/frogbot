@@ -18,7 +18,6 @@ import {
 import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '../components/button.js';
-import { Switch } from '../components/switch.js';
 import { useControlledState } from '../hooks/use-controlled-state.js';
 import {
   ChatAdapterError,
@@ -144,9 +143,22 @@ export type ChatProps = {
   icon?: ReactNode;
   userName?: string;
   loadingContent?: ReactNode;
-  headerSlot?: ReactNode;
-  composerStartSlot?: ReactNode;
-  composerEndSlot?: ReactNode;
+  /** Shown above the thread, such as an agent picker and the chat's title. */
+  chatTitle?: ReactNode;
+  /** Replaces the composer's + button and its menu; reads the composer with `useComposer`. */
+  AddMenu?: ComponentType<{ children?: ReactNode }>;
+  /** Items in the + menu after "Add files or photos" and "Slash commands", such as `ComposerMenuItem`s. */
+  composerMenuItems?: ReactNode;
+  /** Composer controls after the + button. */
+  afterAddMenu?: ReactNode;
+  /** Composer controls on the right, before the model picker. */
+  beforeModelPicker?: ReactNode;
+  /** The model picker, such as a `ModelSelector`. */
+  modelPicker?: ReactNode;
+  /** Replaces the microphone button; reads the composer with `useComposer`. */
+  MicButton?: ComponentType;
+  /** Replaces the send, stop and queue buttons; reads the composer with `useComposer`. */
+  SendButton?: ComponentType;
   dockSlot?: ReactNode;
   dockBlocking?: boolean;
   onBeforeSubmit?: (prompt: ComposerSubmission) => boolean | Promise<boolean>;
@@ -249,8 +261,14 @@ function ChatInner({
   agent,
   agents,
   commands: providerCommands,
-  composerEndSlot,
-  composerStartSlot,
+  AddMenu,
+  afterAddMenu,
+  beforeModelPicker,
+  chatTitle,
+  composerMenuItems,
+  MicButton,
+  modelPicker,
+  SendButton,
   contextParts: contextPartsProp,
   defaultChatId,
   detail: detailProp,
@@ -260,7 +278,6 @@ function ChatInner({
   errorContent,
   fallbackTitle = 'Untitled',
   greeting: GreetingComponent = Greeting,
-  headerSlot,
   icon,
   initialChat,
   initialMessages,
@@ -334,7 +351,6 @@ function ChatInner({
   const [entries, setEntryState] = useState<QueueEntry[]>([]);
   const [running, setRunning] = useState(false);
   const [filled, setFilled] = useState(false);
-  const [autoApproveChoice, setAutoApproveChoice] = useState<{ key: string; value: boolean }>();
   const entriesRef = useRef(entries);
   const runningRef = useRef(false);
   const stopped = useRef(false);
@@ -350,13 +366,8 @@ function ChatInner({
     loaded: { ...initialSummaries, ...history.summaries },
   });
 
-  const autoApprove =
-    autoApproveChoice?.key === chatKey
-      ? autoApproveChoice.value
-      : activeChat.chat?.autoApprove === true;
-
-  const request = useRef({ chatId: activeChatId, model, reasoning, autoApprove });
-  request.current = { chatId: activeChatId, model, reasoning, autoApprove };
+  const request = useRef({ chatId: activeChatId, model, reasoning });
+  request.current = { chatId: activeChatId, model, reasoning };
   const transport = useMemo(
     () =>
       adapter.createTransport({
@@ -1094,38 +1105,7 @@ function ChatInner({
     }
   };
 
-  const toggleAutoApprove = async (value: boolean) => {
-    const previous = autoApprove;
-    const chatId = request.current.chatId;
-
-    setAutoApproveChoice({ key: chatKey, value });
-
-    if (chatId === undefined || !adapter.setAutoApprove) return;
-
-    try {
-      await adapter.setAutoApprove(chatId, value);
-      activeChat.refresh();
-    } catch (error) {
-      setAutoApproveChoice({ key: chatKey, value: previous });
-      failAction(error, 'Failed to change Auto-approve');
-    }
-  };
-
   const agentEntry = agents.find(({ slug }) => slug === agent);
-  const approvalSwitch =
-    agentEntry?.approval &&
-    !isReadonly &&
-    (activeChatId === undefined || adapter.setAutoApprove) ? (
-      <label className="fb-chat__auto-approve">
-        <Switch
-          size="sm"
-          checked={autoApprove}
-          onCheckedChange={(value) => void toggleAutoApprove(value)}
-          aria-label="Auto-approve"
-        />
-        <span>Auto-approve</span>
-      </label>
-    ) : undefined;
 
   const dockActions: ToolActions = {
     addToolOutput,
@@ -1269,15 +1249,18 @@ function ChatInner({
           actions: mutate,
         })}
       >
-        {headerSlot}
+        {chatTitle}
         {chat.messages.length === 0 && !history.loading ? (
           <div className="fb-chat__empty">
             {emptyContent ??
               (GreetingComponent === false ? null : (
                 <GreetingComponent
                   avatar={profile?.avatar}
+                  description={profile?.description}
                   logo={logo}
                   name={displayName}
+                  onStarter={(text) => composerHandle.current?.fill(text)}
+                  starters={profile?.starters}
                   userName={userName}
                 />
               ))}
@@ -1393,6 +1376,10 @@ function ChatInner({
           ) : (
             <Composer
               ref={composerHandle}
+              AddMenu={AddMenu}
+              menuItems={composerMenuItems}
+              MicButton={MicButton}
+              SendButton={SendButton}
               adapter={adapter}
               commands={commands}
               modelInputs={modelInputs}
@@ -1407,7 +1394,7 @@ function ChatInner({
               onStop={stop}
               onSubmit={submit}
               placeholder={placeholder}
-              startSlot={
+              afterAddMenu={
                 <>
                   <ContextChips
                     onRemove={(part) =>
@@ -1415,11 +1402,11 @@ function ChatInner({
                     }
                     parts={sentContext}
                   />
-                  {composerStartSlot}
-                  {approvalSwitch}
+                  {afterAddMenu}
                 </>
               }
-              endSlot={composerEndSlot}
+              beforeModelPicker={beforeModelPicker}
+              modelPicker={modelPicker}
               submitContent={submitContent}
               stopContent={stopContent}
             />

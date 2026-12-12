@@ -18,12 +18,28 @@ export function greetingForHour(hour: number) {
 
 export interface GreetingProps extends HTMLAttributes<HTMLDivElement> {
   avatar?: string;
+  /** The agent's `profile.description`. */
+  description?: string;
   logo?: ReactNode;
   name?: string;
+  /** Puts a prompt in the composer, as a starter does. */
+  onStarter?: (text: string) => void;
+  /** The agent's `profile.starters`. */
+  starters?: readonly string[];
   userName?: string;
 }
 
-export function Greeting({ avatar, className, logo, name, userName, ...props }: GreetingProps) {
+export function Greeting({
+  avatar,
+  className,
+  description: _description,
+  logo,
+  name,
+  onStarter: _onStarter,
+  starters: _starters,
+  userName,
+  ...props
+}: GreetingProps) {
   const greeting = greetingForHour(new Date().getHours());
 
   return (

@@ -1,9 +1,8 @@
 'use client';
 
-import { type ChangeEvent, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { useSidePanel } from '../components/side-panel-host.js';
-import PlusSignIcon from '../icons/icons/PlusSignIcon.js';
 import { ChatAdapterError, type ChatPlatformAdapter } from './adapter.js';
 import { AttachmentCard, type AttachmentCardState } from './attachment-card.js';
 import {
@@ -309,43 +308,6 @@ export function useAttachments({
     toSend: items.flatMap((item) => (item.attachment ? [item.attachment] : [])),
     uploading: classifying > 0 || items.some((item) => item.state === 'uploading'),
   };
-}
-
-export function AttachmentControl({
-  add,
-  disabled,
-}: {
-  add: (files: File[]) => void;
-  disabled?: boolean;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-
-  const select = (event: ChangeEvent<HTMLInputElement>) => {
-    add(Array.from(event.target.files ?? []));
-    event.target.value = '';
-  };
-
-  return (
-    <>
-      <input
-        ref={input}
-        type="file"
-        multiple
-        tabIndex={-1}
-        className="fb-attachments__input"
-        onChange={select}
-      />
-      <button
-        type="button"
-        disabled={disabled}
-        aria-label="Add files"
-        onClick={() => input.current?.click()}
-        className="fb-attachments__add fb-slide-up-1"
-      >
-        <PlusSignIcon className="fb-attachments__add-icon" />
-      </button>
-    </>
-  );
 }
 
 export function AttachmentList({

@@ -116,6 +116,15 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   mode?: AgentMode;
   /** Keeps the agent out of the chat's pickers and @mentions. Other agents can still call it. */
   hidden?: boolean;
+  /** The agent's place in the admin panel. */
+  admin?: {
+    /**
+     * Gives the agent its own chat page at `/admin/agents/<slug>`, locked to this agent, and a link
+     * in the sidebar's Agents section. Subagents and hidden agents never get one.
+     * @default true
+     */
+    page?: boolean;
+  };
   channels?: readonly ChannelPieceInstance[];
   skills?: readonly SkillConfig[];
   /**

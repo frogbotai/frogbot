@@ -74,11 +74,11 @@ function card(page: Page) {
 async function chooseModel(page: Page, name: string) {
   await trigger(page).click();
 
-  await expect(trigger(page)).toHaveText('Select model');
+  await expect(page.locator('.fb-model-selector__list')).toBeVisible();
 
-  await page.getByRole('button', { name, exact: true }).click();
+  await card(page).getByRole('button', { name, exact: true }).click();
 
-  await expect(trigger(page)).toHaveText('Select effort');
+  await expect(page.getByRole('slider', { name: 'Reasoning' })).toBeVisible();
 
   await page.keyboard.press('Escape');
 
@@ -88,13 +88,13 @@ async function chooseModel(page: Page, name: string) {
 async function chooseQuestioner(page: Page) {
   await trigger(page).click();
 
-  await expect(trigger(page)).toHaveText('Select effort');
+  await expect(page.getByRole('slider', { name: 'Reasoning' })).toBeVisible();
 
   await page.locator('.fb-model-selector__model').click();
 
-  await expect(trigger(page)).toHaveText('Select model');
+  await expect(page.locator('.fb-model-selector__list')).toBeVisible();
 
-  await page.getByRole('button', { name: 'questioner', exact: true }).click();
+  await card(page).getByRole('button', { name: 'questioner', exact: true }).click();
 
   await expect(card(page)).toBeHidden();
 }
@@ -126,7 +126,7 @@ test('the slider steps through the model levels with the keyboard', async ({ pag
 
   await reasoning.press('End');
   await expect(reasoning).toHaveAttribute('aria-valuetext', 'High');
-  await expect(trigger(page)).toHaveText('Select effort');
+  await expect(page.getByRole('slider', { name: 'Reasoning' })).toBeVisible();
 
   await reasoning.press('ArrowLeft');
   await expect(reasoning).toHaveAttribute('aria-valuetext', 'Low');
@@ -136,7 +136,7 @@ test('the slider steps through the model levels with the keyboard', async ({ pag
 
   await reasoning.press('ArrowRight');
   await expect(reasoning).toHaveAttribute('aria-valuetext', 'Low');
-  await expect(trigger(page)).toHaveText('Select effort');
+  await expect(page.getByRole('slider', { name: 'Reasoning' })).toBeVisible();
 
   await page.keyboard.press('Escape');
 
@@ -169,7 +169,7 @@ test('a model without levels hides the slider and sends none, and switching back
 
   await trigger(page).click();
 
-  await expect(trigger(page)).toHaveText('Select model');
+  await expect(page.locator('.fb-model-selector__list')).toBeVisible();
   await expect(page.locator('.fb-model-selector__list')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
   await expect(slider(page)).toHaveCount(0);

@@ -91,6 +91,12 @@ describe('TabTitleSync', () => {
     expect(document.head.querySelector('title')).toBe(ownedTitle());
   });
 
+  it('uses the title prop of an element label, as the chat title slot gives', () => {
+    render(<Admin nav={[{ label: <span title="Staging deploy" /> }]} />);
+
+    expect(document.title).toBe('Staging deploy - FrogBot');
+  });
+
   it('reads the text of an element label, such as a view title heading', () => {
     render(<Admin nav={[{ label: <h1 className="list-header__title">Tasks</h1> }]} />);
 
