@@ -1,94 +1,66 @@
 'use client';
 
-import { getTranslation } from '@payloadcms/translations';
-import { useConfig, usePathname, useStepNav, useTranslation } from '@payloadcms/ui';
-import { useEffect, useMemo, useRef } from 'react';
+import { useStepNav } from '@payloadcms/ui';
+import { type ComponentType, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import type { ChatDocument, ChatPlatformAdapter } from '../../../chat/adapter.js';
+import { ChatTitle as DefaultChatTitle, type ChatTitleProps } from '../../../chat/chat-title.js';
 import { useChatDocument } from '../../../chat/use-chats.js';
 
 type ChatStepNavProps = {
   adapter: ChatPlatformAdapter;
+  agentPicker?: ReactNode;
   chatId: string | number | undefined;
-  chatsSlug: string;
-  documentPath: string;
+  ChatTitle?: ComponentType<ChatTitleProps>;
   initialChat: ChatDocument | undefined;
+  loading?: boolean;
 };
 
+/**
+ * Puts the chat's title, the agent picker and the open chat's name by default, in the admin's top
+ * bar in place of its breadcrumbs. The bar renders an empty slot, and the title is portaled into it
+ * so it keeps the chat's context.
+ */
 export function ChatStepNav({
   adapter,
+  agentPicker,
   chatId,
-  chatsSlug,
-  documentPath,
+  ChatTitle = DefaultChatTitle,
   initialChat,
+  loading = false,
 }: ChatStepNavProps) {
-  const { setStepNav } = useStepNav();
-  const threadOpen = chatId !== undefined;
-
-  useEffect(() => {
-    if (!threadOpen) setStepNav([]);
-  }, [setStepNav, threadOpen]);
-
-  if (!threadOpen) return null;
-
-  return (
-    <ChatStepNavInner
-      adapter={adapter}
-      chatId={chatId}
-      chatsSlug={chatsSlug}
-      documentPath={documentPath}
-      initialChat={initialChat}
-    />
-  );
-}
-
-function ChatStepNavInner({
-  adapter,
-  chatId,
-  chatsSlug,
-  documentPath,
-  initialChat,
-}: ChatStepNavProps & { chatId: string | number }) {
-  const pathname = usePathname();
-  const { i18n } = useTranslation();
-  const { getEntityConfig } = useConfig();
   const { setStepNav, stepNav } = useStepNav();
-  const chatsLabel = getTranslation(
-    getEntityConfig({ collectionSlug: chatsSlug }).labels.plural,
-    i18n,
-  );
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
 
   const { chat } = useChatDocument({
     adapter,
     chatId,
     initialData: initialChat,
-    revalidate: true,
+    revalidate: chatId !== undefined,
   });
 
-  const loaded = chat !== undefined;
-  const title = chat?.title?.trim() || 'Untitled';
+  const title = chatId === undefined ? undefined : chat?.title?.trim() || 'Untitled';
+  const loaded = chatId === undefined || chat !== undefined;
 
-  const wanted = useMemo<{ label: string; url?: string }[]>(() => {
-    const chats = { label: chatsLabel, url: documentPath };
-
-    return loaded ? [chats, { label: title }] : [chats];
-  }, [chatsLabel, documentPath, loaded, title]);
-
-  const labelledPath = useRef<string | undefined>(undefined);
+  const label = useMemo(() => <ChatTitleSlot onSlot={setSlot} title={title} />, [title]);
 
   useEffect(() => {
-    const current = stepNav ?? [];
-    const same =
-      current.length === wanted.length &&
-      wanted.every(
-        (item, index) => current[index]?.label === item.label && current[index]?.url === item.url,
-      );
+    if (stepNav.length === 1 && stepNav[0]?.label === label) return;
 
-    if (same && labelledPath.current === pathname) return;
+    setStepNav([{ label }]);
+  }, [label, setStepNav, stepNav]);
 
-    labelledPath.current = pathname;
-    setStepNav(wanted);
-  }, [pathname, setStepNav, stepNav, wanted]);
+  return slot && !loading
+    ? createPortal(<ChatTitle agentPicker={agentPicker} title={loaded ? title : undefined} />, slot)
+    : null;
+}
 
-  return null;
+function ChatTitleSlot({
+  onSlot,
+}: {
+  onSlot: (node: HTMLElement | null) => void;
+  title: string | undefined;
+}) {
+  return <span ref={onSlot} className="fb-chat-title-slot" />;
 }

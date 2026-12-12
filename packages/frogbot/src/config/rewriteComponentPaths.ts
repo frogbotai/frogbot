@@ -1,5 +1,6 @@
 import type { Config, PayloadComponent, SanitizedConfig } from 'payload';
 
+import { isNavLink } from '../admin/navItems.js';
 import { uiComponentExports } from './uiComponentExports.js';
 
 type BottomRailComponents = {
@@ -206,7 +207,7 @@ export function mapComponentPaths<T extends Config | SanitizedConfig>(
 
   if (Array.isArray(navItems)) {
     for (const item of navItems) {
-      if (item.icon) item.icon = mapComponent(item.icon, map);
+      if (isNavLink(item) && item.icon) item.icon = mapComponent(item.icon, map);
     }
   }
 

@@ -1,0 +1,136 @@
+'use client';
+
+import { createContext, type ReactNode, use } from 'react';
+
+import { DropdownMenuItem } from '../../components/dropdown-menu.js';
+import createLucideIcon from '../../icons/createLucideIcon.js';
+import ArrowUpIcon from '../../icons/icons/ArrowUpIcon.js';
+import { MicControl } from '../mic-control.js';
+
+const StopSquareIcon = createLucideIcon('StopSquare', [
+  ['rect', { width: '20', height: '20', x: '2', y: '2', rx: '3' }],
+]);
+
+/** What the composer's controls read: a custom `AddMenu`, `MicButton` or `SendButton` gets it from `useComposer`. */
+export type ComposerControls = {
+  /** The composer takes no input, as while the chat loads; the default controls hide. */
+  disabled: boolean;
+  /** There is text or an attachment to send, and no upload is still running. */
+  sendable: boolean;
+  /** A reply is running. */
+  pending: boolean;
+  /** A send goes to the queue instead of starting a turn. */
+  queueing: boolean;
+  /** Sends the prompt, or queues it while `queueing`. */
+  submit: () => void;
+  /** Stops the running reply. */
+  stop: (() => void) | undefined;
+  /** Adds files as attachments; absent when the app has no file uploads. */
+  addFiles: ((files: File[]) => void) | undefined;
+  /** Types `/` to open the command list; absent when the composer has text or there are no commands. */
+  openCommands: (() => void) | undefined;
+  /** Adds text at the end of the prompt, as the microphone does. */
+  appendText: (text: string) => void;
+  /** Shows a recording waveform over the prompt; `undefined` hides it. */
+  setWaveform: (audioData: Float32Array | null | undefined) => void;
+  submitLabel: ReactNode;
+  stopLabel: ReactNode;
+};
+
+const ComposerControlsContext = createContext<ComposerControls | undefined>(undefined);
+
+export const ComposerControlsProvider = ComposerControlsContext;
+
+/** The composer's state and actions, for a custom `AddMenu`, `MicButton`, `SendButton` or menu item. */
+export function useComposer(): ComposerControls {
+  const controls = use(ComposerControlsContext);
+
+  if (!controls) throw new Error('useComposer must be used inside the chat composer.');
+
+  return controls;
+}
+
+export type ComposerMenuItemProps = {
+  children: ReactNode;
+  disabled?: boolean;
+  icon?: ReactNode;
+  onSelect: () => void;
+};
+
+/** An item in the composer's + menu, for `composerMenuItems`. */
+export function ComposerMenuItem({ children, disabled, icon, onSelect }: ComposerMenuItemProps) {
+  return (
+    <DropdownMenuItem disabled={disabled} onSelect={onSelect}>
+      {icon}
+      {children}
+    </DropdownMenuItem>
+  );
+}
+
+/** The default `MicButton`: records and transcribes into the prompt when the app can transcribe. */
+export function ComposerMicButton() {
+  const { appendText, disabled, setWaveform } = useComposer();
+
+  if (disabled) return null;
+
+  return <MicControl onWaveformChange={setWaveform} onText={appendText} />;
+}
+
+/**
+ * The default `SendButton`: always shown, and greyed out until there is something to send. While a
+ * reply runs it becomes Stop, with a Queue button beside it once there is something to queue.
+ */
+export function ComposerSendButton() {
+  const { disabled, pending, queueing, sendable, stop, stopLabel, submit, submitLabel } =
+    useComposer();
+
+  if (disabled) return null;
+
+  const queue = queueing && sendable && (
+    <button
+      key="queue"
+      type="button"
+      onClick={submit}
+      className="fb-composer__action fb-composer__queue fb-slide-up-1"
+      aria-label="Queue message"
+    >
+      <ArrowUpIcon className="fb-composer__action-icon" />
+    </button>
+  );
+
+  if (pending) {
+    return (
+      <>
+        {queue}
+        <button
+          key="stop"
+          type="button"
+          onClick={(event) => {
+            event.preventDefault();
+            stop?.();
+          }}
+          className="fb-composer__action fb-composer__stop fb-slide-up-1"
+          aria-label={typeof stopLabel === 'string' ? stopLabel : 'Stop response'}
+        >
+          <StopSquareIcon className="fb-composer__action-icon fb-composer__stop-icon" />
+          <span className="fb-composer__sr-only">{stopLabel}</span>
+        </button>
+      </>
+    );
+  }
+
+  if (queueing) return queue || null;
+
+  return (
+    <button
+      key="submit"
+      type="submit"
+      disabled={!sendable}
+      className="fb-composer__action fb-composer__submit fb-slide-up-1"
+      aria-label={typeof submitLabel === 'string' ? submitLabel : 'Submit'}
+    >
+      <ArrowUpIcon className="fb-composer__action-icon" />
+      <span className="fb-composer__sr-only">{submitLabel}</span>
+    </button>
+  );
+}

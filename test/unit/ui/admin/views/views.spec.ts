@@ -579,7 +579,6 @@ describe('FrogBot admin views', () => {
     expect(element?.props).toEqual({
       agent: 'general',
       chatId: 'chat-1',
-      chatsSlug: 'conversations',
       documentPath: '/admin/collections/conversations',
       faviconTemplate: GOOGLE_FAVICONS,
       initialChat: {
@@ -653,7 +652,6 @@ describe('FrogBot admin views', () => {
     expect(find).not.toHaveBeenCalled();
     expect(element?.props).toEqual({
       agent: 'general',
-      chatsSlug: 'conversations',
       documentPath: '/control/collections/conversations',
       faviconTemplate: GOOGLE_FAVICONS,
       initialMessages: [],
@@ -672,7 +670,6 @@ describe('FrogBot admin views', () => {
     expect(find).not.toHaveBeenCalled();
     expect(element?.props).toEqual({
       agent: 'general',
-      chatsSlug: 'conversations',
       documentPath: '/admin/collections/conversations',
       faviconTemplate: GOOGLE_FAVICONS,
       initialMessages: [],
@@ -690,7 +687,6 @@ describe('FrogBot admin views', () => {
     expect(find).not.toHaveBeenCalled();
     expect(element?.props).toEqual({
       agent: 'general',
-      chatsSlug: 'conversations',
       documentPath: '/admin/collections/conversations',
       faviconTemplate: GOOGLE_FAVICONS,
       initialMessages: [],

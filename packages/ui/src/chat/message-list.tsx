@@ -158,7 +158,7 @@ export function MessageList({
     const observer = new ResizeObserver(onResize);
 
     observer.observe(scroller);
-    observer.observe(content);
+    observer.observe(content, { box: 'border-box' });
     scroller.addEventListener('scroll', onScroll, { passive: true });
     scroller.addEventListener('scrollend', onScrollEnd, { passive: true });
 

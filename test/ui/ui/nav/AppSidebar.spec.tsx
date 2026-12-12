@@ -5,7 +5,7 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import { NavAdapterProvider } from '../../../../packages/ui/src/nav/adapter';
-import { AppSidebar } from '../../../../packages/ui/src/nav/AppSidebar';
+import { AppSidebar, SidebarNavLink } from '../../../../packages/ui/src/nav/AppSidebar';
 import { NavItem } from '../../../../packages/ui/src/nav/NavItem';
 
 const lazyNode = (node: ReactNode) =>
@@ -33,6 +33,49 @@ describe('AppSidebar', () => {
     expect(screen.getByRole('link', { name: 'Users' }).className).toContain(
       'fb-app-sidebar__item--active',
     );
+  });
+
+  it('renders element items in their place among the links, and a SidebarNavLink like a built-in item', () => {
+    const onNavigate = vi.fn();
+
+    render(
+      <AppSidebar
+        {...props}
+        currentPath="/admin/collections/chats/create"
+        navItems={[
+          <button key="search" type="button">
+            Search
+          </button>,
+          <SidebarNavLink
+            key="new"
+            item={{
+              icon: 'pencil-edit',
+              label: 'New chat',
+              path: '/admin/collections/chats/create',
+            }}
+          />,
+          { label: 'Users', path: '/admin/collections/users' },
+        ]}
+        onNavigate={onNavigate}
+        open
+      />,
+    );
+
+    const nav = document.querySelector('.fb-app-sidebar__nav')!;
+    const names = [...nav.querySelectorAll('button, a')].map((item) => item.textContent);
+
+    expect(names).toEqual(['Search', 'New chat', 'Users']);
+
+    const newChat = screen.getByRole('link', { name: 'New chat' });
+
+    expect(newChat.className).toContain('fb-app-sidebar__item--active');
+    expect(screen.getByRole('link', { name: 'Users' }).className).not.toContain(
+      'fb-app-sidebar__item--active',
+    );
+
+    fireEvent.click(newChat);
+
+    expect(onNavigate).toHaveBeenCalledWith('/admin/collections/chats/create');
   });
 
   it('marks only the most specific link across the sidebar, sections included', () => {

@@ -849,11 +849,13 @@ describe('ModelSelector', () => {
 
     await user.click(trigger());
 
-    expect(openTrigger().textContent).toBe('Select model');
+    expect(openTrigger().textContent).toBe('GPT-4o');
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'GPT-4o, change model' })).toBeNull();
     expect(screen.queryByRole('slider')).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'GPT-4o' }));
+    expect(document.activeElement).toBe(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'GPT-4o' }),
+    );
   });
 
   it('offers Default followed by the model levels as slider stops', async () => {
@@ -911,7 +913,7 @@ describe('ModelSelector', () => {
     fireEvent.change(screen.getByRole('slider'), { target: { value: '1' } });
 
     expect(onReasoningChange).toHaveBeenLastCalledWith('high');
-    expect(openTrigger().textContent).toBe('Select effort');
+    expect(openTrigger().textContent).toBe('Claude Opus High · 16k');
 
     await user.keyboard('{Escape}');
 
@@ -929,7 +931,7 @@ describe('ModelSelector', () => {
     fireEvent.change(screen.getByRole('slider'), { target: { value: '0' } });
 
     expect(onReasoningChange).toHaveBeenLastCalledWith(undefined);
-    expect(openTrigger().textContent).toBe('Select effort');
+    expect(openTrigger().textContent).toBe('GPT-5 Default');
 
     await user.keyboard('{Escape}');
 
@@ -1194,29 +1196,22 @@ describe('ModelSelector', () => {
     expect(document.activeElement).toBe(trigger());
   });
 
-  it('switches the trigger label between model and level, Select effort and Select model', async () => {
+  it('keeps the model and level on the trigger while the popover is open', async () => {
     const user = userEvent.setup();
 
     render(<Harness />);
 
-    expect(trigger().textContent).toBe('GPT-5 Default');
-
     await user.click(trigger());
 
-    expect(openTrigger().textContent).toBe('Select effort');
+    expect(openTrigger().textContent).toBe('GPT-5 Default');
 
     await openList(user, 'GPT-5');
 
-    expect(openTrigger().textContent).toBe('Select model');
+    expect(openTrigger().textContent).toBe('GPT-5 Default');
 
-    await user.click(screen.getByRole('button', { name: 'Back' }));
-
-    expect(openTrigger().textContent).toBe('Select effort');
-
-    await openList(user, 'GPT-5');
     await user.click(screen.getByRole('button', { name: 'Claude Opus' }));
 
-    expect(openTrigger().textContent).toBe('Select effort');
+    expect(openTrigger().textContent).toBe('Claude Opus Default');
   });
 
   it('returns to the model and level after Escape, an outside click and a trigger click', async () => {
@@ -1240,20 +1235,16 @@ describe('ModelSelector', () => {
     expect(trigger().textContent).toBe('GPT-5 Default');
   });
 
-  it('keeps the Select effort label while the slider changes level', async () => {
+  it('shows the slider level on the open trigger as it changes', async () => {
     const user = userEvent.setup();
 
     render(<Harness initialReasoning="low" />);
 
     await user.click(trigger());
 
-    fireEvent.change(screen.getByRole('slider', { name: 'Reasoning' }), { target: { value: '3' } });
-
-    expect(openTrigger().textContent).toBe('Select effort');
-
     fireEvent.change(screen.getByRole('slider', { name: 'Reasoning' }), { target: { value: '0' } });
 
-    expect(openTrigger().textContent).toBe('Select effort');
+    expect(openTrigger().textContent).toBe('GPT-5 Default');
   });
 
   it('exposes the visible label as the button name with expanded and haspopup', async () => {
@@ -1267,7 +1258,7 @@ describe('ModelSelector', () => {
 
     await user.click(trigger());
 
-    const open = screen.getByRole('button', { name: 'Select effort', expanded: true });
+    const open = screen.getByRole('button', { name: 'GPT-5 Default', expanded: true });
 
     expect(open.getAttribute('aria-haspopup')).toBe('dialog');
   });
@@ -1280,7 +1271,7 @@ describe('ModelSelector', () => {
     await user.click(trigger());
     await user.click(screen.getByRole('button', { name: 'GPT-5 mini' }));
 
-    expect(openTrigger().textContent).toBe('Select effort');
+    expect(screen.queryByRole('slider')).not.toBeNull();
     expect(screen.getByRole('slider', { name: 'Reasoning' })).toBeTruthy();
   });
 
@@ -1291,7 +1282,7 @@ describe('ModelSelector', () => {
     render(<Harness initialModel={plain.id} onModelChange={onModelChange} />);
 
     await user.click(trigger());
-    await user.click(screen.getByRole('button', { name: 'GPT-4o' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'GPT-4o' }));
 
     expect(onModelChange).not.toHaveBeenCalled();
     expect(screen.queryByRole('textbox', { name: 'Search models' })).toBeNull();
@@ -1342,7 +1333,7 @@ describe('ModelSelector', () => {
     await user.type(searchBox(), 'gpt-4o{Enter}');
     await user.click(trigger());
 
-    expect(openTrigger().textContent).toBe('Select model');
+    expect(screen.queryByRole('slider')).toBeNull();
     expect(searchBox().value).toBe('');
     expect(rowNames()).toEqual(['GPT-5', 'GPT-5 mini', 'GPT-4o', 'Claude Opus']);
     expect(document.activeElement).toBe(
@@ -1363,7 +1354,7 @@ describe('ModelSelector', () => {
 
     await user.click(trigger());
 
-    expect(openTrigger().textContent).toBe('Select effort');
+    expect(screen.queryByRole('slider')).not.toBeNull();
     expect(screen.getByRole('slider', { name: 'Reasoning' })).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: 'Search models' })).toBeNull();
   });
@@ -1377,7 +1368,7 @@ describe('ModelSelector', () => {
 
     await user.click(trigger());
 
-    expect(openTrigger().textContent).toBe('Select model');
+    expect(screen.queryByRole('slider')).toBeNull();
     expect(document.activeElement).toBe(searchBox());
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(document.querySelectorAll('.fb-model-selector__option[aria-current]')).toHaveLength(0);
