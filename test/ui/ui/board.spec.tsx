@@ -664,6 +664,7 @@ describe('board drop targets', () => {
 
     expect(empty(resting.container)).toEqual({ placeholder: false, spacer: true });
     expect(resting.container.querySelector('.frog-board__empty')?.textContent).toBe('');
+
     resting.unmount();
 
     const target = column({ placement: { height: 60, index: 0, key: 'review' }, rows: [] });
@@ -672,6 +673,7 @@ describe('board drop targets', () => {
     expect(
       target.container.querySelector<HTMLElement>('.frog-board__placeholder')?.style.height,
     ).toBe('60px');
+
     target.unmount();
 
     const blocked = column({ blocked: 'Status is required', rows: [] });
