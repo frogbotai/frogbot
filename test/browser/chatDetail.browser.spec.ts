@@ -252,7 +252,9 @@ test('fits every mobile composer control and label inside the composer without o
   }
 
   const items = await footer
-    .locator(':scope > div > :not(input[type="file"])')
+    .locator(
+      ':scope > div > :not(input[type="file"], .fb-composer__extras), :scope > div > .fb-composer__extras > *',
+    )
     .filter({ visible: true })
     .all();
 
