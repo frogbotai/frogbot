@@ -44,6 +44,7 @@ import {
 } from '../../../components/dropdown-menu.js';
 import MoreHorizontalIcon from '../../../icons/icons/MoreHorizontalIcon.js';
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
+import { markCellSize, markOverflow } from '../../table-layout.js';
 import { $getAligns, $setAligns } from './table.js';
 
 const baseClass = 'fb-document-table';
@@ -221,6 +222,64 @@ function spotIn(frame: HTMLElement, rect: DOMRect): Spot {
   return { top: rect.top - origin.top, left: rect.left - origin.left };
 }
 
+function alignOf(token: string | undefined): 'center' | 'right' | undefined {
+  const value = token?.trim() ?? '';
+
+  if (value.endsWith(':')) return value.startsWith(':') ? 'center' : 'right';
+
+  return undefined;
+}
+
+const BREAKOUT_REM = 50;
+
+function layoutTables(editor: LexicalEditor): void {
+  const root = editor.getRootElement();
+  const frame = frameOf(editor);
+
+  if (!root || !frame) return;
+
+  const frameStyle = getComputedStyle(frame);
+  const room =
+    frame.clientWidth - parseFloat(frameStyle.paddingLeft) - parseFloat(frameStyle.paddingRight);
+
+  const cap =
+    BREAKOUT_REM * parseFloat(getComputedStyle(root.ownerDocument.documentElement).fontSize);
+
+  for (const table of root.querySelectorAll<HTMLTableElement>('table')) {
+    const aligns = editor.read(() => {
+      const node = $getNearestNodeFromDOMNode(table);
+
+      return $isTableNode(node) ? $getAligns(node) : [];
+    });
+
+    for (const row of table.rows) {
+      for (const cell of row.cells) {
+        const align = alignOf(aligns[cell.cellIndex]);
+
+        if (align) cell.dataset.align = align;
+        else delete cell.dataset.align;
+        markCellSize(cell);
+      }
+    }
+
+    const column = table.parentElement?.clientWidth ?? room;
+
+    table.style.setProperty('--fb-table-width', 'none');
+    const natural = table.offsetWidth;
+    const width = Math.min(natural, room, cap);
+
+    if (natural > column && width > column) {
+      table.style.setProperty('--fb-table-width', `${width}px`);
+      table.dataset.wide = '';
+    } else {
+      table.style.removeProperty('--fb-table-width');
+      delete table.dataset.wide;
+    }
+
+    markOverflow(table);
+  }
+}
+
 function cellElement(editor: LexicalEditor, target: EventTarget | null): HTMLElement | undefined {
   const root = editor.getRootElement();
   const cell = target instanceof Element ? target.closest<HTMLElement>('td, th') : null;
@@ -268,8 +327,10 @@ export function DocumentTableTools() {
     }
 
     const rect = element.getBoundingClientRect();
+    const visible = element.closest('table')?.getBoundingClientRect() ?? rect;
     const spot = spotIn(frame, rect);
-    const next = { top: spot.top, left: spot.left + rect.width };
+    const right = Math.min(Math.max(rect.right, visible.left + 32), visible.right);
+    const next = { top: spot.top, left: spot.left + (right - rect.left) };
 
     setCell(next);
 
@@ -281,6 +342,7 @@ export function DocumentTableTools() {
       mergeRegister(
         editor.registerNodeTransform(TableNode, $keepHeaderRow),
         editor.registerUpdateListener(() => {
+          layoutTables(editor);
           locate();
         }),
         editor.registerCommand(
@@ -348,7 +410,14 @@ export function DocumentTableTools() {
       if (!element || !editor.isEditable()) return;
 
       event.preventDefault();
-      openAt(element);
+
+      if (!(event.buttons & 2)) {
+        openAt(element);
+
+        return;
+      }
+
+      window.addEventListener('mouseup', () => openAt(element), { capture: true, once: true });
     };
 
     const key = (event: KeyboardEvent) => {
@@ -401,12 +470,42 @@ export function DocumentTableTools() {
       else hideHover();
     };
 
+    let width = -1;
+
+    const reflow = () => {
+      const next = frameOf(editor)?.clientWidth ?? 0;
+
+      if (next === width) return;
+
+      width = next;
+      layoutTables(editor);
+      setHover(undefined);
+      locate();
+    };
+
+    const scroll = (event: Event) => {
+      if (!(event.target instanceof HTMLTableElement)) return;
+
+      markOverflow(event.target);
+      setHover(undefined);
+      locate();
+    };
+
+    const frame = frameOf(editor);
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(reflow);
+
+    if (frame) observer?.observe(frame);
+    layoutTables(editor);
+
+    root.addEventListener('scroll', scroll, true);
     root.addEventListener('contextmenu', context);
     root.addEventListener('keydown', key);
     root.addEventListener('mousemove', move);
     root.addEventListener('mouseleave', leave);
 
     return () => {
+      observer?.disconnect();
+      root.removeEventListener('scroll', scroll, true);
       root.removeEventListener('contextmenu', context);
       root.removeEventListener('keydown', key);
       root.removeEventListener('mousemove', move);

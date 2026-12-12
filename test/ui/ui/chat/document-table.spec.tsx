@@ -442,4 +442,32 @@ describe('document table actions', () => {
 
     expect(screen.queryByRole('button', { name: 'Add column' })).toBeNull();
   });
+
+  it('aligns each cell as its divider token says, and keeps that after a column is inserted', async () => {
+    const { editor, root } = renderDocument(TABLE);
+    const aligns = () =>
+      [...root.querySelectorAll<HTMLElement>('tr:last-child > td')].map(
+        (cell) => cell.dataset.align ?? 'start',
+      );
+
+    await waitFor(() => expect(aligns()).toEqual(['start', 'center', 'right']));
+
+    caretIn(editor, 'Ship');
+    fireEvent.contextMenu(screen.getByText('Ship'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Insert column right' }));
+
+    await waitFor(() => expect(aligns()).toEqual(['start', 'start', 'center', 'right']));
+  });
+
+  it('keeps short cells on one line and gives long cells a wider minimum', async () => {
+    const long = 'Beta outreach to ten design partners before the pilot';
+    const { root } = renderDocument(`| Task | Due |\n| --- | --- |\n| ${long} | Jan 14 |`);
+
+    await waitFor(() =>
+      expect(screen.getByText(long).closest('td')!.hasAttribute('data-long')).toBe(true),
+    );
+
+    expect(screen.getByText('Jan 14').closest('td')!.hasAttribute('data-short')).toBe(true);
+    expect(root.querySelector('td[data-long][data-short]')).toBeNull();
+  });
 });

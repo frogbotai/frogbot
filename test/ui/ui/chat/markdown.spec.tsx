@@ -246,4 +246,16 @@ Paragraph with **strong**, *emphasis*, ~~removed~~, [link](https://example.com),
     expect(dark).toBeDefined();
     expect((luminance(dark!) + 0.05) / (luminance('#090e1b') + 0.05)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it('marks short and long table cells so short values stay on one line', () => {
+    const long = 'Beta outreach to ten design partners before the pilot';
+    const { container } = render(
+      <Markdown>{`| Task | Due |\n| --- | ---: |\n| ${long} | Jan 14 |`}</Markdown>,
+    );
+
+    expect(screen.getByText(long).hasAttribute('data-long')).toBe(true);
+    expect(screen.getByText('Jan 14').hasAttribute('data-short')).toBe(true);
+    expect(screen.getByText('Due').hasAttribute('data-short')).toBe(true);
+    expect(container.querySelector('.fb-markdown__table-container[data-more-end]')).toBeNull();
+  });
 });
