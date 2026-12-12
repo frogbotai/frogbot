@@ -2,7 +2,6 @@
 
 import './PanelPickers.css';
 
-import { getTranslation } from '@payloadcms/translations';
 import {
   FieldError,
   FieldLabel,
@@ -21,6 +20,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { UserAvatar } from '../../../components/user-avatar.js';
 import CheckIcon from '../../../icons/icons/CheckIcon.js';
 import type { Translate } from '../notify.js';
+import { emptyText } from './emptyText.js';
 
 type Id = number | string;
 
@@ -229,8 +229,7 @@ export function PanelPersonField({ field, path, readOnly = false }: PanelPersonF
           },
         ];
 
-  const placeholder = (field.admin as { placeholder?: Record<string, string> | string } | undefined)
-    ?.placeholder;
+  const placeholder = emptyText(field, i18n);
 
   return (
     <div
@@ -284,7 +283,7 @@ export function PanelPersonField({ field, path, readOnly = false }: PanelPersonF
             }}
             onMenuOpen={() => load(search)}
             options={options}
-            placeholder={placeholder ? String(getTranslation(placeholder, i18n)) : undefined}
+            placeholder={placeholder}
             showError={showError}
             value={selected}
           />

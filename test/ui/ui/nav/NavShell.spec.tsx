@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NavAdapterProvider } from '../../../../packages/ui/src/nav/adapter';
 import { NavShell } from '../../../../packages/ui/src/nav/NavShell';
+import { useDrawerModal } from '../../../../packages/ui/src/nav/useDrawerModal';
 
 let isMobile = false;
 
@@ -192,6 +193,41 @@ describe('NavShell', () => {
     hostToggle.remove();
   });
 
+  it('leaves focus alone when a saved open drawer closes as the page loads on a phone', () => {
+    isMobile = true;
+
+    const hostToggle = document.createElement('button');
+    const focus = HTMLElement.prototype.focus;
+
+    document.body.append(hostToggle);
+
+    const hidden = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
+      this: HTMLElement,
+      options?: FocusOptions,
+    ) {
+      if (!this.closest('.fb-nav-shell:not([data-nav-hydrated])')) focus.call(this, options);
+    });
+
+    function Host() {
+      const [open, setOpen] = useState(true);
+
+      return (
+        <NavAdapterProvider drawer={{ hydrated: false, open, setOpen, toggle: () => hostToggle }}>
+          <NavShell homePath="/" navItems={[{ label: 'Providers', path: '/providers' }]} />
+        </NavAdapterProvider>
+      );
+    }
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    render(<Host />);
+
+    expect(shell().dataset.navState).toBe('mobile-nav-closed');
+    expect(document.activeElement).toBe(document.body);
+
+    hidden.mockRestore();
+    hostToggle.remove();
+  });
+
   it('leaves the mobile toggle to a host that owns the drawer', () => {
     isMobile = true;
     const setOpen = vi.fn();
@@ -228,5 +264,71 @@ describe('NavShell', () => {
     render(<NavShell homePath="/" />);
 
     expect(screen.queryByRole('button', { name: 'Account' })).toBeNull();
+  });
+});
+
+function DrawerHarness({ links }: { links: boolean }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+
+  useDrawerModal({
+    active: open,
+    onClose: () => setOpen(false),
+    ref,
+    toggle: () => toggle.current,
+  });
+
+  return (
+    <>
+      <button onClick={() => setOpen(true)} ref={toggle} type="button">
+        Menu
+      </button>
+      <aside ref={ref}>
+        {links ? <a href="/providers">Providers</a> : <span>Nothing to focus</span>}
+      </aside>
+    </>
+  );
+}
+
+describe('useDrawerModal focus return', () => {
+  const menu = () => screen.getByRole('button', { name: 'Menu' });
+
+  it('returns focus to the toggle after a Safari-style tap opens a drawer with nothing focusable', () => {
+    render(<DrawerHarness links={false} />);
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.click(menu());
+
+    expect(document.activeElement).toBe(document.body);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    expect(document.activeElement).toBe(menu());
+  });
+
+  it('returns focus to the toggle when focus entered the drawer by Tab after opening', () => {
+    render(<DrawerHarness links />);
+    const link = screen.getByRole('link', { name: 'Providers' });
+    const focus = link.focus.bind(link);
+    let blocked = true;
+
+    link.focus = (options?: FocusOptions) => {
+      if (!blocked) focus(options);
+    };
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.click(menu());
+
+    expect(document.activeElement).toBe(document.body);
+
+    blocked = false;
+    fireEvent.keyDown(document, { key: 'Tab' });
+
+    expect(document.activeElement).toBe(link);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    expect(document.activeElement).toBe(menu());
   });
 });

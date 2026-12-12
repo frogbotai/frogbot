@@ -70,8 +70,8 @@ describe('crm template roles', () => {
     };
   }
 
-  function as(user: User) {
-    const options = { user, overrideAccess: false };
+  function as(user: User, { trash = false }: { trash?: boolean } = {}) {
+    const options = { user, overrideAccess: false, trash };
 
     return {
       create: (collection: CollectionSlug, data: Record<string, unknown>) =>
@@ -184,6 +184,148 @@ describe('crm template roles', () => {
       alt: 'Brand',
     });
     await expect(as(manager).delete('media', media.id)).resolves.toMatchObject({ id: media.id });
+  });
+
+  it('lets a manager move tasks and deals to the trash and back, and no member trash them', async () => {
+    const { manager, member } = await team();
+
+    for (const [collection, data] of [
+      ['tasks', { title: 'Call Globex' }],
+      ['deals', { name: 'Renewal', stage: 'lead' }],
+    ] as const) {
+      const doc = await as(member).create(collection, data);
+      const trashed = { deletedAt: new Date().toISOString() };
+
+      await expect(as(member).update(collection, doc.id, trashed)).rejects.toThrow();
+
+      await as(manager).update(collection, doc.id, trashed);
+
+      await expect(
+        frogbot.findByID({ collection, id: doc.id, overrideAccess: true }),
+      ).rejects.toThrow();
+
+      await as(manager, { trash: true }).update(collection, doc.id, { deletedAt: null });
+
+      await expect(
+        frogbot.findByID({ collection, id: doc.id, depth: 0, overrideAccess: true }),
+      ).resolves.toMatchObject({ id: doc.id });
+    }
+  });
+
+  const trashable = [
+    ['deals', { name: 'Renewal', stage: 'lead' }],
+    ['tasks', { title: 'Call Globex' }],
+  ] as const;
+
+  const readRaw = (collection: (typeof trashable)[number][0], id: Doc['id']) =>
+    frogbot.findByID({ collection, id, depth: 0, overrideAccess: true, trash: true });
+
+  const restoreAs = (user: User, collection: CollectionSlug, id: Doc['id']) =>
+    as(user, { trash: true }).update(collection, id, { deletedAt: null });
+
+  async function trashedBy(user: User, collection: CollectionSlug, owner: User) {
+    const [, data] = trashable.find(([slug]) => slug === collection)!;
+    const doc = await as(owner).create(collection, data);
+
+    await as(user).update(collection, doc.id, { deletedAt: new Date().toISOString() });
+
+    return doc;
+  }
+
+  for (const [collection] of trashable) {
+    it(`refuses a member restoring their own trashed ${collection} record`, async () => {
+      const { manager, member } = await team();
+      const doc = await trashedBy(manager, collection, member);
+
+      await expect(restoreAs(member, collection, doc.id)).rejects.toThrow();
+      expect((await readRaw(collection, doc.id)).deletedAt).toBeTruthy();
+    });
+
+    it(`lets a manager and an admin restore a trashed ${collection} record`, async () => {
+      const { admin, manager, member } = await team();
+
+      for (const user of [manager, admin]) {
+        const doc = await trashedBy(manager, collection, member);
+
+        await expect(restoreAs(user, collection, doc.id)).resolves.toMatchObject({ id: doc.id });
+        expect((await readRaw(collection, doc.id)).deletedAt ?? null).toBeNull();
+      }
+    });
+
+    it(`keeps a member’s ordinary ${collection} saves working, with or without deletedAt: null`, async () => {
+      const { member } = await team();
+      const [, data] = trashable.find(([slug]) => slug === collection)!;
+      const doc = await as(member).create(collection, data);
+      const field = collection === 'deals' ? 'name' : 'title';
+
+      await expect(
+        as(member).update(collection, doc.id, { [field]: 'Plain save' }),
+      ).resolves.toMatchObject({ [field]: 'Plain save' });
+      await expect(
+        as(member).update(collection, doc.id, { [field]: 'Form save', deletedAt: null }),
+      ).resolves.toMatchObject({ [field]: 'Form save' });
+    });
+  }
+
+  it('tells a member they can update their own live records but not their trashed ones', async () => {
+    const { manager, member } = await team();
+    const headers = await login('member@example.com');
+    const canUpdate = async (collection: CollectionSlug, id: Doc['id']) =>
+      (
+        await booted.restClient.post<{ update?: { permission?: boolean } }>(
+          `/api/${collection}/access/${id}`,
+          undefined,
+          { headers },
+        )
+      ).body.update?.permission;
+
+    for (const [collection, data] of trashable) {
+      const live = await as(member).create(collection, data);
+      const trashed = await trashedBy(manager, collection, member);
+
+      expect(await canUpdate(collection, live.id)).toBe(true);
+      expect(await canUpdate(collection, trashed.id)).toBeFalsy();
+    }
+  });
+
+  it('refuses a member restoring their own trashed deal over REST, and lets the manager Undo', async () => {
+    const { manager, member } = await team();
+    const doc = await trashedBy(manager, 'deals', member);
+    const undo = (headers: Record<string, string>) =>
+      booted.restClient.patch(
+        `/api/deals/${doc.id}?depth=0&trash=true`,
+        { deletedAt: null },
+        { headers },
+      );
+
+    expect((await undo(await login('member@example.com'))).status).toBeGreaterThanOrEqual(400);
+    expect((await readRaw('deals', doc.id)).deletedAt).toBeTruthy();
+
+    expect((await undo(await login('manager@example.com'))).status).toBe(200);
+    expect((await readRaw('deals', doc.id)).deletedAt ?? null).toBeNull();
+  });
+
+  it('restores a bulk selection from the trash for a manager, and nothing for a member', async () => {
+    const { manager, member } = await team();
+    const docs = [
+      await trashedBy(manager, 'deals', member),
+      await trashedBy(manager, 'deals', member),
+    ];
+
+    const restoreAll = async (email: string) =>
+      booted.restClient.patch(
+        `/api/deals?trash=true&${docs.map(({ id }, index) => `where[id][in][${index}]=${id}`).join('&')}`,
+        { deletedAt: null },
+        { headers: await login(email) },
+      );
+
+    await restoreAll('member@example.com');
+
+    for (const { id } of docs) expect((await readRaw('deals', id)).deletedAt).toBeTruthy();
+
+    expect((await restoreAll('manager@example.com')).status).toBe(200);
+
+    for (const { id } of docs) expect((await readRaw('deals', id)).deletedAt ?? null).toBeNull();
   });
 
   it('lets a manager change and delete anyone’s records but not manage users', async () => {

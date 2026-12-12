@@ -29,6 +29,7 @@ import { ListView as ListView_a9b31afd548db1251f21130da6e46588 } from '@frogbota
 import { GalleryView as GalleryView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { BoardView as BoardView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { PhoneField as PhoneField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
+import { PipelineHeader as PipelineHeader_e121017ea18ab6a4012490e99ae8ac1f } from '../../components/PipelineHeader';
 import { MoneyField as MoneyField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { CommentsField as CommentsField_e8c8dd609de0901c90af99cf939acdd7 } from '@frogbotai/plugin-comments/rsc';
 import { ActivityField as ActivityField_43354f5f91541cf6def56094146bbf90 } from '@frogbotai/plugin-audit-log/rsc';
@@ -147,6 +148,8 @@ export const importMap = {
   '@frogbotai/ui/admin/rsc#BoardView':
     BoardView_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin#PhoneField': PhoneField_53ccb9913b2925da8adcdf5fd85e01f4,
+  '/components/PipelineHeader#PipelineHeader':
+    PipelineHeader_e121017ea18ab6a4012490e99ae8ac1f,
   '@frogbotai/ui/admin#MoneyField': MoneyField_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/plugin-comments/rsc#CommentsField':
     CommentsField_e8c8dd609de0901c90af99cf939acdd7,

@@ -210,3 +210,75 @@ test('the API returns the stored values with no colour', async ({ page }) => {
   expect(document.labels).toStrictEqual(labels);
   expect(JSON.stringify(document)).not.toContain('color');
 });
+
+for (const viewport of [
+  { width: 1000, height: 900 },
+  { width: 430, height: 900 },
+]) {
+  test(`long hasMany option pills wrap beside their × in a narrow panel at ${viewport.width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto(`/collections/${tasksSlug}?record=${shippedId}`);
+
+    const panel = page.locator('.fb-record-panel');
+    const pills = panel.locator(
+      '.fb-record-panel-properties__row .fb-panel-select .fb-option-pill',
+    );
+
+    await expect(pills).toHaveCount(labels.length);
+    expect(
+      await panel.evaluate(
+        (node) => node.dataset.layout === 'sheet' || node.getBoundingClientRect().width < 420,
+      ),
+    ).toBe(true);
+
+    await panel.evaluate((node) =>
+      Promise.allSettled(
+        node.getAnimations({ subtree: true }).map((animation) => animation.finished),
+      ),
+    );
+
+    const problems = () =>
+      pills.evaluateAll((all) => {
+        for (const pill of all) pill.textContent = 'An unusually long option label that runs on';
+
+        return all.flatMap((pill) => {
+          const row = pill.closest('.fb-record-panel-properties__row')!.getBoundingClientRect();
+          const box = pill.getBoundingClientRect();
+          const chip = pill.closest('.rs__multi-value');
+          const remove = chip?.querySelector('.rs__multi-value__remove')?.getBoundingClientRect();
+          const clipped = [pill, ...pill.querySelectorAll('*')].some(
+            (element) =>
+              element.scrollWidth > element.clientWidth + 1 &&
+              getComputedStyle(element).overflow !== 'visible',
+          );
+
+          const chipClipped = chip
+            ? [...chip.querySelectorAll('*')].some(
+                (element) =>
+                  element.contains(pill) &&
+                  element.scrollWidth > element.clientWidth + 1 &&
+                  getComputedStyle(element).overflow !== 'visible',
+              )
+            : false;
+
+          return [
+            ...(clipped || chipClipped ? ['cut'] : []),
+            ...(box.right > row.right + 1 || box.bottom > row.bottom + 1
+              ? ['outside its row']
+              : []),
+            ...(chip && box.bottom > chip.getBoundingClientRect().bottom + 1
+              ? ['out of its pill']
+              : []),
+            ...(remove &&
+            !(remove.left >= box.right - 1 && remove.top < box.bottom && remove.bottom > box.top)
+              ? ['× not beside its text']
+              : []),
+          ];
+        });
+      });
+
+    await expect.poll(problems).toEqual([]);
+  });
+}

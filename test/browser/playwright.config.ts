@@ -131,6 +131,11 @@ const fixtures = {
     cli: 'frogbot',
     env: { FROGBOT_SECRET: 'browser-test-secret', OPENAI_API_KEY: 'browser-test-key' },
   },
+  agency: {
+    dir: path.join(repoRoot, 'templates', 'agency'),
+    cli: 'frogbot',
+    env: { FROGBOT_SECRET: 'browser-test-secret', OPENAI_API_KEY: 'browser-test-key' },
+  },
   asana: {
     dir: path.join(repoRoot, 'templates', 'asana'),
     cli: 'frogbot',
@@ -276,6 +281,12 @@ const servers: Record<string, Server> = {
     port: testPort(3144),
     database: 'frogbot.crm.browser.db',
     seed: path.join(dirname, 'fixtures', 'crm', 'seed.ts'),
+  },
+  agency: {
+    fixture: 'agency',
+    port: testPort(3151),
+    database: 'frogbot.agency.browser.db',
+    seed: path.join(dirname, 'fixtures', 'agency', 'seed.ts'),
   },
   asana: {
     fixture: 'asana',
@@ -530,6 +541,7 @@ const testProjects = [
       'views.browser.spec.ts',
     ],
   }),
+  project({ name: 'agency', testMatch: 'agency.browser.spec.ts' }),
   project({
     name: 'asana',
     testMatch: [
