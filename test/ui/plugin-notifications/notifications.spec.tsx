@@ -38,6 +38,15 @@ vi.mock('@frogbotai/ui/admin', () => ({
   toast: { error: vi.fn() },
   useConfig: () => ({ config: { routes: { admin: '/admin', api: '/api' } } }),
   useRouter: () => router,
+  ViewTabs: ({ tabs }: { tabs: { active: boolean; href: string; label: string }[] }) => (
+    <nav>
+      {tabs.map((tab) => (
+        <a aria-current={tab.active ? 'page' : undefined} href={tab.href} key={tab.href}>
+          {tab.label}
+        </a>
+      ))}
+    </nav>
+  ),
 }));
 
 const { NotificationsBell } =
