@@ -23,7 +23,8 @@ const renameNew = new RegExp(
   'i',
 );
 
-const columnList = (list: string) =>
+/** The names in a column list such as `"id", `title``, unquoted. */
+export const columnList = (list: string) =>
   list
     .split(',')
     .map((part) => part.trim().replace(/^[`"]|[`"]$/g, ''))
@@ -169,6 +170,19 @@ const statementTable = [
   /^\s*ALTER\s+TABLE\s+[`"]?(?:__new_)?([^`"\s;(]+)/i,
   /^\s*CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?\S+\s+ON\s+[`"]?([^`"\s;(]+)/i,
 ];
+
+/** Every table a push would create, change or empty, each once, in the order the push first touches it. */
+export function changedTables(statements: string[]): string[] {
+  const touched = statements.flatMap((statement) => {
+    const table =
+      deleteFrom.exec(statement)?.[1] ??
+      statementTable.map((pattern) => pattern.exec(statement)?.[1]).find(Boolean);
+
+    return table ? [table] : [];
+  });
+
+  return [...new Set(touched)];
+}
 
 const isPragma = (statement: string) => /^\s*PRAGMA\b/i.test(statement);
 
