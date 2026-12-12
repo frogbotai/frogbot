@@ -180,4 +180,35 @@ describe('FrogBotNav', () => {
     expect(props.accountName).toBeUndefined();
     expect(props.accountEmail).toBe('ada@example.com');
   });
+
+  it.each([
+    [
+      'an id title field',
+      'id',
+      { collection: 'users', id: '665f1c2e9b1e8a0012345678', name: 'Ada' },
+      'Ada',
+    ],
+    [
+      'a blank title',
+      'fullName',
+      { collection: 'users', fullName: '   ', id: 'user-1' },
+      undefined,
+    ],
+    ['a padded name', undefined, { id: 'user-1', name: '  Ada  ' }, 'Ada'],
+  ])('falls back from %s', async (_, useAsTitle, user, expected) => {
+    const config = makeConfig();
+    const { props } = await renderNav(
+      navProps({
+        payload: {
+          collections: { users: { config: { admin: { useAsTitle } } } },
+          config,
+          importMap: {},
+        },
+        user,
+        viewType: 'account',
+      }),
+    );
+
+    expect(props.accountName).toBe(expected);
+  });
 });

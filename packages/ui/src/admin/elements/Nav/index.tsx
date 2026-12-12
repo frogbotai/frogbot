@@ -71,11 +71,11 @@ function getAccount({ payload, user }: Pick<FrogBotNavProps, 'payload' | 'user'>
     ? payload?.collections?.[accountUser.collection]?.config.admin?.useAsTitle
     : undefined;
 
-  const title = titleField ? accountUser?.[titleField] : accountUser?.name;
+  const title = titleField && titleField !== 'id' ? accountUser?.[titleField] : accountUser?.name;
 
   return {
     accountEmail: typeof accountUser?.email === 'string' ? accountUser.email : undefined,
-    accountName: typeof title === 'string' && title ? title : undefined,
+    accountName: (typeof title === 'string' && title.trim()) || undefined,
   };
 }
 
