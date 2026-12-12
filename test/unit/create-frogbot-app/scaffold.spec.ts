@@ -567,7 +567,9 @@ describe('agency scaffold output', () => {
       /aiPolicyPlugin|agents|assistant|ai:|tools:|memory|Memory|deepResearch|BraveSearch/,
     );
     expect(config).toMatch(/plugins: \[\s*dojo\(\),\s*roles,\s*auditLogPlugin\(/);
-    expect(config).toMatch(/apiKeysPlugin\(\),\s*mcpPlugin\(\),?\s*\]/);
+    expect(config).toMatch(
+      /apiKeysPlugin\(\),\s*mcpPlugin\(\),\s*\.\.\.launchKit\(launchKeys\(\)\),?\s*\]/,
+    );
     expect(config).toContain(
       'collections: [\n    Projects,\n    Tasks,\n    Meetings,\n    Clients,\n    Contacts,\n    Deals,\n    TimeEntries,\n    Invoices,\n    Updates,\n    Playbooks,\n    Users,\n    Files,\n    Media,\n  ]',
     );
