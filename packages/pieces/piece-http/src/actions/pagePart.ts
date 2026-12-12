@@ -3,38 +3,66 @@ export const MAX_PART_JSON_BYTES = 45 * 1024;
 
 const dataImage = /data:image\/[\w.+-]+;base64,/gi;
 const base64Char = /[A-Za-z0-9+/]/;
-const WRAPPED_LINE_LENGTH = 60;
+const WRAP_WIDTHS = new Set([64, 76]);
 
-function base64End(text: string, start: number): number {
+function runEnd(text: string, start: number): number {
   let index = start;
 
+  while (index < text.length && base64Char.test(text[index])) index += 1;
+
+  return index;
+}
+
+function paddingEnd(text: string, index: number): number {
+  let end = index;
+
+  while (text[end] === '=') end += 1;
+
+  return end;
+}
+
+function nextLineStart(text: string, index: number): number | undefined {
+  let next = index;
+
+  if (text[next] === '\r') next += 1;
+  if (text[next] !== '\n') return undefined;
+  next += 1;
+
+  while (text[next] === ' ' || text[next] === '\t') next += 1;
+
+  return next;
+}
+
+function base64End(text: string, start: number): number {
+  let index = runEnd(text, start);
+  const width = index - start;
+
+  if (text[index] === '=' || !WRAP_WIDTHS.has(width)) return paddingEnd(text, index);
+
   for (;;) {
-    const lineStart = index;
+    const next = nextLineStart(text, index);
 
-    while (index < text.length && base64Char.test(text[index])) index += 1;
+    if (next === undefined) return index;
 
-    if (text[index] === '=') {
-      while (text[index] === '=') index += 1;
+    const end = runEnd(text, next);
+    const after = text[end];
+    const length = end - next;
 
-      return index;
+    if (length === width && (after === '\r' || after === '\n')) {
+      index = end;
+      continue;
     }
 
-    if (index - lineStart < WRAPPED_LINE_LENGTH) return index;
+    if (length === 0 || length > width) return index;
+    if (after === undefined || after === '=' || /[)"'>\]]/.test(after)) {
+      return paddingEnd(text, end);
+    }
 
-    let next = index;
-
-    if (text[next] === '\r') next += 1;
-    if (text[next] !== '\n') return index;
-    next += 1;
-
-    while (text[next] === ' ' || text[next] === '\t') next += 1;
-
-    if (!base64Char.test(text[next] ?? '')) return index;
-    index = next;
+    return index;
   }
 }
 
-/** Removes `data:image/...;base64,...` URIs, base64 wrapped across full-length lines included. */
+/** Removes `data:image/...;base64,...` URIs, base64 wrapped at 64 or 76 characters included. */
 export function withoutDataImages(text: string): string {
   let result = '';
   let last = 0;
@@ -66,8 +94,8 @@ function jsonBytes(text: string): number {
   return Buffer.byteLength(JSON.stringify(text), 'utf8');
 }
 
-function fittingLength(text: string, max: number): number {
-  if (jsonBytes(text.slice(0, max)) <= MAX_PART_JSON_BYTES) return max;
+function fittingLength(text: string, max: number, maxBytes: number): number {
+  if (jsonBytes(text.slice(0, max)) <= maxBytes) return max;
 
   let low = 0;
   let high = max;
@@ -75,7 +103,7 @@ function fittingLength(text: string, max: number): number {
   while (low < high) {
     const middle = Math.ceil((low + high) / 2);
 
-    if (jsonBytes(text.slice(0, middle)) <= MAX_PART_JSON_BYTES) low = middle;
+    if (jsonBytes(text.slice(0, middle)) <= maxBytes) low = middle;
     else high = middle - 1;
   }
 
@@ -86,10 +114,12 @@ export function pagePart({
   text,
   offset,
   maxCharacters,
+  maxBytes = MAX_PART_JSON_BYTES,
 }: {
   text: string;
   offset: number;
   maxCharacters: number;
+  maxBytes?: number;
 }): { content: string; nextOffset?: number } {
   if (offset > 0 && offset >= text.length) {
     throw new Error(
@@ -98,7 +128,7 @@ export function pagePart({
   }
 
   const rest = text.slice(offset);
-  const max = fittingLength(rest, Math.min(maxCharacters, rest.length));
+  const max = fittingLength(rest, Math.min(maxCharacters, rest.length), maxBytes);
 
   const end = max >= rest.length ? rest.length : cutIndex(rest, max) || Math.min(2, rest.length);
 

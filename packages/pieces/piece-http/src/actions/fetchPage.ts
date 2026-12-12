@@ -5,13 +5,13 @@ import { z } from 'zod';
 
 import { sendHttpRequest } from '../client.js';
 import { defineAction } from '../define.js';
-import { pagePart, withoutDataImages } from './pagePart.js';
+import { MAX_PART_JSON_BYTES, pagePart, withoutDataImages } from './pagePart.js';
 
 export const MAX_PAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_TIMEOUT_SECONDS = 120;
 const DEFAULT_TIMEOUT_SECONDS = 30;
-export const DEFAULT_MAX_CHARACTERS = 40_000;
-export const MAX_CHARACTERS = 45_000;
+const DEFAULT_MAX_CHARACTERS = 40_000;
+const MAX_CHARACTERS = 45_000;
 const HEAD_LENGTH = 64 * 1024;
 const TITLE_LENGTH = 300;
 
@@ -53,12 +53,12 @@ const output = z.object({
   url: z.string(),
   status: z.number().int(),
   contentType: z.string(),
-  content: z.string(),
+  title: z.string().optional(),
+  favicon: z.string().optional(),
   truncated: z.boolean(),
   totalCharacters: z.number().int(),
   nextOffset: z.number().int().optional(),
-  title: z.string().optional(),
-  favicon: z.string().optional(),
+  content: z.string(),
 });
 
 const accept: Record<Format, string> = {
@@ -240,25 +240,44 @@ export const fetchPage = defineAction({
           : toText(body),
     );
 
+    const favicon = isHtml ? pageFavicon(body, finalUrl) : undefined;
+    const title = isHtml ? pageTitle(body) : undefined;
+    const head = {
+      url: finalUrl,
+      status: response.status,
+      contentType,
+      ...(title ? { title } : {}),
+      ...(favicon ? { favicon } : {}),
+    };
+
+    const headBytes = Buffer.byteLength(
+      JSON.stringify(
+        {
+          ...head,
+          truncated: false,
+          totalCharacters: converted.length,
+          nextOffset: converted.length,
+          content: '',
+        },
+        null,
+        2,
+      ),
+      'utf8',
+    );
+
     const { content, nextOffset } = pagePart({
       text: converted,
       offset: input.offset,
       maxCharacters: input.maxCharacters,
+      maxBytes: MAX_PART_JSON_BYTES - headBytes,
     });
 
-    const favicon = isHtml ? pageFavicon(body, finalUrl) : undefined;
-    const title = isHtml ? pageTitle(body) : undefined;
-
     return {
-      url: finalUrl,
-      status: response.status,
-      contentType,
-      content,
+      ...head,
       truncated: cut || nextOffset !== undefined,
       totalCharacters: converted.length,
       ...(nextOffset === undefined ? {} : { nextOffset }),
-      ...(title ? { title } : {}),
-      ...(favicon ? { favicon } : {}),
+      content,
     };
   },
 });
