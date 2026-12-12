@@ -11,8 +11,7 @@ export type PictureUser = {
 /** What `userPicture` hands `UserAvatar`. */
 export type UserPicture = Pick<UserAvatarProps, 'colorSeed' | 'email' | 'gravatar' | 'src'>;
 
-/** The name of the virtual field `avatarField()` adds beside the photo. */
-export const AVATAR_URL_FIELD = 'avatarURL';
+const AVATAR_URL_FIELD = 'avatarURL';
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;

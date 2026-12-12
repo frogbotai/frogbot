@@ -287,13 +287,7 @@ export {
   type UploadProgressProps,
 } from './components/upload-progress.js';
 export { UserAvatar, type UserAvatarProps, userInitials } from './components/user-avatar.js';
-export {
-  AVATAR_URL_FIELD,
-  avatarSelect,
-  type PictureUser,
-  type UserPicture,
-  userPicture,
-} from './components/user-picture.js';
+export { type PictureUser, type UserPicture, userPicture } from './components/user-picture.js';
 export {
   formatValue,
   Value,

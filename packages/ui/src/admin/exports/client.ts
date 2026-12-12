@@ -46,7 +46,6 @@ export { RatingCell, RatingField } from '../fields/Rating/index.client.js';
 export { UrlCell } from '../fields/Url/index.client.js';
 export { useRecordDateContext } from '../fields/ViewerTime/index.client.js';
 export { shallowPopEvent, shallowRouteState } from '../utilities/shallowRoute.js';
-export { useUserPicture } from '../utilities/useUserPicture.js';
 export type { BoardCardProps, BoardColumnHeaderProps } from '../views/Board/BoardView.client.js';
 export { ColumnTotal } from '../views/Board/ColumnTotals.client.js';
 export type { CalendarEventProps } from '../views/Calendar/CalendarEvent.client.js';

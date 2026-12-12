@@ -16,7 +16,6 @@ import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 
 import { Button } from '../../../components/button.js';
 import { UserAvatar } from '../../../components/user-avatar.js';
-import { AVATAR_URL_FIELD } from '../../../components/user-picture.js';
 import { useUserPicture } from '../../utilities/useUserPicture.js';
 import { isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
@@ -64,7 +63,7 @@ function AvatarFieldComponent(props: UploadFieldClientProps) {
 
   const email = useFormFields(([fields]) => fields.email?.value);
   const title = useFormFields(([fields]) => (titleField ? fields[titleField]?.value : undefined));
-  const savedURL = useFormFields(([fields]) => fields[AVATAR_URL_FIELD]?.initialValue);
+  const savedURL = useFormFields(([fields]) => fields.avatarURL?.initialValue);
   const savedId = useFormFields(([fields]) => toId(fields[path]?.initialValue));
 
   const fileId = toId(value);
@@ -101,6 +100,12 @@ function AvatarFieldComponent(props: UploadFieldClientProps) {
     event.target.value = '';
 
     if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      toast.error('Pick an image file.');
+
+      return;
+    }
 
     const body = new FormData();
 
