@@ -287,7 +287,7 @@
 
   .fb-list-grid .table tbody tr[data-selected] {
     --fb-list-grid-row-bg:
-      linear-gradient(var(--fb-selected-bg), var(--fb-selected-bg)), var(--color-bg);
+      linear-gradient(var(--fb-selected-row-bg), var(--fb-selected-row-bg)), var(--color-bg);
   }
 
   .fb-list-grid .table tbody tr:has(.select-row input:checked) {
