@@ -8,8 +8,8 @@ export type TranscriptionUpdate = { text: string; partial: string };
 
 export type Dictate = NonNullable<ChatPlatformAdapter['dictate']>;
 
-/** How long Stop waits for the adapter's last words: above every service's p99 in Pipecat's STT benchmark. */
-export const STOP_WAIT_MS = 2000;
+/** How long Stop waits for the adapter's last words before it keeps what is shown, "Finishing…" meanwhile. */
+export const STOP_WAIT_MS = 8000;
 
 export function joinWords(before: string, after: string) {
   if (!before) return after.trimStart();

@@ -31,11 +31,11 @@ for (const theme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width, height: 260 });
       await renderGallery(page, { css, js, theme, admin: false });
 
-      const mic = page.getByRole('button', { name: 'Use microphone' });
+      const mic = page.getByRole('button', { name: 'Dictate' });
       const input = page.getByRole('textbox', { name: 'Message' });
 
       await mic.click();
-      await expect(page.locator('.fb-mic-control__indicator--active')).toBeVisible();
+      await expect(page.locator('.fb-mic-control--recording')).toBeVisible();
       await say(page, 'Mention the new pricing', true);
       await say(page, 'and the');
       await say(page, 'and the beta date');
@@ -56,14 +56,15 @@ for (const theme of ['light', 'dark'] as const) {
       ]);
 
       expect(partialColor).not.toBe(settledColor);
+      await expect(page.locator('.fb-mic-control__time')).toHaveText('0:02');
       await page.screenshot({ path: info.outputPath(`dictating-${theme}-${width}.png`) });
 
-      await mic.click();
+      await page.getByRole('button', { name: 'Stop dictation' }).click();
       await expect(partial).toHaveCount(0);
       await expect(input).toHaveText(
         'Draft the launch note. Mention the new pricing and the beta date',
       );
-      await expect(page.locator('.fb-mic-control__indicator--active')).toHaveCount(0);
+      await expect(page.locator('.fb-mic-control--recording')).toHaveCount(0);
       await page.screenshot({ path: info.outputPath(`stopped-${theme}-${width}.png`) });
     });
   }
@@ -75,8 +76,9 @@ async function open(page: Page) {
 
   return {
     input: page.getByRole('textbox', { name: 'Message' }),
-    mic: page.getByRole('button', { name: 'Use microphone' }),
-    active: page.locator('.fb-mic-control__indicator--active'),
+    mic: page.getByRole('button', { name: 'Dictate' }),
+    stop: page.getByRole('button', { name: 'Stop dictation' }),
+    active: page.locator('.fb-mic-control--recording'),
   };
 }
 
@@ -101,19 +103,46 @@ test('Enter mid-dictation sends the faded words too', async ({ page }) => {
 test('a second dictation continues after the first when the person clicked into the text', async ({
   page,
 }) => {
-  const { input, mic, active } = await open(page);
+  const { input, mic, stop, active } = await open(page);
 
   await input.click();
   await page.keyboard.press('End');
   await mic.click();
   await expect(active).toBeVisible();
   await say(page, 'one', true);
-  await mic.click();
+  await stop.click();
   await expect(input).toHaveText('Draft the launch note. one');
   await expect(active).toHaveCount(0);
   await mic.click();
   await expect(active).toBeVisible();
   await say(page, 'two', true);
-  await mic.click();
+  await stop.click();
   await expect(input).toHaveText('Draft the launch note. one two');
+});
+
+test('keyboard focus moves from Dictate to Stop and back', async ({ page }) => {
+  await renderGallery(page, { css, js, theme: 'light', admin: false });
+
+  const mic = page.getByRole('button', { name: 'Dictate' });
+  const stop = page.getByRole('button', { name: 'Stop dictation' });
+
+  await mic.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await expect(stop).toBeFocused();
+  await expect(page.locator('.fb-mic-control__time')).toHaveText('0:01');
+  await page.keyboard.press('Enter');
+  await expect(mic).toBeFocused();
+});
+
+test('the status live region stays the same node when recording starts', async ({ page }) => {
+  await renderGallery(page, { css, js, theme: 'light', admin: false });
+
+  const status = page.locator('.fb-mic-control [role="status"]');
+  const before = await status.elementHandle();
+
+  await page.getByRole('button', { name: 'Dictate' }).click();
+  await expect(status).toHaveText('Listening');
+  expect(await status.evaluate((node, old) => node === old, before)).toBe(true);
 });

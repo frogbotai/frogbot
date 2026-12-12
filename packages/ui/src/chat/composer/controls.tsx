@@ -40,8 +40,8 @@ export type ComposerControls = {
    * never focused.
    */
   insertText: (text: string) => void;
-  /** Shows a recording waveform over the prompt; `undefined` hides it. */
-  setWaveform: (audioData: Float32Array | null | undefined) => void;
+  /** Tells the composer the microphone is recording, so the row makes room for its recorder. */
+  setRecording: (recording: boolean) => void;
   submitLabel: ReactNode;
   stopLabel: ReactNode;
 };
@@ -89,14 +89,14 @@ export function ComposerMenuItem({ children, disabled, icon, onSelect }: Compose
 
 /** The default `MicButton`: dictates or transcribes into the prompt at the caret when the app can. */
 export function ComposerMicButton() {
-  const { appendText, disabled, setWaveform } = useComposer();
+  const { appendText, disabled, setRecording } = useComposer();
   const dictation = use(ComposerDictationContext);
 
   if (disabled) return null;
 
   return (
     <MicControl
-      onWaveformChange={setWaveform}
+      onRecordingChange={setRecording}
       onText={dictation?.write ?? (({ partial, text }) => appendText(text + partial))}
     />
   );

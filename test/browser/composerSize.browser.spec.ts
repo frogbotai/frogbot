@@ -23,7 +23,7 @@ test.beforeAll(async () => {
 });
 
 const round = [
-  '.fb-composer__end > *',
+  '.fb-composer__end > :not(.fb-composer__extras), .fb-composer__end > .fb-composer__extras > *',
   '.fb-attachments__add',
   '.fb-mic-control__button',
   '.fb-page-context-button__trigger',
@@ -196,67 +196,102 @@ for (const host of ['standalone', 'admin'] as const) {
 }
 
 for (const width of [1280, 375]) {
-  test(`the mic's recording ring clears its neighbours and the panel edge at ${width}px, and is gone while transcribing`, async ({
+  test(`the mic grows into a recorder that hides the extras and stays clear of its neighbours at ${width}px, then shows Finishing`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 });
     await renderGallery(page, { css: css.standalone, js, theme: 'light', admin: false });
 
-    const mics = page.locator('.fb-mic-control__button');
-    const indicators = page.locator('.fb-mic-control__indicator');
+    const recorders = page.locator('.fb-mic-control--recording');
 
-    await mics.nth(0).click();
-    await mics.nth(1).click();
-    await expect(indicators.nth(0)).toHaveClass(/fb-mic-control__indicator--active/);
-    await expect(indicators.nth(1)).toHaveClass(/fb-mic-control__indicator--active/);
+    await page.getByRole('button', { name: 'Dictate' }).nth(0).click();
+    await page.getByRole('button', { name: 'Dictate' }).nth(0).click();
+    await expect(recorders).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'Dictate' })).toHaveCount(0);
+    await expect(page.locator('.fb-composer__controls--recording')).toHaveCount(2);
+    await expect(page.locator('.fb-composer__extras')).toHaveCount(4);
+
+    for (const extras of await page.locator('.fb-composer__extras').all()) {
+      await expect(extras).toBeHidden();
+    }
+
+    await expect(page.locator('.fb-mic-control__time')).toHaveText(['0:00', '0:00']);
     await page.mouse.move(0, 0);
 
-    const rings = await indicators.evaluateAll((elements) =>
+    const layout = await recorders.evaluateAll((elements) =>
       elements.map((element) => {
-        const shadow = getComputedStyle(element).boxShadow;
-        const width = Number.parseFloat(shadow.split(' ').at(-1)!);
         const box = element.getBoundingClientRect();
-        const control = element.closest('.fb-mic-control')!;
         const panel = element.closest('.fb-composer__panel')!.getBoundingClientRect();
-        const before = control.previousElementSibling?.getBoundingClientRect();
-        const after = control.nextElementSibling!.getBoundingClientRect();
+        const start = [
+          ...element.closest('.fb-composer__controls')!.querySelectorAll('.fb-composer__start > *'),
+        ]
+          .map((child) => child.getBoundingClientRect())
+          .filter((child) => child.width > 2)
+          .map(({ bottom, right }) => ({ bottom, right }))
+          .reduce((edge, child) => ({
+            right: Math.max(edge.right, child.right),
+            bottom: Math.max(edge.bottom, child.bottom),
+          }));
+
+        const after = element.nextElementSibling!.getBoundingClientRect();
+        const size = (selector: string) => {
+          const { width, height } = element.querySelector(selector)!.getBoundingClientRect();
+
+          return { width, height };
+        };
 
         return {
-          shadows: shadow.split('px,').length,
-          width,
-          gapBefore: before ? box.left - width - before.right : Infinity,
-          gapAfter: after.left - (box.right + width),
+          gapBefore: box.top >= start.bottom ? Infinity : box.left - start.right,
+          gapAfter: after.left - box.right,
+          sameRowAsSend: Math.abs(box.top + box.height / 2 - (after.top + after.height / 2)) < 1,
           inside:
-            box.left - width >= panel.left &&
-            box.right + width <= panel.right &&
-            box.top - width >= panel.top &&
-            box.bottom + width <= panel.bottom,
+            box.left >= panel.left &&
+            box.right <= panel.right &&
+            box.top >= panel.top &&
+            box.bottom <= panel.bottom,
+          lane: size('.fb-mic-control__lane'),
+          waveform: size('.fb-dictation-waveform'),
+          stop: size('.fb-mic-control__stop'),
+          stopIcon: size('.fb-mic-control__stop-icon'),
         };
       }),
     );
 
-    expect(rings).toHaveLength(2);
-    expect(rings[1]?.gapBefore, 'the Stop composer has a control before the mic').not.toBe(
-      Infinity,
-    );
+    expect(layout).toHaveLength(2);
 
-    for (const ring of rings) {
-      expect(ring.shadows, 'one ring').toBe(1);
-      expect(ring.width).toBe(3);
-      expect(ring.gapBefore, 'clear of the control before it').toBeGreaterThanOrEqual(1);
-      expect(ring.gapAfter, 'clear of Send or Stop').toBeGreaterThanOrEqual(1);
-      expect(ring.inside, 'inside the panel').toBe(true);
+    for (const recorder of layout) {
+      expect(recorder.gapBefore, 'clear of the controls before it').toBeGreaterThanOrEqual(1);
+      expect(recorder.gapAfter, 'clear of Send or Stop').toBeGreaterThanOrEqual(1);
+      expect(recorder.sameRowAsSend, 'on the row with Send or Stop').toBe(true);
+      expect(recorder.inside, 'inside the panel').toBe(true);
+      expect(recorder.lane.width, 'room for the waveform').toBeGreaterThan(40);
+      expect(recorder.waveform.width).toBeCloseTo(recorder.lane.width, 0);
+      expect(recorder.waveform.height).toBeGreaterThan(0);
+      expect(recorder.stop.width).toBeCloseTo(28, 0);
+      expect(recorder.stop.height).toBeCloseTo(28, 0);
+      expect(recorder.stopIcon.width).toBeCloseTo(12, 0);
+      expect(recorder.stopIcon.height).toBeCloseTo(12, 0);
     }
 
-    const mic = mics.nth(0);
-    const indicator = indicators.nth(0);
+    const recorder = recorders.nth(0);
+    const stop = recorder.getByRole('button', { name: 'Stop dictation' });
 
-    await mic.click();
-    await expect(mic).toHaveAttribute('aria-busy', 'true');
-    await expect(indicator).not.toHaveClass(/fb-mic-control__indicator--active/);
-    await expect(indicator).toHaveCSS('box-shadow', 'none');
-    await expect(mic.locator('.fb-mic-control__spinner')).toBeVisible();
-    await expect(page.getByRole('status').filter({ hasText: 'Transcribing…' })).toHaveCount(1);
+    await stop.click();
+    await expect(stop).toHaveAttribute('aria-busy', 'true');
+    await expect(stop).toHaveAttribute('aria-disabled', 'true');
+    await expect(stop.locator('.fb-mic-control__spinner')).toBeVisible();
+    await expect(recorder.locator('.fb-mic-control__finishing')).toHaveText('Finishing…');
+    await expect(recorder.locator('.fb-dictation-waveform')).toHaveCount(0);
+    await expect(recorder.locator('.fb-mic-control__time')).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: 'Finishing dictation' })).toHaveCount(
+      1,
+    );
+    await expect(page.locator('.fb-composer__extras').nth(0)).toBeHidden();
+
+    const spinner = await stop.locator('.fb-mic-control__spinner').boundingBox();
+
+    expect(spinner?.width).toBeCloseTo(18, 0);
+    expect(spinner?.height).toBeCloseTo(18, 0);
   });
 }
 

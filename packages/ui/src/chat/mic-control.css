@@ -7,25 +7,51 @@
     margin-inline-end: 0.375rem;
   }
 
-  .fb-mic-control__indicator {
-    display: flex;
+  .fb-mic-control--recording {
+    flex: 1 1 0;
+    flex-direction: row;
     align-items: center;
-    justify-content: center;
-    border-radius: 9999px;
-    transition: transform 150ms ease;
+    justify-content: flex-end;
+    min-width: 0;
+    gap: 0.5rem;
   }
 
-  .fb-mic-control__indicator:hover {
-    transform: translateY(-1px);
+  .fb-mic-control__lane {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+    max-width: 18rem;
+    height: 1.25rem;
   }
 
-  .fb-mic-control__indicator--active {
-    box-shadow: 0 0 0 3px var(--special-border-translucent-strong);
-    animation: fb-mic-control-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  .fb-dictation-waveform {
+    display: block;
+    width: 100%;
+    height: 100%;
+    color: var(--color-text-secondary);
+  }
+
+  .fb-mic-control__finishing {
+    color: var(--color-text-tertiary);
+    font-size: var(--fb-text-xs);
+    line-height: var(--fb-text-xs--line-height);
+  }
+
+  .fb-mic-control__time {
+    flex-shrink: 0;
+    min-width: 2rem;
+    color: var(--color-text-secondary);
+    font-size: var(--fb-text-xs);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--fb-text-xs--line-height);
+    text-align: end;
   }
 
   .fb-mic-control__button {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
     width: var(--fb-composer-action-size);
@@ -35,6 +61,7 @@
     border-radius: 9999px;
     color: var(--color-text-secondary);
     background: transparent;
+    cursor: pointer;
   }
 
   .fb-mic-control__button:hover {
@@ -47,23 +74,39 @@
     background-color: var(--color-bg-transparent-pressed);
   }
 
-  .fb-mic-control__button:disabled {
-    cursor: wait;
+  .fb-mic-control__button:focus-visible {
+    outline: 2px solid var(--accessibility-focus-color);
+    outline-offset: 2px;
   }
 
-  .fb-mic-control__button--active {
-    color: var(--color-icon-brand);
+  .fb-mic-control__stop {
+    color: var(--color-text);
+    background-color: var(--color-bg-transparent-hover);
+  }
+
+  .fb-mic-control__stop:hover {
     background-color: var(--color-bg-transparent-pressed);
   }
 
-  .fb-mic-control__icon {
+  .fb-mic-control__stop[aria-disabled="true"] {
+    color: var(--color-text-secondary);
+    cursor: wait;
+  }
+
+  .fb-mic-control__icon,
+  .fb-mic-control__spinner {
     width: 1.125rem;
     height: 1.125rem;
   }
 
+  .fb-mic-control__stop-icon {
+    width: 0.75rem;
+    height: 0.75rem;
+    fill: currentColor;
+    stroke: none;
+  }
+
   .fb-mic-control__spinner {
-    width: 1.125rem;
-    height: 1.125rem;
     animation: fb-mic-control-spin 1s linear infinite;
   }
 
@@ -86,10 +129,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .fb-mic-control__indicator,
-    .fb-mic-control__indicator--active,
     .fb-mic-control__spinner {
-      transition: none;
       animation: none;
     }
   }
@@ -97,12 +137,6 @@
   @keyframes fb-mic-control-spin {
     to {
       transform: rotate(360deg);
-    }
-  }
-
-  @keyframes fb-mic-control-pulse {
-    50% {
-      opacity: 0.5;
     }
   }
 }

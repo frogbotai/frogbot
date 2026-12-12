@@ -33,8 +33,9 @@ type TranscriptionOptions = {
 };
 
 /**
- * Owns the mic: permission, the stream, the waveform and start/stop. With `dictate` it streams the
- * mic to it and reports text live; otherwise it records a clip and calls `transcribe` on stop.
+ * Owns the mic: permission, the stream and start/stop. With `dictate` it streams the mic to it and
+ * reports text live; otherwise it records a clip and calls `transcribe` on stop. `stream` is the
+ * live microphone while it records, for a waveform.
  */
 export function useTranscription(options: TranscriptionOptions) {
   const { stop, ...transcription } = useMic(options);
@@ -55,14 +56,12 @@ export function useMic({
 }: TranscriptionOptions & { onOpen?: (stopNow: () => void) => void; onClose?: () => void }) {
   const [status, setStatus] = useState<TranscriptionStatus>('idle');
   const [error, setError] = useState<string>();
-  const [audioData, setAudioData] = useState<Float32Array | null>(null);
+  const [live, setLive] = useState<MediaStream | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const run = useRef<DictationRun | null>(null);
   const report = useRef({ onClose, onOpen, onText });
   const starting = useRef(false);
   const stream = useRef<MediaStream | null>(null);
-  const audioContext = useRef<AudioContext | null>(null);
-  const animationFrame = useRef<number | null>(null);
   const mounted = useRef(true);
   const canRecord =
     (!!dictate || typeof MediaRecorder !== 'undefined') &&
@@ -72,11 +71,7 @@ export function useMic({
   report.current = { onClose, onOpen, onText };
 
   const cleanup = () => {
-    if (animationFrame.current !== null) cancelAnimationFrame(animationFrame.current);
-    animationFrame.current = null;
-    void audioContext.current?.close();
-    audioContext.current = null;
-    if (mounted.current) setAudioData(null);
+    if (mounted.current) setLive(null);
     stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
     recorder.current = null;
@@ -99,25 +94,7 @@ export function useMic({
     try {
       stream.current = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (!mounted.current) return cleanup();
-      try {
-        const context = new AudioContext();
-        audioContext.current = context;
-        const analyser = context.createAnalyser();
-        analyser.fftSize = 256;
-        analyser.smoothingTimeConstant = 0.8;
-        const data = new Float32Array(analyser.frequencyBinCount);
-        context.createMediaStreamSource(stream.current).connect(analyser);
-        const sample = () => {
-          analyser.getFloatTimeDomainData(data);
-          setAudioData(data.slice());
-          animationFrame.current = requestAnimationFrame(sample);
-        };
-
-        animationFrame.current = requestAnimationFrame(sample);
-      } catch {
-        void audioContext.current?.close();
-        audioContext.current = null;
-      }
+      setLive(stream.current);
 
       if (dictate) {
         report.current.onOpen?.(() => stop(false));
@@ -198,5 +175,5 @@ export function useMic({
     if (status === 'recording') recorder.current?.stop();
   };
 
-  return { audioData, canRecord, error, start, status, stop };
+  return { canRecord, error, start, status, stop, stream: live };
 }

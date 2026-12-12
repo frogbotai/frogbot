@@ -124,7 +124,7 @@ An adapter is a `ChatPlatformAdapter` object. The first five members are require
 
 ### Live dictation
 
-With `dictate`, the microphone passes its `MediaStream` to the adapter while it records, and the adapter calls `onText({ text, final })` as text arrives. `text` is the whole current segment, never a delta: each call with `final: false` replaces the last unsettled words, which show faded in the prompt, and a call with `final: true` settles them. Stopping the microphone ends the stream's tracks and aborts `signal`, which means "no more audio": report what is left, then resolve. The UI waits up to 2 seconds for that, then keeps what it has. A rejection before Stop shows its message beside the microphone and drops the unsettled words; one after Stop is ignored. Sending while dictating stops dictation first and sends the words shown.
+With `dictate`, the microphone passes its `MediaStream` to the adapter while it records, and the adapter calls `onText({ text, final })` as text arrives. `text` is the whole current segment, never a delta: each call with `final: false` replaces the last unsettled words, which show faded in the prompt, and a call with `final: true` settles them. Stopping the microphone ends the stream's tracks and aborts `signal`, which means "no more audio": report what is left, then resolve. The UI waits up to 8 seconds for that, showing "Finishing…", then keeps what it has. A rejection before Stop shows its message beside the microphone and drops the unsettled words; one after Stop is ignored. Sending while dictating stops dictation first and sends the words shown.
 
 The browser's own speech recognition needs no server:
 

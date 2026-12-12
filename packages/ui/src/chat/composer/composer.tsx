@@ -20,7 +20,6 @@ import {
   type ComposerModelInput,
   useAttachments,
 } from '../attachments.js';
-import { AudioWaveform } from '../audio-waveform.js';
 import { useChatProvider } from '../provider.js';
 import { ComposerAddMenu } from './add-menu.js';
 import {
@@ -168,7 +167,7 @@ export function Composer({
   );
 
   const [dragging, setDragging] = useState(false);
-  const [audioData, setAudioData] = useState<Float32Array | null>();
+  const [recording, setRecording] = useState(false);
   const [dictationShown, setDictationShown] = useState(false);
   const submitting = useRef(false);
   const attachments = useAttachments({ adapter, modelInputs, modelName });
@@ -466,7 +465,7 @@ export function Composer({
     openCommands: slashable ? openCommands : undefined,
     appendText,
     insertText,
-    setWaveform: setAudioData,
+    setRecording,
     submitLabel: submitContent,
     stopLabel: stopContent,
   };
@@ -507,7 +506,6 @@ export function Composer({
       >
         <div className="fb-composer__gradient-container fb-glow__ring">
           <div className="fb-composer__panel">
-            {audioData !== undefined && <AudioWaveform audioData={audioData} />}
             <ComposerEditor
               ariaLabel={ariaLabel}
               autoFocus={autoFocus}
@@ -523,14 +521,20 @@ export function Composer({
             <ComposerControlsProvider value={controls}>
               <PromptFocusProvider value={promptFocus}>
                 <ComposerDictationContext value={dictation}>
-                  <div className="fb-composer__controls">
+                  <div
+                    className={`fb-composer__controls${recording ? ' fb-composer__controls--recording' : ''}`}
+                  >
                     <div className="fb-composer__start">
                       <AddMenu>{menuItems}</AddMenu>
-                      {afterAddMenu}
+                      <div className="fb-composer__extras" hidden={recording}>
+                        {afterAddMenu}
+                      </div>
                     </div>
                     <div className="fb-composer__end">
-                      {beforeModelPicker}
-                      {modelPicker}
+                      <div className="fb-composer__extras" hidden={recording}>
+                        {beforeModelPicker}
+                        {modelPicker}
+                      </div>
                       <MicButton />
                       <SendButton />
                     </div>
