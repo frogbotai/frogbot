@@ -422,6 +422,22 @@ describe('MessageParts', () => {
     expect(runs()).toHaveLength(1);
   });
 
+  it('keeps one line across a provider custom part between calls', () => {
+    renderParts({
+      parts: [
+        { type: 'custom', kind: 'anthropic.message_start' },
+        tool('read_page', 'a'),
+        { type: 'custom', kind: 'anthropic.message_start' },
+        tool('read_page', 'b'),
+        text('Done.'),
+      ],
+      level: 'normal',
+    });
+
+    expect(screen.getByRole('button', { name: 'Used read page ×2' })).toBeTruthy();
+    expect(runs()).toHaveLength(1);
+  });
+
   it('keeps folded steps mounted, hidden and inert, so cards keep their state', () => {
     renderParts({ parts: run, level: 'normal' });
 
