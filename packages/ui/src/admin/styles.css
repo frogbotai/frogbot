@@ -18,11 +18,14 @@
 @layer frogbot {
   /*
    * One look for the open record and for keyboard focus in every view and in the shell: the open
-   * record gets a 2px ring and a 6% tint of the selected color; focus is Payload's outline.
+   * record gets a 2px ring and a 6% tint of the selected color; focus is Payload's outline. A list
+   * row has no ring of its own around it, so its tint is 10%: still well under the checked rows'
+   * --color-bg-selected, and in the selected color rather than hover's neutral fill.
    */
   :root {
     --fb-selected-ring: var(--color-border-selected-strong);
     --fb-selected-bg: color-mix(in srgb, var(--color-border-selected-strong) 6%, transparent);
+    --fb-selected-row-bg: color-mix(in srgb, var(--color-border-selected-strong) 10%, transparent);
     --fb-focus-ring: var(--accessibility-outline);
     --fb-focus-ring-offset: 2px;
   }

@@ -32,7 +32,8 @@
   }
 
   .collection-view--list tr[data-selected]:not(:has(.select-row input:checked)) td {
-    background: linear-gradient(var(--fb-selected-bg), var(--fb-selected-bg)), var(--color-bg);
+    background:
+      linear-gradient(var(--fb-selected-row-bg), var(--fb-selected-row-bg)), var(--color-bg);
   }
 
   .collection-view--list tr[data-selected] td:first-child {
