@@ -397,6 +397,7 @@ export function sanitize(
   });
 
   const { collections: resolvedCollections, files } = resolveFilesCollection({
+    blocks: config.blocks,
     collections: [
       ...connectionsResult.collections,
       ...(Object.keys(triggers).length ? [defaultTriggerSubscriptionsCollection()] : []),

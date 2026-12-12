@@ -125,6 +125,7 @@
                   {
                     "group": "Field kinds",
                     "pages": [
+                      "fields/avatar",
                       "fields/money",
                       "fields/percent",
                       "fields/rating",

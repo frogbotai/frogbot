@@ -98,8 +98,8 @@ Comments, the `@` menu and mentions name people the way the rest of the admin do
 
 - **Name**: the users collection's `admin.useAsTitle`, then their email. Set `useAsTitle: 'name'` on a users collection with a name field to show names rather than emails.
 - **Picture**: the app's [`admin.avatar`](/admin/overview), with no extra setting.
-  - `'gravatar'` (the default) shows each person's Gravatar, or their initials when they have none.
-  - `'default'` shows initials.
+  - `'default'` (the default) shows initials.
+  - `'gravatar'` shows each person's Gravatar, or their initials when they have none.
   - A custom `{ Component }` renders on comment rows with the person as `user` and the size in pixels as `size`. Read the person from `user`, not the signed-in user. The `@` menu shows initials for it, since its results load in the browser.
 
 ```tsx

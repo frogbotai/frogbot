@@ -354,6 +354,7 @@ export function buildPayloadConfig({
 
   out.admin = {
     ...adminRest,
+    avatar: adminRest.avatar ?? 'default',
     ...(livePreview ? { livePreview: wrapLivePreview(livePreview, attachFrogBot) } : {}),
     ...(adaptedDashboard ? { dashboard: adaptedDashboard } : {}),
     components: {

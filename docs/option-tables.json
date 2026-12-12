@@ -700,6 +700,11 @@
     "type": "Omit<NonNullable<import('frogbot').JSONField['admin']>, keyof NonNullable<import('frogbot').CheckboxField['admin']>>"
   },
   {
+    "page": "fields/avatar",
+    "heading": "Config options",
+    "type": "import('frogbot').AvatarFieldArgs"
+  },
+  {
     "page": "fields/money",
     "heading": "Config options",
     "type": "import('frogbot').MoneyFieldArgs"
