@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { ValidationError } from 'payload';
 
 import { canWriteChat } from '../chat/access/canWriteChat.js';
@@ -7,7 +9,13 @@ import type { Access, CollectionConfig, DocID } from '../collections/config/type
 import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
-import type { AnyArtifactKind, ArtifactAuthor, ArtifactDocument } from './types.js';
+import { reviewSuggestionEndpoint } from './review.js';
+import type {
+  AnyArtifactKind,
+  ArtifactAuthor,
+  ArtifactDocument,
+  ArtifactSuggestion,
+} from './types.js';
 
 export const CHAT_ARTIFACTS_SLUG = 'frogbot-chat-artifacts';
 
@@ -28,8 +36,14 @@ export const ARTIFACT_CLAIM_CONTEXT_KEY = 'frogbotArtifactClaim';
 export type ArtifactClaim = {
   id: DocID;
   base: number;
-  original: Pick<ArtifactDocument, 'content' | 'updatedBy'> & { title: string | null };
+  original: Pick<ArtifactDocument, 'content' | 'updatedBy'> & {
+    title: string | null;
+    suggestions: ArtifactSuggestion[];
+  };
 };
+
+/** The most open suggestions one artifact holds. */
+export const ARTIFACT_MAX_SUGGESTIONS = 200;
 
 /** A person's saves within this long of their version's start update that version. */
 export const PERSON_VERSION_WINDOW_MS = 60_000;
@@ -137,6 +151,80 @@ function authorOf(req: FrogBotRequest): ArtifactAuthor {
   return req.context[ARTIFACT_AGENT_CONTEXT_KEY] === undefined ? 'person' : 'agent';
 }
 
+function isText(value: unknown, max: number): value is string {
+  return typeof value === 'string' && value.length <= max;
+}
+
+/** Stored suggestions, read leniently: anything malformed in storage counts as none. */
+export function suggestionsOf(doc: Pick<ArtifactDocument, 'suggestions'> | undefined) {
+  return Array.isArray(doc?.suggestions) ? doc.suggestions : [];
+}
+
+function nextSuggestions({
+  value,
+  original,
+  author,
+}: {
+  value: unknown;
+  original: ArtifactSuggestion[];
+  author: ArtifactAuthor;
+}): ArtifactSuggestion[] | string {
+  if (value === undefined) return original;
+
+  if (value !== null && !Array.isArray(value)) return 'Send suggestions as an array.';
+
+  const byId = new Map(original.map((suggestion) => [suggestion.id, suggestion]));
+  const next: ArtifactSuggestion[] = [];
+
+  for (const entry of (value ?? []) as unknown[]) {
+    const fields = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<
+      string,
+      unknown
+    >;
+
+    const kept = typeof fields.id === 'string' ? byId.get(fields.id) : undefined;
+
+    if (kept) {
+      if (!next.includes(kept)) next.push(kept);
+
+      continue;
+    }
+
+    const anchor = (fields.anchor ?? {}) as Record<string, unknown>;
+    const { quote, before, after } = anchor;
+    const max = 200_000;
+
+    if (
+      !isText(quote, max) ||
+      !isText(before, 4096) ||
+      !isText(after, 4096) ||
+      !isText(fields.change, max)
+    ) {
+      return 'Each suggestion needs `anchor: { quote, before, after }` and `change` as text.';
+    }
+
+    if (quote === fields.change) return "A suggestion's `change` must differ from its quote.";
+
+    next.push({
+      id: randomUUID(),
+      author,
+      createdAt: new Date().toISOString(),
+      anchor: { quote, before, after },
+      change: fields.change,
+    });
+  }
+
+  if (next.length > ARTIFACT_MAX_SUGGESTIONS) {
+    return `An artifact holds at most ${ARTIFACT_MAX_SUGGESTIONS} open suggestions. Accept or reject some first.`;
+  }
+
+  if (author === 'agent' && original.some((suggestion) => !next.includes(suggestion))) {
+    return 'Only a person accepts or rejects a suggestion.';
+  }
+
+  return next;
+}
+
 async function mergePersonVersion({ req, id }: { req: FrogBotRequest; id: DocID }): Promise<void> {
   const payload = toPayloadRequest(req).payload;
 
@@ -184,7 +272,10 @@ async function mergePersonVersion({ req, id }: { req: FrogBotRequest; id: DocID 
  * The hidden collection that stores chat artifacts. Reading follows the chat; writing needs a chat
  * the person may write to. Every save bumps `revision`; a save that sends an older `revision` than
  * the stored one is refused with `artifact.version-conflict`. Each agent save is its own version,
- * and a person's saves within a minute of their version's start update that version.
+ * and a person's saves within a minute of their version's start update that version. A text
+ * artifact keeps open suggestions beside its content: a new one gets its id, author and time from
+ * the server, a stored one keeps its fields whatever the body sends, and the agent may add
+ * suggestions but never drop one.
  */
 export function defaultChatArtifactsCollection({
   chatsSlug,
@@ -222,6 +313,7 @@ export function defaultChatArtifactsCollection({
     admin: { hidden: true, useAsTitle: 'title' },
     graphQL: false,
     access: { create, read, update: write, delete: write },
+    endpoints: [reviewSuggestionEndpoint],
     hooks: {
       beforeChange: [
         ({ collection, data, operation, originalDoc, req }) => {
@@ -250,8 +342,35 @@ export function defaultChatArtifactsCollection({
             });
           }
 
+          const originalSuggestions = suggestionsOf(original);
+          const suggestions = nextSuggestions({
+            value: data.suggestions,
+            original: originalSuggestions,
+            author: authorOf(req),
+          });
+
+          if (typeof suggestions === 'string') {
+            throw new ValidationError({
+              collection: collection.slug,
+              errors: [{ path: 'suggestions', message: suggestions }],
+            });
+          }
+
+          if (suggestions.length > 0 && typeof parsed.data !== 'string') {
+            throw new ValidationError({
+              collection: collection.slug,
+              errors: [{ path: 'suggestions', message: 'Only text artifacts take suggestions.' }],
+            });
+          }
+
           if (operation === 'create') {
-            return { ...data, content: parsed.data, revision: 1, updatedBy: authorOf(req) };
+            return {
+              ...data,
+              content: parsed.data,
+              suggestions,
+              revision: 1,
+              updatedBy: authorOf(req),
+            };
           }
 
           const current = original?.revision ?? 0;
@@ -270,6 +389,7 @@ export function defaultChatArtifactsCollection({
                 content: original.content,
                 title: original.title ?? null,
                 updatedBy: original.updatedBy,
+                suggestions: originalSuggestions,
               },
             });
           }
@@ -279,6 +399,7 @@ export function defaultChatArtifactsCollection({
             kind: original?.kind,
             chat: original?.chat,
             content: parsed.data,
+            suggestions,
             revision: current + 1,
             updatedBy,
           };
@@ -298,6 +419,7 @@ export function defaultChatArtifactsCollection({
       { name: 'kind', type: 'text', required: true, index: true },
       { name: 'title', type: 'text', maxLength: 200 },
       { name: 'content', type: 'json', validate: () => true },
+      { name: 'suggestions', type: 'json', validate: () => true },
       { name: 'chat', type: 'relationship', relationTo: chatsSlug, required: true, index: true },
       { name: 'revision', type: 'number', defaultValue: 1 },
       { name: 'updatedBy', type: 'select', options: ['agent', 'person'], defaultValue: 'person' },
