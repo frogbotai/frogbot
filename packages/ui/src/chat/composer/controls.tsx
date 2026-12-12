@@ -33,8 +33,8 @@ export type ComposerControls = {
   appendText: (text: string) => void;
   /**
    * Puts text where the person is typing, replacing any selected text, and focuses the prompt with
-   * the caret after it. When the prompt has no caret (never focused, or the person clicked elsewhere
-   * on the page), the text goes at the end.
+   * the caret after it. The text goes where the caret last was, or at the end if the prompt was
+   * never focused.
    */
   insertText: (text: string) => void;
   /** Shows a recording waveform over the prompt; `undefined` hides it. */
