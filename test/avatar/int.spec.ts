@@ -3,11 +3,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { Payload } from 'payload';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
-import { filesSlug, membersSlug, staticDir, usersSlug } from './shared.js';
+import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
+import { filesSlug, membersSlug, staffSlug, staticDir, usersSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -39,6 +40,10 @@ describe('avatarField', () => {
     await rm(staticDir, { recursive: true, force: true });
     booted = await bootFrogBot(dirname);
     payload = booted.payload;
+  });
+
+  beforeEach(async () => {
+    await clearAndSeed(booted.frogbot, 'empty');
 
     ana = await payload.create({
       collection: usersSlug,
@@ -77,6 +82,13 @@ describe('avatarField', () => {
   });
 
   it('returns avatarURL when the photo is populated too', async () => {
+    await payload.update({
+      collection: usersSlug,
+      id: ana.id,
+      data: { avatar: photo.id },
+      overrideAccess: true,
+    });
+
     const user = await payload.findByID({ collection: usersSlug, id: ana.id, depth: 1 });
 
     expect(user.avatarURL).toBe(photo.url);
@@ -123,7 +135,7 @@ describe('avatarField', () => {
       payload.update({
         collection: usersSlug,
         id: ana.id,
-        data: { avatar: null },
+        data: { avatar: photo.id },
         overrideAccess: false,
         user: { ...ben, collection: usersSlug },
       }),
@@ -131,7 +143,53 @@ describe('avatarField', () => {
 
     const anaNow = await payload.findByID({ collection: usersSlug, id: ana.id, depth: 0 });
 
-    expect(anaNow.avatar).toBe(photo.id);
+    expect(anaNow.avatar).toBeNull();
+  });
+
+  it('saves a signed-in user who has a photo at the default depth, locally and over REST', async () => {
+    const user = { ...ben, collection: usersSlug };
+
+    const saved = await payload.update({
+      collection: usersSlug,
+      id: ben.id,
+      data: { name: 'Ben', avatar: photo.id },
+      overrideAccess: false,
+      user,
+    });
+
+    expect(saved.avatarURL).toBe(photo.url);
+
+    const login = await booted.restClient.post<{ token: string }>(`/api/${usersSlug}/login`, {
+      email: 'ben@example.com',
+      password,
+    });
+
+    const response = await booted.restClient.patch<{ doc: Doc }>(
+      `/api/${usersSlug}/${ben.id}`,
+      { name: 'Benjamin' },
+      { headers: { Authorization: `JWT ${login.body.token}` } },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.doc.avatarURL).toBe(photo.url);
+  });
+
+  it("hides avatarURL when the avatar field's read access hides the photo", async () => {
+    await payload.create({
+      collection: staffSlug,
+      data: { email: 'dee@example.com', password, avatar: photo.id },
+      overrideAccess: true,
+    });
+
+    const { docs } = await payload.find({
+      collection: staffSlug,
+      depth: 0,
+      overrideAccess: false,
+      user: { ...ana, collection: usersSlug },
+    });
+
+    expect(docs[0]).not.toHaveProperty('avatar');
+    expect(docs[0]).not.toHaveProperty('avatarURL');
   });
 
   it('adds nothing to a users collection that does not list the field', async () => {

@@ -1,7 +1,5 @@
-import { createDataloaderCacheKey } from 'payload';
-
 import type { CollectionConfig } from '../../../collections/config/types.js';
-import { toPayloadRequest } from '../../../seams/request.js';
+import { flattenTopLevelFields } from '../../../seams/config.js';
 import type { FrogBotRequest } from '../../../types/request.js';
 import type { Block, Field, FieldHook, TextField } from '../../config/types.js';
 import { AVATAR_FILES_PLACEHOLDER, type AvatarKind } from './index.js';
@@ -98,7 +96,7 @@ function pictureURL(file: unknown): null | string {
   return typeof url === 'string' && url ? url : null;
 }
 
-async function loadFile({
+function loadFile({
   id,
   overrideAccess,
   req,
@@ -109,36 +107,20 @@ async function loadFile({
   req: FrogBotRequest;
   slug: string;
 }): Promise<unknown> {
-  const payloadReq = toPayloadRequest(req);
-
-  if (!payloadReq.payloadDataLoader) {
-    return req.frogbot.findByID({
-      collection: slug,
-      id,
-      depth: 0,
-      overrideAccess,
-      req,
-      disableErrors: true,
-    });
-  }
-
-  return payloadReq.payloadDataLoader.load(
-    createDataloaderCacheKey({
-      collectionSlug: slug,
-      currentDepth: 1,
-      depth: 0,
-      docID: id,
-      draft: false,
-      fallbackLocale: payloadReq.fallbackLocale as string | string[],
-      locale: payloadReq.locale as string,
-      overrideAccess,
-      showHiddenFields: false,
-      transactionID: payloadReq.transactionID as number | string,
-    }),
-  );
+  return req.frogbot.findByID({
+    collection: slug,
+    id,
+    depth: 0,
+    disableErrors: true,
+    overrideAccess,
+    req,
+  });
 }
 
-function avatarURLField({ name, slug }: { name: string; slug: string }): TextField {
+function avatarURLField({ field, slug }: { field: Field; slug: string }): TextField {
+  const name = fieldName(field);
+  const read = 'access' in field ? field.access?.read : undefined;
+
   const afterRead: FieldHook = async ({ overrideAccess, req, siblingData }) => {
     const value = (siblingData as Record<string, unknown> | undefined)?.[name];
 
@@ -161,6 +143,7 @@ function avatarURLField({ name, slug }: { name: string; slug: string }): TextFie
     name: AVATAR_URL_FIELD,
     type: 'text',
     virtual: true,
+    ...(read ? { access: { read } } : {}),
     admin: { hidden: true, readOnly: true },
     hooks: { afterRead: [afterRead] },
   };
@@ -178,37 +161,41 @@ export function resolveAvatarFields({
   for (const block of blocks) rejectNested(block.fields, `block "${block.slug}"`);
 
   return collections.map((collection) => {
-    const found: string[] = [];
+    const found: Field[] = [];
     const where = `an array, blocks, named group or named tab in collection "${collection.slug}"`;
 
     const fields = mapTopLevel(collection.fields, where, (field) => {
-      found.push(fieldName(field));
+      found.push(field);
 
       return { ...field, relationTo: files?.slug ?? AVATAR_FILES_PLACEHOLDER } as Field;
     });
 
-    if (found.length === 0) return collection;
+    const [avatar] = found;
+
+    if (!avatar) return collection;
 
     const fail = (problem: string) =>
       new Error(
-        `[frogbot] avatarField "${found[0]}" in collection "${collection.slug}": ${problem}`,
+        `[frogbot] avatarField "${fieldName(avatar)}" in collection "${collection.slug}": ${problem}`,
       );
 
     if (found.length > 1) {
-      throw fail(`a collection takes one avatarField, found ${found.join(', ')}`);
+      throw fail(`a collection takes one avatarField, found ${found.map(fieldName).join(', ')}`);
     }
 
     if (!collection.auth) throw fail('it goes on an auth collection, such as users');
 
     if (!files) throw fail('the app has no files collection. Mark one collection `file: true`');
 
-    const taken = collection.fields.some((field) => fieldName(field) === AVATAR_URL_FIELD);
+    const taken = flattenTopLevelFields(collection.fields).some(
+      (field) => 'name' in field && field.name === AVATAR_URL_FIELD,
+    );
 
     if (taken) throw fail(`"${AVATAR_URL_FIELD}" is already used by another field`);
 
     return {
       ...collection,
-      fields: [...fields, avatarURLField({ name: found[0] ?? 'avatar', slug: files.slug })],
+      fields: [...fields, avatarURLField({ field: avatar, slug: files.slug })],
     };
   });
 }

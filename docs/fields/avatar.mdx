@@ -30,7 +30,7 @@ A user read at any depth then looks like this:
 { "id": 1, "name": "Ana", "avatar": 12, "avatarURL": "/api/files/file/ana-400x400.jpg" }
 ```
 
-`avatarURL` is the file's thumbnail when the files collection makes one, otherwise the file itself, and `null` when the user has no photo or the reader can't read the file. It is read-only and never stored.
+`avatarURL` is the file's thumbnail when the files collection makes one, otherwise the file itself, and `null` when the user has no photo or the reader can't read the file. It is read-only and never stored, and it follows the avatar field's own read `access`. When you [`select`](/queries/select) fields, select `avatar` along with `avatarURL`.
 
 A user without a photo is drawn the way [`admin.avatar`](/admin/overview#admin-options) says: their initials by default, or their Gravatar when it is `'gravatar'`.
 

@@ -1,7 +1,7 @@
 import { avatarField, type CollectionConfig } from 'frogbot';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
-import { filesSlug, membersSlug, staticDir, usersSlug } from './shared.js';
+import { filesSlug, membersSlug, staffSlug, staticDir, usersSlug } from './shared.js';
 
 const Users: CollectionConfig = {
   slug: usersSlug,
@@ -20,6 +20,13 @@ const Members: CollectionConfig = {
   fields: [{ name: 'name', type: 'text' }],
 };
 
+const Staff: CollectionConfig = {
+  slug: staffSlug,
+  auth: true,
+  access: openAccess,
+  fields: [avatarField({ access: { read: () => false } })],
+};
+
 const Files: CollectionConfig = {
   slug: filesSlug,
   file: true,
@@ -28,4 +35,4 @@ const Files: CollectionConfig = {
   fields: [],
 };
 
-export default await buildTestConfig({ collections: [Users, Members, Files] });
+export default await buildTestConfig({ collections: [Users, Members, Staff, Files] });
