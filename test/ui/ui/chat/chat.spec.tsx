@@ -1074,6 +1074,56 @@ describe('Chat', () => {
 
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('shows a running call’s live output and forgets it when the turn ends', () => {
+    vi.useFakeTimers();
+
+    state.status = 'streaming';
+
+    state.messages = [
+      message,
+      {
+        id: 'a1',
+        role: 'assistant',
+        parts: [
+          {
+            type: 'dynamic-tool',
+            toolName: 'run_build',
+            toolCallId: 'call-1',
+            state: 'input-available',
+            input: {},
+          },
+        ],
+      },
+    ];
+
+    render(<Chat {...props} />);
+
+    act(() => {
+      state.options?.onData?.({
+        type: 'data-tool-output',
+        data: { toolCallId: 'call-1', offset: 0, delta: 'line 1\n' },
+      });
+
+      vi.advanceTimersByTime(100);
+    });
+
+    expect(screen.getByRole('log', { name: 'Live output' }).textContent).toBe('line 1\n');
+
+    act(() =>
+      state.options?.onFinish?.({
+        message,
+        messages: [message],
+        isAbort: false,
+        isDisconnect: false,
+        isError: false,
+      }),
+    );
+
+    expect(screen.queryByRole('log', { name: 'Live output' })).toBeNull();
+
+    vi.useRealTimers();
+  });
 });
 
 describe('Chat /compact', () => {

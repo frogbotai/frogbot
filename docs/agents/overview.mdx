@@ -445,6 +445,8 @@ Client tools replace `execute` with `outputSchema` and `client`; see [Build a cl
 | `agent` | `{ slug: string; runId: string; chatId?: number \| string }` | The running agent, the run ID shared with [hooks](#follow-hooks), and the chat ID when the run belongs to a persisted chat. Direct `generateText` and `streamText` calls use the slug `'direct'`, and [MCP](/plugins/mcp#tools) calls `'mcp'`, with no `chatId`. |
 | `overrideAccess` | `boolean` | Whether the run is trusted. `false` when a person chats, over MCP, and on local calls by default; `true` on [prompt schedules](#schedule-runs) and local calls that pass it. |
 | `abortSignal` | `AbortSignal \| undefined` | Aborts when the run stops, such as when a person stops the turn. Pass it to long work, such as a `fetch`, so that stops too. Over MCP, it aborts when the client cancels the call. Absent when nothing runs the tool as a model's call. |
+| `output` | `((delta: string) => void) \| undefined` | Shows `delta` in the chat while the call runs, such as a line of build output. See [Show output while a tool runs](#show-output-while-a-tool-runs). Absent when nothing runs the tool as a model's call. |
+| `heartbeat` | `(() => void) \| undefined` | Marks the call as still working without showing anything, for long silent work. `output` marks it too. Absent when nothing runs the tool as a model's call. |
 
 Forward `ctx.overrideAccess` to Local API calls, so one tool acts as the user in chat and stays trusted on a schedule, where there is no user:
 
@@ -459,6 +461,29 @@ execute: async ({ ticket }, ctx) =>
 ```
 
 Hard-coding `overrideAccess: true` would also skip the user's access in chat.
+
+### Show output while a tool runs
+
+Call `ctx.output(delta)` to show progress in the chat before `execute` returns. The tool card appends each delta to a live block under its header while the call runs, then shows the result as usual:
+
+```ts
+execute: async ({ script }, ctx) => {
+  const child = spawn('pnpm', ['run', script])
+
+  child.stdout.on('data', (chunk) => ctx.output?.(String(chunk)))
+
+  const code = await new Promise((resolve) => child.on('close', resolve))
+
+  return code === 0 ? 'Build passed.' : `Build failed with exit code ${code}.`
+}
+```
+
+- The model never sees live output. It reads only what `execute` returns, and [`maxOutput`](#tool-options) cuts only that.
+- Live output isn't saved. A reload, or a call that has finished, shows the result alone.
+- Output sent after `execute` settles is dropped, and an error thrown after some output fails the call as usual.
+- Outside a chat turn, such as on a [schedule](#schedule-runs), `output` and `heartbeat` do nothing.
+
+A tool `component` that draws a [`ToolCard`](/chat/ui-registries) passes it `liveOutput={useLiveOutput(part.toolCallId)}`, both from `@frogbotai/ui/chat/tools`, to show the same block. Other clients receive it as [`data-tool-output` parts](/chat/turns#live-tool-output).
 
 Attach tools directly to the worker.
 

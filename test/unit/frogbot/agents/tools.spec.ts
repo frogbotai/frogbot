@@ -9,6 +9,7 @@ import {
   MAX_TOOL_OUTPUT_LINES,
   toAISDKTools,
   toAISDKToolsContext,
+  type ToolActivity,
 } from '../../../../packages/frogbot/src/agents/tools.js';
 import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
 import type { AnyTool, Tool, ToolCtx } from '../../../../packages/frogbot/src/tools/types.js';
@@ -20,7 +21,10 @@ const usage = {
 
 const ctx = {} as ToolCtx;
 
-function lookup(execute: () => unknown, maxOutput?: Tool['maxOutput']): AnyTool {
+function lookup(
+  execute: (input: unknown, ctx: ToolCtx) => unknown,
+  maxOutput?: Tool['maxOutput'],
+): AnyTool {
   return {
     slug: 'lookup',
     description: 'Look something up',
@@ -30,7 +34,10 @@ function lookup(execute: () => unknown, maxOutput?: Tool['maxOutput']): AnyTool 
   };
 }
 
-async function modelSees(tool: AnyTool): Promise<unknown> {
+async function modelSees(
+  tool: AnyTool,
+  onToolActivity?: (activity: ToolActivity) => void,
+): Promise<unknown> {
   const prompts: LanguageModelV4Prompt[] = [];
   const model = new MockLanguageModelV4({
     doGenerate: ({ prompt }) => {
@@ -60,7 +67,7 @@ async function modelSees(tool: AnyTool): Promise<unknown> {
     model,
     prompt: 'Look it up',
     tools: toAISDKTools([tool]),
-    toolsContext: toAISDKToolsContext([tool], ctx),
+    toolsContext: toAISDKToolsContext([tool], ctx, onToolActivity),
     stopWhen: ({ steps }) => steps.length === 2,
   });
 
@@ -219,5 +226,102 @@ describe('toAISDKTools context', () => {
     controller.abort();
 
     expect(seen?.abortSignal?.aborted).toBe(true);
+  });
+});
+
+describe('toAISDKTools live output', () => {
+  it('sends each delta with its offset before execute returns', async () => {
+    const activity: ToolActivity[] = [];
+    let seenBeforeReturn = 0;
+
+    const seen = await modelSees(
+      lookup((_input, toolCtx) => {
+        toolCtx.output?.('line 1\n');
+        toolCtx.heartbeat?.();
+        toolCtx.output?.('line 2\n');
+        seenBeforeReturn = activity.length;
+
+        return 'Build passed.';
+      }),
+      (entry) => activity.push(entry),
+    );
+
+    expect(seenBeforeReturn).toBe(3);
+    expect(activity).toEqual([
+      { toolCallId: 'call-1', offset: 0, delta: 'line 1\n' },
+      { toolCallId: 'call-1' },
+      { toolCallId: 'call-1', offset: 7, delta: 'line 2\n' },
+    ]);
+    expect(seen).toEqual({ type: 'text', value: 'Build passed.' });
+  });
+
+  it('caps only the returned value with maxOutput, never the live output', async () => {
+    const activity: ToolActivity[] = [];
+    const log = numbered(5);
+
+    const seen = await modelSees(
+      lookup(
+        (_input, toolCtx) => {
+          toolCtx.output?.(log);
+
+          return log;
+        },
+        { lines: 2 },
+      ),
+      (entry) => activity.push(entry),
+    );
+
+    expect(activity).toEqual([{ toolCallId: 'call-1', offset: 0, delta: log }]);
+    expect(seen).toEqual({
+      type: 'text',
+      value: 'line 1\nline 2\n[showing lines 1-2 of 5; output truncated]',
+    });
+  });
+
+  it('drops output sent after execute settles', async () => {
+    const activity: ToolActivity[] = [];
+    let late: ToolCtx['output'];
+
+    await modelSees(
+      lookup((_input, toolCtx) => {
+        late = toolCtx.output;
+
+        return 'ok';
+      }),
+      (entry) => activity.push(entry),
+    );
+
+    late?.('too late');
+
+    expect(activity).toEqual([]);
+  });
+
+  it('maps an error thrown after output to a tool failure', async () => {
+    const activity: ToolActivity[] = [];
+
+    const seen = await modelSees(
+      lookup((_input, toolCtx) => {
+        toolCtx.output?.('compiling\n');
+
+        throw new Error('Build failed.');
+      }),
+      (entry) => activity.push(entry),
+    );
+
+    expect(activity).toEqual([{ toolCallId: 'call-1', offset: 0, delta: 'compiling\n' }]);
+    expect(seen).toEqual({ type: 'error-text', value: 'internal: Build failed.' });
+  });
+
+  it('gives output and heartbeat that do nothing outside a chat turn', async () => {
+    const seen = await modelSees(
+      lookup((_input, toolCtx) => {
+        toolCtx.output?.('line 1\n');
+        toolCtx.heartbeat?.();
+
+        return typeof toolCtx.output === 'function' && typeof toolCtx.heartbeat === 'function';
+      }),
+    );
+
+    expect(seen).toEqual({ type: 'json', value: true });
   });
 });

@@ -8,7 +8,7 @@ export { ToolActionsContext } from '../chat/tool-actions.js';
 export type { ToolApprovalAnswer, ToolApprovalProps } from '../chat/tool-approval.js';
 export { ToolApproval } from '../chat/tool-approval.js';
 export type { ToolCardDescription, ToolCardProps, ToolCardStatus } from '../chat/tool-card.js';
-export { ToolCard, toolCard, toolCardStatus } from '../chat/tool-card.js';
+export { ToolCard, toolCard, toolCardStatus, useLiveOutput } from '../chat/tool-card.js';
 export { ToolPart } from '../chat/tool-part.js';
 export type { ToolPartValue, ToolRenderer, ToolRendererProps } from '../chat/tool-registry.js';
 export { resolveToolRenderer } from '../chat/tool-registry.js';

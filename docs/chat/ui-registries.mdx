@@ -86,7 +86,7 @@ The Brave Search and Exa pieces and the HTTP piece's `fetchPage` already come wi
 
 A card with no `links` or `body` has no chevron and doesn't open. The card's status comes from the part's state: `running` until the call has an output, then `done`, `error` or `denied`.
 
-To draw the card yourself, for example inside your own renderer, use `ToolCard`. It takes `icon`, `status` (`'running' | 'done' | 'error' | 'denied'`), `title`, `subtitle` and the body as children, plus Radix Collapsible's `open`, `defaultOpen` and `onOpenChange`.
+To draw the card yourself, for example inside your own renderer, use `ToolCard`. It takes `icon`, `status` (`'running' | 'done' | 'error' | 'denied'`), `title`, `subtitle` and the body as children, plus Radix Collapsible's `open`, `defaultOpen` and `onOpenChange`. Pass `liveOutput` the call's [live output](/agents/overview#show-output-while-a-tool-runs), from `useLiveOutput(part.toolCallId)`, and a running card shows it in a scrolling block under its header.
 
 Some built-in tools ship their own card, so you register nothing for them: `write_todos` and `read_todos` draw a task list with `TodoToolRender`, and the [skill tools](/agents/overview#add-skills) `load_skill` and `load_skill_resource` draw a book card with `SkillToolRender`, titled **Loaded skill** or **Read** and the file, with the skill's name after it and its text as collapsed markdown.
 

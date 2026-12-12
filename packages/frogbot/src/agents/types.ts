@@ -36,6 +36,7 @@ import type { AnyTool } from '../tools/types.js';
 import type { AgentSlug, FrogBotTypes } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type { PromptCacheTtl } from './promptCache.js';
+import type { ToolActivitySink } from './tools.js';
 
 export type AgentAccess = (args: {
   req: FrogBotRequest;
@@ -243,6 +244,8 @@ export type AgentCallOptions = {
   humanPaced?: boolean;
   /** `false` skips the memory adapter's `afterTurn`, as a consult does: its input is another agent's words. */
   remember?: false;
+  /** Set by chat turns: receives each tool call's live output and heartbeats. */
+  onToolActivity?: ToolActivitySink;
 };
 
 export type AgentInstance = {

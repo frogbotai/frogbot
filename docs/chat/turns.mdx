@@ -134,6 +134,16 @@ Channel messages follow the same rules. A message posted while the bot is replyi
 
 A channel chat is continued only from its channel. Its owner can read it in the admin chat, but web and HTTP messages, answers, and dismissals are refused with `409` and `code: "turn.channel-chat"`, so nothing is queued behind a channel turn from outside the thread. A channel chat that has no FrogBot owner cannot be opened from the web at all. See [who can write a chat](/chat/overview#who-can-write-a-chat).
 
+## Live tool output
+
+While a tool runs, each [`ctx.output(delta)`](/agents/overview#show-output-while-a-tool-runs) reaches an event-stream response as a transient data part:
+
+```json
+{ "type": "data-tool-output", "transient": true, "data": { "toolCallId": "call_1", "offset": 0, "delta": "line 1\n" } }
+```
+
+`offset` is where `delta` starts in the call's output, counted in UTF-16 characters, so a client can drop a delta it already has. The part is never saved and never sent in a JSON response. A client that doesn't know it ignores it and still gets the call's result in its `tool-output-available` part.
+
 ## Crash recovery
 
 FrogBot saves the assistant message after every model step, so a reply keeps every step that finished before a failure. When a stream is aborted or fails, FrogBot also saves the partial step and marks its unfinished tool calls as errors.

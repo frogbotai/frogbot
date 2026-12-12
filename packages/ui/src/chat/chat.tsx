@@ -49,6 +49,7 @@ import {
 import { isFlagPart, renderFlagPart } from './flag-parts.js';
 import { Greeting, type GreetingProps } from './greeting.js';
 import { interruptCalls } from './interrupted.js';
+import { useLiveToolOutput } from './live-tool-output.js';
 import { Message } from './message.js';
 import { MessageActions } from './message-actions.js';
 import { MessageEditor } from './message-editor.js';
@@ -358,6 +359,7 @@ function ChatInner({
   const queuedRequest = useRef(false);
   const toolOutputAdded = useRef(false);
   const turnSync = useRef<AbortController | undefined>(undefined);
+  const liveOutput = useLiveToolOutput();
   const detail = useChatDetail({
     saved: savedDetail,
     detail: detailProp,
@@ -414,6 +416,7 @@ function ChatInner({
       : undefined,
     onData: (part) => {
       detail.receive(part);
+      liveOutput.receive(part);
 
       if (part.type === 'data-queued') queueMessage((part.data as { messageId: string }).messageId);
 
@@ -501,6 +504,7 @@ function ChatInner({
 
   function endTurn(paused: boolean) {
     stopped.current = false;
+    liveOutput.clear();
     dropEntries((entry) => entry.steering);
 
     if (paused) pauseEntries();
@@ -1122,6 +1126,7 @@ function ChatInner({
     ...dockActions,
     dockedToolCallIds,
     aborted,
+    liveOutput: liveOutput.outputs,
     ...(busy ? {} : { ask: (text: string) => void submit({ text, mentions: [] }, []) }),
   };
 

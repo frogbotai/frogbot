@@ -28,6 +28,14 @@ export type AISDKTools = Record<
     >
 >;
 
+/** A tool call's live output (`delta`, starting at character `offset`) or a heartbeat (neither). */
+export type ToolActivity = { toolCallId: string; offset?: number; delta?: string };
+
+/** Receives each tool call's live output and heartbeats during a chat turn. */
+export type ToolActivitySink = (activity: ToolActivity) => void;
+
+type RunToolCtx = ToolCtx & { onToolActivity?: ToolActivitySink };
+
 export type ToAISDKToolsOptions = {
   skip?: (messages: ModelMessage[]) => boolean;
 };
@@ -50,14 +58,24 @@ export function toAISDKTools(
         : aiTool({
             description: t.description,
             inputSchema: t.inputSchema,
-            contextSchema: z.custom<ToolCtx>(),
-            execute: async (input, { context, messages, abortSignal }) => {
+            contextSchema: z.custom<RunToolCtx>(),
+            execute: async (input, { context, messages, abortSignal, toolCallId }) => {
               if (skip?.(messages)) return SKIPPED_FOR_CLIENT_INPUT;
 
+              const { onToolActivity, ...ctx } = context;
+              const live = liveToolCall(toolCallId, onToolActivity);
+
               try {
-                return await t.execute(input, abortSignal ? { ...context, abortSignal } : context);
+                return await t.execute(input, {
+                  ...ctx,
+                  ...(abortSignal && { abortSignal }),
+                  output: live.output,
+                  heartbeat: live.heartbeat,
+                });
               } catch (error) {
                 throw new ToolFailure(error);
+              } finally {
+                live.close();
               }
             },
             ...(t.maxOutput !== false && {
@@ -71,10 +89,41 @@ export function toAISDKTools(
 export function toAISDKToolsContext(
   tools: readonly AnyTool[] | undefined,
   ctx: ToolCtx,
-): Record<string, ToolCtx> {
+  onToolActivity?: ToolActivitySink,
+): Record<string, RunToolCtx> {
+  const context: RunToolCtx = onToolActivity ? { ...ctx, onToolActivity } : ctx;
+
   return Object.fromEntries(
-    (tools ?? []).filter((t) => !isClientTool(t)).map((t) => [t.slug, ctx]),
+    (tools ?? []).filter((t) => !isClientTool(t)).map((t) => [t.slug, context]),
   );
+}
+
+function liveToolCall(toolCallId: string, sink: ToolActivitySink | undefined) {
+  let offset = 0;
+  let open = true;
+
+  return {
+    output: (delta: string) => {
+      if (!open || !sink) return;
+
+      const text = String(delta);
+
+      if (text === '') {
+        sink({ toolCallId });
+
+        return;
+      }
+
+      sink({ toolCallId, offset, delta: text });
+      offset += text.length;
+    },
+    heartbeat: () => {
+      if (open) sink?.({ toolCallId });
+    },
+    close: () => {
+      open = false;
+    },
+  };
 }
 
 function capToolOutput(
