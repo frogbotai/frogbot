@@ -87,17 +87,25 @@ export async function warnMovedStaticDirs({
   logger: WarnLogger;
   cwd?: string;
 }): Promise<void> {
-  const isLocalDefault = ({ slug, upload }: UploadCollection) =>
-    typeof upload === 'object' &&
-    !upload.disableLocalStorage &&
-    upload.staticDir === `files/${slug}`;
+  const local = collections.filter(
+    (entry): entry is { slug: string; upload: UploadConfig } =>
+      typeof entry.upload === 'object' && !entry.upload.disableLocalStorage,
+  );
 
-  const local = collections.filter(isLocalDefault);
-  const newFolders = new Set(local.map(({ slug }) => slug));
+  const filesRoot = path.resolve(cwd, 'files');
+  const underFiles = new Set(
+    local.map(
+      ({ upload }) =>
+        path.relative(filesRoot, path.resolve(cwd, upload.staticDir ?? '')).split(path.sep)[0],
+    ),
+  );
 
-  for (const { slug } of local) {
+  for (const { slug, upload } of local) {
     const folder = `files/${slug}`;
-    const ignore = slug === 'files' ? newFolders : new Set<string>();
+
+    if (upload.staticDir !== folder) continue;
+
+    const ignore = slug === 'files' ? underFiles : new Set<string>();
 
     if (!(await hasEntries(path.resolve(cwd, slug), ignore))) continue;
     if (await hasEntries(path.resolve(cwd, folder))) continue;

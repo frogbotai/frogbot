@@ -178,6 +178,17 @@ describe('warnMovedStaticDirs', () => {
     ).toEqual([]);
   });
 
+  it("doesn't count another collection's own folder under files/ as old files of 'files'", async () => {
+    await put('files/archive/doc.pdf');
+
+    expect(
+      await warnings([
+        { slug: 'files', upload: { staticDir: 'files/files' } },
+        { slug: 'docs', upload: { staticDir: './files/archive/' } },
+      ]),
+    ).toEqual([]);
+  });
+
   it("gives 'files' a hint that doesn't move the folder into itself", async () => {
     await put('files/old-1.txt');
 
