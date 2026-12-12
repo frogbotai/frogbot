@@ -84,7 +84,7 @@ test('shows one tab per view with its icon, and marks the open one', async ({ pa
 
   const links = tabs(page).getByRole('link');
 
-  await expect(links).toHaveText(['List', 'Board', 'Calendar']);
+  await expect(links).toHaveText(['List', 'Board', 'Calendar', 'Trash']);
   await expect(tabs(page).getByRole('link', { name: 'Board' })).toHaveAttribute(
     'aria-current',
     'page',
@@ -127,18 +127,18 @@ test('puts the tabs that do not fit into a More menu, and keeps the chosen one i
   const row = tabs(page).locator('.fb-view-tabs__row');
   const more = tabs(page).getByRole('button', { name: /more views$/ });
 
-  await expect(tabs(page).getByRole('link')).toHaveText(['List', 'Board', 'Calendar']);
+  await expect(tabs(page).getByRole('link')).toHaveText(['List', 'Board', 'Calendar', 'Trash']);
   await expect(more).toHaveCount(0);
   expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 
   const narrow = await page.addStyleTag({ content: '.fb-view-tabs { max-width: 200px; }' });
 
   await expect(tabs(page).getByRole('link')).toHaveText(['List']);
-  await expect(more).toHaveText('2 more');
+  await expect(more).toHaveText('3 more');
   expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 
   await more.click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Board', 'Calendar']);
+  await expect(page.getByRole('menuitem')).toHaveText(['Board', 'Calendar', 'Trash']);
   await page.getByRole('menuitem', { name: 'Calendar' }).click();
   await page.waitForURL(/\/collections\/tasks\/calendar/);
 
@@ -149,7 +149,7 @@ test('puts the tabs that do not fit into a More menu, and keeps the chosen one i
   await expect(tabs(page).getByRole('link')).toHaveText(['Calendar']);
 
   await narrow.evaluate((element) => element.parentNode?.removeChild(element));
-  await expect(tabs(page).getByRole('link')).toHaveText(['List', 'Board', 'Calendar']);
+  await expect(tabs(page).getByRole('link')).toHaveText(['List', 'Board', 'Calendar', 'Trash']);
   await expect(more).toHaveCount(0);
 });
 
@@ -222,7 +222,7 @@ test('turns the tabs into one menu on a phone', async ({ page }) => {
 
   const items = page.getByRole('menuitem');
 
-  await expect(items).toHaveText(['List', 'Board', 'Calendar', 'Reset to default']);
+  await expect(items).toHaveText(['List', 'Board', 'Calendar', 'Trash', 'Reset to default']);
   await items.filter({ hasText: 'Calendar' }).click();
   await page.waitForURL(/\/collections\/tasks\/calendar/);
 });

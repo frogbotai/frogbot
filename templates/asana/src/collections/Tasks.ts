@@ -6,9 +6,31 @@ import { autonumberField, autonumberKeyField } from 'frogbot';
 import { followParent, moveSubtasks, relationId } from '../hooks/tasks';
 import { reassignAccess, recordAccess } from '../roles';
 
+/**
+ * The tasks a task can sit under: another task in its project. A newly picked parent must be one
+ * of them and not in the trash; a parent the task already has stays valid while it is in the
+ * trash, so restoring it brings its subtasks back.
+ */
+const parentOptions = ({
+  data,
+  id,
+}: {
+  data?: Record<string, unknown>;
+  id?: number | string;
+}): true | Where => {
+  const project = relationId(data?.project);
+  const and: Where[] = [];
+
+  if (id !== undefined) and.push({ id: { not_equals: id } });
+  if (project) and.push({ project: { equals: project } });
+
+  return and.length > 0 ? { and } : true;
+};
+
 export const Tasks: CollectionConfig = {
   slug: 'tasks',
   access: recordAccess('assignee'),
+  trash: true,
   admin: {
     icon: 'check-list',
     useAsTitle: 'title',
@@ -30,6 +52,7 @@ export const Tasks: CollectionConfig = {
           'assignee',
           'dueDate',
         ],
+        editable: true,
       },
       {
         type: 'board',
@@ -59,7 +82,6 @@ export const Tasks: CollectionConfig = {
       relationTo: 'projects',
       required: true,
       admin: {
-        allowEdit: false,
         condition: (data) => !data?.parent,
         placeholder: 'No project',
       },
@@ -111,6 +133,7 @@ export const Tasks: CollectionConfig = {
       collection: 'tasks',
       on: 'parent',
       defaultSort: 'createdAt',
+      where: { deletedAt: { exists: false } },
     },
     {
       name: 'attachments',
@@ -131,14 +154,36 @@ export const Tasks: CollectionConfig = {
       type: 'relationship',
       relationTo: 'tasks',
       admin: { hidden: true },
-      filterOptions: ({ data, id }) => {
-        const project = relationId(data?.project);
-        const and: Where[] = [];
+      filterOptions: parentOptions,
+      validate: async (
+        value,
+        { data, event, id, overrideAccess, previousValue, req },
+      ) => {
+        const parent = relationId(value);
 
-        if (id !== undefined) and.push({ id: { not_equals: id } });
-        if (project) and.push({ project: { equals: project } });
+        if (parent === undefined || parent === relationId(previousValue)) {
+          return true;
+        }
 
-        return and.length > 0 ? { and } : true;
+        // Like the built-in relationship check, look the parent up on save, not on every change.
+        if (event === 'onChange') return true;
+
+        const options = parentOptions({ data, id });
+        const { totalDocs } = await req.frogbot.count({
+          collection: 'tasks',
+          overrideAccess: overrideAccess ?? false,
+          req,
+          where: {
+            and: [
+              { id: { equals: parent } },
+              ...(options === true ? [] : [options]),
+            ],
+          },
+        });
+
+        return (
+          totalDocs > 0 || 'Pick another task in this project as the parent.'
+        );
       },
     },
     autonumberField({
