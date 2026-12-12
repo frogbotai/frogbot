@@ -119,3 +119,30 @@ test('a second dictation continues after the first when the person clicked into 
   await stop.click();
   await expect(input).toHaveText('Draft the launch note. one two');
 });
+
+test('keyboard focus moves from Dictate to Stop and back', async ({ page }) => {
+  await renderGallery(page, { css, js, theme: 'light', admin: false });
+
+  const mic = page.getByRole('button', { name: 'Dictate' });
+  const stop = page.getByRole('button', { name: 'Stop dictation' });
+
+  await mic.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await expect(stop).toBeFocused();
+  await expect(page.locator('.fb-mic-control__time')).toHaveText('0:01');
+  await page.keyboard.press('Enter');
+  await expect(mic).toBeFocused();
+});
+
+test('the status live region stays the same node when recording starts', async ({ page }) => {
+  await renderGallery(page, { css, js, theme: 'light', admin: false });
+
+  const status = page.locator('.fb-mic-control [role="status"]');
+  const before = await status.elementHandle();
+
+  await page.getByRole('button', { name: 'Dictate' }).click();
+  await expect(status).toHaveText('Listening');
+  expect(await status.evaluate((node, old) => node === old, before)).toBe(true);
+});

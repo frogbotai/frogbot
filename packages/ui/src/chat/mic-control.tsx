@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useEffect, useRef, useState } from 'react';
+import { use, useCallback, useEffect, useRef, useState } from 'react';
 
 import { Tooltip } from '../components/tooltip.js';
 import createLucideIcon from '../icons/createLucideIcon.js';
@@ -62,11 +62,11 @@ export function MicControl({
   const active = recording || transcribing;
   const elapsed = useElapsed(recording);
   const handoff = useRef(false);
-  const takeFocus = (node: HTMLButtonElement | null) => {
+  const takeFocus = useCallback((node: HTMLButtonElement | null) => {
     if (!node || !handoff.current) return;
     handoff.current = false;
     node.focus();
-  };
+  }, []);
 
   const keepFocus = (event: { currentTarget: HTMLButtonElement }) => {
     handoff.current = event.currentTarget.matches(':focus-visible');
@@ -94,6 +94,7 @@ export function MicControl({
   if (!active) {
     return (
       <div className="fb-mic-control">
+        {status}
         <Tooltip label="Dictate">
           <button
             ref={takeFocus}
@@ -108,7 +109,6 @@ export function MicControl({
             <MicIcon className="fb-mic-control__icon" />
           </button>
         </Tooltip>
-        {status}
         {error}
       </div>
     );
@@ -116,6 +116,7 @@ export function MicControl({
 
   return (
     <div className="fb-mic-control fb-mic-control--recording">
+      {status}
       <div className="fb-mic-control__lane">
         {recording && transcription.stream ? (
           <DictationWaveform stream={transcription.stream} />
@@ -149,7 +150,6 @@ export function MicControl({
           )}
         </button>
       </Tooltip>
-      {status}
     </div>
   );
 }
