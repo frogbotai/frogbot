@@ -445,13 +445,13 @@ export interface Task {
  */
 export interface File {
   id: number;
+  name?: string | null;
+  sha256?: string | null;
+  text?: string | null;
   owner?: (number | null) | User;
   viewers?: (number | User)[] | null;
   editors?: (number | User)[] | null;
   everyone?: ('view' | 'edit') | null;
-  name?: string | null;
-  sha256?: string | null;
-  text?: string | null;
   _h_folders?: (number | null) | Folder;
   createdBy?: {
     relationTo: 'users';
@@ -898,13 +898,13 @@ export interface UsersSelect {
  * via the `definition` "files_select".
  */
 export interface FilesSelect {
+  name?: boolean;
+  sha256?: boolean;
+  text?: boolean;
   owner?: boolean;
   viewers?: boolean;
   editors?: boolean;
   everyone?: boolean;
-  name?: boolean;
-  sha256?: boolean;
-  text?: boolean;
   _h_folders?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
