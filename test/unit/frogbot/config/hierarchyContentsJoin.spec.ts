@@ -21,7 +21,9 @@ describe('hierarchy contents join', () => {
     );
 
     expect(folders).toBeDefined();
-    expect(folders?.fields.map(({ name }) => name)).not.toContain('_h_contents');
+    expect(folders?.fields.map((field) => ('name' in field ? field.name : ''))).not.toContain(
+      '_h_contents',
+    );
     expect(folders?.flattenedFields.map(({ name }) => name)).not.toContain('_h_contents');
     expect(folders?.polymorphicJoins).toEqual([]);
   });
