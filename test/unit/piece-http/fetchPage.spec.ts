@@ -70,7 +70,7 @@ function readAll(text: string, maxCharacters: number): string[] {
   return parts;
 }
 
-function modelSees(result: unknown): string {
+async function modelSees(result: unknown): Promise<string> {
   const tool = toAISDKTools([
     {
       slug: 'fetchPage',
@@ -78,9 +78,11 @@ function modelSees(result: unknown): string {
       inputSchema: z.object({}),
       execute: () => result,
     },
-  ]).fetchPage as { toModelOutput: (options: { output: unknown }) => { value: unknown } };
+  ]).fetchPage;
 
-  return JSON.stringify(tool.toModelOutput({ output: result }).value);
+  const seen = await tool.toModelOutput?.({ toolCallId: 'call-1', input: {}, output: result });
+
+  return JSON.stringify(seen?.value);
 }
 
 const jsonBytes = (text: string) => Buffer.byteLength(JSON.stringify(text), 'utf8');
@@ -300,7 +302,7 @@ describe('fetchPage long pages', () => {
       { url: `${plain}?token=${'t'.repeat(7000)}`, maxCharacters: 45_000 },
     ]) {
       const result = await fetchPage(input);
-      const seen = modelSees(result);
+      const seen = await modelSees(result);
 
       expect(result.nextOffset).toBe(result.content.length);
       expect(seen).toContain(`"nextOffset":${result.nextOffset}`);
