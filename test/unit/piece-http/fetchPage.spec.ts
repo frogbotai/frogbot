@@ -82,7 +82,7 @@ async function modelSees(result: unknown): Promise<string> {
 
   const seen = await tool.toModelOutput?.({ toolCallId: 'call-1', input: {}, output: result });
 
-  return JSON.stringify(seen?.value);
+  return JSON.stringify(seen);
 }
 
 const jsonBytes = (text: string) => Buffer.byteLength(JSON.stringify(text), 'utf8');
