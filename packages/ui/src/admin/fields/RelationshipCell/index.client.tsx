@@ -200,7 +200,7 @@ export function RelationshipCell(props: RelationshipCellProps) {
   if (typeof onClick === 'function') {
     return (
       <button
-        className="fb-relationship-cell__action"
+        className="fb-relationship-cell__action fb-slide-none"
         onClick={() => onClick({ cellData, collectionSlug, rowData })}
         type="button"
       >
