@@ -2,7 +2,6 @@
 
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
-  $createTableNodeWithDimensions,
   $deleteTableColumnAtSelection,
   $deleteTableRowAtSelection,
   $findCellNode,
@@ -14,6 +13,7 @@ import {
   $isTableNode,
   $isTableRowNode,
   $isTableSelection,
+  INSERT_TABLE_COMMAND,
   TableCellHeaderStates,
   type TableCellNode,
   TableNode,
@@ -23,15 +23,17 @@ import {
   $createParagraphNode,
   $getNearestNodeFromDOMNode,
   $getNodeByKey,
+  $getRoot,
   $getSelection,
   $isParagraphNode,
   $isRangeSelection,
   COMMAND_PRIORITY_CRITICAL,
+  INSERT_PARAGRAPH_COMMAND,
   KEY_TAB_COMMAND,
   type LexicalEditor,
   type NodeKey,
 } from 'lexical';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   DropdownMenu,
@@ -48,24 +50,46 @@ const baseClass = 'fb-document-table';
 const ROW = TableCellHeaderStates.ROW;
 const BOTH = TableCellHeaderStates.BOTH;
 
+const HIDE_DELAY = 150;
+
 /**
- * Inserts a 3 × 3 table with a header row after the selection's block, or in place of the empty
- * line the caret is on. Call inside `editor.update`.
+ * Inserts a 3 × 3 table with a header row through Lexical's `INSERT_TABLE_COMMAND`, after the
+ * selection's block, or in place of the empty line the caret is on. The command alone would split
+ * the line at the caret, leave the empty line behind and add one after a table at the end, which
+ * would save as stray blank lines, so the caret moves to the block's end first and empty lines go.
  */
-export function $insertTable(): void {
-  const selection = $getSelection();
+export function insertTable(editor: LexicalEditor): void {
+  editor.update(() => {
+    const selection = $getSelection();
 
-  if (!$isRangeSelection(selection) || $findTableNode(selection.anchor.getNode())) return;
+    if (!$isRangeSelection(selection) || $findTableNode(selection.anchor.getNode())) return;
 
-  const anchor = selection.anchor.getNode();
-  const top = anchor.getKey() === 'root' ? undefined : anchor.getTopLevelElement();
-  const table = $createTableNodeWithDimensions(3, 3, { rows: true, columns: false });
+    const anchor = selection.anchor.getNode();
+    const top = anchor.getKey() === 'root' ? undefined : anchor.getTopLevelElement();
 
-  if (!top) selection.insertNodes([table]);
-  else if ($isParagraphNode(top) && top.isEmpty()) top.replace(table);
-  else top.insertAfter(table);
+    const before = new Set($getRoot().getChildrenKeys());
 
-  table.getFirstDescendant()?.selectStart();
+    top?.selectEnd();
+
+    editor.dispatchCommand(INSERT_TABLE_COMMAND, {
+      rows: '3',
+      columns: '3',
+      includeHeaders: { rows: true, columns: false },
+    });
+
+    const added = $getRoot()
+      .getChildren()
+      .filter((node) => !before.has(node.getKey()));
+
+    const table = added.find($isTableNode);
+
+    for (const node of added) {
+      if ($isParagraphNode(node) && node.isEmpty()) node.remove();
+    }
+
+    if ($isParagraphNode(top) && top.isEmpty()) top.remove();
+    table?.getFirstDescendant()?.selectStart();
+  });
 }
 
 function $keepHeaderRow(table: TableNode): void {
@@ -221,6 +245,16 @@ export function DocumentTableTools() {
   const [cell, setCell] = useState<Spot>();
   const [menu, setMenu] = useState(false);
   const [hover, setHover] = useState<Hover>();
+  const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const keepHover = useCallback(() => clearTimeout(hideTimer.current), []);
+
+  const hideHover = useCallback(() => {
+    clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => setHover(undefined), HIDE_DELAY);
+  }, []);
+
+  useEffect(() => keepHover, [keepHover]);
 
   const locate = useCallback(() => {
     const frame = frameOf(editor);
@@ -267,6 +301,19 @@ export function DocumentTableTools() {
             const added = current.getParent()?.getNextSibling();
 
             if ($isTableRowNode(added)) added.selectStart();
+
+            return true;
+          },
+          COMMAND_PRIORITY_CRITICAL,
+        ),
+        editor.registerCommand(
+          INSERT_PARAGRAPH_COMMAND,
+          () => {
+            const selection = $getSelection();
+
+            if (!$isRangeSelection(selection) || !$cellAtSelection()) return false;
+
+            selection.insertLineBreak();
 
             return true;
           },
@@ -324,10 +371,12 @@ export function DocumentTableTools() {
       const key = table && editor.read(() => $tableAt(table)?.getKey());
 
       if (!frame || !element || !table || !key || !editor.isEditable()) {
-        setHover(undefined);
+        hideHover();
 
         return;
       }
+
+      keepHover();
 
       const last = (node: Element | null | undefined) => !node?.nextElementSibling;
       const box = table.getBoundingClientRect();
@@ -348,7 +397,8 @@ export function DocumentTableTools() {
     const leave = (event: MouseEvent) => {
       const to = event.relatedTarget;
 
-      if (!(to instanceof Element && to.closest(`.${baseClass}__add`))) setHover(undefined);
+      if (to instanceof Element && to.closest(`.${baseClass}__add`)) keepHover();
+      else hideHover();
     };
 
     root.addEventListener('contextmenu', context);
@@ -362,7 +412,7 @@ export function DocumentTableTools() {
       root.removeEventListener('mousemove', move);
       root.removeEventListener('mouseleave', leave);
     };
-  }, [editor, locate]);
+  }, [editor, locate, keepHover, hideHover]);
 
   const run = (action: () => void) => {
     editor.update(action);
@@ -370,6 +420,7 @@ export function DocumentTableTools() {
   };
 
   const add = (key: NodeKey, row: boolean) => {
+    keepHover();
     setHover(undefined);
 
     editor.update(() => {
@@ -395,7 +446,13 @@ export function DocumentTableTools() {
   return (
     <>
       {cell ? (
-        <DropdownMenu onOpenChange={setMenu} open={menu}>
+        <DropdownMenu
+          onOpenChange={(open) => {
+            setMenu(open);
+            if (!open) editor.focus();
+          }}
+          open={menu}
+        >
           <DropdownMenuTrigger
             aria-label="Table actions"
             className={`${baseClass}__menu fb-slide-none`}
@@ -421,7 +478,8 @@ export function DocumentTableTools() {
           aria-label="Add row"
           className={`${baseClass}__add ${baseClass}__add--row fb-slide-none`}
           onClick={() => add(hover.table, true)}
-          onMouseLeave={() => setHover(undefined)}
+          onMouseEnter={keepHover}
+          onMouseLeave={hideHover}
           style={{ top: hover.row.top, left: hover.row.left, width: hover.row.width }}
           title="Add row"
           type="button"
@@ -434,7 +492,8 @@ export function DocumentTableTools() {
           aria-label="Add column"
           className={`${baseClass}__add ${baseClass}__add--column fb-slide-none`}
           onClick={() => add(hover.table, false)}
-          onMouseLeave={() => setHover(undefined)}
+          onMouseEnter={keepHover}
+          onMouseLeave={hideHover}
           style={{ top: hover.column.top, left: hover.column.left, height: hover.column.height }}
           title="Add column"
           type="button"

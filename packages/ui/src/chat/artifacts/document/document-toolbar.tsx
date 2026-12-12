@@ -1,6 +1,6 @@
 'use client';
 
-import { $createCodeNode, $isCodeNode } from '@lexical/code-core';
+import { $isCodeNode } from '@lexical/code-core';
 import { $isLinkNode, TOGGLE_LINK_COMMAND } from '@lexical/link';
 import {
   $isListNode,
@@ -11,17 +11,10 @@ import {
   REMOVE_LIST_COMMAND,
 } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import {
-  $createHeadingNode,
-  $createQuoteNode,
-  $isHeadingNode,
-  $isQuoteNode,
-} from '@lexical/rich-text';
-import { $setBlocksType } from '@lexical/selection';
+import { $isHeadingNode, $isQuoteNode } from '@lexical/rich-text';
 import { $findTableNode } from '@lexical/table';
 import { $findMatchingParent, $getNearestNodeOfType, mergeRegister } from '@lexical/utils';
 import {
-  $createParagraphNode,
   $getSelection,
   $isParagraphNode,
   $isRangeSelection,
@@ -30,7 +23,6 @@ import {
   COMMAND_PRIORITY_LOW,
   FOCUS_COMMAND,
   FORMAT_TEXT_COMMAND,
-  type LexicalEditor,
   type TextFormatType,
 } from 'lexical';
 import {
@@ -58,7 +50,8 @@ import ListIcon from '../../../icons/icons/ListIcon.js';
 import ListNumberedIcon from '../../../icons/icons/ListNumberedIcon.js';
 import SparkleIcon from '../../../icons/icons/SparkleIcon.js';
 import TableIcon from '../../../icons/icons/TableIcon.js';
-import { $insertTable } from './document-table.js';
+import { BLOCKS, setBlock } from './document-blocks.js';
+import { insertTable } from './document-table.js';
 import { linkAddress } from './link-address.js';
 
 const baseClass = 'fb-document-toolbar';
@@ -66,15 +59,6 @@ const GAP = 8;
 
 type Block =
   'paragraph' | 'h1' | 'h2' | 'h3' | 'quote' | 'code' | 'bullet' | 'number' | 'check' | 'other';
-
-const BLOCKS = [
-  { block: 'paragraph', label: 'Text' },
-  { block: 'h1', label: 'Heading 1' },
-  { block: 'h2', label: 'Heading 2' },
-  { block: 'h3', label: 'Heading 3' },
-  { block: 'quote', label: 'Quote' },
-  { block: 'code', label: 'Code block' },
-] as const;
 
 const LISTS = [
   {
@@ -140,24 +124,6 @@ function $readShown(): Shown | undefined {
     ),
     link: Boolean($findMatchingParent(anchor, $isLinkNode)),
   };
-}
-
-function setBlock(editor: LexicalEditor, block: (typeof BLOCKS)[number]['block']) {
-  editor.update(() => {
-    const selection = $getSelection();
-
-    if (!$isRangeSelection(selection)) return;
-
-    $setBlocksType(selection, () =>
-      block === 'paragraph'
-        ? $createParagraphNode()
-        : block === 'quote'
-          ? $createQuoteNode()
-          : block === 'code'
-            ? $createCodeNode()
-            : $createHeadingNode(block),
-    );
-  });
 }
 
 function scrollParent(node: HTMLElement): HTMLElement | undefined {
@@ -378,34 +344,36 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
         </form>
       ) : (
         <>
-          <DropdownMenu
-            onOpenChange={(open) => {
-              setMenuOpen(open);
-              if (!open) editor.focus();
-            }}
-          >
-            <DropdownMenuTrigger
-              className={`${baseClass}__button ${baseClass}__button--style fb-slide-up-1`}
-              title="Text style"
-            >
-              {blockLabel}
-              <ChevronDownIcon aria-hidden size={14} />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="start"
-              ref={menu}
-              onCloseAutoFocus={(event) => event.preventDefault()}
-            >
-              {BLOCKS.filter(({ block }) => !(shown.inTable && block === 'code')).map(
-                ({ block, label }) => (
-                  <DropdownMenuItem key={block} onSelect={() => setBlock(editor, block)}>
-                    {label}
-                  </DropdownMenuItem>
-                ),
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <span aria-hidden className={`${baseClass}__separator`} />
+          {shown.inTable ? null : (
+            <>
+              <DropdownMenu
+                onOpenChange={(open) => {
+                  setMenuOpen(open);
+                  if (!open) editor.focus();
+                }}
+              >
+                <DropdownMenuTrigger
+                  className={`${baseClass}__button ${baseClass}__button--style fb-slide-up-1`}
+                  title="Text style"
+                >
+                  {blockLabel}
+                  <ChevronDownIcon aria-hidden size={14} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="start"
+                  ref={menu}
+                  onCloseAutoFocus={(event) => event.preventDefault()}
+                >
+                  {BLOCKS.map(({ block, label }) => (
+                    <DropdownMenuItem key={block} onSelect={() => setBlock(editor, block)}>
+                      {label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <span aria-hidden className={`${baseClass}__separator`} />
+            </>
+          )}
           {shown.caret ? null : (
             <>
               {MARKS.map(({ format, glyph, label }) => (
@@ -440,36 +408,38 @@ export function DocumentToolbar({ onAsk }: { onAsk?: () => void }) {
               >
                 <LinkIcon aria-hidden size={16} />
               </button>
-              <span aria-hidden className={`${baseClass}__separator`} />
+              {shown.inTable ? null : <span aria-hidden className={`${baseClass}__separator`} />}
             </>
           )}
-          {LISTS.map(({ block, command, Icon, label }) => (
-            <button
-              aria-label={label}
-              aria-pressed={shown.block === block}
-              className={`${baseClass}__button fb-slide-up-1`}
-              key={block}
-              onClick={run(() =>
-                shown.block === block
-                  ? editor.dispatchCommand(REMOVE_LIST_COMMAND, undefined)
-                  : editor.dispatchCommand(command, undefined),
-              )}
-              title={label}
-              type="button"
-            >
-              <Icon aria-hidden size={16} />
-            </button>
-          ))}
           {shown.inTable ? null : (
-            <button
-              aria-label="Insert table"
-              className={`${baseClass}__button fb-slide-up-1`}
-              onClick={run(() => editor.update($insertTable))}
-              title="Insert table"
-              type="button"
-            >
-              <TableIcon aria-hidden size={16} />
-            </button>
+            <>
+              {LISTS.map(({ block, command, Icon, label }) => (
+                <button
+                  aria-label={label}
+                  aria-pressed={shown.block === block}
+                  className={`${baseClass}__button fb-slide-up-1`}
+                  key={block}
+                  onClick={run(() =>
+                    shown.block === block
+                      ? editor.dispatchCommand(REMOVE_LIST_COMMAND, undefined)
+                      : editor.dispatchCommand(command, undefined),
+                  )}
+                  title={label}
+                  type="button"
+                >
+                  <Icon aria-hidden size={16} />
+                </button>
+              ))}
+              <button
+                aria-label="Insert table"
+                className={`${baseClass}__button fb-slide-up-1`}
+                onClick={run(() => insertTable(editor))}
+                title="Insert table"
+                type="button"
+              >
+                <TableIcon aria-hidden size={16} />
+              </button>
+            </>
           )}
           {onAsk && !shown.caret ? (
             <>
