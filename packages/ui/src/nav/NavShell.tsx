@@ -32,7 +32,6 @@ import { useDrawerModal } from './useDrawerModal.js';
  */
 export const NAV_PREFERENCE_KEY = 'nav';
 
-/** The custom property that holds the open desktop sidebar's width, on the shell and its parent. */
 const NAV_OPEN_WIDTH_PROPERTY = '--frogbot-nav-open-width';
 
 export type NavShellProps = Omit<
