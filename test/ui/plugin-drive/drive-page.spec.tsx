@@ -541,10 +541,12 @@ describe('DrivePage', () => {
 
     render(<DrivePage adapter={adapter} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Show as grid' }));
-    await act(async () => load({ layout: 'list', panelTab: 'details' }));
+    load({ layout: 'list', panelTab: 'details' });
 
+    await waitFor(() =>
+      expect(set).toHaveBeenLastCalledWith('frogbot:drive', { layout: 'grid', panelTab: 'details' }),
+    );
     expect(screen.getByRole('button', { name: 'Show as list' })).toBeTruthy();
-    expect(set).toHaveBeenLastCalledWith('frogbot:drive', { layout: 'grid', panelTab: 'details' });
   });
 
   it("keeps the REST adapter's preferences in the app's preferences API", async () => {
