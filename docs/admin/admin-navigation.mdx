@@ -87,7 +87,7 @@ Chats are grouped under Today, Yesterday, Previous 7 days, Previous 30 days, and
 
 Set `admin.icon` on a collection to a built-in kebab-case icon name or a component import path. Your editor autocompletes every built-in name, including `robot`, `bubble-chat`, `file`, `link-square`, `ai-search`, and `people`.
 
-A collection with no icon shows a folder. `frogbot check` warns about each one that shows in the sidebar (`MISSING_ICON`), without failing.
+The icon is the collection's icon everywhere it shows: the sidebar, gallery cards for records without an image, and the folder views (the folder tree and table, the record header and the move dialog). A collection with no icon shows a folder in the sidebar, a document icon on cards, and a document icon in folder views (a media icon for upload collections; a folder, tag or diagram icon for folder, tag and hierarchy collections). `frogbot check` warns about each one that shows in the sidebar (`MISSING_ICON`), without failing.
 
 ```ts
 import type { CollectionConfig } from 'frogbot'
@@ -127,7 +127,7 @@ These built-in names suit a sidebar link, grouped by the kind of collection they
 | Places   | `map-pin`, `building`, `home`, `web`                                                                      |
 | Settings | `setting`, `shield`, `key-round`, `lock`, `database`, `link-square`, `code`                               |
 
-Component icons receive `size` and `className` props and are added to the generated import map:
+Component icons receive a `size` prop and are added to the generated import map. In the sidebar they also get `className`; in the folder views they get `placement`, naming where the icon is drawn (`'sidebar-tree'`, `'table-cell'`, `'document-header'`, `'move-drawer'` and others), and `sizeVariant` (`'default'` or `'small'`):
 
 ```ts
 admin: {

@@ -50,6 +50,35 @@ describe('files collection opt-in', () => {
     ).toBeTruthy();
   });
 
+  it('gives folders the folder icon and files the file icon, unless the app picks its own', async () => {
+    const icon = (config: Awaited<ReturnType<typeof buildPayloadConfig>>, slug: string) =>
+      (
+        config.payloadConfig.collections.find((collection) => collection.slug === slug)?.admin as
+          { icon?: unknown } | undefined
+      )?.icon;
+
+    const defaults = await buildPayloadConfig({
+      collections: [
+        { slug: 'users', auth: true, fields: [] },
+        { slug: 'documents', file: true, upload: true, fields: [] },
+      ],
+    });
+
+    expect(icon(defaults, 'folders')).toBe('folder');
+    expect(icon(defaults, 'documents')).toBe('file');
+
+    const own = await buildPayloadConfig({
+      collections: [
+        { slug: 'users', auth: true, fields: [] },
+        { slug: 'drawers', folders: true, admin: { icon: 'archive' }, fields: [] },
+        { slug: 'documents', file: true, upload: true, admin: { icon: 'image' }, fields: [] },
+      ],
+    });
+
+    expect(icon(own, 'drawers')).toBe('archive');
+    expect(icon(own, 'documents')).toBe('image');
+  });
+
   it("files into the app's own folders collection when it has one", async () => {
     const { payloadConfig } = await buildPayloadConfig({
       collections: [

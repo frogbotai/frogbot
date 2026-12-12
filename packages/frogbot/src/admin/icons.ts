@@ -1,3 +1,5 @@
+import type { PayloadComponent } from 'payload';
+
 export const adminIconExports = [
   'ActivityIcon',
   'AirplaneIcon',
@@ -251,3 +253,11 @@ export const collectionsWithoutIcon = (collections: readonly IconCollection[]): 
   collections
     .filter(({ admin }) => !admin?.icon && !admin?.hidden && admin?.group !== false)
     .map(({ slug }) => slug);
+
+/** The collection icon component for `admin.icon`: a component as is, a built-in name drawn by `CollectionIcon`. */
+export function collectionIconComponent(icon: unknown): PayloadComponent | undefined {
+  if (!icon) return undefined;
+  if (isIconComponent(icon)) return icon as PayloadComponent;
+
+  return { path: '@frogbotai/ui/admin/rsc#CollectionIcon', clientProps: { icon } };
+}
