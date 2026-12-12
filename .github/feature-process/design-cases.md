@@ -1,0 +1,258 @@
+# Design cases
+
+Past design decisions, each with what was proposed, why the owner turned it down, what was chosen and the lesson. Read them before you design anything a developer will write or a person will see, and decide the next question the way these were decided. The rules in [API shape](../../CONTRIBUTING.md#api-shape) are the short form; the cases are the reasoning.
+
+Only decisions the owner made in his own words go here. A recommended option that nobody answered, or a choice an agent made on its own, is not a case and is never added.
+
+To add a case, copy the template at the end. Write what was proposed fairly: a later reader has to see why it looked reasonable.
+
+Cases about the private hosting platform live in `.idea/_process/design-cases-dojo.md`.
+
+| Case                                                     | Problem                                          | Lesson, short                                                                                                              |
+| -------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| [1](#1-two-places-asked-a-person-to-approve-a-tool-call) | Two places asked a person to approve a tool call | Before adding an option, find the one that already does that job.                                                          |
+| [2](#2-a-separate-hook-to-rewrite-a-tools-input)         | A separate hook to rewrite a tool's input        | A hook gets a value and returns the value, as the precedent's hooks do.                                                    |
+| [3](#3-hooks-at-the-root-of-the-config)                  | Hooks at the root of the config                  | Put a new option at the level where the precedent puts the same kind of thing, even when a higher level would save a line. |
+| [4](#4-a-turn-that-looked-like-several-turns)            | A turn that looked like several turns            | Define a lifecycle event by what is saved, not by how many requests carried it.                                            |
+| [5](#5-approval-and-mode-controls-in-the-chat-composer)  | Approval and mode controls in the chat composer  | Put a control where the person meets the question, not where there is room.                                                |
+| [6](#6-a-new-field-type-for-each-field-kind)             | A new field type for each field kind             | Extend with the precedent's own building block before inventing a new one.                                                 |
+| [7](#7-wrapping-or-keeping-what-payload-already-does)    | Wrapping or keeping what Payload already does    | When the precedent has the feature, use it as is, and delete ours when the precedent catches up.                           |
+| [8](#8-what-an-empty-value-shows)                        | What an empty value shows                        | Empty is not zero, and an empty cell shows nothing.                                                                        |
+| [9](#9-an-agent-to-fill-one-field)                       | An agent to fill one field                       | Keep a feature as simple as its job.                                                                                       |
+| [10](#10-supporting-every-payload-surface)               | Supporting every Payload surface                 | Following the precedent's design is not the same as exposing all of it.                                                    |
+| [11](#11-a-default-ai-provider)                          | A default AI provider                            | Turning a feature on by default (case 23) is different from choosing a vendor or a cost for someone.                       |
+| [12](#12-tying-the-sdk-to-nextjs)                        | Tying the SDK to Next.js                         | Don't couple a public piece to one framework because it is the one in use today.                                           |
+| [13](#13-a-one-off-component-for-one-screen)             | A one-off component for one screen               | Use and improve the shared component.                                                                                      |
+| [14](#14-frogbots-styles-beating-the-apps)               | FrogBot's styles beating the app's               | The developer's code wins over FrogBot's defaults.                                                                         |
+| [15](#15-access-rules-that-core-ships)                   | Access rules that core ships                     | Access is the app's.                                                                                                       |
+| [16](#16-guardrails-for-one-kind-of-app-in-core)         | Guardrails for one kind of app in core           | Opinionated rules for one kind of app go in that app's template.                                                           |
+| [17](#17-comments-and-activity-in-one-feed)              | Comments and activity in one feed                | Ship building blocks a developer composes, not a bundle.                                                                   |
+| [18](#18-a-plain-text-comment-box)                       | A plain text comment box                         | Build on the precedent's strongest feature instead of a lesser version of it.                                              |
+| [19](#19-a-new-plugin-for-something-that-already-exists) | A new plugin for something that already exists   | A plugin has to earn its place.                                                                                            |
+| [20](#20-api-key-limits-inside-the-api-keys-plugin)      | API key limits inside the API keys plugin        | Split two features when one is useful without the other.                                                                   |
+| [21](#21-the-first-run-of-a-polling-trigger)             | The first run of a polling trigger               | Do what the person starting the feature would expect, even when some existing integrations behave otherwise.               |
+| [22](#22-guarding-the-developer-against-their-own-app)   | Guarding the developer against their own app     | Trust the developer with their own app and spend guardrails on end users and agents.                                       |
+| [23](#23-a-feature-that-ships-off)                       | A feature that ships off                         | Default on, with one boolean to turn it off.                                                                               |
+| [24](#24-what-a-sign-in-or-an-agent-may-change)          | What a sign-in or an agent may change            | A credential acts as the person and can only narrow from there.                                                            |
+| [25](#25-a-second-deploy-command)                        | A second deploy command                          | One command per job, and product-specific verbs under their product's name.                                                |
+| [26](#26-keeping-the-old-shape-for-compatibility)        | Keeping the old shape for compatibility          | With zero users, choose the best design every time.                                                                        |
+
+## 1. Two places asked a person to approve a tool call
+
+- **Situation.** Agents needed app-wide rules for tool calls: log them, block some, ask a person before risky ones.
+- **Proposed.** A `beforeToolCall` hook that returns `allow`, `ask` or `deny`. A tool already had `approval`, so a call could be sent to a person by the tool, by a hook, or by both, and core merged the answers (deny beats ask, ask beats allow).
+- **Why not.** It is the same job in two places. A developer reading a tool can no longer tell whether its calls will ask. The merge rules were the most complicated code in the change, and the hook's return type had to carry a decision, a reason and a grant key.
+- **Chosen.** Asking a person lives only on the tool: `access` says whether an agent or user may have the tool, `approval` says whether a person confirms a call. Hooks never ask.
+- **Lesson.** Before adding an option, find the one that already does that job. If it exists, the new one is a duplicate, however convenient. A return type that looks crowded usually means two jobs.
+
+## 2. A separate hook to rewrite a tool's input
+
+- **Situation.** Apps want to change a tool's input before it runs, for example to trim what a browser tool receives.
+- **Proposed.** A fifth hook, `transformToolInput`, beside `beforeToolCall`. It ran when the model's call was parsed and again after an approval, so it had to be pure and repeatable, and core checked that both runs matched.
+- **Why not.** A developer expects "before the tool call" to be where the input can change, as `beforeChange` is where data changes. Two hooks that both run before a call is one too many, and the second run added rules and a bug where a chat could get stuck.
+- **Chosen.** `beforeToolCall` gets the input and returns a new input, or nothing to keep it. It throws to block the call. It runs once, and the result is saved with the waiting call.
+- **Lesson.** A hook gets a value and returns the value, as the precedent's hooks do. It returns, it doesn't mutate. Name a hook for when it runs and let it do the one thing people expect there.
+
+## 3. Hooks at the root of the config
+
+- **Situation.** The tool and turn hooks needed a home in the config.
+- **Proposed.** The root `hooks` of the config, so one line covers every agent, plus `hooks` on each agent.
+- **Why not.** The root `hooks` held only `afterError`. Hooks belong to the thing they act on: collection hooks on the collection, field hooks on the field. An agent is like a collection and a tool is like a field, so a developer looks for agent hooks on the agent.
+- **Chosen.** The hooks live on the agent only. A plugin that wants a hook on every agent maps over the agents, the way plugins map over collections. Tools get no hooks of their own: a tool has `execute`.
+- **Lesson.** Put a new option at the level where the precedent puts the same kind of thing, even when a higher level would save a line. Nothing new goes at the root.
+
+## 4. A turn that looked like several turns
+
+- **Situation.** `beforeTurn` and `afterTurn` run around a chat reply. A reply can pause for an approval or a tool result, and the browser then sends a new request to continue it.
+- **Proposed.** `afterTurn` fired at every pause with the outcome `awaiting`, then again at the end.
+- **Why not.** The worry was hooks firing several times for what a person sees as one reply, which is what happens when a turn is counted by requests. A hook that bills, notifies or logs would have to guard against that every time.
+- **Chosen.** A turn is one person's message through to the finished reply. A request that resumes it is the same turn. `beforeTurn` and `afterTurn` each fire once.
+- **Lesson.** Define a lifecycle event by what is saved, not by how many requests carried it. "Once" has to mean once.
+
+## 5. Approval and mode controls in the chat composer
+
+- **Situation.** People needed a way to stop being asked about the same tool, and apps wanted chat modes such as plan and build.
+- **Proposed.** A mode menu in the composer with the Auto-approve switch inside it.
+- **Why not.** The owner had already removed Auto-approve from the composer: a setting someone picks once doesn't earn a permanent place beside the text box. The mode menu also arrived as a PR before he had seen any options.
+- **Chosen.** "Allow once" and "Allow for this chat" on the approval card, where the question is asked. A chat's `mode` is a plain value core passes along and never reads. A mode picker waits until the owner picks from mockups.
+- **Lesson.** Put a control where the person meets the question, not where there is room. For anything a person sees, show mockups and get a pick before building.
+
+## 6. A new field type for each field kind
+
+- **Situation.** Apps needed money, duration, percent and similar fields that store, show and edit values their own way.
+- **Proposed.** A new field type per kind, `{ type: 'money' }`, beside Payload's own types.
+- **Why not.** Every plugin, helper and generator that walks fields would have to learn a second set of type names, and Payload already has a pattern for this: `slugField()` is a function that returns ordinary fields.
+- **Chosen.** Each kind is a factory such as `moneyField()` that returns normal Payload fields. Normal field props pass straight through, with no `overrides` callback. The kind is marked in `admin.custom.frogbot.kind`, which survives the trip to the browser.
+- **Lesson.** Extend with the precedent's own building block before inventing a new one. A new type, key or shape costs every piece of code that reads the old ones.
+
+## 7. Wrapping or keeping what Payload already does
+
+- **Situation.** Two kinds of feature: lookups (showing a related record's field) and "created by" / "updated by", which FrogBot had built as field kinds before Payload 4 shipped them.
+- **Proposed.** A `lookupField()` helper, plus formula, count and rollup kinds. For authorship, keep FrogBot's two kinds and turn Payload's built-in stamping off.
+- **Why not.** Payload's virtual path field already does lookups, and Payload 4 stamps `createdBy` and `updatedBy` on every collection. A FrogBot wrapper or a second authorship system is code to maintain that differs from the docs developers read.
+- **Chosen.** Developers write Payload's virtual path field and FrogBot's cell draws it with the source field's cell. Formula, count and rollup were dropped. FrogBot deleted its authorship kinds, used Payload's, and shipped a migration for the old values.
+- **Lesson.** When the precedent has the feature, use it as is, and delete ours when the precedent catches up. Use Payload's defaults in new Payload features wherever possible.
+
+## 8. What an empty value shows
+
+- **Situation.** A money column in a list, with some records that have no amount.
+- **Proposed.** Payload's placeholder, `<No Amount>`, for empty values.
+- **Why not.** A placeholder is noise in a table of numbers, and it blurs "no value" and "zero". Airtable shows nothing, and conflating blank with zero is a known spreadsheet bug.
+- **Chosen.** Empty, `null` and `undefined` render nothing. `0` renders like any amount, `$0.00`. Formulas and rollups keep empty distinct from zero.
+- **Lesson.** Empty is not zero, and an empty cell shows nothing. Pick the simplest rule with no special cases, and check it against the product people already use for that job.
+
+## 9. An agent to fill one field
+
+- **Situation.** An AI field fills its value from other fields, for example a summary of a support ticket.
+- **Proposed.** An agent fills the value through a queued job, with state stored in a group beside the field, tools available, and concurrency handling.
+- **Why not.** Filling one field from a prompt doesn't need an agent, tools or a run loop. Every extra part is something that can stick, race or cost money.
+- **Chosen.** `aiField({ name, inputs, prompt, model? })` calls `req.frogbot.generateText` once, as chat titles do. No agent and no tools. A run a user starts obeys that user's AI access.
+- **Lesson.** Keep a feature as simple as its job. Reach for the smallest primitive that does it, and add machinery only when a real case needs it.
+
+## 10. Supporting every Payload surface
+
+- **Situation.** FrogBot runs on Payload, so Payload plugins and `globals` could be made to work in it.
+- **Proposed.** Tickets to make third-party Payload plugins run in FrogBot, and to expose `globals` in FrogBot's config.
+- **Why not.** FrogBot has its own plugins and its own idea of an app. Supporting another ecosystem's plugins is work for users nobody has, and every exposed surface is one to keep working.
+- **Chosen.** No work for Payload plugins until users ask. `globals` stays out of FrogBot's public config type; core strips the empty array a Payload plugin adds and rejects a non-empty one.
+- **Lesson.** Following the precedent's design is not the same as exposing all of it. Keep the public surface to what FrogBot means to offer.
+
+## 11. A default AI provider
+
+- **Situation.** A new app with no AI provider configured.
+- **Proposed.** Pick one by default, so AI features work out of the box.
+- **Why not.** Many people will use FrogBot with no AI at all. Choosing a vendor for them adds a dependency, and possibly a bill, that they didn't ask for.
+- **Chosen.** AI is optional. Nothing picks a provider unless the developer chooses one, and features that need AI say so.
+- **Lesson.** Turning a feature on by default (case 23) is different from choosing a vendor or a cost for someone. Never make the second choice for them.
+
+## 12. Tying the SDK to Next.js
+
+- **Situation.** The browser SDK and app frontends.
+- **Proposed.** Assume the frontend is the Next.js app FrogBot ships with.
+- **Why not.** FrogBot is meant to work with any frontend in the long run. Code that assumes Next.js makes that harder with every feature.
+- **Chosen.** The SDK works in any frontend, with `frogbot` as a type-only dev dependency at most.
+- **Lesson.** Don't couple a public piece to one framework because it is the one in use today.
+
+## 13. A one-off component for one screen
+
+- **Situation.** A plugin screen (API keys) needed buttons, a dialog and tooltips.
+- **Proposed.** Re-export Payload's `Button`, `Modal` and `Tooltip` under `@frogbotai/ui/admin` so the screen keeps its look with no changes. Elsewhere, adding a variant to a shared component for one consumer.
+- **Why not.** FrogBot is building one elegant, consistent component library. A second set of buttons, or a variant for one screen, makes the library a pile of special cases.
+- **Chosen.** The screen was rebuilt with FrogBot's own `Button`, `Dialog`, `Tooltip` and icons, even though it looks different. A change one consumer needs is made in the shared component itself.
+- **Lesson.** Use and improve the shared component. One way to draw a button beats a screen that didn't have to change.
+
+## 14. FrogBot's styles beating the app's
+
+- **Situation.** An app's own CSS, for example Tailwind classes, lost to FrogBot's UI styles.
+- **Proposed.** Accept it and document that apps need extra specificity to win.
+- **Why not.** App CSS beating FrogBot is the point: the app is the developer's. Making them fight specificity is a tax on every customization.
+- **Chosen.** FrogBot's UI CSS sits in a cascade layer, as Payload does, so any app style overrides it with no extra specificity.
+- **Lesson.** The developer's code wins over FrogBot's defaults. Fix the mechanism rather than document the workaround.
+
+## 15. Access rules that core ships
+
+- **Situation.** Reviews kept reporting that a collection, a memory scope or a workspace had no access rule, so anyone signed in could read it.
+- **Proposed.** Core ships default access rules (owners only, or anyone who can read the chat), and findings that lack them are filed as bugs.
+- **Why not.** Core can't know an app's business rules. Any default is wrong for some app, and a hidden rule is worse than a visible one the developer writes.
+- **Chosen.** Core and plugins ship no default access rules. Where a resource is shared, the app supplies `access` functions, split into read and write, with the owner of the resource always allowed. A shared resource is refused until the app writes its rule. An access finding is a bug only when code skips a rule the app did write.
+- **Lesson.** Access is the app's. Give developers a plain function to write the rule, refuse until they do when the risk is real, and never guess the rule for them.
+
+## 16. Guardrails for one kind of app in core
+
+- **Situation.** A production gateway template with API keys and roles: who may rotate a key, and what a key may change on its owner's account.
+- **Proposed.** Build those protections into core and the API keys plugin, so every app gets them.
+- **Why not.** Core is a framework of building blocks, not every feature and every security guarantee out of the box. The right limits depend on the kind of app, and the template is the example people copy.
+- **Chosen.** The guardrails live in the template's own code. Core and plugins stay generic and composable. A template change never changes core or a plugin without the owner's approval; a real core bug found on the way, such as a percent-encoded route skipping access, is fixed in core.
+- **Lesson.** Opinionated rules for one kind of app go in that app's template. A plugin may offer a small helper the developer imports, off by default, only when it is broadly needed.
+
+## 17. Comments and activity in one feed
+
+- **Situation.** Records needed comments, a history of changes, and notifications.
+- **Proposed.** A comments field that mixes in the change history as one Activity feed, and renaming the shipped `activityField()` to `auditHistoryField()`.
+- **Why not.** A developer may want comments without activity, or activity without comments. One mixed feed decides that for them, and the rename broke a name that already shipped and worked.
+- **Chosen.** Three plugins: audit log keeps `activityField()`, a comments plugin adds `commentsField()` with comments only, and notifications stand alone. Each field works alone anywhere in `fields`, or with the other as tabs inside a Payload `tabs` field. Every placement works and looks right with no extra setup.
+- **Lesson.** Ship building blocks a developer composes, not a bundle. Each piece works alone, and putting them together uses the precedent's own layout tools. The same goes for plugins: AI-only plugins are named `plugin-ai-*`, and none are merged.
+
+## 18. A plain text comment box
+
+- **Situation.** The comment box for records, and how collections that want different formatting get it.
+- **Proposed.** Plain text with @mentions as the least code, then a comment editor set once in the comments plugin.
+- **Why not.** Payload's rich text engine is one of its main strengths, and FrogBot already ships it. Different collections will want different editor features, and a single plugin-wide editor can't do that.
+- **Chosen.** Comments are rich text through Payload's Lexical, with a new mention feature any rich text field can use. The editor follows Payload's own cascade: the app's root editor, then the plugin's, then the field's.
+- **Lesson.** Build on the precedent's strongest feature instead of a lesser version of it. When different callers need different setups, reuse the precedent's override cascade.
+
+## 19. A new plugin for something that already exists
+
+- **Situation.** Automations needed a run history people can check, and some apps send outgoing webhooks.
+- **Proposed.** A run history plugin with its own view, or a view per template. A `plugin-webhooks` with endpoints, signing and a delivery log.
+- **Why not.** The jobs collection already holds every run. A new plugin over it is a second place for the same data. Outgoing webhooks are about ten lines in a job, and jobs already retry.
+- **Chosen.** Run history is the jobs collection: an app that wants it unhides it, and FrogBot makes that list good when it is shown. Outgoing webhooks are a recipe in the skill reference.
+- **Lesson.** A plugin has to earn its place. If an existing collection or a short recipe does the job, improve that instead.
+
+## 20. API key limits inside the API keys plugin
+
+- **Situation.** Each API key needed its own spending cap and model list, inside its owner's.
+- **Proposed.** The first issue put a key's cap and model list in the API keys plugin, next to a separate user budget in the AI policy plugin: two budget systems. The obvious way to make it one was to fold the AI policy into the API keys plugin.
+- **Why not.** Two budget systems means two checks and two resets. Folding them together fails too: apps want per-user AI limits even with no API keys at all.
+- **Chosen.** Separate plugins. The AI policy plugin limits users, and limits keys too when the API keys plugin is present, in any order. The keys plugin never names it.
+- **Lesson.** Split two features when one is useful without the other. Plugins find each other; they don't require each other.
+
+## 21. The first run of a polling trigger
+
+- **Situation.** An agent starts watching an inbox that already holds 5,000 emails. The first check has no cursor.
+- **Proposed.** Replay recent items on the first check, as several pieces did (up to 100 emails, with attachments).
+- **Why not.** Someone who starts a trigger expects to get what happens from then on, not a backlog. One new trigger could mean 100 agent runs.
+- **Chosen.** The first check records "now" and dispatches nothing. Later items fire one call each.
+- **Lesson.** Do what the person starting the feature would expect, even when some existing integrations behave otherwise.
+
+## 22. Guarding the developer against their own app
+
+- **Situation.** A template's seed button wipes sample collections and creates a test login with a published password.
+- **Proposed.** Turn the button off in production unless an environment variable allows it.
+- **Why not.** Seeding is for local testing. Developers change or remove it before they deploy, and a production switch adds an option and a surprise for a case the developer controls.
+- **Chosen.** The seed button works as Payload's does. Seeding only ever adds sample records to an empty app.
+- **Lesson.** Trust the developer with their own app and spend guardrails on end users and agents. Don't add options to protect a developer from a step they own.
+
+## 23. A feature that ships off
+
+- **Situation.** The "Made with FrogBot" badge on apps hosted by FrogBot, and other features with an opt-in switch.
+- **Proposed.** New features shipped off by default, to be turned on "later", and the badge first shipped with no option to turn it off.
+- **Why not.** FrogBot has no users to break, so an off-by-default feature mostly goes unseen. A feature that is on must also be easy to turn off.
+- **Chosen.** The badge is on by default and `dojo({ badge: false })` turns it off. Features ship on with sensible defaults rather than off "for later".
+- **Lesson.** Default on, with one boolean to turn it off. An opt-in nobody knows about is a feature nobody gets.
+
+## 24. What a sign-in or an agent may change
+
+- **Situation.** The CLI signs in with an API key, agents act through keys and tools, and an agent in the browser extension can call a settings tool.
+- **Proposed.** Let the agent's settings tool also change the permission mode and blocked sites, so an agent that wants plan mode doesn't have to ask.
+- **Why not.** An agent that can switch itself to auto-approve or unblock a site defeats the safety rails it sits behind. Routine work is different: making an agent ask a person for it is friction with no safety gain.
+- **Chosen.** A sign-in can do what the person can, including minting keys, and a new key is never broader than the sign-in that made it. Keys survive sign-out, and revoking a sign-in offers to revoke the keys it made, checked by default. An agent may read safe settings but change only harmless ones (theme, web search provider), never permission modes, grants or blocked sites.
+- **Lesson.** A credential acts as the person and can only narrow from there. Safety rails, and money, stay with the person.
+
+## 25. A second deploy command
+
+- **Situation.** The CLI had `frogbot deploy`, `frogbot share` and `frogbot dojo apps share` for shipping an app to FrogBot's hosting.
+- **Proposed.** Keep them, or go further and add top-level `frogbot env` and `frogbot domains` as Vercel does.
+- **Why not.** Three commands for one job confuse people and agents. Top-level hosting verbs would blur the line between the open-source framework and the hosting product.
+- **Chosen.** `frogbot deploy` is the one command that ships. `share` commands went away. Hosting account things stay under `frogbot dojo <noun>`.
+- **Lesson.** One command per job, and product-specific verbs under their product's name.
+
+## 26. Keeping the old shape for compatibility
+
+- **Situation.** Designs where the better shape breaks the current one, such as a provider config that should be a union of credential modes.
+- **Proposed.** Keep the old shape, add an alias, or write a migration guide and deprecation path.
+- **Why not.** FrogBot is in beta with no users to break. Compatibility code keeps the worse design alive and adds paths nobody uses.
+- **Chosen.** Make the most proper design and break the old one. Mark the commit with `!`. Listing breaking changes in release notes is fine; engineering around them is not.
+- **Lesson.** With zero users, choose the best design every time. Don't ask about breaking changes and don't build shims.
+
+## Template
+
+```markdown
+## <n>. <The problem, in a few words>
+
+- **Situation.** <What needed designing.>
+- **Proposed.** <What was built or suggested, and why it looked reasonable.>
+- **Why not.** <The owner's reason, in plain words.>
+- **Chosen.** <What was decided.>
+- **Lesson.** <The general point that applies to the next design.>
+```

@@ -51,8 +51,8 @@
   },
   {
     "page": "admin/admin-navigation",
-    "heading": "Navigation item options",
-    "type": "import('frogbot').NavItem"
+    "heading": "Navigation link options",
+    "type": "import('frogbot').NavLink"
   },
   {
     "page": "admin/admin-navigation",
@@ -1268,6 +1268,16 @@
     "page": "pieces/github",
     "heading": "Connect an agent",
     "type": "Parameters<typeof import('@frogbotai/piece-github').createGithub>[0]"
+  },
+  {
+    "page": "pieces/gitlab",
+    "heading": "Connect GitLab",
+    "type": "Parameters<typeof import('@frogbotai/piece-gitlab').createGitlab>[0]"
+  },
+  {
+    "page": "pieces/gitlab",
+    "heading": "Self-managed GitLab",
+    "type": "import('@frogbotai/piece-gitlab').GitlabSettings"
   },
   {
     "page": "pieces/index",

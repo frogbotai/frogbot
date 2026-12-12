@@ -1,0 +1,28 @@
+{
+  "id": 1,
+  "iid": 7,
+  "project_id": 3,
+  "title": "Add the release notes",
+  "description": "Fixes #12",
+  "state": "opened",
+  "created_at": "2026-12-01T10:00:00.000Z",
+  "target_branch": "main",
+  "source_branch": "release-notes",
+  "author": {
+    "id": 1,
+    "username": "raymond_smith",
+    "name": "Raymond Smith",
+    "state": "active",
+    "avatar_url": "https://gitlab.example.com/uploads/-/system/user/avatar/1/avatar.png",
+    "web_url": "https://gitlab.example.com/raymond_smith"
+  },
+  "draft": false,
+  "sha": "8888888888888888888888888888888888888888",
+  "detailed_merge_status": "mergeable",
+  "web_url": "https://gitlab.example.com/diaspora/diaspora-client/-/merge_requests/7",
+  "diff_refs": {
+    "base_sha": "c380d3acebd181f13629a25d2e2acca46ffe1e00",
+    "head_sha": "8888888888888888888888888888888888888888",
+    "start_sha": "c380d3acebd181f13629a25d2e2acca46ffe1e00"
+  }
+}

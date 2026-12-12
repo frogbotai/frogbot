@@ -2,7 +2,7 @@ import type { ServerProps } from 'payload';
 import type { ReactNode } from 'react';
 
 import { ViewerTimeClient } from './index.client.js';
-import { TIME_ZONE_COOKIE, validTimeZone } from './zone.js';
+import { TIME_ZONE_COOKIE, viewerTimeZone } from './zone.js';
 
 export type ViewerTimeProviderProps = Pick<ServerProps, 'payload' | 'server'> & {
   children?: ReactNode;
@@ -15,10 +15,10 @@ export type ViewerTimeProviderProps = Pick<ServerProps, 'payload' | 'server'> & 
  */
 export async function ViewerTimeProvider({ children, payload, server }: ViewerTimeProviderProps) {
   const cookies = server ? await server.getCookies() : undefined;
-  const timeZone =
-    validTimeZone(cookies?.get(TIME_ZONE_COOKIE)?.value) ??
-    validTimeZone(payload?.config.admin.timezones?.defaultTimezone) ??
-    'UTC';
+  const timeZone = viewerTimeZone({
+    cookie: cookies?.get(TIME_ZONE_COOKIE)?.value,
+    defaultTimezone: payload?.config.admin.timezones?.defaultTimezone,
+  });
 
   return (
     <ViewerTimeClient now={Date.now()} timeZone={timeZone}>

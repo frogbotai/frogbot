@@ -388,6 +388,7 @@ const testProjects = [
     name: 'question',
     testMatch: [
       'question.browser.spec.ts',
+      'agentPages.browser.spec.ts',
       'reasoningSelector.browser.spec.ts',
       'modelSelector.browser.spec.ts',
       'modelAllowlist.browser.spec.ts',

@@ -1,6 +1,10 @@
-import { act, render, renderHook, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import type { ClientField } from 'payload';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { Row } from '../../../packages/ui/src/admin/views/Calendar/CalendarEvent.client.js';
+import { useCalendarTray } from '../../../packages/ui/src/admin/views/Calendar/useCalendarTray.js';
 import type { TimelineRow } from '../../../packages/ui/src/admin/views/Timeline/TimelineView.client.js';
 import { useTimelineTray } from '../../../packages/ui/src/admin/views/Timeline/useTimelineTray.js';
 
@@ -19,7 +23,17 @@ let tray: {
 };
 
 vi.mock('@payloadcms/ui', () => ({
+  useConfig: () => ({
+    config: { admin: { user: 'users' } },
+    getEntityConfig: () => ({ admin: { useAsTitle: 'name' } }),
+  }),
   useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
+}));
+
+vi.mock('../../../packages/ui/src/admin/fields/FieldCell/index.client.js', () => ({
+  FieldCell: ({ cellData, viewType }: { cellData: { name?: string }; viewType: string }) => (
+    <span data-view={viewType}>{cellData.name}</span>
+  ),
 }));
 
 vi.mock('../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
@@ -50,10 +64,6 @@ vi.mock('../../../packages/ui/src/admin/views/unscheduled/useTrayDrag.js', () =>
 
     return { clicked: () => false, drag: undefined, press: vi.fn() };
   },
-}));
-
-vi.mock('../../../packages/ui/src/admin/views/Timeline/BarHoverCard.js', () => ({
-  BarField: () => null,
 }));
 
 const groups: Record<string, string | null> = { design: 'design', none: null, web: 'web' };
@@ -279,5 +289,70 @@ describe('timeline tray drop and undo', () => {
     const second = renderHook(() => useTimelineTray(base({ nothingDated: false })));
 
     expect(second.result.current.aside).toBeFalsy();
+  });
+});
+
+describe("a tray row's first card field (116, 308)", () => {
+  const field = {
+    accessor: 'assignee',
+    field: { name: 'assignee', relationTo: 'users', type: 'relationship' } as ClientField,
+  };
+
+  const asideOf = (open: () => { actions: ReactNode; aside: ReactNode }) => {
+    function Probe() {
+      const { actions, aside } = open();
+
+      return (
+        <>
+          {actions}
+          {aside}
+        </>
+      );
+    }
+
+    const view = render(<Probe />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Unscheduled/ }));
+
+    const aside = view.container.querySelector('.frog-tray__aside');
+    const html = aside?.innerHTML;
+
+    view.unmount();
+
+    return html;
+  };
+
+  it('draws a user as the same initials avatar, named by the user, in the calendar and the timeline', () => {
+    tray.rows = [
+      row({ assignee: { email: 'tester@example.com', id: 'u1', name: 'Browser Tester' } }),
+    ];
+
+    const timeline = asideOf(() => useTimelineTray(base({ field })));
+    const calendar = asideOf(() =>
+      useCalendarTray({
+        apply: vi.fn(),
+        canUpdate: true,
+        collectionSlug: 'tasks',
+        defaultDuration: 60,
+        field,
+        formatDate: (value: string) => value,
+        normalizeRow: (doc) => doc as Row,
+        setRows: vi.fn(),
+        snap: 15,
+        start: 'startDate',
+        timeZone: 'UTC',
+        titleOf: (item) => String(item.title),
+      }),
+    );
+
+    const avatar = document.createElement('div');
+
+    avatar.innerHTML = timeline ?? '';
+
+    expect(avatar.querySelector('[aria-label="Browser Tester"]')?.getAttribute('title')).toBe(
+      'Browser Tester',
+    );
+    expect(avatar.textContent).toBe('BT');
+    expect(calendar).toBe(timeline);
   });
 });

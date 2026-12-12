@@ -12,8 +12,9 @@ export type {
   UploadedAttachment,
 } from '../chat/adapter.js';
 export { ChatAdapterError } from '../chat/adapter.js';
-export type { AgentSelectorProps } from '../chat/agent-selector.js';
-export { AgentSelector } from '../chat/agent-selector.js';
+export { AgentHome } from '../chat/agent-home.js';
+export type { AgentLabelProps, AgentSelectorProps } from '../chat/agent-selector.js';
+export { AgentLabel, AgentSelector } from '../chat/agent-selector.js';
 export type { ComposerAttachment, FileReference, PasteAttachment } from '../chat/attachments.js';
 export type { ChannelConversationNoticeProps } from '../chat/channel-conversation-notice.js';
 export { ChannelConversationNotice } from '../chat/channel-conversation-notice.js';
@@ -31,10 +32,14 @@ export type { ChatShellProps } from '../chat/chat-shell.js';
 export { ChatShell } from '../chat/chat-shell.js';
 export type { ChatStatusProps } from '../chat/chat-status.js';
 export { ChatStatus } from '../chat/chat-status.js';
+export type { ChatTitleProps } from '../chat/chat-title.js';
+export { ChatTitle } from '../chat/chat-title.js';
 export type { CodeBlockProps } from '../chat/code-block.js';
 export { CodeBlock } from '../chat/code-block.js';
 export type { CompactionPartData } from '../chat/compaction-part.js';
 export { CompactionPart } from '../chat/compaction-part.js';
+export type { ComposerAddMenuProps } from '../chat/composer/add-menu.js';
+export { ComposerAddMenu } from '../chat/composer/add-menu.js';
 export type {
   ComposerHandle,
   ComposerProps,
@@ -43,6 +48,13 @@ export type {
 } from '../chat/composer/composer.js';
 export { Composer } from '../chat/composer/composer.js';
 export type { ComposerCommand, MentionItem, MentionSource } from '../chat/composer/context.js';
+export type { ComposerControls, ComposerMenuItemProps } from '../chat/composer/controls.js';
+export {
+  ComposerMenuItem,
+  ComposerMicButton,
+  ComposerSendButton,
+  useComposer,
+} from '../chat/composer/controls.js';
 export type { ComposerFeature } from '../chat/composer/features.js';
 export { defaultComposerFeatures } from '../chat/composer/features.js';
 export type { ComposerHistoryStorage } from '../chat/composer/history.js';

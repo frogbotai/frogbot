@@ -98,4 +98,28 @@
     flex-direction: column;
     gap: 2px;
   }
+
+  .frogbot-agents-section {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .frogbot-agents-section__agent {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .frogbot-agents-section__avatar {
+    border-radius: 50%;
+    color: var(--color-brand, #3acf6a);
+    height: 20px;
+    object-fit: cover;
+    width: 20px;
+  }
+
+  .frogbot-agents-section__recents {
+    padding-inline-start: 28px;
+  }
 }

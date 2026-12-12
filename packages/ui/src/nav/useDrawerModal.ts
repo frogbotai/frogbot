@@ -21,7 +21,9 @@ export type DrawerModalProps = {
 /**
  * Makes `ref` a modal while `active`: focuses its first nav link, keeps Tab inside, locks page
  * scroll, closes on Escape, and returns focus to the element that opened it, or
- * to `toggle` when the opening tap left focus on the page, as Safari does.
+ * to `toggle` when the opening tap left focus on the page, as Safari does. Focus returns only
+ * if it entered the drawer, or if the drawer has nothing to focus, so a drawer that opens and
+ * shuts as the page loads, while it is still hidden, moves nothing.
  */
 export function useDrawerModal({ active, onClose, ref, toggle }: DrawerModalProps) {
   const latestClose = useRef(onClose);
@@ -54,6 +56,12 @@ export function useDrawerModal({ active, onClose, ref, toggle }: DrawerModalProp
 
     first?.focus();
 
+    let entered = drawer.contains(document.activeElement);
+
+    const onFocusIn = () => {
+      entered = true;
+    };
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         latestClose.current();
@@ -81,14 +89,16 @@ export function useDrawerModal({ active, onClose, ref, toggle }: DrawerModalProp
     };
 
     document.addEventListener('keydown', onKeyDown);
+    drawer.addEventListener('focusin', onFocusIn);
 
     return () => {
       document.removeEventListener('keydown', onKeyDown);
+      drawer.removeEventListener('focusin', onFocusIn);
       root.style.overflow = overflow;
       const focus = document.activeElement;
       const unclaimed = !focus || focus === document.body || drawer.contains(focus);
 
-      if (opener?.isConnected && unclaimed) opener.focus();
+      if ((entered || !first) && opener?.isConnected && unclaimed) opener.focus();
     };
   }, [active, ref]);
 }

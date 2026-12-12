@@ -182,7 +182,6 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
           chatId: () => request().chatId,
           model: () => request().model,
           reasoning: () => request().reasoning,
-          autoApprove: () => request().autoApprove,
         }),
       }),
     listChats: async ({ agent, page, limit }) => {
@@ -267,7 +266,6 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
       settle(agent, chatId, { toolCallId, dismissed: true }),
     answerApproval: (agent, chatId, toolCallId, { approved, reason }) =>
       settle(agent, chatId, { toolCallId, approved, ...(reason ? { reason } : {}) }),
-    setAutoApprove: (chatId, autoApprove) => patchChat(chatId, { autoApprove }),
     uploadAttachment: async (file) => {
       try {
         const uploaded = await sdk.upload(await slug('assetsSlug'), file);

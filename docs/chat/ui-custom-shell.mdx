@@ -63,8 +63,13 @@ Its `/` commands, `@` mention sources, features, and prompt history come from [`
 | `queueing` | `boolean` | `pending` | Whether sends go to `onQueue`. |
 | `onFilledChange` | `(filled: boolean) => void` | — | Called when the composer gains or loses something to send. |
 | `ref` | `Ref<ComposerHandle>` | — | `edit(entry)` writes a queued entry back into an empty composer and returns `false`, doing nothing, if it has content; `discard(entry)` drops its attachment cards. |
-| `startSlot` | `ReactNode` | — | Controls at the start of the toolbar. |
-| `endSlot` | `ReactNode` | — | Controls at the end of the toolbar, before the microphone and send button. |
+| `AddMenu` | `ComponentType` | The + menu | Replaces the + button and its menu; it reads `useComposer()`. |
+| `menuItems` | `ReactNode` | — | Items in the + menu after Add files and Slash commands. |
+| `afterAddMenu` | `ReactNode` | — | Controls after the + button. |
+| `beforeModelPicker` | `ReactNode` | — | Controls on the right, before the model picker. |
+| `modelPicker` | `ReactNode` | — | The model picker. |
+| `MicButton` | `ComponentType` | The microphone | Replaces the microphone button; it reads `useComposer()`. |
+| `SendButton` | `ComponentType` | Send, Stop and Queue | Replaces the send, stop and queue buttons; they read `useComposer()`. |
 | `adapter` | `ChatPlatformAdapter` | — | With `uploadAttachment`, enables file attachments and stores long pastes as text assets. See [Adapter options](/chat/ui-provider#adapter-options). |
 | `modelInputs` | `('text' \| 'image' \| 'audio' \| 'video' \| 'pdf')[]` | All file kinds accepted | Input types of the selected model, usually the agent's [`inputs`](/chat/manifest) entry for it. Images, PDFs, audio, and video the model doesn't read are refused when picked; text files are always accepted. See [which files the composer accepts](/chat/ui-chat#which-files-the-composer-accepts). |
 | `modelName` | `string` | `'This model'` | Display name of the selected model, used in refusals such as "Text Only can't read images." |

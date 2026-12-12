@@ -1,0 +1,28 @@
+{
+  "object_kind": "pipeline",
+  "user": {
+    "id": 1,
+    "name": "Administrator",
+    "username": "root",
+    "email": "admin@example.com"
+  },
+  "project": {
+    "id": 3,
+    "name": "Diaspora Client",
+    "path_with_namespace": "diaspora/diaspora-client",
+    "web_url": "https://gitlab.example.com/diaspora/diaspora-client"
+  },
+  "object_attributes": {
+    "id": 46,
+    "iid": 11,
+    "ref": "main",
+    "tag": false,
+    "sha": "a91957a858320c0e17f3a0eca7cfacbff50ea29a",
+    "status": "failed",
+    "detailed_status": "failed",
+    "source": "push",
+    "duration": 63,
+    "url": "https://gitlab.example.com/diaspora/diaspora-client/-/pipelines/46"
+  },
+  "builds": []
+}

@@ -511,8 +511,8 @@ importers:
         specifier: 7.0.181
         version: 7.0.181(zod@4.4.3)
       chat:
-        specifier: ^4.40.0
-        version: 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+        specifier: ^4.45.0
+        version: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       croner:
         specifier: 10.0.1
         version: 10.0.1
@@ -1007,8 +1007,8 @@ importers:
   packages/pieces/piece-discord:
     dependencies:
       '@chat-adapter/discord':
-        specifier: 4.40.0
-        version: 4.40.0(ai@7.0.181(zod@4.4.3))(bufferutil@4.1.0)(zod@4.4.3)
+        specifier: 4.45.0
+        version: 4.45.0(ai@7.0.181(zod@4.4.3))(bufferutil@4.1.0)(zod@4.4.3)
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -1084,11 +1084,27 @@ importers:
   packages/pieces/piece-github:
     dependencies:
       '@chat-adapter/github':
-        specifier: ^4.40.0
-        version: 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+        specifier: ^4.45.0
+        version: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       '@octokit/auth-app':
         specifier: ^8.2.0
         version: 8.3.1
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
+    devDependencies:
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
+  packages/pieces/piece-gitlab:
+    dependencies:
+      '@chat-adapter/gitlab':
+        specifier: 4.45.0
+        version: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -1293,8 +1309,8 @@ importers:
   packages/pieces/piece-linear:
     dependencies:
       '@chat-adapter/linear':
-        specifier: 4.40.0
-        version: 4.40.0(ai@7.0.181(zod@4.4.3))(graphql@16.14.2)(zod@4.4.3)
+        specifier: 4.45.0
+        version: 4.45.0(ai@7.0.181(zod@4.4.3))(graphql@16.14.2)(zod@4.4.3)
       '@linear/sdk':
         specifier: ^92.0.0
         version: 92.0.0(graphql@16.14.2)
@@ -1354,8 +1370,8 @@ importers:
   packages/pieces/piece-microsoft-teams:
     dependencies:
       '@chat-adapter/teams':
-        specifier: 4.40.0
-        version: 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+        specifier: 4.45.0
+        version: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       '@frogbotai/piece-microsoft':
         specifier: workspace:*
         version: link:../piece-microsoft
@@ -1543,8 +1559,8 @@ importers:
   packages/pieces/piece-slack:
     dependencies:
       '@chat-adapter/slack':
-        specifier: ^4.40.0
-        version: 4.40.0(ai@7.0.181(zod@4.4.3))(bufferutil@4.1.0)(zod@4.4.3)
+        specifier: ^4.45.0
+        version: 4.45.0(ai@7.0.181(zod@4.4.3))(bufferutil@4.1.0)(zod@4.4.3)
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -1572,8 +1588,8 @@ importers:
   packages/pieces/piece-telegram-bot:
     dependencies:
       '@chat-adapter/telegram':
-        specifier: ^4.40.0
-        version: 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+        specifier: ^4.45.0
+        version: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -3114,6 +3130,9 @@ importers:
       '@frogbotai/piece-github':
         specifier: workspace:*
         version: link:../packages/pieces/piece-github
+      '@frogbotai/piece-gitlab':
+        specifier: workspace:*
+        version: link:../packages/pieces/piece-gitlab
       '@frogbotai/piece-gmail':
         specifier: workspace:*
         version: link:../packages/pieces/piece-gmail
@@ -3376,8 +3395,8 @@ importers:
         specifier: ^2.5.0
         version: 2.6.1
       chat:
-        specifier: ^4.40.0
-        version: 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+        specifier: ^4.45.0
+        version: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       date-fns:
         specifier: ^4.1.0
         version: 4.1.0
@@ -4365,32 +4384,40 @@ packages:
   '@borewit/text-codec@0.2.2':
     resolution: {integrity: sha512-DDaRehssg1aNrH4+2hnj1B7vnUGEjU6OIlyRdkMd0aUdIUvKXrJfXsy8LVtXAy7DRvYVluWbMspsRhz2lcW0mQ==}
 
-  '@chat-adapter/discord@4.40.0':
-    resolution: {integrity: sha512-3XGSTZy8jNfS51XTSw/DmSUztseswvdp++9pKM80glu2Bkje6EidKrg6Sx5mDnMOZLMz92k5g9AcUXHhwzgQYA==}
+  '@chat-adapter/catalog@4.45.0':
+    resolution: {integrity: sha512-oP8ySvXTYRVRIusTehLTvpwynMLkEcaFZBASZRDDfNFZzSO02xQX1kVgMAz4VbtiMTMU6k01tjZE4KEDbrmonA==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/github@4.40.0':
-    resolution: {integrity: sha512-e5SRE6n8c2s+4G2taKehL6RQDlAmoIbla4DNbrON4DHHUNtRwKW6F0vmj8QpxFQY/NENdcDlKJ/Oh8hftOxjUQ==}
+  '@chat-adapter/discord@4.45.0':
+    resolution: {integrity: sha512-NRHSYnYHxNAyMFcyxb8PwUV+S11SOxZV9JGRtGCYvdgjKtu4HV15dRIvSoEbAOHQXBL/AlFcvJ2610kCIyxm9Q==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/linear@4.40.0':
-    resolution: {integrity: sha512-em+0hZlSMYP+UWnXtOws8RupPi3+Ud6DKNAhaRzKb/xuS7eYh2xIdmP+5qFUY/E18ekMqPy6FKOaiHJa3DaHew==}
+  '@chat-adapter/github@4.45.0':
+    resolution: {integrity: sha512-uquEZWDsHfQL2uo9QnW97yhivOSCpFdkB63cT5YzyZlchGhGMFOyzYPvyXbEMY6j4p5pL1HBqy4tIVB/dnEsxw==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/shared@4.40.0':
-    resolution: {integrity: sha512-uTDl9p+PVkGtAw9dgvRdkydifvYVp98R26vGHhU4V5HuS7DBTedTdb1COUOh6vfP0SrC+xSozp4O/IyfbXZSKw==}
+  '@chat-adapter/gitlab@4.45.0':
+    resolution: {integrity: sha512-GvAMadKVbnDTGiiM89dEU7fbNMOn0GbITn7JNKPHRNsIDZhiuLELeP7Iin35TehGCghlIbEdlityaEsokVK3DQ==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/slack@4.40.0':
-    resolution: {integrity: sha512-aEkJ8OdQPZpIICbxHO08TOPrFVnwvy9e1S1J+AIqB9S1Tf5lE5DtF9AZXWCglRVXFoNCeZ8QcdJYIglxgVIaTg==}
+  '@chat-adapter/linear@4.45.0':
+    resolution: {integrity: sha512-DTC6XfBp39/Jgy8BnyiAaAwFBczDuzfh5+vy1GVTvy6ozd6oC2pDq01FometAx1jdifb26zIm0cQjWc7dB+z3A==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/teams@4.40.0':
-    resolution: {integrity: sha512-WNZ2cAtPKCgix3k2caNlojDqF5G/hVyLaqWjZk190NrsRcG1pNnS/TZuZPTCIgi7pbOOc0iZW7zM/gxbJrIHOw==}
+  '@chat-adapter/shared@4.45.0':
+    resolution: {integrity: sha512-q2V7uNMqIcT1OE6E0ckz9QLtHj2rCyn/XA9apNz0u0XP5Iex7KQBqnXytUyCLEncHD4R9tNTES6AWfjpRESrKQ==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/telegram@4.40.0':
-    resolution: {integrity: sha512-SbAjiGIMWEK+nR7tdMenmAvnaUDSNQM8cqXc7zFBSbc5lCWtkcBEDsfpMGueqVR3FSsEnwOpOdWFHCsGgseiCQ==}
+  '@chat-adapter/slack@4.45.0':
+    resolution: {integrity: sha512-SJZ/XOclZjXFd4iUXL9uvkLZdb8IfQ4E4WmR52j5B2hdFrBV8j3DzkdorvupKgNTYUhD73vBIFVaSZKwqkuexA==}
+    engines: {node: '>=20'}
+
+  '@chat-adapter/teams@4.45.0':
+    resolution: {integrity: sha512-wFaTzTuPcRfF68a2xGakYghyDxdpSm3NZtvqemtMFEpvZAdkfpiwHonV9A8EBxbdtTI60MuNuc7VPRMLIeWlrQ==}
+    engines: {node: '>=20'}
+
+  '@chat-adapter/telegram@4.45.0':
+    resolution: {integrity: sha512-4tRBVxwG6xdoDtC+rdDfU5e+ZXs0MHVk/URu2lP49JLk3rtGgSMFfhWQH9HcTNwIdCmuDy2R64kHzoigDa1MDA==}
     engines: {node: '>=20'}
 
   '@clack/core@1.5.1':
@@ -8694,8 +8721,8 @@ packages:
   charenc@0.0.2:
     resolution: {integrity: sha512-yrLQ/yVUFXkzg7EDQsPieE/53+0RlaWTs+wBrvW36cyilJ2SaDWfl4Yj7MtLTXleV9uEKefbAGUPv2/iWSooRA==}
 
-  chat@4.40.0:
-    resolution: {integrity: sha512-slu3VDxItlelEZ8A5vqzlmtT2WErqj2YCGuhhcNx+Ev0+wHeBUqUDUA7hXkca+BfFtW1ZX7ECcySCTG2q2gefg==}
+  chat@4.45.0:
+    resolution: {integrity: sha512-7p1fkEupHEqYhXmSxLnHcK4hWEg93182/F2YxHSwqc7xtF4mekmG9EuJjRYX3aNEJJa2Rvu48A1f3ulOxxHIrA==}
     engines: {node: '>=20'}
     peerDependencies:
       ai: ^6.0.182 || ^7.0.0
@@ -8999,9 +9026,6 @@ packages:
 
   dingbat-to-unicode@1.0.2:
     resolution: {integrity: sha512-R0bRerYzy/EZP6QzD3Hkl6JjUDA1Mnn+pd928w0nWjPzihnbAR6dcjGJGiRyznj5E4S1duEKzWrTqw02DPcdzg==}
-
-  discord-api-types@0.37.120:
-    resolution: {integrity: sha512-7xpNK0EiWjjDFp2nAhHXezE4OUWm7s1zhc/UXXN6hnFFU8dfoPHgV0Hx0RPiCa3ILRpdeh152icc68DGCyXYIw==}
 
   discord-api-types@0.38.55:
     resolution: {integrity: sha512-ytuaRTzdnHUCXJ6KjL9MrItQX0xKncBKEeYI1Bst4+ud47eejH3cG6gaesYakjpPcUhh68XYS2YwGq3mmujFsA==}
@@ -13577,11 +13601,13 @@ snapshots:
 
   '@borewit/text-codec@0.2.2': {}
 
-  '@chat-adapter/discord@4.40.0(ai@7.0.181(zod@4.4.3))(bufferutil@4.1.0)(zod@4.4.3)':
+  '@chat-adapter/catalog@4.45.0': {}
+
+  '@chat-adapter/discord@4.45.0(ai@7.0.181(zod@4.4.3))(bufferutil@4.1.0)(zod@4.4.3)':
     dependencies:
-      '@chat-adapter/shared': 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
-      chat: 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
-      discord-api-types: 0.37.120
+      '@chat-adapter/shared': 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+      chat: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+      discord-api-types: 0.38.55
       discord-interactions: 4.4.0
       discord.js: 14.27.0(bufferutil@4.1.0)
     transitivePeerDependencies:
@@ -13592,23 +13618,33 @@ snapshots:
       - workflow
       - zod
 
-  '@chat-adapter/github@4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)':
+  '@chat-adapter/github@4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)':
     dependencies:
-      '@chat-adapter/shared': 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+      '@chat-adapter/shared': 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       '@octokit/auth-app': 8.3.1
       '@octokit/rest': 22.0.1
-      chat: 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+      chat: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
     transitivePeerDependencies:
       - ai
       - supports-color
       - workflow
       - zod
 
-  '@chat-adapter/linear@4.40.0(ai@7.0.181(zod@4.4.3))(graphql@16.14.2)(zod@4.4.3)':
+  '@chat-adapter/gitlab@4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)':
     dependencies:
-      '@chat-adapter/shared': 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+      '@chat-adapter/shared': 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+      chat: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+    transitivePeerDependencies:
+      - ai
+      - supports-color
+      - workflow
+      - zod
+
+  '@chat-adapter/linear@4.45.0(ai@7.0.181(zod@4.4.3))(graphql@16.14.2)(zod@4.4.3)':
+    dependencies:
+      '@chat-adapter/shared': 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       '@linear/sdk': 76.0.0(graphql@16.14.2)
-      chat: 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+      chat: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
     transitivePeerDependencies:
       - ai
       - graphql
@@ -13616,21 +13652,21 @@ snapshots:
       - workflow
       - zod
 
-  '@chat-adapter/shared@4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)':
+  '@chat-adapter/shared@4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)':
     dependencies:
-      chat: 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+      chat: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
     transitivePeerDependencies:
       - ai
       - supports-color
       - workflow
       - zod
 
-  '@chat-adapter/slack@4.40.0(ai@7.0.181(zod@4.4.3))(bufferutil@4.1.0)(zod@4.4.3)':
+  '@chat-adapter/slack@4.45.0(ai@7.0.181(zod@4.4.3))(bufferutil@4.1.0)(zod@4.4.3)':
     dependencies:
-      '@chat-adapter/shared': 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+      '@chat-adapter/shared': 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       '@slack/socket-mode': 2.0.7(bufferutil@4.1.0)
       '@slack/web-api': 7.19.0
-      chat: 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+      chat: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
     transitivePeerDependencies:
       - ai
       - bufferutil
@@ -13640,14 +13676,15 @@ snapshots:
       - workflow
       - zod
 
-  '@chat-adapter/teams@4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)':
+  '@chat-adapter/teams@4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)':
     dependencies:
-      '@chat-adapter/shared': 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+      '@chat-adapter/shared': 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       '@microsoft/teams.api': 2.0.16
       '@microsoft/teams.apps': 2.0.16
       '@microsoft/teams.cards': 2.0.16
+      '@microsoft/teams.graph': 2.0.16
       '@microsoft/teams.graph-endpoints': 2.0.16
-      chat: 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+      chat: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
     transitivePeerDependencies:
       - ai
       - debug
@@ -13655,10 +13692,10 @@ snapshots:
       - workflow
       - zod
 
-  '@chat-adapter/telegram@4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)':
+  '@chat-adapter/telegram@4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)':
     dependencies:
-      '@chat-adapter/shared': 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
-      chat: 4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+      '@chat-adapter/shared': 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+      chat: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
     transitivePeerDependencies:
       - ai
       - supports-color
@@ -18412,8 +18449,9 @@ snapshots:
 
   charenc@0.0.2: {}
 
-  chat@4.40.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3):
+  chat@4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3):
     dependencies:
+      '@chat-adapter/catalog': 4.45.0
       '@workflow/serde': 4.1.0-beta.2
       mdast-util-to-string: 4.0.0
       remark-gfm: 4.0.1
@@ -18656,8 +18694,6 @@ snapshots:
   dijkstrajs@1.0.3: {}
 
   dingbat-to-unicode@1.0.2: {}
-
-  discord-api-types@0.37.120: {}
 
   discord-api-types@0.38.55: {}
 

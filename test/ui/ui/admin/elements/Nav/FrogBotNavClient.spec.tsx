@@ -4,7 +4,7 @@ import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FrogBotNavClient } from '../../../../../../packages/ui/src/admin/elements/Nav/index.client';
-import { SearchButton } from '../../../../../../packages/ui/src/admin/elements/SearchButton/index.client';
+import { SearchNavItem } from '../../../../../../packages/ui/src/admin/elements/SearchNavItem/index.client';
 
 let hydrated = true;
 let isMobile = false;
@@ -106,14 +106,14 @@ describe('FrogBotNavClient', () => {
     expect(screen.getByRole('option', { name: 'Users' })).not.toBeNull();
   });
 
-  it('has no Search item unless a slot adds SearchButton', () => {
+  it('has no Search item unless a slot adds SearchNavItem', () => {
     render(<Harness initialNavOpen />);
 
     expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
   });
 
-  it('opens the palette from SearchButton in a slot, with its label and hint while open', () => {
-    const { rerender } = render(<Harness beforeNavLinks={<SearchButton />} initialNavOpen />);
+  it('opens the palette from SearchNavItem in a slot, with its label and hint while open', () => {
+    const { rerender } = render(<Harness beforeNavLinks={<SearchNavItem />} initialNavOpen />);
     const search = screen.getByRole('button', { name: 'Search' });
 
     expect(search.querySelector('.fb-app-sidebar__label')?.textContent).toBe('Search');
@@ -123,15 +123,15 @@ describe('FrogBotNavClient', () => {
 
     expect(openModal).toHaveBeenCalledWith('command-palette');
 
-    rerender(<Harness beforeNavLinks={<SearchButton />} initialNavOpen />);
+    rerender(<Harness beforeNavLinks={<SearchNavItem />} initialNavOpen />);
 
     expect(screen.getByRole('option', { name: 'Users' })).not.toBeNull();
     expect(shell().dataset.navState).toBe('desktop-nav-open');
   });
 
-  it('shows SearchButton as an icon with a tooltip on the collapsed rail, and keeps it collapsed', async () => {
+  it('shows SearchNavItem as an icon with a tooltip on the collapsed rail, and keeps it collapsed', async () => {
     render(
-      <Harness beforeNavLinks={<SearchButton />} initialNavOpen={false} initialOpen={false} />,
+      <Harness beforeNavLinks={<SearchNavItem />} initialNavOpen={false} initialOpen={false} />,
     );
 
     const search = screen.getByRole('button', { name: 'Search' });
@@ -150,16 +150,16 @@ describe('FrogBotNavClient', () => {
     expect(shell().dataset.navState).toBe('desktop-nav-closed');
   });
 
-  it('server-renders SearchButton without the platform hint, so hydration matches', () => {
-    const html = renderToString(<SearchButton />);
+  it('server-renders SearchNavItem without the platform hint, so hydration matches', () => {
+    const html = renderToString(<SearchNavItem />);
 
     expect(html).toContain('aria-label="Search"');
     expect(html).not.toContain('fb-shortcut');
   });
 
-  it('closes the phone drawer when SearchButton opens the palette', () => {
+  it('closes the phone drawer when SearchNavItem opens the palette', () => {
     isMobile = true;
-    render(<Harness beforeNavLinks={<SearchButton />} initialNavOpen={false} />);
+    render(<Harness beforeNavLinks={<SearchNavItem />} initialNavOpen={false} />);
     openFromPayloadHeader();
 
     expect(shell().dataset.navState).toBe('mobile-nav-open');
