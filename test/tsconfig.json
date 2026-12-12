@@ -88,6 +88,7 @@
     "two-factor",
     "ui",
     "unit",
+    "uploads-missing-file",
     "usage-logs"
   ],
   "include": ["./**/*.ts", "./**/*.tsx"]
