@@ -5,9 +5,8 @@ import { flattenTopLevelFields } from '../../../seams/config.js';
 import { toPayloadRequest } from '../../../seams/request.js';
 import type { FrogBotRequest } from '../../../types/request.js';
 import type { Block, Field, FieldHook, TextField } from '../../config/types.js';
-import { AVATAR_FILES_PLACEHOLDER, type AvatarKind } from './index.js';
-
-export const AVATAR_URL_FIELD = 'avatarURL';
+import { AVATAR_FILES_PLACEHOLDER } from './index.js';
+import { AVATAR_URL_FIELD, isAvatarField } from './select.js';
 
 export type ResolveAvatarFieldsArgs = {
   blocks?: Block[];
@@ -18,13 +17,6 @@ export type ResolveAvatarFieldsArgs = {
 type FileDoc = { thumbnailURL?: unknown; url?: unknown };
 
 type RecordID = number | string;
-
-function isAvatar(field: Field): boolean {
-  const admin = 'admin' in field ? (field.admin as { custom?: unknown } | undefined) : undefined;
-  const custom = admin?.custom as { frogbot?: { kind?: Partial<AvatarKind> } } | undefined;
-
-  return custom?.frogbot?.kind?.type === 'avatar';
-}
 
 function fieldName(field: Field): string {
   return 'name' in field && typeof field.name === 'string' ? field.name : '';
@@ -42,7 +34,7 @@ function childFieldLists(field: Field): Field[][] {
 
 function rejectNested(fields: Field[], where: string): void {
   for (const field of fields) {
-    if (isAvatar(field)) {
+    if (isAvatarField(field)) {
       throw new Error(
         `[frogbot] avatarField "${fieldName(field)}" must be a top-level field of the users collection; found in ${where}`,
       );
@@ -62,7 +54,7 @@ function isLayout(field: Field): boolean {
 
 function mapTopLevel(fields: Field[], where: string, visit: (field: Field) => Field): Field[] {
   return fields.map((field) => {
-    if (isAvatar(field)) return visit(field);
+    if (isAvatarField(field)) return visit(field);
 
     if (isLayout(field) && 'fields' in field) {
       return { ...field, fields: mapTopLevel(field.fields, where, visit) };

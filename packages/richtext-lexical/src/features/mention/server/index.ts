@@ -1,3 +1,4 @@
+import { avatarSelect } from 'frogbot/fields';
 import { toPayloadRequest } from 'frogbot/internal';
 import type { SanitizedConfig } from 'payload';
 
@@ -29,10 +30,8 @@ function peopleOf(config: SanitizedConfig, relationTo: string | undefined) {
 
   return {
     api: `${config.serverURL ?? ''}${config.routes?.api ?? '/api'}`,
-    avatar:
-      (config.admin?.avatar ?? 'gravatar') === 'gravatar'
-        ? ('gravatar' as const)
-        : ('default' as const),
+    avatar: config.admin?.avatar === 'gravatar' ? ('gravatar' as const) : ('default' as const),
+    avatarFields: avatarSelect(collection.fields),
     relationTo: slug,
     titleField: collection.admin?.useAsTitle ?? 'email',
   };

@@ -1,22 +1,24 @@
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
 
 import { AgentAvatar } from './agent-avatar.js';
+import type { ResolvedUserAvatar } from './resolve-user-avatar.js';
 import { UserAvatar } from './user-avatar.js';
 
 type ChipBase = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'children'> & {
   href?: string;
 };
 
-export type PersonChipProps = ChipBase & {
-  /** For Gravatar and initials when there's no name. */
-  email?: string;
-  /** Shows the agent mark instead of initials. */
-  agent?: boolean;
-  /** The person's display name. */
-  name: string;
-  /** A picture URL; initials show when it's missing or fails. */
-  src?: string;
-};
+/**
+ * A person chip takes the picture `resolveUserAvatar` gives: `src` (initials show when it's missing or
+ * fails), `email`, `gravatar` and `colorSeed`.
+ */
+export type PersonChipProps = ChipBase &
+  ResolvedUserAvatar & {
+    /** Shows the agent mark instead of initials. */
+    agent?: boolean;
+    /** The person's display name. */
+    name: string;
+  };
 
 export type RecordChipProps = ChipBase & {
   /** A small icon for the kind of record. */
@@ -44,13 +46,29 @@ function Chip({ children, className, href, ...props }: ChipBase & { children: Re
 }
 
 /** A person or agent as avatar and name, for owners, assignees and authors. */
-export function PersonChip({ agent, email, name, src, ...props }: PersonChipProps) {
+export function PersonChip({
+  agent,
+  colorSeed,
+  email,
+  gravatar,
+  name,
+  src,
+  ...props
+}: PersonChipProps) {
   return (
     <Chip {...props}>
       {agent ? (
         <AgentAvatar className="fb-chip__avatar" name={name} size={20} />
       ) : (
-        <UserAvatar className="fb-chip__avatar" email={email} name={name} size={20} src={src} />
+        <UserAvatar
+          className="fb-chip__avatar"
+          colorSeed={colorSeed}
+          email={email}
+          gravatar={gravatar}
+          name={name}
+          size={20}
+          src={src}
+        />
       )}
       <span className="fb-chip__label">{name}</span>
     </Chip>

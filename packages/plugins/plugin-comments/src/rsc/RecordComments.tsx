@@ -120,7 +120,7 @@ export async function RecordComments({
   return (
     <Comments
       avatars={customAvatars(payload, [...authors, user], renderComponent)}
-      gravatar={(payload.config.admin?.avatar ?? 'gravatar') === 'gravatar'}
+      gravatar={payload.config.admin?.avatar === 'gravatar'}
       heading={heading}
       initial={docs.map((doc) => toCommentItem(doc, target.titleField)).reverse()}
       schemaPath={schemaPath}

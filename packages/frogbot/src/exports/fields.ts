@@ -1,6 +1,8 @@
 export type { AIFieldStatus, AIKind } from '../fields/baseFields/ai/state.js';
 export { aiFieldPaths, isAIFieldInputSet } from '../fields/baseFields/ai/state.js';
 export type { AvatarKind } from '../fields/baseFields/avatar/index.js';
+export type { AvatarSelectField } from '../fields/baseFields/avatar/select.js';
+export { AVATAR_URL_FIELD, avatarSelect } from '../fields/baseFields/avatar/select.js';
 export type { ColorKind } from '../fields/baseFields/color/getHexColor.js';
 export { getHexColor } from '../fields/baseFields/color/getHexColor.js';
 export type {

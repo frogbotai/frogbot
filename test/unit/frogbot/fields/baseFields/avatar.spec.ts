@@ -5,6 +5,7 @@ import type { CollectionConfig } from '../../../../../packages/frogbot/src/colle
 import type { FrogBotConfig } from '../../../../../packages/frogbot/src/config/types.js';
 import { avatarField } from '../../../../../packages/frogbot/src/fields/baseFields/avatar/index.js';
 import { resolveAvatarFields } from '../../../../../packages/frogbot/src/fields/baseFields/avatar/resolve.js';
+import { avatarSelect } from '../../../../../packages/frogbot/src/fields/baseFields/avatar/select.js';
 import type { Field } from '../../../../../packages/frogbot/src/fields/config/types.js';
 
 vi.mock('payload', async (importOriginal) => ({
@@ -162,5 +163,30 @@ describe('sanitize', () => {
     expect(usersCollection?.fields).toContainEqual(
       expect.objectContaining({ name: 'avatarURL', virtual: true }),
     );
+  });
+});
+
+describe('avatarSelect', () => {
+  it('selects the avatar field and avatarURL', () => {
+    expect(avatarSelect([{ name: 'name', type: 'text' }, avatarField({ name: 'photo' })])).toEqual([
+      'photo',
+      'avatarURL',
+    ]);
+  });
+
+  it('finds it inside a row or an unnamed tab, not a named group', () => {
+    const avatar = avatarField();
+
+    expect(avatarSelect([{ type: 'row', fields: [avatar] }])).toEqual(['avatar', 'avatarURL']);
+    expect(avatarSelect([{ type: 'tabs', tabs: [{ fields: [avatar] }] }])).toEqual([
+      'avatar',
+      'avatarURL',
+    ]);
+    expect(avatarSelect([{ name: 'profile', type: 'group', fields: [avatar] }])).toEqual([]);
+  });
+
+  it('selects nothing without one', () => {
+    expect(avatarSelect([{ name: 'name', type: 'text' }])).toEqual([]);
+    expect(avatarSelect(undefined)).toEqual([]);
   });
 });

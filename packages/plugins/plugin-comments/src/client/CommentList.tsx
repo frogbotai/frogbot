@@ -10,6 +10,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  resolveUserAvatar,
   UserAvatar,
 } from '@frogbotai/ui';
 import { MoreHorizontalIcon } from '@frogbotai/ui/icons';
@@ -25,7 +26,7 @@ export type CommentListProps = {
   /** Pictures from a custom `admin.avatar` component, rendered on the server, by author id. */
   avatars?: Record<string, ReactNode>;
   comments: CommentItem[];
-  /** Pictures for authors without one in `avatars`: Gravatar, or initials. */
+  /** Asks Gravatar for authors with no photo and none in `avatars`; otherwise they get initials. */
   gravatar?: boolean;
   /** Called when the author deletes their comment. Omit it to hide Delete. */
   onDelete?: (id: CommentItem['id']) => void;
@@ -59,8 +60,14 @@ function CommentRow({
   const own = userId !== undefined && String(comment.authorId) === String(userId);
   const avatar = avatars?.[String(comment.authorId)] ?? (
     <UserAvatar
-      email={comment.authorEmail}
-      gravatar={gravatar}
+      {...resolveUserAvatar({
+        avatar: gravatar ? 'gravatar' : 'default',
+        user: {
+          avatarURL: comment.authorAvatarURL,
+          email: comment.authorEmail,
+          id: comment.authorId,
+        },
+      })}
       name={comment.authorName}
       size={24}
     />

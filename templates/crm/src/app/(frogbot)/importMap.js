@@ -36,6 +36,7 @@ import { MoneyField as MoneyField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frog
 import { CommentsField as CommentsField_e8c8dd609de0901c90af99cf939acdd7 } from '@frogbotai/plugin-comments/rsc';
 import { ActivityField as ActivityField_43354f5f91541cf6def56094146bbf90 } from '@frogbotai/plugin-audit-log/rsc';
 import { CalendarView as CalendarView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { AvatarField as AvatarField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { NullField as NullField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { HierarchyButton as HierarchyButton_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { FormatField as FormatField_4174734ae0c0aa7fd57002a832979351 } from '@frogbotai/plugin-import-export/rsc';
@@ -159,6 +160,8 @@ export const importMap = {
     ActivityField_43354f5f91541cf6def56094146bbf90,
   '@frogbotai/ui/admin/rsc#CalendarView':
     CalendarView_a9b31afd548db1251f21130da6e46588,
+  '@frogbotai/ui/admin#AvatarField':
+    AvatarField_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin#NullField': NullField_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin/rsc#HierarchyButton':
     HierarchyButton_a9b31afd548db1251f21130da6e46588,
