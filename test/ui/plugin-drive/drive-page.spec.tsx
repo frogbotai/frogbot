@@ -523,6 +523,30 @@ describe('DrivePage', () => {
     expect(set).toHaveBeenLastCalledWith('frogbot:drive', { layout: 'list', panelTab: 'sharing' });
   });
 
+  it('keeps a pick made before the saved preference loads, without wiping the saved tab', async () => {
+    let load: (value: unknown) => void = () => undefined;
+    const set = vi.fn((_key: string, _value: unknown) => Promise.resolve());
+    const adapter = {
+      ...fakeAdapter({ 'folder:': root }),
+      preferences: {
+        get: vi.fn(
+          () =>
+            new Promise<unknown>((resolve) => {
+              load = resolve;
+            }),
+        ),
+        set,
+      },
+    } satisfies DriveAdapter;
+
+    render(<DrivePage adapter={adapter} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Show as grid' }));
+    await act(async () => load({ layout: 'list', panelTab: 'details' }));
+
+    expect(screen.getByRole('button', { name: 'Show as list' })).toBeTruthy();
+    expect(set).toHaveBeenLastCalledWith('frogbot:drive', { layout: 'grid', panelTab: 'details' });
+  });
+
   it("keeps the REST adapter's preferences in the app's preferences API", async () => {
     const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
       Promise.resolve(

@@ -104,6 +104,7 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
   const [user, setUser] = useState<string | number>();
   const [naming, setNaming] = useState(false);
   const searchedFrom = useRef<string | undefined>(undefined);
+  const picked = useRef<DrivePreference>({});
   const list = useDriveList(adapter, location);
   const uploads = useUploads(adapter, {
     onUploaded: list.reload,
@@ -117,7 +118,15 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
 
   useEffect(() => {
     adapter.preferences?.get(PREFERENCE_KEY).then(
-      (value) => setSaved(readPreference(value)),
+      (value) => {
+        const merged = { ...readPreference(value), ...picked.current };
+
+        setSaved(merged);
+
+        if (Object.keys(picked.current).length) {
+          adapter.preferences?.set(PREFERENCE_KEY, merged).catch(() => undefined);
+        }
+      },
       () => undefined,
     );
 
@@ -135,6 +144,8 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
 
   const remember = (next: DrivePreference) => {
     const value = { ...saved, ...next };
+
+    picked.current = { ...picked.current, ...next };
 
     setSaved(value);
     adapter.preferences?.set(PREFERENCE_KEY, value).catch(() => undefined);
