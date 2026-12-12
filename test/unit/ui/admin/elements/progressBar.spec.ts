@@ -18,6 +18,7 @@ it('loads with the admin styles, inside the frogbot layer', () => {
 it("paints Payload's route progress bar 2px tall in the composer's glow colors", () => {
   for (const color of ['green', 'blue', 'purple', 'pink']) {
     const token = `--fb-glow-${color}`;
+
     expect(theme).toContain(`${token}:`);
     expect(glow).toContain(`var(${token})`);
     expect(css).toContain(`var(${token})`);
