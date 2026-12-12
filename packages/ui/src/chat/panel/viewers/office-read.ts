@@ -1,3 +1,5 @@
+import mammoth from 'mammoth';
+
 import { type ExcelLimits, readWorkbook } from './excel-read.js';
 import { canonicalZip, type DeferredEntry, OfficeZipError, readZipParts } from './office-zip.js';
 import { MEDIA_PART, PRESENTATION_PART } from './pptx-parts.js';
@@ -71,7 +73,6 @@ function alignElements(element: WordElement): WordElement {
 
 async function convertWord(buffer: ArrayBuffer): Promise<{ html: string }> {
   const canonical = canonicalZip(new Uint8Array(buffer)).buffer;
-  const { default: mammoth } = await import('mammoth');
   const input = { arrayBuffer: canonical, buffer: canonical };
   const result = await mammoth.convertToHtml(input, {
     idPrefix: 'docx-',
