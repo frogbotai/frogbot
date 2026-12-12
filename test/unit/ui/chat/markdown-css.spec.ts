@@ -49,7 +49,7 @@ describe('markdown.css', () => {
 
   it.each([
     ['.fb-markdown__heading-1', '1.0625rem'],
-    ['.fb-markdown__heading-2', 'var(--text-base)'],
+    ['.fb-markdown__heading-2', 'var(--fb-text-base)'],
     ['.fb-markdown__heading-3', '0.9375rem'],
     ['.fb-markdown__heading-4', 'var(--fb-text-sm)'],
     ['.fb-markdown__heading-5', 'var(--fb-text-sm)'],
