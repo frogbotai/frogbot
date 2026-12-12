@@ -167,6 +167,25 @@ describe('warnMovedStaticDirs', () => {
     expect(await warnings()).toEqual([]);
   });
 
+  it("doesn't count other collections' new folders as old files of 'files'", async () => {
+    await put('files/media/new-1.txt');
+
+    expect(
+      await warnings([
+        { slug: 'files', upload: { staticDir: 'files/files' } },
+        { slug: 'media', upload: { staticDir: 'files/media' } },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("gives 'files' a hint that doesn't move the folder into itself", async () => {
+    await put('files/old-1.txt');
+
+    expect(await warnings([{ slug: 'files', upload: { staticDir: 'files/files' } }])).toEqual([
+      "[frogbot] Upload collection 'files' now stores files in files/files (was files/). Move the files in files/ into files/files, or set upload.staticDir: 'files'.",
+    ]);
+  });
+
   it('skips a set staticDir, local storage off, and collections without uploads', async () => {
     await put('media/old-1.txt');
 
