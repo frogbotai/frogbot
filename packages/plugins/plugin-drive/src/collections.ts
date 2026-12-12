@@ -30,7 +30,7 @@ export const PURGE_CONTEXT_KEY = 'drivePurge';
 
 export const RESTORE_CONTEXT_KEY = 'driveRestore';
 
-const RESERVED = ['owner', 'viewers', 'editors', 'everyone'];
+const RESERVED = ['share', 'owner', 'viewers', 'editors', 'everyone'];
 
 const FILE_RESERVED = ['name', 'sha256', 'text'];
 
@@ -55,12 +55,24 @@ function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
 
   return [
     {
+      name: 'share',
+      type: 'ui',
+      label: 'Share',
+      admin: {
+        position: 'sidebar',
+        disabled: { column: true, filter: true, groupBy: true, bulkEdit: true },
+        components: {
+          Field: { path: '@frogbotai/plugin-drive/client#ShareField', clientProps: { kind } },
+        },
+      },
+    },
+    {
       name: 'owner',
       type: 'relationship',
       relationTo: runtime.usersSlug,
       index: true,
       access: { create: SYSTEM_ONLY, update: SYSTEM_ONLY },
-      admin: { readOnly: true, position: 'sidebar' },
+      admin: { readOnly: true, components: { Field: '@frogbotai/ui/admin#NullField' } },
       hooks: { beforeChange: [refuseUneditableParent(runtime)] },
     },
     {
@@ -70,7 +82,7 @@ function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
       hasMany: true,
       index: true,
       access: { create: access, update: access },
-      admin: { hidden: true },
+      admin: { disabled: true },
     },
     {
       name: 'editors',
@@ -79,7 +91,7 @@ function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
       hasMany: true,
       index: true,
       access: { create: access, update: access },
-      admin: { hidden: true },
+      admin: { disabled: true },
     },
     {
       name: 'everyone',
@@ -87,7 +99,7 @@ function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
       options: ['view', 'edit'],
       index: true,
       access: { create: access, update: access },
-      admin: { hidden: true },
+      admin: { disabled: true },
     },
   ];
 }
@@ -281,8 +293,8 @@ export function withDrive(
     access: { ...collection.access, ...access },
     fields: [
       ...collection.fields,
-      ...driveFields(runtime, kind),
       ...(kind === 'file' ? fileFields() : []),
+      ...driveFields(runtime, kind),
     ],
     hooks: {
       ...hooks,

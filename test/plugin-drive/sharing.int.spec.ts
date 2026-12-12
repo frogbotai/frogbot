@@ -272,6 +272,51 @@ describe('Drive sharing', () => {
     expect((await rename()).status).toBe(200);
   });
 
+  it('lets an editor of a file save it in a folder they cannot edit, but not move it to another', async () => {
+    const team = await folder(booted, ana, 'Team');
+    const other = await folder(booted, ana, 'Other');
+    const doc = await file(booted, ana, { parent: team.id });
+
+    await share(booted, ana, { kind: 'file', id: doc.id }, { editors: [sam.id] });
+
+    const save = (data: Record<string, unknown>) =>
+      booted.restClient.patch(`/api/files/${doc.id}`, data, { headers: sam.headers });
+
+    expect((await save({ name: 'Renamed', _h_folders: team.id })).status).toBe(200);
+    expect((await save({ _h_folders: other.id })).status).toBe(403);
+
+    const access = await booted.restClient.post<{ update?: unknown }>(
+      `/api/files/access/${doc.id}`,
+      {},
+      { headers: sam.headers },
+    );
+
+    expect(access.body.update).toBeTruthy();
+  });
+
+  it('lets an editor of a file in a folder they cannot edit save it through a bulk update that keeps the folder', async () => {
+    const team = await folder(booted, ana, 'Team');
+    const other = await folder(booted, ana, 'Other');
+    const doc = await file(booted, ana, { name: 'plan.txt', parent: team.id });
+
+    await share(booted, ana, { kind: 'file', id: doc.id }, { editors: [sam.id] });
+
+    const bulk = (data: Record<string, unknown>) =>
+      booted.restClient.patch(`/api/files?where[id][equals]=${doc.id}`, data, {
+        headers: sam.headers,
+      });
+
+    const stored = () =>
+      booted.frogbot.findByID({ collection: 'files', id: doc.id, depth: 0, overrideAccess: true });
+
+    expect((await bulk({ name: 'Bulk', _h_folders: team.id })).status).toBe(200);
+    expect((await stored()).name).toBe('Bulk');
+
+    await bulk({ _h_folders: other.id });
+
+    expect(String((await stored())._h_folders)).toBe(String(team.id));
+  });
+
   it('refuses moving a folder into itself or a folder inside it', async () => {
     const top = await folder(booted, ana, 'Top');
     const child = await folder(booted, ana, 'Child', top.id);

@@ -74,14 +74,20 @@ export function driveAccess(
     update: async (args) => {
       const data = args.data as Record<string, unknown> | undefined;
       const target = data?.[runtime.folderField];
+      const allowed = both(
+        await appRule('update', args),
+        await driveFilter(runtime, args.req, 'edit'),
+      );
 
-      if (target !== undefined && target !== null) {
-        const parent = relationId(target);
+      if (target === undefined || target === null) return allowed;
 
-        if (parent === undefined || !(await canEditFolder(runtime, args.req, parent))) return false;
-      }
+      const parent = relationId(target);
 
-      return both(await appRule('update', args), await driveFilter(runtime, args.req, 'edit'));
+      if (parent === undefined) return false;
+
+      if (await canEditFolder(runtime, args.req, parent)) return allowed;
+
+      return both(allowed, { [runtime.folderField]: { equals: parent } });
     },
     delete: async (args) => both(await appRule('delete', args), await ownedBy(runtime, args.req)),
     create: async (args) => {
