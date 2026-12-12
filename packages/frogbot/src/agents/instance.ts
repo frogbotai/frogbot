@@ -16,6 +16,7 @@ import { resolveModelInputs } from '../ai/modelInputs.js';
 import { resolveModelDefaultReasoning } from '../ai/reasoning.js';
 import { resolveModel } from '../ai/resolve.js';
 import type { AIOutput, SanitizedAIConfig } from '../ai/types.js';
+import { newestUserMessage, recordArtifactModes } from '../artifacts/mode.js';
 import { resolveChatContext } from '../chat/chatContext.js';
 import { compactionEpoch, toCompactedModelMessages } from '../chat/compaction/history.js';
 import type { CompactionRun } from '../chat/compaction/run.js';
@@ -361,6 +362,11 @@ export function createAgentInstance(
             },
           });
 
+          recordArtifactModes(
+            req,
+            steered.map(({ message }) => message),
+          );
+
           const steeredMessages =
             steered.length === 0
               ? []
@@ -500,6 +506,8 @@ export function createAgentInstance(
       selection: opts.selection ?? {},
       req: opts.req,
     });
+
+    recordArtifactModes(opts.req, newestUserMessage(messages as UIMessage[]));
 
     const props = {
       req: opts.req,

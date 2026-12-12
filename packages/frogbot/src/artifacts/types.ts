@@ -7,6 +7,41 @@ import type { FrogBotRequest } from '../types/request.js';
 /** Who saved an artifact last. */
 export type ArtifactAuthor = 'agent' | 'person';
 
+/** What an edit does in a mode: change the content, become a suggestion, or lock the person's editor only. */
+export type ArtifactEdits = 'direct' | 'suggest' | 'none';
+
+/** A way of working on an artifact, such as Editing or Suggesting. The person picks one in the panel. */
+export type ArtifactMode = {
+  /** Unique within the kind. Saved as the person's choice and sent with each chat message. */
+  slug: string;
+  /** The name people see, such as `Suggesting`. */
+  label: string;
+  /** One line under the label in the mode menu. */
+  description?: string;
+  /** An icon name from `@frogbotai/ui`'s icon set. */
+  icon?: string;
+  /**
+   * What an edit does: `'direct'` (the default) saves it, `'suggest'` saves the agent's and the
+   * person's edits as suggestions to accept or reject, and `'none'` locks the person's editor while
+   * the agent still writes directly. `'suggest'` needs a text kind.
+   */
+  edits?: ArtifactEdits;
+};
+
+/** Where a suggestion applies: the text it replaces, with a little of the text around it. */
+export type ArtifactSuggestionAnchor = { quote: string; before: string; after: string };
+
+/** A proposed change to a text artifact, waiting for a person to accept or reject it. */
+export type ArtifactSuggestion = {
+  id: string;
+  /** Set by the server from who saved it, never from the request body. */
+  author: ArtifactAuthor;
+  createdAt: string;
+  anchor: ArtifactSuggestionAnchor;
+  /** The text to put in place of `anchor.quote`. Empty deletes it; an empty quote inserts. */
+  change: string;
+};
+
 /** Builds a kind's instructions once per run from that run's request. */
 export type ArtifactKindInstructions = ({
   req,
@@ -38,6 +73,11 @@ export type ArtifactKind<TContent extends z.ZodType = z.ZodType> = {
   instructions: string | ArtifactKindInstructions;
   /** What `artifact_read` returns to the model. Defaults to the content itself. */
   toModel?: (content: z.output<TContent>) => string;
+  /**
+   * The modes the panel's mode menu offers, such as Editing, Suggesting and Viewing. The first is
+   * the default. Without `modes` there is no menu and every edit saves directly.
+   */
+  modes?: readonly ArtifactMode[];
   /** More tools the agent gets while it has this kind. */
   tools?: readonly AnyTool[];
 };
@@ -62,4 +102,6 @@ export type ArtifactDocument = {
   chat?: number | string | { id: number | string } | null;
   revision: number;
   updatedBy: ArtifactAuthor;
+  /** Open suggestions on a text artifact; `content` never has them applied. */
+  suggestions?: ArtifactSuggestion[] | null;
 };

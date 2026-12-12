@@ -298,6 +298,24 @@ const artifactErrors = {
     hint: 'Use an artifact ID from this chat, or create one with `artifact_create`.',
     docs: '/chat/artifacts#tools',
   },
+  'artifact.suggestion-not-found': {
+    status: 404,
+    title: 'Suggestion not found on this artifact.',
+    hint: 'Reload the artifact: the suggestion was already accepted or rejected.',
+    docs: '/chat/artifacts#suggestions',
+  },
+  'artifact.suggestion-orphaned': {
+    status: 409,
+    title: "The suggestion's text is gone, so it can't be accepted.",
+    hint: 'Reject it, then make the change again on the current text.',
+    docs: '/chat/artifacts#suggestions',
+  },
+  'artifact.person-only': {
+    status: 403,
+    title: 'Only a person accepts or rejects a suggestion.',
+    hint: 'Ask the person to accept or reject it in the panel.',
+    docs: '/chat/artifacts#suggestions',
+  },
 } satisfies Record<string, ErrorDefinition>;
 
 const turnErrors = {

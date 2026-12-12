@@ -959,6 +959,15 @@ export interface FrogBotChatArtifact {
     | number
     | boolean
     | null;
+  suggestions?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   chat?: (number | null) | Chat;
   revision?: number | null;
   updatedBy?: ('agent' | 'person') | null;
@@ -1481,6 +1490,7 @@ export interface FrogBotChatArtifactsSelect {
   kind?: boolean;
   title?: boolean;
   content?: boolean;
+  suggestions?: boolean;
   chat?: boolean;
   revision?: boolean;
   updatedBy?: boolean;

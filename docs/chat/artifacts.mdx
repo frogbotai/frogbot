@@ -57,8 +57,8 @@ An agent with kinds gets these tools. Each works only on artifacts in the chat i
 | --- | --- | --- |
 | `artifact_create` | `{ kind, title, content }` | `{ id, kind, title, revision }` |
 | `artifact_list` | `{}` | Up to 50 of the chat's artifacts, newest first: `{ id, kind, title, revision, updatedBy }` |
-| `artifact_read` | `{ id }` | `{ id, kind, title, revision, updatedBy, content }`, with `content` passed through the kind's `toModel` when it has one |
-| `artifact_write` | `{ id, baseRevision, content, title? }` | `{ id, kind, title, revision }`, or a [conflict](#revisions) |
+| `artifact_read` | `{ id }` | `{ id, kind, title, revision, updatedBy, content }`, with `content` passed through the kind's `toModel` when it has one. A kind with [modes](#suggestions) adds `mode` and `edits`, what the agent's writes do in it; open suggestions add `suggestions` |
+| `artifact_write` | `{ id, baseRevision, content, title? }` | `{ id, kind, title, revision }`, or a [conflict](#revisions). In a suggesting mode, `{ id, kind, title, revision, proposed, suggestions }` |
 | `artifact_edit` | `{ id, baseRevision, find, replace, all? }` | The same as `artifact_write`. Only kinds whose `content` is a `z.string()`; `find` must match once unless `all` is `true` |
 
 `content` is checked against the kind's schema on every write. The agent's instructions gain an Artifacts section with each kind's `instructions`, and the panel opens for a new artifact only when it's closed; otherwise the call's card shows **Open**.
@@ -71,6 +71,30 @@ Every artifact has a `revision`, which each save raises by one, and `updatedBy`,
 - A REST, SDK or MCP update that sends `revision` fails with [`artifact.version-conflict`](/errors#artifact-version-conflict) (409), with the same fields in `data`. An update without `revision` always saves. A refused or failed update leaves the artifact as it was.
 
 The side panel fetches the artifact each time it opens it, and sends the revision it loaded with every autosave. A pending edit saves before the agent starts writing and before the person's next message, so the agent sees it, and autosave waits while the agent writes. If the person stops the turn, or it fails mid-write, the panel goes back to the last saved content, and the call's card says it stopped and saved nothing. If someone else's save lands first, the panel shows the newer version, says who saved it, and offers **Copy my edit**. Loading outside content clears the editor's undo history, so undo never brings back an overwritten version.
+
+## Suggestions
+
+A kind can list `modes`, ways of working on it that the person picks in the panel. The first is the default. Each mode says what an edit does in it with `edits`:
+
+| `edits` | The agent's writes | The person's editor |
+| --- | --- | --- |
+| `'direct'` (default) | Change the content | Changes the content |
+| `'suggest'` | Become suggestions | Its edits become suggestions |
+| `'none'` | Change the content | Locked |
+
+`documentArtifact` has **Editing** (`direct`), **Suggesting** (`suggest`) and **Viewing** (`none`). Core reads only `edits`, never a mode's slug. `'suggest'` needs a kind whose `content` is a `z.string()`; any other kind with it is refused at startup.
+
+The mode belongs to the person, per artifact. The panel sends it with each chat message, as `mode` on the `data-panel-context` part, and saves it as the person's `artifact-mode-<id>` [preference](https://payloadcms.com/docs/admin/preferences). The artifact tools use the mode sent with the message they answer, else the person's saved one, else the kind's first; a slug the kind doesn't list counts as the first.
+
+In a `'suggest'` mode, `artifact_edit` adds one suggestion per match of `find`, and `artifact_write` adds suggestions from a diff against the current content: changed lines, then the changed words in them, with edits a word or two apart joined. A change that touches markdown syntax, such as `**` or a link's brackets, covers its whole lines. Neither changes `content` or the title, both still check `baseRevision`, and the result's `proposed` says how many suggestions were added.
+
+- A suggestion is stored as `{ id, author, createdAt, anchor: { quote, before, after }, change }` in the artifact's `suggestions` field. `content` never has one applied. The server sets `id`, `author` and `createdAt` from the caller, whatever the body sends.
+- A suggestion applies where its quote, with the text around it, matches exactly once. When that text is gone or appears more than once, the suggestion is orphaned: it can be rejected, never accepted, and it never moves to another occurrence.
+- Text under an open suggestion is protected: a direct `artifact_write` or `artifact_edit` that would change it fails, naming the suggestion, and saves nothing.
+- Only a person accepts or rejects. `POST /api/frogbot-chat-artifacts/:id/suggestions/:suggestion/accept` applies it to `content`; `.../reject` drops it. Both raise `revision` and return the artifact; a stale save in between is refused as in [Revisions](#revisions). Accepting an orphan fails with [`artifact.suggestion-orphaned`](/errors#artifact-suggestion-orphaned) (409). The agent has no tool for either, and its request context is refused with [`artifact.person-only`](/errors#artifact-person-only).
+- An artifact holds at most 200 open suggestions.
+
+`reviewArtifactSuggestion({ req, id, suggestionId, action })` is the same as a service, for server code.
 
 ## Versions
 
@@ -93,6 +117,7 @@ The optional [Drive plugin](/plugins/drive#artifacts-in-drive) also lets people 
 | `chat` | relationship | The chat it belongs to. Standalone and detached Drive artifacts have no chat. |
 | `revision` | `number` | Raised by one on each save. |
 | `updatedBy` | `'agent' \| 'person'` | Who saved last. |
+| `suggestions` | `json` | Open [suggestions](#suggestions) on a text artifact. |
 | `assets` | relationship, many | [Chat assets](/chat/overview#chat-assets) it uses, such as images and fonts. |
 
 ## Build a kind
@@ -126,6 +151,7 @@ export const chartArtifact: ArtifactKind = {
 | `defaultContent` | `() => unknown` | — | Returns fresh input for `content` when a person creates an artifact in Drive. Without it, Drive offers the kind under **New** only if its schema accepts an empty string. |
 | `instructions` | `string \| ({ req }) => string \| Promise<string>` | Required | When and how the agent uses the kind, added to its instructions. |
 | `toModel` | `(content) => string` | — | What `artifact_read` and a conflict return to the model, when the stored content isn't the best text for it. |
+| `modes` | `ArtifactMode[]` | — | The modes the panel's mode menu offers, each `{ slug, label, description?, icon?, edits? }`. The first is the default. See [Suggestions](#suggestions). |
 | `tools` | `Tool[]` | — | More tools the agent gets while it has the kind. Mark a tool that changes an artifact with [`artifact: true`](#kind-tools). |
 
 Two agents can share a kind; a slug names one kind across the app. Components resolve from every agent's kinds together, so an artifact keeps rendering after the chat switches agents.
