@@ -54,7 +54,9 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
   const nav = useChatPanelNav();
   const artifacts = useArtifacts();
   const state = useArtifact(entry.id);
-  const ask = useToolActions()?.ask;
+  const toolActions = useToolActions();
+  const ask = toolActions?.ask;
+  const focusComposer = toolActions?.focusComposer;
   const [actions, setActions] = useState<readonly ArtifactAction[]>([]);
   const body = useRef<HTMLDivElement>(null);
   const following = useRef(true);
@@ -232,6 +234,7 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
                 updatedBy: record.updatedBy,
               }}
               {...(ask ? { askAgent: ask } : {})}
+              {...(focusComposer ? { focusComposer } : {})}
               setActions={setActions}
               setContent={setContent}
               setPanelContext={setPanelContext}

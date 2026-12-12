@@ -21,6 +21,8 @@ export type ToolActions = {
   toolLabels?: Readonly<Record<string, string>>;
   /** Sends a message as the person, such as a panel's "Ask agent to fix"; unset while the agent is busy. */
   ask?: (text: string) => void;
+  /** Moves focus to the chat's message box, such as a panel's "Ask" on a selection. */
+  focusComposer?: () => void;
 };
 
 export const ToolActionsContext = createContext<ToolActions | undefined>(undefined);

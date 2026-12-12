@@ -2458,6 +2458,9 @@ importers:
       '@lexical/rich-text':
         specifier: 0.53.0
         version: 0.53.0(typescript@6.0.3)
+      '@lexical/selection':
+        specifier: 0.53.0
+        version: 0.53.0(typescript@6.0.3)
       '@lexical/table':
         specifier: 0.53.0
         version: 0.53.0(typescript@6.0.3)
