@@ -34,6 +34,12 @@
 @layer theme.frogbot {
   /* ───── 1. Ramps (Figma Primitives) ───── */
   :root {
+    /* Composer ring and route progress */
+    --fb-glow-green: #66eb96;
+    --fb-glow-blue: #78b6fc;
+    --fb-glow-pink: #f598a2;
+    --fb-glow-purple: #cb9afe;
+
     /* neutral */
     --neutral-white: #ffffff;
     --neutral-50: #f5f6f9;
