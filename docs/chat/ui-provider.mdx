@@ -115,11 +115,43 @@ An adapter is a `ChatPlatformAdapter` object. The first five members are require
 | `readArtifact` | `(id, { signal }) => Promise<StoredArtifact>` | — | Loads an [artifact](/chat/artifacts) as `{ id, kind, title, content, revision, updatedBy }`. Without it, artifacts don't open in the side panel. |
 | `saveArtifact` | `(id, { content, revision }) => Promise<ArtifactSaveResult>` | — | Saves a person's edit on top of `revision`. Returns `{ saved }`, or `{ conflict: { currentRevision, updatedBy, latestContent } }` when the artifact changed since. |
 | `saveFile` | `(file: File) => Promise<void>` | — | Saves a file to the app's [files collection](/upload/files), such as a document's **Save to Files**. Used only when `manifest.files` is `true`. |
-| `transcribe` | `(file) => Promise<string>` | — | Turns recorded audio into text. The microphone shows only with this and `manifest.transcribe`. |
+| `transcribe` | `(file) => Promise<string>` | — | Turns a recorded clip into text after the microphone stops. The microphone shows with this and `manifest.transcribe`. |
+| `dictate` | `({ stream, signal, onText }) => Promise<void>` | — | Live dictation: words show in the prompt as the person speaks. The microphone shows with this alone, and when an adapter has both, only `dictate` runs. See [Live dictation](#live-dictation). |
 | `speak` | `(text, { signal }) => Promise<Blob>` | — | Turns text into audio for [read aloud](/chat/ui-chat#read-aloud). AI replies show the button only with this and `manifest.speak`. |
 | `buildMetadata` | `(message: UIMessage) => Record<string, unknown> \| Promise<Record<string, unknown>>` | — | Returns metadata to attach to each message the user sends or edits. |
 | `executeClientTool` | `(name: string, input: unknown) => unknown` | — | Runs a client tool call in the browser as it arrives and submits its return value as the output. Without it, client tools wait for a [tool renderer](/chat/ui-registries#answer-client-tools) to answer. |
 | `steerMessage` | `(chatId: ChatId, message: UIMessage) => Promise<void>` | — | Hands a queued message to the running turn, which takes it at its next step. Without it, queued messages have no **Steer** button. See [Queued messages](/chat/ui-chat#queued-messages). |
+
+### Live dictation
+
+With `dictate`, the microphone passes its `MediaStream` to the adapter while it records, and the adapter calls `onText({ text, final })` as text arrives. `text` is the whole current segment, never a delta: each call with `final: false` replaces the last unsettled words, which show faded in the prompt, and a call with `final: true` settles them. Stopping the microphone ends the stream's tracks and aborts `signal`, which means "no more audio": report what is left, then resolve. The UI waits up to 2 seconds for that, then keeps what it has. A rejection before Stop shows its message beside the microphone and drops the unsettled words; one after Stop is ignored. Sending while dictating stops dictation first and sends the words shown.
+
+The browser's own speech recognition needs no server:
+
+```ts
+const adapter: ChatPlatformAdapter = {
+  ...createRestChatAdapter(),
+  dictate: ({ signal, onText }) =>
+    new Promise((resolve, reject) => {
+      const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition
+      const speech = new Recognition()
+
+      speech.continuous = true
+      speech.interimResults = true
+      speech.onresult = ({ results, resultIndex }) => {
+        for (let i = resultIndex; i < results.length; i++) {
+          onText({ text: results[i][0].transcript, final: results[i].isFinal })
+        }
+      }
+      speech.onerror = ({ error }) => (error === 'aborted' ? resolve() : reject(new Error(error)))
+      speech.onend = () => resolve()
+      signal.addEventListener('abort', () => speech.stop())
+      speech.start()
+    }),
+}
+```
+
+A cloud speech service takes the audio from `stream`: send it over the service's streaming connection, and map its partial and final results to `onText`.
 
 Adapters report failures the UI recovers from as a `ChatAdapterError`, exported from `@frogbotai/ui/chat`, with a `code`:
 

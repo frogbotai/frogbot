@@ -175,7 +175,7 @@ export {
   useChatDocument,
   useChats,
 } from '../chat/use-chats.js';
-export type { TranscriptionStatus } from '../chat/use-transcription.js';
+export type { TranscriptionStatus, TranscriptionUpdate } from '../chat/use-transcription.js';
 export { useTranscription } from '../chat/use-transcription.js';
 export type { TurnClock } from '../chat/use-turn-clock.js';
 export { useTurnClock } from '../chat/use-turn-clock.js';

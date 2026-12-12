@@ -544,7 +544,7 @@ import { Chat, ComposerMenuItem } from '@frogbotai/ui/chat'
 
 ## Composer slots
 
-The composer row holds the + button, then `afterAddMenu`, then on the right `beforeModelPicker`, `modelPicker`, the microphone and Send. Send is always shown, greyed out until there is something to send. The microphone shows only when the app can transcribe and the browser can record.
+The composer row holds the + button, then `afterAddMenu`, then on the right `beforeModelPicker`, `modelPicker`, the microphone and Send. Send is always shown, greyed out until there is something to send. The microphone shows only when the app can dictate or transcribe and the browser can record.
 
 `AddMenu`, `MicButton` and `SendButton` replace their buttons. They get no props: they read the composer with `useComposer()`. To remove one, pass a component that returns `null`.
 
@@ -779,13 +779,13 @@ A `data-paste` part holds pasted text inline. The composer sends one only when i
 
 ## Voice input
 
-The composer shows a microphone when the `ChatProvider` adapter has `transcribe` and its manifest sets `transcribe`. With the REST adapter, that needs all of these:
+The composer shows a microphone when the `ChatProvider` adapter has [`dictate`](/chat/ui-provider#live-dictation), or has `transcribe` and its manifest sets `transcribe`. With the REST adapter, which has no `dictate`, that needs all of these:
 
 - [`ai.transcriptionModel`](/ai/overview#ai-options) is set.
 - The signed-in user may transcribe with it.
 - The browser supports `MediaRecorder` and microphone access.
 
-Tap once to record and again to transcribe. The resulting text is appended to the current draft.
+Tap once to record and again to transcribe. The text goes in at the caret, after a space when the word before it doesn't end in one.
 
 ```ts
 ai: {
@@ -796,7 +796,33 @@ ai: {
 
 A user may transcribe when [`ai.access.transcribe`](/ai/overview#control-access) allows them for the transcription model. For an alias, the rule receives the model behind the alias, so with the [AI policy plugin](/plugins/ai-policy) the user's `models` list must include that model, not the alias. Without `transcriptionModel`, or for a user who may not transcribe, the composer shows no microphone.
 
-Recording uses the browser's supported audio container: Opus in WebM where available, MP4 on Safari, or the browser default. Audio is sent for batch transcription after recording stops; transcription is not streamed.
+Recording uses the browser's supported audio container: Opus in WebM where available, MP4 on Safari, or the browser default. With `transcribe`, the clip is sent after recording stops.
+
+### Live dictation
+
+When the adapter has `dictate`, words show in the prompt as the person speaks. Unsettled words are faded and change as the speech service firms them up; they are not part of the prompt, its draft or its undo history until the service settles them. Settled words are ordinary text you can edit while the microphone is on, and the next words go after them and anything typed right after them. Tap the microphone again to stop: the prompt keeps the words shown, including any still faded, once the service has reported its last words or after 2 seconds. Sending while dictating stops dictation and sends the words shown. One undo removes a whole dictation. The REST adapter has no `dictate`; see [Live dictation](/chat/ui-provider#live-dictation) to add one.
+
+`MicControl` and `useTranscription` can drive a text box of your own. Their `onText` gets `{ text, partial }`, the whole dictation so far: `text` is the settled words and `partial` the unsettled tail. Show each update in place of the last one; the last update of a dictation has an empty `partial`, and so does the single update `transcribe` gives.
+
+```tsx
+const adapter = useChatProvider()?.adapter
+const [draft, setDraft] = useState('')
+const before = useRef('')
+const mic = useTranscription({
+  dictate: adapter?.dictate,
+  onText: ({ text, partial }) => setDraft(before.current + text + partial),
+})
+
+<button
+  onClick={() => {
+    if (mic.status !== 'idle') return mic.stop()
+    before.current = draft
+    void mic.start()
+  }}
+/>
+```
+
+`stop()` waits up to 2 seconds for the service's last words, then ends with an empty `partial`.
 
 Permission, access, network, and empty-audio failures appear beside the microphone without clearing the draft. The recording button retains Firmware's pulse and ripple feedback. The separate live waveform is intentionally omitted because local batch recording does not require Firmware's streaming audio analyzer.
 

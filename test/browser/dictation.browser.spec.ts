@@ -1,0 +1,119 @@
+import path from 'node:path';
+
+import { expect, type Page, test } from '@playwright/test';
+
+import {
+  buildGallery,
+  fontsCss,
+  renderGallery,
+  standaloneStack,
+  stylesheet,
+} from './fixtures/ui-parity/build';
+
+let js = '';
+let css = '';
+
+test.beforeAll(async () => {
+  [js, css] = await Promise.all([
+    buildGallery(path.join(import.meta.dirname, 'fixtures', 'ui-parity', 'dictation.tsx')),
+    stylesheet([...standaloneStack, fontsCss]),
+  ]);
+});
+
+const say = (page: Page, text: string, final = false) =>
+  page.evaluate(([text, final]) => window.say(text, final), [text, final] as const);
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const width of [1280, 375]) {
+    test(`shows final words normal and the unfinished tail faded, ${theme} at ${width}px`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height: 260 });
+      await renderGallery(page, { css, js, theme, admin: false });
+
+      const mic = page.getByRole('button', { name: 'Use microphone' });
+      const input = page.getByRole('textbox', { name: 'Message' });
+
+      await mic.click();
+      await expect(page.locator('.fb-mic-control__indicator--active')).toBeVisible();
+      await say(page, 'Mention the new pricing', true);
+      await say(page, 'and the');
+      await say(page, 'and the beta date');
+
+      const partial = page.locator('.fb-composer__partial');
+
+      await expect(partial).toHaveText(' and the beta date');
+      await expect(input).toContainText(
+        'Draft the launch note. Mention the new pricing and the beta date',
+      );
+
+      const [settledColor, partialColor] = await Promise.all([
+        input
+          .locator('span:not(.fb-composer__partial)')
+          .first()
+          .evaluate((el) => getComputedStyle(el).color),
+        partial.evaluate((el) => getComputedStyle(el).color),
+      ]);
+
+      expect(partialColor).not.toBe(settledColor);
+      await page.screenshot({ path: info.outputPath(`dictating-${theme}-${width}.png`) });
+
+      await mic.click();
+      await expect(partial).toHaveCount(0);
+      await expect(input).toHaveText(
+        'Draft the launch note. Mention the new pricing and the beta date',
+      );
+      await expect(page.locator('.fb-mic-control__indicator--active')).toHaveCount(0);
+      await page.screenshot({ path: info.outputPath(`stopped-${theme}-${width}.png`) });
+    });
+  }
+}
+
+async function open(page: Page) {
+  await page.setViewportSize({ width: 1280, height: 260 });
+  await renderGallery(page, { css, js, theme: 'light', admin: false });
+
+  return {
+    input: page.getByRole('textbox', { name: 'Message' }),
+    mic: page.getByRole('button', { name: 'Use microphone' }),
+    active: page.locator('.fb-mic-control__indicator--active'),
+  };
+}
+
+test('Enter mid-dictation sends the faded words too', async ({ page }) => {
+  const { input, mic, active } = await open(page);
+
+  await input.click();
+  await page.keyboard.press('End');
+  await mic.click();
+  await expect(active).toBeVisible();
+  await say(page, 'Mention the new pricing', true);
+  await say(page, 'and the beta date');
+  await input.press('Enter');
+  await expect(input).toHaveText('');
+  await input.press('ArrowUp');
+
+  await expect(input).toHaveText(
+    'Draft the launch note. Mention the new pricing and the beta date',
+  );
+});
+
+test('a second dictation continues after the first when the person clicked into the text', async ({
+  page,
+}) => {
+  const { input, mic, active } = await open(page);
+
+  await input.click();
+  await page.keyboard.press('End');
+  await mic.click();
+  await expect(active).toBeVisible();
+  await say(page, 'one', true);
+  await mic.click();
+  await expect(input).toHaveText('Draft the launch note. one');
+  await expect(active).toHaveCount(0);
+  await mic.click();
+  await expect(active).toBeVisible();
+  await say(page, 'two', true);
+  await mic.click();
+  await expect(input).toHaveText('Draft the launch note. one two');
+});

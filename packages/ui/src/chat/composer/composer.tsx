@@ -23,7 +23,11 @@ import {
 import { AudioWaveform } from '../audio-waveform.js';
 import { useChatProvider } from '../provider.js';
 import { ComposerAddMenu } from './add-menu.js';
-import type { ComposerCommand, ComposerEditorContextValue } from './context.js';
+import {
+  type ComposerCommand,
+  ComposerDictationContext,
+  type ComposerEditorContextValue,
+} from './context.js';
 import {
   type ComposerControls,
   ComposerControlsProvider,
@@ -32,6 +36,7 @@ import {
   type PromptFocus,
   PromptFocusProvider,
 } from './controls.js';
+import { createComposerDictation, registerStrayDictation } from './dictation-node.js';
 import { ComposerEditor } from './editor.js';
 import { defaultComposerFeatures } from './features.js';
 import { createComposerHistory, localStorageHistory } from './history.js';
@@ -154,9 +159,10 @@ export function Composer({
 
   const [dragging, setDragging] = useState(false);
   const [audioData, setAudioData] = useState<Float32Array | null>();
+  const [dictationShown, setDictationShown] = useState(false);
   const submitting = useRef(false);
   const attachments = useAttachments({ adapter, modelInputs, modelName });
-  const sendable = Boolean(prompt.text.trim()) || attachments.toSend.length > 0;
+  const sendable = Boolean(prompt.text.trim()) || attachments.toSend.length > 0 || dictationShown;
   const state = useRef({ attachments, pending, queue: queueing ? onQueue : undefined });
 
   state.current = { attachments, pending, queue: queueing ? onQueue : undefined };
@@ -204,6 +210,16 @@ export function Composer({
   }));
 
   const clearText = () => editorRef.current?.update(() => $writePrompt(emptyPrompt));
+
+  const [dictation] = useState(() =>
+    createComposerDictation(() => editorRef.current, setDictationShown),
+  );
+
+  useEffect(() => {
+    const editor = editorRef.current;
+
+    return editor ? registerStrayDictation(editor, dictation.claim) : undefined;
+  }, [dictation]);
 
   const fail = (source: 'command' | 'message') => (error: unknown) =>
     onError?.(toError(error), source);
@@ -295,6 +311,15 @@ export function Composer({
     const editor = editorRef.current;
 
     if (!editor || disabled) return;
+
+    if (dictation.finish()) {
+      queueMicrotask(() => {
+        editor.read(() => undefined);
+        submit();
+      });
+
+      return;
+    }
 
     const next = editor.getEditorState().read($readPrompt);
     const command = matchCommand(next.text, commands);
@@ -458,18 +483,20 @@ export function Composer({
             />
             <ComposerControlsProvider value={controls}>
               <PromptFocusProvider value={promptFocus}>
-                <div className="fb-composer__controls">
-                  <div className="fb-composer__start">
-                    <AddMenu>{menuItems}</AddMenu>
-                    {afterAddMenu}
+                <ComposerDictationContext value={dictation}>
+                  <div className="fb-composer__controls">
+                    <div className="fb-composer__start">
+                      <AddMenu>{menuItems}</AddMenu>
+                      {afterAddMenu}
+                    </div>
+                    <div className="fb-composer__end">
+                      {beforeModelPicker}
+                      {modelPicker}
+                      <MicButton />
+                      <SendButton />
+                    </div>
                   </div>
-                  <div className="fb-composer__end">
-                    {beforeModelPicker}
-                    {modelPicker}
-                    <MicButton />
-                    <SendButton />
-                  </div>
-                </div>
+                </ComposerDictationContext>
               </PromptFocusProvider>
             </ComposerControlsProvider>
           </div>
