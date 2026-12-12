@@ -535,6 +535,7 @@ const testProjects = [
       'listFilters.browser.spec.ts',
       'listPhoneRows.browser.spec.ts',
       'listStates.browser.spec.ts',
+      'listSticky.browser.spec.ts',
       'listSummary.browser.spec.ts',
       'notifications.browser.spec.ts',
       'recordPanel.browser.spec.ts',
