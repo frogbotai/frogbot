@@ -1,10 +1,51 @@
 /** The most UTF-8 bytes a part's content takes once JSON-escaped, so one result stays under the tool output cap. */
 export const MAX_PART_JSON_BYTES = 45 * 1024;
 
-const dataImage = /data:image\/[\w.+-]+;base64,(?:[A-Za-z0-9+/=]|\r?\n[ \t]*)*/gi;
+const dataImage = /data:image\/[\w.+-]+;base64,/gi;
+const base64Char = /[A-Za-z0-9+/]/;
+const WRAPPED_LINE_LENGTH = 60;
 
+function base64End(text: string, start: number): number {
+  let index = start;
+
+  for (;;) {
+    const lineStart = index;
+
+    while (index < text.length && base64Char.test(text[index])) index += 1;
+
+    if (text[index] === '=') {
+      while (text[index] === '=') index += 1;
+
+      return index;
+    }
+
+    if (index - lineStart < WRAPPED_LINE_LENGTH) return index;
+
+    let next = index;
+
+    if (text[next] === '\r') next += 1;
+    if (text[next] !== '\n') return index;
+    next += 1;
+
+    while (text[next] === ' ' || text[next] === '\t') next += 1;
+
+    if (!base64Char.test(text[next] ?? '')) return index;
+    index = next;
+  }
+}
+
+/** Removes `data:image/...;base64,...` URIs, base64 wrapped across full-length lines included. */
 export function withoutDataImages(text: string): string {
-  return text.replace(dataImage, '');
+  let result = '';
+  let last = 0;
+
+  for (const match of text.matchAll(dataImage)) {
+    if (match.index < last) continue;
+    result += text.slice(last, match.index);
+    last = base64End(text, match.index + match[0].length);
+  }
+
+  return result + text.slice(last);
 }
 
 /**

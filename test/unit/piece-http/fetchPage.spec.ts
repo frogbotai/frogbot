@@ -160,9 +160,11 @@ describe('withoutDataImages', () => {
   });
 
   it('removes a base64 image wrapped across lines, and nothing after it', () => {
-    expect(withoutDataImages('![x](data:image/png;base64,AAAA\nBBBB\r\n  CCCC==) after')).toBe(
-      '![x]() after',
-    );
+    const line = 'QUFB'.repeat(16);
+
+    expect(
+      withoutDataImages(`![x](data:image/png;base64,${line}\n${line}\r\n  CCCC==) after`),
+    ).toBe('![x]() after');
     expect(withoutDataImages('see data:image/png;base64,AAAA and more')).toBe('see  and more');
   });
 
