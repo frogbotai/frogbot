@@ -1,7 +1,7 @@
 /** The most UTF-8 bytes a part's content takes once JSON-escaped, so one result stays under the tool output cap. */
 export const MAX_PART_JSON_BYTES = 45 * 1024;
 
-const dataImage = /data:image\/[\w.+-]+;base64,[A-Za-z0-9+/=]*/gi;
+const dataImage = /data:image\/[\w.+-]+;base64,(?:[A-Za-z0-9+/=]|\r?\n[ \t]*)*/gi;
 
 export function withoutDataImages(text: string): string {
   return text.replace(dataImage, '');
