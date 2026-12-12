@@ -145,4 +145,39 @@ describe('FrogBotNav', () => {
       isSettingsPage({ config: makeConfig() as never, params: { segments: 'settings' } }),
     ).toBe(true);
   });
+
+  it('gives both sidebars the name and email it computes from the user', async () => {
+    const config = makeConfig();
+    const user = { collection: 'users', email: 'ada@example.com', fullName: 'Ada', id: 'user-1' };
+    const props = (overrides: Record<string, unknown>) =>
+      navProps({
+        ...overrides,
+        payload: {
+          collections: { users: { config: { admin: { useAsTitle: 'fullName' } } } },
+          config,
+          importMap: {},
+        },
+        user,
+      });
+
+    const settings = await renderNav(props({ viewType: 'account' }));
+    const main = await renderNav(props({ viewType: 'dashboard' }));
+
+    expect(settings.element.type).toBe(mocks.FrogBotSettingsNavClient);
+    expect(main.element.type).toBe(mocks.FrogBotNavClient);
+
+    for (const { props: client } of [settings, main]) {
+      expect(client.accountName).toBe('Ada');
+      expect(client.accountEmail).toBe('ada@example.com');
+    }
+  });
+
+  it('gives the Settings sidebar no name when the title is empty', async () => {
+    const { props } = await renderNav(
+      navProps({ user: { email: 'ada@example.com', id: 'user-1', name: '' }, viewType: 'account' }),
+    );
+
+    expect(props.accountName).toBeUndefined();
+    expect(props.accountEmail).toBe('ada@example.com');
+  });
 });
