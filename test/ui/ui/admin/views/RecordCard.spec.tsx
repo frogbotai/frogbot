@@ -126,9 +126,13 @@ function renderCard(props: Partial<Parameters<typeof RecordCard>[0]> = {}, group
   );
 }
 
+const layoutSpies: { mockRestore: () => void }[] = [];
+
 afterEach(() => {
   vi.unstubAllGlobals();
   usersTitle = 'name';
+
+  for (const spy of layoutSpies.splice(0)) spy.mockRestore();
 });
 
 describe('RecordCard', () => {
@@ -431,5 +435,90 @@ describe('RecordCard', () => {
     expect(container.querySelector('[data-field="stage"] .fb-card__fact-label')?.textContent).toBe(
       'Stage',
     );
+  });
+
+  it('folds a fact into "+1" when another fact widens on its own after the row measured', () => {
+    const observed: { callback: ResizeObserverCallback; target: Element }[] = [];
+    let setName: (name: string) => void = () => undefined;
+
+    function LateName() {
+      const [name, set] = useState('Loading...');
+
+      setName = set;
+
+      return <span>{name}</span>;
+    }
+
+    const metaItem = (node: HTMLElement) => node.classList.contains('fb-card__meta-item');
+    const itemWidth = (node: HTMLElement) => (node.textContent ?? '').length * 10;
+
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        callback: ResizeObserverCallback;
+
+        constructor(callback: ResizeObserverCallback) {
+          this.callback = callback;
+        }
+
+        disconnect() {
+          observed.splice(
+            0,
+            observed.length,
+            ...observed.filter((entry) => entry.callback !== this.callback),
+          );
+        }
+
+        observe(target: Element) {
+          observed.push({ callback: this.callback, target });
+        }
+
+        unobserve() {}
+      },
+    );
+
+    layoutSpies.push(
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return metaItem(this) ? itemWidth(this) : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        if (!metaItem(this)) return 0;
+
+        const siblings = [...(this.parentElement?.children ?? [])];
+        const before = siblings.slice(0, siblings.indexOf(this));
+
+        return before.reduce((left, node) => left + itemWidth(node as HTMLElement) + 8, 0);
+      }),
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.classList.contains('fb-card__meta') ? 200 : 0;
+      }),
+    );
+
+    const { container } = render(
+      <CardMeta>
+        <LateName />
+        <span>$95,000</span>
+      </CardMeta>,
+    );
+
+    expect(container.querySelector('.fb-card__meta-more')).toBeNull();
+
+    act(() => setName('Kestrel Freight'));
+
+    const item = container.querySelector('.fb-card__meta-item');
+
+    act(() => {
+      for (const entry of observed.filter(({ target }) => target === item)) {
+        entry.callback([], {} as ResizeObserver);
+      }
+    });
+
+    expect(container.querySelector('.fb-card__meta-more')?.textContent).toBe('+1');
   });
 });

@@ -4,8 +4,9 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, type Page, test } from '@playwright/test';
 
-import { setAdminTheme } from './__helpers/adminTheme';
+import { readAdminColor, setAdminTheme } from './__helpers/adminTheme';
 import { timelineStart } from './__helpers/timelineDate';
+import { forgetViewSetup } from './__helpers/viewSetup';
 import { prepareView, shootView, themes } from './__helpers/viewShots';
 import { timezoneId, todayDate } from './fixtures/crm/shared';
 
@@ -1103,5 +1104,146 @@ test.describe('a member', () => {
         { timeout: 15000 },
       )
       .toEqual(['Website relaunch']);
+  });
+});
+
+test.describe('the tasks timeline', () => {
+  const timelineUrl = (mode = 'week') =>
+    `/collections/tasks/timeline?date=${timelineStart(todayDate, mode)}&mode=${mode}`;
+
+  test.beforeEach(async ({ page }) => {
+    await forgetViewSetup(page, 'tasks', 'timeline');
+  });
+
+  test.afterEach(async ({ page }) => {
+    await forgetViewSetup(page, 'tasks', 'timeline');
+  });
+
+  test('an In progress bar draws in the blue of its pill, not the green of Done', async ({
+    page,
+  }) => {
+    for (const theme of themes) {
+      await setAdminTheme(page, theme);
+      await page.goto(timelineUrl());
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+
+      const inProgress = await findTask(page, 'Add push notifications');
+      const done = await findTask(page, 'Build the sign-in screen');
+
+      expect([inProgress.status, done.status]).toEqual(['in-progress', 'done']);
+
+      const border = (id: number) =>
+        page
+          .locator(`.frog-timeline__bar[data-record-id="${id}"]`)
+          .evaluate((element) => getComputedStyle(element).borderLeftColor);
+
+      const blue = await readAdminColor(page, '--special-multiplayer-blue');
+
+      expect(await border(inProgress.id)).toBe(blue);
+      expect(await border(done.id)).not.toBe(blue);
+    }
+  });
+
+  test('on a phone, a mode switch and Today keep the centre day in view', async ({ page }) => {
+    const inView = (selector: string) =>
+      page.locator('.frog-timeline__scroll').evaluate((scroll, target) => {
+        const box = scroll.getBoundingClientRect();
+
+        return [...document.querySelectorAll(target)].filter((element) => {
+          const shown = element.getBoundingClientRect();
+
+          return shown.right > box.left && shown.left < box.right;
+        }).length;
+      }, selector);
+
+    const mode = page.locator('.frog-calendar__mode-menu');
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: timezoneId }).format(new Date());
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/collections/tasks/timeline?date=${today}`);
+    await mode.selectOption('week');
+    await expect(page).toHaveURL(/mode=week/);
+    await expect.poll(() => inView('.frog-timeline__now')).toBeGreaterThan(0);
+
+    await page.getByRole('button', { name: 'Previous' }).click();
+    await page.locator('.frog-calendar__today').click();
+    await expect.poll(() => inView('.frog-timeline__now')).toBeGreaterThan(0);
+
+    await page.goto(`/collections/tasks/timeline?date=${todayDate}`);
+    await mode.selectOption('month');
+    await expect(page).toHaveURL(/mode=month/);
+    await expect.poll(() => inView('.frog-timeline__bar')).toBeGreaterThan(0);
+  });
+
+  test('the hover card names the assignee as the list does', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto(timelineUrl());
+    await page.locator('.frog-timeline__bar', { hasText: 'Write the escalation guide' }).hover();
+
+    const assignee = page
+      .locator('.collection-timeline__card-field')
+      .filter({ has: page.locator('dt', { hasText: 'Assignee' }) })
+      .locator('dd');
+
+    await expect(assignee).toHaveText('Browser Tester');
+  });
+
+  test('phone header ticks and Today pill are 12px, the pill fits its row, and desktop keeps 11px', async ({
+    page,
+  }) => {
+    const sizes = () =>
+      page
+        .locator('.frog-timeline__tick, .frog-timeline__now-pill')
+        .evaluateAll((nodes) => [...new Set(nodes.map((node) => getComputedStyle(node).fontSize))]);
+
+    const pillFit = () =>
+      page.locator('.frog-timeline__now-pill').evaluate((pill) => {
+        const box = pill.getBoundingClientRect();
+        const scale = pill.parentElement?.getBoundingClientRect();
+
+        return {
+          height: box.height,
+          inside: Boolean(scale && box.top >= scale.top && box.bottom <= scale.bottom),
+          scale: scale?.height,
+        };
+      });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    for (const mode of ['day', 'week']) {
+      await page.goto(timelineUrl(mode));
+      await page.locator('.frog-timeline .frog-calendar__today').click();
+      await expect(page.locator('.frog-timeline__now-pill')).toBeVisible();
+      expect(await sizes(), mode).toEqual(['12px']);
+      expect(await pillFit(), mode).toEqual({ height: 18, inside: true, scale: 44 });
+    }
+
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto(timelineUrl());
+    await expect(page.locator('.frog-timeline__tick').first()).toBeVisible();
+    expect(await sizes()).toEqual(['11px']);
+  });
+
+  test('a timeline with no records yet offers to create the first one', async ({ page }) => {
+    await page.route(
+      (url) => url.pathname === '/api/tasks',
+      async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as Record<string, unknown>;
+
+        await route.fulfill({
+          json: { ...body, docs: [], hasNextPage: false, totalDocs: 0, totalPages: 0 },
+          response,
+        });
+      },
+    );
+
+    await page.goto(timelineUrl('month'));
+
+    const empty = page.getByRole('status').filter({ hasText: 'No tasks yet' });
+
+    await expect(empty).toBeVisible();
+    await empty.getByRole('button', { name: 'New task' }).click();
+    await expect(page.locator('.fb-record-panel')).toBeVisible();
   });
 });

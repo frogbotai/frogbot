@@ -94,6 +94,42 @@ test('tapping a row opens the record, and a long press selects it instead', asyn
   await expect(page).toHaveURL(/record=/);
 });
 
+test('in select mode every title still starts at the same x, clear of its checkbox', async ({
+  page,
+}) => {
+  for (const key of ['collection-tasks', 'collection-tasks-view-list']) {
+    await page.request.delete(`/api/payload-preferences/${key}`);
+  }
+
+  await page.goto('/collections/tasks');
+  await expect(rows(page).nth(5)).toBeVisible();
+
+  const first = (await rows(page).first().boundingBox())!;
+
+  await longPress(page, first.x + 150, first.y + first.height / 2);
+
+  const titles = await rows(page).evaluateAll((all) =>
+    all.slice(0, 10).map((row) => {
+      const title = row.querySelector('td[data-phone-title]')!;
+      const text = title.querySelector(
+        ':scope > :is(a, span, button):not(.fb-list-done, .fb-cell-pencil)',
+      )!;
+
+      return {
+        box: Math.round(row.querySelector('td.cell-_select')!.getBoundingClientRect().right),
+        start: Math.round(title.getBoundingClientRect().left),
+        text: Math.round(text.getBoundingClientRect().left),
+      };
+    }),
+  );
+
+  const lefts = titles.map((title) => title.text);
+
+  expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThanOrEqual(1);
+
+  for (const title of titles) expect(title.box).toBeLessThanOrEqual(title.start);
+});
+
 const checked = (page: Page) => grid(page).locator('.cell-_select input:checked');
 
 async function rowPoint(page: Page, index: number) {

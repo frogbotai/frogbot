@@ -51,8 +51,8 @@
   },
   {
     "page": "admin/admin-navigation",
-    "heading": "Navigation item options",
-    "type": "import('frogbot').NavItem"
+    "heading": "Navigation link options",
+    "type": "import('frogbot').NavLink"
   },
   {
     "page": "admin/admin-navigation",

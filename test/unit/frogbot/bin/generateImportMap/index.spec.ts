@@ -55,7 +55,10 @@ async function makePayloadConfig({
               beforeAccountMenu: ['./components/BeforeAccount.tsx#BeforeAccount'],
               beforeBottomRail: ['./components/BeforeBottom.tsx#BeforeBottom'],
               beforeSidebarClose: ['./components/BeforeClose.tsx#BeforeClose'],
-              navItems: [{ icon: './components/HomeIcon.tsx#HomeIcon', label: 'Home', path: '/' }],
+              navItems: [
+                { icon: './components/HomeIcon.tsx#HomeIcon', label: 'Home', path: '/' },
+                './components/NavButton.tsx#NavButton',
+              ],
               navSections: ['./components/CustomSection.tsx#CustomSection'],
             }
           : {}),
@@ -92,6 +95,7 @@ describe('frogbot importMap generator', () => {
 
     payloadConfig.admin.importMap.baseDir = dir;
     (payloadConfig.admin.components as never as { navSections: string[] }).navSections = [];
+    (payloadConfig.admin.components as never as { navItems: string[] }).navItems = [];
 
     payloadConfig.admin.importMap.importMapFile = join(dir, 'a', 'importMap.js');
     await payloadGenerateImportMap(payloadConfig, { log: false });
@@ -110,6 +114,33 @@ describe('frogbot importMap generator', () => {
         singleQuote: true,
       }),
     );
+  });
+
+  it('maps component navItems and the default sidebar pieces', async () => {
+    const dir = await makeDir('frogbot-importmap-nav-items-');
+    const custom = await makePayloadConfig();
+    custom.admin.importMap.baseDir = dir;
+    custom.admin.importMap.importMapFile = join(dir, 'custom.js');
+    await generateImportMap(custom);
+
+    expect(await readFile(join(dir, 'custom.js'), 'utf-8')).toContain(
+      "'./components/NavButton.tsx#NavButton'",
+    );
+
+    const defaults = await makePayloadConfig({ includeNavIcons: false });
+    defaults.admin.importMap.baseDir = dir;
+    defaults.admin.importMap.importMapFile = join(dir, 'defaults.js');
+    await generateImportMap(defaults);
+    const output = await readFile(join(dir, 'defaults.js'), 'utf-8');
+
+    for (const entry of [
+      '@frogbotai/ui/admin#SearchNavItem',
+      '@frogbotai/ui/admin/rsc#NewChatNavItem',
+      '@frogbotai/ui/admin/rsc#AgentsSection',
+      '@frogbotai/ui/admin/rsc#CollectionsSection',
+    ]) {
+      expect(output).toContain(`'${entry}'`);
+    }
   });
 
   it('emits no Payload references for a minimal frogbot config', async () => {
@@ -142,6 +173,52 @@ describe('frogbot importMap generator', () => {
     expect(output).toContain("from './settings/UsageIcon.tsx'");
     expect(output).not.toContain('@payloadcms');
     expect(output).not.toContain("import('payload')");
+  });
+
+  it('imports every chat title and composer slot', async () => {
+    const dir = await makeDir('frogbot-importmap-chat-slots-');
+    const config = sanitize({
+      secret: 'test-secret',
+      db: { defaultIDType: 'number' } as never,
+      admin: {
+        components: {
+          chat: {
+            AddMenu: './chat/AddMenu.tsx#AddMenu',
+            afterAddMenu: ['./chat/Row.tsx#AfterAdd'],
+            AgentPicker: './chat/AgentPicker.tsx#AgentPicker',
+            beforeModelPicker: ['./chat/Row.tsx#BeforeModel'],
+            ChatTitle: './chat/ChatTitle.tsx#ChatTitle',
+            composerMenuItems: ['./chat/Drive.tsx#AddFromDrive'],
+            MicButton: './chat/Mic.tsx#Mic',
+            ModelPicker: './chat/ModelPicker.tsx#ModelPicker',
+            SendButton: './chat/Send.tsx#Send',
+          },
+        },
+      },
+      collections: [{ slug: 'users', auth: true, fields: [] }],
+    });
+
+    const payloadConfig = await config._internal.payloadConfig;
+    payloadConfig.admin.importMap.baseDir = dir;
+    payloadConfig.admin.importMap.importMapFile = join(dir, 'importMap.js');
+
+    await generateImportMap(payloadConfig);
+
+    const output = await readFile(join(dir, 'importMap.js'), 'utf-8');
+
+    for (const key of [
+      './chat/AddMenu.tsx#AddMenu',
+      './chat/Row.tsx#AfterAdd',
+      './chat/AgentPicker.tsx#AgentPicker',
+      './chat/Row.tsx#BeforeModel',
+      './chat/ChatTitle.tsx#ChatTitle',
+      './chat/Drive.tsx#AddFromDrive',
+      './chat/Mic.tsx#Mic',
+      './chat/ModelPicker.tsx#ModelPicker',
+      './chat/Send.tsx#Send',
+    ]) {
+      expect(output).toContain(`'${key}':`);
+    }
   });
 
   it('imports object-form account-menu components when the other list is empty', async () => {

@@ -1,12 +1,15 @@
 'use client';
 
 import {
+  type Active,
+  type Announcements,
   type CollisionDetection,
   DndContext,
   type DragEndEvent,
   type DragMoveEvent,
   DragOverlay,
   type DragStartEvent,
+  type Over,
   pointerWithin,
   rectIntersection,
   TouchSensor,
@@ -72,6 +75,8 @@ const collisionDetection: CollisionDetection = (args) => {
   return within.length ? within : rectIntersection(args);
 };
 
+const labelOf = (card: Active) => (card.data.current as { label?: string } | undefined)?.label;
+
 const toggle = (keys: string[], key: string, on: boolean) =>
   on ? [...keys.filter((value) => value !== key), key] : keys.filter((value) => value !== key);
 
@@ -80,6 +85,7 @@ export function Board<T>(props: BoardProps<T>) {
   const phone = useMediaQuery(BOARD_PHONE_QUERY);
   const boardRef = useRef<HTMLDivElement>(null);
   const lastMove = useRef<DragMoveEvent | null>(null);
+  const lifted = useRef<string | undefined>(undefined);
   const edges = useDragEdges(boardRef, () => {
     if (lastMove.current) board.handlers.onDragMove(lastMove.current);
   });
@@ -138,6 +144,7 @@ export function Board<T>(props: BoardProps<T>) {
       edges.move(event, phone);
     },
     onDragStart: (event: DragStartEvent) => {
+      lifted.current = labelOf(event.active);
       setWholeColumnDrop(false);
       if (typeof TouchEvent !== 'undefined' && event.activatorEvent instanceof TouchEvent) {
         navigator.vibrate?.(10);
@@ -149,8 +156,45 @@ export function Board<T>(props: BoardProps<T>) {
 
   const visible = columns.filter(({ key }) => !state.hidden.includes(key));
 
+  const cardName = (card: Active) => labelOf(card) ?? lifted.current ?? 'the card';
+
+  const overKey = (over: Over) => {
+    const id = String(over.id);
+
+    return isHeader(id) ? id.slice(0, -boardHeaderId('').length) : id;
+  };
+
+  const columnName = (over: Over) =>
+    board.columns.find(({ key }) => key === overKey(over))?.label ?? 'a column';
+
+  const announcements: Announcements = {
+    onDragCancel: ({ active: card }) => `Put ${cardName(card)} back.`,
+    onDragEnd: ({ active: card, over }) => {
+      if (!over) return `Put ${cardName(card)} back.`;
+
+      const key = overKey(over);
+      const refused = key === source ? undefined : props.blocked?.[key];
+
+      return refused
+        ? `${columnName(over)} can't take ${cardName(card)}: ${refused}. Put it back.`
+        : `Dropped ${cardName(card)} in ${columnName(over)}.`;
+    },
+    onDragOver: ({ active: card, over }) =>
+      over
+        ? `${cardName(card)} is over ${columnName(over)}.`
+        : `${cardName(card)} is over no column.`,
+    onDragStart: ({ active: card }) => `Picked up ${cardName(card)}.`,
+  };
+
   return (
     <DndContext
+      accessibility={{
+        announcements,
+        screenReaderInstructions: {
+          draggable:
+            'Press Enter or Space to open the card. To move it, drag it to another column with a mouse or a finger.',
+        },
+      }}
       autoScroll={false}
       collisionDetection={collisionDetection}
       sensors={sensors}

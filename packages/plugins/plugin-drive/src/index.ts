@@ -1,5 +1,5 @@
 import type { CollectionConfig, FrogBotConfig } from 'frogbot';
-import { definePlugin, FROGBOT_QUEUE } from 'frogbot';
+import { defaultNavItems, definePlugin, FROGBOT_QUEUE } from 'frogbot';
 
 import { withDrive } from './collections.js';
 import { browseEndpoint } from './endpoints/browse.js';
@@ -57,7 +57,7 @@ function withDriveLink(navItems: NavItems | undefined, path: string, label: stri
     return async (args) => [...(await navItems(args)), link];
   }
 
-  return [...(navItems ?? []), link];
+  return [...(navItems ?? defaultNavItems), link];
 }
 
 function adminPath(adminRoute: string, path: string): string {

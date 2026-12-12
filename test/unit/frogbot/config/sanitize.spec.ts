@@ -742,6 +742,33 @@ describe('frogbot sanitize', () => {
     expect(() => sanitize(config)).toThrowError("[frogbot] Unknown admin icon 'hmoe'. Valid:");
   });
 
+  it.each([
+    [{ path: '/admin/x', icon: 'home' }, 'index 0 is a link without a label'],
+    [{ label: '', path: '/admin/x' }, 'index 0 is a link without a label'],
+    [{ label: 'Home', path: '' }, "index 0 ('Home') needs a path"],
+  ])('rejects the static navItems entry %j', (item, message) => {
+    const config = makeConfig({ admin: { components: { navItems: [item] } } });
+
+    expect(() => sanitize(config)).toThrowError(
+      `[frogbot] admin.components.navItems: the entry at ${message}.`,
+    );
+  });
+
+  it('accepts static navItems component objects', () => {
+    const config = makeConfig({
+      admin: {
+        components: {
+          navItems: [
+            '@frogbotai/ui/admin#SearchNavItem',
+            { path: './Item', exportName: 'Item', clientProps: { a: 1 }, serverProps: { b: 2 } },
+          ],
+        },
+      },
+    });
+
+    expect(() => sanitize(config)).not.toThrow();
+  });
+
   it('rejects unknown built-in settings icons', () => {
     const config = makeConfig({
       settings: [{ icon: 'Robot', label: 'Usage', path: 'usage', Component: './Usage#Page' }],
@@ -2487,13 +2514,66 @@ describe('frogbot sanitize', () => {
     expect(payloadConfig.admin.importMap.autoGenerate).toBe(false);
   });
 
-  it('defaults admin nav sections to the Collections section', async () => {
+  it('fills unset navItems and navSections with their whole defaults', async () => {
     const result = sanitize(makeConfig());
-    const payloadConfig = await result._internal.payloadConfig;
+    const components = (await result._internal.payloadConfig).admin.components as never as {
+      navItems: unknown[];
+      navSections: string[];
+    };
 
-    expect(
-      (payloadConfig.admin.components as never as { navSections: string[] }).navSections,
-    ).toEqual(['@frogbotai/ui/admin/rsc#CollectionsSection']);
+    expect(components.navItems).toEqual([
+      '@frogbotai/ui/admin#SearchNavItem',
+      '@frogbotai/ui/admin/rsc#NewChatNavItem',
+    ]);
+    expect(components.navSections).toEqual([
+      '@frogbotai/ui/admin/rsc#AgentsSection',
+      '@frogbotai/ui/admin/rsc#CollectionsSection',
+    ]);
+  });
+
+  it('adds nothing to navItems that are set, and keeps the other option on its default', async () => {
+    const navItems = [{ label: 'Reports', path: '/admin/reports' }];
+    const result = sanitize(makeConfig({ admin: { components: { navItems } } }));
+    const components = (await result._internal.payloadConfig).admin.components as never as {
+      navItems: unknown[];
+      navSections: string[];
+    };
+
+    expect(components.navItems).toEqual(navItems);
+    expect(components.navSections).toEqual([
+      '@frogbotai/ui/admin/rsc#AgentsSection',
+      '@frogbotai/ui/admin/rsc#CollectionsSection',
+    ]);
+  });
+
+  it('keeps empty navItems empty', async () => {
+    const result = sanitize(makeConfig({ admin: { components: { navItems: [] } } }));
+    const components = (await result._internal.payloadConfig).admin.components as never as {
+      navItems: unknown[];
+    };
+
+    expect(components.navItems).toEqual([]);
+  });
+
+  it('accepts component entries in static navItems without checking them as icons', () => {
+    expect(() =>
+      sanitize(
+        makeConfig({
+          admin: {
+            components: {
+              navItems: ['./src/Nav#Item', { path: './src/Nav', exportName: 'Item' }],
+            },
+          },
+        }),
+      ),
+    ).not.toThrow();
+  });
+
+  it('registers the agent pages view only when chat is on', async () => {
+    const off = await sanitize(makeConfig())._internal.payloadConfig;
+    const views = (off.admin.components as never as { views: Record<string, unknown> }).views;
+
+    expect(views.agents).toBeUndefined();
   });
 
   it('preserves configured admin nav sections', async () => {
@@ -4470,6 +4550,50 @@ describe('frogbot sanitize', () => {
       expect(() =>
         sanitize(makeConfig({ ai, agents: [{ ...agent, chat: { detail: 'focus' } }] })),
       ).not.toThrow();
+    });
+
+    it('rejects agent starters that are not an array of distinct, non-empty strings', () => {
+      for (const starters of ['Plan a launch', ['Plan', '  '], [1], ['Plan', 'Plan']]) {
+        expect(() =>
+          sanitize(makeConfig({ ai, agents: [{ ...agent, profile: { starters } }] } as never)),
+        ).toThrow(
+          "[frogbot] Agent 'support' profile starters must be an array of distinct, non-empty strings.",
+        );
+      }
+
+      expect(() =>
+        sanitize(makeConfig({ ai, agents: [{ ...agent, profile: { starters: ['Plan'] } }] })),
+      ).not.toThrow();
+    });
+
+    it('rejects an agent admin.page that is not a boolean', () => {
+      expect(() =>
+        sanitize(makeConfig({ ai, agents: [{ ...agent, admin: { page: 'no' } }] } as never)),
+      ).toThrow("[frogbot] Agent 'support' admin.page must be a boolean.");
+
+      expect(() =>
+        sanitize(makeConfig({ ai, agents: [{ ...agent, admin: { page: false } }] })),
+      ).not.toThrow();
+    });
+
+    it("registers the agent pages view when chat is on, and keeps an app's own agents view", async () => {
+      const on = await sanitize(makeConfig({ ai, agents: [agent] }))._internal.payloadConfig;
+      const views = (on.admin.components as never as { views: Record<string, unknown> }).views;
+
+      expect(views.agents).toMatchObject({
+        Component: '@frogbotai/ui/admin/rsc#AgentView',
+        exact: false,
+        path: '/agents',
+      });
+
+      const own = { Component: './src/Agents#Agents', path: '/agents' } as const;
+      const custom = await sanitize(
+        makeConfig({ ai, agents: [agent], admin: { components: { views: { agents: own } } } }),
+      )._internal.payloadConfig;
+
+      expect(
+        (custom.admin.components as never as { views: Record<string, unknown> }).views.agents,
+      ).toMatchObject(own);
     });
 
     it('rejects a non-object agent profile', () => {
