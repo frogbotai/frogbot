@@ -1,7 +1,7 @@
 import { columnList } from './guard.js';
 import type { LiveSchema } from './live.js';
 
-/** A column of the schema a push is building, as its drizzle table declares it. */
+/** A column of the schema a push is building; `hasDefault` means an SQL DEFAULT, not a JavaScript one. */
 export type NewColumn = { name: string; notNull: boolean; hasDefault: boolean };
 
 const quoted = String.raw`[\`"]?([^\`"\s;(]+)[\`"]?`;

@@ -196,7 +196,7 @@ function newColumns(schema: Record<string, unknown>): Map<string, NewColumn[]> {
       columns.map((column) => ({
         name: column.name,
         notNull: column.notNull,
-        hasDefault: column.hasDefault,
+        hasDefault: column.default !== undefined,
       })),
     );
   }
