@@ -1,7 +1,10 @@
+import { is } from 'drizzle-orm';
+import { getTableConfig, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { FrogBotSanitizedConfig, SchemaSyncResult } from 'frogbot';
 import { BasePayload } from 'payload';
 
 import {
+  changedTables,
   findLosses,
   findTypeChanges,
   type Loss,
@@ -18,6 +21,12 @@ import {
   readLiveSchema,
   withDatabase,
 } from './live.js';
+import {
+  copyLiveColumns,
+  keepDefaultedRows,
+  type NewColumn,
+  withoutRepeatedIndexes,
+} from './rebuild.js';
 import { type Kept, type RawTable, reconcile } from './reconcile.js';
 
 export type SchemaAdapter = {
@@ -169,15 +178,38 @@ async function typeRefusals(
   return refusals;
 }
 
+/** The result of a push: on a refusal, `tables` names the tables whose changes it left unapplied. */
+export type PushResult =
+  | { ok: true; applied: string[] }
+  | { ok: false; error: string; applied: string[]; tables: string[] };
+
+function newColumns(schema: Record<string, unknown>): Map<string, NewColumn[]> {
+  const tables = new Map<string, NewColumn[]>();
+
+  for (const table of Object.values(schema)) {
+    if (!is(table, SQLiteTable)) continue;
+
+    const { name, columns } = getTableConfig(table);
+
+    tables.set(
+      name,
+      columns.map((column) => ({
+        name: column.name,
+        notNull: column.notNull,
+        hasDefault: column.default !== undefined,
+      })),
+    );
+  }
+
+  return tables;
+}
+
 /**
  * Pushes the adapter's schema through its `requireDrizzleKit()` (so FrogBot's search tables keep their
  * handling), one transaction per pass, and applies nothing when a statement would delete data or a type
  * change would hide stored values. Never prompts and never writes `payload_migrations`.
  */
-export function pushAdditive(
-  adapter: SchemaAdapter,
-  reconciled: Reconciled,
-): Promise<{ ok: true; applied: string[] } | { ok: false; error: string; applied: string[] }> {
+export function pushAdditive(adapter: SchemaAdapter, reconciled: Reconciled): Promise<PushResult> {
   return pushPasses(adapter, reconciled, adapter.client && clientQuery(adapter.client));
 }
 
@@ -185,8 +217,9 @@ async function pushPasses(
   adapter: SchemaAdapter,
   reconciled: Reconciled,
   query: Query | undefined,
-): Promise<{ ok: true; applied: string[] } | { ok: false; error: string; applied: string[] }> {
+): Promise<PushResult> {
   const { pushSchema } = await adapter.requireDrizzleKit();
+  const building = newColumns(adapter.schema);
   const applied: string[] = [];
   const keptTables = new Set(
     reconciled.kept.flatMap((item) => (item.kind === 'table' ? [item.table] : [])),
@@ -204,13 +237,14 @@ async function pushPasses(
 
     const statements = push.statementsToExecute;
 
-    statements.splice(
-      0,
-      statements.length,
-      ...withoutKeptTables(withoutNoOps(statements, live), keptTables, live),
-    );
+    const kept = withoutKeptTables(withoutNoOps(statements, live), keptTables, live);
+    const copied = copyLiveColumns(keepDefaultedRows(kept, live, building), live);
+
+    statements.splice(0, statements.length, ...withoutRepeatedIndexes(copied));
 
     if (!statements.length && !push.rebuild) break;
+
+    const tables = changedTables(statements);
 
     const losses = findLosses(statements, live);
     const changed = applied.length
@@ -226,13 +260,19 @@ async function pushPasses(
         ok: false,
         error: `The schema sync ${changed}: this version would delete ${what}. Keep it in the code, or write a migration.`,
         applied,
+        tables,
       };
     }
 
     const refusals = await typeRefusals(statements, live, query);
 
     if (refusals.length) {
-      return { ok: false, error: `The schema sync ${changed}: ${refusals.join(' ')}`, applied };
+      return {
+        ok: false,
+        error: `The schema sync ${changed}: ${refusals.join(' ')}`,
+        applied,
+        tables,
+      };
     }
 
     const run = (raw: string) => adapter.execute({ drizzle: adapter.drizzle, raw });
@@ -252,6 +292,7 @@ async function pushPasses(
         ok: false,
         error: `The schema sync ${changed}: SQLite refused this version's schema (${reason.split('\n')[0]}).`,
         applied,
+        tables,
       };
     } finally {
       await run('PRAGMA foreign_keys=ON');
@@ -320,7 +361,9 @@ export async function syncSchema({
     const kept = keptSummary(reconciled);
     const result = await pushAdditive(adapter, reconciled);
 
-    return { ...result, kept };
+    return result.ok
+      ? { ...result, kept }
+      : { ok: false, error: result.error, applied: result.applied, kept };
   } finally {
     const client = payload.db && isSQLiteAdapter(payload.db) ? payload.db.client : undefined;
 

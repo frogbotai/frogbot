@@ -78,6 +78,7 @@ export type { PageContextPartData, PastePartData, PromptPartData } from '../chat
 export { formatMessageTimestamp } from '../chat/format-timestamp.js';
 export type { GreetingProps } from '../chat/greeting.js';
 export { Greeting, greetingForHour } from '../chat/greeting.js';
+export { LinkedRecords } from '../chat/linked-records.js';
 export type { MarkdownProps } from '../chat/markdown.js';
 export { Markdown } from '../chat/markdown.js';
 export type { MessageProps } from '../chat/message.js';

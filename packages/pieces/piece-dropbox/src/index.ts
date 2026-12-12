@@ -105,6 +105,7 @@ export const dropboxOAuth = {
 export const createDropbox = definePiece({
   slug: 'dropbox',
   label: 'Dropbox',
+  icon: 'brand-dropbox',
   admin: {
     description: 'Store, find, organize, and download Dropbox files and folders',
     group: 'Content and Files',

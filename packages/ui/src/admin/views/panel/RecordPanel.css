@@ -667,7 +667,8 @@
   .fb-record-panel-properties__row .field-type > .field-label,
   .fb-record-panel-properties__row .field-type > label,
   .fb-record-panel-properties__row .checkbox-input__wrap > .field-label {
-    color: var(--color-text-secondary);
+    /* A step brighter than an empty value ("No due date"), which stays --color-text-secondary. */
+    color: color-mix(in srgb, var(--color-text) 25%, var(--color-text-secondary));
     font-size: 13px;
     grid-column: 1;
     grid-row: 1;

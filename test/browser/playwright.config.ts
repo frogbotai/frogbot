@@ -111,6 +111,11 @@ const fixtures = {
     cli: 'next',
     env: { FROGBOT_SECRET: 'browser-sign-in-secret' },
   },
+  saml: {
+    dir: path.join(dirname, 'fixtures', 'saml'),
+    cli: 'next',
+    env: { FROGBOT_SECRET: 'browser-saml-secret' },
+  },
   'roles-synced': {
     dir: path.join(dirname, 'fixtures', 'roles-synced'),
     cli: 'frogbot',
@@ -264,6 +269,19 @@ const servers: Record<string, Server> = {
     fixture: 'sign-in',
     port: testPort(3146),
     database: 'frogbot.linked-accounts.db',
+  },
+  saml: { fixture: 'saml', port: testPort(3155), database: 'frogbot.saml.db' },
+  'saml-firefox': {
+    fixture: 'saml',
+    port: testPort(3156),
+    database: 'frogbot.saml-firefox.db',
+    devServer: 'saml',
+  },
+  'saml-webkit': {
+    fixture: 'saml',
+    port: testPort(3157),
+    database: 'frogbot.saml-webkit.db',
+    devServer: 'saml',
   },
   'header-slots': {
     fixture: 'header-slots',
@@ -458,6 +476,7 @@ const testProjects = [
     testMatch: [
       'adminErrors.browser.spec.ts',
       'boxSizing.browser.spec.ts',
+      'composerInsert.browser.spec.ts',
       'composerSize.browser.spec.ts',
       'generalPicker.browser.spec.ts',
       'iconGeometry.browser.spec.ts',
@@ -511,6 +530,14 @@ const testProjects = [
   project({ name: 'plugin-import-export', testMatch: 'importMapping.browser.spec.ts' }),
   project({ name: 'sign-in-two-factor', testMatch: 'twoFactor.browser.spec.ts', signedOut: true }),
   project({ name: 'linked-accounts', testMatch: 'linkedAccounts.browser.spec.ts' }),
+  ...(['chromium', 'firefox', 'webkit'] as const).map((browser) =>
+    project({
+      name: browser === 'chromium' ? 'saml' : `saml-${browser}`,
+      browser,
+      testMatch: 'saml.browser.spec.ts',
+      signedOut: true,
+    }),
+  ),
   project({ name: 'roles-synced', testMatch: 'rolesSynced.browser.spec.ts' }),
   project({ name: 'header-slots', testMatch: 'headerSlots.browser.spec.ts' }),
   project({

@@ -14,7 +14,7 @@ export type PartRun = {
   calls: ToolPartValue[];
 };
 
-const SKIPPED = new Set(['step-start', 'source-url', 'source-document', 'data-mention']);
+const SKIPPED = new Set(['step-start', 'source-url', 'source-document', 'data-mention', 'custom']);
 
 const MAX_GROUPS = 3;
 
@@ -32,7 +32,7 @@ export function hasOwnRow(part: ToolPartValue): boolean {
 
 /**
  * Whether a part neither joins nor ends a run, as on the server: step starts, sources, mentions,
- * and text or finished thinking with nothing but whitespace.
+ * provider custom parts, and text or finished thinking with nothing but whitespace.
  */
 export function isSkippedPart(part: Part): boolean {
   return (

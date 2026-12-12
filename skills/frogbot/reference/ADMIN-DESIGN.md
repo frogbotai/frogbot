@@ -2,7 +2,7 @@
 
 Docs: https://docs.frogbot.ai/custom-components/dashboard and https://docs.frogbot.ai/chat/ui-theming
 
-Read this before you choose a collection's fields, columns and views, or build a dashboard widget, custom view or custom field. The aim is an app that looks like a calm, finished product in light and dark, closer to Asana than to a database browser.
+Read this before you choose a collection's fields, columns and views, or build a dashboard widget, custom view or custom field. The aim is an app that looks like a calm, finished product in light and dark, built for its own work: a crew's job list, a photo library and a stock register should not look alike. [DESIGN-JUDGMENT.md](DESIGN-JUDGMENT.md) says which views each collection needs, and what to leave alone in an app people already use.
 
 ## Start from the person
 
@@ -70,14 +70,14 @@ A report shows images the app serves (`/api/media/file/...`) inline; an image on
 
 ## Default view fits the job
 
-The first entry in `admin.views` is what people see first, so pick it from what they look at:
+The first entry in `admin.views` is what people see first, so pick it from what they do most:
 
-- Videos, images, products or anything with a picture: `gallery` first.
+- Pictures people come to look at (videos, photos, products): `gallery` first. A logo that only helps people recognise a row doesn't count: `list` first, a gallery second.
 - Work moving through stages: `board` first, grouped by the stage.
-- Things with dates people plan around: `calendar` or `timeline` first.
-- Records people scan and compare: `list` first, with 4 to 6 `defaultFields`.
+- Things that happen at a time: `calendar` first. Work that spans weeks: `timeline` first.
+- Records people scan, compare and total: `list` first, with 4 to 6 `defaultFields`.
 
-Any view can be first. Add a list view (at most one, anywhere in the order) when people also need to scan, sort or edit cells.
+Any view can be first. Add a list view (at most one, anywhere in the order) when people also need to scan, sort or edit cells. For each shape of work and the view keys that tune it, see [DESIGN-JUDGMENT.md](DESIGN-JUDGMENT.md#1-name-the-shape-of-each-collections-work).
 
 ## Views and screens
 
@@ -156,6 +156,7 @@ Don't copy FrogBot's `fb-*` class names into your markup: they are internal and 
 - Long text in a one-line `text` field.
 - More than one filter bar, or a second toolbar above the view's own.
 - A separate page and link for another way to see a collection's records: make it a view.
+- The same list, board and calendar on every collection.
 - A collection that only ever has one record.
 - Raw markdown in a textarea for people to read.
 

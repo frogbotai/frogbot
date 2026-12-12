@@ -24,6 +24,7 @@ export { gmailScopes };
 export const createGmail = definePiece({
   slug: 'gmail',
   label: 'Gmail',
+  icon: 'brand-google',
   admin: { description: 'Send, draft, read, and search Gmail messages', group: 'Communication' },
   auth: gmailAuth,
   client: createGmailClient,

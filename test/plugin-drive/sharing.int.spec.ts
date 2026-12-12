@@ -545,6 +545,82 @@ describe('Drive sharing', () => {
     expect(shared.body.viewers).toEqual([sam.id]);
   });
 
+  it('refuses a share change to an item in the trash, by the endpoint or a plain update', async () => {
+    const box = await folder(booted, ana, 'Box');
+    const doc = await file(booted, ana, { parent: box.id });
+
+    await share(booted, ana, { kind: 'folder', id: box.id }, { viewers: [sam.id] });
+
+    const trashed = await booted.restClient.post(
+      '/api/drive/purge',
+      { items: [{ kind: 'folder', id: box.id }], mode: 'trash' },
+      { headers: ana.headers },
+    );
+
+    expect(trashed.status).toBe(200);
+
+    for (const item of [
+      { kind: 'folder' as const, id: box.id },
+      { kind: 'file' as const, id: doc.id },
+    ]) {
+      const refused = await share(booted, ana, item, { editors: [sam.id], everyone: 'edit' });
+
+      expect(refused.status).toBe(400);
+      expect(refused.body.code).toBe('drive.invalid');
+    }
+
+    const patched = await booted.restClient.patch(
+      `/api/folders/${box.id}?trash=true`,
+      { editors: [sam.id], everyone: 'edit' },
+      { headers: ana.headers },
+    );
+
+    expect(patched.status).toBe(200);
+
+    const kept = await booted.frogbot.findByID({
+      collection: 'folders',
+      id: box.id,
+      depth: 0,
+      trash: true,
+      overrideAccess: true,
+    });
+
+    expect(kept.viewers).toEqual([sam.id]);
+    expect(kept.editors ?? []).toEqual([]);
+    expect(kept.everyone ?? null).toBeNull();
+  });
+
+  it('refuses a viewer or a canShare-refused editor of a trashed item with 403, like restore does', async () => {
+    const noshare = await signUp(booted, 'noshare');
+    const box = await folder(booted, ana, 'Box');
+    const item = { kind: 'folder' as const, id: box.id };
+
+    await share(booted, ana, item, { viewers: [sam.id], editors: [noshare.id] });
+
+    await booted.restClient.post(
+      '/api/drive/purge',
+      { items: [item], mode: 'trash' },
+      { headers: ana.headers },
+    );
+
+    const restore = await booted.restClient.post(
+      '/api/drive/restore',
+      { items: [item] },
+      { headers: sam.headers },
+    );
+
+    expect(restore.status).toBe(403);
+
+    for (const person of [sam, noshare]) {
+      const refused = await share(booted, person, item, { everyone: 'edit' });
+
+      expect({ status: refused.status, code: refused.body.code }).toEqual({
+        status: 403,
+        code: 'drive.forbidden',
+      });
+    }
+  });
+
   it('lets an all-access person past Drive but not past the collection, with their own views unchanged', async () => {
     const admin = await signUp(booted, 'admin');
     const adminBlocked = await signUp(booted, 'adminblocked');

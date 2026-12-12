@@ -114,6 +114,7 @@ export function defineGitlab({ baseUrl, slug = 'gitlab' }: GitlabSettings = {}) 
   return definePiece({
     slug,
     label: 'GitLab',
+    icon: 'brand-git-lab',
     admin: {
       description: 'Review merge requests, manage issues, run pipelines and commit code on GitLab',
       group: 'Developer Tools',

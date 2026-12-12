@@ -4,6 +4,7 @@ import type {
   PayloadRequest,
 } from 'payload';
 
+import { validateAdminIcon } from '../../admin/icons.js';
 import type { CollectionView } from '../../admin/views/types.js';
 import { buildAggregateEndpoints } from '../../aggregate/endpoints.js';
 import { sessionAgeHooks, validateMaxSessionAge } from '../../auth/sessionAge.js';
@@ -43,6 +44,7 @@ import { pieceInstanceDefinition } from '../../pieces/definePiece.js';
 import { toPayloadCollectionConfig, toPayloadFields } from '../../seams/config.js';
 import { buildSearchEndpoints } from '../../search/endpoints.js';
 import type { SearchIndexDescriptors } from '../../search/types.js';
+import { missingFileHandler } from '../../uploads/missingFile.js';
 import { isRecord } from '../../utilities/isRecord.js';
 import type { CollectionAdminComponents, CollectionConfig } from './types.js';
 
@@ -149,7 +151,7 @@ function sanitizeUpload(
   return {
     ...config,
     staticDir: config.staticDir || `files/${slug}`,
-    ...(handlers ? { handlers: wrapUploadHandlers(handlers, attachFrogBot) } : {}),
+    handlers: [...wrapUploadHandlers(handlers ?? [], attachFrogBot), missingFileHandler(slug)],
   };
 }
 
@@ -354,11 +356,12 @@ export function sanitizeCollection(
       ...(takesSignIn ? { signInCollection: true } : {}),
       ...(signIn.length
         ? {
-            signIn: signIn.map((method) => ({
-              slug: method.slug,
-              piece: method.piece,
-              label: pieceInstanceDefinition(method).label,
-            })),
+            signIn: signIn.map((method) => {
+              const { label, icon } = pieceInstanceDefinition(method);
+              validateAdminIcon(icon);
+
+              return { slug: method.slug, piece: method.piece, label, ...(icon ? { icon } : {}) };
+            }),
           }
         : {}),
     },

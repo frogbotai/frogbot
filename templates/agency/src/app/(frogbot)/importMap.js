@@ -44,6 +44,7 @@ import { StrikethroughFeatureClient as StrikethroughFeatureClient_54ba8335448b80
 import { UnderlineFeatureClient as UnderlineFeatureClient_54ba8335448b80c9678012348095a8b7 } from '@frogbotai/richtext-lexical/client';
 import { BoldFeatureClient as BoldFeatureClient_54ba8335448b80c9678012348095a8b7 } from '@frogbotai/richtext-lexical/client';
 import { ItalicFeatureClient as ItalicFeatureClient_54ba8335448b80c9678012348095a8b7 } from '@frogbotai/richtext-lexical/client';
+import { ShareField as ShareField_8975bd6c7720eab89c1c53894b0a6ddc } from '@frogbotai/plugin-drive/client';
 import { NullField as NullField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { HierarchyButton as HierarchyButton_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { FormatField as FormatField_4174734ae0c0aa7fd57002a832979351 } from '@frogbotai/plugin-import-export/rsc';
@@ -71,13 +72,13 @@ import { LLMInstructionsCell as LLMInstructionsCell_a9b31afd548db1251f21130da6e4
 import { FrogBotNav as FrogBotNav_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { FrogBotIcon as FrogBotIcon_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { FrogBotLogo as FrogBotLogo_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { SearchNavItem as SearchNavItem_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
+import { NewChatNavItem as NewChatNavItem_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { CollectionsSection as CollectionsSection_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { RecentsSection as RecentsSection_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { DocumentArtifact as DocumentArtifact_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { PageArtifact as PageArtifact_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { TodoToolRender as TodoToolRender_2c719b98e38ed5e4255b99adee478a55 } from '@frogbotai/ui/chat';
-import { DeepResearchCard as DeepResearchCard_be970123db5d2256ab368df8bbf2d7f8 } from '@frogbotai/plugin-deep-research/client';
-import { QuestionToolRender as QuestionToolRender_2c719b98e38ed5e4255b99adee478a55 } from '@frogbotai/ui/chat';
 import { ArtifactToolCard as ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { MemoryView as MemoryView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { NotificationsBell as NotificationsBell_62d784baad230d85fe82a00495e99c91 } from '@frogbotai/plugin-notifications/rsc';
@@ -196,6 +197,8 @@ export const importMap = {
     BoldFeatureClient_54ba8335448b80c9678012348095a8b7,
   '@frogbotai/richtext-lexical/client#ItalicFeatureClient':
     ItalicFeatureClient_54ba8335448b80c9678012348095a8b7,
+  '@frogbotai/plugin-drive/client#ShareField':
+    ShareField_8975bd6c7720eab89c1c53894b0a6ddc,
   '@frogbotai/ui/admin#NullField': NullField_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin/rsc#HierarchyButton':
     HierarchyButton_a9b31afd548db1251f21130da6e46588,
@@ -248,6 +251,10 @@ export const importMap = {
     FrogBotIcon_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#FrogBotLogo':
     FrogBotLogo_a9b31afd548db1251f21130da6e46588,
+  '@frogbotai/ui/admin#SearchNavItem':
+    SearchNavItem_53ccb9913b2925da8adcdf5fd85e01f4,
+  '@frogbotai/ui/admin/rsc#NewChatNavItem':
+    NewChatNavItem_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#CollectionsSection':
     CollectionsSection_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#RecentsSection':
@@ -258,10 +265,6 @@ export const importMap = {
     PageArtifact_395d333d57d27aa90e40fbb9937dfbfd,
   '@frogbotai/ui/chat#TodoToolRender':
     TodoToolRender_2c719b98e38ed5e4255b99adee478a55,
-  '@frogbotai/plugin-deep-research/client#DeepResearchCard':
-    DeepResearchCard_be970123db5d2256ab368df8bbf2d7f8,
-  '@frogbotai/ui/chat#QuestionToolRender':
-    QuestionToolRender_2c719b98e38ed5e4255b99adee478a55,
   '@frogbotai/ui/chat/artifacts#ArtifactToolCard':
     ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd,
   '@frogbotai/ui/admin/rsc#MemoryView':

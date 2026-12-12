@@ -1,0 +1,25 @@
+@layer frogbot {
+  /* Payload's route progress bar in the composer's glow colors. Payload keeps the timing; only the paint changes. */
+  .progress-bar {
+    height: 2px;
+  }
+
+  .progress-bar__progress {
+    background: linear-gradient(
+      90deg,
+      var(--fb-glow-green),
+      var(--fb-glow-blue),
+      var(--fb-glow-purple),
+      var(--fb-glow-pink),
+      var(--fb-glow-blue),
+      var(--fb-glow-green)
+    );
+    box-shadow: 0 0 6px color-mix(in srgb, var(--fb-glow-blue) 50%, transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .progress-bar__progress {
+      transition: none;
+    }
+  }
+}

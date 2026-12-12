@@ -8,23 +8,27 @@ import type {
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { CheckboxInput, DefaultCell, getEntityConfig, useTranslation } = vi.hoisted(() => ({
-  CheckboxInput: vi.fn(
-    ({ checked, 'aria-label': label }: { checked?: boolean; 'aria-label'?: string }) => (
-      <input aria-label={label} checked={checked} readOnly type="checkbox" />
+const { CheckboxInput, DefaultCell, getEntityConfig, RelationshipCell, useTranslation } =
+  vi.hoisted(() => ({
+    CheckboxInput: vi.fn(
+      ({ checked, 'aria-label': label }: { checked?: boolean; 'aria-label'?: string }) => (
+        <input aria-label={label} checked={checked} readOnly type="checkbox" />
+      ),
     ),
-  ),
-  DefaultCell: vi.fn(({ cellData }: { cellData?: unknown }) => (
-    <span data-testid="default-cell">
-      {typeof cellData === 'string' ||
-      (typeof cellData === 'object' && cellData !== null && '$$typeof' in cellData)
-        ? (cellData as ReactNode)
-        : null}
-    </span>
-  )),
-  getEntityConfig: vi.fn(),
-  useTranslation: vi.fn(() => ({ i18n: { language: 'en' } })),
-}));
+    DefaultCell: vi.fn(({ cellData }: { cellData?: unknown }) => (
+      <span data-testid="default-cell">
+        {typeof cellData === 'string' ||
+        (typeof cellData === 'object' && cellData !== null && '$$typeof' in cellData)
+          ? (cellData as ReactNode)
+          : null}
+      </span>
+    )),
+    getEntityConfig: vi.fn(),
+    RelationshipCell: vi.fn((_props: DefaultCellComponentProps) => (
+      <span data-testid="relationship-cell" />
+    )),
+    useTranslation: vi.fn(() => ({ i18n: { language: 'en' } })),
+  }));
 
 vi.mock('@payloadcms/ui', () => ({
   CheckboxInput,
@@ -34,6 +38,10 @@ vi.mock('@payloadcms/ui', () => ({
   useLocale: () => ({}),
   useTranslation,
   withCondition: <T,>(Component: T) => Component,
+}));
+
+vi.mock('../../../../../packages/ui/src/admin/fields/RelationshipCell/index.client.js', () => ({
+  RelationshipCell,
 }));
 
 const { FieldCell } =
@@ -60,6 +68,12 @@ function cell(field: ClientField, cellData: unknown): DefaultCellComponentProps 
 
 function textFieldWith(admin: unknown): ClientField {
   return { name: 'title', type: 'text', admin } as ClientField;
+}
+
+function lastRelationshipCellData(): unknown {
+  const [props] = RelationshipCell.mock.lastCall ?? [];
+
+  return props?.cellData;
 }
 
 function lastCellData(): unknown {
@@ -233,19 +247,19 @@ describe('FieldCell', () => {
   it('passes a populated relationship as its id', () => {
     render(<FieldCell {...cell(authorField, { id: 'u1', email: 'ada@example.com' })} />);
 
-    expect(lastCellData()).toBe('u1');
+    expect(lastRelationshipCellData()).toBe('u1');
   });
 
   it('passes a populated hasMany relationship as its ids', () => {
     render(<FieldCell {...cell(authorField, [{ id: 'u1' }, { id: 'u2' }])} />);
 
-    expect(lastCellData()).toStrictEqual(['u1', 'u2']);
+    expect(lastRelationshipCellData()).toStrictEqual(['u1', 'u2']);
   });
 
   it('passes a populated polymorphic relationship with its value as an id', () => {
     render(<FieldCell {...cell(authorField, { relationTo: 'users', value: { id: 'u1' } })} />);
 
-    expect(lastCellData()).toStrictEqual({ relationTo: 'users', value: 'u1' });
+    expect(lastRelationshipCellData()).toStrictEqual({ relationTo: 'users', value: 'u1' });
   });
 
   it('passes a populated upload as its id', () => {
@@ -253,7 +267,7 @@ describe('FieldCell', () => {
 
     render(<FieldCell {...cell(field, { id: 'm1', url: '/media/cover.png' })} />);
 
-    expect(lastCellData()).toBe('m1');
+    expect(lastRelationshipCellData()).toBe('m1');
   });
 
   it.each(['u1', ['u1', 'u2'], { relationTo: 'users', value: 'u1' }])(
@@ -261,7 +275,7 @@ describe('FieldCell', () => {
     (value) => {
       render(<FieldCell {...cell(authorField, value)} />);
 
-      expect(lastCellData()).toStrictEqual(value);
+      expect(lastRelationshipCellData()).toStrictEqual(value);
     },
   );
 

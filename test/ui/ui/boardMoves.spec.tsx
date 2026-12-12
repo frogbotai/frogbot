@@ -20,6 +20,10 @@ const state = vi.hoisted(() => ({
   saves: [] as Deferred[],
 }));
 
+vi.mock('../../../packages/ui/src/admin/fields/RelationshipCell/provider.client.js', () => ({
+  RelationshipProvider: ({ children }: { children: unknown }) => children,
+}));
+
 vi.mock('@payloadcms/ui', () => ({
   RelationshipProvider: ({ children }: { children: unknown }) => children,
   useConfig: () => ({

@@ -1,12 +1,6 @@
 'use client';
 
-import {
-  RelationshipProvider,
-  useConfig,
-  useListQuery,
-  useTableColumns,
-  useTranslation,
-} from '@payloadcms/ui';
+import { useConfig, useListQuery, useTableColumns, useTranslation } from '@payloadcms/ui';
 import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { OptionColor } from 'frogbot';
 import type { PopulateType } from 'payload';
@@ -14,6 +8,7 @@ import { type ComponentType, useEffect, useMemo, useRef } from 'react';
 
 import { Board, type BoardColumnState } from '../../../board/Board.js';
 import { BoardAddButton, InlineAddCard } from '../../../board/InlineAddCard.js';
+import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { resolveEventColor } from '../Calendar/data.js';
 import { CardProvider } from '../cards/blocks/CardContext.client.js';
 import { resolveCardDates } from '../cards/blocks/cardFields.js';

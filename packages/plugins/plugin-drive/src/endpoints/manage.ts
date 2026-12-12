@@ -2,6 +2,7 @@ import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
 import { toPayloadRequest } from 'frogbot/internal';
 import { commitTransaction, initTransaction, killTransaction } from 'payload';
 
+import { canAccess } from '../access.js';
 import { RESTORE_CONTEXT_KEY } from '../collections.js';
 import { driveError } from '../errors.js';
 import { collectionOf, type DriveRuntime, sharingOf } from '../runtime.js';
@@ -58,8 +59,9 @@ async function existing(
 /**
  * `POST /api/drive/share`: replaces an item's sharing with `viewers` and `editors`, each up to 100
  * people's ids, and `everyone`, `view`, `edit` or `null`. A person in both is an editor, and one
- * who no longer exists is dropped. Needs edit access, and the plugin's `canShare` when set. It
- * writes this one item: what's inside a folder follows it without being written.
+ * who no longer exists is dropped. Needs edit access, and the plugin's `canShare` when set, then
+ * refuses an item in the trash. It writes this one item: what's inside a folder follows it without
+ * being written.
  */
 export function shareEndpoint(runtime: DriveRuntime): Endpoint {
   return {
@@ -82,16 +84,24 @@ export function shareEndpoint(runtime: DriveRuntime): Endpoint {
 
         const collection = collectionOf(runtime, item.kind);
 
-        await req.frogbot.findByID({
+        const current = await req.frogbot.findByID({
           collection,
           id: item.id,
           depth: 0,
+          trash: true,
           overrideAccess: false,
           req,
         });
 
-        if (runtime.canShare && !(await runtime.canShare({ req, item }))) {
+        if (
+          !(await canAccess(runtime, req, item, 'edit', { trash: true })) ||
+          (runtime.canShare && !(await runtime.canShare({ req, item })))
+        ) {
           throw driveError('drive.forbidden');
+        }
+
+        if (current.deletedAt) {
+          throw driveError('drive.invalid', 'Restore it from the trash first.');
         }
 
         const known = await existing(runtime, req, [...sharing.viewers, ...sharing.editors]);

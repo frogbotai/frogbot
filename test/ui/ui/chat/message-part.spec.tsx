@@ -17,11 +17,22 @@ describe('MessagePart', () => {
   it('supports a custom fallback', () => {
     render(
       <MessagePart
-        part={{ type: 'custom', kind: 'provider.kind' }}
+        part={{ type: 'future-part', payload: true }}
         fallback={(part) => <span>{part.type}</span>}
       />,
     );
 
-    expect(screen.getByText('custom')).toBeTruthy();
+    expect(screen.getByText('future-part')).toBeTruthy();
+  });
+
+  it('renders nothing for a provider custom part, such as Anthropic message metadata', () => {
+    const { container } = render(
+      <MessagePart
+        part={{ type: 'custom', kind: 'anthropic.message_start', providerMetadata: {} }}
+        fallback={(part) => <span>{part.type}</span>}
+      />,
+    );
+
+    expect(container.textContent).toBe('');
   });
 });

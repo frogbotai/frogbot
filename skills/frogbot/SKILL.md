@@ -41,6 +41,7 @@ Read the smallest relevant reference before editing:
 | Configure database, storage, or email services                                     | [ADAPTERS.md](reference/ADAPTERS.md)                               |
 | Configure auth, admin UI, dashboard, navigation, preview, or localization          | [ADVANCED.md](reference/ADVANCED.md)                               |
 | Choose fields and views, or build a widget, view or field from UI components       | [ADMIN-DESIGN.md](reference/ADMIN-DESIGN.md)                       |
+| Decide each collection's views, or change views in an app people use               | [DESIGN-JUDGMENT.md](reference/DESIGN-JUDGMENT.md)                 |
 | Author a config-transforming plugin                                                | [PLUGIN-DEVELOPMENT.md](reference/PLUGIN-DEVELOPMENT.md)           |
 | Configure and run agents or runtime skills                                         | [AGENTS.md](reference/AGENTS.md)                                   |
 | Define and register agent tools                                                    | [TOOLS.md](reference/TOOLS.md)                                     |
@@ -313,6 +314,8 @@ src/
 
 Before you choose a collection's fields, columns and views, or build a dashboard widget, custom view or field, read [ADMIN-DESIGN.md](reference/ADMIN-DESIGN.md). Decide who uses each screen and what for (from the optional follow-up answer, or your own judgement), show read-only data as text rather than grey inputs, open on the view that fits the job (a gallery for videos), and build from the `@frogbotai/ui` components it lists, such as `Stat`, `Value`, `StatusBadge`, `FactList` and `ReportView`, on the theme tokens.
 
+Before you pick each collection's views, or change the views, columns or dashboard of an app people already use, read [DESIGN-JUDGMENT.md](reference/DESIGN-JUDGMENT.md): the shape of each collection's work decides its first view, and changing a view's defaults can reset what each person set up for themselves.
+
 Give every collection that shows in the sidebar an `admin.icon` that says what it holds, Users included; without one the sidebar shows a folder. Pick from the names in [COLLECTIONS.md](reference/COLLECTIONS.md#icons).
 
 Each collection is a TitleCase file with a named export, imported by its own path; when it grows hooks, access rules, or endpoints, move it to `<Name>/index.ts` — the config import doesn't change.
@@ -363,6 +366,7 @@ Prefer each bundled local file. If only this hosted entry is available, use its 
 | Adapters                | [ADAPTERS.md](reference/ADAPTERS.md)                               | [raw](https://raw.githubusercontent.com/frogbotai/frogbot/main/skills/frogbot/reference/ADAPTERS.md)                |
 | Advanced features       | [ADVANCED.md](reference/ADVANCED.md)                               | [raw](https://raw.githubusercontent.com/frogbotai/frogbot/main/skills/frogbot/reference/ADVANCED.md)                |
 | Admin design            | [ADMIN-DESIGN.md](reference/ADMIN-DESIGN.md)                       | [raw](https://raw.githubusercontent.com/frogbotai/frogbot/main/skills/frogbot/reference/ADMIN-DESIGN.md)            |
+| Design judgment         | [DESIGN-JUDGMENT.md](reference/DESIGN-JUDGMENT.md)                 | [raw](https://raw.githubusercontent.com/frogbotai/frogbot/main/skills/frogbot/reference/DESIGN-JUDGMENT.md)         |
 | Plugin development      | [PLUGIN-DEVELOPMENT.md](reference/PLUGIN-DEVELOPMENT.md)           | [raw](https://raw.githubusercontent.com/frogbotai/frogbot/main/skills/frogbot/reference/PLUGIN-DEVELOPMENT.md)      |
 | Agents                  | [AGENTS.md](reference/AGENTS.md)                                   | [raw](https://raw.githubusercontent.com/frogbotai/frogbot/main/skills/frogbot/reference/AGENTS.md)                  |
 | Tools                   | [TOOLS.md](reference/TOOLS.md)                                     | [raw](https://raw.githubusercontent.com/frogbotai/frogbot/main/skills/frogbot/reference/TOOLS.md)                   |

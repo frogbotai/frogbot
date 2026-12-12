@@ -130,6 +130,7 @@ export function defineMicrosoftTeams(environment?: MicrosoftEnvironment) {
   return definePiece({
     slug: 'microsoft-teams',
     label: 'Microsoft Teams',
+    icon: 'brand-microsoft',
     admin: {
       description: 'Manage Teams channels, chats, messages, meetings, and bot activities',
       group: 'Communication',
