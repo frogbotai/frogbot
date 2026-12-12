@@ -48,8 +48,15 @@
     }
 
     .collection-view--list .collection-view__view,
-    .collection-view--list .collection-view__view > div:has(> .fb-list-grid > .table),
-    .collection-view--list .fb-list-grid:has(> .table) {
+    .collection-view--list
+      .collection-view__view
+      > div:has(> .fb-list-grid > .table-wrap:not(.table-wrap--group-by)),
+    .collection-view--list .fb-list-grid:has(> .table-wrap:not(.table-wrap--group-by)),
+    .collection-view--list .fb-list-grid > .table-wrap:not(.table-wrap--group-by),
+    .collection-view--list
+      .fb-list-grid
+      > .table-wrap:not(.table-wrap--group-by)
+      > .table-section__content {
       display: flex;
       flex: 0 1 auto;
       flex-direction: column;
@@ -60,12 +67,25 @@
       overflow-y: auto;
     }
 
-    .collection-view--list .fb-list-grid > .table {
+    .collection-view--list .collection-view__view > :not(div:has(> .fb-list-grid)) {
+      flex: none;
+    }
+
+    .collection-view--list
+      .fb-list-grid
+      > .table-wrap:not(.table-wrap--group-by)
+      > .table-section__content
+      > .table {
       min-height: 0;
       scroll-padding-block-start: calc(var(--spacer-4) * 2);
     }
 
-    .collection-view--list .fb-list-grid > .table thead {
+    .collection-view--list
+      .fb-list-grid
+      > .table-wrap:not(.table-wrap--group-by)
+      > .table-section__content
+      > .table
+      thead {
       background: var(--color-bg);
       position: sticky;
       top: 0;

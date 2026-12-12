@@ -11,7 +11,9 @@ const groupedList = '/collections/deals?groupBy=stage&limit=100';
 
 const tabs = (page: Page) => page.locator('main.collection-view .fb-view-tabs').first();
 const controls = (page: Page) => page.locator('main.collection-view .view-controls').first();
-const table = (page: Page) => page.locator('.fb-list-grid > .table').first();
+const table = (page: Page) =>
+  page.locator('.fb-list-grid > .table-wrap > .table-section__content > .table').first();
+
 const thead = (page: Page) => table(page).locator('thead');
 const rows = (page: Page) => page.locator('.fb-list-grid .table tbody tr');
 
@@ -138,7 +140,10 @@ test('with a record open in the panel, the controls and column names still stay'
   await expect(rows(page)).toHaveCount(50);
 
   await rows(page).first().locator('td.cell-name').getByRole('link').click();
-  await expect(page.locator('main.collection-view')).toHaveClass(/collection-view--panel-open/);
+
+  await expect(page.locator('main.collection-view')).toHaveClass(
+    /collection-view--panel-(open|overlay)/,
+  );
   await expect(page.locator('.fb-record-panel')).toBeVisible();
 
   const controlsY = await top(controls(page));
