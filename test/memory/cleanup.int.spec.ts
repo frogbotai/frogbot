@@ -112,6 +112,50 @@ describe('databaseMemory cleanup', () => {
     ).rejects.toMatchObject({ code: 'memory.pinned-budget' });
   });
 
+  it('lets a pinned memory shrink in a scope already over budget, and refuses growth', async () => {
+    const first = await frogbot.memory.save({
+      scope: 'team',
+      text: 'a'.repeat(3_000),
+      pinned: true,
+    });
+
+    await frogbot.memory.save({ scope: 'team', text: 'c'.repeat(4_000), pinned: true });
+
+    const third = await frogbot.memory.save({ scope: 'team', text: 'd'.repeat(4_000) });
+
+    await frogbot.update({
+      collection: 'frogbot-memories',
+      id: third.id,
+      data: { pinned: true },
+      overrideAccess: true,
+    });
+
+    await expect(
+      frogbot.memory.update({ scope: 'team', id: first.id, text: 'a'.repeat(3_100) }),
+    ).rejects.toMatchObject({ code: 'memory.pinned-budget' });
+    await expect(
+      frogbot.memory.update({ scope: 'team', id: first.id, text: 'a'.repeat(1_000) }),
+    ).resolves.toMatchObject({ text: 'a'.repeat(1_000), pinned: true });
+  });
+
+  it('counts the key and the escapes of a pinned memory against the budget', async () => {
+    await frogbot.memory.save({ scope: 'team', text: 'a'.repeat(3_900), pinned: true });
+    await frogbot.memory.save({ scope: 'team', text: 'c'.repeat(3_900), pinned: true });
+
+    await expect(
+      frogbot.memory.save({ scope: 'team', key: 'k'.repeat(190), text: 'ok', pinned: true }),
+    ).rejects.toMatchObject({ code: 'memory.pinned-budget' });
+    await expect(
+      frogbot.memory.save({ scope: 'team', text: '&'.repeat(40), pinned: true }),
+    ).rejects.toMatchObject({ code: 'memory.pinned-budget' });
+
+    const short = await frogbot.memory.save({ scope: 'team', key: 'k', text: 'ok', pinned: true });
+
+    await expect(
+      frogbot.memory.update({ scope: 'team', id: short.id, key: 'k'.repeat(190) }),
+    ).rejects.toMatchObject({ code: 'memory.pinned-budget' });
+  });
+
   it('keeps one memory per key under concurrent saves', async () => {
     const saved = await Promise.all(
       ['a', 'b', 'c', 'd', 'e'].map((text) =>

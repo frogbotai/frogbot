@@ -33,19 +33,19 @@ export function ChatRowMenuItems({ context, onDelete, onExport, onRename }: Chat
   return (
     <>
       {onRename && (
-        <Item className="fb-slide-right-1" onSelect={onRename}>
+        <Item onSelect={onRename}>
           <PencilIcon />
           <span>Rename</span>
         </Item>
       )}
       {onExport && (
-        <Item className="fb-slide-right-1" onSelect={onExport}>
+        <Item onSelect={onExport}>
           <DownloadIcon />
           <span>Export</span>
         </Item>
       )}
       {onDelete && (
-        <Item className="fb-chat-row-actions__delete fb-slide-right-1" onSelect={onDelete}>
+        <Item className="fb-chat-row-actions__delete" onSelect={onDelete}>
           <DeleteIcon />
           <span>Delete</span>
         </Item>
@@ -84,7 +84,7 @@ export function ChatRowActions({ children, onDelete, onExport, onRename }: ChatR
       <DropdownMenuTrigger asChild>
         <button
           aria-label="Chat actions"
-          className={`fb-chat-row-actions__trigger${menuOpen ? ' fb-chat-row-actions__trigger--open' : ''}`}
+          className={`fb-chat-row-actions__trigger fb-slide-up-1${menuOpen ? ' fb-chat-row-actions__trigger--open' : ''}`}
           onClick={(event) => event.stopPropagation()}
           type="button"
         >

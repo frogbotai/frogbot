@@ -42,12 +42,12 @@ npx create-frogbot-app@latest <name> --yes --template <template> --ai <ai> --age
 cd <name>
 ```
 
-| Choice       | Pick                                                                                                                                                                                                                  |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<name>`     | Short and from their answer, such as `lawn-jobs` or `sales`: lowercase letters, numbers and `-`. It's the folder and, later, the `https://<name>.frogbot.app` address.                                                |
-| `--template` | `crm` for customers, contacts, deals or a sales pipeline; `asana` for projects, tasks or sprints; `blank` for anything else. A close template beats `blank`: rename and trim its collections rather than start empty. |
-| `--ai`       | The provider whose key is already in the environment: `anthropic` (`ANTHROPIC_API_KEY`), `openai` (`OPENAI_API_KEY`), `google` (`GOOGLE_GENERATIVE_AI_API_KEY`). No key: `none`. Never ask for a key to get started.  |
-| `--agents`   | Your own client: `claude`, `codex`, `cursor`, `opencode`, `copilot` or `gemini`.                                                                                                                                      |
+| Choice       | Pick                                                                                                                                                                                                                                                                                                             |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<name>`     | Short and from their answer, such as `lawn-jobs` or `sales`: lowercase letters, numbers and `-`. It's the folder and, later, the `https://<name>.frogbot.app` address.                                                                                                                                           |
+| `--template` | `crm` for customers, contacts, deals or a sales pipeline; `asana` for projects, tasks or sprints; `gateway` for an AI gateway or private chat for a team, with API keys and budgets; `blank` for anything else. A close template beats `blank`: rename and trim its collections rather than start empty.         |
+| `--ai`       | The provider whose key is already in the environment: `anthropic` (`ANTHROPIC_API_KEY`), `openai` (`OPENAI_API_KEY`), `google` (`GOOGLE_GENERATIVE_AI_API_KEY`). No key: `none`. `gateway` takes only `bedrock`, `openai` or `anthropic`, and `bedrock` when there's no key. Never ask for a key to get started. |
+| `--agents`   | Your own client: `claude`, `codex`, `cursor`, `opencode`, `copilot` or `gemini`.                                                                                                                                                                                                                                 |
 
 The app comes with this skill. Read its `SKILL.md` before you edit, and follow it from here on.
 

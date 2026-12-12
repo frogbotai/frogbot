@@ -41,7 +41,7 @@ export function DialogContent({
         >
           <Slottable>{children}</Slottable>
           {withCloseButton && (
-            <Primitive.Close className="fb-dialog__close">
+            <Primitive.Close className="fb-dialog__close fb-slide-up-1">
               <XIcon className="fb-dialog__close-icon" />
               <span className="fb-dialog__close-label">Close</span>
             </Primitive.Close>

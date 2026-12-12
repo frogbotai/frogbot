@@ -118,8 +118,6 @@ export const ModelSelector = memo(function ModelSelector({
     setOpen(false);
   };
 
-  const openLabel = view === 'controls' && hasReasoning ? 'Select effort' : 'Select model';
-
   return (
     <Popover
       open={open}
@@ -131,25 +129,19 @@ export const ModelSelector = memo(function ModelSelector({
       }}
     >
       <PopoverTrigger asChild>
-        <button type="button" className="fb-model-selector__trigger">
-          {open ? (
-            <span className="fb-model-selector__name">{openLabel}</span>
-          ) : (
+        <button type="button" className="fb-model-selector__trigger fb-slide-none">
+          <span className="fb-model-selector__name">{name}</span>
+          {hasReasoning ? (
             <>
-              <span className="fb-model-selector__name">{name}</span>
-              {hasReasoning ? (
-                <>
-                  {' '}
-                  <span className="fb-model-selector__level">{stops[level]}</span>
-                </>
-              ) : null}
-              <ChevronDownIcon className="fb-model-selector__chevron" aria-hidden="true" />
+              {' '}
+              <span className="fb-model-selector__level">{stops[level]}</span>
             </>
-          )}
+          ) : null}
+          <ChevronDownIcon className="fb-model-selector__chevron" aria-hidden="true" />
         </button>
       </PopoverTrigger>
       <PopoverContent
-        align="start"
+        align="end"
         side="top"
         className="fb-model-selector__content"
         onEscapeKeyDown={(event) => {
@@ -203,7 +195,7 @@ function ModelSelectorControls({
       <button
         ref={focusOnMount}
         type="button"
-        className="fb-model-selector__model"
+        className="fb-model-selector__model fb-slide-right-1"
         aria-label={`${name}, change model`}
         onClick={onOpenList}
       >
@@ -390,7 +382,7 @@ function ModelSelectorList({
         key={model.id}
         ref={current ? focusInitialOption : undefined}
         type="button"
-        className="fb-model-selector__option"
+        className="fb-model-selector__option fb-slide-right-1"
         title={model.id}
         aria-current={current || undefined}
         onClick={() => onChoose(model.id)}
@@ -408,7 +400,7 @@ function ModelSelectorList({
   return (
     <div className="fb-model-selector__list-view" onKeyDown={handleKeyDown}>
       {onBack ? (
-        <button type="button" className="fb-model-selector__back" onClick={onBack}>
+        <button type="button" className="fb-model-selector__back fb-slide-left-1" onClick={onBack}>
           <ChevronLeftIcon className="fb-model-selector__icon" />
           <span>Back</span>
         </button>

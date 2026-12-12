@@ -81,7 +81,7 @@ function makeReq({
   history = [historyDoc],
   turnMessage,
   find = makeFind({ existing, history, turnMessage }),
-  findByID = vi.fn(() => Promise.resolve({ id: 'chat-1', user: 'user-1' })),
+  findByID = vi.fn(() => Promise.resolve({ id: 'chat-1', user: 'user-1', agent: 'support' })),
   update = vi.fn(() => Promise.resolve({})),
   error = vi.fn(),
   user = { id: 'user-1', collection: 'users' },
@@ -177,6 +177,90 @@ describe('resolveChatContext', () => {
       expect(result.chatId).toBe('chat-1');
     });
 
+    it('stores the parent chat and kind on a chat it creates', async () => {
+      const { req, create } = makeReq();
+
+      await resolveChatContext({
+        req,
+        agentSlug: 'finance',
+        incoming,
+        tools: {},
+        parentChat: 'chat-parent',
+        kind: 'consult',
+      });
+
+      expect(create).toHaveBeenNthCalledWith(1, {
+        collection: 'chats',
+        data: {
+          user: 'user-1',
+          agent: 'finance',
+          lastMessageAt: isoString,
+          title: 'One',
+          parentChat: 'chat-parent',
+          kind: 'consult',
+        },
+        req,
+        overrideAccess: true,
+      });
+    });
+
+    it('refuses a person turn into a consult chat before claiming or writing', async () => {
+      const findByID = vi.fn(() =>
+        Promise.resolve({ id: 'chat-9', user: 'user-1', agent: 'finance', kind: 'consult' }),
+      );
+
+      const { req, create } = makeReq({ findByID });
+
+      await expect(
+        resolveChatContext({ req, agentSlug: 'finance', chatId: 'chat-9', incoming, tools: {} }),
+      ).rejects.toMatchObject({
+        code: 'turn.not-found',
+        message: expect.stringContaining("Chat 'chat-9' is a consult"),
+      });
+      expect(claimTurn).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("refuses a consult continuing a person's chat before claiming or writing", async () => {
+      const { req, create } = makeReq();
+
+      await expect(
+        resolveChatContext({
+          req,
+          agentSlug: 'support',
+          chatId: 'chat-1',
+          incoming,
+          tools: {},
+          kind: 'consult',
+        }),
+      ).rejects.toMatchObject({
+        code: 'turn.not-found',
+        message: "Chat 'chat-1' is a person's chat, not a consult, so a consult can't continue it.",
+      });
+      expect(claimTurn).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('refuses a person settling a pending call in a consult chat', async () => {
+      const findByID = vi.fn(() =>
+        Promise.resolve({ id: 'chat-9', user: 'user-1', agent: 'finance', kind: 'consult' }),
+      );
+
+      const { req } = makeReq({ findByID });
+
+      await expect(
+        resolveChatContext({
+          req,
+          agentSlug: 'finance',
+          chatId: 'chat-9',
+          incoming: [answered],
+          tools: {},
+        }),
+      ).rejects.toMatchObject({ code: 'turn.not-found' });
+      expect(settleCall).not.toHaveBeenCalled();
+      expect(claimTurn).not.toHaveBeenCalled();
+    });
+
     it('creates a chat without a title when the first message has no text', async () => {
       const image: UIMessage['parts'][number] = {
         type: 'file',
@@ -225,7 +309,7 @@ describe('resolveChatContext', () => {
 
     it('leaves the title of an existing titled chat untouched', async () => {
       const findByID = vi.fn(() =>
-        Promise.resolve({ id: 'chat-1', user: 'user-1', title: 'Deploy thread' }),
+        Promise.resolve({ id: 'chat-1', user: 'user-1', agent: 'support', title: 'Deploy thread' }),
       );
 
       const { req, update } = makeReq({ findByID });
@@ -316,7 +400,7 @@ describe('resolveChatContext', () => {
 
     it('stores the selection on new messages and returns it as the turn selection', async () => {
       const { req, create } = makeReq();
-      const selection = { model: 'openai/gpt-5-mini', reasoning: 'high' } as const;
+      const selection = { model: 'openai/gpt-5.4-mini', reasoning: 'high' } as const;
 
       const result = await resolveChatContext({
         req,
@@ -331,7 +415,7 @@ describe('resolveChatContext', () => {
         expect.objectContaining({
           data: expect.objectContaining({
             id: 'u2',
-            model: 'openai/gpt-5-mini',
+            model: 'openai/gpt-5.4-mini',
             reasoning: 'high',
           }),
         }),
@@ -409,7 +493,7 @@ describe('resolveChatContext', () => {
     });
 
     it('writes relationships with the stored chat id when the caller sends a different id type', async () => {
-      const findByID = vi.fn(() => Promise.resolve({ id: 7, user: 'user-1' }));
+      const findByID = vi.fn(() => Promise.resolve({ id: 7, user: 'user-1', agent: 'support' }));
       const { req, create, find } = makeReq({ findByID });
 
       const result = await resolveChatContext({
@@ -688,7 +772,7 @@ describe('resolveChatContext', () => {
           agentSlug: 'support',
           chatId: 'chat-1',
           incoming,
-          selection: { model: 'openai/gpt-5-mini', reasoning: 'high' },
+          selection: { model: 'openai/gpt-5.4-mini', reasoning: 'high' },
           tools: {},
           delivery,
         });
@@ -703,7 +787,7 @@ describe('resolveChatContext', () => {
               id: 'u2',
               status: 'queued',
               delivery,
-              model: 'openai/gpt-5-mini',
+              model: 'openai/gpt-5.4-mini',
               reasoning: 'high',
             }),
           }),
@@ -746,6 +830,7 @@ describe('resolveChatContext', () => {
         Promise.resolve({
           id: 'chat-1',
           user: 'user-1',
+          agent: 'support',
           channel: 'slack',
           channelKey: 'channel-key',
           channelThread: { account: 'slack-support', thread: { id: 'thread-1' } },
@@ -809,7 +894,7 @@ describe('resolveChatContext', () => {
       expect(settleCall).toHaveBeenCalledWith({
         req,
         agentSlug: 'support',
-        chat: { id: 'chat-1', user: 'user-1' },
+        chat: { id: 'chat-1', user: 'user-1', agent: 'support' },
         toolCallId: 'call-1',
         outcome: { output: questionPart.output },
         actor: { user: { collection: 'users', id: 'user-1' } },
@@ -836,7 +921,7 @@ describe('resolveChatContext', () => {
         return Promise.resolve({
           docs: [
             governing
-              ? { ...historyDoc, model: 'openai/gpt-5-mini', reasoning: 'high' }
+              ? { ...historyDoc, model: 'openai/gpt-5.4-mini', reasoning: 'high' }
               : turnMessage,
           ],
         });
@@ -849,13 +934,13 @@ describe('resolveChatContext', () => {
         agentSlug: 'support',
         chatId: 'chat-1',
         incoming: [answered],
-        selection: { model: 'openai/gpt-5-nano' },
+        selection: { model: 'openai/gpt-5.6-luna' },
         tools: {},
       });
 
       expect(result).toMatchObject({
         status: 'ready',
-        selection: { model: 'openai/gpt-5-mini', reasoning: 'high' },
+        selection: { model: 'openai/gpt-5.4-mini', reasoning: 'high' },
       });
       expect(find).toHaveBeenCalledWith(
         expect.objectContaining({

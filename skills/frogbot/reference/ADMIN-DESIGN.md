@@ -79,6 +79,18 @@ The first entry in `admin.views` is what people see first, so pick it from what 
 
 Any view can be first. Add a list view (at most one, anywhere in the order) when people also need to scan, sort or edit cells.
 
+## Views and screens
+
+Another way to look at a collection's records is another view of that collection, not another page.
+
+- Add it as an entry in the collection's `admin.views`: a built-in `board`, `gallery`, `calendar` or `timeline` when one fits, otherwise `type: 'custom'` with a `component`. It then gets a tab beside the others, the same toolbar, empty state and record panel, and each person's search, filters and sort are kept per view.
+- Never a separate admin page reached by a link such as "Open board view". People can't find it from the collection, and it has no way back.
+- Use a built-in view or component before writing one. A custom view draws only what is new (a chart, a map, a seating plan); the tabs, toolbar and record panel around it stay FrogBot's.
+- One primary action per screen. Buttons are as wide as their label, and controls side by side are the same height.
+- A custom view handles its own empty, loading and error states, using `EmptyState` and the theme's status colours.
+- Every visible control does something the person asked for. Don't add a button, toggle or count "in case".
+- Check it in the running app beside a built-in view of the same collection, at phone and desktop widths, in light and dark. Anything that looks different should be different on purpose.
+
 ## Components
 
 Use `@frogbotai/ui` before writing markup. Every component reads the theme tokens, so it follows the app's colours and dark mode with no wrapper. Your own CSS is for layout only (grid, gap, alignment).
@@ -119,7 +131,9 @@ Use `@frogbotai/ui` before writing markup. Every component reads the theme token
 
 A small label that isn't a status (a tag, a count) is a `Badge`. A status is always a `StatusBadge` with a tone: `success` for done, `warning` for waiting on someone, `danger` for failed, `info` for in progress, `neutral` for draft.
 
-Don't copy FrogBot's `fb-*` class names into your markup: they are internal and change without notice.
+Don't copy FrogBot's `fb-*` class names into your markup: they are internal and change without notice. The hover-motion classes below are the exception.
+
+`Button`, `DropdownMenuItem`, `ContextMenuItem`, `SelectItem` and command menu rows slide 4px on hover: actions up, rows right. Pass `slide="up" | "right" | "left" | "down" | "none"` to change it. A raw `<button>` takes one class: `fb-slide-up-1` (action), `fb-slide-right-1` (row or link forward), `fb-slide-left-1` (back or collapse) or `fb-slide-none` (stays still, such as a toggle or drag handle). If a parent clips overflow, leave it 4px of padding on that side.
 
 ## Styling rules
 
@@ -141,6 +155,7 @@ Don't copy FrogBot's `fb-*` class names into your markup: they are internal and 
 - Disabled inputs to show saved values.
 - Long text in a one-line `text` field.
 - More than one filter bar, or a second toolbar above the view's own.
+- A separate page and link for another way to see a collection's records: make it a view.
 - A collection that only ever has one record.
 - Raw markdown in a textarea for people to read.
 

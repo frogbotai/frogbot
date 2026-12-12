@@ -6,8 +6,8 @@ import { createGatewayHandler } from '../../../../packages/frogbot/src/server/ga
 type Rule = (args: { req: unknown; model: string }) => boolean;
 
 const models = [
-  { id: 'openai/gpt-4.1', object: 'model' },
-  { id: 'openai/gpt-4o', object: 'model' },
+  { id: 'openai/gpt-6.1-sol', object: 'model' },
+  { id: 'openai/gpt-6-sol', object: 'model' },
   { id: 'openai/text-embedding-3-small', object: 'model' },
 ];
 
@@ -55,7 +55,7 @@ describe('FrogBot gateway model discovery', () => {
 
   it('lists only the models the generate rule allows', async () => {
     const { frogbot } = makeFrogBot({
-      access: { generate: ({ model }) => model === 'openai/gpt-4.1' },
+      access: { generate: ({ model }) => model === 'openai/gpt-6.1-sol' },
     });
 
     const response = await createGatewayHandler(frogbot)(makeRequest());
@@ -64,7 +64,7 @@ describe('FrogBot gateway model discovery', () => {
     expect(response.status).toBe(200);
     expect(body.object).toBe('list');
     expect(body.data.map(({ id }) => id)).toEqual([
-      'openai/gpt-4.1',
+      'openai/gpt-6.1-sol',
       'openai/text-embedding-3-small',
     ]);
   });
@@ -82,7 +82,7 @@ describe('FrogBot gateway model discovery', () => {
     const { frogbot } = makeFrogBot({
       access: {
         generate: ({ model }) => {
-          if (model === 'openai/gpt-4o') {
+          if (model === 'openai/gpt-6-sol') {
             throw Object.assign(new Error('Model not allowed'), { status: 403 });
           }
 
@@ -93,7 +93,10 @@ describe('FrogBot gateway model discovery', () => {
 
     const response = await createGatewayHandler(frogbot)(makeRequest());
 
-    expect(await listedIds(response)).toEqual(['openai/gpt-4.1', 'openai/text-embedding-3-small']);
+    expect(await listedIds(response)).toEqual([
+      'openai/gpt-6.1-sol',
+      'openai/text-embedding-3-small',
+    ]);
   });
 
   it('fails with a 500 OpenAI error when a rule throws an error without a status', async () => {
@@ -135,7 +138,7 @@ describe('FrogBot gateway model discovery', () => {
     const { frogbot } = makeFrogBot({
       access: {
         generate: ({ model }) => {
-          if (model === 'openai/gpt-4o') throw new Error('Policy store unavailable');
+          if (model === 'openai/gpt-6-sol') throw new Error('Policy store unavailable');
 
           throw Object.assign(new Error('Model not allowed'), { status: 403 });
         },
@@ -165,7 +168,7 @@ describe('FrogBot gateway model discovery', () => {
   it("keeps the gateway's headers but not its content-length", async () => {
     const full = JSON.stringify({ object: 'list', data: models });
     const { frogbot } = makeFrogBot({
-      access: { generate: ({ model }) => model === 'openai/gpt-4.1' },
+      access: { generate: ({ model }) => model === 'openai/gpt-6.1-sol' },
       response: () =>
         new Response(full, {
           headers: {
@@ -195,7 +198,7 @@ describe('FrogBot gateway model discovery', () => {
     const generateResponse = await createGatewayHandler(generateOnly.frogbot)(makeRequest());
 
     expect(await listedIds(embedResponse)).toEqual(['openai/text-embedding-3-small']);
-    expect(await listedIds(generateResponse)).toEqual(['openai/gpt-4.1', 'openai/gpt-4o']);
+    expect(await listedIds(generateResponse)).toEqual(['openai/gpt-6.1-sol', 'openai/gpt-6-sol']);
   });
 
   it('rejects unauthenticated requests without calling the gateway', async () => {

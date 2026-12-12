@@ -30,6 +30,7 @@ import type { AuthConfig } from '../../auth/types.js';
 import type { GeneratePreviewURL, LivePreviewConfig } from '../../config/types.js';
 import type { Endpoint } from '../../endpoints/types.js';
 import type { Field } from '../../fields/config/types.js';
+import type { SignInClaims } from '../../pieces/types.js';
 import type { SearchIndexConfig, SearchIndexDescriptors } from '../../search/types.js';
 import type { CollectionSlug, TypedCollection } from '../../types/generated.js';
 import type { PayloadCollectionConfig, SelectType, Sort, Where } from '../../types/payload.js';
@@ -104,13 +105,24 @@ export type RecordPanelComponents = {
 /** The record side panel's settings, in `admin.panel`. */
 export type RecordPanelConfig = {
   /**
-   * Fields in the compact two-column property list under the title, in order.
-   * Names or dot paths of top-level, group or tab fields.
-   * Default: the sidebar fields (`admin.position: 'sidebar'`), in config order.
-   * Every other field appears below in the normal form, in config order.
+   * Fields the panel leaves out, rows and sections alike, such as internal ones; the full edit
+   * page still shows them. Every other short field shows as a property row after `properties`.
+   * Names or dot paths. Keep required fields visible, or the panel can't create records.
+   * @default []
+   * @example ['internalNotes']
+   */
+  hidden?: string[];
+  /**
+   * Fields pinned first in the property rows under the title, in order. Names or dot paths of
+   * top-level, group or tab fields. The other short fields follow as rows, and long fields appear
+   * below as sections, in config order.
+   * @default the sidebar fields (`admin.position: 'sidebar'`), in config order
    */
   properties?: string[];
-  /** Starting width in px. Default 560. Users drag between 400 and 960; saved per user. */
+  /**
+   * Starting width in px. People drag between 400 and 960; their width is saved per user.
+   * @default 560
+   */
   width?: number;
 };
 
@@ -321,6 +333,8 @@ export type CollectionBeforeSignInHook<T extends TypeWithID = PayloadDocument> =
   method: string;
   /** The validated same-origin path sign-in continues to. */
   returnTo: string;
+  /** The provider claims the method was asked for, such as `groups`; `{}` when it asked for none. */
+  claims: SignInClaims;
 }) => Response | void | Promise<Response | void>;
 
 export type CollectionAfterLoginHook<T extends TypeWithID = PayloadDocument> = (

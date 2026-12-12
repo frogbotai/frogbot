@@ -623,7 +623,7 @@ describe('native piece e2e — authenticated direct and agent execution', () => 
 
       expect(generated.part).toMatchObject({
         state: 'output-error',
-        errorText: `Error: ${error}`,
+        errorText: `internal: ${error}`,
       });
       expect(generated.body.text).toContain(error);
       expect(providers.requests.resend).toHaveLength(2);

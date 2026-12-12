@@ -34,6 +34,8 @@ describe('defaultChatsCollection', () => {
       'title',
       'user',
       'agent',
+      'parentChat',
+      'kind',
       'channel',
       'externalId',
       'channelKey',
@@ -41,6 +43,7 @@ describe('defaultChatsCollection', () => {
       'channelLabel',
       'lastMessageAt',
       'autoApprove',
+      'instructions',
       'todos',
     ]);
     expect(collection.fields.find((f) => 'name' in f && f.name === 'channelKey')).toMatchObject({
@@ -70,19 +73,37 @@ describe('defaultChatsCollection', () => {
     });
   });
 
-  it.each(['channel', 'externalId', 'channelKey', 'channelThread', 'channelLabel'])(
-    'keeps the %s field read-only through the API',
-    async (name) => {
-      const access = (
-        collection.fields.find((f) => 'name' in f && f.name === name) as {
-          access?: { create?: FieldAccess; update?: FieldAccess };
-        }
-      ).access;
+  it('links a chat to the chat that started it, and says why', () => {
+    expect(collection.fields.find((f) => 'name' in f && f.name === 'parentChat')).toMatchObject({
+      type: 'relationship',
+      relationTo: 'chats',
+      index: true,
+    });
+    expect(collection.fields.find((f) => 'name' in f && f.name === 'kind')).toMatchObject({
+      type: 'select',
+      options: ['consult'],
+      index: true,
+    });
+  });
 
-      expect(await access?.create?.({ req: reqWithUser('u1') } as never)).toBe(false);
-      expect(await access?.update?.({ req: reqWithUser('u1') } as never)).toBe(false);
-    },
-  );
+  it.each([
+    'parentChat',
+    'kind',
+    'channel',
+    'externalId',
+    'channelKey',
+    'channelThread',
+    'channelLabel',
+  ])('keeps the %s field read-only through the API', async (name) => {
+    const access = (
+      collection.fields.find((f) => 'name' in f && f.name === name) as {
+        access?: { create?: FieldAccess; update?: FieldAccess };
+      }
+    ).access;
+
+    expect(await access?.create?.({ req: reqWithUser('u1') } as never)).toBe(false);
+    expect(await access?.update?.({ req: reqWithUser('u1') } as never)).toBe(false);
+  });
 
   describe('channelLabel', () => {
     const channelLabel = collection.fields.find(

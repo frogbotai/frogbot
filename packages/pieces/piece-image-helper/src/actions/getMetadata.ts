@@ -9,6 +9,8 @@ const inputSchema = z.object({ image: imageFile.meta({ label: 'Image' }) });
 export const getMetadata = defineAction({
   slug: 'getMetadata',
   label: 'Get image metadata',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'got image metadata' : `got metadata for ${calls.length} images`,
   description: 'Read metadata embedded in an image.',
   input: inputSchema,
   output: z.record(

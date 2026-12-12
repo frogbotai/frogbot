@@ -1,0 +1,191 @@
+---
+title: GitLab
+description: Let agents review merge requests, manage issues, rerun pipelines and commit code on gitlab.com or a self-managed GitLab, and chat with them by mentioning the bot in a comment.
+keywords: [pieces, gitlab, merge requests, issues, pipelines, ci, self-managed, webhooks, channels, questions, answer]
+---
+
+`@frogbotai/piece-gitlab` works with GitLab through its REST API v4, on gitlab.com or a self-managed install. Agents read, review and comment on merge requests, reply in and resolve discussions, manage issues, read job logs and rerun pipelines, read and commit files, and react to merge request, comment and pipeline events. Mention the bot in a merge request or issue comment, and the agent [replies in the same discussion](#chat-in-merge-requests-and-issues).
+
+## Connect GitLab
+
+```bash
+pnpm add @frogbotai/piece-gitlab
+```
+
+A developer connects with an access token:
+
+```ts
+import { createGitlab } from '@frogbotai/piece-gitlab'
+
+export const gitlab = createGitlab({
+  auth: { accessToken: process.env.GITLAB_TOKEN! },
+})
+```
+
+Use a personal, project or group access token with the `api` scope. To let each person connect their own account with **Sign in with GitLab**, add an OAuth application:
+
+```ts
+import type { ConnectionEntry } from 'frogbot'
+
+export const gitlab = createGitlab({
+  oauth: { clientId: process.env.GITLAB_CLIENT_ID!, clientSecret: process.env.GITLAB_CLIENT_SECRET! },
+})
+
+export const connections: ConnectionEntry[] = [{ piece: gitlab, oauth: true }]
+```
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `slug` | `string` | `'gitlab'` | Instance slug. It prefixes tool slugs, such as `gitlab_getMergeRequest`. |
+| `auth.accessToken` | `string` | — | A personal, project or group access token, or a sign-in connection's token. |
+| `oauth` | `OAuthApp` | — | Your [GitLab application](#create-a-gitlab-application)'s ID and secret. Enables `oauth: true` connection entries. |
+| `scopes` | GitLab scope names, or `({ defaultScopes }) => names` | `api` | Scopes for sign-in. `read_user` is always requested. See [Choose OAuth scopes](/connections/overview#choose-oauth-scopes). |
+| `webhookSecret` | `string` | — | The **Secret token** of a webhook you add in GitLab, sent as `X-Gitlab-Token`. |
+| `webhookSigningToken` | `string` | — | The `whsec_` **Signing token** of a webhook you add in GitLab. Deliveries carry a `webhook-signature`. |
+| `botUsername` | `string` | Read from the token | The bot's GitLab username, which people mention to start a chat. |
+| `botUserId` | `number` | Read from the token | The bot's numeric user ID. The channel uses it to ignore its own comments. |
+
+See [factory options](/pieces/overview#factory-options) for the shared options.
+
+`webhookSecret` and `webhookSigningToken` check deliveries to the instance's own webhook URL, `/api/webhooks/<instance-slug>`. Set either or both: a delivery passes when either one matches. The [triggers](#triggers) create their own project webhooks and need neither.
+
+### Self-managed GitLab
+
+`createGitlab` talks to gitlab.com. For a self-managed GitLab, define the piece for its address with `defineGitlab`:
+
+```ts
+import { defineGitlab } from '@frogbotai/piece-gitlab'
+
+export const gitlab = defineGitlab({ baseUrl: 'https://gitlab.example.com' })({
+  auth: { accessToken: process.env.GITLAB_TOKEN! },
+})
+```
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `baseUrl` | `string` | `'https://gitlab.com'` | The GitLab address. It must be `https://`, with no username, password, query or fragment. A path is kept, such as `https://example.com/gitlab`. Anything else throws when the piece is defined. |
+| `slug` | `string` | `'gitlab'` | The piece slug. Give each GitLab install its own to connect several side by side. |
+
+Every request goes to `<baseUrl>/api/v4`, and sign-in uses `<baseUrl>/oauth/authorize` and `<baseUrl>/oauth/token`. A path that leaves `/api/v4`, such as one with `..`, is refused before any request, and redirects are never followed, so the token never goes to another host or path.
+
+### Create a GitLab application
+
+1. In GitLab, open **User settings › Applications** (or a group's or the instance's **Applications**) and choose **Add new application**.
+2. Set the **Redirect URI** to the instance's callback URL: `https://your-app.example.com/api/connections/gitlab/callback` (use your instance slug).
+3. Keep **Confidential** on, and select the `api` and `read_user` scopes.
+4. Save, then copy the **Application ID** and **Secret** into `oauth`.
+
+GitLab tokens from sign-in last two hours; FrogBot refreshes them with the refresh token.
+
+## Actions
+
+Projects take an ID or a full path, such as `group/subgroup/app`. Merge requests and issues take their `!number` and `#number` (GitLab's `iid`). Lists return one page as `{ items, nextPage }`; pass `nextPage` back as `page` until it is `null`.
+
+| Action | Description |
+| --- | --- |
+| `getProject`, `searchProjects` | One project, or the projects the connection can see by name or path. |
+| `listMergeRequests`, `getMergeRequest` | A project's merge requests by state, author, reviewer, branch, label or search, or one with its merge status and diff refs. |
+| `createMergeRequest`, `updateMergeRequest` | Opens a merge request, or changes its title, description, target branch, labels, assignees or reviewers, or closes or reopens it. |
+| `createMergeRequestComment` | A comment on the merge request's overview. |
+| `approveMergeRequest`, `unapproveMergeRequest` | Approves with the head `sha` you reviewed, so the approval fails if newer commits were pushed, or removes the approval. |
+| `listMergeRequestDiffs`, `listMergeRequestCommits` | The changed files with their diffs, a page at a time, and the commits. |
+| `listDiscussions`, `getDiscussion` | The discussion threads on a merge request or issue (`on: 'issue'`), each with its notes. |
+| `createDiffDiscussion` | Starts a discussion on a diff line: `newLine` for an added line, `oldLine` for a removed one. The SHAs default to the merge request's latest diff. |
+| `replyToDiscussion`, `resolveDiscussion` | Replies in a thread, or resolves or reopens a merge request thread. |
+| `listIssues`, `getIssue`, `createIssue`, `updateIssue`, `createIssueComment` | Issues and their comments. |
+| `listPipelines`, `getPipeline`, `listPipelineJobs` | Pipelines by branch, commit or status, and a pipeline's jobs with the IDs the job actions take. |
+| `getJobLog` | A job's log. A long one keeps its end, up to `maxCharacters` (100,000 by default), and says it was `truncated`. |
+| `retryPipeline`, `retryJob`, `playJob`, `cancelJob` | Reruns a pipeline's failed jobs, retries a job, starts a manual job, or cancels one. |
+| `setCommitStatus` | An external check's status on a commit. |
+| `getFile`, `getRawFile` | A text file at a ref, with its blob and commit IDs, or only its content. |
+| `listRepositoryTree`, `compareRefs` | The files at a path, and the commits and diffs between two refs. |
+| `createOrUpdateFile`, `createCommit` | Commits one file, creating or replacing it, or several changes at once. `startBranch` creates the branch from another. |
+| `listBranches`, `createBranch` | Branches. |
+| `customApiCall` | Any request under `<baseUrl>/api/v4`, such as `/user`. |
+
+A GitLab error keeps its HTTP status and GitLab's message, such as `GitLab request failed (404): 404 Project Not Found`.
+
+## Triggers
+
+| Trigger | Type | Emits |
+| --- | --- | --- |
+| `mergeRequestActivity` | webhook | Each merge request event, optionally only some `actions`: `open`, `update`, `approved`, `merge`, `close`, `reopen` and others. |
+| `commentCreated` | webhook | Each new comment on a merge request or issue, except internal notes and comments on confidential issues, which GitLab sends only to webhooks that ask for confidential comments. |
+| `pipelineFinished` | webhook | Each pipeline that succeeded, failed, was canceled or skipped, optionally on one `ref`. |
+
+Each subscription adds a webhook to its `project` for only its events, with its own secret token, and removes it when it is disabled, so the connection needs the Maintainer role on the project. The app needs a public `serverURL` (see [Triggers](/pieces/triggers)). A delivery without the webhook's token is refused. Each delivery emits once, keyed by its `webhook-id` or `Idempotency-Key`, and events the trigger doesn't want are answered with success so GitLab keeps the webhook on.
+
+## Chat in merge requests and issues
+
+Add the instance to an agent's `channels`, and mentioning the bot in a merge request or issue comment starts a chat:
+
+```ts
+import { createGitlab } from '@frogbotai/piece-gitlab'
+import type { AgentConfig } from 'frogbot'
+import { question } from 'frogbot/tools'
+
+const gitlab = createGitlab({
+  auth: { accessToken: process.env.GITLAB_BOT_TOKEN! },
+  webhookSecret: process.env.GITLAB_WEBHOOK_SECRET!,
+  botUsername: 'frogbot',
+  botUserId: Number(process.env.GITLAB_BOT_USER_ID),
+})
+
+const reviewers = new Set(['1042', '2077'])
+
+export const reviewer: AgentConfig = {
+  slug: 'reviewer',
+  instructions: 'Review merge requests. Ask before approving or merging anything.',
+  tools: [question],
+  channels: [gitlab],
+  access: ({ req }) => reviewers.has(req.context?.channel?.author.id ?? ''),
+}
+```
+
+The channel needs `webhookSecret` or `webhookSigningToken`. It reads only the options you pass, never `GITLAB_*` environment variables, and every call it makes goes through the same pinned client as the actions, so redirects are refused here too.
+
+### Set up the bot
+
+1. Create a GitLab user for the bot, or use a project or group access token's bot user, and give it the Developer role on the projects it should work in. People mention it by its username.
+2. Create an access token for it with the `api` scope, and pass it as `auth.accessToken`.
+3. In each project (or group, on GitLab Premium), open **Settings › Webhooks** and add a webhook. Set the **URL** to `https://your-app.example.com/api/webhooks/<instance-slug>`, set a **Secret token** (`webhookSecret`) or copy the **Signing token** (`webhookSigningToken`), and select **Comments**.
+4. Set `botUsername` and `botUserId` (from `https://gitlab.example.com/api/v4/users?username=<bot>`). When they are unset, the channel reads them from the token's user at startup.
+
+### Where the bot replies
+
+Each GitLab discussion is its own chat. A mention in a new comment starts one, and the bot replies in that comment's thread. After its first reply, the bot answers every new comment in the thread without a mention. It ignores its own comments, edited comments, system notes, internal notes and comments on confidential issues.
+
+A mention in a comment on a diff line reaches the agent as text only: the file and line are not passed on. The chat's thread ID is the adapter's, `gitlab:<projectId>:<mr|issue>:<iid>:<discussionId>`, stored unchanged.
+
+GitLab runs [quick actions](https://docs.gitlab.com/user/project/quick_actions/) such as `/approve`, `/merge` or `/close` in a comment as the comment's author. FrogBot escapes every line of the agent's replies that starts with `/`, so a reply never runs one as the bot. Inside code blocks the escape shows, as `\/usr/bin`, because GitLab and Markdown parsers don't always agree on where code ends.
+
+### Who can answer
+
+FrogBot matches a commenter to a FrogBot user by the public email on their GitLab profile, or their email when the token can read it (an admin token). Most commenters arrive without a FrogBot user, so write an `access` function for every agent that uses GitLab. `req.context.channel.author` holds the GitLab user `id` and `username`. Prefer IDs: a username can be renamed and claimed by someone else.
+
+### Questions
+
+When the agent uses the [question tool](/chat/questions), or a tool needs approval, it posts the question as a comment in the thread:
+
+```md
+### Color
+
+Which color should the button be?
+
+1. **Red** — Warm and loud
+2. **Blue**
+
+Reply in this thread:
+- `/answer 1` to choose an option
+- `/answer "your answer"` to answer in your own words
+- `/dismiss` to decline this question
+```
+
+| Reply | Meaning |
+| --- | --- |
+| `/answer 2` | Choose option 2 |
+| `/answer 1, 3` | Choose several options, when the question allows it |
+| `/answer "Teal"` | Answer in your own words, when the question allows it |
+| `/dismiss` | Decline the question, or the whole set |
+
+The reply must be in the same thread and start with the command. `/approve` is never an answer: it is a GitLab quick action that approves the merge request as you, so FrogBot neither offers nor reads it. Questions, answers, failures and limits work as on [GitHub](/pieces/github#what-participants-see): an answered question's comment is edited to show the answer and who gave it, a malformed answer gets a reply explaining why, and the first answer wins. FrogBot escapes the agent's text, so `@` mentions and `#12`, `!7` or `~label` references don't notify or link.

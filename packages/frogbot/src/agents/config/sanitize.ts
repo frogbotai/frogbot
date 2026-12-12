@@ -1,5 +1,7 @@
 import { defaultAccessFn, type SanitizedAIBase } from '../../ai/config/sanitize.js';
 import { getConfiguredChatModelIds, getConfiguredModelIds } from '../../ai/models.js';
+import { withArtifactTools } from '../../artifacts/sanitize.js';
+import { withChatSearchTools } from '../../chat/search/agent.js';
 import type { ValidationMode } from '../../config/validationContext.js';
 import { sanitizeMCPServers } from '../../mcp/server.js';
 import type { MCPServer } from '../../mcp/types.js';
@@ -12,24 +14,105 @@ import { buildSkillTools } from '../../skills/tools.js';
 import { sanitizeToolList } from '../../tools/config/sanitize.js';
 import type { AnyTool } from '../../tools/types.js';
 import { isRecord } from '../../utilities/isRecord.js';
+import { toAskTarget } from '../askAgent/targets.js';
+import { ASK_AGENT_SLUG, askAgentTool } from '../askAgent/tool.js';
 import { resolveScheduleCron } from '../resolveScheduleTasks.js';
 import type { AgentConfig, AgentModelId, SanitizedAgentConfig } from '../types.js';
 
-export function sanitizeAgents({
-  agents,
-  ai,
-  memory,
-  mode,
-  rootTools,
-  rootMCP,
-}: {
+const CHAT_DETAILS: readonly unknown[] = ['verbose', 'normal', 'focus'];
+
+type SanitizeAgentsArgs = {
   agents?: AgentConfig[];
   ai: SanitizedAIBase | undefined;
   memory?: MemoryAdapter;
   mode: ValidationMode;
   rootTools: AnyTool[];
   rootMCP: MCPServer[];
-}): SanitizedAgentConfig[] | undefined {
+};
+
+const AGENT_MODES = new Set(['primary', 'subagent', 'all']);
+
+export function sanitizeAgents(args: SanitizeAgentsArgs): SanitizedAgentConfig[] | undefined {
+  const agents = withAskTools(sanitizeAgentList(args));
+  const defaultAgent = args.ai?.chat?.defaultAgent;
+
+  if (defaultAgent === undefined) return agents;
+
+  const agent = agents?.find(({ slug }) => slug === defaultAgent);
+
+  if (!agent) {
+    throw new Error(
+      `[frogbot] \`ai.chat.defaultAgent\` '${defaultAgent}' is not a configured agent. Configured agents: ${agents?.map(({ slug }) => slug).join(', ') || 'none'}.`,
+    );
+  }
+
+  if (agent.mode === 'subagent' || agent.hidden) {
+    throw new Error(
+      `[frogbot] \`ai.chat.defaultAgent\` '${defaultAgent}' is ${agent.hidden ? 'hidden' : "mode 'subagent'"}, so New chat can't open it.`,
+    );
+  }
+
+  return agents;
+}
+
+function withAskTools(
+  agents: SanitizedAgentConfig[] | undefined,
+): SanitizedAgentConfig[] | undefined {
+  const bySlug = new Map(agents?.map((agent) => [agent.slug, agent]));
+
+  return agents?.map((agent) => {
+    const { asks } = agent;
+
+    if (asks === undefined) return agent;
+
+    if (!Array.isArray(asks)) {
+      throw new Error(`[frogbot] Agent '${agent.slug}' asks must be an array of agent slugs.`);
+    }
+
+    for (const [index, slug] of asks.entries()) {
+      const target = typeof slug === 'string' ? bySlug.get(slug) : undefined;
+      const problem = !target
+        ? 'is not a configured agent'
+        : slug === agent.slug
+          ? 'is the agent itself'
+          : asks.indexOf(slug) !== index
+            ? 'is listed twice'
+            : target.mode === 'primary'
+              ? "is mode 'primary', so other agents can't ask it"
+              : undefined;
+
+      if (problem) {
+        throw new Error(
+          `[frogbot] Agent '${agent.slug}' asks '${String(slug)}', which ${problem}.`,
+        );
+      }
+    }
+
+    const [first, ...rest] = asks.map((slug) =>
+      toAskTarget({ slug, profile: bySlug.get(slug)!.profile }),
+    );
+
+    if (!first) return agent;
+
+    if (agent.tools?.some((tool) => tool.slug === ASK_AGENT_SLUG)) {
+      throw new Error(`[frogbot] Tool slug '${ASK_AGENT_SLUG}' is reserved for agent \`asks\`.`);
+    }
+
+    return {
+      ...agent,
+      tools: [...(agent.tools ?? []), askAgentTool({ targets: [first, ...rest] })],
+    };
+  });
+}
+
+function sanitizeAgentList({
+  agents,
+  ai,
+  memory,
+  mode,
+  rootTools,
+  rootMCP,
+}: SanitizeAgentsArgs): SanitizedAgentConfig[] | undefined {
   if (agents === undefined) return undefined;
 
   if (!Array.isArray(agents)) {
@@ -116,6 +199,47 @@ export function sanitizeAgents({
           );
         }
       }
+
+      const { starters } = agent.profile;
+
+      if (
+        starters !== undefined &&
+        (!Array.isArray(starters) ||
+          starters.some((starter) => typeof starter !== 'string' || !starter.trim()) ||
+          new Set(starters).size !== starters.length)
+      ) {
+        throw new Error(
+          `[frogbot] Agent '${agent.slug}' profile starters must be an array of distinct, non-empty strings.`,
+        );
+      }
+    }
+
+    if (
+      agent.admin !== undefined &&
+      (!isRecord(agent.admin) ||
+        (agent.admin.page !== undefined && typeof agent.admin.page !== 'boolean'))
+    ) {
+      throw new Error(`[frogbot] Agent '${agent.slug}' admin.page must be a boolean.`);
+    }
+
+    if (agent.mode !== undefined && !AGENT_MODES.has(agent.mode)) {
+      throw new Error(
+        `[frogbot] Agent '${agent.slug}' mode must be 'primary', 'subagent' or 'all'.`,
+      );
+    }
+
+    if (agent.hidden !== undefined && typeof agent.hidden !== 'boolean') {
+      throw new Error(`[frogbot] Agent '${agent.slug}' hidden must be a boolean.`);
+    }
+
+    if (
+      agent.chat !== undefined &&
+      (!isRecord(agent.chat) ||
+        (agent.chat.detail !== undefined && !CHAT_DETAILS.includes(agent.chat.detail)))
+    ) {
+      throw new Error(
+        `[frogbot] Agent '${agent.slug}' chat.detail must be 'verbose', 'normal' or 'focus'.`,
+      );
     }
 
     if (agent.access !== undefined && typeof agent.access !== 'function') {
@@ -163,6 +287,14 @@ export function sanitizeAgents({
     ) {
       throw new Error(
         `[frogbot] Agent '${agent.slug}' stopWhen must contain at least one condition.`,
+      );
+    }
+
+    const ttl = agent.promptCache?.ttl;
+
+    if (ttl !== undefined && ttl !== 'auto' && ttl !== '5m' && ttl !== '1h') {
+      throw new Error(
+        `[frogbot] Agent '${agent.slug}' promptCache.ttl must be 'auto', '5m' or '1h'.`,
       );
     }
 
@@ -257,9 +389,21 @@ export function sanitizeAgents({
       }
     }
 
+    agentTools = withArtifactTools({
+      artifacts: agent.artifacts,
+      slug: agent.slug,
+      tools: agentTools,
+    });
+
     agentTools = withMemoryTools({
       memory: agent.memory,
       root: memory,
+      slug: agent.slug,
+      tools: agentTools,
+    });
+
+    agentTools = withChatSearchTools({
+      chatSearch: agent.chatSearch,
       slug: agent.slug,
       tools: agentTools,
     });

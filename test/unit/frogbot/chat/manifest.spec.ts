@@ -13,7 +13,7 @@ function makeAgent(
     slug,
     config: {
       slug,
-      model: { default: 'openai/gpt-5-nano', options: ['openai/gpt-5-nano'] },
+      model: { default: 'openai/gpt-5.6-luna', options: ['openai/gpt-5.6-luna'] },
       instructions: 'Help',
       access,
       profile,
@@ -33,17 +33,20 @@ function makeRequest({
   agents = [makeAgent('support')],
   chat = { enabled: true, chatsSlug: 'conversations', messagesSlug: 'turns' } as const,
   ai = {},
-  user = { id: 'user-1' },
+  user = { id: 'user-1', collection: 'users' },
   files = { slug: 'uploads' },
+  preferences = [],
 }: {
   agents?: AgentInstance[];
   chat?: { enabled: false } | { enabled: true; chatsSlug: string; messagesSlug: string };
   ai?: Record<string, unknown>;
   user?: Record<string, unknown> | null;
   files?: { slug: string } | undefined;
+  preferences?: { value: unknown }[];
 } = {}): FrogBotRequest {
   return {
     frogbot: {
+      find: vi.fn(() => Promise.resolve({ docs: preferences })),
       agents: Object.fromEntries(agents.map((agent) => [agent.slug, agent])),
       config: {
         ai: {
@@ -55,6 +58,7 @@ function makeRequest({
         chat,
         files,
       },
+      logger: { error: vi.fn() },
     },
     user,
   } as unknown as FrogBotRequest;
@@ -155,6 +159,33 @@ describe('manifest endpoint', () => {
       files: { slug: 'uploads' },
       agents: [{ slug: 'public' }],
     });
+  });
+
+  it('returns the detail level the user saved, read from their own preference', async () => {
+    const req = makeRequest({ preferences: [{ value: 'focus' }] });
+    const response = await buildManifestEndpoint().handler(req);
+
+    expect(await response.json()).toMatchObject({ detail: 'focus' });
+    expect(req.frogbot.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: 'payload-preferences',
+        where: {
+          and: [
+            { key: { equals: 'chat-detail' } },
+            { 'user.relationTo': { equals: 'users' } },
+            { 'user.value': { equals: 'user-1' } },
+          ],
+        },
+      }),
+    );
+  });
+
+  it('omits a saved detail level that is not one of the three', async () => {
+    const response = await buildManifestEndpoint().handler(
+      makeRequest({ preferences: [{ value: 'loud' }] }),
+    );
+
+    expect('detail' in (await response.json())).toBe(false);
   });
 
   it('prevents shared and persistent caching', async () => {
@@ -362,7 +393,7 @@ describe('manifest endpoint', () => {
       ai: {
         providers: { openai: true },
         transcriptionModel: 'openai/gpt-4o-mini-transcribe',
-        access: allowTranscribe(['openai/gpt-4o-mini', 'openai/gpt-4o-mini-transcribe']),
+        access: allowTranscribe(['openai/gpt-6-luna', 'openai/gpt-4o-mini-transcribe']),
       },
     });
 
@@ -415,7 +446,7 @@ describe('manifest endpoint', () => {
   });
 
   describe('read aloud', () => {
-    const speechModel = 'mistral/voxtral-mini-tts-latest';
+    const speechModel = 'groq/canopylabs/orpheus-v1-english';
 
     it('reports unavailable speech when the setting is unset', async () => {
       const response = await buildManifestEndpoint().handler(

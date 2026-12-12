@@ -18,7 +18,8 @@
     background: transparent;
     transition:
       color 150ms ease,
-      background-color 150ms ease;
+      background-color 150ms ease,
+      transform 200ms ease-out;
     cursor: pointer;
   }
 

@@ -360,9 +360,12 @@ describePostgres(`postgres search setup [${driver}]`, () => {
 
       await expect(
         database.boot({ collections: [articles], connectionString: url.toString() }),
-      ).rejects.toThrow(
-        /Search index 'content' in collection 'articles' \(vector\): permission-denied: .*SQLSTATE 42501/,
-      );
+      ).rejects.toMatchObject({
+        code: 'search.permission-denied',
+        message: expect.stringMatching(
+          /^Search index 'content' in collection 'articles' \(vector\): .*SQLSTATE 42501/,
+        ),
+      });
 
       expect(await getVectorVersion(database)).toBeUndefined();
 

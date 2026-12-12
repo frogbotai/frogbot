@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -15,6 +16,8 @@ const result = z
     title: z.string(),
     url: z.string(),
     description: z.string().optional(),
+    meta_url: z.object({ favicon: z.string().nullish() }).passthrough().optional(),
+    profile: z.object({ img: z.string().nullish() }).passthrough().optional(),
   })
   .passthrough();
 
@@ -31,10 +34,16 @@ const output = z
 
 export const searchWeb = defineAction({
   slug: 'searchWeb',
+  label: { en: 'Search the web' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(calls[0].input.query, (query) => `searched the web for ${query}`, 'searched the web')
+      : `searched the web ${calls.length} times`,
   description: 'Search the public web with Brave Search.',
   input,
   output,
   idempotent: true,
+  component: '@frogbotai/ui/chat#WebSearchToolRender',
   async run({ client, input: values, req }) {
     const response = await client.request({
       path: '/web/search',

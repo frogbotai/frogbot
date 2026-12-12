@@ -17,6 +17,7 @@ import {
 import { generatePieceTypes } from '../../../../packages/frogbot/src/pieces/generateTypes.js';
 import { pieceCapabilities } from '../../../../packages/frogbot/src/pieces/types.js';
 import { sanitizeToolList } from '../../../../packages/frogbot/src/tools/config/sanitize.js';
+import type { AnyTool } from '../../../../packages/frogbot/src/tools/types.js';
 
 const tokenAuth = z.object({ token: z.string() });
 const accessTokenAuth = z.object({ accessToken: z.string() });
@@ -314,8 +315,12 @@ describe('definePiece', () => {
       ],
     })();
 
-    expect(pieceActionTool(exa.search)?.label).toBe('Exa: Search');
-    expect(pieceInstanceTools(slack)?.map(({ label }) => label)).toEqual([
+    const en = { language: 'en', fallbackLanguage: 'en', t: (key: string) => key } as never;
+    const name = (label: AnyTool['label']) =>
+      typeof label === 'function' ? label({ i18n: en, t: en }) : label;
+
+    expect(name(pieceActionTool(exa.search)?.label)).toBe('Exa: Search');
+    expect(pieceInstanceTools(slack)?.map(({ label }) => name(label))).toEqual([
       'Slack: Send message',
       'Slack: Add card attachment',
       'Slack: Send SMS',
@@ -324,15 +329,36 @@ describe('definePiece', () => {
       'Slack: List v2 items',
       'Slack: Get ID',
     ]);
-    expect({ ...exa.search }.label).toBe('Exa: Search');
+    expect(name({ ...exa.search }.label)).toBe('Exa: Search');
     expect(
       sanitizeToolList([{ ...exa.search, slug: 'exa_search_spread' }, exa.search], 'Agent').map(
-        ({ label }) => label,
+        ({ label }) => name(label),
       ),
     ).toEqual(['Exa: Search', 'Exa: Search']);
     expect(
-      sanitizeToolList([{ ...exa.search, approval: 'required' as const }], 'Agent')[0].label,
+      name(sanitizeToolList([{ ...exa.search, approval: 'required' as const }], 'Agent')[0].label),
     ).toBe('Exa: Search');
+  });
+
+  it("copies an action's component onto its tool, and leaves it off when unset", () => {
+    const piece = definePiece({
+      slug: 'cards',
+      label: 'Cards',
+      actions: [
+        {
+          slug: 'search',
+          description: 'Search',
+          input: z.object({}),
+          component: '@frogbotai/ui/chat#WebSearchToolRender',
+          async run() {},
+        },
+        { slug: 'plain', description: 'Plain', input: z.object({}), async run() {} },
+      ],
+    })();
+
+    expect(pieceActionTool(piece.search)?.component).toBe('@frogbotai/ui/chat#WebSearchToolRender');
+    expect({ ...piece.search }.component).toBe('@frogbotai/ui/chat#WebSearchToolRender');
+    expect(pieceActionTool(piece.plain)).not.toHaveProperty('component');
   });
 
   it('isolates and reuses clients by runtime and credential', async () => {
@@ -713,7 +739,7 @@ describe('definePiece piece-run sign-in', () => {
     [
       'redirect-flow fields',
       { tokenUrl: 'https://provider.test/token' },
-      'OAuth authorize runs its own sign-in and takes no authorizationUrl, tokenUrl, pkce, params, account.',
+      'OAuth authorize runs its own sign-in and takes no authorizationUrl, tokenUrl, issuer, pkce, params, account.',
     ],
     ['no refresh', { refresh: undefined }, 'OAuth authorize requires a refresh function.'],
     ['an empty label', { label: ' ' }, 'OAuth label must be a non-empty string.'],
@@ -730,6 +756,41 @@ describe('definePiece piece-run sign-in', () => {
         actions: [],
       }),
     ).toThrow(`Piece 'bad' ${message}`);
+  });
+
+  it.each<[string, object, string]>([
+    ['an issuer that is no URL', { issuer: 'acme.okta.com' }, 'OAuth issuer must be an HTTP URL.'],
+    [
+      'an issuer with a token URL',
+      { issuer: 'https://acme.okta.com', tokenUrl: 'https://acme.okta.com/token' },
+      'OAuth takes an issuer or authorizationUrl and tokenUrl, not both.',
+    ],
+  ])('refuses a redirect flow with %s', (_kind, oauth, message) => {
+    expect(() =>
+      definePiece({
+        slug: 'bad',
+        label: 'Bad',
+        auth: accessTokenAuth,
+        client: ({ auth }) => auth,
+        oauth: { scopes: { catalog: {}, defaults: [] }, ...oauth } as never,
+        actions: [],
+      }),
+    ).toThrow(`Piece 'bad' ${message}`);
+  });
+
+  it('accepts an OpenID Connect issuer in place of the URLs', () => {
+    const createIssuer = definePiece({
+      slug: 'issuer',
+      label: 'Issuer',
+      auth: accessTokenAuth,
+      client: ({ auth }) => auth,
+      oauth: { issuer: 'https://acme.okta.com', scopes: { catalog: {}, defaults: [] } },
+      actions: [],
+    });
+
+    expect(
+      createIssuer({ oauth: { clientId: 'id', clientSecret: 'secret' } })[pieceCapabilities],
+    ).toMatchObject({ factoryOAuth: true, pieceOAuth: false });
   });
 
   it('keeps redirect-flow pieces off pieceOAuth', () => {

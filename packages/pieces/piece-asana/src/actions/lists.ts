@@ -69,6 +69,7 @@ function listAction<
   TItem extends z.ZodType,
 >({
   slug,
+  noun,
   description,
   input,
   item,
@@ -76,6 +77,7 @@ function listAction<
   request,
 }: {
   slug: TSlug;
+  noun: string;
   description: string;
   input: TShape;
   item: TItem;
@@ -84,6 +86,9 @@ function listAction<
 }) {
   return defineAction({
     slug,
+    label: { en: `List ${noun}` },
+    summary: ({ calls }) =>
+      calls.length === 1 ? `listed Asana ${noun}` : `listed Asana ${noun} ${calls.length} times`,
     description,
     input: z.object({ ...input, ...pageInput }),
     output: listOutput(item),
@@ -109,6 +114,7 @@ const taskGid = gid('Task');
 
 export const listWorkspaces = listAction({
   slug: 'listWorkspaces',
+  noun: 'workspaces',
   description: 'List one page of the workspaces and organizations the account belongs to.',
   input: {},
   item: workspace,
@@ -118,6 +124,7 @@ export const listWorkspaces = listAction({
 
 export const listTeams = listAction({
   slug: 'listTeams',
+  noun: 'teams',
   description: 'List one page of the teams in an organization.',
   input: { workspaceGid },
   item: team,
@@ -127,6 +134,7 @@ export const listTeams = listAction({
 
 export const listProjects = listAction({
   slug: 'listProjects',
+  noun: 'projects',
   description:
     'List one page of the projects in a workspace, optionally only one team or only archived ones.',
   input: {
@@ -147,6 +155,7 @@ export const listProjects = listAction({
 
 export const listSections = listAction({
   slug: 'listSections',
+  noun: 'sections',
   description: "List one page of a project's sections, in board or list order.",
   input: { projectGid },
   item: section,
@@ -156,6 +165,7 @@ export const listSections = listAction({
 
 export const listUsers = listAction({
   slug: 'listUsers',
+  noun: 'users',
   description: 'List one page of the users in a workspace, with their emails.',
   input: { workspaceGid },
   item: user,
@@ -165,6 +175,9 @@ export const listUsers = listAction({
 
 export const listTasks = defineAction({
   slug: 'listTasks',
+  label: { en: 'List tasks' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'listed Asana tasks' : `listed Asana tasks ${calls.length} times`,
   description:
     'List one page of the top-level tasks in a project or a section, with their assignee, dates, memberships, tags and custom field values.',
   input: z
@@ -191,6 +204,7 @@ export const listTasks = defineAction({
 
 export const listSubtasks = listAction({
   slug: 'listSubtasks',
+  noun: 'subtasks',
   description: "List one page of a task's subtasks, with the same fields as listTasks.",
   input: { taskGid },
   item: task,
@@ -200,6 +214,7 @@ export const listSubtasks = listAction({
 
 export const listDependencies = listAction({
   slug: 'listDependencies',
+  noun: 'dependencies',
   description: 'List one page of the tasks a task depends on (is blocked by).',
   input: { taskGid },
   item: compact.extend({ completed: z.boolean().optional() }),
@@ -209,6 +224,7 @@ export const listDependencies = listAction({
 
 export const listCustomFields = listAction({
   slug: 'listCustomFields',
+  noun: 'custom fields',
   description:
     "List one page of a project's custom field settings, each with its field's type and enum options.",
   input: { projectGid },
@@ -219,6 +235,7 @@ export const listCustomFields = listAction({
 
 export const listStories = listAction({
   slug: 'listStories',
+  noun: 'stories',
   description:
     "List one page of a task's stories: comments and system activity, told apart by resource_subtype (such as comment_added).",
   input: { taskGid },
@@ -229,6 +246,7 @@ export const listStories = listAction({
 
 export const listAttachments = listAction({
   slug: 'listAttachments',
+  noun: 'attachments',
   description:
     "List one page of a task's attachments. download_url lasts two minutes; use downloadAttachment to save one into FrogBot files.",
   input: { taskGid },

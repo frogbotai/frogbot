@@ -377,7 +377,7 @@ The following arguments are provided to the `afterError` Hook:
 
 ### beforeSignIn
 
-For collections with [sign-in methods](/authentication/sign-in), this hook runs in the method's callback after the user is found or created and before any session exists. It runs for every method, in order. Return a `Response` to answer the callback with it instead: no session is written and no auth cookie is set. Return nothing to let sign-in finish.
+For collections with [sign-in methods](/authentication/sign-in), this hook runs in the method's callback after the user is found or created and before any session exists. It runs for every method, in order. Return a `Response` to answer the callback with it instead: no session is written and no auth cookie is set. Return nothing to let sign-in finish. Throw to refuse sign-in; a user created for this sign-in is then deleted. Throw `frogbotError('oauth.claims', { detail })` to refuse someone for their [claims](/authentication/sign-in#pass-groups-to-beforesignin), so a browser shows "Your account isn't allowed to use this app. Ask an admin."
 
 A hook can pause sign-in, for example to ask for a second step, and resume it later with `finishSignIn`. `finishSignIn` issues the session, sets the auth cookie, and continues to `returnTo`.
 
@@ -410,6 +410,7 @@ The following arguments are provided to the `beforeSignIn` hook:
 | `user` | `object` | Always set | The user signing in, read with `overrideAccess`. |
 | `method` | `string` | Always set | The sign-in method's slug. |
 | `returnTo` | `string` | Always set | The validated same-origin path sign-in continues to. |
+| `claims` | `SignInClaims` | `{}` | The provider claims the method was asked for, such as `groups` from [`claims: ['groups']`](/authentication/sign-in#enable-okta-or-any-openid-connect-provider). Deeply frozen. `groups` is always a list of at most 1,000 names. |
 
 ### beforeLogin
 
@@ -560,6 +561,8 @@ The following arguments are provided to the `refresh` hook:
 | --- | --- | --- | --- |
 | `args` | `object` | Always set | The arguments passed into the operation, including `req`. |
 | `user` | `object` | Always set | The user whose token is being refreshed. |
+
+On a collection with `auth.maxSessionAge`, a token your hook returns must end by the cap, which is the session's sign-in time plus `maxSessionAge`. FrogBot checks every refreshed token before `afterRefresh` hooks run and refuses one that outlives the cap with a 500. To leave the signing to FrogBot, return nothing.
 
 ### me
 

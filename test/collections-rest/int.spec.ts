@@ -185,6 +185,34 @@ describe('collections-rest', () => {
       expect(res.status).toBe(200);
       expect(body).toMatchObject({ docs: [{ title: 'Alpha' }], totalDocs: 1 });
     });
+
+    it('POST with X-HTTP-Method-Override: GET splits a comma-separated id list', async () => {
+      const created = await Promise.all(
+        ['Alpha', 'Beta', 'Gamma'].map(async (title) => {
+          const res = await booted.restClient.post(`/api/${projectsSlug}`, { title });
+
+          return (res.body as { doc: { id: number | string } }).doc.id;
+        }),
+      );
+
+      const res = await fetch(`${booted.baseUrl}/api/${projectsSlug}`, {
+        body: new URLSearchParams({
+          sort: 'title',
+          'where[id][in]': `${created[0]},${created[2]}`,
+        }).toString(),
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-HTTP-Method-Override': 'GET',
+        },
+        method: 'POST',
+      });
+
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { docs: { title: string }[] }).docs).toMatchObject([
+        { title: 'Alpha' },
+        { title: 'Gamma' },
+      ]);
+    });
   });
 
   describe('joins', () => {

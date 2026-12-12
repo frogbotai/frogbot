@@ -1,6 +1,7 @@
 import type { ModelMessage } from 'ai';
 
-import type { CollectionConfig } from '../collections/config/types.js';
+import type { TurnActor } from '../chat/turn/types.js';
+import type { CollectionConfig, DocID } from '../collections/config/types.js';
 import type { DatabaseAdapter } from '../database/types.js';
 import type { FrogBot } from '../frogbot.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
@@ -36,7 +37,13 @@ export type MemoryScope = (
 ) => number | string | null | undefined | Promise<number | string | null | undefined>;
 
 /** What a memory access function receives. */
-export type MemoryAccessArgs = { req: FrogBotRequest; scope: string; scopeId: string };
+export type MemoryAccessArgs = {
+  req: FrogBotRequest;
+  scope: string;
+  scopeId: string;
+  /** The agent slug, when an agent's own run or a call that names `agent` makes the call. */
+  agent?: string;
+};
 
 /** Who may read and write the shared scopes (`agent`, `team` and custom words) when access is checked. */
 export type MemoryAccess = {
@@ -53,7 +60,10 @@ export type MemoryOptions = {
   access?: MemoryAccess;
   /** Changes whether a memory tool asks first, for every agent. Defaults: `memory_forget` asks, the others run. */
   tools?: Partial<
-    Record<'memory_forget' | 'memory_save' | 'memory_search', { approval?: ToolApprovalOption }>
+    Record<
+      'memory_forget' | 'memory_save' | 'memory_search' | 'memory_update',
+      { approval?: ToolApprovalOption }
+    >
   >;
 };
 
@@ -102,6 +112,36 @@ export type MemoryAfterTurnArgs = {
   messages: readonly ModelMessage[];
 };
 
+/** One turn of the messages about to be summarized: who wrote its user message, and the turn's messages. */
+export type MemoryCompactionTurn = {
+  author: TurnActor | null;
+  /** Whether this turn's author is the person `scopes` belong to. Save only these turns to `me`. */
+  own: boolean;
+  messages: ModelMessage[];
+};
+
+export type MemoryBeforeCompactionArgs = MemoryAfterTurnArgs & {
+  /** The chat being compacted. */
+  chatId: DocID;
+  /**
+   * `messages` split by turn, each with its author. A channel thread holds several people's turns, while `scopes` are
+   * those of the person whose run started the compaction, so save a turn only to a scope its author owns.
+   */
+  turns: MemoryCompactionTurn[];
+  /** Aborted when the compaction is cancelled. */
+  abortSignal?: AbortSignal;
+};
+
+export type MemoryContextArgs = {
+  req: FrogBotRequest;
+  namespace: string;
+  /** Every scope the person in the chat may read. */
+  scopes: { scope: string; scopeId: string }[];
+  /** The agent's slug. */
+  agent: string;
+  chatId?: DocID;
+};
+
 /** A memory backend. Core resolves scopes and checks access before it calls any method. */
 export type MemoryAdapter = MemoryOptions & {
   /** The adapter's own collection, if it stores memories in the app's database. */
@@ -110,6 +150,18 @@ export type MemoryAdapter = MemoryOptions & {
   init?: (args: { frogbot: FrogBot }) => Promise<void> | void;
   /** Called after a finished agent turn. The reply never waits for it, and a throw is logged. */
   afterTurn?: (args: MemoryAfterTurnArgs) => Promise<void> | void;
+  /**
+   * Called before older turns of a chat are summarized, with the messages about to be summarized. Compaction never
+   * waits for it, and a throw is logged.
+   */
+  beforeCompaction?: (args: MemoryBeforeCompactionArgs) => Promise<void> | void;
+  /**
+   * The memory section of the system prompt, such as a profile. Called once per turn, with every scope the run can
+   * read, until it returns text. That text is then frozen with the chat's system prompt, and `context` isn't called
+   * again until the next compaction, a change in readable scopes, or the author's own baseline being rebuilt. While it
+   * returns `undefined`, the pinned memories are listed. Cache slow lookups yourself.
+   */
+  context?: (args: MemoryContextArgs) => Promise<string | undefined> | string | undefined;
   sync?: MemorySync;
   /** Adds a memory, or updates the one with the same `key` in the scope. */
   save: (args: MemorySaveArgs) => Promise<Memory>;

@@ -95,7 +95,7 @@ export const SortBuilder: React.FC<SortBuilderProps> = ({
         <p>{t('general:sort')}</p>
         {query?.sort && !manualActive && (
           <button
-            className={`${baseClass}__clear-button`}
+            className={`${baseClass}__clear-button fb-slide-up-1`}
             id="sort--reset"
             onClick={() => update([])}
             type="button"

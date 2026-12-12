@@ -539,7 +539,7 @@ await frogbot.create({ collection: 'notes', data: { title: 'saved' }, overrideAc
       output: expect.stringContaining('is not running'),
     });
     expect(await frogbot(one, 'down', '--bogus')).toEqual({
-      code: 1,
+      code: 2,
       output: expect.stringContaining('unknown option --bogus; usage: frogbot down [folder]'),
     });
   });

@@ -1,5 +1,5 @@
 import { getTranslation, type I18nClient } from '@payloadcms/translations';
-import { Button, NoListResults, ViewDescription } from '@payloadcms/ui';
+import { NoListResults, ViewDescription } from '@payloadcms/ui';
 import { RenderServerComponent } from '@payloadcms/ui/elements/RenderServerComponent';
 import type { ImportMap, PayloadComponent, SanitizedCollectionConfig, ViewTypes } from 'payload';
 import { formatAdminURL } from 'payload/shared';
@@ -8,7 +8,12 @@ import type { ReactNode } from 'react';
 import { renderNavIcon } from '../elements/Nav/renderNavIcon.js';
 import type { ViewTab } from '../elements/ViewTabs/index.client.js';
 import type { RuntimeCollectionView } from './collectionViews.js';
+import { CreateRecordButton } from './controls/CreateRecordButton.client.js';
+import { sortString, type ViewDefaults } from './controls/toolbarState.js';
+import { createLabelFor } from './createLabel.js';
+import { fieldLabelAt } from './List/listEmpty.js';
 import { ResetViewMenuItem } from './ResetViewMenuItem.client.js';
+import { BandsMenuItems } from './Timeline/BandsMenuItems.client.js';
 
 /** A view's tab icon when it sets none. */
 export const VIEW_TYPE_ICONS: Record<string, string> = {
@@ -33,6 +38,8 @@ export type FrameSlotsArgs = {
   hasDeletePermission: boolean;
   i18n: I18nClient;
   importMap: ImportMap;
+  /** Extra props for the view's own `NoResults`, such as the list's `reason`. */
+  noResultsProps?: Record<string, unknown>;
   runtime: RuntimeCollectionView[];
   serverProps: object;
   view?: RuntimeCollectionView;
@@ -46,13 +53,24 @@ export type FrameSlots = {
   AfterListTable?: ReactNode;
   BeforeList?: ReactNode;
   BeforeListTable?: ReactNode;
+  /** The view's own `Loading` component, when it sets one. */
+  CustomLoading?: ReactNode;
+  /** The view's own `NoResults` component, when it sets one. */
+  CustomNoResults?: ReactNode;
+  /** The collection's own `CreateButton`, in place of the create button named for the record. */
+  CreateButton?: ReactNode;
+  /** The create button's label, `New task`. */
+  createLabel: string;
   Description?: ReactNode;
   hasCreateButton: boolean;
-  listMenuItems?: ReactNode[];
   newDocumentURL: string;
   NoResults: ReactNode;
   tabs: ViewTab[];
   Toolbar?: ReactNode[];
+  /** The view's own sort and grouping, which the toolbar's clear buttons return to. */
+  viewDefaults: ViewDefaults;
+  /** The active view's own actions, in the menu on its tab: the view's `menuItems` and Reset to default. */
+  viewMenuItems?: ReactNode[];
 };
 
 export function buildViewTabs({
@@ -80,16 +98,26 @@ export function buildViewTabs({
     });
 
   const isListPage = viewType !== 'trash' && viewType !== 'hierarchy';
-  const tabs: ViewTab[] = views.map((view) => ({
-    active: isListPage && view.slug === activeSlug,
-    href: href(view.path),
-    icon: icon(
-      runtime.find(({ slug: key }) => key === view.slug)?.icon ?? VIEW_TYPE_ICONS[view.type],
-    ),
-    label: view.label,
-    remember: true,
-    slug: view.slug,
-  }));
+  const tabs: ViewTab[] = views.map((view) => {
+    const config = runtime.find(({ slug: key }) => key === view.slug);
+    const columns =
+      config?.type === 'list'
+        ? (config.defaultFields?.length
+            ? config.defaultFields
+            : [collectionConfig.admin.useAsTitle ?? 'id']
+          ).map((path) => fieldLabelAt(collectionConfig, path, i18n))
+        : undefined;
+
+    return {
+      active: isListPage && view.slug === activeSlug,
+      ...(columns ? { columns } : {}),
+      href: href(view.path),
+      icon: icon(config?.icon ?? VIEW_TYPE_ICONS[view.type]),
+      label: view.label,
+      remember: true,
+      slug: view.slug,
+    };
+  });
 
   if (collectionConfig.hierarchy) {
     tabs.push({
@@ -97,6 +125,7 @@ export function buildViewTabs({
       href: `${href('')}?view=hierarchy`,
       icon: icon('folder'),
       label: `${i18n.t('general:by')} ${getTranslation(collectionConfig.labels.singular, i18n)}`,
+      placement: 'end',
       slug: 'hierarchy',
     });
   }
@@ -107,6 +136,7 @@ export function buildViewTabs({
       href: href('/trash'),
       icon: icon('delete'),
       label: i18n.t('general:trash'),
+      placement: 'end',
       slug: 'trash',
     });
   }
@@ -132,6 +162,7 @@ function slotsFor(view: RuntimeCollectionView | undefined) {
       components?.beforeCards ??
       components?.beforeTimeline,
     beforeView: components?.beforeView,
+    Loading: components?.Loading,
     menuItems: components?.menuItems,
     NoResults: components?.NoResults,
     toolbar: components?.toolbar,
@@ -152,9 +183,14 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
   });
 
   const clientProps = { collectionSlug, hasCreatePermission, hasDeletePermission, newDocumentURL };
-  const render = (Component: SlotComponent) =>
+  const render = (Component: SlotComponent, extra?: Record<string, unknown>) =>
     Component
-      ? RenderServerComponent({ Component, clientProps, importMap, serverProps: args.serverProps })
+      ? RenderServerComponent({
+          Component,
+          clientProps: extra ? { ...clientProps, ...extra } : clientProps,
+          importMap,
+          serverProps: args.serverProps,
+        })
       : undefined;
 
   const slots = slotsFor(args.view);
@@ -171,10 +207,8 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
       </div>
     ) : null;
 
-  const toolbar = [
-    ...(slots.toolbar ? [render(slots.toolbar)].flat() : []),
-    ...(CreateButton ? [createButton('create-button')] : []),
-  ];
+  const toolbar = slots.toolbar ? [render(slots.toolbar)].flat() : [];
+  const createLabel = createLabelFor(collectionConfig, i18n);
 
   const description = collectionConfig.admin.description;
   const Description =
@@ -183,9 +217,9 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
       <ViewDescription collectionSlug={collectionSlug} description={description} />
     ) : undefined);
 
-  const label = getTranslation(collectionConfig.labels.singular, i18n);
+  const CustomNoResults = render(slots.NoResults, args.noResultsProps);
   const NoResults =
-    render(slots.NoResults) ??
+    CustomNoResults ??
     (isTrash ? (
       <NoListResults
         description={i18n.t('general:noTrashResults', {
@@ -199,11 +233,7 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
           CreateButton
             ? [createButton('create')]
             : hasCreatePermission
-              ? [
-                  <Button el="link" key="create" to={newDocumentURL}>
-                    {i18n.t('general:createNewLabel', { label })}
-                  </Button>,
-                ]
+              ? [<CreateRecordButton id="empty-create" key="create" label={createLabel} />]
               : []
         }
         description={i18n.t('general:noResultsDescription')}
@@ -215,6 +245,36 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
   const menuItems =
     slots.menuItems && !args.skipLayoutSlots ? [render(slots.menuItems)].flat() : [];
 
+  const reset =
+    args.view && args.view.type !== 'custom' && !isTrash ? (
+      <ResetViewMenuItem
+        collectionSlug={collectionSlug}
+        key="reset-view"
+        resetListPreference={args.view.type === 'list'}
+        viewSlug={args.view.slug}
+      />
+    ) : null;
+
+  const bands =
+    args.view?.type === 'timeline' && !isTrash ? (
+      <BandsMenuItems
+        collectionSlug={collectionSlug}
+        key="timeline-bands"
+        viewSlug={args.view.slug}
+      />
+    ) : null;
+
+  const view = args.view as { defaultSort?: unknown; groupBy?: string; type?: string } | undefined;
+  const viewDefaults: ViewDefaults = {
+    groupBy: view?.groupBy,
+    groupRequired: view?.type === 'board',
+    sort: sortString(
+      view?.type === 'board'
+        ? view.defaultSort
+        : (view?.defaultSort ?? collectionConfig.defaultSort),
+    ),
+  };
+
   return {
     ...(args.skipLayoutSlots
       ? {}
@@ -224,24 +284,17 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
           BeforeList: render(slots.beforeView),
           BeforeListTable: render(slots.beforeTable),
         }),
+    CustomLoading: render(slots.Loading),
+    CreateButton: CreateButton ? createButton('create-button') : undefined,
+    createLabel,
+    CustomNoResults,
     Description,
     hasCreateButton: Boolean(CreateButton),
-    listMenuItems: [
-      ...menuItems,
-      ...(args.view && args.view.type !== 'custom' && !isTrash
-        ? [
-            <ResetViewMenuItem
-              collectionSlug={collectionSlug}
-              key="reset-view"
-              resetListPreference={args.view.type === 'list'}
-              viewSlug={args.view.slug}
-            />,
-          ]
-        : []),
-    ],
     newDocumentURL,
     NoResults,
     tabs: buildViewTabs(args),
     Toolbar: toolbar.length ? toolbar : undefined,
+    viewDefaults,
+    viewMenuItems: [...menuItems, ...(bands ? [bands] : []), ...(reset ? [reset] : [])],
   };
 }

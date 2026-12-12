@@ -26,6 +26,10 @@ const collapseSaved = (page: Page) =>
       response.request().method() === 'POST',
   );
 
+async function waitForHydration(page: Page) {
+  await expect(page.locator('.fb-nav-shell')).toHaveAttribute('data-nav-hydrated', 'true');
+}
+
 async function savedSetup(page: Page) {
   const response = await page.request.get(`/api/payload-preferences/${setupKey}`);
 
@@ -69,6 +73,7 @@ test.afterEach(async ({ page }) => {
 
 test('opens grouped by the view groupBy, in option order, with true counts', async ({ page }) => {
   await page.goto('/collections/deals');
+  await waitForHydration(page);
 
   await expect(page).toHaveURL(/groupBy=stage/);
   await expect(page.locator('#toggle-group-by')).toContainText('Stage');
@@ -89,6 +94,7 @@ test('opens grouped by the view groupBy, in option order, with true counts', asy
 
 test('shows empty option groups with 0 under a filter', async ({ page }) => {
   await page.goto('/collections/deals?groupBy=stage&where[name][like]=Inbound');
+  await waitForHydration(page);
 
   await expect(count(page, 'Lead')).toHaveText(
     String(await total(page, 'where[name][like]=Inbound')),
@@ -100,6 +106,7 @@ test('shows empty option groups with 0 under a filter', async ({ page }) => {
 
 test('keeps a collapsed group collapsed after a reload, and reset clears it', async ({ page }) => {
   await page.goto('/collections/deals');
+  await waitForHydration(page);
   await expect(rows(page, 'Lead').first()).toBeVisible();
 
   const saved = collapseSaved(page);
@@ -109,6 +116,7 @@ test('keeps a collapsed group collapsed after a reload, and reset clears it', as
 
   await saved;
   await page.reload();
+  await waitForHydration(page);
 
   await expect(group(page, 'Lead').getByRole('button', { name: 'Expand Lead' })).toBeVisible();
   await expect(rows(page, 'Lead')).toHaveCount(0);
@@ -118,14 +126,48 @@ test('keeps a collapsed group collapsed after a reload, and reset clears it', as
   await expect(rows(page, 'Lead').first()).toBeVisible();
 
   await group(page, 'Lead').getByRole('button', { name: 'Collapse Lead' }).click();
-  await page.locator('#list-menu button, #list-menu').first().click();
+
+  await page
+    .getByRole('navigation', { name: 'Collection views' })
+    .getByRole('button', { name: 'View menu' })
+    .click();
+
   await page.getByRole('menuitem', { name: 'Reset to default' }).click();
 
   await expect(rows(page, 'Lead').first()).toBeVisible();
 });
 
+test('a search opens a collapsed group that has a match, and clearing it closes it again', async ({
+  page,
+}) => {
+  const response = await page.request.get(
+    '/api/deals?limit=1&depth=0&where[stage][equals]=won&sort=name',
+  );
+
+  const [won] = ((await response.json()) as { docs: { name: string }[] }).docs;
+
+  await page.goto('/collections/deals');
+  await waitForHydration(page);
+  await expect(rows(page, 'Won').first()).toBeVisible();
+
+  const saved = collapseSaved(page);
+  await group(page, 'Won').getByRole('button', { name: 'Collapse Won' }).click();
+  await saved;
+  await expect(rows(page, 'Won')).toHaveCount(0);
+
+  await page.locator('#search-filter-input').fill(won.name);
+  await expect(page).toHaveURL(/search=/);
+  await expect(group(page, 'Won').getByRole('button', { name: 'Collapse Won' })).toBeVisible();
+  await expect(rows(page, 'Won').filter({ hasText: won.name })).toBeVisible();
+
+  await page.locator('#search-filter-input').fill('');
+  await expect(page).not.toHaveURL(/search=/);
+  await expect(group(page, 'Won').getByRole('button', { name: 'Expand Won' })).toBeVisible();
+});
+
 test('collapsing a group after changing the sort keeps the new sort saved', async ({ page }) => {
   await page.goto('/collections/deals?groupBy=stage&sort=name');
+  await waitForHydration(page);
   await expect(group(page, 'Lost')).toBeVisible();
 
   let saved = collapseSaved(page);
@@ -147,6 +189,7 @@ test('collapsing a group after changing the sort keeps the new sort saved', asyn
   expect(await savedSetup(page)).toMatchObject({ sort: '-name' });
 
   await page.goto('/collections/deals');
+  await waitForHydration(page);
   await expect(page).toHaveURL(/sort=-name/);
 });
 
@@ -163,6 +206,7 @@ test('deleting the selected rows of one group leaves the other groups alone', as
   }
 
   await page.goto('/collections/deals?groupBy=stage&limit=2&where[name][like]=Grouped%20delete');
+  await waitForHydration(page);
 
   const lost = group(page, 'Lost');
   await expect(lost.locator('.fb-list-group__count')).toHaveText('3');
@@ -179,37 +223,50 @@ test('deleting the selected rows of one group leaves the other groups alone', as
   expect(await total(page, `${named}&where[stage][equals]=won`)).toBe(2);
 });
 
-test('pages one group without moving the others', async ({ page }) => {
+test('loads more rows in one group without moving the others, and keeps them on reload', async ({
+  page,
+}) => {
   await page.goto('/collections/deals?groupBy=stage&limit=10');
+  await waitForHydration(page);
 
   const lead = group(page, 'Lead');
-  const first = await rows(page, 'Lead').first().getAttribute('data-id');
-  const proposal = await rows(page, 'Proposal').first().getAttribute('data-id');
+  const leads = Number(await count(page, 'Lead').innerText());
+  const names = (label: string) => rows(page, label).locator('td.cell-name');
+  const shown = await names('Lead').allInnerTexts();
+  const proposal = await names('Proposal').first().innerText();
 
+  expect(leads).toBeGreaterThan(10);
   await expect(rows(page, 'Lead')).toHaveCount(10);
-  await lead.getByRole('button', { name: /next/i }).click();
+  await expect(lead.getByRole('button', { name: /next/i })).toHaveCount(0);
+
+  await lead
+    .getByRole('button', { name: `Load ${Math.min(10, leads - 10)} more · ${leads - 10} left` })
+    .click();
 
   await expect(page).toHaveURL(/queryByGroup/);
-  await expect(rows(page, 'Lead').first()).not.toHaveAttribute('data-id', first!);
-  await expect(rows(page, 'Proposal').first()).toHaveAttribute('data-id', proposal!);
+  await expect(rows(page, 'Lead')).toHaveCount(Math.min(20, leads));
+  expect((await names('Lead').allInnerTexts()).slice(0, 10)).toEqual(shown);
+  await expect(names('Proposal').first()).toHaveText(proposal);
+
+  await page.reload();
+  await waitForHydration(page);
+  await expect(rows(page, 'Lead')).toHaveCount(Math.min(20, leads));
 });
 
 test('adds a deal in a group with the stage filled in', async ({ page }) => {
   await page.goto('/collections/deals');
+  await waitForHydration(page);
 
   const before = Number(await count(page, 'Qualified').innerText());
+  const qualified = group(page, 'Qualified');
 
-  await group(page, 'Qualified').getByRole('button', { name: 'Add to Qualified' }).click();
-
-  const drawer = page.locator('.drawer--is-open, dialog[open]').last();
-
-  await expect(drawer.locator('#field-stage')).toContainText('Qualified');
-  await drawer.locator('#field-name').fill('Grouped add deal');
-  await drawer.getByRole('button', { name: 'Save' }).click();
-  await expect(drawer).toBeHidden();
+  await qualified.getByRole('button', { name: 'Add to Qualified' }).click();
+  await expect(qualified.locator('.fb-list-add__input')).toBeFocused();
+  await page.keyboard.type('Grouped add deal');
+  await page.keyboard.press('Enter');
 
   await expect(count(page, 'Qualified')).toHaveText(String(before + 1));
-  await expect(group(page, 'Qualified')).toContainText('Grouped add deal');
+  await expect(qualified.locator('tbody tr', { hasText: 'Grouped add deal' })).toBeVisible();
 
   const created = await page.request.get(
     '/api/deals?where[name][equals]=Grouped%20add%20deal&depth=0',
@@ -221,18 +278,57 @@ test('adds a deal in a group with the stage filled in', async ({ page }) => {
   await page.request.delete(`/api/deals/${docs[0].id}`);
 });
 
+test('a collapsed group\'s "+ Add" opens the create form with the stage filled in', async ({
+  page,
+}) => {
+  await page.goto('/collections/deals');
+  await waitForHydration(page);
+
+  const saved = collapseSaved(page);
+
+  await group(page, 'Qualified').getByRole('button', { name: 'Collapse Qualified' }).click();
+  await saved;
+  await group(page, 'Qualified').getByRole('button', { name: 'Add to Qualified' }).click();
+
+  const drawer = page.locator('.drawer--is-open, dialog[open]').last();
+
+  await expect(drawer.locator('#field-stage')).toContainText('Qualified');
+});
+
 test('keeps a person choosing no grouping over the view default', async ({ page }) => {
   await page.goto('/collections/deals?groupBy=');
+  await waitForHydration(page);
   await expect(groups(page)).toHaveCount(0);
 
   await page.goto('/collections/deals');
+  await waitForHydration(page);
   await expect(page.locator('main.collection-view table').first()).toBeVisible();
   await expect(groups(page)).toHaveCount(0);
 });
 
 test('hides the Group control on the calendar', async ({ page }) => {
   await page.goto('/collections/tasks/calendar');
+  await waitForHydration(page);
   await page.locator('main.collection-view .list-controls').waitFor();
 
   await expect(page.locator('main.collection-view .group-by-control')).toBeHidden();
+});
+
+test('a group toggle slides right on hover, like the other disclosure toggles', async ({
+  page,
+}) => {
+  await page.goto('/collections/deals');
+  await waitForHydration(page);
+
+  const toggle = group(page, 'Lead').getByRole('button', { name: 'Collapse Lead' });
+
+  await toggle.hover();
+
+  await toggle.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
+  );
+
+  expect(await toggle.evaluate((element) => getComputedStyle(element).transform)).toBe(
+    'matrix(1, 0, 0, 1, 4, 0)',
+  );
 });

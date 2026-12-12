@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ChatInit, UIMessage } from 'ai';
 import { APICallError } from 'ai';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   status: 'ready',
@@ -74,6 +75,7 @@ import { Chat, type ChatSidebarContext } from '../../../../packages/ui/src/chat/
 import { ChatDock } from '../../../../packages/ui/src/chat/chat-dock';
 import { ChatHistory } from '../../../../packages/ui/src/chat/chat-history';
 import type { ComposerCommand } from '../../../../packages/ui/src/chat/composer/context';
+import { ComposerMenuItem } from '../../../../packages/ui/src/chat/composer/controls';
 import type { DataRenderer } from '../../../../packages/ui/src/chat/data-part';
 import { createRestChatAdapter } from '../../../../packages/ui/src/chat/rest/adapter';
 import { SteeredPart } from '../../../../packages/ui/src/chat/steered-part';
@@ -154,6 +156,8 @@ async function sendTransportMessage() {
 }
 
 describe('Chat', () => {
+  afterEach(() => vi.useRealTimers());
+
   beforeEach(() => {
     state.status = 'ready';
     state.error = undefined;
@@ -214,47 +218,31 @@ describe('Chat', () => {
       { id: 'assistant', role: 'assistant', parts: [{ type: 'text', text: 'Hello' }] },
     ];
 
-    render(<Chat agent="support" headerSlot={<div>Agent controls</div>} />);
+    render(<Chat agent="support" chatTitle={<div>Agent controls</div>} />);
     const header = screen.getByText('Agent controls');
     const message = screen.getByText('Hello');
 
     expect(header.compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('renders a configured assistant profile avatar', () => {
-    state.agents = [{ ...supportAgent, profile: { name: 'Ada', avatar: '/ada.png' } }];
+  it.each([
+    ['an avatar', { name: 'Ada', avatar: '/ada.png', description: 'Answers billing questions' }],
+    ['initials only', { name: 'Ada Lovelace' }],
+    ['no profile', undefined],
+  ])('renders assistant messages without an agent avatar for %s', (_, profile) => {
+    state.agents = [{ ...supportAgent, profile }];
 
     state.messages = [
       { id: 'assistant', role: 'assistant', parts: [{ type: 'text', text: 'Hello' }] },
     ];
 
     render(<Chat agent="support" />);
+    const message = screen.getByText('Hello').closest<HTMLElement>('[data-message]')!;
 
-    expect(screen.getByRole('img', { name: 'Ada' }).getAttribute('src')).toBe('/ada.png');
-  });
-
-  it('renders profile initials when the avatar is omitted', () => {
-    state.agents = [{ ...supportAgent, profile: { name: 'Ada Lovelace' } }];
-
-    state.messages = [
-      { id: 'assistant', role: 'assistant', parts: [{ type: 'text', text: 'Hello' }] },
-    ];
-
-    render(<Chat agent="support" />);
-
-    expect(screen.getByText('AL')).toBeTruthy();
-  });
-
-  it('keeps messages unchanged without a profile', () => {
-    state.messages = [
-      { id: 'assistant', role: 'assistant', parts: [{ type: 'text', text: 'Hello' }] },
-    ];
-
-    render(<Chat agent="support" />);
-    const message = screen.getByText('Hello').closest('[data-message]');
-
-    expect(message?.querySelector('.fb-chat__assistant-avatar')).toBeNull();
-    expect(message?.querySelector('.fb-message__content')?.textContent).toBe('Hello');
+    expect(message.children).toHaveLength(1);
+    expect(message.querySelector('img')).toBeNull();
+    expect(screen.queryByText('AL')).toBeNull();
+    expect(message.querySelector('.fb-message__content')?.textContent).toBe('Hello');
   });
 
   it('submits metadata and updates uncontrolled history', async () => {
@@ -273,6 +261,80 @@ describe('Chat', () => {
         parts: [{ type: 'text', text: 'Hello' }],
         metadata: { source: 'ui' },
       }),
+    );
+  });
+
+  it('sends context parts with each message until their chip is removed', async () => {
+    const context = {
+      type: 'data-panel-context' as const,
+      data: { kind: 'asset', id: '12', label: 'report.pdf' },
+    };
+
+    render(<Chat agent="support" contextParts={[context]} />);
+
+    expect(screen.getByRole('list', { name: 'Context' }).textContent).toBe('report.pdf');
+
+    type('Summarise');
+    press('Enter');
+
+    await waitFor(() =>
+      expect(state.sendMessage).toHaveBeenCalledWith({
+        parts: [{ type: 'text', text: 'Summarise' }, context],
+        metadata: { source: 'ui' },
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove report.pdf' }));
+
+    expect(screen.queryByRole('list', { name: 'Context' })).toBeNull();
+
+    type('Again');
+    press('Enter');
+
+    await waitFor(() =>
+      expect(state.sendMessage).toHaveBeenLastCalledWith({
+        parts: [{ type: 'text', text: 'Again' }],
+        metadata: { source: 'ui' },
+      }),
+    );
+  });
+
+  it('sends a selection once, then drops its chip until the person selects again', async () => {
+    const selected = {
+      type: 'data-panel-context' as const,
+      data: { kind: 'artifact', id: '2', label: 'Plan', selection: 'Risks paragraph' },
+    };
+
+    const { rerender } = render(<Chat agent="support" contextParts={[selected]} />);
+
+    type('Shorten this');
+    press('Enter');
+
+    await waitFor(() =>
+      expect(state.sendMessage).toHaveBeenLastCalledWith({
+        parts: [{ type: 'text', text: 'Shorten this' }, selected],
+        metadata: { source: 'ui' },
+      }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Context' })).toBeNull());
+
+    type('Unrelated question');
+    press('Enter');
+
+    await waitFor(() =>
+      expect(state.sendMessage).toHaveBeenLastCalledWith({
+        parts: [{ type: 'text', text: 'Unrelated question' }],
+        metadata: { source: 'ui' },
+      }),
+    );
+
+    const next = { ...selected, data: { ...selected.data, selection: 'Another paragraph' } };
+
+    rerender(<Chat agent="support" contextParts={[next]} />);
+
+    expect(screen.getByRole('list', { name: 'Context' }).textContent).toContain(
+      'Another paragraph',
     );
   });
 
@@ -493,7 +555,7 @@ describe('Chat', () => {
         .getByRole('button', { name: 'Derived conversation title' })
         .getAttribute('aria-current'),
     ).toBe('page');
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
   });
 
   it('executes client tools and records their output', async () => {
@@ -755,6 +817,182 @@ describe('Chat', () => {
     expect(working().hasAttribute('aria-hidden')).toBe(false);
     expect(working().textContent).toBe('');
   });
+
+  it('counts the turn below the thread, hiding it under answer text and pausing for an approval', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+
+    const time = () => container.querySelector('.fb-working__time')?.textContent;
+    const reply = (parts: UIMessage['parts']): UIMessage => ({
+      id: 'a1',
+      role: 'assistant',
+      parts,
+    });
+
+    const close = {
+      type: 'dynamic-tool',
+      toolName: 'close_ticket',
+      toolCallId: 'call-1',
+      input: {},
+    } as const;
+
+    state.status = 'submitted';
+    state.messages = [message];
+
+    const { container, rerender } = render(<Chat {...props} />);
+
+    expect(time()).toBe('0s');
+
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+
+    state.status = 'ready';
+
+    state.messages = [
+      message,
+      reply([{ ...close, state: 'approval-requested', approval: { id: 'ap-1' } }]),
+    ];
+
+    rerender(<Chat {...props} />);
+
+    expect(time()).toBeUndefined();
+
+    act(() => {
+      vi.advanceTimersByTime(20_000);
+    });
+
+    state.messages = [
+      message,
+      reply([{ ...close, state: 'approval-responded', approval: { id: 'ap-1', approved: true } }]),
+    ];
+
+    rerender(<Chat {...props} />);
+    state.status = 'submitted';
+    rerender(<Chat {...props} />);
+
+    expect(time()).toBe('5s');
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+
+    state.status = 'streaming';
+
+    state.messages = [
+      message,
+      reply([
+        { ...close, state: 'output-available', output: 'closed' },
+        { type: 'text', text: 'Closed.', state: 'streaming' },
+      ]),
+    ];
+
+    rerender(<Chat {...props} />);
+
+    expect(time()).toBeUndefined();
+    expect(container.querySelector('.fb-working [role=status]')?.textContent).toBe('Working');
+
+    state.status = 'ready';
+    rerender(<Chat {...props} />);
+
+    expect(container.querySelector('.fb-working')?.textContent).toBe('');
+  });
+
+  it('does not restart the counter when an automatic client tool continues the turn', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+
+    const time = () => container.querySelector('.fb-working__time')?.textContent;
+    const reply = (parts: UIMessage['parts']): UIMessage => ({
+      id: 'a1',
+      role: 'assistant',
+      parts,
+    });
+
+    const read = {
+      type: 'dynamic-tool',
+      toolName: 'read_page',
+      toolCallId: 'call-1',
+      input: {},
+    } as const;
+
+    state.status = 'submitted';
+    state.messages = [message];
+
+    const { container, rerender } = render(<Chat {...props} />);
+
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+
+    state.status = 'streaming';
+    state.messages = [message, reply([{ ...read, state: 'input-available' }])];
+    rerender(<Chat {...props} />);
+
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+
+    expect(time()).toBe('7s');
+
+    state.messages = [message, reply([{ ...read, state: 'output-available', output: 'page' }])];
+    rerender(<Chat {...props} />);
+    state.status = 'ready';
+    rerender(<Chat {...props} />);
+    state.status = 'submitted';
+    rerender(<Chat {...props} />);
+
+    expect(time()).toBe('7s');
+  });
+
+  it.each([
+    ['stop', 'ready', (): void => void fireEvent.click(screen.getByText('Stop'))],
+    ['error', 'error', (): void => undefined],
+  ] as const)(
+    'ends the turn on %s with a tool still running, so a retry counts from 0s',
+    (_, status, end) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(0);
+
+      const time = () => container.querySelector('.fb-working__time')?.textContent;
+      const running: UIMessage = {
+        id: 'a1',
+        role: 'assistant',
+        parts: [
+          {
+            type: 'dynamic-tool',
+            toolName: 'search',
+            toolCallId: 't1',
+            state: 'input-available',
+            input: {},
+          },
+        ],
+      };
+
+      state.status = 'streaming';
+      state.messages = [message, running];
+
+      const { container, rerender } = render(<Chat {...props} />);
+
+      act(() => {
+        vi.advanceTimersByTime(7000);
+      });
+
+      end();
+      state.status = status;
+      rerender(<Chat {...props} />);
+
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+
+      state.status = 'submitted';
+      state.messages = [message, running];
+      rerender(<Chat {...props} />);
+
+      expect(time()).toBe('0s');
+    },
+  );
 
   it('uses the agent avatar, then the icon prop, then the FrogBot favicon as the working logo', () => {
     state.messages = [message];
@@ -1112,6 +1350,55 @@ describe('Chat dock', () => {
     expect(composer(container)?.hidden).toBe(false);
   });
 
+  it('settles a call a stop cut off as the server stores it, so the next turn keeps it Stopped', () => {
+    const call = {
+      type: 'dynamic-tool',
+      toolName: 'bash',
+      toolCallId: 'call-1',
+      state: 'input-available',
+      input: { command: 'sleep 60' },
+    } as const;
+
+    const reply: UIMessage = { id: 'assistant-1', role: 'assistant', parts: [call] };
+
+    state.status = 'streaming';
+    state.messages = [message, reply];
+    state.setMessages.mockClear();
+
+    render(<Chat {...props} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+    act(() =>
+      state.options?.onFinish?.({
+        message: reply,
+        messages: [message, reply],
+        isAbort: true,
+        isDisconnect: false,
+        isError: false,
+      }),
+    );
+
+    const update = state.setMessages.mock.calls
+      .map(([argument]) => argument)
+      .find((argument) => typeof argument === 'function') as (messages: UIMessage[]) => UIMessage[];
+
+    expect(update([message, reply])).toEqual([
+      message,
+      {
+        ...reply,
+        parts: [
+          {
+            ...call,
+            state: 'output-error',
+            errorText: 'Interrupted before the tool call completed.',
+            toolMetadata: { interrupted: true },
+          },
+        ],
+      },
+    ]);
+  });
+
   it('keeps a call left waiting by a failed turn inline', () => {
     state.status = 'error';
     state.error = new Error('Turn failed');
@@ -1232,44 +1519,60 @@ describe('Chat tool approval', () => {
     expect(state.addToolApprovalResponse).not.toHaveBeenCalled();
   });
 
-  it('shows the Auto-approve switch only for an agent with approval tools', () => {
-    const { unmount } = render(<Chat agent="support" />);
+  it('shows no Auto-approve control, even for an agent with approval tools', async () => {
+    const user = userEvent.setup();
+
+    state.agents = [{ ...supportAgent, approval: true }];
+
+    render(<Chat agent="support" />);
 
     expect(screen.queryByRole('switch', { name: 'Auto-approve' })).toBeNull();
+    expect(screen.queryByText('Auto-approve')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /^Add files/ }));
+
+    expect(screen.queryByText('Auto-approve')).toBeNull();
+  });
+
+  it('puts composerMenuItems in the + menu', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+
+    render(
+      <Chat
+        agent="support"
+        composerMenuItems={<ComposerMenuItem onSelect={onSelect}>Export chat</ComposerMenuItem>}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add files and more' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Export chat' }));
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends no autoApprove with a new chat', async () => {
+    state.agents = [{ ...supportAgent, approval: true }];
+
+    render(<Chat agent="support" />);
+
+    expect(await sendTransportMessage()).toEqual({ messages: [message] });
+  });
+
+  it('titles a tool card with the label from the manifest, else its slug', () => {
+    state.messages = [message, approvalMessage({})];
+
+    const title = () => document.querySelector('.fb-tool-card__title')?.textContent;
+    const { unmount } = render(<Chat agent="support" />);
+
+    expect(title()).toBe('close_ticket');
 
     unmount();
-    state.agents = [{ ...supportAgent, approval: true }];
+    state.agents = [{ ...supportAgent, toolLabels: { close_ticket: 'Close ticket' } }];
 
     render(<Chat agent="support" />);
 
-    expect(screen.getByRole('switch', { name: 'Auto-approve' })).toBeTruthy();
-  });
-
-  it('sends autoApprove when a new chat starts with the switch on', async () => {
-    state.agents = [{ ...supportAgent, approval: true }];
-
-    render(<Chat agent="support" />);
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Auto-approve' }));
-
-    expect(await sendTransportMessage()).toEqual({ messages: [message], autoApprove: true });
-  });
-
-  it('saves the switch on an existing chat', async () => {
-    state.agents = [{ ...supportAgent, approval: true }];
-    state.fetch.mockResolvedValue(Response.json({ id: 'chat-1', agent: 'support' }));
-
-    render(<Chat agent="support" defaultChatId="chat-1" />);
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Auto-approve' }));
-
-    await waitFor(() => expect(state.fetch).toHaveBeenCalled());
-
-    const [url, init] = state.fetch.mock.calls[0];
-
-    expect(String(url)).toContain('/chats/chat-1');
-    expect(init.method).toBe('PATCH');
-    expect(JSON.parse(init.body as string)).toEqual({ autoApprove: true });
+    expect(title()).toBe('Close ticket');
   });
 });
 

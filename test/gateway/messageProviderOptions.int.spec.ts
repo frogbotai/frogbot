@@ -211,7 +211,7 @@ describe('message provider options ordering', () => {
     const app = makeApp('openai', () => {});
 
     const { status, body } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/gpt-5',
+      model: 'openai/gpt-5.5',
       prompt_cache_retention: '7d',
       messages: [{ role: 'user', content: 'hello' }],
     });

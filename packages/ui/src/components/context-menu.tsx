@@ -6,6 +6,7 @@ import type { ComponentProps } from 'react';
 import CheckIcon from '../icons/icons/CheckIcon.js';
 import ChevronRightIcon from '../icons/icons/ChevronRightIcon.js';
 import { PortalTheme } from '../theme/provider.js';
+import { type Slide, slideClass } from './slide.js';
 export const ContextMenu = Primitive.Root;
 export const ContextMenuTrigger = Primitive.Trigger;
 export const ContextMenuGroup = Primitive.Group;
@@ -44,11 +45,12 @@ export function ContextMenuSubContent({
 export function ContextMenuItem({
   className,
   inset,
+  slide = 'right',
   ...props
-}: ComponentProps<typeof Primitive.Item> & { inset?: boolean }) {
+}: ComponentProps<typeof Primitive.Item> & { inset?: boolean; slide?: Slide }) {
   return (
     <Primitive.Item
-      className={`fb-context-menu__item${inset ? ' fb-context-menu__item--inset' : ''}${className ? ` ${className}` : ''}`}
+      className={`fb-context-menu__item${inset ? ' fb-context-menu__item--inset' : ''}${slideClass(slide)}${className ? ` ${className}` : ''}`}
       {...props}
     />
   );

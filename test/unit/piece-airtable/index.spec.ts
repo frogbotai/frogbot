@@ -50,7 +50,6 @@ function installTransport() {
 
     requests.push({ url, init });
 
-    if (url.hostname === 'app.test') return new Response('file bytes');
     if (url.pathname === '/v0/meta/bases' && init.method === 'POST') {
       return response({ id: 'appNew', tables: [table] });
     }
@@ -94,6 +93,9 @@ function installTransport() {
   return { requests, transport };
 }
 
+const storageHandler = (_req: unknown, { doc }: { doc: { id: string } }) =>
+  doc.id === 'file1' ? new Response('file bytes') : undefined;
+
 function request() {
   const piece = createAirtable({ auth });
   const findByID = vi.fn().mockResolvedValue({
@@ -102,7 +104,7 @@ function request() {
     filename: 'report.txt',
   });
 
-  const req = {
+  const req: FrogBotRequest = {
     url: 'https://app.test/api',
     headers: new Headers({ authorization: 'Bearer caller', cookie: 'session=caller' }),
     signal: new AbortController().signal,
@@ -112,8 +114,14 @@ function request() {
       config: {
         files: { slug: 'files' },
         pieces: { instances: [piece] },
-        _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://app.test' }) },
+        _internal: {
+          payloadConfig: Promise.resolve({
+            serverURL: 'https://app.test',
+            collections: [{ slug: 'files', upload: { handlers: [storageHandler] } }],
+          }),
+        },
       },
+      createRequest: () => Promise.resolve(req),
       connections: {
         resolvePieceCredential: vi.fn().mockResolvedValue({ auth, key: piece }),
       },
@@ -285,7 +293,7 @@ describe('native Airtable', () => {
     ).rejects.toThrow();
   });
 
-  it('loads attachment files with caller access and controlled transport', async () => {
+  it('reads attachment bytes from storage with caller access', async () => {
     const { requests } = installTransport();
     const { piece, req, findByID } = request();
 
@@ -306,11 +314,8 @@ describe('native Airtable', () => {
     expect(findByID).toHaveBeenCalledWith(
       expect.objectContaining({ collection: 'files', id: 'file1', req, overrideAccess: false }),
     );
-    expect(requests[0]?.init).toMatchObject({ redirect: 'error', signal: req.signal });
-    expect(requests[0]?.init.headers).toEqual(
-      new Headers({ authorization: 'Bearer caller', cookie: 'session=caller' }),
-    );
-    expect(JSON.parse(String(requests[1]?.init.body))).toEqual({
+    expect(requests.map(({ url }) => url.hostname)).toEqual(['content.airtable.com']);
+    expect(JSON.parse(String(requests[0]?.init.body))).toEqual({
       contentType: 'text/plain',
       file: Buffer.from('file bytes').toString('base64'),
       filename: 'report.txt',

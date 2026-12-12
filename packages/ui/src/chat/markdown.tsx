@@ -1,10 +1,20 @@
-import { Fragment, memo, useMemo } from 'react';
+import {
+  type AnchorHTMLAttributes,
+  Fragment,
+  memo,
+  type MouseEvent,
+  type ReactNode,
+  useMemo,
+} from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 
+import { useSidePanel } from '../components/side-panel-host.js';
 import { CodeBlock } from './code-block.js';
 import { markdownBlocks } from './markdown-blocks.js';
+import { recordEntry } from './panel/entries.js';
+import { useChatProvider } from './provider.js';
 
 type MessageRole = 'user' | 'assistant' | 'system';
 
@@ -49,15 +59,9 @@ const createComponents = (role: MessageRole): Components => ({
     if (!href || !safeUrl(href)) return <Fragment>{children}</Fragment>;
 
     return (
-      <a
-        className="fb-markdown__link"
-        href={href}
-        rel="noreferrer"
-        target={href.startsWith('http') ? '_blank' : undefined}
-        {...props}
-      >
+      <MarkdownLink href={href} {...props}>
         {children}
-      </a>
+      </MarkdownLink>
     );
   },
   h1: ({ children, node: _, ...props }) => (
@@ -132,12 +136,51 @@ const MarkdownBlock = memo(function MarkdownBlock({
   );
 });
 
+function isPlainClick(event: MouseEvent) {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+}
+
+function MarkdownLink({
+  children,
+  href,
+  ...props
+}: AnchorHTMLAttributes<HTMLAnchorElement> & { children?: ReactNode; href: string }) {
+  const provider = useChatProvider();
+  const panel = useSidePanel();
+  const record = panel && provider?.recordPanel ? provider.recordFromHref?.(href) : undefined;
+
+  return (
+    <a
+      className="fb-markdown__link"
+      href={href}
+      rel="noreferrer"
+      target={href.startsWith('http') && !record ? '_blank' : undefined}
+      {...props}
+      onClick={(event) => {
+        if (!record || !panel || !isPlainClick(event)) return;
+
+        event.preventDefault();
+
+        panel.open(
+          recordEntry({ ...record, label: event.currentTarget.textContent || String(record.id) }),
+        );
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 export function Markdown({ children, role = 'assistant' }: MarkdownProps) {
   const blocks = useMemo(() => markdownBlocks(children), [children]);
 
-  return blocks.map((block, index) => (
-    <MarkdownBlock key={index} role={role}>
-      {block}
-    </MarkdownBlock>
-  ));
+  return (
+    <div className="fb-markdown">
+      {blocks.map((block, index) => (
+        <MarkdownBlock key={index} role={role}>
+          {block}
+        </MarkdownBlock>
+      ))}
+    </div>
+  );
 }

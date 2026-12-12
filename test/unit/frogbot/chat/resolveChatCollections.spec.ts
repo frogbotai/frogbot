@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { CHAT_ASSETS_SLUG } from '../../../../packages/frogbot/src/chat/collections/assets.js';
+import { PERSON_CHATS } from '../../../../packages/frogbot/src/chat/collections/chats.js';
 import { CHAT_TURNS_SLUG } from '../../../../packages/frogbot/src/chat/collections/turns.js';
 import { resolveChatCollections } from '../../../../packages/frogbot/src/chat/resolveChatCollections.js';
 import type { CollectionConfig } from '../../../../packages/frogbot/src/collections/config/types.js';
 import type { FrogBotConfig } from '../../../../packages/frogbot/src/config/types.js';
 
 const agents: FrogBotConfig['agents'] = [
-  { slug: 'assistant', model: 'openai/gpt-5-nano', instructions: 'Assist.' },
+  { slug: 'assistant', model: 'openai/gpt-5.6-luna', instructions: 'Assist.' },
 ];
 
 function make(collections: CollectionConfig[], overrides?: Partial<FrogBotConfig>): FrogBotConfig {
@@ -100,6 +101,8 @@ describe('resolveChatCollections', () => {
       'title',
       'user',
       'agent',
+      'parentChat',
+      'kind',
       'channel',
       'externalId',
       'channelKey',
@@ -107,6 +110,7 @@ describe('resolveChatCollections', () => {
       'channelLabel',
       'lastMessageAt',
       'autoApprove',
+      'instructions',
       'todos',
     ]);
   });
@@ -169,6 +173,52 @@ describe('resolveChatCollections', () => {
     });
   });
 
+  it("adds the person's-chats filter to every view of an adopted chat collection that sets its own views", () => {
+    const result = resolveChatCollections(
+      make([
+        {
+          slug: 'convos',
+          chat: true,
+          admin: {
+            views: [
+              { type: 'list', defaultFields: ['title'] },
+              { type: 'board', groupBy: 'agent', filter: { title: { exists: true } } },
+            ],
+          },
+          fields: [{ name: 'title', type: 'text' }],
+        },
+      ]),
+    );
+
+    const convos = result.collections.find((c) => c.slug === 'convos');
+
+    expect(convos?.admin?.views).toEqual([
+      { type: 'list', defaultFields: ['title'], filter: PERSON_CHATS },
+      {
+        type: 'board',
+        groupBy: 'agent',
+        filter: { and: [{ title: { exists: true } }, PERSON_CHATS] },
+      },
+    ]);
+  });
+
+  it("adds a list view with the person's-chats filter when an adopted chat collection has none", () => {
+    const result = resolveChatCollections(
+      make([
+        {
+          slug: 'convos',
+          chat: true,
+          admin: { views: [{ type: 'board', groupBy: 'agent' }] },
+          fields: [],
+        },
+      ]),
+    );
+
+    const views = result.collections.find((c) => c.slug === 'convos')?.admin?.views;
+
+    expect(views).toContainEqual({ type: 'list', filter: PERSON_CHATS });
+  });
+
   it('wires the chats user relation to the derived user collection', () => {
     const result = resolveChatCollections(make([{ slug: 'members', auth: true, fields: [] }]));
     const chats = result.collections.find((c) => c.slug === 'chats');
@@ -216,18 +266,23 @@ describe('resolveChatCollections', () => {
     );
   });
 
-  it.each(['user', 'channel', 'externalId', 'channelKey', 'channelThread', 'channelLabel'])(
-    'throws when a marked chat collection redefines `%s`',
-    (name) => {
-      expect(() =>
-        resolveChatCollections(
-          make([{ slug: 'convos', chat: true, fields: [{ name, type: 'text' }] }]),
-        ),
-      ).toThrow(
-        `[frogbot] Field '${name}' on collection 'convos' is reserved by chat persistence.`,
-      );
-    },
-  );
+  it.each([
+    'user',
+    'parentChat',
+    'kind',
+    'channel',
+    'externalId',
+    'channelKey',
+    'channelThread',
+    'channelLabel',
+    'instructions',
+  ])('throws when a marked chat collection redefines `%s`', (name) => {
+    expect(() =>
+      resolveChatCollections(
+        make([{ slug: 'convos', chat: true, fields: [{ name, type: 'text' }] }]),
+      ),
+    ).toThrow(`[frogbot] Field '${name}' on collection 'convos' is reserved by chat persistence.`);
+  });
 
   it.each([
     'id',
@@ -239,6 +294,7 @@ describe('resolveChatCollections', () => {
     'reasoning',
     'author',
     'settlements',
+    'context',
     'version',
   ])('throws when a marked message collection redefines `%s`', (name) => {
     expect(() =>

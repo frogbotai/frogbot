@@ -81,7 +81,12 @@ export function UsageReports() {
 
     fetch(`${config.routes.api}/usage/report?${params}`, { signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+        if (!response.ok) {
+          const problem = (await response.json().catch(() => null)) as { detail?: string } | null;
+
+          throw new Error(problem?.detail ?? `${response.status} ${response.statusText}`);
+        }
+
         setReport((await response.json()) as UsageReport);
       })
       .catch((reason: unknown) => {
@@ -150,6 +155,7 @@ export function UsageReports() {
         <div className="usage-reports__ranges">
           {presets.map((preset) => (
             <button
+              className="fb-slide-none"
               key={preset.days}
               type="button"
               onClick={() => {
@@ -160,7 +166,11 @@ export function UsageReports() {
               {preset.label}
             </button>
           ))}
-          <button type="button" onClick={() => setShowCustom(!showCustom)}>
+          <button
+            className="fb-slide-up-1"
+            type="button"
+            onClick={() => setShowCustom(!showCustom)}
+          >
             Custom
           </button>
         </div>
@@ -184,6 +194,7 @@ export function UsageReports() {
             />
           </label>
           <button
+            className="fb-slide-up-1"
             type="button"
             disabled={!customFrom || !customTo || customFrom > customTo}
             onClick={() => {
@@ -198,7 +209,7 @@ export function UsageReports() {
       <nav className="usage-reports__tabs" aria-label="Usage report">
         {(['model', 'user'] as const).map((group) => (
           <button
-            className={groupBy === group ? 'active' : ''}
+            className={groupBy === group ? 'active fb-slide-none' : 'fb-slide-none'}
             key={group}
             type="button"
             onClick={() => {
@@ -240,7 +251,11 @@ export function UsageReports() {
                 <tr>
                   {columns.map((column) => (
                     <th key={column.field}>
-                      <button type="button" onClick={() => sort(column.field)}>
+                      <button
+                        className="fb-slide-none"
+                        type="button"
+                        onClick={() => sort(column.field)}
+                      >
                         {column.label}
                         {sortField === column.field ? (ascending ? ' ▲' : ' ▼') : ''}
                       </button>

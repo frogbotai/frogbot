@@ -1,6 +1,7 @@
 export { Board, type BoardColumnState, type BoardProps } from './board/Board.js';
 export { BoardCard } from './board/BoardCard.js';
 export { BoardColumn, type BoardColumnInfo, type BoardColumnProps } from './board/BoardColumn.js';
+export { DefaultColumnHeader, type DefaultColumnHeaderProps } from './board/ColumnHeader.js';
 export {
   type BoardColumn as BoardColumnDefinition,
   type BoardMove,
@@ -8,20 +9,71 @@ export {
   useBoard,
   type UseBoardProps,
 } from './board/useBoard.js';
-export { Calendar, type CalendarProps } from './calendar/Calendar.js';
-export { CalendarHeader } from './calendar/CalendarHeader.js';
+export { Calendar, type CalendarLabels, type CalendarProps } from './calendar/Calendar.js';
+export { CalendarHeader, type CalendarHeaderLabels } from './calendar/CalendarHeader.js';
 export {
   type CalendarCellEvent,
   type CalendarEvent,
-  type CalendarLane,
   type CalendarMode,
   type CalendarRange,
+  classifyEvent,
+  COMPACT_MONTH_PX,
   expandToCells,
   getVisibleRange,
-  layoutLanes,
-  snapTo,
+  isCompactMonth,
+  segmentMinutes,
+  shownDays,
+  snapWall,
+  THREE_DAY_PX,
+  toDayItems,
+  wallTimeToInstant,
+  zoneLabel,
 } from './calendar/core/index.js';
-export { EventChip } from './calendar/EventChip.js';
+export {
+  allDayHeight,
+  type DayItem,
+  isMultiDay,
+  layoutWeekRow,
+  packRows,
+  type WeekBar,
+  type WeekMore,
+  type WeekRowLayout,
+} from './calendar/core/layout/allDay.js';
+export {
+  type ChipMetrics,
+  chipMetrics,
+  type ChipMetricsConstants,
+  minChipMinutes,
+} from './calendar/core/layout/chipMetrics.js';
+export {
+  MONTH_SLOT_METRICS,
+  type MonthSlotMetrics,
+  monthSlots,
+} from './calendar/core/layout/month.js';
+export {
+  clampHourHeight,
+  HOUR_PX,
+  hourPx,
+  initialScrollTop,
+  isNearNow,
+  stepZoom,
+  type WorkHours,
+} from './calendar/core/layout/scroll.js';
+export {
+  layoutTimed,
+  type TimedBox,
+  type TimedItem,
+  type TimedLayout,
+  type TimedLayoutOptions,
+  type TimedMore,
+} from './calendar/core/layout/timed.js';
+export {
+  formatEventTime,
+  hourCycleFor,
+  type WeekDay,
+  weekStartFor,
+} from './calendar/core/locale.js';
+export { type CalendarEventLayout, EventChip } from './calendar/EventChip.js';
 export { MonthGrid, type MonthGridProps } from './calendar/MonthGrid.js';
 export { TimeGrid, type TimeGridProps } from './calendar/TimeGrid.js';
 export {
@@ -52,6 +104,7 @@ export { AgentAvatar, type AgentAvatarProps } from './components/agent-avatar.js
 export { Alert, AlertDescription, type AlertProps, AlertTitle } from './components/alert.js';
 export { Avatar, AvatarFallback, AvatarImage } from './components/avatar.js';
 export { Badge, type BadgeProps } from './components/badge.js';
+export { Breadcrumb, type BreadcrumbItem, type BreadcrumbProps } from './components/breadcrumb.js';
 export { Button, type ButtonProps, buttonVariants } from './components/button.js';
 export {
   Card,
@@ -129,6 +182,7 @@ export {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './components/dropdown-menu.js';
+export { Dropzone, type DropzoneProps } from './components/dropzone.js';
 export { EditableText, type EditableTextProps } from './components/editable-text.js';
 export { EmptyState, type EmptyStateProps } from './components/empty-state.js';
 export {
@@ -188,6 +242,24 @@ export {
   useSidePanelEscape,
 } from './components/side-panel-bar.js';
 export {
+  EnsureSidePanel,
+  SIDE_PANEL_SHEET_QUERY,
+  type SidePanelContextValue,
+  type SidePanelEntry,
+  type SidePanelGuard,
+  SidePanelHost,
+  type SidePanelOpenOptions,
+  SidePanelProvider,
+  useSidePanel,
+  useSidePanelLayer,
+  useSidePanelSheet,
+} from './components/side-panel-host.js';
+export {
+  clampSidePanelWidth,
+  SIDE_PANEL_WIDTH,
+  useResizeHandle,
+} from './components/side-panel-resize.js';
+export {
   Sidebar,
   SidebarInset,
   SidebarProvider,
@@ -195,6 +267,7 @@ export {
   useSidebar,
 } from './components/sidebar.js';
 export { Skeleton } from './components/skeleton.js';
+export type { Slide } from './components/slide.js';
 export { Slider, type SliderProps } from './components/slider.js';
 export { Stat, StatGrid, type StatGridProps, type StatProps } from './components/stat.js';
 export { StatusBadge, type StatusBadgeProps, type StatusTone } from './components/status-badge.js';
@@ -208,6 +281,11 @@ export { TextWithIcon, type TextWithIconProps } from './components/text-with-ico
 export { Textarea, type TextareaProps } from './components/textarea.js';
 export { Toggle, type ToggleProps } from './components/toggle.js';
 export { Tooltip, type TooltipProps } from './components/tooltip.js';
+export {
+  UploadProgress,
+  type UploadProgressItem,
+  type UploadProgressProps,
+} from './components/upload-progress.js';
 export { UserAvatar, type UserAvatarProps, userInitials } from './components/user-avatar.js';
 export {
   formatValue,
@@ -236,7 +314,13 @@ export {
   type NavPreferences,
   useNavAdapter,
 } from './nav/adapter.js';
-export { AppSidebar, type AppSidebarNavItem, type AppSidebarProps } from './nav/AppSidebar.js';
+export {
+  AppSidebar,
+  type AppSidebarNavItem,
+  type AppSidebarProps,
+  SidebarNavLink,
+  type SidebarNavLinkProps,
+} from './nav/AppSidebar.js';
 export { NavItem, type NavItemIcon, type NavItemProps } from './nav/NavItem.js';
 export { NavSection, type NavSectionProps } from './nav/NavSection.js';
 export { NAV_PREFERENCE_KEY, NavShell, type NavShellProps } from './nav/NavShell.js';
@@ -248,3 +332,19 @@ export {
 } from './nav/RecentChats.js';
 export { type SidebarState, useSidebarState } from './nav/sidebarState.js';
 export { Placeholder } from './placeholder.js';
+export {
+  getTimelineRange,
+  layoutTimelineBars,
+  moveTimelineItem,
+  resizeTimelineItem,
+  type TimelineBar,
+  type TimelineChange,
+  type TimelineDateOnly,
+  type TimelineEdge,
+  type TimelineItem,
+  type TimelineLayoutOptions,
+  type TimelineMode,
+  type TimelineRange,
+} from './timeline/core.js';
+export { Timeline, type TimelineBand, type TimelineProps } from './timeline/Timeline.js';
+export { type TimelineDrag, useTimeline, type UseTimelineProps } from './timeline/useTimeline.js';

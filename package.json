@@ -1,10 +1,10 @@
 {
   "name": "frogbot-monorepo",
   "private": true,
-  "version": "0.43.0",
+  "version": "0.44.0",
   "type": "module",
   "scripts": {
-    "build": "pnpm -r --filter '!./templates/*' build && FROGBOT_SECRET=build-secret pnpm -r --filter './templates/*' build --webpack",
+    "build": "pnpm -r --filter '!./templates/*' build && FROGBOT_SECRET=build-secret DATABASE_URL=file:/tmp/frogbot-template-build.db pnpm -r --filter './templates/*' build --webpack",
     "lint": "eslint . --max-warnings=0 --cache --cache-location .idea/tmp/.eslintcache",
     "lint:fix": "eslint . --fix --max-warnings=0 --cache --cache-location .idea/tmp/.eslintcache",
     "lint-staged": "lint-staged",
@@ -68,6 +68,7 @@
     "globals": "^17.8.0",
     "husky": "9.0.11",
     "json-schema-to-typescript": "^15.0.3",
+    "jszip": "3.10.2",
     "libsql": "^0.4.7",
     "lint-staged": "15.2.7",
     "miniflare": "^4.20260730.0",
@@ -91,7 +92,8 @@
     ],
     "overrides": {
       "typescript": "catalog:",
-      "zod": "^4.3.6"
+      "zod": "^4.3.6",
+      "@xmldom/xmldom@<0.8.15": "0.8.15"
     }
   }
 }

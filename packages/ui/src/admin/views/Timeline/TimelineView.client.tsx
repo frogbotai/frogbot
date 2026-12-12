@@ -1,31 +1,60 @@
 'use client';
 
 import {
-  toast,
   useConfig,
-  useListQuery,
   usePathname,
   useRouter,
   useSearchParams,
+  useServerFunctions,
+  useTableColumns,
   useTranslation,
 } from '@payloadcms/ui';
 import { formatDocTitle } from '@payloadcms/ui/shared';
-import type { OptionColor, TimelineScale } from 'frogbot';
-import type { ComponentType } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import type { OptionColor } from 'frogbot';
+import { type ComponentType, useEffect, useMemo, useState } from 'react';
 
+import type { WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { OptionPill } from '../../../components/option-pill.js';
-import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
-import { getTimelineRange, type TimelineDateOnly } from '../../../timeline/core.js';
+import {
+  formatTimelineRange,
+  getTimelineRange,
+  stepTimelineDate,
+  type TimelineDateOnly,
+  type TimelineMode,
+  todayKey,
+} from '../../../timeline/core.js';
+import { createTimelineRange, type TimelineCreateRange } from '../../../timeline/create.js';
+import { fitRange } from '../../../timeline/fit.js';
 import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
+import { pickOptionColor } from '../../fields/optionColor.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
-import { getRangeWhere, resolveEventColor } from '../Calendar/data.js';
-import { appendQuery, getPath, setPath, toCellData } from '../cells.js';
+import { getModeLabels, getRangeWhere, resolveEventColor } from '../Calendar/data.js';
+import { getDatePath, getPath, mergePaths, setPath, toCellData } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
-import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
+import { type Translate } from '../notify.js';
+import {
+  toggleRecord,
+  useRecordPanel,
+  useRecordPanelEvents,
+} from '../panel/RecordPanelProvider.client.js';
+import { getViewCardColumns, getViewPreferenceKey, patchPreference } from '../preferences.js';
+import { findRecords } from '../records/findRecords.js';
+import { useRecordLabels } from '../records/recordLabels.js';
+import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
+import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
+import { useRevealRecord } from '../records/useRevealRecord.js';
+import { useViewStates } from '../states/useViewStates.js';
+import { timelineUndoTarget } from '../undo/undoTarget.js';
+import { useUndoableChange } from '../undo/useUndoableChange.js';
+import { getBandControlsKey, useProvideBandControls } from './bandControls.js';
+import { toggleBand } from './bands.js';
+import { BarField, BarHoverCard, formatBarDates, TimelineBarBody } from './BarHoverCard.js';
+import { getUpcomingQuery, toFitItem } from './fit.js';
+import { useTimelineOpening } from './useTimelineOpening.js';
+import { useTimelineTray } from './useTimelineTray.js';
 
 /** A record as the timeline holds it: the document plus its bar's dates and color. */
 export type TimelineRow = Record<string, unknown> & {
@@ -38,140 +67,204 @@ export type TimelineRow = Record<string, unknown> & {
 const LIMIT = 1000;
 const DAY = 86_400_000;
 
-function mergePaths(...values: Record<string, unknown>[]): Record<string, unknown> {
-  return values.reduce<Record<string, unknown>>((result, value) => {
-    for (const [key, item] of Object.entries(value)) {
-      result[key] =
-        item && typeof item === 'object' && !Array.isArray(item)
-          ? mergePaths(
-              (result[key] as Record<string, unknown>) ?? {},
-              item as Record<string, unknown>,
-            )
-          : item;
-    }
-
-    return result;
-  }, {});
-}
-
-function readDate(row: Record<string, unknown>, path: string | undefined): string | undefined {
-  if (!path) return undefined;
-  const value = getPath(row, path);
-
-  return typeof value === 'string' && value ? value : undefined;
-}
-
-function TimelineBarBody({ done, title }: { done: boolean; title: string }) {
-  return (
-    <span className="collection-timeline__title">
-      {done ? <CheckmarkCircleIcon className="fb-record__done-icon" size={14} /> : null}
-      <span className="collection-timeline__title-text">{title}</span>
-    </span>
-  );
-}
-
 export function TimelineViewClient({
   Bar,
+  bandWidth: initialBandWidth,
+  canCreate,
+  canGroup,
   canUpdate,
+  collapsed: initialCollapsed,
   collectionSlug,
   color,
-  date,
+  date: openDate,
+  dateFitted,
   dateOnly,
   end,
   filter,
   groupBy,
+  groupMany,
   groups,
   noValueLabel,
   optionColors,
-  scale,
-  scales,
+  mode: chosenMode,
+  modes,
+  searchIndex,
+  sort,
   start,
+  startRequired,
+  unscheduledShown,
+  viewSlug,
+  weekStartsOn,
 }: {
   Bar?: ComponentType<{ row: TimelineRow }>;
+  /** The band column width the user last chose, in px. */
+  bandWidth?: number;
+  /** Whether the user can create records, which turns on click-and-drag create on the tracks. */
+  canCreate: boolean;
+  /** Whether the user can change the group field, so a drop from the tray into a band sets it. */
+  canGroup: boolean;
   canUpdate: boolean;
+  /** Band keys folded for this user: their own choice, else the view's `collapsed`. */
+  collapsed: string[];
   collectionSlug: string;
   color?: string;
   date: string;
+  /** The server fitted `date` to the work for `mode`, as no URL or last visit named one. */
+  dateFitted?: boolean;
   dateOnly: TimelineDateOnly;
   end?: string;
   filter?: Record<string, unknown>;
   groupBy?: string;
+  /** The group field holds a list, so a new record's band value is saved as a one-item list. */
+  groupMany?: boolean;
   groups?: ResolvedGroup[];
   noValueLabel: string;
   optionColors?: Record<string, OptionColor>;
-  scale: TimelineScale;
-  scales: TimelineScale[];
+  mode: TimelineMode;
+  modes: TimelineMode[];
+  /** The collection's lexical search index, ORed into search as ranked matches. */
+  searchIndex?: string;
+  /** The view's `defaultSort`, which also orders the bars within each band. */
+  sort?: string;
   start: string;
+  /** The start field is required, so no record can be undated and there's no Unscheduled tray. */
+  startRequired: boolean;
+  /** Whether the tray already opened itself once for this user and view. */
+  unscheduledShown: boolean;
+  viewSlug: string;
+  weekStartsOn: WeekDay;
 }) {
   const { config, getEntityConfig } = useConfig();
   const { i18n } = useTranslation();
-  const { query } = useListQuery();
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { date, mode, phone } = useTimelineOpening({ chosenMode, dateFitted, modes, openDate });
+
   const collectionConfig = getEntityConfig({ collectionSlug });
   const useAsDone = getUseAsDone(collectionConfig);
   const panel = useRecordPanel();
+  const saveRecord = useSaveRecord();
+  const labels = useRecordLabels();
+  const undo = useUndoableChange();
+  const t = i18n.t as Translate;
   const timeZone = useBrowserTimeZone();
-  const [rows, setRows] = useState<TimelineRow[]>([]);
-  const [truncated, setTruncated] = useState(false);
-  const whereKey = JSON.stringify(query.where ?? null);
-  const searchKey = String(query.search ?? '');
+  const { serverFunction } = useServerFunctions();
+  const savedBands = JSON.stringify([initialCollapsed, initialBandWidth ?? null]);
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const [bandWidth, setBandWidth] = useState(initialBandWidth);
+  const [pending, setPending] = useState<{ band: string; range: TimelineCreateRange }>();
+  const creating = panel.state.mode === 'create';
+
+  useEffect(() => {
+    if (!creating) setPending(undefined);
+  }, [creating]);
+
+  useEffect(() => {
+    const [saved, width] = JSON.parse(savedBands) as [string[], null | number];
+
+    setCollapsed(saved);
+    setBandWidth(width ?? undefined);
+  }, [savedBands]);
+
+  const remember = (patch: Record<string, unknown>) =>
+    void patchPreference({
+      key: getViewPreferenceKey(collectionSlug, viewSlug),
+      patch,
+      serverFunction,
+    });
+
+  const fold = (next: string[]) => {
+    setCollapsed(next);
+    remember({ collapsed: next });
+  };
+
+  const { columns: columnState } = useTableColumns();
+  const useAsTitle = collectionConfig?.admin?.useAsTitle;
+  const fields = useMemo(
+    () => getViewCardColumns(columnState, useAsTitle),
+    [columnState, useAsTitle],
+  );
+
+  const barColor = (value: unknown) =>
+    pickOptionColor(optionColors, Array.isArray(value) ? value[0] : value) === 'gray'
+      ? undefined
+      : resolveEventColor({ optionColors, value });
 
   const normalizeRow = (row: Record<string, unknown>): TimelineRow => ({
     ...row,
-    color: color ? resolveEventColor({ optionColors, value: getPath(row, color) }) : undefined,
-    end: readDate(row, end),
+    color: color ? barColor(getPath(row, color)) : undefined,
+    end: getDatePath(row, end),
     id: String(row.id),
-    start: readDate(row, start),
+    start: getDatePath(row, start),
   });
 
-  const load = async (signal?: AbortSignal) => {
-    if (!timeZone) return;
-    const visible = getTimelineRange({ date, scale, timeZone });
-    const range = {
+  const toRange = (value: string, zone: string): RecordRange => {
+    const visible = getTimelineRange({ compact: phone, date: value, mode, timeZone: zone });
+
+    return {
       end: new Date(Date.parse(visible.end) + DAY).toISOString(),
+      key: `${mode}:${visible.days.length}:${visible.start}`,
       start: new Date(Date.parse(visible.start) - DAY).toISOString(),
+      visible: { end: visible.end, start: visible.start },
     };
-
-    const params = new URLSearchParams({ depth: '1', limit: String(LIMIT), pagination: 'false' });
-    const rangeWhere = getRangeWhere({ end, endOnly: true, range, start });
-
-    appendQuery(params, 'where', { and: [filter, query.where, rangeWhere].filter(Boolean) });
-    appendQuery(params, 'search', query.search);
-    const response = await fetch(`${config.routes.api}/${collectionSlug}?${params}`, {
-      credentials: 'include',
-      signal,
-    });
-
-    if (!response.ok) throw new Error(response.statusText);
-    const result = (await response.json()) as { docs: TimelineRow[]; totalDocs?: number };
-
-    setRows(result.docs.map(normalizeRow));
-
-    setTruncated(
-      (result.totalDocs ?? result.docs.length) > result.docs.length || result.docs.length >= LIMIT,
-    );
   };
 
-  const loadRef = useRef(load);
-
-  useEffect(() => {
-    loadRef.current = load;
+  const records = useRangeRecords({
+    collectionSlug,
+    filter,
+    limit: LIMIT,
+    neighbours: timeZone
+      ? ([-1, 1] as const).map((direction) =>
+          toRange(stepTimelineDate({ date, direction, mode, timeZone }), timeZone),
+        )
+      : [],
+    normalize: normalizeRow,
+    range: timeZone ? toRange(date, timeZone) : undefined,
+    rangeWhere: (range) => getRangeWhere({ end, endOnly: true, range, start }),
+    searchIndex,
+    sort,
+    start,
   });
 
-  useEffect(() => {
-    const controller = new AbortController();
+  const { setRows } = records;
+  const titleOf = (row: TimelineRow) =>
+    formatDocTitle({ collectionConfig, data: row, dateFormat: config.admin.dateFormat, i18n });
 
-    void loadRef.current(controller.signal).catch((error) => {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-      toast.error(error instanceof Error ? error.message : 'Failed to load timeline');
-    });
+  const dates = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: 'medium',
+    timeZone: timeZone ?? undefined,
+  });
 
-    return () => controller.abort();
-  }, [collectionSlug, date, scale, searchKey, timeZone, whereKey]);
+  const rows = records.data?.rows ?? [];
+  const shown = timeZone ? getTimelineRange({ compact: phone, date, mode, timeZone }) : undefined;
+  const middle = Math.floor((shown?.days.length ?? 0) / 2);
+  const centre = shown && createTimelineRange({ first: middle, last: middle }, shown, dateOnly);
+  const states = useViewStates({
+    collectionConfig,
+    isEmpty: records.isEmpty,
+    next: records.data?.next
+      ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
+      : undefined,
+    onCreate: canCreate && centre ? () => createAt(centre, '') : undefined,
+    rangeLabel: shown ? `in ${formatTimelineRange(shown, i18n.language)}` : undefined,
+    ranged: records.data?.hasAny,
+    records,
+    timeZone: timeZone ?? undefined,
+    variant: 'pill',
+  });
+
+  useRevealRecord({
+    collectionSlug,
+    dates: [start, end],
+    loaded: records.data !== undefined,
+    navigate: (value) => navigate('date', value),
+    rows,
+  });
 
   useRecordPanelEvents((event) => {
+    if (event.type === 'closed') return;
+
     if (event.type === 'deleted') {
       setRows((current) => current.filter((item) => item.id !== String(event.id)));
 
@@ -199,6 +292,7 @@ export function TimelineViewClient({
     const listed: TimelineBand[] = (groups ?? []).map((group) => ({
       key: group.key,
       label: group.color ? <OptionPill color={group.color}>{group.label}</OptionPill> : group.label,
+      name: group.label,
     }));
 
     const known = new Set(listed.map((band) => band.key));
@@ -210,7 +304,9 @@ export function TimelineViewClient({
       known.add(key);
       const value = toCellData(getPath(row, groupBy));
 
-      extra.push({ key, label: key === '' ? noValueLabel : String(value) });
+      const name = key === '' ? noValueLabel : String(value);
+
+      extra.push({ key, label: name, name });
     }
 
     return [
@@ -220,62 +316,169 @@ export function TimelineViewClient({
     ];
   };
 
-  const navigate = (key: 'date' | 'scale', value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set(key, value);
-    void router.replace(`${pathname}?${params}`);
+  const bands = getBands();
+
+  const bandData = (band: string) => {
+    const value = groups?.find((group) => group.key === band)?.value;
+
+    if (!groupBy || value === undefined || value === null) return {};
+
+    return setPath(groupBy, groupMany ? [value] : value);
   };
 
-  const save = async ({
-    end: nextEnd,
-    item,
-    start: nextStart,
-  }: {
-    end?: string;
-    item: TimelineRow;
-    start?: string;
-  }) => {
-    const body = mergePaths(
-      ...(nextStart === undefined ? [] : [setPath(start, nextStart)]),
-      ...(end && nextEnd !== undefined ? [setPath(end, nextEnd)] : []),
-    );
+  const createAt = (range: TimelineCreateRange, band: string) => {
+    setPending({ band, range });
 
-    const response = await fetch(`${config.routes.api}/${collectionSlug}/${item.id}`, {
-      body: JSON.stringify(body),
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      method: 'PATCH',
-    });
-
-    if (!response.ok) {
-      const result = (await response.json().catch(() => ({}))) as {
-        errors?: { message?: string }[];
-        message?: string;
-      };
-
-      const message = result.errors?.[0]?.message ?? result.message ?? response.statusText;
-      toast.error(message);
-      throw new Error(message);
-    }
-
-    setRows((current) =>
-      current.map((row) =>
-        row.id === item.id ? { ...row, end: end ? nextEnd : undefined, start: nextStart } : row,
+    panel.create(
+      mergePaths(
+        setPath(start, range.start),
+        ...(end ? [setPath(end, range.end)] : []),
+        bandData(band),
       ),
     );
   };
 
+  useProvideBandControls(
+    getBandControlsKey(collectionSlug, viewSlug),
+    bands?.length
+      ? {
+          collapseAll: () => fold([...new Set([...collapsed, ...bands.map((band) => band.key)])]),
+          expandAll: () => fold([]),
+        }
+      : undefined,
+  );
+
+  const navigate = (key: 'date' | 'mode', value: string, more: Record<string, string> = {}) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set(key, value);
+
+    for (const [name, item] of Object.entries(more)) params.set(name, item);
+
+    void router.replace(`${pathname}?${params}`);
+  };
+
+  const fit = async () => {
+    if (!timeZone) return;
+    const today = todayKey(timeZone);
+    const upcoming = !rows.length;
+    const items = upcoming
+      ? await findRecords<{ docs: Record<string, unknown>[] }>({
+          api: config.routes.api,
+          collectionSlug,
+          query: getUpcomingQuery({ end, filter, start, today }),
+        })
+          .then(({ docs }) => docs.map((doc) => toFitItem(doc, start, end)))
+          .catch(() => [])
+      : rows;
+
+    const next = fitRange({ dateOnly, items, modes, timeZone, today, upcoming });
+
+    navigate('mode', next.mode, { date: next.date });
+  };
+
+  const apply = (doc: SavedDoc) => {
+    const saved = normalizeRow(doc);
+
+    setRows((current) => current.map((row) => (row.id === saved.id ? { ...row, ...saved } : row)));
+  };
+
+  const save =
+    (kind: 'moved' | 'resized') =>
+    async (change: { end?: string; item: TimelineRow; start?: string }): Promise<void> => {
+      const { item } = change;
+      const before = mergePaths(
+        ...(change.start === undefined ? [] : [setPath(start, getPath(item, start) ?? null)]),
+        ...(end && change.end !== undefined ? [setPath(end, getPath(item, end) ?? null)] : []),
+      );
+
+      const doc = await saveRecord({
+        collectionSlug,
+        depth: 1,
+        id: item.id,
+        patch: mergePaths(
+          ...(change.start === undefined ? [] : [setPath(start, change.start)]),
+          ...(end && change.end !== undefined ? [setPath(end, change.end)] : []),
+        ),
+        retry: () => void save(kind)(change).catch(() => undefined),
+      });
+
+      apply(doc);
+
+      const target = timelineUndoTarget(normalizeRow(doc), {
+        dateOnly,
+        locale: i18n.language,
+        timeZone,
+      });
+
+      undo.offer({
+        changes: [
+          undo.record({
+            before,
+            collectionSlug,
+            id: item.id,
+            onReverted: apply,
+            save: { depth: 1 },
+            since: typeof doc.updatedAt === 'string' ? doc.updatedAt : undefined,
+          }),
+        ],
+        kind,
+        label: (count) =>
+          count > 1
+            ? t(kind === 'moved' ? 'frogbot:toastMovedMany' : 'frogbot:toastResizedMany', {
+                count,
+                objects: labels(collectionSlug).plural,
+              })
+            : t(kind === 'moved' ? 'frogbot:toastMoved' : 'frogbot:toastResized', {
+                target,
+                title: titleOf(item),
+              }),
+        view: `timeline:${collectionSlug}`,
+      });
+    };
+
+  const tray = useTimelineTray({
+    apply,
+    bandData,
+    bands,
+    canGroup,
+    canUpdate: canUpdate && !startRequired,
+    collectionSlug,
+    end,
+    field: fields[0],
+    filter,
+    formatDate: (value: string) => dates.format(new Date(value)),
+    getBand,
+    groupBy,
+    groupMany,
+    normalizeRow,
+    nothingDated: records.status === 'ready' && !rows.length,
+    remember,
+    searchIndex,
+    setRows,
+    sort,
+    start,
+    titleOf,
+    unscheduledShown,
+  });
+
   return (
     <RelationshipProvider>
       <div className="collection-timeline">
-        {truncated ? (
+        {records.data?.truncated ? (
           <div className="collection-calendar__notice">
-            Showing the first {LIMIT} records in this range.
+            {records.data.total && records.data.total > LIMIT
+              ? `Showing the first ${LIMIT} of ${records.data.total.toLocaleString(i18n.language)} in this range. Zoom in or add a filter.`
+              : `Showing the first ${LIMIT} in this range. Zoom in or add a filter.`}
           </div>
         ) : null}
         {timeZone ? (
           <Timeline
-            bands={getBands()}
+            actions={tray.actions}
+            aside={tray.aside}
+            bandWidth={bandWidth}
+            bands={bands}
+            collapsed={collapsed}
+            compact={phone}
             barClassName={(row) =>
               recordClassName({
                 done: isRecordDone(row, useAsDone),
@@ -283,41 +486,81 @@ export function TimelineViewClient({
               })
             }
             canEdit={() => canUpdate}
+            isCurrent={(row) => panel.openId === row.id}
             canResize={Boolean(end)}
             date={date}
             dateOnly={dateOnly}
+            dropping={tray.dropping}
             getBand={getBand}
+            getLabel={titleOf}
+            isDone={useAsDone ? (row) => isRecordDone(row, useAsDone) : undefined}
             items={rows}
-            onMove={save}
+            loading={states.loading}
+            locale={i18n.language}
+            createPaused={panel.state.mode !== 'closed'}
+            onCreate={canCreate ? createAt : undefined}
+            onDropTarget={tray.onDropTarget}
+            onFit={() => void fit()}
+            onBandWidth={(width) => {
+              setBandWidth(width);
+              remember({ bandWidth: width });
+            }}
+            onMove={save('moved')}
             onNavigate={(value) => navigate('date', value)}
             onOpen={(row, event) =>
-              panel.open(
+              toggleRecord(
+                panel,
                 row.id,
                 event.nativeEvent instanceof MouseEvent ? event.nativeEvent : undefined,
               )
             }
-            onResize={save}
-            onSetScale={(value) => navigate('scale', value)}
+            onResize={save('resized')}
+            onSetMode={(value, from) => navigate('mode', value, { date: from })}
+            onToggleBand={(key, next) => fold(toggleBand(collapsed, key, next))}
+            ordered={Boolean(sort)}
+            overlay={states.overlay}
+            placeholder={creating ? pending : undefined}
+            refreshing={states.refreshing}
+            renderAside={
+              fields[0]
+                ? (row) => (
+                    <BarField
+                      collectionSlug={collectionSlug}
+                      field={fields[0].field}
+                      row={row}
+                      size={18}
+                      value={getPath(row, fields[0].accessor)}
+                    />
+                  )
+                : undefined
+            }
+            renderHover={(row) => (
+              <BarHoverCard
+                collectionSlug={collectionSlug}
+                columns={fields}
+                dates={formatBarDates({ dateOnly, locale: i18n.language, row, timeZone })}
+                done={isRecordDone(row, useAsDone)}
+                hint={canUpdate ? 'Click to open · Drag to move' : 'Click to open'}
+                row={row}
+                title={titleOf(row)}
+              />
+            )}
             renderBar={(row) =>
               Bar ? (
                 <Bar row={row} />
               ) : (
-                <TimelineBarBody
-                  done={isRecordDone(row, useAsDone)}
-                  title={formatDocTitle({
-                    collectionConfig,
-                    data: row,
-                    dateFormat: config.admin.dateFormat,
-                    i18n,
-                  })}
-                />
+                <TimelineBarBody done={isRecordDone(row, useAsDone)} title={titleOf(row)} />
               )
             }
-            scale={scale}
-            scales={scales}
+            mode={mode}
+            modeLabels={getModeLabels(t)}
+            modes={modes}
+            status={states.status}
             timeZone={timeZone}
+            weekStartsOn={weekStartsOn}
           />
         ) : null}
+        {tray.pill}
       </div>
     </RelationshipProvider>
   );

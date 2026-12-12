@@ -31,3 +31,9 @@ export interface ProviderDefinition<TName extends string, TConfig, TInstance> {
   /** Construct the AI SDK provider instance from a validated config. */
   build: (cfg: TConfig) => TInstance;
 }
+
+/**
+ * Checks an options fragment's keys against an SDK option type without narrowing its values,
+ * for values the caller sends that the SDK types as a closed set (embedding dimensions).
+ */
+export type OptionKeys<T> = { [K in keyof T]?: unknown };

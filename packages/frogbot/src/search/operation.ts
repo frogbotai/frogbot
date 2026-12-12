@@ -13,7 +13,7 @@ import {
   searchNotReady,
 } from './errors.js';
 import { getFieldNodes, type SearchFieldNode } from './getEligibleFields.js';
-import { resolveSearchPredicate } from './predicates.js';
+import { resolveSearchPredicate, visibilityClauses } from './predicates.js';
 import { assertSearchCapability, getSearchAdapter } from './runtime.js';
 import { defaultCandidates } from './sanitize.js';
 import type {
@@ -393,9 +393,14 @@ async function runSearch<T extends CollectionSlug>(
 
   if (!result.rows.length) return { mode, ranking, hits: [] };
 
+  const ids: Where = { id: { in: result.rows.map(({ id }) => id) } };
   const { docs } = await payload.find({
     collection: options.collection,
-    where: { and: [where, { id: { in: result.rows.map(({ id }) => id) } }] },
+    where: {
+      and: overrideAccess
+        ? [where, ids]
+        : [...(options.where ? [options.where] : []), ...visibilityClauses(collection, draft), ids],
+    },
     limit: result.rows.length,
     pagination: false,
     depth,

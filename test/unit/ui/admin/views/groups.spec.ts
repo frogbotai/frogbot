@@ -1,8 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { enUS } from 'date-fns/locale';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { getGroupKey } from '../../../../../packages/ui/src/admin/views/groups/keys.js';
+import { formatRecordDate } from '../../../../../packages/ui/src/admin/fields/formatRecordDate.js';
 import {
-  getGroupPage,
+  getCollapsedKey,
+  getGroupKey,
+} from '../../../../../packages/ui/src/admin/views/groups/keys.js';
+import {
+  getGroupLimit,
   layoutGroups,
   toggleCollapsed,
 } from '../../../../../packages/ui/src/admin/views/groups/layout.js';
@@ -24,6 +29,10 @@ const stage = {
 const req = { i18n: { t: (key: string) => key } } as never;
 
 describe('list groups', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('lists select groups in option order and checkbox groups as true then false', async () => {
     const groups = await resolveGroups({
       collectionSlug: 'deals',
@@ -42,9 +51,41 @@ describe('list groups', () => {
         req,
       }),
     ).resolves.toEqual([
-      { key: 'boolean:true', label: 'general:true', value: true },
-      { key: 'boolean:false', label: 'general:false', value: false },
+      { key: 'boolean:true', kind: 'option', label: 'general:true', value: true },
+      { key: 'boolean:false', kind: 'option', label: 'general:false', value: false },
     ]);
+  });
+
+  it('gives a users column the person for its avatar', async () => {
+    const findDistinct = vi.fn().mockResolvedValue({
+      values: [{ owner: { email: 'ada@example.com', id: 7, name: 'Ada Lovelace' } }],
+    });
+
+    await expect(
+      resolveGroups({
+        collectionSlug: 'deals',
+        field: { name: 'owner', type: 'relationship', relationTo: 'users' } as never,
+        path: 'owner',
+        req: {
+          payload: {
+            config: {
+              admin: { user: 'users' },
+              collections: [{ slug: 'users', admin: { useAsTitle: 'name' } }],
+            },
+            findDistinct,
+          },
+        } as never,
+      }),
+    ).resolves.toEqual([
+      {
+        key: 'number:7',
+        kind: 'user',
+        label: 'Ada Lovelace',
+        user: { email: 'ada@example.com', id: 7, name: 'Ada Lovelace' },
+        value: 7,
+      },
+    ]);
+    expect(findDistinct.mock.calls[0][0].populate).toEqual({ users: { email: true, name: true } });
   });
 
   it('lists relationship groups from the values present under the view filter', async () => {
@@ -61,16 +102,104 @@ describe('list groups', () => {
         path: 'company',
         req: {
           payload: {
-            config: { collections: [{ slug: 'companies', admin: { useAsTitle: 'name' } }] },
+            config: {
+              admin: { user: 'users' },
+              collections: [{ slug: 'companies', admin: { useAsTitle: 'name' } }],
+            },
             findDistinct,
           },
         } as never,
         where,
       }),
-    ).resolves.toEqual([{ key: 'number:3', label: 'Acme', value: 3 }]);
+    ).resolves.toEqual([{ key: 'number:3', kind: 'relation', label: 'Acme', value: 3 }]);
     expect(findDistinct).toHaveBeenCalledWith(
       expect.objectContaining({ overrideAccess: false, where }),
     );
+  });
+
+  it('heads day-only date groups with the short date their cells show', async () => {
+    vi.useFakeTimers({ now: new Date('2026-06-15T12:00:00Z'), toFake: ['Date'] });
+
+    const findDistinct = vi.fn().mockResolvedValue({
+      values: [{ dueDate: '2026-06-06T12:00:00.000Z' }, { dueDate: '2026-06-16T12:00:00.000Z' }],
+    });
+
+    const dateReq = {
+      headers: new Headers({ cookie: 'frogbot-tz=Pacific%2FAuckland' }),
+      i18n: { dateFNS: enUS, language: 'en', t: (key: string) => key },
+      payload: {
+        config: { admin: { dateFormat: 'MMMM do yyyy, h:mm a' }, collections: [] },
+        findDistinct,
+      },
+    } as never;
+
+    const labels = (date: Record<string, unknown>) =>
+      resolveGroups({
+        collectionSlug: 'tasks',
+        field: { name: 'dueDate', type: 'date', admin: { date } } as never,
+        path: 'dueDate',
+        req: dateReq,
+      }).then((groups) => groups.map((group) => group.label));
+
+    await expect(labels({ pickerAppearance: 'dayOnly' })).resolves.toEqual(['Jun 6', 'Today']);
+    await expect(labels({ pickerAppearance: 'default' })).resolves.toEqual(['Jun 7', 'Tomorrow']);
+    await expect(labels({})).resolves.toEqual(['Jun 7', 'Tomorrow']);
+    await expect(
+      labels({ displayFormat: 'MMM d, yyyy', pickerAppearance: 'dayOnly' }),
+    ).resolves.toEqual(['Jun 6, 2026', 'Jun 16, 2026']);
+  });
+
+  it('heads every date kind with the text its cells show', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-11T15:00:00Z'), toFake: ['Date'] });
+
+    const heading = (field: Record<string, unknown>, value: string, docs?: unknown[]) =>
+      resolveGroups({
+        collectionSlug: 'tasks',
+        field: { name: 'due', type: 'date', ...field } as never,
+        path: 'due',
+        req: {
+          headers: new Headers({ cookie: 'frogbot-tz=America%2FNew_York' }),
+          i18n: { dateFNS: enUS, language: 'en', t: (key: string) => key },
+          payload: {
+            config: { admin: { dateFormat: 'MMMM do yyyy, h:mm a' }, collections: [] },
+            find: vi.fn().mockResolvedValue({ docs: docs ?? [{ due: value }] }),
+            findDistinct: vi.fn().mockResolvedValue({ values: [{ due: value }] }),
+          },
+        } as never,
+      }).then((groups) => groups.map((group) => group.label));
+
+    const appearance = (pickerAppearance: string) => ({ admin: { date: { pickerAppearance } } });
+
+    await expect(heading(appearance('monthOnly'), '2026-06-01T12:00:00.000Z')).resolves.toEqual([
+      'Jun 2026',
+    ]);
+    await expect(heading(appearance('timeOnly'), '2026-06-01T14:30:00.000Z')).resolves.toEqual([
+      '10:30 AM',
+    ]);
+    await expect(heading(appearance('dayAndTime'), '2026-12-12T14:00:00.000Z')).resolves.toEqual([
+      'Tomorrow 9 AM',
+    ]);
+    await expect(heading({ name: 'createdAt' }, '2026-12-11T14:55:00.000Z')).resolves.toEqual([
+      '5m ago',
+    ]);
+
+    for (const [pickerAppearance, value] of [
+      ['dayOnly', '2026-12-10T23:00:00.000Z'],
+      ['default', '2026-06-06T00:00:00.000Z'],
+    ]) {
+      const field = { ...appearance(pickerAppearance), name: 'due', timezone: true };
+      const row = { due: value, due_tz: 'Pacific/Auckland' };
+      const cell = formatRecordDate(value, {
+        field,
+        locale: 'en',
+        now: Date.now(),
+        row,
+        timeZone: 'America/New_York',
+      })?.text;
+
+      expect(cell).toBe(pickerAppearance === 'dayOnly' ? 'Yesterday' : 'Jun 6');
+      await expect(heading(field, value, [row])).resolves.toEqual([cell]);
+    }
   });
 
   it('treats only options as fixed groups', () => {
@@ -154,11 +283,21 @@ describe('list groups', () => {
     expect(toggleCollapsed(undefined, 'c', true)).toEqual(['c']);
   });
 
-  it("reads a group's page from Payload's queryByGroup, as JSON or an object", () => {
-    expect(getGroupPage(JSON.stringify({ 'string:lead': { page: 3 } }), 'string:lead')).toBe(3);
-    expect(getGroupPage({ 'string:lead': { page: '2' } }, 'string:lead')).toBe(2);
-    expect(getGroupPage({ 'string:lead': { page: 2 } }, 'string:won')).toBe(1);
-    expect(getGroupPage('{not json', 'string:lead')).toBe(1);
-    expect(getGroupPage({ 'string:lead': { page: -1 } }, 'string:lead')).toBe(1);
+  it("reads a group's row limit from Payload's queryByGroup, as JSON or an object", () => {
+    expect(
+      getGroupLimit(JSON.stringify({ 'string:lead': { limit: 150 } }), 'string:lead', 50),
+    ).toBe(150);
+    expect(getGroupLimit({ 'string:lead': { limit: '100' } }, 'string:lead', 50)).toBe(100);
+    expect(getGroupLimit({ 'string:lead': { limit: 100 } }, 'string:won', 50)).toBe(50);
+    expect(getGroupLimit('{not json', 'string:lead', 50)).toBe(50);
+    expect(getGroupLimit({ 'string:lead': { limit: 10 } }, 'string:lead', 50)).toBe(50);
+  });
+
+  it('keys a configured collapsed value like the column it names', () => {
+    expect(getCollapsedKey({ name: 'flagged', type: 'checkbox' }, 'true')).toBe(getGroupKey(true));
+    expect(getCollapsedKey({ name: 'flagged', type: 'checkbox' }, 'false')).toBe(
+      getGroupKey(false),
+    );
+    expect(getCollapsedKey(stage, 'done')).toBe(getGroupKey('done'));
   });
 });

@@ -91,6 +91,7 @@ describe('RecentsSection', () => {
       overrideAccess: false,
       req: componentProps.req,
       sort: '-lastMessageAt',
+      where: { kind: { not_equals: 'consult' } },
     });
     expect(screen.getByRole('link', { name: 'Latest chat' }).getAttribute('href')).toBe(
       '/control/collections/conversations/chat%2F1',

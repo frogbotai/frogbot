@@ -1,10 +1,10 @@
 import { type DynamicToolUIPart, getToolName, type ToolUIPart, type UITools } from 'ai';
 
+import { PanelToolCard } from './panel/tool-panel.js';
 import { useChatProvider } from './provider.js';
 import { useToolActions } from './tool-actions.js';
-import { ToolApproval } from './tool-approval.js';
-import { ToolCard, toolCardStatus } from './tool-card.js';
-import type { ToolRenderer } from './tool-registry.js';
+import { ToolCard, toolCardStatus, useToolApprovalFooter } from './tool-card.js';
+import type { ToolPartValue, ToolRenderer } from './tool-registry.js';
 import { resolveToolRenderer } from './tool-registry.js';
 
 const SUMMARY_KEYS = ['description', 'query', 'url', 'path', 'pattern', 'name'];
@@ -118,47 +118,46 @@ export function ToolPart({
   const renderer = resolveToolRenderer(renderers ?? provider?.toolRenderers ?? [], name);
 
   if (renderer) {
-    if (actions?.isReadonly) {
-      return <renderer.render part={part} isReadonly channelLabel={actions.channelLabel} />;
+    const dismissToolCall = actions?.dismissToolCall;
+    const props = actions?.isReadonly
+      ? { part, isReadonly: true, channelLabel: actions.channelLabel }
+      : !actions?.pendingToolCallIds.has(part.toolCallId)
+        ? { part }
+        : {
+            part,
+            addToolOutput: (output: unknown) =>
+              actions.addToolOutput({ tool: name, toolCallId: part.toolCallId, output }),
+            dismiss: dismissToolCall ? () => dismissToolCall(part.toolCallId) : undefined,
+          };
+
+    if (renderer.panel) {
+      return (
+        <PanelToolCard
+          label={actions?.toolLabels?.[name] ?? name}
+          props={props}
+          renderer={renderer}
+        />
+      );
     }
 
-    if (!actions?.pendingToolCallIds.has(part.toolCallId)) return <renderer.render part={part} />;
-
-    const { dismissToolCall } = actions;
-
-    return (
-      <renderer.render
-        part={part}
-        addToolOutput={(output) =>
-          actions.addToolOutput({ tool: name, toolCallId: part.toolCallId, output })
-        }
-        dismiss={dismissToolCall ? () => dismissToolCall(part.toolCallId) : undefined}
-      />
-    );
+    return <renderer.render {...props} />;
   }
 
-  const summary = summarize(part.input);
-  const { answerApproval } = actions ?? {};
+  return <GenericToolPart name={name} part={part} />;
+}
 
-  const footer =
-    part.state === 'approval-requested' &&
-    part.approval.isAutomatic !== true &&
-    answerApproval &&
-    !actions?.isReadonly ? (
-      <ToolApproval
-        reason={part.approval.requestReason}
-        reasonRequired={!actions?.denyWithoutReason}
-        onAnswer={(answer) => answerApproval(part.toolCallId, answer)}
-      />
-    ) : undefined;
+function GenericToolPart({ name, part }: { name: string; part: ToolPartValue }) {
+  const actions = useToolActions();
+  const summary = summarize(part.input);
+  const footer = useToolApprovalFooter(part);
 
   return (
     <ToolCard
       data-part="tool"
       data-state={part.state}
       icon="wrench"
-      status={toolCardStatus(part)}
-      title={name}
+      status={toolCardStatus(part, actions?.aborted)}
+      title={actions?.toolLabels?.[name] ?? name}
       subtitle={summary}
       footer={footer}
     >

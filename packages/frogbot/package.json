@@ -1,6 +1,6 @@
 {
   "name": "frogbot",
-  "version": "0.43.0",
+  "version": "0.44.0",
   "description": "FrogBot core: typed configuration surface that wraps Payload.",
   "license": "MIT",
   "author": "Colby Gilbert",
@@ -135,7 +135,7 @@
     "@payloadcms/drizzle": "catalog:",
     "@payloadcms/translations": "catalog:",
     "ai": "7.0.181",
-    "chat": "^4.40.0",
+    "chat": "^4.45.0",
     "croner": "10.0.1",
     "drizzle-orm": "0.45.2",
     "fflate": "0.8.3",

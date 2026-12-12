@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { ModelId } from '../../ai/types.js';
 import { pagedDelete } from '../../collections/bulkDelete.js';
 import { frogbotError } from '../../errors/catalog.js';
-import { memoryTokens, PINNED_TOKEN_BUDGET } from '../budget.js';
+import { PINNED_TOKEN_BUDGET, pinnedTokens } from '../budget.js';
 import type {
   Memory,
   MemoryAdapter,
@@ -15,6 +15,7 @@ import type {
 import { canIndexMemories, MEMORIES_SLUG, memoriesCollection } from './collection.js';
 import {
   memoryFingerprint,
+  memoryQueryWords,
   memorySimilarity,
   NEAR_DUPLICATE_SIMILARITY,
   normalizeMemoryText,
@@ -35,6 +36,8 @@ import {
 export const DEFAULT_MAX_PER_SCOPE = 10_000;
 
 const DUPLICATE_CANDIDATES = 10;
+
+const NEW_ID = '0'.repeat(24);
 
 export type DatabaseMemoryOptions = MemoryOptions & {
   /** Most memories one scope may hold; a save past it fails with `limit`. Defaults to 10,000. */
@@ -133,12 +136,32 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
   const indexed = (target: MemoryTarget) =>
     canIndexMemories({ atlasSearch, db: payloadOf(target).payload.db });
 
+  let lastEmbedding: { text: string; vector: Promise<number[]> } | undefined;
+
   async function embed(target: MemoryTarget, text: string): Promise<number[] | undefined> {
     if (!embeddingModel || !indexed(target)) return undefined;
 
+    const shared = lastEmbedding?.text === text ? lastEmbedding.vector : undefined;
+
+    const reused = await shared?.catch(() => undefined);
+
+    if (reused) return reused;
+
+    const vector = embedText(target, embeddingModel, text);
+
+    lastEmbedding = { text, vector };
+
+    vector.catch(() => {
+      if (lastEmbedding?.vector === vector) lastEmbedding = undefined;
+    });
+
+    return vector;
+  }
+
+  async function embedText(target: MemoryTarget, model: ModelId, text: string): Promise<number[]> {
     try {
       const { embedding } = await target.req.frogbot.embed({
-        model: embeddingModel,
+        model,
         value: text,
         req: target.req,
         overrideAccess: true,
@@ -147,7 +170,7 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
       return embedding;
     } catch (error) {
       throw frogbotError('memory.unavailable', {
-        detail: `Embedding model '${embeddingModel}' failed. The server log has the provider's error.`,
+        detail: `Embedding model '${model}' failed. The server log has the provider's error.`,
         cause: error,
       });
     }
@@ -159,24 +182,44 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
     return { text, fingerprint: memoryFingerprint(text), ...(embedding ? { embedding } : {}) };
   }
 
-  async function checkPinned(target: MemoryTarget, text: string, except?: MemoryDoc['id']) {
+  async function checkPinned(
+    target: MemoryTarget,
+    memory: { key?: string | null; text: string },
+    current?: MemoryDoc,
+  ) {
     const { docs } = await findMemories({
       target,
       where: {
         pinned: { equals: true },
-        ...(except === undefined ? {} : { id: { not_equals: except } }),
+        ...(current === undefined ? {} : { id: { not_equals: current.id } }),
       },
       pagination: false,
     });
 
-    const total = docs.reduce((sum, doc) => sum + memoryTokens(doc.text), memoryTokens(text));
+    const others = docs.map(toMemory);
+    const total = pinnedTokens(target.scope, [
+      ...others,
+      {
+        id: current === undefined ? NEW_ID : String(current.id),
+        scope: target.scope,
+        ...(memory.key ? { key: memory.key } : {}),
+        text: memory.text,
+      },
+    ]);
 
-    if (total > PINNED_TOKEN_BUDGET) {
-      throw frogbotError('memory.pinned-budget', {
-        detail: `Pinned memories in scope '${target.scope}' would use about ${total} tokens; the budget is ${PINNED_TOKEN_BUDGET}.`,
-        data: { scope: target.scope, tokens: total, budget: PINNED_TOKEN_BUDGET },
-      });
+    if (total <= PINNED_TOKEN_BUDGET) return;
+
+    if (
+      current?.pinned === true &&
+      total <= pinnedTokens(target.scope, [...others, toMemory(current)])
+    ) {
+      return;
     }
+
+    throw frogbotError('memory.pinned-budget', {
+      detail: `Pinned memories in scope '${target.scope}' would use about ${total} tokens; the budget is ${PINNED_TOKEN_BUDGET}. Shorten or merge pinned memories with memory_update, or unpin one, first.`,
+      data: { scope: target.scope, tokens: total, budget: PINNED_TOKEN_BUDGET },
+    });
   }
 
   async function checkCap(target: MemoryTarget) {
@@ -232,12 +275,15 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
   ): Promise<Memory> {
     const pinnedAfter = pinned ?? doc.pinned === true;
     const textAfter = text ?? doc.text;
+    const keyAfter = key === undefined ? doc.key : key;
 
-    if (pinnedAfter && (doc.pinned !== true || textAfter !== doc.text)) {
-      await checkPinned(target, textAfter, doc.id);
+    if (
+      pinnedAfter &&
+      (doc.pinned !== true || textAfter !== doc.text || (keyAfter ?? '') !== (doc.key ?? ''))
+    ) {
+      await checkPinned(target, { key: keyAfter, text: textAfter }, doc);
     }
 
-    const keyAfter = key === undefined ? doc.key : key;
     const slot = slotFor(target, keyAfter, textAfter);
     const slotChanged = !sameSlot(slot, doc.slot);
 
@@ -286,7 +332,7 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
 
     if (existing) return change(target, existing, changes);
 
-    if (pinned) await checkPinned(target, text);
+    if (pinned) await checkPinned(target, { key, text });
 
     await checkCap(target);
 
@@ -351,6 +397,8 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
     async search(target) {
       const { limit, query } = target;
 
+      if (memoryQueryWords(query).length === 0) return [];
+
       if (!indexed(target)) {
         return searchMemoryFallback({ target, query, limit, candidates: maxPerScope });
       }
@@ -360,6 +408,7 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
         query,
         limit,
         vector: await embed(target, query),
+        floor: true,
       });
 
       return hits.map(({ doc, score }) => ({ memory: toMemory(doc), score }));

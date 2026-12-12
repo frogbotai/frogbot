@@ -18,6 +18,17 @@ const req = (auth = { apiKey: 'brave-test-key' }) =>
 
 afterEach(() => vi.unstubAllGlobals());
 
+const respond = (body: unknown) =>
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    ),
+  );
+
 describe('brave-search', () => {
   it('exposes every upstream action under semantic names', () => {
     const brave = createBraveSearch({ auth: { apiKey: 'brave-test-key' } });
@@ -25,6 +36,17 @@ describe('brave-search', () => {
     expect(pieceInstanceTools(brave)?.map(({ slug }) => slug)).toEqual(
       braveSearchActions.map((slug) => `brave-search_${slug}`),
     );
+  });
+
+  it('names the web search card for searchWeb only', () => {
+    const tools = pieceInstanceTools(createBraveSearch({ auth: { apiKey: 'brave-test-key' } }));
+
+    expect(
+      Object.fromEntries(tools?.map(({ slug, component }) => [slug, component]) ?? []),
+    ).toEqual({
+      'brave-search_searchWeb': '@frogbotai/ui/chat#WebSearchToolRender',
+      'brave-search_customApiCall': undefined,
+    });
   });
 
   it('maps web search auth and query parameters exactly', async () => {
@@ -159,5 +181,25 @@ describe('brave-search', () => {
         req: req(),
       }),
     ).resolves.toMatchObject({ status: 429, body: { error: 'rate limited' } });
+  });
+});
+
+describe('brave-search result icons', () => {
+  it('keeps a result whose meta_url.favicon and profile.img are null', async () => {
+    const result = {
+      title: 'x',
+      url: 'https://x.example',
+      profile: { img: null },
+      meta_url: { favicon: null },
+    };
+
+    respond({ type: 'search', web: { results: [result] } });
+
+    await expect(
+      createBraveSearch({ auth: { apiKey: 'brave-test-key' } }).searchWeb({
+        input: { query: 'q' },
+        req: req(),
+      }),
+    ).resolves.toMatchObject({ web: { results: [result] } });
   });
 });

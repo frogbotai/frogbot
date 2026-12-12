@@ -26,7 +26,7 @@ export function SupportChat() {
 }
 ```
 
-Use `chatId` and `onChatIdChange` for controlled routing. Use `defaultChatId` when the component should manage selection internally. `headerSlot`, `composerStartSlot`, `composerEndSlot`, and `panel` add product-specific controls without replacing the shell.
+Use `chatId` and `onChatIdChange` for controlled routing. Use `defaultChatId` when the component should manage selection internally. `chatTitle`, the composer slots (see [Composer slots](#composer-slots)), and `panel` add product-specific controls without replacing the shell.
 
 Chat renders no sidebar by default because the FrogBot admin navigation already lists conversations. Pass `renderSidebar` to embed your own history surface; it receives `{ chats, activeChatId, selectChat, actions }`, so the exported `ChatHistory` component drops straight in:
 
@@ -47,6 +47,8 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `model` | `string` | The agent's default | Model ID sent with each message. Must be one of the agent's allowed models. It also decides which files the composer accepts; see [Attachments](#attachments) and [Composer selectors](#composer-selectors). |
 | `reasoning` | `string` | `Default` level | Reasoning option key sent with each message. |
 | `initialMessages` | `UIMessage[]` | `[]` | Messages to show before history loads. Stored history replaces them once the active chat loads. |
+| `detail` | `'verbose' \| 'normal' \| 'focus'` | `<ChatProvider detail>`, else the agent's `chat.detail`, else `'normal'` | How much of a turn's work the chat shows. The level the person saved on their account page wins over it. See [Detail levels](/chat/overview#detail-levels). |
+| `initialSummaries` | `Record<string, string>` | — | The words of `initialMessages`' [folded lines](/chat/overview#detail-levels), by run key, from each message's `summaries` field. Without them, lines show each tool's label and a count until history loads. |
 | `initialChat` | `ChatDocument` | — | The active chat's document, when your server already has it. Used only when its `id` matches the active chat. See [Channel conversations](#channel-conversations). |
 | `chatId` | `string \| number` | — | Controlled active chat ID. Passing the prop, even as `undefined`, makes selection controlled; `undefined` shows a new conversation. |
 | `defaultChatId` | `string \| number` | — | Initial chat ID when selection is uncontrolled. |
@@ -59,9 +61,14 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `icon` | `ReactNode` | The FrogBot favicon | The logo that pulses below the thread while the agent works, when the agent has no avatar. The admin chat passes `admin.components.graphics.Icon`. The row sizes it to 28px. |
 | `userName` | `string` | — | Passed to the greeting, which appends it to the time-of-day greeting. |
 | `loadingContent` | `ReactNode` | Nothing | Shown while `ChatProvider` loads the manifest. |
-| `headerSlot` | `ReactNode` | — | Content above the messages. |
-| `composerStartSlot` | `ReactNode` | — | Controls at the start of the composer toolbar, such as selectors. |
-| `composerEndSlot` | `ReactNode` | — | Controls at the end of the composer toolbar, before the microphone and send button. |
+| `chatTitle` | `ReactNode` | — | Content above the messages, such as an agent picker and the chat's title. |
+| `AddMenu` | `ComponentType` | The + menu | Replaces the composer's + button and its menu. See [Composer slots](#composer-slots). |
+| `composerMenuItems` | `ReactNode` | — | Items in the + menu, such as `ComposerMenuItem`s. See [Composer menu](#composer-menu). |
+| `afterAddMenu` | `ReactNode` | — | Composer controls after the + button. |
+| `beforeModelPicker` | `ReactNode` | — | Composer controls on the right, before the model picker. |
+| `modelPicker` | `ReactNode` | — | The model picker, such as a `ModelSelector`. |
+| `MicButton` | `ComponentType` | The microphone | Replaces the microphone button. |
+| `SendButton` | `ComponentType` | Send, Stop and Queue | Replaces the send, stop and queue buttons. |
 | `dockSlot` | `ReactNode` | — | Cards docked above the composer, such as a permission request. See [Dock](#dock). |
 | `dockBlocking` | `boolean` | `false` | Hides the composer while `dockSlot` needs an answer. The draft is kept. |
 | `onBeforeSubmit` | `(prompt: ComposerSubmission) => boolean \| Promise<boolean>` | — | Called before each message is sent, with `{ text, mentions, attachments }`. Return `true` to handle it yourself, such as a typed command. See [Typed commands](#typed-commands). |
@@ -74,10 +81,11 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `abortedContent` | `ReactNode` | Nothing | Shown above the composer after the user stops a reply. |
 | `warningContent` | `ReactNode` | — | Shown above the composer whenever it is set. |
 | `renderSidebar` | `(context: ChatSidebarContext) => ReactNode` | No sidebar | Renders a history surface. It receives `chats`, `activeChatId`, `selectChat`, and `actions(chat)`, which returns `rename(title)` and `delete()`, each `undefined` when the adapter lacks `renameChat` or `deleteChat`. |
-| `renderMessage` | `(message: UIMessage) => ReactNode` | FrogBot's message rendering | Replaces how each message renders, including its actions, avatar, and editor. |
+| `renderMessage` | `(message: UIMessage) => ReactNode` | FrogBot's message rendering | Replaces how each message renders, including its actions and editor. |
 | `userMessageActions` | `ComponentType<MessageActionsSlotProps> \| false` | Copy and Edit | Actions for user messages. See [Message actions](#message-actions). |
 | `assistantMessageActions` | `ComponentType<MessageActionsSlotProps> \| false` | Copy and Branch | Actions for assistant messages. |
-| `panel` | `ReactNode` | — | A side panel rendered next to the conversation. |
+| `contextParts` | `ChatContextPart[]` | `[]` | Parts sent with every message, each a removable chip in the composer named by its `data.label`. The admin chat passes what the side panel shows. See [Context the agent gets](/chat/side-panel#context-the-agent-gets). |
+| `panel` | `ReactNode` | `ChatPanel` | What the side panel shows while something is open. See [Chat side panel](/chat/side-panel). |
 
 ## Dock
 
@@ -143,7 +151,7 @@ const [pickerOpen, setPickerOpen] = useState(false)
     setPickerOpen(true)
     return true
   }}
-  composerStartSlot={<ModelSelector {...selector} open={pickerOpen} onOpenChange={setPickerOpen} />}
+  modelPicker={<ModelSelector {...selector} open={pickerOpen} onOpenChange={setPickerOpen} />}
 />
 ```
 
@@ -356,7 +364,7 @@ Custom shells can build the same view from `useChatDocument` and `ChannelConvers
 `AgentSelector` reads the agents available to the current user from `ChatProvider`.
 
 - Keep the selected agent in your application state, and pass it to both the selector and `<Chat>`. Changing it starts a new conversation.
-- Place selectors in `composerStartSlot`, as the admin chat does. Keep `headerSlot` for content above the messages.
+- Place `AgentSelector` in `chatTitle` and `ModelSelector` in `modelPicker`, as the admin chat does. The admin puts the title in its top bar; see [Customize admin chat components](/chat/overview#customize-admin-chat-components).
 
 ```tsx
 'use client'
@@ -374,7 +382,7 @@ export function AgentChat() {
     <ChatProvider adapter={adapter}>
       <Chat
         agent={agent}
-        composerStartSlot={<AgentSelector selectedAgent={agent} onAgentChange={setAgent} />}
+        chatTitle={<AgentSelector selectedAgent={agent} onAgentChange={setAgent} />}
       />
     </ChatProvider>
   )
@@ -409,12 +417,12 @@ import { ComposerSelect } from '@frogbotai/ui/chat'
 | `aria-label` | `string` | The selected label | Accessible name for the trigger. |
 | `className` | `string` | — | Added to the trigger. |
 
-`ModelSelector` shows the active model and reasoning level as compact text. It has two views:
+`ModelSelector` shows the active model and reasoning level as compact text, and keeps showing them while it's open. It has two views:
 
-| View | Opens when | The trigger reads |
-| --- | --- | --- |
-| Reasoning slider | You click the selector, or you choose a model that has levels. | `Select effort` |
-| Model list | You click the model name, or the model has no reasoning levels. | `Select model` |
+| View | Opens when |
+| --- | --- |
+| Reasoning slider | You click the selector, or you choose a model that has levels. |
+| Model list | You click the model name, or the model has no reasoning levels. |
 
 - **Model list.** Models are grouped by provider when there is more than one. A group is labelled with its first model's `providerName`, then FrogBot's name for the provider (`OpenAI` for `openai`), then the provider slug. Models without a `provider` go under `Other`.
 - **A model without reasoning levels** opens straight on the list, which then has no Back button. Choosing such a model closes the selector.
@@ -465,7 +473,7 @@ function SupportChat() {
       agent="support"
       model={activeModel}
       reasoning={reasoning}
-      composerStartSlot={
+      modelPicker={
         <ModelSelector
           models={entry.models.map((id) => ({
             id,
@@ -495,7 +503,7 @@ export function ModelChat() {
 }
 ```
 
-`ToolSelector` accepts a caller-supplied tool list and controlled multi-select state. Place it in `composerStartSlot` or `composerEndSlot`. It renders nothing when its list is empty.
+`ToolSelector` accepts a caller-supplied tool list and controlled multi-select state. Place it in `afterAddMenu` or `beforeModelPicker`. It renders nothing when its list is empty.
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -509,16 +517,77 @@ export function ModelChat() {
 
 The selectors intentionally differ from Firmware where FrogBot has no matching concept: agents have no "Default" row, model billing locks are omitted, reasoning levels use a per-model slider, tools use multi-select availability instead of prompt injection, and Radix handles menu positioning.
 
+## Composer menu
+
+The composer's + button opens a menu once it has more than files to offer:
+
+| Item | Shows when |
+| --- | --- |
+| Add files or photos | The server stores chat files. |
+| Slash commands | The composer is empty and has a `/` command. It types `/`, which opens the command list. |
+| Each of `composerMenuItems` | Always, after a separator. |
+
+With files only, + opens the file picker straight away. To change the built-in items too, replace the whole + with `AddMenu`.
+
+```tsx
+import { Chat, ComposerMenuItem } from '@frogbotai/ui/chat'
+
+<Chat
+  agent="support"
+  composerMenuItems={
+    <ComposerMenuItem icon={<FolderIcon />} onSelect={openDrivePicker}>
+      Add from Drive
+    </ComposerMenuItem>
+  }
+/>
+```
+
+## Composer slots
+
+The composer row holds the + button, then `afterAddMenu`, then on the right `beforeModelPicker`, `modelPicker`, the microphone and Send. Send is always shown, greyed out until there is something to send. The microphone shows only when the app can transcribe and the browser can record.
+
+`AddMenu`, `MicButton` and `SendButton` replace their buttons. They get no props: they read the composer with `useComposer()`. To remove one, pass a component that returns `null`.
+
+| `useComposer()` field | Type | Description |
+| --- | --- | --- |
+| `disabled` | `boolean` | The composer takes no input; the built-in buttons hide. |
+| `sendable` | `boolean` | There is text or an attachment to send, and no upload is running. |
+| `pending` | `boolean` | A reply is running. |
+| `queueing` | `boolean` | A send goes to the queue. |
+| `submit` | `() => void` | Sends the prompt, or queues it while `queueing`. |
+| `stop` | `(() => void) \| undefined` | Stops the running reply. |
+| `addFiles` | `((files: File[]) => void) \| undefined` | Adds attachments; absent without file storage. |
+| `openCommands` | `(() => void) \| undefined` | Types `/` to open the command list; absent when there is text or no command. |
+| `appendText` | `(text: string) => void` | Adds text at the end of the prompt. |
+| `setWaveform` | `(audio: Float32Array \| null \| undefined) => void` | Shows a recording waveform; `undefined` hides it. |
+| `submitLabel`, `stopLabel` | `ReactNode` | The `submitContent` and `stopContent` labels. |
+
+```tsx
+import { useComposer } from '@frogbotai/ui/chat'
+
+export function SendButton() {
+  const { sendable, submit } = useComposer()
+
+  return (
+    <button type="button" disabled={!sendable} onClick={submit}>
+      Send
+    </button>
+  )
+}
+```
+
+`ComposerAddMenu`, `ComposerMicButton` and `ComposerSendButton` are the built-in ones, to wrap rather than rebuild.
+
 ## Page context
 
-`PageContextButton` provides Firmware's open-tab picker for browser extension and desktop hosts. FrogBot does not mount it by default. A host supplies its tab bridge and places the button in `composerEndSlot`.
+`PageContextButton` provides Firmware's open-tab picker for browser extension and desktop hosts. FrogBot does not mount it by default. A host supplies its tab bridge and places the button in `beforeModelPicker`.
 
 ```tsx
 import { PageContextButton } from '@frogbotai/ui/chat'
 
 <Chat
   agent="support"
-  composerEndSlot={
+  beforeModelPicker={
     <PageContextButton
       isLoading={false}
       getOpenTabs={getOpenTabs}
@@ -572,9 +641,9 @@ The composer sorts each picked, dropped, or pasted file with the same rules the 
 | File | Accepted |
 | --- | --- |
 | Text: any file whose first 4 KB read as UTF-8 text, such as `.md`, `.csv`, `.json`, `.svg`, or source code | Always |
-| Word (`.docx`) and Excel (`.xlsx`) | Always. The server reads them when they are uploaded; see [Word and Excel files](/chat/overview#word-and-excel-files). |
+| Word (`.docx`), Excel (`.xlsx`) and PowerPoint (`.pptx`) | Always. The server reads them when they are uploaded; see [Word, Excel and PowerPoint files](/chat/overview#word-excel-and-powerpoint-files). |
 | Images (PNG, JPEG, GIF, WebP), PDFs, audio, and video | When the selected model reads that kind. A model with unknown input types accepts all of them. |
-| Anything else, such as archives, PowerPoint files, older `.doc` and `.xls` files, and HEIC images | Never |
+| Anything else, such as archives, older `.doc`, `.xls` and `.ppt` files, and HEIC images | Never |
 
 The file picker offers only the accepted types. A file that isn't accepted, for example one dropped onto the composer, gets a red card and is never uploaded.
 
@@ -582,7 +651,7 @@ Code files that FrogBot's [restricted file types](/upload/overview#restricted-fi
 
 A restricted file that isn't text is refused.
 
-Word and Excel files are uploaded as they are, without being read in the browser. The server reads them during the upload, and the card shows the text from the upload response. A file the server refuses, such as a corrupt, password-protected, or renamed file, gets a red card without Retry, because uploading the same file again can't succeed.
+Word, Excel and PowerPoint files are uploaded as they are, without being read in the browser. The server reads them during the upload, and the card shows the text from the upload response. Opening the card shows the file itself in the side panel's Word, Excel or PowerPoint viewer. A file the server refuses, such as a corrupt, password-protected, or renamed file, gets a red card without Retry, because uploading the same file again can't succeed.
 
 A file's state is decided when it is added. Switching models afterwards changes nothing: files already in the composer keep their cards and are sent, and the server replaces any the new model can't read with a [marker](/chat/overview#markers).
 
@@ -617,7 +686,7 @@ Each card carries a tag:
 
 Click a text card, or focus it and press Enter, to open the full text in a viewer with Copy and Close buttons. For a Word or Excel file, the viewer shows exactly the text that the model receives after the file's label, including any note about rows or characters left out.
 
-You can send while red cards are showing. Only ready and text attachments are sent, and every card that was in the composer when you sent, red ones included, clears with the draft. The send button appears once there is text or at least one ready or text attachment, and stays hidden while files are uploading or being checked.
+You can send while red cards are showing. Only ready and text attachments are sent, and every card that was in the composer when you sent, red ones included, clears with the draft. The send button is always shown. It turns on once there is text or at least one ready or text attachment, and stays greyed out while files are uploading or being checked.
 
 ### Large files
 
@@ -625,7 +694,7 @@ An attachment over 10 MB (10,000,000 bytes) that isn't red gets an amber edge an
 
 - **Tooltip.** The tooltip says "Large file (11.2 MB). In long chats, older files may be left out to keep requests small." Screen readers read it as the card's description.
 - **The file is still sent.** The hint refers to the server's [size limit](/chat/overview#size-limit) on each model request.
-- **Word and Excel files never get the tag.** The model receives only their text, which is capped, not the original file.
+- **Word, Excel and PowerPoint files never get the tag.** The model receives only their text, which is capped, not the original file.
 
 ### Sent messages
 
@@ -681,6 +750,7 @@ Chat renders these AI SDK v7 data part types:
 | `data-page-context` | `{ tabId: number, url: string, title: string, content: string, favicon?: string }` |
 | `data-prompt` | `{ id: string, title: string }` |
 | `data-mention` | `ComposerMention`: `{ source, id, label, start, end, data? }`. Renders nothing; see [Composer prompt](/chat/ui-custom-shell#composer-prompt). |
+| `data-panel-context` | `PanelContextPartData`: `{ kind, id, label, selection? }`, what the side panel showed. Renders nothing; see [Context the agent gets](/chat/side-panel#context-the-agent-gets). |
 
 Use a new `data-<name>` type for application-specific structured content. Register a renderer for it with [`dataRenderers`](/chat/ui-registries#data-renderer-options) on `ChatProvider`, or pass `renderData` to the lower-level `MessagePart` component; otherwise `DataPart` displays its JSON payload.
 
@@ -717,8 +787,8 @@ Set [`ai.speechVoice`](/ai/overview#ai-options) to pick a voice. Without it, the
 
 ```ts
 ai: {
-  providers: { mistral: true },
-  speechModel: 'mistral/voxtral-mini-tts-latest',
+  providers: { groq: true },
+  speechModel: 'groq/canopylabs/orpheus-v1-english',
 }
 ```
 

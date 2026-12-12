@@ -28,6 +28,8 @@ Every option on this page works the same way on Postgres, SQLite, and MongoDB. E
 - **Cloudflare D1** has no native vector search. An index with `vector` fails setup with `search.engine-gap`.
 - **Any other adapter** fails database initialization with `search.not-implemented` when a collection configures a search index. Leave `search` off those collections and use [vector fields](/fields/vector) for storage only.
 
+An agent with [`chatSearch: true`](/agents/overview#search-earlier-chats) adds a lexical index named `chat` to the chat and message collections, so it needs one of the adapters above.
+
 ## Configure indexes
 
 Each key under `search` names an index and selects the fields it ranks:
@@ -58,6 +60,7 @@ export const Articles: CollectionConfig = {
 - **An index with both `lexical` and `vector` supports hybrid search.** A query that supplies both text and a vector runs in hybrid mode, which combines the two rankings with the configured reciprocal rank fusion (`rrf`).
 - **Your application supplies query vectors.** Stored vectors come from your application too, or from [`embedFrom`](/fields/vector#embed-on-save), which fills a vector field from the record's text on save.
 - **The adapter creates the native indexes** as part of the database schema.
+- **The first `lexical` index also drives the admin's search boxes.** The list, board, calendar, timeline, gallery and Cmd+K match its fields and `useAsTitle`, and add its ranked matches. Views have no search option of their own. See [Search](/configuration/collections#search).
 
 ### Index options
 
@@ -203,6 +206,8 @@ Two consequences follow:
 
 - **`hits` can be shorter than `limit`.** A ranked document that the read does not return is left out, for example because it was deleted or is no longer readable.
 - **A field with its own read access can't be ranked or filtered.** While access is enforced, field-level read access on a ranked or filtered field stops the query with `search.filter-unsupported`, because scores computed over a hidden value would reveal it.
+- **A hasMany field filters with `equals` or `in` only.** It matches when any of its values does, so an access rule such as `{ readers: { in: ['user:12', 'everyone'] } }` works inside search.
+- **A `hidden` field filters only through read access.** Collection read access may filter on it, for example a hidden `readers` list, but a `where` that names it fails with `search.filter-unsupported`.
 
 ### Results
 

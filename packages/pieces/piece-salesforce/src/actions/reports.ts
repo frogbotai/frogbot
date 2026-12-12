@@ -102,6 +102,9 @@ const filter = z.object({
 
 export const runReport = defineAction({
   slug: 'runReport',
+  label: { en: 'Run report' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'ran a Salesforce report' : `ran ${calls.length} Salesforce reports`,
   description:
     "Run a report and return its rows, one object per row keyed by column label, with each row's grouping values. Up to 2,000 rows.",
   input: z.object({
@@ -137,6 +140,11 @@ const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 export const exportReport = defineAction({
   slug: 'exportReport',
+  label: { en: 'Export report' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'exported a Salesforce report'
+      : `exported ${calls.length} Salesforce reports`,
   description: 'Run a report and save it as an Excel file in the files collection.',
   input: z.object({ reportId }),
   output: z.object({
@@ -166,7 +174,6 @@ export const exportReport = defineAction({
 
     const doc = await createPieceFile(req, 'Salesforce', {
       file: { data, mimetype: xlsx, name, size: data.length },
-      req,
       overrideAccess,
     });
 

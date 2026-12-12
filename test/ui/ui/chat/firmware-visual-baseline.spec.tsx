@@ -12,7 +12,7 @@ const firmwareComposerBaseline = {
   gradientContainer: 'fb-composer__gradient-container fb-glow__ring',
   panel: 'fb-composer__panel',
   input: 'fb-composer__input',
-  submit: 'fb-composer__action fb-composer__submit',
+  submit: 'fb-composer__action fb-composer__submit fb-slide-up-1',
 };
 
 it("matches the canonical theme foundation on Payload's color tokens", () => {

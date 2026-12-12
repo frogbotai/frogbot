@@ -1,6 +1,6 @@
 {
   "name": "@frogbotai/piece-discord",
-  "version": "0.43.0",
+  "version": "0.44.0",
   "description": "Discord tools for FrogBot.",
   "license": "MIT",
   "author": "Colby Gilbert",
@@ -27,7 +27,7 @@
     "frogbot": "workspace:*"
   },
   "dependencies": {
-    "@chat-adapter/discord": "4.40.0",
+    "@chat-adapter/discord": "4.45.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {

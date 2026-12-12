@@ -2,7 +2,7 @@
 title: "OAuth sign-in"
 sidebarTitle: "Sign-in"
 description: "Add collection-scoped OAuth login with identity pieces."
-keywords: ["authentication", "sign-in", "OAuth", "Google", "sessions"]
+keywords: ["authentication", "sign-in", "OAuth", "Google", "Okta", "OIDC", "OpenID Connect", "SSO", "sessions"]
 ---
 
 Add OAuth pieces to a collection's `auth.signIn` array to let users sign in through a provider. FrogBot matches the local user by email, or creates one when the collection's [`create` access](#who-can-sign-up) allows it, and issues that collection's session.
@@ -80,11 +80,149 @@ A custom login page can link to the start endpoint:
 
 `returnTo` must resolve to the same origin as the callback. Without it, the admin user collection returns to `routes.admin`; other collections return to `/`. OAuth state expires after ten minutes, is bound to the initiating browser and exact login route, and can be used only once. PKCE is used when the piece recipe sets `pkce: true`.
 
+## Enable Okta or any OpenID Connect provider
+
+Okta, Auth0, Keycloak and other OpenID Connect providers need only the issuer URL, client ID and client secret from your provider's app settings. FrogBot reads the rest from the issuer's discovery document.
+
+```bash
+pnpm add @frogbotai/piece-okta
+```
+
+```ts
+import { createOkta } from '@frogbotai/piece-okta'
+
+export const Users: CollectionConfig = {
+  slug: 'users',
+  auth: {
+    signIn: [
+      createOkta({
+        issuer: process.env.OKTA_ISSUER!,
+        oauth: { clientId: process.env.OKTA_CLIENT_ID!, clientSecret: process.env.OKTA_CLIENT_SECRET! }
+      })
+    ]
+  },
+  fields: []
+}
+```
+
+In Okta, create an **OIDC, Web Application** app integration with the Authorization Code grant, add the [callback](#register-the-callback) `https://app.example.com/api/users/sign-in/okta/callback` as a sign-in redirect URI, and assign the people or groups who may sign in. Set `OKTA_ISSUER` to one of these:
+
+| Okta authorization server | Issuer |
+| --- | --- |
+| Org (the default) | `https://acme.okta.com` |
+| Custom, such as `default` | `https://acme.okta.com/oauth2/default` |
+
+To start sign-in from the Okta dashboard, set the app's **Initiate login URI** to `https://app.example.com/api/users/sign-in/okta`.
+
+`createOkta()` accepts these options:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `issuer` | `string` | Required | Your Okta authorization server, from the table above. |
+| `oauth` | `{ clientId: string; clientSecret: string }` | Required | Your Okta app integration's client credentials. |
+| `slug` | `string` | `'okta'` | Instance slug used in the sign-in routes. |
+| `label` | `string` | `'Okta'` | Button text after "Continue with". |
+| `claims` | `string[]` | `[]` | Claims passed to the collection's [`beforeSignIn`](/hooks/collections#beforesignin) hooks, such as `['groups']`, from the ID token or userinfo. On the org authorization server, `groups` also requests the `groups` scope. See [Pass groups to beforeSignIn](#pass-groups-to-beforesignin). |
+| `groupsClaim` | `string` | `'groups'` | The Okta claim read as `groups` when `claims` lists `groups`, for a groups claim you named otherwise. |
+| `scopes` | `string[]` | `[]` | Scopes to request besides `openid email profile`, such as `['groups']` on a custom authorization server that has a `groups` scope. |
+
+#### Pass groups to beforeSignIn
+
+`claims: ['groups']` passes the person's Okta groups to the collection's `beforeSignIn` hooks as `claims.groups`. Okta must put a `groups` claim in the ID token or userinfo:
+
+- **Org authorization server**: in the app integration's **Sign On** tab, set the **Groups claim** filter, for example *Matches regex* `.*` or *Starts with* `app-`. `createOkta()` requests the `groups` scope that this claim needs.
+- **Custom authorization server**: it has no `groups` scope, and requesting one fails every sign-in with `invalid_scope`. Under **Security → API → Authorization Servers → Claims**, add a claim named `groups` with token type **ID Token**, value type **Groups** and a filter, included in **Any scope**. FrogBot then needs no extra scope. If you create a `groups` scope instead, request it with `scopes: ['groups']`.
+
+```ts
+createOkta({
+  issuer: 'https://acme.okta.com/oauth2/default',
+  oauth: { clientId: process.env.OKTA_CLIENT_ID!, clientSecret: process.env.OKTA_CLIENT_SECRET! },
+  claims: ['groups'],
+})
+```
+
+Read the groups in a [`beforeSignIn`](/hooks/collections#beforesignin) hook. Throw `oauth.claims` to refuse someone, so they see the same message as a sign-in refused for a missing claim:
+
+```ts
+import { type CollectionBeforeSignInHook, frogbotError } from 'frogbot'
+
+// Only people in an app-* group may sign in with Okta.
+const requireAppGroup: CollectionBeforeSignInHook = ({ method, claims }) => {
+  if (method !== 'okta') return
+  if (!claims.groups?.some((group) => group.startsWith('app-'))) {
+    throw frogbotError('oauth.claims', { detail: 'The person is in no app-* Okta group.' })
+  }
+}
+```
+
+A hook that throws refuses the sign-in, and a user created for this sign-in is deleted (see [Add a sign-in method from a plugin](#add-a-sign-in-method-from-a-plugin)).
+
+A sign-in is refused when neither the ID token nor userinfo has a `groups` claim, or when it isn't a list of names, has more than 1,000 groups, or has a group name over 256 characters. Okta leaves the claim out when no group matches the filter, so someone in no matching group can't sign in. Assign the app through a group everyone who signs in belongs to, such as `app-users`, and include it in the filter. A browser refused this way lands on the [failure page](#when-sign-in-fails) with `access_denied`: "Your account isn't allowed to use this app. Ask an admin." The reason goes to the server log, with a warning that names the person's `sub`, the request id and how to fix the provider's setup.
+
+Okta puts at most 100 groups in the claim, and fails the sign-in when the filter matches more. Use a filter, such as *Starts with* `app-`, that matches fewer than 100 groups for anyone who signs in.
+
+### Other OpenID Connect providers
+
+For any other provider, use `@frogbotai/piece-oidc`:
+
+```ts
+import { createOidc } from '@frogbotai/piece-oidc'
+
+createOidc({
+  issuer: 'https://acme.us.auth0.com/',
+  oauth: { clientId: process.env.SSO_CLIENT_ID!, clientSecret: process.env.SSO_CLIENT_SECRET! },
+  label: 'Acme SSO'
+})
+```
+
+`createOidc()` accepts these options:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `issuer` | `string` | Required | The issuer exactly as the provider's `/.well-known/openid-configuration` names it, including any trailing slash. |
+| `oauth` | `{ clientId: string; clientSecret: string }` | Required | Your provider app's client credentials. |
+| `slug` | `string` | `'oidc'` | Instance slug used in the sign-in routes. Set one per provider to add several. |
+| `label` | `string` | `'SSO'` | Button text after "Continue with". |
+| `trustEmail` | `boolean` | `false` | Accept an email when the provider sends no `email_verified` claim. An email marked unverified is still refused. |
+| `claims` | `string[]` | `[]` | Claims passed to the collection's [`beforeSignIn`](/hooks/collections#beforesignin) hooks, such as `['groups']`, from the ID token or userinfo. A sign-in that lacks a listed claim is refused, naming it. No scope is added on its own. |
+| `groupsClaim` | `string` | `'groups'` | The provider claim read as `groups` when `claims` lists `groups`, such as an Auth0 namespaced claim or Entra ID app roles (`roles`). It gets the same checks as `groups`. |
+| `scopes` | `string[]` | `[]` | Scopes to request besides `openid email profile`, for a provider whose claim needs one. Many providers have no `groups` scope and fail the sign-in with `invalid_scope` when asked for it. |
+
+Some providers send groups under another name. Auth0 requires a namespaced custom claim, and Microsoft recommends app roles over groups for Entra ID. `groupsClaim` reads that claim as `claims.groups`:
+
+```ts
+createOidc({ issuer: 'https://acme.us.auth0.com/', oauth, claims: ['groups'], groupsClaim: 'https://acme.com/groups' })
+createOidc({ issuer: 'https://login.microsoftonline.com/<tenant>/v2.0', oauth, claims: ['groups'], groupsClaim: 'roles' })
+```
+
+### How OpenID Connect sign-in works
+
+Both request `openid email profile` plus `scopes` (and `groups` on the Okta org server when `claims` lists it), use PKCE, send the client secret with HTTP Basic auth, and read the person from the provider's userinfo endpoint. FrogBot refuses a sign-in when:
+
+- The discovery document names a different issuer, doesn't list `S256` in `code_challenge_methods_supported`, or, for an `https` issuer, has an endpoint that isn't `https`.
+- The token response has no Bearer access token, or no ID token that the issuer gave to your client ID (`aud`, and `azp` when present), that is unexpired, carries the sign-in's `nonce`, and names the same `sub` as userinfo.
+- Userinfo redirects, isn't JSON, or its email isn't a plain ASCII address without surrounding spaces. Signed (`application/jwt`) userinfo isn't supported.
+- Neither the ID token nor userinfo has a claim listed in `claims`, or the `groups` claim isn't a list of at most 1,000 names of up to 256 characters. Each claim is read from the checked ID token first, then from userinfo; when both carry it, the ID token's value is used. A provider leaves out a `groups` claim with no groups in it, so give everyone who signs in a group, such as `app-users`, that the claim includes.
+
+Microsoft Entra ID sends groups only in the ID token: add them under **Token configuration → Add groups claim**. Entra sends group object IDs, not names, so match on IDs. Someone in more than 200 groups gets no `groups` claim, only a pointer to Microsoft Graph, and is refused; the server log says the claim was too large. Choose **Groups assigned to the application**, or use app roles with `groupsClaim: 'roles'`: they carry readable names and never overflow.
+
+`claims` and `scopes` must be lists of distinct, non-empty names without spaces, and `groupsClaim` a non-empty name without spaces, set only when `claims` lists `groups`; anything else fails at startup. A refused claim answers `oauth.claims` (`403`), and a browser sees the `access_denied` message, as [When sign-in fails](#when-sign-in-fails) describes. The server log names the claim, with a warning that carries the person's `sub`, the request id and how to fix the provider's setup.
+
+The issuer must be `https`, except on `localhost`. FrogBot keeps the discovery document for an hour.
+
+<Warning>
+Okta doesn't reliably send `email_verified`, so when the claim is missing `createOkta()` trusts the email from your Okta org's directory. An email Okta marks unverified is still refused. Anyone who can change their email in that org can sign in as the FrogBot user with that email. Keep Okta's default, which makes people verify a new email. Turn on `trustEmail` for another provider only under the same condition.
+</Warning>
+
+Signing out ends the FrogBot session, not the Okta one. To give people roles from their Okta groups, use [`rolesPlugin({ fromClaims })`](/plugins/roles#roles-from-sign-in-claims), or read the groups in a [`beforeSignIn`](/hooks/collections#beforesignin) hook.
+
 ## Identity and local verification
 
 Every login matches by email within the target collection. Provider account IDs and connection rows are not login identifiers. FrogBot trims and lowercases the provider email, validates its format, and requires an unambiguous local match.
 
-For piece authors, `oauth.account({ tokens, client, req })` returns `{ id, label, email? }`. **Only return `email` when the provider has verified that identity.** Omit it or reject the lookup when verification cannot be established. Core validates the email's format; the recipe is responsible for proving provider verification. A missing email cannot sign a user in.
+A piece recipe for an OpenID Connect provider can set `issuer` in place of `authorizationUrl` and `tokenUrl`; FrogBot reads both from the discovery document. `discoverOidc(issuer)` from `frogbot/pieces` returns that document, for example to find its `userinfo_endpoint`.
+
+For piece authors, `oauth.account({ tokens, client, req })` returns `{ id, label, email?, claims? }`. `claims` reaches the collection's `beforeSignIn` hooks, checked as [`completeSignIn`](#add-a-sign-in-method-from-a-plugin) checks it, and is never stored with a linked account. **Only return `email` when the provider has verified that identity.** Omit it or reject the lookup when verification cannot be established. Core validates the email's format; the recipe is responsible for proving provider verification. A missing email cannot sign a user in.
 
 | Local user state | Behavior |
 | --- | --- |
@@ -133,13 +271,52 @@ access: { create: ({ data }) => data?.email?.endsWith('@trend.com') === true }
 access: {}
 ```
 
-The rule also governs `POST /api/users`, so an open rule lets anyone create an account there too. An [`allow()`](/plugins/roles) rule needs a signed-in user, so it refuses every new person; open sign-up with a plain function. Refused people get a `403` with "This app doesn't let new people sign up. Ask an admin to add you." and nothing is created.
+The rule also governs `POST /api/users`, so an open rule lets anyone create an account there too. An [`allow()`](/plugins/roles) rule needs a signed-in user, so it refuses every new person; open sign-up with a plain function. Nothing is created for a refused person: in a browser they return to the login page with "This app doesn't let new people sign up. Ask an admin to add you.", and an API caller gets a `403` with the `oauth.sign-up` code. See [When sign-in fails](#when-sign-in-fails).
 
 The first user is the exception, as with the create-first-user screen: while the collection has no users at all, counting trashed ones, the first person to sign in gets an account whatever `access.create` says. Sign-ins to a collection run one at a time, so two people signing in at once can't both become the first user.
 
 From a terminal, [`frogbot users create <email>`](/getting-started/cli#create-the-first-user) makes that first user with a random password, under the same rule: it refuses once the collection has any user. [`frogbot users reset-password <email>`](/getting-started/cli#reset-a-lost-password) gives an existing user a new one.
 
 On Dojo, the [Dojo plugin](/plugins/dojo#sign-in-with-dojo) adds "Continue with Dojo" to the user collection, and it follows these same rules.
+
+## When sign-in fails
+
+When the provider refuses someone, or FrogBot does, a person who clicked a sign-in button goes back to a page with a short, translated message. By default:
+
+- On the admin's user collection, the admin login page, with the reason in `?error=`, for example `/admin/login?error=sign_up_closed`. The message shows above the sign-in buttons. While the collection has no users yet, it goes to `/admin/create-first-user` instead, which shows the message the same way.
+- On any other collection, which has no login page, a small page with the message and a "Back" link to `/`.
+
+| `error`            | When                                                                  | Message                                                            |
+| ------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `access_denied`    | The provider answered `access_denied`, as Okta does for a person not assigned to the app, or a requested claim such as `groups` is missing or refused (`oauth.claims`) | "Your account isn't allowed to use this app. Ask an admin."        |
+| `sign_up_closed`   | The person has no account and `access.create` refused them            | "This app doesn't let new people sign up. Ask an admin to add you." |
+| `unverified_email` | The account's email isn't verified                                    | "Verify your email with the provider, then try again."             |
+| `expired`          | The sign-in's `state` is missing, used or expired, or `returnTo` or `errorTo` is off this site       | "That sign-in took too long. Try again."                           |
+| `failed`           | Anything else, including a setup error                                | "Sign-in failed. Try again, or ask an admin."                      |
+
+The code only picks one of these messages, so an edited URL can't show other text. The full reason goes to the server log with the request id, which the response's `X-Request-Id` header carries.
+
+A request is from a browser when it sends `Sec-Fetch-Mode: navigate` or an `Accept` header that lists `text/html`. Anything else, such as a script calling the endpoint, gets a [Problem](/rest-api/overview#errors) with the error's status and code.
+
+### Use your own error page
+
+To show the message on a page of your own, give the collection a `signInErrorURL`. FrogBot sends the browser there with `error=<code>` added to the URL's own query, replacing any `error` already in it, and your page turns the code into a message.
+
+```ts
+{
+  slug: 'customers',
+  auth: {
+    signIn: [google],
+    signInErrorURL: '/sign-in-error', // → /sign-in-error?error=sign_up_closed
+  },
+}
+```
+
+One sign-in can choose its own page with `errorTo` next to `returnTo`, for example `/api/customers/sign-in/google?returnTo=/account&errorTo=/checkout`. FrogBot keeps it with the sign-in, so it still applies when the provider sends the person back.
+
+The first of these that works is used: the sign-in's `errorTo`, then the collection's `signInErrorURL`, then the default above. An `errorTo` that isn't a path on this site refuses the sign-in before it reaches the provider, as an unsafe `returnTo` does. A destination under the API route, or inside the admin other than its login page, is skipped, because those can't be opened without signing in and could send the person round in a loop. While the admin user collection has no users, a login destination goes to create-first-user instead, keeping its query, and create-first-user itself is used only then. At startup, `signInErrorURL` must pass the same path check as `errorTo`; FrogBot doesn't check it against those routes, so a value there is skipped too. The page you choose must also open without a signed-in user. Only the five codes are ever added to the URL, never the provider's own text.
+
+Change a message by setting its key under `frogbot` in your config's `i18n.translations`, for example `frogbot.signInSignUpClosed`. The keys are `signInAccessDenied`, `signInSignUpClosed`, `signInUnverifiedEmail`, `signInExpired` and `signInFailed`.
 
 ## Two-factor sign-in
 
@@ -181,6 +358,52 @@ GraphQL and Local API login fail for users who need a code. See [Limits](/plugin
   ```
 
 - `auth.strategies` authenticates later requests. `auth.signIn` configures interactive login methods.
+
+## Add a sign-in method from a plugin
+
+A plugin can add a sign-in method that isn't OAuth, such as [SAML](/plugins/saml), with two exports. `enableSignIn` marks the collection at config time: it checks the requirements above, and FrogBot then treats the collection as it treats one with `auth.signIn`, including the session cookie strategy when `disableLocalStrategy` is set. `completeSignIn` ends the method's own callback once the identity provider has vouched for an email. It matches or creates the user under `access.create`, runs `verifyUser`, then the collection's `beforeSignIn` hooks (so two-factor still asks for its code), and issues the session.
+
+```ts
+import { completeSignIn, definePlugin, enableSignIn } from 'frogbot'
+
+export const myMethod = definePlugin({
+  slug: 'my-method',
+  plugin: ({ config }) => ({
+    ...config,
+    collections: config.collections.map((collection) =>
+      collection.slug === 'users'
+        ? {
+            ...enableSignIn(collection),
+            endpoints: [
+              ...(collection.endpoints ?? []),
+              {
+                path: '/my-method/finish',
+                method: 'get',
+                handler: async (req) => {
+                  const { email, returnTo } = await verifiedIdentity(req) // your method's checks
+                  return completeSignIn({
+                    req,
+                    collectionSlug: 'users',
+                    method: 'my-method',
+                    email,
+                    returnTo,
+                    verifyUser: ({ user }) => {
+                      // throw to refuse this user
+                    },
+                  })
+                },
+              },
+            ],
+          }
+        : collection,
+    ),
+  }),
+})
+```
+
+`returnTo` must be a path on the server's origin; anything else is refused before a user is touched. When `verifyUser` or a `beforeSignIn` hook throws, sign-in is refused, and a user that `completeSignIn` created for this sign-in is deleted, unless another sign-in found it in the meantime. Pass `headers` to add a `set-cookie` that clears the method's own cookie, whether a hook pauses or the session is issued.
+
+Pass `claims`, such as `{ groups: ['app-admins'] }` from the identity provider's assertion, to hand them to `beforeSignIn` hooks; hooks get `{}` without it. They are checked before a user is touched: `claims` must be an object of plain data, and `groups`, when present, a list of at most 1,000 names of up to 256 characters. A refusal answers `oauth.claims` (`403`), names the method, and logs a warning with the request id. Hooks get a deeply frozen copy, so one hook can't change what a later one sees, and claims are never stored.
 
 ## Share an app with Gmail connections
 

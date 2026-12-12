@@ -3,8 +3,19 @@
   .fb-record--selected.collection-gallery__card,
   .fb-record--selected.frog-timeline__bar,
   .frog-calendar__event:has(> .fb-record--selected) {
-    border-color: var(--color-border-selected-strong);
-    box-shadow: 0 0 0 1px var(--color-border-selected-strong);
+    background-image: linear-gradient(var(--fb-selected-bg), var(--fb-selected-bg));
+    border-color: var(--fb-selected-ring);
+    box-shadow: inset 0 0 0 1px var(--fb-selected-ring);
+  }
+
+  :is(
+    .frog-board__card,
+    .collection-gallery__card,
+    .frog-timeline__bar,
+    .frog-calendar__event
+  ):focus-visible {
+    outline: var(--fb-focus-ring);
+    outline-offset: var(--fb-focus-ring-offset);
   }
 
   .fb-record--done .fb-card__title,
@@ -15,12 +26,17 @@
 
   .fb-record__done-icon {
     color: var(--color-icon-success);
+    display: inline-block;
     flex: none;
     vertical-align: -3px;
   }
 
-  .collection-view--list tr[data-selected] td {
-    background: var(--color-bg-selected);
+  .collection-view--list tr[data-selected]:not(:has(.select-row input:checked)) td {
+    background: linear-gradient(var(--fb-selected-bg), var(--fb-selected-bg)), var(--color-bg);
+  }
+
+  .collection-view--list tr[data-selected] td:first-child {
+    box-shadow: inset 2px 0 0 var(--fb-selected-ring);
   }
 
   .collection-view__view[data-record-panel] .table tbody > tr {
@@ -83,7 +99,7 @@
     display: none;
   }
 
-  td:has(> .fb-list-done:not(:empty)) > :not(.fb-list-done) {
+  td:has(> .fb-list-done:not(:empty)) > :not(.fb-list-done, .fb-cell-pencil) {
     display: inline-block;
     max-width: calc(100% - 26px);
     vertical-align: middle;
@@ -98,5 +114,24 @@
       .select-row {
       opacity: 0;
     }
+  }
+
+  .fb-save-status {
+    bottom: var(--spacer-6);
+    left: calc(var(--frogbot-nav-width, 0px) + var(--spacer-6));
+    pointer-events: none;
+    position: fixed;
+    z-index: 30;
+  }
+
+  .fb-save-status__pill {
+    background: var(--color-bg);
+    border: var(--stroke-width-small) solid var(--color-border);
+    border-radius: var(--radius-large);
+    box-shadow: var(--elevation-300-tooltip);
+    color: var(--color-text-secondary);
+    display: inline-block;
+    font-size: var(--fb-text-sm);
+    padding: var(--spacer-1) var(--spacer-2-5);
   }
 }

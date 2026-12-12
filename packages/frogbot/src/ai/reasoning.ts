@@ -2,6 +2,7 @@ import type { ReasoningVariant } from '@frogbotai/gateway';
 import {
   canonicalizeModelId,
   DEFAULT_MODEL_CATALOG,
+  resolveDefaultReasoning,
   resolveReasoningVariants,
 } from '@frogbotai/gateway';
 
@@ -60,5 +61,27 @@ export function resolveModelReasoning({
     modelId: canonical,
     options: catalog?.capabilities.reasoningOptions,
     outputLimit: catalog?.context.output,
+  });
+}
+
+export function resolveModelDefaultReasoning({
+  config,
+  model,
+}: {
+  config: SanitizedAIConfig;
+  model: string;
+}): ReasoningVariant['providerOptions'] | undefined {
+  const id = resolveModel(model, config);
+  const separator = id.indexOf('/');
+
+  if (separator <= 0 || isCustomProvider(config.providers[id.slice(0, separator)])) {
+    return undefined;
+  }
+
+  const canonical = canonicalizeModelId(id);
+
+  return resolveDefaultReasoning({
+    modelId: canonical,
+    options: DEFAULT_MODEL_CATALOG.get(canonical)?.capabilities.reasoningOptions,
   });
 }

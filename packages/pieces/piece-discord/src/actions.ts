@@ -1,4 +1,5 @@
 import type { PieceActionDefinition } from 'frogbot/pieces';
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { type DiscordClient, discordObject } from './client.js';
@@ -7,9 +8,14 @@ import { defineAction, defineCustomApiCall } from './define.js';
 import { discordAttachment, loadDiscordAttachment } from './files.js';
 import { channelOptions, guildOptions, roleOptions } from './options.js';
 
-type ActionOptions<TSchema extends z.ZodType> = NonNullable<
-  PieceActionDefinition<TSchema, typeof success, DiscordOptions, DiscordClient>['options']
+type ActionDefinition<TSchema extends z.ZodType> = PieceActionDefinition<
+  TSchema,
+  typeof success,
+  DiscordOptions,
+  DiscordClient
 >;
+
+type ActionOptions<TSchema extends z.ZodType> = NonNullable<ActionDefinition<TSchema>['options']>;
 
 const success = z.object({ success: z.boolean() });
 const createdChannel = success.extend({ channel: z.object({ id: z.string(), name: z.string() }) });
@@ -20,6 +26,8 @@ const memberRoleInput = memberInput.extend({ roleId });
 
 function statusAction<const TSlug extends string, TSchema extends z.ZodType>({
   slug,
+  label,
+  summary,
   description,
   input,
   method,
@@ -28,6 +36,8 @@ function statusAction<const TSlug extends string, TSchema extends z.ZodType>({
   idempotent = true,
 }: {
   slug: TSlug;
+  label: string;
+  summary: ActionDefinition<TSchema>['summary'];
   description: string;
   input: TSchema;
   method: string;
@@ -37,6 +47,8 @@ function statusAction<const TSlug extends string, TSchema extends z.ZodType>({
 }) {
   return defineAction({
     slug,
+    label: { en: label },
+    summary,
     description,
     input,
     output: success,
@@ -62,6 +74,9 @@ const sendMessageInput = z
 
 export const sendMessage = defineAction({
   slug: 'sendMessage',
+  label: { en: 'Send message' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'sent a Discord message' : `sent ${calls.length} Discord messages`,
   description: 'Send a bot-authored message and optional file attachments to a channel.',
   input: sendMessageInput,
   output: discordObject,
@@ -103,6 +118,11 @@ const requestApprovalInput = z.object({
 
 export const requestApproval = defineAction({
   slug: 'requestApproval',
+  label: { en: 'Request approval' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'sent a Discord approval request'
+      : `sent ${calls.length} Discord approval requests`,
   description: 'Send a message with a link to a workflow-provided approval page.',
   input: requestApprovalInput,
   output: discordObject,
@@ -152,6 +172,11 @@ const webhookInput = z.object({
 
 export const sendWebhookMessage = defineAction({
   slug: 'sendWebhookMessage',
+  label: { en: 'Send webhook message' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'sent a Discord webhook message'
+      : `sent ${calls.length} Discord webhook messages`,
   description: 'Send a message through a Discord incoming webhook.',
   input: webhookInput,
   output: success,
@@ -176,6 +201,11 @@ export const sendWebhookMessage = defineAction({
 
 export const addRoleToMember = statusAction({
   slug: 'addRoleToMember',
+  label: 'Add role to member',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'added a Discord role to a member'
+      : `added ${calls.length} Discord roles to members`,
   description: 'Add a role to a guild member.',
   input: memberRoleInput,
   method: 'PUT',
@@ -186,6 +216,11 @@ export const addRoleToMember = statusAction({
 
 export const removeRoleFromMember = statusAction({
   slug: 'removeRoleFromMember',
+  label: 'Remove role from member',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'removed a Discord role from a member'
+      : `removed ${calls.length} Discord roles from members`,
   description: 'Remove a role from a guild member.',
   input: memberRoleInput,
   method: 'DELETE',
@@ -196,6 +231,11 @@ export const removeRoleFromMember = statusAction({
 
 export const removeMember = statusAction({
   slug: 'removeMember',
+  label: 'Remove member',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'removed a member from a Discord server'
+      : `removed ${calls.length} members from Discord servers`,
   description: 'Remove a member from a guild.',
   input: memberInput,
   method: 'DELETE',
@@ -212,6 +252,15 @@ const listMembersInput = z.object({
 
 export const listMembers = defineAction({
   slug: 'listMembers',
+  label: { en: 'List members' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.search,
+          (search) => `listed Discord members matching ${search}`,
+          'listed Discord members',
+        )
+      : `listed Discord members ${calls.length} times`,
   description: 'List guild members as user choices.',
   input: listMembersInput,
   output: optionsOutput,
@@ -259,6 +308,15 @@ const renameChannelInput = z.object({ channelId, name: z.string().min(1) });
 
 export const renameChannel = defineAction({
   slug: 'renameChannel',
+  label: { en: 'Rename channel' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `renamed a Discord channel to ${name}`,
+          'renamed a Discord channel',
+        )
+      : `renamed ${calls.length} Discord channels`,
   description: 'Rename a Discord channel.',
   input: renameChannelInput,
   output: discordObject,
@@ -283,6 +341,15 @@ const createChannelInput = z.object({
 
 export const createChannel = defineAction({
   slug: 'createChannel',
+  label: { en: 'Create channel' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Discord channel ${name}`,
+          'created a Discord channel',
+        )
+      : `created ${calls.length} Discord channels`,
   description: 'Create a channel in a guild.',
   input: createChannelInput,
   output: createdChannel,
@@ -305,6 +372,9 @@ const deleteChannelInput = z.object({ channelId });
 
 export const deleteChannel = defineAction({
   slug: 'deleteChannel',
+  label: { en: 'Delete channel' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'deleted a Discord channel' : `deleted ${calls.length} Discord channels`,
   description: 'Permanently delete a Discord channel.',
   input: deleteChannelInput,
   output: discordObject,
@@ -325,6 +395,15 @@ const findChannelOutput = z.object({ success: z.boolean(), channelId: z.string()
 
 export const findChannel = defineAction({
   slug: 'findChannel',
+  label: { en: 'Find channel' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `looked up Discord channel ${name}`,
+          'looked up a Discord channel',
+        )
+      : `looked up ${calls.length} Discord channels`,
   description: 'Find a guild channel by exact name.',
   input: findChannelInput,
   output: findChannelOutput,
@@ -356,8 +435,13 @@ function moderationAction<const TSlug extends string>(
   slug: TSlug,
   resource: 'bans',
 ) {
+  const verb = method === 'PUT' ? 'banned' : 'unbanned';
+
   return defineAction({
     slug,
+    label: { en: method === 'PUT' ? 'Ban member' : 'Unban member' },
+    summary: ({ calls }) =>
+      calls.length === 1 ? `${verb} a Discord member` : `${verb} ${calls.length} Discord members`,
     description: `${method === 'PUT' ? 'Ban' : 'Unban'} a guild member.`,
     input: moderationInput,
     output: success,
@@ -389,6 +473,15 @@ const createRoleInput = z.object({
 
 export const createRole = defineAction({
   slug: 'createRole',
+  label: { en: 'Create role' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Discord role ${name}`,
+          'created a Discord role',
+        )
+      : `created ${calls.length} Discord roles`,
   description: 'Create a role in a guild.',
   input: createRoleInput,
   output: createdRole,
@@ -417,6 +510,9 @@ const deleteRoleInput = z.object({ guildId, roleId, reason: z.string().optional(
 
 export const deleteRole = defineAction({
   slug: 'deleteRole',
+  label: { en: 'Delete role' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'deleted a Discord role' : `deleted ${calls.length} Discord roles`,
   description: 'Delete a role from a guild.',
   input: deleteRoleInput,
   output: success,

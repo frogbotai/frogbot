@@ -11,7 +11,11 @@ const output = z.number();
 
 export const getRemainder = defineAction({
   slug: 'getRemainder',
-  label: 'Get Remainder',
+  label: { en: 'Get remainder' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? `got the remainder of ${calls[0].input.firstNumber} divided by ${calls[0].input.secondNumber}`
+      : `got ${calls.length} remainders`,
   description: 'Get the remainder after dividing the first number by the second number.',
   input: inputSchema,
   output,

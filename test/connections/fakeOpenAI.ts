@@ -193,7 +193,7 @@ export async function startFakeOpenAI() {
       if (bearer.startsWith('sk-')) {
         return (
           fake.keyModels(bearer) ??
-          json(200, { object: 'list', data: [{ id: 'gpt-5.5' }, { id: 'gpt-4o-mini' }] })
+          json(200, { object: 'list', data: [{ id: 'gpt-5.5' }, { id: 'gpt-6-luna' }] })
         );
       }
 

@@ -1,10 +1,9 @@
+import { FieldCell as FieldCell_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { ExportListMenuItem as ExportListMenuItem_4174734ae0c0aa7fd57002a832979351 } from '@frogbotai/plugin-import-export/rsc';
 import { ImportListMenuItem as ImportListMenuItem_4174734ae0c0aa7fd57002a832979351 } from '@frogbotai/plugin-import-export/rsc';
 import { LLMInstructionsMenuItem as LLMInstructionsMenuItem_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { ListView as ListView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { CommentBoxFooter as CommentBoxFooter_e8c8dd609de0901c90af99cf939acdd7 } from '@frogbotai/plugin-comments/rsc';
-import { FieldCell as FieldCell_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
-import { ShortDateCell as ShortDateCell_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { CommentsField as CommentsField_e8c8dd609de0901c90af99cf939acdd7 } from '@frogbotai/plugin-comments/rsc';
 import { ActivityField as ActivityField_43354f5f91541cf6def56094146bbf90 } from '@frogbotai/plugin-audit-log/rsc';
 import { BoardView as BoardView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
@@ -56,14 +55,24 @@ import { LLMInstructionsCell as LLMInstructionsCell_a9b31afd548db1251f21130da6e4
 import { FrogBotNav as FrogBotNav_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { FrogBotIcon as FrogBotIcon_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { FrogBotLogo as FrogBotLogo_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { SearchNavItem as SearchNavItem_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
+import { NewChatNavItem as NewChatNavItem_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { AgentsSection as AgentsSection_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { CollectionsSection as CollectionsSection_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { DocumentArtifact as DocumentArtifact_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
+import { PageArtifact as PageArtifact_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { TodoToolRender as TodoToolRender_2c719b98e38ed5e4255b99adee478a55 } from '@frogbotai/ui/chat';
+import { ArtifactToolCard as ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { SeedPanel as SeedPanel_66d8080948ca3305f56d70e4a9bc7f3b } from '../../components/SeedPanel';
+import { ViewerTimeProvider as ViewerTimeProvider_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { ImportExportProvider as ImportExportProvider_4174734ae0c0aa7fd57002a832979351 } from '@frogbotai/plugin-import-export/rsc';
+import { DriveChatProvider as DriveChatProvider_8975bd6c7720eab89c1c53894b0a6ddc } from '@frogbotai/plugin-drive/client';
 import { StepNavReset as StepNavReset_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { FolderIcon as FolderIcon_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { HierarchySidebarTabServer as HierarchySidebarTabServer_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { DriveView as DriveView_295580ab83347127edb7ffd76350afc2 } from '@frogbotai/plugin-drive/rsc';
 import { SettingsView as SettingsView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { AgentView as AgentView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { ProjectsWidget as ProjectsWidget_65d7e5fba3654dc02bfa1e0ecc8497dd } from '../../components/ProjectsWidget';
 import { WelcomeWidget as WelcomeWidget_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { CollectionCards as CollectionCards_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
@@ -79,6 +88,7 @@ import { SignInButtons as SignInButtons_a9b31afd548db1251f21130da6e46588 } from 
 
 /** @type import('frogbot').ImportMap */
 export const importMap = {
+  '@frogbotai/ui/admin#FieldCell': FieldCell_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/plugin-import-export/rsc#ExportListMenuItem':
     ExportListMenuItem_4174734ae0c0aa7fd57002a832979351,
   '@frogbotai/plugin-import-export/rsc#ImportListMenuItem':
@@ -88,9 +98,6 @@ export const importMap = {
   '@frogbotai/ui/admin/rsc#ListView': ListView_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/plugin-comments/rsc#CommentBoxFooter':
     CommentBoxFooter_e8c8dd609de0901c90af99cf939acdd7,
-  '@frogbotai/ui/admin#FieldCell': FieldCell_53ccb9913b2925da8adcdf5fd85e01f4,
-  '@frogbotai/ui/admin#ShortDateCell':
-    ShortDateCell_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/plugin-comments/rsc#CommentsField':
     CommentsField_e8c8dd609de0901c90af99cf939acdd7,
   '@frogbotai/plugin-audit-log/rsc#ActivityField':
@@ -190,20 +197,40 @@ export const importMap = {
     FrogBotIcon_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#FrogBotLogo':
     FrogBotLogo_a9b31afd548db1251f21130da6e46588,
+  '@frogbotai/ui/admin#SearchNavItem':
+    SearchNavItem_53ccb9913b2925da8adcdf5fd85e01f4,
+  '@frogbotai/ui/admin/rsc#NewChatNavItem':
+    NewChatNavItem_a9b31afd548db1251f21130da6e46588,
+  '@frogbotai/ui/admin/rsc#AgentsSection':
+    AgentsSection_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#CollectionsSection':
     CollectionsSection_a9b31afd548db1251f21130da6e46588,
+  '@frogbotai/ui/chat/artifacts#DocumentArtifact':
+    DocumentArtifact_395d333d57d27aa90e40fbb9937dfbfd,
+  '@frogbotai/ui/chat/artifacts#PageArtifact':
+    PageArtifact_395d333d57d27aa90e40fbb9937dfbfd,
   '@frogbotai/ui/chat#TodoToolRender':
     TodoToolRender_2c719b98e38ed5e4255b99adee478a55,
+  '@frogbotai/ui/chat/artifacts#ArtifactToolCard':
+    ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd,
   '/components/SeedPanel#SeedPanel': SeedPanel_66d8080948ca3305f56d70e4a9bc7f3b,
+  '@frogbotai/ui/admin/rsc#ViewerTimeProvider':
+    ViewerTimeProvider_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/plugin-import-export/rsc#ImportExportProvider':
     ImportExportProvider_4174734ae0c0aa7fd57002a832979351,
+  '@frogbotai/plugin-drive/client#DriveChatProvider':
+    DriveChatProvider_8975bd6c7720eab89c1c53894b0a6ddc,
   '@frogbotai/ui/admin#StepNavReset':
     StepNavReset_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin#FolderIcon': FolderIcon_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin/rsc#HierarchySidebarTabServer':
     HierarchySidebarTabServer_a9b31afd548db1251f21130da6e46588,
+  '@frogbotai/plugin-drive/rsc#DriveView':
+    DriveView_295580ab83347127edb7ffd76350afc2,
   '@frogbotai/ui/admin/rsc#SettingsView':
     SettingsView_a9b31afd548db1251f21130da6e46588,
+  '@frogbotai/ui/admin/rsc#AgentView':
+    AgentView_a9b31afd548db1251f21130da6e46588,
   '/components/ProjectsWidget#ProjectsWidget':
     ProjectsWidget_65d7e5fba3654dc02bfa1e0ecc8497dd,
   '@frogbotai/ui/admin/rsc#WelcomeWidget':

@@ -55,6 +55,7 @@ export function toProblem(error: unknown, options: ToProblemOptions = {}): Probl
     status: known.status,
     detail: known.message,
     hint: known.hint,
+    ...(known.docs ? { docs: known.docs } : {}),
     retryable: known.retryable,
     ...(known.retryAfter !== undefined ? { retryAfter: known.retryAfter } : {}),
     ...(options.requestId ? { requestId: options.requestId } : {}),

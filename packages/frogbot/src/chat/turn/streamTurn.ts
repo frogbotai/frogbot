@@ -21,6 +21,7 @@ import { promoteQueuedMessage } from './queue.js';
 import { assertStoredSelection } from './selection.js';
 import { messageSourceIds, toolSources } from './sources.js';
 import { holdTurn, releaseTurn } from './state.js';
+import { runSummaries } from './summaries.js';
 import type { ClientToolsOption, TurnClaim } from './types.js';
 
 export type StreamTurnProps = {
@@ -34,6 +35,8 @@ export type StreamTurnProps = {
   /** Whether the turn is trusted. Every caller has already checked agent access. */
   overrideAccess?: boolean;
   autoApprove?: boolean;
+  /** `false` skips memory extraction after the turn. */
+  remember?: false;
   abortSignal?: AbortSignal;
   onError?: (error: unknown) => string;
 };
@@ -66,6 +69,7 @@ export async function streamTurn({
   clientTools,
   overrideAccess = false,
   autoApprove,
+  remember,
   abortSignal,
   onError,
 }: StreamTurnProps): Promise<TurnStream> {
@@ -117,7 +121,9 @@ export async function streamTurn({
         selection,
         clientTools,
         compaction: { history: uiMessages, emit: compaction.emit },
+        humanPaced: true,
         ...(autoApprove === undefined ? {} : { autoApprove }),
+        ...(remember === false ? { remember } : {}),
       }),
       abortSignal: AbortSignal.any(signals),
     });
@@ -175,20 +181,28 @@ export async function streamTurn({
     onError: errorText,
     execute: ({ writer }) => {
       writer.merge(
-        compaction.wrap(
-          toUIMessageStream({
-            stream: source,
-            tools: agent.aiAgent.tools,
-            originalMessages: uiMessages,
-            generateMessageId: () => messageId,
-            onError: toolErrorText,
-            sendSources: true,
-            messageMetadata: ({ part }) =>
-              part.type === 'finish'
-                ? { usage: createMessageUsage(part.totalUsage, mainModel, lastStepInputTokens) }
-                : undefined,
-          }),
-        ),
+        compaction
+          .wrap(
+            toUIMessageStream({
+              stream: source,
+              tools: agent.aiAgent.tools,
+              originalMessages: uiMessages,
+              generateMessageId: () => messageId,
+              onError: toolErrorText,
+              sendSources: true,
+              messageMetadata: ({ part }) =>
+                part.type === 'finish'
+                  ? { usage: createMessageUsage(part.totalUsage, mainModel, lastStepInputTokens) }
+                  : undefined,
+            }),
+          )
+          .pipeThrough(
+            runSummaries({
+              req,
+              tools: agent.config.tools ?? [],
+              parts: last?.role === 'assistant' ? last.parts : [],
+            }),
+          ),
       );
     },
     onStepEnd: async ({ responseMessage }) => {

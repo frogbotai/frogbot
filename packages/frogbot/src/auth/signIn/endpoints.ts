@@ -1,18 +1,15 @@
-import type { CollectionBeforeSignInHook } from '../../collections/config/types.js';
 import {
   consumeOAuthState,
   createOAuthState,
   exchangeOAuthCode,
-  isOAuthError,
   lookupOAuthAccount,
 } from '../../connections/oauth/index.js';
 import type { Endpoint } from '../../endpoints/types.js';
 import { frogbotError } from '../../errors/catalog.js';
-import { isFrogBotError } from '../../errors/FrogBotError.js';
 import type { SignInMethod } from '../../pieces/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
-import { finishSignIn } from './finish.js';
-import { resolveSignInIdentity } from './identity.js';
+import { completeSignIn } from './complete.js';
+import { signInFailureResponse } from './failure.js';
 
 async function routeURLs({
   req,
@@ -54,31 +51,27 @@ async function routeURLs({
   };
 }
 
+const unknownMethod = () => frogbotError('route.not-found', 'No sign-in method at this path.');
+
 export function buildSignInEndpoints({
   collectionSlug,
   methods,
-  beforeSignIn = [],
+  errorURL,
 }: {
   collectionSlug: string;
   methods: SignInMethod[];
-  beforeSignIn?: CollectionBeforeSignInHook[];
+  errorURL?: string;
 }): Endpoint[] {
   if (!methods.length) return [];
   const methodFor = (req: FrogBotRequest) =>
     methods.find(({ slug }) => slug === req.routeParams?.piece);
 
-  const failure = (status: number, headers: Headers) =>
-    Response.json(
-      {
-        error:
-          status === 404
-            ? 'Sign-in method not found'
-            : status === 403
-              ? "This app doesn't let new people sign up. Ask an admin to add you."
-              : 'Sign-in failed',
-      },
-      { status, headers },
-    );
+  const failure = (
+    req: FrogBotRequest,
+    error: unknown,
+    headers: Headers,
+    { denied, errorTo }: { denied?: boolean; errorTo?: string } = {},
+  ) => signInFailureResponse({ req, error, headers, collectionSlug, denied, errorTo, errorURL });
 
   return [
     {
@@ -87,11 +80,15 @@ export function buildSignInEndpoints({
       handler: async (req) => {
         const headers = new Headers({ 'cache-control': 'no-store' });
         const method = methodFor(req);
-        if (!method) return failure(404, headers);
+        const params = new URL(req.url!).searchParams;
+        const errorTo = params.getAll('errorTo').length === 1 ? params.get('errorTo')! : undefined;
+        if (!method) return failure(req, unknownMethod(), headers, { errorTo });
         try {
           const urls = await routeURLs({ req, collectionSlug, method });
-          const params = new URL(req.url!).searchParams;
-          if (params.getAll('returnTo').length > 1) throw frogbotError('oauth.state');
+          if (params.getAll('returnTo').length > 1 || params.getAll('errorTo').length > 1) {
+            throw frogbotError('oauth.state');
+          }
+
           const started = await createOAuthState({
             kv: req.frogbot.kv,
             encryption: req.frogbot.config.connections.encryption,
@@ -101,6 +98,7 @@ export function buildSignInEndpoints({
             callbackUrl: urls.callbackUrl,
             cookiePrefix: urls.cookiePrefix,
             returnTo: params.get('returnTo') ?? urls.returnTo,
+            errorTo,
             req,
           });
 
@@ -109,7 +107,7 @@ export function buildSignInEndpoints({
 
           return new Response(null, { status: 302, headers });
         } catch (error) {
-          return failure(isFrogBotError(error, 'oauth.state') ? 400 : 500, headers);
+          return failure(req, error, headers, { errorTo });
         }
       },
     },
@@ -119,7 +117,9 @@ export function buildSignInEndpoints({
       handler: async (req) => {
         const headers = new Headers({ 'cache-control': 'no-store' });
         const method = methodFor(req);
-        if (!method) return failure(404, headers);
+        if (!method) return failure(req, unknownMethod(), headers);
+        let denied = false;
+        let errorTo: string | undefined;
 
         try {
           const { callbackUrl, cookiePrefix } = await routeURLs({ req, collectionSlug, method });
@@ -139,8 +139,10 @@ export function buildSignInEndpoints({
           });
 
           headers.set('set-cookie', clearCookie);
+          errorTo = intent.errorTo;
 
           if (params.has('error') || params.getAll('code').length !== 1) {
+            denied = params.get('error') === 'access_denied';
             throw frogbotError('oauth.tokens');
           }
 
@@ -155,65 +157,22 @@ export function buildSignInEndpoints({
           const account = await lookupOAuthAccount({
             piece: method,
             tokens,
+            nonce: intent.nonce,
             req,
             signal: req.signal,
           });
 
-          const userId = await resolveSignInIdentity({
+          return await completeSignIn({
             req,
             collectionSlug,
-            email: account?.email,
-          });
-
-          if (beforeSignIn.length) {
-            const user = await req.frogbot.findByID({
-              collection: collectionSlug,
-              id: userId,
-              overrideAccess: true,
-              showHiddenFields: true,
-              depth: 0,
-              req,
-            });
-
-            const config = await req.frogbot.config._internal.payloadConfig;
-            const collection = config.collections.find(({ slug }) => slug === collectionSlug)!;
-
-            for (const hook of beforeSignIn) {
-              const response = await hook({
-                collection,
-                context: req.context,
-                req,
-                user,
-                method: method.slug,
-                returnTo: intent.returnTo,
-              });
-
-              if (response) {
-                const answer = new Headers(response.headers);
-                answer.append('set-cookie', clearCookie);
-
-                return new Response(response.body, {
-                  status: response.status,
-                  statusText: response.statusText,
-                  headers: answer,
-                });
-              }
-            }
-          }
-
-          return await finishSignIn({
-            req,
-            collectionSlug,
-            userId,
             method: method.slug,
+            email: account?.email,
+            claims: account?.claims,
             returnTo: intent.returnTo,
             headers,
           });
         } catch (error) {
-          return failure(
-            isOAuthError(error) ? (error.code === 'oauth.sign-up' ? 403 : 400) : 500,
-            headers,
-          );
+          return failure(req, error, headers, { denied, errorTo });
         }
       },
     },

@@ -7,6 +7,7 @@ import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type { ChannelChatAccess } from './channelAccess.js';
+import type { ChatKind } from './collections/chats.js';
 import type { ChatDocument } from './findChat.js';
 import { findWritableChat } from './findChat.js';
 import { placeholderChatTitle } from './title.js';
@@ -21,7 +22,7 @@ import {
 import { findGoverningSelection, selectionData } from './turn/selection.js';
 import { settleCall } from './turn/settle.js';
 import { claimTurn, releaseTurn } from './turn/state.js';
-import type { MessageDelivery, TurnClaim } from './turn/types.js';
+import type { MessageDelivery, TurnActor, TurnClaim } from './turn/types.js';
 
 export type ChatContext =
   | {
@@ -43,8 +44,14 @@ export type ResolveChatContextProps = {
   channelAccess?: ChannelChatAccess;
   delivery?: MessageDelivery;
   queue?: boolean;
+  /** `code` when server code sends the messages, not a person in a client. */
+  via?: TurnActor['via'];
   /** Stored on a chat this call creates. */
   autoApprove?: boolean;
+  /** Stored on a chat this call creates: the chat whose run started it. */
+  parentChat?: DocID;
+  /** Stored on a chat this call creates: why server code started it. */
+  kind?: ChatKind;
 };
 
 export async function resolveChatContext({
@@ -57,7 +64,10 @@ export async function resolveChatContext({
   channelAccess,
   delivery = 'queue',
   queue = true,
+  via,
   autoApprove,
+  parentChat,
+  kind,
 }: ResolveChatContextProps): Promise<ChatContext> {
   const newMessages = chatId !== undefined ? incoming.slice(-1) : incoming;
   const last = newMessages.at(-1);
@@ -68,6 +78,8 @@ export async function resolveChatContext({
 
   if (last.role === 'assistant' && chatId !== undefined) {
     const chat = await findWritableChat({ req, agentSlug, chatId, channelAccess });
+
+    assertSameKind({ chat, kind });
 
     return resumeChat({ req, agentSlug, chat, message: last, tools });
   }
@@ -81,9 +93,11 @@ export async function resolveChatContext({
       ? undefined
       : await findWritableChat({ req, agentSlug, chatId, channelAccess });
 
+  if (chat) assertSameKind({ chat, kind });
+
   const resolvedChatId = chat
     ? chat.id
-    : await createChat({ req, agentSlug, messages: newMessages, autoApprove });
+    : await createChat({ req, agentSlug, messages: newMessages, autoApprove, parentChat, kind });
 
   const claim = await claimTurn({ req, chatId: resolvedChatId, from: 'idle' });
 
@@ -92,13 +106,20 @@ export async function resolveChatContext({
       throw frogbotError('turn.in-progress', 'This chat already has a turn in progress.');
     }
 
-    await persistIncoming({ req, chatId: resolvedChatId, messages: [last], selection, delivery });
+    await persistIncoming({
+      req,
+      chatId: resolvedChatId,
+      messages: [last],
+      selection,
+      delivery,
+      via,
+    });
 
     return { status: 'queued', chatId: resolvedChatId, messageId: last.id, delivery };
   }
 
   try {
-    await persistIncoming({ req, chatId: resolvedChatId, messages: newMessages, selection });
+    await persistIncoming({ req, chatId: resolvedChatId, messages: newMessages, selection, via });
 
     const uiMessages = await loadChatHistory({ req, chatId: resolvedChatId, tools });
 
@@ -114,16 +135,26 @@ export async function resolveChatContext({
   }
 }
 
+function assertSameKind({ chat, kind }: { chat: ChatDocument; kind?: ChatKind }): void {
+  if ((chat.kind ?? undefined) === kind) return;
+
+  throw frogbotError(
+    'turn.not-found',
+    chat.kind === 'consult'
+      ? `Chat '${chat.id}' is a consult another chat's run started, so only that run can continue it. Branch it into a new chat to keep going, unless its agent is mode 'subagent'.`
+      : `Chat '${chat.id}' is a person's chat, not a consult, so a consult can't continue it.`,
+  );
+}
+
 async function createChat({
   req,
   agentSlug,
   messages,
   autoApprove,
-}: {
-  req: FrogBotRequest;
-  agentSlug: string;
+  parentChat,
+  kind,
+}: Pick<ResolveChatContextProps, 'req' | 'agentSlug' | 'autoApprove' | 'parentChat' | 'kind'> & {
   messages: UIMessage[];
-  autoApprove?: boolean;
 }): Promise<DocID> {
   const title = placeholderChatTitle(messages);
 
@@ -135,6 +166,8 @@ async function createChat({
       lastMessageAt: new Date().toISOString(),
       ...(title ? { title } : {}),
       ...(autoApprove ? { autoApprove } : {}),
+      ...(parentChat !== undefined ? { parentChat } : {}),
+      ...(kind ? { kind } : {}),
     },
     req,
     overrideAccess: true,
@@ -180,16 +213,18 @@ async function persistIncoming({
   messages,
   selection,
   delivery,
+  via,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
   messages: UIMessage[];
   selection: AgentSelection;
   delivery?: MessageDelivery;
+  via?: TurnActor['via'];
 }): Promise<void> {
   const { chatsSlug, messagesSlug } = messagesConfig(req);
   const overrideAccess = true;
-  const author = actorFromRequest(req);
+  const author = actorFromRequest(req, { via });
 
   const transactionReq = toPayloadRequest(req);
   const ownsTransaction = await initTransaction(transactionReq);

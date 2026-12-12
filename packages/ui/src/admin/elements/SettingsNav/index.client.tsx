@@ -37,13 +37,17 @@ export function SettingsNav({
   const { Link, navigate, pathname } = useNavAdapter();
   const active = getActiveSettingsHref(pathname, [...items.map(({ href }) => href), accountHref]);
 
-  const itemProps = (href: string) => ({
-    'aria-current': href === active ? ('page' as const) : undefined,
-    className: `frogbot-settings-nav__item${href === active ? ' frogbot-settings-nav__item--active' : ''}`,
-  });
+  const current = (href: string) => (href === active ? ('page' as const) : undefined);
+  const itemClass = (href: string) =>
+    `frogbot-settings-nav__item${href === active ? ' frogbot-settings-nav__item--active' : ''}`;
 
   const renderItem = ({ href, icon, label }: SettingsNavItem) => (
-    <Link {...itemProps(href)} href={href} key={href}>
+    <Link
+      aria-current={current(href)}
+      className={`${itemClass(href)} fb-slide-right-1`}
+      href={href}
+      key={href}
+    >
       <span className="frogbot-settings-nav__icon">{icon}</span>
       {label}
     </Link>
@@ -51,7 +55,7 @@ export function SettingsNav({
 
   return (
     <div className="frogbot-settings-nav">
-      <Link className="frogbot-settings-nav__back" href={backHref}>
+      <Link className="frogbot-settings-nav__back fb-slide-left-1" href={backHref}>
         <ChevronLeftIcon size={18} />
         Back to app
       </Link>
@@ -68,7 +72,11 @@ export function SettingsNav({
           logoutPath={logoutPath}
           onNavigate={navigate}
         >
-          <button {...itemProps(accountHref)} type="button">
+          <button
+            aria-current={current(accountHref)}
+            className={`${itemClass(accountHref)} fb-slide-right-1`}
+            type="button"
+          >
             <span className="frogbot-settings-nav__icon">
               <ProfileIcon size={18} />
             </span>

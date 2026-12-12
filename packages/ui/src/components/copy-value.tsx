@@ -43,7 +43,7 @@ export function CopyValue({ className, mask, value, ...props }: CopyValueProps) 
       </code>
       <button
         aria-label={copied ? 'Copied' : result === 'failed' ? "Couldn't copy" : 'Copy'}
-        className={`fb-copy-value__button${copied ? ' fb-copy-value__button--copied' : ''}`}
+        className={`fb-copy-value__button fb-slide-up-1${copied ? ' fb-copy-value__button--copied' : ''}`}
         onClick={copy}
         type="button"
       >

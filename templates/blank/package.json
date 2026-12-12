@@ -1,6 +1,6 @@
 {
   "name": "blank",
-  "version": "0.43.0",
+  "version": "0.44.0",
   "private": true,
   "description": "A blank template to get started with FrogBot.",
   "license": "MIT",
@@ -23,6 +23,7 @@
     "@frogbotai/next": "workspace:*",
     "@frogbotai/plugin-ai-policy": "workspace:*",
     "@frogbotai/plugin-dojo": "workspace:*",
+    "@frogbotai/plugin-drive": "workspace:*",
     "@frogbotai/richtext-lexical": "workspace:*",
     "@frogbotai/transformer-sharp": "workspace:*",
     "@frogbotai/ui": "workspace:*",

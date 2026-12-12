@@ -189,7 +189,7 @@ describe('gateway streaming lifecycle — reader-level stream rejection (G26)', 
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         input: 'hi',
         stream: true,
       }),
@@ -228,7 +228,7 @@ describe('gateway observability — otel bag flushed to spans (G30)', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         messages: [{ role: 'user', content: 'hi' }],
       }),
     });

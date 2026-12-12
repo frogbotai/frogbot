@@ -1,3 +1,4 @@
+import { bare } from 'frogbot/pieces';
 import { z } from 'zod';
 
 const jiraTokenAuth = z.object({
@@ -57,5 +58,14 @@ export const issueKey = z
   .trim()
   .min(1)
   .meta({ label: 'Issue', description: 'An issue key such as OPS-12, or its numeric id.' });
+
+/** A summary line about one issue: `named` with the key when it reads like `OPS-12`, otherwise `generic`, so a numeric id stays out. */
+export function aboutIssue(key: unknown, named: (key: string) => string, generic: string): string {
+  return bare(
+    typeof key === 'string' && /^[A-Z][A-Z0-9_]+-\d+$/i.test(key.trim()) ? key : undefined,
+    named,
+    generic,
+  );
+}
 
 export const identifier = z.string().trim().min(1);

@@ -11,6 +11,11 @@ const exportInput = sheetInput.extend({
 
 export const exportWorksheet = defineAction({
   slug: 'exportWorksheet',
+  label: { en: 'Export worksheet' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'exported a Google Sheets worksheet'
+      : `exported ${calls.length} Google Sheets worksheets`,
   description: 'Export the selected worksheet as formatted CSV or TSV text or a saved file.',
   input: exportInput,
   output: z.union([

@@ -136,7 +136,7 @@ Then point any OpenAI-compatible client at \`http://localhost:3939/v1\` and use 
 \`\`\`bash
 curl http://localhost:3939/v1/chat/completions \\
   -H 'Content-Type: application/json' \\
-  -d '{ "model": "openai/gpt-4o-mini", "messages": [{ "role": "user", "content": "Hello" }] }'
+  -d '{ "model": "openai/gpt-6-luna", "messages": [{ "role": "user", "content": "Hello" }] }'
 \`\`\`
 
 Edit \`src/server.ts\` to add providers (36+ built in, including Amazon Bedrock and Google Vertex). Any unknown provider key is a self-hosted OpenAI-compatible endpoint — add \`ollama: { baseURL }\` (vLLM, LM Studio, ...) right in the \`providers\` map. Hooks and observability are configured there too. Docs: https://docs.frogbot.ai

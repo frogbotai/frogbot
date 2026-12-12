@@ -25,7 +25,7 @@ describe('routed errors are Problems', () => {
     await booted.shutdown();
   });
 
-  it('collection validation: 400 request.invalid, problem+json, field errors kept, request id', async () => {
+  it('collection validation: 400 request.invalid, JSON, field errors kept, request id', async () => {
     const res = await fetch(`${booted.baseUrl}/api/${projectsSlug}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -35,10 +35,32 @@ describe('routed errors are Problems', () => {
     const body = await res.json();
 
     expect(res.status).toBe(400);
-    expect(res.headers.get('content-type')).toContain('application/problem+json');
+    expect(res.headers.get('content-type')).toContain('application/json');
     expect(body.code).toBe('request.invalid');
     expect(body.errors[0].data.errors[0].path).toBe('title');
     expect(res.headers.get('x-request-id')).toBe(body.requestId);
+  });
+
+  it('answers a path no route matches with route.not-found', async () => {
+    const res = await fetch(`${booted.baseUrl}/api/no-such-collection`, {
+      method: 'POST',
+      headers: { 'x-request-id': 'req_unknown' },
+    });
+
+    expect(res.status).toBe(404);
+    expect(res.headers.get('content-type')).toContain('application/json');
+    expect(res.headers.get('x-request-id')).toBe('req_unknown');
+    expect(await res.json()).toMatchObject({
+      code: 'route.not-found',
+      detail: 'No POST route at /api/no-such-collection.',
+      requestId: 'req_unknown',
+    });
+
+    const direct = await booted.frogbot.handleRequest(
+      new Request('http://localhost/api/no-such-collection/extra'),
+    );
+
+    expect(await direct.json()).toMatchObject({ code: 'route.not-found' });
   });
 
   it('echoes an incoming X-Request-Id and maps NotFound', async () => {
@@ -63,7 +85,7 @@ describe('routed errors are Problems', () => {
     const body = await res.json();
 
     expect(res.status).toBe(400);
-    expect(res.headers.get('content-type')).toContain('application/problem+json');
+    expect(res.headers.get('content-type')).toContain('application/json');
     expect(body.code).toBe('request.invalid-json');
   });
 

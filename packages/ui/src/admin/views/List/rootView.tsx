@@ -1,5 +1,5 @@
 import { renderListView } from '@payloadcms/ui/views/List';
-import type { CollectionView } from 'frogbot';
+import { type CollectionView, LIST_DEFAULT_LIMIT } from 'frogbot';
 import type { AdminViewServerProps, ListQuery, ListViewServerProps } from 'payload';
 import type { ReactNode } from 'react';
 
@@ -9,6 +9,7 @@ import { getRuntimeViews, withPageProps } from '../collectionViews.js';
 import { CustomCollectionView } from '../CustomCollectionView.js';
 import { GalleryView } from '../Gallery/index.js';
 import { TimelineView } from '../Timeline/index.js';
+import { viewConfigValues } from '../viewBase.js';
 import { resolveViewSetup } from '../viewSetup.js';
 
 const FIRST_VIEWS: Record<
@@ -59,9 +60,11 @@ export async function resolveListRouteQuery(
   const view = getRuntimeViews({ collectionConfig }).find(({ type }) => type === 'list');
   if (view?.type !== 'list') return;
 
-  const defaultLimit = collectionConfig.admin.pagination?.defaultLimit || 10;
+  const defaultLimit = collectionConfig.admin.pagination?.defaultLimit ?? LIST_DEFAULT_LIMIT;
   const { query } = await resolveViewSetup({
+    clearRefused: false,
     collectionSlug: collectionConfig.slug,
+    config: viewConfigValues(view, { defaultLimit, defaultSort: collectionConfig.defaultSort }),
     defaultLimit,
     query: req.query ?? {},
     req,

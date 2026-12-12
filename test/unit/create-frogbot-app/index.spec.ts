@@ -197,7 +197,7 @@ describe.each(TEMPLATES)('packed $name template', (template) => {
     expect(versions.filter((version) => /^(catalog|workspace):/.test(version))).toEqual([]);
   });
 
-  it('scaffolds no AI provider by default, never the Zen free tier', () => {
+  it.runIf(!template.ai)('scaffolds no AI provider by default, never the Zen free tier', () => {
     const options = createDest(template);
 
     scaffold({ ...options, templateDir: packedDir(template) });
@@ -214,6 +214,19 @@ describe.each(TEMPLATES)('packed $name template', (template) => {
     expect(env).not.toContain('OPENAI_API_KEY');
     expect(env).not.toContain('OPENCODE_API_KEY');
     expect(example).not.toContain('OPENAI_API_KEY');
+    expect(example).not.toContain('OPENCODE_API_KEY');
+  });
+
+  it.runIf(template.ai)('scaffolds its default provider when it needs AI', () => {
+    const options = createDest(template);
+
+    scaffold({ ...options, database: template.defaultDatabase, templateDir: packedDir(template) });
+
+    const config = fs.readFileSync(path.join(options.dest, 'src', 'frogbot.config.ts'), 'utf8');
+    const example = fs.readFileSync(path.join(options.dest, '.env.example'), 'utf8');
+
+    expect(config).toContain(`defaultModel: '${template.ai!.defaultModels[template.ai!.default]}'`);
+    expect(example).toContain('AWS_BEARER_TOKEN_BEDROCK=');
     expect(example).not.toContain('OPENCODE_API_KEY');
   });
 });
@@ -256,7 +269,9 @@ describe('first run of the packed blank template', () => {
     ['bun', 'bun run dev', 'bunx frogbot up'],
   ] as const)('writes %s commands in READMEs Prettier accepts', async (packageManager, dev, up) => {
     for (const [template, ai] of TEMPLATES.flatMap((entry) =>
-      (['none', 'openai'] as const).map((provider) => [entry, provider] as const),
+      (['none', 'openai'] as const)
+        .filter((provider) => provider !== 'none' || !entry.ai)
+        .map((provider) => [entry, provider] as const),
     )) {
       const options = createDest(template);
 

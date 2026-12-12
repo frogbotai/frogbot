@@ -62,7 +62,7 @@ const config = {
       ],
     },
   },
-  routers: { smart: { model: 'openai/gpt-5' } },
+  routers: { smart: { model: 'openai/gpt-5.5' } },
   access: {},
 } as unknown as SanitizedAIConfig;
 
@@ -276,7 +276,7 @@ describe('agent service', () => {
         LOCAL_PLAIN,
         LOCAL_WRITER,
         LOCAL_EMBEDDING,
-        'openai/gpt-4o',
+        'openai/gpt-6-sol',
       ];
 
       const manifest = await getAgentManifest({ req });
@@ -343,6 +343,38 @@ describe('agent service', () => {
       message: "Access function for agent 'broken' threw. The server log has the error.",
       cause: crash,
     });
+  });
+
+  it('lists an agent page for each agent people can chat with, and none for the rest', async () => {
+    const withConfig = (agent: AgentInstance, extra: Partial<AgentInstance['config']>) => ({
+      ...agent,
+      config: { ...agent.config, ...extra },
+    });
+
+    const req = makeRequest({
+      agents: {
+        support: withConfig(makeAgent(), {
+          profile: { name: 'Support', description: 'Answers.', starters: ['Hi'] },
+        }),
+        primary: withConfig(makeAgent({ slug: 'primary' }), { mode: 'primary' }),
+        helper: withConfig(makeAgent({ slug: 'helper' }), { mode: 'subagent' }),
+        hidden: withConfig(makeAgent({ slug: 'hidden' }), { hidden: true }),
+        off: withConfig(makeAgent({ slug: 'off' }), { admin: { page: false } }),
+        denied: makeAgent({ slug: 'denied', access: () => false }),
+        modelless: makeAgent({ slug: 'modelless', model: OPENAI_OTHER }),
+      },
+      allowed: [OPENAI_TEST],
+    });
+
+    await expect(listAgents({ req, pages: true })).resolves.toEqual([
+      { slug: 'support', profile: { name: 'Support', description: 'Answers.', starters: ['Hi'] } },
+      { slug: 'primary' },
+    ]);
+    expect((await listAgents({ req })).map(({ slug }) => slug)).toEqual([
+      'support',
+      'primary',
+      'off',
+    ]);
   });
 
   it.each([
@@ -428,6 +460,7 @@ describe('agent service', () => {
           slug: 'support',
           label: 'support',
           source: 'config',
+          mode: 'all',
           defaultModel: 'bedrock/us.amazon.nova-micro-v1:0',
           models: ['bedrock/us.amazon.nova-micro-v1:0', OPENAI_OTHER],
           names: { 'bedrock/us.amazon.nova-micro-v1:0': 'Nova Micro (US)' },
@@ -618,6 +651,7 @@ describe('agent service', () => {
       slug: 'support',
       label: 'support',
       source: 'config',
+      mode: 'all',
       defaultModel: OPENAI_TEST,
       models: [OPENAI_TEST, OPENAI_OTHER],
     });
@@ -680,10 +714,10 @@ describe('agent service', () => {
   });
 
   it.each([
-    [SMART, 'openai/gpt-5'],
-    ['openai/gpt-5', SMART],
+    [SMART, 'openai/gpt-5.5'],
+    ['openai/gpt-5.5', SMART],
   ] as const)('does not unlock %s by allowlisting %s', async (model, allowed) => {
-    const agent = makeAgent({ options: [SMART, 'openai/gpt-5'] });
+    const agent = makeAgent({ options: [SMART, 'openai/gpt-5.5'] });
     const req = makeRequest({ allowed: [allowed] });
 
     await expect(
@@ -694,7 +728,7 @@ describe('agent service', () => {
     });
     await expect(
       assertAgentSelection({ agent, config, selection: { model: allowed }, req }),
-    ).resolves.toEqual({ model: 'openai/gpt-5' });
+    ).resolves.toEqual({ model: 'openai/gpt-5.5' });
   });
 
   it('discovers native tool origins through sanitized copies and deduplicates instances', async () => {
@@ -744,7 +778,7 @@ describe('agent service', () => {
     const req = makeRequest({
       agents: {
         support: makeAgent({
-          model: 'openai/gpt-5',
+          model: 'openai/gpt-5.5',
           options: [SMART, MY_LOCAL_VIEWER, MY_LOCAL_PLAIN, OPENAI_UNKNOWN],
         }),
       },
@@ -753,8 +787,8 @@ describe('agent service', () => {
     const manifest = await getAgentManifest({ req });
 
     expect(manifest.agents[0].inputs).toEqual({
-      'openai/gpt-5': ['text', 'image'],
-      smart: ['text', 'image'],
+      'openai/gpt-5.5': ['text', 'image', 'pdf'],
+      smart: ['text', 'image', 'pdf'],
       'my-local/viewer': ['text', 'image', 'pdf'],
     });
   });
@@ -784,7 +818,7 @@ describe('agent service', () => {
   });
 
   it('resolves a router to its model and the model reasoning variant', async () => {
-    const agent = makeAgent({ options: [SMART, 'openai/gpt-5'] });
+    const agent = makeAgent({ options: [SMART, 'openai/gpt-5.5'] });
 
     const router = await assertAgentSelection({
       agent,
@@ -796,13 +830,13 @@ describe('agent service', () => {
     const direct = await assertAgentSelection({
       agent,
       config,
-      selection: { model: 'openai/gpt-5', reasoning: 'high' },
+      selection: { model: 'openai/gpt-5.5', reasoning: 'high' },
       req: anonymous,
     });
 
     expect(router).toEqual(direct);
     expect(router).toMatchObject({
-      model: 'openai/gpt-5',
+      model: 'openai/gpt-5.5',
       variant: { key: 'high', providerOptions: { openai: { reasoningEffort: 'high' } } },
     });
   });
@@ -828,7 +862,7 @@ describe('agent service', () => {
   });
 
   it('checks a reasoning option against the agent default model when no model is selected', async () => {
-    const agent = makeAgent({ model: MY_LOCAL_THINKER, options: ['openai/gpt-5'] });
+    const agent = makeAgent({ model: MY_LOCAL_THINKER, options: ['openai/gpt-5.5'] });
 
     await expect(
       assertAgentSelection({ agent, config, selection: { reasoning: 'medium' }, req: anonymous }),
@@ -934,8 +968,8 @@ describe('agent service', () => {
 
 describe('model picker for a linked provider account', () => {
   const keyAuth = z.object({ apiKey: z.string() });
-  const GPT_4O = 'openai/gpt-4o' as AgentModelId;
-  const GPT_41 = 'openai/gpt-4.1' as AgentModelId;
+  const GPT_4O = 'openai/gpt-6-sol' as AgentModelId;
+  const GPT_41 = 'openai/gpt-6.1-sol' as AgentModelId;
   const USAGE = 'https://chatgpt.com/settings/usage';
 
   function linkedRequest({
@@ -983,7 +1017,9 @@ describe('model picker for a linked provider account', () => {
   const models = async (req: FrogBotRequest) => (await getAgentManifest({ req })).agents[0];
 
   it("narrows the provider's options to the account's models and keeps other providers", async () => {
-    const { req } = linkedRequest({ models: () => Promise.resolve(['gpt-4.1', 'gpt-5', 'tts-1']) });
+    const { req } = linkedRequest({
+      models: () => Promise.resolve(['gpt-6.1-sol', 'gpt-5.5', 'tts-1']),
+    });
 
     await expect(models(req)).resolves.toMatchObject({
       models: [GPT_41, SMART, LOCAL_THINKER],
@@ -992,7 +1028,7 @@ describe('model picker for a linked provider account', () => {
   });
 
   it('lists the models once within 15 minutes', async () => {
-    const { req, listModels } = linkedRequest({ models: () => Promise.resolve(['gpt-4o']) });
+    const { req, listModels } = linkedRequest({ models: () => Promise.resolve(['gpt-6-sol']) });
 
     await models(req);
     await models(req);
@@ -1016,11 +1052,11 @@ describe('model picker for a linked provider account', () => {
 
   it("shows the provider's notice to a plan user only", async () => {
     const plan = linkedRequest({
-      models: () => Promise.resolve(['gpt-4o']),
+      models: () => Promise.resolve(['gpt-6-sol']),
       auth: { apiKey: 'plan-token', plan: true },
     });
 
-    const keyed = linkedRequest({ models: () => Promise.resolve(['gpt-4o']) });
+    const keyed = linkedRequest({ models: () => Promise.resolve(['gpt-6-sol']) });
     const unlinked = linkedRequest({ models: () => Promise.resolve([]), linked: false });
 
     await expect(models(plan.req)).resolves.toMatchObject({

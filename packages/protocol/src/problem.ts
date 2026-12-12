@@ -2,6 +2,8 @@
 export type ProblemField = {
   path: string;
   message: string;
+  /** A code for this field's fault when it differs from the others, such as `forms.invalid-answer`. */
+  code?: string;
 };
 
 /** One entry of `Problem.errors`, in the shape Payload's admin and toasts read. */
@@ -28,6 +30,8 @@ export type Problem<TCode extends string = string> = {
   detail: string;
   /** The next step: a field to change, a command to run, a tool to call. */
   hint?: string;
+  /** The docs page that explains the feature behind this code, such as `https://docs.frogbot.ai/memory/overview#errors`. */
+  docs?: string;
   /** The same request can succeed later without changes. */
   retryable: boolean;
   /** Seconds to wait before retrying; also sent as `Retry-After`. */

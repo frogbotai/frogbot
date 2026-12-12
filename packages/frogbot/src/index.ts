@@ -1,9 +1,12 @@
+export { defaultNavItems, defaultNavSections } from './admin/config/sanitize.js';
 export type * from './admin/fields/types.js';
 export type { IconName } from './admin/icons.js';
 export type {
+  ChatFileViewerConfig,
   NavItem,
   NavItemsArgs,
   NavItemsFunction,
+  NavLink,
   RootAdminComponents,
   RootAdminConfig,
   RootAdminGraphics,
@@ -21,7 +24,8 @@ export type {
   CustomView,
   GalleryView,
   ListView,
-  TimelineScale,
+  LoadingComponents,
+  TimelineMode,
   TimelineView,
   ViewAccess,
   ViewComponents,
@@ -95,8 +99,12 @@ export type {
   WidgetServerProps,
   WidgetWidth,
 } from './admin/views/types.js';
+export type { AskAgentInput, AskAgentResult } from './agents/askAgent/tool.js';
+export type { PromptSections } from './agents/context/sections.js';
+export type { ChatBaseline, TurnContext } from './agents/context/store.js';
 export type {
   AgentAccess,
+  AgentChatOptions,
   AgentConfig,
   AgentGenerateOpts,
   AgentGenerateResult,
@@ -104,6 +112,7 @@ export type {
   AgentInstructions,
   AgentManifest,
   AgentManifestEntry,
+  AgentMode,
   AgentModelId,
   AgentModelOptions,
   AgentPieceTrigger,
@@ -153,6 +162,8 @@ export type {
 export { getConfiguredModelIds } from './ai/models.js';
 export type {
   AIAccessFn,
+  AIChatAsksConfig,
+  AIChatConfig,
   AIConfig,
   AIOutput,
   BaseAIOpts,
@@ -172,10 +183,22 @@ export type {
   TranscribeAudio,
   TranscribeOpts,
 } from './ai/types.js';
+export type { ArtifactToolResult } from './artifacts/tools.js';
+export type {
+  AnyArtifactKind,
+  ArtifactAuthor,
+  ArtifactConflict,
+  ArtifactDocument,
+  ArtifactKind,
+  ArtifactKindInstructions,
+} from './artifacts/types.js';
 export type { FirstUser, FirstUserArgs } from './auth/firstUser.js';
 export { firstUser } from './auth/firstUser.js';
+export type { CompleteSignInArgs } from './auth/signIn/complete.js';
+export { completeSignIn } from './auth/signIn/complete.js';
 export type { FinishSignInArgs } from './auth/signIn/finish.js';
 export { finishSignIn } from './auth/signIn/finish.js';
+export { enableSignIn } from './auth/signIn/validate.js';
 export type {
   AuthConfig,
   AuthStrategy,
@@ -279,7 +302,7 @@ export type {
   CollectionRefreshHook,
 } from './collections/config/types.js';
 export { buildConfig } from './config/build.js';
-export { GROUP_BY_FIELD_TYPES } from './config/collectionViews.js';
+export { GROUP_BY_FIELD_TYPES, LIST_DEFAULT_LIMIT } from './config/collectionViews.js';
 export type { FrogBotSanitizedConfig } from './config/sanitized.js';
 export type {
   AfterErrorHook,
@@ -331,7 +354,7 @@ export type {
 } from './database/types.js';
 export { definePlugin } from './definePlugin.js';
 export type { Endpoint, Handler } from './endpoints/types.js';
-export { problemResponse } from './errors/afterError.js';
+export { problemResponse, withUnknownRouteProblem } from './errors/afterError.js';
 export { frogbotError, type FrogBotErrorCode } from './errors/catalog.js';
 export {
   defineErrors,
@@ -493,6 +516,7 @@ export type {
   PieceWebhookTrigger,
   SanitizedPiecesConfig,
   SecondFactor,
+  SignInClaims,
   SignInMethod,
 } from './pieces/types.js';
 export type { Plugin, PluginsMap, RegisteredPlugins } from './plugin.js';
@@ -542,8 +566,11 @@ export type {
   ToolAccess,
   ToolAnnotations,
   ToolCtx,
+  ToolLabel,
   ToolOutputLimits,
   ToolSource,
+  ToolSummary,
+  ToolSummaryCall,
 } from './tools/types.js';
 export type { Subscription, SubscriptionEnableProps } from './triggers/subscriptions.js';
 export type { IngressRegistry, TriggerEvent, TriggerSubscriber } from './triggers/types.js';
@@ -558,6 +585,14 @@ export type {
   UntypedFrogBotTypes,
 } from './types/generated.js';
 export type { FrogBotRequest, MigrationArgs, MigrationRequest } from './types/request.js';
+export type { HashUploadProps } from './uploads/hashUpload.js';
+export { hashUpload } from './uploads/hashUpload.js';
+export type { OfficeKind, OfficeTextProps } from './uploads/office/officeText.js';
+export { officeKind, officeText } from './uploads/office/officeText.js';
+export type { FilePointer, FilePointerRole } from './uploads/pointer.js';
+export { formatPointer, looksLikePointer, parsePointer } from './uploads/pointer.js';
+export type { PointerFile, ReadPointerProps } from './uploads/readPointer.js';
+export { readPointer } from './uploads/readPointer.js';
 export type {
   StorageAdapter,
   StorageAdapterCollections,
@@ -579,6 +614,7 @@ export type {
 } from './versions/types.js';
 export type {
   AgentErrorCode,
+  ChatDetail,
   Problem,
   ProblemEntry,
   ProblemField,

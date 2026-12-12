@@ -16,6 +16,7 @@ import {
   approverAgentSlug,
   chatsSlug,
   compactorAgentSlug,
+  coordinatorAgentSlug,
   lookupCalls,
   messagesSlug,
   modelPort,
@@ -555,6 +556,7 @@ describe('per-user agent model allowlists', () => {
       approverAgentSlug,
       readerAgentSlug,
       compactorAgentSlug,
+      coordinatorAgentSlug,
       generalAgentSlug,
     ]);
     expect(result.agents.find(({ slug }) => slug === questionAgentSlug)).toMatchObject({
@@ -593,6 +595,8 @@ describe('per-user agent model allowlists', () => {
             'test/small-window',
             'test/text-only',
             'test/thinker',
+            'test/us.anthropic.claude-opus-5-5',
+            'test/us.openai.gpt-6.1-sol',
             'test/writer',
           ],
         }),

@@ -51,7 +51,8 @@ function checkOptions(options: EmbedFromOptions): void {
   }
 }
 
-function buildText(options: EmbedFromOptions, doc: Doc): string | undefined {
+/** The trimmed text an `embedFrom` hook with these options would embed for a doc, if any. */
+export function embedFromText(options: EmbedFromOptions, doc: Doc): string | undefined {
   const raw = options.fields
     ? options.fields
         .map((name) => doc[name])
@@ -161,13 +162,13 @@ export function embedFrom(options: EmbedFromOptions): EmbedFromHook {
       });
     }
 
-    const text = buildText(options, { ...previousSiblingDoc, ...siblingData });
+    const text = embedFromText(options, { ...previousSiblingDoc, ...siblingData });
 
     if (text === undefined) return null;
 
     const stored = previous?.[String(path.at(-1))];
 
-    if (previous && stored != null && buildText(options, previous) === text) return undefined;
+    if (previous && stored != null && embedFromText(options, previous) === text) return undefined;
 
     const { embedding } = await req.frogbot.embed({
       model: options.model,

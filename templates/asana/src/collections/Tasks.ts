@@ -6,8 +6,6 @@ import { autonumberField, autonumberKeyField } from 'frogbot';
 import { followParent, moveSubtasks, relationId } from '../hooks/tasks';
 import { reassignAccess, recordAccess } from '../roles';
 
-const SHORT_DATE = '@frogbotai/ui/admin#ShortDateCell';
-
 export const Tasks: CollectionConfig = {
   slug: 'tasks',
   access: recordAccess('assignee'),
@@ -44,6 +42,7 @@ export const Tasks: CollectionConfig = {
         end: 'dueDate',
         groupBy: 'project',
         color: 'status',
+        defaultFields: ['assignee'],
       },
     ],
   },
@@ -77,6 +76,16 @@ export const Tasks: CollectionConfig = {
       ],
     },
     {
+      name: 'priority',
+      type: 'select',
+      options: [
+        { label: 'Low', value: 'low', color: 'blue' },
+        { label: 'Medium', value: 'medium', color: 'yellow' },
+        { label: 'High', value: 'high', color: 'red' },
+      ],
+      admin: { placeholder: 'No priority' },
+    },
+    {
       name: 'assignee',
       type: 'relationship',
       relationTo: 'users',
@@ -86,7 +95,10 @@ export const Tasks: CollectionConfig = {
     {
       name: 'dueDate',
       type: 'date',
-      admin: { components: { Cell: SHORT_DATE }, placeholder: 'No due date' },
+      admin: {
+        date: { pickerAppearance: 'dayOnly' },
+        placeholder: 'No due date',
+      },
     },
     {
       name: 'description',
@@ -109,7 +121,10 @@ export const Tasks: CollectionConfig = {
     {
       name: 'startDate',
       type: 'date',
-      admin: { components: { Cell: SHORT_DATE }, placeholder: 'No start date' },
+      admin: {
+        date: { pickerAppearance: 'dayOnly' },
+        placeholder: 'No start date',
+      },
     },
     {
       name: 'parent',

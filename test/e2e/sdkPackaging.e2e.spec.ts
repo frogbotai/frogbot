@@ -78,10 +78,12 @@ describe.skipIf(!RUN_E2E)('@frogbotai/sdk packaging', () => {
 
   it('SDK-only install pulls no server packages', () => {
     const sdk = localPackages.find(({ name }) => name === '@frogbotai/sdk')!;
+    const protocol = localPackages.find(({ name }) => name === '@frogbotai/protocol')!;
     const manifestPath = path.join(sdkOnly, 'package.json');
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 
     manifest.dependencies['@frogbotai/sdk'] = `file:${sdk.tarball}`;
+    manifest.overrides = { '@frogbotai/protocol': `file:${protocol.tarball}` };
     fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
 
     const install = run(
@@ -90,15 +92,19 @@ describe.skipIf(!RUN_E2E)('@frogbotai/sdk packaging', () => {
       { cwd: sdkOnly },
     );
 
+    expect(install.status, install.output).toBe(0);
+
     const modules = path.join(sdkOnly, 'node_modules');
     const installed = JSON.parse(
       fs.readFileSync(path.join(modules, '@frogbotai', 'sdk', 'package.json'), 'utf8'),
     );
 
-    expect(install.status, install.output).toBe(0);
     expect(serverPackages.filter((name) => fs.existsSync(path.join(modules, name)))).toEqual([]);
     expect(fs.existsSync(path.join(modules, 'qs-esm'))).toBe(true);
-    expect(installed.dependencies).toEqual({ 'qs-esm': '8.0.1' });
+    expect(installed.dependencies).toEqual({
+      '@frogbotai/protocol': sdk.version,
+      'qs-esm': '8.0.1',
+    });
     expect(installed.peerDependencies).toEqual({ frogbot: sdk.version });
     expect(installed.peerDependenciesMeta).toEqual({ frogbot: { optional: true } });
     expect(fs.existsSync(path.join(modules, '@frogbotai', 'sdk', 'THIRD_PARTY_NOTICES.md'))).toBe(

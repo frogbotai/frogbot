@@ -1,6 +1,7 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
 import { dojo } from '@frogbotai/plugin-dojo';
+import { drivePlugin } from '@frogbotai/plugin-drive';
 import { lexicalEditor } from '@frogbotai/richtext-lexical';
 import { sharpTransformer } from '@frogbotai/transformer-sharp';
 import type { FrogBotConfig } from 'frogbot';
@@ -26,7 +27,7 @@ const config: FrogBotConfig = {
   },
   admin: {},
   agents: [general(), assistant],
-  plugins: [aiPolicyPlugin(), dojo()],
+  plugins: [aiPolicyPlugin(), dojo(), drivePlugin()],
   upload: { transformers: [sharpTransformer()] },
 };
 

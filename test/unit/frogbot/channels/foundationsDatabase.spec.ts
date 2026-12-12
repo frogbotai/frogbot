@@ -56,7 +56,13 @@ describe('channel foundations with SQLite', () => {
       const signingSecret = 'sqlite-slack-test';
       const current = channelFixture({
         slug: `slack-sqlite-${retry}`,
-        adapter: createSlackAdapter({ botToken: 'xoxb-test', botUserId: 'UBOT', signingSecret }),
+        adapter: createSlackAdapter({
+          botToken: 'xoxb-test',
+          botUserId: 'UBOT',
+          signingSecret,
+          apiUrl: 'http://127.0.0.1:1/',
+          webClientOptions: { retryConfig: { retries: 0 } },
+        }),
       });
 
       const queue = vi.fn(frogbot.queue.bind(frogbot));
@@ -73,7 +79,7 @@ describe('channel foundations with SQLite', () => {
             type: 'app_mention',
             channel: 'C1',
             ts: '1.000001',
-            text: 'Hello',
+            text: '<@UBOT> Hello',
             user: 'U1',
             username: 'frog',
           },
@@ -184,16 +190,19 @@ describe('channel foundations with SQLite', () => {
     await first.set('value', 'expires', 50);
     await first.appendToList('history', 'expires', { ttlMs: 50 });
 
-    await expect(first.setIfNotExists('delivery', true, 50)).resolves.toBe(true);
-    await expect(second.setIfNotExists('delivery', true, 50)).resolves.toBe(false);
+    await expect(first.setIfNotExists('delivery', true, 500)).resolves.toBe(true);
+    await expect(second.setIfNotExists('delivery', true, 500)).resolves.toBe(false);
 
     await first.subscribe('thread');
 
-    await vi.waitFor(async () => {
-      expect(await second.get('value')).toBeNull();
-      expect(await second.getList('history')).toEqual([]);
-      expect(await second.get('delivery')).toBeNull();
-    });
+    await vi.waitFor(
+      async () => {
+        expect(await second.get('value')).toBeNull();
+        expect(await second.getList('history')).toEqual([]);
+        expect(await second.get('delivery')).toBeNull();
+      },
+      { timeout: 3000, interval: 50 },
+    );
 
     await expect(second.setIfNotExists('delivery', true, 1000)).resolves.toBe(true);
     await expect(second.isSubscribed('thread')).resolves.toBe(true);

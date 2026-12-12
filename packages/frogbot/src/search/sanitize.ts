@@ -247,6 +247,7 @@ function sanitizeFilterFields({
 
   const required = new Set([
     'id',
+    ...eligible.filter(({ hidden }) => hidden).map(({ path }) => path),
     ...(collection.trash ? ['deletedAt'] : []),
     ...(collection.versions && typeof collection.versions === 'object' && collection.versions.drafts
       ? ['_status']
@@ -268,7 +269,7 @@ function sanitizeFilterFields({
     }
 
     if (!subset && required.has(path)) {
-      fail(context, `filter field '${path}' is required for visibility`);
+      fail(context, `filter field '${path}' is required for visibility or access`);
     }
   }
 

@@ -1,7 +1,9 @@
 import type {
   AgentManifestEntry as ProtocolAgentManifestEntry,
+  AgentMode,
   AgentProfile,
   AgentReasoningOption,
+  ChatDetail,
 } from '@frogbotai/protocol';
 import type {
   Agent,
@@ -16,6 +18,7 @@ import type {
 import type { z } from 'zod';
 
 import type { AIOutput } from '../ai/types.js';
+import type { AnyArtifactKind } from '../artifacts/types.js';
 import type { ChannelChatAccess } from '../chat/channelAccess.js';
 import type { CompactionOptions } from '../chat/compaction/run.js';
 import type { ClientToolsOption, MessageDelivery } from '../chat/turn/types.js';
@@ -32,6 +35,7 @@ import type { SkillConfig } from '../skills/types.js';
 import type { AnyTool } from '../tools/types.js';
 import type { AgentSlug, FrogBotTypes } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
+import type { PromptCacheTtl } from './promptCache.js';
 
 export type AgentAccess = (args: {
   req: FrogBotRequest;
@@ -86,7 +90,18 @@ export type AgentPieceTrigger<TTrigger extends PieceTriggerReference = PieceTrig
         (TTrigger extends { type: 'polling' } ? { schedule?: AgentSchedule } : { schedule?: never })
     : never;
 
-export type { AgentProfile, AgentReasoningOption };
+export type { AgentMode, AgentProfile, AgentReasoningOption };
+
+export type AgentChatOptions = {
+  /**
+   * How much of a turn's work the agent's chats show, unless the person picked a level on their
+   * account page, or `<ChatProvider detail>` or `<Chat detail>` sets it: `verbose` every tool call
+   * and thinking block, `normal` each run of them folded into one line,
+   * `focus` only the answer.
+   * @default 'normal'
+   */
+  detail?: ChatDetail;
+};
 
 /** Builds an agent's instructions once per run from that run's request. */
 export type AgentInstructions = ({ req }: { req: FrogBotRequest }) => string | Promise<string>;
@@ -97,12 +112,44 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   /** Fixed text, or a function called once per run with the run's `req`. */
   instructions: string | AgentInstructions;
   profile?: AgentProfile;
+  /** `primary`: people chat with it. `subagent`: only other agents call it, and direct chat turns are refused. Default: `all`. */
+  mode?: AgentMode;
+  /** Keeps the agent out of the chat's pickers and @mentions. Other agents can still call it. */
+  hidden?: boolean;
+  /** The agent's place in the admin panel. */
+  admin?: {
+    /**
+     * Gives the agent its own chat page at `/admin/agents/<slug>`, locked to this agent, and a link
+     * in the sidebar's Agents section. Subagents and hidden agents never get one.
+     * @default true
+     */
+    page?: boolean;
+  };
   channels?: readonly ChannelPieceInstance[];
   skills?: readonly SkillConfig[];
+  /**
+   * Agents this agent may consult. Gives it the `ask_agent` tool; each slug must name another
+   * configured agent whose `mode` is `subagent` or `all`.
+   */
+  asks?: readonly string[];
   /** Gives the agent the memory tools and its memories in the prompt. Needs the root `memory` adapter. */
   memory?: boolean;
+  /**
+   * How long Claude keeps this agent's prompt cache. `'auto'` (the default) uses 1 hour for chat turns, where a person
+   * reads and replies, and 5 minutes for one-off, schedule and trigger runs, whose steps are seconds apart.
+   */
+  promptCache?: { ttl?: PromptCacheTtl };
+  /**
+   * Gives the agent `chat_search` and `chat_read` over the person's own earlier chats. `true`
+   * reads their chats with every agent they can still use; `{ chats: 'agent' }` only this agent's.
+   */
+  chatSearch?: boolean | { chats: 'all' | 'agent' };
   tools?: readonly (AnyTool | PieceAction | PieceInstance | MCPServer)[];
   inheritTools?: false;
+  /** How the agent's chats show its work. */
+  chat?: AgentChatOptions;
+  /** Kinds of artifacts the agent creates and edits with the person in the chat's side panel. */
+  artifacts?: readonly AnyArtifactKind[];
   stopWhen?: StopCondition<ToolSet> | StopCondition<ToolSet>[];
   access?: AgentAccess;
   triggers?: readonly (AgentPieceTrigger<TTrigger> | AgentScheduleTrigger)[];
@@ -127,6 +174,8 @@ export type AgentManifestEntry = ProtocolAgentManifestEntry<AgentModelId>;
 export type AgentManifest = {
   defaultAgent: string;
   agents: AgentManifestEntry[];
+  /** `false` when `ai.chat.pickers` turns the chat's agent and model pickers off. */
+  pickers?: false;
 };
 
 type AgentRunOpts = (
@@ -190,6 +239,10 @@ export type AgentCallOptions = {
   autoApprove?: boolean;
   /** Set by chat turns: compacts the chat's history when it nears the model's window. */
   compaction?: CompactionOptions;
+  /** Set by chat turns a person paces, so `promptCache.ttl: 'auto'` keeps the cache for an hour. */
+  humanPaced?: boolean;
+  /** `false` skips the memory adapter's `afterTurn`, as a consult does: its input is another agent's words. */
+  remember?: false;
 };
 
 export type AgentInstance = {

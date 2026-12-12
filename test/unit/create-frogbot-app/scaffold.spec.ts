@@ -7,7 +7,7 @@ import prettier from 'prettier';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { packs } from '../../../packages/create-frogbot-app/scripts/pack-filter.mjs';
-import { applyTemplate } from '../../../packages/create-frogbot-app/src/index.js';
+import { applyTemplate, scaffold } from '../../../packages/create-frogbot-app/src/index.js';
 import { HELP, parseArgs } from '../../../packages/create-frogbot-app/src/lib/args.js';
 import { DATABASE_CHOICES } from '../../../packages/create-frogbot-app/src/lib/db.js';
 import { CliError } from '../../../packages/create-frogbot-app/src/lib/errors.js';
@@ -632,6 +632,45 @@ describe('crm scaffold output', () => {
 
       expect(source).not.toMatch(/agents|test\/|Math\.random|Date\.now/);
     }
+  });
+});
+
+describe('gateway scaffold output', () => {
+  const gateway = { ...templateOptions, template: getTemplate('gateway') };
+
+  it('keeps its providers and model lists, and starts on the chosen provider', () => {
+    const dest = copyTemplate(templatePath('gateway'));
+
+    applyTemplate(dest, { ...gateway, ai: 'anthropic', database: 'postgres' });
+
+    const config = readConfig(dest);
+
+    expect(config).toContain("defaultModel: 'anthropic/claude-haiku-5-5'");
+    expect(config).toContain("'us.anthropic.claude-sonnet-5-5'");
+    expect(config).toContain('apiKey: appEnv.openaiApiKey');
+    expect(config).toContain('connectionString: appEnv.databaseUrl');
+    expect(config).toMatch(
+      /plugins: \[\s*aiPolicyPlugin\(\),\s*aiUsagePlugin\(\{ access: usageAccess \}\),\s*apiKeysPlugin\(/,
+    );
+    expect(config).toContain('roles,');
+    expect(readPackage(dest).dependencies).toHaveProperty('@frogbotai/plugin-api-keys');
+  });
+
+  it('refuses to scaffold without AI', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'create-frogbot-app-scaffold-'));
+
+    roots.push(root);
+
+    expect(() =>
+      scaffold({
+        ai: 'none',
+        dest: path.join(root, 'app'),
+        projectName: 'app',
+        template: getTemplate('gateway'),
+        templateDir: templatePath('gateway'),
+      }),
+    ).toThrow('The gateway template needs an AI provider.');
+    expect(fs.existsSync(path.join(root, 'app'))).toBe(false);
   });
 });
 

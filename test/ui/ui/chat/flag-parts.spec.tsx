@@ -1,9 +1,17 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { validateChatMessages } from '../../../../packages/frogbot/src/chat/validateMessages';
+import type { ChatPlatformAdapter } from '../../../../packages/ui/src/chat/adapter';
+import { ChatShell } from '../../../../packages/ui/src/chat/chat-shell';
 import { MessagePart } from '../../../../packages/ui/src/chat/message-part';
+import { ChatPanel } from '../../../../packages/ui/src/chat/panel/chat-panel';
+import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
+
+const adapter = {
+  loadManifest: () => new Promise(() => undefined),
+} as unknown as ChatPlatformAdapter;
 
 async function loadFlagParts() {
   return import('../../../../packages/ui/src/chat/flag-parts');
@@ -24,23 +32,39 @@ describe('flag parts', () => {
     expect(container.querySelector('pre')).toBeNull();
   });
 
-  it('renders a legacy inline paste as a text card that opens', async () => {
+  it('renders a legacy inline paste as a text card that opens in the panel', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ addEventListener: vi.fn(), matches: false, removeEventListener: vi.fn() })),
+    );
+
     const user = userEvent.setup();
     const { renderFlagPart } = await loadFlagParts();
 
     render(
-      <MessagePart
-        part={{ type: 'data-paste', data: { text: 'Pasted content', filename: 'pasted-1.txt' } }}
-        renderData={renderFlagPart}
-      />,
+      <ChatProvider adapter={adapter}>
+        <ChatShell panel={<ChatPanel />}>
+          <MessagePart
+            part={{
+              type: 'data-paste',
+              data: { text: 'Pasted content', filename: 'pasted-1.txt' },
+            }}
+            renderData={renderFlagPart}
+          />
+        </ChatShell>
+      </ChatProvider>,
     );
 
     expect(screen.getByRole('group', { name: 'Pasted text, PASTED, ready' })).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Open Pasted text' }));
 
-    expect(screen.getByRole('dialog', { name: 'Pasted text' })).toBeTruthy();
-    expect(screen.getByRole('dialog').querySelector('pre')?.textContent).toBe('Pasted content');
+    const panel = screen.getByRole('complementary', { name: 'Chat panel' });
+
+    expect(within(panel).getByText('pasted-1.txt')).toBeTruthy();
+
+    await waitFor(() => expect(panel.querySelector('code')?.textContent).toBe('Pasted content'));
+    vi.unstubAllGlobals();
   });
 
   it('renders paste, page context, and prompt data distinctly', async () => {

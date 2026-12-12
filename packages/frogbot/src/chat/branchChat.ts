@@ -2,7 +2,15 @@ import type { UIMessage } from 'ai';
 import { generateId } from 'ai';
 import { commitTransaction, initTransaction, killTransaction, NotFound } from 'payload';
 
+import {
+  BASELINE_FIELD,
+  loadBaseline,
+  loadTurnContexts,
+  TURN_CONTEXT_FIELD,
+} from '../agents/context/store.js';
+import { copyArtifactsToBranch } from '../artifacts/branch.js';
 import type { DocID } from '../collections/config/types.js';
+import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { relationID } from '../utilities/relationID.js';
@@ -37,6 +45,9 @@ type MessageDocument = {
   usage?: unknown;
   createdAt: string;
 };
+
+/** Starts the id of every message `branchChat` copies into a new chat. */
+export const BRANCH_ID_PREFIX = 'branch-';
 
 function duplicateBase(title: string): string {
   return title.replace(/ \((\d+)\)$/, '').trim();
@@ -93,6 +104,15 @@ export async function branchChat({
   const ownerId = relationID(source.user);
   if (ownerId === null || ownerId !== req.user?.id) throw new NotFound(req.t);
 
+  const agent = source.agent ? req.frogbot.agents[source.agent] : undefined;
+
+  if (agent?.config.mode === 'subagent') {
+    throw frogbotError(
+      'agent.subagent-only',
+      `Agent '${agent.slug}' is mode 'subagent', so a branch of this chat couldn't continue.`,
+    );
+  }
+
   const sourceMessages = await req.frogbot.find({
     collection: config.messagesSlug,
     where: { and: [{ chat: { equals: source.id } }, { status: { not_equals: 'queued' } }] },
@@ -119,6 +139,11 @@ export async function branchChat({
       sourceTitle,
     });
 
+    const [baseline, contexts] = await Promise.all([
+      loadBaseline({ req, chatId: source.id }),
+      loadTurnContexts({ req, chatId: source.id, ids: messages.map(({ id }) => String(id)) }),
+    ]);
+
     const chat = await req.frogbot.create({
       collection: config.chatsSlug,
       data: {
@@ -126,13 +151,18 @@ export async function branchChat({
         user: ownerId,
         agent: source.agent,
         lastMessageAt: new Date().toISOString(),
+        ...(baseline ? { [BASELINE_FIELD]: { [baseline.actor ?? '']: baseline } } : {}),
       },
       depth: 0,
       req,
       overrideAccess: true,
     });
 
-    const idPrefix = `branch-${generateId()}`;
+    const remap = config.artifactsSlug
+      ? await copyArtifactsToBranch({ req, from: source.id, to: chat.id })
+      : (part: Record<string, unknown>) => part;
+
+    const idPrefix = `${BRANCH_ID_PREFIX}${generateId()}`;
     const width = String(messages.length - 1).length;
 
     for (const [index, message] of messages.entries()) {
@@ -142,8 +172,13 @@ export async function branchChat({
           id: `${idPrefix}-${String(index).padStart(width, '0')}`,
           chat: chat.id,
           role: message.role,
-          parts: repairInterruptedParts(message.parts as UIMessage['parts']),
+          parts: (
+            repairInterruptedParts(message.parts as UIMessage['parts']) as Array<
+              Record<string, unknown>
+            >
+          ).map(remap),
           metadata: message.metadata,
+          [TURN_CONTEXT_FIELD]: contexts.get(String(message.id)) ?? null,
           model: message.model ?? null,
           reasoning: message.reasoning ?? null,
         },

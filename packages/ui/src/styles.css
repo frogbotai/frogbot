@@ -7,6 +7,7 @@
 @import "./utilities.css";
 @import "./board/board.css";
 @import "./calendar/calendar.css";
+@import "./calendar/calendar-days.css";
 @import "./timeline/timeline.css";
 @import "./components/accordion.css";
 @import "./components/activity-feed.css";
@@ -53,6 +54,7 @@
 @import "./components/sheet.css";
 @import "./components/shortcut.css";
 @import "./components/side-panel-bar.css";
+@import "./components/side-panel-host.css";
 @import "./components/sidebar.css";
 @import "./components/skeleton.css";
 @import "./components/slider.css";
@@ -64,10 +66,17 @@
 @import "./components/tooltip.css";
 @import "./components/toggle.css";
 @import "./components/value.css";
+@import "./components/breadcrumb.css";
+@import "./components/dropzone.css";
+@import "./components/upload-progress.css";
 @import "./forms/form.css";
-@import "./chat/artifact.css";
+@import "./chat/artifacts/artifact-panel.css";
+@import "./chat/artifacts/document/document-artifact.css";
+@import "./chat/artifacts/page/page-artifact.css";
 @import "./chat/attachment-card.css";
-@import "./chat/attachment-viewer.css";
+@import "./chat/panel/chat-panel.css";
+@import "./chat/panel/viewers/office.css";
+@import "./chat/context-chips.css";
 @import "./chat/attachments.css";
 @import "./chat/audio-waveform.css";
 @import "./chat/channel-conversation-notice.css";
@@ -79,6 +88,8 @@
 @import "./chat/code-block.css";
 @import "./chat/compaction-part.css";
 @import "./chat/composer-select.css";
+@import "./chat/chat-title.css";
+@import "./chat/composer/add-menu.css";
 @import "./chat/composer/composer.css";
 @import "./chat/composer/mention-node.css";
 @import "./chat/composer/menu.css";
@@ -87,6 +98,7 @@
 @import "./chat/file-reference-part.css";
 @import "./chat/flag-parts.css";
 @import "./chat/greeting.css";
+@import "./chat/agent-home.css";
 @import "./chat/link-list.css";
 @import "./chat/markdown.css";
 @import "./chat/message-actions.css";
@@ -98,8 +110,10 @@
 @import "./chat/model-selector.css";
 @import "./chat/page-context-button.css";
 @import "./chat/question-tool-render.css";
+@import "./chat/part-runs.css";
 @import "./chat/reasoning-part.css";
 @import "./chat/rename-chat-dialog.css";
+@import "./chat/skill-tool-render.css";
 @import "./chat/source-part.css";
 @import "./chat/steered-part.css";
 @import "./chat/thinking.css";
@@ -107,6 +121,7 @@
 @import "./chat/tool-card.css";
 @import "./chat/tool-part.css";
 @import "./chat/todo-tool-render.css";
+@import "./chat/web-tool-cards.css";
 @import "./chat/tool-selector.css";
 @import "./chat/working.css";
 @import "./nav/nav.css";

@@ -31,7 +31,7 @@ describe('toResponsesResponse', () => {
 
     expect(
       toResponsesResponse({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         previousResponseId: 'resp_prev',
         result: {
           text: 'hello frog',
@@ -48,7 +48,7 @@ describe('toResponsesResponse', () => {
       status: 'completed',
       error: null,
       incomplete_details: null,
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       previous_response_id: 'resp_prev',
       parallel_tool_calls: true,
       tools: [],
@@ -82,7 +82,7 @@ describe('toResponsesResponse', () => {
     vi.spyOn(crypto, 'randomUUID').mockReturnValue('fc-id');
 
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: {
         text: '',
         finishReason: 'tool-calls',
@@ -107,7 +107,7 @@ describe('toResponsesResponse', () => {
 
   it('maps status "completed" for stop finishReason', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: { text: 'ok', finishReason: 'stop', response: baseResponse, usage: baseUsage },
     });
 
@@ -117,7 +117,7 @@ describe('toResponsesResponse', () => {
 
   it('maps status "completed" for tool-calls finishReason', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: {
         text: '',
         finishReason: 'tool-calls',
@@ -133,7 +133,7 @@ describe('toResponsesResponse', () => {
 
   it('maps status "incomplete" with max_output_tokens for length finishReason', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: { text: 'partial', finishReason: 'length', response: baseResponse, usage: baseUsage },
     });
 
@@ -143,7 +143,7 @@ describe('toResponsesResponse', () => {
 
   it('maps status "incomplete" with content_filter for content-filter finishReason', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: {
         text: '',
         finishReason: 'content-filter',
@@ -158,7 +158,7 @@ describe('toResponsesResponse', () => {
 
   it('maps status "failed" for error finishReason', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: { text: '', finishReason: 'error', response: baseResponse, usage: baseUsage },
     });
 
@@ -168,7 +168,7 @@ describe('toResponsesResponse', () => {
 
   it('maps status "failed" for other finishReason', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: { text: '', finishReason: 'other', response: baseResponse, usage: baseUsage },
     });
 
@@ -178,7 +178,7 @@ describe('toResponsesResponse', () => {
 
   it('includes input_tokens_details.cached_tokens when cacheReadTokens is set', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: {
         text: 'ok',
         finishReason: 'stop',
@@ -195,7 +195,7 @@ describe('toResponsesResponse', () => {
 
   it('includes input_tokens_details cache read and write tokens', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: {
         text: 'ok',
         finishReason: 'stop',
@@ -216,7 +216,7 @@ describe('toResponsesResponse', () => {
 
   it('includes output_tokens_details.reasoning_tokens when reasoningTokens is set', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: {
         text: 'ok',
         finishReason: 'stop',
@@ -233,7 +233,7 @@ describe('toResponsesResponse', () => {
 
   it('omits *_details when token details are undefined', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: { text: 'ok', finishReason: 'stop', response: baseResponse, usage: baseUsage },
     });
 
@@ -243,7 +243,7 @@ describe('toResponsesResponse', () => {
 
   it('sets completed_at when status is completed', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: { text: 'ok', finishReason: 'stop', response: baseResponse, usage: baseUsage },
     });
 
@@ -253,7 +253,7 @@ describe('toResponsesResponse', () => {
   it('sets completed_at null when status is incomplete or failed', () => {
     for (const finishReason of ['length', 'content-filter', 'error', 'other'] as const) {
       const result = toResponsesResponse({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         result: { text: '', finishReason, response: baseResponse, usage: baseUsage },
       });
 
@@ -268,7 +268,7 @@ describe('toResponsesResponse', () => {
       .mockReturnValueOnce('message-id');
 
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: {
         text: 'answer',
         finishReason: 'stop',
@@ -292,7 +292,7 @@ describe('toResponsesResponse', () => {
 
   it('emits a message item with empty output_text for an empty response', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: { text: '', finishReason: 'stop', response: baseResponse, usage: baseUsage },
     });
 
@@ -305,7 +305,7 @@ describe('toResponsesResponse', () => {
 
   it('echoes parallel_tool_calls from the request body', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       body: { parallel_tool_calls: false },
       result: { text: 'ok', finishReason: 'stop', response: baseResponse, usage: baseUsage },
     });
@@ -315,7 +315,7 @@ describe('toResponsesResponse', () => {
 
   it('defaults parallel_tool_calls to true when absent from the request', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: { text: 'ok', finishReason: 'stop', response: baseResponse, usage: baseUsage },
     });
 
@@ -324,7 +324,7 @@ describe('toResponsesResponse', () => {
 
   it('always emits spec-required echo fields with defaults when the body is absent', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: { text: 'ok', finishReason: 'stop', response: baseResponse, usage: baseUsage },
     });
 
@@ -348,7 +348,7 @@ describe('toResponsesResponse', () => {
 
   it('echoes request-provided echo fields when present', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       body: {
         tools: [{ type: 'function', name: 'get_weather' }],
         tool_choice: 'required',
@@ -384,7 +384,7 @@ describe('toResponsesResponse', () => {
 
   it('sets service_tier from provider metadata', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: {
         text: 'ok',
         finishReason: 'stop',
@@ -399,7 +399,7 @@ describe('toResponsesResponse', () => {
 
   it('omits service_tier when provider metadata has none', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: { text: 'ok', finishReason: 'stop', response: baseResponse, usage: baseUsage },
     });
 
@@ -409,7 +409,7 @@ describe('toResponsesResponse', () => {
   it('sets error to null for completed and incomplete statuses', () => {
     for (const finishReason of ['stop', 'tool-calls', 'length', 'content-filter'] as const) {
       const result = toResponsesResponse({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         result: { text: 'ok', finishReason, response: baseResponse, usage: baseUsage },
       });
 
@@ -419,7 +419,7 @@ describe('toResponsesResponse', () => {
 
   it('sets a server_error error object when finishReason is error', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: { text: '', finishReason: 'error', response: baseResponse, usage: baseUsage },
     });
 
@@ -428,7 +428,7 @@ describe('toResponsesResponse', () => {
 
   it('sets a server_error error object when finishReason is other', () => {
     const result = toResponsesResponse({
-      model: 'openai/gpt-4o-mini',
+      model: 'openai/gpt-6-luna',
       result: { text: '', finishReason: 'other', response: baseResponse, usage: baseUsage },
     });
 

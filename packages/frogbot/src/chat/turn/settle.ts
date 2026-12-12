@@ -3,7 +3,6 @@ import { generateId, getToolName } from 'ai';
 
 import { assertAgentAccess, getAgent } from '../../agents/service.js';
 import type { DocID } from '../../collections/config/types.js';
-import { updateIfVersion } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
 import { canUseTool } from '../../tools/access.js';
 import type { ClientTool } from '../../tools/types.js';
@@ -15,7 +14,12 @@ import type { ChatDocument } from '../findChat.js';
 import { findChat } from '../findChat.js';
 import { actorFromRequest } from './actor.js';
 import type { ToolPart, TurnMessageDocument } from './messages.js';
-import { findTurnMessage, getPendingCalls, isToolPart, messagesConfig } from './messages.js';
+import {
+  findTurnMessage,
+  getPendingCalls,
+  isToolPart,
+  updateMessageIfVersion,
+} from './messages.js';
 import { promoteQueuedMessage } from './queue.js';
 import { closeAwaitingTurn, findTurnState } from './state.js';
 import type { ClientToolSettlement, PendingCall, TurnActor } from './types.js';
@@ -175,11 +179,9 @@ export async function settleCall({
       return terminal(candidate, CANCELLED_TOOL_ERROR);
     }) as UIMessage['parts'];
 
-    const written = await updateIfVersion({
+    const written = await updateMessageIfVersion({
       req,
-      collection: messagesConfig(req).messagesSlug,
-      id: message.id,
-      version: message.version ?? 0,
+      message,
       data: { parts, settlements },
     });
 

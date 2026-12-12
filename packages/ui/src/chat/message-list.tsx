@@ -12,14 +12,17 @@ import {
 
 import ArrowDownIcon from '../icons/icons/ArrowDownIcon.js';
 import { Message } from './message.js';
-import { MessagePart } from './message-part.js';
+import { MessageParts } from './message-parts.js';
 import { composerHeight, MessageScrubber } from './message-scrubber.js';
 import { SourceList } from './source-list.js';
 import { LiveContext } from './use-paced-text.js';
+import type { TurnClock } from './use-turn-clock.js';
 import { onUserScroll, prefersReducedMotion } from './user-scroll.js';
 import { WorkingIndicator } from './working.js';
 
 export interface MessageListProps extends HTMLAttributes<HTMLDivElement> {
+  /** The running turn's clock; its age shows after the logo below the thread. */
+  clock?: TurnClock;
   /** The logo that pulses below the thread while the agent works; defaults to the FrogBot favicon. */
   icon?: ReactNode;
   messages: UIMessage[];
@@ -58,6 +61,7 @@ function glide(scroller: HTMLElement, top: number) {
 
 export function MessageList({
   className,
+  clock,
   icon,
   messages,
   pending = false,
@@ -154,7 +158,7 @@ export function MessageList({
     const observer = new ResizeObserver(onResize);
 
     observer.observe(scroller);
-    observer.observe(content);
+    observer.observe(content, { box: 'border-box' });
     scroller.addEventListener('scroll', onScroll, { passive: true });
     scroller.addEventListener('scrollend', onScrollEnd, { passive: true });
 
@@ -243,23 +247,21 @@ export function MessageList({
                   renderMessage(message)
                 ) : (
                   <Message role={message.role}>
-                    {message.parts.map((part, index) => (
-                      <MessagePart key={`${message.id}-${index}`} part={part} role={message.role} />
-                    ))}
+                    <MessageParts id={message.id} parts={message.parts} role={message.role} />
                     <SourceList parts={message.parts} />
                   </Message>
                 )}
               </LiveContext>
             </div>
           ))}
-          <WorkingIndicator active={pending} icon={icon} />
+          <WorkingIndicator active={pending} clock={clock} icon={icon} />
         </div>
       </div>
       <button
         ref={jumpRef}
         type="button"
         aria-label="Jump to latest"
-        className="fb-message-list__jump fb-slide-up-1"
+        className="fb-message-list__jump fb-slide-down-1"
         data-shown={showJump || undefined}
         inert={!showJump}
         onClick={() => {

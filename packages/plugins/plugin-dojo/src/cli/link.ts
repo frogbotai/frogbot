@@ -37,6 +37,25 @@ function parseJSON(text: string): unknown {
   }
 }
 
+/** Rethrows a refusal for the folder's app, adding how to deploy the folder as a new app when Dojo has no such app. */
+export async function folderAppStop(cwd: string, ref: string, error: unknown): Promise<never> {
+  const link = await readLink(cwd).catch(() => undefined);
+
+  if (error instanceof ShareError && error.status === 404 && String(link?.appId) === ref) {
+    throw new ShareError(
+      `${error.message} Delete ${linkPath} to deploy as a new app.`,
+      error.exitCode,
+      {
+        code: error.code,
+        status: error.status,
+        cause: error,
+      },
+    );
+  }
+
+  throw error;
+}
+
 /** Writes `.frogbot/app.json` and adds `/.frogbot` to `.gitignore` unless a line already covers it. */
 export async function writeLink(root: string, link: AppLink): Promise<void> {
   await mkdir(join(root, '.frogbot'), { recursive: true });

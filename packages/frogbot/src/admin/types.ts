@@ -26,7 +26,8 @@ export interface RootAdminGraphics {
   Logo?: FrogBotComponent;
 }
 
-export interface NavItem {
+/** A link in the sidebar's top items. */
+export interface NavLink {
   /** Icon shown next to the label in the sidebar. */
   icon?: AdminIcon;
   /** Text shown in the sidebar. */
@@ -34,6 +35,12 @@ export interface NavItem {
   /** Full path the link navigates to, e.g. `/admin/operations`. */
   path: string;
 }
+
+/**
+ * One of the sidebar's top items: a link, or a component such as
+ * `'@frogbotai/ui/admin#SearchNavItem'`. A component object has no `label`, which tells the two apart.
+ */
+export type NavItem = NavLink | FrogBotComponent;
 
 /** What a `navItems` function receives: the request and the page being rendered. */
 export interface NavItemsArgs {
@@ -50,8 +57,8 @@ export interface NavItemsArgs {
 }
 
 /**
- * Builds the sidebar links for the page being rendered. Runs on every admin page render, so keep
- * it fast. Icons it returns must be built-in icon names or component paths already in the import map.
+ * Builds the sidebar's top items for the page being rendered. Runs on every admin page render, so
+ * keep it fast. Components and icons it returns must already be in the import map.
  */
 export type NavItemsFunction = (args: NavItemsArgs) => NavItem[] | Promise<NavItem[]>;
 
@@ -81,9 +88,31 @@ export interface RootAdminComponents {
   /** Add components to the dashboard, above its content. */
   beforeDashboard?: FrogBotComponent[];
   chat?: {
+    /** Replace the composer's + button and its menu. It reads the composer with `useComposer`. */
+    AddMenu?: FrogBotComponent;
+    /** Add controls to the composer, after the + button. */
+    afterAddMenu?: FrogBotComponent[];
+    /** Replace the agent picker in the chat's title. It gets `selectedAgent` and `onAgentChange`. */
+    AgentPicker?: FrogBotComponent;
     AssistantMessageActions?: FrogBotComponent;
+    /** Add controls to the composer's right side, before the model picker. */
+    beforeModelPicker?: FrogBotComponent[];
     Chat?: FrogBotComponent;
+    /** Replace the chat's title in the top bar: the agent picker, then the chat's name. It gets
+     *  `agentPicker` and `title`. */
+    ChatTitle?: FrogBotComponent;
+    /** Add items to the composer's + menu, after Add files and Slash commands. */
+    composerMenuItems?: FrogBotComponent[];
+    /** Viewers for files opened in the chat's side panel, tried before the built-in ones. */
+    fileViewers?: ChatFileViewerConfig[];
     Greeting?: FrogBotComponent;
+    /** Replace the composer's microphone button. It reads the composer with `useComposer`. */
+    MicButton?: FrogBotComponent;
+    /** Replace the model and effort picker. It gets the `ModelSelector` props. */
+    ModelPicker?: FrogBotComponent;
+    /** Replace the composer's send, stop and queue buttons. They read the composer with
+     *  `useComposer`. */
+    SendButton?: FrogBotComponent;
     UserMessageActions?: FrogBotComponent;
   };
   /** Component slots for admin branding. */
@@ -94,11 +123,12 @@ export interface RootAdminComponents {
   logout?: { Button?: FrogBotComponent };
   /** Replace the entire admin sidebar navigation. */
   Nav?: FrogBotComponent;
-  /** Sidebar links above your collections, or a function of the page that returns them. Empty
-   *  by default. */
+  /** The sidebar's top items, links or components, or a function of the page that returns them.
+   *  Unset gives `defaultNavItems`: Search, then New chat when the person has an agent. Setting it
+   *  replaces that default, and nothing is added to what you set. */
   navItems?: NavItem[] | NavItemsFunction;
-  /** Sidebar sections below the links. Defaults to Collections; setting this
-   *  replaces that default. */
+  /** Sidebar sections below the items. Unset gives `defaultNavSections`: Agents, then Collections.
+   *  Setting it replaces that default, and nothing is added to what you set. */
   navSections?: FrogBotComponent[];
   /** Wrap the admin panel in custom context providers. */
   providers?: ProviderComponent[];
@@ -107,6 +137,16 @@ export interface RootAdminComponents {
   /** Replace, modify, or add top-level admin routes. */
   views?: AdminViews;
 }
+
+/** A viewer for files of some media types in the chat's side panel. */
+export type ChatFileViewerConfig = {
+  /** The most it shows before it says what it left out; its component reads them from `caps`. */
+  caps?: { bytes?: number; columns?: number; pages?: number; rows?: number };
+  /** A client component that gets `{ file, caps }`, where `file` is `{ blob, mediaType, name, url }`. */
+  Component: FrogBotComponent;
+  /** The media types it shows: exact types, or `type/*` wildcards. */
+  mime: string | string[];
+};
 
 export interface RootAdminConfig {
   /**
@@ -130,7 +170,37 @@ export interface RootAdminConfig {
    * @default false
    */
   autoRefresh?: boolean;
+  /** Options for the admin chat view. */
+  chat?: {
+    /**
+     * Where link rows in the admin chat load a site's icon when the tool result carries none: an
+     * `https` URL with `{host}`, which becomes the link's host without `www.`. `false` turns off the
+     * icon service; rows still show an icon their tool result carries.
+     *
+     * @default 'https://www.google.com/s2/favicons?domain={host}&sz=32'
+     */
+    faviconUrl?: string | false;
+  };
   dashboard?: DashboardConfig;
+  /**
+   * Dates: the date-fns pattern every view writes a date field in when the field sets no
+   * `admin.date.displayFormat`, such as `'dd/MM/yyyy'`. Unset, views write FrogBot's short form:
+   * "Today" and "Tomorrow" for near days, "Dec 11" otherwise. The calendar's own labels don't use it.
+   */
+  dateFormat?: string;
+  /**
+   * Dates: the time zones a date field with `timezone: true` offers, and the zone admin pages
+   * render dates in before the browser has reported the viewer's own.
+   */
+  timezones?: NonNullable<PayloadConfig['admin']>['timezones'];
+  /**
+   * Dates: the first day of the week, `0` for Sunday to `6` for Saturday, for every calendar,
+   * timeline and date picker FrogBot renders. A field's `admin.date.overrides.calendarStartDay`
+   * still wins for that field's picker.
+   *
+   * @default the admin language's first day of the week
+   */
+  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   importMap?: {
     /** Regenerate the admin import map on boot. */
     autoGenerate?: boolean;

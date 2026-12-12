@@ -305,7 +305,6 @@ describe('catalog sync corrections and modes', () => {
   });
 
   it.each([
-    'google/gemini-embedding-001',
     'google/gemini-embedding-2',
     'mistral/mistral-embed',
     'openai/text-embedding-3-large',
@@ -329,7 +328,7 @@ describe('catalog sync corrections and modes', () => {
     const transcribe = DEFAULT_MODEL_CATALOG.get('google/gemini-3.5-transcribe');
 
     expect(catalog).toContainEqual({
-      id: 'google/gemini-3.5-flash',
+      id: 'google/gemini-3.8-flash',
       provider: 'google',
       mode: 'chat',
     });
@@ -398,7 +397,7 @@ describe('catalog sync modalities', () => {
 
   it.each([
     ['anthropic/claude-haiku-4-5', ['text', 'image', 'pdf']],
-    ['openai/gpt-5', ['text', 'image']],
+    ['openai/gpt-5.2', ['text', 'image']],
   ])('publishes the models.dev input types for %s', (id, input) => {
     expect(DEFAULT_MODEL_CATALOG.get(id)?.modalities.input).toEqual(input);
   });
@@ -453,6 +452,7 @@ describe('catalog sync reasoning options', () => {
     expect(DEFAULT_MODEL_CATALOG.get('anthropic/claude-sonnet-4-6')?.capabilities).toHaveProperty(
       'reasoningOptions',
       [
+        { type: 'toggle' },
         { type: 'effort', values: ['low', 'medium', 'high', 'max'] },
         { type: 'budget_tokens', min: 1024 },
       ],

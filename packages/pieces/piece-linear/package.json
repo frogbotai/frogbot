@@ -1,6 +1,6 @@
 {
   "name": "@frogbotai/piece-linear",
-  "version": "0.43.0",
+  "version": "0.44.0",
   "description": "Linear tools for FrogBot.",
   "license": "MIT",
   "author": "Colby Gilbert",
@@ -29,7 +29,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@chat-adapter/linear": "4.40.0",
+    "@chat-adapter/linear": "4.45.0",
     "@linear/sdk": "^92.0.0",
     "zod": "^4.3.6"
   },

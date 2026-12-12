@@ -1,4 +1,4 @@
-import type { PieceActionDefinition } from 'frogbot/pieces';
+import { type PieceActionDefinition, quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { type HubSpotClient, signal } from '../client.js';
@@ -53,6 +53,30 @@ function fieldOptions<TInput extends z.ZodType>(
 
 export type Named = (input: Values) => Record<string, unknown>;
 
+/** How a factory's actions name their object: singular and plural nouns, and an optional title read from the input. */
+export type Noun = { one: string; many: string; title?: (input: Values) => unknown };
+
+function isValues(value: unknown): value is Values {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function text(value: unknown) {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+}
+
+/** A property from `objectProperties`, when it is non-empty text. */
+export function property(input: Values, name: string) {
+  return isValues(input.objectProperties) ? text(input.objectProperties[name]) : undefined;
+}
+
+function titled(noun: Noun, verb: string, input: Values) {
+  return quoted(
+    noun.title?.(input),
+    (title) => `${verb} HubSpot ${noun.one} ${title}`,
+    `${verb} a HubSpot ${noun.one}`,
+  );
+}
+
 /** Creates a record, then reads it back as upstream does. */
 export function createAction<
   const TSlug extends string,
@@ -60,6 +84,7 @@ export function createAction<
   TFields extends z.ZodRawShape,
 >({
   slug,
+  noun,
   description,
   object,
   fields,
@@ -67,6 +92,7 @@ export function createAction<
   options,
 }: {
   slug: TSlug;
+  noun: Noun;
   description: string;
   object: CrmObject<TObject>;
   fields: TFields;
@@ -82,6 +108,11 @@ export function createAction<
 
   return defineAction({
     slug,
+    label: { en: `Create ${noun.one}` },
+    summary: ({ calls }) =>
+      calls.length === 1
+        ? titled(noun, 'created', calls[0].input)
+        : `created ${calls.length} HubSpot ${noun.many}`,
     description,
     input,
     output: crmRecord,
@@ -119,6 +150,7 @@ export function updateAction<
   TFields extends z.ZodRawShape,
 >({
   slug,
+  noun,
   description,
   object,
   id,
@@ -127,6 +159,7 @@ export function updateAction<
   options,
 }: {
   slug: TSlug;
+  noun: Noun;
   description: string;
   object: CrmObject<TObject>;
   id: TId;
@@ -146,6 +179,11 @@ export function updateAction<
 
   return defineAction({
     slug,
+    label: { en: `Update ${noun.one}` },
+    summary: ({ calls }) =>
+      calls.length === 1
+        ? titled(noun, 'updated', calls[0].input)
+        : `updated ${calls.length} HubSpot ${noun.many}`,
     description,
     input,
     output: crmRecord,
@@ -182,11 +220,13 @@ export function getAction<
   TId extends z.ZodRawShape,
 >({
   slug,
+  noun,
   description,
   object,
   id,
 }: {
   slug: TSlug;
+  noun: Noun;
   description: string;
   object: CrmObject<TObject>;
   id: TId;
@@ -201,6 +241,9 @@ export function getAction<
 
   return defineAction({
     slug,
+    label: { en: `Get ${noun.one}` },
+    summary: ({ calls }) =>
+      calls.length === 1 ? `got a HubSpot ${noun.one}` : `got ${calls.length} HubSpot ${noun.many}`,
     description,
     input,
     output: crmRecord,
@@ -220,10 +263,12 @@ export function getAction<
 /** Searches with one or two equality filters, up to HubSpot's 200 a page. */
 export function findAction<const TSlug extends string, TObject extends z.ZodRawShape>({
   slug,
+  noun,
   description,
   object,
 }: {
   slug: TSlug;
+  noun: Noun;
   description: string;
   object: CrmObject<TObject>;
 }) {
@@ -243,6 +288,18 @@ export function findAction<const TSlug extends string, TObject extends z.ZodRawS
 
   return defineAction({
     slug,
+    label: { en: `Find ${noun.one}` },
+    summary: ({ calls }) => {
+      if (calls.length > 1) return `searched HubSpot ${noun.many} ${calls.length} times`;
+
+      const values: Values = calls[0].input;
+
+      return quoted(
+        values.firstSearchPropertyValue,
+        (value) => `searched HubSpot ${noun.many} for ${value}`,
+        `searched HubSpot ${noun.many}`,
+      );
+    },
     description,
     input,
     output: z.object({ total: z.number(), results: z.array(crmRecord) }),

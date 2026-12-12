@@ -51,8 +51,8 @@
   },
   {
     "page": "admin/admin-navigation",
-    "heading": "Navigation item options",
-    "type": "import('frogbot').NavItem"
+    "heading": "Navigation link options",
+    "type": "import('frogbot').NavLink"
   },
   {
     "page": "admin/admin-navigation",
@@ -128,6 +128,11 @@
     "page": "ai/overview",
     "heading": "Compaction options",
     "type": "NonNullable<import('frogbot').AIConfig['compaction']>"
+  },
+  {
+    "page": "ai/overview",
+    "heading": "Chat options",
+    "type": "NonNullable<import('frogbot').AIConfig['chat']>"
   },
   {
     "page": "ai/overview",
@@ -270,6 +275,16 @@
     "type": "Parameters<typeof import('@frogbotai/piece-google').createGoogle>[0]"
   },
   {
+    "page": "authentication/sign-in",
+    "heading": "Enable Okta or any OpenID Connect provider",
+    "type": "import('@frogbotai/piece-okta').OktaOptions"
+  },
+  {
+    "page": "authentication/sign-in",
+    "heading": "Other OpenID Connect providers",
+    "type": "import('@frogbotai/piece-oidc').OidcOptions"
+  },
+  {
     "page": "chat/questions",
     "heading": "Build a client tool",
     "type": "Omit<import('frogbot').ClientTool, Exclude<keyof import('frogbot').Tool, 'execute'>>"
@@ -305,14 +320,9 @@
     "type": "import('@frogbotai/ui/chat').DataRenderer"
   },
   {
-    "page": "chat/ui-registries",
-    "heading": "Artifact options",
-    "type": "import('@frogbotai/ui/chat/artifacts').ArtifactRegistryItem"
-  },
-  {
-    "page": "chat/ui-registries",
-    "heading": "Artifact options",
-    "type": "import('@frogbotai/ui/chat/artifacts').ArtifactPersistence"
+    "page": "chat/artifacts",
+    "heading": "Kind options",
+    "type": "import('frogbot').ArtifactKind"
   },
   {
     "page": "chat/ui-registries",
@@ -1260,6 +1270,16 @@
     "type": "Parameters<typeof import('@frogbotai/piece-github').createGithub>[0]"
   },
   {
+    "page": "pieces/gitlab",
+    "heading": "Connect GitLab",
+    "type": "Parameters<typeof import('@frogbotai/piece-gitlab').createGitlab>[0]"
+  },
+  {
+    "page": "pieces/gitlab",
+    "heading": "Self-managed GitLab",
+    "type": "import('@frogbotai/piece-gitlab').GitlabSettings"
+  },
+  {
     "page": "pieces/index",
     "heading": "Google factory options",
     "type": "Parameters<typeof import('@frogbotai/piece-google-sheets').createGoogleSheets>[0]"
@@ -1360,9 +1380,19 @@
     "type": "import('@frogbotai/plugin-two-factor').TwoFactorPluginOptions"
   },
   {
+    "page": "plugins/saml",
+    "heading": "Options",
+    "type": "import('@frogbotai/plugin-saml').SamlPluginOptions"
+  },
+  {
     "page": "plugins/audit-log",
     "heading": "Options",
     "type": "import('@frogbotai/plugin-audit-log').AuditLogPluginOptions"
+  },
+  {
+    "page": "plugins/deep-research",
+    "heading": "Options",
+    "type": "import('@frogbotai/plugin-deep-research').DeepResearchPluginOptions"
   },
   {
     "page": "plugins/notifications",
@@ -1888,5 +1918,30 @@
     "page": "admin/record-panel",
     "heading": "Components",
     "type": "import('frogbot').RecordPanelComponents"
+  },
+  {
+    "page": "chat/side-panel",
+    "heading": "File viewers",
+    "type": "import('frogbot').ChatFileViewerConfig"
+  },
+  {
+    "page": "chat/side-panel",
+    "heading": "File viewers",
+    "type": "import('@frogbotai/ui/chat').FileViewer"
+  },
+  {
+    "page": "plugins/drive",
+    "heading": "Options",
+    "type": "import('@frogbotai/plugin-drive').DrivePluginOptions"
+  },
+  {
+    "page": "admin/collection-list",
+    "heading": "Columns and rows",
+    "type": "Pick<import('frogbot').ListView, 'rowHeight' | 'color'>"
+  },
+  {
+    "page": "admin/collection-list",
+    "heading": "Adding rows",
+    "type": "Pick<import('frogbot').ListView, 'inlineAdd'>"
   }
 ]

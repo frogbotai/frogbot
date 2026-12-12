@@ -5,8 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { CollectionQueryWidget } from '../../../../../packages/ui/src/admin/widgets/CollectionQuery/index.js';
 
 vi.mock('@payloadcms/ui', () => ({
-  toast: { error: vi.fn() },
-  useConfig: () => ({ config: { routes: { api: '/api' } } }),
+  toast: Object.assign(vi.fn(), { dismiss: vi.fn(), error: vi.fn(), success: vi.fn() }),
+  useConfig: () => ({ config: { admin: {}, routes: { api: '/api' } } }),
+  useTranslation: () => ({ i18n: { language: 'en-US', t: (key: string) => key } }),
 }));
 
 vi.mock('@payloadcms/ui/rsc', () => ({
@@ -107,7 +108,7 @@ describe('CollectionQueryWidget', () => {
     );
     expect(within(row).getByText('Proposal').className).toContain('fb-option-pill--purple');
     expect(within(row).getByText('$48,000')).toBeTruthy();
-    expect(row.querySelector('time')?.className).toContain('fb-query-widget__date--overdue');
+    expect(row.querySelector('time')?.className).toBe('fb-query-widget__date');
 
     const all = screen.getByRole('link', { name: 'Show all Deals' }).getAttribute('href') ?? '';
 

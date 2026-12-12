@@ -11,16 +11,18 @@ Components below `<Chat>` do not require `ChatProvider`. Use them with your own 
 'use client'
 
 import { useChat } from '@ai-sdk/react'
-import { Composer, MessageList } from '@frogbotai/ui/chat'
+import { Composer, MessageList, useTurnClock } from '@frogbotai/ui/chat'
 
 export function CustomShell() {
   const chat = useChat()
+  const pending = chat.status === 'submitted' || chat.status === 'streaming'
+  const clock = useTurnClock({ messages: chat.messages, pending })
 
   return (
     <main style={{ height: '100dvh' }}>
-      <MessageList messages={chat.messages} />
+      <MessageList messages={chat.messages} pending={pending} clock={clock} />
       <Composer
-        pending={chat.status === 'submitted' || chat.status === 'streaming'}
+        pending={pending}
         onStop={() => chat.stop()}
         onSubmit={({ text }) => chat.sendMessage({ text })}
         submitContent="Send"
@@ -32,6 +34,8 @@ export function CustomShell() {
 ```
 
 `Message`, `MessagePart`, `TextPart`, `ReasoningPart`, `ToolPart`, `FilePart`, `SourcePart`, `SourceList`, `DataPart`, `ChatHistory`, `ChatShell`, and `ChatStatus` are also exported from `@frogbotai/ui/chat` for deeper composition.
+
+`useTurnClock({ messages, pending, waiting? })` returns the running turn's clock for `MessageList`'s `clock` prop, or `undefined` between turns. It works out from `messages` when the turn waits on the user, on a tool approval or a client tool's input, and pauses the clock then. Pass `waiting` only to override that, as `Chat` does to stop counting after a stop or an error.
 
 ## Composer props
 
@@ -59,8 +63,13 @@ Its `/` commands, `@` mention sources, features, and prompt history come from [`
 | `queueing` | `boolean` | `pending` | Whether sends go to `onQueue`. |
 | `onFilledChange` | `(filled: boolean) => void` | — | Called when the composer gains or loses something to send. |
 | `ref` | `Ref<ComposerHandle>` | — | `edit(entry)` writes a queued entry back into an empty composer and returns `false`, doing nothing, if it has content; `discard(entry)` drops its attachment cards. |
-| `startSlot` | `ReactNode` | — | Controls at the start of the toolbar. |
-| `endSlot` | `ReactNode` | — | Controls at the end of the toolbar, before the microphone and send button. |
+| `AddMenu` | `ComponentType` | The + menu | Replaces the + button and its menu; it reads `useComposer()`. |
+| `menuItems` | `ReactNode` | — | Items in the + menu after Add files and Slash commands. |
+| `afterAddMenu` | `ReactNode` | — | Controls after the + button. |
+| `beforeModelPicker` | `ReactNode` | — | Controls on the right, before the model picker. |
+| `modelPicker` | `ReactNode` | — | The model picker. |
+| `MicButton` | `ComponentType` | The microphone | Replaces the microphone button; it reads `useComposer()`. |
+| `SendButton` | `ComponentType` | Send, Stop and Queue | Replaces the send, stop and queue buttons; they read `useComposer()`. |
 | `adapter` | `ChatPlatformAdapter` | — | With `uploadAttachment`, enables file attachments and stores long pastes as text assets. See [Adapter options](/chat/ui-provider#adapter-options). |
 | `modelInputs` | `('text' \| 'image' \| 'audio' \| 'video' \| 'pdf')[]` | All file kinds accepted | Input types of the selected model, usually the agent's [`inputs`](/chat/manifest) entry for it. Images, PDFs, audio, and video the model doesn't read are refused when picked; text files are always accepted. See [which files the composer accepts](/chat/ui-chat#which-files-the-composer-accepts). |
 | `modelName` | `string` | `'This model'` | Display name of the selected model, used in refusals such as "Text Only can't read images." |
@@ -91,7 +100,7 @@ Its `/` commands, `@` mention sources, features, and prompt history come from [`
 2. A `text` part.
 3. A `data-mention` part per chip, with its `ComposerMention` as `data`.
 
-FrogBot's server leaves `data-mention` parts out of the model's messages, so the model reads `@label` in the text. `MessagePart` renders nothing for them.
+The model reads `@label` in the text, and FrogBot's server turns each `data-mention` part into a pointer beside it, `Mentioned: {"source":"pages","id":"docs","label":"Docs"}`, with any other client data dropped; see [Context the agent gets](/chat/side-panel#context-the-agent-gets). `MessagePart` renders nothing for them.
 
 ## Composer attachments
 
@@ -121,6 +130,9 @@ A `PasteAttachment` is pasted text kept in the browser because the composer has 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `messages` | `UIMessage[]` | Required | Messages to render, in order. The list scrolls to the newest message while the reader is at the bottom. |
+| `pending` | `boolean` | `false` | The agent is working on a reply: the logo below the thread pulses and screen readers hear "Working" once. |
+| `clock` | `TurnClock` | None | The running turn's clock, from `useTurnClock({ messages, pending })`. While `pending`, the turn's age shows after the logo, such as `12s` or `1m 3s`. It keeps counting across tools and thinking, hides once thinking or non-blank answer text shows until the next tool call, and leaves out time spent waiting on the user. |
+| `icon` | `ReactNode` | The FrogBot favicon | The logo below the thread. |
 | `renderMessage` | `(message: UIMessage) => ReactNode` | Each part rendered with `MessagePart`, then `SourceList` | Replaces how each message renders. `MessagePart` renders nothing for source parts, so add `<SourceList parts={message.parts} />` after the parts to list the message's sources under its answer. |
 
 If custom message parts can appear, pass a `fallback` to `MessagePart`. Unknown standard parts otherwise render a safe unsupported-part fallback.

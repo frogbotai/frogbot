@@ -21,13 +21,14 @@ An enabled chat configuration returns the resolved collection slugs and the agen
 {
   "ai": {
     "transcribe": { "model": "openai/gpt-4o-mini-transcribe" },
-    "speak": { "model": "mistral/voxtral-mini-tts-latest" }
+    "speak": { "model": "groq/canopylabs/orpheus-v1-english" }
   },
   "chat": {
     "enabled": true,
     "chatsSlug": "conversations",
     "messagesSlug": "turns",
-    "assetsSlug": "frogbot-chat-assets"
+    "assetsSlug": "frogbot-chat-assets",
+    "artifactsSlug": "frogbot-chat-artifacts"
   },
   "files": { "slug": "files" },
   "agents": [
@@ -61,9 +62,11 @@ When chat persistence is disabled, `chat` contains only `enabled`. This app also
 | `chat.chatsSlug` | `string` | Slug of the chats collection. Present when `enabled` is `true`. |
 | `chat.messagesSlug` | `string` | Slug of the messages collection. Present when `enabled` is `true`. |
 | `chat.assetsSlug` | `string` | Slug of the chat assets collection that composer uploads go to. Present when `enabled` is `true`. |
+| `chat.artifactsSlug` | `string` | Slug of the [artifacts](/chat/artifacts) collection. Present when an agent has `artifacts`. |
 | `files.slug` | `string` | Slug of the [files collection](/upload/files). `files` is present only when a collection is marked `file: true`. |
 | `agents[].slug` | `string` | Slug of an agent the caller may use. |
 | `agents[].profile` | `{ name?: string; avatar?: string; description?: string }` | The agent's configured [profile](/agents/overview#profile-options), when it has one. |
+| `detail` | `'verbose' \| 'normal' \| 'focus'` | The [detail level](/chat/overview#detail-levels) the signed-in user picked on their account page. Omitted when they haven't picked one. |
 
 ## Agent manifest
 
@@ -71,18 +74,24 @@ When chat persistence is disabled, `chat` contains only `enabled`. This app also
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `defaultAgent` | `string` | Slug of the first listed agent, or `''` when none is listed. |
+| `defaultAgent` | `string` | Slug of [`ai.chat.defaultAgent`](/ai/overview#chat-options) when it is listed for this caller, otherwise the first listed agent, or `''` when none is listed. |
+| `pickers` | `false` | Set when `ai.chat.pickers` is `false`: the chat shows no agent, model or reasoning picker and opens `defaultAgent` with its `defaultModel`. Omitted otherwise. |
 | `agents[].slug` | `string` | Agent slug. |
 | `agents[].label` | `string` | The profile `name`, or the slug. |
 | `agents[].source` | `'config' \| 'collection'` | Where the agent is defined. Agents from `buildConfig` report `'config'`. |
+| `agents[].mode` | `'primary' \| 'all'` | The agent's [mode](/agents/overview#set-a-mode). `'subagent'` agents are never listed. |
+| `agents[].hidden` | `true` | Set on a [hidden](/agents/overview#set-a-mode) agent. It is listed so its existing chats still open, but a client leaves it out of pickers and @mentions, and `defaultAgent` is never hidden. Omitted otherwise. |
 | `agents[].defaultModel` | `string` | The model a request without `model` uses for this caller. |
 | `agents[].models` | `string[]` | Models this caller may select, after [`ai.access.generate`](/ai/overview#control-access) is applied. |
 | `agents[].names` | `Record<string, string>` | Display names for models that have one. Fall back to the ID for the rest. |
 | `agents[].reasoning` | `Record<string, { key: string; label: string }[]>` | Reasoning options per model, for models that have any. |
 | `agents[].inputs` | `Record<string, ('text' \| 'image' \| 'audio' \| 'video' \| 'pdf')[]>` | Input types per model, for models whose types are known: built-in models from the model catalog, custom models that set [`modalities`](/ai/overview#custom-model-options). A model missing from `inputs` has unknown input types. Omitted when no listed model has known types. |
-| `agents[].approval` | `true` | Set when a tool of the agent, or an MCP server `tools` entry, sets [`approval`](/chat/tool-approval), so a client can show the Auto-approve switch. Omitted otherwise. |
+| `agents[].approval` | `true` | Set when a tool of the agent, or an MCP server `tools` entry, sets [`approval`](/chat/tool-approval), so a client can offer an [Auto-approve](/chat/tool-approval#auto-approve) setting. Omitted otherwise. |
+| `agents[].toolLabels` | `Record<string, string>` | The [`label`](/agents/overview) of each agent tool that sets one, in the caller's language, by tool slug. The chat titles tool cards with it and falls back to the slug. Omitted when no tool sets a label. |
+| `agents[].detail` | `'verbose' \| 'normal' \| 'focus'` | The agent's [`chat.detail`](/agents/overview#agent-options). Omitted when it sets none. |
+| `agents[].ownRowTools` | `string[]` | Slugs of the agent's tools whose card stays out of folded lines: a `component` with [`ownRow`](/agents/overview#tool-options), which client tools have by default. Omitted when there are none. |
 
-Agents the caller can't access, and agents with no model the caller may use, are left out.
+Agents the caller can't access, agents with no model the caller may use, and [`subagent`](/agents/overview#set-a-mode) agents are left out. The root manifest's `agents` list leaves out the same agents, and hidden ones too.
 
 ## Access behavior
 

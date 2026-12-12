@@ -5,20 +5,32 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   docInfo: {} as Record<string, unknown>,
   done: false,
+  embedded: false,
   form: {} as Record<string, { value: unknown }>,
   modified: false,
   open: vi.fn(),
   permissions: {} as Record<string, unknown>,
   submit: vi.fn(() => Promise.resolve()),
   useAsDone: undefined as string | undefined,
+  versions: undefined as unknown,
 }));
 
 vi.mock('@payloadcms/ui', () => ({
-  Button: ({ children }: { children: unknown }) => (
-    <button type="button">{children as never}</button>
+  Button: ({
+    children,
+    disabled,
+    onClick,
+  }: {
+    children: unknown;
+    disabled?: boolean;
+    onClick?: () => void;
+  }) => (
+    <button disabled={disabled} onClick={onClick} type="button">
+      {children as never}
+    </button>
   ),
   ConfirmationModal: () => null,
-  toast: { error: vi.fn(), success: vi.fn() },
+  toast: Object.assign(vi.fn(), { dismiss: vi.fn(), error: vi.fn(), success: vi.fn() }),
   useAuth: () => ({ permissions: mocks.permissions }),
   useConfig: () => ({
     config: { routes: { admin: '/admin', api: '/api' } },
@@ -31,6 +43,7 @@ vi.mock('@payloadcms/ui', () => ({
       ],
       labels: { plural: 'Tasks', singular: 'Task' },
       slug: 'tasks',
+      versions: mocks.versions,
     }),
   }),
   useDocumentInfo: () => mocks.docInfo,
@@ -45,9 +58,15 @@ vi.mock('@payloadcms/ui', () => ({
   useForm: () => ({ submit: mocks.submit }),
   useFormFields: (selector: (state: [Record<string, { value: unknown }>]) => unknown) =>
     selector([mocks.form]),
+  useFormBackgroundProcessing: () => false,
   useFormModified: () => mocks.modified,
+  useFormProcessing: () => false,
+  useLocale: () => undefined,
   useModal: () => ({ closeModal: vi.fn(), openModal: vi.fn() }),
-  useTranslation: () => ({ i18n: { language: 'en' }, t: (key: string) => key }),
+  useTranslation: () => ({
+    i18n: { language: 'en', t: (key: string) => key },
+    t: (key: string) => key,
+  }),
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/panel/PanelConfig.client.js', () => ({
@@ -60,6 +79,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.cl
     close: vi.fn(),
     collectionSlug: 'tasks',
     create: vi.fn(),
+    embedded: mocks.embedded,
     expand: vi.fn(),
     guard: vi.fn(),
     notify: vi.fn(),
@@ -72,7 +92,8 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.cl
 const { RecordPanelHeader } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanelHeader.client.js');
 
-const { SidePanelMenuItem } = await import('../../../../../packages/ui/src/index');
+const { SidePanelMenuItem, SidePanelProvider, useSidePanel } =
+  await import('../../../../../packages/ui/src/index');
 
 function OnlyWhenSaved() {
   return null;
@@ -92,12 +113,48 @@ beforeEach(() => {
 
   mocks.modified = false;
   mocks.useAsDone = undefined;
+  mocks.versions = undefined;
 
   mocks.form = {};
+  mocks.embedded = false;
   mocks.open.mockReset();
 });
 
 describe('record panel header', () => {
+  it('keeps the chat panel’s back link and opened items when embedded in it', async () => {
+    const user = userEvent.setup();
+    let panel: ReturnType<typeof useSidePanel>;
+
+    function Capture() {
+      panel = useSidePanel();
+
+      return null;
+    }
+
+    window.history.replaceState(null, '', '/admin/chats/1');
+    mocks.embedded = true;
+    mocks.docInfo = { ...mocks.docInfo, id: 9 };
+
+    render(
+      <SidePanelProvider>
+        <Capture />
+        <RecordPanelHeader />
+      </SidePanelProvider>,
+    );
+
+    act(() => void panel?.open({ id: 'notes', kind: 'asset', label: 'notes.md' }));
+
+    act(
+      () => void panel?.open({ id: 'tasks/9', kind: 'record', label: 'Plan' }, { from: 'panel' }),
+    );
+
+    expect(screen.getByRole('button', { name: 'Back to notes.md' })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'general:moreOptions' }));
+
+    expect(await screen.findByRole('menuitem', { name: 'notes.md' })).toBeTruthy();
+  });
+
   it('links a subtask opened from a view back to its parent task', async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn((_url: string) =>
@@ -163,7 +220,7 @@ describe('record panel header', () => {
     await user.click(within(lead as HTMLElement).getByRole('button', { name: 'Mark complete' }));
 
     expect(mocks.submit).toHaveBeenCalledWith({ disableSuccessStatus: true });
-    expect(container.querySelector('.fb-side-panel-bar__status')).toBeNull();
+    expect(container.querySelector('.fb-side-panel-bar__status')?.textContent ?? '').toBe('');
   });
 
   it('leaves Mark complete out of a new record', () => {
@@ -225,5 +282,140 @@ describe('record panel header', () => {
     expect({ field: mocks.done, server: saved }).toEqual({ field: true, server: true });
     expect(screen.queryByRole('button', { name: 'general:save' })).toBeNull();
     expect(lead()).not.toBeNull();
+  });
+
+  describe('saves like the edit view', () => {
+    const saved = { collectionSlug: 'tasks', hasSavePermission: true, id: '1' };
+
+    it('shows Unsaved and Save without drafts', () => {
+      mocks.modified = true;
+      mocks.docInfo = saved;
+      render(<RecordPanelHeader />);
+
+      expect(screen.getByText('Unsaved')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'general:save' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'version:publish' })).toBeNull();
+    });
+
+    it('shows Save draft and Publish with drafts, and Publish waits for a change', () => {
+      mocks.versions = { drafts: true };
+      mocks.docInfo = { ...saved, hasPublishPermission: true, hasPublishedDoc: true };
+      const { rerender } = render(<RecordPanelHeader />);
+
+      const draft = screen.getByRole('button', { name: 'version:saveDraft' });
+      const publish = screen.getByRole('button', { name: 'version:publish' });
+
+      expect([draft.hasAttribute('disabled'), publish.hasAttribute('disabled')]).toEqual([
+        true,
+        true,
+      ]);
+
+      mocks.modified = true;
+      rerender(<RecordPanelHeader />);
+
+      expect(screen.getByText('Unsaved')).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'version:saveDraft' }).hasAttribute('disabled'),
+      ).toBe(false);
+      expect(screen.getByRole('button', { name: 'version:publish' }).hasAttribute('disabled')).toBe(
+        false,
+      );
+    });
+
+    it('clicks Payload’s own Save draft and Publish buttons', async () => {
+      const user = userEvent.setup();
+      mocks.versions = { drafts: true };
+      mocks.modified = true;
+      mocks.docInfo = { ...saved, hasPublishPermission: true };
+      const clicks: string[] = [];
+      const { container } = render(
+        <div className="fb-record-panel">
+          <RecordPanelHeader />
+          <div className="fb-record-panel__body">
+            <form>
+              <button id="action-save-draft" onClick={() => clicks.push('draft')} type="button" />
+              <button id="action-save" onClick={() => clicks.push('publish')} type="button" />
+            </form>
+          </div>
+        </div>,
+      );
+
+      const header = container.querySelector<HTMLElement>('.fb-record-panel-header')!;
+
+      await user.click(within(header).getByRole('button', { name: 'version:saveDraft' }));
+      await user.click(within(header).getByRole('button', { name: 'version:publish' }));
+
+      expect(clicks).toEqual(['draft', 'publish']);
+    });
+
+    it('shows Saved and Publish with autosave, and Saving… once an edit waits 300 ms', () => {
+      vi.useFakeTimers();
+      mocks.versions = { drafts: { autosave: true } };
+      mocks.docInfo = { ...saved, hasPublishPermission: true, hasPublishedDoc: true };
+      const { rerender } = render(<RecordPanelHeader />);
+
+      expect(screen.getByText('Saved')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'version:saveDraft' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'version:publish' })).toBeTruthy();
+
+      mocks.modified = true;
+      rerender(<RecordPanelHeader />);
+
+      expect(screen.getByText('Saved')).toBeTruthy();
+
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+
+      expect(screen.getByText('Saving…')).toBeTruthy();
+
+      vi.useRealTimers();
+    });
+
+    it('tags a draft with unpublished changes', () => {
+      mocks.versions = { drafts: true };
+      mocks.docInfo = { ...saved, hasPublishedDoc: true, unpublishedVersionCount: 2 };
+      render(<RecordPanelHeader />);
+
+      expect(screen.getByText('version:changed')).toBeTruthy();
+    });
+
+    it('marks complete as a draft on a drafts collection, never publishing', async () => {
+      const user = userEvent.setup();
+      mocks.versions = { drafts: true };
+      mocks.useAsDone = 'completed';
+      mocks.docInfo = { ...saved, setUnpublishedVersionCount: vi.fn() };
+      mocks.submit.mockResolvedValue({ res: { ok: true } } as never);
+      render(<RecordPanelHeader />);
+
+      await user.click(screen.getByRole('button', { name: 'Mark complete' }));
+
+      expect(mocks.submit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: '/api/tasks/1?depth=0&draft=true&fallback-locale=null',
+          method: 'PATCH',
+          overrides: { _status: 'draft' },
+        }),
+      );
+    });
+
+    it('marks complete through the autosave path on an autosave collection', async () => {
+      const user = userEvent.setup();
+      mocks.versions = { drafts: { autosave: true } };
+      mocks.useAsDone = 'completed';
+      mocks.docInfo = { ...saved, setUnpublishedVersionCount: vi.fn() };
+      mocks.submit.mockResolvedValue({ res: { ok: true } } as never);
+      render(<RecordPanelHeader />);
+
+      await user.click(screen.getByRole('button', { name: 'Mark complete' }));
+
+      expect(mocks.submit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: '/api/tasks/1?depth=0&draft=true&fallback-locale=null&autosave=true',
+          overrides: { _status: 'draft' },
+          submissionType: 'autosave',
+        }),
+      );
+    });
   });
 });

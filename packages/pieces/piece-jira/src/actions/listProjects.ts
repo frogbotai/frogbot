@@ -18,6 +18,9 @@ const item = z
 
 export const listProjects = defineAction({
   slug: 'listProjects',
+  label: { en: 'List projects' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'listed Jira projects' : `listed Jira projects ${calls.length} times`,
   description:
     'List one page of the Jira projects the account can see, with their lead and description.',
   input: z.object({ ...pageInput }),

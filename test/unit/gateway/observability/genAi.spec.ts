@@ -11,7 +11,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import type { GatewayLogger } from '../../../../packages/gateway/src/observability/logger.js';
 
-const ctx = { operation: 'responses' as const, model: 'openai/gpt-4o', provider: 'openai' };
+const ctx = { operation: 'responses' as const, model: 'openai/gpt-6-sol', provider: 'openai' };
 const usage = {
   inputTokens: 100,
   outputTokens: 50,
@@ -188,7 +188,7 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
       value: 20,
       attributes: {
         'gen_ai.operation.name': 'responses',
-        'gen_ai.request.model': 'openai/gpt-4o',
+        'gen_ai.request.model': 'openai/gpt-6-sol',
         'gen_ai.system': 'openai',
         'gen_ai.token.type': 'input',
         'gen_ai.token.cache': 'read',
@@ -198,7 +198,7 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
       value: 80,
       attributes: {
         'gen_ai.operation.name': 'responses',
-        'gen_ai.request.model': 'openai/gpt-4o',
+        'gen_ai.request.model': 'openai/gpt-6-sol',
         'gen_ai.system': 'openai',
         'gen_ai.token.type': 'input',
         'gen_ai.token.cache': 'uncached',
@@ -208,7 +208,7 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
       value: 10,
       attributes: {
         'gen_ai.operation.name': 'responses',
-        'gen_ai.request.model': 'openai/gpt-4o',
+        'gen_ai.request.model': 'openai/gpt-6-sol',
         'gen_ai.system': 'openai',
         'gen_ai.token.type': 'output',
         'gen_ai.token.reasoning': true,
@@ -218,7 +218,7 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
       value: 40,
       attributes: {
         'gen_ai.operation.name': 'responses',
-        'gen_ai.request.model': 'openai/gpt-4o',
+        'gen_ai.request.model': 'openai/gpt-6-sol',
         'gen_ai.system': 'openai',
         'gen_ai.token.type': 'output',
         'gen_ai.token.reasoning': false,
@@ -374,7 +374,7 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
     expect(points[0].value).toBeCloseTo(1.5, 6);
     expect(points[0].attributes).toEqual({
       'gen_ai.operation.name': 'responses',
-      'gen_ai.request.model': 'openai/gpt-4o',
+      'gen_ai.request.model': 'openai/gpt-6-sol',
       'gen_ai.system': 'openai',
     });
     expect(points[0].attributes['error.type']).toBeUndefined();

@@ -1,8 +1,17 @@
+import type { ChatDetail } from '@frogbotai/protocol';
+
 import type { AgentProfile } from '../agents/types.js';
 
 export type SanitizedChatConfig =
   | { enabled: false }
-  | { enabled: true; chatsSlug: string; messagesSlug: string; assetsSlug: string };
+  | {
+      enabled: true;
+      chatsSlug: string;
+      messagesSlug: string;
+      assetsSlug: string;
+      /** The hidden collection that stores artifacts; set when an agent has `artifacts`. */
+      artifactsSlug?: string;
+    };
 
 export type ManifestResponse = {
   ai: {
@@ -12,4 +21,6 @@ export type ManifestResponse = {
   chat: SanitizedChatConfig;
   files?: { slug: string };
   agents: { slug: string; profile?: AgentProfile }[];
+  /** The detail level the user picked in the chat. */
+  detail?: ChatDetail;
 };

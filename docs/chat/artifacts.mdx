@@ -1,0 +1,181 @@
+---
+title: "Artifacts"
+sidebarTitle: "Artifacts"
+description: "Give an agent documents and other things it creates and edits with the person in the chat's side panel."
+keywords: ["artifacts", "document", "page", "html", "sandbox", "side panel", "versions", "co-editing", "markdown", "kinds"]
+---
+
+An artifact is something the agent and the person work on together in the [side panel](/chat/side-panel), such as a report, a draft or a plan. The agent creates it with a tool, its content streams into the panel as the agent writes, and the person edits it there too. Every save is a version, and an agent save never overwrites an edit the agent hasn't read.
+
+The `general` preset comes with the built-in `document` and `page` kinds. Give another agent artifacts by listing kinds, as you list tools:
+
+```ts
+import { documentArtifact, general, pageArtifact } from 'frogbot/agents'
+
+export default buildConfig({
+  agents: [
+    general(),
+    {
+      slug: 'writer',
+      instructions: 'You draft reports with the user.',
+      artifacts: [documentArtifact, pageArtifact],
+    },
+  ],
+})
+```
+
+## The document kind
+
+`documentArtifact` stores GitHub-flavored markdown and shows it in a rich editor: headings, bold, italic, strikethrough, inline code, links, lists, task lists, quotes, code fences, rules, tables and footnotes. A link to `record:<collection>/<id>`, such as `[Acme](record:companies/42)`, shows as a chip that opens the record in the panel.
+
+- While the agent writes, the panel shows the markdown as it arrives, read-only, under **Agent editing…**, and follows it down unless the person scrolls up.
+- The person's edits save on their own after a pause, and the bar says **Unsaved**, **Saving…** or **Saved**. A save that fails, such as while offline, is tried again every few seconds. Markdown is written back only when the person edits, so content the agent wrote stays exactly as written until then.
+- Typing markdown makes headings, lists, task lists (`[ ] ` at the start of a line), quotes, code and rules as you go. Tables and footnotes are read from markdown, not made while typing, so a half-typed `| a |` stays text.
+- The bar has **Copy**, and its ••• menu has **Source**, to edit the markdown itself, **Download markdown**, and **Save to Files** when the app has a [files collection](/upload/files).
+- When the person selects text, the composer chip quotes it, and the next message sends it to the model. The chip goes away once the message is sent, until the person selects something else.
+
+## The page kind
+
+`pageArtifact` stores one self-contained HTML document, such as a calculator, a chart or a small demo, and runs it in the panel:
+
+- It runs in a sandboxed frame with an opaque origin (`sandbox="allow-scripts"`, never `allow-same-origin`), so it can't read the app's cookies, storage or pages.
+- A content security policy goes in first, before the agent's HTML, so nothing in the page can loosen it: no `fetch`, no external scripts, styles, fonts or images. Images, fonts and media load only from `data:` and `blob:` URLs. Clicking a link does nothing, also in the preview while the agent writes, and `<meta http-equiv="refresh">`, `<base>` and `<link>` are removed, because no CSP directive covers resource hints such as `<link rel="preconnect">`. CSP can't stop a script from navigating its own frame, as `location.href = …` does, from reaching the network over WebRTC (`RTCPeerConnection`), or from adding a resource hint at runtime, which WebKit then follows, so treat a page like any page the agent wrote: it holds only what the agent put in it, and it can't read the app.
+- The page gets the theme's roles as CSS variables, such as `var(--background)`, `var(--foreground)`, `var(--primary)` and `var(--border)`, plus `var(--font-sans)` and `var(--font-mono)`, for the current light or dark theme. Switching the theme updates them in place, without reloading the page.
+- While the agent writes, the panel shows an inert preview that updates in place as the HTML arrives, keeping its scroll position. The preview runs none of the agent's scripts or inline handlers: its CSP admits only the panel's own script, by a fresh nonce. Scripts run once the write finishes.
+- The bar has **Copy HTML**, and its ••• menu has **View source** (and **Preview** to go back), **Reload**, **Download .html**, and **Save to Files** when the app has a [files collection](/upload/files).
+- An uncaught error or rejected promise shows a bar with the error, and the bar lists every error. **Ask agent to fix** sends the agent a short message as you: one line saying what's wrong, then at most three errors, each cut to 200 characters, fenced as text from the page. The frame reports at most 10 errors per load, each cut to 500 characters, and the panel accepts messages only from that frame.
+- A page that loads and shows nothing, or doesn't finish loading within 10 seconds, shows a bar that says so, with **Reload** and **Ask agent to fix**. A page with no HTML says it's empty.
+- A custom kind can reuse the sandbox: `pageSrcdoc`, `pagePreview`, `previewNonce` and `PAGE_CSP` are exported from `@frogbotai/ui/chat/artifacts`.
+
+## Tools
+
+An agent with kinds gets these tools. Each works only on artifacts in the chat it runs in. An `id` is the artifact's pointer, `artifact:<id>`, or its bare id; the side panel names the open artifact to the model the same way.
+
+| Tool | Input | Returns |
+| --- | --- | --- |
+| `artifact_create` | `{ kind, title, content }` | `{ id, kind, title, revision }` |
+| `artifact_list` | `{}` | Up to 50 of the chat's artifacts, newest first: `{ id, kind, title, revision, updatedBy }` |
+| `artifact_read` | `{ id }` | `{ id, kind, title, revision, updatedBy, content }`, with `content` passed through the kind's `toModel` when it has one |
+| `artifact_write` | `{ id, baseRevision, content, title? }` | `{ id, kind, title, revision }`, or a [conflict](#revisions) |
+| `artifact_edit` | `{ id, baseRevision, find, replace, all? }` | The same as `artifact_write`. Only kinds whose `content` is a `z.string()`; `find` must match once unless `all` is `true` |
+
+`content` is checked against the kind's schema on every write. The agent's instructions gain an Artifacts section with each kind's `instructions`, and the panel opens for a new artifact only when it's closed; otherwise the call's card shows **Open**.
+
+## Revisions
+
+Every artifact has a `revision`, which each save raises by one, and `updatedBy`, `'agent'` or `'person'`. A write names the revision it builds on. When the stored revision is newer, the write is refused:
+
+- A tool returns `{ code: 'version_conflict', currentRevision, updatedBy, latestContent }`, so the agent merges its change into the latest content and writes again. `latestContent` goes through the kind's `toModel`, as in `artifact_read`.
+- A REST, SDK or MCP update that sends `revision` fails with [`artifact.version-conflict`](/errors#artifact-version-conflict) (409), with the same fields in `data`. An update without `revision` always saves. A refused or failed update leaves the artifact as it was.
+
+The side panel fetches the artifact each time it opens it, and sends the revision it loaded with every autosave. A pending edit saves before the agent starts writing and before the person's next message, so the agent sees it, and autosave waits while the agent writes. If the person stops the turn, or it fails mid-write, the panel goes back to the last saved content, and the call's card says it stopped and saved nothing. If someone else's save lands first, the panel shows the newer version, says who saved it, and offers **Copy my edit**. Loading outside content clears the editor's undo history, so undo never brings back an overwritten version.
+
+## Versions
+
+Artifacts live in a hidden collection beside chats and messages, `frogbot-chat-artifacts`, advertised as [`chat.artifactsSlug`](/chat/manifest). It has versions, up to 100 per artifact:
+
+- Every agent save is its own version.
+- A person's saves within a minute of their version's start update that version, so typing makes one version, not hundreds.
+- Restoring an older version saves it as a new revision. A restore that races another save is refused with the same conflict.
+- Branching a chat copies its artifacts into the branch at their latest content and revision, not their content at the branch point. The branch's tool calls, and the panel context its messages carried, name the copies. Edits in either chat leave the other alone.
+
+Reading an artifact follows its chat: whoever can read the chat can read its artifacts. Creating, updating and deleting need a chat the caller may write to, one artifact at a time: bulk updates and deletes by `where` are refused. A caller who isn't signed in may write to no chat's artifacts, except the agent's own tools in the chat they run in. Deleting a chat deletes its artifacts.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `string` | The kind's `slug`. Fixed after create. |
+| `title` | `string` | A short title. |
+| `content` | `json` | The kind's content. |
+| `chat` | relationship | The chat it belongs to. Fixed after create. |
+| `revision` | `number` | Raised by one on each save. |
+| `updatedBy` | `'agent' \| 'person'` | Who saved last. |
+| `assets` | relationship, many | [Chat assets](/chat/overview#chat-assets) it uses, such as images and fonts. |
+
+## Build a kind
+
+A kind is a plain object. Its `component` is a client component path, resolved through the import map like a tool's `component`:
+
+```ts
+import type { ArtifactKind } from 'frogbot'
+import { z } from 'zod'
+
+export const chartArtifact: ArtifactKind = {
+  slug: 'chart',
+  label: 'Chart',
+  icon: 'chart-bar',
+  component: './components/ChartArtifact#ChartArtifact',
+  content: z.object({ title: z.string(), points: z.array(z.number()) }),
+  instructions: 'A line chart. Use it when the user asks to plot numbers.',
+}
+```
+
+### Kind options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `slug` | `string` | Required | Unique across the app and URL-safe. The agent names it in `artifact_create`. |
+| `label` | `string` | Required | The name people see. |
+| `icon` | `string` | — | An icon name from `@frogbotai/ui`. |
+| `component` | `FrogBotComponent` | Required | The client component that shows and edits the content. It gets [view props](#view-props). |
+| `content` | `z.ZodType` | Required | The content's shape. A `z.string()` kind also gets `artifact_edit`. |
+| `instructions` | `string \| ({ req }) => string \| Promise<string>` | Required | When and how the agent uses the kind, added to its instructions. |
+| `toModel` | `(content) => string` | — | What `artifact_read` and a conflict return to the model, when the stored content isn't the best text for it. |
+| `tools` | `Tool[]` | — | More tools the agent gets while it has the kind. Mark a tool that changes an artifact with [`artifact: true`](#kind-tools). |
+
+Two agents can share a kind; a slug names one kind across the app. Components resolve from every agent's kinds together, so an artifact keeps rendering after the chat switches agents.
+
+### View props
+
+```tsx
+'use client'
+
+import type { ArtifactViewProps } from '@frogbotai/ui/chat/artifacts'
+
+type Chart = { title: string; points: number[] }
+
+export function ChartArtifact(props: ArtifactViewProps<Chart>) {
+  if (props.streaming) return <p>{props.content?.title ?? 'Drawing…'}</p>
+
+  const { content, setContent } = props
+
+  return (
+    <button onClick={() => setContent({ ...content, points: [...content.points, 0] })} type="button">
+      {content.title}: {content.points.join(', ')}
+    </button>
+  )
+}
+```
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `artifact` | `{ id, kind, title, revision, updatedBy }` | The artifact as last saved. |
+| `streaming` | `boolean` | The agent is writing; keep the view read-only. |
+| `content` | `TContent`, or `ArtifactPartial<TContent> \| undefined` while `streaming` | The latest content. While streaming it is the agent's partial input, so any field may be missing; check `streaming` first and TypeScript narrows it. |
+| `setContent` | `(content: TContent) => void` | Shows the person's change and saves it after a pause. Ignored while streaming. |
+| `status` | `'idle' \| 'unsaved' \| 'saving' \| 'saved' \| 'error'` | Where the person's edits stand. `error` means the last save failed and is being retried. The panel bar already shows it. |
+| `setPanelContext` | `(context?: { label?, selection? }) => void` | Sets what the composer chip sends with the next message, such as the text the person selected. `Chat` sends it in any `ChatShell`, not only the admin's. A selection is sent once. |
+| `setActions` | `(actions: ArtifactAction[]) => void` | Sets the kind's actions. Set them once: `onSelect` gets `{ content, title }` when picked. |
+| `askAgent` | `(text: string) => void` | Sends `text` to the agent as the person's message, such as the page kind's **Ask agent to fix**. Unset while the agent is busy or the chat is read-only. The text goes out as the person's words, so fence anything the person didn't write, as the page kind fences page errors. |
+
+An `ArtifactAction` is `{ label, onSelect, icon?, primary?, disabled? }`. A `primary` action is a button in the bar, showing its `icon` when it has one; the others go in the ••• menu. A kind with no primary action gets a **Copy** button that copies its content, as text for a string and as JSON otherwise.
+
+### Kind tools
+
+A kind's own tool that saves an artifact sets `artifact: true`. Its input names the artifact as `id`, and its result returns `{ id, revision }`:
+
+```ts
+const addSlide: Tool = {
+  slug: 'slides_add_slide',
+  artifact: true,
+  description: 'Add a slide to a deck.',
+  inputSchema: z.object({ id: z.string(), title: z.string() }),
+  execute: async ({ id, title }, ctx) => {
+    // save the deck with its next revision
+    return { id, revision }
+  },
+}
+```
+
+The chat draws its calls with the artifact card: the open artifact shows **Agent editing…** while the call runs, and then loads the revision it saved, so the person's next edit builds on it.
+
+A custom chat passes components to `ChatProvider` as `artifactKinds={{ chart: ChartArtifact }}`; see [Register tools and artifacts](/chat/ui-registries). For a full kind with its editor, see [Build your own panel](/chat/build-your-own-panel).

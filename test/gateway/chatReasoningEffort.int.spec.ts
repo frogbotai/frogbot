@@ -55,7 +55,7 @@ describe('chat reasoning_effort reaches the model — G39/PR3', () => {
     });
 
     const { status } = await postJson(app, '/v1/chat/completions', {
-      model: 'openai/o3',
+      model: 'openai/gpt-5.2',
       messages: [{ role: 'user', content: 'think hard' }],
       reasoning_effort: 'high',
     });
@@ -134,4 +134,59 @@ describe('chat reasoning_effort reaches the model — G39/PR3', () => {
 
     expect(anthropic?.['thinking']).toEqual({ type: 'enabled', budgetTokens: 8000 });
   });
+
+  function optionsFor(callOptions: LanguageModelV4CallOptions | undefined, namespace: string) {
+    return (callOptions?.providerOptions as Record<string, Record<string, unknown>> | undefined)?.[
+      namespace
+    ];
+  }
+
+  const adaptiveCases = [
+    {
+      provider: 'anthropic',
+      model: 'anthropic/claude-sonnet-5-5',
+      expected: { thinking: { type: 'adaptive', display: 'summarized' }, effort: 'high' },
+    },
+    {
+      provider: 'bedrock',
+      model: 'bedrock/us.anthropic.claude-haiku-5-5',
+      expected: {
+        reasoningConfig: { type: 'adaptive', display: 'summarized', maxReasoningEffort: 'high' },
+      },
+    },
+  ];
+
+  for (const { provider, model, expected } of adaptiveCases) {
+    it(`sends adaptive thinking for chat reasoning_effort on ${model}`, async () => {
+      let callOptions: LanguageModelV4CallOptions | undefined;
+      const app = makeApp(provider, (o) => {
+        callOptions = o;
+      });
+
+      const { status } = await postJson(app, '/v1/chat/completions', {
+        model,
+        messages: [{ role: 'user', content: 'think hard' }],
+        reasoning_effort: 'high',
+      });
+
+      expect(status).toBe(200);
+      expect(optionsFor(callOptions, provider)).toMatchObject(expected);
+    });
+
+    it(`sends adaptive thinking for Responses reasoning.effort on ${model}`, async () => {
+      let callOptions: LanguageModelV4CallOptions | undefined;
+      const app = makeApp(provider, (o) => {
+        callOptions = o;
+      });
+
+      const { status } = await postJson(app, '/v1/responses', {
+        model,
+        input: 'think hard',
+        reasoning: { effort: 'high' },
+      });
+
+      expect(status).toBe(200);
+      expect(optionsFor(callOptions, provider)).toMatchObject(expected);
+    });
+  }
 });

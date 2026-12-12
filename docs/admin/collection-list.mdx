@@ -45,9 +45,9 @@ These fields edit in the cell:
 - `text`, `textarea`, `email`, `number`, `select`, `checkbox`, `date`, and single `relationship` fields.
 - Every [field kind](/fields/overview#field-kinds-frogbotfields) from `frogbot/fields`, such as `moneyField` and `ratingField`.
 
-A cell renders the field's own input, so a custom `Field` component edits in the cell too. See [Fields in list cells](/fields/overview#fields-in-list-cells).
+A text, number or field-kind cell renders the field's own input at the cell's width, so a custom `Field` component edits in the cell too. See [Fields in list cells](/fields/overview#fields-in-list-cells). A `select`, `radio` or single `relationship` cell keeps its pill and opens a menu under it instead, with each option as the cell shows it (a colored pill when the field has option colors, a name with an avatar for people) and a check on the current one. The menu opens on the current value, so Enter keeps it; typing filters, and **No value** comes last when the field isn't required. A day-only `date` cell opens a menu with Today, Tomorrow, Next week, Clear (when optional), a field where you can type `dec 12`, `tomorrow` or `+3`, and the month; a field with `pickerAppearance: 'dayAndTime'` adds the time. `timeOnly`, `monthOnly` and `timezone` date fields keep the standard date picker. Both menus open below the cell, or above it near the bottom of the screen, and the record panel's select and date properties use the same menus. A property the person can't change shows its value without a menu, and a field with a custom `Field` component keeps that component.
 
-Every other cell keeps opening the record in the [record panel](/admin/record-panel): `hasMany` fields, other field types, the linked first column, and fields the person can't change.
+The `useAsTitle` column opens the record in the [record panel](/admin/record-panel) on click; Cmd, Ctrl or Shift click opens its page in a new tab, wherever the column sits. When it is editable, the pencil that shows on hover, Enter or F2 edits it in place. Any other first column reads as plain text. Every other cell keeps opening the record too: `hasMany` fields, other field types, and fields the person can't change.
 
 A cell is never editable when any of these is true:
 
@@ -63,7 +63,8 @@ Startup fails on an `editable` entry that names no field, or one that never edit
 
 | Key | Outside an edit | While editing |
 | --- | --- | --- |
-| Click, Enter, F2 | Starts editing the cell | Enter saves; Shift+Enter is a new line in a textarea |
+| Click, Enter, F2 | Starts editing the cell (the title: Enter, F2 or the pencil) | Enter saves; Shift+Enter is a new line in a textarea |
+| Space | Opens the row's record in the panel | Types |
 | A letter or digit | Starts editing, replacing the value with what you type | Types |
 | Esc | | Cancels and restores the value |
 | Tab, Shift+Tab | | Saves and edits the next or previous editable cell, wrapping to the next row |
@@ -73,12 +74,92 @@ Clicking anywhere else saves a valid change. After an edit, focus returns to the
 
 ### Saving
 
-A save is one `PATCH` of that field, so validation, hooks, and access run as on the edit page.
+A cell opens at once on the value its row shows: text, number, email, date, select, radio and single relationship cells don't wait for the record to load. A save is one `PATCH` of that field, so validation, hooks, and access run as on the edit page.
 
-- **An invalid value** shows the field's error in the cell and sends nothing.
-- **A failed save** shows the error, and the cell keeps what you typed until you fix it or press Esc.
+- **An invalid value** rings the cell in red with the field's error under it and sends nothing.
+- **A failed save** keeps the editor open with the server's message under the cell, and the cell keeps what you typed until you fix it or press Esc. Offline, it says "Not saved — offline." with **Retry**. Closing or reloading the page with an unsaved cell asks first.
+- **While the save lands,** a small spinner shows at the cell's right edge.
 - **In a collection with drafts,** a cell saves a draft and never publishes.
 - **A saved cell** updates its row, and it updates an open record panel that shows the same record.
+
+## Adding rows
+
+A list with rows ends with a **+ Add task** row (the label is the collection's singular), and so does each expanded group. Click it, type a title and press Enter: the record saves in place, and the caret moves to a fresh add row for the next one. An empty group shows its add row open; an empty list shows its empty state instead. A list picked from a relationship field's drawer adds no rows inline. Below a short list, up to three empty rows start an add on click too.
+
+| Key in the add row | Does |
+| --- | --- |
+| Enter | Saves and opens a fresh add row |
+| Esc | Saves what you typed and closes; closes an empty row |
+| Backspace on an empty row | Closes it |
+
+A new record takes its values in this order, later wins:
+
+1. Each field's `defaultValue`, which the create applies.
+2. Values the filters fix: `equals`, or `in` with one value, through nested `and`. An `or` counts only when exactly one of its branches fixes values, as the filter builder's `or: [{ and: [...] }]` does. Fields the person can't set are skipped.
+3. The group's value, which wins over a filter on the same field. A row added under **No value** leaves the field empty, without its default.
+4. The typed title.
+
+A required field still empty after that, and not hidden by its `admin.condition` on the new record, shows in the add row as a picker, such as **Choose project**, with the same menu its cell uses. A required field that can't edit in a row (blocks, arrays, uploads, rich text) sends Enter to the create form with the title kept. Each save offers **Undo**, which deletes the record. A failed save keeps the row with its error, **Retry** and **Discard**.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `inlineAdd` | `false` | on when the person can create | `false` hides the add rows; the group header's **+ Add** then opens the create form. Same key as the board. Upload and auth collections, and collections whose title isn't a text field, never add inline. |
+
+```ts
+{ type: 'list', groupBy: 'status', inlineAdd: false }
+```
+
+## Columns and rows
+
+Each column starts at a width that suits its field: 320 px for the title, 96 px for ids, autonumber keys and other short key-like text, 110 px for numbers, 120 px for dates (160 px with a time), 140 px for selects, 160 px for people, 180 px for other relationships, 200 px for text and 72 px for checkboxes. When the columns don't fill the list, the title takes the spare room up to 480 px and an empty column takes the rest, so rows always span the list. When they don't fit, the table scrolls sideways with a fade at the right edge. Grouped and plain lists use the same widths. A person can resize any column, which is saved for them and stops the title from growing.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rowHeight` | `'compact' \| 'default' \| 'tall' \| number` | `'default'` | The height rows start at: `'compact'` 32 px, `'default'` 36 px, `'tall'` 56 px with text on two lines, or pixels rounded and clamped to 28–128. Each person can pick their own height in the toolbar's **Display** menu, which shows "Default (N px)" for a number. |
+| `color` | `string` | — | A `select` or `radio` field whose option color draws a 4 px pill at each row's left edge, as on the board, calendar and timeline. An empty or unlisted value draws none. |
+
+```ts
+{ type: 'list', color: 'priority', rowHeight: 'compact' }
+```
+
+Empty cells show nothing; screen readers still hear "No amount".
+
+### On phones
+
+Below 768 px each record is a two-line row instead of a table: the title on top (the first visible column when the title is hidden), the next three columns that have a value as a muted line under it, and the row color as a bar at the left. The page never scrolls sideways.
+
+| Gesture | Result |
+| --- | --- |
+| Tap a row | Opens the record |
+| Long-press a row | Selects it; checkboxes show on every row until nothing is selected, and a tap then selects instead of opening |
+| **View options** › **On phones** › **Table** | Shows the full table instead, saved for that person and view |
+
+Column order decides what the second line shows, so put the columns people scan first right after the title.
+
+## Filters
+
+**Filters** opens one row with the field picker focused, starting on the first visible column. **Add filter** adds one row, and the second row's **and** / **or** joins every row. Operators read in words for each field type:
+
+| Field | Operators |
+| --- | --- |
+| Text | contains, doesn't contain, is, is not, is empty, is not empty |
+| Number | =, ≠, <, >, ≤, ≥, is empty, is not empty |
+| Select, relationship | is, is not, is any of, is none of, is empty, is not empty |
+| Date | is, is before, is after, is on or before, is on or after, is empty, is not empty |
+| Checkbox | is checked, is not checked |
+
+- A row without a value is left out of the query until it has one.
+- **is not**, **doesn't contain** and **is none of** keep records where the field is empty, on every database.
+- The **Filters** button shows the count of active filters, such as "Filters · 2". The view's own `filter` always applies and isn't shown.
+- Up to 20 filters, in one **and** or **or** group. A filter the builder can't show, such as a nested group from a shared URL, stays in the query as **Custom filter** until removed.
+
+## Loading, empty and error states
+
+- **Changing sort, filters, search, grouping or page** dims the rows and runs a thin bar under the toolbar once it takes longer than 150 ms; the rows stay in place.
+- **Switching to the list from another view's tab** shows skeleton rows under the view's `defaultFields` headers until the list arrives. A group that expands shows three skeleton rows.
+- **An empty list** keeps its header and says why: `No tasks match "zzzq"` with **Clear search**, `No tasks match these filters` with the active filters in words and **Clear filters**, or `No tasks yet` with **New task** when the person can create. When the view's own `filter` hides every record, it says so instead of offering to clear it. A view's `components.NoResults` replaces all of these and receives `reason`: `'none'`, `'search'` or `'filters'`.
+- **A list that fails to load** keeps its header, tabs and toolbar and shows the error in place of the table with **Retry** and **Reset view**.
+- **A saved filter that no longer applies,** such as one on a field that was removed, is cleared with a notice naming the field.
 
 ## Summary row
 
@@ -118,10 +199,10 @@ export const Deals: CollectionConfig = {
 
 `count` counts the records, whatever the column. Startup fails on a path that isn't a field, a pairing the field can't take, or a field that is hidden or has its own `access.read`: the footer leaves those columns out by design, so they have no total for anyone. Filtering on a field with its own `access.read` keeps the other columns' totals for a user its rule allows.
 
-Totals use the column's format: money and percent fields keep their currency and precision, other numbers and counts follow the admin language, and dates use the field's display format. A column with no value shows nothing, and `0` shows as `0`.
+Totals use the column's format: money and percent fields keep their currency and precision, other numbers and counts follow the admin language, and dates read as the column's cells do. Date cells follow the app's [date settings](/admin/overview#dates): the field's `displayFormat`, then the root `admin.dateFormat`, then FrogBot's short form. A column with no value shows nothing, and `0` shows as `0`.
 
 ### Changing a total
 
 Clicking a footer cell opens a menu of the operations its column takes, plus **None**. The choice is saved for that user and that view with the rest of the view's setup, so it wins over `summary` on the next visit, and **Reset to default** in the view menu returns to the config. `summary` sets defaults only; it doesn't lock a column.
 
-The footer reads every total with one [`aggregate`](/queries/aggregate#totals-without-groups) request, sent again when the filters, search, columns or choices change, not when the page changes. Totals read each record's newest draft, the same values its row shows. When rows are grouped, one footer for the whole list follows the last group.
+The footer reads every total with one [`aggregate`](/queries/aggregate#totals-without-groups) request, sent again when the filters, search, columns or choices change, not when the page changes. Totals read each record's newest draft, the same values its row shows. When rows are grouped, one footer for the whole list follows the last group, and each group gets a **Subtotal** row from one more `aggregate` request grouped by the group field: see [Grouping](/configuration/collections#grouping).

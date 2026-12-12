@@ -10,6 +10,13 @@
     outline: none;
   }
 
+  /*
+   * Hover motion. Raw controls name a direction class, or fb-slide-none to stay still. Payload
+   * renders its own buttons, so the lists below give them a direction by selector; :where() keeps
+   * them at zero specificity so app CSS and fb-slide-none win. A Payload control not listed stays
+   * still. The form Save (.form-submit .btn) is not listed: when it slides under the pointer,
+   * Payload often drops the field errors of a failed save (colorField.browser.spec.ts).
+   */
   .fb-slide-right-1,
   .fb-slide-right-2,
   .fb-slide-right-3,
@@ -21,62 +28,333 @@
   .fb-slide-down-3,
   .fb-slide-up-1,
   .fb-slide-up-2,
-  .fb-slide-up-3 {
+  .fb-slide-up-3,
+  :where(
+    .dialog__footer .btn,
+    .oauth-login-buttons .btn,
+    .create-first-user__form__two-factor .btn,
+    .fb-panel-icon-button.btn,
+    .fb-record-panel-header .btn,
+    .sort-builder .btn,
+    .file-field__pasteFromClipboard.btn,
+    .upload-dropzone-content__pasteFromClipboard.btn,
+    .popup-button-list__button
+  ) {
     transition: transform 200ms ease-out;
   }
 
-  .fb-slide-right-1:hover,
-  .fb-slide-right-1.fb-slide-active {
-    transform: translateX(4px);
+  /*
+   * Right slides follow the inline direction, so in RTL a row moves left, toward its content.
+   */
+  :where([dir="ltr"]) {
+    --fb-slide-inline: 1;
   }
 
-  .fb-slide-right-2:hover {
-    transform: translateX(8px);
+  :where([dir="rtl"]) {
+    --fb-slide-inline: -1;
   }
 
-  .fb-slide-right-3:hover {
-    transform: translateX(12px);
+  :where(
+    .fb-slide-right-1,
+    .fb-slide-right-2,
+    .fb-slide-right-3,
+    .fb-slide-left-1,
+    .fb-slide-left-2,
+    .fb-slide-left-3,
+    .fb-slide-down-1,
+    .fb-slide-down-2,
+    .fb-slide-down-3,
+    .fb-slide-up-1,
+    .fb-slide-up-2,
+    .fb-slide-up-3,
+    .popup-button-list__button,
+    .dialog__footer .btn,
+    .oauth-login-buttons .btn,
+    .create-first-user__form__two-factor .btn,
+    .fb-panel-icon-button.btn,
+    .fb-record-panel-header .btn,
+    .sort-builder .btn,
+    .file-field__pasteFromClipboard.btn,
+    .upload-dropzone-content__pasteFromClipboard.btn
+  ) {
+    position: relative;
   }
 
-  .fb-slide-left-1:hover {
-    transform: translateX(-4px);
+  :where(
+    .fb-slide-right-1,
+    .fb-slide-right-2,
+    .fb-slide-right-3,
+    .fb-slide-left-1,
+    .fb-slide-left-2,
+    .fb-slide-left-3,
+    .fb-slide-down-1,
+    .fb-slide-down-2,
+    .fb-slide-down-3,
+    .fb-slide-up-1,
+    .fb-slide-up-2,
+    .fb-slide-up-3,
+    .popup-button-list__button,
+    .dialog__footer .btn,
+    .oauth-login-buttons .btn,
+    .create-first-user__form__two-factor .btn,
+    .fb-panel-icon-button.btn,
+    .fb-record-panel-header .btn,
+    .sort-builder .btn,
+    .file-field__pasteFromClipboard.btn,
+    .upload-dropzone-content__pasteFromClipboard.btn
+  )::after {
+    position: absolute;
+    inset: 0;
   }
 
-  .fb-slide-left-2:hover {
-    transform: translateX(-8px);
+  /*
+   * Hover moves only where the pointer can hover: after a tap, touch browsers keep :hover until the
+   * next tap elsewhere, which would leave the control lifted.
+   */
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    /*
+     * Browsers hit-test the moved box, so a pointer resting in the band a control slides away
+     * from would lose hover and the control would drop back under it (Firefox) or shake (WebKit).
+     * While a control moves, ::after covers that band, so the hit area stays where the control
+     * was. It sits inside the border, so it reaches 2px past the slide to cover borders up to 2px.
+     */
+    :is(
+        .fb-slide-right-1,
+        .fb-slide-right-2,
+        .fb-slide-right-3,
+        .fb-slide-left-1,
+        .fb-slide-left-2,
+        .fb-slide-left-3,
+        .fb-slide-down-1,
+        .fb-slide-down-2,
+        .fb-slide-down-3,
+        .fb-slide-up-1,
+        .fb-slide-up-2,
+        .fb-slide-up-3
+      ):not(.fb-slide-none, :disabled, [aria-disabled="true"]):hover::after,
+    :where(
+        .dialog__footer .btn,
+        .oauth-login-buttons .btn,
+        .create-first-user__form__two-factor .btn,
+        .fb-panel-icon-button.btn,
+        .fb-record-panel-header .btn,
+        .sort-builder .btn,
+        .file-field__pasteFromClipboard.btn,
+        .upload-dropzone-content__pasteFromClipboard.btn,
+        .popup-button-list__button
+      ):where(
+        :not(
+          .fb-slide-none,
+          :disabled,
+          [aria-disabled="true"],
+          .btn--disabled,
+          .popup-button-list__disabled
+        )
+      ):hover::after {
+      content: "";
+    }
+
+    .fb-slide-up-1:hover::after,
+    :where(
+        .dialog__footer .btn,
+        .oauth-login-buttons .btn,
+        .create-first-user__form__two-factor .btn,
+        .fb-panel-icon-button.btn,
+        .fb-record-panel-header .btn,
+        .sort-builder .btn,
+        .file-field__pasteFromClipboard.btn,
+        .upload-dropzone-content__pasteFromClipboard.btn
+      ):hover::after {
+      inset-block-end: -6px;
+    }
+
+    .fb-slide-up-2:hover::after {
+      inset-block-end: -10px;
+    }
+
+    .fb-slide-up-3:hover::after {
+      inset-block-end: -14px;
+    }
+
+    .fb-slide-down-1:hover::after {
+      inset-block-start: -6px;
+    }
+
+    .fb-slide-down-2:hover::after {
+      inset-block-start: -10px;
+    }
+
+    .fb-slide-down-3:hover::after {
+      inset-block-start: -14px;
+    }
+
+    .fb-slide-right-1:hover::after,
+    :where(.popup-button-list__button):hover::after {
+      inset-inline-start: -6px;
+    }
+
+    .fb-slide-right-2:hover::after {
+      inset-inline-start: -10px;
+    }
+
+    .fb-slide-right-3:hover::after {
+      inset-inline-start: -14px;
+    }
+
+    .fb-slide-left-1:hover::after {
+      inset-inline-end: -6px;
+    }
+
+    .fb-slide-left-2:hover::after {
+      inset-inline-end: -10px;
+    }
+
+    .fb-slide-left-3:hover::after {
+      inset-inline-end: -14px;
+    }
   }
 
-  .fb-slide-left-3:hover {
-    transform: translateX(-12px);
+  @media (hover: hover) {
+    .fb-slide-right-1:hover,
+    :where(.popup-button-list__button):where(
+        :not(
+          .fb-slide-none,
+          :disabled,
+          [aria-disabled="true"],
+          .btn--disabled,
+          .popup-button-list__disabled
+        )
+      ):hover {
+      transform: translateX(calc(4px * var(--fb-slide-inline, 1)));
+    }
+
+    .fb-slide-right-2:hover {
+      transform: translateX(calc(8px * var(--fb-slide-inline, 1)));
+    }
+
+    .fb-slide-right-3:hover {
+      transform: translateX(calc(12px * var(--fb-slide-inline, 1)));
+    }
+
+    .fb-slide-left-1:hover {
+      transform: translateX(calc(-4px * var(--fb-slide-inline, 1)));
+    }
+
+    .fb-slide-left-2:hover {
+      transform: translateX(calc(-8px * var(--fb-slide-inline, 1)));
+    }
+
+    .fb-slide-left-3:hover {
+      transform: translateX(calc(-12px * var(--fb-slide-inline, 1)));
+    }
+
+    .fb-slide-down-1:hover {
+      transform: translateY(4px);
+    }
+
+    .fb-slide-down-2:hover {
+      transform: translateY(8px);
+    }
+
+    .fb-slide-down-3:hover {
+      transform: translateY(12px);
+    }
+
+    .fb-slide-up-1:hover,
+    :where(
+        .dialog__footer .btn,
+        .oauth-login-buttons .btn,
+        .create-first-user__form__two-factor .btn,
+        .fb-panel-icon-button.btn,
+        .fb-record-panel-header .btn,
+        .sort-builder .btn,
+        .file-field__pasteFromClipboard.btn,
+        .upload-dropzone-content__pasteFromClipboard.btn
+      ):where(
+        :not(
+          .fb-slide-none,
+          :disabled,
+          [aria-disabled="true"],
+          .btn--disabled,
+          .popup-button-list__disabled
+        )
+      ):hover {
+      transform: translateY(-4px);
+    }
+
+    .fb-slide-up-2:hover {
+      transform: translateY(-8px);
+    }
+
+    .fb-slide-up-3:hover {
+      transform: translateY(-12px);
+    }
   }
 
-  .fb-slide-down-1:hover {
-    transform: translateY(4px);
+  /*
+   * Rows that the keyboard highlights slide like hovered ones: Radix menus mark the row with
+   * data-highlighted, and the command menu with --active.
+   */
+  .fb-slide-right-1.fb-slide-active,
+  .fb-slide-right-1[data-highlighted],
+  .fb-command-menu__item--active.fb-slide-right-1 {
+    transform: translateX(calc(4px * var(--fb-slide-inline, 1)));
   }
 
-  .fb-slide-down-2:hover {
-    transform: translateY(8px);
+  /*
+   * A trigger holds its slid position, with no transition, while its menu, popover or dialog is
+   * open, so the content is placed once from the final rect instead of following the trigger home.
+   * Only where the pointer can hover: a tapped trigger never slid, so it stays put while open.
+   */
+  @media (hover: hover) {
+    .fb-slide-right-1[aria-haspopup][data-state="open"] {
+      transition: none;
+      transform: translateX(calc(4px * var(--fb-slide-inline, 1)));
+    }
+
+    .fb-slide-left-1[aria-haspopup][data-state="open"] {
+      transition: none;
+      transform: translateX(calc(-4px * var(--fb-slide-inline, 1)));
+    }
+
+    .fb-slide-down-1[aria-haspopup][data-state="open"] {
+      transition: none;
+      transform: translateY(4px);
+    }
+
+    .fb-slide-up-1[aria-haspopup][data-state="open"] {
+      transition: none;
+      transform: translateY(-4px);
+    }
   }
 
-  .fb-slide-down-3:hover {
-    transform: translateY(12px);
-  }
-
-  .fb-slide-up-1:hover {
-    transform: translateY(-4px);
-  }
-
-  .fb-slide-up-2:hover {
-    transform: translateY(-8px);
-  }
-
-  .fb-slide-up-3:hover {
-    transform: translateY(-12px);
+  :is(
+      .fb-slide-right-1,
+      .fb-slide-right-2,
+      .fb-slide-right-3,
+      .fb-slide-left-1,
+      .fb-slide-left-2,
+      .fb-slide-left-3,
+      .fb-slide-down-1,
+      .fb-slide-down-2,
+      .fb-slide-down-3,
+      .fb-slide-up-1,
+      .fb-slide-up-2,
+      .fb-slide-up-3
+    ):is(.fb-slide-none, :disabled, [aria-disabled="true"]):is(
+      :hover,
+      .fb-slide-active,
+      [data-highlighted],
+      [data-state="open"]
+    ) {
+    transform: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
     .fb-slide-right-1:hover,
     .fb-slide-right-1.fb-slide-active,
+    .fb-slide-right-1[data-highlighted],
+    .fb-command-menu__item--active.fb-slide-right-1,
     .fb-slide-right-2:hover,
     .fb-slide-right-3:hover,
     .fb-slide-left-1:hover,
@@ -87,8 +365,56 @@
     .fb-slide-down-3:hover,
     .fb-slide-up-1:hover,
     .fb-slide-up-2:hover,
-    .fb-slide-up-3:hover {
+    .fb-slide-up-3:hover,
+    :is(
+        .fb-slide-right-1,
+        .fb-slide-left-1,
+        .fb-slide-down-1,
+        .fb-slide-up-1
+      )[aria-haspopup][data-state="open"] {
       transform: none;
+    }
+
+    :where(
+      .dialog__footer .btn,
+      .oauth-login-buttons .btn,
+      .create-first-user__form__two-factor .btn,
+      .fb-panel-icon-button.btn,
+      .fb-record-panel-header .btn,
+      .sort-builder .btn,
+      .file-field__pasteFromClipboard.btn,
+      .upload-dropzone-content__pasteFromClipboard.btn,
+      .popup-button-list__button
+    ):hover {
+      transform: none;
+    }
+  }
+
+  /*
+   * iOS zooms the page into any field whose text is under 16px when it takes focus, and the page
+   * stays zoomed, so on a touch screen fields get at least 16px. :root outranks the fields' own
+   * classes. React Select styles its input inline to inherit, so its control carries the size.
+   */
+  @media (pointer: coarse) {
+    :root
+      :is(
+        input:not(
+          [type="checkbox"],
+          [type="radio"],
+          [type="range"],
+          [type="color"],
+          [type="file"],
+          [type="button"],
+          [type="submit"],
+          [type="reset"],
+          [type="image"]
+        ),
+        textarea,
+        select,
+        [contenteditable]:not([contenteditable="false"]),
+        .rs__control
+      ) {
+      font-size: max(16px, 1em);
     }
   }
 }

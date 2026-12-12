@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -36,6 +38,7 @@ Paragraph with **strong**, *emphasis*, ~~removed~~, [link](https://example.com),
 
     expect([...inventory].sort()).toEqual(
       [
+        'fb-markdown',
         'fb-markdown__blockquote',
         'fb-markdown__emphasis',
         'fb-markdown__heading-1',
@@ -208,5 +211,25 @@ Paragraph with **strong**, *emphasis*, ~~removed~~, [link](https://example.com),
     expect(container.querySelectorAll('ul > li')).toHaveLength(2);
     expect(container.querySelector('li')?.textContent).toContain('still one');
     expect(container.querySelector('table')).not.toBeNull();
+  });
+
+  it('gives links at least 4.5:1 contrast on the dark background', () => {
+    const css = readFileSync('packages/ui/src/chat/markdown.css', 'utf8');
+    const dark = /\[data-theme="dark"\] \.fb-markdown__link \{\s*color: (#[0-9a-f]{6});/i.exec(
+      css,
+    )?.[1];
+
+    const luminance = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((at) => {
+        const channel = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+
+        return channel <= 0.039_28 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+
+    expect(dark).toBeDefined();
+    expect((luminance(dark!) + 0.05) / (luminance('#090e1b') + 0.05)).toBeGreaterThanOrEqual(4.5);
   });
 });

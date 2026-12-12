@@ -106,7 +106,7 @@ describe('Vertex AI provider — wire integration', () => {
     );
     expect(call?.headers.get('authorization')).toBe('Bearer adc-token');
     expect(call?.body.generationConfig).toMatchObject({
-      thinkingConfig: { thinkingBudget: 8000 },
+      thinkingConfig: { includeThoughts: true, thinkingLevel: 'high' },
     });
     expect(call?.body.cachedContent).toBe('cachedContents/abc');
   });
@@ -141,7 +141,8 @@ describe('Vertex AI provider — wire integration', () => {
     );
     expect(call?.headers.get('authorization')).toBe('Bearer adc-token');
     expect(call?.body.anthropic_version).toBe('vertex-2023-10-16');
-    expect(call?.body.thinking).toEqual({ type: 'enabled', budget_tokens: 8000 });
+    expect(call?.body.thinking).toEqual({ type: 'adaptive', display: 'summarized' });
+    expect(call?.body.output_config).toMatchObject({ effort: 'high' });
     expect(call?.body).not.toHaveProperty('cached_content');
     expect(call?.body.messages).toEqual([
       {

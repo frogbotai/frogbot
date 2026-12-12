@@ -322,7 +322,7 @@ export function renderGatewayCatalog(gateway) {
     )
     .join('\n');
 
-  return `import { defineModelCatalog, presetFor, type ModelCatalog } from './catalog.js';\n\nconst model = presetFor<string>();\n\nexport const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(\n${entries}\n);\n`;
+  return `import { defineModelCatalog, type ModelCatalog, presetFor } from './catalog.js';\n\nconst model = presetFor<string>();\n\nexport const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(\n${entries}\n);\n`;
 }
 
 function typeName(provider) {

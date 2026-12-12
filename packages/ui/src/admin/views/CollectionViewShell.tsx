@@ -19,7 +19,6 @@ type CollectionViewShellProps = AdminViewServerProps & {
   data?: PaginatedDocs;
   enableSort?: boolean;
   Footer?: ReactNode;
-  keepViewWhenEmpty?: boolean;
   manualSortField?: string;
   preference?: StoredViewPreference;
   preferenceKey?: string;
@@ -43,6 +42,7 @@ export async function CollectionViewShell(props: CollectionViewShellProps) {
 
   redirectRecordParam({
     collectionConfig,
+    collections: req.payload.config.collections,
     record: query.record,
     redirect: (path) =>
       props.server.redirect(formatAdminURL({ adminRoute: clientConfig.routes.admin, path })),
@@ -99,7 +99,6 @@ export async function CollectionViewShell(props: CollectionViewShellProps) {
       hasDeletePermission={Boolean(permissions?.delete)}
       isEmpty={totalDocs === 0}
       Footer={props.Footer}
-      keepViewWhenEmpty={props.keepViewWhenEmpty}
       manualSortField={props.manualSortField}
       preference={props.preference}
       preferenceKey={props.preferenceKey}

@@ -367,3 +367,82 @@ describe('Chat for a channel conversation', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 });
+
+describe('Chat with a readonly notice', () => {
+  it('replaces the composer with the notice and sends nothing', async () => {
+    server.fetch.mockReset();
+
+    server.fetch.mockImplementation((input) => {
+      const url = new URL(String(input));
+
+      if (url.pathname === '/api/frogbot') {
+        return Promise.resolve(
+          Response.json({
+            ai: { transcribe: false, speak: false },
+            chat: { enabled: true, chatsSlug: 'chats', messagesSlug: 'messages' },
+            files: { slug: 'files' },
+            agents: [],
+          }),
+        );
+      }
+
+      return Promise.resolve(
+        Response.json(url.pathname === `/api/chats/${chatId}` ? webChat : { docs: [], agents: [] }),
+      );
+    });
+
+    const { container } = renderChat({ readonlyNotice: <p>Agent unavailable</p> });
+
+    expect(await screen.findByText('Agent unavailable')).toBeTruthy();
+    expect(container.querySelector('.fb-composer')).toBeNull();
+    expect(requests(`/api/agents/${agent}`)).toHaveLength(0);
+  });
+});
+
+describe('Branch in a chat with a readonly notice', () => {
+  const answered = [
+    conversation[0],
+    { ...conversation[1], parts: [{ type: 'step-start' }, { type: 'text', text: 'Deployed.' }] },
+  ];
+
+  beforeEach(() => {
+    server.fetch.mockReset();
+
+    server.fetch.mockImplementation((input) => {
+      const url = new URL(String(input));
+
+      if (url.pathname === '/api/frogbot') {
+        return Promise.resolve(
+          Response.json({
+            ai: { transcribe: false, speak: false },
+            chat: { enabled: true, chatsSlug: 'chats', messagesSlug: 'messages' },
+            files: { slug: 'files' },
+            agents: [],
+          }),
+        );
+      }
+
+      if (url.pathname === '/api/messages') {
+        return Promise.resolve(Response.json({ docs: answered }));
+      }
+
+      return Promise.resolve(
+        Response.json(url.pathname === `/api/chats/${chatId}` ? webChat : { docs: [], agents: [] }),
+      );
+    });
+  });
+
+  it('is offered on an answer in a chat that takes turns', async () => {
+    renderChat();
+
+    expect(await screen.findByText('Deployed.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Branch' })).toBeTruthy();
+  });
+
+  it('is not offered, since the branch would open on the same unavailable agent', async () => {
+    renderChat({ readonlyNotice: <p>Agent unavailable</p> });
+
+    expect(await screen.findByText('Deployed.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Branch' })).toBeNull();
+  });
+});

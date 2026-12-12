@@ -72,6 +72,38 @@ exports[`defaultMessagesCollection > produces the base config shape 1`] = `
         "create": [Function],
         "update": [Function],
       },
+      "admin": {
+        "hidden": true,
+      },
+      "name": "text",
+      "type": "textarea",
+      "validate": [Function],
+    },
+    {
+      "access": {
+        "create": [Function],
+        "update": [Function],
+      },
+      "admin": {
+        "hidden": true,
+      },
+      "hooks": {
+        "afterRead": [
+          [Function],
+        ],
+      },
+      "jsonSchema": [
+        [Function],
+      ],
+      "name": "summaries",
+      "type": "json",
+      "virtual": true,
+    },
+    {
+      "access": {
+        "create": [Function],
+        "update": [Function],
+      },
       "defaultValue": "active",
       "index": true,
       "name": "status",
@@ -132,6 +164,21 @@ exports[`defaultMessagesCollection > produces the base config shape 1`] = `
         [Function],
       ],
       "name": "settlements",
+      "type": "json",
+    },
+    {
+      "access": {
+        "create": [Function],
+        "read": [Function],
+        "update": [Function],
+      },
+      "admin": {
+        "hidden": true,
+      },
+      "jsonSchema": [
+        [Function],
+      ],
+      "name": "context",
       "type": "json",
     },
     {

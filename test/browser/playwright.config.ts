@@ -9,6 +9,7 @@ import { freeStalePorts } from './__helpers/freeStalePorts';
 import type { QuestionOptions } from './__helpers/questionTest';
 import { signedOut as signedOutState, type SignInOptions } from './__helpers/signIn';
 import { stopServersOnSignal } from './__helpers/stopServersOnSignal';
+import { researchPort as deepResearchModelPort } from './fixtures/deep-research/shared';
 import { dojoBuildEnv, dojoEnv } from './fixtures/dojo/shared';
 import { firstUserFields, signInOnly } from './fixtures/sign-in/shared';
 
@@ -80,6 +81,11 @@ const fixtures = {
     cli: 'frogbot',
     env: { FROGBOT_SECRET: 'browser-test-secret' },
   },
+  'deep-research': {
+    dir: path.join(dirname, 'fixtures', 'deep-research'),
+    cli: 'next',
+    env: { FROGBOT_SECRET: 'browser-deep-research-secret' },
+  },
   'chat-assets': {
     dir: path.join(dirname, 'fixtures', 'chat-assets'),
     cli: 'next',
@@ -104,6 +110,16 @@ const fixtures = {
     dir: path.join(dirname, 'fixtures', 'sign-in'),
     cli: 'next',
     env: { FROGBOT_SECRET: 'browser-sign-in-secret' },
+  },
+  'roles-synced': {
+    dir: path.join(dirname, 'fixtures', 'roles-synced'),
+    cli: 'frogbot',
+    env: { FROGBOT_SECRET: 'browser-roles-synced-secret' },
+  },
+  'header-slots': {
+    dir: path.join(dirname, 'fixtures', 'header-slots'),
+    cli: 'frogbot',
+    env: { FROGBOT_SECRET: 'browser-header-slots-secret' },
   },
   forms: {
     dir: path.join(dirname, 'fixtures', 'forms'),
@@ -193,6 +209,12 @@ const servers: Record<string, Server> = {
     env: { BROWSER_PROVIDER_URL: `http://localhost:${chatProviderPort}/v1` },
   },
   'live-preview': { fixture: 'live-preview', port: testPort(3114), database: 'frogbot.browser.db' },
+  'deep-research': {
+    fixture: 'deep-research',
+    port: testPort(3152),
+    database: 'frogbot.db',
+    modelPort: testPort(3153),
+  },
   'plugin-seo': {
     fixture: 'plugin-wrappers',
     port: testPort(3128),
@@ -238,7 +260,17 @@ const servers: Record<string, Server> = {
     port: testPort(3146),
     database: 'frogbot.linked-accounts.db',
   },
+  'header-slots': {
+    fixture: 'header-slots',
+    port: testPort(3150),
+    database: 'frogbot.header-slots.db',
+  },
   forms: { fixture: 'forms', port: testPort(3143), database: 'frogbot.forms.db' },
+  'roles-synced': {
+    fixture: 'roles-synced',
+    port: testPort(3149),
+    database: 'frogbot.roles-synced.db',
+  },
   crm: {
     fixture: 'crm',
     port: testPort(3144),
@@ -257,6 +289,7 @@ if (!dev && process.env.TEST_WORKER_INDEX === undefined) {
   freeStalePorts(
     [
       chatProviderPort,
+      deepResearchModelPort,
       ...Object.values(servers).flatMap(({ port, modelPort }) =>
         modelPort ? [port, modelPort] : [port],
       ),
@@ -344,16 +377,19 @@ const testProjects = [
     name: 'question',
     testMatch: [
       'question.browser.spec.ts',
+      'agentPages.browser.spec.ts',
       'reasoningSelector.browser.spec.ts',
       'modelSelector.browser.spec.ts',
       'modelAllowlist.browser.spec.ts',
       'modelChips.browser.spec.ts',
       'channelChat.browser.spec.ts',
+      'chatDetail.browser.spec.ts',
       'chatErrors.browser.spec.ts',
       'chatPin.browser.spec.ts',
       'messagesOverride.browser.spec.ts',
       'breadcrumbs.browser.spec.ts',
       'topBarPhone.browser.spec.ts',
+      'phoneTouch.browser.spec.ts',
       'navSections.browser.spec.ts',
       'money.browser.spec.ts',
       'fieldCell.browser.spec.ts',
@@ -366,18 +402,29 @@ const testProjects = [
       'themeTokens.browser.spec.ts',
       'viewActions.browser.spec.ts',
       'commandPalette.browser.spec.ts',
+      'calendarGestures.browser.spec.ts',
       'calendarTimeZone.browser.spec.ts',
+      'calendarTray.browser.spec.ts',
       'timeline.browser.spec.ts',
       'board.browser.spec.ts',
+      'viewStates.browser.spec.ts',
       'boardFirst.browser.spec.ts',
+      'recordSelection.browser.spec.ts',
+      'viewsMobile.browser.spec.ts',
       'cellEditKinds.browser.spec.ts',
       'colorField.browser.spec.ts',
       'galleryCard.browser.spec.ts',
+      'webSearchCard.browser.spec.ts',
     ],
   }),
   project({ name: 'question-firefox', browser: 'firefox', testMatch: crossBrowserQuestionSpecs }),
-  project({ name: 'question-webkit', browser: 'webkit', testMatch: crossBrowserQuestionSpecs }),
+  project({
+    name: 'question-webkit',
+    browser: 'webkit',
+    testMatch: [...crossBrowserQuestionSpecs, 'phoneTouch.browser.spec.ts'],
+  }),
   project({ name: 'rich-text', testMatch: 'richText.browser.spec.ts' }),
+  project({ name: 'deep-research', testMatch: 'deepResearch.browser.spec.ts' }),
   project({
     name: 'custom-field',
     testMatch: [
@@ -385,32 +432,45 @@ const testProjects = [
       'adminTheme.browser.spec.ts',
       'themeOverrides.browser.spec.ts',
       'cssLayers.browser.spec.ts',
+      'payloadDialog.browser.spec.ts',
       'recordPanelBody.browser.spec.ts',
+      'recordPanelPickers.browser.spec.ts',
+      'recordPanelMotion.browser.spec.ts',
       'recordPanelSlots.browser.spec.ts',
+      'recordPanelEdges.browser.spec.ts',
       'sidePanelMatrix.browser.spec.ts',
+      'buttonPadding.browser.spec.ts',
     ],
   }),
   project({
     name: 'blank',
     testMatch: [
+      'adminErrors.browser.spec.ts',
       'boxSizing.browser.spec.ts',
       'composerSize.browser.spec.ts',
-      'filterPanel.browser.spec.ts',
       'generalPicker.browser.spec.ts',
       'iconGeometry.browser.spec.ts',
       'listControls.browser.spec.ts',
+      'messageMarkdown.browser.spec.ts',
       'messageSize.browser.spec.ts',
       'navShell.browser.spec.ts',
       'navStandalone.browser.spec.ts',
       'chatRowHover.browser.spec.ts',
       'settingsShell.browser.spec.ts',
+      'slideMotion.browser.spec.ts',
       'uiParity.browser.spec.ts',
       'uploadDropzone.browser.spec.ts',
     ],
   }),
   project({
     name: 'chat-assets',
-    testMatch: ['chatAssets.browser.spec.ts', 'chatPin.browser.spec.ts', ...composerSpecs],
+    testMatch: [
+      'chatAssets.browser.spec.ts',
+      'chatPin.browser.spec.ts',
+      'pageSandbox.browser.spec.ts',
+      'pageResourceHints.browser.spec.ts',
+      ...composerSpecs,
+    ],
   }),
   afterProject('chat-assets', {
     name: 'chat-assets-firefox',
@@ -420,17 +480,17 @@ const testProjects = [
   afterProject('chat-assets-firefox', {
     name: 'chat-assets-webkit',
     browser: 'webkit',
-    testMatch: composerSpecs,
+    testMatch: [...composerSpecs, 'pageResourceHints.browser.spec.ts'],
   }),
   project({
     name: 'custom-field-firefox',
     browser: 'firefox',
-    testMatch: 'cssLayers.browser.spec.ts',
+    testMatch: ['cssLayers.browser.spec.ts', 'slideMotion.browser.spec.ts'],
   }),
   project({
     name: 'custom-field-webkit',
     browser: 'webkit',
-    testMatch: 'cssLayers.browser.spec.ts',
+    testMatch: ['cssLayers.browser.spec.ts', 'slideMotion.browser.spec.ts'],
   }),
   project({
     name: 'live-preview',
@@ -440,6 +500,8 @@ const testProjects = [
   project({ name: 'plugin-import-export', testMatch: 'importMapping.browser.spec.ts' }),
   project({ name: 'sign-in-two-factor', testMatch: 'twoFactor.browser.spec.ts', signedOut: true }),
   project({ name: 'linked-accounts', testMatch: 'linkedAccounts.browser.spec.ts' }),
+  project({ name: 'roles-synced', testMatch: 'rolesSynced.browser.spec.ts' }),
+  project({ name: 'header-slots', testMatch: 'headerSlots.browser.spec.ts' }),
   project({
     name: 'forms',
     testMatch: [
@@ -452,18 +514,31 @@ const testProjects = [
     name: 'crm',
     testMatch: [
       'cellEdit.browser.spec.ts',
+      'cellMenus.browser.spec.ts',
       'comments.browser.spec.ts',
       'crm.browser.spec.ts',
       'gallery.browser.spec.ts',
       'listGrid.browser.spec.ts',
       'listGrouping.browser.spec.ts',
+      'listInlineAdd.browser.spec.ts',
+      'listFilters.browser.spec.ts',
+      'listPhoneRows.browser.spec.ts',
+      'listStates.browser.spec.ts',
       'listSummary.browser.spec.ts',
       'notifications.browser.spec.ts',
       'recordPanel.browser.spec.ts',
       'views.browser.spec.ts',
     ],
   }),
-  project({ name: 'asana', testMatch: ['asana.browser.spec.ts', 'asanaPolish.browser.spec.ts'] }),
+  project({
+    name: 'asana',
+    testMatch: [
+      'asana.browser.spec.ts',
+      'asanaPolish.browser.spec.ts',
+      'navSidebar.browser.spec.ts',
+      'recordDates.browser.spec.ts',
+    ],
+  }),
   project({
     name: 'dojo',
     testMatch: [
@@ -472,6 +547,7 @@ const testProjects = [
       'chatPin.browser.spec.ts',
       'chatScrubber.browser.spec.ts',
       'chatSend.browser.spec.ts',
+      'chatWorkingTime.browser.spec.ts',
       'dojoBadge.browser.spec.ts',
     ],
   }),

@@ -3,12 +3,14 @@ import path from 'node:path';
 
 import { Node, SyntaxKind } from 'ts-morph';
 
+import type { TemplateRegistryEntry } from '../templates.js';
 import type { AIProvider, ScaffoldPlan } from '../types.js';
 import {
   CONFIG_FILE,
   type ConfigFile,
   getProperty,
   importSource,
+  objectProperty,
   removeProperty,
   setProperty,
 } from './config.js';
@@ -43,7 +45,7 @@ export const AI_PROVIDERS: Record<
     label: 'Google Gemini',
     keyEnv: 'GOOGLE_GENERATIVE_AI_API_KEY',
     env: [],
-    config: "{\n  defaultModel: 'google/gemini-3.5-flash',\n  providers: { google: true },\n}",
+    config: "{\n  defaultModel: 'google/gemini-3.8-flash',\n  providers: { google: true },\n}",
   },
   bedrock: {
     label: 'AWS Bedrock',
@@ -68,7 +70,21 @@ export const AI_ONLY_PACKAGES = ['@frogbotai/plugin-ai-policy'];
 
 const AI_PROPERTIES = ['ai', 'agents', 'tools'];
 
-export function applyAI(config: ConfigFile, provider: AIProvider, aiPaths: string[]): void {
+export function applyAI(
+  config: ConfigFile,
+  provider: AIProvider,
+  template: Pick<TemplateRegistryEntry, 'ai' | 'aiPaths'>,
+): void {
+  const { aiPaths } = template;
+  const ownModel = provider === 'none' ? undefined : template.ai?.defaultModels[provider];
+  const ownAI = objectProperty(config.object, 'ai');
+
+  if (ownModel && ownAI) {
+    setProperty(ownAI, 'defaultModel', `'${ownModel}'`);
+
+    return;
+  }
+
   if (provider !== 'none') {
     setProperty(config.object, 'ai', AI_PROVIDERS[provider].config);
 

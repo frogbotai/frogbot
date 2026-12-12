@@ -1,12 +1,18 @@
+import type { CollectionView } from '../admin/views/types.js';
+import { CHAT_ARTIFACTS_SLUG, defaultChatArtifactsCollection } from '../artifacts/collection.js';
+import { collectArtifactKinds } from '../artifacts/sanitize.js';
 import { cascadeDelete } from '../collections/config/cascadeDelete.js';
 import { resolveMarkedCollection } from '../collections/config/resolveMarkedCollection.js';
 import type { CollectionConfig } from '../collections/config/types.js';
 import type { FrogBotConfig } from '../config/types.js';
+import { cascadeTrash } from './cascadeTrash.js';
 import { CHAT_ASSETS_SLUG, defaultChatAssetsCollection } from './collections/assets.js';
-import { defaultChatsCollection } from './collections/chats.js';
+import { defaultChatsCollection, PERSON_CHATS } from './collections/chats.js';
 import { defaultMessagesCollection } from './collections/messages.js';
 import { defaultChatTurnsCollection } from './collections/turns.js';
+import { deleteChatAssets } from './deleteChatAssets.js';
 import { resolveUserSlug } from './resolveUserSlug.js';
+import { usesChatSearch, withChatSearchIndexes } from './search/indexes.js';
 import type { SanitizedChatConfig } from './types.js';
 
 export const DEFAULT_CHATS_SLUG = 'chats';
@@ -32,6 +38,53 @@ function findChatCollection(
   return marked[0];
 }
 
+function withAssetCleanup(
+  collection: CollectionConfig,
+  slugs: Parameters<typeof deleteChatAssets>[0],
+): CollectionConfig {
+  return {
+    ...collection,
+    hooks: {
+      ...collection.hooks,
+      beforeDelete: [deleteChatAssets(slugs), ...(collection.hooks?.beforeDelete ?? [])],
+    },
+  };
+}
+
+function chatLifecycle({
+  collection,
+  chatsSlug,
+  messagesSlug,
+}: {
+  collection: CollectionConfig;
+  chatsSlug: string;
+  messagesSlug: string;
+}): CollectionConfig {
+  const withMessages = cascadeDelete(collection, { collection: messagesSlug, field: 'chat' });
+  const withConsults = cascadeDelete(withMessages, { collection: chatsSlug, field: 'parentChat' });
+
+  return withoutConsults(cascadeTrash(withConsults, { field: 'parentChat' }));
+}
+
+function withoutConsults(collection: CollectionConfig): CollectionConfig {
+  const views: CollectionView[] = (collection.admin?.views ?? []).map((view) => ({
+    ...view,
+    filter: view.filter ? { and: [view.filter, PERSON_CHATS] } : PERSON_CHATS,
+  }));
+
+  return {
+    ...collection,
+    admin: {
+      ...collection.admin,
+      views: views.some(
+        (view) => view.type === 'list' || (view.type === 'custom' && view.shell === false),
+      )
+        ? views
+        : [...views, { type: 'list', filter: PERSON_CHATS }],
+    },
+  };
+}
+
 export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
   const chatCollection = findChatCollection(config.collections, 'chat');
   const messageCollection = findChatCollection(config.collections, 'message');
@@ -55,6 +108,7 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
   }
 
   const userSlug = resolveUserSlug(config);
+  const kinds = collectArtifactKinds(config.agents);
   const withChats = resolveMarkedCollection({
     collectionLabel: 'chat',
     collections: config.collections,
@@ -64,11 +118,14 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
     defaultCollection: defaultChatsCollection({ slug: chatsSlug, userSlug }),
     reservedFields: [
       'user',
+      'parentChat',
+      'kind',
       'channel',
       'externalId',
       'channelKey',
       'channelThread',
       'channelLabel',
+      'instructions',
     ],
   });
 
@@ -76,7 +133,21 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
     collectionLabel: 'chat message',
     collections: withChats.map((collection) =>
       collection.slug === chatsSlug
-        ? cascadeDelete(collection, { collection: messagesSlug, field: 'chat' })
+        ? withAssetCleanup(chatLifecycle({ collection, chatsSlug, messagesSlug }), {
+            chatsSlug,
+            messagesSlug,
+            assetsSlug: CHAT_ASSETS_SLUG,
+            sources:
+              kinds.length > 0
+                ? [
+                    {
+                      collection: CHAT_ARTIFACTS_SLUG,
+                      relationships: ['assets'],
+                      fields: ['content'],
+                    },
+                  ]
+                : [],
+          })
         : collection,
     ),
     existing: messageCollection,
@@ -86,6 +157,7 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
     reservedFields: [
       'id',
       'parts',
+      'text',
       'chat',
       'status',
       'delivery',
@@ -93,18 +165,36 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
       'reasoning',
       'author',
       'settlements',
+      'context',
       'version',
     ],
   });
 
+  const searched = usesChatSearch(config.agents)
+    ? withChatSearchIndexes({ chatsSlug, collections: withMessages, messagesSlug })
+    : withMessages;
+
   const collections = [
-    ...withMessages,
+    ...(kinds.length > 0
+      ? searched.map((collection) =>
+          collection.slug === chatsSlug
+            ? cascadeDelete(collection, { collection: CHAT_ARTIFACTS_SLUG, field: 'chat' })
+            : collection,
+        )
+      : searched),
     defaultChatAssetsCollection({ chatsSlug, userSlug }),
     defaultChatTurnsCollection(),
+    ...(kinds.length > 0 ? [defaultChatArtifactsCollection({ chatsSlug, kinds })] : []),
   ];
 
   return {
     collections,
-    chat: { enabled: true, chatsSlug, messagesSlug, assetsSlug: CHAT_ASSETS_SLUG },
+    chat: {
+      enabled: true,
+      chatsSlug,
+      messagesSlug,
+      assetsSlug: CHAT_ASSETS_SLUG,
+      ...(kinds.length > 0 ? { artifactsSlug: CHAT_ARTIFACTS_SLUG } : {}),
+    },
   };
 }

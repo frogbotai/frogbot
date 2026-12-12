@@ -1,8 +1,8 @@
 'use client';
 
-import { type ChangeEvent, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
-import PlusSignIcon from '../icons/icons/PlusSignIcon.js';
+import { useSidePanel } from '../components/side-panel-host.js';
 import { ChatAdapterError, type ChatPlatformAdapter } from './adapter.js';
 import { AttachmentCard, type AttachmentCardState } from './attachment-card.js';
 import {
@@ -15,6 +15,7 @@ import {
   officeKind,
   typeLabel,
 } from './attachment-kind.js';
+import { localFileEntry } from './panel/entries.js';
 
 export type FileReference = {
   id: string | number;
@@ -309,43 +310,6 @@ export function useAttachments({
   };
 }
 
-export function AttachmentControl({
-  add,
-  disabled,
-}: {
-  add: (files: File[]) => void;
-  disabled?: boolean;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-
-  const select = (event: ChangeEvent<HTMLInputElement>) => {
-    add(Array.from(event.target.files ?? []));
-    event.target.value = '';
-  };
-
-  return (
-    <>
-      <input
-        ref={input}
-        type="file"
-        multiple
-        tabIndex={-1}
-        className="fb-attachments__input"
-        onChange={select}
-      />
-      <button
-        type="button"
-        disabled={disabled}
-        aria-label="Add files"
-        onClick={() => input.current?.click()}
-        className="fb-attachments__add"
-      >
-        <PlusSignIcon className="fb-attachments__add-icon" />
-      </button>
-    </>
-  );
-}
-
 export function AttachmentList({
   items,
   remove,
@@ -357,6 +321,18 @@ export function AttachmentList({
   retry: (key: number) => void;
   status: string;
 }) {
+  const panel = useSidePanel();
+
+  const opener = (item: AttachmentItem) => {
+    const blob =
+      item.source ??
+      (item.text === undefined ? undefined : new Blob([item.text], { type: 'text/plain' }));
+
+    if (!panel || !blob || item.state === 'uploading') return undefined;
+
+    return () => panel.open(localFileEntry({ blob, name: item.name }, `composer-${item.key}`));
+  };
+
   return (
     <>
       <div role="status" className="fb-attachments__status">
@@ -375,6 +351,7 @@ export function AttachmentList({
                   text={item.text}
                   size={item.size}
                   reason={item.reason}
+                  onOpen={opener(item)}
                   onRemove={() => remove(item.key)}
                   onRetry={
                     item.state === 'failed' && item.source ? () => retry(item.key) : undefined

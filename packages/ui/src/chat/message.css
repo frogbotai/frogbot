@@ -2,16 +2,11 @@
   .fb-message {
     display: flex;
     width: 100%;
-    gap: 0.75rem;
     padding-block: 0.75rem;
   }
 
   .fb-message--user {
     flex-direction: row-reverse;
-  }
-
-  .fb-message__avatar {
-    flex-shrink: 0;
   }
 
   .fb-message__body {
@@ -21,6 +16,7 @@
 
   .fb-message__body--user {
     max-width: min(82%, 64ch);
+    min-width: 0;
     flex: 0 1 auto;
     display: flex;
     flex-direction: column;
@@ -28,11 +24,21 @@
   }
 
   .fb-message__content--user {
+    max-width: 100%;
+    min-width: 0;
     padding: 0.75rem 1.25rem 1rem;
     border-radius: calc(var(--fb-radius-xl) + 0.25rem);
     border-top-right-radius: 0;
     color: var(--color-text);
     background-color: var(--color-bg-tertiary);
+  }
+
+  /* A long line in a person's code block wraps inside the bubble, never past the chat. */
+  .fb-message__content--user pre {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    overflow-x: auto;
+    white-space: pre-wrap;
   }
 
   .fb-message--editing .fb-message__body--user {

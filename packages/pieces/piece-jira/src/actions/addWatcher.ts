@@ -1,13 +1,22 @@
 import { z } from 'zod';
 
 import { signal } from '../client.js';
-import { issueKey } from '../config.js';
+import { aboutIssue, issueKey } from '../config.js';
 import { defineAction } from '../define.js';
 import { issuePath, success } from '../records.js';
 import { issueOptions, userOptions } from './options.js';
 
 export const addWatcher = defineAction({
   slug: 'addWatcher',
+  label: { en: 'Add watcher' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? aboutIssue(
+          calls[0].input.issueKey,
+          (key) => `added a watcher to Jira issue ${key}`,
+          'added a watcher to a Jira issue',
+        )
+      : `added ${calls.length} Jira watchers`,
   description: 'Add a user as a watcher of a Jira issue, so they get its notifications.',
   input: z.object({
     issueKey,

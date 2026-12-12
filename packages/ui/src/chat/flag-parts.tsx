@@ -1,5 +1,9 @@
+'use client';
+
+import { useSidePanel } from '../components/side-panel-host.js';
 import { AttachmentCard } from './attachment-card.js';
 import type { DataPartValue } from './data-part.js';
+import { localFileEntry, textKey } from './panel/entries.js';
 
 export type PastePartData = { filename?: string; text: string };
 
@@ -19,12 +23,33 @@ export function isFlagPart(part: { type: string }) {
   );
 }
 
-export function renderFlagPart(part: DataPartValue) {
-  if (part.type === 'data-paste') {
-    const data = part.data as PastePartData;
+function PasteCard({ data }: { data: PastePartData }) {
+  const panel = useSidePanel();
+  const name = data.filename ?? 'Pasted text';
 
-    return <AttachmentCard name="Pasted text" state="text" typeLabel="PASTED" text={data.text} />;
-  }
+  const onOpen = panel
+    ? () =>
+        panel.open(
+          localFileEntry(
+            { blob: new Blob([data.text], { type: 'text/plain' }), name },
+            textKey(data.text),
+          ),
+        )
+    : undefined;
+
+  return (
+    <AttachmentCard
+      name="Pasted text"
+      state="text"
+      typeLabel="PASTED"
+      text={data.text}
+      onOpen={onOpen}
+    />
+  );
+}
+
+export function renderFlagPart(part: DataPartValue) {
+  if (part.type === 'data-paste') return <PasteCard data={part.data as PastePartData} />;
 
   if (part.type === 'data-page-context') {
     const data = part.data as PageContextPartData;

@@ -53,6 +53,7 @@ export async function continueAfterQuestions({
     controller,
     tools: binding.agent.config.tools,
     logger: frogbot.logger,
+    i18n: req.i18n,
   });
 
   await renderPendingQuestions({ binding, chatId: input.chatId, frogbot, thread });

@@ -103,7 +103,7 @@ export function toPayloadTools(tools: readonly McpTool[]): Record<string, Payloa
               });
             },
           }),
-      handler: async ({ input, req }) => {
+      handler: async ({ input, req, serverContext }) => {
         try {
           const frogbotReq = attachRegisteredFrogBot(req);
           const agent = { slug: 'mcp', runId: randomUUID() };
@@ -129,6 +129,7 @@ export function toPayloadTools(tools: readonly McpTool[]): Record<string, Payloa
             req: frogbotReq,
             agent,
             overrideAccess: false,
+            abortSignal: serverContext.mcpReq.signal,
           });
 
           return toResponse(result);

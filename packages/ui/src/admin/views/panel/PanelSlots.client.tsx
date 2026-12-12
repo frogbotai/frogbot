@@ -1,10 +1,20 @@
 'use client';
 
-import { useDocumentInfo, useDocumentTitle, useFormModified } from '@payloadcms/ui';
-import { cloneElement, createContext, isValidElement, type ReactNode, use, useEffect } from 'react';
+import { useConfig, useDocumentInfo, useDocumentTitle, useFormModified } from '@payloadcms/ui';
+import {
+  cloneElement,
+  createContext,
+  isValidElement,
+  type ReactNode,
+  use,
+  useEffect,
+  useLayoutEffect,
+} from 'react';
 import { createPortal } from 'react-dom';
 
 import { useRecordPanel } from './RecordPanelProvider.client.js';
+import { useFlushDraft } from './saveDraft.js';
+import { panelSaveMode } from './status.js';
 
 /** Hands a client panel component `close` and `expand`, which can't cross from the server. */
 export function PanelClientSlot({ children }: { children: ReactNode }) {
@@ -18,24 +28,75 @@ export function PanelClientSlot({ children }: { children: ReactNode }) {
 
 /**
  * Tells the panel whether its form has unsaved edits, so switching and closing can ask first, and
- * the record's title, for the back link of a record opened from it.
+ * the record's title, for the back link of a record opened from it. On an autosave collection it
+ * hands over `flush` instead, so leaving saves the pending edit rather than asking, and it saves
+ * a pending edit again when the browser comes back online. It loads the record's preferences up
+ * front: Payload reads them after every save, and a read that fails offline never settles, which
+ * would stall every later save of the form.
  */
 export function PanelBridge() {
   const { setForm } = useRecordPanel();
+  const { getEntityConfig } = useConfig();
+  const { collectionSlug, getDocPreferences, id } = useDocumentInfo();
   const modified = useFormModified();
   const { title } = useDocumentTitle();
+  const flush = useFlushDraft();
+  const editing = id !== undefined && id !== null && id !== '';
+  const { autosave } = panelSaveMode(getEntityConfig({ collectionSlug: collectionSlug ?? '' }));
 
-  useEffect(() => {
-    setForm({ modified, title });
-  }, [modified, setForm, title]);
+  useLayoutEffect(() => {
+    setForm({
+      ...(autosave && editing ? { autosave: true, flush } : {}),
+      modified,
+      title,
+    });
+  }, [autosave, editing, flush, modified, setForm, title]);
 
   useEffect(() => () => setForm(undefined), [setForm]);
+
+  useEffect(() => {
+    if (editing) void getDocPreferences();
+  }, [editing, getDocPreferences]);
+
+  useEffect(() => {
+    if (!autosave || !editing || !modified) return;
+
+    const onOnline = () => void flush();
+
+    window.addEventListener('online', onOnline);
+
+    return () => window.removeEventListener('online', onOnline);
+  }, [autosave, editing, flush, modified]);
 
   return null;
 }
 
-/** The element under the panel's scrolling body that the `footer` slot renders into. */
-export const PanelFooterTarget = createContext<HTMLElement | null>(null);
+/** The elements above and under the panel's scrolling body that the header and `footer` render into. */
+export const PanelTargets = createContext<{
+  footer: HTMLElement | null;
+  header: HTMLElement | null;
+}>({
+  footer: null,
+  header: null,
+});
+
+/**
+ * Renders the panel header pinned above the scrolling body, outside Payload's fields, so nothing
+ * Payload shows before its `BeforeFields` slot (the Account card, the trash banner) can sit above
+ * it. It stays inside the form's React tree, so it reads the form and document state. A form in
+ * the header submits only itself, as in the footer.
+ */
+export function PanelHeader({ children }: { children: ReactNode }) {
+  const { header } = use(PanelTargets);
+  if (!header) return null;
+
+  return createPortal(
+    <div className="fb-record-panel__header-content" onSubmit={(event) => event.stopPropagation()}>
+      {children}
+    </div>,
+    header,
+  );
+}
 
 /**
  * Renders the `footer` slot pinned under the panel's scrolling body. It stays inside the form's
@@ -43,7 +104,7 @@ export const PanelFooterTarget = createContext<HTMLElement | null>(null);
  * footer submits only itself: React would otherwise carry its submit up to the record's form.
  */
 export function PanelFooter({ children }: { children: ReactNode }) {
-  const target = use(PanelFooterTarget);
+  const { footer: target } = use(PanelTargets);
   if (!target) return null;
 
   return createPortal(

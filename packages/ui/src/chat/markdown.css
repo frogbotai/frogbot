@@ -1,4 +1,22 @@
 @layer frogbot {
+  .fb-markdown > * + * {
+    margin-top: var(--spacer-2-5);
+  }
+
+  .fb-markdown > :is(h1, h2, h3, h4, h5, h6) + *,
+  .fb-markdown__list-item > * + *,
+  .fb-markdown__blockquote > * + * {
+    margin-top: var(--spacer-2);
+  }
+
+  .fb-markdown > * + :is(h1, h2, h3, h4, h5, h6) {
+    margin-top: var(--spacer-4);
+  }
+
+  .fb-markdown__list-item + .fb-markdown__list-item {
+    margin-top: var(--spacer-1);
+  }
+
   .fb-markdown__paragraph,
   .fb-markdown__ordered-list,
   .fb-markdown__unordered-list,
@@ -77,6 +95,11 @@
   .fb-markdown__link {
     overflow-wrap: anywhere;
     color: #2563eb;
+  }
+
+  /* blue-600 is about 3.7:1 on the dark background; blue-400 is over 7:1. */
+  [data-theme="dark"] .fb-markdown__link {
+    color: #60a5fa;
   }
 
   .fb-markdown__link:hover {

@@ -16,7 +16,9 @@
     border-radius: var(--fb-radius-lg);
     cursor: pointer;
     outline: none;
-    transition: background-color 150ms;
+    transition:
+      background-color 150ms,
+      transform 200ms ease-out;
   }
 
   .fb-model-selector__trigger:hover,
@@ -174,6 +176,7 @@
     display: flex;
     max-height: 18rem;
     flex-direction: column;
+    padding-inline-end: 0.25rem;
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: var(--color-bg-secondary-pressed) transparent;

@@ -4,8 +4,8 @@ Ported from the Payload monorepo — `packages/sdk/src/`.
 
 - Upstream: https://github.com/payloadcms/payload
 - Path: `packages/sdk/src`
-- Commit: `430939a861a5cea0ac0f1c095eb44e6952201d71`
-- Tag: `v4.0.0-beta.9`
+- Commit: `313d9da85e45815e3c7682656435ee37bb40d68e`
+- Tag: `v4.0.0-beta.12`
 - License: MIT, reproduced in [`../THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)
 
 Ported so the SDK ships one FrogBot client whose requests match Payload's REST client byte for byte,

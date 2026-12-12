@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { sanitizeCollection } from '../../../../../packages/frogbot/src/collections/config/sanitize.js';
 import type { CollectionConfig } from '../../../../../packages/frogbot/src/collections/config/types.js';
 
-const sanitize = (auth: unknown) =>
-  sanitizeCollection({ slug: 'users', auth, fields: [] } as CollectionConfig, vi.fn(), {
+const sanitize = (auth: unknown, hooks?: CollectionConfig['hooks']) =>
+  sanitizeCollection({ slug: 'users', auth, fields: [], hooks } as CollectionConfig, vi.fn(), {
     resolveFrogBot: vi.fn(),
   });
 
@@ -19,6 +19,29 @@ describe('sanitizeCollection auth', () => {
     const collection = sanitize({ tokenExpiration: 60 });
 
     expect(collection.auth).toEqual({ tokenExpiration: 60 });
+  });
+
+  it('keeps maxSessionAge in FrogBot and wraps the collection refresh hooks with the cap', () => {
+    const existingRefresh = vi.fn();
+    const existingAfterRefresh = vi.fn();
+    const collection = sanitize(
+      { tokenExpiration: 60, maxSessionAge: 60 },
+      { refresh: [existingRefresh], afterRefresh: [existingAfterRefresh] },
+    );
+
+    expect(collection.auth).toEqual({ tokenExpiration: 60 });
+
+    const [check, existing, sign] = collection.hooks?.refresh ?? [];
+
+    expect(collection.hooks?.refresh).toHaveLength(3);
+    expect(existing).toBe(existingRefresh);
+    expect(check).not.toBe(sign);
+
+    const [guard, afterRefresh] = collection.hooks?.afterRefresh ?? [];
+
+    expect(collection.hooks?.afterRefresh).toHaveLength(2);
+    expect(guard).not.toBe(existingAfterRefresh);
+    expect(afterRefresh).toBe(existingAfterRefresh);
   });
 });
 
@@ -45,5 +68,26 @@ describe('sanitizeCollection upload', () => {
   it('leaves collections without uploads alone', () => {
     expect(upload(undefined)).toBeUndefined();
     expect(upload(false)).toBe(false);
+  });
+});
+
+describe('sanitizeCollection query presets', () => {
+  it('warns once per collection that turns on query presets, and never for the others', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const build = (slug: string, enableQueryPresets?: boolean) =>
+      sanitizeCollection({ slug, enableQueryPresets, fields: [] }, vi.fn(), {
+        resolveFrogBot: vi.fn(),
+      });
+
+    build('presetTasks', true);
+    build('presetTasks', true);
+    build('plainTasks');
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      "[frogbot] Collection 'presetTasks' sets enableQueryPresets. FrogBot views don't support query presets: they show on the list view only and don't save its sort.",
+    );
+
+    warn.mockRestore();
   });
 });

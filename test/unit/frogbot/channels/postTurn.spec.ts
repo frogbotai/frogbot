@@ -61,6 +61,7 @@ function run(
       question,
     ],
     logger: logger as never,
+    i18n: { language: 'en', fallbackLanguage: 'en', t: (key: string) => key } as never,
   });
 
   return { controller, promise };

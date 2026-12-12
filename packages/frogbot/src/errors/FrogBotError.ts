@@ -1,8 +1,11 @@
 import type { ProblemField } from '@frogbotai/protocol';
 import { APIError } from 'payload';
 
+/** The docs site every link in an error points into. */
+export const DOCS_URL = 'https://docs.frogbot.ai';
+
 /** Where every error code's docs live: `${ERRORS_DOCS_URL}#<code>`. */
-export const ERRORS_DOCS_URL = 'https://docs.frogbot.ai/errors';
+export const ERRORS_DOCS_URL = `${DOCS_URL}/errors`;
 
 /** One code in a catalog passed to `defineErrors`. */
 export type ErrorDefinition = {
@@ -16,6 +19,12 @@ export type ErrorDefinition = {
   retryable?: boolean;
   /** The CLI's exit code for this failure. Defaults to `1`. */
   exit?: number;
+  /** The docs page that explains the feature behind this code, as a site path: `/memory/overview#errors`. */
+  docs?: string;
+  /** What usually leads here, listed on the errors page. */
+  causes?: string[];
+  /** The steps that fix it, listed on the errors page when one hint isn't enough. */
+  fix?: string[];
 };
 
 /** What one occurrence adds to its code's definition. */
@@ -55,6 +64,8 @@ export class FrogBotError<TCode extends string = string> extends APIError<Record
   readonly fields?: ProblemField[];
   readonly headers?: Headers;
   readonly exit: number;
+  /** The definition's `docs` page, as a full URL. */
+  readonly docs?: string;
 
   constructor(code: TCode, definition: ErrorDefinition, details: ErrorDetails = {}) {
     const status = details.status ?? definition.status;
@@ -67,6 +78,12 @@ export class FrogBotError<TCode extends string = string> extends APIError<Record
     this.hint = details.hint ?? definition.hint;
     this.retryable = definition.retryable ?? false;
     this.exit = definition.exit ?? 1;
+
+    if (definition.docs) {
+      this.docs = definition.docs.startsWith('/')
+        ? `${DOCS_URL}${definition.docs}`
+        : definition.docs;
+    }
 
     if (details.retryAfter !== undefined) this.retryAfter = details.retryAfter;
     if (details.fields?.length) this.fields = details.fields;
@@ -94,6 +111,7 @@ export function withHeaders<TCode extends string>(
       hint: error.hint,
       retryable: error.retryable,
       exit: error.exit,
+      ...(error.docs ? { docs: error.docs } : {}),
     },
     {
       detail: error.message,

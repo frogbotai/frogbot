@@ -17,11 +17,11 @@ FrogBot injects both collections when agents are configured and no collection cl
 
 | Collection | Stored fields |
 | --- | --- |
-| `chats` | `title`, `user`, `agent`, `lastMessageAt`, [`autoApprove`](/chat/tool-approval#auto-approve), and for a chat started in a channel, `channel`, `externalId`, `channelKey`, and `channelThread` |
+| `chats` | `title`, `user`, `agent`, `lastMessageAt`, [`autoApprove`](/chat/tool-approval#auto-approve), for a [consult](/agents/overview#consult-other-agents) another chat's run started, `parentChat` and `kind: 'consult'`, and for a chat started in a channel, `channel`, `externalId`, `channelKey`, and `channelThread` |
 | `messages` | Text `id`, `chat`, `role`, `parts`, `metadata`, `usage`, `status`, `delivery`, `model`, `reasoning`, `author`, `settlements`, `version` |
 
-- **Soft deletion.** Chat and message collections use soft deletion. Moving a chat to the trash keeps its messages. Deleting a chat permanently also deletes all of its messages, trashed ones included, whatever the messages collection's `delete` access says.
-- **Admin.** Chats appear under **Collections** in the admin panel. Messages is hidden from the admin by default (see [show messages in the admin](#show-messages-in-the-admin)).
+- **Soft deletion.** Chat and message collections use soft deletion. Moving a chat to the trash keeps its messages and [assets](#chat-assets), and also moves the consult chats its run started to the trash; restoring it restores them. Deleting a chat permanently also deletes all of its messages and the consult chats it started, with their messages, trashed ones included, whatever the collections' `delete` access says, and its assets with their stored files. An asset that another chat of the same person still uses, such as a branch that copied it or a chat that sent it again, moves to that chat instead.
+- **Admin.** Chats appear under **Collections** in the admin panel. Every chats view leaves out consult chats, including the views of a collection you mark `chat: true`. Messages is hidden from the admin by default (see [show messages in the admin](#show-messages-in-the-admin)).
 - **Access.** Access is owner-scoped through the chat's `user` relationship, and a channel chat is written only from its channel. See [who can write a chat](#who-can-write-a-chat).
 
 Messages store the AI SDK `UIMessage.parts` array. Tool calls, tool results, reasoning, and custom data parts therefore remain available on later turns instead of being flattened into text.
@@ -86,7 +86,7 @@ The field needs `channel`, `channelKey`, and `channelThread` from the same docum
 | --- | --- | --- |
 | `chats` | Create | Any signed-in user |
 | `chats` | Read, update, delete | The chat's owner |
-| `chats` | `channel`, `externalId`, `channelKey`, `channelThread`, `channelLabel` | No one through the API. Written values are ignored |
+| `chats` | `parentChat`, `kind`, `channel`, `externalId`, `channelKey`, `channelThread`, `channelLabel` | No one through the API. Written values are ignored |
 | `messages` | Create | A signed-in user who can write the target `chat` under `canWriteChat`, which means the owner of a web chat |
 | `messages` | Read | The chat's owner |
 | `messages` | Update, delete | The owner, in their own web chats |
@@ -140,7 +140,7 @@ FrogBot injects the collection whenever chat persistence is enabled and hides it
 
 Because read access follows the chat collection's own rule, sharing a chat also shares its attachments. A [storage adapter](/upload/storage-adapters) covers `frogbot-chat-assets` automatically, so assets go to cloud storage without listing the collection. Set `'frogbot-chat-assets': false` in the adapter's `collections` to keep them on local disk.
 
-Word and Excel assets also carry a `text` field. It holds the text that FrogBot read from the file when it was uploaded, exactly as the model receives it after the file's label (see [Word and Excel files](#word-and-excel-files)). Other assets have `text: null`.
+Word, Excel and PowerPoint assets also carry a `text` field. It holds the text that FrogBot read from the file when it was uploaded, exactly as the model receives it after the file's label (see [Word, Excel and PowerPoint files](#word-excel-and-powerpoint-files)). Other assets have `text: null`.
 
 - **Read access.** Anyone who can read the asset can read `text`.
 - **No writes.** FrogBot ignores a value sent by the client, and no one can change it through the API.
@@ -160,7 +160,7 @@ const asset = await saveChatAsset({
 })
 ```
 
-The helper requires chat persistence and a current chat on `ctx.agent.chatId`; it records the requesting user as the owner. It doesn't read Word or Excel files when saving them, so a tool can save any file, including one that can't be read. FrogBot reads such a file the first time a turn sends it to a model.
+The helper requires chat persistence and a current chat on `ctx.agent.chatId`; it records the requesting user as the owner. It doesn't read Word, Excel or PowerPoint files when saving them, so a tool can save any file, including one that can't be read. FrogBot reads such a file the first time a turn sends it to a model.
 
 ### How attachments reach the agent
 
@@ -172,10 +172,10 @@ FrogBot sorts each attachment into one kind:
 | --- | --- | --- |
 | Image | PNG, JPEG, GIF, or WebP, by type, or by extension when the upload has no specific type | The image, when the model accepts images |
 | PDF | `application/pdf`, or a `.pdf` extension when the upload has no specific type | The PDF, when the model accepts PDFs |
-| Word, Excel | A `.docx` or `.xlsx` extension, or the Word or Excel media type on a file without another Office extension | A label, a line break, then the text FrogBot read from the file; see [Word and Excel files](#word-and-excel-files) |
+| Word, Excel, PowerPoint | A `.docx`, `.xlsx` or `.pptx` extension, or the Word, Excel or PowerPoint media type on a file without another Office extension | A label, a line break, then the text FrogBot read from the file; see [Word, Excel and PowerPoint files](#word-excel-and-powerpoint-files) |
 | Text | Any other file whose first 4 KB read as UTF-8 text, whatever type it was uploaded with | A label, a line break, then the full contents |
 | Audio, video | `audio/*` or `video/*` that doesn't read as text | The file, when the model accepts that kind |
-| Unsupported | Everything else, such as archives, PowerPoint files, older `.doc` and `.xls` files, UTF-16 text, and HEIC images | A marker |
+| Unsupported | Everything else, such as archives, older `.doc`, `.xls` and `.ppt` files, UTF-16 text, and HEIC images | A marker |
 
 The label depends on the part:
 
@@ -184,20 +184,22 @@ The label depends on the part:
 | A file | `Attached file "notes.md":`, using the file name in the message part, or the stored name when the part has none. |
 | A `file-reference` part with `origin: 'paste'`, or a `data-paste` part | `Pasted text:` |
 
+After each attachment the user can read, the model receives a line naming the file's pointer, such as `Attached file: "report.pdf" (asset:12)`, so it can hand the file to a [piece](/pieces/overview#file-input). The name is quoted with its quotes and backslashes escaped, control, bidirectional and zero-width characters in it become spaces, pointer text inside it is broken up (`report (asset:9).pdf` becomes `report (asset 9).pdf`) so a name can't pose as another file, and names longer than 200 characters are cut.
+
 SVG files are text. A leading byte-order mark is dropped, and bytes that aren't valid UTF-8 become `�`. FrogBot sets no size limit on text.
 
 Which image, audio, video, and PDF attachments a model accepts comes from its [input types](/ai/overview#custom-model-options). A model with unknown input types receives every image, audio, video, and PDF attachment. The chat composer applies the same rules when a file is picked, so it refuses unsupported files and files the selected model can't read before they are uploaded; see [Attachments](/chat/ui-chat#attachments).
 
-#### Word and Excel files
+#### Word, Excel and PowerPoint files
 
-FrogBot reads Word (`.docx`) and Excel (`.xlsx`) files once, when they are uploaded, and stores the result in the asset's [`text` field](#chat-assets). Every model receives that text after the file's label, including models that only read text. The original file stays in storage and is never sent to the model.
+FrogBot reads Word (`.docx`), Excel (`.xlsx`) and PowerPoint (`.pptx`) files once, when they are uploaded, and stores the result in the asset's [`text` field](#chat-assets). Every model receives that text after the file's label, including models that only read text. The original file stays in storage and is never sent to the model.
 
-A file is read as Word or Excel in two cases:
+A file is read as Word, Excel or PowerPoint in two cases:
 
-- Its name ends in `.docx` or `.xlsx`.
-- It has any other name, and its media type is `application/vnd.openxmlformats-officedocument.wordprocessingml.document` or `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`.
+- Its name ends in `.docx`, `.xlsx` or `.pptx`.
+- It has any other name, and its media type is `application/vnd.openxmlformats-officedocument.wordprocessingml.document`, `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` or `application/vnd.openxmlformats-officedocument.presentationml.presentation`.
 
-These files are unsupported, even when sent with the Word or Excel media type: macro-enabled `.docm` and `.xlsm` files, templates such as `.dotx`, older `.doc` and `.xls` files, PowerPoint, and OpenDocument files.
+These files are unsupported, even when sent with an Office media type: macro-enabled `.docm`, `.xlsm` and `.pptm` files, templates such as `.dotx`, older `.doc`, `.xls` and `.ppt` files, and OpenDocument files.
 
 A Word document becomes plain text that keeps its structure:
 
@@ -242,6 +244,22 @@ Region,Target
 North,5000
 ```
 
+A PowerPoint deck becomes one section per slide, in presentation order, each starting with `## Slide <n>` and holding each paragraph of the slide's text on its own line. A slide's speaker notes follow under `Notes:`. Pictures, charts, tables' layout and formatting are left out.
+
+```text
+Attached file "roadmap.pptx":
+## Slide 1
+Roadmap
+Q3 priorities
+
+Notes:
+Thank the team first
+
+## Slide 2
+Ship the side panel
+Office previews
+```
+
 Large files are cut so that one file can't fill the model's context on every turn:
 
 - Each sheet sends its first 1,000 rows, counting the header row. A longer sheet ends with a note such as `[budget.xlsx: showing the first 1,000 of 52,340 rows of sheet Q1]`.
@@ -249,11 +267,11 @@ Large files are cut so that one file can't fill the model's context on every tur
 
 The notes are part of the stored text, so the model sees them and the composer's text viewer shows them in the same place.
 
-A Word or Excel upload that can't be read is refused with `400`, and nothing is stored:
+A Word, Excel or PowerPoint upload that can't be read is refused with `400`, and nothing is stored:
 
 | Cause | Error message |
 | --- | --- |
-| The file is corrupt or truncated, or isn't really a Word or Excel file, such as a renamed PDF or a workbook named `.docx` | `report.docx couldn't be read: it isn't a valid Word or Excel file.` |
+| The file is corrupt or truncated, or isn't really a Word, Excel or PowerPoint file, such as a renamed PDF or a workbook named `.docx` | `report.docx couldn't be read: it isn't a valid Word, Excel or PowerPoint file.` |
 | The file is password-protected | `report.docx couldn't be read: it is password-protected.` |
 | Unzipped, the file would grow by more than 50 MiB, it holds more than 10,000 entries, or two of its entries share the same stored data | `report.docx couldn't be read: it is too large when expanded.` |
 | A workbook's sheets span more than 20 million cells in total, counting every cell from `A1` to each sheet's last row and column, plus 16 for each row | `budget.xlsx couldn't be read: it is too large when expanded.` |
@@ -360,6 +378,70 @@ export default buildConfig({
 
 Each entry can also use a component definition with `clientProps`. Use the role slots for small additions or replacements. Use `Chat` when you need to replace the conversation shell while retaining FrogBot's default route loading and navigation.
 
+### Title and composer slots
+
+The chat's title sits in the top bar where the breadcrumbs go: the agent picker, then the open chat's name. The composer row holds the + menu, the model picker, the microphone and Send. Singular slots replace one part; list slots add components to a part. To remove a part, give a component that returns `null`.
+
+| Slot | Kind | Replaces or adds to | Props |
+| --- | --- | --- | --- |
+| `ChatTitle` | replace | The title: agent picker, then the chat's name | `agentPicker`, `title` (none for a new chat) |
+| `AgentPicker` | replace | The agent picker inside the title | `selectedAgent`, `onAgentChange` |
+| `AddMenu` | replace | The + button and its menu | none; reads `useComposer()` |
+| `composerMenuItems` | add | The + menu, after Add files and Slash commands | none; use `ComposerMenuItem` |
+| `afterAddMenu` | add | The composer row, after + | none |
+| `beforeModelPicker` | add | The composer row's right side, before the model picker | none |
+| `ModelPicker` | replace | The model and effort picker | the `ModelSelector` props |
+| `MicButton` | replace | The microphone | none; reads `useComposer()` |
+| `SendButton` | replace | Send, Stop and Queue | none; reads `useComposer()` |
+
+The built-in agent picker shows only when there is more than one agent to choose; a replacement always renders. Buttons on the right of the top bar use the root [`actions`](/custom-components/root-components#actions) slot. See [Composer slots](/chat/ui-chat#composer-slots) for `useComposer()`.
+
+```ts
+export default buildConfig({
+  // required options omitted
+  admin: {
+    components: {
+      chat: {
+        ChatTitle: '/components/ProjectTitle#ProjectTitle',
+        composerMenuItems: ['/components/AddFromDrive#AddFromDrive'],
+      },
+    },
+  },
+})
+```
+
+```tsx
+'use client'
+
+import { ChatTitle, type ChatTitleProps } from '@frogbotai/ui/chat'
+
+export function ProjectTitle(props: ChatTitleProps) {
+  return (
+    <>
+      <ProjectSwitcher />
+      <ChatTitle {...props} />
+    </>
+  )
+}
+```
+
+## Site icons in link rows
+
+Link rows in tool cards, such as search results, show each site's icon. A row tries the icon its tool result carries, then an icon from `admin.chat.faviconUrl`, then the host's first letter. Icons show as they are in both themes.
+
+By default the admin chat loads icons from Google's favicon service, so the admin's browser sends each shown host to Google. Point it at another service with a URL template, where `{host}` becomes the link's host without `www.`, or turn the service off with `false`. Rows still show an icon their tool result carries, and show the letter otherwise:
+
+```ts
+export default buildConfig({
+  // required options omitted
+  admin: {
+    chat: { faviconUrl: 'https://icons.duckduckgo.com/ip3/{host}.ico' }
+  }
+})
+```
+
+Startup stops with an error when the template isn't an `https` URL or has no `{host}`. Outside the admin, pass [`faviconUrl`](/chat/ui-provider#provider-props) to your own `ChatProvider`. The [search and fetch-page cards](/pieces/web-search#chat-cards) show the icon each result carries first.
+
 ## Greeting an empty chat
 
 A chat with no messages shows a greeting above the composer. It renders the active agent's avatar when the agent profile sets one, and otherwise falls back to the logo from `admin.components.graphics.Logo`, so a custom logo appears without extra configuration. The greeting line varies by time of day and includes the signed-in user's name when the user record has one.
@@ -369,6 +451,97 @@ A chat with no messages shows a greeting above the composer. It renders the acti
 ## While the agent works
 
 From the moment a message is sent until the reply ends, a logo pulses in a row below the thread. It is the active agent's avatar when the agent profile sets one, and otherwise the icon from `admin.components.graphics.Icon`, the FrogBot favicon by default. The row keeps its height when the agent is idle, so the thread doesn't shift, and the logo stays still when the user prefers reduced motion.
+
+## Detail levels
+
+A tool-heavy turn can make dozens of calls before it answers. The chat folds them so the answer stays in view. Each person picks how much it shows under **Chat detail** on their account page, next to Theme and Language, and you set the default in code. There is no picker in the chat:
+
+| Level | Shows |
+| --- | --- |
+| Verbose | Every tool call and thinking block, each as its own card. |
+| Normal | Each run of tool calls and thinking between two pieces of the answer as one line with a list icon, such as "Read 3 pages, ran a command". Clicking the line opens one line per step, its icon and label; clicking a step opens its card. |
+| Focus | Only the answer. A reply with no answer text, such as one stopped early, shows its runs as Normal does. |
+
+A failed, denied or stopped call, a call waiting for approval, and an interactive card, such as `write_todos` or a question, never fold: they show as their own rows at every level. A tool's card is interactive when it sets [`ownRow`](/agents/overview#tool-options); client tools do by default. Display cards, such as web search results or `read_todos`, fold with the run and show as a step line that opens to the card. A custom `component` shows as a step line when it is built on `toolCard()` or `ToolCard`; otherwise it shows as it is. While a run streams, its last 2 steps show, with the older ones behind a line worded like the folded one: the server's summary of the calls that finished, or `used` and the tools' labels until the first one does. The run folds into its line once the answer starts or the turn ends. Folded steps, and runs Focus hides, stay mounted, so a card keeps its state when the line opens. A line too long for its row wraps to two lines and shows in full as a tooltip.
+
+When a person stops a turn, a call still running leaves its line and shows as its own **Stopped** row, at Focus too. The server stores it as a failed call, so after a reload it reads **Failed**.
+
+A person's pick is saved with their account preferences, so it follows them across devices, and the [manifest](/chat/manifest) returns it as `detail`. It wins over every default below, in the admin and in any `<Chat>` that uses the REST adapter. **Agent default**, the setting's starting value, or **Reset Preferences** on the account page clears it.
+
+Set the default for an agent's chats with the agent's `chat.detail`. It is `normal` when unset:
+
+```ts
+export const researcher: AgentConfig = {
+  slug: 'researcher',
+  instructions: 'Research the question, then answer with sources.',
+  chat: { detail: 'focus' },
+}
+```
+
+A custom React app can set the level for every chat with [`<ChatProvider detail>`](/chat/ui-provider#provider-props), or for one chat with [`<Chat detail>`](/chat/ui-chat). The person's saved pick wins over both, `<Chat detail>` wins over the provider, and the provider wins over the agent:
+
+```tsx
+import { Chat, ChatProvider, type ChatDetail } from '@frogbotai/ui/chat'
+
+export function SupportChat({ detail }: { detail?: ChatDetail }) {
+  return (
+    <ChatProvider adapter={adapter} detail={detail}>
+      <Chat agent="support" />
+    </ChatProvider>
+  )
+}
+```
+
+A new pick applies the next time a chat opens or its window regains focus. Folded steps stay mounted, so no card loses its state.
+
+### How a line is worded
+
+FrogBot sorts the run's calls into one pile per tool and asks each tool for its words with its [`summary`](/agents/overview#tool-options), giving it only that tool's finished calls, each with its `input` and `output`. Until one of them finishes, the tool reads as if it had no `summary`, so a call still running or stopped never claims it happened. The pieces are joined with commas, in the order each tool first ran, each cut at 200 characters. The first letter is capitalized and every later piece starts lowercase. Past three tools, the rest read "and N more steps". A tool without a `summary` shows `used`, its label and its number of distinct calls: "Used Read page ×3". A run with one thought and no calls shows that thought's own line; several thoughts read "Thought". Text with nothing but whitespace, and thinking with no text, neither join nor end a run.
+
+```ts
+import type { Tool } from 'frogbot'
+import { z } from 'zod'
+
+const readPageInput = z.object({ url: z.string().url() })
+
+export const readPage: Tool<typeof readPageInput, string> = {
+  slug: 'read_page',
+  label: { en: 'Read page', de: 'Seite lesen' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'read a page' : `read ${calls.length} pages`,
+  description: 'Read a web page as text',
+  inputSchema: readPageInput,
+  execute: async ({ url }) => (await fetch(url)).text(),
+}
+```
+
+Write a summary lowercase, in the past tense, so it reads mid-line. A string, one string per language, or a function of `{ calls, i18n, t }` all work, like a field's `label`. Lines are worked out on the server in the reader's language each time messages load or a run closes, and are never stored, so a wording change reaches old chats too. Every built-in tool has a label and a summary.
+
+A piece action that names its subject from the input can use the helpers in `frogbot/pieces`. Each collapses the value's whitespace and falls back to a generic line when the value is missing or blank, so a line never reads `created Linear issue “”`.
+
+- `quoted` is for free text the user or model wrote, such as a title or a search: it cuts the value to 40 characters with an ellipsis and puts it in curly quotes.
+- `bare` is for an identifier or a host, such as `OPS-12`, `acme/web#12` or `example.com`: unquoted, cut at 80 characters.
+- `host` gives a URL's host without `www.`, never its credentials, path or query string, which can hold tokens. Pass every URL through it. The summaries check feeds each `z.url()` input a URL with a password and a token, and fails a line that shows either.
+
+Never put an opaque or numeric id, a message body, a query in a query language such as JQL or SOQL, or a raw URL in a line.
+
+```ts
+import { quoted } from 'frogbot/pieces'
+
+summary: ({ calls }) =>
+  calls.length === 1
+    ? quoted(calls[0].input.title, (title) => `created Linear issue ${title}`, 'created a Linear issue')
+    : `created ${calls.length} Linear issues`,
+```
+
+```ts
+import { bare, host } from 'frogbot/pieces'
+
+summary: ({ calls }) =>
+  calls.length === 1
+    ? bare(host(calls[0].input.url), (site) => `read ${site}`, 'read a page')
+    : `read ${calls.length} pages`,
+```
 
 ## Override the chat views
 
@@ -437,7 +610,30 @@ export default buildConfig({
 })
 ```
 
-The home page then starts an empty chat with the first configured agent, and your `admin.components.chat` overrides apply there too. The chats collection create and document routes still open the chat screen. Pair this with a New Chat item or the Recents section from [Admin navigation](/admin/admin-navigation) for a chat-first sidebar.
+The home page then starts an empty chat with the agent from [`ai.chat.defaultAgent`](#choose-what-new-chat-opens), or the first agent the person can use, and your `admin.components.chat` overrides apply there too. The chats collection create and document routes still open the chat screen. Pair this with a New Chat item or the Recents section from [Admin navigation](/admin/admin-navigation) for a chat-first sidebar.
+
+## Choose what New chat opens
+
+Set `ai.chat.defaultAgent` to the agent New chat opens, such as a coordinator that hands work to [`subagent` agents](/agents/overview#set-a-mode). Add `pickers: false` so people just chat: the chat UI hides the agent, model and reasoning pickers, ignores saved picks, names the agent in the composer's placeholder, and starts every new chat on `defaultAgent` with its default model. The REST API still accepts a `model` from the agent's `model.options`. Give `defaultAgent` a `profile.avatar` so the home shows it instead of the app logo.
+
+```ts
+export default buildConfig({
+  // required options omitted
+  ai: {
+    providers: { openai: true },
+    chat: { defaultAgent: 'coordinator', pickers: false }
+  }
+})
+```
+
+- With pickers on, the agent a person picks on New chat is remembered and opens next time instead of `defaultAgent`. Switching an existing chat's agent doesn't change that.
+- A saved pick for an agent that is now `subagent`, `hidden` or not usable by the person falls back to `defaultAgent`.
+- A person who can't use `defaultAgent` gets the first agent they can, and the chat doesn't mention the other one.
+- An existing chat opens on its own agent. A `hidden` agent's chats keep working; it is only left out of the picker. When the agent is now `subagent` or not usable by the person, the chat opens read-only, with a notice and a New chat link in place of the composer, and no Branch.
+- With no agent the person can use, New chat shows the greeting and a notice to ask an admin for access in place of the composer; it never offers a `subagent` agent.
+- [Channels](/pieces/slack) don't use `defaultAgent`: each channel answers with the agent it is attached to.
+
+See [Chat options](/ai/overview#chat-options) for the fields.
 
 ## Customize the collections
 
@@ -467,7 +663,7 @@ export const Turns: CollectionConfig = {
 
 Your field definitions win when they are compatible with the base schema. FrogBot appends missing base fields and combines hooks. It rejects incompatible field types and protects these fields:
 
-- `chats.user`, `chats.channel`, `chats.externalId`, `chats.channelKey`, `chats.channelThread`, and `chats.channelLabel`
+- `chats.user`, `chats.parentChat`, `chats.kind`, `chats.channel`, `chats.externalId`, `chats.channelKey`, `chats.channelThread`, and `chats.channelLabel`
 - `messages.id`
 - `messages.chat`
 - `messages.parts`

@@ -119,6 +119,64 @@ describe('renderRecordPanelHandler', () => {
     expect(findByID).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [
+      'in the trash',
+      { trash: true },
+      { deletedAt: '2026-12-01T00:00:00.000Z', id: 4 },
+      { notFound: true, trashed: true },
+    ],
+    ['gone', { trash: true }, null, { notFound: true }],
+    ['hidden but not in the trash', { trash: true }, { id: 4 }, { notFound: true }],
+    ['gone from a collection without trash', {}, { id: 4 }, { notFound: true }],
+  ])('reports a record %s', async (_, collection, inTrash, expected) => {
+    const findByID = vi.fn(({ trash }: { trash: boolean }) =>
+      Promise.resolve(trash ? inTrash : null),
+    );
+
+    const req = {
+      i18n: {},
+      payload: {
+        collections: { tasks: { config: { ...collection, slug: 'tasks' } } },
+        config: { admin: { user: 'users' } },
+        findByID,
+      },
+      user: { collection: 'users', id: 3 },
+    };
+
+    const result = await renderRecordPanelHandler({
+      collectionSlug: 'tasks',
+      id: 4,
+      importMap: {},
+      permissions: {},
+      req,
+    } as never);
+
+    expect(result).toEqual(expected);
+  });
+
+  it('lets a failed lookup throw, so the panel shows a load error instead of the trash', async () => {
+    const req = {
+      i18n: {},
+      payload: {
+        collections: { tasks: { config: { slug: 'tasks', trash: true } } },
+        config: { admin: { user: 'users' } },
+        findByID: () => Promise.reject(new Error('database is locked')),
+      },
+      user: { collection: 'users', id: 3 },
+    };
+
+    await expect(
+      renderRecordPanelHandler({
+        collectionSlug: 'tasks',
+        id: 4,
+        importMap: {},
+        permissions: {},
+        req,
+      } as never),
+    ).rejects.toThrow('database is locked');
+  });
+
   it('renders same-collection joins as a panel section through the form state, with the record’s own id', async () => {
     const custom = <span />;
 
@@ -166,5 +224,36 @@ describe('renderRecordPanelHandler', () => {
       customComponents: { Label: 'Subtasks' },
       value: { docs: [] },
     });
+  });
+
+  it('leaves unsaved edits to the chat panel’s own guard when the panel is embedded in it', async () => {
+    mocks.initialState = {};
+
+    const req = {
+      i18n: {},
+      payload: {
+        collections: { tasks: { config: tasks } },
+        config: { admin: { user: 'users' } },
+        findByID: () => Promise.resolve({ id: 1 }),
+      },
+      user: { collection: 'users', id: 3 },
+    };
+
+    const render = async (embedded?: boolean) => {
+      const result = await renderRecordPanelHandler({
+        collectionSlug: 'tasks',
+        embedded,
+        id: '1',
+        importMap: {},
+        permissions: {},
+        req,
+      } as never);
+
+      return (result as { Panel: ReactElement<{ disableLeaveWithoutSaving?: boolean }> }).Panel
+        .props.disableLeaveWithoutSaving;
+    };
+
+    expect(await render(true)).toBe(true);
+    expect(await render()).toBeUndefined();
   });
 });

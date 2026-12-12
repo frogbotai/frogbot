@@ -139,19 +139,19 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_158A5976".
+ * via the `definition` "LexicalNodes_5EF7B880".
  */
-export type LexicalNodes_158A5976 =
+export type LexicalNodes_5EF7B880 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_158A5976>
+  | SerializedParagraphNode<LexicalNodes_5EF7B880>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'files'>
   | SerializedUploadNode<'exports'>
   | SerializedUploadNode<'imports'>
   | SerializedUploadNode<'frogbot-chat-assets'>
-  | SerializedQuoteNode<LexicalNodes_158A5976>
+  | SerializedQuoteNode<LexicalNodes_5EF7B880>
   | SerializedRelationshipNode<
       | 'projects'
       | 'tasks'
@@ -159,20 +159,23 @@ export type LexicalNodes_158A5976 =
       | 'plugin-ai-policy-spend'
       | 'audit-logs'
       | 'comments'
+      | 'folders'
+      | 'drive-pending'
+      | 'drive-marks'
       | 'chats'
       | 'messages'
       | 'frogbot-chat-turns'
+      | 'frogbot-chat-artifacts'
       | 'usage-logs'
       | 'frogbot-waitpoints'
-      | 'folders'
       | 'frogbot-autonumbers'
       | 'frogbot-autonumber-keys'
     >
-  | SerializedAutoLinkNode<LexicalNodes_158A5976, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_158A5976, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_158A5976>
-  | SerializedListItemNode<LexicalNodes_158A5976>
-  | SerializedHeadingNode<LexicalNodes_158A5976>;
+  | SerializedAutoLinkNode<LexicalNodes_5EF7B880, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_5EF7B880, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_5EF7B880>
+  | SerializedListItemNode<LexicalNodes_5EF7B880>
+  | SerializedHeadingNode<LexicalNodes_5EF7B880>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -201,13 +204,16 @@ export interface Config {
     'plugin-ai-policy-spend': PluginAiPolicySpend;
     'audit-logs': AuditLog;
     comments: Comment;
+    folders: Folder;
+    'drive-pending': DrivePending;
+    'drive-marks': DriveMark;
     chats: Chat;
     messages: Message;
     'frogbot-chat-assets': FrogBotChatAsset;
     'frogbot-chat-turns': FrogBotChatTurn;
+    'frogbot-chat-artifacts': FrogBotChatArtifact;
     'usage-logs': UsageLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
-    folders: Folder;
     'frogbot-autonumbers': FrogBotAutonumber;
     'frogbot-autonumber-keys': FrogBotAutonumberKey;
   };
@@ -226,13 +232,16 @@ export interface Config {
     'plugin-ai-policy-spend': PluginAiPolicySpendSelect;
     'audit-logs': AuditLogsSelect;
     comments: CommentsSelect;
+    folders: FoldersSelect;
+    'drive-pending': DrivePendingSelect;
+    'drive-marks': DriveMarksSelect;
     chats: ChatsSelect;
     messages: MessagesSelect;
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
     'frogbot-chat-turns': FrogBotChatTurnsSelect;
+    'frogbot-chat-artifacts': FrogBotChatArtifactsSelect;
     'usage-logs': UsageLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
-    folders: FoldersSelect;
     'frogbot-autonumbers': FrogBotAutonumbersSelect;
     'frogbot-autonumber-keys': FrogBotAutonumberKeysSelect;
   };
@@ -257,6 +266,10 @@ export interface Config {
       createCollectionExport: TaskCreateCollectionExport;
       createCollectionImport: TaskCreateCollectionImport;
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
+      'drive-recompute': TaskDriveRecompute;
+      'drive-backfill': TaskDriveBackfill;
+      'drive-text': TaskDriveText;
+      'drive-purge': TaskDrivePurge;
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
       'frogbot-cleanup-kv': TaskFrogBotCleanupKv;
       inline: {
@@ -322,26 +335,12 @@ export interface User {
    */
   models?:
     | (
-        | 'openai/gpt-4.1'
-        | 'openai/gpt-4.1-mini'
-        | 'openai/gpt-4o'
-        | 'openai/gpt-4o-2024-08-06'
-        | 'openai/gpt-4o-2024-11-20'
-        | 'openai/gpt-4o-mini'
         | 'openai/gpt-4o-mini-transcribe'
         | 'openai/gpt-4o-transcribe'
-        | 'openai/gpt-5'
-        | 'openai/gpt-5-mini'
-        | 'openai/gpt-5-nano'
-        | 'openai/gpt-5-pro'
-        | 'openai/gpt-5.1'
         | 'openai/gpt-5.2'
         | 'openai/gpt-5.2-pro'
-        | 'openai/gpt-5.3-codex'
-        | 'openai/gpt-5.3-codex-spark'
         | 'openai/gpt-5.4'
         | 'openai/gpt-5.4-mini'
-        | 'openai/gpt-5.4-nano'
         | 'openai/gpt-5.4-pro'
         | 'openai/gpt-5.5'
         | 'openai/gpt-5.5-pro'
@@ -350,16 +349,16 @@ export interface User {
         | 'openai/gpt-5.6-sol'
         | 'openai/gpt-5.6-terra'
         | 'openai/gpt-6-astra'
+        | 'openai/gpt-6-astra-healthcare'
         | 'openai/gpt-6-luna'
         | 'openai/gpt-6-sol'
         | 'openai/gpt-6.1-sol'
+        | 'openai/gpt-6.1-sol-healthcare'
         | 'openai/gpt-6.1-terra'
-        | 'openai/gpt-daybreak-blue-latest'
-        | 'openai/gpt-daybreak-red-latest'
-        | 'openai/gpt-image-2'
-        | 'openai/gpt-realtime-2.1'
-        | 'openai/o3'
-        | 'openai/o3-pro'
+        | 'openai/gpt-6.2-astra'
+        | 'openai/gpt-6.2-astra-healthcare'
+        | 'openai/gpt-6.2-sol'
+        | 'openai/gpt-6.2-sol-healthcare'
         | 'openai/text-embedding-3-large'
         | 'openai/text-embedding-3-small'
         | 'openai/text-embedding-ada-002'
@@ -441,6 +440,7 @@ export interface Task {
   completed?: boolean | null;
   project?: (number | null) | Project;
   status?: ('todo' | 'in-progress' | 'in-review' | 'done') | null;
+  priority?: ('low' | 'medium' | 'high') | null;
   assignee?: (number | null) | User;
   dueDate?: string | null;
   description?: string | null;
@@ -477,6 +477,22 @@ export interface Task {
  */
 export interface File {
   id: number;
+  owner?: (number | null) | User;
+  grants?:
+    | {
+        to: 'user' | 'role' | 'everyone';
+        user?: (number | null) | User;
+        role?: string | null;
+        level: 'view' | 'edit';
+        id?: string | null;
+      }[]
+    | null;
+  readers?: string[] | null;
+  editors?: string[] | null;
+  drivePending?: string | null;
+  name?: string | null;
+  sha256?: string | null;
+  text?: string | null;
   _h_folders?: (number | null) | Folder;
   createdBy?: {
     relationTo: 'users';
@@ -520,6 +536,19 @@ export interface Folder {
   id: number;
   _h_folders?: (number | null) | Folder;
   name: string;
+  owner?: (number | null) | User;
+  grants?:
+    | {
+        to: 'user' | 'role' | 'everyone';
+        user?: (number | null) | User;
+        role?: string | null;
+        level: 'view' | 'edit';
+        id?: string | null;
+      }[]
+    | null;
+  readers?: string[] | null;
+  editors?: string[] | null;
+  drivePending?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -530,6 +559,7 @@ export interface Folder {
   } | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
 }
@@ -704,7 +734,7 @@ export interface Comment {
   mentions?: (number | User)[] | null;
   bodyField?: string | null;
   notified?: (number | User)[] | null;
-  body_0?: LexicalRichText<LexicalNodes_158A5976> | null;
+  body_0?: LexicalRichText<LexicalNodes_5EF7B880> | null;
   body?:
     | {
         [k: string]: unknown;
@@ -727,6 +757,49 @@ export interface Comment {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "drive-pending".
+ */
+export interface DrivePending {
+  id: number;
+  folder: string;
+  token: string;
+  readers?: string[] | null;
+  editors?: string[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "drive-marks".
+ */
+export interface DriveMark {
+  id: number;
+  user: number | User;
+  kind: 'file' | 'folder';
+  item: string;
+  starred?: boolean | null;
+  openedAt?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "chats".
  */
 export interface Chat {
@@ -734,6 +807,8 @@ export interface Chat {
   title?: string | null;
   user?: (number | null) | User;
   agent?: string | null;
+  parentChat?: (number | null) | Chat;
+  kind?: 'consult' | null;
   channel?: string | null;
   externalId?: string | null;
   channelKey?: string | null;
@@ -741,6 +816,7 @@ export interface Chat {
   channelLabel?: string | null;
   lastMessageAt?: string | null;
   autoApprove?: boolean | null;
+  instructions?: import('frogbot').ChatBaseline;
   todos?: import('frogbot/tools').TodoItem[];
   updatedAt: string;
   createdAt: string;
@@ -764,12 +840,15 @@ export interface Message {
     | number
     | boolean
     | null;
+  text?: string | null;
+  summaries?: Record<string, string>;
   status?: ('active' | 'queued') | null;
   delivery?: ('queue' | 'steer') | null;
   model?: string | null;
   reasoning?: string | null;
   author?: import('frogbot').TurnActor;
   settlements?: Record<string, import('frogbot').ClientToolSettlement>;
+  context?: import('frogbot').TurnContext;
   version?: number | null;
   usage?: {
     inputTokens?: number | null;
@@ -829,6 +908,30 @@ export interface FrogBotChatTurn {
   state: 'idle' | 'running' | 'awaiting';
   attempt?: string | null;
   leaseUntil?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-artifacts".
+ */
+export interface FrogBotChatArtifact {
+  id: number;
+  kind: string;
+  title?: string | null;
+  content?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  chat: number | Chat;
+  revision?: number | null;
+  updatedBy?: ('agent' | 'person') | null;
+  assets?: (number | FrogBotChatAsset)[] | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -947,6 +1050,7 @@ export interface TasksSelect {
   completed?: boolean;
   project?: boolean;
   status?: boolean;
+  priority?: boolean;
   assignee?: boolean;
   dueDate?: boolean;
   description?: boolean;
@@ -1002,6 +1106,22 @@ export interface UsersSelect {
  * via the `definition` "files_select".
  */
 export interface FilesSelect {
+  owner?: boolean;
+  grants?:
+    | boolean
+    | {
+        to?: boolean;
+        user?: boolean;
+        role?: boolean;
+        level?: boolean;
+        id?: boolean;
+      };
+  readers?: boolean;
+  editors?: boolean;
+  drivePending?: boolean;
+  name?: boolean;
+  sha256?: boolean;
+  text?: boolean;
   _h_folders?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
@@ -1175,12 +1295,71 @@ export interface CommentsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "folders_select".
+ */
+export interface FoldersSelect {
+  _h_folders?: boolean;
+  name?: boolean;
+  owner?: boolean;
+  grants?:
+    | boolean
+    | {
+        to?: boolean;
+        user?: boolean;
+        role?: boolean;
+        level?: boolean;
+        id?: boolean;
+      };
+  readers?: boolean;
+  editors?: boolean;
+  drivePending?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  deletedAt?: boolean;
+  _h_slugPath?: boolean;
+  _h_titlePath?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "drive-pending_select".
+ */
+export interface DrivePendingSelect {
+  folder?: boolean;
+  token?: boolean;
+  readers?: boolean;
+  editors?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "drive-marks_select".
+ */
+export interface DriveMarksSelect {
+  user?: boolean;
+  kind?: boolean;
+  item?: boolean;
+  starred?: boolean;
+  openedAt?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "chats_select".
  */
 export interface ChatsSelect {
   title?: boolean;
   user?: boolean;
   agent?: boolean;
+  parentChat?: boolean;
+  kind?: boolean;
   channel?: boolean;
   externalId?: boolean;
   channelKey?: boolean;
@@ -1188,6 +1367,7 @@ export interface ChatsSelect {
   channelLabel?: boolean;
   lastMessageAt?: boolean;
   autoApprove?: boolean;
+  instructions?: boolean;
   todos?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
@@ -1203,12 +1383,15 @@ export interface MessagesSelect {
   role?: boolean;
   parts?: boolean;
   metadata?: boolean;
+  text?: boolean;
+  summaries?: boolean;
   status?: boolean;
   delivery?: boolean;
   model?: boolean;
   reasoning?: boolean;
   author?: boolean;
   settlements?: boolean;
+  context?: boolean;
   version?: boolean;
   usage?:
     | boolean
@@ -1276,6 +1459,21 @@ export interface FrogBotChatTurnsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-artifacts_select".
+ */
+export interface FrogBotChatArtifactsSelect {
+  kind?: boolean;
+  title?: boolean;
+  content?: boolean;
+  chat?: boolean;
+  revision?: boolean;
+  updatedBy?: boolean;
+  assets?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "usage-logs_select".
  */
 export interface UsageLogsSelect {
@@ -1320,20 +1518,6 @@ export interface FrogBotWaitpointsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "folders_select".
- */
-export interface FoldersSelect {
-  _h_folders?: boolean;
-  name?: boolean;
-  createdBy?: boolean;
-  updatedBy?: boolean;
-  updatedAt?: boolean;
-  createdAt?: boolean;
-  _h_slugPath?: boolean;
-  _h_titlePath?: boolean;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "frogbot-autonumbers_select".
  */
 export interface FrogBotAutonumbersSelect {
@@ -1362,7 +1546,7 @@ export interface ProjectsWidget {
   data?: {
     [k: string]: unknown;
   };
-  width: 'medium' | 'large' | 'x-large' | 'full';
+  width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1400,9 +1584,9 @@ export interface CollectionQueryWidget {
       | 'imports'
       | 'audit-logs'
       | 'comments'
+      | 'folders'
       | 'chats'
-      | 'usage-logs'
-      | 'folders';
+      | 'usage-logs';
     where?:
       | {
           [k: string]: unknown;
@@ -1415,6 +1599,7 @@ export interface CollectionQueryWidget {
     sortField?: string | null;
     sortDirection?: ('asc' | 'desc') | null;
     limit?: number | null;
+    fields?: string[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
@@ -1434,9 +1619,9 @@ export interface ActivityWidget {
           | 'imports'
           | 'audit-logs'
           | 'comments'
+          | 'folders'
           | 'chats'
           | 'usage-logs'
-          | 'folders'
         )[]
       | null;
   };
@@ -1508,6 +1693,52 @@ export interface TaskCreateCollectionImport {
  * via the `definition` "TaskPluginAiPolicyResetSpend".
  */
 export interface TaskPluginAiPolicyResetSpend {
+  input?: unknown;
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskDrive-recompute".
+ */
+export interface TaskDriveRecompute {
+  input: {
+    folder: string;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskDrive-backfill".
+ */
+export interface TaskDriveBackfill {
+  input: {
+    owner?: string | null;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskDrive-text".
+ */
+export interface TaskDriveText {
+  input: {
+    id:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskDrive-purge".
+ */
+export interface TaskDrivePurge {
   input?: unknown;
   output?: unknown;
 }
@@ -1707,26 +1938,12 @@ declare module 'frogbot' {
       assistant: unknown;
     };
     models:
-      | 'openai/gpt-4.1'
-      | 'openai/gpt-4.1-mini'
-      | 'openai/gpt-4o'
-      | 'openai/gpt-4o-2024-08-06'
-      | 'openai/gpt-4o-2024-11-20'
-      | 'openai/gpt-4o-mini'
       | 'openai/gpt-4o-mini-transcribe'
       | 'openai/gpt-4o-transcribe'
-      | 'openai/gpt-5'
-      | 'openai/gpt-5-mini'
-      | 'openai/gpt-5-nano'
-      | 'openai/gpt-5-pro'
-      | 'openai/gpt-5.1'
       | 'openai/gpt-5.2'
       | 'openai/gpt-5.2-pro'
-      | 'openai/gpt-5.3-codex'
-      | 'openai/gpt-5.3-codex-spark'
       | 'openai/gpt-5.4'
       | 'openai/gpt-5.4-mini'
-      | 'openai/gpt-5.4-nano'
       | 'openai/gpt-5.4-pro'
       | 'openai/gpt-5.5'
       | 'openai/gpt-5.5-pro'
@@ -1735,16 +1952,16 @@ declare module 'frogbot' {
       | 'openai/gpt-5.6-sol'
       | 'openai/gpt-5.6-terra'
       | 'openai/gpt-6-astra'
+      | 'openai/gpt-6-astra-healthcare'
       | 'openai/gpt-6-luna'
       | 'openai/gpt-6-sol'
       | 'openai/gpt-6.1-sol'
+      | 'openai/gpt-6.1-sol-healthcare'
       | 'openai/gpt-6.1-terra'
-      | 'openai/gpt-daybreak-blue-latest'
-      | 'openai/gpt-daybreak-red-latest'
-      | 'openai/gpt-image-2'
-      | 'openai/gpt-realtime-2.1'
-      | 'openai/o3'
-      | 'openai/o3-pro'
+      | 'openai/gpt-6.2-astra'
+      | 'openai/gpt-6.2-astra-healthcare'
+      | 'openai/gpt-6.2-sol'
+      | 'openai/gpt-6.2-sol-healthcare'
       | 'openai/text-embedding-3-large'
       | 'openai/text-embedding-3-small'
       | 'openai/text-embedding-ada-002'

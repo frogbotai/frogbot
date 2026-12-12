@@ -8,6 +8,23 @@ import { addresses, attachments, message, messagePath } from '../mail.js';
 
 export const replyToEmail = defineAction({
   slug: 'replyToEmail',
+  label: { en: 'Reply to email' },
+  summary: ({ calls }) => {
+    if (calls.length === 1) {
+      return calls[0].input.draft ? 'drafted an Outlook reply' : 'replied to an Outlook email';
+    }
+
+    const drafted = calls.filter(({ input }) => input.draft).length;
+    const replied = calls.length - drafted;
+
+    if (replied === 0) return `drafted ${drafted} Outlook replies`;
+
+    const emails = `replied to ${replied} Outlook ${replied === 1 ? 'email' : 'emails'}`;
+
+    return drafted === 0
+      ? emails
+      : `${emails} and drafted ${drafted} ${drafted === 1 ? 'reply' : 'replies'}`;
+  },
   description:
     'Reply to an email above the quoted thread, or save the reply as a draft. Reply all also includes the original recipients.',
   input: z.object({

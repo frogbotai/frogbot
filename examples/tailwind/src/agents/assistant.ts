@@ -23,7 +23,7 @@ const getTime: Tool<typeof getTimeSchema> = {
 
 export const assistant: AgentConfig = {
   slug: 'assistant',
-  model: 'openai/gpt-4o-mini',
+  model: 'openai/gpt-6-luna',
   instructions: 'Use the get_time tool for questions about the current time.',
   tools: [getTime],
   access: () => true,

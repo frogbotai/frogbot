@@ -8,7 +8,7 @@ import {
 } from '../../../../packages/gateway/src/providers/callCredential.js';
 import { openaiProvider } from '../../../../packages/gateway/src/providers/openai/index.js';
 
-const MODEL = 'openai/gpt-4o-mini';
+const MODEL = 'openai/gpt-6-luna';
 
 type Sent = { url: string; authorization: string | null; headers: Headers };
 
@@ -364,15 +364,15 @@ describe('provider credential', () => {
 
   it("passes via 'http' from each HTTP route", async () => {
     const vias: string[] = [];
+    const credential = (context: Record<string, unknown>, { via }: { via: string }): never => {
+      vias.push(`${String(context.route)}:${via}`);
+      throw new Error('stop');
+    };
+
     const gw = createGateway({
       providers: {
-        openai: {
-          apiKey: 'sk-app',
-          credential: (context, { via }) => {
-            vias.push(`${String(context.route)}:${via}`);
-            throw new Error('stop');
-          },
-        },
+        openai: { apiKey: 'sk-app', credential },
+        xai: { apiKey: 'xai-app', credential },
       },
     });
 
@@ -406,7 +406,10 @@ describe('provider credential', () => {
         }),
       ],
       ['/embeddings', JSON.stringify({ model: 'openai/text-embedding-3-small', input: 'hi' })],
-      ['/images/generations', JSON.stringify({ model: 'openai/gpt-image-2', prompt: 'a frog' })],
+      [
+        '/images/generations',
+        JSON.stringify({ model: 'xai/grok-imagine-image', prompt: 'a frog' }),
+      ],
       ['/audio/transcriptions', form, false],
     ];
 
@@ -443,10 +446,10 @@ describe('provider credential', () => {
       context: { user: 'a' },
     });
 
-    await failure(generateText({ model: op.chatModel('openai/gpt-4o'), prompt: 'hi' }));
+    await failure(generateText({ model: op.chatModel('openai/gpt-6-sol'), prompt: 'hi' }));
 
     expect(seen).toEqual([
-      { context: op.context, model: 'openai/gpt-4o' },
+      { context: op.context, model: 'openai/gpt-6-sol' },
       { context: op.context, model: '' },
     ]);
     expect(seen[0].context).toBe(op.context);

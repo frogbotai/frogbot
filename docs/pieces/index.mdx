@@ -13,6 +13,8 @@ Install the package for your integration and create an instance with its factory
 | --- | --- | --- | --- |
 | Asana | `@frogbotai/piece-asana` | `createAsana` | OAuth app or `{ accessToken }`, a personal access token. |
 | Google | `@frogbotai/piece-google` | `createGoogle` | Identity-only OAuth for [sign-in](/authentication/sign-in); no actions. |
+| Okta | `@frogbotai/piece-okta` | `createOkta` | Identity-only OIDC for [sign-in](/authentication/sign-in#enable-okta-or-any-openid-connect-provider); no actions. |
+| OpenID Connect | `@frogbotai/piece-oidc` | `createOidc` | Identity-only [sign-in](/authentication/sign-in#enable-okta-or-any-openid-connect-provider) with any OIDC provider; no actions. |
 | Google Sheets | `@frogbotai/piece-google-sheets` | `createGoogleSheets` | OAuth app or `{ accessToken, refreshToken? }`. |
 | Google Drive | `@frogbotai/piece-google-drive` | `createGoogleDrive` | OAuth app or `{ accessToken, refreshToken? }`. |
 | Google Calendar | `@frogbotai/piece-google-calendar` | `createGoogleCalendar` | OAuth app or `{ accessToken, refreshToken? }`. |
@@ -147,11 +149,39 @@ Each shipped package is a native FrogBot piece and defines its own actions, trig
 | --- | --- |
 | Communication | `piece-slack`, `piece-discord`, `piece-telegram-bot`, `piece-microsoft-teams`, `piece-microsoft-outlook`, `piece-twilio`, `piece-front`, [`piece-zendesk`](/pieces/zendesk), `piece-zoom` |
 | Productivity | `piece-notion`, `piece-airtable`, [`piece-asana`](/pieces/asana), `piece-jira`, `piece-monday`, `piece-trello`, `piece-dropbox` |
-| Business and development | `piece-attio`, `piece-hubspot`, [`piece-salesforce`](/pieces/salesforce), `piece-stripe`, `piece-xero`, `piece-github`, `piece-pagerduty`, `piece-posthog` |
+| Business and development | `piece-attio`, `piece-hubspot`, [`piece-salesforce`](/pieces/salesforce), `piece-stripe`, `piece-xero`, `piece-github`, [`piece-gitlab`](/pieces/gitlab), `piece-pagerduty`, `piece-posthog` |
 | Search | `piece-brave-search`, `piece-exa` |
 
 ## Pieces without provider credentials
 
 The utility packages are `piece-text-helper`, `piece-math-helper`, `piece-date-helper`, `piece-crypto`, `piece-csv`, `piece-xml`, `piece-qrcode`, `piece-data-summarizer`, `piece-http`, `piece-graphql`, `piece-file-helper`, `piece-image-helper`, and `piece-pdf`, all under `@frogbotai/`.
+
+### Read web pages with the HTTP piece
+
+`piece-http` gives agents `fetchPage`, which reads a URL and returns the page as markdown, `sendRequest` for any HTTP call, and `parseUrl`.
+
+```ts
+import { createHttp } from '@frogbotai/piece-http'
+
+const http = createHttp()
+
+export default buildConfig({
+  agents: [{ slug: 'researcher', model: 'fast', tools: [braveSearch.searchWeb, http.fetchPage] }]
+})
+```
+
+| `fetchPage` input | Type | Default | Description |
+| --- | --- | --- | --- |
+| `url` | `string` | Required | An `http` or `https` URL. |
+| `format` | `'markdown' \| 'text' \| 'html'` | `'markdown'` | HTML pages are converted, without scripts and styles. Other text bodies, such as JSON or markdown, are returned as they are. |
+| `timeout` | `number` | `30` | Seconds to wait, at most `120`. |
+
+It returns `{ url, status, contentType, content, title?, favicon? }`, where `url` is the address after redirects, `title` is an HTML page's `<title>`, and `favicon` is the page's own icon from its `<link rel="icon">` (or `apple-touch-icon`), resolved against `url` and set only when it is `https`. In chat, a call shows the page's title and icon as a [card](/chat/ui-registries#cards-that-come-with-pieces). It refuses pages over 5 MB and content that isn't text, such as images; use `sendRequest` with `responseIsBinary` for files.
+
+<Warning>
+`fetchPage` and `sendRequest` refuse private addresses: `localhost`, private networks such as `10.0.0.0/8` and `192.168.0.0/16`, link-local addresses including the cloud metadata address `169.254.169.254`, and their IPv6 equivalents. They check every address a host name resolves to and connect only to a checked address, on every redirect. An agent runs on your server, so without this check anyone who can prompt it could read your internal network. To call your own internal services, create the piece with `createHttp({ allowPrivateNetwork: true })` and give it only to agents and automations you trust.
+
+The check makes its own connections, so while it is on, these requests skip your app's global dispatcher (`setGlobalDispatcher`) and any HTTP proxy, including one set with `NODE_USE_ENV_PROXY`. With `allowPrivateNetwork: true`, they go through them as plain `fetch` does.
+</Warning>
 
 See [Pieces](/pieces/overview) for selecting agent tools and [Connections](/connections/overview) for credential resolution, replacement, and refresh behavior.

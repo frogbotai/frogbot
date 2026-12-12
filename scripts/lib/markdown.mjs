@@ -1,0 +1,54 @@
+/** The source with fenced code blanked, and inline code too unless `inline` is false. Line numbers are kept. */
+export function withoutCode(source, { inline = true } = {}) {
+  let fence;
+
+  return source
+    .split('\n')
+    .map((line) => {
+      const marker = line.match(/^ {0,3}(`{3,}|~{3,})/);
+
+      if (marker) {
+        if (!fence) fence = marker[1];
+        else if (marker[1][0] === fence[0] && marker[1].length >= fence.length) fence = undefined;
+
+        return '';
+      }
+
+      if (fence) return '';
+      if (!inline) return line;
+
+      return line.replace(/`[^`\n]*`/g, (match) => ' '.repeat(match.length));
+    })
+    .join('\n');
+}
+
+/** A heading's anchor, as the docs site builds it. */
+export function headingSlug(heading) {
+  return heading
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N} _-]/gu, '')
+    .replace(/ /g, '-');
+}
+
+/** Each heading outside code, by its anchor: a repeated heading gets `-1`, `-2`… as on the docs site. */
+export function headingAnchors(source) {
+  const counts = new Map();
+  const anchors = new Map();
+
+  for (const line of withoutCode(source, { inline: false }).split('\n')) {
+    const heading = /^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(line);
+
+    if (!heading) continue;
+
+    const base = headingSlug(heading[1]);
+    const count = counts.get(base) ?? 0;
+
+    counts.set(base, count + 1);
+    anchors.set(count === 0 ? base : `${base}-${count}`, heading[1]);
+  }
+
+  return anchors;
+}

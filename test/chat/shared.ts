@@ -14,6 +14,7 @@ export const approvedCalls: Array<{ tool: string; input: unknown }> = [];
 export const refunderName = 'Refunder';
 export const unavailableTopic = 'unavailable';
 export const notesSlug = 'notes';
+export const boardsSlug = 'boards';
 /** The only user name the `notes` collection's read rule allows. */
 export const memberName = 'Member';
 export const readerAgentSlug = 'reader';
@@ -23,5 +24,9 @@ export const readerAccessCalls: unknown[] = [];
 export const readerHandlerSlug = 'nightly-handler';
 /** What each `agent.generate` in the `nightly-handler` schedule handler returned: `ok` or a status. */
 export const readerHandlerRuns: Array<number | string> = [];
+/** Asks `reader` and `vault` with `ask_agent`. */
+export const coordinatorAgentSlug = 'coordinator';
+/** A `subagent` no person may use. */
+export const vaultAgentSlug = 'vault';
 export const turnsSlug = 'frogbot-chat-turns';
 export const modelPort = testPort(3988);

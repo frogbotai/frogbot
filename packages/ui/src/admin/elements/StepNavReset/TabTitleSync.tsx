@@ -2,7 +2,15 @@
 
 import { getTranslation } from '@payloadcms/translations';
 import { useConfig, useStepNav, useTranslation } from '@payloadcms/ui';
-import { useEffect, useRef } from 'react';
+import { isValidElement, type ReactNode, useEffect, useRef } from 'react';
+
+const labelText = (label: ReactNode): string => {
+  if (typeof label === 'string') return label;
+
+  if (isValidElement<{ children?: ReactNode }>(label)) return labelText(label.props.children);
+
+  return '';
+};
 
 export function TabTitleSync(): null {
   const { config } = useConfig();
@@ -11,7 +19,10 @@ export function TabTitleSync(): null {
   const titleRef = useRef<HTMLTitleElement | null>(null);
 
   const label = getTranslation(stepNav.at(-1)?.label ?? '', i18n);
-  const text = typeof label === 'string' ? label.trim() : '';
+
+  const elementTitle = isValidElement<{ title?: unknown }>(label) ? label.props.title : undefined;
+  const text = (typeof elementTitle === 'string' ? elementTitle : labelText(label)).trim();
+
   const suffix = config.admin.meta?.titleSuffix;
 
   const wantedTitle = text ? (suffix ? `${text} ${suffix}` : text) : '';

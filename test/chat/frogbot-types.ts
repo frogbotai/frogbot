@@ -147,10 +147,12 @@ export interface Config {
     users: User;
     chats: Chat;
     notes: Note;
+    boards: Board;
     'plugin-ai-policy-spend': PluginAiPolicySpend;
     messages: Message;
     'frogbot-chat-assets': FrogBotChatAsset;
     'frogbot-chat-turns': FrogBotChatTurn;
+    'frogbot-chat-artifacts': FrogBotChatArtifact;
     'usage-logs': UsageLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
   };
@@ -159,10 +161,12 @@ export interface Config {
     users: UsersSelect;
     chats: ChatsSelect;
     notes: NotesSelect;
+    boards: BoardsSelect;
     'plugin-ai-policy-spend': PluginAiPolicySpendSelect;
     messages: MessagesSelect;
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
     'frogbot-chat-turns': FrogBotChatTurnsSelect;
+    'frogbot-chat-artifacts': FrogBotChatArtifactsSelect;
     'usage-logs': UsageLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
   };
@@ -230,6 +234,8 @@ export interface User {
         | 'test/small-window'
         | 'test/text-only'
         | 'test/thinker'
+        | 'test/us.anthropic.claude-opus-5-5'
+        | 'test/us.openai.gpt-6.1-sol'
         | 'test/writer'
       )[]
     | null;
@@ -306,6 +312,8 @@ export interface Chat {
   title?: string | null;
   user?: (number | null) | User;
   agent?: string | null;
+  parentChat?: (number | null) | Chat;
+  kind?: 'consult' | null;
   channel?: string | null;
   externalId?: string | null;
   channelKey?: string | null;
@@ -313,6 +321,7 @@ export interface Chat {
   channelLabel?: string | null;
   lastMessageAt?: string | null;
   autoApprove?: boolean | null;
+  instructions?: import('frogbot').ChatBaseline;
   todos?: import('frogbot/tools').TodoItem[];
   updatedAt: string;
   createdAt: string;
@@ -338,14 +347,13 @@ export interface Note {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "messages".
+ * via the `definition` "boards".
  */
-export interface Message {
-  id: string;
-  chat: number | Chat;
-  role: 'user' | 'assistant' | 'system';
-  parts: import('frogbot').UIMessage['parts'];
-  metadata?:
+export interface Board {
+  id: number;
+  chat?: (number | null) | Chat;
+  assets?: (number | FrogBotChatAsset)[] | null;
+  content?:
     | {
         [k: string]: unknown;
       }
@@ -354,26 +362,16 @@ export interface Message {
     | number
     | boolean
     | null;
-  status?: ('active' | 'queued') | null;
-  delivery?: ('queue' | 'steer') | null;
-  model?: string | null;
-  reasoning?: string | null;
-  author?: import('frogbot').TurnActor;
-  settlements?: Record<string, import('frogbot').ClientToolSettlement>;
-  version?: number | null;
-  usage?: {
-    inputTokens?: number | null;
-    outputTokens?: number | null;
-    totalTokens?: number | null;
-    reasoningTokens?: number | null;
-    cachedInputTokens?: number | null;
-    lastStepInputTokens?: number | null;
-    model?: string | null;
-    provider?: string | null;
-  };
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
   updatedAt: string;
   createdAt: string;
-  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -412,6 +410,48 @@ export interface FrogBotChatAsset {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "messages".
+ */
+export interface Message {
+  id: string;
+  chat: number | Chat;
+  role: 'user' | 'assistant' | 'system';
+  parts: import('frogbot').UIMessage['parts'];
+  metadata?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  text?: string | null;
+  summaries?: Record<string, string>;
+  status?: ('active' | 'queued') | null;
+  delivery?: ('queue' | 'steer') | null;
+  model?: string | null;
+  reasoning?: string | null;
+  author?: import('frogbot').TurnActor;
+  settlements?: Record<string, import('frogbot').ClientToolSettlement>;
+  context?: import('frogbot').TurnContext;
+  version?: number | null;
+  usage?: {
+    inputTokens?: number | null;
+    outputTokens?: number | null;
+    totalTokens?: number | null;
+    reasoningTokens?: number | null;
+    cachedInputTokens?: number | null;
+    lastStepInputTokens?: number | null;
+    model?: string | null;
+    provider?: string | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "frogbot-chat-turns".
  */
 export interface FrogBotChatTurn {
@@ -419,6 +459,30 @@ export interface FrogBotChatTurn {
   state: 'idle' | 'running' | 'awaiting';
   attempt?: string | null;
   leaseUntil?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-artifacts".
+ */
+export interface FrogBotChatArtifact {
+  id: number;
+  kind: string;
+  title?: string | null;
+  content?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  chat: number | Chat;
+  revision?: number | null;
+  updatedBy?: ('agent' | 'person') | null;
+  assets?: (number | FrogBotChatAsset)[] | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -533,6 +597,8 @@ export interface ChatsSelect {
   title?: boolean;
   user?: boolean;
   agent?: boolean;
+  parentChat?: boolean;
+  kind?: boolean;
   channel?: boolean;
   externalId?: boolean;
   channelKey?: boolean;
@@ -540,6 +606,7 @@ export interface ChatsSelect {
   channelLabel?: boolean;
   lastMessageAt?: boolean;
   autoApprove?: boolean;
+  instructions?: boolean;
   todos?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
@@ -551,6 +618,19 @@ export interface ChatsSelect {
  */
 export interface NotesSelect {
   text?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "boards_select".
+ */
+export interface BoardsSelect {
+  chat?: boolean;
+  assets?: boolean;
+  content?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -578,12 +658,15 @@ export interface MessagesSelect {
   role?: boolean;
   parts?: boolean;
   metadata?: boolean;
+  text?: boolean;
+  summaries?: boolean;
   status?: boolean;
   delivery?: boolean;
   model?: boolean;
   reasoning?: boolean;
   author?: boolean;
   settlements?: boolean;
+  context?: boolean;
   version?: boolean;
   usage?:
     | boolean
@@ -646,6 +729,21 @@ export interface FrogBotChatTurnsSelect {
   state?: boolean;
   attempt?: boolean;
   leaseUntil?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-artifacts_select".
+ */
+export interface FrogBotChatArtifactsSelect {
+  kind?: boolean;
+  title?: boolean;
+  content?: boolean;
+  chat?: boolean;
+  revision?: boolean;
+  updatedBy?: boolean;
+  assets?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }
@@ -720,7 +818,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'users' | 'chats' | 'notes' | 'usage-logs';
+    relatedCollection: 'users' | 'chats' | 'notes' | 'boards' | 'usage-logs';
     where?:
       | {
           [k: string]: unknown;
@@ -733,6 +831,7 @@ export interface CollectionQueryWidget {
     sortField?: string | null;
     sortDirection?: ('asc' | 'desc') | null;
     limit?: number | null;
+    fields?: string[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
@@ -742,7 +841,8 @@ export interface CollectionQueryWidget {
  */
 export interface ActivityWidget {
   data?: {
-    excludedCollections?: ('users' | 'chats' | 'notes' | 'usage-logs')[] | null;
+    excludedCollections?:
+      ('users' | 'chats' | 'notes' | 'boards' | 'usage-logs')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
@@ -795,6 +895,8 @@ declare module 'frogbot' {
       approver: unknown;
       reader: unknown;
       compactor: unknown;
+      coordinator: unknown;
+      vault: unknown;
       general: unknown;
     };
     models:
@@ -804,6 +906,8 @@ declare module 'frogbot' {
       | 'test/small-window'
       | 'test/text-only'
       | 'test/thinker'
+      | 'test/us.anthropic.claude-opus-5-5'
+      | 'test/us.openai.gpt-6.1-sol'
       | 'test/writer';
   }
 }

@@ -1366,7 +1366,7 @@ describe.skipIf(!RUN_E2E)('Channel questions e2e — Slack threads over real HTT
         expect(refused.status).toBe(409);
         expect(refused.body).toMatchObject({
           code: 'turn.channel-chat',
-          error:
+          detail:
             'This conversation happens in Slack. Continue it there, or branch it into a new chat.',
         });
       }

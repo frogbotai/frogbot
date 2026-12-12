@@ -1,16 +1,21 @@
 export { appIconURL, appManifestURL } from '../admin/appIcon/urls.js';
 export { isFrogBotSettingsView } from '../admin/config/sanitize.js';
 export { iconNames as adminIconNames } from '../admin/icons.js';
+export { isNavLink } from '../admin/navItems.js';
 export { CELL_EDIT_FIELD_TYPES, getCellEditMode } from '../admin/views/cellEdit.js';
 export type { SummaryKind } from '../admin/views/summary.js';
 export { getSummaryKind, SUMMARY_OPERATIONS } from '../admin/views/summary.js';
+export { canUseAgent, listAgents } from '../agents/service.js';
 export { executeAuthStrategy } from '../auth/executeAuthStrategy.js';
+export type { SignInFailure } from '../auth/signIn/failure.js';
+export { SIGN_IN_FAILURES, signInFailureResponse } from '../auth/signIn/failure.js';
 export { checkLockfile, findAppRoot } from '../bin/deploy/appRoot.js';
 export { DeployError } from '../bin/deploy/error.js';
 export type { RunDeployOptions } from '../bin/deploy/run.js';
 export { runDeploy } from '../bin/deploy/run.js';
 export { formatCliError } from '../bin/formatCliError.js';
 export { loadEnv } from '../bin/loadEnv.js';
+export { PERSON_CHATS } from '../chat/collections/chats.js';
 export { toolErrorText } from '../chat/toolErrorText.js';
 export type { CascadeDeleteProps } from '../collections/config/cascadeDelete.js';
 export { cascadeDelete } from '../collections/config/cascadeDelete.js';
@@ -22,6 +27,8 @@ export { loadConfig } from '../config/load.js';
 export { findConfigFile } from '../config/resolveConfigPath.js';
 export type { ComponentPathMap } from '../config/rewriteComponentPaths.js';
 export { mapComponentPaths, rewritePayloadComponent } from '../config/rewriteComponentPaths.js';
+export type { UpdateColumnsProps } from '../database/compareAndSet.js';
+export { updateColumns } from '../database/compareAndSet.js';
 export type { PostgresAdapter, SQLiteAdapter } from '../database/guards.js';
 export {
   assertDrizzleAdapter,
@@ -30,6 +37,7 @@ export {
 } from '../database/guards.js';
 export { installMigrateRefresh } from '../database/migrateRefresh.js';
 export { wrapFieldRequestFunctions } from '../fields/config/wrapRequestFunctions.js';
+export { pieceInstanceDefinition } from '../pieces/definePiece.js';
 export {
   flattenTopLevelFields,
   fromPayloadConfig,
@@ -47,11 +55,14 @@ export {
   toFrogBotRequest,
   toPayloadRequest,
 } from '../seams/request.js';
+export { embedFromText, getEmbedFromOptions } from '../search/embedFrom.js';
 export { canUseTool } from '../tools/access.js';
 export { NOT_APPROVABLE, resolveToolApproval, toApprovalStatus } from '../tools/approval.js';
 export { sanitizeToolList } from '../tools/config/sanitize.js';
 export type { AnyTool } from '../tools/types.js';
 export { isClientTool } from '../tools/types.js';
+export { checkOfficeZip } from '../uploads/office/zipGuard.js';
+export { fileReadError, pointerCollection } from '../uploads/readPointer.js';
 export type { StorageAdapterOptions, StorageAdapterProps } from '../uploads/storage.js';
 export { storageAdapter } from '../uploads/storage.js';
 export { isId } from '../utilities/isId.js';

@@ -39,8 +39,6 @@ function getFilterFields({
   if (versions) filters.set('latest', 'boolean');
 
   for (const filter of Object.values(index.filterFields)) {
-    if (filter.many) continue;
-
     for (const locale of getSearchLocales(adapter)) {
       const { field, path } = getSearchPath({
         adapter,

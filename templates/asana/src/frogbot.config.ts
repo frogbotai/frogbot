@@ -3,6 +3,7 @@ import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
 import { auditLogPlugin } from '@frogbotai/plugin-audit-log';
 import { commentsPlugin } from '@frogbotai/plugin-comments';
 import { dojo } from '@frogbotai/plugin-dojo';
+import { drivePlugin } from '@frogbotai/plugin-drive';
 import { importExportPlugin } from '@frogbotai/plugin-import-export';
 import { lexicalEditor } from '@frogbotai/richtext-lexical';
 import { sharpTransformer } from '@frogbotai/transformer-sharp';
@@ -43,14 +44,14 @@ const config: FrogBotConfig = {
           slug: 'projects',
           Component: '/components/ProjectsWidget#ProjectsWidget',
           label: 'Projects',
-          minWidth: 'medium',
+          minWidth: 'small',
         },
       ],
       defaultLayout: ({ req }) => [
         { widgetSlug: 'welcome', width: 'full' },
         {
           widgetSlug: 'collection-query',
-          width: 'full',
+          width: 'large',
           data: {
             title: 'My tasks',
             relatedCollection: 'tasks',
@@ -63,9 +64,10 @@ const config: FrogBotConfig = {
             sortField: 'dueDate',
             sortDirection: 'asc',
             limit: 8,
+            fields: ['project', 'status'],
           },
         },
-        { widgetSlug: 'projects', width: 'full' },
+        { widgetSlug: 'projects', width: 'small' },
       ],
     },
   },
@@ -76,6 +78,7 @@ const config: FrogBotConfig = {
     roles,
     auditLogPlugin({ overrides: { access: auditLogAccess } }),
     commentsPlugin(),
+    drivePlugin(),
     importExportPlugin(importExport),
   ],
   upload: { transformers: [sharpTransformer()] },

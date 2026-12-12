@@ -27,6 +27,8 @@ function selectFields(value: unknown, fields: string[]) {
 export const countUniqueValues = defineAction({
   slug: 'countUniqueValues',
   label: 'Count Unique Values',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'counted unique values' : `counted unique values ${calls.length} times`,
   description: 'Count unique values, optionally using selected object fields.',
   input: inputSchema,
   output: outputSchema,

@@ -1,5 +1,7 @@
 @import "./elements/BuildNotice/index.css";
+@import "./elements/ChatDetailSetting/index.css";
 @import "./elements/CommandPalette/index.css";
+@import "./elements/Dialog/index.css";
 @import "./elements/Nav/index.css";
 @import "./elements/SettingsNav/index.css";
 @import "./elements/SignInButtons/index.css";
@@ -13,6 +15,17 @@
 @import "./widgets/Welcome/index.css";
 
 @layer frogbot {
+  /*
+   * One look for the open record and for keyboard focus in every view and in the shell: the open
+   * record gets a 2px ring and a 6% tint of the selected color; focus is Payload's outline.
+   */
+  :root {
+    --fb-selected-ring: var(--color-border-selected-strong);
+    --fb-selected-bg: color-mix(in srgb, var(--color-border-selected-strong) 6%, transparent);
+    --fb-focus-ring: var(--accessibility-outline);
+    --fb-focus-ring-offset: 2px;
+  }
+
   /* Payload hovers this row on a plain fill but colors it for a brand fill; FrogBot's brand ink is dark. */
   :where(.popup__content:has(.user-menu__submenu-header-row)) {
     --popup-item-color-hover: var(--color-text);
@@ -82,6 +95,14 @@
     overflow: visible;
   }
 
+  /* The dashboard's content, greeting included, stops at 1200px and centres on wide screens. */
+  .dashboard {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: calc(75rem + 2 * var(--gutter-h));
+    margin-inline: auto;
+  }
+
   /* Payload stacks beforeDashboard and afterDashboard against the widgets with no gap. */
   .dashboard > * + * {
     margin-block-start: 1.5rem;
@@ -89,6 +110,59 @@
 
   .frogbot-model-select .multi-value-label {
     max-width: none;
+  }
+
+  /* Payload rounds collapsibles (array and blocks rows, collapsible fields) with --button-radius, a pill here; a tall row drew an arc. */
+  .collapsible,
+  .collapsible__toggle-wrap,
+  .collapsible__toggle {
+    border-radius: var(--radius-large);
+  }
+
+  .collapsible:not(.collapsible--collapsed) > .collapsible__toggle-wrap,
+  .collapsible:not(.collapsible--collapsed)
+    > .collapsible__toggle-wrap
+    .collapsible__toggle:focus-visible {
+    border-radius: var(--radius-large) var(--radius-large) 0 0;
+  }
+
+  .collapsible--collapsed > .collapsible__toggle-wrap,
+  .collapsible--collapsed > .collapsible__toggle-wrap .collapsible__toggle:focus-visible {
+    animation-name: fb-collapsible-round-corners;
+  }
+
+  .collapsible__content {
+    border-radius: 0 0 var(--radius-large) var(--radius-large);
+  }
+
+  @keyframes fb-collapsible-round-corners {
+    from {
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+
+    to {
+      border-bottom-left-radius: var(--radius-large);
+      border-bottom-right-radius: var(--radius-large);
+    }
+  }
+
+  /* Payload pads its pill buttons 8px, inside the 16px end curve; pad text sides by the radius. Breadcrumbs keep Payload's padding so they line up with the title. */
+  .btn:where(.btn--size-medium, .btn--size-large):where(:not(.btn--icon-only, .step-nav__item)) {
+    padding-inline: var(--spacer-3);
+
+    &.btn--icon-position-left {
+      padding-inline-start: var(--spacer-2-5);
+    }
+
+    &.btn--icon-position-right {
+      padding-inline-end: var(--spacer-2-5);
+    }
+
+    &.btn--dropdown {
+      padding-inline: calc(var(--spacer-3) - var(--stroke-width-small))
+        calc(var(--spacer-2-5) - var(--stroke-width-small));
+    }
   }
 
   /* Payload's paste button is icon-only; show its label so the link option is discoverable. */

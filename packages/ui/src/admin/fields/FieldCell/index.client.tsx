@@ -9,6 +9,7 @@ import { CheckboxCell } from '../CheckboxCell/index.client.js';
 import { getFieldKind, isEmptyKindValue } from '../kind.js';
 import { hasOptionColors } from '../optionColor.js';
 import { OptionPills } from '../OptionPills/index.client.js';
+import { RecordDateCell } from '../RecordDate/index.client.js';
 import { RelationshipCell } from '../RelationshipCell/index.client.js';
 import { kindCells } from './kindCells.js';
 import { resolveVirtualSource } from './resolveVirtualSource.js';
@@ -100,6 +101,8 @@ export function FieldCell(props: DefaultCellComponentProps) {
   if (source) return renderFromSource({ props, source });
 
   if (field.type === 'checkbox') return <CheckboxCell {...props} cellData={cellData} />;
+
+  if (field.type === 'date') return <RecordDateCell {...props} cellData={cellData} />;
 
   if (
     (field.type === 'select' || field.type === 'radio') &&

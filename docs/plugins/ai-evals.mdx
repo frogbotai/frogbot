@@ -24,7 +24,7 @@ export default buildConfig({
     providers: {
       openai: { apiKey: process.env.OPENAI_API_KEY },
     },
-    smallModel: 'openai/gpt-4o-mini',
+    smallModel: 'openai/gpt-6-luna',
   },
   agents: [supportAgent],
   plugins: [
@@ -116,7 +116,7 @@ The judge's calls are normal AI calls: they're metered in [usage logs](/gateway/
 `aiEvalsPlugin()` adds the `evals:run` command to the FrogBot CLI:
 
 ```bash
-frogbot evals:run billing --model openai/gpt-4o-mini --min-score 0.8
+frogbot evals:run billing --model openai/gpt-6-luna --min-score 0.8
 ```
 
 It creates a run of the dataset named, or with the ID, `billing`, runs it in this process with no jobs runner needed, and prints each scorer's mean and the score. It exits 1 when any case errored, the run failed, or the score is below `--min-score`.

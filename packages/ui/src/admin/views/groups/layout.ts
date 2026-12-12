@@ -71,17 +71,18 @@ function parseQueryByGroup(value: unknown): unknown {
 }
 
 /**
- * The page of one group from Payload's `queryByGroup` URL param, which Payload writes as JSON;
- * 1 when absent or invalid.
+ * How many rows one group shows: its `limit` in Payload's `queryByGroup` URL param, which "Load
+ * more" raises a step at a time, so a refresh or a cell save keeps what was loaded; the list's
+ * page size when absent, invalid or smaller.
  */
-export function getGroupPage(queryByGroup: unknown, key: string): number {
+export function getGroupLimit(queryByGroup: unknown, key: string, step: number): number {
   const parsed = parseQueryByGroup(queryByGroup);
   const entry =
     parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>)[key] : undefined;
 
-  const page = Number(
-    entry && typeof entry === 'object' ? (entry as { page?: unknown }).page : undefined,
+  const limit = Number(
+    entry && typeof entry === 'object' ? (entry as { limit?: unknown }).limit : undefined,
   );
 
-  return Number.isInteger(page) && page > 0 ? page : 1;
+  return Number.isInteger(limit) && limit > step ? limit : step;
 }

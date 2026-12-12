@@ -6,7 +6,7 @@ import type { z } from 'zod';
 import type { ProviderName } from '../ai/providerNames.js';
 import type { PieceChannelQuestions } from '../channels/questions/types.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
-import type { Tool, ToolAnnotations } from '../tools/types.js';
+import type { Tool, ToolAnnotations, ToolCtx, ToolLabel, ToolSummary } from '../tools/types.js';
 import type { TriggerEvent } from '../triggers/types.js';
 import type { TypedUser } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -38,6 +38,11 @@ export type PieceCallArgs<TInput, TRequireRequest extends boolean> = {
   connection?: number | string;
   /** The app slot whose shared account the call uses, by its `app` name in `connections`. */
   as?: string;
+  /**
+   * The calling tool's context, from a custom tool's `execute`. A file the action saves then lands
+   * in that tool's chat, as it does when the model calls the action.
+   */
+  ctx?: ToolCtx;
 } & (TRequireRequest extends true ? { req: FrogBotRequest } : { req?: FrogBotRequest });
 
 export type PieceRunArgs<TInput, TOptions, TClient> = {
@@ -65,7 +70,10 @@ export type PieceActionDefinition<
   TResult = TOutput extends z.ZodType ? z.output<TOutput> : PieceResult,
 > = {
   slug: string;
-  label?: string;
+  /** The action's name, such as `Search`. Its tool's label is the piece label and this one. */
+  label?: ToolLabel;
+  /** The words a folded chat line uses for the action's calls, such as `'searched the web'`. */
+  summary?: ToolSummary<z.output<TInput>, Awaited<TResult>>;
   description: string;
   input: TInput;
   output?: TOutput;
@@ -75,6 +83,11 @@ export type PieceActionDefinition<
   annotations?: ToolAnnotations;
   /** Whether a person approves each call when an agent runs this action. @default false */
   approval?: ToolApprovalOption;
+  /**
+   * The chat card for this action's calls, as an import-map path, copied onto the action's tool.
+   * An app's own tool with the same slug, and its `component`, replaces it.
+   */
+  component?: Tool['component'];
   options?: Partial<{
     [TKey in keyof z.output<TInput>]: (args: {
       input: Partial<z.output<TInput>>;
@@ -243,7 +256,24 @@ export type PieceTriggerReference = Readonly<
     })
 >;
 
-export type PieceOAuthAccount = { id: string; label: string; email?: string };
+export type PieceOAuthAccount = {
+  id: string;
+  label: string;
+  email?: string;
+  /**
+   * Provider claims the recipe was asked for, such as `groups`, passed to the collection's
+   * `beforeSignIn` hooks. Never stored with a linked account.
+   */
+  claims?: SignInClaims;
+};
+
+/**
+ * Provider claims a sign-in method passes to `beforeSignIn`, frozen. `groups` is always a list of
+ * at most 1,000 names of up to 256 characters.
+ */
+export type SignInClaims = { readonly groups?: readonly string[] } & Readonly<
+  Record<string, unknown>
+>;
 
 /**
  * A recipe's scopes: short names mapped to provider strings, the names requested by default,
@@ -269,17 +299,30 @@ export type PieceOAuthRecipe<
   TClient,
   TAccount extends PieceOAuthAccount = PieceOAuthAccount,
   TScope extends string = string,
-> = PieceOAuthShared<TAuth, TScope> & {
-  authorizationUrl: string;
-  tokenUrl: string;
-  tokenEndpointAuthMethod?: 'client_secret_basic' | 'client_secret_post';
-  scopeSeparator?: ' ' | ',';
-  pkce?: boolean;
-  params?: Record<string, string>;
-  account?(args: { tokens: OAuthTokens; client: TClient; req: FrogBotRequest }): Promise<TAccount>;
-  refresh?: (args: { tokens: OAuthTokens; req: FrogBotRequest }) => Promise<OAuthTokens>;
-  authorize?: never;
-};
+> = PieceOAuthShared<TAuth, TScope> &
+  (
+    | { authorizationUrl: string; tokenUrl: string; issuer?: never }
+    | {
+        /** An OpenID Connect issuer whose discovery document supplies the authorization and token URLs. */
+        issuer: string;
+        authorizationUrl?: never;
+        tokenUrl?: never;
+      }
+  ) & {
+    tokenEndpointAuthMethod?: 'client_secret_basic' | 'client_secret_post';
+    scopeSeparator?: ' ' | ',';
+    pkce?: boolean;
+    params?: Record<string, string>;
+    /** `nonce` is set for an `issuer` recipe's sign-in: the value sent, to match in the ID token. */
+    account?(args: {
+      tokens: OAuthTokens;
+      client: TClient;
+      nonce?: string;
+      req: FrogBotRequest;
+    }): Promise<TAccount>;
+    refresh?: (args: { tokens: OAuthTokens; req: FrogBotRequest }) => Promise<OAuthTokens>;
+    authorize?: never;
+  };
 
 /** Stores a finished piece-run sign-in as the starting user's linked account. */
 export type PieceOAuthSave = (args: {
@@ -300,6 +343,7 @@ export type PieceOAuthSignIn<TAuth, TScope extends string = string> = PieceOAuth
   refresh(args: { tokens: OAuthTokens; req: FrogBotRequest }): Promise<OAuthTokens>;
   authorizationUrl?: never;
   tokenUrl?: never;
+  issuer?: never;
   tokenEndpointAuthMethod?: never;
   scopeSeparator?: never;
   pkce?: never;

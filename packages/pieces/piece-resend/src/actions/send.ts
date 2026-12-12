@@ -1,3 +1,4 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -18,6 +19,15 @@ const input = z.object({
 
 export const send = defineAction({
   slug: 'send',
+  label: { en: 'Send email' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.subject,
+          (subject) => `sent Resend email ${subject}`,
+          'sent a Resend email',
+        )
+      : `sent ${calls.length} Resend emails`,
   description: 'Send a text or HTML email',
   idempotent: false,
   input,

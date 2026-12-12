@@ -4,6 +4,7 @@ import * as Primitive from '@radix-ui/react-dropdown-menu';
 import type { ComponentProps } from 'react';
 
 import { PortalTheme } from '../theme/provider.js';
+import { type Slide, slideClass } from './slide.js';
 
 export const DropdownMenu = Primitive.Root;
 export const DropdownMenuTrigger = Primitive.Trigger;
@@ -29,10 +30,14 @@ export function DropdownMenuContent({
   );
 }
 
-export function DropdownMenuItem({ className, ...props }: ComponentProps<typeof Primitive.Item>) {
+export function DropdownMenuItem({
+  className,
+  slide = 'right',
+  ...props
+}: ComponentProps<typeof Primitive.Item> & { slide?: Slide }) {
   return (
     <Primitive.Item
-      className={`fb-dropdown-menu__item${className ? ` ${className}` : ''}`}
+      className={`fb-dropdown-menu__item${slideClass(slide)}${className ? ` ${className}` : ''}`}
       {...props}
     />
   );

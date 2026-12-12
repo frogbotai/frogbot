@@ -36,12 +36,38 @@ export default buildConfig({
 | `theme` | `'all' \| 'dark' \| 'light'` | `'all'` | `'all'` lets each user choose light, dark, or automatic in their account settings. `'dark'` or `'light'` locks the admin panel to that theme. |
 | `avatar` | `'default' \| 'gravatar' \| { Component: FrogBotComponent }` | `'gravatar'` | Icon on the Account item in the sidebar bottom rail. `'gravatar'` loads the user's Gravatar from their email address. `'default'` shows a generic account icon. A `Component` renders only in the top-bar account link, which FrogBot hides while its default sidebar is shown. With the default sidebar, the Account item then shows no icon; with a custom [`Nav`](/custom-components/root-components#nav), the top-bar link renders your component. |
 | `meta` | `RootAdminMetaConfig` | See [Page metadata](#page-metadata) | Page metadata for admin routes: title suffix, Open Graph image, favicon, and other document head tags. |
+| `chat` | `{ faviconUrl?: string \| false }` | Icons from Google's favicon service | Options for the admin chat. `faviconUrl` is where link rows load a site's icon when the tool result carries none. See [Site icons in link rows](/chat/overview#site-icons-in-link-rows). |
 | `components` | `RootAdminComponents` | See [Root Components](/custom-components/root-components#config-options) | Component slots for branding, navigation, the account menu, chat, providers, and top-level views. |
+| `dateFormat` | `string` | None; views write FrogBot's short form | Dates: the date-fns pattern views write a date field in when the field sets no `admin.date.displayFormat`. See [Dates](#dates). |
+| `timezones` | `{ defaultTimezone?: string; supportedTimezones?: Timezone[] \| (({ defaultTimezones }) => Timezone[]) }` | Every IANA zone; no default zone | Dates: the zones a date field with `timezone: true` offers, and the zone admin pages render dates in before the browser reports the viewer's own. See [Dates](#dates). |
+| `weekStartsOn` | `0 \| 1 \| 2 \| 3 \| 4 \| 5 \| 6` | The admin language's first day | Dates: the first day of the week, `0` for Sunday, for every calendar, timeline and FrogBot date picker. See [Dates](#dates). |
 | `dashboard` | `DashboardConfig` | None; the dashboard shows one card per readable collection | Widgets and default layout for the modular dashboard. See [Dashboard Widgets](/custom-components/dashboard#dashboard-options). |
 | `livePreview` | `RootLivePreviewConfig` | None; Live Preview is off | Live Preview URL, breakpoints, and enabled collections. See [Live Preview options](/live-preview/overview#options). |
 | `importMap` | `{ autoGenerate?: boolean }` | `{ autoGenerate: true }` | Controls the generated component import map. See [Import map options](#import-map-options). |
 | `autoLogin` | `false \| { email?: string; username?: string; password?: string; prefillOnly?: boolean }` | `false` | Logs every visitor in as one user, or prefills the login form. For development only. See [Auto-Login](/authentication/overview#auto-login). |
 | `autoRefresh` | `boolean` | `false` | Refreshes the signed-in user's token before it expires, instead of asking them to stay logged in. See [Auto-Refresh](/authentication/overview#auto-refresh). |
+
+## Dates
+
+Three root options set how the admin panel writes and lays out dates, app-wide:
+
+```ts
+export default buildConfig({
+  admin: {
+    dateFormat: 'MMM d, yyyy', // optional; unset, views write "Today", "Dec 11"
+    timezones: { defaultTimezone: 'America/New_York' }, // optional
+    weekStartsOn: 1, // optional; 0 = Sunday … 6 = Saturday
+  },
+})
+```
+
+Views use the date field's `admin.date.displayFormat`, then the root `admin.dateFormat` if you set one, then FrogBot's default (relative for near dates, short otherwise). There is no view-level date option. For anything a pattern can't express, give the field a `Cell` component. The calendar's own time and date labels use fixed, locale-aware forms; to change them, replace the chip with `components.Event`.
+
+FrogBot's default writes near days as "Yesterday", "Today" and "Tomorrow", other days as "Dec 11" ("Dec 11, 2027" in another year), adds the time for a `dayAndTime` field ("Tomorrow 9:30 AM", "Dec 11, 2 PM"), and writes `createdAt` and `updatedAt` as "5m ago" or "3h ago" within a day. A 24-hour admin language writes "14:00". On a collection with [`useAsDone`](/configuration/collections#admin-options), a past date on a record that isn't done shows in red. Date inputs, such as the [record panel](/admin/record-panel)'s, can't show "Today", so they write the short form ("Dec 7, 12:02 PM").
+
+Every date reads in the viewer's time zone, or the zone a `timezone: true` field was saved in. The browser saves the viewer's zone in a `frogbot-tz` cookie, so the server renders the same text the browser shows. On a first visit, before the cookie exists, pages render in `timezones.defaultTimezone` (else UTC) and switch to the viewer's zone once the page loads.
+
+`weekStartsOn` sets the first column of every [calendar](/admin/collection-calendar) and the weeks of every [timeline](/admin/collection-timeline), and the first day in the date pickers FrogBot renders. Unset, it follows the admin language's first day of the week. A field's `admin.date.overrides.calendarStartDay` still wins for that field's picker.
 
 ### Import map options
 

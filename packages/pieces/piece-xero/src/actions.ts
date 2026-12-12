@@ -1,4 +1,4 @@
-import { findPieceFile } from 'frogbot/pieces';
+import { pieceFileId, quoted, readPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { XeroClient, XeroJSON } from './client.js';
@@ -58,6 +58,10 @@ const createOrUpdateContactInput = z.object({
 const createOrUpdateContact = defineAction({
   ...apiDefaults,
   slug: 'createOrUpdateContact',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(calls[0].input.name, (name) => `saved Xero contact ${name}`, 'saved a Xero contact')
+      : `saved ${calls.length} Xero contacts`,
   label: 'Create or update contact',
   description: 'Create a Xero contact or update one by ID.',
   input: createOrUpdateContactInput,
@@ -89,6 +93,14 @@ const createOrUpdateInvoiceInput = z.object({
 const createOrUpdateInvoice = defineAction({
   ...apiDefaults,
   slug: 'createOrUpdateInvoice',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `saved a Xero invoice for ${name}`,
+          'saved a Xero invoice',
+        )
+      : `saved ${calls.length} Xero invoices`,
   label: 'Create or update invoice',
   description: 'Create or update an accounts-receivable invoice.',
   input: createOrUpdateInvoiceInput,
@@ -127,6 +139,10 @@ const allocateCreditNoteInput = z.object({
 const allocateCreditNote = defineAction({
   ...apiDefaults,
   slug: 'allocateCreditNote',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'allocated a Xero credit note'
+      : `allocated ${calls.length} Xero credit notes`,
   label: 'Allocate credit note',
   description: 'Allocate a credit note to an invoice.',
   input: allocateCreditNoteInput,
@@ -160,6 +176,10 @@ const createBankTransferInput = z.object({
 const createBankTransfer = defineAction({
   ...apiDefaults,
   slug: 'createBankTransfer',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'created a Xero bank transfer'
+      : `created ${calls.length} Xero bank transfers`,
   label: 'Create bank transfer',
   description: 'Transfer between bank accounts.',
   input: createBankTransferInput,
@@ -205,6 +225,14 @@ const createQuoteInput = z.object({
 const createQuote = defineAction({
   ...apiDefaults,
   slug: 'createQuote',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.title,
+          (title) => `created Xero quote ${title}`,
+          'created a Xero quote',
+        )
+      : `created ${calls.length} Xero quotes`,
   label: 'Create quote',
   description: 'Create a draft quote.',
   input: createQuoteInput,
@@ -239,6 +267,8 @@ const createQuote = defineAction({
 const sendInvoiceEmailInput = z.object({ ...tenant, invoiceId: z.string().min(1) });
 const sendInvoiceEmail = defineAction({
   slug: 'sendInvoiceEmail',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'emailed a Xero invoice' : `emailed ${calls.length} Xero invoices`,
   label: 'Send invoice email',
   description: 'Send a sales invoice by email.',
   input: sendInvoiceEmailInput,
@@ -273,6 +303,8 @@ const createBillInput = z.object(invoiceBase);
 const createBill = defineAction({
   ...apiDefaults,
   slug: 'createBill',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'created a Xero bill' : `created ${calls.length} Xero bills`,
   label: 'Create bill',
   description: 'Create an accounts-payable bill.',
   input: createBillInput,
@@ -314,6 +346,8 @@ const createPaymentInput = z.object({
 const createPayment = defineAction({
   ...apiDefaults,
   slug: 'createPayment',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'created a Xero payment' : `created ${calls.length} Xero payments`,
   label: 'Create payment',
   description: 'Apply a payment to an invoice.',
   input: createPaymentInput,
@@ -361,6 +395,10 @@ const purchaseOrderInput = z.object({
 const createPurchaseOrder = defineAction({
   ...apiDefaults,
   slug: 'createPurchaseOrder',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'created a Xero purchase order'
+      : `created ${calls.length} Xero purchase orders`,
   label: 'Create purchase order',
   description: 'Create a purchase order.',
   input: purchaseOrderInput,
@@ -410,6 +448,10 @@ const updatePurchaseOrderInput = z.object({
 const updatePurchaseOrder = defineAction({
   ...apiDefaults,
   slug: 'updatePurchaseOrder',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'updated a Xero purchase order'
+      : `updated ${calls.length} Xero purchase orders`,
   label: 'Update purchase order',
   description: 'Update a purchase order.',
   input: updatePurchaseOrderInput,
@@ -455,60 +497,46 @@ const uploadAttachmentInput = z.object({
     'RepeatingInvoices',
   ]),
   resourceId: z.string().min(1),
-  file: z.union([z.string(), z.number()]),
+  file: pieceFileId,
   fileName: z.string().min(1),
   contentType: z.string().min(1).default('application/octet-stream'),
   includeOnline: z.boolean().default(false),
 });
 
+const XERO_ATTACHMENT_LIMIT = 10_000_000;
+
 const uploadAttachment = defineAction({
   ...apiDefaults,
   slug: 'uploadAttachment',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.fileName,
+          (fileName) => `uploaded ${fileName} to Xero`,
+          'uploaded an attachment to Xero',
+        )
+      : `uploaded ${calls.length} attachments to Xero`,
   label: 'Upload attachment',
   description: 'Upload an attachment to a Xero resource.',
   input: uploadAttachmentInput,
   async run({ input, client, req, overrideAccess }) {
-    const file = await findPieceFile(req, 'Xero', {
+    const { data } = await readPieceFile(req, 'Xero', {
       id: input.file,
-      depth: 0,
-      req,
       overrideAccess,
+      maxBytes: XERO_ATTACHMENT_LIMIT,
+    }).catch((error: unknown) => {
+      if (error instanceof Error && error.message.includes('is larger than')) {
+        throw new Error('Xero attachments cannot exceed 10 MB.');
+      }
+
+      throw error;
     });
 
-    const urlValue = typeof file.url === 'string' ? file.url : undefined;
-    if (!urlValue) throw new Error('The selected file has no URL.');
-    const payloadConfig = await req.frogbot.config._internal.payloadConfig;
-    const originValue = payloadConfig.serverURL || req.url;
-
-    if (!originValue) throw new Error('FrogBot file requests require a server URL.');
-
-    const origin = new URL(originValue);
-    const url = new URL(urlValue, origin);
-
-    if (
-      !['http:', 'https:'].includes(origin.protocol) ||
-      origin.username ||
-      origin.password ||
-      !['http:', 'https:'].includes(url.protocol) ||
-      url.username ||
-      url.password ||
-      url.origin !== origin.origin
-    ) {
-      throw new Error('The selected file URL is unsafe.');
+    const bytes = new Uint8Array(data);
+    if (bytes.byteLength > XERO_ATTACHMENT_LIMIT) {
+      throw new Error('Xero attachments cannot exceed 10 MB.');
     }
 
-    const response = await fetch(url, {
-      headers: {
-        cookie: req.headers.get('cookie') ?? '',
-        authorization: req.headers.get('authorization') ?? '',
-      },
-      redirect: 'error',
-      signal: req.signal ?? undefined,
-    });
-
-    if (!response.ok) throw new Error(`Unable to load attachment (${response.status}).`);
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > 10_000_000) throw new Error('Xero attachments cannot exceed 10 MB.');
     const suffix =
       input.includeOnline && ['Invoices', 'CreditNotes'].includes(input.resourceType)
         ? '?IncludeOnline=true'
@@ -537,6 +565,12 @@ const addInvoiceItemsInput = z.object({
 const addInvoiceItems = defineAction({
   ...apiDefaults,
   slug: 'addInvoiceItems',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? calls[0].input.newLineItems.length === 1
+        ? 'added an item to a Xero invoice'
+        : `added ${calls[0].input.newLineItems.length} items to a Xero invoice`
+      : `added items to ${calls.length} Xero invoices`,
   label: 'Add invoice items',
   description: 'Append items to a sales invoice.',
   input: addInvoiceItemsInput,
@@ -586,6 +620,8 @@ const createCreditNoteInput = z.object({
 const createCreditNote = defineAction({
   ...apiDefaults,
   slug: 'createCreditNote',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'created a Xero credit note' : `created ${calls.length} Xero credit notes`,
   label: 'Create credit note',
   description: 'Create a credit note.',
   input: createCreditNoteInput,
@@ -635,6 +671,14 @@ const createItemInput = z.object({
 const createItem = defineAction({
   ...apiDefaults,
   slug: 'createItem',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Xero item ${name}`,
+          quoted(calls[0].input.code, (code) => `created Xero item ${code}`, 'created a Xero item'),
+        )
+      : `created ${calls.length} Xero items`,
   label: 'Create inventory item',
   description: 'Create an inventory item.',
   input: createItemInput,
@@ -681,6 +725,14 @@ const createProjectInput = z.object({
 const createProject = defineAction({
   ...apiDefaults,
   slug: 'createProject',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `created Xero project ${name}`,
+          'created a Xero project',
+        )
+      : `created ${calls.length} Xero projects`,
   label: 'Create project',
   description: 'Create a Xero project.',
   input: createProjectInput,
@@ -722,6 +774,8 @@ const updateInvoiceInput = z.object({
 const updateInvoice = defineAction({
   ...apiDefaults,
   slug: 'updateInvoice',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'updated a Xero invoice' : `updated ${calls.length} Xero invoices`,
   label: 'Update sales invoice',
   description: 'Update a sales invoice.',
   input: updateInvoiceInput,
@@ -818,6 +872,10 @@ const repeatingInput = z.object({
 const createRepeatingInvoice = defineAction({
   ...apiDefaults,
   slug: 'createRepeatingInvoice',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'created a Xero repeating invoice'
+      : `created ${calls.length} Xero repeating invoices`,
   label: 'Create repeating invoice',
   description: 'Create a repeating sales invoice.',
   input: repeatingInput,
@@ -875,6 +933,7 @@ const createRepeatingInvoice = defineAction({
 function lookupAction<const TSlug extends string>(
   slug: TSlug,
   label: string,
+  noun: string,
   path: string,
   query: (
     value: z.output<typeof lookupInput>,
@@ -884,6 +943,14 @@ function lookupAction<const TSlug extends string>(
     ...apiDefaults,
     slug,
     label,
+    summary: ({ calls }) =>
+      calls.length === 1
+        ? quoted(
+            calls[0].input.value,
+            (value) => `searched Xero ${noun} for ${value}`,
+            `searched Xero ${noun}`,
+          )
+        : `searched Xero ${noun} ${calls.length} times`,
     description: label,
     input: lookupInput,
     idempotent: true,
@@ -903,7 +970,7 @@ const lookupInput = z.object({
   page: z.number().int().positive().optional(),
 });
 
-const findContact = lookupAction('findContact', 'Find contact', '/Contacts', (input) =>
+const findContact = lookupAction('findContact', 'Find contact', 'contacts', '/Contacts', (input) =>
   input.searchBy === 'SEARCH_TERM'
     ? { SearchTerm: input.value, page: input.page ?? 1 }
     : {
@@ -912,7 +979,7 @@ const findContact = lookupAction('findContact', 'Find contact', '/Contacts', (in
       },
 );
 
-const findInvoice = lookupAction('findInvoice', 'Find invoice', '/Invoices', (input) =>
+const findInvoice = lookupAction('findInvoice', 'Find invoice', 'invoices', '/Invoices', (input) =>
   input.searchBy === 'SEARCH_TERM'
     ? { SearchTerm: input.value, page: input.page ?? 1 }
     : {
@@ -921,13 +988,14 @@ const findInvoice = lookupAction('findInvoice', 'Find invoice', '/Invoices', (in
       },
 );
 
-const findItem = lookupAction('findItem', 'Find item', '/Items', (input) => ({
+const findItem = lookupAction('findItem', 'Find item', 'items', '/Items', (input) => ({
   where: `${input.searchBy === 'NAME' ? 'Name' : 'Code'}=="${input.value.replaceAll('"', '\\"')}"`,
 }));
 
 const findPurchaseOrder = lookupAction(
   'findPurchaseOrder',
   'Find purchase order',
+  'purchase orders',
   '/PurchaseOrders',
   (input) => ({
     where: `${input.searchBy === 'REFERENCE' ? 'Reference' : 'PurchaseOrderNumber'}=="${input.value.replaceAll('"', '\\"')}"`,
@@ -939,6 +1007,10 @@ const getInvoiceHistoryInput = z.object({ ...tenant, invoiceId: z.string().min(1
 const getInvoiceHistory = defineAction({
   ...apiDefaults,
   slug: 'getInvoiceHistory',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'got the history of a Xero invoice'
+      : `got the history of ${calls.length} Xero invoices`,
   label: 'Get invoice history',
   description: 'Get invoice history.',
   input: getInvoiceHistoryInput,
@@ -970,6 +1042,10 @@ const createBankTransactionInput = z.object({
 const createBankTransaction = defineAction({
   ...apiDefaults,
   slug: 'createBankTransaction',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'created a Xero bank transaction'
+      : `created ${calls.length} Xero bank transactions`,
   label: 'Create bank transaction',
   description: 'Create a spend or receive transaction.',
   input: createBankTransactionInput,
@@ -1001,6 +1077,14 @@ const createBankTransaction = defineAction({
 const findOrCreateContact = defineAction({
   ...apiDefaults,
   slug: 'findOrCreateContact',
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? quoted(
+          calls[0].input.name,
+          (name) => `found or created Xero contact ${name}`,
+          'found or created a Xero contact',
+        )
+      : `found or created ${calls.length} Xero contacts`,
   label: 'Find or create contact',
   description: 'Find a contact by name or create it.',
   input: createOrUpdateContactInput.omit({ contactId: true }),

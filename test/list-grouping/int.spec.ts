@@ -75,14 +75,23 @@ describe(`grouped list body [${adapterLabel}]`, () => {
     {
       fieldPermissions,
       limit = 10,
+      listSearchableFields,
       query = {},
-    }: { fieldPermissions?: unknown; limit?: number; query?: Record<string, unknown> } = {},
+    }: {
+      fieldPermissions?: unknown;
+      limit?: number;
+      listSearchableFields?: string[];
+      query?: Record<string, unknown>;
+    } = {},
   ) {
+    const config = booted.payload.collections[collection].config;
     const result = await renderGroupedTable({
       canCreate: true,
       clientCollectionConfig: {} as never,
       collapsed: [],
-      collectionConfig: booted.payload.collections[collection].config,
+      collectionConfig: listSearchableFields
+        ? { ...config, admin: { ...config.admin, listSearchableFields } }
+        : config,
       columns: [{ accessor: 'title', active: true }],
       enableRowSelections: true,
       fieldPermissions: fieldPermissions as never,
@@ -122,7 +131,7 @@ describe(`grouped list body [${adapterLabel}]`, () => {
     await create('items', { guarded: 'south', status: 'todo', title: 'two' });
 
     const outcome = async (query: Record<string, unknown>) =>
-      render('items', 'status', { query }).then(
+      render('items', 'status', { listSearchableFields: ['title', 'guarded'], query }).then(
         ({ sections }) => summary(sections).join(','),
         (error: Error) => `threw: ${error.message}`,
       );

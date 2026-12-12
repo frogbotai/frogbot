@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { BeforeUpstreamHookArgs } from '../../../../../packages/gateway/src/hooks.js';
 import {
   bedrockCachePoint,
+  bedrockReasoningEffort,
   bedrockThinkingEffort,
 } from '../../../../../packages/gateway/src/providers/bedrock/middleware.js';
 
@@ -257,5 +258,218 @@ describe('bedrockThinkingEffort', () => {
     void bedrockThinkingEffort(args);
 
     expect(args.providerOptions['bedrock']).toBeUndefined();
+  });
+
+  it('keeps manual reasoningConfig for Claude 4.5', () => {
+    const args = makeArgs('us.anthropic.claude-haiku-4-5-20251001-v1:0', {
+      params: { maxOutputTokens: 10000 },
+      providerOptions: { unknown: { reasoning_effort: 'high' } },
+    });
+
+    void bedrockThinkingEffort(args);
+
+    expect(args.providerOptions['bedrock']).toEqual({
+      reasoningConfig: { type: 'enabled', budgetTokens: 8000 },
+    });
+  });
+
+  it('sends adaptive reasoningConfig with maxReasoningEffort for Claude 5.5', () => {
+    const args = makeArgs('us.anthropic.claude-haiku-5-5', {
+      providerOptions: { unknown: { reasoning_effort: 'high' } },
+    });
+
+    void bedrockThinkingEffort(args);
+
+    expect(args.providerOptions['bedrock']).toEqual({
+      reasoningConfig: { type: 'adaptive', display: 'summarized', maxReasoningEffort: 'high' },
+    });
+  });
+
+  it('passes xhigh through on adaptive models', () => {
+    const args = makeArgs('global.anthropic.claude-opus-5-5', {
+      providerOptions: { unknown: { reasoning_effort: 'xhigh' } },
+    });
+
+    void bedrockThinkingEffort(args);
+
+    expect(args.providerOptions['bedrock']).toEqual({
+      reasoningConfig: { type: 'adaptive', display: 'summarized', maxReasoningEffort: 'xhigh' },
+    });
+  });
+
+  it('maps minimal to low on adaptive models', () => {
+    const args = makeArgs('us.anthropic.claude-sonnet-5-5', {
+      providerOptions: { unknown: { reasoning_effort: 'minimal' } },
+    });
+
+    void bedrockThinkingEffort(args);
+
+    expect(args.providerOptions['bedrock']).toEqual({
+      reasoningConfig: { type: 'adaptive', display: 'summarized', maxReasoningEffort: 'low' },
+    });
+  });
+
+  it('sets nothing for none or an unknown effort on adaptive models', () => {
+    for (const effort of ['none', 'turbo']) {
+      const args = makeArgs('us.anthropic.claude-sonnet-5-5', {
+        providerOptions: { unknown: { reasoning_effort: effort } },
+      });
+
+      void bedrockThinkingEffort(args);
+
+      expect(args.providerOptions['bedrock']).toBeUndefined();
+    }
+  });
+
+  it('keeps explicit reasoningConfig on adaptive models', () => {
+    const args = makeArgs('us.anthropic.claude-sonnet-5-5', {
+      providerOptions: {
+        unknown: { reasoning_effort: 'high' },
+        bedrock: { reasoningConfig: { type: 'disabled' } },
+      },
+    });
+
+    void bedrockThinkingEffort(args);
+
+    expect(args.providerOptions['bedrock']).toEqual({ reasoningConfig: { type: 'disabled' } });
+  });
+
+  it('adds maxReasoningEffort to explicit adaptive thinking on adaptive models', () => {
+    const args = makeArgs('us.anthropic.claude-haiku-5-5', {
+      operation: 'messages',
+      providerOptions: {
+        unknown: { reasoning_effort: 'xhigh' },
+        anthropic: { thinking: { type: 'adaptive', display: 'omitted' } },
+      },
+    });
+
+    void bedrockThinkingEffort(args);
+
+    expect(args.providerOptions['bedrock']).toEqual({
+      reasoningConfig: { type: 'adaptive', display: 'omitted', maxReasoningEffort: 'xhigh' },
+    });
+  });
+
+  it('adds maxReasoningEffort to explicitly disabled thinking on adaptive models', () => {
+    const args = makeArgs('us.anthropic.claude-haiku-5-5', {
+      operation: 'messages',
+      providerOptions: {
+        unknown: { reasoning_effort: 'low' },
+        anthropic: { thinking: { type: 'disabled' } },
+      },
+    });
+
+    void bedrockThinkingEffort(args);
+
+    expect(args.providerOptions['bedrock']).toEqual({
+      reasoningConfig: { type: 'disabled', maxReasoningEffort: 'low' },
+    });
+  });
+
+  it('re-homes explicit thinking without an effort unchanged on adaptive models', () => {
+    const args = makeArgs('us.anthropic.claude-haiku-5-5', {
+      operation: 'messages',
+      providerOptions: { anthropic: { thinking: { type: 'adaptive' } } },
+    });
+
+    void bedrockThinkingEffort(args);
+
+    expect(args.providerOptions['bedrock']).toEqual({ reasoningConfig: { type: 'adaptive' } });
+  });
+
+  it('ignores the effort with explicit thinking on manual models', () => {
+    for (const thinking of [{ type: 'enabled', budgetTokens: 2048 }, { type: 'disabled' }]) {
+      const args = makeArgs('global.anthropic.claude-haiku-4-5-20251001-v1:0', {
+        operation: 'messages',
+        providerOptions: { unknown: { reasoning_effort: 'high' }, anthropic: { thinking } },
+      });
+
+      void bedrockThinkingEffort(args);
+
+      expect(args.providerOptions['bedrock']).toEqual({ reasoningConfig: thinking });
+    }
+  });
+});
+
+describe('bedrockReasoningEffort', () => {
+  const effortArgs = (model: string, bedrock?: Record<string, unknown>) =>
+    makeArgs(model, {
+      providerOptions: {
+        unknown: { reasoning_effort: 'minimal' },
+        ...(bedrock ? { bedrock } : {}),
+      },
+    });
+
+  it('sends a catalog effort model maxReasoningEffort and consumes reasoning_effort', async () => {
+    const args = effortArgs('bedrock/global.openai.gpt-6.2-astra');
+
+    await bedrockReasoningEffort(args);
+
+    expect(args.providerOptions).toEqual({
+      unknown: {},
+      bedrock: { reasoningConfig: { type: 'enabled', maxReasoningEffort: 'low' } },
+    });
+  });
+
+  it('keeps an explicit reasoningConfig', async () => {
+    const reasoningConfig = { type: 'disabled' };
+    const args = effortArgs('global.openai.gpt-6.2-astra', { reasoningConfig });
+
+    await bedrockReasoningEffort(args);
+
+    expect(args.providerOptions).toEqual({ unknown: {}, bedrock: { reasoningConfig } });
+  });
+
+  it('sends nothing to on/off models whose wire shape is unmeasured, and consumes the effort', async () => {
+    for (const model of [
+      'bedrock/deepseek.v3.2',
+      'bedrock/moonshotai.kimi-k2.5',
+      'qwen.qwen3-32b-v1:0',
+      'bedrock/zai.glm-5',
+    ]) {
+      for (const effort of ['high', 'none']) {
+        const args = makeArgs(model, {
+          providerOptions: { unknown: { reasoning_effort: effort } },
+        });
+
+        await bedrockReasoningEffort(args);
+
+        expect(args.providerOptions, `${model} ${effort}`).toEqual({ unknown: {} });
+      }
+    }
+  });
+
+  it('keeps the caller’s other request fields and an explicit reasoningConfig', async () => {
+    const nova = 'bedrock/us.amazon.nova-2-lite-v1:0';
+    const none = (bedrock: Record<string, unknown>) =>
+      makeArgs(nova, { providerOptions: { unknown: { reasoning_effort: 'none' }, bedrock } });
+
+    const kept = none({ additionalModelRequestFields: { top_k: 5 } });
+
+    await bedrockReasoningEffort(kept);
+
+    expect(kept.providerOptions['bedrock']).toEqual({
+      additionalModelRequestFields: { top_k: 5, reasoningConfig: { type: 'disabled' } },
+    });
+
+    const explicit = none({
+      additionalModelRequestFields: { reasoningConfig: { type: 'enabled' } },
+    });
+
+    await bedrockReasoningEffort(explicit);
+
+    expect(explicit.providerOptions['bedrock']).toEqual({
+      additionalModelRequestFields: { reasoningConfig: { type: 'enabled' } },
+    });
+  });
+
+  it('only consumes the effort on Claude and on models the catalog lists without one', async () => {
+    for (const model of ['meta.llama3-70b-instruct-v1:0', 'anthropic.claude-opus-4-7']) {
+      const args = effortArgs(model);
+
+      await bedrockReasoningEffort(args);
+
+      expect(args.providerOptions).toEqual({ unknown: {} });
+    }
   });
 });

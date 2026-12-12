@@ -9,6 +9,7 @@ import { urlRecipe } from '../../pieces/oauth.js';
 import type { PieceInstance } from '../../pieces/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import type { CredentialEncryption } from '../encryption.js';
+import { oauthEndpoints } from './discovery.js';
 import { oauthScopes } from './scopes.js';
 
 const lifetime = 600_000;
@@ -24,6 +25,7 @@ const stateSchema = z.object({
   collection: z.string().min(1),
   callbackUrl: z.string(),
   returnTo: z.string(),
+  errorTo: z.string().optional(),
   app: z.string().min(1).optional(),
   owner: z
     .object({
@@ -36,6 +38,7 @@ const stateSchema = z.object({
     .optional(),
   browser: z.string().regex(/^[a-f0-9]{64}$/),
   verifier: randomSchema.optional(),
+  nonce: randomSchema.optional(),
   issuedAt: z.number().finite(),
   expiresAt: z.number().finite(),
 });
@@ -109,11 +112,14 @@ export async function createOAuthState({
   callbackUrl,
   cookiePrefix,
   returnTo,
+  errorTo,
   reconnect,
   req,
 }: OAuthStateStorage &
   OAuthStateBinding & {
     returnTo: string;
+    /** Where a failed sign-in sends the browser instead of the collection's default; a path on the callback's origin. */
+    errorTo?: string;
     /** The linked row a link flow saves onto; the provider must return that row's account. */
     reconnect?: number | string;
     req: Pick<FrogBotRequest, 'user'>;
@@ -126,6 +132,7 @@ export async function createOAuthState({
   const state = randomValue();
   const browser = randomValue();
   const verifier = recipe.pkce ? randomValue() : undefined;
+  const nonce = recipe.issuer === undefined ? undefined : randomValue();
   const issuedAt = Date.now();
   const data = stateSchema.parse({
     state,
@@ -136,6 +143,7 @@ export async function createOAuthState({
     collection,
     callbackUrl: callback,
     returnTo: safeReturnTo(returnTo, callback),
+    errorTo: errorTo === undefined ? undefined : safeReturnTo(errorTo, callback),
     app,
     owner:
       flow === 'link' && req.user
@@ -144,6 +152,7 @@ export async function createOAuthState({
     reconnect: flow === 'link' ? reconnect : undefined,
     browser: digest(browser),
     verifier,
+    nonce,
     issuedAt,
     expiresAt: issuedAt + lifetime,
   });
@@ -155,7 +164,7 @@ export async function createOAuthState({
     throw frogbotError('oauth.state');
   }
 
-  const url = callbackURL(recipe.authorizationUrl);
+  const url = callbackURL((await oauthEndpoints(recipe)).authorizationUrl);
   const reserved = new Set([
     'state',
     'redirect_uri',
@@ -163,6 +172,7 @@ export async function createOAuthState({
     'code_challenge',
     'code_challenge_method',
     'code_verifier',
+    'nonce',
     'client_id',
     'response_type',
     'scope',
@@ -179,6 +189,7 @@ export async function createOAuthState({
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('state', state);
   url.searchParams.set('scope', oauthScopes(piece).join(recipe.scopeSeparator ?? ' '));
+  if (nonce) url.searchParams.set('nonce', nonce);
   if (verifier) {
     url.searchParams.set(
       'code_challenge',
@@ -233,12 +244,16 @@ export async function consumeOAuthState({
       intent.collection !== collection ||
       intent.callbackUrl !== callbackURL(callbackUrl).href ||
       intent.returnTo !== safeReturnTo(intent.returnTo, intent.callbackUrl) ||
+      (intent.errorTo !== undefined &&
+        intent.errorTo !== safeReturnTo(intent.errorTo, intent.callbackUrl)) ||
       intent.issuedAt > now ||
       intent.expiresAt <= now ||
       intent.expiresAt <= intent.issuedAt ||
       intent.expiresAt - intent.issuedAt > lifetime ||
       Boolean(intent.verifier) !==
         Boolean(urlRecipe(pieceInstanceRuntime(piece).definition)?.pkce) ||
+      Boolean(intent.nonce) !==
+        (urlRecipe(pieceInstanceRuntime(piece).definition)?.issuer !== undefined) ||
       (flow === 'login' && (intent.owner || intent.reconnect !== undefined)) ||
       (flow === 'link' && (!intent.owner || intent.owner.collection !== collection))
     ) {

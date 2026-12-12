@@ -6,6 +6,7 @@ import {
 } from '../../../../packages/gateway/src/index.js';
 import type { ModelReasoningOption } from '../../../../packages/gateway/src/providers/catalog.js';
 import {
+  resolveDefaultReasoning,
   resolveReasoningVariants,
   type ResolveReasoningVariantsArgs,
 } from '../../../../packages/gateway/src/providers/reasoning.js';
@@ -289,8 +290,11 @@ describe('resolveReasoningVariants — Google', () => {
       ['none', 'Off'],
       ['thinking', 'On'],
     ]);
+    expect(variants[0]?.providerOptions).toEqual({
+      google: { thinkingConfig: { thinkingLevel: 'minimal' } },
+    });
     expect(variants[1]?.providerOptions).toEqual({
-      google: { thinkingConfig: { includeThoughts: true, thinkingBudget: -1 } },
+      google: { thinkingConfig: { includeThoughts: true, thinkingLevel: 'high' } },
     });
   });
 });
@@ -389,6 +393,17 @@ describe('resolveReasoningVariants — Bedrock', () => {
     expect(variant(args, 'none')?.providerOptions).toEqual({
       bedrock: { additionalModelRequestFields: { reasoningConfig: { type: 'disabled' } } },
     });
+  });
+
+  it('offers no on/off presets for non-Nova Converse models until their wire shape is measured', () => {
+    for (const modelId of [
+      'bedrock/deepseek.v3.2',
+      'bedrock/moonshotai.kimi-k2.5',
+      'bedrock/qwen.qwen3-32b-v1:0',
+      'bedrock/zai.glm-5',
+    ]) {
+      expect(keys({ modelId, options: [toggle] }), modelId).toEqual([]);
+    }
   });
 
   it('offers Converse GPT models Off through additionalModelRequestFields', () => {
@@ -552,10 +567,16 @@ describe('resolveReasoningVariants — OpenAI-compatible families', () => {
 });
 
 describe('resolveReasoningVariants — Cohere', () => {
-  it('offers nothing for effort claims', () => {
-    expect(
-      keys({ modelId: 'cohere/north-mini-code-1-0', options: [effort('none', 'high')] }),
-    ).toEqual([]);
+  it('offers Off and High for effort claims, as thinking off and on', () => {
+    const args = { modelId: 'cohere/north-mini-code-1-0', options: [effort('none', 'high')] };
+
+    expect(keys(args)).toEqual(['none', 'high']);
+    expect(variant(args, 'none')?.providerOptions).toEqual({
+      cohere: { thinking: { type: 'disabled' } },
+    });
+    expect(variant(args, 'high')?.providerOptions).toEqual({
+      cohere: { thinking: { type: 'enabled' } },
+    });
   });
 
   it('offers Off and budget presets', () => {
@@ -629,5 +650,49 @@ describe('resolveReasoningVariants — catalog', () => {
 
     expect(id).toBe('bedrock/amazon.nova-lite-v1:0');
     expect(DEFAULT_MODEL_CATALOG.get(id)?.id).toBe(id);
+  });
+});
+
+describe('resolveDefaultReasoning', () => {
+  const fromCatalog = (modelId: string) =>
+    resolveDefaultReasoning({
+      modelId,
+      options: DEFAULT_MODEL_CATALOG.get(modelId)?.capabilities.reasoningOptions,
+    });
+
+  it.each([
+    ['bedrock/us.anthropic.claude-sonnet-5-5', { bedrock: { reasoningConfig: adaptive } }],
+    ['bedrock/us.anthropic.claude-opus-5-5', { bedrock: { reasoningConfig: adaptive } }],
+    ['bedrock/us.anthropic.claude-haiku-5-5', { bedrock: { reasoningConfig: adaptive } }],
+    ['anthropic/claude-sonnet-5-5', { anthropic: { thinking: adaptive } }],
+    ['anthropic/claude-fable-5-2', { anthropic: { thinking: adaptive } }],
+    ['vertex/claude-sonnet-5-5', { anthropic: { thinking: adaptive } }],
+  ])('asks %s for the thinking summary', (modelId, expected) => {
+    expect(fromCatalog(modelId)).toEqual(expected);
+  });
+
+  it.each([
+    'anthropic/claude-haiku-4-5',
+    'anthropic/claude-sonnet-4-6',
+    'vertex/claude-opus-4-8',
+    'bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0',
+    'bedrock/us.openai.gpt-6.1-sol',
+    'openai/gpt-5.5',
+    'vertex/gemini-3.5-flash',
+  ])('sends nothing extra for %s', (modelId) => {
+    expect(fromCatalog(modelId)).toBeUndefined();
+  });
+
+  it('sends nothing for a Claude model without reasoning options', () => {
+    expect(
+      resolveDefaultReasoning({ modelId: 'anthropic/claude-sonnet-5-5', options: undefined }),
+    ).toBeUndefined();
+  });
+
+  it('returns a fresh object each call', () => {
+    const first = fromCatalog('anthropic/claude-sonnet-5-5');
+
+    expect(first).not.toBe(fromCatalog('anthropic/claude-sonnet-5-5'));
+    expect(first?.anthropic?.thinking).not.toBe(adaptive);
   });
 });

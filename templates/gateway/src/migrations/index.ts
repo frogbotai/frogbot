@@ -1,0 +1,21 @@
+import * as migration_20261201_151816_initial from './20261201_151816_initial';
+import * as migration_20261204_160654_chat_parent_and_kind from './20261204_160654_chat_parent_and_kind';
+import * as migration_20261208_081716_chat_text_context_and_instructions from './20261208_081716_chat_text_context_and_instructions';
+
+export const migrations = [
+  {
+    up: migration_20261201_151816_initial.up,
+    down: migration_20261201_151816_initial.down,
+    name: '20261201_151816_initial',
+  },
+  {
+    up: migration_20261204_160654_chat_parent_and_kind.up,
+    down: migration_20261204_160654_chat_parent_and_kind.down,
+    name: '20261204_160654_chat_parent_and_kind',
+  },
+  {
+    up: migration_20261208_081716_chat_text_context_and_instructions.up,
+    down: migration_20261208_081716_chat_text_context_and_instructions.down,
+    name: '20261208_081716_chat_text_context_and_instructions',
+  },
+];

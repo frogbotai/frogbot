@@ -8,16 +8,16 @@ keywords: ["concepts", "configuration", "collections", "agents", "tools", "chat"
 FrogBot is built around a small set of declarative building blocks in one config (`frogbot.config.ts`). Instead of generating thousands of lines of custom backend and UI code, you or your coding agent assemble these building blocks and FrogBot runs the application.
 
 <CardGroup cols={2}>
-  <Card title="Configuration" icon="file-cog" href="/configuration/overview">
+  <Card title="Configuration" icon="gear" href="/configuration/overview">
     One typed `frogbot.config.ts` registers your database, collections, AI providers, agents, pieces, jobs, and plugins.
   </Card>
   <Card title="Collections & Views" icon="database" href="/configuration/collections">
     Schemas that generate database tables, Local/REST/GraphQL APIs, RBAC, and Table, Kanban, and Calendar views.
   </Card>
-  <Card title="Agents & Tools" icon="bot" href="/agents/overview">
+  <Card title="Agents & Tools" icon="robot" href="/agents/overview">
     Code-defined tool loops with Zod schemas, model routing, and request-level access control.
   </Card>
-  <Card title="Chat" icon="messages-square" href="/chat/overview">
+  <Card title="Chat" icon="messages" href="/chat/overview">
     Owner-scoped chats that persist full tool trajectories and restore server-owned history across turns.
   </Card>
   <Card title="Pieces & Connections" icon="plug" href="/pieces/overview">
@@ -64,7 +64,7 @@ export default buildConfig({
   agents: [
     {
       slug: 'assistant',
-      model: 'openai/gpt-4.1-mini',
+      model: 'openai/gpt-6.1-terra',
       instructions: 'Help the team manage deals and answer pipeline questions.',
     },
   ],
@@ -108,7 +108,7 @@ const findDeal: Tool = {
 
 export const dealDesk: AgentConfig = {
   slug: 'deal-desk',
-  model: 'openai/gpt-4.1',
+  model: 'openai/gpt-6.1-sol',
   instructions: 'Check deal stage and value before drafting a quote.',
   tools: [findDeal],
   access: ({ req }) => Boolean(req.user),

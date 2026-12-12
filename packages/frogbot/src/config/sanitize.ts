@@ -1,7 +1,8 @@
 import { buildConfig as payloadBuildConfig } from 'payload';
 
-import { sanitizeSettings, validateAppIcon } from '../admin/config/sanitize.js';
+import { sanitizeSettings, validateAppIcon, validateFaviconUrl } from '../admin/config/sanitize.js';
 import { validateAdminIcon } from '../admin/icons.js';
+import { validateNavItems } from '../admin/navItems.js';
 import { sanitizeAgents } from '../agents/config/sanitize.js';
 import { AGENT_SCHEDULE_TASK_SLUG, resolveScheduleTasks } from '../agents/resolveScheduleTasks.js';
 import { withAggregateRuntime } from '../aggregate/runtime.js';
@@ -36,6 +37,7 @@ import {
 } from '../fields/baseFields/autonumber/collection.js';
 import { resolveAutonumberKeys } from '../fields/baseFields/autonumber/key.js';
 import { assertRichTextEditor } from '../fields/config/assertRichTextEditor.js';
+import { withTimestampCells } from '../fields/config/timestamps.js';
 import { initFrogBotFromPayload } from '../frogbot.js';
 import { seedFrogBotCache } from '../getFrogBot.js';
 import { ensureFrogBotInstance, getFrogBotInstance } from '../instanceRegistry.js';
@@ -68,6 +70,7 @@ import { assertUploadOptions } from './assertUploadOptions.js';
 import { attachFrogBotInstance } from './attachFrogBot.js';
 import { toBuildError } from './buildError.js';
 import { buildPayloadConfig } from './buildPayloadConfig.js';
+import { declareWidgetFields } from './declareWidgetFields.js';
 import { hideBuiltInGraphQL } from './hideBuiltInGraphQL.js';
 import { resolveFrogBotRunner } from './resolveFrogBotRunner.js';
 import { rewriteComponentPaths } from './rewriteComponentPaths.js';
@@ -80,8 +83,7 @@ import type {
 } from './sanitized.js';
 import { assertJobs } from './sanitizeJobs.js';
 import type { FrogBotConfig, OnInit } from './types.js';
-import type { ValidationMode } from './validationContext.js';
-import { getValidationMode } from './validationContext.js';
+import { getValidationMode, type ValidationMode } from './validationContext.js';
 import type { AttachFrogBot, ResolveFrogBot } from './wrapRequest.js';
 
 function validateInternalPathReservations(
@@ -202,13 +204,10 @@ export function sanitize(
     validateAdminIcon(collection.admin?.icon);
   }
 
-  const navItems = config.admin?.components?.navItems;
-
-  if (Array.isArray(navItems)) {
-    for (const item of navItems) validateAdminIcon(item.icon);
-  }
+  validateNavItems(config.admin?.components?.navItems);
 
   validateAppIcon(config.admin?.meta?.appIcon);
+  validateFaviconUrl(config.admin?.chat?.faviconUrl);
 
   validateInternalPathReservations(config);
   validateCLICommands(config.cli?.commands);
@@ -457,6 +456,7 @@ export function sanitize(
     return {
       slug: c.slug,
       auth: c.auth !== undefined && c.auth !== false,
+      ...(c.hooks?.beforeSignIn?.length ? { beforeSignIn: c.hooks.beforeSignIn } : {}),
       ...(search ? { search } : {}),
     };
   });
@@ -470,6 +470,7 @@ export function sanitize(
   const autonumberKeys: AutonumberKeyEntry[] = [];
 
   const payloadConfig = buildPayloadConfig({
+    chatEnabled: chat.enabled,
     config: {
       ...config,
       agents,
@@ -519,8 +520,9 @@ export function sanitize(
   const payloadSanitizedPromise = payloadBuildConfig(payloadConfig)
     .then((built) => {
       for (const collection of built.collections) {
-        if (collection.custom?.frogbot?.signIn?.length) validateSignInFields(collection);
+        if (collection.custom?.frogbot?.signInCollection) validateSignInFields(collection);
         wrapCollectionAccess(collection, attachFrogBot);
+        withTimestampCells(collection);
         coordinateAuthEndpoints({ collection, attachFrogBot });
       }
 
@@ -534,7 +536,7 @@ export function sanitize(
 
       hideBuiltInGraphQL(built);
 
-      return rewriteComponentPaths(built);
+      return rewriteComponentPaths(declareWidgetFields(built));
     })
     .catch((error: unknown) => {
       throw toBuildError(error);

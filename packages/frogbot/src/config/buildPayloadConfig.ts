@@ -2,16 +2,22 @@ import type { Config as PayloadConfig, PayloadEmailAdapter } from 'payload';
 
 import { appIconEndpoints } from '../admin/appIcon/endpoints.js';
 import {
+  AGENTS_VIEW,
   CREATE_FIRST_USER_VIEW,
   fillViewMeta,
   isFrogBotSettingsView,
-  navSections,
+  navDefaults,
   sanitizeSettings,
   SETTINGS_VIEW,
+  validateWeekStartsOn,
   wrapDashboard,
 } from '../admin/config/sanitize.js';
 import type { RootAdminMetaConfig } from '../admin/types.js';
 import { buildAgentEndpoints } from '../agents/endpoints.js';
+import { CHAT_ARTIFACTS_SLUG } from '../artifacts/collection.js';
+import { withArtifactContentStorage } from '../artifacts/contentStorage.js';
+import { withArtifactRevisionClaims } from '../artifacts/revisionClaim.js';
+import { collectArtifactKinds } from '../artifacts/sanitize.js';
 import { buildManifestEndpoint } from '../chat/manifest.js';
 import { resolveUserSlug } from '../chat/resolveUserSlug.js';
 import { sanitizeCollection } from '../collections/config/sanitize.js';
@@ -30,6 +36,7 @@ import type { SearchCollection } from '../search/types.js';
 import { withLocalizedRowRepair } from '../versions/repairLocalizedRows.js';
 import type { AutonumberEntry, AutonumberKeyDeclaration } from './sanitized.js';
 import { resolveSourceDir } from './sourceDir.js';
+import { frogbotTranslations } from './translations.js';
 import type { FrogBotConfig } from './types.js';
 import { wrapGraphQLExtension } from './wrapGraphQLExtension.js';
 import {
@@ -66,8 +73,11 @@ export function buildPayloadConfig({
   autonumbers = [],
   autonumberKeys = [],
   storage = [],
+  chatEnabled = false,
 }: {
   config: FrogBotConfig;
+  /** Chat is on, so agents get their admin pages. */
+  chatEnabled?: boolean;
   onInit: NonNullable<PayloadConfig['onInit']>;
   internalEndpoints?: Endpoint[];
   attachFrogBot: AttachFrogBot;
@@ -196,7 +206,7 @@ export function buildPayloadConfig({
     out.collections = collections.map((collection) => withLocalizedRowRepair(collection, blocks));
   }
 
-  if (collections.some((collection) => collection.custom?.frogbot?.signIn?.length)) {
+  if (collections.some((collection) => collection.custom?.frogbot?.signInCollection)) {
     const adapter = config.db as PayloadConfig['db'];
     const db: PayloadConfig['db'] = {
       ...adapter,
@@ -216,6 +226,10 @@ export function buildPayloadConfig({
     };
 
     out.db = db;
+  }
+
+  if (collections.some((collection) => collection.slug === CHAT_ARTIFACTS_SLUG)) {
+    out.db = withArtifactRevisionClaims(withArtifactContentStorage(out.db));
   }
 
   const userEndpoints: unknown = config.endpoints;
@@ -274,7 +288,9 @@ export function buildPayloadConfig({
 
   const { admin } = config;
   const settings = sanitizeSettings(config.settings);
-  const { dashboard, livePreview, ...adminRest } = admin ?? {};
+  const { dashboard, livePreview, weekStartsOn, ...adminRest } = admin ?? {};
+
+  validateWeekStartsOn(weekStartsOn);
   const adaptedDashboard = dashboard ? wrapDashboard(dashboard, attachFrogBot) : undefined;
   const hasAdminSignIn = config.collections.some(
     ({ slug, auth }) =>
@@ -296,6 +312,33 @@ export function buildPayloadConfig({
       return Object.keys(components).length > 0 ? [[agent.slug, components]] : [];
     }),
   );
+
+  const toolPanels = Object.fromEntries(
+    (config.agents ?? []).flatMap((agent) => {
+      const panels = Object.fromEntries(
+        (agent.tools ?? []).flatMap((tool) =>
+          'panel' in tool && tool.panel && tool.component !== undefined
+            ? [[tool.slug, tool.panel]]
+            : [],
+        ),
+      );
+
+      return Object.keys(panels).length > 0 ? [[agent.slug, panels]] : [];
+    }),
+  );
+
+  const artifactKinds = Object.fromEntries(
+    collectArtifactKinds(config.agents).map(({ slug, label, icon, component }) => [
+      slug,
+      { Component: component, label, ...(icon ? { icon } : {}) },
+    ]),
+  );
+
+  const chatAdditions = {
+    ...(Object.keys(toolComponents).length > 0 ? { toolComponents } : {}),
+    ...(Object.keys(toolPanels).length > 0 ? { toolPanels } : {}),
+    ...(Object.keys(artifactKinds).length > 0 ? { artifactKinds } : {}),
+  };
 
   const adminMeta: RootAdminMetaConfig = {
     defaultOGImageType: 'static',
@@ -331,17 +374,19 @@ export function buildPayloadConfig({
             ],
           }
         : {}),
-      ...(admin?.components?.chat || Object.keys(toolComponents).length > 0
-        ? {
-            chat: {
-              ...admin?.components?.chat,
-              ...(Object.keys(toolComponents).length > 0 ? { toolComponents } : {}),
-            },
-          }
+      ...(admin?.components?.chat || Object.keys(chatAdditions).length > 0
+        ? { chat: { ...admin?.components?.chat, ...chatAdditions } }
         : {}),
       Nav: admin?.components?.Nav ?? '@frogbotai/ui/admin/rsc#FrogBotNav',
-      ...navSections(admin?.components?.navSections),
-      providers: [...(admin?.components?.providers ?? []), '@frogbotai/ui/admin#StepNavReset'],
+      ...navDefaults({
+        navItems: admin?.components?.navItems,
+        navSections: admin?.components?.navSections,
+      }),
+      providers: [
+        '@frogbotai/ui/admin/rsc#ViewerTimeProvider',
+        ...(admin?.components?.providers ?? []),
+        '@frogbotai/ui/admin#StepNavReset',
+      ],
       graphics: {
         Icon: '@frogbotai/ui/admin/rsc#FrogBotIcon',
         Logo: '@frogbotai/ui/admin/rsc#FrogBotLogo',
@@ -357,6 +402,7 @@ export function buildPayloadConfig({
               }
             : {}),
           settings: admin?.components?.views?.settings ?? SETTINGS_VIEW,
+          ...(chatEnabled ? { agents: admin?.components?.views?.agents ?? AGENTS_VIEW } : {}),
         }).map(([key, view]) => [
           key,
           key === 'account' ||
@@ -371,6 +417,9 @@ export function buildPayloadConfig({
       ),
     },
     meta: adminMeta,
+    custom: {
+      frogbot: { dateFormatSet: admin?.dateFormat !== undefined, weekStartsOn },
+    },
     importMap: {
       baseDir: resolveSourceDir(process.cwd()),
       ...admin?.importMap,
@@ -381,34 +430,40 @@ export function buildPayloadConfig({
 
   const i18n = (
     config as {
-      i18n?: { translations?: Record<string, unknown> } & Record<string, unknown>;
+      i18n?: {
+        supportedLanguages?: Record<string, unknown>;
+        translations?: Record<string, Record<string, Record<string, unknown>> | undefined>;
+      } & Record<string, unknown>;
     }
   ).i18n;
 
-  const en = i18n?.translations?.en as
-    | ({
-        general?: Record<string, unknown>;
-        upload?: Record<string, unknown>;
-      } & Record<string, unknown>)
-    | undefined;
+  const languages = new Set([
+    'en',
+    ...Object.keys(i18n?.supportedLanguages ?? {}),
+    ...Object.keys(i18n?.translations ?? {}),
+  ]);
 
-  out.i18n = {
-    ...i18n,
-    translations: {
-      ...i18n?.translations,
-      en: {
-        ...en,
-        general: {
-          payloadSettings: 'FrogBot Settings',
-          ...en?.general,
+  const translations = Object.fromEntries(
+    [...languages].map((language) => {
+      const own = i18n?.translations?.[language];
+
+      return [
+        language,
+        {
+          ...own,
+          frogbot: frogbotTranslations(language, own?.frogbot),
+          ...(language === 'en'
+            ? {
+                general: { payloadSettings: 'FrogBot Settings', ...own?.general },
+                upload: { pasteURL: 'Paste link', ...own?.upload },
+              }
+            : {}),
         },
-        upload: {
-          pasteURL: 'Paste link',
-          ...en?.upload,
-        },
-      },
-    },
-  };
+      ];
+    }),
+  );
+
+  out.i18n = { ...i18n, translations };
 
   if (payloadPlugins?.length) out.plugins = payloadPlugins;
   if (storage.length) out.storage = storage;

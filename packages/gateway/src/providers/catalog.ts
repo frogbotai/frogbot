@@ -53,7 +53,7 @@ export type Operation =
   | 'evaluate';
 
 export type ModelCatalogEntry = {
-  /** Canonical model ID (e.g. `openai/gpt-4o`). */
+  /** Canonical model ID (e.g. `openai/gpt-6-sol`). */
   id: string;
   /** Display name. */
   name: string;
@@ -109,8 +109,8 @@ export type ModelCatalog = Map<string, ModelCatalogEntry>;
  * per-model overrides.
  *
  * ```ts
- * const openaiPreset = presetFor<'openai/gpt-4o' | 'openai/gpt-4o-mini'>()
- * const gpt4o = openaiPreset('openai/gpt-4o', {
+ * const openaiPreset = presetFor<'openai/gpt-6-sol' | 'openai/gpt-6-luna'>()
+ * const gpt4o = openaiPreset('openai/gpt-6-sol', {
  *   name: 'GPT-4o',
  *   context: { input: 128000, output: 16384 },
  *   ...

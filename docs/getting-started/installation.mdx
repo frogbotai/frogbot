@@ -1,29 +1,54 @@
 ---
-title: "Installation"
-sidebarTitle: "Installation"
-description: "Scaffold and run a FrogBot app with a coding agent or create-frogbot-app."
+title: "Quickstart"
+sidebarTitle: "Quickstart"
+description: "Get a FrogBot app running in one step, then build it with your coding agent."
 ---
 
 import StarterPrompt from '/snippets/starter-prompt.mdx';
-import TemplatesTable from '/snippets/templates-table.mdx';
 
-You can scaffold a FrogBot app by pasting a prompt into your coding agent or by running `create-frogbot-app` in your terminal. Either way, start from the template closest to your app:
+Paste one prompt into your coding agent, or run one command in your terminal. Both end with a running app.
 
-<TemplatesTable />
+<Tabs>
+  <Tab title="Coding agent">
+    <StarterPrompt />
 
-See [Templates](/getting-started/templates) for what each template includes and how its sample data loads.
+    Paste it in an empty folder. Your agent asks what the app is for, scaffolds it with the [FrogBot skill](/skills/coding-agents), adds sample records and a login, and starts it.
+  </Tab>
+  <Tab title="Terminal">
+    ```bash
+    npx create-frogbot-app@latest my-app
+    cd my-app && npm run dev
+    ```
 
-## Start with a coding agent
+    Open [http://localhost:3000](http://localhost:3000) and create your first admin user. Every flag is in [Command options](#command-options).
+  </Tab>
+</Tabs>
 
-Open Claude Code, Cursor, Codex, or OpenCode in the folder where you want your project and paste this prompt. Your agent asks what the app is for, runs `create-frogbot-app` with the bundled [FrogBot skill](/skills/coding-agents), adds sample records and a login, and starts the app:
+<Tip>
+  When your agent needs to look up a FrogBot page, give it the docs index: `https://docs.frogbot.ai/llms.txt`
+</Tip>
 
-<StarterPrompt />
+## Build with your agent
 
-Point your agent at the documentation index anytime it needs to look up a FrogBot page:
+Keep your agent open in the project and describe what you want next. The FrogBot skill knows the config, so a sentence is enough:
 
-```text
-https://docs.frogbot.ai/llms.txt
-```
+| Ask your agent | What it changes |
+| --- | --- |
+| "Add a Deals collection with a board grouped by stage." | A collection, its fields, and a board view in the admin panel |
+| "Give the assistant a tool that looks up a customer's open deals." | A typed tool on an agent that runs with the signed-in user's access |
+| "Send me a Slack message when a deal is won." | A Slack piece and a hook on the Deals collection |
+| "Put this app online." | A deploy to [Dojo](/plugins/dojo) with `npx frogbot deploy` |
+
+## Start from a template
+
+Want a head start? Tell your agent which template to use, or pass `--template`:
+
+| Template | What you get |
+| --- | --- |
+| [`asana`](/getting-started/templates#asana) | A task tracker: projects, tasks on a list, a board by status, and a timeline, with sample data |
+| [`crm`](/getting-started/templates#crm) | A sales CRM: companies, contacts, a deals board, and a calendar of calls, with sample data |
+| [`gateway`](/getting-started/templates#gateway) | An AI gateway for your team: one OpenAI- and Anthropic-compatible API, an API key per person, budgets and usage, and admins who add people |
+| [`blank`](/getting-started/templates) | Users, uploads, and the admin panel, ready for your own collections. The default. |
 
 ## Create an app from the CLI
 
@@ -84,9 +109,9 @@ Any choice passed as a flag skips its interactive prompt. Passing `--yes` (or ru
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
 | `[project-name]`, `-n`, `--name` | name | Prompted | Project and folder name (required with `--yes`). Lowercase letters, numbers, `.`, `-`, or `_`. |
-| `-t`, `--template` | `blank` \| `asana` \| `crm` | `blank` | Starter template. `asana` adds the Asana template, a task tracker with sample data, and `crm` a CRM with companies, deals, activities and tasks and sample data that only loads in development; see [Templates and sample data](/getting-started/templates). |
-| `-d`, `--db` | `sqlite` \| `postgres` \| `mongodb` | `sqlite` | Database adapter and connection string. See [Database](/database/overview). |
-| `--ai` | `zen` \| `openai` \| `anthropic` \| `google` \| `bedrock` \| `none` | `none` | AI provider configured in `src/frogbot.config.ts`. |
+| `-t`, `--template` | `blank` \| `asana` \| `crm` \| `gateway` | `blank` | Starter template. `asana` adds the Asana template, a task tracker with sample data, `crm` a CRM with companies, deals, activities and tasks and sample data that only loads in development, and `gateway` an AI gateway with API keys, budgets and admin and user roles; see [Templates and sample data](/getting-started/templates). |
+| `-d`, `--db` | `sqlite` \| `postgres` \| `mongodb` | `sqlite`; `postgres` for `gateway` | Database adapter and connection string. The `gateway` template runs on PostgreSQL only. See [Database](/database/overview). |
+| `--ai` | `zen` \| `openai` \| `anthropic` \| `google` \| `bedrock` \| `none` | `none`; `bedrock` for `gateway` | AI provider configured in `src/frogbot.config.ts`. The `gateway` template lists Bedrock, OpenAI and Anthropic itself: it takes one of those as its default model and refuses `none`. |
 | `--api-key` | string | Prompted | Provider API key written to `.env` (ignored with `--ai none`). |
 | `--agents` | `claude`, `codex`, `cursor`, `opencode`, `copilot`, `gemini` | Prompted | Coding agents that receive the [FrogBot skill](/skills/coding-agents). |
 | `--no-agents` | flag | off | Skips installing coding-agent skills and overrides `--agents`. |

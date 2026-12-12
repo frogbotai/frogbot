@@ -18,19 +18,20 @@ type App = {
   workspace: string | number | { id: string | number };
   domain?: string | null;
   startedAt?: string | null;
+  runtime?: { machine?: string | null } | null;
 };
 
 const ownerNeeded = 'owner access to the app';
 const adminNeeded = 'Admin access to the app';
 
-const shown = ({ id, name, slug, workspace, domain, startedAt }: App) => ({
+const shown = ({ id, name, slug, workspace, domain, startedAt, runtime }: App) => ({
   id,
   name,
   slug,
   workspace: typeof workspace === 'object' ? workspace.id : workspace,
   url: appAddress(slug),
   domain: domain ?? null,
-  started: Boolean(startedAt),
+  started: Boolean(startedAt || runtime?.machine),
 });
 
 /**
@@ -140,8 +141,14 @@ export const apps: Noun = {
         if (!created.ok) {
           const stop = await dojoStop(created.clone(), "Dojo couldn't create the app");
 
-          if (nameTaken(created.status, (await dojoError(created)).body)) {
-            throw new ShareError(`The name "${appSlug}" is taken on Dojo. Choose another.`);
+          if (
+            created.status === 409 ||
+            nameTaken(created.status, (await dojoError(created)).body)
+          ) {
+            throw new ShareError(`The name "${appSlug}" is taken on Dojo. Choose another.`, 1, {
+              code: 'name_taken',
+              status: created.status,
+            });
           }
 
           throw stop;
@@ -267,7 +274,7 @@ export const apps: Noun = {
           `Move ${app.slug} to ${workspace.name} (${workspace.slug}) now? It keeps running at its address; ${workspace.name} pays for it from then on.`,
         );
 
-        const { moved } = await withPayLink(() =>
+        const { moved } = await withPayLink(dojo(), io, () =>
           dojoJSON<{ moved: (string | number)[] }>(dojo(), `/api/apps/${segment(app.id)}/move`, {
             method: 'POST',
             body: { workspace: workspace.id },

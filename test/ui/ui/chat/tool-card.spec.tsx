@@ -71,6 +71,24 @@ describe('toolCard', () => {
     ).toBe('running');
   });
 
+  it('maps a call a stop cut off to stopped, live and once settled, and other errors to error', () => {
+    expect(toolCardStatus(part('input-available'), true)).toBe('stopped');
+    expect(
+      toolCardStatus(
+        part('output-error', {
+          errorText: 'Interrupted before the tool call completed.',
+          toolMetadata: { interrupted: true },
+        }),
+      ),
+    ).toBe('stopped');
+    expect(
+      toolCardStatus(
+        part('output-error', { errorText: 'Interrupted before the tool call completed.' }),
+      ),
+    ).toBe('stopped');
+    expect(toolCardStatus(part('output-error', { errorText: 'Boom' }), true)).toBe('error');
+  });
+
   it("shows the tool's icon in the done colour with its title and subtitle", () => {
     const { container } = renderCall('output-available', { output: {} });
 

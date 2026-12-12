@@ -19,15 +19,19 @@
     isolation: isolate;
     display: block;
     padding: 5px;
-    overflow: hidden;
     border-radius: 20px;
+    overflow: clip;
+    clip-path: inset(0 round 20px);
   }
 
   .fb-glow__ring::before {
     position: absolute;
     z-index: -1;
-    inset: -5000000px;
-    border-radius: 50%;
+    top: 50%;
+    left: 50%;
+    min-width: 150%;
+    min-height: 150%;
+    aspect-ratio: 1;
     background: conic-gradient(
       from 0deg,
       transparent 0deg,
@@ -42,6 +46,7 @@
       transparent 15deg,
       transparent 360deg
     );
+    translate: -50% -50%;
     animation: fb-glow-rotate 8s linear infinite;
     content: "";
   }
@@ -65,18 +70,14 @@
     display: block;
     width: 1.25rem;
     height: 1.25rem;
+    animation: fb-glow-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   }
 
   .fb-glow-spinner::before {
     position: absolute;
     inset: -0.25rem;
     border-radius: 50%;
-    background: radial-gradient(
-      circle,
-      var(--special-border-translucent-strong) 0%,
-      transparent 99%
-    );
-    animation: fb-glow-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    background: radial-gradient(circle, var(--special-border-translucent) 0%, transparent 99%);
     content: "";
   }
 
@@ -110,7 +111,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .fb-glow__ring::before,
-    .fb-glow-spinner::before,
+    .fb-glow-spinner,
     .fb-glow-spinner__ring {
       animation: none;
     }

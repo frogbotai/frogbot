@@ -249,7 +249,13 @@ export function channelFixture({
       ),
     },
     createRequest: vi.fn((req: { context?: object }) =>
-      Promise.resolve(Object.assign(req, { context: req.context ?? {}, frogbot })),
+      Promise.resolve(
+        Object.assign(req, {
+          context: req.context ?? {},
+          frogbot,
+          i18n: { language: 'en', fallbackLanguage: 'en', t: (key: string) => key },
+        }),
+      ),
     ),
     find: vi.fn(({ collection, where }: { collection: string; where: FixtureWhere }) => {
       if (collection === 'messages') {

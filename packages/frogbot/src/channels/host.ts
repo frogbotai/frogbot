@@ -447,8 +447,7 @@ export class ChannelHost {
     await thread.subscribe();
 
     const controller = new AbortController();
-    const { tools } = binding.agent.config;
-    const { logger } = this.frogbot;
+    const turn = { tools: binding.agent.config.tools, logger: this.frogbot.logger, i18n: req.i18n };
 
     const result = await binding.agent.streamMessage(
       withAgentAccessChecked({
@@ -468,7 +467,7 @@ export class ChannelHost {
       }),
     );
 
-    if (!('status' in result)) await postTurn({ thread, result, controller, tools, logger });
+    if (!('status' in result)) await postTurn({ thread, result, controller, ...turn });
 
     await renderPendingQuestions({ binding, chatId, frogbot: this.frogbot, thread });
   }
@@ -539,6 +538,7 @@ export class ChannelHost {
       controller,
       tools: binding.agent.config.tools,
       logger: this.frogbot.logger,
+      i18n: req.i18n,
     });
 
     await renderPendingQuestions({ binding, chatId: chat.id, frogbot: this.frogbot, thread });

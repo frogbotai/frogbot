@@ -18,6 +18,8 @@ const operators = new Set([
   'less_than_equal',
 ]);
 
+const manyOperators = new Set(['equals', 'in']);
+
 function validValue(
   type: SearchIndexDescriptor['filterFields'][string]['type'],
   value: unknown,
@@ -37,6 +39,7 @@ function validateWhere(
   where: unknown,
   index: SearchIndexDescriptor,
   label: string,
+  trusted: boolean,
 ): asserts where is Where {
   if (!where || typeof where !== 'object' || Array.isArray(where)) {
     throw searchFilterUnsupported(`${label} requires an object where predicate.`);
@@ -48,14 +51,14 @@ function validateWhere(
         throw searchFilterUnsupported(`${label} requires a non-empty ${path} predicate.`);
       }
 
-      for (const item of constraint) validateWhere(item, index, label);
+      for (const item of constraint) validateWhere(item, index, label, trusted);
 
       continue;
     }
 
     const field = Object.hasOwn(index.filterFields, path) ? index.filterFields[path] : undefined;
 
-    if (!field || field.many) {
+    if (!field || (field.hidden && !trusted)) {
       throw searchFilterUnsupported(`${label} cannot filter path '${path}'.`);
     }
 
@@ -72,7 +75,7 @@ function validateWhere(
       const isList = operator === 'in' || operator === 'not_in';
 
       if (
-        !operators.has(operator) ||
+        !(field.many ? manyOperators : operators).has(operator) ||
         (operator === 'exists' && typeof value !== 'boolean') ||
         (isList &&
           (!Array.isArray(value) ||
@@ -85,6 +88,14 @@ function validateWhere(
       }
     }
   }
+}
+
+/** Leaves out trashed documents, and drafts unless `draft` asks for them. */
+export function visibilityClauses(collection: SanitizedCollectionConfig, draft: boolean): Where[] {
+  return [
+    ...(collection.trash ? [{ deletedAt: { exists: false } }] : []),
+    ...(collection.versions?.drafts && !draft ? [{ _status: { equals: 'published' } }] : []),
+  ];
 }
 
 export async function resolveSearchPredicate({
@@ -111,19 +122,20 @@ export async function resolveSearchPredicate({
 
   if (!access) throw new Forbidden(req.t);
 
+  const label = describeSearchIndex(collection.slug, index.name);
   const clauses: Where[] = [];
 
-  if (where) clauses.push(where);
+  if (where) {
+    validateWhere(where, index, label, false);
+    clauses.push(where);
+  }
 
-  if (typeof access === 'object') clauses.push(access);
+  if (typeof access === 'object') {
+    validateWhere(access, index, label, true);
+    clauses.push(access);
+  }
 
-  if (collection.trash) clauses.push({ deletedAt: { exists: false } });
+  clauses.push(...visibilityClauses(collection, draft));
 
-  if (collection.versions?.drafts && !draft) clauses.push({ _status: { equals: 'published' } });
-
-  const predicate: Where = clauses.length ? { and: clauses } : {};
-
-  validateWhere(predicate, index, describeSearchIndex(collection.slug, index.name));
-
-  return predicate;
+  return clauses.length ? { and: clauses } : {};
 }

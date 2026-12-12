@@ -7,6 +7,7 @@ import { toPayloadRequest } from '../../seams/request.js';
 import type { Where } from '../../types/payload.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { hashUpload } from '../../uploads/hashUpload.js';
+import { MAX_OFFICE_TEXT_CHARS, OFFICE_TEXT_NOTE_CHARS } from '../../uploads/office/limitText.js';
 import { officeKind, officeText } from '../../uploads/office/officeText.js';
 import { OfficeFileError, type OfficeFileErrorReason } from '../../uploads/office/zipGuard.js';
 
@@ -15,7 +16,7 @@ export const CHAT_ASSETS_SLUG = 'frogbot-chat-assets';
 export const SKIP_ASSET_TEXT_CONTEXT_KEY = 'frogbotSkipAssetText';
 
 const REFUSAL_CAUSES: Record<OfficeFileErrorReason, string> = {
-  invalid: "it isn't a valid Word or Excel file",
+  invalid: "it isn't a valid Word, Excel or PowerPoint file",
   encrypted: 'it is password-protected',
   'too-large': 'it is too large when expanded',
 };
@@ -41,7 +42,7 @@ export function scopeWhere(where: Where, prefix: string): Where {
   return scoped;
 }
 
-async function readableChats({
+export async function readableChats({
   req,
   chatsSlug,
 }: {
@@ -146,7 +147,11 @@ export function defaultChatAssetsCollection({
       },
       { name: 'chat', type: 'relationship', relationTo: chatsSlug, index: true },
       { name: 'sha256', type: 'text', hidden: true },
-      { name: 'text', type: 'textarea' },
+      {
+        name: 'text',
+        type: 'textarea',
+        maxLength: MAX_OFFICE_TEXT_CHARS + OFFICE_TEXT_NOTE_CHARS,
+      },
     ],
   };
 }

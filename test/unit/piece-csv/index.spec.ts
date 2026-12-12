@@ -17,24 +17,33 @@ import { createCsv } from '../../../packages/pieces/piece-csv/src/index.js';
 
 const csv = createCsv();
 
-function excelRequest({
-  fileUrl = '/files/workbook.xlsx',
-  signal,
-}: {
-  fileUrl?: string;
-  signal?: AbortSignal;
-} = {}) {
-  const findByID = vi.fn().mockResolvedValue({ id: 'workbook', url: fileUrl });
-  const req = {
+function excelRequest(bytes?: Uint8Array | string) {
+  const findByID = vi.fn().mockResolvedValue({
+    id: 'workbook',
+    url: '/files/workbook.xlsx',
+    filename: 'workbook.xlsx',
+  });
+
+  const storageHandler = (_req: unknown, { doc }: { doc: { id: string } }) =>
+    bytes !== undefined && doc.id === 'workbook'
+      ? new Response(typeof bytes === 'string' ? bytes : new Uint8Array(bytes))
+      : undefined;
+
+  const req: FrogBotRequest = {
     headers: new Headers({ authorization: 'Bearer test', cookie: 'session=test' }),
-    signal,
     url: 'https://app.test/api',
     frogbot: {
       config: {
         files: { slug: 'files' },
-        _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://app.test' }) },
+        _internal: {
+          payloadConfig: Promise.resolve({
+            serverURL: 'https://app.test',
+            collections: [{ slug: 'files', upload: { handlers: [storageHandler] } }],
+          }),
+        },
       },
       findByID,
+      createRequest: () => Promise.resolve(req),
     },
   } as unknown as FrogBotRequest;
 
@@ -100,8 +109,8 @@ describe('csv', () => {
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([['ignored']]), 'Other');
 
     const data = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
-    const { req, findByID } = excelRequest();
-    const fetch = vi.fn().mockResolvedValue(new Response(data));
+    const { req, findByID } = excelRequest(new Uint8Array(data));
+    const fetch = vi.fn();
 
     vi.stubGlobal('fetch', fetch);
 
@@ -118,56 +127,22 @@ describe('csv', () => {
     expect(findByID).toHaveBeenCalledWith(
       expect.objectContaining({ collection: 'files', id: 'workbook', overrideAccess: false }),
     );
-    expect(fetch).toHaveBeenCalledWith(
-      new URL('https://app.test/files/workbook.xlsx'),
-      expect.objectContaining({
-        headers: new Headers({ authorization: 'Bearer test', cookie: 'session=test' }),
-        redirect: 'error',
-      }),
-    );
+    expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('strips caller credentials from cross-origin file requests', async () => {
-    const controller = new AbortController();
-    const { req, findByID } = excelRequest({
-      fileUrl: 'https://files.example/workbook.xlsx',
-      signal: controller.signal,
-    });
+  it('reports a file storage cannot read', async () => {
+    const { req, findByID } = excelRequest();
 
-    const fetch = vi.fn().mockResolvedValue(new Response('file'));
-
-    vi.stubGlobal('fetch', fetch);
-
-    await loadFile(req, 'workbook', false);
-
+    await expect(loadFile(req, 'workbook', false)).rejects.toThrow(
+      "File 'file:workbook' is unavailable.",
+    );
     expect(findByID).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'workbook', req, overrideAccess: false }),
     );
-    expect(fetch).toHaveBeenCalledWith(new URL('https://files.example/workbook.xlsx'), {
-      headers: new Headers(),
-      signal: controller.signal,
-      redirect: 'error',
-    });
   });
 
-  it.each(['file:///tmp/workbook.xlsx', 'https://user:secret@files.example/workbook.xlsx'])(
-    'rejects unsafe file URL %s',
-    async (fileUrl) => {
-      const { req } = excelRequest({ fileUrl });
-      const fetch = vi.fn();
-
-      vi.stubGlobal('fetch', fetch);
-
-      await expect(loadFile(req, 'workbook', false)).rejects.toThrow('Invalid file URL.');
-
-      expect(fetch).not.toHaveBeenCalled();
-    },
-  );
-
   it('rejects content that is not an Excel workbook', async () => {
-    const { req } = excelRequest();
-
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('not excel')));
+    const { req } = excelRequest('not excel');
 
     await expect(
       csv.convertExcelToCsv({ input: { fileId: 'workbook', delimiter: ',' }, req }),

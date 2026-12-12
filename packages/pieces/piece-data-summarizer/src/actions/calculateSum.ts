@@ -12,6 +12,8 @@ const outputSchema = z.object({ sum: z.number() });
 export const calculateSum = defineAction({
   slug: 'calculateSum',
   label: 'Calculate Sum',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'calculated a sum' : `calculated ${calls.length} sums`,
   description: 'Calculate the sum of a list of values.',
   input: inputSchema,
   output: outputSchema,

@@ -4,8 +4,8 @@ Vendored from the Payload monorepo — `packages/payload/src/cli/commands/genera
 
 - Upstream: https://github.com/payloadcms/payload
 - Path: `packages/payload/src/cli/commands/generateImportMap`
-- Commit: `430939a861a5cea0ac0f1c095eb44e6952201d71`
-- Tag: `v4.0.0-beta.9`
+- Commit: `313d9da85e45815e3c7682656435ee37bb40d68e`
+- Tag: `v4.0.0-beta.12`
 
 Vendored because these internals are not exported from `payload`, and FrogBot owns
 the emitted `importMap.js` (branding rule: no Payload references in generated files).

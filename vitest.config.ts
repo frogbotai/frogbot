@@ -141,6 +141,7 @@ export default defineConfig({
           include: [
             'test/gateway/live/matrix.e2e.spec.ts',
             'test/gateway/live/scenarios.e2e.spec.ts',
+            'test/gateway/live/sweep.e2e.spec.ts',
           ],
           environment: 'node',
           maxConcurrency: 12,

@@ -1,6 +1,6 @@
 {
   "name": "asana",
-  "version": "0.43.0",
+  "version": "0.44.0",
   "private": true,
   "description": "The FrogBot Asana template: projects and tasks with subtasks, comments and activity, and sample data.",
   "license": "MIT",
@@ -25,6 +25,7 @@
     "@frogbotai/plugin-audit-log": "workspace:*",
     "@frogbotai/plugin-comments": "workspace:*",
     "@frogbotai/plugin-dojo": "workspace:*",
+    "@frogbotai/plugin-drive": "workspace:*",
     "@frogbotai/plugin-import-export": "workspace:*",
     "@frogbotai/plugin-roles": "workspace:*",
     "@frogbotai/richtext-lexical": "workspace:*",

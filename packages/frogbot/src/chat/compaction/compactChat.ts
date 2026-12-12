@@ -1,9 +1,11 @@
 import type { UIMessage } from 'ai';
 import { generateId } from 'ai';
 
-import { assertAgentAccess, getAgent } from '../../agents/service.js';
+import { assertAgentAccess, assertChattable, getAgent } from '../../agents/service.js';
 import type { DocID } from '../../collections/config/types.js';
 import { frogbotError } from '../../errors/catalog.js';
+import { startBeforeCompaction } from '../../memory/agent.js';
+import { markMemoryAgentRun } from '../../memory/run-context.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { findWritableChat } from '../findChat.js';
 import { loadChatHistory, persistTurnMessage } from '../turn/messages.js';
@@ -30,6 +32,7 @@ export async function compactChat({
   const agent = getAgent({ req, slug: chat.agent ?? undefined });
 
   await assertAgentAccess({ req, agent });
+  assertChattable({ agent });
 
   const claim = await claimTurn({ req, chatId: chat.id, from: 'idle' });
 
@@ -65,6 +68,15 @@ export async function compactChat({
         },
       },
       abortSignal: lease.signal,
+      ...(agent.config.memory
+        ? {
+            beforeCompaction: (input) =>
+              startBeforeCompaction(
+                { req, agent: markMemoryAgentRun({ slug: agent.slug, chatId: chat.id }) },
+                input,
+              ),
+          }
+        : {}),
     });
 
     run.model = model;

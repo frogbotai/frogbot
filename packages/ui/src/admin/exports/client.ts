@@ -1,4 +1,14 @@
+export {
+  type BoardColumnInfo,
+  DefaultColumnHeader,
+  type DefaultColumnHeaderProps,
+} from '../../board/ColumnHeader.js';
 export { BuildNotice, type BuildNoticeProps } from '../elements/BuildNotice/index.client.js';
+export {
+  AgentsSectionClient,
+  type AgentsSectionClientProps,
+  type AgentsSectionLink,
+} from '../elements/Nav/AgentsSection.client.js';
 export { FrogBotNavClient, type FrogBotNavClientProps } from '../elements/Nav/index.client.js';
 export {
   RecentsSectionClient,
@@ -9,7 +19,7 @@ export {
   type PanelIconButtonProps,
 } from '../elements/PanelIconButton/index.client.js';
 export { PanelSection, type PanelSectionProps } from '../elements/PanelSection/index.client.js';
-export { SearchButton } from '../elements/SearchButton/index.client.js';
+export { SearchNavItem } from '../elements/SearchNavItem/index.client.js';
 export {
   SignInButtonsClient,
   type SignInButtonsClientProps,
@@ -22,13 +32,28 @@ export { ChannelCell, type ChannelCellProps } from '../fields/Channel/index.clie
 export { ColorCell, ColorField } from '../fields/Color/index.client.js';
 export { DurationCell, DurationField } from '../fields/Duration/index.client.js';
 export { FieldCell } from '../fields/FieldCell/index.client.js';
+export {
+  formatRecordDate,
+  type RecordDate,
+  type RecordDateContext,
+  type RecordDateField,
+} from '../fields/formatRecordDate.js';
 export { MoneyCell, MoneyField } from '../fields/Money/index.client.js';
 export { PercentCell, PercentField } from '../fields/Percent/index.client.js';
 export { PhoneCell, PhoneField } from '../fields/Phone/index.client.js';
 export { RatingCell, RatingField } from '../fields/Rating/index.client.js';
-export { ShortDateCell } from '../fields/ShortDateCell/index.client.js';
 export { UrlCell } from '../fields/Url/index.client.js';
-export { shallowRouteState } from '../utilities/shallowRoute.js';
+export { useRecordDateContext } from '../fields/ViewerTime/index.client.js';
+export { shallowPopEvent, shallowRouteState } from '../utilities/shallowRoute.js';
+export type { BoardCardProps, BoardColumnHeaderProps } from '../views/Board/BoardView.client.js';
+export { ColumnTotal } from '../views/Board/ColumnTotals.client.js';
+export type { CalendarEventProps } from '../views/Calendar/CalendarEvent.client.js';
+export { AssigneeAvatars } from '../views/cards/blocks/AssigneeAvatars.client.js';
+export { CardField } from '../views/cards/blocks/CardField.client.js';
+export { CardMeta } from '../views/cards/blocks/CardMeta.client.js';
+export { DueDate } from '../views/cards/blocks/DueDate.client.js';
+export { RecordTitle } from '../views/cards/blocks/RecordTitle.client.js';
+export type { CardRow } from '../views/cards/RecordCard.js';
 export {
   CreateFirstUserClient,
   type CreateFirstUserClientProps,
@@ -40,6 +65,7 @@ export {
   useRecordPanel,
   useRecordPanelEvents,
 } from '../views/panel/RecordPanelProvider.client.js';
+export { PHONE_VIEW_WIDTH, useViewWidth, type ViewWidth } from '../views/viewWidth.js';
 export type { FieldType } from '@payloadcms/ui';
 export type { Options } from '@payloadcms/ui';
 export type { FormProps } from '@payloadcms/ui';
@@ -55,6 +81,7 @@ export type { ListDrawerProps } from '@payloadcms/ui';
 export type { ListTogglerProps } from '@payloadcms/ui';
 export type { StepNavItem } from '@payloadcms/ui';
 export type { Theme } from '@payloadcms/ui';
+export type { RootThemeContext } from '@payloadcms/ui';
 export type { UserWithToken } from '@payloadcms/ui';
 export type { ServerFunctionsContextType } from '@payloadcms/ui';
 export type { RenderDocumentResult } from '@payloadcms/ui';
@@ -110,7 +137,9 @@ export { useLocale } from '@payloadcms/ui';
 export { LocaleProvider } from '@payloadcms/ui';
 export { useTranslation } from '@payloadcms/ui';
 export { TranslationProvider } from '@payloadcms/ui';
+export { AdminTranslationProvider } from '@payloadcms/ui';
 export { useTheme } from '@payloadcms/ui';
+export { useRootTheme } from '@payloadcms/ui';
 export { ThemeProvider } from '@payloadcms/ui';
 export { defaultTheme } from '@payloadcms/ui';
 export { useModal } from '@payloadcms/ui';

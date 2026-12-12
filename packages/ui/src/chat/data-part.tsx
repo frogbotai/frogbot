@@ -1,6 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
 
-import { ArtifactStreamPart } from './artifact.js';
 import { useChatProvider } from './provider.js';
 
 export interface DataPartValue {
@@ -44,7 +43,6 @@ export function DataPart({
 
   return (
     <>
-      <ArtifactStreamPart part={part} />
       {render ? render(part) : Renderer ? <Renderer part={part} /> : <DataPartJson part={part} />}
     </>
   );

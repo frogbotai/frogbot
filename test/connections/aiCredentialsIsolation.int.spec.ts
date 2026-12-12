@@ -174,21 +174,21 @@ describe(`Linked OpenAI keys stay with their user [${process.env.FROGBOT_DATABAS
     const erin = await booted.member('erin@example.com');
     const frank = await booted.member('frank@example.com');
 
-    openai.models = ['gpt-4o'];
+    openai.models = ['gpt-6-sol'];
     await booted.link(erin, { apiKey: 'sk-erin' });
-    openai.models = ['gpt-4.1'];
+    openai.models = ['gpt-6.1-sol'];
     await booted.link(frank, { apiKey: 'sk-frank' });
 
     const [erinList, frankList] = await Promise.all([booted.picker(erin), booted.picker(frank)]);
 
-    expect(erinList?.models).toEqual(['openai/gpt-4o']);
-    expect(frankList?.models).toEqual(['openai/gpt-4.1']);
+    expect(erinList?.models).toEqual(['openai/gpt-6-sol']);
+    expect(frankList?.models).toEqual(['openai/gpt-6.1-sol']);
 
-    openai.models = ['gpt-4o-mini'];
+    openai.models = ['gpt-6-luna'];
     await booted.link(erin, { apiKey: 'sk-erin-2' });
 
     expect((await booted.picker(erin))?.models).toEqual([MODEL]);
-    expect((await booted.picker(frank))?.models).toEqual(['openai/gpt-4.1']);
+    expect((await booted.picker(frank))?.models).toEqual(['openai/gpt-6.1-sol']);
     expect(modelListings().map(({ authorization }) => authorization)).toEqual([
       'Bearer sk-erin',
       'Bearer sk-frank',

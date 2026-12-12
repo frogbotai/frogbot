@@ -17,8 +17,10 @@ import type { ClientField, Where } from 'payload';
 import { type RefObject, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useRecordDateContext } from '../../../fields/ViewerTime/index.client.js';
 import { patchPreference } from '../../preferences.js';
 import { headerAccessor } from '../grid/grid.js';
+import { GroupSubtotals } from './GroupSubtotals.client.js';
 import {
   buildSummaryRequest,
   formatSummary,
@@ -34,13 +36,21 @@ import { useListSummary } from './useListSummary.js';
 const baseClass = 'fb-list-summary';
 
 export type ListSummaryProps = {
+  /** The fingerprint of the view's `summary`, saved with a choice so a config change resets it. */
+  base?: string;
   collectionSlug: string;
   /** The columns the aggregate can total, keyed by path, resolved on the server. */
   columns: Record<string, SummaryColumn>;
   containerRef: RefObject<HTMLElement | null>;
   defaults?: Record<string, SummaryOperation>;
+  /** The list's group field, when grouped: each group then shows its own subtotals. */
+  groupBy?: string;
   preferenceKey: string;
   saved: SummaryChoices;
+  /** The page the server rendered; a page change alone keeps the totals. */
+  page?: number;
+  /** A fingerprint of the rows and counts the server rendered, so totals refetch after a save. */
+  version?: string;
   where?: Where;
 };
 
@@ -102,17 +112,22 @@ function useTableTarget(containerRef: RefObject<HTMLElement | null>): TableTarge
  * saved in the user's view preference.
  */
 export function ListSummary({
+  base,
   collectionSlug,
   columns,
   containerRef,
   defaults,
+  groupBy,
+  page,
   preferenceKey,
   saved,
+  version,
   where,
 }: ListSummaryProps) {
   const { config } = useConfig();
   const { serverFunction } = useServerFunctions();
   const { i18n } = useTranslation();
+  const dates = useRecordDateContext();
   const { columns: tableColumns } = useTableColumns();
   const target = useTableTarget(containerRef);
   const locale = useLocale();
@@ -123,20 +138,21 @@ export function ListSummary({
     setChoices(JSON.parse(savedKey) as SummaryChoices);
   }, [savedKey]);
 
-  const accessors = target?.accessors ?? [];
+  const accessors =
+    target?.accessors ??
+    tableColumns.filter((column) => column.active).map((column) => column.accessor);
+
   const fields = new Map(tableColumns.map((column) => [column.accessor, column.field]));
   const summary = resolveSummary({ columns, defaults, saved: choices });
 
-  const values = useListSummary({
-    api: config.routes.api,
-    body: buildSummaryRequest({
-      paths: accessors.filter((path) => Object.hasOwn(columns, path)),
-      locale: config.localization ? locale?.code : undefined,
-      summary,
-      where,
-    }),
-    collectionSlug,
+  const body = buildSummaryRequest({
+    paths: accessors.filter((path) => Object.hasOwn(columns, path)),
+    locale: config.localization ? locale?.code : undefined,
+    summary,
+    where,
   });
+
+  const values = useListSummary({ api: config.routes.api, body, collectionSlug, page, version });
 
   const choose = async (path: string, choice: SummaryChoice) => {
     const next = { ...choices };
@@ -148,72 +164,96 @@ export function ListSummary({
 
     await patchPreference({
       key: preferenceKey,
-      patch: { summary: Object.keys(next).length ? next : undefined },
+      patch: {
+        summary: Object.keys(next).length ? next : undefined,
+        ...(base ? { base: { summary: Object.keys(next).length ? base : null } } : {}),
+      },
       serverFunction,
     });
   };
 
-  if (!target || !Object.keys(columns).length) return null;
+  if (!Object.keys(columns).length) return null;
 
-  return createPortal(
-    <tfoot className={baseClass}>
-      <tr>
-        {accessors.map((accessor, index) => {
-          const column = getOwn(columns, accessor);
-          const field = fields.get(accessor);
+  const footer = target
+    ? createPortal(
+        <tfoot className={baseClass}>
+          <tr>
+            {accessors.map((accessor, index) => {
+              const column = getOwn(columns, accessor);
+              const field = fields.get(accessor);
 
-          if (!column && index === 0) {
-            return (
-              <th
-                className={`${baseClass}__cell`}
-                data-column={accessor || undefined}
-                key={accessor || index}
-                scope="row"
-              >
-                <span className={`${baseClass}__row-label`}>Summary</span>
-              </th>
-            );
-          }
+              if (!column && index === 0) {
+                return (
+                  <th
+                    className={`${baseClass}__cell`}
+                    data-column={accessor || undefined}
+                    key={accessor || index}
+                    scope="row"
+                  >
+                    <span className={`${baseClass}__row-label`}>Summary</span>
+                  </th>
+                );
+              }
 
-          if (!column) {
-            return (
-              <td
-                className={`${baseClass}__cell`}
-                data-column={accessor || undefined}
-                key={accessor || index}
-              />
-            );
-          }
+              if (!column) {
+                return (
+                  <td
+                    className={`${baseClass}__cell`}
+                    data-column={accessor || undefined}
+                    key={accessor || index}
+                  />
+                );
+              }
 
-          const operation = getOwn(summary, accessor);
+              const operation = getOwn(summary, accessor);
 
-          return (
-            <td className={`${baseClass}__cell`} data-column={accessor} key={accessor}>
-              <SummaryCell
-                column={column}
-                field={field}
-                onChoose={(choice) => void choose(accessor, choice)}
-                operation={operation}
-                path={accessor}
-                value={
-                  operation && values
-                    ? formatSummary({
-                        dateFormat: config.admin.dateFormat,
-                        field,
-                        i18n,
-                        kind: column.kind,
-                        operation,
-                        value: values[accessor],
-                      })
-                    : ''
-                }
-              />
-            </td>
-          );
-        })}
-      </tr>
-    </tfoot>,
-    target.table,
+              return (
+                <td className={`${baseClass}__cell`} data-column={accessor} key={accessor}>
+                  <SummaryCell
+                    column={column}
+                    field={field}
+                    onChoose={(choice) => void choose(accessor, choice)}
+                    operation={operation}
+                    path={accessor}
+                    value={
+                      operation && values
+                        ? formatSummary({
+                            dates,
+                            field,
+                            i18n,
+                            kind: column.kind,
+                            operation,
+                            value: values[accessor],
+                          })
+                        : ''
+                    }
+                  />
+                </td>
+              );
+            })}
+          </tr>
+        </tfoot>,
+        target.table,
+      )
+    : null;
+
+  return (
+    <>
+      {footer}
+      {groupBy ? (
+        <GroupSubtotals
+          accessors={accessors}
+          body={body}
+          collectionSlug={collectionSlug}
+          columns={columns}
+          containerRef={containerRef}
+          fields={fields}
+          groupBy={groupBy}
+          summary={summary}
+          version={version}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -245,7 +285,7 @@ function SummaryCell({
     <Popup
       button={
         <button
-          className={`${baseClass}__button${operation ? '' : ` ${baseClass}__button--empty`}`}
+          className={`${baseClass}__button fb-slide-none${operation ? '' : ` ${baseClass}__button--empty`}`}
           type="button"
         >
           <span className={`${baseClass}__label`}>{title}</span>

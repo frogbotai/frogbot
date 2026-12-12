@@ -170,7 +170,12 @@ describe('branchChat on a channel conversation', () => {
     expect(messages.map(({ role }) => role)).toEqual(['user', 'assistant']);
     expect(messages[1].parts).toEqual([
       { type: 'step-start' },
-      { ...question, state: 'output-error', errorText: INTERRUPTED_TOOL_ERROR },
+      {
+        ...question,
+        state: 'output-error',
+        errorText: INTERRUPTED_TOOL_ERROR,
+        toolMetadata: { interrupted: true },
+      },
     ]);
   });
 
@@ -203,5 +208,63 @@ describe('branchChat on a channel conversation', () => {
     expect(messages.at(-1)!.parts).toEqual([{ type: 'step-start' }, question]);
     expect(await findTurnState({ req: owner, chatId: source.chat.id })).toBe('awaiting');
     expect(canWriteChat({ req: owner, chat: await chatOf(source.chat.id) })).toBe(false);
+  });
+
+  it('starts the branch of a consult as a normal chat, and lists only normal chats', async () => {
+    const parent = (await frogbot.create({
+      collection: 'chats',
+      data: { title: 'Planning', user: owner.user!.id, agent: 'support' },
+      overrideAccess: true,
+    })) as unknown as ChatDocument;
+
+    const consult = (await frogbot.create({
+      collection: 'chats',
+      data: {
+        title: 'Ask finance',
+        user: owner.user!.id,
+        agent: 'support',
+        parentChat: parent.id,
+        kind: 'consult',
+      },
+      overrideAccess: true,
+    })) as unknown as ChatDocument;
+
+    const message = await frogbot.create({
+      collection: 'messages',
+      data: {
+        id: `user-${consult.id}`,
+        chat: consult.id,
+        role: 'user',
+        parts: [{ type: 'text', text: 'What is our runway?' }],
+      },
+      overrideAccess: true,
+    });
+
+    expect(await chatOf(consult.id)).toMatchObject({ parentChat: parent.id, kind: 'consult' });
+
+    const { chatId } = await branchChat({
+      req: owner,
+      chatId: consult.id,
+      messageId: String(message.id),
+    });
+
+    const branch = await chatOf(chatId);
+
+    expect(branch.parentChat ?? null).toBeNull();
+    expect(branch.kind ?? null).toBeNull();
+
+    const listed = await frogbot.find({
+      collection: 'chats',
+      where: { kind: { not_equals: 'consult' } },
+      pagination: false,
+      depth: 0,
+      req: owner,
+      overrideAccess: false,
+    });
+
+    const ids = listed.docs.map(({ id }) => id);
+
+    expect(ids).toEqual(expect.arrayContaining([parent.id, chatId]));
+    expect(ids).not.toContain(consult.id);
   });
 });

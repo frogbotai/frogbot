@@ -23,6 +23,14 @@ export function createGatewayHandler(frogbot: FrogBot): GatewayHandler {
   return (request) => handleGatewayRequest({ frogbot, request });
 }
 
+function decodedPath(pathname: string): string | undefined {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return undefined;
+  }
+}
+
 function methodForPath(pathname: string): AIMethod | undefined {
   if (
     /\/(?:chat\/completions|messages|responses|images\/generations|audio\/speech|videos\/generations)$/.test(
@@ -133,14 +141,23 @@ export async function handleGatewayRequest({
 
   const url = new URL(request.url);
   url.pathname = url.pathname.replace(/^\/api(?=\/|$)/, '') || '/';
-  const format: ErrorFormat = /\/messages$/.test(url.pathname) ? 'anthropic' : 'openai';
+  const pathname = decodedPath(url.pathname);
+  const format: ErrorFormat = /\/messages$/.test(pathname ?? '') ? 'anthropic' : 'openai';
+
+  if (pathname === undefined) {
+    return errorResponse(format, {
+      status: 404,
+      message: 'Unknown route.',
+      code: 'resource_not_found',
+    });
+  }
 
   const req = await frogbot.createRequest({ headers: request.headers });
   const auth = await frogbot.auth({ headers: request.headers, req });
   req.user = auth.user;
   if (!req.user) return errorResponse(format, { status: 401, message: 'Unauthorized' });
 
-  const method = methodForPath(url.pathname);
+  const method = methodForPath(pathname);
   if (method) {
     const model = await readRequestedModel(request).catch(() => null);
 
@@ -165,7 +182,7 @@ export async function handleGatewayRequest({
   const forwarded = new Request(url, request);
   const response = await gateway.handler(forwarded, { context: { req } });
 
-  if (request.method === 'GET' && /\/models$/.test(url.pathname)) {
+  if (request.method === 'GET' && /\/models$/.test(pathname)) {
     return filterModelList({ req, response });
   }
 

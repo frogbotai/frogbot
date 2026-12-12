@@ -1,6 +1,7 @@
 import { postgresAdapter } from '@frogbotai/db-postgres';
 import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
 import { dojo } from '@frogbotai/plugin-dojo';
+import { drivePlugin } from '@frogbotai/plugin-drive';
 import { lexicalEditor } from '@frogbotai/richtext-lexical';
 import { sharpTransformer } from '@frogbotai/transformer-sharp';
 import type { FrogBotConfig } from 'frogbot';
@@ -21,12 +22,12 @@ const config: FrogBotConfig = {
   collections: [Users, Files],
   tools: [...todoTools],
   ai: {
-    defaultModel: 'google/gemini-3.5-flash',
+    defaultModel: 'google/gemini-3.8-flash',
     providers: { google: true },
   },
   admin: { meta: { applicationName: 'my-app' } },
   agents: [general(), assistant],
-  plugins: [aiPolicyPlugin(), dojo()],
+  plugins: [aiPolicyPlugin(), dojo(), drivePlugin()],
   upload: { transformers: [sharpTransformer()] },
 };
 

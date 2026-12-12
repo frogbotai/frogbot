@@ -6,10 +6,11 @@ import { fileURLToPath } from 'node:url';
 import type { UIMessage } from 'ai';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import type { ToolCtx } from 'frogbot';
-import { resolveChatContext } from 'frogbot/test';
+import { branchChat, resolveChatContext } from 'frogbot/test';
 import { saveChatAsset } from 'frogbot/tools';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { deleteChatAssets } from '../../packages/frogbot/dist/chat/deleteChatAssets.js';
 import type { AgentModelMessagesProps } from '../../packages/frogbot/dist/uploads/toAgentModelMessages.js';
 import { toAgentModelMessages } from '../../packages/frogbot/dist/uploads/toAgentModelMessages.js';
 import { CHAT_ASSETS_SLUG } from '../../packages/frogbot/src/chat/collections/assets.js';
@@ -20,6 +21,7 @@ import { clearAndSeed } from '../__helpers/shared/clearAndSeed';
 import {
   budgetText,
   budgetXlsx,
+  docxFile,
   encryptedOfficeFile,
   farCellXlsx,
   manyEntries,
@@ -27,11 +29,12 @@ import {
   reportDocx,
   reportText,
   sharedDataEntries,
+  wordParagraph,
   xlsxFile,
   zipBomb,
 } from '../__helpers/shared/office.js';
 import type { Chat, Config } from './frogbot-types.js';
-import { agentSlug, chatsSlug, usersSlug } from './shared.js';
+import { agentSlug, boardsSlug, chatsSlug, messagesSlug, usersSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -234,7 +237,7 @@ describe('chat assets', () => {
 
   afterAll(async () => {
     await booted.shutdown();
-    await fs.rm(path.resolve(CHAT_ASSETS_SLUG), { recursive: true, force: true });
+    await fs.rm(path.resolve('files', CHAT_ASSETS_SLUG), { recursive: true, force: true });
   });
 
   beforeEach(async () => {
@@ -389,6 +392,7 @@ describe('chat assets', () => {
     expect(resolved[0]?.content).toEqual([
       { type: 'text', text: 'Read this' },
       { type: 'text', text: `Attached file "${doc.filename}":\nhello` },
+      { type: 'text', text: `Attached file: "${doc.filename}" (asset:${doc.id})` },
     ]);
     expect((await readAsset(doc.id)).chat).toBe(chatId);
   });
@@ -480,6 +484,321 @@ describe('chat assets', () => {
     expect(file.status).toBe(200);
   });
 
+  async function storedPath(filename: string): Promise<string> {
+    const config = await booted.frogbot.config._internal.payloadConfig;
+    const upload = config.collections.find(({ slug }) => slug === CHAT_ASSETS_SLUG)?.upload;
+    const staticDir = typeof upload === 'object' && upload.staticDir;
+
+    return path.resolve(staticDir || CHAT_ASSETS_SLUG, filename);
+  }
+
+  async function savedAsset(chatId: Chat['id']) {
+    const req = await requestFor(owner);
+
+    return saveChatAsset({
+      ctx: { req, agent: { slug: agentSlug, runId: 'run-delete', chatId }, overrideAccess: false },
+      filename: `kept-${++sequence}.txt`,
+      mimeType: 'text/plain',
+      data: Buffer.from('kept'),
+    });
+  }
+
+  async function exists(file: string): Promise<boolean> {
+    return fs.access(file).then(
+      () => true,
+      () => false,
+    );
+  }
+
+  it("deletes a chat's assets and their stored files when the chat is deleted for good", async () => {
+    const chatId = await createChat(owner);
+    const otherChat = await createChat(owner);
+    const asset = await savedAsset(chatId);
+    const other = await savedAsset(otherChat);
+    const file = await storedPath(asset.filename);
+
+    expect(await exists(file)).toBe(true);
+
+    await booted.frogbot.delete({ collection: chatsSlug, id: chatId, overrideAccess: true });
+
+    const left = await booted.frogbot.find({
+      collection: CHAT_ASSETS_SLUG,
+      where: { id: { in: [asset.id, other.id] } },
+      overrideAccess: true,
+    });
+
+    expect(left.docs.map(({ id }) => id)).toEqual([other.id]);
+    expect(await exists(file)).toBe(false);
+    expect(await exists(await storedPath(other.filename))).toBe(true);
+  });
+
+  it('moves an asset a branch of the chat still uses to the branch instead of deleting it', async () => {
+    const chatId = await createChat(owner);
+    const branch = await createChat(owner);
+    const used = await savedAsset(chatId);
+    const unused = await savedAsset(chatId);
+
+    await booted.frogbot.create({
+      collection: messagesSlug,
+      data: {
+        id: `branch-${++sequence}-0`,
+        chat: branch,
+        role: 'user',
+        parts: [{ type: 'file-reference', id: used.id, filename: used.filename } as never],
+      },
+      overrideAccess: true,
+    });
+
+    await booted.frogbot.delete({ collection: chatsSlug, id: chatId, overrideAccess: true });
+
+    const kept = await readAsset(used.id);
+
+    expect(kept.chat).toBe(branch);
+    expect(await exists(await storedPath(used.filename))).toBe(true);
+    expect(await exists(await storedPath(unused.filename))).toBe(false);
+  });
+
+  async function sendIn({
+    chat,
+    id,
+    parts,
+  }: {
+    chat: Chat['id'];
+    id: string;
+    parts: Record<string, unknown>[];
+  }) {
+    await booted.frogbot.create({
+      collection: messagesSlug,
+      data: { id, chat, role: 'user', parts: parts as never },
+      overrideAccess: true,
+    });
+  }
+
+  it('moves a branch-used asset to the branch when the chat is deleted for good from the trash', async () => {
+    const chatId = await createChat(owner);
+    const branch = await createChat(owner);
+    const used = await savedAsset(chatId);
+
+    await sendIn({
+      chat: branch,
+      id: `branch-${++sequence}-0`,
+      parts: [{ type: 'file-reference', id: used.id, filename: used.filename }],
+    });
+
+    await booted.frogbot.update({
+      collection: chatsSlug,
+      id: chatId,
+      data: { deletedAt: new Date().toISOString() },
+      overrideAccess: true,
+      trash: true,
+    });
+
+    await booted.frogbot.delete({
+      collection: chatsSlug,
+      id: chatId,
+      overrideAccess: true,
+      trash: true,
+    });
+
+    expect((await readAsset(used.id)).chat).toBe(branch);
+    expect(await exists(await storedPath(used.filename))).toBe(true);
+  });
+
+  it('deletes a shared asset when a chat and its branch are deleted together', async () => {
+    const chatId = await createChat(owner);
+    const branch = await createChat(owner);
+    const shared = await savedAsset(chatId);
+
+    await sendIn({
+      chat: branch,
+      id: `branch-${++sequence}-0`,
+      parts: [{ type: 'file-reference', id: shared.id, filename: shared.filename }],
+    });
+
+    const result = await booted.frogbot.delete({
+      collection: chatsSlug,
+      where: { id: { in: [chatId, branch] } },
+      overrideAccess: true,
+    });
+
+    expect(result.errors).toEqual([]);
+
+    const left = await booted.frogbot.find({
+      collection: CHAT_ASSETS_SLUG,
+      where: { id: { equals: shared.id } },
+      overrideAccess: true,
+    });
+
+    expect(left.docs).toEqual([]);
+    expect(await exists(await storedPath(shared.filename))).toBe(false);
+  });
+
+  it('keeps assets a registered source of another chat names, by relationship or text', async () => {
+    const chatId = await createChat(owner);
+    const branch = await createChat(owner);
+    const related = await savedAsset(chatId);
+    const named = await savedAsset(chatId);
+    const unused = await savedAsset(chatId);
+
+    await booted.frogbot.create({
+      collection: boardsSlug,
+      data: {
+        chat: branch,
+        assets: [related.id],
+        content: { image: `asset:${named.id}` },
+      } as never,
+      overrideAccess: true,
+    });
+
+    const cleanup = deleteChatAssets({
+      chatsSlug,
+      messagesSlug,
+      assetsSlug: CHAT_ASSETS_SLUG,
+      sources: [{ collection: boardsSlug, relationships: ['assets'], fields: ['content'] }],
+    });
+
+    await cleanup({ id: chatId, req: await requestFor(owner) } as never);
+
+    expect((await readAsset(related.id)).chat).toBe(branch);
+    expect((await readAsset(named.id)).chat).toBe(branch);
+    expect(await exists(await storedPath(related.filename))).toBe(true);
+    expect(await exists(await storedPath(unused.filename))).toBe(false);
+  });
+
+  it('keeps an asset another chat names in plain text', async () => {
+    const chatId = await createChat(owner);
+    const other = await createChat(owner);
+    const named = await savedAsset(chatId);
+
+    await sendIn({
+      chat: other,
+      id: `text-${++sequence}-0`,
+      parts: [{ type: 'text', text: `Use asset:${named.id} again` }],
+    });
+
+    await booted.frogbot.delete({ collection: chatsSlug, id: chatId, overrideAccess: true });
+
+    expect((await readAsset(named.id)).chat).toBe(other);
+    expect(await exists(await storedPath(named.filename))).toBe(true);
+  });
+
+  it('keeps an asset a trashed message of another chat still uses', async () => {
+    const chatId = await createChat(owner);
+    const other = await createChat(owner);
+    const used = await savedAsset(chatId);
+    const messageId = `trashed-${++sequence}-0`;
+
+    await sendIn({
+      chat: other,
+      id: messageId,
+      parts: [{ type: 'file-reference', id: used.id, filename: used.filename }],
+    });
+
+    await booted.frogbot.update({
+      collection: messagesSlug,
+      id: messageId,
+      data: { deletedAt: new Date().toISOString() },
+      overrideAccess: true,
+      trash: true,
+    });
+
+    await booted.frogbot.delete({ collection: chatsSlug, id: chatId, overrideAccess: true });
+
+    expect((await readAsset(used.id)).chat).toBe(other);
+    expect(await exists(await storedPath(used.filename))).toBe(true);
+  });
+
+  it('keeps an asset that another chat re-sent in a message of its own', async () => {
+    const chatId = await createChat(owner);
+    const branch = await createChat(owner);
+    const used = await savedAsset(chatId);
+
+    await sendIn({
+      chat: branch,
+      id: `branch-${++sequence}-0`,
+      parts: [{ type: 'text', text: 'Hi' }],
+    });
+
+    await sendIn({
+      chat: branch,
+      id: `later-${++sequence}`,
+      parts: [{ type: 'file-reference', id: used.id, filename: used.filename }],
+    });
+
+    await booted.frogbot.delete({ collection: chatsSlug, id: chatId, overrideAccess: true });
+
+    expect((await readAsset(used.id)).chat).toBe(branch);
+    expect(await exists(await storedPath(used.filename))).toBe(true);
+  });
+
+  it('keeps a piece output that a branch uses through a copied tool result', async () => {
+    const chatId = await createChat(owner);
+    const made = await savedAsset(chatId);
+    const replyId = `reply-${++sequence}`;
+
+    await booted.frogbot.create({
+      collection: messagesSlug,
+      data: {
+        id: replyId,
+        chat: chatId,
+        role: 'assistant',
+        parts: [
+          {
+            type: 'tool-pdf_createPdfFromText',
+            toolCallId: 'call-1',
+            state: 'output-available',
+            input: {},
+            output: { id: `asset:${made.id}` },
+          },
+          { type: 'text', text: 'Made it' },
+        ] as never,
+      },
+      overrideAccess: true,
+    });
+
+    const { chatId: branch } = await branchChat({
+      req: await requestFor(owner),
+      chatId,
+      messageId: replyId,
+    });
+
+    await booted.frogbot.delete({ collection: chatsSlug, id: chatId, overrideAccess: true });
+
+    expect((await readAsset(made.id)).chat).toBe(branch);
+    expect(await exists(await storedPath(made.filename))).toBe(true);
+  });
+
+  it('deletes an asset that only another person’s chat names', async () => {
+    const chatId = await createChat(owner);
+    const strangers = await createChat(stranger);
+    const asset = await savedAsset(chatId);
+
+    await sendIn({
+      chat: strangers,
+      id: `stranger-${++sequence}`,
+      parts: [{ type: 'file-reference', id: asset.id, filename: asset.filename }],
+    });
+
+    await booted.frogbot.delete({ collection: chatsSlug, id: chatId, overrideAccess: true });
+
+    expect(await exists(await storedPath(asset.filename))).toBe(false);
+  });
+
+  it('keeps assets when a chat is only moved to the trash', async () => {
+    const chatId = await createChat(owner);
+    const asset = await savedAsset(chatId);
+
+    await booted.frogbot.update({
+      collection: chatsSlug,
+      id: chatId,
+      data: { deletedAt: new Date().toISOString() },
+      overrideAccess: true,
+      trash: true,
+    });
+
+    expect((await readAsset(asset.id)).chat).toBe(chatId);
+  });
+
   it('rejects saving an asset without a current chat', async () => {
     const req = await requestFor(owner);
     const ctx: ToolCtx = {
@@ -499,7 +818,7 @@ describe('chat assets', () => {
     const response = await uploadOffice({ bytes, filename: 'report.docx' });
     const { doc } = (await response.json()) as { doc: Asset };
 
-    const stored = await fs.readFile(path.resolve(CHAT_ASSETS_SLUG, doc.filename));
+    const stored = await fs.readFile(path.resolve('files', CHAT_ASSETS_SLUG, doc.filename));
 
     expect(response.status).toBe(201);
     expect(doc).toMatchObject({
@@ -517,7 +836,7 @@ describe('chat assets', () => {
     const response = await uploadOffice({ bytes, filename: 'budget.xlsx' });
     const { doc } = (await response.json()) as { doc: Asset };
 
-    const stored = await fs.readFile(path.resolve(CHAT_ASSETS_SLUG, doc.filename));
+    const stored = await fs.readFile(path.resolve('files', CHAT_ASSETS_SLUG, doc.filename));
 
     expect(response.status).toBe(201);
     expect(doc).toMatchObject({
@@ -527,6 +846,35 @@ describe('chat assets', () => {
     });
     expect(new Uint8Array(stored)).toEqual(bytes);
     expect((await readAsset(doc.id)).sha256).toBe(sha256(bytes));
+  });
+
+  it('stores the text of an Office file past 40,000 characters, up to the 60,000 it keeps', async () => {
+    const line = 'Regional ARR grew in every quarter of the fiscal year, led by EMEA. ';
+    const paragraphs = (count: number) =>
+      Array.from({ length: count }, (_, index) => wordParagraph(`${index + 1}. ${line}`)).join('');
+
+    const fifty = await uploadOffice({
+      bytes: docxFile({ body: paragraphs(700) }),
+      filename: 'long-memo.docx',
+    });
+
+    const fiftyDoc = ((await fifty.json()) as { doc: Asset }).doc;
+
+    expect(fifty.status).toBe(201);
+    expect(fiftyDoc.text!.length).toBeGreaterThan(45_000);
+    expect(fiftyDoc.text!.length).toBeLessThanOrEqual(60_000);
+
+    const cut = await uploadOffice({
+      bytes: docxFile({ body: paragraphs(1_000) }),
+      filename: 'longer-memo.docx',
+    });
+
+    const cutDoc = ((await cut.json()) as { doc: Asset }).doc;
+
+    expect(cut.status).toBe(201);
+    expect(cutDoc.text).toMatch(
+      /\n\[longer-memo\.docx: showing the first [\d,]+ of [\d,]+ characters\]$/,
+    );
   });
 
   it('reads a Word document created through the Local API', async () => {
@@ -657,7 +1005,7 @@ describe('chat assets', () => {
       problem: 'a corrupt file',
       filename: 'broken.docx',
       bytes: () => reportDocx().subarray(0, -10),
-      cause: "it isn't a valid Word or Excel file",
+      cause: "it isn't a valid Word, Excel or PowerPoint file",
     },
     {
       problem: 'a password-protected file',
@@ -669,13 +1017,13 @@ describe('chat assets', () => {
       problem: 'a renamed Excel 97-2003 workbook',
       filename: 'legacy.xlsx',
       bytes: () => oleFile({ streams: ['Workbook'] }),
-      cause: "it isn't a valid Word or Excel file",
+      cause: "it isn't a valid Word, Excel or PowerPoint file",
     },
     {
       problem: 'a renamed PDF',
       filename: 'scan.docx',
       bytes: () => pdf,
-      cause: "it isn't a valid Word or Excel file",
+      cause: "it isn't a valid Word, Excel or PowerPoint file",
     },
     {
       problem: 'a zip bomb',
@@ -706,7 +1054,7 @@ describe('chat assets', () => {
         ],
       });
       expect(await countAssets()).toBe(before);
-      await expect(fs.access(path.resolve(CHAT_ASSETS_SLUG, filename))).rejects.toThrow();
+      await expect(fs.access(path.resolve('files', CHAT_ASSETS_SLUG, filename))).rejects.toThrow();
     },
   );
 
@@ -838,13 +1186,13 @@ describe('chat assets', () => {
       problem: 'a workbook named .docx',
       filename: 'budget.docx',
       bytes: budgetXlsx,
-      cause: "it isn't a valid Word or Excel file",
+      cause: "it isn't a valid Word, Excel or PowerPoint file",
     },
     {
       problem: 'a text file named .xlsx',
       filename: 'notes.xlsx',
       bytes: () => strToU8('Region,Total\nNorth,1200\n'),
-      cause: "it isn't a valid Word or Excel file",
+      cause: "it isn't a valid Word, Excel or PowerPoint file",
     },
     {
       problem: 'a zip bomb under an image name',

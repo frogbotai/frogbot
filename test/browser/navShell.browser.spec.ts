@@ -5,10 +5,11 @@ import { composerInput } from './__helpers/composer';
 import { createMessage, deleteMessage, type SavedMessage } from './__helpers/messages';
 import {
   collectionNavIcon,
-  expectTwoPixelStroke,
+  expectStroke,
   navStates,
   recordNavStates,
   setNavPreference,
+  sidebarIconStroke,
   waitForNavPreferenceSave,
   waitForNavSettled,
 } from './__helpers/sidebar';
@@ -80,12 +81,21 @@ test.describe('nav shell on desktop', () => {
     await noHorizontalOverflow(page);
   });
 
-  test('has no Search item by default', async ({ page }) => {
+  test('starts with Search, New chat and the Agents section by default', async ({ page }) => {
     await loadWithSidebarOpen(page);
 
-    await expect(
-      page.locator('.fb-app-sidebar').getByRole('button', { name: 'Search' }),
-    ).toHaveCount(0);
+    const nav = page.locator('.fb-app-sidebar__nav');
+
+    await expect(nav.getByRole('button', { name: 'Search' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'New chat', exact: true })).toHaveAttribute(
+      'href',
+      '/collections/chats/create',
+    );
+
+    const agents = page.locator('#frogbot-nav-section-agents');
+
+    await expect(agents.getByRole('link')).not.toHaveCount(0);
+    await expect(agents.getByRole('link').first()).toHaveAttribute('href', /^\/agents\/[^/]+$/);
   });
 
   test('collections section links to the configured collections, without Users', async ({
@@ -152,7 +162,6 @@ test.describe('nav shell on desktop', () => {
         .getByRole('link', { name: 'Chats' }),
     ).toHaveCount(1);
     await expect(shell(page).getByText('Collections', { exact: true })).toHaveCount(1);
-    await expect(shell(page).getByRole('button', { name: 'New Chat' })).toHaveCount(0);
     await expect(page.locator('#frogbot-nav-section-recents')).toHaveCount(0);
   });
 
@@ -219,6 +228,39 @@ test.describe('nav shell on desktop', () => {
     await expect(composerInput(page)).toBeVisible();
   });
 
+  test('grouped and ungrouped collections share one left edge, lined up with the group label', async ({
+    page,
+  }) => {
+    await loadWithSidebarOpen(page);
+
+    const section = page.locator('#frogbot-nav-section-collections');
+    const edges = (name: string) =>
+      section.getByRole('link', { name }).evaluate((link) => ({
+        link: Math.round(link.getBoundingClientRect().left),
+        icon: Math.round(link.querySelector('svg')!.getBoundingClientRect().left),
+      }));
+
+    const labelText = section
+      .locator('.frogbot-collections-section__group-label')
+      .evaluate((label) =>
+        Math.round(
+          label.getBoundingClientRect().left + parseFloat(getComputedStyle(label).paddingLeft),
+        ),
+      );
+
+    await expect(
+      section.locator('.frogbot-collections-section__group').getByRole('link', { name: 'Files' }),
+    ).toHaveCount(0);
+    await expect(
+      section.locator('.frogbot-collections-section__group').getByRole('link', { name: 'Chats' }),
+    ).toHaveCount(1);
+
+    const ungrouped = await edges('Files');
+
+    expect(await edges('Chats')).toEqual(ungrouped);
+    expect(await labelText).toBe(ungrouped.icon);
+  });
+
   test('collapsed sidebar stays visible as an icon rail', async ({ page }) => {
     await loadWithSidebarOpen(page);
 
@@ -273,14 +315,16 @@ test.describe('nav shell on desktop', () => {
   });
 
   for (const theme of ['light', 'dark'] as const) {
-    test(`sidebar collection icons draw 2px in the ${theme} theme`, async ({ page }) => {
+    test(`sidebar collection icons draw their 18px grid stroke in the ${theme} theme`, async ({
+      page,
+    }) => {
       await setAdminTheme(page, theme);
       await loadWithSidebarOpen(page);
 
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
       for (const slug of ['chats', 'files']) {
-        await expectTwoPixelStroke(collectionNavIcon(page, slug));
+        await expectStroke(collectionNavIcon(page, slug), sidebarIconStroke);
       }
     });
   }

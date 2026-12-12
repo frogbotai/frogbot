@@ -3,6 +3,8 @@ import { randomBytes } from 'node:crypto';
 import type { Problem } from '@frogbotai/protocol';
 import type { Config as PayloadConfig } from 'payload';
 
+import type { Logger } from '../frogbot.js';
+import { frogbotError } from './catalog.js';
 import { isFrogBotError } from './FrogBotError.js';
 import { toProblem } from './toProblem.js';
 
@@ -26,13 +28,23 @@ export function recordAppErrorResult(req: object, result: unknown): void {
   });
 }
 
-export const PROBLEM_CONTENT_TYPE = 'application/problem+json';
+export const PROBLEM_CONTENT_TYPE = 'application/json';
 
-/** The incoming `X-Request-Id`, or a new `req_<16 hex>` id. */
+const generatedIds = new WeakMap<Headers, string>();
+
+/**
+ * The incoming `X-Request-Id`, or a new `req_<16 hex>` id, the same for every call with the same
+ * request, so a warning logged before the error carries the id its response sends.
+ */
 export function requestIdFor(req: { headers?: Headers } | undefined): string {
   const incoming = req?.headers?.get('x-request-id')?.trim();
+  if (incoming && incoming.length <= 128) return incoming;
+  if (!req?.headers) return `req_${randomBytes(8).toString('hex')}`;
 
-  return incoming && incoming.length <= 128 ? incoming : `req_${randomBytes(8).toString('hex')}`;
+  const id = generatedIds.get(req.headers) ?? `req_${randomBytes(8).toString('hex')}`;
+  generatedIds.set(req.headers, id);
+
+  return id;
 }
 
 /** The headers a `Problem` response carries: its type, request id, retry delay and the error's own. */
@@ -46,10 +58,30 @@ export function problemHeaders(problem: Problem, error: unknown): Headers {
   return headers;
 }
 
-/** A `Response` for any thrown value, for code that answers outside Payload's error route. */
+type ProblemLogger = Pick<Logger, 'error' | 'info'>;
+
+/** Logs a `FrogBotError` (error level at 500 or above) or a hidden error, with the request ID the caller sees. */
+export function logProblem(logger: ProblemLogger, error: unknown, problem: Problem): void {
+  const fields = { err: error, code: problem.code, requestId: problem.requestId };
+
+  if (isFrogBotError(error)) {
+    logger[problem.status >= 500 ? 'error' : 'info'](
+      fields,
+      `[frogbot] ${problem.code}: ${problem.detail}`,
+    );
+  } else if (problem.code === 'internal') {
+    logger.error(fields, `[frogbot] internal error in request ${problem.requestId}`);
+  }
+}
+
+/** A `Response` for any thrown value, for code that answers outside Payload's error route. Pass `logger` to log it as the root `afterError` hook does. */
 export function problemResponse(
   error: unknown,
-  { req, debug }: { req?: { headers?: Headers; user?: unknown }; debug?: boolean } = {},
+  {
+    req,
+    debug,
+    logger,
+  }: { req?: { headers?: Headers; user?: unknown }; debug?: boolean; logger?: ProblemLogger } = {},
 ): Response {
   const problem = toProblem(error, {
     requestId: requestIdFor(req),
@@ -57,10 +89,45 @@ export function problemResponse(
     debug,
   });
 
+  if (logger) logProblem(logger, error, problem);
+
   return Response.json(problem, {
     status: problem.status,
     headers: problemHeaders(problem, error),
   });
+}
+
+const ROUTE_NOT_FOUND = /^Route not found "(.*)"$/;
+
+/**
+ * Payload's own 404 for a path no endpoint matches, which it answers without running `afterError`,
+ * rewritten as a `route.not-found` Problem. Every other response passes through unchanged.
+ */
+export async function withUnknownRouteProblem(
+  response: Response,
+  request: Request,
+): Promise<Response> {
+  if (response.status !== 404) return response;
+
+  const body = (await response
+    .clone()
+    .json()
+    .catch(() => null)) as { message?: unknown } | null;
+
+  const path = typeof body?.message === 'string' ? ROUTE_NOT_FOUND.exec(body.message)?.[1] : null;
+
+  if (!path) return response;
+
+  const problem = problemResponse(
+    frogbotError('route.not-found', `No ${request.method} route at ${path}.`),
+    { req: request },
+  );
+
+  response.headers.forEach((value, key) => {
+    if (key.toLowerCase().startsWith('access-control-')) problem.headers.set(key, value);
+  });
+
+  return problem;
 }
 
 /**
@@ -93,19 +160,7 @@ export const problemAfterError: PayloadAfterErrorHook = ({ error, graphqlResult,
 
   problemHeaders(problem, error).forEach((value, key) => req.responseHeaders!.set(key, value));
 
-  if (isFrogBotError(error)) {
-    const level = problem.status >= 500 ? 'error' : 'info';
-
-    req.payload?.logger[level](
-      { err: error, code: problem.code, requestId: problem.requestId },
-      `[frogbot] ${problem.code}: ${problem.detail}`,
-    );
-  } else if (problem.code === 'internal') {
-    req.payload?.logger.error(
-      { err: error, code: problem.code, requestId: problem.requestId },
-      `[frogbot] internal error in request ${problem.requestId}`,
-    );
-  }
+  if (req.payload) logProblem(req.payload.logger, error, problem);
 
   return { response: problem, status: problem.status };
 };

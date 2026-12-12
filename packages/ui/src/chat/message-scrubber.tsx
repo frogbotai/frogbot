@@ -305,7 +305,7 @@ export function MessageScrubber({ messages, onPin, pinned, scrollerRef }: Messag
                   type="button"
                   aria-current={user.id === current ? 'true' : undefined}
                   aria-label={`Go to message ${index + 1} of ${users.length}: ${user.label}`}
-                  className="fb-message-list__scrubber-tick"
+                  className="fb-message-list__scrubber-tick fb-slide-none"
                   data-distance={distance <= fisheye ? distance : undefined}
                   data-in-view={visible.has(user.id) || user.id === current || undefined}
                   tabIndex={user.id === (focused ?? current) ? 0 : -1}

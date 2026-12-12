@@ -38,6 +38,8 @@ export interface SidePanelBarProps {
   /** A link back to the parent, when the panel was opened from inside itself. */
   back?: SidePanelBarBack;
   className?: string;
+  /** Close sits first on the left instead of last on the right, as on a phone sheet. */
+  closeFirst?: boolean;
   /** What the record is, for example `Tasks`, when nothing is behind the panel. Ignored with `back`. */
   context?: string;
   /** The record's main action, first on the left, such as Mark complete. */
@@ -66,7 +68,7 @@ function BarButton({
   return (
     <button
       aria-label={label}
-      className={`${baseClass}__button`}
+      className={`${baseClass}__button fb-slide-up-1`}
       onClick={onClick}
       title={label}
       type="button"
@@ -79,7 +81,7 @@ function BarButton({
 
 /**
  * The one top bar of every side panel. The right side never changes: the status slot, the •••
- * menu, expand and close, in that order. The left side starts with the `lead` action, when there
+ * menu, expand and close, in that order, except that `closeFirst` moves close to the far left. The left side starts with the `lead` action, when there
  * is one, and never repeats a title the body shows: a back link when the panel was drilled into,
  * the collection's name when nothing is behind it, and the title once the body's large title has
  * scrolled out, or always when the body has none. The back link shows its whole label unless the
@@ -88,6 +90,7 @@ function BarButton({
 export function SidePanelBar({
   back,
   className,
+  closeFirst = false,
   context,
   labels,
   lead,
@@ -108,15 +111,31 @@ export function SidePanelBar({
 
   const showTitle = crumbs.title && title !== undefined && title !== null && title !== '';
   const more = labels?.more ?? 'More options';
+  const close = onClose ? (
+    <BarButton
+      icon={<XIcon aria-hidden size={16} />}
+      label={labels?.close ?? 'Close'}
+      onClick={onClose}
+    />
+  ) : null;
 
   return (
-    <div className={`${baseClass}${className ? ` ${className}` : ''}`}>
+    <div
+      className={[baseClass, closeFirst && `${baseClass}--close-first`, className]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      {closeFirst ? close : null}
       <div className={`${baseClass}__start`}>
         {lead ? <div className={`${baseClass}__lead`}>{lead}</div> : null}
         {crumbs.lead === 'back' && back ? (
           <button
             aria-label={`Back to ${back.label}`}
-            className={[`${baseClass}__back`, showTitle && `${baseClass}__back--capped`]
+            className={[
+              `${baseClass}__back`,
+              'fb-slide-left-1',
+              showTitle && `${baseClass}__back--capped`,
+            ]
               .filter(Boolean)
               .join(' ')}
             onClick={back.onBack}
@@ -141,7 +160,11 @@ export function SidePanelBar({
         {status ? <div className={`${baseClass}__status`}>{status}</div> : null}
         {menu ? (
           <DropdownMenu modal={false}>
-            <DropdownMenuTrigger aria-label={more} className={`${baseClass}__button`} title={more}>
+            <DropdownMenuTrigger
+              aria-label={more}
+              className={`${baseClass}__button fb-slide-up-1`}
+              title={more}
+            >
               <MoreHorizontalIcon aria-hidden size={16} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className={`${baseClass}__menu`}>
@@ -156,13 +179,7 @@ export function SidePanelBar({
             onClick={onExpand}
           />
         ) : null}
-        {onClose ? (
-          <BarButton
-            icon={<XIcon aria-hidden size={16} />}
-            label={labels?.close ?? 'Close'}
-            onClick={onClose}
-          />
-        ) : null}
+        {closeFirst ? null : close}
       </div>
     </div>
   );
@@ -278,6 +295,8 @@ export function useSidePanelEscape(
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
+
+      if (event.isComposing || event.keyCode === 229) return;
 
       if (isInOpenMenu(event.target) || ref.current.ignore?.(event)) return;
 

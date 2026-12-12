@@ -172,7 +172,7 @@ function sanitizeFields(
 
     if (field.type === 'json') return sanitizeJSONSchemaTransforms(field);
 
-    if (field.type === 'checkbox') return withFieldCell(field);
+    if (field.type === 'checkbox' || field.type === 'date') return withFieldCell(field);
 
     if (field.type === 'upload') return withFieldCell(sanitizeUploadPreview(field));
 

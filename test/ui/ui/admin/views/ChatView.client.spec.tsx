@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type ManifestEntry = {
@@ -11,6 +11,7 @@ type ManifestEntry = {
   models: string[];
   names?: Partial<Record<string, string>>;
   reasoning?: Record<string, { key: string; label: string }[]>;
+  hidden?: true;
 };
 
 const gptLevels = [
@@ -24,11 +25,15 @@ const opusLevels = [
 ];
 
 const mocks = vi.hoisted(() => ({
-  chat: vi.fn(({ composerStartSlot }: { composerStartSlot?: ReactNode }) => composerStartSlot),
+  chat: vi.fn(({ modelPicker }: { modelPicker?: ReactNode }) => <>{modelPicker}</>),
   getEntityConfig: vi.fn(() => ({ labels: { plural: { en: 'Chats', de: 'Unterhaltungen' } } })),
   getPreference: vi.fn(),
   mountChat: vi.fn(),
-  manifest: { defaultAgent: 'general', agents: [] as unknown[] },
+  manifest: { defaultAgent: 'general', agents: [] as unknown[] } as {
+    defaultAgent: string;
+    agents: unknown[];
+    pickers?: boolean;
+  },
   pathname: '/admin/collections/conversations/create',
   provider: vi.fn(),
   push: vi.fn(),
@@ -36,28 +41,55 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn<(method: string, path: string) => Response | undefined>(),
   setPreference: vi.fn(),
   setStepNav: vi.fn(),
+  stepNav: { listeners: new Set<() => void>(), value: [] as unknown[] },
   startRouteTransition: vi.fn((transition: () => void) => transition()),
   toastError: vi.fn(),
 }));
 
-vi.mock('@payloadcms/ui', () => ({
-  usePathname: () => mocks.pathname,
-  useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
-  toast: { error: mocks.toastError },
-  useConfig: () => ({
-    config: { routes: { admin: '/admin' } },
-    getEntityConfig: mocks.getEntityConfig,
-  }),
-  usePreferences: () => ({
-    getPreference: mocks.getPreference,
-    setPreference: mocks.setPreference,
-  }),
-  useRouteTransition: () => ({ startRouteTransition: mocks.startRouteTransition }),
-  useStepNav: () => ({ setStepNav: mocks.setStepNav }),
-  useTranslation: () => ({ i18n: { language: 'en' } }),
-}));
+function writeStepNav(value: unknown[]) {
+  mocks.stepNav.value = value;
+
+  for (const listener of mocks.stepNav.listeners) listener();
+}
+
+function setStepNavStable(value: unknown[]) {
+  mocks.setStepNav(value);
+  writeStepNav(value);
+}
+
+vi.mock('@payloadcms/ui', async () => {
+  const { useSyncExternalStore } = await import('react');
+
+  return {
+    usePathname: () => mocks.pathname,
+    useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
+    toast: { error: mocks.toastError },
+    useConfig: () => ({
+      config: { routes: { admin: '/admin' } },
+      getEntityConfig: mocks.getEntityConfig,
+    }),
+    usePreferences: () => ({
+      getPreference: mocks.getPreference,
+      setPreference: mocks.setPreference,
+    }),
+    useRouteTransition: () => ({ startRouteTransition: mocks.startRouteTransition }),
+    useStepNav: () => ({
+      setStepNav: setStepNavStable,
+      stepNav: useSyncExternalStore(
+        (listener) => {
+          mocks.stepNav.listeners.add(listener);
+
+          return () => mocks.stepNav.listeners.delete(listener);
+        },
+        () => mocks.stepNav.value,
+      ),
+    }),
+    useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
+  };
+});
 
 vi.mock('../../../../../packages/ui/src/chat/agent-selector.js', () => ({
+  AgentLabel: ({ agent }: { agent: string }) => <span className="fb-agent-label">{agent}</span>,
   AgentSelector: ({ onAgentChange }: { onAgentChange: (agent: string) => void }) => (
     <button onClick={() => onAgentChange('sales')}>Sales</button>
   ),
@@ -99,7 +131,6 @@ const { ChatViewClient } =
 const { MessagePart } = await import('../../../../../packages/ui/src/chat/message-part.js');
 const { CHAT_MUTATION_EVENT } = await import('../../../../../packages/ui/src/chat/use-chats.js');
 
-const chatsCrumb = { label: 'Chats', url: '/admin/collections/conversations' };
 const createPath = '/admin/collections/conversations/create';
 
 function agentEntry(slug: string, overrides: Partial<ManifestEntry> = {}): ManifestEntry {
@@ -123,7 +154,7 @@ function useManifest(...agents: ManifestEntry[]) {
   mocks.manifest = { defaultAgent: agents[0].slug, agents };
 }
 
-function MountedChat(props: { composerStartSlot?: ReactNode }) {
+function MountedChat(props: { modelPicker?: ReactNode }) {
   useEffect(() => {
     mocks.mountChat();
   }, []);
@@ -131,15 +162,30 @@ function MountedChat(props: { composerStartSlot?: ReactNode }) {
   return mocks.chat(props);
 }
 
+function StepNavOutlet() {
+  const stepNav = useSyncExternalStore(
+    (listener) => {
+      mocks.stepNav.listeners.add(listener);
+
+      return () => mocks.stepNav.listeners.delete(listener);
+    },
+    () => mocks.stepNav.value,
+  ) as { label: ReactNode }[];
+
+  return <nav aria-label="Breadcrumb">{stepNav.map(({ label }) => label)}</nav>;
+}
+
 function renderChatView(props: Partial<Parameters<typeof ChatViewClient>[0]> = {}) {
   const view = () => (
-    <ChatViewClient
-      agent="general"
-      chatsSlug="conversations"
-      documentPath="/admin/collections/conversations"
-      initialMessages={[]}
-      {...props}
-    />
+    <>
+      <StepNavOutlet />
+      <ChatViewClient
+        agent="general"
+        documentPath="/admin/collections/conversations"
+        initialMessages={[]}
+        {...props}
+      />
+    </>
   );
 
   const rendered = render(view());
@@ -161,7 +207,21 @@ function lastChatProps() {
 }
 
 function lastStepNav() {
-  return mocks.setStepNav.mock.calls.at(-1)?.[0];
+  return mocks.setStepNav.mock.calls.at(-1)?.[0] as { label: unknown }[] | undefined;
+}
+
+function titleOf(stepNav: unknown[] | undefined) {
+  const label = (stepNav?.[0] as { label?: { props?: { title?: string } } } | undefined)?.label;
+
+  return label?.props?.title;
+}
+
+function stepNavTitle() {
+  return titleOf(lastStepNav());
+}
+
+function agentPicker() {
+  return document.querySelector('.fb-chat-title button');
 }
 
 function reportChatId(chatId: string | undefined) {
@@ -206,6 +266,7 @@ describe('ChatViewClient', () => {
     mocks.request.mockReset();
     mocks.setPreference.mockClear();
     mocks.setStepNav.mockClear();
+    mocks.stepNav.value = [];
     mocks.startRouteTransition.mockClear();
     mocks.toastError.mockClear();
     mocks.getPreference.mockReset().mockResolvedValue(null);
@@ -284,7 +345,7 @@ describe('ChatViewClient', () => {
     reportChatId('chat-2');
     moveTo('/admin/collections/conversations/chat-2');
 
-    await waitFor(() => expect(lastStepNav()).toEqual([chatsCrumb, { label: 'Plan the launch' }]));
+    await waitFor(() => expect(stepNavTitle()).toBe('Plan the launch'));
 
     expect(mocks.mountChat).toHaveBeenCalledOnce();
 
@@ -293,7 +354,7 @@ describe('ChatViewClient', () => {
     await waitFor(() => expect(mocks.mountChat).toHaveBeenCalledTimes(2));
 
     expect(lastChatProps()).not.toHaveProperty('chatId');
-    expect(lastStepNav()).toEqual([]);
+    expect(stepNavTitle()).toBeUndefined();
     expect(mocks.refresh).not.toHaveBeenCalled();
   });
 
@@ -307,12 +368,12 @@ describe('ChatViewClient', () => {
 
     reportChatId('chat-2');
 
-    await waitFor(() => expect(lastStepNav()).toEqual([chatsCrumb, { label: 'Plan the launch' }]));
+    await waitFor(() => expect(stepNavTitle()).toBe('Plan the launch'));
 
-    mocks.setStepNav.mockClear();
     moveTo('/admin/collections/conversations/chat-2');
+    act(() => writeStepNav([]));
 
-    await waitFor(() => expect(lastStepNav()).toEqual([chatsCrumb, { label: 'Plan the launch' }]));
+    await waitFor(() => expect(titleOf(mocks.stepNav.value)).toBe('Plan the launch'));
   });
 
   it('refreshes a thread URL that history restores without its chat', async () => {
@@ -356,6 +417,34 @@ describe('ChatViewClient', () => {
     expect(sourceHref({ collection: 'posts', id: 'a b' })).toBe(
       '/app/admin/collections/posts/a%20b',
     );
+  });
+
+  it("gives link rows icons from the favicon template, by the page's host without www", async () => {
+    useManifest(agentEntry('general'));
+
+    renderChatView({ faviconTemplate: 'https://icons.example/{host}.ico?d={host}' });
+
+    await waitFor(() => expect(mocks.provider).toHaveBeenCalled());
+
+    const { faviconUrl } = mocks.provider.mock.calls.at(-1)![0] as {
+      faviconUrl: (pageUrl: string) => string | undefined;
+    };
+
+    expect(faviconUrl('https://www.frogs.example/a?b')).toBe(
+      'https://icons.example/frogs.example.ico?d=frogs.example',
+    );
+    expect(faviconUrl('not a url')).toBeUndefined();
+    expect(faviconUrl('mailto:frog@example.com')).toBeUndefined();
+  });
+
+  it('gives link rows no icon service without a favicon template', async () => {
+    useManifest(agentEntry('general'));
+
+    renderChatView();
+
+    await waitFor(() => expect(mocks.provider).toHaveBeenCalled());
+
+    expect(mocks.provider.mock.calls.at(-1)![0]).toMatchObject({ faviconUrl: undefined });
   });
 
   it('renders a stored compaction as a divider with its summary', async () => {
@@ -427,7 +516,10 @@ describe('ChatViewClient', () => {
     props.onError(new Error('The AI provider rejected the API key.'));
 
     expect(props.errorContent).toBe(false);
-    expect(mocks.toastError).toHaveBeenCalledWith('The AI provider rejected the API key.');
+    expect(mocks.toastError).toHaveBeenCalledWith(
+      'The AI provider rejected the API key.',
+      expect.anything(),
+    );
   });
 
   it('shows the model selector for a single-model agent with reasoning levels', async () => {
@@ -792,10 +884,10 @@ describe('ChatViewClient', () => {
 
     await waitFor(() => expect(mocks.chat).toHaveBeenCalled());
 
-    expect(lastStepNav()).toEqual([]);
+    expect(stepNavTitle()).toBeUndefined();
   });
 
-  it('labels an existing thread with the chats link and its title', async () => {
+  it('titles an existing thread with its name', async () => {
     useManifest(agentEntry('general'));
 
     renderChatView({
@@ -803,10 +895,29 @@ describe('ChatViewClient', () => {
       initialChat: { id: 'chat-1', agent: 'general', title: 'Quarterly plan' },
     });
 
-    await waitFor(() => expect(lastStepNav()).toEqual([chatsCrumb, { label: 'Quarterly plan' }]));
+    await waitFor(() => expect(stepNavTitle()).toBe('Quarterly plan'));
 
-    expect(mocks.getEntityConfig).toHaveBeenCalledWith({ collectionSlug: 'conversations' });
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toContain(
+      'Quarterly plan',
+    );
     expect(mocks.request).not.toHaveBeenCalled();
+  });
+
+  it('puts the chat title back when a record in the panel writes its own breadcrumbs', async () => {
+    useManifest(agentEntry('general'));
+
+    renderChatView({
+      chatId: 'chat-1',
+      initialChat: { id: 'chat-1', agent: 'general', title: 'Quarterly plan' },
+    });
+
+    await waitFor(() => expect(stepNavTitle()).toBe('Quarterly plan'));
+
+    act(() =>
+      writeStepNav([{ label: 'Posts', url: '/admin/collections/posts' }, { label: 'Launch plan' }]),
+    );
+
+    await waitFor(() => expect(titleOf(mocks.stepNav.value)).toBe('Quarterly plan'));
   });
 
   it.each([undefined, '', ' \n\t '])(
@@ -816,7 +927,7 @@ describe('ChatViewClient', () => {
 
       renderChatView({ chatId: 'chat-1', initialChat: { id: 'chat-1', agent: 'general', title } });
 
-      await waitFor(() => expect(lastStepNav()).toEqual([chatsCrumb, { label: 'Untitled' }]));
+      await waitFor(() => expect(stepNavTitle()).toBe('Untitled'));
     },
   );
 
@@ -831,7 +942,7 @@ describe('ChatViewClient', () => {
 
     reportChatId('chat-2');
 
-    await waitFor(() => expect(lastStepNav()).toEqual([chatsCrumb, { label: 'Plan the launch' }]));
+    await waitFor(() => expect(stepNavTitle()).toBe('Plan the launch'));
 
     expect(replaceState).toHaveBeenCalledWith(
       { frogbotShallowRoute: true },
@@ -850,11 +961,11 @@ describe('ChatViewClient', () => {
 
     reportChatId('chat-2');
 
-    await waitFor(() => expect(lastStepNav()).toHaveLength(2));
+    await waitFor(() => expect(stepNavTitle()).toBeDefined());
 
     reportChatId(undefined);
 
-    await waitFor(() => expect(lastStepNav()).toEqual([]));
+    await waitFor(() => expect(stepNavTitle()).toBeUndefined());
   });
 
   it('labels the routed thread after the route moves to another chat', async () => {
@@ -869,20 +980,19 @@ describe('ChatViewClient', () => {
 
     reportChatId(undefined);
 
-    await waitFor(() => expect(lastStepNav()).toEqual([]));
+    await waitFor(() => expect(stepNavTitle()).toBeUndefined());
 
     rerender(
       <ChatViewClient
         agent="general"
         chatId="chat-3"
-        chatsSlug="conversations"
         documentPath="/admin/collections/conversations"
         initialChat={{ id: 'chat-3', agent: 'general', title: 'Hiring plan' }}
         initialMessages={[]}
       />,
     );
 
-    await waitFor(() => expect(lastStepNav()).toEqual([chatsCrumb, { label: 'Hiring plan' }]));
+    await waitFor(() => expect(stepNavTitle()).toBe('Hiring plan'));
   });
 
   it('updates the thread title when a chat mutation is announced', async () => {
@@ -894,13 +1004,13 @@ describe('ChatViewClient', () => {
       initialChat: { id: 'chat-1', agent: 'general', title: 'Plan the launch' },
     });
 
-    await waitFor(() => expect(lastStepNav()).toEqual([chatsCrumb, { label: 'Plan the launch' }]));
+    await waitFor(() => expect(stepNavTitle()).toBe('Plan the launch'));
 
     act(() => {
       window.dispatchEvent(new Event(CHAT_MUTATION_EVENT));
     });
 
-    await waitFor(() => expect(lastStepNav()).toEqual([chatsCrumb, { label: 'Generated title' }]));
+    await waitFor(() => expect(stepNavTitle()).toBe('Generated title'));
   });
 
   it('labels the thread when a custom chat component replaces the default chat', async () => {
@@ -916,7 +1026,7 @@ describe('ChatViewClient', () => {
 
     await waitFor(() => expect(CustomChat).toHaveBeenCalled());
 
-    expect(lastStepNav()).toEqual([chatsCrumb, { label: 'Quarterly plan' }]);
+    expect(stepNavTitle()).toBe('Quarterly plan');
     expect(mocks.chat).not.toHaveBeenCalled();
   });
 
@@ -929,12 +1039,12 @@ describe('ChatViewClient', () => {
       initialChat: { id: 'chat-1', agent: 'general', title: 'Quarterly plan' },
     });
 
-    await waitFor(() => expect(lastStepNav()).toEqual([chatsCrumb, { label: 'Quarterly plan' }]));
+    await waitFor(() => expect(stepNavTitle()).toBe('Quarterly plan'));
 
     expect(mocks.chat).not.toHaveBeenCalled();
   });
 
-  it('keeps an open chat on screen with the default agent when a refetch drops its agent', async () => {
+  it('keeps an open chat on screen on its own agent when a refetch drops that agent', async () => {
     const threadPath = '/admin/collections/conversations/chat-1';
 
     useManifest(
@@ -958,16 +1068,19 @@ describe('ChatViewClient', () => {
     moveTo(threadPath);
     await act(() => Promise.resolve());
 
-    await waitFor(() =>
-      expect(lastChatProps()).toMatchObject({ agent: 'general', model: 'openai/gpt-5' }),
+    await waitFor(() => expect(mocks.chat).toHaveBeenCalled());
+
+    expect(mocks.chat.mock.calls.map(([props]) => (props as { agent: string }).agent)).toEqual(
+      expect.not.arrayContaining(['general']),
     );
+    expect(lastChatProps()).toMatchObject({ agent: 'sales', chatId: 'chat-1' });
   });
 
   it('does not unmount an open chat, and its draft, when a refetch drops its agent', async () => {
     const threadPath = '/admin/collections/conversations/chat-1';
     const unmounted = vi.fn();
 
-    function DraftChat(props: { composerStartSlot?: ReactNode }) {
+    function DraftChat(props: { modelPicker?: ReactNode }) {
       useEffect(() => unmounted, []);
 
       return mocks.chat(props);
@@ -996,7 +1109,7 @@ describe('ChatViewClient', () => {
   it('does not unmount a new chat, and its draft, when a refetch drops its agent', async () => {
     const unmounted = vi.fn();
 
-    function DraftChat(props: { composerStartSlot?: ReactNode }) {
+    function DraftChat(props: { modelPicker?: ReactNode }) {
       useEffect(() => unmounted, []);
 
       return mocks.chat(props);
@@ -1014,5 +1127,455 @@ describe('ChatViewClient', () => {
 
     expect(lastChatProps()).toMatchObject({ agent: 'general' });
     expect(unmounted).not.toHaveBeenCalled();
+  });
+
+  describe('on a page locked to one agent', () => {
+    const basePath = '/admin/agents/sales';
+    const locked = {
+      agent: 'sales',
+      documentPath: basePath,
+      lockedAgent: true,
+      newChatPath: basePath,
+    };
+
+    beforeEach(() => {
+      mocks.pathname = basePath;
+    });
+
+    it('shows the agent as plain text in place of the picker, and its home on a new chat', async () => {
+      const { AgentHome } = await import('../../../../../packages/ui/src/chat/agent-home.js');
+
+      useManifest(agentEntry('general'), agentEntry('sales'));
+      renderChatView(locked);
+
+      await waitFor(() => expect(lastChatProps()).toMatchObject({ agent: 'sales' }));
+
+      expect(agentPicker()).toBeNull();
+      expect(document.querySelector('.fb-chat-title .fb-agent-label')?.textContent).toBe('sales');
+      expect((lastChatProps() as { greeting?: unknown }).greeting).toBe(AgentHome);
+    });
+
+    it('stays on its agent whatever agent New chat last picked', async () => {
+      useManifest(agentEntry('general'), agentEntry('sales'));
+      mocks.getPreference.mockResolvedValue({ agent: 'general', model: 'openai/test' });
+
+      renderChatView(locked);
+
+      await waitFor(() => expect(lastChatProps()).toMatchObject({ agent: 'sales' }));
+    });
+
+    it("keeps New chat's saved agent when the person picks a model here", async () => {
+      useManifest(agentEntry('general'), { ...reasoningAgent, slug: 'sales', label: 'sales' });
+      mocks.getPreference.mockResolvedValue({ agent: 'general' });
+
+      renderChatView(locked);
+      await chooseModel('opus');
+
+      expect(mocks.setPreference).toHaveBeenLastCalledWith('frogbot-chat-picks', {
+        agent: 'general',
+        model: 'anthropic/opus',
+        reasoning: {},
+      });
+    });
+
+    it('moves the URL to the new chat under the agent page', async () => {
+      const replaceState = vi.spyOn(window.history, 'replaceState');
+
+      useManifest(agentEntry('general'), agentEntry('sales'));
+      renderChatView(locked);
+
+      await waitFor(() => expect(mocks.chat).toHaveBeenCalled());
+      reportChatId('chat-9');
+
+      expect(replaceState).toHaveBeenCalledExactlyOnceWith(
+        { frogbotShallowRoute: true },
+        '',
+        '/admin/agents/sales/chat-9',
+      );
+      expect(mocks.refresh).not.toHaveBeenCalled();
+    });
+
+    it('never switches to the default agent when its agent leaves the manifest', async () => {
+      useManifest(agentEntry('general'));
+      renderChatView(locked);
+
+      await waitFor(() => expect(mocks.chat).toHaveBeenCalled());
+      await act(() => Promise.resolve());
+
+      expect(lastChatProps()).toMatchObject({ agent: 'sales' });
+      expect(lastChatProps()).not.toHaveProperty('model');
+    });
+  });
+
+  describe('with a chat home from ai.chat', () => {
+    const coordinator = { ...reasoningAgent, slug: 'coordinator', label: 'coordinator' };
+
+    it('falls back to the default agent when the saved pick is no longer listed', async () => {
+      mocks.manifest = { defaultAgent: 'coordinator', agents: [agentEntry('writer'), coordinator] };
+      mocks.getPreference.mockResolvedValue({ agent: 'helper', model: 'openai/test' });
+
+      renderChatView({ agent: 'helper' });
+
+      await waitFor(() =>
+        expect(lastChatProps()).toMatchObject({ agent: 'coordinator', model: 'openai/gpt-5' }),
+      );
+    });
+
+    it('renders no agent, model or reasoning picker and ignores saved picks with pickers: false', async () => {
+      mocks.manifest = {
+        defaultAgent: 'coordinator',
+        agents: [agentEntry('writer'), coordinator],
+        pickers: false,
+      };
+
+      mocks.getPreference.mockResolvedValue({
+        agent: 'writer',
+        model: 'openai/test',
+        reasoning: { 'openai/gpt-5': 'high' },
+      });
+
+      renderChatView({ agent: 'writer' });
+
+      await waitFor(() =>
+        expect(lastChatProps()).toMatchObject({ agent: 'coordinator', model: 'openai/gpt-5' }),
+      );
+
+      expect(lastChatProps().reasoning).toBeUndefined();
+      expect(screen.queryByRole('button')).toBeNull();
+      expect(mocks.setPreference).not.toHaveBeenCalled();
+    });
+
+    it('hides the single-model reasoning picker with pickers: false', async () => {
+      mocks.manifest = {
+        defaultAgent: 'general',
+        agents: [
+          agentEntry('general', {
+            defaultModel: 'openai/gpt-5',
+            models: ['openai/gpt-5'],
+            reasoning: { 'openai/gpt-5': gptLevels },
+          }),
+        ],
+        pickers: false,
+      };
+
+      renderChatView();
+
+      await waitFor(() => expect(lastChatProps()).toMatchObject({ model: 'openai/gpt-5' }));
+
+      expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('opens an existing chat of a hidden or subagent agent on that agent, not on defaultAgent', async () => {
+      mocks.manifest = { defaultAgent: 'coordinator', agents: [coordinator] };
+      serveChat({ id: 'chat-1' });
+
+      renderChatView({ agent: 'helper', chatId: 'chat-1' });
+
+      await waitFor(() =>
+        expect(lastChatProps()).toMatchObject({ agent: 'helper', chatId: 'chat-1' }),
+      );
+
+      expect(mocks.chat.mock.calls.map(([props]) => (props as { agent: string }).agent)).toEqual(
+        expect.not.arrayContaining(['coordinator']),
+      );
+      expect(agentPicker()).toBeNull();
+      expect(lastChatProps()).toHaveProperty('readonlyNotice');
+    });
+
+    it('opens an existing chat of a hidden agent with its composer, and keeps the agent out of the picker', async () => {
+      mocks.manifest = {
+        defaultAgent: 'coordinator',
+        agents: [coordinator, agentEntry('drafts', { hidden: true }), agentEntry('writer')],
+      };
+
+      serveChat({ id: 'chat-1' });
+
+      renderChatView({ agent: 'drafts', chatId: 'chat-1' });
+
+      await waitFor(() =>
+        expect(lastChatProps()).toMatchObject({ agent: 'drafts', chatId: 'chat-1' }),
+      );
+
+      expect(lastChatProps()).not.toHaveProperty('readonlyNotice');
+
+      await waitFor(() => expect(agentPicker()).not.toBeNull());
+    });
+
+    it('never opens New chat on a hidden agent, even from a saved pick', async () => {
+      mocks.manifest = {
+        defaultAgent: 'coordinator',
+        agents: [agentEntry('drafts', { hidden: true }), coordinator],
+      };
+
+      mocks.getPreference.mockResolvedValue({ agent: 'drafts', model: 'openai/test' });
+
+      renderChatView({ agent: 'drafts' });
+
+      await waitFor(() => expect(lastChatProps()).toMatchObject({ agent: 'coordinator' }));
+    });
+
+    it('shows a no-agents notice instead of a blank page when the person may use no agent', async () => {
+      mocks.manifest = { defaultAgent: '', agents: [] };
+
+      renderChatView();
+
+      await waitFor(() => expect(mocks.chat).toHaveBeenCalled());
+
+      const { readonlyNotice } = lastChatProps() as { readonlyNotice?: ReactNode };
+
+      render(<>{readonlyNotice}</>);
+
+      expect(screen.getByText('No agents are available to you yet.')).toBeTruthy();
+      expect(lastChatProps()).not.toHaveProperty('chatId');
+      expect(agentPicker()).toBeNull();
+    });
+
+    it('offers a New chat link from a read-only chat and gives a reason that fits any refusal', async () => {
+      mocks.manifest = { defaultAgent: 'coordinator', agents: [coordinator] };
+      serveChat({ id: 'chat-1' });
+
+      renderChatView({ agent: 'helper', chatId: 'chat-1' });
+
+      await waitFor(() => expect(lastChatProps()).toHaveProperty('readonlyNotice'));
+
+      const { readonlyNotice } = lastChatProps() as { readonlyNotice?: ReactNode };
+
+      render(<>{readonlyNotice}</>);
+
+      expect(screen.getByText('This chat is read-only.')).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'New chat' }).getAttribute('href')).toBe(createPath);
+    });
+
+    it('opens New chat from a read-only chat with a client-side route change, and leaves modified clicks to the browser', async () => {
+      mocks.manifest = { defaultAgent: 'coordinator', agents: [coordinator] };
+      serveChat({ id: 'chat-1' });
+
+      renderChatView({ agent: 'helper', chatId: 'chat-1' });
+
+      await waitFor(() => expect(lastChatProps()).toHaveProperty('readonlyNotice'));
+
+      const { readonlyNotice } = lastChatProps() as { readonlyNotice?: ReactNode };
+
+      render(<>{readonlyNotice}</>);
+
+      const link = screen.getByRole('link', { name: 'New chat' });
+      const stopBrowserNavigation = (event: Event) => event.preventDefault();
+
+      window.addEventListener('click', stopBrowserNavigation);
+      fireEvent.click(link, { metaKey: true });
+      window.removeEventListener('click', stopBrowserNavigation);
+
+      expect(mocks.push).not.toHaveBeenCalled();
+
+      fireEvent.click(link);
+
+      expect(mocks.push).toHaveBeenCalledWith(createPath);
+    });
+
+    it("keeps the app's greeting and message actions on the no-agents and read-only screens", async () => {
+      const Greeting = () => null;
+      const Actions = () => null;
+
+      mocks.manifest = { defaultAgent: '', agents: [] };
+
+      renderChatView({ GreetingComponent: Greeting, UserMessageActions: Actions });
+
+      await waitFor(() => expect(lastChatProps()).toHaveProperty('readonlyNotice'));
+
+      expect(lastChatProps()).toHaveProperty('greeting');
+      expect(lastChatProps()).toHaveProperty('userMessageActions', expect.any(Function));
+    });
+
+    it('moves an existing chat to another agent without changing what New chat opens', async () => {
+      useManifest(agentEntry('general'), agentEntry('sales'));
+      serveChat({ id: 'chat-1' });
+
+      renderChatView({ chatId: 'chat-1', initialChat: { id: 'chat-1', agent: 'general' } });
+
+      fireEvent.click(await screen.findByText('Sales'));
+
+      await waitFor(() => expect(lastChatProps()).toMatchObject({ agent: 'sales' }));
+
+      expect(mocks.request).toHaveBeenCalledWith('PATCH', '/conversations/chat-1');
+      expect(mocks.setPreference).not.toHaveBeenCalled();
+    });
+
+    it('shows a toast when the server refuses moving a chat to another agent', async () => {
+      useManifest(agentEntry('general'), agentEntry('sales'));
+
+      mocks.request.mockImplementation((method) =>
+        method === 'PATCH'
+          ? Response.json(
+              { errors: [{ message: "Access denied for agent 'sales'." }] },
+              { status: 403 },
+            )
+          : Response.json({ id: 'chat-1', agent: 'general' }),
+      );
+
+      renderChatView({ chatId: 'chat-1', initialChat: { id: 'chat-1', agent: 'general' } });
+
+      fireEvent.click(await screen.findByText('Sales'));
+
+      await waitFor(() => expect(mocks.toastError).toHaveBeenCalledOnce());
+
+      expect(lastChatProps()).toMatchObject({ agent: 'general' });
+    });
+
+    it('names the default agent in the composer placeholder with pickers: false', async () => {
+      mocks.manifest = {
+        defaultAgent: 'coordinator',
+        agents: [{ ...coordinator, label: 'Trendy' }],
+        pickers: false,
+      };
+
+      renderChatView({ agent: 'coordinator' });
+
+      await waitFor(() => expect(lastChatProps()).toMatchObject({ placeholder: 'Message Trendy' }));
+    });
+
+    it('keeps the composer placeholder an app passes with pickers: false', async () => {
+      mocks.manifest = { defaultAgent: 'coordinator', agents: [coordinator], pickers: false };
+
+      renderChatView({ agent: 'coordinator', chatComponentProps: { placeholder: 'Ask Trend' } });
+
+      await waitFor(() => expect(lastChatProps()).toMatchObject({ placeholder: 'Ask Trend' }));
+    });
+
+    it('opens an existing chat on its own agent with pickers: false', async () => {
+      mocks.manifest = {
+        defaultAgent: 'coordinator',
+        agents: [coordinator, agentEntry('writer')],
+        pickers: false,
+      };
+
+      serveChat({ id: 'chat-1' });
+
+      renderChatView({ agent: 'writer', chatId: 'chat-1' });
+
+      await waitFor(() => expect(lastChatProps()).toMatchObject({ agent: 'writer' }));
+
+      expect(screen.queryByRole('button')).toBeNull();
+    });
+  });
+
+  describe('slots', () => {
+    it('replaces the chat title, which gets the agent picker and the title', async () => {
+      useManifest(agentEntry('general'), agentEntry('sales'));
+
+      function ProjectTitle({ agentPicker, title }: { agentPicker?: ReactNode; title?: string }) {
+        return (
+          <div>
+            Q4 launch {agentPicker} {title}
+          </div>
+        );
+      }
+
+      renderChatView({
+        chatId: 'chat-1',
+        initialChat: { id: 'chat-1', agent: 'general', title: 'Quarterly plan' },
+        slots: { ChatTitle: { Component: ProjectTitle } },
+      });
+
+      const nav = screen.getByRole('navigation', { name: 'Breadcrumb' });
+
+      await waitFor(() => expect(nav.textContent).toContain('Q4 launch'));
+
+      expect(nav.textContent).toContain('Quarterly plan');
+      expect(within(nav).getByRole('button', { name: 'Sales' })).toBeTruthy();
+    });
+
+    it('removes the agent picker when its replacement renders nothing', async () => {
+      useManifest(agentEntry('general'), agentEntry('sales'));
+
+      renderChatView({ slots: { AgentPicker: { Component: () => null } } });
+
+      await waitFor(() => expect(mocks.chat).toHaveBeenCalled());
+
+      expect(screen.queryByRole('button', { name: 'Sales' })).toBeNull();
+    });
+
+    it('gives a replacement agent picker the chosen agent and the way to change it', async () => {
+      useManifest(agentEntry('general'), agentEntry('sales'));
+
+      function TeamPicker({
+        onAgentChange,
+        selectedAgent,
+      }: {
+        onAgentChange: (agent: string) => void;
+        selectedAgent: string;
+      }) {
+        return (
+          <button type="button" onClick={() => onAgentChange('sales')}>
+            Team of {selectedAgent}
+          </button>
+        );
+      }
+
+      renderChatView({ slots: { AgentPicker: { Component: TeamPicker } } });
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Team of general' }));
+
+      await waitFor(() => expect(lastChatProps()).toMatchObject({ agent: 'sales' }));
+    });
+
+    it('passes composer slots to the chat, with each one’s client props', async () => {
+      useManifest(reasoningAgent);
+
+      const Item = ({ label }: { label?: string }) => <span>{label}</span>;
+      const Mic = () => <span>Own mic</span>;
+
+      renderChatView({
+        slots: {
+          afterAddMenu: [{ Component: Item, clientProps: { label: 'After add' } }],
+          beforeModelPicker: [{ Component: Item, clientProps: { label: 'Before model' } }],
+          composerMenuItems: [{ Component: Item, clientProps: { label: 'Add from Drive' } }],
+          MicButton: { Component: Mic },
+        },
+      });
+
+      await waitFor(() => expect(mocks.chat).toHaveBeenCalled());
+
+      const props = lastChatProps() as {
+        afterAddMenu?: ReactNode;
+        beforeModelPicker?: ReactNode;
+        composerMenuItems?: ReactNode;
+        MicButton?: unknown;
+      };
+
+      render(
+        <>
+          {props.afterAddMenu}
+          {props.beforeModelPicker}
+          {props.composerMenuItems}
+        </>,
+      );
+
+      expect(screen.getByText('After add')).toBeTruthy();
+      expect(screen.getByText('Before model')).toBeTruthy();
+      expect(screen.getByText('Add from Drive')).toBeTruthy();
+      expect(props.MicButton).toBe(Mic);
+    });
+
+    it('gives a replacement model picker the models and the current pick', async () => {
+      useManifest(reasoningAgent);
+
+      function OwnModels({
+        models = [],
+        selectedModelId,
+      }: {
+        models?: readonly { id: string }[];
+        selectedModelId: string;
+      }) {
+        return (
+          <span>
+            {models.length} models, {selectedModelId}
+          </span>
+        );
+      }
+
+      renderChatView({ slots: { ModelPicker: { Component: OwnModels } } });
+
+      expect(await screen.findByText('3 models, openai/gpt-5')).toBeTruthy();
+    });
   });
 });

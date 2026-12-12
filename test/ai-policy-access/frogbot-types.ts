@@ -136,7 +136,7 @@ export interface Member {
   /**
    * Leave empty to allow all models.
    */
-  models?: 'openai/gpt-4.1-mini'[] | null;
+  models?: 'openai/gpt-5.6-terra'[] | null;
   /**
    * Decimal amount in USD, in whole units, not minor units such as cents
    */
@@ -229,7 +229,7 @@ export interface Key {
    * Decimal amount in USD, in whole units, not minor units such as cents
    */
   totalCostUSD?: number | null;
-  models?: 'openai/gpt-4.1-mini'[] | null;
+  models?: 'openai/gpt-5.6-terra'[] | null;
   /**
    * Decimal amount in USD, in whole units, not minor units such as cents
    */
@@ -463,6 +463,7 @@ export interface CollectionQueryWidget {
     sortField?: string | null;
     sortDirection?: ('asc' | 'desc') | null;
     limit?: number | null;
+    fields?: string[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
@@ -511,6 +512,6 @@ export interface Auth {
 declare module 'frogbot' {
   export interface GeneratedTypes extends Config {
     agents: {};
-    models: 'openai/gpt-4.1-mini';
+    models: 'openai/gpt-5.6-terra';
   }
 }

@@ -7,10 +7,10 @@ import { assert, describe, expect, it } from 'vitest';
 import type { BeforeUpstreamHook } from '../../../../packages/gateway/src/hooks.js';
 import { claudeThinkingEffort } from '../../../../packages/gateway/src/providers/anthropic/middleware.js';
 import { bedrockCachePoint } from '../../../../packages/gateway/src/providers/bedrock/middleware.js';
+import { geminiThinkingBudget } from '../../../../packages/gateway/src/providers/google/middleware.js';
 import { openaiReasoningEffort } from '../../../../packages/gateway/src/providers/openai/middleware.js';
 import { openrouterReasoning } from '../../../../packages/gateway/src/providers/openrouter/middleware.js';
 import { vercelBeforeUpstream } from '../../../../packages/gateway/src/providers/vercel/middleware.js';
-import { vertexThinkingBudget } from '../../../../packages/gateway/src/providers/vertex/middleware.js';
 import { effortFromBudget } from '../../../../packages/gateway/src/utils/params.js';
 
 function makeArgs(overrides: {
@@ -103,12 +103,12 @@ describe('provider middleware providerOptions key contract — G39/PR4', () => {
     expect(validEfforts).toContain(effort as (typeof validEfforts)[number]);
   });
 
-  it('vertexThinkingBudget emits the SDK-read vertex.thinkingConfig.thinkingBudget key', () => {
+  it('geminiThinkingBudget emits the SDK-read vertex.thinkingConfig.thinkingBudget key', () => {
     const providerOptions: Record<string, Record<string, unknown>> = {
       unknown: { reasoning_effort: 'high' },
     };
 
-    void vertexThinkingBudget('vertex')(
+    void geminiThinkingBudget('vertex')(
       makeArgs({ model: 'vertex/gemini-2.5-pro', providerOptions, maxOutputTokens: 4096 }),
     );
 
@@ -135,10 +135,9 @@ describe('provider middleware providerOptions key contract — G39/PR4', () => {
     }
 
     const anthropic = claude['anthropic'] ?? {};
-    const thinking = anthropic['thinking'] as { budgetTokens: number };
-
     const anthropicOptions = {
-      thinking: { type: 'enabled' as const, budgetTokens: thinking.budgetTokens },
+      thinking: anthropic['thinking'] as AnthropicProviderOptions['thinking'],
+      effort: anthropic['effort'] as AnthropicProviderOptions['effort'],
       cacheControl: anthropic['cacheControl'] as AnthropicProviderOptions['cacheControl'],
     } satisfies AnthropicProviderOptions;
 
@@ -148,7 +147,8 @@ describe('provider middleware providerOptions key contract — G39/PR4', () => {
       ] as OpenAIChatLanguageModelOptions['reasoningEffort'],
     } satisfies OpenAIChatLanguageModelOptions;
 
-    expect(anthropicOptions.thinking.budgetTokens).toBeTypeOf('number');
+    expect(anthropicOptions.thinking).toEqual({ type: 'adaptive', display: 'summarized' });
+    expect(anthropicOptions.effort).toBe('high');
     expect(anthropicOptions.cacheControl).toEqual({ type: 'ephemeral' });
     expect(openaiOptions.reasoningEffort).toBe('low');
   });

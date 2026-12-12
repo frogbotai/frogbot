@@ -25,11 +25,27 @@ export const labelOptions = (
   ['gray', 'blue', 'green', 'yellow', 'red', 'pink', 'purple'] satisfies OptionColor[]
 ).map((color) => ({ label: color[0].toUpperCase() + color.slice(1), value: color, color }));
 export const reportsPath = '/reports';
+export const toolRunPath = '/browser/tool-run-chat';
 export const insightsPath = '/insights';
 export const robotSettings = { label: 'Robot', path: 'robot' };
 export const hiddenSettings = { label: 'Vault', path: 'vault' };
 export const agentSlug = 'questioner';
 export const pickerAgentSlug = 'picker';
+export const detailAgentSlugs = {
+  verbose: 'questioner-verbose',
+  focus: 'questioner-focus',
+} as const;
+export const searchAgentSlug = 'searcher';
+export const ownSearchAgentSlug = 'own-searcher';
+export const searchChatPath = '/browser/search-chat';
+export const searchResults = [
+  {
+    title: 'Tree frog',
+    url: 'https://en.wikipedia.org/wiki/Tree_frog',
+    description: 'A <strong>tree frog</strong> spends most of its life in trees.',
+  },
+  { title: 'Frog care', url: 'https://frogs.example/care', description: 'Feeding &amp; housing.' },
+];
 export const modelPort = Number(process.env.FROGBOT_TEST_PORT_OFFSET ?? 0) + 3129;
 export const chatPicksPreference = 'frogbot-chat-picks';
 export const turnsSlug = 'frogbot-chat-turns';

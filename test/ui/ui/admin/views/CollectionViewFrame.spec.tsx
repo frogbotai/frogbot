@@ -1,16 +1,28 @@
-import { fireEvent, render, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import {
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useSyncExternalStore,
+} from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
   const plural: Record<string, string> = { tasks: 'Tasks', notes: 'Notes' };
+  const stepNav = { listeners: new Set<() => void>(), nav: [] as unknown[] };
 
   return {
+    panelMode: 'closed',
     pathname: '/admin/collections/tasks/board',
     plural,
     push: vi.fn(),
     setPreference: vi.fn(() => Promise.resolve()),
-    setStepNav: vi.fn(),
+    setStepNav: vi.fn((nav: unknown[]) => {
+      stepNav.nav = nav;
+      stepNav.listeners.forEach((listener) => listener());
+    }),
+    stepNav,
     useRecordLinks: vi.fn((_args: { disabled?: boolean }) => undefined),
     smallBreak: false,
     ViewControls: vi.fn(
@@ -22,6 +34,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock('@payloadcms/ui', () => ({
+  useAuth: () => ({ permissions: { collections: {} } }),
   ChevronIcon: () => null,
   Popup: ({ button, children }: { button: ReactNode; children: ReactNode }) => (
     <div>
@@ -54,7 +67,21 @@ vi.mock('@payloadcms/ui', () => ({
   usePathname: () => mocks.pathname,
   usePreferences: () => ({ setPreference: mocks.setPreference }),
   useRouter: () => ({ push: mocks.push }),
-  useStepNav: () => ({ setStepNav: mocks.setStepNav }),
+  useRouteTransition: () => ({
+    isTransitioning: false,
+    startRouteTransition: (fn: () => void) => fn(),
+  }),
+  useStepNav: () => ({
+    setStepNav: mocks.setStepNav,
+    stepNav: useSyncExternalStore(
+      (listener) => {
+        mocks.stepNav.listeners.add(listener);
+
+        return () => mocks.stepNav.listeners.delete(listener);
+      },
+      () => mocks.stepNav.nav,
+    ),
+  }),
   useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
   useWindowInfo: () => ({ breakpoints: { s: mocks.smallBreak } }),
 }));
@@ -69,7 +96,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanel.client.js'
 
 vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
   RecordPanelProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
-  useRecordPanel: () => ({ enabled: true, openId: undefined, state: { mode: 'closed' } }),
+  useRecordPanel: () => ({ enabled: true, openId: undefined, state: { mode: mocks.panelMode } }),
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/panel/useRecordLinks.js', () => ({
@@ -93,12 +120,14 @@ const tabs = [
 ];
 
 function frame({
+  children = <div data-testid="view">body</div>,
   collectionSlug = 'tasks',
   ...props
 }: Partial<Parameters<typeof CollectionViewFrame>[0]> = {}) {
   return (
     <CollectionViewFrame
       collectionSlug={collectionSlug}
+      createLabel="New task"
       enableColumns
       hasCreateButton={false}
       hasCreatePermission
@@ -110,13 +139,14 @@ function frame({
       type="board"
       {...props}
     >
-      <div data-testid="view">body</div>
+      {children}
     </CollectionViewFrame>
   );
 }
 
 describe('CollectionViewFrame', () => {
   beforeEach(() => {
+    mocks.panelMode = 'closed';
     mocks.pathname = '/admin/collections/tasks/board';
     mocks.push.mockClear();
     mocks.setPreference.mockClear();
@@ -139,12 +169,13 @@ describe('CollectionViewFrame', () => {
     );
   });
 
-  it("renders Payload's list header, with the view tabs under the title", () => {
+  it("renders Payload's list header with the view tabs and no title row of its own", () => {
     const { container, getByRole } = render(frame({ Description: <p>About tasks</p> }));
     const header = container.querySelector('main.collection-list.collection-view--board > header');
 
     expect(header?.className).toBe('list-header');
-    expect(header?.querySelector('h1.list-header__title')?.textContent).toBe('Tasks');
+    expect(container.querySelector('h1')).toBeNull();
+    expect(header?.querySelector('.list-header__title-and-actions')).toBeNull();
     expect(
       header?.querySelector('.list-header__after-header-content .collection-list__sub-header')
         ?.textContent,
@@ -158,6 +189,58 @@ describe('CollectionViewFrame', () => {
     expect(getByRole('link', { name: 'Trash' }).getAttribute('href')).toBe(
       '/admin/collections/tasks/trash',
     );
+  });
+
+  it('puts Bulk upload and the selection at the end of the tabs row', () => {
+    const { container } = render(
+      frame({
+        HeaderActions: [<button key="s">Select</button>],
+        TitleActions: [<button key="u">Bulk upload</button>],
+      }),
+    );
+
+    const row = container.querySelector(
+      '.list-header__after-header-content .collection-view__tabs-row',
+    );
+
+    expect([...(row?.children ?? [])].map((node) => node.className)).toEqual([
+      'fb-view-tabs',
+      'collection-view__tabs-actions',
+    ]);
+    expect(row?.querySelector('.collection-view__tabs-actions')?.textContent).toBe(
+      'Bulk uploadSelect',
+    );
+  });
+
+  it('renders the tabs row for actions alone, with no tabs', () => {
+    const { container, queryByRole } = render(
+      frame({ tabs: [tabs[1]], TitleActions: [<button key="u">Bulk upload</button>] }),
+    );
+
+    expect(queryByRole('navigation')).toBeNull();
+    expect(container.querySelector('.collection-view__tabs-actions')?.textContent).toBe(
+      'Bulk upload',
+    );
+  });
+
+  it("keeps Trash's title row, with its actions beside the title", () => {
+    const { container } = render(
+      frame({
+        HeaderActions: [<button key="s">Select</button>],
+        TitleActions: [<button key="u">Bulk upload</button>],
+        type: 'trash',
+        viewType: 'trash',
+      }),
+    );
+
+    expect(container.querySelector('.list-header__title-and-actions h1')?.textContent).toBe(
+      'Tasks',
+    );
+    expect(container.querySelector('.list-header__title-actions')?.textContent).toBe('Bulk upload');
+    expect(
+      container.querySelector('.list-header__content > .list-header__actions')?.textContent,
+    ).toBe('Select');
+    expect(container.querySelector('.collection-view__tabs-actions')).toBeNull();
   });
 
   it('renders no tab row for a single view', () => {
@@ -200,15 +283,114 @@ describe('CollectionViewFrame', () => {
     expect(getAllByRole('menuitem')[1]?.getAttribute('aria-current')).toBe('page');
   });
 
-  it('sets the collection plural label as the top-bar label, again on a new collection', () => {
+  it('sets the title as the one step-nav item, again on a new collection', () => {
     const { rerender } = render(frame());
+    const item = () =>
+      mocks.setStepNav.mock.lastCall?.[0][0] as {
+        label: ReactElement<{ children: string; className: string }>;
+        url?: string;
+      };
 
-    expect(mocks.setStepNav).toHaveBeenLastCalledWith([{ label: 'Tasks' }]);
+    expect(mocks.setStepNav.mock.lastCall?.[0]).toHaveLength(1);
+    expect(item().url).toBeUndefined();
+    expect(isValidElement(item().label)).toBe(true);
+    expect(item().label.type).toBe('h1');
+    expect(item().label.props).toEqual({
+      children: 'Tasks',
+      className: 'list-header__title fb-view-title',
+    });
 
     mocks.pathname = '/admin/collections/notes/board';
     rerender(frame({ collectionSlug: 'notes' }));
 
-    expect(mocks.setStepNav).toHaveBeenLastCalledWith([{ label: 'Notes' }]);
+    expect(item().label.props.children).toBe('Notes');
+
+    rerender(frame({ collectionSlug: 'notes', title: 'My notes' }));
+
+    expect(item().label.props.children).toBe('My notes');
+  });
+
+  it('lets a view that sets its own step nav keep it', () => {
+    function OwnTrail() {
+      useEffect(() => {
+        mocks.setStepNav([{ label: 'Roadmap' }]);
+      }, []);
+
+      return null;
+    }
+
+    render(frame({ children: <OwnTrail /> }));
+
+    expect(mocks.setStepNav).toHaveBeenLastCalledWith([{ label: 'Roadmap' }]);
+  });
+
+  it("keeps the view's own breadcrumb over an open record's, and after it closes", () => {
+    function OwnTrail() {
+      useEffect(() => {
+        mocks.setStepNav([{ label: 'Roadmap' }]);
+      }, []);
+
+      return null;
+    }
+
+    const { rerender } = render(frame({ children: <OwnTrail /> }));
+
+    mocks.panelMode = 'open';
+    rerender(frame({ children: <OwnTrail /> }));
+
+    act(() =>
+      mocks.setStepNav([{ label: 'Tasks', url: '/admin/collections/tasks' }, { label: 'Spec' }]),
+    );
+
+    expect(mocks.setStepNav).toHaveBeenLastCalledWith([{ label: 'Roadmap' }]);
+
+    mocks.panelMode = 'closed';
+    rerender(frame({ children: <OwnTrail /> }));
+
+    expect(mocks.setStepNav).toHaveBeenLastCalledWith([{ label: 'Roadmap' }]);
+  });
+
+  it('keeps the title when the page opens with a record', () => {
+    mocks.panelMode = 'open';
+    render(frame());
+
+    act(() => mocks.setStepNav([{ label: 'Spec' }]));
+
+    const item = mocks.setStepNav.mock.lastCall?.[0][0] as {
+      label: ReactElement<{ children: string }>;
+    };
+
+    expect(item.label.props.children).toBe('Tasks');
+  });
+
+  it("puts back the new page's title, not the old one, when a record closes after a route change", () => {
+    const { rerender } = render(frame());
+
+    mocks.panelMode = 'open';
+    rerender(frame());
+    act(() => mocks.setStepNav([{ label: 'Spec' }]));
+
+    mocks.pathname = '/admin/collections/notes/board';
+    rerender(frame({ collectionSlug: 'notes' }));
+    act(() => mocks.setStepNav([{ label: 'Note' }]));
+
+    mocks.panelMode = 'closed';
+    rerender(frame({ collectionSlug: 'notes' }));
+
+    const item = mocks.setStepNav.mock.lastCall?.[0][0] as {
+      label: ReactElement<{ children: string }>;
+    };
+
+    expect(item.label.props.children).toBe('Notes');
+  });
+
+  it('keeps the collection and Trash breadcrumb on the trash view', () => {
+    render(frame({ type: 'trash', viewType: 'trash' }));
+
+    expect(mocks.setStepNav).toHaveBeenLastCalledWith([
+      { label: 'Tasks', url: '/admin/collections/tasks' },
+      { label: 'general:trash' },
+    ]);
   });
 
   it('passes the toolbar to the view controls, and hides Create New behind a CreateButton', () => {
@@ -221,16 +403,11 @@ describe('CollectionViewFrame', () => {
     expect(container.querySelector('.collection-view__toolbar')).toBeNull();
   });
 
-  it('replaces the view with its empty state, or keeps it under the empty state', () => {
-    const { getByText, queryByTestId, rerender } = render(frame({ isEmpty: true }));
+  it('replaces the view with its empty state', () => {
+    const { getByText, queryByTestId } = render(frame({ isEmpty: true }));
 
     expect(getByText('Nothing here')).toBeTruthy();
     expect(queryByTestId('view')).toBeNull();
-
-    rerender(frame({ isEmpty: true, keepViewWhenEmpty: true }));
-
-    expect(getByText('Nothing here')).toBeTruthy();
-    expect(queryByTestId('view')).not.toBeNull();
   });
 
   it('places the slots around the view in the same order on every view', () => {

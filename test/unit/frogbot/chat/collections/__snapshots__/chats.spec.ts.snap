@@ -47,9 +47,42 @@ exports[`defaultChatsCollection > produces the base config shape 1`] = `
       "type": "relationship",
     },
     {
+      "hooks": {
+        "beforeChange": [
+          [Function],
+        ],
+      },
       "index": true,
       "name": "agent",
       "type": "text",
+    },
+    {
+      "access": {
+        "create": [Function],
+        "update": [Function],
+      },
+      "admin": {
+        "readOnly": true,
+      },
+      "index": true,
+      "name": "parentChat",
+      "relationTo": "chats",
+      "type": "relationship",
+    },
+    {
+      "access": {
+        "create": [Function],
+        "update": [Function],
+      },
+      "admin": {
+        "readOnly": true,
+      },
+      "index": true,
+      "name": "kind",
+      "options": [
+        "consult",
+      ],
+      "type": "select",
     },
     {
       "access": {
@@ -133,6 +166,21 @@ exports[`defaultChatsCollection > produces the base config shape 1`] = `
       "defaultValue": false,
       "name": "autoApprove",
       "type": "checkbox",
+    },
+    {
+      "access": {
+        "create": [Function],
+        "read": [Function],
+        "update": [Function],
+      },
+      "admin": {
+        "hidden": true,
+      },
+      "jsonSchema": [
+        [Function],
+      ],
+      "name": "instructions",
+      "type": "json",
     },
     {
       "jsonSchema": [

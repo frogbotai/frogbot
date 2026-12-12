@@ -17,7 +17,15 @@ type NavSectionPreference = {
 
 const baseClass = 'fb-nav-section';
 
-const duration = 200;
+const foldDuration = 200;
+
+function duration(): number {
+  const reduced =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  return reduced ? 0 : foldDuration;
+}
 
 export function NavSection({ children, id, title }: NavSectionProps) {
   const [collapsed, setCollapsed] = useState(false);
@@ -54,7 +62,7 @@ export function NavSection({ children, id, title }: NavSectionProps) {
 
     previous.current = collapsed;
 
-    const wait = hydrated ? duration : 0;
+    const wait = hydrated ? duration() : 0;
 
     setAnimating(wait > 0);
     if (!collapsed) setContentHidden(false);
@@ -80,7 +88,7 @@ export function NavSection({ children, id, title }: NavSectionProps) {
       <button
         aria-controls={contentId}
         aria-expanded={!collapsed}
-        className={`${baseClass}__toggle`}
+        className={`${baseClass}__toggle fb-slide-right-1`}
         disabled={!hydrated}
         onClick={toggle}
         type="button"
@@ -98,7 +106,7 @@ export function NavSection({ children, id, title }: NavSectionProps) {
           .filter(Boolean)
           .join(' ')}
         id={contentId}
-        style={{ transitionDuration: `${hydrated ? duration : 0}ms` }}
+        style={{ transitionDuration: `${hydrated ? duration() : 0}ms` }}
       >
         <div hidden={contentHidden}>
           <div className={`${baseClass}__scroll`}>{children}</div>

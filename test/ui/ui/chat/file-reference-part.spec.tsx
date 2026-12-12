@@ -1,8 +1,10 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ChatShell } from '../../../../packages/ui/src/chat/chat-shell';
 import { MessagePart } from '../../../../packages/ui/src/chat/message-part';
+import { ChatPanel } from '../../../../packages/ui/src/chat/panel/chat-panel';
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
 import { createRestChatAdapter } from '../../../../packages/ui/src/chat/rest/adapter';
 
@@ -92,6 +94,11 @@ describe('file references', () => {
   beforeEach(() => {
     createObjectURL.mockClear();
     revokeObjectURL.mockClear();
+
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ addEventListener: vi.fn(), matches: false, removeEventListener: vi.fn() })),
+    );
 
     vi.stubGlobal(
       'URL',
@@ -194,7 +201,9 @@ describe('file references', () => {
 
     render(
       <ChatProvider adapter={adapter}>
-        <MessagePart part={{ ...reference, filename: 'app.js' }} />
+        <ChatShell panel={<ChatPanel />}>
+          <MessagePart part={{ ...reference, filename: 'app.js' }} />
+        </ChatShell>
       </ChatProvider>,
     );
 
@@ -208,22 +217,32 @@ describe('file references', () => {
 
     await user.click(screen.getByRole('button', { name: 'Open app.js' }));
 
-    expect(screen.getByRole('dialog', { name: 'app.js' }).querySelector('pre')?.textContent).toBe(
-      "console.log('hi');",
+    const panel = screen.getByRole('complementary', { name: 'Chat panel' });
+
+    expect(within(panel).getByText('app.js')).toBeTruthy();
+
+    await waitFor(() =>
+      expect(panel.querySelector('code')?.textContent).toBe("console.log('hi');"),
     );
   });
 
-  it('renders a Word asset as a text card from its stored text, without downloading the file', async () => {
+  it('renders a Word asset as a text card from its stored text, and opens the file itself in the panel', async () => {
     const user = userEvent.setup();
     const text = '# Quarterly report\n\nIntro paragraph.';
     const adapter = createAdapter({
       [metadataPath]: () =>
         Response.json({ id: 'asset-1', filename: 'report.docx', mimeType: docxType, text }),
+      [`/${assetsSlug}/file/report.docx`]: () =>
+        new Response('PK not really a zip', { headers: { 'content-type': docxType } }),
     });
+
+    window.history.replaceState(null, '', '/admin/chats/1');
 
     render(
       <ChatProvider adapter={adapter}>
-        <MessagePart part={{ ...reference, filename: 'report.docx', mediaType: docxType }} />
+        <ChatShell panel={<ChatPanel />}>
+          <MessagePart part={{ ...reference, filename: 'report.docx', mediaType: docxType }} />
+        </ChatShell>
       </ChatProvider>,
     );
 
@@ -235,9 +254,14 @@ describe('file references', () => {
 
     await user.click(screen.getByRole('button', { name: 'Open report.docx' }));
 
-    expect(
-      screen.getByRole('dialog', { name: 'report.docx' }).querySelector('pre')?.textContent,
-    ).toBe(text);
+    const panel = screen.getByRole('complementary', { name: 'Chat panel' });
+
+    await waitFor(() =>
+      expect(adapter.fetch.mock.calls.some(([url]) => String(url).includes('/file/'))).toBe(true),
+    );
+
+    expect(await within(panel).findByText("This file isn't a readable Word file.")).toBeTruthy();
+    expect(panel.querySelector('code')).toBeNull();
   });
 
   it('labels a Word asset with no extension DOCX', async () => {
@@ -269,7 +293,9 @@ describe('file references', () => {
 
     render(
       <ChatProvider adapter={adapter}>
-        <MessagePart part={{ ...reference, filename: 'report.docx', mediaType: docxType }} />
+        <ChatShell panel={<ChatPanel />}>
+          <MessagePart part={{ ...reference, filename: 'report.docx', mediaType: docxType }} />
+        </ChatShell>
       </ChatProvider>,
     );
 

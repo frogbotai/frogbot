@@ -157,6 +157,7 @@ const server = {
 };
 
 const { ChatView } = await import('../../../../../packages/ui/src/admin/views/Chat/index.js');
+const GOOGLE_FAVICONS = 'https://www.google.com/s2/favicons?domain={host}&sz=32';
 const { CollectionViewShell } =
   await import('../../../../../packages/ui/src/admin/views/CollectionViewShell.js');
 
@@ -225,8 +226,8 @@ describe('FrogBot admin views', () => {
       initPageResult: {
         permissions: { collections: { posts: { create: true, delete: true } } },
         req: {
-          i18n: { t: (key: string) => key },
-          payload: { count },
+          i18n: { language: 'en', t: (key: string) => key },
+          payload: { config: { collections: [] }, count },
           query: { sort: '-createdAt', where: { status: { equals: 'draft' } } },
         },
       },
@@ -235,7 +236,7 @@ describe('FrogBot admin views', () => {
       views: [{ label: 'Stub', path: '', slug: 'stub', type: 'custom' }],
     } as never);
 
-    const [toolbar, create] = element?.props.Toolbar as ReactNode[];
+    const [toolbar] = element?.props.Toolbar as ReactNode[];
 
     expect(element?.props).toMatchObject({
       AfterList: 'slot:AfterView',
@@ -247,9 +248,9 @@ describe('FrogBot admin views', () => {
       query: { sort: '-createdAt', where: { status: { equals: 'draft' } } },
       type: 'custom',
     });
-    expect(element?.props.listMenuItems[0]).toBe('slot:Menu');
+    expect(element?.props.viewMenuItems[0]).toBe('slot:Menu');
     expect(toolbar).toBe('slot:Toolbar');
-    expect(renderToStaticMarkup(create as never)).toBe(
+    expect(renderToStaticMarkup(element?.props.CreateButton as never)).toBe(
       '<div class="fb-create-button">slot:Create</div>',
     );
     expect(count).toHaveBeenCalledWith(
@@ -578,8 +579,8 @@ describe('FrogBot admin views', () => {
     expect(element?.props).toEqual({
       agent: 'general',
       chatId: 'chat-1',
-      chatsSlug: 'conversations',
       documentPath: '/admin/collections/conversations',
+      faviconTemplate: GOOGLE_FAVICONS,
       initialChat: {
         id: 'chat-1',
         agent: 'general',
@@ -588,12 +589,13 @@ describe('FrogBot admin views', () => {
         channelLabel: null,
       },
       initialMessages: [{ id: '12', role: 'assistant', parts, metadata: { source: 'test' } }],
+      initialSummaries: {},
     });
   });
 
   it('ChatView starts an existing chat at its latest active user message selection', async () => {
     const user = { id: 'user-1' };
-    const latest = { id: 14, role: 'user', parts: [], model: 'openai/gpt-5', reasoning: 'high' };
+    const latest = { id: 14, role: 'user', parts: [], model: 'openai/gpt-5.5', reasoning: 'high' };
     const find = vi.fn(({ limit }: { limit: number }) =>
       Promise.resolve({ docs: limit === 1 ? [latest] : [] }),
     );
@@ -620,7 +622,7 @@ describe('FrogBot admin views', () => {
         ],
       },
     });
-    expect(element?.props.initialSelection).toEqual({ model: 'openai/gpt-5', reasoning: 'high' });
+    expect(element?.props.initialSelection).toEqual({ model: 'openai/gpt-5.5', reasoning: 'high' });
   });
 
   it('ChatView leaves the selection to preferences when the latest message has no model', async () => {
@@ -650,8 +652,8 @@ describe('FrogBot admin views', () => {
     expect(find).not.toHaveBeenCalled();
     expect(element?.props).toEqual({
       agent: 'general',
-      chatsSlug: 'conversations',
       documentPath: '/control/collections/conversations',
+      faviconTemplate: GOOGLE_FAVICONS,
       initialMessages: [],
     });
   });
@@ -668,8 +670,8 @@ describe('FrogBot admin views', () => {
     expect(find).not.toHaveBeenCalled();
     expect(element?.props).toEqual({
       agent: 'general',
-      chatsSlug: 'conversations',
       documentPath: '/admin/collections/conversations',
+      faviconTemplate: GOOGLE_FAVICONS,
       initialMessages: [],
     });
   });
@@ -685,10 +687,24 @@ describe('FrogBot admin views', () => {
     expect(find).not.toHaveBeenCalled();
     expect(element?.props).toEqual({
       agent: 'general',
-      chatsSlug: 'conversations',
       documentPath: '/admin/collections/conversations',
+      faviconTemplate: GOOGLE_FAVICONS,
       initialMessages: [],
     });
+  });
+
+  it.each([
+    ['https://icons.duckduckgo.com/ip3/{host}.ico', 'https://icons.duckduckgo.com/ip3/{host}.ico'],
+    [false, undefined],
+  ])('ChatView passes admin.chat.faviconUrl %s to the client', async (faviconUrl, expected) => {
+    const element = await ChatView({
+      doc: {},
+      payload: { config: { admin: { chat: { faviconUrl } }, routes: { admin: '/admin' } } },
+      routeSegments: [],
+      user: { id: 'user-1' },
+    } as never);
+
+    expect(element?.props.faviconTemplate).toBe(expected);
   });
 
   it('ChatView does not query when canonical view auth has no user', async () => {

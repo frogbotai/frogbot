@@ -6,6 +6,15 @@
     padding-bottom: var(--spacing-view-bottom);
   }
 
+  .collection-view--board {
+    flex: none;
+  }
+
+  .collection-view--calendar {
+    max-height: calc(100vh - var(--app-header-height));
+    min-height: 0;
+  }
+
   .collection-view__view {
     display: flex;
     flex: 1 1 auto;
@@ -19,5 +28,82 @@
     display: block;
     flex: none;
     padding-inline: 0;
+  }
+
+  .fb-view-title {
+    font-size: var(--text-heading-xl-font-size);
+    font-weight: var(--text-heading-xl-font-weight);
+    letter-spacing: var(--text-heading-xl-letter-spacing);
+    line-height: var(--text-heading-xl-line-height);
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .app-header__step-nav-wrapper:has(.fb-view-title) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .app-header__step-nav-wrapper:has(.fb-view-title) .step-nav {
+    min-width: 0;
+  }
+
+  .step-nav__item:has(> .fb-view-title) {
+    border-block: 0;
+    min-width: 0;
+    padding-block: 0;
+  }
+
+  .collection-view__title {
+    border: 0;
+    clip: rect(0, 0, 0, 0);
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    padding: 0;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+  }
+
+  .collection-view > .list-header:not(:has(> .list-header__content)) {
+    padding-top: 0;
+  }
+
+  .collection-view
+    > .list-header:not(
+      :has(
+        > .list-header__content,
+        .collection-list__sub-header,
+        .fb-view-tabs,
+        .list-header__title-actions > *,
+        .list-header__actions > *
+      )
+    ) {
+    display: none;
+  }
+
+  .collection-view__tabs-row {
+    align-items: flex-end;
+    display: flex;
+    gap: var(--spacer-3);
+    min-width: 0;
+  }
+
+  .collection-view__tabs-row > .fb-view-tabs {
+    flex: 1 1 auto;
+    margin-top: 0;
+    min-width: 0;
+  }
+
+  .collection-view__tabs-actions {
+    align-items: center;
+    align-self: center;
+    display: flex;
+    flex: none;
+    gap: var(--spacer-2);
+    margin-inline-start: auto;
   }
 }

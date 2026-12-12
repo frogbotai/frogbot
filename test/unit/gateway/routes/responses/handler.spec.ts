@@ -28,7 +28,7 @@ describe('responsesRoute', () => {
         usage: v4Usage(3, 2),
         response: {
           id: 'resp_test',
-          modelId: 'gpt-4o-mini',
+          modelId: 'gpt-6-luna',
           timestamp: new Date('2026-07-03T00:00:00.000Z'),
         },
       }),
@@ -37,7 +37,7 @@ describe('responsesRoute', () => {
     const app = createApp({
       registry: {
         openai: new MockProviderV4({
-          languageModels: { 'gpt-4o-mini': new MockLanguageModelV4({ doGenerate }) },
+          languageModels: { 'gpt-6-luna': new MockLanguageModelV4({ doGenerate }) },
         }),
       } as unknown as ProviderRegistry,
     });
@@ -46,7 +46,7 @@ describe('responsesRoute', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         input: [{ role: 'user', content: [{ type: 'input_text', text: 'hi' }] }],
         previous_response_id: 'resp_prev',
       }),
@@ -120,7 +120,7 @@ describe('responsesRoute', () => {
         usage: v4Usage(3, 2),
         response: {
           id: 'resp_tools',
-          modelId: 'gpt-4o-mini',
+          modelId: 'gpt-6-luna',
           timestamp: new Date('2026-07-03T00:00:00.000Z'),
         },
       }),
@@ -129,7 +129,7 @@ describe('responsesRoute', () => {
     const app = createApp({
       registry: {
         openai: new MockProviderV4({
-          languageModels: { 'gpt-4o-mini': new MockLanguageModelV4({ doGenerate }) },
+          languageModels: { 'gpt-6-luna': new MockLanguageModelV4({ doGenerate }) },
         }),
       } as unknown as ProviderRegistry,
     });
@@ -138,7 +138,7 @@ describe('responsesRoute', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         input: 'what is the weather',
         instructions: 'You are a weather bot',
         tools: [
@@ -194,7 +194,7 @@ describe('responsesRoute', () => {
         providerMetadata: { openai: { service_tier: 'flex' } },
         response: {
           id: 'resp_env',
-          modelId: 'gpt-4o-mini',
+          modelId: 'gpt-6-luna',
           timestamp: new Date('2026-07-03T00:00:00.000Z'),
         },
       }),
@@ -203,7 +203,7 @@ describe('responsesRoute', () => {
     const app = createApp({
       registry: {
         openai: new MockProviderV4({
-          languageModels: { 'gpt-4o-mini': new MockLanguageModelV4({ doGenerate }) },
+          languageModels: { 'gpt-6-luna': new MockLanguageModelV4({ doGenerate }) },
         }),
       } as unknown as ProviderRegistry,
     });
@@ -212,7 +212,7 @@ describe('responsesRoute', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         input: 'hi',
         parallel_tool_calls: false,
       }),
@@ -237,7 +237,7 @@ describe('responsesRoute', () => {
     const app = createApp({
       registry: {
         openai: new MockProviderV4({
-          languageModels: { 'gpt-4o-mini': new MockLanguageModelV4({ doGenerate }) },
+          languageModels: { 'gpt-6-luna': new MockLanguageModelV4({ doGenerate }) },
         }),
       } as unknown as ProviderRegistry,
     });
@@ -245,7 +245,7 @@ describe('responsesRoute', () => {
     const res = await app.request('/v1/responses', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'openai/gpt-4o-mini', input: 'hi' }),
+      body: JSON.stringify({ model: 'openai/gpt-6-luna', input: 'hi' }),
     });
 
     expect(res.status).toBe(500);
@@ -268,7 +268,7 @@ describe('responsesRoute', () => {
     const app = createApp({
       registry: {
         openai: new MockProviderV4({
-          languageModels: { 'gpt-4o-mini': new MockLanguageModelV4({ doStream }) },
+          languageModels: { 'gpt-6-luna': new MockLanguageModelV4({ doStream }) },
         }),
       } as unknown as ProviderRegistry,
     });
@@ -276,7 +276,7 @@ describe('responsesRoute', () => {
     const res = await app.request('/v1/responses', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'openai/gpt-4o-mini', input: 'hi', stream: true }),
+      body: JSON.stringify({ model: 'openai/gpt-6-luna', input: 'hi', stream: true }),
     });
 
     expect(res.status).toBe(200);
@@ -304,7 +304,7 @@ describe('responsesRoute', () => {
     const app = createApp({
       registry: {
         openai: new MockProviderV4({
-          languageModels: { 'gpt-4o-mini': new MockLanguageModelV4({ doStream }) },
+          languageModels: { 'gpt-6-luna': new MockLanguageModelV4({ doStream }) },
         }),
       } as unknown as ProviderRegistry,
       hooks: { afterUpstream: [afterUpstream] },
@@ -313,7 +313,7 @@ describe('responsesRoute', () => {
     const res = await app.request('/v1/responses', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'openai/gpt-4o-mini', input: 'hi', stream: true }),
+      body: JSON.stringify({ model: 'openai/gpt-6-luna', input: 'hi', stream: true }),
     });
 
     expect(res.status).toBe(200);
@@ -375,13 +375,16 @@ describe('responsesRoute passthrough', () => {
     });
   });
 
-  it('keeps reasoning effort out of the passthrough for other providers', async () => {
+  it('forwards reasoning effort to other providers through their middleware', async () => {
     const providerOptions = await callResponses('google/gemini', 'gemini', {
       reasoning: { effort: 'high' },
       some_other_field: 'preserved',
     });
 
-    expect(providerOptions?.google).toEqual({ someOtherField: 'preserved' });
+    expect(providerOptions?.google).toMatchObject({
+      someOtherField: 'preserved',
+      thinkingConfig: { thinkingBudget: expect.any(Number) },
+    });
   });
 });
 
@@ -537,7 +540,7 @@ describe('responsesRoute param forwarding (non-streaming)', () => {
     createApp({
       registry: {
         openai: new MockProviderV4({
-          languageModels: { 'gpt-4o-mini': new MockLanguageModelV4({ doGenerate }) },
+          languageModels: { 'gpt-6-luna': new MockLanguageModelV4({ doGenerate }) },
         }),
       } as unknown as ProviderRegistry,
     });
@@ -559,7 +562,7 @@ describe('responsesRoute param forwarding (non-streaming)', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         input: 'hi',
         temperature: 0.4,
         top_p: 0.8,
@@ -592,7 +595,7 @@ describe('responsesRoute param forwarding (non-streaming)', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         input: 'hi',
         previous_response_id: 'resp_prev',
         user: 'user-1',
@@ -654,7 +657,7 @@ describe('responsesRoute param forwarding (streaming)', () => {
     const app = createApp({
       registry: {
         openai: new MockProviderV4({
-          languageModels: { 'gpt-4o-mini': new MockLanguageModelV4({ doStream }) },
+          languageModels: { 'gpt-6-luna': new MockLanguageModelV4({ doStream }) },
         }),
       } as unknown as ProviderRegistry,
     });
@@ -663,7 +666,7 @@ describe('responsesRoute param forwarding (streaming)', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         input: 'hi',
         stream: true,
         temperature: 0.4,
@@ -717,7 +720,7 @@ describe('responsesRoute param forwarding (streaming)', () => {
     const app = createApp({
       registry: {
         openai: new MockProviderV4({
-          languageModels: { 'gpt-4o-mini': new MockLanguageModelV4({ doStream }) },
+          languageModels: { 'gpt-6-luna': new MockLanguageModelV4({ doStream }) },
         }),
       } as unknown as ProviderRegistry,
     });
@@ -726,7 +729,7 @@ describe('responsesRoute param forwarding (streaming)', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai/gpt-4o-mini',
+        model: 'openai/gpt-6-luna',
         input: 'hi',
         stream: true,
         previous_response_id: 'resp_prev',

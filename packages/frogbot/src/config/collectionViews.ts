@@ -4,19 +4,27 @@ import {
   type PayloadComponent,
 } from 'payload';
 
+type PaginationConfig = NonNullable<NonNullable<PayloadCollectionConfig['admin']>['pagination']>;
+
 import { validateAdminIcon } from '../admin/icons.js';
 import { getCellEditMode, getFieldKindType } from '../admin/views/cellEdit.js';
 import { SUMMARY_OPERATIONS, type SummaryKind } from '../admin/views/summary.js';
-import type {
-  CollectionView,
-  CollectionViewMetadata,
-  TimelineScale,
-} from '../admin/views/types.js';
+import type { CollectionView, CollectionViewMetadata } from '../admin/views/types.js';
+import {
+  didYouMean,
+  findViewConfigProblems,
+  isKnownViewType,
+  reportViewConfigProblems,
+} from '../admin/views/validate.js';
 import type { CollectionConfig } from '../collections/config/types.js';
 import type { Field, TabAsField } from '../fields/config/types.js';
 import { flattenTopLevelFields } from '../seams/config.js';
+import { getFieldNodes } from '../search/getEligibleFields.js';
 
 const DEFAULT_VIEW: CollectionView = { type: 'list' };
+
+/** The rows a list opens with, and the cards per board column page, unless a view sets its own. */
+export const LIST_DEFAULT_LIMIT = 50;
 /** The field types a list or board view can group by: Payload's groupable types. */
 export const GROUP_BY_FIELD_TYPES: readonly Field['type'][] = [
   'text',
@@ -56,12 +64,43 @@ function resolveGroupByField(fields: Field[], path: string): Field | undefined {
   return polymorphic || virtual ? undefined : field;
 }
 
+function fieldPaths(fields: Field[], prefix = ''): string[] {
+  return flattenTopLevelFields(fields).flatMap((field) => {
+    if (!('name' in field) || !field.name) return [];
+
+    const path = `${prefix}${field.name}`;
+
+    return 'fields' in field ? [path, ...fieldPaths(field.fields, `${path}.`)] : [path];
+  });
+}
+
 function normalizeSlug(value: string): string {
   return value
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
+}
+
+/**
+ * The fields every search box in the admin matches with "contains": `useAsTitle` plus the fields of
+ * the collection's first lexical search index that has no field-level read access. Without one,
+ * Payload's default applies (`useAsTitle`).
+ */
+export function getSearchableFields(collection: CollectionConfig): string[] | undefined {
+  const nodes = getFieldNodes(collection.fields);
+  const lexical = Object.values(collection.search ?? {})
+    .map((index) => index.lexical)
+    .find(
+      (index) =>
+        index && !index.fields.some((path) => nodes.get(path)?.some((node) => node.readGuarded)),
+    );
+
+  if (!lexical) return undefined;
+
+  const title = collection.admin?.useAsTitle;
+
+  return [...new Set([...(title ? [title] : []), ...lexical.fields])];
 }
 
 /** The field every board orders by: Payload's `orderable` `_order`. */
@@ -274,8 +313,6 @@ function containsFunction(value: unknown): boolean {
   return Object.values(value).some(containsFunction);
 }
 
-const TIMELINE_SCALES: TimelineScale[] = ['day', 'week', 'month'];
-
 function labelFor(type: CollectionView['type']): string {
   return type[0].toUpperCase() + type.slice(1);
 }
@@ -293,6 +330,44 @@ const VIEW_COMPONENTS: Record<CollectionView['type'], string> = {
   timeline: '@frogbotai/ui/admin/rsc#TimelineView',
 };
 
+function hasOwnField(field: Field): boolean {
+  return Boolean(
+    (field.admin as { components?: { Field?: unknown } } | undefined)?.components?.Field,
+  );
+}
+
+function getNamedPaths(fields: Field[], prefix: string): string[] {
+  return fields.flatMap((field): string[] => {
+    if (field.type === 'tabs') return [];
+    if ('name' in field && typeof field.name === 'string') return [`${prefix}${field.name}`];
+
+    return 'fields' in field ? getNamedPaths(field.fields, prefix) : [];
+  });
+}
+
+function getOwnFieldPaths(fields: Field[], prefix = ''): string[] {
+  return fields.flatMap((field): string[] => {
+    if (field.type === 'tabs') return [];
+
+    const named = 'name' in field && typeof field.name === 'string' ? field.name : undefined;
+
+    if (field.type === 'row' || field.type === 'collapsible') {
+      return hasOwnField(field)
+        ? getNamedPaths(field.fields, prefix)
+        : getOwnFieldPaths(field.fields, prefix);
+    }
+
+    if (field.type === 'group') {
+      if (named && hasOwnField(field)) return [`${prefix}${named}`];
+      if (!named && hasOwnField(field)) return getNamedPaths(field.fields, prefix);
+
+      return getOwnFieldPaths(field.fields, named ? `${prefix}${named}.` : prefix);
+    }
+
+    return named && hasOwnField(field) && !getFieldKindType(field) ? [`${prefix}${named}`] : [];
+  });
+}
+
 export function compileCollectionViews({
   collection,
   onRuntimeViews,
@@ -307,7 +382,7 @@ export function compileCollectionViews({
   }
 
   const slugs = new Set<string>();
-  const views = configured.map((view) => {
+  const named = configured.map((view) => {
     const slug = normalizeSlug(view.slug ?? view.type);
     if (!slug) {
       throw new Error(`[frogbot] Collection "${collection.slug}" has a view with an invalid slug.`);
@@ -330,6 +405,22 @@ export function compileCollectionViews({
     return { ...view, slug };
   });
 
+  validateUseAsDone(collection);
+  validatePanel(collection);
+
+  const collectionPagination = (source as { pagination?: PaginationConfig } | undefined)
+    ?.pagination;
+
+  reportViewConfigProblems(
+    findViewConfigProblems(collection, named, {
+      defaultLimit: LIST_DEFAULT_LIMIT,
+      listDefaultLimit: collectionPagination?.defaultLimit ?? LIST_DEFAULT_LIMIT,
+    }),
+  );
+
+  const known = named.filter((view) => isKnownViewType(view.type));
+  const views = known.length ? known : [{ ...DEFAULT_VIEW, slug: 'list' }];
+
   const fullPage = views.find((view) => view.type === 'custom' && view.shell === false);
   if (fullPage && views.length !== 1) {
     throw new Error(
@@ -349,9 +440,6 @@ export function compileCollectionViews({
     }
   }
 
-  validateUseAsDone(collection);
-  validatePanel(collection);
-
   for (const view of views) {
     validateAdminIcon(view.icon);
     validateViewThumbnail(collection, view);
@@ -369,8 +457,13 @@ export function compileCollectionViews({
       view.groupBy &&
       !resolveGroupByField(collection.fields, view.groupBy)
     ) {
+      const order = view.groupBy.startsWith('-') ? '-' : '';
+      const groupable = fieldPaths(collection.fields)
+        .filter((path) => resolveGroupByField(collection.fields, path))
+        .map((path) => `${order}${path}`);
+
       throw new Error(
-        `[frogbot] Collection "${collection.slug}" ${view.type} view "${view.slug}" has an unsupported groupBy field "${view.groupBy}".`,
+        `[frogbot] Collection "${collection.slug}" ${view.type} view "${view.slug}" has an unsupported groupBy field "${view.groupBy}".${didYouMean(view.groupBy, groupable)}`,
       );
     }
 
@@ -400,20 +493,6 @@ export function compileCollectionViews({
         }
       }
     }
-
-    if (view.type === 'timeline' && view.scales !== undefined) {
-      const scales: unknown = view.scales;
-      if (
-        !Array.isArray(scales) ||
-        scales.length === 0 ||
-        scales.some((scale) => !TIMELINE_SCALES.includes(scale as TimelineScale)) ||
-        new Set(scales).size !== scales.length
-      ) {
-        throw new Error(
-          `[frogbot] Collection "${collection.slug}" timeline view "${view.slug}" has scales ${JSON.stringify(scales)}; use a non-empty list of distinct ${TIMELINE_SCALES.map((scale) => `'${scale}'`).join(', ')}.`,
-        );
-      }
-    }
   }
 
   const listViews = views.filter((view) => view.type === 'list');
@@ -432,6 +511,7 @@ export function compileCollectionViews({
   } = source ?? {};
 
   const { edit, panel: _panelComponents, ...componentSource } = authoredComponents ?? {};
+  const ownFields = getOwnFieldPaths(collection.fields);
   const runtimeViews: Record<string, unknown> = {};
   const metadata: CollectionViewMetadata[] = [];
 
@@ -460,6 +540,7 @@ export function compileCollectionViews({
   }
 
   const list = views.find((view) => view.type === 'list');
+  const searchableFields = getSearchableFields(collection);
   const listComponents = list?.components;
   const components = {
     ...componentSource,
@@ -488,8 +569,13 @@ export function compileCollectionViews({
     ...(list?.defaultFields ? { defaultColumns: list.defaultFields } : {}),
     ...(list?.defaultSort ? { defaultSort: list.defaultSort } : {}),
     ...(list?.filter ? { baseFilter: () => list.filter } : {}),
-    ...(list?.pagination ? { pagination: list.pagination } : {}),
-    ...(list?.searchableFields ? { listSearchableFields: list.searchableFields } : {}),
+    pagination: {
+      ...collectionPagination,
+      ...list?.pagination,
+      defaultLimit:
+        list?.pagination?.defaultLimit ?? collectionPagination?.defaultLimit ?? LIST_DEFAULT_LIMIT,
+    },
+    ...(searchableFields ? { listSearchableFields: searchableFields } : {}),
     components,
     custom: {
       ...adminSource.custom,
@@ -499,6 +585,8 @@ export function compileCollectionViews({
           panel === false
             ? false
             : {
+                ...(panel?.hidden ? { hidden: panel.hidden } : {}),
+                ...(ownFields.length ? { ownFields } : {}),
                 ...(panel?.properties ? { properties: panel.properties } : {}),
                 width: panel?.width ?? PANEL_WIDTH.default,
               },

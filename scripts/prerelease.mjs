@@ -33,7 +33,7 @@ export const STEPS = [
       ].flatMap((project) => ['--project', project]),
       '--maxWorkers=4',
     ],
-    env: { RUN_E2E: '1', RUN_COMPILER_CHECKS: '1' },
+    env: { RUN_E2E: '1', E2E_REQUIRE_KEYS: '1', RUN_COMPILER_CHECKS: '1' },
     docker: true,
   },
   {

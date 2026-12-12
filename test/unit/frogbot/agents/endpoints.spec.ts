@@ -226,10 +226,107 @@ describe('agent endpoints', () => {
           slug: 'support',
           label: 'Ada',
           source: 'config',
+          mode: 'all',
           defaultModel: 'openai/test',
           models: ['openai/test'],
         },
       ],
+    });
+  });
+
+  it('names the tools that set a label in the manifest', async () => {
+    const agent = makeAgent();
+    const execute = () => 'ok';
+
+    agent.config.tools = [
+      {
+        slug: 'fetch_url',
+        label: 'Read web page',
+        description: 'Fetch',
+        inputSchema: z.object({}),
+        execute,
+      },
+      { slug: 'plain', description: 'Plain', inputSchema: z.object({}), execute },
+    ];
+
+    const response = await listHandler()(makeRequest({ agent }));
+    const { agents } = (await response.json()) as { agents: { toolLabels?: unknown }[] };
+
+    expect(agents[0]?.toolLabels).toEqual({ fetch_url: 'Read web page' });
+  });
+
+  it('names tools in the caller’s language and sends the agent’s detail level', async () => {
+    const agent = makeAgent();
+
+    agent.config.chat = { detail: 'focus' };
+
+    agent.config.tools = [
+      {
+        slug: 'fetch_url',
+        label: { en: 'Read web page', de: 'Webseite lesen' },
+        description: 'Fetch',
+        inputSchema: z.object({}),
+        execute: () => 'ok',
+      },
+    ];
+
+    const req = makeRequest({ agent });
+
+    req.i18n = { language: 'de', fallbackLanguage: 'en', t: (key: string) => key } as never;
+
+    const response = await listHandler()(req);
+    const { agents } = (await response.json()) as {
+      agents: { toolLabels?: unknown; detail?: unknown }[];
+    };
+
+    expect(agents[0]).toMatchObject({
+      toolLabels: { fetch_url: 'Webseite lesen' },
+      detail: 'focus',
+    });
+  });
+
+  it('lists the tools whose card keeps its own row', async () => {
+    const agent = makeAgent();
+    const execute = () => 'ok';
+    const card = '@frogbotai/ui/chat#Card';
+    const inputSchema = z.object({});
+
+    agent.config.tools = [
+      { slug: 'todos', component: card, ownRow: true, description: 'T', inputSchema, execute },
+      { slug: 'search', component: card, description: 'S', inputSchema, execute },
+      { slug: 'chart', component: card, panel: true, description: 'C', inputSchema, execute },
+      { slug: 'plain', description: 'P', inputSchema, execute },
+    ];
+
+    const response = await listHandler()(makeRequest({ agent }));
+    const { agents } = (await response.json()) as { agents: { ownRowTools?: unknown }[] };
+
+    expect(agents[0]?.ownRowTools).toEqual(['todos', 'chart']);
+  });
+
+  it('names the tools that change an artifact in the manifest', async () => {
+    const agent = makeAgent();
+    const execute = () => 'ok';
+
+    agent.config.tools = [
+      {
+        slug: 'slides_add_slide',
+        artifact: true,
+        description: 'Add a slide',
+        inputSchema: z.object({}),
+        execute,
+      },
+      { slug: 'plain', description: 'Plain', inputSchema: z.object({}), execute },
+    ];
+
+    const response = await listHandler()(makeRequest({ agent }));
+    const { agents } = (await response.json()) as {
+      agents: { artifactTools?: unknown; ownRowTools?: unknown }[];
+    };
+
+    expect(agents[0]).toMatchObject({
+      artifactTools: ['slides_add_slide'],
+      ownRowTools: ['slides_add_slide'],
     });
   });
 
@@ -249,6 +346,7 @@ describe('agent endpoints', () => {
           slug: 'support',
           label: 'support',
           source: 'config',
+          mode: 'all',
           defaultModel: 'local/plain',
           models: ['local/plain'],
         },

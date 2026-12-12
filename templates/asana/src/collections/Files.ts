@@ -1,11 +1,20 @@
 import type { CollectionConfig } from 'frogbot';
 
-import { sharedAccess } from '../roles';
-
+/**
+ * Drive's file store. A new upload is shared with everyone signed in to view, so teammates can open
+ * task attachments; the owner changes that in Drive's sharing.
+ */
 export const Files: CollectionConfig = {
   slug: 'files',
-  access: sharedAccess,
   admin: { icon: 'file' },
   file: true,
+  hooks: {
+    beforeChange: [
+      ({ data, operation }) =>
+        operation === 'create' && data.grants === undefined
+          ? { ...data, grants: [{ to: 'everyone', level: 'view' }] }
+          : data,
+    ],
+  },
   fields: [],
 };

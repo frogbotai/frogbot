@@ -99,7 +99,17 @@ curl https://app.frogbot.ai/api/v1/chat/completions \
 <ParamField body="reasoning_effort" type="string">
   Constrains effort on reasoning for supported reasoning models. Higher values use more compute, improving quality at the cost of latency and tokens.
 
-Options: `low`, `medium`, `high`
+Options: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`
+
+| Model | What the effort does |
+| --- | --- |
+| Has effort levels (Gemini 3 and later, GPT, Nova 2, Kimi K3.1, for example) | Sends the level, or the nearest level above it that the model has. `none` turns thinking off on models with an Off level. Gemini 3 and later can't turn thinking off, so `none` sends their lowest level. Kimi K3.1 and gpt-oss on Bedrock ignore `none`. Nova 2 at `high` drops `temperature`, `top_p`, `top_k` and `max_tokens`, which it rejects at that level. |
+| Has a thinking budget (Gemini 2.5, for example) | Sends a budget sized to the effort and `max_tokens`, leaving 1,024 tokens for the answer. If there isn't room for the model's minimum budget, sends none. `none` turns thinking off. |
+| Has only an on/off switch (Gemma, for example) | `none` turns thinking off; any other effort turns it on. |
+| DeepSeek V3.2, Kimi K2.5, Qwen3 32B and GLM 5 on Bedrock | Ignored until Bedrock's request format for them is confirmed. |
+| No reasoning | Ignored. |
+
+A reasoning setting you pass yourself, such as `reasoning_config`, wins over `reasoning_effort`.
 
 ```json
 "medium"
@@ -203,7 +213,7 @@ curl https://app.frogbot.ai/api/v1/chat/completions \
   -H "Authorization: Bearer $FROGBOT_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "gpt-4o",
+    "model": "gpt-6-sol",
     "messages": [
       {"role": "user", "content": "What is the capital of France?"}
     ]
@@ -228,7 +238,7 @@ curl https://app.frogbot.ai/api/v1/chat/completions \
   -H "Authorization: Bearer $FROGBOT_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "gpt-4o",
+    "model": "gpt-6-sol",
     "messages": [
       {"role": "user", "content": "What is the weather in Tokyo?"}
     ],
@@ -260,7 +270,7 @@ client = OpenAI(
 )
 
 response = client.chat.completions.create(
-    model="gpt-4o",
+    model="gpt-6-sol",
     messages=[
         {"role": "user", "content": "Hello!"}
     ]
@@ -278,7 +288,7 @@ const client = new OpenAI({
 });
 
 const response = await client.chat.completions.create({
-  model: "gpt-4o",
+  model: "gpt-6-sol",
   messages: [{ role: "user", content: "Hello!" }],
 });
 
@@ -293,7 +303,7 @@ console.log(response.choices[0].message.content);
   "id": "chatcmpl-123",
   "object": "chat.completion",
   "created": 1677652288,
-  "model": "gpt-4o",
+  "model": "gpt-6-sol",
   "choices": [
     {
       "index": 0,

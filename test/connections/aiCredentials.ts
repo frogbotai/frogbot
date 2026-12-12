@@ -9,9 +9,9 @@ import { z } from 'zod';
 import { getTestDatabaseAdapter } from '../__helpers/shared/db/getTestDatabaseAdapter.js';
 import { routed } from '../__helpers/shared/routed.js';
 
-export const MODEL = 'openai/gpt-4o-mini';
+export const MODEL = 'openai/gpt-6-luna';
 
-export const AGENT_MODELS = [MODEL, 'openai/gpt-4.1', 'openai/gpt-4o'] as const;
+export const AGENT_MODELS = [MODEL, 'openai/gpt-6.1-sol', 'openai/gpt-6-sol'] as const;
 
 export const SETUP_ERROR =
   "OpenAI isn't set up. Add your OpenAI key in Settings → Linked accounts.";
@@ -28,7 +28,7 @@ export type Upstream = { url: string; authorization: string | null; body: string
 export const openai = {
   requests: [] as Upstream[],
   replies: [] as Response[],
-  models: ['gpt-4o-mini', 'gpt-4o', 'tts-1'],
+  models: ['gpt-6-luna', 'gpt-6-sol', 'tts-1'],
   modelsDown: false,
 };
 
@@ -70,7 +70,7 @@ export function textReply(text: string): Response {
     id: 'response-1',
     object: 'response',
     created_at: 1,
-    model: 'gpt-4o-mini',
+    model: 'gpt-6-luna',
     output: [
       {
         id: 'message-1',
@@ -90,7 +90,7 @@ export function toolReply(name: string): Response {
     id: 'response-tool',
     object: 'response',
     created_at: 1,
-    model: 'gpt-4o-mini',
+    model: 'gpt-6-luna',
     output: [
       {
         id: 'call-item-1',
@@ -130,7 +130,7 @@ export function stubOpenAI(): void {
 export function resetOpenAI(): void {
   openai.requests.length = 0;
   openai.replies.length = 0;
-  openai.models = ['gpt-4o-mini', 'gpt-4o', 'tts-1'];
+  openai.models = ['gpt-6-luna', 'gpt-6-sol', 'tts-1'];
   openai.modelsDown = false;
 }
 

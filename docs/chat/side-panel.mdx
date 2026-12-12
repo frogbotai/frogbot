@@ -1,0 +1,174 @@
+---
+title: "Chat side panel"
+sidebarTitle: "Side panel"
+description: "Open files and records beside the chat, add file viewers, and send what the panel shows to the agent."
+keywords: ["side panel", "file viewer", "pdf", "csv", "word", "excel", "powerpoint", "records", "tool views", "context", "chat"]
+---
+
+The chat has one panel beside the conversation. Click an attachment, a pasted text or a record a tool cited, and it opens there instead of on another page. The panel shows one thing at a time: the bar's ••• menu lists everything opened in the chat, and the back link returns to what you drilled in from.
+
+- Drag the panel's left edge, or focus it and press ← and → (Shift for bigger steps), to resize it. The width is kept in the browser.
+- Expand fills the chat with the panel. Below 64rem it covers the page as a sheet: focus moves into it, the page behind can't be reached until it closes, and focus returns to what opened it.
+- Esc closes the panel, after any menu or dialog inside it has closed.
+- The open item lives in the URL as `?panel=<kind>:<id>`, for example `?panel=asset:12` for a chat attachment or `?panel=record:posts/3`, so a reload or a shared link reopens it. Text that has no stored file, such as a paste or a file not sent yet, stays out of the URL.
+- The agent never takes the panel from you: something it opens shows only when the panel is closed.
+
+## What opens
+
+| Item | Opens | From |
+| --- | --- | --- |
+| A chat attachment | The file, in the first [file viewer](#file-viewers) that takes it | Its card in a message or in the composer |
+| A pasted text | The text | Its `PASTED` card |
+| A record a tool cited | The record's form, the same one the [record panel](/admin/record-panel) shows, for any collection | The sources under an answer |
+| A record link in an answer | The same record form | A link to a record's admin edit page |
+| An [artifact](/chat/artifacts) | The artifact in its kind's view, streaming while the agent writes it | The agent's artifact tool card, or by itself when the agent creates one and the panel is closed |
+| A [tool view](#tool-views) | The tool's component, live as the call runs | The call's card, or by itself for an `'auto'` tool when a call starts and the panel is closed |
+
+A Cmd, Ctrl, Shift or middle click on a record source or link keeps the link's own behaviour and opens the edit page in a new tab.
+
+## File viewers
+
+FrogBot picks a viewer by the file's media type. A file stored as `application/octet-stream` or `text/plain` gets the type its extension names, and an unknown file whose first bytes read as text shows as text. Each built-in viewer downloads its code only when a file of its type opens. Sizes are in powers of 1,024: 1 MB is 1,048,576 bytes.
+
+| Media type | Viewer | Shows at most |
+| --- | --- | --- |
+| `image/*` | The image, fitted to the panel. **Fit** and **Actual size** in its toolbar, or a click on the image, switch between them | — |
+| `application/pdf` | Every page, laid out at once and rendered by pdf.js in a worker as it scrolls near the view, with selectable text and clickable links. The toolbar shows `Page n / total` and zooms from 50% to 400% of the panel's width, with **Fit width** to go back. Ctrl or ⌘ with the wheel, or a trackpad pinch, also zooms. Pages draw again, sharp, when the panel is resized | 40 MB; past it, nothing loads |
+| `text/markdown` | Formatted markdown | 2 MB |
+| `text/csv`, `text/tab-separated-values` | A table that scrolls both ways under a pinned header row and row numbers, parsed in a worker and drawn only where it's in view. A `.csv` file's delimiter is sniffed from comma, tab, semicolon and pipe | 10,000 rows and 200 columns of the first 25 MB |
+| `audio/*`, `video/*` | The browser's player | — |
+| `text/*`, JSON, YAML, TOML, XML | The text, highlighted by its extension up to 100 KB | 2 MB |
+| Word (`.docx`) | The document as a page: a real heading scale, titles, subtitles, lists, quotes, captions, code, paragraph alignment, tables with shaded headers and merged cells, links, images and footnotes. Converted by mammoth in a worker, then cut down to document markup | 25 MB |
+| Excel (`.xlsx`) | Each sheet as a grid that scrolls both ways under pinned `A`, `B`, `C` column headers and row numbers, drawn only where it's in view. Dates read in your locale, numbers and dates sit right, and sheet tabs sit under the grid. Each sheet is cut to size in a worker before it's parsed, so a huge sheet opens as fast as its first rows | 10,000 rows and 200 columns a sheet of the first 25 MB |
+| PowerPoint (`.pptx`) | Each slide drawn as PowerPoint lays it out: shapes, text and pictures at their real size and place, the theme's colors and fonts, backgrounds, the master's and layout's own shapes, bullets and numbering, and tables. One slide sits on a stage that fits the panel, with **Previous** and **Next**, the arrow keys, `Slide n / total`, a strip of thumbnails and the slide's speaker notes. Images are unzipped only for the slides on screen. Charts and diagrams show as a labelled box | 100 slides of the first 50 MB |
+| Older Office (`.doc`, `.xls`, `.ppt`) | A notice that says to save the file as `.docx`, `.xlsx` or `.pptx` to preview it, with **Download** | — |
+
+Office files must be the zipped Office Open XML formats. A password-protected Office file says it's password-protected, and an older `.doc`, `.xls` or `.ppt` file, also one renamed to a newer extension, says how to preview it; both offer **Download**. Converted documents keep only document markup: scripts, styles, embedded frames and links other than `http`, `https`, `mailto` and `#` are dropped.
+
+Files attached in a chat open in these viewers from the file itself, and **Download** saves the original file. The model reads the text FrogBot extracted when the file was uploaded; see [Word, Excel and PowerPoint files](/chat/overview#word-excel-and-powerpoint-files).
+
+While a file loads, the panel says so. Past a limit, a line in the viewer says what it left out, such as `10,000 of 42,100 rows · 200 of 240 columns`, and a file too big to load offers a **Download** button. A file no viewer takes says so; download it from the ••• menu.
+
+Add your own viewers in `admin.components.chat.fileViewers`. They're tried before the built-in ones, in order:
+
+```ts title="frogbot.config.ts"
+export default buildConfig({
+  admin: {
+    components: {
+      chat: {
+        fileViewers: [
+          { mime: 'application/vnd.frog.board', Component: '/components/BoardViewer#BoardViewer' },
+        ],
+      },
+    },
+  },
+})
+```
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `mime` | `string \| string[]` | Required | The media types it shows: exact types, or `type/*` wildcards. |
+| `Component` | `FrogBotComponent` | Required | A client component. It gets `file`, which is `{ blob, mediaType, name, url }`, and `caps`. `url` is an object URL for `blob`. It's resolved from the import map and ships in the chat page's bundle, so keep it small and import heavy code lazily inside it. A component missing from the import map is left out, with a warning in the server log. |
+| `caps` | `{ bytes?, columns?, pages?, rows? }` | — | The most it shows. The component reads them from `caps` and says what it left out. |
+
+```tsx title="components/BoardViewer.tsx"
+'use client'
+
+import type { FileViewerProps } from '@frogbotai/ui/chat'
+
+export function BoardViewer({ file }: FileViewerProps) {
+  return <iframe src={file.url} title={file.name} sandbox="" />
+}
+```
+
+In your own shell, pass viewers to `ChatProvider` as `fileViewers`. Load heavy ones with `React.lazy`, and give a viewer a `problem` check to refuse a file before it loads:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `mime` | `string \| readonly string[]` | Required | The media types it shows: exact types, or `type/*` wildcards. |
+| `component` | `ComponentType<FileViewerProps>` | Required | Shows the file. |
+| `caps` | `FileViewerCaps` | — | The most it shows, passed to `component` as `caps`. |
+| `problem` | `(bytes: Uint8Array) => string \| undefined` | — | Reads the file's first 4 KB before the viewer loads and returns why it can't show them, if it can't. The panel shows that sentence instead. |
+
+## Tool views
+
+A tool whose `component` should show beside the chat, such as a browser screen or a live chart, takes [`panel`](/agents/overview#tool-options):
+
+```ts
+export const browse: Tool<typeof browseSchema> = {
+  slug: 'browse',
+  description: 'Open a web page and read it.',
+  inputSchema: browseSchema,
+  component: '/components/BrowserView#BrowserView',
+  panel: 'auto',
+  execute: async ({ url }) => readPage(url),
+}
+```
+
+The component draws both places and gets `placement`. On the card it also gets `openPanel` while the panel shows something else; in the panel it gets the same live `part` as the card, so it updates as the call streams and finishes.
+
+```tsx title="components/BrowserView.tsx"
+'use client'
+
+import type { ToolRendererProps } from '@frogbotai/ui/chat/tools'
+
+export function BrowserView({ openPanel, part, placement }: ToolRendererProps) {
+  const url = (part.input as { url?: string } | undefined)?.url
+
+  if (placement === 'card') {
+    return <button disabled={!openPanel} onClick={openPanel} type="button">Browsing {url}</button>
+  }
+
+  return <p>{part.state === 'output-available' ? String(part.output) : `Loading ${url}…`}</p>
+}
+```
+
+With `panel: 'auto'` the panel opens when a call starts, only if it's closed: the agent never takes it from what you have open. The call lives in the URL as `?panel=tool:<toolCallId>` and reopens with the chat. In your own shell, set `panel` on the [tool renderer](/chat/ui-registries#tool-renderer-options).
+
+## Context the agent gets
+
+What the panel shows goes with your next message as a chip in the composer, named after the item. Remove the chip to send without it. The message carries a `data-panel-context` part, `{ kind, id, label, selection? }`, and the model reads it as a pointer:
+
+```text
+Open in the side panel: {"kind":"record","id":"posts/3","label":"Launch plan"}
+Open in the side panel: {"kind":"file","id":"asset:12","label":"report.pdf"}
+```
+
+A file's `id` is its pointer: `asset:<id>` for a chat attachment, `file:<id>` for the files collection.
+
+`@` mentions reach the model the same way, as `Mentioned: {"source":"pages","id":"docs","label":"Docs"}` beside the `@Docs` in your text. Either way the model gets the pointer, never the content, and reads the item through its own tools, under your access. FrogBot drops a pointer whose `kind` or `source` is missing or longer than 64 characters, or whose `id` is missing or longer than 256, caps labels at 200 characters, and drops anything else the client put in the part.
+
+A `data-page-context` part, which a browser extension sends with the page you're on, reaches the model as the page's title and URL, then its text, capped at 60,000 characters and fenced between tags named from a hash of the page, such as `<untrusted-page-3f9a1c2e>`, and marked as untrusted content from the web. A fence-like tag in the page text is broken up, so the page can't close the fence itself.
+
+## In your own shell
+
+`Chat` renders the panel itself. In a custom shell, `ChatShell` renders whatever you pass as `panel` beside the conversation while something is open, and provides the panel's state unless a `SidePanelProvider` is already above it. `ChatPanel` is the panel `Chat` uses.
+
+```tsx
+import { ChatPanel, ChatShell } from '@frogbotai/ui/chat'
+
+<ChatShell panel={<ChatPanel />}>{conversation}</ChatShell>
+```
+
+Open things with `useSidePanel()` from `@frogbotai/ui`, and build entries with `fileEntry`, `localFileEntry`, `recordEntry` and `toolEntry` from `@frogbotai/ui/chat`:
+
+```tsx
+const panel = useSidePanel()
+
+panel?.open(fileEntry({ id: asset.id, name: asset.filename }))
+panel?.open(recordEntry({ collection: 'posts', id: 3, label: 'Launch plan' }), { from: 'panel' })
+```
+
+`open` returns `false` when you pass `{ agent: true }` and the panel already shows something. Records need `ChatProvider`'s `recordPanel`, a component that gets `{ collection, id }`; the admin chat passes the record panel. It draws its own bar: `useChatPanelNav()` gives it the back link and the ••• items for everything else opened in the chat. When it moves to another record on its own, as after Duplicate, it calls `open` with `{ replace: true }`, so the URL and the chip name the record on screen. Give `recordFromHref` too, and links to records in answers open in the panel.
+
+To send the open item with each message, pass `usePanelContextParts()` to `Chat` as `contextParts`. It gives only an entry the panel has a view for, once its content has named it, so text from a crafted `?panel=` link never reaches the model:
+
+```tsx
+import { Chat, type ChatProps, usePanelContextParts } from '@frogbotai/ui/chat'
+
+function MyChat(props: ChatProps) {
+  return <Chat {...props} contextParts={usePanelContextParts()} />
+}
+```
+
+A `ChatProvider` inside another inherits the panel's props it doesn't set, so a custom admin `Chat` that wraps its own provider to add `mentionSources` keeps the admin's record panel, record links and file viewers.

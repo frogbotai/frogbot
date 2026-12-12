@@ -207,6 +207,37 @@ test.describe('FrogBot UI in the admin', () => {
     );
   });
 
+  test('rounds array rows as panels while buttons stay pills', async ({ page }) => {
+    await openPostCreate(page, 'light');
+
+    const field = page.locator('#field-links');
+    const addRow = field.getByRole('button', { name: /add link/i });
+
+    await addRow.click();
+
+    const panel = field.locator('.collapsible.array-field__row').first();
+
+    await expect(panel).toHaveCSS('border-radius', '12px');
+    await expect(panel.locator('> .collapsible__toggle-wrap')).toHaveCSS(
+      'border-radius',
+      '12px 12px 0px 0px',
+    );
+    await expect(panel.locator('.collapsible__content').first()).toHaveCSS(
+      'border-radius',
+      '0px 0px 12px 12px',
+    );
+    await expect(addRow).toHaveCSS('border-radius', '9999px');
+
+    await field.getByRole('button', { name: /collapse all/i }).click();
+
+    await expect(panel).toHaveClass(/collapsible--collapsed/);
+    await expect(panel.locator('> .collapsible__toggle-wrap')).toHaveCSS('border-radius', '12px');
+    await expect(panel.locator('> .collapsible__toggle-wrap .collapsible__toggle')).toHaveCSS(
+      'border-radius',
+      '12px',
+    );
+  });
+
   test('colors user code blocks with the admin theme', async ({ page }) => {
     await openPostCreate(page, 'light');
 
@@ -284,9 +315,9 @@ test("uses the admin's color tokens on pages outside the admin", async ({ page }
   });
 });
 
-for (const [colorScheme, codeBackground, grayBackground, pageBackground] of [
-  ['light', 'rgb(245, 246, 249)', 'rgb(245, 246, 249)', 'rgb(255, 255, 255)'],
-  ['dark', 'rgb(20, 26, 42)', 'rgb(20, 26, 42)', 'rgb(9, 14, 27)'],
+for (const [colorScheme, codeBackground, pageBackground] of [
+  ['light', 'rgb(245, 246, 249)', 'rgb(255, 255, 255)'],
+  ['dark', 'rgb(20, 26, 42)', 'rgb(9, 14, 27)'],
 ] as const) {
   test.describe(`on a ${colorScheme} operating system outside the admin`, () => {
     test.use({ colorScheme });
@@ -334,7 +365,10 @@ for (const [colorScheme, codeBackground, grayBackground, pageBackground] of [
 
       const byName = Object.fromEntries(colors.map((pill) => [pill.name, pill]));
 
-      expect(byName.gray.background).toBe(grayBackground);
+      await expect(pills.filter({ hasText: 'gray' })).toHaveCSS(
+        'box-shadow',
+        `${await readAdminColor(page, '--color-border')} 0px 0px 0px 1px inset`,
+      );
 
       for (const [index, a] of optionColors.entries()) {
         for (const b of optionColors.slice(index + 1)) {

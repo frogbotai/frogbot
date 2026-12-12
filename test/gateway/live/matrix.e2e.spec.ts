@@ -1,7 +1,8 @@
 import { describe, it } from 'vitest';
 
 import { describeLive } from '../../live/live.js';
-import { routeEnabled, selectedEntries } from './matrix.js';
+import { type CacheWire, expectPromptCache } from './cache.js';
+import { liveFeatures, routeEnabled, selectedEntries } from './matrix.js';
 import {
   expectChat,
   expectChatStream,
@@ -18,7 +19,6 @@ import {
   type LiveApp,
   makeLiveApp,
 } from './routes.js';
-import { type CacheWire, expectPromptCache } from './userScenarios.js';
 
 const TEXT_TIMEOUT = 120_000;
 const TEXT_UPSTREAM_TIMEOUT = 35_000;
@@ -26,7 +26,7 @@ const MEDIA_TIMEOUT = 600_000;
 
 const CACHE_WIRES: CacheWire[] = ['chat', 'chat-stream', 'messages-stream', 'responses-stream'];
 
-describe.concurrent('live matrix', () => {
+describe.skipIf(process.env.E2E_SWEEP === '1').concurrent('live matrix', () => {
   for (const entry of selectedEntries()) {
     describeLive(`live matrix: ${entry.label}`, entry, () => {
       let app: LiveApp | undefined;
@@ -37,7 +37,8 @@ describe.concurrent('live matrix', () => {
         (textApp ??= makeLiveApp(entry, { upstreamTimeoutMs: TEXT_UPSTREAM_TIMEOUT }));
 
       if (entry.text) {
-        const { model, features } = entry.text;
+        const { model, skip } = entry.text;
+        const features = liveFeatures(entry);
         const id = `${entry.label}/${model}`;
 
         describe.skipIf(!routeEnabled('chat'))(`${model}: /v1/chat/completions`, () => {
@@ -55,8 +56,8 @@ describe.concurrent('live matrix', () => {
           it('streams an answer', () => expectResponsesStream(getTextApp(), id), TEXT_TIMEOUT);
         });
 
-        describe.skipIf(!routeEnabled('cache') || !features.includes('cache'))(
-          `${model}: prompt cache`,
+        describe.skipIf(!routeEnabled('cache') || !features.has('cache'))(
+          `${model}: prompt cache${skip?.cache ? ` (skipped: ${skip.cache})` : ''}`,
           () => {
             for (const wire of CACHE_WIRES) {
               it(

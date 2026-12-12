@@ -1,4 +1,5 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
+import { createBraveSearch } from '@frogbotai/piece-brave-search';
 import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
 import { apiKeysPlugin, mintApiKey } from '@frogbotai/plugin-api-keys';
 import {
@@ -38,18 +39,23 @@ import {
   costLogs,
   costsPath,
   deliberatorEfforts,
+  detailAgentSlugs,
   hiddenSettings,
   insightsPath,
   labelOptions,
   messagesSlug,
   modelPort,
   monthlySpendUSD,
+  ownSearchAgentSlug,
   photosSlug,
   pickerAgentSlug,
   projectsSlug,
   reasoningModels,
   reportsPath,
   robotSettings,
+  searchAgentSlug,
+  searchChatPath,
+  searchResults,
   secretsSlug,
   storiesSlug,
   storyStatusOptions,
@@ -62,6 +68,7 @@ import {
   verboseEffort,
 } from '../shared';
 import { cellAccess, cellDrafts, cellKinds } from './cellEdits';
+import { toolRunEndpoint, toolRunTools } from './toolRun';
 
 const projectStatusOptions = [
   { label: 'Active', value: 'active', color: 'green' as const },
@@ -71,6 +78,8 @@ const projectStatusOptions = [
 const slack = definePiece({ slug: 'slack', label: 'Slack', actions: [] })({
   slug: channelChat.channelThread.account,
 });
+
+const braveSearch = createBraveSearch({ auth: { apiKey: 'browser-placeholder' } });
 
 export default buildConfig({
   secret: process.env.FROGBOT_SECRET || 'browser-question-secret',
@@ -82,14 +91,15 @@ export default buildConfig({
     components: {
       afterDashboard: ['/components/RootSlots#AfterDashboardSlot'],
       beforeDashboard: ['/components/RootSlots#BeforeDashboardSlot'],
-      beforeNavLinks: ['@frogbotai/ui/admin#SearchButton'],
       header: ['/components/RootSlots#HeaderSlot'],
       navItems: [
+        '@frogbotai/ui/admin#SearchNavItem',
         { label: 'New Chat', path: `/collections/${chatsSlug}/create`, icon: 'pencil-edit' },
         { label: 'Reports', path: reportsPath, icon: 'home' },
         { label: 'Insights', path: insightsPath, icon: 'home' },
       ],
       navSections: [
+        '@frogbotai/ui/admin/rsc#AgentsSection',
         '@frogbotai/ui/admin/rsc#CollectionsSection',
         '@frogbotai/ui/admin/rsc#RecentsSection',
       ],
@@ -149,6 +159,7 @@ export default buildConfig({
           {
             type: 'board',
             groupBy: 'status',
+            color: 'status',
             defaultFields: [
               'status',
               'channel',
@@ -192,7 +203,8 @@ export default buildConfig({
             end: 'endsAt',
             groupBy: 'status',
             color: 'status',
-            scales: ['day', 'week', 'month'],
+            defaultFields: ['title', 'status'],
+            modes: ['day', 'week', 'month'],
           },
         ],
       },
@@ -274,6 +286,7 @@ export default buildConfig({
     },
     {
       slug: storiesSlug,
+      trash: true,
       admin: {
         useAsTitle: 'title',
         views: [{ type: 'board', groupBy: 'status', pagination: { defaultLimit: 5 } }],
@@ -349,16 +362,21 @@ export default buildConfig({
     cellAccess,
     {
       slug: timesheetsSlug,
+      enableQueryPresets: true,
       admin: {
         useAsTitle: 'title',
         views: [
           { type: 'board', components: { actions: ['/components/BoardAction#TimesheetAction'] } },
+          { type: 'list' },
+          { type: 'calendar', start: 'day' },
+          { type: 'timeline', start: 'day' },
         ],
       },
       versions: { drafts: true },
       fields: [
         { name: 'title', type: 'text', required: true },
         durationField({ name: 'logged', format: 'h:mm' }),
+        { name: 'day', type: 'date' },
       ],
     },
   ],
@@ -412,7 +430,11 @@ export default buildConfig({
   agents: [
     {
       slug: agentSlug,
-      profile: { name: 'Questioner agent' },
+      profile: {
+        name: 'Questioner agent',
+        description: 'Asks the right questions before it plans your work.',
+        starters: ['Plan a launch', 'Review my brief', 'What should I ask?'],
+      },
       model: {
         default: 'browser/questioner',
         options: [
@@ -423,7 +445,24 @@ export default buildConfig({
       },
       instructions: 'Ask before acting.',
       access: ({ req }) => Boolean(req.user),
-      tools: [question, slack],
+      tools: [question, slack, ...toolRunTools],
+    },
+    {
+      slug: detailAgentSlugs.verbose,
+      admin: { page: false },
+      model: 'browser/questioner',
+      instructions: 'Ask before acting.',
+      access: ({ req }) => Boolean(req.user),
+      tools: toolRunTools,
+      chat: { detail: 'verbose' },
+    },
+    {
+      slug: detailAgentSlugs.focus,
+      model: 'browser/questioner',
+      instructions: 'Ask before acting.',
+      access: ({ req }) => Boolean(req.user),
+      tools: toolRunTools,
+      chat: { detail: 'focus' },
     },
     {
       slug: pickerAgentSlug,
@@ -431,8 +470,23 @@ export default buildConfig({
       instructions: 'Choose a model before acting.',
       access: ({ req }) => Boolean(req.user),
     },
+    {
+      slug: searchAgentSlug,
+      model: 'browser/questioner',
+      instructions: 'Search the web.',
+      access: ({ req }) => Boolean(req.user),
+      tools: [braveSearch.searchWeb],
+    },
+    {
+      slug: ownSearchAgentSlug,
+      model: 'browser/questioner',
+      instructions: 'Search the web.',
+      access: ({ req }) => Boolean(req.user),
+      tools: [{ ...braveSearch.searchWeb, component: undefined }],
+    },
   ],
   endpoints: [
+    toolRunEndpoint,
     {
       path: '/browser/reset',
       method: 'post',
@@ -459,7 +513,11 @@ export default buildConfig({
         await req.frogbot.db.deleteMany({
           collection: 'payload-preferences',
           where: {
-            or: [{ key: { equals: chatPicksPreference } }, { key: { like: 'collection-' } }],
+            or: [
+              { key: { equals: chatPicksPreference } },
+              { key: { equals: 'chat-detail' } },
+              { key: { like: 'collection-' } },
+            ],
           },
         });
 
@@ -493,6 +551,55 @@ export default buildConfig({
         });
 
         return Response.json({ doc });
+      },
+    },
+    {
+      path: searchChatPath,
+      method: 'post',
+      handler: async (req) => {
+        if (!req.user) return new Response(null, { status: 401 });
+
+        const { agent } = (await req.json?.()) as { agent: string };
+        const chat = await req.frogbot.create({
+          collection: chatsSlug,
+          data: { title: 'Frog search', user: req.user.id, agent },
+          overrideAccess: true,
+          req,
+        });
+
+        const messages: Array<Pick<UIMessage, 'id' | 'role' | 'parts'>> = [
+          { id: 'search-user-1', role: 'user', parts: [{ type: 'text', text: 'Find tree frogs' }] },
+          {
+            id: 'search-assistant-1',
+            role: 'assistant',
+            parts: [
+              { type: 'step-start' },
+              {
+                type: 'tool-brave-search_searchWeb',
+                toolCallId: 'search-call-1',
+                state: 'output-available',
+                input: { query: 'tree frogs', count: 2 },
+                output: {
+                  type: 'search',
+                  query: { original: 'tree frogs', show_strict_warning: false },
+                  web: { type: 'search', results: searchResults },
+                },
+              },
+              { type: 'text', text: 'Here is what I found.' },
+            ],
+          },
+        ];
+
+        for (const message of messages) {
+          await req.frogbot.create({
+            collection: messagesSlug,
+            data: { ...message, chat: chat.id },
+            overrideAccess: true,
+            req,
+          });
+        }
+
+        return Response.json({ chatId: chat.id });
       },
     },
     {

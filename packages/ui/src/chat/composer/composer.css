@@ -80,26 +80,42 @@
 
   .fb-composer__controls {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
+    gap: 0.25rem;
   }
 
-  .fb-composer__start {
+  /* One row at any width: the end keeps its width first, and a picker truncates its label. */
+  .fb-composer__start,
+  .fb-composer__end {
     display: flex;
     align-items: center;
     min-width: 0;
     gap: 0.25rem;
   }
 
-  .fb-composer__start > * {
-    flex-shrink: 0;
+  .fb-composer__start {
+    flex: 1 1 0;
   }
 
   .fb-composer__end {
-    display: flex;
-    align-items: center;
+    flex: 0 1 auto;
     justify-content: flex-end;
-    gap: 0.25rem;
+  }
+
+  .fb-composer__start > *,
+  .fb-composer__end > * {
+    flex-shrink: 0;
+  }
+
+  .fb-composer__controls .fb-composer-select__trigger,
+  .fb-composer__controls .fb-model-selector__trigger {
+    min-width: 3.5rem;
+    flex-shrink: 1;
+  }
+
+  .fb-composer__controls .fb-composer-select__trigger-label {
+    min-width: 0;
   }
 
   .fb-composer__action {
@@ -156,6 +172,16 @@
 
   .fb-composer__submit:active {
     background-color: var(--color-bg-brand-pressed);
+  }
+
+  .fb-composer__submit:disabled {
+    cursor: default;
+    color: var(--color-text-disabled);
+    background-color: var(--color-bg-disabled);
+  }
+
+  .fb-composer__submit:disabled .fb-composer__action-icon {
+    stroke: var(--color-icon-disabled);
   }
 
   .fb-composer__action-icon {
