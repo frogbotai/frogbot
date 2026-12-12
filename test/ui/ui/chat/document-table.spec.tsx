@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import {
   $createRangeSelection,
   $getRoot,
+  $getSelection,
+  $isRangeSelection,
   $isTextNode,
   $setSelection,
   type LexicalEditor,
@@ -178,20 +180,63 @@ describe('document toolbar block actions', () => {
 
     expect(screen.queryByRole('toolbar', { name: 'Formatting' })).toBeNull();
   });
+});
 
-  it('has no Insert table or Code block inside a table, since a cell holds one line', async () => {
-    const user = userEvent.setup();
+describe('document toolbar in a table cell', () => {
+  it('has no block actions in a cell, since a cell holds one line', () => {
     const { editor } = renderDocument(TABLE);
 
     selectAll(editor, 'Ship');
 
-    expect(screen.getByRole('toolbar', { name: 'Formatting' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Insert table' })).toBeNull();
+    const toolbar = screen.getByRole('toolbar', { name: 'Formatting' });
 
+    expect(within(toolbar).getByRole('button', { name: 'Bold' })).toBeTruthy();
+
+    for (const name of ['Numbered list', 'Bulleted list', 'Checklist', 'Insert table']) {
+      expect(within(toolbar).queryByRole('button', { name })).toBeNull();
+    }
+
+    expect(within(toolbar).queryByRole('button', { name: /Text/ })).toBeNull();
+  });
+
+  it('keeps the blank line two Enters make in a cell', async () => {
+    const { editor, root, setContent } = renderDocument(
+      '| Name | Due |\n| --- | --- |\n| Ship | Fri |',
+    );
+
+    caretIn(editor, 'Fri');
+    fireEvent.keyDown(root, { key: 'Enter' });
+    fireEvent.keyDown(root, { key: 'Enter' });
+
+    act(() => {
+      editor.update(
+        () => {
+          const selection = $getSelection();
+
+          if ($isRangeSelection(selection)) selection.insertText('x');
+        },
+        { discrete: true },
+      );
+    });
+
+    await waitFor(() => expect(setContent.mock.lastCall?.[0]).toContain('x'));
+
+    expect(setContent).toHaveBeenLastCalledWith(
+      '| Name | Due |\n| --- | --- |\n| Ship | Fri<br><br>x |',
+    );
+  });
+});
+
+describe('document toolbar code block', () => {
+  it('puts three selected lines into one fenced block', async () => {
+    const user = userEvent.setup();
+    const { editor, setContent } = renderDocument('one\n\ntwo\n\nthree');
+
+    selectAcross(editor, 'one', 'three');
     await user.click(screen.getByRole('button', { name: /Text/ }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Code block' }));
 
-    expect(await screen.findByRole('menuitem', { name: 'Quote' })).toBeTruthy();
-    expect(screen.queryByRole('menuitem', { name: 'Code block' })).toBeNull();
+    await waitFor(() => expect(setContent).toHaveBeenLastCalledWith('```\none\ntwo\nthree\n```'));
   });
 });
 

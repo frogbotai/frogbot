@@ -11,6 +11,7 @@ import {
   documentNodes,
 } from '../../../../packages/ui/src/chat/artifacts/document/markdown';
 import type { ArtifactAction } from '../../../../packages/ui/src/chat/artifacts/types';
+import { Markdown } from '../../../../packages/ui/src/chat/markdown';
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
 
 const FIXTURE = `# Launch plan
@@ -125,6 +126,48 @@ describe('document kind tables', () => {
     expect(roundTrip('| A | B |\n| --- | --- |\n| `x<br>y` | &#60;br> |')).toBe(
       '| A | B |\n| --- | --- |\n| `x<br>y` | &#60;br> |',
     );
+  });
+
+  it('leaves pipe lines without a divider on the second line as a paragraph, as the chat does', () => {
+    const lines = '| a |\n| b |';
+    const { container } = render(<Markdown>{lines}</Markdown>);
+
+    expect(container.querySelector('table')).toBeNull();
+    expect(nodeTypes(lines).has('table')).toBe(false);
+    expect(roundTrip(lines)).toBe(lines);
+  });
+
+  it('needs as many divider cells as header cells to read a table, as GFM does', () => {
+    expect(nodeTypes('| a | b |\n| --- |\n| 1 | 2 |').has('table')).toBe(false);
+  });
+
+  it('keeps a later divider-looking row as a body row, and the first alignment', () => {
+    const markdown = '| A |\n| --- |\n| x |\n| B |\n| :---: |\n| y |';
+    const { container } = render(<Markdown>{markdown}</Markdown>);
+
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(4);
+    expect(roundTrip(markdown)).toBe(markdown);
+  });
+
+  it('keeps a body row whose cells are only dashes', () => {
+    const table = '| A | B |\n| --- | --- |\n| - | - |';
+    const { container } = render(<Markdown>{table}</Markdown>);
+
+    expect(container.querySelectorAll('tbody td')).toHaveLength(2);
+    expect(roundTrip(table)).toBe(table);
+  });
+
+  it('reads <br> after an escaped backslash as a break, as the chat does', () => {
+    const table = '| A |\n| --- |\n| a\\\\<br>b |';
+    const { container } = render(<Markdown>{table}</Markdown>);
+
+    expect(container.querySelector('td br')).not.toBeNull();
+    expect(
+      load(table)
+        .getEditorState()
+        .read(() => $getRoot().getTextContent()),
+    ).toContain('a\\\nb');
+    expect(roundTrip(table)).toBe(table);
   });
 
   it('writes the divider after the first row whatever its cells say', () => {

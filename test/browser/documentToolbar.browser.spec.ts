@@ -353,3 +353,49 @@ test('Tab in the last cell adds a row, and the hover button adds a column', asyn
       '# Plan\n\n| Task | Owner | Due |  |\n| :--- | :---: | ---: | --- |\n| Ship | Ana | Fri |  |\n| Next |  |  |  |',
     );
 });
+
+function center(box: { x: number; y: number; width: number; height: number }) {
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+for (const [name, cell] of [
+  ['Add row', 'Ship'],
+  ['Add column', 'Due'],
+] as const) {
+  test(`the ${name} button stays while the mouse moves to it`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    await openDocument(page, table);
+
+    const from = await page.locator('.fb-document__cell', { hasText: cell }).first().boundingBox();
+
+    await page.mouse.move(center(from!).x, center(from!).y);
+
+    const button = page.getByRole('button', { name, exact: true });
+
+    await expect(button).toBeVisible();
+
+    const box = await button.boundingBox();
+
+    await page.mouse.move(center(box!).x, center(box!).y, { steps: 12 });
+    await expect(button).toBeVisible();
+    await page.mouse.click(center(box!).x, center(box!).y);
+
+    await expect
+      .poll(() => savedMarkdown(page))
+      .toContain(name === 'Add row' ? '| Ship | Ana | Fri |\n|  |  |  |' : '| Due |  |');
+  });
+}
+
+test('Escape on the Shift+F10 cell menu returns focus to the editor', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  const editor = await openDocument(page, table);
+
+  await page.locator('.fb-document__cell', { hasText: 'Ana' }).click();
+  await page.keyboard.press('Shift+F10');
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toBeHidden();
+  expect(await editor.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+});
