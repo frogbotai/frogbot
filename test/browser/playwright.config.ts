@@ -503,6 +503,7 @@ const testProjects = [
       'chatPin.browser.spec.ts',
       'pageSandbox.browser.spec.ts',
       'pageResourceHints.browser.spec.ts',
+      'pcmChunks.browser.spec.ts',
       ...composerSpecs,
     ],
   }),
