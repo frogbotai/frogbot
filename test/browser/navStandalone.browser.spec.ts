@@ -158,7 +158,7 @@ test.describe('narrow sidebar with classic scrollbars and long labels', () => {
       const nav = page.locator('.fb-app-sidebar__nav');
       const sectionScroll = page.locator('.fb-nav-section__scroll');
 
-      const initial = await nav.evaluate((element) => {
+      const initial = await nav.evaluate((element: HTMLElement) => {
         const style = getComputedStyle(element);
 
         return {
@@ -180,7 +180,7 @@ test.describe('narrow sidebar with classic scrollbars and long labels', () => {
       expect(initial.scrollbarWidth).toBe('thin');
       expect(initial.scrollbarColor).not.toBe('auto');
 
-      const sectionInitial = await sectionScroll.evaluate((element) => ({
+      const sectionInitial = await sectionScroll.evaluate((element: HTMLElement) => ({
         clientWidth: element.clientWidth,
         horizontalBar: element.offsetHeight - element.clientHeight,
         scrollWidth: element.scrollWidth,
@@ -201,7 +201,7 @@ test.describe('narrow sidebar with classic scrollbars and long labels', () => {
       );
 
       for (const container of [nav, sectionScroll]) {
-        const hovered = await container.evaluate((element) => ({
+        const hovered = await container.evaluate((element: HTMLElement) => ({
           clientWidth: element.clientWidth,
           horizontalBar: element.offsetHeight - element.clientHeight,
           scrollWidth: element.scrollWidth,

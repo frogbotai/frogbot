@@ -84,7 +84,7 @@ test.describe('narrow sidebar with classic scrollbars', () => {
       await expect(action).toBeInViewport({ ratio: 1 });
       await expect(action).toHaveCSS('opacity', '1');
 
-      const size = await nav.evaluate((element) => ({
+      const size = await nav.evaluate((element: HTMLElement) => ({
         horizontal: element.scrollWidth - element.clientWidth,
         vertical: element.scrollHeight - element.clientHeight,
         gutter: element.offsetWidth - element.clientWidth,
