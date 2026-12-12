@@ -326,6 +326,16 @@ The email or password is wrong.
 
 **Read more:** [Authentication Operations › Login](/authentication/operations#login)
 
+### <code id="auth.local-user">auth.local-user</code>
+
+`404` · Not retryable
+
+No user to sign in as on this computer.
+
+**What to do:** `admin.autoLogin` names a user that doesn't exist. Create it with `frogbot users create <email>`, name another user, or set `admin.autoLogin: false`.
+
+**Read more:** [Authentication Overview › Auto-Login](/authentication/overview#auto-login)
+
 ### <code id="auth.locked">auth.locked</code>
 
 `401` · Not retryable

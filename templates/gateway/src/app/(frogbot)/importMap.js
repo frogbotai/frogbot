@@ -30,6 +30,7 @@ import { FrogBotLogo as FrogBotLogo_a9b31afd548db1251f21130da6e46588 } from '@fr
 import { CollectionsSection as CollectionsSection_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { RecentsSection as RecentsSection_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { UsageReports as UsageReports_f37791a07c3ec6f1f65eaed97ba94876 } from '@frogbotai/plugin-ai-usage/client';
+import { LocalSignIn as LocalSignIn_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { ViewerTimeProvider as ViewerTimeProvider_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { StepNavReset as StepNavReset_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { ConnectView as ConnectView_3177f74d72fb4836e25ecdc384acf8c7 } from '../../components/ConnectView';
@@ -104,6 +105,8 @@ export const importMap = {
     RecentsSection_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/plugin-ai-usage/client#UsageReports':
     UsageReports_f37791a07c3ec6f1f65eaed97ba94876,
+  '@frogbotai/ui/admin/rsc#LocalSignIn':
+    LocalSignIn_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#ViewerTimeProvider':
     ViewerTimeProvider_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin#StepNavReset':

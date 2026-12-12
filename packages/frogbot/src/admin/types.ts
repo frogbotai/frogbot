@@ -150,18 +150,18 @@ export type ChatFileViewerConfig = {
 
 export interface RootAdminConfig {
   /**
-   * Log every visitor in as this user, or prefill the login form with `prefillOnly`. Keep it off in production.
+   * Signs a browser on this computer straight in when the FrogBot CLI runs the app (`frogbot dev`,
+   * `frogbot up`), as the first user in the admin collection or the one named here. `false` turns it
+   * off. It is always off for `frogbot start`, `frogbot up --autostart` and deploys.
    *
-   * @default false
+   * @default {}
    */
   autoLogin?:
     | false
     | {
+        /** Email address of the user to sign in as. */
         email?: string;
-        /** Only used with `prefillOnly`. */
-        password?: string;
-        /** Fill in the login form instead of logging in. */
-        prefillOnly?: boolean;
+        /** Username of the user to sign in as, for collections with `loginWithUsername`. Used when `email` isn't set. */
         username?: string;
       };
   /**

@@ -1,4 +1,5 @@
 export { CollectionIcon, type CollectionIconProps } from '../elements/CollectionIcon.js';
+export { LocalSignIn } from '../elements/LocalSignIn.js';
 export { AgentsSection, type AgentsSectionProps } from '../elements/Nav/AgentsSection.js';
 export {
   CollectionsSection,

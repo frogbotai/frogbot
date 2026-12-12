@@ -640,15 +640,16 @@ const webServer = (name: string) => {
   const { fixture: fixtureName, port, database, readyPath = '', env, seed } = servers[name];
   const fixture: Fixture = fixtures[fixtureName];
   const reset = dev ? [database] : [database, schemaDatabase(fixture)];
-  const serve = dev
-    ? [fixture.cli === 'frogbot' ? frogbotBin : nextBin(fixture), 'dev', '--webpack']
-    : [nextBin(fixture), 'start'];
+  const serve = dev ? [nextBin(fixture), 'dev', '--webpack'] : [nextBin(fixture), 'start'];
 
   return {
     name,
     command: [
       `node ${quoted(resetDatabaseScript, ...reset)}`,
       ...(seed ? [`node ${quoted(frogbotBin, 'run', seed)}`] : []),
+      ...(dev && fixture.cli === 'frogbot'
+        ? [`node ${quoted(frogbotBin, 'generate:importmap')}`]
+        : []),
       `node ${quoted(...serve)}`,
     ].join(' && '),
     cwd: fixture.dir,

@@ -70,6 +70,7 @@ import { PageArtifact as PageArtifact_395d333d57d27aa90e40fbb9937dfbfd } from '@
 import { TodoToolRender as TodoToolRender_2c719b98e38ed5e4255b99adee478a55 } from '@frogbotai/ui/chat';
 import { ArtifactToolCard as ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { SeedPanel as SeedPanel_66d8080948ca3305f56d70e4a9bc7f3b } from '../../components/SeedPanel';
+import { LocalSignIn as LocalSignIn_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { ViewerTimeProvider as ViewerTimeProvider_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { ImportExportProvider as ImportExportProvider_4174734ae0c0aa7fd57002a832979351 } from '@frogbotai/plugin-import-export/rsc';
 import { DriveChatProvider as DriveChatProvider_8975bd6c7720eab89c1c53894b0a6ddc } from '@frogbotai/plugin-drive/client';
@@ -226,6 +227,8 @@ export const importMap = {
   '@frogbotai/ui/chat/artifacts#ArtifactToolCard':
     ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd,
   '/components/SeedPanel#SeedPanel': SeedPanel_66d8080948ca3305f56d70e4a9bc7f3b,
+  '@frogbotai/ui/admin/rsc#LocalSignIn':
+    LocalSignIn_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#ViewerTimeProvider':
     ViewerTimeProvider_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/plugin-import-export/rsc#ImportExportProvider':

@@ -131,6 +131,23 @@ describe('runNext', () => {
     expect(options).toMatchObject({ cwd: process.cwd(), stdio: 'inherit' });
   });
 
+  it('marks `next dev` for local sign-in and `next start` against it, over the shell and `.env`', () => {
+    mocks.existsSync.mockReturnValue(true);
+    mocks.spawn.mockReturnValue(mockChild());
+    vi.stubEnv('FROGBOT_LOCAL_SIGN_IN', '1');
+
+    runNext('dev');
+    runNext('start');
+
+    const envs = mocks.spawn.mock.calls.map(
+      ([, , options]) => (options as { env: NodeJS.ProcessEnv }).env.FROGBOT_LOCAL_SIGN_IN,
+    );
+
+    expect(envs).toEqual(['1', '0']);
+
+    vi.unstubAllEnvs();
+  });
+
   it('exits with the child exit code', () => {
     mocks.existsSync.mockReturnValue(true);
     const child = mockChild();

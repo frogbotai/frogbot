@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
+import { LOCAL_SIGN_IN_ENV } from '../auth/localSignInEnv.js';
+
 const NEXT_CONFIG_FILES = [
   'next.config.ts',
   'next.config.mjs',
@@ -72,7 +74,7 @@ export function runNext(command: 'dev' | 'start', args: string[] = []): void {
   const child = spawn(process.execPath, [nextBin, command, ...args], {
     cwd,
     stdio: 'inherit',
-    env: process.env,
+    env: { ...process.env, [LOCAL_SIGN_IN_ENV]: command === 'dev' ? '1' : '0' },
   });
 
   process.on('SIGINT', () => child.kill('SIGINT'));

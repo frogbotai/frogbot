@@ -15,6 +15,7 @@ import { SearchNavItem as SearchNavItem_53ccb9913b2925da8adcdf5fd85e01f4 } from 
 import { NewChatNavItem as NewChatNavItem_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { AgentsSection as AgentsSection_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { CollectionsSection as CollectionsSection_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { LocalSignIn as LocalSignIn_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { ViewerTimeProvider as ViewerTimeProvider_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { StepNavReset as StepNavReset_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { SettingsView as SettingsView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
@@ -55,6 +56,8 @@ export const importMap = {
     AgentsSection_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#CollectionsSection':
     CollectionsSection_a9b31afd548db1251f21130da6e46588,
+  '@frogbotai/ui/admin/rsc#LocalSignIn':
+    LocalSignIn_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#ViewerTimeProvider':
     ViewerTimeProvider_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin#StepNavReset':

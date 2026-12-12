@@ -2,6 +2,7 @@ import type { ChildProcess } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { LOCAL_SIGN_IN_ENV } from '../../auth/localSignInEnv.js';
 import { FROGBOT_VERSION } from '../../version.js';
 import { installedNextVersion } from '../nextAdvisories.js';
 import {
@@ -97,7 +98,7 @@ export async function supervise({
   const id = serviceId(dir);
   const file = registrationFile(id, env);
   const log: Log = createLog(paths.log);
-  const app: App = { dir, env, log };
+  const app: App = { dir, env: { ...env, [LOCAL_SIGN_IN_ENV]: autostart ? '0' : '1' }, log };
   const proxy = createProxy();
   const backoff = createBackoff();
   const draining = new Map<Slot | 'dev', Set<ChildProcess>>();

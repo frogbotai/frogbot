@@ -36,6 +36,7 @@ import { DocumentArtifact as DocumentArtifact_395d333d57d27aa90e40fbb9937dfbfd }
 import { PageArtifact as PageArtifact_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { TodoToolRender as TodoToolRender_2c719b98e38ed5e4255b99adee478a55 } from '@frogbotai/ui/chat';
 import { ArtifactToolCard as ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
+import { LocalSignIn as LocalSignIn_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { ViewerTimeProvider as ViewerTimeProvider_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { DriveChatProvider as DriveChatProvider_8975bd6c7720eab89c1c53894b0a6ddc } from '@frogbotai/plugin-drive/client';
 import { StepNavReset as StepNavReset_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
@@ -123,6 +124,8 @@ export const importMap = {
     TodoToolRender_2c719b98e38ed5e4255b99adee478a55,
   '@frogbotai/ui/chat/artifacts#ArtifactToolCard':
     ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd,
+  '@frogbotai/ui/admin/rsc#LocalSignIn':
+    LocalSignIn_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#ViewerTimeProvider':
     ViewerTimeProvider_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/plugin-drive/client#DriveChatProvider':

@@ -87,6 +87,7 @@ import { ArtifactToolCard as ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd }
 import { MemoryView as MemoryView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { NotificationsBell as NotificationsBell_62d784baad230d85fe82a00495e99c91 } from '@frogbotai/plugin-notifications/rsc';
 import { SeedPanel as SeedPanel_66d8080948ca3305f56d70e4a9bc7f3b } from '../../components/SeedPanel';
+import { LocalSignIn as LocalSignIn_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { ViewerTimeProvider as ViewerTimeProvider_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { ImportExportProvider as ImportExportProvider_4174734ae0c0aa7fd57002a832979351 } from '@frogbotai/plugin-import-export/rsc';
 import { DriveChatProvider as DriveChatProvider_8975bd6c7720eab89c1c53894b0a6ddc } from '@frogbotai/plugin-drive/client';
@@ -278,6 +279,8 @@ export const importMap = {
   '@frogbotai/plugin-notifications/rsc#NotificationsBell':
     NotificationsBell_62d784baad230d85fe82a00495e99c91,
   '/components/SeedPanel#SeedPanel': SeedPanel_66d8080948ca3305f56d70e4a9bc7f3b,
+  '@frogbotai/ui/admin/rsc#LocalSignIn':
+    LocalSignIn_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#ViewerTimeProvider':
     ViewerTimeProvider_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/plugin-import-export/rsc#ImportExportProvider':
