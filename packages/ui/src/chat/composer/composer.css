@@ -55,6 +55,10 @@
     white-space: nowrap;
   }
 
+  .fb-composer__partial {
+    color: var(--color-text-tertiary);
+  }
+
   .fb-composer__input {
     width: 100%;
     min-height: 2.5rem;

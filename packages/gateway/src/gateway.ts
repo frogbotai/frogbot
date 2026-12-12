@@ -367,6 +367,7 @@ export function buildGateway(config: GatewayConfig): Gateway {
     registry,
     catalog,
     allowlists,
+    aliases: validated.aliases,
     basePath: validated.basePath,
     hooks: validated.hooks,
     maxBodyBytes: validated.maxBodyBytes,

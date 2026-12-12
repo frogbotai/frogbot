@@ -173,6 +173,7 @@ It is shown only this once. Change it on the account page after signing in.
 - **Required fields.** The collection's hooks, validation and required fields apply. When one has no value, it exits `1` and names the field; pass string fields with `--set <field>=<value>` (repeatable).
 - **Verification.** On a collection with `auth.verify`, the user is created already verified and no verification email is sent.
 - **Database.** It first prints the database it will write to: a SQLite `file:` path, or the host and database name without credentials. An embedded replica (a `file:` URL with a `syncUrl`) prints as `file:./replica.db, a replica of libsql://<host>`, because its writes reach the remote. For anything but a local `file:` SQLite database without a `syncUrl` it exits `1` without writing, unless you pass `--yes`.
+- **Signing in.** An app that `frogbot dev` or `frogbot up` runs signs this user in when you open its admin on this computer, so the password is only needed elsewhere. See [Auto-Login](/authentication/overview#auto-login).
 - **Local only.** It runs only in the terminal, against the app's code, database and `FROGBOT_SECRET`. No HTTP endpoint or admin button does the same. A login made this way reaches a deployed app only if you deploy with `--data`, which asks first.
 
 ## Reset a lost password
@@ -469,6 +470,8 @@ See [Prototyping in development mode](/database/sqlite#prototyping-in-developmen
 
 `withFrogBot` also turns off the rules Next.js writes into `AGENTS.md` during `next dev`, unless you set `agentRules` in `next.config`.
 
+`frogbot dev` signs you in when you open the admin from this computer, as the first user; `frogbot start` never does. See [Auto-Login](/authentication/overview#auto-login).
+
 ## Run in the background
 
 ```bash
@@ -498,7 +501,7 @@ frogbot up
 | `--dev` | flag | off | Run `next dev` with hot reload instead of production builds. See [Dev mode](#dev-mode). Not remembered: a later `frogbot up` without it is production. |
 | `--autostart` | flag | off | macOS only: also start the app at login (see below). Elsewhere it exits `1`, and on an app already up without it, it exits `1` and tells you to run `down` first. With `--dev`, it exits `2`: autostart is for hosting. |
 
-The app listens on `127.0.0.1` and `::1`, so `localhost` reaches it whichever address it resolves to. It isn't reachable from other computers. Each app gets its own port, so several apps run side by side:
+The app listens on `127.0.0.1` and `::1`, so `localhost` reaches it whichever address it resolves to. It isn't reachable from other computers. Opening its admin signs you in as the first user, with or without `--dev`, but never with `--autostart`. See [Auto-Login](/authentication/overview#auto-login). Each app gets its own port, so several apps run side by side:
 
 ```bash
 frogbot status

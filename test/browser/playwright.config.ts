@@ -453,7 +453,10 @@ const testProjects = [
     testMatch: [...crossBrowserQuestionSpecs, 'phoneTouch.browser.spec.ts'],
   }),
   project({ name: 'rich-text', testMatch: 'richText.browser.spec.ts' }),
-  project({ name: 'deep-research', testMatch: 'deepResearch.browser.spec.ts' }),
+  project({
+    name: 'deep-research',
+    testMatch: ['deepResearch.browser.spec.ts', 'documentToolbar.browser.spec.ts'],
+  }),
   project({
     name: 'custom-field',
     testMatch: [
@@ -479,6 +482,7 @@ const testProjects = [
       'boxSizing.browser.spec.ts',
       'composerInsert.browser.spec.ts',
       'composerSize.browser.spec.ts',
+      'dictation.browser.spec.ts',
       'displayColumns.browser.spec.ts',
       'generalPicker.browser.spec.ts',
       'iconGeometry.browser.spec.ts',
@@ -640,15 +644,16 @@ const webServer = (name: string) => {
   const { fixture: fixtureName, port, database, readyPath = '', env, seed } = servers[name];
   const fixture: Fixture = fixtures[fixtureName];
   const reset = dev ? [database] : [database, schemaDatabase(fixture)];
-  const serve = dev
-    ? [fixture.cli === 'frogbot' ? frogbotBin : nextBin(fixture), 'dev', '--webpack']
-    : [nextBin(fixture), 'start'];
+  const serve = dev ? [nextBin(fixture), 'dev', '--webpack'] : [nextBin(fixture), 'start'];
 
   return {
     name,
     command: [
       `node ${quoted(resetDatabaseScript, ...reset)}`,
       ...(seed ? [`node ${quoted(frogbotBin, 'run', seed)}`] : []),
+      ...(dev && fixture.cli === 'frogbot'
+        ? [`node ${quoted(frogbotBin, 'generate:importmap')}`]
+        : []),
       `node ${quoted(...serve)}`,
     ].join(' && '),
     cwd: fixture.dir,

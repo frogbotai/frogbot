@@ -19,6 +19,7 @@ import { DocumentArtifact as DocumentArtifact_395d333d57d27aa90e40fbb9937dfbfd }
 import { PageArtifact as PageArtifact_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { SlidesPanel as SlidesPanel_8a0ff0f0146c43ca858bac74ff5400cf } from '../../slides/SlidesPanel';
 import { ArtifactToolCard as ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
+import { LocalSignIn as LocalSignIn_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { ViewerTimeProvider as ViewerTimeProvider_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { StepNavReset as StepNavReset_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { SettingsView as SettingsView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
@@ -67,6 +68,8 @@ export const importMap = {
     SlidesPanel_8a0ff0f0146c43ca858bac74ff5400cf,
   '@frogbotai/ui/chat/artifacts#ArtifactToolCard':
     ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd,
+  '@frogbotai/ui/admin/rsc#LocalSignIn':
+    LocalSignIn_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#ViewerTimeProvider':
     ViewerTimeProvider_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin#StepNavReset':

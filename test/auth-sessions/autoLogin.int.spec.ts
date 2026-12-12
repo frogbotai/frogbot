@@ -1,61 +1,78 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { createClientConfig, getLocalI18n, type Payload } from 'payload';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import { createClientConfig, getLocalI18n } from 'payload';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { localSignInPath } from '../../packages/frogbot/src/auth/localSignIn.js';
+import { getPayloadConfig } from '../../packages/frogbot/src/config/getPayloadConfig.js';
+import type { FrogBot } from '../../packages/frogbot/src/frogbot.js';
+import { getFrogBotPayload } from '../../packages/frogbot/src/frogbot.js';
+import { continuedTo } from '../__helpers/shared/continuedTo.js';
+import {
+  boot,
+  config,
+  DB,
+  first,
+  LOCAL,
+  me,
+  request,
+  signInPath,
+  tokenCookie,
+  useLocalSignIn,
+} from './localSignIn.js';
 
-import { buildConfig } from '../../packages/frogbot/src/config/build.js';
-import { FrogBot, getFrogBotPayload } from '../../packages/frogbot/src/frogbot.js';
-import { getTestDatabaseAdapter } from '../__helpers/shared/db/getTestDatabaseAdapter.js';
+useLocalSignIn();
 
-const email = 'auto@example.com';
-
-describe(`root admin autoLogin and autoRefresh [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
+describe(`local sign-in [${DB}]`, () => {
   let frogbot: FrogBot;
-  let databaseDir: string;
+  let payload: Payload;
 
   beforeAll(async () => {
-    databaseDir = await mkdtemp(join(tmpdir(), 'frogbot-auto-login-'));
-
-    const config = await buildConfig({
-      secret: 'auto-login-test-secret',
-      db: await getTestDatabaseAdapter({
-        sqlite: sqliteAdapter({ client: { url: `file:${join(databaseDir, 'auto-login.db')}` } }),
-      }),
-      admin: {
-        autoLogin: { email },
-        autoRefresh: true,
-        importMap: { autoGenerate: false },
-        user: 'editors',
-      },
-      typescript: { autoGenerate: false },
-      collections: [{ slug: 'editors', auth: true, fields: [] }],
-    });
-
-    frogbot = await new FrogBot().init({ config, disableOnInit: true });
-
-    await frogbot.create({
-      collection: 'editors',
-      data: { email, password: 'auto-password' },
-      overrideAccess: true,
-    });
+    frogbot = await boot('default');
+    payload = getFrogBotPayload(frogbot);
   });
 
   afterAll(async () => {
     await frogbot?.destroy();
-    await rm(databaseDir, { recursive: true, force: true });
   });
 
-  it('autoLogin authenticates a request without credentials as the configured user', async () => {
-    const result = await frogbot.auth({ headers: new Headers() });
+  it('sends the login view to local sign-in, which signs in the first user with a session cookie', async () => {
+    const path = await localSignInPath({
+      payload,
+      headers: new Headers(LOCAL),
+      redirect: '/collections/editors',
+    });
 
-    expect(result.user).toMatchObject({ collection: 'editors', email });
+    expect(path).toBe(`${signInPath}?redirect=%2Fcollections%2Feditors`);
+
+    const response = await request(frogbot, path!);
+
+    expect(await continuedTo(response)).toBe('/collections/editors');
+    expect(await me(frogbot, tokenCookie(response))).toMatchObject({ email: first });
   });
 
-  it('autoLogin and autoRefresh reach the admin panel config', async () => {
-    const payload = getFrogBotPayload(frogbot);
+  it('after signing out, the login view shows the form instead of signing back in', async () => {
+    const cookie = tokenCookie(await request(frogbot, signInPath));
+    const signedOut = await request(frogbot, '/api/editors/logout', {
+      method: 'POST',
+      headers: { cookie: cookie! },
+    });
+
+    expect(signedOut.status).toBe(200);
+
+    const marker = signedOut.headers
+      .getSetCookie()
+      .find((value) => value.startsWith('frogbot-signed-out='));
+
+    expect(marker).toBe('frogbot-signed-out=1; Path=/; HttpOnly; SameSite=Lax');
+    expect(await me(frogbot, cookie)).toBeNull();
+
+    const headers = new Headers({ ...LOCAL, cookie: 'frogbot-signed-out=1' });
+
+    expect(await localSignInPath({ payload, headers, redirect: '/' })).toBeUndefined();
+  });
+
+  it('leaves requests without a session anonymous', async () => {
+    expect(await me(frogbot)).toBeNull();
+    expect((await frogbot.auth({ headers: new Headers(LOCAL) })).user).toBeNull();
 
     const clientConfig = createClientConfig({
       config: payload.config,
@@ -64,6 +81,40 @@ describe(`root admin autoLogin and autoRefresh [${process.env.FROGBOT_DATABASE |
       user: true,
     });
 
-    expect(clientConfig.admin).toMatchObject({ autoLogin: { email }, autoRefresh: true });
+    expect(clientConfig.admin).toMatchObject({ autoLogin: false, autoRefresh: true });
+  });
+
+  it.each([
+    ['frogbot start or --autostart', '0'],
+    ['a server the CLI did not start', undefined],
+  ])('is off for %s', async (_name, mark) => {
+    vi.stubEnv('FROGBOT_LOCAL_SIGN_IN', mark);
+
+    expect(await localSignInPath({ payload, headers: new Headers(LOCAL) })).toBeUndefined();
+    expect((await request(frogbot, signInPath)).status).toBe(404);
+  });
+
+  it('refuses requests through a tunnel or reverse proxy', async () => {
+    const proxied = { 'x-forwarded-for': '203.0.113.9' };
+
+    expect(
+      await localSignInPath({ payload, headers: new Headers({ ...LOCAL, ...proxied }) }),
+    ).toBeUndefined();
+
+    const response = await request(frogbot, signInPath, { headers: proxied });
+
+    expect(response.status).toBe(404);
+    expect(tokenCookie(response)).toBeUndefined();
+  });
+
+  it('`admin.autoLogin: false` turns it off and leaves the login view alone', async () => {
+    const built = await getPayloadConfig(await config('off', false));
+
+    expect(built.admin.components?.beforeLogin ?? []).not.toContain(
+      '@frogbotai/ui/admin/rsc#LocalSignIn',
+    );
+    expect(
+      await localSignInPath({ payload: { config: built } as Payload, headers: new Headers(LOCAL) }),
+    ).toBeUndefined();
   });
 });
