@@ -29,6 +29,8 @@ import {
   ComposerControlsProvider,
   ComposerMicButton,
   ComposerSendButton,
+  type PromptFocus,
+  PromptFocusProvider,
 } from './controls.js';
 import { ComposerEditor } from './editor.js';
 import { defaultComposerFeatures } from './features.js';
@@ -354,8 +356,15 @@ export function Composer({
 
   const slashable = !prompt.text.trim() && (commands ?? []).some((command) => !command.disabled);
 
+  const [promptFocus] = useState<PromptFocus>(() => ({
+    requested: false,
+    focus: () => editorRef.current?.focus(),
+  }));
+
   const openCommands = () => {
     const editor = editorRef.current;
+
+    promptFocus.requested = true;
 
     editor?.update(() => $writePrompt({ text: '/', mentions: [] }));
     editor?.focus();
@@ -377,6 +386,8 @@ export function Composer({
     editor.update(() => {
       ($getSelection() ?? $getRoot().selectEnd()).insertRawText(text);
     });
+
+    promptFocus.requested = true;
 
     editor.focus();
   };
@@ -443,18 +454,20 @@ export function Composer({
               placeholder={placeholder}
             />
             <ComposerControlsProvider value={controls}>
-              <div className="fb-composer__controls">
-                <div className="fb-composer__start">
-                  <AddMenu>{menuItems}</AddMenu>
-                  {afterAddMenu}
+              <PromptFocusProvider value={promptFocus}>
+                <div className="fb-composer__controls">
+                  <div className="fb-composer__start">
+                    <AddMenu>{menuItems}</AddMenu>
+                    {afterAddMenu}
+                  </div>
+                  <div className="fb-composer__end">
+                    {beforeModelPicker}
+                    {modelPicker}
+                    <MicButton />
+                    <SendButton />
+                  </div>
                 </div>
-                <div className="fb-composer__end">
-                  {beforeModelPicker}
-                  {modelPicker}
-                  <MicButton />
-                  <SendButton />
-                </div>
-              </div>
+              </PromptFocusProvider>
             </ComposerControlsProvider>
           </div>
         </div>

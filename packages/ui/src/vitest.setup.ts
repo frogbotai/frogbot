@@ -6,6 +6,7 @@ Object.defineProperty(Element.prototype, 'releasePointerCapture', { value: () =>
 Object.defineProperty(Element.prototype, 'scrollIntoView', { value: () => undefined });
 Object.defineProperty(Element.prototype, 'scrollTo', { value: () => undefined });
 Object.defineProperty(Element.prototype, 'setPointerCapture', { value: () => undefined });
+Object.defineProperty(Range.prototype, 'getBoundingClientRect', { value: () => new DOMRect() });
 
 if (typeof window.matchMedia !== 'function') {
   Object.defineProperty(window, 'matchMedia', {

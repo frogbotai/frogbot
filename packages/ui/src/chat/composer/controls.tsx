@@ -33,7 +33,8 @@ export type ComposerControls = {
   appendText: (text: string) => void;
   /**
    * Puts text where the person is typing, replacing any selected text, and focuses the prompt with
-   * the caret after it. Before the prompt has had a caret, the text goes at the end.
+   * the caret after it. When the prompt has no caret (never focused, or the person clicked elsewhere
+   * on the page), the text goes at the end.
    */
   insertText: (text: string) => void;
   /** Shows a recording waveform over the prompt; `undefined` hides it. */
@@ -45,6 +46,17 @@ export type ComposerControls = {
 const ComposerControlsContext = createContext<ComposerControls | undefined>(undefined);
 
 export const ComposerControlsProvider = ComposerControlsContext;
+
+/** An action asked for the prompt's focus; the + menu gives it back when it closes. */
+export type PromptFocus = { requested: boolean; focus: () => void };
+
+const PromptFocusContext = createContext<PromptFocus>({ requested: false, focus: () => {} });
+
+export const PromptFocusProvider = PromptFocusContext;
+
+export function usePromptFocus(): PromptFocus {
+  return use(PromptFocusContext);
+}
 
 /** The composer's state and actions, for a custom `AddMenu`, `MicButton`, `SendButton` or menu item. */
 export function useComposer(): ComposerControls {

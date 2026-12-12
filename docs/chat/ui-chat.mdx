@@ -559,7 +559,7 @@ The composer row holds the + button, then `afterAddMenu`, then on the right `bef
 | `addFiles` | `((files: File[]) => void) \| undefined` | Adds attachments; absent without file storage. |
 | `openCommands` | `(() => void) \| undefined` | Types `/` to open the command list; absent when there is text or no command. |
 | `appendText` | `(text: string) => void` | Adds text at the end of the prompt, wherever the caret is. |
-| `insertText` | `(text: string) => void` | Puts text at the caret, replacing any selection, and focuses the prompt. Before the prompt has had a caret, the text goes at the end. |
+| `insertText` | `(text: string) => void` | Puts text at the caret, replacing any selection, and focuses the prompt. When the prompt has no caret (never focused, or the person clicked elsewhere on the page), the text goes at the end. |
 | `setWaveform` | `(audio: Float32Array \| null \| undefined) => void` | Shows a recording waveform; `undefined` hides it. |
 | `submitLabel`, `stopLabel` | `ReactNode` | The `submitContent` and `stopContent` labels. |
 
