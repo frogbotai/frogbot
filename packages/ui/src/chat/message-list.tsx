@@ -11,6 +11,7 @@ import {
 } from 'react';
 
 import ArrowDownIcon from '../icons/icons/ArrowDownIcon.js';
+import { LinkedRecords } from './linked-records.js';
 import { Message } from './message.js';
 import { MessageParts } from './message-parts.js';
 import { composerHeight, MessageScrubber } from './message-scrubber.js';
@@ -247,8 +248,10 @@ export function MessageList({
                   renderMessage(message)
                 ) : (
                   <Message role={message.role}>
-                    <MessageParts id={message.id} parts={message.parts} role={message.role} />
-                    <SourceList parts={message.parts} />
+                    <LinkedRecords>
+                      <MessageParts id={message.id} parts={message.parts} role={message.role} />
+                      <SourceList parts={message.parts} />
+                    </LinkedRecords>
                   </Message>
                 )}
               </LiveContext>

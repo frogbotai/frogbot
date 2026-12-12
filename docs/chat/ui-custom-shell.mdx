@@ -33,7 +33,7 @@ export function CustomShell() {
 }
 ```
 
-`Message`, `MessagePart`, `TextPart`, `ReasoningPart`, `ToolPart`, `FilePart`, `SourcePart`, `SourceList`, `DataPart`, `ChatHistory`, `ChatShell`, and `ChatStatus` are also exported from `@frogbotai/ui/chat` for deeper composition.
+`Message`, `MessagePart`, `TextPart`, `ReasoningPart`, `ToolPart`, `FilePart`, `SourcePart`, `SourceList`, `LinkedRecords`, `DataPart`, `ChatHistory`, `ChatShell`, and `ChatStatus` are also exported from `@frogbotai/ui/chat` for deeper composition.
 
 `useTurnClock({ messages, pending, waiting? })` returns the running turn's clock for `MessageList`'s `clock` prop, or `undefined` between turns. It works out from `messages` when the turn waits on the user, on a tool approval or a client tool's input, and pauses the clock then. Pass `waiting` only to override that, as `Chat` does to stop counting after a stop or an error.
 
@@ -133,7 +133,7 @@ A `PasteAttachment` is pasted text kept in the browser because the composer has 
 | `pending` | `boolean` | `false` | The agent is working on a reply: the logo below the thread pulses and screen readers hear "Working" once. |
 | `clock` | `TurnClock` | None | The running turn's clock, from `useTurnClock({ messages, pending })`. While `pending`, the turn's age shows after the logo, such as `12s` or `1m 3s`. It keeps counting across tools and thinking, hides once thinking or non-blank answer text shows until the next tool call, and leaves out time spent waiting on the user. |
 | `icon` | `ReactNode` | The FrogBot favicon | The logo below the thread. |
-| `renderMessage` | `(message: UIMessage) => ReactNode` | Each part rendered with `MessagePart`, then `SourceList` | Replaces how each message renders. `MessagePart` renders nothing for source parts, so add `<SourceList parts={message.parts} />` after the parts to list the message's sources under its answer. |
+| `renderMessage` | `(message: UIMessage) => ReactNode` | Each part rendered with `MessagePart`, then `SourceList` | Replaces how each message renders. `MessagePart` renders nothing for source parts, so add `<SourceList parts={message.parts} />` after the parts to list the message's sources under its answer. Wrap the parts and the list in `<LinkedRecords>` to leave out a record the answer already links to. |
 
 If custom message parts can appear, pass a `fallback` to `MessagePart`. Unknown standard parts otherwise render a safe unsupported-part fallback.
 
