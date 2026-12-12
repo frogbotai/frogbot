@@ -91,3 +91,17 @@ describe('sanitizeCollection query presets', () => {
     warn.mockRestore();
   });
 });
+
+describe('sanitizeCollection admin', () => {
+  it("rejects Payload's defaultDocumentLayout and points to admin.views", () => {
+    const collection = {
+      slug: 'posts',
+      admin: { defaultDocumentLayout: 'grid' },
+      fields: [],
+    } as unknown as CollectionConfig;
+
+    expect(() => sanitizeCollection(collection, vi.fn(), { resolveFrogBot: vi.fn() })).toThrow(
+      "[frogbot] Collection 'posts' admin.defaultDocumentLayout isn't a FrogBot option: the first entry in admin.views is the default view, so list a gallery view first for a grid. See https://docs.frogbot.ai/admin/collection-gallery.",
+    );
+  });
+});

@@ -5,7 +5,7 @@ import { isFrogBotError } from '../errors/FrogBotError.js';
 import { formatCliError } from './formatCliError.js';
 import { migrateUsage } from './help.js';
 import { CliError, usageError } from './json.js';
-import { rewriteMigrationFile, toPayloadPredefined } from './migrationFile.js';
+import { assertFrogBotPredefined, rewriteMigrationFile } from './migrationFile.js';
 
 const COMMANDS = [
   'migrate',
@@ -150,12 +150,12 @@ export async function migrate(args: string[]): Promise<Record<string, unknown>> 
 
         break;
       case 'migrate:create': {
-        const name = flags.name ?? positional[0];
-        const predefined = toPayloadPredefined(flags.file ?? name);
-        const migrationName = predefined && !flags.file ? undefined : name;
+        const migrationName = flags.name ?? positional[0];
+
+        assertFrogBotPredefined(flags.file ?? migrationName);
 
         const created = await adapter.createMigration({
-          file: predefined ?? flags.file,
+          file: flags.file,
           forceAcceptWarning: flags.forceAcceptWarning,
           migrationName,
           payload,

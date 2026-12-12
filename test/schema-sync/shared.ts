@@ -11,6 +11,8 @@ import {
 } from 'frogbot';
 import { BasePayload } from 'payload';
 
+import { closePostgresPool } from '../__helpers/shared/db/postgres.js';
+
 export type Field = NonNullable<CollectionConfig['fields']>[number];
 
 type AfterSchemaInit = NonNullable<Parameters<typeof sqliteAdapter>[0]['afterSchemaInit']>[number];
@@ -109,14 +111,26 @@ function captureLogger(logs: Logs) {
   return logger;
 }
 
+type Connected = { payload: BasePayload; logs: Logs; close: () => Promise<void> };
+
 /** Starts Payload on `db` as `frogbot dev` and `frogbot run` do, with its log lines captured. */
-export async function connect(
-  db: string,
+export function connect(db: string, collections: CollectionConfig[]): Promise<Connected> {
+  return startApp(sqliteAdapter({ client: { url: `file:${db}` } }), collections);
+}
+
+/** Starts Payload on the Postgres database at `url` as `frogbot dev` does, with its log lines captured. */
+export function connectPostgres(url: string, collections: CollectionConfig[]): Promise<Connected> {
+  return startApp(postgresAdapter({ pool: { connectionString: url } }), collections);
+}
+
+/** Starts Payload on `db` with its log lines captured. */
+export async function startApp(
+  db: Parameters<typeof buildConfig>[0]['db'],
   collections: CollectionConfig[],
-): Promise<{ payload: BasePayload; logs: Logs; close: () => Promise<void> }> {
+): Promise<Connected> {
   const config = await buildConfig({
     secret: 'schema-sync-test',
-    db: sqliteAdapter({ client: { url: `file:${db}` } }),
+    db,
     typescript: { autoGenerate: false },
     collections,
   });
@@ -135,10 +149,14 @@ export async function connect(
     payload,
     logs,
     close: async () => {
-      const { client } = payload.db as unknown as { client?: { close: () => void } };
+      const { client, pool } = payload.db as unknown as {
+        client?: { close: () => void };
+        pool?: Parameters<typeof closePostgresPool>[0];
+      };
 
       await payload.destroy();
       client?.close();
+      await closePostgresPool(pool);
     },
   };
 }

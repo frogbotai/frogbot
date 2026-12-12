@@ -1,5 +1,5 @@
 import { MigrateUpArgs, MigrateDownArgs, sql } from '@frogbotai/db-postgres';
-import { migrateSQLRowIDs } from '@frogbotai/db-postgres/migration-utils';
+import { migrateSQLRowIDs } from 'frogbot/migrations';
 
 export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   await migrateSQLRowIDs({
@@ -91,5 +91,5 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
 }
 
 export async function down({ db, req }: MigrateDownArgs): Promise<void> {
-  // Migration code
+  // The row ID conversion has no down migration: restore the backup taken before it.
 }

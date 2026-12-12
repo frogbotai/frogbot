@@ -1,6 +1,7 @@
 import type { PostgresAdapter } from '@payloadcms/db-postgres';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { FrogBotSanitizedConfig, SchemaSyncResult } from 'frogbot';
+import { convertRowIDs } from 'frogbot/internal';
 import { BasePayload } from 'payload';
 
 import { addedEnumValue, splitNewEnumDefaults } from './enumDefaults.js';
@@ -237,6 +238,8 @@ export async function pushAdditive(
   reconciled: Reconciled,
 ): Promise<{ ok: true; applied: string[] } | { ok: false; error: string; applied: string[] }> {
   if (!adapter.pool) throw new Error('the schema sync needs a connected Postgres adapter');
+
+  await convertRowIDs(adapter);
 
   const { pushSchema } = await adapter.requireDrizzleKit();
   const schemaName = schemaNameOf(adapter);

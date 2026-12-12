@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   rewriteMigrationFile,
   toFrogBotMigration,
-  toPayloadPredefined,
 } from '../../../../packages/frogbot/src/bin/migrationFile.js';
 
 const drizzle = (
@@ -90,50 +89,5 @@ describe('rewriteMigrationFile', () => {
     await rewriteMigrationFile(file);
 
     expect(await readFile(file, 'utf8')).toBe(toFrogBotMigration(drizzle('@frogbotai/db-sqlite')));
-  });
-});
-
-describe('toPayloadPredefined', () => {
-  it.each(['db-postgres', 'db-vercel-postgres', 'db-sqlite', 'db-d1-sqlite'])(
-    'loads the %s row ID conversion from the Payload adapter',
-    (adapter) => {
-      expect(toPayloadPredefined(`@frogbotai/${adapter}/row-ids`)).toBe(
-        `@payloadcms/${adapter}/row-ids`,
-      );
-    },
-  );
-
-  it('refuses Payload predefined migrations, which take a payload argument', () => {
-    expect(() => toPayloadPredefined('@payloadcms/db-postgres/row-ids')).toThrow(
-      "migrate:create can't use @payloadcms/db-postgres/row-ids",
-    );
-  });
-
-  it.each([
-    undefined,
-    'add_tags',
-    'frogbot/migrations/upgrade-0.34',
-    '@frogbotai/db-mongodb/row-ids',
-  ])('leaves %j to Payload as given', (importPath) => {
-    expect(toPayloadPredefined(importPath)).toBeUndefined();
-  });
-
-  it('imports the row ID helper from the @frogbotai adapter', () => {
-    const generated = `import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
-import { migrateSQLRowIDs } from '@payloadcms/db-postgres/migration-utils'
-
-export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
-  await migrateSQLRowIDs({ db, plan: {} })
-}
-`;
-
-    expect(toFrogBotMigration(generated))
-      .toBe(`import { MigrateUpArgs, MigrateDownArgs, sql } from '@frogbotai/db-postgres'
-import { migrateSQLRowIDs } from '@frogbotai/db-postgres/migration-utils'
-
-export async function up({ db, req }: MigrateUpArgs): Promise<void> {
-  await migrateSQLRowIDs({ db, plan: {} })
-}
-`);
   });
 });

@@ -284,6 +284,12 @@ export function sanitizeCollection(
 
   if (auth && c.versions === undefined) out.versions = false;
 
+  if (c.admin && Object.hasOwn(c.admin, 'defaultDocumentLayout')) {
+    throw new Error(
+      `[frogbot] Collection '${c.slug}' admin.defaultDocumentLayout isn't a FrogBot option: the first entry in admin.views is the default view, so list a gallery view first for a grid. See https://docs.frogbot.ai/admin/collection-gallery.`,
+    );
+  }
+
   if (typeof c.auth === 'object') {
     if (Object.hasOwn(c.auth, 'useAPIKey')) {
       throw new Error(

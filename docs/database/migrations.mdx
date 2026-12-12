@@ -174,21 +174,24 @@ Folders from earlier versions (`payload-folders`) aren't carried over: files kee
 
 #### SQL array and block row IDs (0.45)
 
-From 0.45, every SQL array and block table (including `users_sessions`, where sign-ins live) keeps its row ID in a `_uuid` column and uses a generated `id` as its primary key. Records still return the same row IDs. A new database gets this layout; an existing Postgres, SQLite or D1 database needs a conversion before it can sign anyone in.
+From 0.45, every SQL array and block table (including `users_sessions`, where sign-ins live) keeps its row ID in a `_uuid` column and uses a generated `id` as its primary key. Records return the same row IDs as before. MongoDB needs nothing.
 
-1. Back up the database, stop writes, and set `push: false` on the adapter.
-2. Make sure your latest migration snapshot (the `.json` beside each migration) matches the database. It must come from your last FrogBot version.
-3. Create the conversion before any other migration, then the migration for the rest of the schema, and apply both:
+| Your app                                                                   | What to do                                                |
+| -------------------------------------------------------------------------- | --------------------------------------------------------- |
+| No migrations (`frogbot dev`, `frogbot up`, Dojo without `prodMigrations`) | Nothing. The first start or sync converts the tables.     |
+| Migrations                                                                 | Create the conversion before any other migration (below). |
 
 ```bash
-npx frogbot migrate:create row_ids --file @frogbotai/db-postgres/row-ids
-npx frogbot migrate:create schema
+npx frogbot migrate:create row_ids --file frogbot/migrations/upgrade-0.45
+npx frogbot migrate:create schema --skip-empty
 npx frogbot migrate
 ```
 
-Use your adapter's package in place of `@frogbotai/db-postgres`: `@frogbotai/db-vercel-postgres`, `@frogbotai/db-sqlite` or `@frogbotai/db-d1-sqlite`. Keep the snapshot the conversion writes. It only goes forward: restore your backup to undo it. MongoDB databases need nothing.
+The conversion reads your latest migration snapshot, or the database when the app has no snapshot yet. The second command creates a migration only if the rest of the schema changed too.
 
-A local SQLite database that dev mode built with schema push can't be converted by push; delete it to start fresh, or convert it as above.
+<Banner type="warning">
+  Back up the database first. The conversion only goes forward: to undo it, restore the backup.
+</Banner>
 
 ### Status
 

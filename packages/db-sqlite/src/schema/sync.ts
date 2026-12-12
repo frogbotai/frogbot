@@ -1,4 +1,5 @@
 import type { FrogBotSanitizedConfig, SchemaSyncResult } from 'frogbot';
+import { convertRowIDs } from 'frogbot/internal';
 import { BasePayload } from 'payload';
 
 import {
@@ -186,6 +187,8 @@ async function pushPasses(
   reconciled: Reconciled,
   query: Query | undefined,
 ): Promise<{ ok: true; applied: string[] } | { ok: false; error: string; applied: string[] }> {
+  await convertRowIDs(adapter);
+
   const { pushSchema } = await adapter.requireDrizzleKit();
   const applied: string[] = [];
   const keptTables = new Set(

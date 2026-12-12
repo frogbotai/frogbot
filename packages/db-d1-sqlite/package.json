@@ -23,11 +23,6 @@
       "import": "./src/drizzle.ts",
       "types": "./src/drizzle.ts",
       "default": "./src/drizzle.ts"
-    },
-    "./migration-utils": {
-      "import": "./src/migration-utils.ts",
-      "types": "./src/migration-utils.ts",
-      "default": "./src/migration-utils.ts"
     }
   },
   "files": [
@@ -64,11 +59,6 @@
         "import": "./dist/drizzle.js",
         "types": "./dist/drizzle.d.ts",
         "default": "./dist/drizzle.js"
-      },
-      "./migration-utils": {
-        "import": "./dist/migration-utils.js",
-        "types": "./dist/migration-utils.d.ts",
-        "default": "./dist/migration-utils.js"
       }
     }
   }
