@@ -265,7 +265,7 @@ The default `create` access allows only a signed-in user. Without `access.create
 access: { create: () => true }
 
 // Only your company's addresses
-access: { create: ({ data }) => data?.email?.endsWith('@trend.com') === true }
+access: { create: ({ data }) => data?.email?.endsWith('@example.com') === true }
 
 // Only people an admin adds (the default)
 access: {}
