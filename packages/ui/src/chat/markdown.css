@@ -190,7 +190,7 @@
   }
 
   .fb-message .fb-markdown__heading-2 {
-    font-size: var(--text-base);
+    font-size: var(--fb-text-base);
     line-height: 150%;
   }
 
