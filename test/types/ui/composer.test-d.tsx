@@ -6,6 +6,7 @@ import {
   type ComposerHistoryStorage,
   type ComposerPrompt,
   defaultComposerFeatures,
+  useComposer,
 } from '@frogbotai/ui/chat';
 import {
   $getRoot,
@@ -64,3 +65,16 @@ export const textarea = (
   // @ts-expect-error Composer is no longer a textarea and has no controlled value.
   <Composer value="Hello" onSubmit={() => {}} submitContent="Send" stopContent="Stop" />
 );
+
+export function SnippetButton() {
+  const { insertText } = useComposer();
+
+  // @ts-expect-error insertText takes text, not a prompt.
+  insertText({ text: '{name}', mentions: [] });
+
+  return (
+    <button type="button" onClick={() => insertText('{name}')}>
+      Insert
+    </button>
+  );
+}

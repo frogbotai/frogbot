@@ -19,7 +19,10 @@ import {
   type ComposerHistoryStorage,
   HISTORY_LIMIT,
 } from '../../../../packages/ui/src/chat/composer/history';
-import type { ComposerPrompt } from '../../../../packages/ui/src/chat/composer/prompt';
+import {
+  $writePrompt,
+  type ComposerPrompt,
+} from '../../../../packages/ui/src/chat/composer/prompt';
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
 import { createRestChatAdapter } from '../../../../packages/ui/src/chat/rest/adapter';
 import {
@@ -28,6 +31,13 @@ import {
   useSidePanel,
 } from '../../../../packages/ui/src/components/side-panel-host';
 import {
+  $getRoot,
+  $getSelection,
+  $isRangeSelection,
+  $isTextNode,
+} from '../../../../packages/ui/src/exports/lexical';
+import {
+  composerEditor,
   composerInput,
   composerPrompt,
   composerText,
@@ -282,6 +292,156 @@ describe('Composer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Go' }));
 
     expect(onSubmit).toHaveBeenCalledWith({ text: 'Hello', mentions: [] }, []);
+  });
+
+  function Snippet({ text = 'x\ty' }: { text?: string }) {
+    const { insertText } = useComposer();
+
+    return (
+      <button type="button" onClick={() => insertText(text)}>
+        Snippet
+      </button>
+    );
+  }
+
+  function caretAt(offset: number) {
+    const editor = composerEditor();
+
+    act(() => {
+      editor.update(
+        () => {
+          const text = $getRoot().getFirstDescendant();
+
+          if (!$isTextNode(text)) throw new Error('No text to put the caret in');
+
+          text.select(offset, offset);
+        },
+        { discrete: true },
+      );
+    });
+  }
+
+  it('inserts text from a control at the caret, with the caret after it', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <Composer
+        afterAddMenu={<Snippet text="abc" />}
+        onSubmit={vi.fn()}
+        submitContent="Send"
+        stopContent="Stop"
+      />,
+    );
+
+    type('Hello world');
+    caretAt(5);
+
+    await user.click(screen.getByRole('button', { name: 'Snippet' }));
+
+    expect(composerText()).toBe('Helloabc world');
+    expect(
+      composerEditor()
+        .getEditorState()
+        .read(() => {
+          const selection = $getSelection();
+
+          return $isRangeSelection(selection) && selection.isCollapsed()
+            ? selection.anchor.offset
+            : undefined;
+        }),
+    ).toBe(8);
+  });
+
+  it('replaces the selected text with inserted text', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <Composer
+        afterAddMenu={<Snippet />}
+        onSubmit={vi.fn()}
+        submitContent="Send"
+        stopContent="Stop"
+      />,
+    );
+
+    type('Hello world');
+
+    act(() => {
+      composerEditor().update(
+        () => {
+          const text = $getRoot().getFirstDescendant();
+
+          if ($isTextNode(text)) text.select(0, 5);
+        },
+        { discrete: true },
+      );
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Snippet' }));
+
+    expect(composerText()).toBe('x\ty world');
+  });
+
+  it('inserts at the end of a prompt that never had a caret', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <Composer
+        afterAddMenu={<Snippet />}
+        onSubmit={vi.fn()}
+        submitContent="Send"
+        stopContent="Stop"
+      />,
+    );
+
+    act(() => {
+      composerEditor().update(() => $writePrompt(prompt('Hello '), false), { discrete: true });
+    });
+
+    expect(composerEditor().getEditorState().read($getSelection)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Snippet' }));
+
+    expect(composerText()).toBe('Hello x\ty');
+  });
+
+  it('ignores insertText and appendText while disabled', () => {
+    let controls: ReturnType<typeof useComposer> | undefined;
+
+    function Grab() {
+      controls = useComposer();
+
+      return null;
+    }
+
+    const { rerender } = render(
+      <Composer
+        afterAddMenu={<Grab />}
+        onSubmit={vi.fn()}
+        submitContent="Send"
+        stopContent="Stop"
+      />,
+    );
+
+    type('Hello');
+
+    rerender(
+      <Composer
+        disabled
+        afterAddMenu={<Grab />}
+        onSubmit={vi.fn()}
+        submitContent="Send"
+        stopContent="Stop"
+      />,
+    );
+
+    act(() => {
+      controls?.insertText('x');
+      controls?.appendText('y');
+    });
+
+    expect(controls?.disabled).toBe(true);
+    expect(composerText()).toBe('Hello');
   });
 
   it('stops while pending', () => {

@@ -29,8 +29,13 @@ export type ComposerControls = {
   addFiles: ((files: File[]) => void) | undefined;
   /** Types `/` to open the command list; absent when the composer has text or there are no commands. */
   openCommands: (() => void) | undefined;
-  /** Adds text at the end of the prompt, as the microphone does. */
+  /** Adds text at the end of the prompt, wherever the caret is, as the microphone does. */
   appendText: (text: string) => void;
+  /**
+   * Puts text where the person is typing, replacing any selected text, and focuses the prompt with
+   * the caret after it. Before the prompt has had a caret, the text goes at the end.
+   */
+  insertText: (text: string) => void;
   /** Shows a recording waveform over the prompt; `undefined` hides it. */
   setWaveform: (audioData: Float32Array | null | undefined) => void;
   submitLabel: ReactNode;

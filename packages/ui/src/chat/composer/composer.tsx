@@ -1,6 +1,6 @@
 'use client';
 
-import { $getRoot, type LexicalEditor } from 'lexical';
+import { $getRoot, $getSelection, type LexicalEditor } from 'lexical';
 import {
   type ComponentType,
   type DragEvent,
@@ -361,10 +361,25 @@ export function Composer({
     editor?.focus();
   };
 
-  const appendText = (text: string) =>
+  const appendText = (text: string) => {
+    if (disabled) return;
+
     editorRef.current?.update(() => {
       $getRoot().selectEnd().insertRawText(text);
     });
+  };
+
+  const insertText = (text: string) => {
+    const editor = editorRef.current;
+
+    if (disabled || !editor) return;
+
+    editor.update(() => {
+      ($getSelection() ?? $getRoot().selectEnd()).insertRawText(text);
+    });
+
+    editor.focus();
+  };
 
   const controls: ComposerControls = {
     disabled: Boolean(disabled),
@@ -376,6 +391,7 @@ export function Composer({
     addFiles: attachments.storage ? (files) => void attachments.add(files) : undefined,
     openCommands: slashable ? openCommands : undefined,
     appendText,
+    insertText,
     setWaveform: setAudioData,
     submitLabel: submitContent,
     stopLabel: stopContent,
