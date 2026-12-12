@@ -544,8 +544,12 @@ describe('DrivePage', () => {
     load({ layout: 'list', panelTab: 'details' });
 
     await waitFor(() =>
-      expect(set).toHaveBeenLastCalledWith('frogbot:drive', { layout: 'grid', panelTab: 'details' }),
+      expect(set).toHaveBeenLastCalledWith('frogbot:drive', {
+        layout: 'grid',
+        panelTab: 'details',
+      }),
     );
+
     expect(screen.getByRole('button', { name: 'Show as list' })).toBeTruthy();
   });
 
