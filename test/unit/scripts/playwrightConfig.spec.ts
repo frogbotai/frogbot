@@ -31,6 +31,9 @@ const allProjects = [
   'first-user-fields',
   'sign-in-two-factor',
   'linked-accounts',
+  'saml',
+  'saml-firefox',
+  'saml-webkit',
   'agency',
   'asana',
 ];
