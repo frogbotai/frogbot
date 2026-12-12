@@ -4,7 +4,6 @@ import { Children, type ComponentProps, createContext, type ReactNode, use } fro
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/collapsible.js';
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
-import LoadingIcon from '../icons/icons/LoadingIcon.js';
 import { type IconName, iconRegistry } from '../icons/registry.js';
 import { isInterruptedCall } from './interrupted.js';
 import { LinkList, type LinkListItem } from './link-list.js';
@@ -58,7 +57,9 @@ export function ToolCard({
     <>
       <span className={`fb-tool-card__icon fb-tool-card__icon--${status}`}>
         {status === 'running' ? (
-          <LoadingIcon className="fb-tool-card__spinner" aria-label="Running" />
+          <span className="fb-glow-spinner fb-tool-card__spinner" role="img" aria-label="Running">
+            <span className="fb-glow-spinner__ring" />
+          </span>
         ) : (
           <Icon aria-hidden />
         )}
