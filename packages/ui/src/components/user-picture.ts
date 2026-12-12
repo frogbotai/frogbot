@@ -43,7 +43,13 @@ export function userPicture({
   };
 }
 
-type FieldLike = { admin?: unknown; name?: unknown; type?: unknown };
+type FieldLike = {
+  admin?: unknown;
+  fields?: readonly FieldLike[];
+  name?: unknown;
+  tabs?: readonly { fields?: readonly FieldLike[]; name?: unknown }[];
+  type?: unknown;
+};
 
 function avatarFieldName(fields: readonly FieldLike[]): string | undefined {
   for (const field of fields) {
@@ -54,20 +60,16 @@ function avatarFieldName(fields: readonly FieldLike[]): string | undefined {
       return field.name;
     }
 
-    const children = (field as { fields?: unknown }).fields;
-    const tabs = (field as { tabs?: unknown }).tabs;
-    if (typeof field.name !== 'string' && Array.isArray(children)) {
-      const found = avatarFieldName(children as FieldLike[]);
+    if (typeof field.name !== 'string' && field.fields) {
+      const found = avatarFieldName(field.fields);
 
       if (found) return found;
     }
 
-    if (field.type === 'tabs' && Array.isArray(tabs)) {
-      for (const tab of tabs as { fields?: FieldLike[]; name?: unknown }[]) {
-        const found = tab.name || !tab.fields ? undefined : avatarFieldName(tab.fields);
+    for (const tab of field.type === 'tabs' ? (field.tabs ?? []) : []) {
+      const found = tab.name || !tab.fields ? undefined : avatarFieldName(tab.fields);
 
-        if (found) return found;
-      }
+      if (found) return found;
     }
   }
 
