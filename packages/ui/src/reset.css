@@ -295,15 +295,6 @@
     height: auto;
   }
 
-  :where(dialog):where([data-fb-ui] *, [class^="fb-"], [class*=" fb-"]):where(
-      :not([data-fb-ui-page] *)
-    ) {
-    width: 100%;
-    border: 0;
-    padding: 0;
-    color: currentcolor;
-  }
-
   :where([data-fb-ui], [data-fb-ui] *, [class^="fb-"], [class*=" fb-"]):focus-visible:where(
       :not([data-fb-ui-page] *)
     ) {
