@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'frogbot';
 
+import { publishUpdate } from '../hooks/rules';
 import { healthOptions } from '../options';
 import { teamAccess } from '../roles';
 
@@ -9,6 +10,7 @@ export const Updates: CollectionConfig = {
   defaultSort: '-createdAt',
   access: teamAccess,
   versions: { drafts: true },
+  hooks: { afterChange: [publishUpdate] },
   admin: {
     group: 'Team',
     icon: 'megaphone',

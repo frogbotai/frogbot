@@ -2,9 +2,10 @@ import type {
   DriveBrowseResult,
   DriveClientConfig,
   DriveEntry,
-  DriveGrant,
   DriveItem,
+  DriveLevel,
   DriveMovePreview,
+  DriveSharing,
   DriveView,
 } from '../types.js';
 
@@ -16,31 +17,38 @@ export type DriveLocation = {
   sort?: 'name' | '-name' | 'updatedAt' | '-updatedAt';
 };
 
+/** A person Drive can share with, labelled by their name or email, or "Unknown" once deleted. */
+export type DrivePerson = { id: string | number; label: string };
+
+/** Who an item is shared with, each person labelled. */
+export type DriveSharedWith = {
+  viewers: DrivePerson[];
+  editors: DrivePerson[];
+  everyone: DriveLevel | null;
+};
+
 /** A file or folder with the details the panel shows. */
 export type DriveDetails = DriveEntry & {
   url?: string | null;
-  /** Its grants, each person's `user` with their `name` or `email` when the person may see them. */
-  grants: DriveGrant[];
+  /** Who it is shared with. */
+  sharing: DriveSharedWith;
   /** The owner's name or email, when the person may see it. */
   ownerLabel?: string;
   createdAt?: string;
   /**
-   * The grants it takes from the folders above it, the nearest first, as far up as the person can
-   * open: a folder's grants reach everything inside it.
+   * The sharing it takes from the folders above it, the nearest first, as far up as the person
+   * can open: a folder's sharing reaches everything inside it.
    */
-  inherited?: DriveInheritedGrants[];
+  inherited?: DriveInheritedSharing[];
 };
 
-/** The grants a folder passes to everything inside it. */
-export type DriveInheritedGrants = {
+/** The sharing a folder passes to everything inside it; its owner is listed as an editor. */
+export type DriveInheritedSharing = {
   folder: { id: string | number; name: string };
-  grants: DriveGrant[];
+  sharing: DriveSharedWith;
 };
 
 const INHERITED_DEPTH = 20;
-
-/** A person a grant can name. */
-export type DrivePerson = { id: string | number; label: string };
 
 /** What an upload answers: the new file, and the file it duplicates, if any. */
 export type DriveUploaded = {
@@ -69,7 +77,7 @@ export type DriveAdapter = {
   trash: (items: DriveItem[]) => Promise<void>;
   remove: (items: DriveItem[]) => Promise<void>;
   restore: (items: DriveItem[]) => Promise<void>;
-  share: (item: DriveItem, grants: DriveGrant[]) => Promise<DriveGrant[]>;
+  share: (item: DriveItem, sharing: DriveSharing) => Promise<DriveSharing>;
   mark: (item: DriveItem, mark: { starred?: boolean; opened?: true }) => Promise<void>;
   people: (query: string, signal?: AbortSignal) => Promise<DrivePerson[]>;
 };
@@ -108,6 +116,34 @@ async function problem(response: Response): Promise<DriveRequestError> {
     title,
     typeof json.code === 'string' ? json.code : undefined,
   );
+}
+
+function person(value: unknown): DrivePerson | undefined {
+  if (typeof value === 'string' || typeof value === 'number') {
+    return { id: value, label: 'Unknown' };
+  }
+
+  if (!isJson(value) || (typeof value.id !== 'string' && typeof value.id !== 'number')) {
+    return undefined;
+  }
+
+  const label = [value.name, value.email].find((text) => typeof text === 'string' && text);
+
+  return { id: value.id, label: typeof label === 'string' ? label : 'Unknown' };
+}
+
+function people(value: unknown): DrivePerson[] {
+  return Array.isArray(value)
+    ? value.map(person).filter((found): found is DrivePerson => found !== undefined)
+    : [];
+}
+
+function sharedWith(doc: Json): DriveSharedWith {
+  return {
+    viewers: people(doc.viewers),
+    editors: people(doc.editors),
+    everyone: doc.everyone === 'view' || doc.everyone === 'edit' ? doc.everyone : null,
+  };
 }
 
 function toEntry(kind: DriveItem['kind'], doc: Json, folderField: string): DriveEntry {
@@ -199,7 +235,7 @@ export function createRestDriveAdapter({
       const owner = isJson(found.owner) ? found.owner : undefined;
       const ownerLabel = owner ? (owner.name ?? owner.email) : undefined;
       const entry = toEntry(item.kind, found, folderField);
-      const inherited: DriveInheritedGrants[] = [];
+      const inherited: DriveInheritedSharing[] = [];
       const seen = new Set<string>(item.kind === 'folder' ? [String(item.id)] : []);
       let parent = entry.parent;
 
@@ -222,11 +258,16 @@ export function createRestDriveAdapter({
 
         if (!above) break;
 
-        const grants = Array.isArray(above.grants) ? (above.grants as DriveGrant[]) : [];
         const folder = toEntry('folder', above, folderField);
+        const sharing = sharedWith(above);
+        const folderOwner = person(above.owner);
 
-        if (grants.length > 0) {
-          inherited.push({ folder: { id: folder.id, name: folder.name }, grants });
+        if (folderOwner && String(folderOwner.id) !== String(entry.owner)) {
+          sharing.editors = [folderOwner, ...sharing.editors];
+        }
+
+        if (sharing.viewers.length > 0 || sharing.editors.length > 0 || sharing.everyone) {
+          inherited.push({ folder: { id: folder.id, name: folder.name }, sharing });
         }
 
         parent = folder.parent;
@@ -236,7 +277,7 @@ export function createRestDriveAdapter({
         ...entry,
         ...(typeof ownerLabel === 'string' ? { ownerLabel } : {}),
         url: typeof found.url === 'string' ? found.url : null,
-        grants: Array.isArray(found.grants) ? (found.grants as DriveGrant[]) : [],
+        sharing: sharedWith(found),
         ...(typeof found.createdAt === 'string' ? { createdAt: found.createdAt } : {}),
         ...(inherited.length > 0 ? { inherited } : {}),
       };
@@ -325,8 +366,11 @@ export function createRestDriveAdapter({
     restore: async (items) => {
       await post('/drive/restore', { items });
     },
-    share: async (item, grants) =>
-      (await post<{ grants: DriveGrant[] }>('/drive/share', { item, grants })).grants,
+    share: async (item, { viewers, editors, everyone }) => {
+      const saved = await post<DriveSharing>('/drive/share', { item, viewers, editors, everyone });
+
+      return { viewers: saved.viewers, editors: saved.editors, everyone: saved.everyone };
+    },
     mark: async (item, mark) => {
       await post('/drive/mark', { item, ...mark });
     },

@@ -3,6 +3,7 @@ import { commentsField } from '@frogbotai/plugin-comments';
 import type { CollectionConfig, Where } from 'frogbot';
 import { autonumberField, autonumberKeyField, durationField } from 'frogbot';
 
+import { notifyAssignee } from '../hooks/rules';
 import { followParent, moveSubtasks, relationId } from '../hooks/tasks';
 import { dayOnly } from '../options';
 import { teamAccess } from '../roles';
@@ -88,7 +89,7 @@ export const Tasks: CollectionConfig = {
   },
   hooks: {
     beforeValidate: [followParent],
-    afterChange: [moveSubtasks],
+    afterChange: [moveSubtasks, notifyAssignee],
   },
   fields: [
     { name: 'title', type: 'text', required: true },

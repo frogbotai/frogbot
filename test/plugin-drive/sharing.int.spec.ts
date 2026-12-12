@@ -1,13 +1,15 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import type { DriveMovePreview } from '@frogbotai/plugin-drive';
+import type { DocID } from 'frogbot';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
 import { getCurrentDatabaseAdapter } from '../__helpers/shared/db/dbAdapters.js';
-import { canRead, type DriveUser, file, folder, runJobs, share, signUp } from './shared.js';
+import { canRead, type Doc, type DriveUser, file, folder, share, signUp } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -28,14 +30,14 @@ describe('Drive sharing', () => {
   beforeEach(async () => {
     await clearAndSeed(booted.frogbot, 'empty');
     ana = await signUp(booted, 'ana');
-    sam = await signUp(booted, 'sam', ['sales']);
-    blocked = await signUp(booted, 'blocked', ['sales']);
+    sam = await signUp(booted, 'sam');
+    blocked = await signUp(booted, 'blocked');
   });
 
-  it('keeps a new file to its owner, and never shows or takes the access lists', async () => {
+  it('keeps a new file to its owner, whatever owner a write names', async () => {
     const forged = (await booted.frogbot.create({
       collection: 'folders',
-      data: { name: 'Mine', owner: sam.id, readers: ['everyone'], editors: ['everyone'] },
+      data: { name: 'Mine', owner: sam.id },
       depth: 0,
       user: ana.doc,
       overrideAccess: false,
@@ -43,6 +45,7 @@ describe('Drive sharing', () => {
 
     expect(forged.owner).toBe(ana.id);
     expect(forged).not.toHaveProperty('readers');
+    expect(forged).not.toHaveProperty('grants');
     expect(await canRead(booted, sam, 'folders', forged.id as number)).toBe(false);
 
     const doc = await file(booted, ana);
@@ -55,15 +58,8 @@ describe('Drive sharing', () => {
     const board = await folder(booted, ana, 'Board Materials');
     const deck = await file(booted, ana, { name: 'deck.txt', parent: board.id });
 
-    await share(booted, ana, { kind: 'folder', id: board.id }, [
-      { to: 'user', user: sam.id, level: 'view' },
-    ]);
-
-    await share(booted, ana, { kind: 'file', id: deck.id }, [
-      { to: 'user', user: blocked.id, level: 'view' },
-    ]);
-
-    await runJobs(booted);
+    await share(booted, ana, { kind: 'folder', id: board.id }, { viewers: [sam.id] });
+    await share(booted, ana, { kind: 'file', id: deck.id }, { editors: [sam.id, blocked.id] });
 
     const allowed = ['email', 'id', 'name'];
     const expectTrimmed = (person: unknown) => {
@@ -85,7 +81,8 @@ describe('Drive sharing', () => {
       const body = response.body;
       const doc = (Array.isArray(body.docs) ? body.docs[0] : body) as {
         owner: { id: unknown };
-        grants: { user?: unknown }[];
+        viewers: unknown[];
+        editors: unknown[];
         _h_folders?: { owner?: unknown } | null;
       };
 
@@ -93,7 +90,7 @@ describe('Drive sharing', () => {
       expect(doc.owner.id).toBe(ana.id);
 
       expectTrimmed(doc.owner);
-      doc.grants.forEach((grant) => grant.user && expectTrimmed(grant.user));
+      [...doc.viewers, ...doc.editors].forEach(expectTrimmed);
 
       if (doc._h_folders && typeof doc._h_folders === 'object') {
         expectTrimmed(doc._h_folders.owner);
@@ -101,16 +98,27 @@ describe('Drive sharing', () => {
     }
   });
 
-  it("shares a folder's files with a role, and moving a file out takes that access away", async () => {
+  it('shares everything inside a folder however deep, and moving a file out takes that access away', async () => {
     const reports = await folder(booted, ana, 'Reports');
-    const inside = await file(booted, ana, { name: 'q3.txt', parent: reports.id });
+    const q3 = await folder(booted, ana, 'Q3', reports.id);
+    const raw = await folder(booted, ana, 'Raw', q3.id);
+    const inside = await file(booted, ana, { name: 'q3.txt', parent: raw.id });
 
-    const shared = await share(booted, ana, { kind: 'folder', id: reports.id }, [
-      { to: 'role', role: 'sales', level: 'view' },
-    ]);
+    expect(await canRead(booted, sam, 'files', inside.id)).toBe(false);
+
+    const shared = await share(
+      booted,
+      ana,
+      { kind: 'folder', id: reports.id },
+      {
+        viewers: [sam.id],
+      },
+    );
 
     expect(shared.status).toBe(200);
+    expect(shared.body).toMatchObject({ viewers: [sam.id], editors: [], everyone: null });
     expect(await canRead(booted, sam, 'files', inside.id)).toBe(true);
+    expect(await canRead(booted, sam, 'folders', raw.id)).toBe(true);
     expect(await canRead(booted, sam, 'folders', reports.id)).toBe(true);
 
     const moved = await booted.restClient.post(
@@ -123,35 +131,117 @@ describe('Drive sharing', () => {
     expect(await canRead(booted, sam, 'files', inside.id)).toBe(false);
   });
 
-  it("ignores the hidden pending mark in a write, so an editor can't hide a file", async () => {
+  it('stops inheriting a share in the same request once a folder moves out of the shared folder', async () => {
+    const shared = await folder(booted, ana, 'Shared');
+    const inner = await folder(booted, ana, 'Inner', shared.id);
+    const doc = await file(booted, ana, { name: 'inner.txt', parent: inner.id });
+
+    await share(booted, ana, { kind: 'folder', id: shared.id }, { editors: [sam.id] });
+
+    const req = await booted.frogbot.createRequest({ user: sam.doc });
+    const countAs = async () =>
+      (
+        await booted.frogbot.count({
+          collection: 'files',
+          where: { id: { equals: doc.id } },
+          overrideAccess: false,
+          req,
+        })
+      ).totalDocs;
+
+    expect(await countAs()).toBe(1);
+
+    await booted.frogbot.update({
+      collection: 'folders',
+      id: inner.id,
+      data: { _h_folders: null },
+      depth: 0,
+      overrideAccess: false,
+      req,
+    });
+
+    expect(await canRead(booted, sam, 'files', doc.id)).toBe(false);
+    expect(await countAs()).toBe(0);
+    await expect(
+      booted.frogbot.update({
+        collection: 'files',
+        id: doc.id,
+        data: { name: 'still editing' },
+        depth: 0,
+        overrideAccess: false,
+        req,
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('lets a view-only folder never grant edit below it, and an editor share lower down still does', async () => {
+    const team = await folder(booted, ana, 'Team');
+    const plans = await folder(booted, ana, 'Plans', team.id);
+    const drafts = await folder(booted, ana, 'Drafts', plans.id);
+    const doc = await file(booted, ana, { parent: drafts.id });
+
+    await share(booted, ana, { kind: 'folder', id: team.id }, { viewers: [sam.id] });
+
+    const rename = (id: DocID) =>
+      booted.restClient.patch(`/api/files/${id}`, { name: 'Taken' }, { headers: sam.headers });
+
+    expect(await canRead(booted, sam, 'files', doc.id)).toBe(true);
+    expect((await rename(doc.id)).status).toBe(403);
+
+    await share(booted, ana, { kind: 'folder', id: plans.id }, { editors: [sam.id] });
+
+    expect((await rename(doc.id)).status).toBe(200);
+    expect((await file(booted, sam, { name: 'in.txt', parent: drafts.id })).owner).toMatchObject({
+      id: sam.id,
+    });
+
+    await share(booted, ana, { kind: 'folder', id: plans.id }, {});
+    await share(booted, ana, { kind: 'folder', id: team.id }, { everyone: 'edit' });
+
+    expect((await rename(doc.id)).status).toBe(200);
+    expect(await canRead(booted, blocked, 'files', doc.id)).toBe(false);
+  });
+
+  it('refuses a plain update of the sharing fields when canShare refuses, and reads them back as ids', async () => {
+    const noshare = await signUp(booted, 'noshare');
     const doc = await file(booted, ana);
 
-    await share(booted, ana, { kind: 'file', id: doc.id }, [
-      { to: 'user', user: sam.id, level: 'edit' },
-    ]);
+    await share(booted, ana, { kind: 'file', id: doc.id }, { editors: [noshare.id] });
 
     const patched = await booted.restClient.patch(
       `/api/files/${doc.id}`,
-      { drivePending: 'nowhere' },
-      { headers: sam.headers },
+      { everyone: 'edit', viewers: [sam.id] },
+      { headers: noshare.headers },
+    );
+
+    const refused = await share(
+      booted,
+      noshare,
+      { kind: 'file', id: doc.id },
+      {
+        everyone: 'edit',
+      },
     );
 
     const stored = await booted.frogbot.findByID({
       collection: 'files',
       id: doc.id,
       depth: 0,
-      showHiddenFields: true,
       overrideAccess: true,
     });
 
     expect(patched.status).toBe(200);
-    expect(stored.drivePending ?? null).toBeNull();
+    expect(refused.status).toBe(403);
+    expect(stored.everyone ?? null).toBeNull();
+    expect(stored.viewers).toEqual([]);
+    expect(stored.editors).toEqual([noshare.id]);
+    expect(await canRead(booted, sam, 'files', doc.id)).toBe(false);
   });
 
   it("joins Drive's rule with the app's own access", async () => {
     const doc = await file(booted, ana);
 
-    await share(booted, ana, { kind: 'file', id: doc.id }, [{ to: 'everyone', level: 'view' }]);
+    await share(booted, ana, { kind: 'file', id: doc.id }, { everyone: 'view' });
 
     expect(await canRead(booted, sam, 'files', doc.id)).toBe(true);
     expect(await canRead(booted, blocked, 'files', doc.id)).toBe(false);
@@ -161,9 +251,7 @@ describe('Drive sharing', () => {
     const team = await folder(booted, ana, 'Team');
     const inside = await folder(booted, ana, 'Plans', team.id);
 
-    await share(booted, ana, { kind: 'folder', id: team.id }, [
-      { to: 'user', user: sam.id, level: 'view' },
-    ]);
+    await share(booted, ana, { kind: 'folder', id: team.id }, { viewers: [sam.id] });
 
     const rename = () =>
       booted.restClient.patch(
@@ -176,16 +264,10 @@ describe('Drive sharing', () => {
 
     expect((await rename()).status).toBe(403);
     expect(
-      (
-        await share(booted, sam, { kind: 'folder', id: inside.id }, [
-          { to: 'everyone', level: 'edit' },
-        ])
-      ).status,
+      (await share(booted, sam, { kind: 'folder', id: inside.id }, { everyone: 'edit' })).status,
     ).toBe(403);
 
-    await share(booted, ana, { kind: 'folder', id: team.id }, [
-      { to: 'user', user: sam.id, level: 'edit' },
-    ]);
+    await share(booted, ana, { kind: 'folder', id: team.id }, { editors: [sam.id] });
 
     expect((await rename()).status).toBe(200);
   });
@@ -219,9 +301,7 @@ describe('Drive sharing', () => {
     const theirs = await folder(booted, ana, 'Theirs');
     const mine = await file(booted, sam);
 
-    await share(booted, ana, { kind: 'folder', id: theirs.id }, [
-      { to: 'user', user: sam.id, level: 'view' },
-    ]);
+    await share(booted, ana, { kind: 'folder', id: theirs.id }, { viewers: [sam.id] });
 
     const moved = await booted.restClient.post(
       '/api/drive/move',
@@ -235,68 +315,66 @@ describe('Drive sharing', () => {
   it('previews who gains and who loses access before a move', async () => {
     const open = await folder(booted, ana, 'Open');
     const closed = await folder(booted, ana, 'Closed');
+    const inner = await folder(booted, ana, 'Inner', closed.id);
     const doc = await file(booted, ana, { parent: open.id });
 
-    await share(booted, ana, { kind: 'folder', id: open.id }, [
-      { to: 'role', role: 'sales', level: 'view' },
-    ]);
+    await share(
+      booted,
+      ana,
+      { kind: 'folder', id: open.id },
+      {
+        viewers: [blocked.id],
+        everyone: 'view',
+      },
+    );
 
-    await share(booted, ana, { kind: 'folder', id: closed.id }, [
-      { to: 'user', user: sam.id, level: 'edit' },
-    ]);
+    await share(booted, ana, { kind: 'folder', id: closed.id }, { editors: [sam.id] });
 
-    const preview = await booted.restClient.post<{ gains: string[]; loses: string[] }>(
+    const preview = await booted.restClient.post<DriveMovePreview>(
       '/api/drive/move-preview',
-      { items: [{ kind: 'file', id: doc.id }], to: closed.id },
+      { items: [{ kind: 'file', id: doc.id }], to: inner.id },
       { headers: ana.headers },
     );
 
-    expect(preview.body).toEqual({ gains: [`user:${sam.id}`], loses: ['role:sales'] });
+    expect(preview.body).toEqual({
+      gains: [sam.id],
+      loses: [blocked.id],
+      everyone: { before: 'view', after: null },
+    });
   });
 
-  it('recomputes a 250-item subtree in a job, hiding it from people who lost access until then', async () => {
+  it('shares over 500 folders inside a shared folder, and takes them back with one write', async () => {
     const big = await folder(booted, ana, 'Big');
-    const children = [];
+    let last: Doc = big;
 
-    for (let index = 0; index < 250; index += 1) {
-      children.push(
-        await booted.frogbot.create({
-          collection: 'folders',
-          data: { name: `Child ${index}`, _h_folders: big.id },
-          user: ana.doc,
-          overrideAccess: false,
-        }),
-      );
+    for (let index = 0; index < 510; index += 1) {
+      last = await booted.frogbot.create({
+        collection: 'folders',
+        data: { name: `Child ${index}`, _h_folders: index < 505 ? big.id : last.id },
+        user: ana.doc,
+        overrideAccess: true,
+      });
     }
 
-    const last = children.at(-1) as { id: number };
+    const deep = await file(booted, ana, { name: 'deep.txt', parent: last.id });
 
-    await share(booted, ana, { kind: 'folder', id: big.id }, [
-      { to: 'role', role: 'sales', level: 'view' },
-    ]);
-
-    await runJobs(booted);
+    await share(booted, ana, { kind: 'folder', id: big.id }, { viewers: [sam.id] });
 
     expect(await canRead(booted, sam, 'folders', last.id)).toBe(true);
+    expect(await canRead(booted, sam, 'files', deep.id)).toBe(true);
 
-    const revoked = await share(booted, ana, { kind: 'folder', id: big.id }, [
-      { to: 'user', user: blocked.id, level: 'view' },
-    ]);
+    const listed = await booted.frogbot.count({
+      collection: 'folders',
+      user: sam.doc,
+      overrideAccess: false,
+    });
 
-    expect(revoked.status).toBe(200);
-    expect(await canRead(booted, sam, 'folders', last.id)).toBe(false);
-    expect(await canRead(booted, ana, 'folders', last.id)).toBe(true);
-    expect(
-      (await booted.frogbot.count({ collection: 'drive-pending', overrideAccess: true })).totalDocs,
-    ).toBe(1);
+    expect(listed.totalDocs).toBe(511);
 
-    await runJobs(booted);
+    await share(booted, ana, { kind: 'folder', id: big.id }, { viewers: [blocked.id] });
 
-    expect(await canRead(booted, sam, 'folders', last.id)).toBe(false);
-    expect(await canRead(booted, blocked, 'folders', last.id)).toBe(true);
-    expect(
-      (await booted.frogbot.count({ collection: 'drive-pending', overrideAccess: true })).totalDocs,
-    ).toBe(0);
+    expect(await canRead(booted, sam, 'files', deep.id)).toBe(false);
+    expect(await canRead(booted, ana, 'files', deep.id)).toBe(true);
   });
 
   it('refuses duplicating an item into a folder the caller can only view', async () => {
@@ -304,9 +382,7 @@ describe('Drive sharing', () => {
     const sub = await folder(booted, ana, 'Sub', theirs.id);
     const inside = await file(booted, ana, { name: 'plan.txt', parent: theirs.id });
 
-    await share(booted, ana, { kind: 'folder', id: theirs.id }, [
-      { to: 'user', user: sam.id, level: 'view' },
-    ]);
+    await share(booted, ana, { kind: 'folder', id: theirs.id }, { viewers: [sam.id] });
 
     const rest = await booted.restClient.post(
       `/api/files/${inside.id}/duplicate`,
@@ -332,9 +408,7 @@ describe('Drive sharing', () => {
     expect(local).toBeUndefined();
     expect(await count('folders')).toBe(1);
 
-    await share(booted, ana, { kind: 'folder', id: theirs.id }, [
-      { to: 'user', user: sam.id, level: 'edit' },
-    ]);
+    await share(booted, ana, { kind: 'folder', id: theirs.id }, { editors: [sam.id] });
 
     const allowed = await booted.restClient.post(
       `/api/files/${inside.id}/duplicate`,
@@ -351,9 +425,7 @@ describe('Drive sharing', () => {
     const viewOnly = await folder(booted, ana, 'Viewed');
     const mine = await file(booted, sam, { name: 'mine.txt' });
 
-    await share(booted, ana, { kind: 'folder', id: viewOnly.id }, [
-      { to: 'user', user: sam.id, level: 'view' },
-    ]);
+    await share(booted, ana, { kind: 'folder', id: viewOnly.id }, { viewers: [sam.id] });
 
     const preview = (to: unknown) =>
       booted.restClient.post<{ gains?: string[]; code?: string }>(
@@ -375,54 +447,105 @@ describe('Drive sharing', () => {
     expect(notEditable.status).toBe(403);
   });
 
-  it('hides an item added or moved inside a pending subtree from people who lost access', async () => {
-    const big = await folder(booted, ana, 'Big');
-    const children = [];
+  it("keeps everyone else's access when a person is deleted", async () => {
+    const box = await folder(booted, ana, 'Box');
+    const doc = await file(booted, ana, { parent: box.id });
 
-    for (let index = 0; index < 201; index += 1) {
-      children.push(await folder(booted, ana, `Child ${index}`, big.id));
-    }
-
-    const outside = await file(booted, ana, { name: 'outside.txt' });
-
-    await share(booted, ana, { kind: 'folder', id: big.id }, [
-      { to: 'role', role: 'sales', level: 'view' },
-    ]);
-
-    await runJobs(booted);
-
-    await share(booted, ana, { kind: 'folder', id: big.id }, [
-      { to: 'user', user: blocked.id, level: 'view' },
-    ]);
-
-    const added = await file(booted, ana, { name: 'after-revoke.txt', parent: children[0].id });
-
-    await booted.restClient.post(
-      '/api/drive/move',
-      { items: [{ kind: 'file', id: outside.id }], to: children[1].id },
-      { headers: ana.headers },
+    await share(
+      booted,
+      ana,
+      { kind: 'folder', id: box.id },
+      {
+        viewers: [sam.id],
+        editors: [blocked.id],
+      },
     );
 
-    expect(await canRead(booted, sam, 'files', added.id)).toBe(false);
-    expect(await canRead(booted, sam, 'files', outside.id)).toBe(false);
-    expect(await canRead(booted, ana, 'files', added.id)).toBe(true);
-    expect(await canRead(booted, ana, 'files', outside.id)).toBe(true);
+    await booted.frogbot.delete({ collection: 'users', id: sam.id, overrideAccess: true });
 
-    await runJobs(booted);
-
-    const settled = await booted.frogbot.find({
-      collection: 'files',
-      where: { id: { in: [added.id, outside.id] } },
+    const stored = await booted.frogbot.findByID({
+      collection: 'folders',
+      id: box.id,
       depth: 0,
-      showHiddenFields: true,
       overrideAccess: true,
     });
 
-    expect(await canRead(booted, sam, 'files', added.id)).toBe(false);
-    expect(settled.docs.map((doc) => doc.drivePending ?? null)).toEqual([null, null]);
+    expect(stored.viewers).toEqual(getCurrentDatabaseAdapter() === 'mongodb' ? [sam.id] : []);
+    expect(stored.editors).toEqual([blocked.id]);
+    expect(await canRead(booted, ana, 'files', doc.id)).toBe(true);
     expect(
-      settled.docs.every((doc) => (doc.readers as string[]).includes(`user:${blocked.id}`)),
-    ).toBe(true);
+      (
+        await booted.restClient.patch(
+          `/api/files/${doc.id}`,
+          { name: 'Still mine to edit' },
+          { headers: blocked.headers },
+        )
+      ).status,
+    ).toBe(200);
+  });
+
+  it('drops a person who no longer exists from a share instead of failing it', async () => {
+    const box = await folder(booted, ana, 'Box');
+    const gone = getCurrentDatabaseAdapter() === 'mongodb' ? '0123456789abcdef01234567' : 999_999;
+    const shared = await share(
+      booted,
+      ana,
+      { kind: 'folder', id: box.id },
+      {
+        viewers: [sam.id, gone],
+      },
+    );
+
+    expect(shared.status).toBe(200);
+    expect(shared.body.viewers).toEqual([sam.id]);
+  });
+
+  it('lets an all-access person past Drive but not past the collection, with their own views unchanged', async () => {
+    const admin = await signUp(booted, 'admin');
+    const adminBlocked = await signUp(booted, 'adminblocked');
+    const box = await folder(booted, ana, 'Private');
+    const doc = await file(booted, ana, { name: 'private.txt', parent: box.id });
+
+    expect(await canRead(booted, admin, 'files', doc.id)).toBe(true);
+    expect(await canRead(booted, admin, 'folders', box.id)).toBe(true);
+    expect(await canRead(booted, adminBlocked, 'files', doc.id)).toBe(false);
+    expect(await canRead(booted, adminBlocked, 'folders', box.id)).toBe(true);
+
+    const browse = async (query: string) =>
+      (
+        await booted.restClient.get<{ items: unknown[] }>(`/api/drive/browse${query}`, {
+          headers: admin.headers,
+        })
+      ).body.items;
+
+    expect(await browse('')).toEqual([]);
+    expect(await browse('?view=shared')).toEqual([]);
+
+    const renamed = await booted.restClient.patch(
+      `/api/files/${doc.id}`,
+      { name: 'Renamed by admin' },
+      { headers: admin.headers },
+    );
+
+    const trashed = await booted.restClient.post(
+      '/api/drive/purge',
+      { items: [{ kind: 'folder', id: box.id }], mode: 'trash' },
+      { headers: admin.headers },
+    );
+
+    const deleted = await booted.restClient.post(
+      '/api/drive/purge',
+      { items: [{ kind: 'folder', id: box.id }], mode: 'delete' },
+      { headers: admin.headers },
+    );
+
+    expect(renamed.status).toBe(200);
+    expect(trashed.status).toBe(200);
+    expect(deleted.status).toBe(200);
+    expect(
+      (await booted.frogbot.count({ collection: 'files', trash: true, overrideAccess: true }))
+        .totalDocs,
+    ).toBe(0);
   });
 
   it('saves a file created with overrideAccess and no signed-in user', async () => {

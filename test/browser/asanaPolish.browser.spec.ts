@@ -265,7 +265,7 @@ test('a long title in a grouped list ends in an ellipsis, not a lone “…”',
 
   const link = page
     .locator('.collection-view--list tbody > tr', { hasText: name })
-    .locator('td.cell-title > :not(.fb-list-done)');
+    .locator('td.cell-title > :not(.fb-list-done, .fb-cell-pencil)');
 
   const shown = () =>
     link.evaluate((element) => {

@@ -39,7 +39,7 @@ const LOGOS_DIR = path.join(
   'logos',
 );
 
-/** Whether any collection the sample fills already has a record. */
+/** Whether any collection the sample fills already has a record, counting the trash. */
 export async function hasRecords({
   req,
 }: {
@@ -47,7 +47,7 @@ export async function hasRecords({
 }): Promise<boolean> {
   const counts = await Promise.all(
     SAMPLE_COLLECTIONS.map((collection) =>
-      req.frogbot.count({ collection, overrideAccess: true, req }),
+      req.frogbot.count({ collection, overrideAccess: true, req, trash: true }),
     ),
   );
 

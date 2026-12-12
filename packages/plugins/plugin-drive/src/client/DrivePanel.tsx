@@ -14,7 +14,7 @@ import {
 import { coreFileViewers, fileMediaType, FileView, type FileViewer } from '@frogbotai/ui/chat';
 import { useEffect, useMemo, useState } from 'react';
 
-import type { DriveGrant, DriveItem } from '../types.js';
+import type { DriveItem } from '../types.js';
 import type { DriveAdapter, DriveDetails } from './adapter.js';
 import { DriveLoading } from './DriveLoading.js';
 import { fileKind, formatDate, formatSize } from './format.js';
@@ -230,11 +230,11 @@ export function DrivePanel({
                 adapter={adapter}
                 owner={owned ? 'You' : value.ownerLabel}
                 editable={!value.deletedAt}
-                grants={value.grants}
+                sharing={value.sharing}
                 inherited={value.inherited}
                 item={item}
-                onSaved={(grants: DriveGrant[]) => {
-                  setDetails({ key: key ?? '', value: { ...value, grants } });
+                onSaved={(sharing) => {
+                  setDetails({ key: key ?? '', value: { ...value, sharing } });
                   onChanged?.();
                 }}
               />

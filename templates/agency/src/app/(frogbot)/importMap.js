@@ -15,9 +15,12 @@ import { RatingField as RatingField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@fr
 import { PhoneField as PhoneField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { ColorField as ColorField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { GalleryView as GalleryView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { DealCard as DealCard_f0a79b105691407ca2154abfbf6ad78a } from '../../components/DealCard';
 import { AmountHeader as AmountHeader_aa20ee93a5e05854b87622b811f3e672 } from '../../components/AmountHeader';
 import { PercentField as PercentField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { InvoiceTotalHeader as InvoiceTotalHeader_2b84aac5a31fa6653f5b5b755728a0b0 } from '../../components/InvoiceTotalHeader';
+import { RevenueView as RevenueView_8423b5828abd6cbfc6b69b021bed560c } from '../../components/revenue/RevenueView';
+import { CustomCollectionView as CustomCollectionView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { RscEntryLexicalCell as RscEntryLexicalCell_df584c9e88c59c17b34d89d97a69ba99 } from '@frogbotai/richtext-lexical/rsc';
 import { RscEntryLexicalField as RscEntryLexicalField_df584c9e88c59c17b34d89d97a69ba99 } from '@frogbotai/richtext-lexical/rsc';
 import { LexicalDiffComponent as LexicalDiffComponent_df584c9e88c59c17b34d89d97a69ba99 } from '@frogbotai/richtext-lexical/rsc';
@@ -88,7 +91,10 @@ import { HierarchySidebarTabServer as HierarchySidebarTabServer_a9b31afd548db125
 import { InboxView as InboxView_62d784baad230d85fe82a00495e99c91 } from '@frogbotai/plugin-notifications/rsc';
 import { DriveView as DriveView_295580ab83347127edb7ffd76350afc2 } from '@frogbotai/plugin-drive/rsc';
 import { SettingsView as SettingsView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { AgentView as AgentView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { MCPAuthorizeView as MCPAuthorizeView_42fd96eca9efca0f49d0873338faa434 } from '@frogbotai/plugin-mcp/rsc';
+import { StatsWidget as StatsWidget_0b5c171c8ee44d4b1c6a3834740f9fde } from '../../components/home/StatsWidget';
+import { ProjectsWidget as ProjectsWidget_41763d1ac9eefeb22ce846348a4a90c1 } from '../../components/home/ProjectsWidget';
 import { WelcomeWidget as WelcomeWidget_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { CollectionCards as CollectionCards_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { CollectionQueryWidget as CollectionQueryWidget_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
@@ -133,12 +139,17 @@ export const importMap = {
   '@frogbotai/ui/admin#ColorField': ColorField_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin/rsc#GalleryView':
     GalleryView_a9b31afd548db1251f21130da6e46588,
+  '/components/DealCard#DealCard': DealCard_f0a79b105691407ca2154abfbf6ad78a,
   '/components/AmountHeader#AmountHeader':
     AmountHeader_aa20ee93a5e05854b87622b811f3e672,
   '@frogbotai/ui/admin#PercentField':
     PercentField_53ccb9913b2925da8adcdf5fd85e01f4,
   '/components/InvoiceTotalHeader#InvoiceTotalHeader':
     InvoiceTotalHeader_2b84aac5a31fa6653f5b5b755728a0b0,
+  '/components/revenue/RevenueView#RevenueView':
+    RevenueView_8423b5828abd6cbfc6b69b021bed560c,
+  '@frogbotai/ui/admin/rsc#CustomCollectionView':
+    CustomCollectionView_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/richtext-lexical/rsc#RscEntryLexicalCell':
     RscEntryLexicalCell_df584c9e88c59c17b34d89d97a69ba99,
   '@frogbotai/richtext-lexical/rsc#RscEntryLexicalField':
@@ -275,8 +286,14 @@ export const importMap = {
     DriveView_295580ab83347127edb7ffd76350afc2,
   '@frogbotai/ui/admin/rsc#SettingsView':
     SettingsView_a9b31afd548db1251f21130da6e46588,
+  '@frogbotai/ui/admin/rsc#AgentView':
+    AgentView_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/plugin-mcp/rsc#MCPAuthorizeView':
     MCPAuthorizeView_42fd96eca9efca0f49d0873338faa434,
+  '/components/home/StatsWidget#StatsWidget':
+    StatsWidget_0b5c171c8ee44d4b1c6a3834740f9fde,
+  '/components/home/ProjectsWidget#ProjectsWidget':
+    ProjectsWidget_41763d1ac9eefeb22ce846348a4a90c1,
   '@frogbotai/ui/admin/rsc#WelcomeWidget':
     WelcomeWidget_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#CollectionCards':

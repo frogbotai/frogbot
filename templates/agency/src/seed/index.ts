@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { notify } from '@frogbotai/plugin-notifications';
 import type { CollectionSlug, FrogBotRequest } from 'frogbot';
 
+import { SAMPLE_RECORDS } from '../hooks/rules';
 import { isManager } from '../roles';
 import {
   DEALS,
@@ -110,6 +111,7 @@ async function addSample({
     const doc = await req.frogbot.create({
       collection,
       data: data as never,
+      context: { [SAMPLE_RECORDS]: true },
       depth: 0,
       overrideAccess: true,
       req,

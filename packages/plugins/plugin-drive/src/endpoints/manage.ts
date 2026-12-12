@@ -1,38 +1,65 @@
-import type { DocID, Endpoint } from 'frogbot';
+import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
 import { toPayloadRequest } from 'frogbot/internal';
 import { commitTransaction, initTransaction, killTransaction } from 'payload';
 
 import { RESTORE_CONTEXT_KEY } from '../collections.js';
 import { driveError } from '../errors.js';
-import { collectionOf, type DriveRuntime } from '../runtime.js';
-import type { DriveGrant } from '../types.js';
-import { asItem, failure, isDocID, isRecord, readBody, requireUser } from './shared.js';
+import { collectionOf, type DriveRuntime, sharingOf } from '../runtime.js';
+import type { DriveSharing } from '../types.js';
+import { asItem, failure, isDocID, readBody, requireUser } from './shared.js';
 
-const MAX_GRANTS = 100;
+const MAX_PEOPLE = 100;
 
-function asGrants(value: unknown): DriveGrant[] | undefined {
-  if (!Array.isArray(value) || value.length > MAX_GRANTS) return undefined;
-
-  const grants: DriveGrant[] = [];
-
-  for (const entry of value) {
-    if (!isRecord(entry) || (entry.level !== 'view' && entry.level !== 'edit')) return undefined;
-
-    if (entry.to === 'everyone') grants.push({ to: 'everyone', level: entry.level });
-    else if (entry.to === 'role' && typeof entry.role === 'string' && entry.role.length <= 64) {
-      grants.push({ to: 'role', role: entry.role, level: entry.level });
-    } else if (entry.to === 'user' && isDocID(entry.user)) {
-      grants.push({ to: 'user', user: entry.user, level: entry.level });
-    } else return undefined;
+function asPeople(value: unknown): DocID[] | undefined {
+  if (!Array.isArray(value) || value.length > MAX_PEOPLE || !value.every(isDocID)) {
+    return undefined;
   }
 
-  return grants;
+  return [...new Map(value.map((id) => [String(id), id])).values()];
+}
+
+function asSharing(body: Record<string, unknown>): DriveSharing | undefined {
+  const viewers = asPeople(body.viewers);
+  const editors = asPeople(body.editors);
+  const { everyone } = body;
+
+  if (!viewers || !editors || (everyone !== null && everyone !== 'view' && everyone !== 'edit')) {
+    return undefined;
+  }
+
+  const editing = new Set(editors.map(String));
+
+  return { viewers: viewers.filter((id) => !editing.has(String(id))), editors, everyone };
+}
+
+async function existing(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  ids: DocID[],
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+
+  const { docs } = await req.frogbot
+    .find({
+      collection: runtime.usersSlug,
+      where: { id: { in: ids } },
+      depth: 0,
+      pagination: false,
+      overrideAccess: true,
+      req,
+    })
+    .catch(() => {
+      throw driveError('drive.invalid', '`viewers` and `editors` list people by id.');
+    });
+
+  return new Set(docs.map((doc) => String(doc.id)));
 }
 
 /**
- * `POST /api/drive/share`: replaces an item's grants with `grants`, each `{ to: 'user', user }`,
- * `{ to: 'role', role }` or `{ to: 'everyone' }` with a `level` of `view` or `edit`. Needs edit
- * access, and the plugin's `canShare` when set. Everything inside a folder is recomputed.
+ * `POST /api/drive/share`: replaces an item's sharing with `viewers` and `editors`, each up to 100
+ * people's ids, and `everyone`, `view`, `edit` or `null`. A person in both is an editor, and one
+ * who no longer exists is dropped. Needs edit access, and the plugin's `canShare` when set. It
+ * writes this one item: what's inside a folder follows it without being written.
  */
 export function shareEndpoint(runtime: DriveRuntime): Endpoint {
   return {
@@ -44,12 +71,12 @@ export function shareEndpoint(runtime: DriveRuntime): Endpoint {
 
         const body = await readBody(req);
         const item = asItem(body.item);
-        const grants = asGrants(body.grants);
+        const sharing = asSharing(body);
 
-        if (!item || !grants) {
+        if (!item || !sharing) {
           throw driveError(
             'drive.invalid',
-            '`item` is `{ kind, id }` and `grants` lists up to 100 `{ to, user | role, level }`.',
+            '`item` is `{ kind, id }`, `viewers` and `editors` list up to 100 ids each, and `everyone` is `view`, `edit` or `null`.',
           );
         }
 
@@ -67,16 +94,18 @@ export function shareEndpoint(runtime: DriveRuntime): Endpoint {
           throw driveError('drive.forbidden');
         }
 
+        const known = await existing(runtime, req, [...sharing.viewers, ...sharing.editors]);
+        const kept = (ids: DocID[]) => ids.filter((id) => known.has(String(id)));
         const doc = await req.frogbot.update({
           collection,
           id: item.id,
-          data: { grants },
+          data: { ...sharing, viewers: kept(sharing.viewers), editors: kept(sharing.editors) },
           depth: 0,
           overrideAccess: false,
           req,
         });
 
-        return Response.json({ item, grants: (doc as { grants?: unknown }).grants ?? [] });
+        return Response.json({ item, ...sharingOf(doc) });
       } catch (error) {
         return failure(req, error);
       }

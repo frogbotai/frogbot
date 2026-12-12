@@ -237,7 +237,7 @@ export async function seed({
         const file = attachment
           ? await req.frogbot.create({
               collection: 'files',
-              data: { grants: [{ to: 'everyone', level: 'view' }] },
+              data: { everyone: 'view' },
               file: {
                 data: Buffer.from(attachment.text),
                 mimetype: 'text/plain',

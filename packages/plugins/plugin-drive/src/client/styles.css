@@ -419,6 +419,7 @@
     color: var(--color-text-secondary);
   }
 
+  .fb-drive-share__general,
   .fb-drive-share__inherited {
     display: flex;
     flex-direction: column;
@@ -458,6 +459,11 @@
 
   .fb-drive-share__select {
     width: 7rem;
+    flex: none;
+  }
+
+  .fb-drive-share__general-select {
+    width: 100%;
   }
 
   .fb-drive-share__add {

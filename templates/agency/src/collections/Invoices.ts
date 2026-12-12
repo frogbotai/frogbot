@@ -48,6 +48,13 @@ export const Invoices: CollectionConfig = {
           ColumnHeader: '/components/InvoiceTotalHeader#InvoiceTotalHeader',
         },
       },
+      {
+        type: 'custom',
+        slug: 'revenue',
+        label: 'Revenue',
+        icon: 'chart-bar',
+        component: '/components/revenue/RevenueView#RevenueView',
+      },
     ],
   },
   fields: [
