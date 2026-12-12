@@ -35,6 +35,19 @@ function isPrimitive(value: unknown): value is string | number | boolean {
   );
 }
 
+function humanize(key: string) {
+  const words = key
+    .replace(/([a-z\d])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .map((word) => (word.length > 1 && word === word.toUpperCase() ? word : word.toLowerCase()));
+
+  const label = words.join(' ');
+
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 function summarize(input: unknown) {
   if (!isRecord(input)) return isPrimitive(input) ? String(input) : '';
 
@@ -47,11 +60,11 @@ function summarize(input: unknown) {
   const fields = Object.entries(input)
     .filter(([key, value]) => key !== lead && isPrimitive(value))
     .slice(0, SUMMARY_FIELDS)
-    .map(([key, value]) => `${key}=${String(value)}`);
+    .map(([key, value]) => `${humanize(key)}: ${String(value)}`);
 
   return [lead === undefined ? undefined : String(input[lead]), ...fields]
     .filter((value) => value !== undefined)
-    .join(' ');
+    .join(' · ');
 }
 
 function ToolOutput({ name, output }: { name: string; output: unknown }) {
