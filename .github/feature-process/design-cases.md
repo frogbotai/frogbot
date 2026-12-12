@@ -6,8 +6,6 @@ Only decisions the owner made in his own words go here. A recommended option tha
 
 To add a case, copy the template at the end. Write what was proposed fairly: a later reader has to see why it looked reasonable.
 
-Cases about the private hosting platform live in `.idea/_process/design-cases-dojo.md`.
-
 | Case                                                           | Problem                                              | Lesson, short                                                                                                              |
 | -------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | [1](#1-two-places-asked-a-person-to-approve-a-tool-call)       | Two places asked a person to approve a tool call     | Before adding an option, find the one that already does that job.                                                          |
