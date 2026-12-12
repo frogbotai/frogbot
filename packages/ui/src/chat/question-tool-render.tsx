@@ -1,6 +1,6 @@
 'use client';
 
-import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react';
 
 import { Button } from '../components/button.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/tabs.js';
@@ -114,24 +114,39 @@ export function QuestionToolRender({
   return <QuestionForm addToolOutput={addToolOutput} dismiss={dismiss} questions={questions} />;
 }
 
+/**
+ * `awaiting` marks the one state where this person must act: it adds the static composer-palette
+ * ring around the icon. Every other state stays neutral.
+ */
 function QuestionCard({
+  awaiting = false,
   children,
   icon,
   modifier,
   title,
 }: {
+  awaiting?: boolean;
   children?: ReactNode;
   icon: ReactNode;
   modifier?: 'answered' | 'closed' | 'waiting';
   title: string;
 }) {
+  const titleId = useId();
+  const className = [
+    'fb-question-tool',
+    modifier && `fb-question-tool--${modifier}`,
+    awaiting && 'fb-question-tool--awaiting',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <section
-      className={modifier ? `fb-question-tool fb-question-tool--${modifier}` : 'fb-question-tool'}
-    >
+    <section aria-labelledby={titleId} className={className}>
       <header className="fb-question-tool__header">
-        {icon}
-        <h5 className="fb-question-tool__title">{title}</h5>
+        <span className="fb-question-tool__badge">{icon}</span>
+        <h5 className="fb-question-tool__title" id={titleId}>
+          {title}
+        </h5>
       </header>
       {children}
     </section>
@@ -291,6 +306,7 @@ function QuestionForm({
 
   return (
     <QuestionCard
+      awaiting={!disabled}
       icon={<QuestionMarkCircleIcon className="fb-question-tool__icon" />}
       title={single ? first.header : 'Questions'}
     >

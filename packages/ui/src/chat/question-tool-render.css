@@ -17,6 +17,12 @@
     gap: 0.5rem;
   }
 
+  .fb-question-tool__badge {
+    position: relative;
+    display: inline-flex;
+    flex: 0 0 auto;
+  }
+
   .fb-question-tool__icon {
     flex: 0 0 auto;
     width: 1.25rem;
@@ -26,6 +32,32 @@
 
   .fb-question-tool__icon--loading {
     animation: fb-question-tool-spin 1s linear infinite;
+  }
+
+  /*
+   * Waiting on this person: a thin, static ring in the composer's glow palette. The glow tokens are
+   * scoped to `.fb-glow`, so each one carries the composer's value as a fallback. It never moves:
+   * motion here would read as "busy", not "your turn".
+   */
+  .fb-question-tool--awaiting .fb-question-tool__badge::before {
+    position: absolute;
+    inset: -0.1875rem;
+    border-radius: 50%;
+    background: conic-gradient(
+      from 200deg,
+      var(--fb-glow-green, #66eb96),
+      var(--fb-glow-blue, #78b6fc),
+      var(--fb-glow-pink, #f598a2),
+      var(--fb-glow-purple, #cb9afe),
+      var(--fb-glow-green, #66eb96)
+    );
+    mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+    pointer-events: none;
+    content: "";
+  }
+
+  .fb-question-tool--awaiting .fb-question-tool__icon {
+    color: var(--color-icon);
   }
 
   .fb-question-tool--answered .fb-question-tool__icon {
@@ -89,7 +121,7 @@
   .fb-question-tool__option {
     display: flex;
     width: 100%;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.5rem;
     padding: 0.5rem 0.75rem;
     border: 1px solid transparent;
@@ -118,8 +150,10 @@
     opacity: 0.6;
   }
 
+  /* A 2px edge, so the choice still reads where the filled mark is too small to notice. */
   .fb-question-tool__option--selected {
     border-color: var(--special-border-translucent-strong);
+    box-shadow: inset 0 0 0 1px var(--special-border-translucent-strong);
   }
 
   .fb-question-tool__mark {
@@ -127,6 +161,8 @@
     flex: 0 0 auto;
     width: 1rem;
     height: 1rem;
+    /* Centre on the label's first line when a description wraps below it. */
+    margin-top: 0.125rem;
     border: 1.25px solid var(--special-border-translucent-strong);
   }
 
@@ -163,6 +199,10 @@
     display: flex;
     min-width: 0;
     flex-direction: column;
+  }
+
+  .fb-question-tool__option-label {
+    font-weight: 500;
   }
 
   .fb-question-tool__option-description {
@@ -224,6 +264,12 @@
   @keyframes fb-question-tool-spin {
     to {
       transform: rotate(360deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fb-question-tool__icon--loading {
+      animation: none;
     }
   }
 }

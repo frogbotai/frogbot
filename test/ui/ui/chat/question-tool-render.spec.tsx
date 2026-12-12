@@ -210,6 +210,63 @@ describe('QuestionToolRender', () => {
     );
   });
 
+  it('marks the card as awaiting only while this person can answer', async () => {
+    const request = deferred();
+    const addToolOutput = vi.fn(() => request.promise);
+
+    render(
+      <QuestionToolRender
+        part={questionPart([{ ...target, custom: false }])}
+        addToolOutput={addToolOutput}
+        dismiss={vi.fn()}
+      />,
+    );
+
+    const card = screen.getByRole('region', { name: 'Target' });
+
+    expect(card.classList.contains('fb-question-tool--awaiting')).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: /Staging/ }));
+
+    expect(card.classList.contains('fb-question-tool--awaiting')).toBe(false);
+
+    request.resolve();
+
+    await waitFor(() => expect(card.classList.contains('fb-question-tool--awaiting')).toBe(true));
+  });
+
+  it('keeps every state but an open question free of the awaiting accent', () => {
+    const states = [
+      <QuestionToolRender key="no-callbacks" part={questionPart([target])} />,
+      <QuestionToolRender
+        key="readonly"
+        isReadonly
+        channelLabel="Slack"
+        part={questionPart([target])}
+      />,
+      <QuestionToolRender key="streaming" part={questionPart([], { state: 'input-streaming' })} />,
+      <QuestionToolRender
+        key="answered"
+        part={questionPart([target], {
+          state: 'output-available',
+          output: { answers: [{ header: 'Target', selected: ['Staging'] }] },
+        })}
+      />,
+      <QuestionToolRender
+        key="error"
+        part={questionPart([target], { state: 'output-error', errorText: 'Dismissed.' })}
+      />,
+    ];
+
+    for (const state of states) {
+      const { container, unmount } = render(state);
+
+      expect(container.querySelector('.fb-question-tool')).toBeTruthy();
+      expect(container.querySelector('.fb-question-tool--awaiting')).toBeNull();
+      unmount();
+    }
+  });
+
   it('renders a read-only question without callbacks', () => {
     render(<QuestionToolRender part={questionPart([target])} />);
 
