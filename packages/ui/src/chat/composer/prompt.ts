@@ -11,6 +11,7 @@ import {
 } from 'lexical';
 
 import type { ComposerAttachment } from '../attachments.js';
+import { $isPartialText } from './dictation-node.js';
 import { $createMentionNode, $isMentionNode, MentionNode } from './mention-node.js';
 
 /** A mention chip in a prompt; `start` and `end` are the offsets of its `@label` in `text`. */
@@ -52,6 +53,7 @@ function $walk(visit: (node: LexicalNode, offset: number) => void) {
       if (index > 0) offset += 1;
 
       for (const node of $isElementNode(block) ? block.getChildren() : [block]) {
+        if ($isPartialText(node)) continue;
         visit(node, offset);
         offset += node.getTextContentSize();
       }
@@ -60,7 +62,7 @@ function $walk(visit: (node: LexicalNode, offset: number) => void) {
   return offset;
 }
 
-/** Reads the editor's prompt. Call inside `editor.read` or `editor.update`. */
+/** Reads the editor's prompt, without a dictation's unsettled words. Call inside `editor.read` or `editor.update`. */
 export function $readPrompt(): ComposerPrompt {
   let text = '';
   const mentions: ComposerMention[] = [];
@@ -71,6 +73,8 @@ export function $readPrompt(): ComposerPrompt {
       if (index > 0) text += '\n';
 
       for (const node of $isElementNode(block) ? block.getChildren() : [block]) {
+        if ($isPartialText(node)) continue;
+
         const start = text.length;
 
         text += node.getTextContent();

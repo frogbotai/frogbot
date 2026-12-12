@@ -6,6 +6,7 @@ import { DropdownMenuItem } from '../../components/dropdown-menu.js';
 import createLucideIcon from '../../icons/createLucideIcon.js';
 import ArrowUpIcon from '../../icons/icons/ArrowUpIcon.js';
 import { MicControl } from '../mic-control.js';
+import { ComposerDictationContext } from './context.js';
 
 const StopSquareIcon = createLucideIcon('StopSquare', [
   ['rect', { width: '20', height: '20', x: '2', y: '2', rx: '3' }],
@@ -84,13 +85,19 @@ export function ComposerMenuItem({ children, disabled, icon, onSelect }: Compose
   );
 }
 
-/** The default `MicButton`: records and transcribes into the prompt when the app can transcribe. */
+/** The default `MicButton`: dictates or transcribes into the prompt at the caret when the app can. */
 export function ComposerMicButton() {
   const { appendText, disabled, setWaveform } = useComposer();
+  const dictation = use(ComposerDictationContext);
 
   if (disabled) return null;
 
-  return <MicControl onWaveformChange={setWaveform} onText={appendText} />;
+  return (
+    <MicControl
+      onWaveformChange={setWaveform}
+      onText={dictation?.write ?? (({ partial, text }) => appendText(text + partial))}
+    />
+  );
 }
 
 /**
