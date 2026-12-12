@@ -39,13 +39,13 @@
 
   .fb-app-sidebar--collapsed .fb-app-sidebar__bottom .nav__log-out {
     justify-content: center;
-    padding: 8px;
+    padding: 6px 8px;
   }
 
   .fb-app-sidebar__bottom .nav__log-out svg {
     flex: 0 0 auto;
-    height: 18px;
-    width: 18px;
+    height: var(--sidebar-icon-size);
+    width: var(--sidebar-icon-size);
   }
 
   .fb-nav .usage-reports-nav-link {
