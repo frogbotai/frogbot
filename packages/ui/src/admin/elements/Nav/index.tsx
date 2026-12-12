@@ -62,6 +62,23 @@ async function getNavPreferences(req?: PayloadRequest): Promise<SavedNavPreferen
   return saved;
 }
 
+function getAccount({ payload, user }: Pick<FrogBotNavProps, 'payload' | 'user'>): {
+  accountEmail?: string;
+  accountName?: string;
+} {
+  const accountUser = user as (Record<string, unknown> & { collection?: string }) | undefined;
+  const titleField = accountUser?.collection
+    ? payload?.collections?.[accountUser.collection]?.config.admin?.useAsTitle
+    : undefined;
+
+  const title = titleField && titleField !== 'id' ? accountUser?.[titleField] : accountUser?.name;
+
+  return {
+    accountEmail: typeof accountUser?.email === 'string' ? accountUser.email : undefined,
+    accountName: (typeof title === 'string' && title.trim()) || undefined,
+  };
+}
+
 export type FrogBotNavProps = {
   collectionSlug?: string;
   CustomAvatar?: ReactNode;
@@ -185,6 +202,7 @@ export async function FrogBotNav(props: FrogBotNavProps) {
       )
     : [];
 
+  const account = getAccount({ payload, user });
   const accountMenu = {
     afterAccountMenu: (
       <>
@@ -215,6 +233,7 @@ export async function FrogBotNav(props: FrogBotNavProps) {
     return (
       <FrogBotSettingsNavClient
         {...accountMenu}
+        {...account}
         chatDetail={chatDetail}
         accountHref={settings.accountHref}
         backHref={settings.backHref}
@@ -265,14 +284,6 @@ export async function FrogBotNav(props: FrogBotNavProps) {
     render(component, `after-nav-${index}`),
   );
 
-  const accountUser = user as (Record<string, unknown> & { collection?: string }) | undefined;
-  const accountEmail = typeof accountUser?.email === 'string' ? accountUser.email : undefined;
-  const titleField = accountUser?.collection
-    ? payload.collections?.[accountUser.collection]?.config.admin?.useAsTitle
-    : undefined;
-
-  const title = titleField ? accountUser?.[titleField] : accountUser?.name;
-  const accountName = typeof title === 'string' && title ? title : undefined;
   const logo = render(admin.components.graphics?.Icon);
   const homePath = formatAdminURL({ adminRoute: routes.admin, path: '' });
 
@@ -281,8 +292,7 @@ export async function FrogBotNav(props: FrogBotNavProps) {
       {...accountMenu}
       chatDetail={chatDetail}
       CustomAvatar={CustomAvatar}
-      accountEmail={accountEmail}
-      accountName={accountName}
+      {...account}
       accountPath={formatAdminURL({ adminRoute: routes.admin, path: admin.routes.account })}
       afterBottomRail={renderMany(shellComponents.afterBottomRail, 'after-bottom-rail')}
       afterNavLinks={afterNavLinks}

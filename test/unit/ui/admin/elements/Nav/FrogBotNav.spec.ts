@@ -145,4 +145,70 @@ describe('FrogBotNav', () => {
       isSettingsPage({ config: makeConfig() as never, params: { segments: 'settings' } }),
     ).toBe(true);
   });
+
+  it('gives both sidebars the name and email it computes from the user', async () => {
+    const config = makeConfig();
+    const user = { collection: 'users', email: 'ada@example.com', fullName: 'Ada', id: 'user-1' };
+    const props = (overrides: Record<string, unknown>) =>
+      navProps({
+        ...overrides,
+        payload: {
+          collections: { users: { config: { admin: { useAsTitle: 'fullName' } } } },
+          config,
+          importMap: {},
+        },
+        user,
+      });
+
+    const settings = await renderNav(props({ viewType: 'account' }));
+    const main = await renderNav(props({ viewType: 'dashboard' }));
+
+    expect(settings.element.type).toBe(mocks.FrogBotSettingsNavClient);
+    expect(main.element.type).toBe(mocks.FrogBotNavClient);
+
+    for (const { props: client } of [settings, main]) {
+      expect(client.accountName).toBe('Ada');
+      expect(client.accountEmail).toBe('ada@example.com');
+    }
+  });
+
+  it('gives the Settings sidebar no name when the title is empty', async () => {
+    const { props } = await renderNav(
+      navProps({ user: { email: 'ada@example.com', id: 'user-1', name: '' }, viewType: 'account' }),
+    );
+
+    expect(props.accountName).toBeUndefined();
+    expect(props.accountEmail).toBe('ada@example.com');
+  });
+
+  it.each([
+    [
+      'an id title field',
+      'id',
+      { collection: 'users', id: '665f1c2e9b1e8a0012345678', name: 'Ada' },
+      'Ada',
+    ],
+    [
+      'a blank title',
+      'fullName',
+      { collection: 'users', fullName: '   ', id: 'user-1' },
+      undefined,
+    ],
+    ['a padded name', undefined, { id: 'user-1', name: '  Ada  ' }, 'Ada'],
+  ])('falls back from %s', async (_, useAsTitle, user, expected) => {
+    const config = makeConfig();
+    const { props } = await renderNav(
+      navProps({
+        payload: {
+          collections: { users: { config: { admin: { useAsTitle } } } },
+          config,
+          importMap: {},
+        },
+        user,
+        viewType: 'account',
+      }),
+    );
+
+    expect(props.accountName).toBe(expected);
+  });
 });
