@@ -38,13 +38,13 @@ On the account page, and wherever a user is edited, the field shows the photo, o
 
 Every place the admin draws a person uses the photo: the sidebar's Account item, board cards and columns, people pickers, the timeline, comments and the `@` menu. A user without a photo is drawn the way [`admin.avatar`](/admin/overview#admin-options) says: their initials by default, or their Gravatar when it is `'gravatar'`.
 
-In your own components, `userPicture` from `@frogbotai/ui` gives the same picture, ready for `UserAvatar`, `PersonChip` or an `ActivityFeed` actor:
+In your own components, `resolveUserAvatar` from `@frogbotai/ui` gives the same picture, ready for `UserAvatar`, `PersonChip` or an `ActivityFeed` actor:
 
 ```tsx
-import { UserAvatar, userPicture } from '@frogbotai/ui'
+import { UserAvatar, resolveUserAvatar } from '@frogbotai/ui'
 
 // user: { id, email, avatarURL } from any read of the users collection
-<UserAvatar {...userPicture({ avatar: config.admin.avatar, user })} name={user.name} />
+<UserAvatar {...resolveUserAvatar({ avatar: config.admin.avatar, user })} name={user.name} />
 ```
 
 ## Rules

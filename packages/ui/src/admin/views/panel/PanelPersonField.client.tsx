@@ -19,7 +19,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { UserAvatar } from '../../../components/user-avatar.js';
 import CheckIcon from '../../../icons/icons/CheckIcon.js';
-import { useUserPicture } from '../../utilities/useUserPicture.js';
+import { useUserAvatar } from '../../utilities/useUserAvatar.js';
 import type { Translate } from '../notify.js';
 import { emptyText } from './emptyText.js';
 
@@ -49,7 +49,7 @@ function toId(value: unknown): Id | undefined {
 const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
 
 function PersonLabel({ person, name }: { name?: string; person: Person }) {
-  const picture = useUserPicture()(person);
+  const picture = useUserAvatar()(person);
 
   return (
     <>

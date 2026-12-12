@@ -1,6 +1,6 @@
 'use client';
 
-import { type PictureUser, UserAvatar, userPicture } from '@frogbotai/ui';
+import { type AvatarUser, resolveUserAvatar, UserAvatar } from '@frogbotai/ui';
 import { $createTextNode, type TextNode } from '@payloadcms/richtext-lexical/lexical';
 import { useLexicalComposerContext } from '@payloadcms/richtext-lexical/lexical/react/LexicalComposerContext';
 import {
@@ -22,7 +22,7 @@ class PersonOption extends MenuOption {
   id: number | string;
   label: string;
   name?: string;
-  person: PictureUser;
+  person: AvatarUser;
 
   constructor(person: Person, titleField: string) {
     super(String(person.id));
@@ -42,13 +42,13 @@ type Person = Record<string, unknown> & { id: number | string };
 type People = { options: PersonOption[]; query: string | null };
 
 function searchURL(
-  { api, pictureFields, relationTo, titleField }: Omit<MentionFeatureClientProps, 'avatar'>,
+  { api, avatarFields, relationTo, titleField }: Omit<MentionFeatureClientProps, 'avatar'>,
   query: string,
 ) {
   const params = new URLSearchParams({ depth: '0', limit: String(LIMIT), sort: titleField });
   const fields = [...new Set([titleField, 'email'])];
 
-  [...fields, ...pictureFields].forEach((field) => params.set(`select[${field}]`, 'true'));
+  [...fields, ...avatarFields].forEach((field) => params.set(`select[${field}]`, 'true'));
 
   if (query) {
     fields.forEach((field, index) => params.set(`where[or][${index}][${field}][like]`, query));
@@ -58,10 +58,10 @@ function searchURL(
 }
 
 function usePeople(
-  { api, pictureFields, relationTo, titleField }: MentionFeatureClientProps,
+  { api, avatarFields, relationTo, titleField }: MentionFeatureClientProps,
   query: string | null,
 ): People {
-  const picture = pictureFields.join(',');
+  const picture = avatarFields.join(',');
 
   const [people, setPeople] = useState<People>({ options: [], query: null });
 
@@ -72,7 +72,7 @@ function usePeople(
 
     const fields = picture ? picture.split(',') : [];
 
-    fetch(searchURL({ api, pictureFields: fields, relationTo, titleField }, query), {
+    fetch(searchURL({ api, avatarFields: fields, relationTo, titleField }, query), {
       credentials: 'include',
       signal: controller.signal,
     })
@@ -159,7 +159,7 @@ export function MentionPlugin({ clientProps }: { clientProps: MentionFeatureClie
                       type="button"
                     >
                       <UserAvatar
-                        {...userPicture({ avatar: clientProps.avatar, user: option.person })}
+                        {...resolveUserAvatar({ avatar: clientProps.avatar, user: option.person })}
                         name={option.name}
                         size={20}
                       />

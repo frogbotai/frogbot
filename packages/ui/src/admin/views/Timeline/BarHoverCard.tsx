@@ -8,7 +8,7 @@ import { UserAvatar } from '../../../components/user-avatar.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { getItemEnds, type TimelineDateOnly } from '../../../timeline/core.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
-import { useUserPicture } from '../../utilities/useUserPicture.js';
+import { useUserAvatar } from '../../utilities/useUserAvatar.js';
 import { getPath } from '../cells.js';
 import type { TimelineRow } from './TimelineView.client.js';
 
@@ -73,7 +73,7 @@ export function BarField({
   value: unknown;
 }) {
   const { config, getEntityConfig } = useConfig();
-  const picture = useUserPicture();
+  const picture = useUserAvatar();
   const userSlug = config.admin.user;
 
   if (

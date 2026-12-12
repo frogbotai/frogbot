@@ -15,7 +15,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { UserAvatar } from '../../../components/user-avatar.js';
 import { NavAdapterProvider, type NavLinkProps } from '../../../nav/adapter.js';
 import { NavShell, type NavShellProps } from '../../../nav/NavShell.js';
-import { useUserPicture } from '../../utilities/useUserPicture.js';
+import { useUserAvatar } from '../../utilities/useUserAvatar.js';
 import { pendingSaves, settleSaves } from '../../views/records/saveRecord.js';
 import { ChatDetailSetting } from '../ChatDetailSetting/index.client.js';
 import type { PaletteModel } from '../CommandPalette/buildPaletteModel.js';
@@ -121,7 +121,7 @@ function PayloadNavAdapter({
 
 function AccountAvatar({ name }: { name?: string }) {
   const { user } = useAuth();
-  const picture = useUserPicture();
+  const picture = useUserAvatar();
 
   return <UserAvatar {...picture(user ?? {})} name={name} size={24} />;
 }

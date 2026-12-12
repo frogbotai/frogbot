@@ -86,7 +86,7 @@ describe('MentionFeature', () => {
     expect(feature?.clientFeatureProps).toEqual({
       api: '/api',
       avatar: 'default',
-      pictureFields: [],
+      avatarFields: [],
       relationTo: 'people',
       titleField: 'name',
     });
@@ -112,7 +112,7 @@ describe('MentionFeature', () => {
 
     expect(feature?.clientFeatureProps).toMatchObject({
       avatar: 'gravatar',
-      pictureFields: ['avatar', 'avatarURL'],
+      avatarFields: ['avatar', 'avatarURL'],
     });
   });
 

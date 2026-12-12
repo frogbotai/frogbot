@@ -10,8 +10,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  resolveUserAvatar,
   UserAvatar,
-  userPicture,
 } from '@frogbotai/ui';
 import { MoreHorizontalIcon } from '@frogbotai/ui/icons';
 import { type ComponentProps, type ReactNode, useState } from 'react';
@@ -60,7 +60,7 @@ function CommentRow({
   const own = userId !== undefined && String(comment.authorId) === String(userId);
   const avatar = avatars?.[String(comment.authorId)] ?? (
     <UserAvatar
-      {...userPicture({
+      {...resolveUserAvatar({
         avatar: gravatar ? 'gravatar' : 'default',
         user: {
           avatarURL: comment.authorAvatarURL,

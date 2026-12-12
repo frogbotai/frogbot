@@ -1,11 +1,12 @@
 import { getTranslation } from '@payloadcms/translations';
 import { formatDate } from '@payloadcms/ui/shared';
 import { GROUP_BY_FIELD_TYPES, type OptionColor } from 'frogbot';
+import { avatarSelect } from 'frogbot/fields';
 import type { Field, PayloadRequest, PopulateType, SelectIncludeType, Where } from 'payload';
 import { fieldIsVirtual, flattenTopLevelFields } from 'payload/shared';
 
 import type { BoardColumnUser } from '../../../board/ColumnHeader.js';
-import { avatarSelect, userPicture } from '../../../components/user-picture.js';
+import { resolveUserAvatar } from '../../../components/resolve-user-avatar.js';
 import { formatRecordDate, readDateSettings } from '../../fields/formatRecordDate.js';
 import { getOptionColor } from '../../fields/optionColor.js';
 import { readTimeZoneCookie, viewerTimeZone } from '../../fields/ViewerTime/zone.js';
@@ -290,7 +291,7 @@ export async function resolveGroups({
           ? {
               kind: 'user',
               user: {
-                ...userPicture({
+                ...resolveUserAvatar({
                   avatar: req.payload.config.admin.avatar,
                   user: { ...document, id: value },
                 }),

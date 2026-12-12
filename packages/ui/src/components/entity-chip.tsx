@@ -1,19 +1,19 @@
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
 
 import { AgentAvatar } from './agent-avatar.js';
+import type { ResolvedUserAvatar } from './resolve-user-avatar.js';
 import { UserAvatar } from './user-avatar.js';
-import type { UserPicture } from './user-picture.js';
 
 type ChipBase = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'children'> & {
   href?: string;
 };
 
 /**
- * A person chip takes the picture `userPicture` gives: `src` (initials show when it's missing or
+ * A person chip takes the picture `resolveUserAvatar` gives: `src` (initials show when it's missing or
  * fails), `email`, `gravatar` and `colorSeed`.
  */
 export type PersonChipProps = ChipBase &
-  UserPicture & {
+  ResolvedUserAvatar & {
     /** Shows the agent mark instead of initials. */
     agent?: boolean;
     /** The person's display name. */

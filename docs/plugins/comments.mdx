@@ -189,7 +189,7 @@ export async function DealSummary({ id, req }) {
 }
 ```
 
-`RecordComments` loads a record's comments with the signed-in user's access and renders the list and box, or nothing when the user can't read the record. The client parts are in `@frogbotai/plugin-comments/client`: `Comments` (list and box, reloading after changes), `CommentList`, `CommentBox`, `CommentEditor` (the rich text box with its own value) and `formatWhen`. `UserAvatar` from `@frogbotai/ui` draws a person anywhere else; spread `userPicture({ avatar, user })` into it to get the same photo, Gravatar or initials the admin shows.
+`RecordComments` loads a record's comments with the signed-in user's access and renders the list and box, or nothing when the user can't read the record. The client parts are in `@frogbotai/plugin-comments/client`: `Comments` (list and box, reloading after changes), `CommentList`, `CommentBox`, `CommentEditor` (the rich text box with its own value) and `formatWhen`. `UserAvatar` from `@frogbotai/ui` draws a person anywhere else; spread `resolveUserAvatar({ avatar, user })` into it to get the same photo, Gravatar or initials the admin shows.
 
 ## Options
 

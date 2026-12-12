@@ -203,6 +203,11 @@ export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from './compon
 export { RadioGroup, RadioGroupItem } from './components/radio-group.js';
 export { ReadMore, type ReadMoreProps } from './components/read-more.js';
 export { ReportView, type ReportViewProps } from './components/report-view.js';
+export {
+  type AvatarUser,
+  type ResolvedUserAvatar,
+  resolveUserAvatar,
+} from './components/resolve-user-avatar.js';
 export { ScrollArea, type ScrollAreaProps, ScrollBar } from './components/scroll-area.js';
 export { SearchInput, type SearchInputProps } from './components/search-input.js';
 export {
@@ -287,7 +292,6 @@ export {
   type UploadProgressProps,
 } from './components/upload-progress.js';
 export { UserAvatar, type UserAvatarProps, userInitials } from './components/user-avatar.js';
-export { type PictureUser, type UserPicture, userPicture } from './components/user-picture.js';
 export {
   formatValue,
   Value,

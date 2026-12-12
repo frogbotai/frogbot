@@ -3,14 +3,15 @@
 import type { OptionColor } from '@frogbotai/protocol';
 import { getTranslation } from '@payloadcms/translations';
 import { useConfig, useField, useTranslation } from '@payloadcms/ui';
+import { avatarSelect } from 'frogbot/fields';
 import type { ClientField } from 'payload';
 import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { OptionPill } from '../../../../components/option-pill.js';
+import type { AvatarUser } from '../../../../components/resolve-user-avatar.js';
 import { UserAvatar } from '../../../../components/user-avatar.js';
-import { avatarSelect, type PictureUser } from '../../../../components/user-picture.js';
 import { getOptionColor } from '../../../fields/optionColor.js';
-import { useUserPicture } from '../../../utilities/useUserPicture.js';
+import { useUserAvatar } from '../../../utilities/useUserAvatar.js';
 import { CellPopover } from './CellPopover.client.js';
 
 /** How a cell menu ends: saved where it is, or saved and moved to the next or previous cell. */
@@ -19,7 +20,7 @@ export type CellMenuDone = 'next' | 'prev' | 'saved';
 type Choice = {
   color?: OptionColor;
   label: string;
-  user?: PictureUser & { name?: string };
+  user?: AvatarUser & { name?: string };
   value: null | number | string;
 };
 
@@ -47,7 +48,7 @@ function useChoices(field: OptionField, query: string): Choice[] {
   const isUser = relationTo !== undefined && relationTo === config.admin.user;
   const related = relationTo ? getEntityConfig({ collectionSlug: relationTo }) : undefined;
   const titleField = relationTo ? (related?.admin?.useAsTitle ?? 'id') : undefined;
-  const pictureFields = isUser ? avatarSelect(related?.fields).join(',') : '';
+  const avatarFields = isUser ? avatarSelect(related?.fields).join(',') : '';
 
   const [choices, setChoices] = useState<Choice[]>([]);
 
@@ -60,7 +61,7 @@ function useChoices(field: OptionField, query: string): Choice[] {
     params.set(`select[${titleField}]`, 'true');
     if (isUser) params.set('select[email]', 'true');
 
-    for (const name of pictureFields ? pictureFields.split(',') : []) {
+    for (const name of avatarFields ? avatarFields.split(',') : []) {
       params.set(`select[${name}]`, 'true');
     }
 
@@ -89,7 +90,7 @@ function useChoices(field: OptionField, query: string): Choice[] {
       .catch(() => undefined);
 
     return () => controller.abort();
-  }, [config.routes.api, isUser, pictureFields, query, relationTo, titleField]);
+  }, [config.routes.api, isUser, avatarFields, query, relationTo, titleField]);
 
   if (relationTo) return choices;
 
@@ -109,7 +110,7 @@ function useChoices(field: OptionField, query: string): Choice[] {
 }
 
 function ChoiceLabel({ choice }: { choice: Choice }) {
-  const picture = useUserPicture();
+  const picture = useUserAvatar();
 
   if (choice.value === null) return <span className="fb-cell-menu__muted">{choice.label}</span>;
   if (choice.color) return <OptionPill color={choice.color}>{choice.label}</OptionPill>;

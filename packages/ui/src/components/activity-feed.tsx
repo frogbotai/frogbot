@@ -1,18 +1,18 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 
 import { AgentAvatar } from './agent-avatar.js';
+import type { ResolvedUserAvatar } from './resolve-user-avatar.js';
 import { UserAvatar } from './user-avatar.js';
-import type { UserPicture } from './user-picture.js';
 import { formatValue } from './value.js';
 
 export type ActivityItem = {
   /** What happened, after the actor's name: `moved this to Won`. */
   action: ReactNode;
   /**
-   * Who did it, with the picture `userPicture` gives: `src`, `email`, `gravatar` and `colorSeed`.
+   * Who did it, with the picture `resolveUserAvatar` gives: `src`, `email`, `gravatar` and `colorSeed`.
    * `agent: true` marks an AI agent.
    */
-  actor: UserPicture & { agent?: boolean; name: string };
+  actor: ResolvedUserAvatar & { agent?: boolean; name: string };
   /** A quote, comment or diff shown under the line. */
   detail?: ReactNode;
   /** Stable key. */

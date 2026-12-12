@@ -10,13 +10,14 @@ import {
   useFormFields,
   withCondition,
 } from '@payloadcms/ui';
+import { AVATAR_URL_FIELD } from 'frogbot/fields';
 import type { UploadFieldClientProps } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 
 import { Button } from '../../../components/button.js';
 import { UserAvatar } from '../../../components/user-avatar.js';
-import { useUserPicture } from '../../utilities/useUserPicture.js';
+import { useUserAvatar } from '../../utilities/useUserAvatar.js';
 import { isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
 
@@ -50,7 +51,7 @@ function AvatarFieldComponent(props: UploadFieldClientProps) {
   const { field, path: pathFromProps } = props;
   const { config, getEntityConfig } = useConfig();
   const { collectionSlug, id } = useDocumentInfo();
-  const picture = useUserPicture();
+  const picture = useUserAvatar();
   const { customComponents, disabled, path, setValue, showError, value } = useField<unknown>({
     potentiallyStalePath: pathFromProps,
   });
@@ -63,7 +64,7 @@ function AvatarFieldComponent(props: UploadFieldClientProps) {
 
   const email = useFormFields(([fields]) => fields.email?.value);
   const title = useFormFields(([fields]) => (titleField ? fields[titleField]?.value : undefined));
-  const savedURL = useFormFields(([fields]) => fields.avatarURL?.initialValue);
+  const savedURL = useFormFields(([fields]) => fields[AVATAR_URL_FIELD]?.initialValue);
   const savedId = useFormFields(([fields]) => toId(fields[path]?.initialValue));
 
   const fileId = toId(value);

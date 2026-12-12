@@ -4,7 +4,7 @@ import { useConfig } from '@payloadcms/ui';
 
 import { Tooltip } from '../../../../components/tooltip.js';
 import { UserAvatar } from '../../../../components/user-avatar.js';
-import { useUserPicture } from '../../../utilities/useUserPicture.js';
+import { useUserAvatar } from '../../../utilities/useUserAvatar.js';
 import { getPath } from '../../cells.js';
 import type { CardRow } from '../RecordCard.js';
 import { useCardContext } from './CardContext.client.js';
@@ -26,7 +26,7 @@ export function readUsers(value: unknown): UserDoc[] {
 }
 
 function Person({ size, user, userTitle }: { size: number; user: UserDoc; userTitle: string }) {
-  const picture = useUserPicture()(user);
+  const picture = useUserAvatar()(user);
   const name = text(user[userTitle]);
   const email = text(user.email);
   const label = name ?? email ?? String(user.id ?? '');
