@@ -61,7 +61,7 @@ describe('avatarSelect', () => {
     const avatar = { name: 'avatar', type: 'upload', admin: kind };
 
     expect(avatarSelect([{ type: 'row', fields: [avatar] }])).toEqual(['avatar', 'avatarURL']);
-    expect(avatarSelect([{ type: 'tabs', tabs: [{ label: 'A', fields: [avatar] }] }])).toEqual([
+    expect(avatarSelect([{ type: 'tabs', tabs: [{ fields: [avatar] }] }])).toEqual([
       'avatar',
       'avatarURL',
     ]);
