@@ -127,7 +127,7 @@ describe('runNext', () => {
 
     expect(execPath).toBe(process.execPath);
     expect(spawnArgs[0]).toContain('next');
-    expect(spawnArgs.slice(1)).toEqual(['dev', '-p', '4000']);
+    expect(spawnArgs.slice(1)).toEqual(['dev', '-p', '4000', '-H', '127.0.0.1']);
     expect(options).toMatchObject({ cwd: process.cwd(), stdio: 'inherit' });
   });
 
@@ -146,6 +146,28 @@ describe('runNext', () => {
     expect(envs).toEqual(['1', '0']);
 
     vi.unstubAllEnvs();
+  });
+
+  it('keeps `next dev` on this computer, so another computer on the network cannot reach local sign-in', () => {
+    mocks.existsSync.mockReturnValue(true);
+    mocks.spawn.mockReturnValue(mockChild());
+
+    runNext('dev');
+    runNext('dev', ['--hostname', 'localhost']);
+    runNext('dev', ['-H', '0.0.0.0']);
+    runNext('dev', ['--hostname=192.168.1.5']);
+
+    const calls = mocks.spawn.mock.calls.map(([, args, options]) => ({
+      args: (args as string[]).slice(2),
+      signIn: (options as { env: NodeJS.ProcessEnv }).env.FROGBOT_LOCAL_SIGN_IN,
+    }));
+
+    expect(calls).toEqual([
+      { args: ['-H', '127.0.0.1'], signIn: '1' },
+      { args: ['--hostname', 'localhost'], signIn: '1' },
+      { args: ['-H', '0.0.0.0'], signIn: '0' },
+      { args: ['--hostname=192.168.1.5'], signIn: '0' },
+    ]);
   });
 
   it('exits with the child exit code', () => {

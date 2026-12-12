@@ -38,6 +38,35 @@ export function resolveNextBin(cwd: string): string {
   return require.resolve('next/dist/bin/next');
 }
 
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
+
+function devHost(args: string[]): string | undefined {
+  for (const [index, arg] of args.entries()) {
+    if (arg === '-H' || arg === '--hostname') return args[index + 1];
+    if (arg.startsWith('--hostname=')) return arg.slice('--hostname='.length);
+  }
+
+  return undefined;
+}
+
+/**
+ * The arguments and local sign-in flag for a `next` child. `next dev` listens on 127.0.0.1 unless
+ * the command names a host; local sign-in stays on only while that host is loopback, since
+ * request headers can't prove a request came from this computer.
+ */
+export function nextLaunch(
+  command: 'dev' | 'start',
+  args: string[],
+): { args: string[]; localSignIn: boolean } {
+  if (command !== 'dev') return { args, localSignIn: false };
+
+  const host = devHost(args);
+
+  if (host === undefined) return { args: [...args, '-H', '127.0.0.1'], localSignIn: true };
+
+  return { args, localSignIn: LOOPBACK_HOSTS.has(host) };
+}
+
 export function runNext(command: 'dev' | 'start', args: string[] = []): void {
   const cwd = process.cwd();
 
@@ -71,10 +100,11 @@ export function runNext(command: 'dev' | 'start', args: string[] = []): void {
     process.exit(1);
   }
 
-  const child = spawn(process.execPath, [nextBin, command, ...args], {
+  const launch = nextLaunch(command, args);
+  const child = spawn(process.execPath, [nextBin, command, ...launch.args], {
     cwd,
     stdio: 'inherit',
-    env: { ...process.env, [LOCAL_SIGN_IN_ENV]: command === 'dev' ? '1' : '0' },
+    env: { ...process.env, [LOCAL_SIGN_IN_ENV]: launch.localSignIn ? '1' : '0' },
   });
 
   process.on('SIGINT', () => child.kill('SIGINT'));

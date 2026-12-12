@@ -147,7 +147,7 @@ When the FrogBot CLI runs your app on your computer, opening the admin signs you
 - **Who.** You're signed in as the first user in the `admin.user` collection, or as the user `admin.autoLogin` names. Until the app has a user, the admin shows the create-first-user page as usual.
 - **A normal session.** Opening the admin without a session signs you in with the same session cookie a password login sets, and you continue to the page you asked for. Signing out works. It takes you to the login page, where you can sign in as anyone, and the admin doesn't sign you in again until you close the browser.
 - **The admin only.** REST, GraphQL and `frogbot.auth()` requests without a session or API key stay anonymous, as they do in production.
-- **This computer only.** A request must come straight from a browser on this computer: a `localhost` or loopback host, and no `Forwarded`, `X-Forwarded-For` or `X-Forwarded-Host` header from a proxy. A tunnel, a reverse proxy or another computer on your network gets the login page.
+- **This computer only.** `frogbot dev` listens on `127.0.0.1`, so another computer on your network can't reach the app at all. If you pass `-H` with another address, such as `-H 0.0.0.0` to test from a phone, Auto-Login turns off and everyone gets the login page. A request must also come from a `localhost` or loopback host with no `Forwarded`, `X-Forwarded-For` or `X-Forwarded-Host` header, so a tunnel or a reverse proxy gets the login page too.
 - **Never in production.** It is always off for `frogbot start`, `frogbot up --autostart` and every deploy, including Dojo, whatever the config says.
 
 To sign in as a particular user, or to turn it off, set `autoLogin` in the FrogBot Config:
