@@ -26,6 +26,7 @@ import {
 import { definePiece } from '../../../../packages/frogbot/src/pieces/definePiece.js';
 import type { Plugin } from '../../../../packages/frogbot/src/plugin.js';
 import { question } from '../../../../packages/frogbot/src/tools/question.js';
+import { isMissingFileHandler } from '../../../../packages/frogbot/src/uploads/missingFile.js';
 import { makeRequest } from './request.js';
 
 vi.mock('payload', async (importOriginal) => ({
@@ -1289,10 +1290,14 @@ describe('frogbot sanitize', () => {
       );
     });
 
-    it('gives an upload config without handlers only its default folder', async () => {
+    it('gives an upload config without handlers its default folder and the missing-file handler', async () => {
       const sanitized = await sanitizeRequestFunctions({ upload: true });
+      const { handlers, ...upload } = sanitized.pages.upload as {
+        handlers: Parameters<typeof isMissingFileHandler>[0][];
+      };
 
-      expect(sanitized.pages.upload).toEqual({ staticDir: 'files/pages' });
+      expect(upload).toEqual({ staticDir: 'files/pages' });
+      expect(handlers.map(isMissingFileHandler)).toEqual([true]);
     });
 
     it('gives verify and forgot-password email templates req.frogbot', async () => {
