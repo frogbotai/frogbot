@@ -61,6 +61,8 @@ export interface ComposerHandle {
   discard: (entry: ComposerQueued) => void;
   /** Replaces the prompt's text, keeping attachments, and focuses the composer. */
   fill: (text: string) => void;
+  /** Moves focus to the prompt, keeping what is typed. */
+  focus: () => void;
 }
 
 export interface ComposerProps {
@@ -198,6 +200,7 @@ export function Composer({
       editor?.update(() => $writePrompt({ text, mentions: [] }));
       editor?.focus();
     },
+    focus: () => editorRef.current?.focus(),
   }));
 
   const clearText = () => editorRef.current?.update(() => $writePrompt(emptyPrompt));

@@ -1124,6 +1124,7 @@ function ChatInner({
     dockedToolCallIds,
     aborted,
     ...(busy ? {} : { ask: (text: string) => void submit({ text, mentions: [] }, []) }),
+    ...(isReadonly ? {} : { focusComposer: () => composerHandle.current?.focus() }),
   };
 
   const detailState = {

@@ -50,6 +50,7 @@ function download(file: File) {
  */
 export function DocumentArtifact({
   content,
+  focusComposer,
   setActions,
   setContent,
   setPanelContext,
@@ -137,7 +138,12 @@ export function DocumentArtifact({
           value={markdown}
         />
       ) : (
-        <DocumentEditor markdown={markdown} onChange={setContent} onSelection={onSelection} />
+        <DocumentEditor
+          markdown={markdown}
+          onChange={setContent}
+          onSelection={onSelection}
+          {...(focusComposer ? { onAsk: focusComposer } : {})}
+        />
       )}
     </div>
   );

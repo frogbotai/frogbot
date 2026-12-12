@@ -62,6 +62,8 @@ export type ArtifactViewBase<TContent> = {
   setActions: (actions: readonly ArtifactAction<TContent>[]) => void;
   /** Sends a message to the agent as the person, such as "Ask agent to fix"; unset while the agent is busy. */
   askAgent?: (text: string) => void;
+  /** Moves focus to the chat's message box, so the person can ask about what they selected; unset in a read-only chat. */
+  focusComposer?: () => void;
 };
 
 /**
