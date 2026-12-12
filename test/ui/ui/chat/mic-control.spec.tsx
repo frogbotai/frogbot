@@ -29,7 +29,7 @@ describe('MicControl', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   function adapter(
-    transcribe: Response,
+    transcribe: Promise<Response> | Response,
     capability: { model: string } | false = { model: 'whisper-1' },
   ) {
     const fetch = vi.fn((input: RequestInfo | URL, _init?: RequestInit) =>
@@ -97,6 +97,58 @@ describe('MicControl', () => {
     expect(init.body).toBeInstanceOf(FormData);
     expect((init.body as FormData).get('model')).toBe('whisper-1');
     expect((init.body as FormData).get('file')).toBeInstanceOf(File);
+  });
+
+  it('shows one ring while recording, then a busy spinner and a status while transcribing', async () => {
+    vi.stubGlobal('MediaRecorder', Recorder);
+
+    vi.stubGlobal('navigator', {
+      mediaDevices: { getUserMedia: vi.fn().mockResolvedValue(stream) },
+    });
+
+    let respond: (response: Response) => void = () => undefined;
+    const value = adapter(
+      new Promise<Response>((resolve) => {
+        respond = resolve;
+      }),
+    );
+
+    const onText = vi.fn();
+    const { container } = render(
+      <ChatProvider adapter={value.adapter}>
+        <MicControl onText={onText} />
+      </ChatProvider>,
+    );
+
+    const button = await screen.findByRole('button', { name: 'Use microphone' });
+    const indicator = button.parentElement as HTMLElement;
+    const status = screen.getByRole('status');
+
+    expect(status.textContent).toBe('');
+    expect(button.contains(status)).toBe(false);
+
+    fireEvent.click(button);
+    await waitFor(() => expect(indicator.className).toContain('fb-mic-control__indicator--active'));
+
+    expect(button.hasAttribute('aria-busy')).toBe(false);
+    expect(container.querySelector('.fb-mic-control__spinner')).toBeNull();
+
+    fireEvent.click(button);
+    await waitFor(() => expect(button.getAttribute('aria-busy')).toBe('true'));
+
+    expect(button).toHaveProperty('disabled', true);
+    expect(indicator.className).not.toContain('fb-mic-control__indicator--active');
+    expect(indicator.className).not.toContain('animate-pulse');
+    expect(button.querySelector('.fb-mic-control__spinner')).toBeTruthy();
+    expect(button.querySelector('.fb-mic-control__icon')).toBeNull();
+    expect(status.textContent).toBe('Transcribing…');
+
+    respond(Response.json({ text: 'hello' }));
+    await waitFor(() => expect(onText).toHaveBeenCalledWith('hello'));
+    await waitFor(() => expect(status.textContent).toBe(''));
+
+    expect(button.hasAttribute('aria-busy')).toBe(false);
+    expect(button.querySelector('.fb-mic-control__icon')).toBeTruthy();
   });
 
   it('renders the waveform above the input only while recording and appends the text', async () => {
