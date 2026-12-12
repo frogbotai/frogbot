@@ -227,6 +227,7 @@ for (const width of [1280, 375]) {
         ]
           .map((child) => child.getBoundingClientRect())
           .filter((child) => child.width > 2)
+          .map(({ bottom, right }) => ({ bottom, right }))
           .reduce((edge, child) => ({
             right: Math.max(edge.right, child.right),
             bottom: Math.max(edge.bottom, child.bottom),
