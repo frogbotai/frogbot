@@ -163,7 +163,7 @@ for (const host of ['standalone', 'admin'] as const) {
             button.getBoundingClientRect(),
           );
 
-          return buttons.slice(1).map((box, index) => buttons[index]!.right - box.left);
+          return buttons.slice(1).map((box, index) => buttons[index].right - box.left);
         });
 
         return {
