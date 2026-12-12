@@ -40,6 +40,11 @@ const views = [
   { name: 'time list', path: '/collections/time-entries', shows: 'table' },
   { name: 'invoices list', path: '/collections/invoices', shows: 'table' },
   { name: 'invoices board', path: '/collections/invoices/board', shows: '.collection-board' },
+  {
+    name: 'invoices revenue',
+    path: '/collections/invoices/revenue',
+    shows: '.agency-revenue .fb-chart',
+  },
   { name: 'updates list', path: '/collections/updates', shows: 'table' },
   { name: 'playbooks list', path: '/collections/playbooks', shows: 'table' },
   { name: 'drive', path: '/drive', shows: 'text=Proposals' },
@@ -118,7 +123,9 @@ test("totals each deal stage's amount in its column header", async ({ page }) =>
   await prepareView(page);
   await open(page, '/collections/deals');
 
-  await expect(page.getByText('$1,358,000.00')).toBeVisible();
+  await expect(
+    page.locator('.frog-board__column-total', { hasText: /\$1,358,000$/ }),
+  ).toBeVisible();
 });
 
 test('numbers invoices and reads time totals as hours and minutes', async ({ page }) => {
@@ -133,4 +140,55 @@ test('numbers invoices and reads time totals as hours and minutes', async ({ pag
 
   await expect(sums.first()).toHaveText(/Sum\s*\d+:\d{2}$/);
   await expect(sums.filter({ hasText: /\d,\d{3}/ })).toHaveCount(0);
+});
+
+test("shows Home's numbers, lists and projects, and never scrolls sideways on a phone", async ({
+  page,
+}) => {
+  await prepareView(page);
+  await open(page, '/');
+
+  for (const label of ['My open tasks', 'Hours this week', 'Unpaid invoices', 'Open pipeline']) {
+    await expect(page.locator('.agency-numbers').getByText(label)).toBeVisible();
+  }
+
+  for (const title of ['My tasks', 'Projects', 'Meetings today', 'Invoices to chase']) {
+    await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
+  }
+
+  await expect(page.locator('.agency-projects__row').first()).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, '/');
+  await expect(page.locator('.agency-numbers')).toBeVisible();
+
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
+});
+
+test('draws each deal as a card with its client, amount, chance and close date', async ({
+  page,
+}) => {
+  await prepareView(page);
+  await open(page, '/collections/deals');
+
+  const card = page.locator('.frog-board__card', { hasText: 'Website phase two' }).first();
+
+  await expect(card.locator('.agency-deal__client')).toHaveText('Lumen Labs');
+  await expect(card.locator('.agency-deal__amount')).toHaveText('$48,000');
+  await expect(card.locator('[data-field="probability"]')).toHaveText('70%');
+});
+
+test('charts billed and paid on Revenue and splits them by client', async ({ page }) => {
+  await prepareView(page);
+  await open(page, '/collections/invoices/revenue');
+
+  const view = page.locator('.agency-revenue');
+
+  await expect(view.getByText('Billed, last 30 days')).toBeVisible();
+  await expect(view.locator('.fb-chart__bar')).toHaveCount(8);
+  await expect(view.getByRole('row', { name: /Lumen Labs/ })).toBeVisible();
 });

@@ -290,6 +290,7 @@ export interface Config {
   user: User;
   jobs: {
     tasks: {
+      'mark-overdue-invoices': TaskMarkOverdueInvoices;
       createCollectionExport: TaskCreateCollectionExport;
       createCollectionImport: TaskCreateCollectionImport;
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
@@ -2041,6 +2042,16 @@ export interface UploadDropzoneWidget {
     excludedCollections?: ('files' | 'media' | 'exports' | 'imports')[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskMark-overdue-invoices".
+ */
+export interface TaskMarkOverdueInvoices {
+  input?: unknown;
+  output: {
+    marked: number;
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

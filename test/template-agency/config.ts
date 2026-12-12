@@ -20,6 +20,7 @@ import { TimeEntries } from '../../templates/agency/src/collections/TimeEntries.
 import { Updates } from '../../templates/agency/src/collections/Updates.js';
 import { Users } from '../../templates/agency/src/collections/Users.js';
 import { importExport, managedRuns } from '../../templates/agency/src/importExport.js';
+import { markOverdueTask } from '../../templates/agency/src/jobs/markOverdue.js';
 import { auditLogAccess, roles } from '../../templates/agency/src/roles.js';
 import { seedEndpoint } from '../../templates/agency/src/seed/endpoint.js';
 import { buildTestConfig } from '../__helpers/shared/buildTestConfig.js';
@@ -52,6 +53,7 @@ export default await buildTestConfig({
       path: brokenSeedPath,
     },
   ],
+  jobs: { tasks: [markOverdueTask] },
   ai: { defaultModel: 'openai/gpt-5.4-mini', providers: { openai: true } },
   plugins: [
     aiPolicyPlugin(),
