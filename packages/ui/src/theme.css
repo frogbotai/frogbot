@@ -249,6 +249,7 @@
     --radius: 0.5rem;
     --control-height: calc(var(--spacing) * 8);
     --sidebar-width: 275px;
+    --sidebar-icon-size: 20px; /* sidebar item icons; rows stay 32px, so 16px to 20px fit */
     /* The chat composer's round buttons (send, queue, stop, add, mic); their icons stay 18px */
     --fb-composer-action-size: 1.75rem;
   }

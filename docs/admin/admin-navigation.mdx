@@ -150,6 +150,16 @@ Within `CollectionsSection`, ungrouped collections come first, in configuration 
 
 When the sidebar is collapsed, section headings and labels are hidden and each item displays its label in a tooltip. Section state and named-group state persist for the current user.
 
+### Icon size
+
+Sidebar item icons are 20px, set by the `--sidebar-icon-size` CSS variable. It sizes the icons of the top items, the bottom rail and the collection items, built-in and custom alike. Rows stay 32px tall, so use a size from 16px to 20px:
+
+```css
+:root {
+  --sidebar-icon-size: 18px; /* or 16px; the default is 20px */
+}
+```
+
 ## Add a navigation item
 
 `admin.components.navItems` holds the items above your sections. Each item is a link or a component, and the list can also be a [function of the page](#links-that-depend-on-the-page). Setting it replaces the default Search and New chat, so list them too if you want them.

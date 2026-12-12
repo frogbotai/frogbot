@@ -315,7 +315,7 @@ test.describe('nav shell on desktop', () => {
   });
 
   for (const theme of ['light', 'dark'] as const) {
-    test(`sidebar collection icons draw their 18px grid stroke in the ${theme} theme`, async ({
+    test(`sidebar collection icons draw their 20px grid stroke in the ${theme} theme`, async ({
       page,
     }) => {
       await setAdminTheme(page, theme);

@@ -207,9 +207,9 @@ export async function FrogBotNav(props: FrogBotNavProps) {
     });
 
     const fallbackIcons = {
-      collection: <FolderIcon size={18} />,
-      collections: <TileIcon size={18} />,
-      entry: <SettingIcon size={18} />,
+      collection: <FolderIcon size={20} />,
+      collections: <TileIcon size={20} />,
+      entry: <SettingIcon size={20} />,
     };
 
     return (
@@ -222,7 +222,7 @@ export async function FrogBotNav(props: FrogBotNavProps) {
         items={settings.items.map(({ href, icon, kind, label }) => ({
           href,
           icon:
-            renderNavIcon({ icon, importMap: payload.importMap, serverProps, size: 18 }) ??
+            renderNavIcon({ icon, importMap: payload.importMap, serverProps, size: 20 }) ??
             fallbackIcons[kind],
           label,
         }))}
