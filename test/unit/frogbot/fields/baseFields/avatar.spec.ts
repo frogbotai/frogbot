@@ -46,7 +46,7 @@ describe('avatarField', () => {
     expect(field.access).toBe(access);
   });
 
-  it.each(['relationTo', 'hasMany', 'minRows', 'maxRows'])('refuses %s', (key) => {
+  it.each(['relationTo', 'hasMany', 'minRows', 'maxRows', 'virtual'])('refuses %s', (key) => {
     expect(() => avatarField({ [key]: 'files' })).toThrow(
       `avatarField "avatar": ${key} is not supported`,
     );

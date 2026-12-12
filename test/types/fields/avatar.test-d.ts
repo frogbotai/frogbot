@@ -15,3 +15,6 @@ avatarField({ hasMany: true });
 
 // @ts-expect-error the files collection is found for you
 avatarField({ relationTo: 'files' });
+
+// @ts-expect-error the photo is stored
+avatarField({ virtual: true });

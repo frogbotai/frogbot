@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { Payload } from 'payload';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
@@ -59,6 +59,10 @@ describe('avatarField', () => {
     notes = await upload('notes.txt', Buffer.from('not a picture'), 'text/plain');
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   afterAll(async () => {
     await booted?.shutdown();
     await rm(staticDir, { recursive: true, force: true });
@@ -94,6 +98,42 @@ describe('avatarField', () => {
     expect(user.avatarURL).toBe(photo.url);
     expect(user.avatar).toMatchObject({ id: photo.id });
   });
+
+  it.each([0, 1])(
+    'loads the photos of a users list at depth %i in one file query',
+    async (depth) => {
+      await Promise.all(
+        ['cy', 'di', 'ed', 'fa', 'gus', 'hal'].map(async (name) => {
+          const user = await payload.create({
+            collection: usersSlug,
+            data: { email: `${name}@example.com`, password, name },
+          });
+
+          const file = await upload(`${name}.png`, PNG, 'image/png');
+
+          await payload.update({
+            collection: usersSlug,
+            id: user.id,
+            data: { avatar: file.id },
+            overrideAccess: true,
+          });
+        }),
+      );
+
+      const find = vi.spyOn(payload.db, 'find');
+      const findOne = vi.spyOn(payload.db, 'findOne');
+      const fileQueries = (spy: typeof find | typeof findOne) =>
+        spy.mock.calls.filter(([args]) => args.collection === filesSlug).length;
+
+      const { docs } = await payload.find({ collection: usersSlug, depth, limit: 0 });
+
+      expect(docs.filter(({ avatarURL }) => avatarURL)).toHaveLength(6);
+      expect({ find: fileQueries(find), findOne: fileQueries(findOne) }).toEqual({
+        find: 1,
+        findOne: 0,
+      });
+    },
+  );
 
   it('does not store avatarURL', async () => {
     await payload.update({
