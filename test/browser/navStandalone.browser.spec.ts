@@ -20,7 +20,13 @@ test.beforeAll(async () => {
   ]);
 });
 
-test.use({ viewport: { width: 1100, height: 700 } });
+test.use({
+  launchOptions: {
+    args: ['--disable-features=OverlayScrollbar,OverlayScrollbars'],
+    ignoreDefaultArgs: ['--hide-scrollbars'],
+  },
+  viewport: { width: 1100, height: 700 },
+});
 
 const shell = (page: Page) => page.locator('.fb-nav-shell');
 const focused = (page: Page) =>
@@ -131,4 +137,137 @@ test('below 768px the sidebar is a drawer that Escape closes', async ({ page }) 
 
   await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-closed');
   await expect(page.locator('.fb-nav-backdrop')).toHaveCount(0);
+});
+
+test.describe('narrow sidebar with classic scrollbars and long labels', () => {
+  test.use({ viewport: { width: 1024, height: 360 } });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`scrolls only vertically with unclipped focus rings, ${theme}`, async ({ page }) => {
+      await renderGallery(page, {
+        admin: false,
+        attributes: ' data-nav-overflow="true"',
+        css,
+        js,
+        theme,
+      });
+
+      await expect(shell(page)).toHaveAttribute('data-nav-hydrated', 'true');
+      await expect(shell(page)).toHaveCSS('width', '240px');
+
+      const nav = page.locator('.fb-app-sidebar__nav');
+      const sectionScroll = page.locator('.fb-nav-section__scroll');
+
+      const initial = await nav.evaluate((element) => {
+        const style = getComputedStyle(element);
+
+        return {
+          clientHeight: element.clientHeight,
+          clientWidth: element.clientWidth,
+          horizontalBar: element.offsetHeight - element.clientHeight,
+          scrollHeight: element.scrollHeight,
+          scrollWidth: element.scrollWidth,
+          scrollbarColor: style.scrollbarColor,
+          scrollbarWidth: style.scrollbarWidth,
+          verticalBar: element.offsetWidth - element.clientWidth,
+        };
+      });
+
+      expect(initial.scrollWidth).toBeLessThanOrEqual(initial.clientWidth);
+      expect(initial.horizontalBar).toBe(0);
+      expect(initial.scrollHeight).toBeGreaterThan(initial.clientHeight);
+      expect(initial.verticalBar).toBeGreaterThan(0);
+      expect(initial.scrollbarWidth).toBe('thin');
+      expect(initial.scrollbarColor).not.toBe('auto');
+
+      const sectionInitial = await sectionScroll.evaluate((element) => ({
+        clientWidth: element.clientWidth,
+        horizontalBar: element.offsetHeight - element.clientHeight,
+        scrollWidth: element.scrollWidth,
+      }));
+
+      expect(sectionInitial.scrollWidth).toBeLessThanOrEqual(sectionInitial.clientWidth);
+      expect(sectionInitial.horizontalBar).toBe(0);
+
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.evaluate(() => document.head.querySelectorAll('style')[1]?.remove());
+
+      const firstItem = sectionScroll.locator('.fb-nav-item').first();
+
+      await firstItem.hover();
+
+      await page.evaluate(() =>
+        Promise.all(document.getAnimations().map((animation) => animation.finished)),
+      );
+
+      for (const container of [nav, sectionScroll]) {
+        const hovered = await container.evaluate((element) => ({
+          clientWidth: element.clientWidth,
+          horizontalBar: element.offsetHeight - element.clientHeight,
+          scrollWidth: element.scrollWidth,
+        }));
+
+        expect(hovered.scrollWidth).toBeLessThanOrEqual(hovered.clientWidth);
+        expect(hovered.horizontalBar).toBe(0);
+      }
+
+      const toggle = page.locator('.fb-nav-section__toggle');
+
+      await toggle.focus();
+      await page.keyboard.press('Tab');
+      await expect(firstItem).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(toggle).toBeFocused();
+
+      for (const { keys, target } of [
+        { keys: ['Tab', 'Shift+Tab'] as const, target: toggle },
+        { keys: ['Shift+Tab', 'Tab'] as const, target: firstItem },
+      ]) {
+        await target.focus();
+        await page.keyboard.press(keys[0]);
+        await page.keyboard.press(keys[1]);
+
+        await expect(target).toBeFocused();
+
+        const ring = await target.evaluate((element) => {
+          const clip = element.closest('.fb-app-sidebar__nav')!;
+          const clipBox = clip.getBoundingClientRect();
+          const box = element.getBoundingClientRect();
+          const style = getComputedStyle(element);
+          const width = Number.parseFloat(style.outlineWidth);
+          const offset = Number.parseFloat(style.outlineOffset);
+          const expand = width + offset;
+          const clipLeft = clipBox.left + clip.clientLeft;
+          const clipTop = clipBox.top + clip.clientTop;
+
+          return {
+            bottom: box.bottom + expand,
+            clipBottom: clipTop + clip.clientHeight,
+            clipLeft,
+            clipRight: clipLeft + clip.clientWidth,
+            clipTop,
+            left: box.left - expand,
+            outlineStyle: style.outlineStyle,
+            outlineWidth: width,
+            right: box.right + expand,
+            top: box.top - expand,
+          };
+        });
+
+        expect(ring.outlineStyle).not.toBe('none');
+        expect(ring.outlineWidth).toBeGreaterThan(0);
+        expect(ring.left).toBeGreaterThanOrEqual(ring.clipLeft - 0.5);
+        expect(ring.right).toBeLessThanOrEqual(ring.clipRight + 0.5);
+        expect(ring.top).toBeGreaterThanOrEqual(ring.clipTop - 0.5);
+        expect(ring.bottom).toBeLessThanOrEqual(ring.clipBottom + 0.5);
+      }
+
+      const navBox = (await nav.boundingBox())!;
+
+      await page.mouse.move(navBox.x + navBox.width / 2, navBox.y + navBox.height / 2);
+      await page.mouse.wheel(0, 240);
+
+      await expect.poll(() => nav.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    });
+  }
 });

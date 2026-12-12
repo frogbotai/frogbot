@@ -1,5 +1,11 @@
 @layer frogbot {
+  .fb-file-part--image {
+    margin: 0;
+    max-width: 100%;
+  }
+
   .fb-file-part__image {
+    display: block;
     max-width: 100%;
     max-height: 20rem;
     border: 1px solid var(--color-border);
@@ -9,9 +15,13 @@
 
   .fb-file-part__caption {
     margin-top: 0.25rem;
+    max-width: 100%;
+    overflow: hidden;
     color: var(--color-text-secondary);
     font-size: var(--fb-text-xs);
     line-height: var(--fb-text-xs--line-height);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .fb-file-part--download {
@@ -30,6 +40,7 @@
   }
 
   .fb-file-part__open {
+    max-width: 100%;
     margin: 0;
     padding: 0;
     border: 0;

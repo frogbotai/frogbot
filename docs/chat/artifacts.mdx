@@ -32,7 +32,7 @@ export default buildConfig({
 - The person's edits save on their own after a pause, and the bar says **Unsaved**, **Saving…** or **Saved**. A save that fails, such as while offline, is tried again every few seconds. Markdown is written back only when the person edits, so content the agent wrote stays exactly as written until then.
 - Typing markdown makes headings, lists, task lists (`[ ] ` at the start of a line), quotes, code and rules as you go. Tables and footnotes are read from markdown, not made while typing, so a half-typed `| a |` stays text.
 - The bar has **Copy**, and its ••• menu has **Source**, to edit the markdown itself, **Download markdown**, and **Save to Files** when the app has a [files collection](/upload/files).
-- When the person selects text, the composer chip quotes it, and the next message sends it to the model. The chip goes away once the message is sent, until the person selects something else.
+- While a document is open beside the chat, each message names it silently without adding a pill to the composer. Highlighting text in the document does not add a composer pill.
 
 ## The page kind
 
@@ -153,7 +153,7 @@ export function ChartArtifact(props: ArtifactViewProps<Chart>) {
 | `content` | `TContent`, or `ArtifactPartial<TContent> \| undefined` while `streaming` | The latest content. While streaming it is the agent's partial input, so any field may be missing; check `streaming` first and TypeScript narrows it. |
 | `setContent` | `(content: TContent) => void` | Shows the person's change and saves it after a pause. Ignored while streaming. |
 | `status` | `'idle' \| 'unsaved' \| 'saving' \| 'saved' \| 'error'` | Where the person's edits stand. `error` means the last save failed and is being retried. The panel bar already shows it. |
-| `setPanelContext` | `(context?: { label?, selection? }) => void` | Sets what the composer chip sends with the next message, such as the text the person selected. `Chat` sends it in any `ChatShell`, not only the admin's. A selection is sent once. |
+| `setPanelContext` | `(context?: { label?, selection? }) => void` | Sets what the panel sends with the next message, such as the text the person selected. `Chat` sends it in any `ChatShell`, not only the admin's. A selection is sent once. |
 | `setActions` | `(actions: ArtifactAction[]) => void` | Sets the kind's actions. Set them once: `onSelect` gets `{ content, title }` when picked. |
 | `askAgent` | `(text: string) => void` | Sends `text` to the agent as the person's message, such as the page kind's **Ask agent to fix**. Unset while the agent is busy or the chat is read-only. The text goes out as the person's words, so fence anything the person didn't write, as the page kind fences page errors. |
 

@@ -185,6 +185,10 @@
     background-color: var(--color-bg-disabled);
   }
 
+  .fb-composer__submit[data-uploading] {
+    cursor: progress;
+  }
+
   .fb-composer__submit:disabled .fb-composer__action-icon {
     stroke: var(--color-icon-disabled);
   }

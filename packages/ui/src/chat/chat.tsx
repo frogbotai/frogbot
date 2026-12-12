@@ -45,6 +45,8 @@ import {
   ContextChips,
   contextPartKey,
   contextSelection,
+  isPanelPointer,
+  withoutSelection,
 } from './context-chips.js';
 import { isFlagPart, renderFlagPart } from './flag-parts.js';
 import { Greeting, type GreetingProps } from './greeting.js';
@@ -177,7 +179,8 @@ export type ChatProps = {
   assistantMessageActions?: ComponentType<MessageActionsSlotProps> | false;
   /**
    * Parts sent with every message, each a removable chip in the composer. Defaults to what the side
-   * panel shows (`usePanelContextParts`); pass `[]` to send nothing.
+   * panel shows (`usePanelContextParts`); pass `[]` to send nothing. A `data-panel-context` part
+   * shows no chip and strips any selection, since the panel already shows the open item.
    */
   contextParts?: readonly ChatContextPart[];
   /** What the side panel shows while an entry is open; `ChatPanel` by default. */
@@ -344,7 +347,12 @@ function ChatInner({
   const panelContextParts = usePanelContextParts();
   const contextParts = contextPartsProp ?? panelContextParts;
   const [removedContext, setRemovedContext] = useState<ReadonlySet<string>>(new Set());
-  const sentContext = contextParts.filter((part) => !removedContext.has(contextPartKey(part)));
+  const sentContext = contextParts.flatMap((part) => {
+    if (isPanelPointer(part)) return [withoutSelection(part)];
+
+    return removedContext.has(contextPartKey(part)) ? [] : [part];
+  });
+
   const [actionError, setActionError] = useState<Error>();
   const [branching, setBranching] = useState(false);
   const [editingMessageId, setEditingMessageId] = useState<string>();

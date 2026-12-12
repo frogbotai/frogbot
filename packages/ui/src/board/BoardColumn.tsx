@@ -3,7 +3,7 @@
 import { useDroppable } from '@dnd-kit/core';
 import type { OptionColor } from '@frogbotai/protocol';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import type { ReactNode } from 'react';
+import type { FocusEvent, ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import {
@@ -15,6 +15,7 @@ import {
 } from '../components/dropdown-menu.js';
 import { Skeleton } from '../components/skeleton.js';
 import { Tooltip } from '../components/tooltip.js';
+import ArrowRightToLineIcon from '../icons/icons/ArrowRightToLineIcon.js';
 import MoreHorizontalIcon from '../icons/icons/MoreHorizontalIcon.js';
 import PlusSignIcon from '../icons/icons/PlusSignIcon.js';
 import { type BoardColumnInfo, DefaultColumnHeader } from './ColumnHeader.js';
@@ -25,6 +26,10 @@ export type { BoardColumnInfo } from './ColumnHeader.js';
 const ROW_GAP = 8;
 const SKELETON_CARDS = 4;
 const PULSE_WINDOW = 2000;
+
+function showTooltipOnKeyboardFocus(event: FocusEvent<HTMLButtonElement>) {
+  if (!event.currentTarget.matches(':focus-visible')) event.preventDefault();
+}
 
 /**
  * A column's load state: first load before its skeleton shows, first load, the next page
@@ -205,6 +210,23 @@ export function BoardColumn<T>({
 
   const blockedClass = blocked ? ' frog-board__column--blocked' : '';
   const addLabel = `Add to ${label}`;
+  const collapseLabel = `Collapse ${label}`;
+  const expandLabel = `Expand ${label}`;
+
+  const toggleButton = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+
+  const toggleCollapsed = () => {
+    refocus.current = true;
+    onCollapsedChange?.(!collapsed);
+  };
+
+  useLayoutEffect(() => {
+    if (!refocus.current) return;
+
+    refocus.current = false;
+    toggleButton.current?.focus();
+  }, [collapsed]);
 
   if (collapsed) {
     return (
@@ -214,26 +236,29 @@ export function BoardColumn<T>({
         className={`frog-board__column frog-board__column--collapsed${placement ? ' frog-board__column--placing' : ''}${blockedClass}`}
         ref={drop.setNodeRef}
       >
-        <button
-          aria-expanded={false}
-          aria-label={`Expand ${label}`}
-          className="frog-board__strip fb-slide-right-1"
-          onClick={() => onCollapsedChange?.(false)}
-          type="button"
-        >
-          <span
-            className={`frog-board__column-count${pulse ? ' frog-board__column-count--pulse' : ''}`}
-            key={pulse}
+        <Tooltip label={expandLabel} onFocus={showTooltipOnKeyboardFocus} side="right">
+          <button
+            aria-expanded={false}
+            aria-label={expandLabel}
+            className="frog-board__strip fb-slide-right-1"
+            onClick={toggleCollapsed}
+            ref={toggleButton}
+            type="button"
           >
-            {placement ? total + 1 : total}
-          </span>
-          <span className="frog-board__strip-label">{label}</span>
-        </button>
+            <span
+              className={`frog-board__column-count${pulse ? ' frog-board__column-count--pulse' : ''}`}
+              key={pulse}
+            >
+              {placement ? total + 1 : total}
+            </span>
+            <span className="frog-board__strip-label">{label}</span>
+          </button>
+        </Tooltip>
         {onAdd ? (
           <Tooltip label={addLabel} side="right">
             <button
               aria-label={addLabel}
-              className="frog-board__strip-add frog-board__header-add fb-slide-up-1"
+              className="frog-board__strip-add frog-board__header-action fb-slide-up-1"
               onClick={() => {
                 onCollapsedChange?.(false);
                 onAdd();
@@ -272,11 +297,25 @@ export function BoardColumn<T>({
             <DefaultColumnHeader column={column} count={total} />
           )}
         </div>
+        {onCollapsedChange ? (
+          <Tooltip label={collapseLabel} onFocus={showTooltipOnKeyboardFocus}>
+            <button
+              aria-expanded
+              aria-label={collapseLabel}
+              className="frog-board__header-action frog-board__header-collapse fb-slide-up-1"
+              onClick={toggleCollapsed}
+              ref={toggleButton}
+              type="button"
+            >
+              <ArrowRightToLineIcon aria-hidden size={16} />
+            </button>
+          </Tooltip>
+        ) : null}
         {onAdd ? (
           <Tooltip label={addLabel}>
             <button
               aria-label={addLabel}
-              className="frog-board__header-add fb-slide-up-1"
+              className="frog-board__header-action fb-slide-up-1"
               onClick={onAdd}
               type="button"
             >
@@ -295,9 +334,7 @@ export function BoardColumn<T>({
             <DropdownMenuContent align="end" sideOffset={8}>
               {onAdd ? <DropdownMenuItem onSelect={onAdd}>Add card</DropdownMenuItem> : null}
               {onCollapsedChange ? (
-                <DropdownMenuItem onSelect={() => onCollapsedChange(true)}>
-                  Collapse column
-                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={toggleCollapsed}>Collapse column</DropdownMenuItem>
               ) : null}
               {onCollapseEmpty ? (
                 <DropdownMenuItem onSelect={onCollapseEmpty}>

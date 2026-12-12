@@ -66,16 +66,13 @@ async function scrollbarStyles({ list, authored }: { list: Locator; authored: bo
       });
 
     const rules = Array.from(document.styleSheets).flatMap((sheet) => styleRules(sheet.cssRules));
-    const listRule = rules.find((rule) => rule.selectorText === '.fb-model-selector__list');
+    const listRule = rules.find(
+      (rule) => rule.style.scrollbarWidth && element.matches(rule.selectorText),
+    );
+
     const style = authored ? listRule?.style : getComputedStyle(element);
 
-    const transparentTrack = style?.scrollbarColor
-      ? /(transparent|rgba\(0, 0, 0, 0\))$/.test(style.scrollbarColor)
-      : rules.some(
-          (rule) =>
-            rule.selectorText === '.fb-model-selector__list::-webkit-scrollbar-track' &&
-            rule.style.background === 'transparent',
-        );
+    const transparentTrack = /(transparent|rgba\(0, 0, 0, 0\))$/.test(style?.scrollbarColor ?? '');
 
     return { transparentTrack, width: style?.scrollbarWidth };
   }, authored);
@@ -103,7 +100,7 @@ for (const theme of ['light', 'dark'] as const) {
           const style = getComputedStyle(element);
           const color = document.createElement('span');
 
-          color.style.color = 'var(--color-bg-secondary-pressed)';
+          color.style.color = 'var(--color-icon-tertiary)';
           element.append(color);
 
           const thumb = getComputedStyle(color).color;

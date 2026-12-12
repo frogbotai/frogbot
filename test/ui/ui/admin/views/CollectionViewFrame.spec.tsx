@@ -26,9 +26,11 @@ const mocks = vi.hoisted(() => {
     useRecordLinks: vi.fn((_args: { disabled?: boolean }) => undefined),
     smallBreak: false,
     ViewControls: vi.fn(
-      (_props: { beforeActions?: ReactNode[]; hasCreatePermission?: boolean }) => (
-        <div data-testid="view-controls" />
-      ),
+      (_props: {
+        beforeActions?: ReactNode[];
+        hasCreatePermission?: boolean;
+        listMenuItems?: ReactNode[];
+      }) => <div data-testid="view-controls" />,
     ),
   };
 });
@@ -57,6 +59,7 @@ vi.mock('@payloadcms/ui', () => ({
       </button>
     ),
     ButtonGroup: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+    Divider: () => <hr />,
   },
   useConfig: () => ({
     getEntityConfig: ({ collectionSlug }: { collectionSlug: string }) => ({
@@ -269,10 +272,39 @@ describe('CollectionViewFrame', () => {
     expect(mocks.setPreference).not.toHaveBeenCalled();
   });
 
-  it('turns the tabs into one menu below the small breakpoint', () => {
+  it("puts the view's actions at the end of the toolbar's menu, not on its tab", () => {
+    const { container, queryByRole } = render(
+      frame({
+        listMenuItems: [<button key="export">Export</button>],
+        viewMenuItems: [<button key="reset">Reset to default</button>],
+      }),
+    );
+
+    const menu = render(<>{mocks.ViewControls.mock.lastCall?.[0].listMenuItems}</>).container;
+
+    expect([...menu.children].map((item) => item.tagName + ':' + item.textContent)).toEqual([
+      'BUTTON:Export',
+      'HR:',
+      'BUTTON:Reset to default',
+    ]);
+    expect(queryByRole('button', { name: 'View menu' })).toBeNull();
+    expect(container.querySelector('nav')?.textContent).not.toContain('Reset to default');
+  });
+
+  it('gives the toolbar no divider when the view has only its own actions', () => {
+    render(frame({ viewMenuItems: [<button key="reset">Reset to default</button>] }));
+
+    const menu = render(<>{mocks.ViewControls.mock.lastCall?.[0].listMenuItems}</>).container;
+
+    expect(menu.innerHTML).toBe('<button>Reset to default</button>');
+  });
+
+  it('turns the tabs into one menu of views alone below the small breakpoint', () => {
     mocks.smallBreak = true;
 
-    const { getAllByRole, queryByRole } = render(frame());
+    const { getAllByRole, queryByRole } = render(
+      frame({ viewMenuItems: [<button key="reset">Reset to default</button>] }),
+    );
 
     expect(queryByRole('link', { name: 'Board' })).toBeNull();
     expect(getAllByRole('menuitem').map((item) => item.textContent)).toEqual([

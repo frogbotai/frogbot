@@ -242,12 +242,11 @@ describe('artifact round 2', () => {
     });
   });
 
-  describe('2.2 the selection chip', () => {
-    it('shows the quoted selection, not only the title', () => {
+  describe('2.2 panel context and custom chips', () => {
+    it('shows the quoted selection on a custom context part', () => {
       const part: ChatContextPart = {
-        type: 'data-panel-context',
+        type: 'data-quote',
         data: {
-          kind: 'artifact',
           id: '2',
           label: 'Q3 Launch Plan',
           selection: 'Paragraph one about risks and how we handle them',
@@ -261,6 +260,27 @@ describe('artifact round 2', () => {
       expect(chip.textContent).toContain('Q3 Launch Plan');
       expect(chip.textContent).toContain('Paragraph one about risks');
       expect(screen.getByRole('button', { name: 'Remove Q3 Launch Plan' })).toBeTruthy();
+    });
+
+    it('shows no chip for the open panel item with or without a selection, but one for a custom part', () => {
+      const open: ChatContextPart = {
+        type: 'data-panel-context',
+        data: { kind: 'artifact', id: '2', label: 'Q3 Launch Plan' },
+      };
+
+      const selected: ChatContextPart = {
+        type: 'data-panel-context',
+        data: { kind: 'artifact', id: '3', label: 'Notes', selection: 'Highlighted text' },
+      };
+
+      const custom: ChatContextPart = { type: 'data-ticket', data: { label: 'Ticket T-4' } };
+
+      render(<ContextChips onRemove={() => undefined} parts={[open, selected, custom]} />);
+
+      expect(screen.getAllByRole('listitem').map((chip) => chip.textContent)).toEqual([
+        'Ticket T-4',
+      ]);
+      expect(screen.getByRole('button', { name: 'Remove Ticket T-4' })).toBeTruthy();
     });
   });
 

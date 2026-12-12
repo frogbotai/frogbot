@@ -222,7 +222,7 @@ test('turns the tabs into one menu on a phone', async ({ page }) => {
 
   const items = page.getByRole('menuitem');
 
-  await expect(items).toHaveText(['List', 'Board', 'Calendar', 'Trash', 'Reset to default']);
+  await expect(items).toHaveText(['List', 'Board', 'Calendar', 'Trash']);
   await items.filter({ hasText: 'Calendar' }).click();
   await page.waitForURL(/\/collections\/tasks\/calendar/);
 });
@@ -248,7 +248,7 @@ test("saves each view's columns and filters per user, and resets them to the con
   await expect(page.locator('.collection-board')).not.toContainText('Low');
 
   await page.goto('/collections/tasks');
-  await tabs(page).getByRole('button', { name: 'View menu' }).click();
+  await page.locator('.list-controls').getByRole('button', { name: 'More options' }).click();
   await page.getByRole('menuitem', { name: 'Reset to default' }).click();
 
   await expect(page.locator('#heading-priority')).toBeVisible();

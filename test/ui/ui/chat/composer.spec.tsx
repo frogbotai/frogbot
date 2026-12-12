@@ -491,27 +491,51 @@ describe('Composer', () => {
     expect(composerInput().getAttribute('aria-placeholder')).toBe('Ask anything');
   });
 
-  it('shows drag and disabled states without accepting files', () => {
+  it('activates drag state only when uploads are enabled and files are dragged', () => {
     const { container, rerender } = render(
       <Composer onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />,
     );
 
     const form = container.querySelector('form') as HTMLFormElement;
-    fireEvent.dragEnter(form);
+
+    fireEvent.dragEnter(form, { dataTransfer: { types: ['Files'], files: [] } });
+
+    expect(container.querySelector('.fb-composer__gradient')?.classList).not.toContain(
+      'fb-composer__gradient--dragging',
+    );
+
+    fireEvent.drop(form, { dataTransfer: { types: ['Files'], files: [new File(['x'], 'x.txt')] } });
+
+    expect(screen.queryByTestId('attachment-card')).toBeNull();
+
+    const server = uploadServer();
+    const adapter = createRestChatAdapter({ fetch: server.fetch, assetsSlug: 'assets' });
+
+    rerender(
+      <Composer adapter={adapter} onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />,
+    );
+
+    fireEvent.dragEnter(form, { dataTransfer: { types: ['text/plain'], files: [] } });
+
+    expect(container.querySelector('.fb-composer__gradient')?.classList).not.toContain(
+      'fb-composer__gradient--dragging',
+    );
+
+    fireEvent.dragEnter(form, { dataTransfer: { types: ['Files'], files: [] } });
 
     expect(container.querySelector('.fb-composer__gradient')?.classList).toContain(
       'fb-composer__gradient--dragging',
     );
 
-    fireEvent.drop(form, { dataTransfer: { files: [new File(['x'], 'x.txt')] } });
+    fireEvent.dragLeave(form, { relatedTarget: document.body });
 
     expect(container.querySelector('.fb-composer__gradient')?.classList).not.toContain(
       'fb-composer__gradient--dragging',
     );
-    expect(screen.queryByTestId('attachment-card')).toBeNull();
 
     rerender(
       <Composer
+        adapter={adapter}
         disabled
         defaultValue="Hello"
         onSubmit={vi.fn()}
@@ -900,7 +924,7 @@ describe('Composer', () => {
     expect(status()).toBe('Too large to upload: big.mov');
   });
 
-  it('sends only the good files while red cards show, then clears every card', async () => {
+  it('sends only the good files while keeping refused and failed cards in the composer', async () => {
     const { drop, onSubmit, server } = renderComposer({ modelInputs: ['text'] });
 
     drop(new File(['# Notes'], 'notes.md', { type: 'text/markdown' }), binary('report.zip', ''));
@@ -914,9 +938,88 @@ describe('Composer', () => {
       { id: 'asset-1', filename: 'notes.md', mediaType: 'text/markdown' },
     ]);
 
-    await waitFor(() => expect(screen.queryByTestId('attachment-card')).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole('group', { name: 'notes.md, MD, ready' })).toBeNull(),
+    );
 
+    expect(screen.getByRole('group', { name: "report.zip, ZIP, won't be sent" })).toBeTruthy();
     expect(server.fetch).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a failed upload card visible after sending a text message so it can be retried', async () => {
+    const { drop, onSubmit, server } = renderComposer();
+
+    server.fetch.mockImplementationOnce(() =>
+      Promise.resolve(
+        Response.json({ errors: [{ message: 'Storage is unavailable.' }] }, { status: 500 }),
+      ),
+    );
+
+    drop(new File(['retry'], 'retry.txt', { type: 'text/plain' }));
+
+    await screen.findByRole('group', { name: 'retry.txt, TXT, upload failed' });
+
+    type('Sending text anyway');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(onSubmit).toHaveBeenCalledWith(prompt('Sending text anyway'), []);
+
+    await waitFor(() => expect(composerText()).toBe(''));
+
+    expect(screen.getByRole('group', { name: 'retry.txt, TXT, upload failed' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry uploading retry.txt' }));
+
+    expect(await screen.findByRole('group', { name: 'retry.txt, TXT, ready' })).toBeTruthy();
+  });
+
+  it('falls back to a clickable file tile when an Office upload returns no text preview', async () => {
+    const user = userEvent.setup();
+    const { drop } = renderComposer();
+    const file = binary('blank.docx', DOCX_TYPE);
+
+    drop(file);
+
+    const card = await screen.findByRole('group', { name: 'blank.docx, DOCX, ready' });
+
+    expect(card.dataset.state).toBe('ready');
+    expect(card.querySelector('.fb-attachment-card__snippet')).toBeNull();
+    expect(within(card).getByText('blank.docx')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Open blank.docx' }));
+
+    expect(sidePanel?.entry?.label).toBe('blank.docx');
+  });
+
+  it('moves focus to the next tile, previous tile, or composer when removing attachments', async () => {
+    const user = userEvent.setup();
+    const { drop } = renderComposer();
+
+    drop(pdf('one.pdf'), pdf('two.pdf'), pdf('three.pdf'));
+
+    await screen.findByRole('group', { name: 'three.pdf, PDF, ready' });
+
+    const input = composerInput();
+
+    input.focus();
+
+    expect(document.activeElement).toBe(input);
+
+    await user.click(screen.getByRole('button', { name: 'Remove two.pdf' }));
+
+    expect(document.activeElement).toBe(input);
+
+    const firstRemove = screen.getByRole('button', { name: 'Remove one.pdf' });
+
+    firstRemove.focus();
+    await user.keyboard('{Enter}');
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove three.pdf' }));
+
+    await user.keyboard('{Enter}');
+
+    expect(screen.queryByTestId('attachment-card')).toBeNull();
+    expect(document.activeElement).toBe(input);
   });
 
   it('greys out Send when only red cards remain and there is no text', async () => {
@@ -972,7 +1075,12 @@ describe('Composer', () => {
 
     await screen.findByRole('group', { name: 'notes.txt, TXT, uploading' });
 
-    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
+    const sendButton = screen.getByRole('button', { name: 'Send' });
+
+    expect(sendButton.hasAttribute('disabled')).toBe(true);
+    expect(sendButton.getAttribute('aria-busy')).toBe('true');
+    expect(sendButton.getAttribute('title')).toBe('Waiting for attachments to finish uploading');
+    expect(description(sendButton)).toBe('Waiting for attachments to finish uploading');
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove notes.txt' }));
 

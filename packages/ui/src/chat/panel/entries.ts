@@ -23,9 +23,7 @@ export function isNamedPanelEntry(entry: SidePanelEntry): boolean {
 export function usePanelContextParts(): ChatContextPart[] {
   const entry = useSidePanel()?.entry;
   const artifact = useArtifact(entry?.kind === 'artifact' ? entry.id : undefined);
-  const context = artifact.context;
-  const label = context?.label ?? artifact.record?.title ?? entry?.label;
-  const selection = context?.selection;
+  const label = artifact.context?.label ?? artifact.record?.title ?? entry?.label;
 
   return useMemo<ChatContextPart[]>(
     () =>
@@ -40,12 +38,11 @@ export function usePanelContextParts(): ChatContextPart[] {
                 kind: entry.kind,
                 id: entry.id,
                 label,
-                ...(selection ? { selection } : {}),
               },
             },
           ]
         : [],
-    [artifact.record, entry, label, selection],
+    [artifact.record, entry, label],
   );
 }
 

@@ -1,11 +1,17 @@
 import { DndContext } from '@dnd-kit/core';
 import { act, fireEvent, render, renderHook } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BoardColumn } from '../../../packages/ui/src/board/BoardColumn';
 import { InlineAddCard } from '../../../packages/ui/src/board/InlineAddCard';
 import { useBoard } from '../../../packages/ui/src/board/useBoard';
-import { Board, BoardCard, type BoardProps } from '../../../packages/ui/src/index';
+import {
+  Board,
+  BoardCard,
+  type BoardColumnState,
+  type BoardProps,
+} from '../../../packages/ui/src/index';
 
 type Row = { id: string; status?: string };
 
@@ -165,6 +171,51 @@ describe('Board totals, collapse, hide and empty columns', () => {
     fireEvent.click(strip);
 
     expect(onColumnStateChange).toHaveBeenCalledWith({ collapsed: [], hidden: [] });
+  });
+
+  it('collapses a column from its header button and hands focus to the strip and back', () => {
+    const Stateful = () => {
+      const [columnState, setColumnState] = useState<BoardColumnState>({
+        collapsed: [],
+        hidden: [],
+      });
+
+      return (
+        <Board<Row>
+          columnState={columnState}
+          columns={columns}
+          getId={(row) => row.id}
+          groupBy={(row) => row.status}
+          onColumnStateChange={setColumnState}
+          renderCard={(row) => row.id}
+          rows={[{ id: 'a', status: 'done' }]}
+        />
+      );
+    };
+
+    const { container, getByRole } = render(<Stateful />);
+    const collapse = getByRole('button', { name: 'Collapse Done' });
+
+    expect(collapse.closest('.frog-board__column-header')).toBeTruthy();
+
+    act(() => collapse.focus());
+    fireEvent.click(collapse);
+
+    const strip = getByRole('button', { name: 'Expand Done' });
+
+    expect(container.querySelector('.frog-board__column--collapsed')).toBeTruthy();
+    expect(document.activeElement).toBe(strip);
+
+    fireEvent.click(strip);
+
+    expect(container.querySelector('.frog-board__column--collapsed')).toBeNull();
+    expect(document.activeElement).toBe(getByRole('button', { name: 'Collapse Done' }));
+  });
+
+  it('leaves the collapse button out when the board has no column state to change', () => {
+    const { queryByRole } = renderWith({});
+
+    expect(queryByRole('button', { name: 'Collapse Done' })).toBeNull();
   });
 
   it('leaves hidden columns out and counts them in the restore control', () => {

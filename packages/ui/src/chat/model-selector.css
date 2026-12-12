@@ -178,12 +178,6 @@
     flex-direction: column;
     padding-inline-end: 0.25rem;
     overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-bg-secondary-pressed) transparent;
-  }
-
-  .fb-model-selector__list::-webkit-scrollbar-track {
-    background: transparent;
   }
 
   .fb-model-selector__group {

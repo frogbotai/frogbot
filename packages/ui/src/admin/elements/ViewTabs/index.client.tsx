@@ -11,7 +11,7 @@ import {
   useRouteTransition,
   useWindowInfo,
 } from '@payloadcms/ui';
-import { Fragment, type MouseEvent, type ReactNode, use, useState } from 'react';
+import { type MouseEvent, type ReactNode, use, useState } from 'react';
 
 import { getLastViewPreferenceKey } from '../../views/preferences.js';
 import { settleSaves } from '../../views/records/saveRecord.js';
@@ -37,18 +37,16 @@ export type ViewTab = {
 
 export type ViewTabsProps = {
   collectionSlug: string;
-  /** The active view's own actions, such as Reset to default, in a menu on its tab. */
-  menuItems?: ReactNode[];
   tabs: ViewTab[];
 };
 
 /**
  * A collection's views as a row of tabs under the title, one per view, then Trash and the
  * hierarchy tab apart at the right. Each tab is a link to its view's route. Tabs that don't fit go
- * into a `More` menu, and the active tab carries a menu of the view's own actions. Below Payload's
- * small breakpoint the row becomes one menu.
+ * into a `More` menu. The active view's own actions, such as Reset to default, are in the
+ * toolbar's `More options` menu. Below Payload's small breakpoint the row becomes one menu.
  */
-export function ViewTabs({ collectionSlug, menuItems, tabs }: ViewTabsProps) {
+export function ViewTabs({ collectionSlug, tabs }: ViewTabsProps) {
   const { setPreference } = usePreferences();
   const router = useRouter();
   const { startRouteTransition } = useRouteTransition();
@@ -90,7 +88,6 @@ export function ViewTabs({ collectionSlug, menuItems, tabs }: ViewTabsProps) {
   };
 
   const active = ordered[activeIndex];
-  const viewMenu = menuItems?.length ? menuItems : undefined;
 
   if (smallBreak) {
     return (
@@ -123,12 +120,6 @@ export function ViewTabs({ collectionSlug, menuItems, tabs }: ViewTabsProps) {
               </PopupList.Button>
             ))}
           </PopupList.ButtonGroup>
-          {viewMenu ? (
-            <>
-              <PopupList.Divider />
-              <PopupList.ButtonGroup>{renderItems(viewMenu)}</PopupList.ButtonGroup>
-            </>
-          ) : null}
         </Popup>
       </nav>
     );
@@ -152,44 +143,21 @@ export function ViewTabs({ collectionSlug, menuItems, tabs }: ViewTabsProps) {
         >
           {item.icon}
           <span className={`${baseClass}__label`}>{item.label}</span>
-          {item.active && viewMenu ? <span className={`${baseClass}__view-menu-room`} /> : null}
         </span>
       );
     }
 
     return (
-      <span
-        className={`${baseClass}__item${item.active ? ` ${baseClass}__item--active` : ''}`}
+      <a
+        aria-current={item.active ? 'page' : undefined}
+        className={className}
+        href={item.href}
         key={item.slug}
+        onClick={(event) => void open(item, event)}
       >
-        <a
-          aria-current={item.active ? 'page' : undefined}
-          className={className}
-          href={item.href}
-          onClick={(event) => void open(item, event)}
-        >
-          {item.icon}
-          <span className={`${baseClass}__label`}>{item.label}</span>
-        </a>
-        {item.active && viewMenu ? (
-          <Popup
-            button={
-              <button className={`${baseClass}__view-menu-button fb-slide-none`} type="button">
-                <ChevronIcon size={16} />
-              </button>
-            }
-            buttonAriaLabel="View menu"
-            buttonType="custom"
-            className={`${baseClass}__view-menu`}
-            horizontalAlign="left"
-            id="view-menu"
-            popupType="menu"
-            verticalAlign="bottom"
-          >
-            <PopupList.ButtonGroup>{renderItems(viewMenu)}</PopupList.ButtonGroup>
-          </Popup>
-        ) : null}
-      </span>
+        {item.icon}
+        <span className={`${baseClass}__label`}>{item.label}</span>
+      </a>
     );
   };
 
@@ -245,8 +213,4 @@ export function ViewTabs({ collectionSlug, menuItems, tabs }: ViewTabsProps) {
       </div>
     </nav>
   );
-}
-
-function renderItems(items: ReactNode[]) {
-  return items.map((item, index) => <Fragment key={`view-menu-${index}`}>{item}</Fragment>);
 }

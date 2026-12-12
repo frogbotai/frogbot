@@ -261,10 +261,13 @@
     border-end-end-radius: 0;
   }
 
+  /* A column row: the grip, then the check item. Dragging the grip never selects the labels. */
   .fb-display__column {
     display: flex;
     align-items: center;
     gap: var(--spacer-1);
+    border-radius: var(--radius-medium);
+    user-select: none;
   }
 
   .fb-display__column > .popup-button-list__button {
@@ -275,16 +278,45 @@
   .fb-display__drag {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    align-self: stretch;
     padding-inline-start: var(--spacer-1);
-    color: var(--color-text-secondary);
+    border-radius: var(--radius-small);
+    color: var(--color-icon-secondary);
     cursor: grab;
     touch-action: none;
   }
 
-  .fb-display__column--dragging {
-    position: relative;
-    z-index: 1;
-    opacity: 0.6;
+  .fb-display__drag:hover {
+    color: var(--color-icon);
+  }
+
+  .fb-display__drag:focus-visible {
+    outline: var(--stroke-width-small) solid var(--accessibility-focus-color);
+    outline-offset: calc(-1 * var(--accessibility-outline-offset));
+  }
+
+  /* The dragged row's own slot: an empty outline where the row will land, with no second label. */
+  .fb-display__column--placeholder {
+    outline: var(--stroke-width-small) dashed var(--color-border);
+    outline-offset: calc(-1 * var(--stroke-width-small));
+    background: var(--color-bg-secondary);
+  }
+
+  .fb-display__column--placeholder > * {
+    visibility: hidden;
+  }
+
+  /* The copy that follows the pointer: opaque and raised above the list. */
+  .fb-display__column--overlay {
+    background: var(--popup-bg, var(--color-bg-menu));
+    box-shadow: var(--elevation-400-menu-panel);
+    cursor: grabbing;
+  }
+
+  .fb-display__column--overlay .fb-display__drag {
+    color: var(--color-icon);
+    cursor: grabbing;
   }
 
   .fb-tool-clear {

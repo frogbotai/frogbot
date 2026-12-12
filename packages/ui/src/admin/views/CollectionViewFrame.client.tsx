@@ -5,6 +5,7 @@ import './records/records.css';
 
 import { getTranslation } from '@payloadcms/translations';
 import {
+  PopupList,
   useConfig,
   usePathname,
   useRouteTransition,
@@ -75,7 +76,10 @@ export type CollectionViewFrameProps = {
   type: string;
   /** The view's own sort and grouping, which the toolbar's clear buttons return to. */
   viewDefaults?: ViewDefaults;
-  /** The active view's own actions, in the menu on its tab. */
+  /**
+   * The active view's own actions, such as Reset to default, at the end of the toolbar's `More
+   * options` menu after the collection's actions.
+   */
   viewMenuItems?: ReactNode[];
   viewType?: ViewTypes;
 };
@@ -203,9 +207,14 @@ function Frame(props: CollectionViewFrameProps) {
     <div className="list-header__actions">{props.HeaderActions}</div>
   ) : null;
 
+  const listItems = props.listMenuItems ?? [];
+  const viewItems = props.viewMenuItems ?? [];
   const menu = [
-    ...(props.tabs.length > 1 ? [] : (props.viewMenuItems ?? [])),
-    ...(props.listMenuItems ?? []),
+    ...listItems,
+    ...(listItems.length && viewItems.length
+      ? [<PopupList.Divider key="view-menu-divider" />]
+      : []),
+    ...viewItems,
   ];
 
   const slots = useMemo(
@@ -250,11 +259,7 @@ function Frame(props: CollectionViewFrameProps) {
               <div className={`${baseClass}__tabs-row`}>
                 {hasTabs ? (
                   <ViewLoadingContext value={loading.start}>
-                    <ViewTabs
-                      collectionSlug={props.collectionSlug}
-                      menuItems={props.viewMenuItems}
-                      tabs={tabs}
-                    />
+                    <ViewTabs collectionSlug={props.collectionSlug} tabs={tabs} />
                   </ViewLoadingContext>
                 ) : null}
                 {!isTrash && (titleActions || headerActions) ? (
