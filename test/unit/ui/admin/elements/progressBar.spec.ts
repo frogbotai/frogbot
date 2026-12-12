@@ -20,7 +20,7 @@ it("paints Payload's route progress bar 2px tall in the composer's glow colors",
     const token = `--fb-glow-${color}`;
 
     expect(theme).toContain(`${token}:`);
-    expect(glow).toContain(`var(${token})`);
+    expect(glow).toContain(`var(${token}, #`);
     expect(css).toContain(`var(${token})`);
   }
 
