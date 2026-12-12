@@ -1,5 +1,11 @@
 import { getColumns, renderTable } from '@payloadcms/ui/rsc';
-import type { AdminViewServerProps, PaginatedDocs, PayloadComponent, Where } from 'payload';
+import type {
+  AdminViewServerProps,
+  CustomComponent,
+  PaginatedDocs,
+  PayloadComponent,
+  Where,
+} from 'payload';
 import {
   combineWhereConstraints,
   getFromImportMap,
@@ -8,6 +14,7 @@ import {
 } from 'payload/shared';
 import type { ComponentType } from 'react';
 
+import { renderNavIcon } from '../../elements/Nav/renderNavIcon.js';
 import { getCardThumbnailPopulate, resolveCardThumbnail } from '../cards/thumbnail.js';
 import { getActiveViewSlug, resolveCollectionViews, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
@@ -178,6 +185,12 @@ export async function GalleryView(input: AdminViewServerProps) {
         )}
         collectionSlug={collectionSlug}
         docs={data.docs}
+        placeholderIcon={renderNavIcon({
+          icon: (collectionConfig.admin as { icon?: CustomComponent | string }).icon,
+          importMap,
+          serverProps: { i18n: req.i18n, payload, permissions: initPageResult.permissions },
+          size: 40,
+        })}
         populate={populate}
         thumbnail={thumbnail}
       />

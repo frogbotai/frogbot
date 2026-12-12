@@ -88,6 +88,8 @@
 @import "./chat/code-block.css";
 @import "./chat/compaction-part.css";
 @import "./chat/composer-select.css";
+@import "./chat/chat-title.css";
+@import "./chat/composer/add-menu.css";
 @import "./chat/composer/composer.css";
 @import "./chat/composer/mention-node.css";
 @import "./chat/composer/menu.css";
@@ -96,6 +98,7 @@
 @import "./chat/file-reference-part.css";
 @import "./chat/flag-parts.css";
 @import "./chat/greeting.css";
+@import "./chat/agent-home.css";
 @import "./chat/link-list.css";
 @import "./chat/markdown.css";
 @import "./chat/message-actions.css";

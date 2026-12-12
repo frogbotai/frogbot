@@ -174,7 +174,9 @@ function sanitizeFields(
 
     if (field.type === 'checkbox' || field.type === 'date') return withFieldCell(field);
 
-    if (field.type === 'upload' && 'preview' in field) return sanitizeUploadPreview(field);
+    if (field.type === 'upload') return withFieldCell(sanitizeUploadPreview(field));
+
+    if (field.type === 'relationship' || field.type === 'join') return withFieldCell(field);
 
     if ('fields' in field && Array.isArray(field.fields)) {
       return {

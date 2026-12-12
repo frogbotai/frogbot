@@ -3,6 +3,7 @@ import type { Adapter, Author } from 'chat';
 import type { SendEmailOptions } from 'payload';
 import type { z } from 'zod';
 
+import type { AdminIcon } from '../admin/types.js';
 import type { ProviderName } from '../ai/providerNames.js';
 import type { PieceChannelQuestions } from '../channels/questions/types.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
@@ -434,6 +435,11 @@ export type PieceTypes = {
 export type PieceDefinition<TTypes extends PieceTypes = PieceTypes, TClient = unknown> = {
   slug: string;
   label: string;
+  /**
+   * The icon on the piece's "Continue with" sign-in button: a built-in icon name such as
+   * `brand-google`, or a component path. Not the Linked accounts logo, which is `admin.icon`.
+   */
+  icon?: AdminIcon;
   admin?: PieceAdmin;
   oauth?: PieceOAuthRecipe<TTypes['auth'], TClient> | PieceOAuthSignIn<TTypes['auth']>;
   options?: z.ZodType<TTypes['options']>;

@@ -22,7 +22,6 @@ export function configEndpoint(runtime: DriveRuntime): Endpoint {
           folderField: runtime.folderField,
           usersSlug: runtime.usersSlug,
           user: (req.user as { id: string | number }).id,
-          roles: runtime.resolveRoles(req),
         };
 
         return Response.json(result);

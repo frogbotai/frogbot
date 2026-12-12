@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ChatInit, UIMessage } from 'ai';
 import { APICallError } from 'ai';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -74,6 +75,7 @@ import { Chat, type ChatSidebarContext } from '../../../../packages/ui/src/chat/
 import { ChatDock } from '../../../../packages/ui/src/chat/chat-dock';
 import { ChatHistory } from '../../../../packages/ui/src/chat/chat-history';
 import type { ComposerCommand } from '../../../../packages/ui/src/chat/composer/context';
+import { ComposerMenuItem } from '../../../../packages/ui/src/chat/composer/controls';
 import type { DataRenderer } from '../../../../packages/ui/src/chat/data-part';
 import { createRestChatAdapter } from '../../../../packages/ui/src/chat/rest/adapter';
 import { SteeredPart } from '../../../../packages/ui/src/chat/steered-part';
@@ -216,7 +218,7 @@ describe('Chat', () => {
       { id: 'assistant', role: 'assistant', parts: [{ type: 'text', text: 'Hello' }] },
     ];
 
-    render(<Chat agent="support" headerSlot={<div>Agent controls</div>} />);
+    render(<Chat agent="support" chatTitle={<div>Agent controls</div>} />);
     const header = screen.getByText('Agent controls');
     const message = screen.getByText('Hello');
 
@@ -553,7 +555,7 @@ describe('Chat', () => {
         .getByRole('button', { name: 'Derived conversation title' })
         .getAttribute('aria-current'),
     ).toBe('page');
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
   });
 
   it('executes client tools and records their output', async () => {
@@ -1517,44 +1519,44 @@ describe('Chat tool approval', () => {
     expect(state.addToolApprovalResponse).not.toHaveBeenCalled();
   });
 
-  it('shows the Auto-approve switch only for an agent with approval tools', () => {
-    const { unmount } = render(<Chat agent="support" />);
+  it('shows no Auto-approve control, even for an agent with approval tools', async () => {
+    const user = userEvent.setup();
+
+    state.agents = [{ ...supportAgent, approval: true }];
+
+    render(<Chat agent="support" />);
 
     expect(screen.queryByRole('switch', { name: 'Auto-approve' })).toBeNull();
+    expect(screen.queryByText('Auto-approve')).toBeNull();
 
-    unmount();
+    await user.click(screen.getByRole('button', { name: /^Add files/ }));
+
+    expect(screen.queryByText('Auto-approve')).toBeNull();
+  });
+
+  it('puts composerMenuItems in the + menu', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+
+    render(
+      <Chat
+        agent="support"
+        composerMenuItems={<ComposerMenuItem onSelect={onSelect}>Export chat</ComposerMenuItem>}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add files and more' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Export chat' }));
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends no autoApprove with a new chat', async () => {
     state.agents = [{ ...supportAgent, approval: true }];
 
     render(<Chat agent="support" />);
 
-    expect(screen.getByRole('switch', { name: 'Auto-approve' })).toBeTruthy();
-  });
-
-  it('sends autoApprove when a new chat starts with the switch on', async () => {
-    state.agents = [{ ...supportAgent, approval: true }];
-
-    render(<Chat agent="support" />);
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Auto-approve' }));
-
-    expect(await sendTransportMessage()).toEqual({ messages: [message], autoApprove: true });
-  });
-
-  it('saves the switch on an existing chat', async () => {
-    state.agents = [{ ...supportAgent, approval: true }];
-    state.fetch.mockResolvedValue(Response.json({ id: 'chat-1', agent: 'support' }));
-
-    render(<Chat agent="support" defaultChatId="chat-1" />);
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Auto-approve' }));
-
-    await waitFor(() => expect(state.fetch).toHaveBeenCalled());
-
-    const [url, init] = state.fetch.mock.calls[0];
-
-    expect(String(url)).toContain('/chats/chat-1');
-    expect(init.method).toBe('PATCH');
-    expect(JSON.parse(init.body as string)).toEqual({ autoApprove: true });
+    expect(await sendTransportMessage()).toEqual({ messages: [message] });
   });
 
   it('titles a tool card with the label from the manifest, else its slug', () => {

@@ -128,4 +128,18 @@ describe('panel menu properties', () => {
     expect(screen.getByRole('button').textContent).toBe('todo');
     expect(document.querySelector('.fb-option-pill')).toBeNull();
   });
+
+  it('names an empty select with label: false by its field name, not "No false"', () => {
+    mocks.properties = [
+      {
+        field: { label: false, name: 'nextStep', options: ['call'], type: 'select' },
+        parentPath: '',
+        path: 'status',
+      },
+    ];
+
+    render(<RecordPanelProperties />);
+
+    expect(screen.getByRole('button').textContent).toBe('No next step');
+  });
 });

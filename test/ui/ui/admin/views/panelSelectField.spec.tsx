@@ -10,6 +10,7 @@ type SelectProps = {
   isClearable?: boolean;
   onChange: (option: null | Option | Option[]) => void;
   options: Option[];
+  placeholder?: unknown;
   value: Option[];
 };
 
@@ -180,5 +181,31 @@ describe('PanelSelectField', () => {
     render(<PanelSelectField field={status} path="status" />);
 
     expect(mocks.select?.disabled).toBe(true);
+  });
+
+  it('gives an empty hasMany select with option colors "No <label>", unless it has its own', () => {
+    mocks.value = [];
+    const labels = {
+      admin: { custom: { frogbot: { optionColors: { bug: 'red', feature: 'blue' } } } },
+      hasMany: true,
+      label: 'Labels',
+      name: 'labels',
+      options: [
+        { label: 'Bug', value: 'bug' },
+        { label: 'Feature', value: 'feature' },
+      ],
+      type: 'select',
+    };
+
+    const { unmount } = render(<PanelSelectField field={labels as never} path="labels" />);
+
+    expect(mocks.select?.placeholder).toBe('No labels');
+
+    unmount();
+
+    const own = { ...labels, admin: { ...labels.admin, placeholder: 'Pick labels' } };
+    render(<PanelSelectField field={own as never} path="labels" />);
+
+    expect(mocks.select?.placeholder).toBe('Pick labels');
   });
 });

@@ -4,16 +4,17 @@ Cloud agents run the same steps as [the local process](README.md), started from 
 
 ## Labels start the stages
 
-Only the owner adds labels. A run never adds a stage label, because runs act as the owner's GitHub account and a label added by a run would start another run. There are three exceptions: the plan run adds `ticket:build` when the plan needs nothing from the owner, a build run adds `ticket:build` for the next stage of a stacked plan, both as [From plan to build](#from-plan-to-build) describes, and the independent PR review task adds `ticket:revise` after it posts a fix list, as [Fix lists](#fix-lists-from-the-independent-review) describes.
+Only the owner adds labels. A run never adds a stage label, because runs act as the owner's GitHub account and a label added by a run would start another run. There are four exceptions: the research run adds `ticket:design` when its spec is written, as [The design stage](#the-design-stage) describes, the plan run adds `ticket:build` when the plan needs nothing from the owner, a build run adds `ticket:build` for the next stage of a stacked plan, both as [From plan to build](#from-plan-to-build) describes, and the independent PR review task adds `ticket:revise` after it posts a fix list, as [Fix lists](#fix-lists-from-the-independent-review) describes.
 
-| Label               | Stage               | The run writes                                                             | It ends with                                                                                                                   |
-| ------------------- | ------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `ticket:research`   | research, then spec | `step1_research.md`, then `step2_spec.md` from a fresh subagent            | a comment that opens with `Your call:`, then the Brief and the cards, as in [Asking the owner](step2_spec.md#asking-the-owner) |
-| `ticket:revise`     | spec revision       | the owner's answers and notes, then a revised `step2_spec.md`              | the revised Brief and the cards still open                                                                                     |
-| `ticket:go`         | plan                | the owner's answers and approval, then `step3_plan.md`                     | the plan, then `ticket:build` added; or new cards for the owner                                                                |
-| `ticket:build`      | implement           | code on the ticket branch, `step4_implementation.md`, the review's verdict | a PR with green CI that closes the issue                                                                                       |
-| `ticket:just-do-it` | implement, no spec  | code, `step4_implementation.md`, the review's verdict                      | a PR with green CI that closes the issue                                                                                       |
-| `ticket:automerge`  | none                | nothing. The implement run copies it to the PR after a PASS verdict        | GitHub merges the PR once `ci` passes                                                                                          |
+| Label               | Stage               | The run writes                                                                    | It ends with                                                                                                                   |
+| ------------------- | ------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `ticket:research`   | research, then spec | `step1_research.md`, then `step2_spec.md` from a fresh subagent                   | a comment that opens with `Your call:`, then the Brief and the cards, as in [Asking the owner](step2_spec.md#asking-the-owner) |
+| `ticket:design`     | design              | the spec's `## Design check`, with the questions earlier decisions already answer | a comment that opens with `Your call:`, then the answered questions and the cards still open                                   |
+| `ticket:revise`     | spec revision       | the owner's answers and notes, then a revised `step2_spec.md`                     | the revised Brief and the cards still open                                                                                     |
+| `ticket:go`         | plan                | the owner's answers and approval, then `step3_plan.md`                            | the plan, then `ticket:build` added; or new cards for the owner                                                                |
+| `ticket:build`      | implement           | code on the ticket branch, `step4_implementation.md`, the review's verdict        | a PR with green CI that closes the issue                                                                                       |
+| `ticket:just-do-it` | implement, no spec  | code, `step4_implementation.md`, the review's verdict                             | a PR with green CI that closes the issue                                                                                       |
+| `ticket:automerge`  | none                | nothing. The implement run copies it to the PR after a PASS verdict               | GitHub merges the PR once `ci` passes                                                                                          |
 
 `ticket:go` with no answer comment accepts every recommended option on the cards the owner has seen. The plan run adds `ticket:build` itself; the owner adds it only to rebuild from a plan that is already `Status: Go`. `ticket:approve` is retired.
 
@@ -28,11 +29,32 @@ Only the owner adds labels. A run never adds a stage label, because runs act as 
 7. Commit the ticket folder in `.idea` (`docs(ticket-<n>): <stage>`) and push it to the process repo.
 8. Post one issue comment and stop. The plan run then adds `ticket:build` when [From plan to build](#from-plan-to-build) says so.
 
+### The design stage
+
+Research finds facts, and the questions it leaves shape the design. The design run answers the ones the owner has already answered in kind, so he is asked only what is new. It runs on the strongest model, right after research, and changes no code.
+
+1. The research run ends by adding `ticket:design`, on its own, after it posts its comment. It skips this when the spec has no card and adds nothing a developer writes or a person sees.
+2. The design run reads the research Summary, the spec, the [design cases](design-cases.md), [API shape](../../CONTRIBUTING.md#api-shape) and `.idea/_process/decisions.md`.
+3. It does the spec's [design check](step2_spec.md): every card, and every design choice the spec made without a card, gets a row.
+4. For each one it asks how the owner would decide, from what he decided before and why. It answers only when a case, a rule or a ruling in his own words answers the same kind of question and it can say which one. A recommended option nobody answered is not grounds. When it is not confident, it leaves the card for the owner and improves it: plainer question, better options, the nearest case named.
+5. It edits the spec to match: answered cards move into `## Design check`, and requirements follow the answers.
+6. Its comment shows every answered question, so the owner can overrule one in a reply:
+
+```markdown
+**Answered from your earlier decisions** (reply to change any)
+
+| Question                     | What you decided before                                           | So here      |
+| ---------------------------- | ----------------------------------------------------------------- | ------------ |
+| Where do the new hooks live? | Hooks go on the thing they act on, never the root (design case 3) | On the agent |
+```
+
+An answer the owner overrules, or a card he answers in his own words, becomes a design case. An answer the design run gave is never one: it is recorded in the spec only.
+
 ### From plan to build
 
 The plan and the build are separate runs, so the build starts with fresh context and only the files. The `ticket:go` run plans, and starts the build only when the plan needs nothing from the owner:
 
-1. Record the owner's answers with `pnpm ticket decisions`, then approve the spec. With no answer comment, take the recommended option on every card the owner has seen, and list them in the comment.
+1. Record the owner's answers with `pnpm ticket decisions`, then approve the spec. With no answer comment, take the recommended option on every card the owner has seen, and list them in the comment. An option taken this way is recorded on its card only: it is never written to `decisions.md` or to the [design cases](design-cases.md), because the owner didn't decide it.
 2. Write `step3_plan.md` as [Step 3](step3_plan.md) says. A new decision found while planning becomes a card in the spec. Step 3 says what counts as one.
 3. The gate: if the spec has a card with no answer, stop. The comment's call line names the new cards, and the plan stays `Status: Draft`. The owner answers and adds `ticket:go` again.
 4. Otherwise set the plan to `Status: Go (<date>)`, commit and push the ticket folder, and post the issue comment.
@@ -92,7 +114,7 @@ blocked or failed: **Your call:** what is needed, for example "reply to the ques
 Then, in this order:
 
 - What happened, in at most 3 lines.
-- For the spec: the Brief and the open cards. At most 5 cards, each with a recommended option. A question that research can answer with a fact is not a card: answer it. Cards with an `Applies to:` topic say so, because the answer becomes a ruling.
+- For the spec: the Brief, the `## Design check` rows (what was decided from earlier decisions, and which one), and the open cards. At most 5 cards, each with a recommended option. A question that research can answer with a fact is not a card: answer it. Cards with an `Applies to:` topic say so, because the answer becomes a ruling.
 - Links to the ticket files on the process repo's `main`, and to the PR when there is one.
 - A final line with the session link, `Session: https://claude.ai/code/session_…`, in every stage comment, so the owner can reopen the session from the comment. Nothing credits Claude: no "Generated by Claude Code" footer. The session's GitHub access appends one to every post and edit; `strip-attribution.yml` removes it from issues, comments, reviews and PR descriptions and keeps this line.
 
@@ -122,7 +144,7 @@ Keep it short enough to read on a phone. Detail belongs in the linked files.
 
 ## Review before the PR
 
-Every implement run ends with one review by a fresh subagent that didn't write the code. It sees the diff against `main`, the issue, the spec's Brief and requirements and the rulings they cite, never the implementer's notes. It reviews the code first, then tries to break the change against the ticket's intent. The run picks the review by risk:
+Every implement run ends with one review by a fresh subagent that didn't write the code. It sees the diff against `main`, the issue, the spec's Brief and requirements and the rulings they cite, never the implementer's notes. It reviews the code first, checks each new public piece against [API shape](../../CONTRIBUTING.md#api-shape) and the rulings, then tries to break the change against the ticket's intent. The run picks the review by risk:
 
 | The change                                                                                    | Review                                    | Subagent       | Model  |
 | --------------------------------------------------------------------------------------------- | ----------------------------------------- | -------------- | ------ |

@@ -3,6 +3,7 @@ import type { UIMessage } from 'ai';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { LinkedRecords } from '../../../../packages/ui/src/chat/linked-records';
 import { MessageList } from '../../../../packages/ui/src/chat/message-list';
 import { MessagePart } from '../../../../packages/ui/src/chat/message-part';
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
@@ -122,5 +123,212 @@ describe('MessagePart', () => {
     );
 
     expect(container.innerHTML).toBe('');
+  });
+});
+
+describe('a source the answer links inline', () => {
+  const recordFromHref = (href: string) => {
+    const match = /^\/admin\/collections\/([^/]+)\/([^/]+)$/.exec(href);
+
+    return match ? { collection: match[1], id: decodeURIComponent(match[2]) } : undefined;
+  };
+
+  const shipping = {
+    type: 'source-document',
+    sourceId: 'articles:14',
+    mediaType: 'application/json',
+    title: 'Shipping policy',
+    providerMetadata: { frogbot: { collection: 'articles', id: 14 } },
+  } as const;
+
+  const message = (parts: UIMessage['parts']): UIMessage => ({
+    id: 'a1',
+    role: 'assistant',
+    parts: [refunds, shipping, ...parts, web],
+  });
+
+  const text = (value: string, state?: 'streaming' | 'done'): UIMessage['parts'][number] => ({
+    type: 'text',
+    text: value,
+    ...(state ? { state } : {}),
+  });
+
+  function renderAnswer(parts: UIMessage['parts']) {
+    return render(
+      <ChatProvider adapter={adapter} recordFromHref={recordFromHref} sourceHref={sourceHref}>
+        <MessageList messages={[message(parts)]} />
+      </ChatProvider>,
+    );
+  }
+
+  const chips = (container: HTMLElement) =>
+    [...container.querySelectorAll('[data-part="sources"] li')].map((item) => item.textContent);
+
+  it('leaves out only the linked record, keeping the link as written', () => {
+    const { container } = renderAnswer([
+      text('See [the refund rules](/admin/collections/articles/12) for details.'),
+    ]);
+
+    const link = screen.getByRole('link', { name: 'the refund rules' });
+
+    expect(link.className).toBe('fb-markdown__link');
+    expect(link.getAttribute('href')).toBe('/admin/collections/articles/12');
+    expect(chips(container)).toEqual(['Shipping policy', 'Shipping times']);
+  });
+
+  it('matches a link by collection and id, with the id as text', () => {
+    const { container } = renderAnswer([
+      text('[Shipping](/admin/collections/articles/14) and [a post](/admin/collections/posts/12).'),
+    ]);
+
+    expect(chips(container)).toEqual(['Refund policy', 'Shipping times']);
+  });
+
+  it('keeps every chip when the answer names a record without linking it', () => {
+    const { container } = renderAnswer([text('The Refund policy covers it: articles 12.')]);
+
+    expect(container.querySelector('.fb-markdown__link')).toBeNull();
+    expect(chips(container)).toEqual(['Refund policy', 'Shipping policy', 'Shipping times']);
+  });
+
+  it('keeps the chip for a link in code, an unsafe link, an external link or an unknown record', () => {
+    const { container } = renderAnswer([
+      text(
+        [
+          '`[Refund policy](/admin/collections/articles/12)`',
+          '',
+          '```',
+          '[Refund policy](/admin/collections/articles/12)',
+          '```',
+          '',
+          '[Refund](javascript:alert(1)) [elsewhere](https://example.com/admin/collections/articles/12)',
+          '[a draft](/admin/collections/articles/99) [create](/admin/collections/articles)',
+        ].join('\n'),
+      ),
+    ]);
+
+    expect(chips(container)).toEqual(['Refund policy', 'Shipping policy', 'Shipping times']);
+  });
+
+  it('keeps a source that is no record, even with the same title as a linked one', () => {
+    const { container } = render(
+      <ChatProvider adapter={adapter} recordFromHref={recordFromHref} sourceHref={sourceHref}>
+        <MessageList
+          messages={[
+            {
+              id: 'a1',
+              role: 'assistant',
+              parts: [
+                refunds,
+                {
+                  type: 'source-document',
+                  sourceId: 'doc',
+                  mediaType: 'text/plain',
+                  title: 'Refund policy',
+                },
+                text('[Refund policy](/admin/collections/articles/12)'),
+              ],
+            },
+          ]}
+        />
+      </ChatProvider>,
+    );
+
+    expect(chips(container)).toEqual(['Refund policy']);
+    expect(container.querySelector('[data-part="sources"] span')?.textContent).toBe(
+      'Refund policy',
+    );
+  });
+
+  it("doesn't count a link in the thinking", () => {
+    const { container } = renderAnswer([
+      {
+        type: 'reasoning',
+        text: 'Check [refunds](/admin/collections/articles/12).',
+        state: 'done',
+      },
+      text('Refunds take five days.'),
+    ]);
+
+    expect(chips(container)).toEqual(['Refund policy', 'Shipping policy', 'Shipping times']);
+  });
+
+  it("doesn't hide a chip in another message that links the record", () => {
+    const { container } = render(
+      <ChatProvider adapter={adapter} recordFromHref={recordFromHref} sourceHref={sourceHref}>
+        <MessageList
+          messages={[
+            { id: 'a1', role: 'assistant', parts: [refunds, text('Refunds take five days.')] },
+            {
+              id: 'a2',
+              role: 'assistant',
+              parts: [text('[Refunds](/admin/collections/articles/12)')],
+            },
+          ]}
+        />
+      </ChatProvider>,
+    );
+
+    expect(chips(container)).toEqual(['Refund policy']);
+  });
+
+  it('hides the chip once a streamed link renders, and shows it again when the link goes', () => {
+    const { container, rerender } = renderAnswer([
+      text('See [the refund rules](/admin/collections/artic', 'streaming'),
+    ]);
+
+    expect(chips(container)).toEqual(['Refund policy', 'Shipping policy', 'Shipping times']);
+
+    rerender(
+      <ChatProvider adapter={adapter} recordFromHref={recordFromHref} sourceHref={sourceHref}>
+        <MessageList
+          messages={[message([text('See [the refund rules](/admin/collections/articles/12).')])]}
+        />
+      </ChatProvider>,
+    );
+
+    expect(chips(container)).toEqual(['Shipping policy', 'Shipping times']);
+
+    rerender(
+      <ChatProvider adapter={adapter} recordFromHref={recordFromHref} sourceHref={sourceHref}>
+        <MessageList messages={[message([text('See the refund rules.')])]} />
+      </ChatProvider>,
+    );
+
+    expect(chips(container)).toEqual(['Refund policy', 'Shipping policy', 'Shipping times']);
+  });
+
+  it('keeps every chip without recordFromHref', () => {
+    const { container } = render(
+      withHref(
+        <MessageList messages={[message([text('[Refunds](/admin/collections/articles/12)')])]} />,
+      ),
+    );
+
+    expect(chips(container)).toEqual(['Refund policy', 'Shipping policy', 'Shipping times']);
+  });
+
+  it('keeps every chip for parts and a list outside LinkedRecords', () => {
+    const { container } = render(
+      <ChatProvider adapter={adapter} recordFromHref={recordFromHref} sourceHref={sourceHref}>
+        <MessagePart part={text('[Refunds](/admin/collections/articles/12)')} role="assistant" />
+        <SourceList parts={[refunds]} />
+      </ChatProvider>,
+    );
+
+    expect(chips(container)).toEqual(['Refund policy']);
+  });
+
+  it('hides the chip inside LinkedRecords in a custom message', () => {
+    const { container } = render(
+      <ChatProvider adapter={adapter} recordFromHref={recordFromHref} sourceHref={sourceHref}>
+        <LinkedRecords>
+          <MessagePart part={text('[Refunds](/admin/collections/articles/12)')} role="assistant" />
+          <SourceList parts={[refunds, shipping]} />
+        </LinkedRecords>
+      </ChatProvider>,
+    );
+
+    expect(chips(container)).toEqual(['Shipping policy']);
   });
 });

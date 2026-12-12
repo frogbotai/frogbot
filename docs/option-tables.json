@@ -51,8 +51,8 @@
   },
   {
     "page": "admin/admin-navigation",
-    "heading": "Navigation item options",
-    "type": "import('frogbot').NavItem"
+    "heading": "Navigation link options",
+    "type": "import('frogbot').NavLink"
   },
   {
     "page": "admin/admin-navigation",
@@ -698,6 +698,11 @@
     "page": "fields/json",
     "heading": "Admin options",
     "type": "Omit<NonNullable<import('frogbot').JSONField['admin']>, keyof NonNullable<import('frogbot').CheckboxField['admin']>>"
+  },
+  {
+    "page": "fields/avatar",
+    "heading": "Config options",
+    "type": "import('frogbot').AvatarFieldArgs"
   },
   {
     "page": "fields/money",

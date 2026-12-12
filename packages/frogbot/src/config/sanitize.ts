@@ -2,14 +2,14 @@ import { buildConfig as payloadBuildConfig } from 'payload';
 
 import { sanitizeSettings, validateAppIcon, validateFaviconUrl } from '../admin/config/sanitize.js';
 import { validateAdminIcon } from '../admin/icons.js';
+import { validateNavItems } from '../admin/navItems.js';
 import { sanitizeAgents } from '../agents/config/sanitize.js';
 import { AGENT_SCHEDULE_TASK_SLUG, resolveScheduleTasks } from '../agents/resolveScheduleTasks.js';
 import { withAggregateRuntime } from '../aggregate/runtime.js';
 import { linkAIProviders, sanitizeAI } from '../ai/config/sanitize.js';
 import { resolveUsageCollection } from '../ai/usage/collection.js';
-import { coordinateAuthEndpoints } from '../auth/endpoints.js';
 import { unwrapSessionPayload } from '../auth/operation.js';
-import { validateSignIn, validateSignInFields } from '../auth/signIn/validate.js';
+import { validateSignIn } from '../auth/signIn/validate.js';
 import { coreDeployTargetNames } from '../bin/deploy/names.js';
 import type { DeployTarget } from '../bin/deploy/types.js';
 import { buildChannelGatewayEndpoints } from '../channels/endpoints.js';
@@ -21,7 +21,6 @@ import { resolveChannelTask } from '../channels/task.js';
 import { buildChatEndpoints } from '../chat/endpoints.js';
 import { resolveChatCollections } from '../chat/resolveChatCollections.js';
 import { resolveUserSlug } from '../chat/resolveUserSlug.js';
-import { wrapCollectionAccess } from '../collections/config/sanitize.js';
 import {
   resolveConnectionsCollections,
   resolveLinkedProviders,
@@ -36,7 +35,6 @@ import {
 } from '../fields/baseFields/autonumber/collection.js';
 import { resolveAutonumberKeys } from '../fields/baseFields/autonumber/key.js';
 import { assertRichTextEditor } from '../fields/config/assertRichTextEditor.js';
-import { withTimestampCells } from '../fields/config/timestamps.js';
 import { initFrogBotFromPayload } from '../frogbot.js';
 import { seedFrogBotCache } from '../getFrogBot.js';
 import { ensureFrogBotInstance, getFrogBotInstance } from '../instanceRegistry.js';
@@ -70,7 +68,7 @@ import { attachFrogBotInstance } from './attachFrogBot.js';
 import { toBuildError } from './buildError.js';
 import { buildPayloadConfig } from './buildPayloadConfig.js';
 import { declareWidgetFields } from './declareWidgetFields.js';
-import { hideBuiltInGraphQL } from './hideBuiltInGraphQL.js';
+import { finishBuiltConfig } from './finishBuiltConfig.js';
 import { resolveFrogBotRunner } from './resolveFrogBotRunner.js';
 import { rewriteComponentPaths } from './rewriteComponentPaths.js';
 import type {
@@ -203,11 +201,7 @@ export function sanitize(
     validateAdminIcon(collection.admin?.icon);
   }
 
-  const navItems = config.admin?.components?.navItems;
-
-  if (Array.isArray(navItems)) {
-    for (const item of navItems) validateAdminIcon(item.icon);
-  }
+  validateNavItems(config.admin?.components?.navItems);
 
   validateAppIcon(config.admin?.meta?.appIcon);
   validateFaviconUrl(config.admin?.chat?.faviconUrl);
@@ -400,6 +394,7 @@ export function sanitize(
   });
 
   const { collections: resolvedCollections, files } = resolveFilesCollection({
+    blocks: config.blocks,
     collections: [
       ...connectionsResult.collections,
       ...(Object.keys(triggers).length ? [defaultTriggerSubscriptionsCollection()] : []),
@@ -473,6 +468,7 @@ export function sanitize(
   const autonumberKeys: AutonumberKeyEntry[] = [];
 
   const payloadConfig = buildPayloadConfig({
+    chatEnabled: chat.enabled,
     config: {
       ...config,
       agents,
@@ -521,12 +517,7 @@ export function sanitize(
 
   const payloadSanitizedPromise = payloadBuildConfig(payloadConfig)
     .then((built) => {
-      for (const collection of built.collections) {
-        if (collection.custom?.frogbot?.signInCollection) validateSignInFields(collection);
-        wrapCollectionAccess(collection, attachFrogBot);
-        withTimestampCells(collection);
-        coordinateAuthEndpoints({ collection, attachFrogBot });
-      }
+      finishBuiltConfig(built, attachFrogBot);
 
       autonumberKeys.push(
         ...resolveAutonumberKeys({
@@ -535,8 +526,6 @@ export function sanitize(
           declarations: autonumberKeyDeclarations,
         }),
       );
-
-      hideBuiltInGraphQL(built);
 
       return rewriteComponentPaths(declareWidgetFields(built));
     })

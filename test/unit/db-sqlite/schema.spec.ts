@@ -3,12 +3,18 @@ import { describe, expect, it, vi } from 'vitest';
 import { sqliteAdapter } from '../../../packages/db-sqlite/src/index';
 import {
   affinity,
+  changedTables,
   findLosses,
   findTypeChanges,
   withoutKeptTables,
   withoutNoOps,
 } from '../../../packages/db-sqlite/src/schema/guard';
 import type { LiveSchema, LiveTable } from '../../../packages/db-sqlite/src/schema/live';
+import {
+  copyLiveColumns,
+  keepDefaultedRows,
+  withoutRepeatedIndexes,
+} from '../../../packages/db-sqlite/src/schema/rebuild';
 import { type RawTable, reconcile } from '../../../packages/db-sqlite/src/schema/reconcile';
 
 vi.mock('frogbot/jobs', () => import('../../../packages/frogbot/src/exports/jobs.js'));
@@ -212,6 +218,136 @@ describe('findLosses', () => {
       { kind: 'table', table: 'notes' },
       { kind: 'rows', table: 'deals' },
     ]);
+  });
+});
+
+describe('copyLiveColumns', () => {
+  const copy = (columns: string, table = 'deals') =>
+    `INSERT INTO \`__new_${table}\`(${columns}) SELECT ${columns} FROM \`${table}\`;`;
+
+  const all = '"id", "company", "title", "stage", "owner_id", "updated_at"';
+
+  it('copies only the columns the live table has, in both lists', () => {
+    expect(copyLiveColumns([copy(`${all}, "region", "is_default"`)], live)).toEqual([copy(all)]);
+    expect(copyLiveColumns([copy('"id", "region", "title"')], live)).toEqual([
+      copy('"id", "title"'),
+    ]);
+  });
+
+  it('leaves a copy alone when every column is live, or the table is not', () => {
+    const statements = [
+      'CREATE TABLE `__new_deals` (`id` integer);',
+      copy(all),
+      copy('"id", "region"', 'accounts'),
+      'DROP TABLE `deals`;',
+    ];
+
+    expect(copyLiveColumns(statements, live)).toEqual(statements);
+  });
+
+  it('still lets the loss guard see a live column the copy leaves out', () => {
+    const trimmed = copyLiveColumns([copy('"id", "title", "stage", "owner_id", "region"')], live);
+
+    expect(
+      findLosses(
+        [...trimmed, 'DROP TABLE `deals`;', 'ALTER TABLE `__new_deals` RENAME TO `deals`;'],
+        live,
+      ),
+    ).toEqual([
+      { kind: 'column', table: 'deals', column: 'company' },
+      { kind: 'column', table: 'deals', column: 'updated_at' },
+    ]);
+  });
+});
+
+describe('keepDefaultedRows', () => {
+  const column = (name: string, notNull = false, hasDefault = false) => ({
+    name,
+    notNull,
+    hasDefault,
+  });
+
+  const existing = ['id', 'company', 'title', 'stage', 'owner_id', 'updated_at'].map((name) =>
+    column(name),
+  );
+
+  const added = ['DELETE FROM `deals`;', 'ALTER TABLE `deals` ADD `is_default` integer;'];
+  const rebuild = [
+    'DELETE FROM `deals`;',
+    'CREATE TABLE `__new_deals` (`id` integer);',
+    'DROP TABLE `deals`;',
+    'ALTER TABLE `__new_deals` RENAME TO `deals`;',
+  ];
+
+  const defaulted = new Map([
+    ['deals', [...existing, column('is_default', true, true), column('region')]],
+  ]);
+
+  it('drops the delete when every new required column has a default', () => {
+    expect(keepDefaultedRows(added, live, defaulted)).toEqual([added[1]]);
+  });
+
+  it('puts back the copy of every live column a rebuild it emptied lost', () => {
+    const all = '"id", "company", "title", "stage", "owner_id", "updated_at"';
+    const kept = keepDefaultedRows(rebuild, live, defaulted);
+
+    expect(kept).toEqual([
+      rebuild[1],
+      `INSERT INTO \`__new_deals\`(${all}) SELECT ${all} FROM \`deals\`;`,
+      ...rebuild.slice(2),
+    ]);
+    expect(findLosses(kept, live)).toEqual([]);
+  });
+
+  it('keeps it when a new required column has no default, or the table is not live', () => {
+    const tables = new Map([
+      ['deals', [...existing, column('is_default', true, true), column('holder', true)]],
+      ['accounts', [column('id', true)]],
+    ]);
+
+    expect(keepDefaultedRows(rebuild, live, tables)).toEqual(rebuild);
+    expect(keepDefaultedRows(['delete from `accounts`;'], live, tables)).toEqual([
+      'delete from `accounts`;',
+    ]);
+    expect(findLosses(keepDefaultedRows(added, live, tables), live)).toEqual([
+      { kind: 'rows', table: 'deals' },
+    ]);
+  });
+});
+
+describe('withoutRepeatedIndexes', () => {
+  it('drops an index a push creates twice', () => {
+    const index = 'CREATE INDEX `deals_app_idx` ON `deals` (`app`);';
+    const statements = ['ALTER TABLE `__new_deals` RENAME TO `deals`;', index, index];
+
+    expect(withoutRepeatedIndexes(statements)).toEqual(statements.slice(0, 2));
+    expect(
+      withoutRepeatedIndexes([index, 'INSERT INTO x VALUES (1);', 'INSERT INTO x VALUES (1);']),
+    ).toHaveLength(3);
+  });
+
+  it('keeps a CREATE INDEX that follows a DROP INDEX of the same index', () => {
+    const create = 'CREATE INDEX `deals_title_idx` ON `deals` (`title`);';
+    const statements = [create, 'DROP INDEX `deals_title_idx`;', create];
+
+    expect(withoutRepeatedIndexes(statements)).toEqual(statements);
+  });
+});
+
+describe('changedTables', () => {
+  it('names each table a push would change, once', () => {
+    expect(
+      changedTables([
+        'PRAGMA foreign_keys=OFF;',
+        'CREATE TABLE `__new_deals` (`id` integer);',
+        'INSERT INTO `__new_deals`("id") SELECT "id" FROM `deals`;',
+        'DROP TABLE `deals`;',
+        'ALTER TABLE `__new_deals` RENAME TO `deals`;',
+        'CREATE TABLE `users_rels` (`id` integer);',
+        'CREATE INDEX `users_rels_idx` ON `users_rels` (`id`);',
+        'DELETE FROM `notes`;',
+      ]),
+    ).toEqual(['deals', 'users_rels', 'notes']);
   });
 });
 

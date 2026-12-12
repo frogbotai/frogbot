@@ -30,6 +30,69 @@
     padding-inline: 0;
   }
 
+  /*
+   * On a desktop the list fits the window, so the tabs, the toolbar and the page controls stay in
+   * reach while records scroll inside the view. A plain list scrolls in its table, the box that
+   * already scrolls sideways under the frozen title, so the column names stick to its top. A
+   * grouped list scrolls the view, and each group's table keeps its own sideways scroll. The list
+   * takes what the window leaves under the app header, whatever that header's height.
+   */
+  @media (min-width: 769px) and (min-height: 480px) {
+    .template-default__wrap:has(> .collection-view--list) {
+      height: 100dvh;
+    }
+
+    .collection-view--list {
+      flex: 1 1 0;
+      min-height: 0;
+    }
+
+    .collection-view--list .collection-view__view,
+    .collection-view--list
+      .collection-view__view
+      > div:has(> .fb-list-grid > .table-wrap:not(.table-wrap--group-by)),
+    .collection-view--list .fb-list-grid:has(> .table-wrap:not(.table-wrap--group-by)),
+    .collection-view--list .fb-list-grid > .table-wrap:not(.table-wrap--group-by),
+    .collection-view--list
+      .fb-list-grid
+      > .table-wrap:not(.table-wrap--group-by)
+      > .table-section__content {
+      display: flex;
+      flex: 0 1 auto;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .collection-view--list .collection-view__view {
+      overflow-y: auto;
+    }
+
+    .collection-view--list .collection-view__view > :not(div:has(> .fb-list-grid)) {
+      flex: none;
+    }
+
+    .collection-view--list
+      .fb-list-grid
+      > .table-wrap:not(.table-wrap--group-by)
+      > .table-section__content
+      > .table {
+      min-height: 0;
+      scroll-padding-block-start: calc(var(--spacer-4) * 2);
+    }
+
+    .collection-view--list
+      .fb-list-grid
+      > .table-wrap:not(.table-wrap--group-by)
+      > .table-section__content
+      > .table
+      thead {
+      background: var(--color-bg);
+      position: sticky;
+      top: 0;
+      z-index: 3;
+    }
+  }
+
   .fb-view-title {
     font-size: var(--text-heading-xl-font-size);
     font-weight: var(--text-heading-xl-font-weight);

@@ -4,6 +4,11 @@ export {
   type DefaultColumnHeaderProps,
 } from '../../board/ColumnHeader.js';
 export { BuildNotice, type BuildNoticeProps } from '../elements/BuildNotice/index.client.js';
+export {
+  AgentsSectionClient,
+  type AgentsSectionClientProps,
+  type AgentsSectionLink,
+} from '../elements/Nav/AgentsSection.client.js';
 export { FrogBotNavClient, type FrogBotNavClientProps } from '../elements/Nav/index.client.js';
 export {
   RecentsSectionClient,
@@ -14,7 +19,7 @@ export {
   type PanelIconButtonProps,
 } from '../elements/PanelIconButton/index.client.js';
 export { PanelSection, type PanelSectionProps } from '../elements/PanelSection/index.client.js';
-export { SearchButton } from '../elements/SearchButton/index.client.js';
+export { SearchNavItem } from '../elements/SearchNavItem/index.client.js';
 export {
   SignInButtonsClient,
   type SignInButtonsClientProps,
@@ -22,6 +27,7 @@ export {
 export { StepNavReset, type StepNavResetProps } from '../elements/StepNavReset/index.client.js';
 export { type ViewTab, ViewTabs, type ViewTabsProps } from '../elements/ViewTabs/index.client.js';
 export { AICell, AIField } from '../fields/AI/index.client.js';
+export { AvatarField } from '../fields/Avatar/index.client.js';
 export { BarcodeCell } from '../fields/Barcode/index.client.js';
 export { ChannelCell, type ChannelCellProps } from '../fields/Channel/index.client.js';
 export { ColorCell, ColorField } from '../fields/Color/index.client.js';
@@ -273,6 +279,7 @@ export { LLMInstructionsMenuItem } from '@payloadcms/ui';
 export { NullField } from '@payloadcms/ui';
 export { TagIcon } from '@payloadcms/ui';
 export { FolderIcon } from '@payloadcms/ui';
+export { DiagramIcon } from '@payloadcms/ui';
 export { QueryPresetsAccessCell } from '@payloadcms/ui';
 export { QueryPresetsColumnField } from '@payloadcms/ui';
 export { QueryPresetsColumnsCell } from '@payloadcms/ui';

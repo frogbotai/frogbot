@@ -63,8 +63,9 @@
     margin-top: 0.75rem;
   }
 
+  /* The to-do list's spinner, unchanged, in the icon's 1.5rem box, so the header never moves. */
   .fb-tool-card__spinner {
-    animation: fb-tool-card-spin 1s linear infinite;
+    margin: 0.125rem;
   }
 
   .fb-tool-card__text {
@@ -162,6 +163,20 @@
     height: 1rem;
   }
 
+  .fb-tool-card--line .fb-tool-card__spinner {
+    width: 0.875rem;
+    height: 0.875rem;
+    margin: 0.0625rem;
+  }
+
+  .fb-tool-card--line .fb-tool-card__spinner::before {
+    inset: -0.1875rem;
+  }
+
+  .fb-tool-card--line .fb-tool-card__spinner .fb-glow-spinner__ring::after {
+    inset: 2px;
+  }
+
   .fb-tool-card--line .fb-tool-card__icon--done {
     color: var(--color-icon-secondary);
   }
@@ -194,17 +209,7 @@
     line-height: var(--fb-text-base--line-height);
   }
 
-  @keyframes fb-tool-card-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    .fb-tool-card__spinner {
-      animation-duration: 3s;
-    }
-
     .fb-tool-card__chevron {
       transition: none;
     }

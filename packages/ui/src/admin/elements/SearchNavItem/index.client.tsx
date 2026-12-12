@@ -11,11 +11,11 @@ import { useSidebarState } from '../../../nav/sidebarState.js';
 const subscribeNever = () => () => {};
 
 /**
- * A sidebar item that opens the command palette, for `admin.components.beforeNavLinks` or
- * `afterNavLinks`. It shows its label and the Cmd+K hint while the sidebar is open, an icon with a
- * tooltip while it is collapsed, and closes the phone drawer when it opens the palette.
+ * The sidebar's Search item, in the default `admin.components.navItems`: it opens the command
+ * palette. It shows its label and the Cmd+K hint while the sidebar is open, an icon with a tooltip
+ * while it is collapsed, and closes the phone drawer when it opens the palette.
  */
-export function SearchButton() {
+export function SearchNavItem() {
   const { openModal } = useModal();
   const { closeDrawer, labelsVisible, open } = useSidebarState();
   const hydrated = useSyncExternalStore(

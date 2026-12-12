@@ -378,6 +378,53 @@ export default buildConfig({
 
 Each entry can also use a component definition with `clientProps`. Use the role slots for small additions or replacements. Use `Chat` when you need to replace the conversation shell while retaining FrogBot's default route loading and navigation.
 
+### Title and composer slots
+
+The chat's title sits in the top bar where the breadcrumbs go: the agent picker, then the open chat's name. The composer row holds the + menu, the model picker, the microphone and Send. Singular slots replace one part; list slots add components to a part. To remove a part, give a component that returns `null`.
+
+| Slot | Kind | Replaces or adds to | Props |
+| --- | --- | --- | --- |
+| `ChatTitle` | replace | The title: agent picker, then the chat's name | `agentPicker`, `title` (none for a new chat) |
+| `AgentPicker` | replace | The agent picker inside the title | `selectedAgent`, `onAgentChange` |
+| `AddMenu` | replace | The + button and its menu | none; reads `useComposer()` |
+| `composerMenuItems` | add | The + menu, after Add files and Slash commands | none; use `ComposerMenuItem` |
+| `afterAddMenu` | add | The composer row, after + | none |
+| `beforeModelPicker` | add | The composer row's right side, before the model picker | none |
+| `ModelPicker` | replace | The model and effort picker | the `ModelSelector` props |
+| `MicButton` | replace | The microphone | none; reads `useComposer()` |
+| `SendButton` | replace | Send, Stop and Queue | none; reads `useComposer()` |
+
+The built-in agent picker shows only when there is more than one agent to choose; a replacement always renders. Buttons on the right of the top bar use the root [`actions`](/custom-components/root-components#actions) slot. See [Composer slots](/chat/ui-chat#composer-slots) for `useComposer()`.
+
+```ts
+export default buildConfig({
+  // required options omitted
+  admin: {
+    components: {
+      chat: {
+        ChatTitle: '/components/ProjectTitle#ProjectTitle',
+        composerMenuItems: ['/components/AddFromDrive#AddFromDrive'],
+      },
+    },
+  },
+})
+```
+
+```tsx
+'use client'
+
+import { ChatTitle, type ChatTitleProps } from '@frogbotai/ui/chat'
+
+export function ProjectTitle(props: ChatTitleProps) {
+  return (
+    <>
+      <ProjectSwitcher />
+      <ChatTitle {...props} />
+    </>
+  )
+}
+```
+
 ## Site icons in link rows
 
 Link rows in tool cards, such as search results, show each site's icon. A row tries the icon its tool result carries, then an icon from `admin.chat.faviconUrl`, then the host's first letter. Icons show as they are in both themes.

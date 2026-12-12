@@ -90,7 +90,7 @@ describe('tool registry', () => {
     expect(root.dataset.status).toBe('done');
     expect(container.querySelector('.fb-tool-card__title')?.textContent).toBe('snapshot');
     expect(container.querySelector('.fb-tool-card__subtitle')?.textContent).toBe(
-      'https://frog.example depth=2 full=true tab=main',
+      'https://frog.example · Depth: 2 · Full: true · Tab: main',
     );
     expect(container.querySelector('.fb-tool-card__icon--done .lucide-wrench-icon')).toBeTruthy();
     expect(screen.queryByText('x'.repeat(30_000))).toBeNull();
@@ -102,6 +102,24 @@ describe('tool registry', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(JSON.parse(blocks[0].textContent)).toMatchObject({ url: 'https://frog.example' });
     expect(blocks[1].textContent).toBe('x'.repeat(30_000));
+  });
+
+  it('labels input keys in plain words, whatever their case', () => {
+    const { container } = render(
+      <ToolPart
+        part={{
+          type: 'dynamic-tool',
+          toolName: 'draft_invoice',
+          toolCallId: '1',
+          state: 'input-available',
+          input: { client_id: 'Lumen Labs', dueDate: '2026-12-18', notifyURL: true },
+        }}
+      />,
+    );
+
+    expect(container.querySelector('.fb-tool-card__subtitle')?.textContent).toBe(
+      'Client id: Lumen Labs · Due date: 2026-12-18 · Notify URL: true',
+    );
   });
 
   it.each(['input-streaming', 'input-available'] as const)('shows a spinner while %s', (state) => {

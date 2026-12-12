@@ -4,8 +4,9 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, type Page, test } from '@playwright/test';
 
-import { setAdminTheme } from './__helpers/adminTheme';
+import { readAdminColor, setAdminTheme } from './__helpers/adminTheme';
 import { timelineStart } from './__helpers/timelineDate';
+import { forgetViewSetup } from './__helpers/viewSetup';
 import { prepareView, shootView, themes } from './__helpers/viewShots';
 import { timezoneId, todayDate } from './fixtures/crm/shared';
 
@@ -218,7 +219,9 @@ test.describe('the task panel', () => {
   });
 
   test.afterEach(async ({ page }) => {
-    for (const id of created.splice(0).reverse()) await page.request.delete(`/api/tasks/${id}`);
+    for (const id of created.splice(0).reverse()) {
+      await page.request.delete(`/api/tasks/${id}?trash=true`);
+    }
 
     for (const id of createdUsers.splice(0)) await page.request.delete(`/api/users/${id}`);
   });
@@ -244,7 +247,12 @@ test.describe('the task panel', () => {
     ]);
     await expect(row(page, 'startDate').locator('#field-startDate')).toHaveText('Jun 11');
     await expect(row(page, 'dueDate').locator('#field-dueDate')).toHaveText('Jun 17');
-    await expect(panel(page).locator('.relationship--single-value__drawer-toggler')).toHaveCount(0);
+    await expect(
+      panel(page).locator('.relationship--single-value__drawer-toggler:not(.fb-panel-open)'),
+    ).toHaveCount(0);
+    await expect(
+      row(page, 'assignee').locator('.relationship--single-value__drawer-toggler'),
+    ).toHaveCount(0);
     await expect(
       panel(page).locator(
         ':is(#field-parent, #field-number, #field-key, #field-startDate, .file-field__upload):visible',
@@ -297,6 +305,111 @@ test.describe('the task panel', () => {
     await back.click();
     await expect(title(page)).toHaveValue('Design the pricing page');
     expect(errors).toEqual([]);
+  });
+
+  test('the Project chip’s arrow opens the project over the task, and Back returns', async ({
+    page,
+  }) => {
+    const task = await findTask(page, 'Design the pricing page');
+
+    await openTask(page, task.id, 'Design the pricing page');
+    await row(page, 'project').hover();
+
+    const open = row(page, 'project').getByRole('button', { name: 'Open Website relaunch' });
+
+    await expect(open).toBeVisible();
+    await expect(open).toHaveClass(/fb-panel-open/);
+    await expect(open.locator('svg')).toBeHidden();
+
+    await open.click();
+    await expect(title(page)).toHaveValue('Website relaunch');
+
+    const back = bar(page).getByRole('button', { name: 'Back to Design the pricing page' });
+
+    await expect(back).toBeVisible();
+    await back.click();
+    await expect(title(page)).toHaveValue('Design the pricing page');
+  });
+
+  test('Delete moves the task to the trash with no dialog, and Undo brings it back', async ({
+    page,
+  }) => {
+    const parent = await findTask(page, 'Design the pricing page');
+    const task = await createTask(page, { title: 'Trash this task', project: parent.project });
+
+    await openTask(page, task.id, 'Trash this task');
+    await panel(page).getByRole('button', { name: 'More options' }).click();
+    await page.locator('#action-panel-delete').click();
+
+    await expect(page.locator('#fb-record-panel-delete-tasks')).toHaveCount(0);
+    await expect(panel(page)).toHaveCount(0);
+    await expect
+      .poll(async () => (await page.request.get(`/api/tasks/${task.id}`)).status())
+      .toBe(404);
+    await expect(
+      page.getByRole('navigation', { name: 'Collection views' }).getByRole('link', {
+        name: 'Trash',
+      }),
+    ).toBeVisible();
+
+    const toast = page.locator('.payload-toast-item.fb-undo-toast', { hasText: 'Task deleted' });
+
+    await toast.getByRole('button', { name: 'Undo' }).click();
+    await expect(title(page)).toHaveValue('Trash this task');
+    await expect
+      .poll(async () => {
+        const response = await page.request.get(`/api/tasks/${task.id}?depth=0`);
+
+        return (
+          response.ok() && (((await response.json()) as { deletedAt?: null }).deletedAt ?? null)
+        );
+      })
+      .toBeNull();
+
+    await bar(page).getByRole('button', { name: 'Close' }).click();
+    await expect(panel(page)).toHaveCount(0);
+  });
+
+  test('a subtask edited while its parent is in the trash is back under it when the parent returns', async ({
+    page,
+  }) => {
+    const ref = await findTask(page, 'Design the pricing page');
+    const parent = await createTask(page, { title: 'Trash this parent', project: ref.project });
+    const child = await createTask(page, { title: 'Keep this subtask', parent: parent.id });
+
+    await openTask(page, parent.id, 'Trash this parent');
+    await panel(page).getByRole('button', { name: 'More options' }).click();
+    await page.locator('#action-panel-delete').click();
+    await expect(panel(page)).toHaveCount(0);
+
+    await openTask(page, child.id, 'Keep this subtask');
+    await title(page).fill('Keep this subtask edited');
+    await bar(page).locator('.fb-record-panel-header__save').click();
+    await expect.poll(async () => (await readTask(page, child.id)).parent).toBe(parent.id);
+    await expect(page.locator('.payload-toast-item', { hasText: /error|invalid/i })).toHaveCount(0);
+
+    await page.request.patch(`/api/tasks/${parent.id}?trash=true`, { data: { deletedAt: null } });
+    await openTask(page, parent.id, 'Trash this parent');
+
+    await expect(subtasks(page).locator('.fb-panel-join__title')).toHaveText([
+      'Keep this subtask edited',
+    ]);
+  });
+
+  test('a sub-subtask links back to its parent by title', async ({ page }) => {
+    const top = await findTask(page, 'Design the pricing page');
+    const faq = await findTask(page, 'Write the pricing FAQ');
+    await createTask(page, { parent: faq.id, project: top.project, title: 'Check the FAQ links' });
+
+    await openTask(page, top.id, 'Design the pricing page');
+    await subtasks(page).getByRole('button', { name: 'Write the pricing FAQ' }).click();
+    await expect(title(page)).toHaveValue('Write the pricing FAQ');
+    await subtasks(page).getByRole('button', { name: 'Check the FAQ links' }).click();
+    await expect(title(page)).toHaveValue('Check the FAQ links');
+
+    await expect(
+      bar(page).getByRole('button', { name: 'Back to Write the pricing FAQ' }),
+    ).toBeVisible();
   });
 
   test('a subtask opened from the list links back to its parent, with no Project row', async ({
@@ -639,7 +752,9 @@ test.describe('views and shell', () => {
 
   test.afterEach(async ({ page }) => {
     for (const task of restore.splice(0)) {
-      await page.request.patch(`/api/tasks/${task.id}`, { data: { completed: task.completed } });
+      await page.request.patch(`/api/tasks/${task.id}`, {
+        data: { completed: task.completed, status: task.status },
+      });
     }
 
     await page.request.delete('/api/payload-preferences/dashboard-layout');
@@ -963,6 +1078,38 @@ test.describe('views and shell', () => {
     expect(visibleArrows).toBeLessThanOrEqual(1);
   });
 
+  test('a list Status cell edits in place, and the title still opens the task', async ({
+    page,
+  }) => {
+    const task = await findTask(page, 'Write the homepage copy');
+
+    restore.push(task);
+    await page.request.patch(`/api/tasks/${task.id}`, { data: { status: 'todo' } });
+    await page.request.delete('/api/payload-preferences/collection-tasks-view-list');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/collections/tasks');
+
+    const row = page.locator('tbody > tr', { hasText: 'Write the homepage copy' });
+    const status = row.locator('td.cell-status');
+
+    await expect(status).toHaveAttribute('data-cell-edit');
+    await status.click();
+    await expect(page.locator('.fb-option-menu')).toBeVisible();
+    await expect(page.locator('.fb-record-panel')).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.get('record')).toBeNull();
+
+    await page.locator('.fb-option-menu').getByRole('option', { name: 'In review' }).click();
+    await expect.poll(async () => (await readTask(page, task.id)).status).toBe('in-review');
+    await expect(status).toContainText('In review');
+
+    await row
+      .locator('td.cell-title')
+      .getByText('Write the homepage copy', { exact: true })
+      .click();
+
+    await expect(title(page)).toHaveValue('Write the homepage copy');
+  });
+
   test('a completed task’s checkmark sits on its timeline bar, beside its title', async ({
     page,
   }) => {
@@ -1103,5 +1250,146 @@ test.describe('a member', () => {
         { timeout: 15000 },
       )
       .toEqual(['Website relaunch']);
+  });
+});
+
+test.describe('the tasks timeline', () => {
+  const timelineUrl = (mode = 'week') =>
+    `/collections/tasks/timeline?date=${timelineStart(todayDate, mode)}&mode=${mode}`;
+
+  test.beforeEach(async ({ page }) => {
+    await forgetViewSetup(page, 'tasks', 'timeline');
+  });
+
+  test.afterEach(async ({ page }) => {
+    await forgetViewSetup(page, 'tasks', 'timeline');
+  });
+
+  test('an In progress bar draws in the blue of its pill, not the green of Done', async ({
+    page,
+  }) => {
+    for (const theme of themes) {
+      await setAdminTheme(page, theme);
+      await page.goto(timelineUrl());
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+
+      const inProgress = await findTask(page, 'Add push notifications');
+      const done = await findTask(page, 'Build the sign-in screen');
+
+      expect([inProgress.status, done.status]).toEqual(['in-progress', 'done']);
+
+      const border = (id: number) =>
+        page
+          .locator(`.frog-timeline__bar[data-record-id="${id}"]`)
+          .evaluate((element) => getComputedStyle(element).borderLeftColor);
+
+      const blue = await readAdminColor(page, '--special-multiplayer-blue');
+
+      expect(await border(inProgress.id)).toBe(blue);
+      expect(await border(done.id)).not.toBe(blue);
+    }
+  });
+
+  test('on a phone, a mode switch and Today keep the centre day in view', async ({ page }) => {
+    const inView = (selector: string) =>
+      page.locator('.frog-timeline__scroll').evaluate((scroll, target) => {
+        const box = scroll.getBoundingClientRect();
+
+        return [...document.querySelectorAll(target)].filter((element) => {
+          const shown = element.getBoundingClientRect();
+
+          return shown.right > box.left && shown.left < box.right;
+        }).length;
+      }, selector);
+
+    const mode = page.locator('.frog-calendar__mode-menu');
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: timezoneId }).format(new Date());
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/collections/tasks/timeline?date=${today}`);
+    await mode.selectOption('week');
+    await expect(page).toHaveURL(/mode=week/);
+    await expect.poll(() => inView('.frog-timeline__now')).toBeGreaterThan(0);
+
+    await page.getByRole('button', { name: 'Previous' }).click();
+    await page.locator('.frog-calendar__today').click();
+    await expect.poll(() => inView('.frog-timeline__now')).toBeGreaterThan(0);
+
+    await page.goto(`/collections/tasks/timeline?date=${todayDate}`);
+    await mode.selectOption('month');
+    await expect(page).toHaveURL(/mode=month/);
+    await expect.poll(() => inView('.frog-timeline__bar')).toBeGreaterThan(0);
+  });
+
+  test('the hover card names the assignee as the list does', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto(timelineUrl());
+    await page.locator('.frog-timeline__bar', { hasText: 'Write the escalation guide' }).hover();
+
+    const assignee = page
+      .locator('.collection-timeline__card-field')
+      .filter({ has: page.locator('dt', { hasText: 'Assignee' }) })
+      .locator('dd');
+
+    await expect(assignee).toHaveText('Browser Tester');
+  });
+
+  test('phone header ticks and Today pill are 12px, the pill fits its row, and desktop keeps 11px', async ({
+    page,
+  }) => {
+    const sizes = () =>
+      page
+        .locator('.frog-timeline__tick, .frog-timeline__now-pill')
+        .evaluateAll((nodes) => [...new Set(nodes.map((node) => getComputedStyle(node).fontSize))]);
+
+    const pillFit = () =>
+      page.locator('.frog-timeline__now-pill').evaluate((pill) => {
+        const box = pill.getBoundingClientRect();
+        const scale = pill.parentElement?.getBoundingClientRect();
+
+        return {
+          height: box.height,
+          inside: Boolean(scale && box.top >= scale.top && box.bottom <= scale.bottom),
+          scale: scale?.height,
+        };
+      });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    for (const mode of ['day', 'week']) {
+      await page.goto(timelineUrl(mode));
+      await page.locator('.frog-timeline .frog-calendar__today').click();
+      await expect(page.locator('.frog-timeline__now-pill')).toBeVisible();
+      expect(await sizes(), mode).toEqual(['12px']);
+      expect(await pillFit(), mode).toEqual({ height: 18, inside: true, scale: 44 });
+    }
+
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto(timelineUrl());
+    await expect(page.locator('.frog-timeline__tick').first()).toBeVisible();
+    expect(await sizes()).toEqual(['11px']);
+  });
+
+  test('a timeline with no records yet offers to create the first one', async ({ page }) => {
+    await page.route(
+      (url) => url.pathname === '/api/tasks',
+      async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as Record<string, unknown>;
+
+        await route.fulfill({
+          json: { ...body, docs: [], hasNextPage: false, totalDocs: 0, totalPages: 0 },
+          response,
+        });
+      },
+    );
+
+    await page.goto(timelineUrl('month'));
+
+    const empty = page.getByRole('status').filter({ hasText: 'No tasks yet' });
+
+    await expect(empty).toBeVisible();
+    await empty.getByRole('button', { name: 'New task' }).click();
+    await expect(page.locator('.fb-record-panel')).toBeVisible();
   });
 });

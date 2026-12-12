@@ -143,13 +143,21 @@ test.describe('phone drawer (614)', () => {
     await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-open');
   }
 
+  test('focuses nothing on load with the sidebar saved open', async ({ page }) => {
+    await open(page, tasksPath);
+    await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-closed');
+
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    await expect(headerToggle(page)).not.toBeFocused();
+  });
+
   test('opens as a 272px modal and focuses the first nav link', async ({ page }) => {
     await openDrawer(page);
 
     await expect(shell(page)).toHaveAttribute('role', 'dialog');
     await expect(shell(page)).toHaveAttribute('aria-modal', 'true');
     await expect(shell(page)).toHaveAttribute('aria-label', 'Navigation');
-    await expect(navLink(page, 'Drive')).toBeFocused();
+    await expect(navLink(page, 'New chat')).toBeFocused();
 
     expect((await shell(page).boundingBox())?.width).toBe(272);
 
@@ -195,7 +203,7 @@ test.describe('phone drawer (614)', () => {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await headerToggle(page).dispatchEvent('click');
     await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-open');
-    await expect(navLink(page, 'Drive')).toBeFocused();
+    await expect(navLink(page, 'New chat')).toBeFocused();
 
     await page.keyboard.press('Escape');
 

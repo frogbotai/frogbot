@@ -36,7 +36,8 @@ export function CalendarMore<T extends CalendarEvent>({
   heading: string;
   /** Names the button, when its text alone doesn't say what it opens. */
   label?: string;
-  layout?: CalendarEventLayout;
+  /** One layout for every chip, or one per event. */
+  layout?: CalendarEventLayout | ((event: T) => CalendarEventLayout);
   /** Makes the heading a link to the day. */
   onOpenDay?: () => void;
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
@@ -90,7 +91,7 @@ export function CalendarMore<T extends CalendarEvent>({
             dragId={`more:${event.id}:${cell}`}
             event={event}
             key={event.id}
-            layout={layout}
+            layout={typeof layout === 'function' ? layout(event) : layout}
             renderEvent={renderEvent}
           />
         ))}

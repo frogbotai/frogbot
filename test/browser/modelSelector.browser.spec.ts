@@ -46,7 +46,7 @@ function slider(page: Page) {
 async function openModelList(page: Page) {
   await trigger(page).click();
 
-  await expect(trigger(page)).toHaveText('Select model');
+  await expect(page.locator('.fb-model-selector__list')).toBeVisible();
 
   const list = page.locator('.fb-model-selector__list');
 
@@ -188,7 +188,7 @@ test('typing from a row searches, and Down then Enter chooses the first result',
 
   await page.keyboard.press('Enter');
 
-  await expect(trigger(page)).toHaveText('Select effort');
+  await expect(page.getByRole('slider', { name: 'Reasoning' })).toBeVisible();
   await expect(slider(page)).toBeVisible();
 
   await page.keyboard.press('Escape');
@@ -440,7 +440,7 @@ test('Space on a focused row chooses it instead of typing into the search', asyn
 
   await page.keyboard.press('Space');
 
-  await expect(trigger(page)).toHaveText('Select effort');
+  await expect(page.getByRole('slider', { name: 'Reasoning' })).toBeVisible();
   await expect(searchField(page)).toBeHidden();
   await expect(slider(page)).toBeVisible();
 
@@ -873,7 +873,7 @@ async function composerLayout(page: Page) {
   });
 }
 
-async function sweepComposer({ page, label }: { page: Page; label: string }) {
+async function sweepComposer({ page }: { page: Page }) {
   const results = [];
 
   for (let width = 320; width <= 480; width += 10) {
@@ -881,9 +881,12 @@ async function sweepComposer({ page, label }: { page: Page; label: string }) {
 
     const closed = await composerLayout(page);
 
+    const label = await trigger(page).textContent();
+
     await trigger(page).click();
 
-    await expect(trigger(page)).toHaveText(label);
+    await expect(card(page)).toBeVisible();
+    await expect(trigger(page)).toHaveText(label ?? '');
 
     const open = await composerLayout(page);
 
@@ -897,21 +900,21 @@ async function sweepComposer({ page, label }: { page: Page; label: string }) {
   return results;
 }
 
-test('the open Select model label does not move or wrap the composer from 320 to 480px', async ({
+test('opening the model list does not move or wrap the composer from 320 to 480px', async ({
   page,
 }) => {
   await renameModels({ page, names: shortNames });
 
   await expect(triggerName(page)).toHaveText('o3');
 
-  const results = await sweepComposer({ page, label: 'Select model' });
+  const results = await sweepComposer({ page });
 
   expect(results.map(({ width, open }) => ({ width, layout: open }))).toEqual(
     results.map(({ width, closed }) => ({ width, layout: closed })),
   );
 });
 
-test('the open Select effort label does not move or wrap the composer from 320 to 480px', async ({
+test('opening the effort slider does not move or wrap the composer from 320 to 480px', async ({
   page,
 }) => {
   await renameModels({ page, names: shortNames });
@@ -921,13 +924,13 @@ test('the open Select effort label does not move or wrap the composer from 320 t
   await searchField(page).fill('browser/sprinter');
   await list.locator('.fb-model-selector__option[title="browser/sprinter"]').click();
 
-  await expect(trigger(page)).toHaveText('Select effort');
+  await expect(page.getByRole('slider', { name: 'Reasoning' })).toBeVisible();
 
   await page.keyboard.press('Escape');
 
   await expect(trigger(page)).toHaveText('o4 Default');
 
-  const results = await sweepComposer({ page, label: 'Select effort' });
+  const results = await sweepComposer({ page });
 
   expect(results.map(({ width, open }) => ({ width, layout: open }))).toEqual(
     results.map(({ width, closed }) => ({ width, layout: closed })),

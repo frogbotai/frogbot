@@ -1,0 +1,177 @@
+import { expect, type Page, test } from '@playwright/test';
+
+import { startStubChatModel, type StubChatModel } from '../__helpers/shared/StubChatModel';
+import { setAdminTheme } from './__helpers/adminTheme';
+import { composerInput, fillComposer } from './__helpers/composer';
+import { chatsSlug, modelPort } from './fixtures/deep-research/shared';
+
+const paragraph =
+  'If I had a personal passion project, it would be a tiny public library of practical tools: templates, checklists and small documents that help people do ordinary things better. Not a big product. Just a set of useful pieces that each solve one small problem at a time and do it well.';
+
+const content = `# Passion project\n\n## Overview\n\n${paragraph}\n\nA good tool can make someone feel less stuck in two minutes. It turns a vague task into a clear next step.`;
+
+let chat: StubChatModel;
+
+test.setTimeout(90_000);
+
+test.beforeAll(async () => {
+  chat = await startStubChatModel(modelPort);
+});
+
+test.beforeEach(async ({ page }) => {
+  chat.reset();
+  await setAdminTheme(page, 'dark');
+  expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
+  await page.goto(`/collections/${chatsSlug}/create`);
+  await expect(composerInput(page)).toBeVisible();
+});
+
+test.afterAll(async () => {
+  await chat.close();
+});
+
+async function openDocument(page: Page) {
+  chat.respond(
+    {
+      toolCalls: [
+        {
+          id: 'call-1',
+          name: 'artifact_create',
+          input: { kind: 'document', title: 'Passion project', content },
+        },
+      ],
+    },
+    { text: 'I wrote the document.' },
+  );
+
+  await fillComposer(page, 'Write about a passion project');
+  await composerInput(page).press('Enter');
+  await expect(page.getByText('I wrote the document.')).toBeVisible();
+
+  const editor = page.getByRole('textbox', { name: 'Document' });
+  const open = page.getByRole('button', { name: 'Open', exact: true });
+
+  await expect(editor.or(open)).toBeVisible();
+  if (await open.isVisible()) await open.click();
+  await expect(editor).toBeVisible();
+
+  return editor;
+}
+
+async function selectText(page: Page, text: string) {
+  const box = await page
+    .getByText(text, { exact: false })
+    .last()
+    .evaluate((node, wanted) => {
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+
+      for (let current = walker.nextNode(); current; current = walker.nextNode()) {
+        const at = current.textContent?.indexOf(wanted) ?? -1;
+
+        if (at < 0) continue;
+
+        const range = document.createRange();
+
+        range.setStart(current, at);
+        range.setEnd(current, at + wanted.length);
+        const rects = range.getClientRects();
+        const first = rects[0];
+        const last = rects[rects.length - 1];
+
+        return {
+          x1: first.left + 1,
+          y1: first.top + first.height / 2,
+          x2: last.right - 1,
+          y2: last.top + last.height / 2,
+        };
+      }
+
+      return null;
+    }, text);
+
+  if (!box) throw new Error(`"${text}" is not on the page`);
+
+  await page.mouse.move(box.x1, box.y1);
+  await page.mouse.down();
+  await page.mouse.move(box.x2, box.y2, { steps: 5 });
+  await page.mouse.up();
+
+  return box;
+}
+
+test('caps the document at a readable measure when the panel is expanded', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  const editor = await openDocument(page);
+
+  await page.getByRole('button', { name: 'Expand' }).click();
+
+  const width = await editor.evaluate((node) => node.getBoundingClientRect().width);
+  const panel = await page
+    .locator('.fb-artifact-panel')
+    .evaluate((node) => node.getBoundingClientRect().width);
+
+  expect(panel).toBeGreaterThan(800);
+  expect(width).toBe(576);
+  await page.screenshot({ path: test.info().outputPath('document-expanded-dark.png') });
+});
+
+test('a selection shows the toolbar above it, and Bold bolds it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await openDocument(page);
+  await page.getByRole('button', { name: 'Expand' }).click();
+
+  const toolbar = page.getByRole('toolbar', { name: 'Formatting' });
+
+  await expect(toolbar).toBeHidden();
+
+  const box = await selectText(page, 'It turns a vague task into a clear next step.');
+
+  await expect(toolbar).toBeVisible();
+
+  const bar = await toolbar.boundingBox();
+
+  expect(bar).not.toBeNull();
+  expect(bar!.y + bar!.height).toBeLessThanOrEqual(box.y1);
+  await page.screenshot({ path: test.info().outputPath('document-toolbar-dark.png') });
+
+  await toolbar.getByRole('button', { name: 'Bold' }).click();
+
+  await expect(
+    page.locator('.fb-document__bold', { hasText: 'It turns a vague task' }),
+  ).toBeVisible();
+  await expect(toolbar.getByRole('button', { name: 'Bold' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
+test('Ask moves focus to the chat with the selection attached', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await openDocument(page);
+  await selectText(page, 'a clear next step');
+
+  await page
+    .getByRole('toolbar', { name: 'Formatting' })
+    .getByRole('button', { name: /Ask/ })
+    .click();
+
+  await expect(composerInput(page)).toBeFocused();
+  await expect(page.locator('.fb-composer')).toContainText('a clear next step');
+});
+
+test('Text style turns the line into a heading', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await openDocument(page);
+  await selectText(page, 'A good tool');
+
+  const toolbar = page.getByRole('toolbar', { name: 'Formatting' });
+
+  await toolbar.getByRole('button', { name: 'Text' }).click();
+  await page.getByRole('menuitem', { name: 'Heading 2' }).click();
+
+  await expect(page.locator('.fb-document__h2', { hasText: 'A good tool' })).toBeVisible();
+});

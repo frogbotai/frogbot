@@ -23,7 +23,8 @@ const renameNew = new RegExp(
   'i',
 );
 
-const columnList = (list: string) =>
+/** The names in a column list such as `"id", `title``, unquoted. */
+export const columnList = (list: string) =>
   list
     .split(',')
     .map((part) => part.trim().replace(/^[`"]|[`"]$/g, ''))
@@ -74,19 +75,22 @@ export function findLosses(statements: string[], live: LiveSchema): Loss[] {
   return losses;
 }
 
-const dropIndex = new RegExp(
+export const dropIndex = new RegExp(
   String.raw`^\s*DROP\s+INDEX\s+(?:IF\s+EXISTS\s+)?${name}\s*;?\s*$`,
   'i',
 );
 
-const createIndex = new RegExp(
+export const createIndex = new RegExp(
   String.raw`^\s*CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?${name}`,
   'i',
 );
 
+const indexTable = new RegExp(String.raw`\sON\s+${name}`, 'i');
+
 /**
  * Drops `DROP INDEX x` when the same push recreates `x` exactly as it is: drizzle-kit can't compare a partial
- * index's `WHERE`, so it rebuilds FrogBot's `payload_jobs_job_id_live_idx` on every push.
+ * index's `WHERE`, so it rebuilds FrogBot's `payload_jobs_job_id_live_idx` on every push. An index on a table the
+ * push rebuilds stays, because dropping the old table drops it.
  */
 export function withoutNoOps(statements: string[], live: LiveSchema): string[] {
   const existing = new Map<string, string>();
@@ -95,11 +99,15 @@ export function withoutNoOps(statements: string[], live: LiveSchema): string[] {
     for (const [index, sql] of table.indexSql) existing.set(index, sql.trim());
   }
 
+  const rebuilt = new Set(statements.map((statement) => createNew.exec(statement)?.[1]));
   const same = new Set<string>();
 
   for (const statement of statements) {
     const index = createIndex.exec(statement)?.[1];
-    if (index && existing.get(index) === statement.trim().replace(/;$/, '')) same.add(index);
+    const table = indexTable.exec(statement)?.[1];
+    const unchanged = existing.get(index ?? '') === statement.trim().replace(/;$/, '');
+
+    if (index && unchanged && !rebuilt.has(table)) same.add(index);
   }
 
   return statements.filter((statement) => {
@@ -169,6 +177,19 @@ const statementTable = [
   /^\s*ALTER\s+TABLE\s+[`"]?(?:__new_)?([^`"\s;(]+)/i,
   /^\s*CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?\S+\s+ON\s+[`"]?([^`"\s;(]+)/i,
 ];
+
+/** Every table a push would create, change or empty, each once, in the order the push first touches it. */
+export function changedTables(statements: string[]): string[] {
+  const touched = statements.flatMap((statement) => {
+    const table =
+      deleteFrom.exec(statement)?.[1] ??
+      statementTable.map((pattern) => pattern.exec(statement)?.[1]).find(Boolean);
+
+    return table ? [table] : [];
+  });
+
+  return [...new Set(touched)];
+}
 
 const isPragma = (statement: string) => /^\s*PRAGMA\b/i.test(statement);
 

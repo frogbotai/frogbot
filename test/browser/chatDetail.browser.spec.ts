@@ -227,7 +227,7 @@ test('fits every mobile composer control and label inside the composer without o
 
   await composerInput(page).fill('Check the staging deploy');
   await expect(composer.locator('.fb-composer__submit')).toBeVisible();
-  await expect(composer.getByRole('switch', { name: 'Auto-approve' })).toBeVisible();
+  await expect(composer.getByText('Auto-approve')).toHaveCount(0);
 
   const panel = (await composer.locator('.fb-composer__panel').boundingBox())!;
 
@@ -242,7 +242,10 @@ test('fits every mobile composer control and label inside the composer without o
     .filter({ visible: true })
     .all();
 
-  expect(controls.length).toBeGreaterThanOrEqual(4);
+  expect(controls.length).toBeGreaterThanOrEqual(3);
+  expect((await footer.boundingBox())!.height, 'the controls sit on one row').toBeLessThanOrEqual(
+    36,
+  );
 
   for (const control of controls) {
     expect(contains(panel, (await control.boundingBox())!), await snippet(control)).toBe(true);

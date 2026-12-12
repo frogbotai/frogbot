@@ -46,6 +46,10 @@ async function lift(page: Page, title: string) {
   await page.mouse.down();
   await page.mouse.move(row.x + 20, row.y + row.height / 2, { steps: 3 });
   await expect(page.locator('.frog-tray')).toHaveClass(/frog-tray--collapsed/);
+
+  await page
+    .locator('.frog-tray')
+    .evaluate((tray) => Promise.all(tray.getAnimations().map((animation) => animation.finished)));
 }
 
 test.beforeEach(async ({ page }) => {

@@ -118,8 +118,6 @@ export const ModelSelector = memo(function ModelSelector({
     setOpen(false);
   };
 
-  const openLabel = view === 'controls' && hasReasoning ? 'Select effort' : 'Select model';
-
   return (
     <Popover
       open={open}
@@ -132,24 +130,18 @@ export const ModelSelector = memo(function ModelSelector({
     >
       <PopoverTrigger asChild>
         <button type="button" className="fb-model-selector__trigger fb-slide-none">
-          {open ? (
-            <span className="fb-model-selector__name">{openLabel}</span>
-          ) : (
+          <span className="fb-model-selector__name">{name}</span>
+          {hasReasoning ? (
             <>
-              <span className="fb-model-selector__name">{name}</span>
-              {hasReasoning ? (
-                <>
-                  {' '}
-                  <span className="fb-model-selector__level">{stops[level]}</span>
-                </>
-              ) : null}
-              <ChevronDownIcon className="fb-model-selector__chevron" aria-hidden="true" />
+              {' '}
+              <span className="fb-model-selector__level">{stops[level]}</span>
             </>
-          )}
+          ) : null}
+          <ChevronDownIcon className="fb-model-selector__chevron" aria-hidden="true" />
         </button>
       </PopoverTrigger>
       <PopoverContent
-        align="start"
+        align="end"
         side="top"
         className="fb-model-selector__content"
         onEscapeKeyDown={(event) => {

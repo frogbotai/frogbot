@@ -203,6 +203,11 @@ export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from './compon
 export { RadioGroup, RadioGroupItem } from './components/radio-group.js';
 export { ReadMore, type ReadMoreProps } from './components/read-more.js';
 export { ReportView, type ReportViewProps } from './components/report-view.js';
+export {
+  type AvatarUser,
+  type ResolvedUserAvatar,
+  resolveUserAvatar,
+} from './components/resolve-user-avatar.js';
 export { ScrollArea, type ScrollAreaProps, ScrollBar } from './components/scroll-area.js';
 export { SearchInput, type SearchInputProps } from './components/search-input.js';
 export {
@@ -314,7 +319,13 @@ export {
   type NavPreferences,
   useNavAdapter,
 } from './nav/adapter.js';
-export { AppSidebar, type AppSidebarNavItem, type AppSidebarProps } from './nav/AppSidebar.js';
+export {
+  AppSidebar,
+  type AppSidebarNavItem,
+  type AppSidebarProps,
+  SidebarNavLink,
+  type SidebarNavLinkProps,
+} from './nav/AppSidebar.js';
 export { NavItem, type NavItemIcon, type NavItemProps } from './nav/NavItem.js';
 export { NavSection, type NavSectionProps } from './nav/NavSection.js';
 export { NAV_PREFERENCE_KEY, NavShell, type NavShellProps } from './nav/NavShell.js';

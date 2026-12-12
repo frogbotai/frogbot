@@ -140,7 +140,14 @@ describe('Board totals, collapse, hide and empty columns', () => {
     );
 
     expect(empty).toEqual([false, true]);
-    expect(container.querySelector('.frog-board__empty')?.textContent).toBe('No cards');
+    expect(container.querySelector('.frog-board__empty')?.textContent).toBe('');
+    expect(container.textContent).not.toContain('No cards');
+  });
+
+  it("keeps an app's own empty label", () => {
+    const { container } = renderWith({ emptyLabel: 'Nothing here yet' });
+
+    expect(container.querySelector('.frog-board__empty')?.textContent).toBe('Nothing here yet');
   });
 
   it('draws a collapsed column as a strip that expands on click', () => {
@@ -290,7 +297,7 @@ describe('Board column load states', () => {
       />,
     );
 
-  it('draws skeleton cards while loading, never "No cards", sized by the total', () => {
+  it('draws skeleton cards while loading, never the empty spacer, sized by the total', () => {
     const { container } = renderStates({
       columnStatus: { backlog: 'loading', done: 'loading' },
       totals: { backlog: 9, done: 2 },
@@ -300,17 +307,17 @@ describe('Board column load states', () => {
 
     expect(done.querySelectorAll('.frog-board__skeleton')).toHaveLength(2);
     expect(backlog.querySelectorAll('.frog-board__skeleton')).toHaveLength(4);
-    expect(done.textContent).not.toContain('No cards');
+    expect(done.querySelector('.frog-board__empty')).toBeNull();
     expect(done.getAttribute('aria-busy')).toBe('true');
   });
 
-  it('draws neither skeleton nor "No cards" while a load is pending', () => {
+  it('draws neither skeleton nor the empty spacer while a load is pending', () => {
     const { container } = renderStates({ columnStatus: { backlog: 'pending', done: 'pending' } });
 
     const [done] = Array.from(container.querySelectorAll('.frog-board__column'));
 
     expect(done.querySelector('.frog-board__skeleton')).toBeNull();
-    expect(done.textContent).not.toContain('No cards');
+    expect(done.querySelector('.frog-board__empty')).toBeNull();
     expect(done.getAttribute('aria-busy')).toBe('true');
   });
 
@@ -323,7 +330,7 @@ describe('Board column load states', () => {
     const [done] = Array.from(container.querySelectorAll('.frog-board__column'));
 
     expect(done.querySelector('.frog-board__skeleton')).toBeNull();
-    expect(done.textContent).toContain('No cards');
+    expect(done.querySelector('.frog-board__empty')).not.toBeNull();
   });
 
   it("shows a failed column's error in its body and leaves the others alone", () => {
@@ -332,8 +339,8 @@ describe('Board column load states', () => {
     const [done, backlog] = Array.from(container.querySelectorAll('.frog-board__column'));
 
     expect(getByText('Done failed')).toBeTruthy();
-    expect(done.textContent).not.toContain('No cards');
-    expect(backlog.textContent).toContain('No cards');
+    expect(done.querySelector('.frog-board__empty')).toBeNull();
+    expect(backlog.querySelector('.frog-board__empty')).not.toBeNull();
   });
 
   it('adds one skeleton card under the cards while the next page loads', () => {
@@ -392,6 +399,98 @@ describe('BoardCard name and drag state', () => {
     fireEvent.keyDown(card('a'), { key: 'Enter' });
 
     expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Board screen reader text', () => {
+  const layout: { mockRestore: () => void }[] = [];
+
+  afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+
+    for (const spy of layout.splice(0)) spy.mockRestore();
+  });
+
+  it('names the card and the column while dragging, and never promises a keyboard drag', async () => {
+    const live: string[] = [];
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    vi.stubGlobal(
+      'PointerEvent',
+      class extends MouseEvent {
+        isPrimary: boolean;
+        pointerId: number;
+        pointerType: string;
+
+        constructor(type: string, init: PointerEventInit = {}) {
+          super(type, init);
+          this.isPrimary = init.isPrimary ?? false;
+          this.pointerId = init.pointerId ?? 0;
+          this.pointerType = init.pointerType ?? '';
+        }
+      },
+    );
+
+    const box = { bottom: 400, height: 400, left: 0, right: 272, top: 0, width: 272, x: 0, y: 0 };
+
+    layout.push(
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400),
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(272),
+      vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ ...box, toJSON: () => box }),
+    );
+
+    const { container } = render(
+      <Board<Row>
+        columns={columns}
+        getId={(row) => row.id}
+        groupBy={(row) => row.status}
+        renderCard={(row) => (
+          <BoardCard id={row.id} label="Write the pricing FAQ, Backlog">
+            {row.id}
+          </BoardCard>
+        )}
+        rows={[{ id: 'faq', status: 'backlog' }]}
+      />,
+    );
+
+    const region = container.ownerDocument.querySelector('[id^="DndLiveRegion"]')!;
+    const observer = new MutationObserver(() => {
+      const text = region.textContent?.trim();
+
+      if (text) live.push(text);
+    });
+
+    observer.observe(region, { characterData: true, childList: true, subtree: true });
+
+    const card = container.querySelector<HTMLElement>('.frog-board__card[data-record-id="faq"]')!;
+    const pointer = { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse' };
+
+    fireEvent.pointerDown(card, { ...pointer, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(document, { ...pointer, clientX: 40, clientY: 40 });
+    fireEvent.pointerMove(document, { ...pointer, clientX: 60, clientY: 60 });
+    await act(() => Promise.resolve());
+    fireEvent.pointerUp(document, { ...pointer, clientX: 60, clientY: 60 });
+    await act(() => Promise.resolve());
+
+    observer.disconnect();
+
+    const instructions = container.ownerDocument.getElementById(
+      card.getAttribute('aria-describedby')!,
+    );
+
+    const said = live.join(' | ');
+
+    expect(live.length).toBeGreaterThan(0);
+    expect(said).toContain('Write the pricing FAQ');
+    expect(said).toContain('Dropped Write the pricing FAQ, Backlog in Done.');
+    expect(said).not.toMatch(/draggable item|droppable area|:header/i);
+    expect(instructions?.textContent).not.toMatch(/space bar|arrow keys/i);
+    expect(instructions?.textContent).toMatch(/Enter or Space/);
   });
 });
 
@@ -553,6 +652,34 @@ describe('board drop targets', () => {
     expect(container.querySelector('.frog-board__column-header--over')).not.toBeNull();
     expect(getByText('Move to top')).toBeTruthy();
     expect(container.querySelector('.frog-board__placeholder')).not.toBeNull();
+  });
+
+  it('outlines an empty column only while it is a valid target, never at rest or when blocked', () => {
+    const empty = (container: HTMLElement) => ({
+      placeholder: container.querySelector('.frog-board__placeholder') !== null,
+      spacer: container.querySelector('.frog-board__empty') !== null,
+    });
+
+    const resting = column({ rows: [] });
+
+    expect(empty(resting.container)).toEqual({ placeholder: false, spacer: true });
+    expect(resting.container.querySelector('.frog-board__empty')?.textContent).toBe('');
+
+    resting.unmount();
+
+    const target = column({ placement: { height: 60, index: 0, key: 'review' }, rows: [] });
+
+    expect(empty(target.container)).toEqual({ placeholder: true, spacer: false });
+    expect(
+      target.container.querySelector<HTMLElement>('.frog-board__placeholder')?.style.height,
+    ).toBe('60px');
+
+    target.unmount();
+
+    const blocked = column({ blocked: 'Status is required', rows: [] });
+
+    expect(empty(blocked.container)).toEqual({ placeholder: false, spacer: false });
+    expect(blocked.container.textContent).toContain('Status is required');
   });
 
   it('previews one more card on a collapsed strip a card hovers', () => {

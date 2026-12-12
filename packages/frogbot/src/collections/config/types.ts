@@ -62,6 +62,7 @@ export type CollectionAdminComponents = Omit<
   | 'beforeList'
   | 'beforeListTable'
   | 'edit'
+  | 'Icon'
   | 'listMenuItems'
   | 'views'
 > & {
@@ -132,6 +133,7 @@ export type CollectionAdminConfig = Omit<
   | 'baseListFilter'
   | 'components'
   | 'defaultColumns'
+  | 'defaultDocumentLayout'
   | 'defaultSort'
   | 'disableCopyToLocale'
   | 'enableRichTextLink'

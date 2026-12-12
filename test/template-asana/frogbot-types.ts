@@ -139,18 +139,18 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_9717A333".
+ * via the `definition` "LexicalNodes_A61051A9".
  */
-export type LexicalNodes_9717A333 =
+export type LexicalNodes_A61051A9 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_9717A333>
+  | SerializedParagraphNode<LexicalNodes_A61051A9>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'files'>
   | SerializedUploadNode<'exports'>
   | SerializedUploadNode<'imports'>
-  | SerializedQuoteNode<LexicalNodes_9717A333>
+  | SerializedQuoteNode<LexicalNodes_A61051A9>
   | SerializedRelationshipNode<
       | 'projects'
       | 'tasks'
@@ -159,18 +159,17 @@ export type LexicalNodes_9717A333 =
       | 'audit-logs'
       | 'comments'
       | 'folders'
-      | 'drive-pending'
       | 'drive-marks'
       | 'usage-logs'
       | 'frogbot-waitpoints'
       | 'frogbot-autonumbers'
       | 'frogbot-autonumber-keys'
     >
-  | SerializedAutoLinkNode<LexicalNodes_9717A333, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_9717A333, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_9717A333>
-  | SerializedListItemNode<LexicalNodes_9717A333>
-  | SerializedHeadingNode<LexicalNodes_9717A333>;
+  | SerializedAutoLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_A61051A9>
+  | SerializedListItemNode<LexicalNodes_A61051A9>
+  | SerializedHeadingNode<LexicalNodes_A61051A9>;
 
 export interface Config {
   auth: {
@@ -188,7 +187,6 @@ export interface Config {
     'audit-logs': AuditLog;
     comments: Comment;
     folders: Folder;
-    'drive-pending': DrivePending;
     'drive-marks': DriveMark;
     'usage-logs': UsageLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
@@ -211,7 +209,6 @@ export interface Config {
     'audit-logs': AuditLogsSelect;
     comments: CommentsSelect;
     folders: FoldersSelect;
-    'drive-pending': DrivePendingSelect;
     'drive-marks': DriveMarksSelect;
     'usage-logs': UsageLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
@@ -238,8 +235,6 @@ export interface Config {
       createCollectionExport: TaskCreateCollectionExport;
       createCollectionImport: TaskCreateCollectionImport;
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
-      'drive-recompute': TaskDriveRecompute;
-      'drive-backfill': TaskDriveBackfill;
       'drive-text': TaskDriveText;
       'drive-purge': TaskDrivePurge;
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
@@ -303,6 +298,10 @@ export interface User {
   id: number;
   name?: string | null;
   /**
+   * The user's profile photo: the ID of an image in the files collection
+   */
+  avatar?: (number | null) | File;
+  /**
    * Leave empty to allow all models.
    */
   models?:
@@ -347,6 +346,7 @@ export interface User {
    */
   spendThisPeriodUSD?: number | null;
   roles?: ('admin' | 'manager' | 'member')[] | null;
+  avatarURL?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -374,19 +374,87 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "files".
+ */
+export interface File {
+  id: number;
+  name?: string | null;
+  sha256?: string | null;
+  text?: string | null;
+  owner?: (number | null) | User;
+  viewers?: (number | User)[] | null;
+  editors?: (number | User)[] | null;
+  everyone?: ('view' | 'edit') | null;
+  _h_folders?: (number | null) | Folder;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "folders".
+ */
+export interface Folder {
+  id: number;
+  _h_folders?: (number | null) | Folder;
+  name: string;
+  owner?: (number | null) | User;
+  viewers?: (number | User)[] | null;
+  editors?: (number | User)[] | null;
+  everyone?: ('view' | 'edit') | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+  _h_slugPath?: string | null;
+  _h_titlePath?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -442,98 +510,7 @@ export interface Task {
   } | null;
   updatedAt: string;
   createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "files".
- */
-export interface File {
-  id: number;
-  owner?: (number | null) | User;
-  grants?:
-    | {
-        to: 'user' | 'role' | 'everyone';
-        user?: (number | null) | User;
-        role?: string | null;
-        level: 'view' | 'edit';
-        id?: string | null;
-      }[]
-    | null;
-  readers?: string[] | null;
-  editors?: string[] | null;
-  drivePending?: string | null;
-  name?: string | null;
-  sha256?: string | null;
-  text?: string | null;
-  _h_folders?: (number | null) | Folder;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
   deletedAt?: string | null;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  _stored?: boolean | null;
-  _transforms?: UploadTransforms;
-  original?: {
-    filename?: string | null;
-    url?: string | null;
-    mimeType?: string | null;
-    filesize?: number | null;
-    width?: number | null;
-    height?: number | null;
-    prefix?: string | null;
-    _objectKey?: string | null;
-    _stored?: boolean | null;
-  };
-  focalX?: number | null;
-  focalY?: number | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "folders".
- */
-export interface Folder {
-  id: number;
-  _h_folders?: (number | null) | Folder;
-  name: string;
-  owner?: (number | null) | User;
-  grants?:
-    | {
-        to: 'user' | 'role' | 'everyone';
-        user?: (number | null) | User;
-        role?: string | null;
-        level: 'view' | 'edit';
-        id?: string | null;
-      }[]
-    | null;
-  readers?: string[] | null;
-  editors?: string[] | null;
-  drivePending?: string | null;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-  deletedAt?: string | null;
-  _h_slugPath?: string | null;
-  _h_titlePath?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -706,7 +683,7 @@ export interface Comment {
   mentions?: (number | User)[] | null;
   bodyField?: string | null;
   notified?: (number | User)[] | null;
-  body_0?: LexicalRichText<LexicalNodes_9717A333> | null;
+  body_0?: LexicalRichText<LexicalNodes_A61051A9> | null;
   body?:
     | {
         [k: string]: unknown;
@@ -716,27 +693,6 @@ export interface Comment {
     | number
     | boolean
     | null;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "drive-pending".
- */
-export interface DrivePending {
-  id: number;
-  folder: string;
-  token: string;
-  readers?: string[] | null;
-  editors?: string[] | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -898,6 +854,7 @@ export interface TasksSelect {
   updatedBy?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
+  deletedAt?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -905,11 +862,13 @@ export interface TasksSelect {
  */
 export interface UsersSelect {
   name?: boolean;
+  avatar?: boolean;
   models?: boolean;
   monthlyBudget?: boolean;
   spendCounter?: boolean;
   spendThisPeriodUSD?: boolean;
   roles?: boolean;
+  avatarURL?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -940,22 +899,13 @@ export interface UsersSelect {
  * via the `definition` "files_select".
  */
 export interface FilesSelect {
-  owner?: boolean;
-  grants?:
-    | boolean
-    | {
-        to?: boolean;
-        user?: boolean;
-        role?: boolean;
-        level?: boolean;
-        id?: boolean;
-      };
-  readers?: boolean;
-  editors?: boolean;
-  drivePending?: boolean;
   name?: boolean;
   sha256?: boolean;
   text?: boolean;
+  owner?: boolean;
+  viewers?: boolean;
+  editors?: boolean;
+  everyone?: boolean;
   _h_folders?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
@@ -1135,18 +1085,9 @@ export interface FoldersSelect {
   _h_folders?: boolean;
   name?: boolean;
   owner?: boolean;
-  grants?:
-    | boolean
-    | {
-        to?: boolean;
-        user?: boolean;
-        role?: boolean;
-        level?: boolean;
-        id?: boolean;
-      };
-  readers?: boolean;
+  viewers?: boolean;
   editors?: boolean;
-  drivePending?: boolean;
+  everyone?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -1154,20 +1095,6 @@ export interface FoldersSelect {
   deletedAt?: boolean;
   _h_slugPath?: boolean;
   _h_titlePath?: boolean;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "drive-pending_select".
- */
-export interface DrivePendingSelect {
-  folder?: boolean;
-  token?: boolean;
-  readers?: boolean;
-  editors?: boolean;
-  createdBy?: boolean;
-  updatedBy?: boolean;
-  updatedAt?: boolean;
-  createdAt?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1393,26 +1320,6 @@ export interface TaskCreateCollectionImport {
  */
 export interface TaskPluginAiPolicyResetSpend {
   input?: unknown;
-  output?: unknown;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TaskDrive-recompute".
- */
-export interface TaskDriveRecompute {
-  input: {
-    folder: string;
-  };
-  output?: unknown;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TaskDrive-backfill".
- */
-export interface TaskDriveBackfill {
-  input: {
-    owner?: string | null;
-  };
   output?: unknown;
 }
 /**

@@ -6,7 +6,6 @@ import { getTranslation } from '@payloadcms/translations';
 import {
   CardGrid,
   PageControlsComponent,
-  RelationshipProvider,
   useConfig,
   useListQuery,
   useRouter,
@@ -14,8 +13,9 @@ import {
   useTranslation,
 } from '@payloadcms/ui';
 import type { PopulateType } from 'payload';
-import { type ComponentType, useEffect, useMemo, useState } from 'react';
+import { type ComponentType, type ReactNode, useEffect, useMemo, useState } from 'react';
 
+import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { CardProvider } from '../cards/blocks/CardContext.client.js';
 import type { CardRow } from '../cards/RecordCard.js';
 import type { CardThumbnail } from '../cards/thumbnail.js';
@@ -28,6 +28,8 @@ export type GalleryViewClientProps = {
   canToggleDone: boolean;
   collectionSlug: string;
   docs: CardRow[];
+  /** The collection's icon, drawn on cards without an image. */
+  placeholderIcon?: ReactNode;
   /** Payload's `populate` for the card image's upload. */
   populate?: PopulateType;
   thumbnail: CardThumbnail;
@@ -39,6 +41,7 @@ export function GalleryViewClient({
   canToggleDone,
   collectionSlug,
   docs,
+  placeholderIcon,
   populate,
   thumbnail,
 }: GalleryViewClientProps) {
@@ -70,6 +73,7 @@ export function GalleryViewClient({
         canToggleDone={canToggleDone}
         collectionSlug={collectionSlug}
         onSave={replace}
+        placeholderIcon={placeholderIcon}
         populate={populate}
       >
         <CardGrid

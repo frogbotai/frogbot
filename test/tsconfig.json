@@ -26,6 +26,7 @@
     "browser/fixtures/header-slots",
     "browser/fixtures/live-preview",
     "browser/fixtures/question",
+    "browser/fixtures/saml",
     "browser/fixtures/sign-in",
     "cascade-delete",
     "chat",
@@ -76,7 +77,10 @@
     "storage-s3",
     "storage-vercel-blob",
     "system-fields",
+    "template-agency",
+    "template-agency-launch",
     "template-asana",
+    "template-blank",
     "template-crm",
     "template-gateway",
     "training-data",
@@ -85,6 +89,7 @@
     "two-factor",
     "ui",
     "unit",
+    "uploads-missing-file",
     "usage-logs"
   ],
   "include": ["./**/*.ts", "./**/*.tsx"]

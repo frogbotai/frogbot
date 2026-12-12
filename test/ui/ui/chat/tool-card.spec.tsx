@@ -41,14 +41,29 @@ describe('toolCard', () => {
     expect(search.kind).toBe('web_search');
   });
 
-  it('shows a spinner and no status icon while running', () => {
+  it('shows one glow spinner and no status icon while running', () => {
     const { container } = renderCall('input-available');
+    const spinner = screen.getByRole('img', { name: 'Running' });
 
-    expect(screen.getByLabelText('Running')).toBeTruthy();
+    expect(spinner.classList.contains('fb-glow-spinner')).toBe(true);
+    expect(spinner.querySelector('.fb-glow-spinner__ring')).toBeTruthy();
+    expect(container.querySelectorAll('.fb-glow-spinner')).toHaveLength(1);
+    expect(container.querySelector('.fb-tool-card__icon svg')).toBeNull();
     expect(container.querySelector('.fb-tool-card')?.getAttribute('data-status')).toBe('running');
     expect(container.querySelector('.lucide-web')).toBeNull();
     expect(container.querySelector('.fb-tool-card__chevron')).toBeNull();
   });
+
+  it.each(['awaiting', 'done', 'error', 'denied', 'stopped'] as const)(
+    'shows no glow spinner when %s',
+    (status) => {
+      const { container } = render(<ToolCard icon="web" status={status} title="web_search" />);
+
+      expect(container.querySelector('.fb-glow-spinner')).toBeNull();
+      expect(screen.queryByLabelText('Running')).toBeNull();
+      expect(container.querySelector('.fb-tool-card__icon .lucide-web')).toBeTruthy();
+    },
+  );
 
   it('shows a waiting approval in the awaiting colour with an always-visible footer', () => {
     const { container } = render(

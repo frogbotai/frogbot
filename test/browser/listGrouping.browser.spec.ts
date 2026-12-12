@@ -65,7 +65,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.afterEach(async ({ page }) => {
-  for (const id of created) await page.request.delete(`/api/deals/${id}`);
+  for (const id of created) await page.request.delete(`/api/deals/${id}?trash=true`);
 
   await reset(page);
   expect(errors).toEqual([]);
@@ -194,6 +194,8 @@ test('collapsing a group after changing the sort keeps the new sort saved', asyn
 });
 
 test('deleting the selected rows of one group leaves the other groups alone', async ({ page }) => {
+  const ids = new Map<string, number>();
+
   for (const [name, stage] of [
     ['Grouped delete lost 1', 'lost'],
     ['Grouped delete lost 2', 'lost'],
@@ -202,7 +204,10 @@ test('deleting the selected rows of one group leaves the other groups alone', as
     ['Grouped delete won 2', 'won'],
   ]) {
     const response = await page.request.post('/api/deals', { data: { name, stage } });
-    created.push(((await response.json()) as { doc: { id: number } }).doc.id);
+    const { id } = ((await response.json()) as { doc: { id: number } }).doc;
+
+    ids.set(name, id);
+    created.push(id);
   }
 
   await page.goto('/collections/deals?groupBy=stage&limit=2&where[name][like]=Grouped%20delete');
@@ -210,17 +215,43 @@ test('deleting the selected rows of one group leaves the other groups alone', as
 
   const lost = group(page, 'Lost');
   await expect(lost.locator('.fb-list-group__count')).toHaveText('3');
+  await expect(rows(page, 'Lost')).toHaveCount(2);
+
+  const selected = await rows(page, 'Lost').locator('td.cell-name').allInnerTexts();
+
   await lost.locator('thead input[type="checkbox"]').check();
   await expect(lost.locator('#select-all-across-pages')).toHaveCount(0);
 
   await lost.getByRole('button', { name: /^delete$/i }).click();
+  await expect(page.getByText('You are about to move 2 Deals to the trash')).toBeVisible();
   await page.getByRole('button', { name: /^confirm$/i }).click();
-  await expect(page.getByText(/Deleted 2 Deals successfully/)).toBeVisible();
+  await expect(page.getByText(/2 Deals moved to trash/)).toBeVisible();
 
-  const named = 'where[name][like]=Grouped%20delete';
+  const read = async (id: number) => {
+    const plain = (await page.request.get(`/api/deals/${id}?depth=0`)).status();
+    const response = await page.request.get(`/api/deals/${id}?depth=0&trash=true`);
+    const { deletedAt } = (await response.json()) as { deletedAt?: string | null };
 
-  expect(await total(page, `${named}&where[stage][equals]=lost`)).toBe(1);
-  expect(await total(page, `${named}&where[stage][equals]=won`)).toBe(2);
+    return { plain, trashed: Boolean(deletedAt) };
+  };
+
+  const state = Object.fromEntries(
+    await Promise.all([...ids].map(async ([name, id]) => [name, await read(id)] as const)),
+  );
+
+  const expected = Object.fromEntries(
+    [...ids.keys()].map((name) => [
+      name,
+      selected.map((text) => text.trim()).includes(name)
+        ? { plain: 404, trashed: true }
+        : { plain: 200, trashed: false },
+    ]),
+  );
+
+  expect(selected).toHaveLength(2);
+  expect(state).toEqual(expected);
+  expect(state['Grouped delete won 1']).toEqual({ plain: 200, trashed: false });
+  expect(state['Grouped delete won 2']).toEqual({ plain: 200, trashed: false });
 });
 
 test('loads more rows in one group without moving the others, and keeps them on reload', async ({

@@ -132,6 +132,134 @@ for (const host of ['standalone', 'admin'] as const) {
   }
 }
 
+for (const host of ['standalone', 'admin'] as const) {
+  test(`${host} --fb-composer-action-size sizes the round buttons, keeps 18px icons and leaves them apart`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await renderGallery(page, { css: css[host], js, theme: 'light', admin: host === 'admin' });
+    await page.addStyleTag({ content: ':root { --fb-composer-action-size: 36px; }' });
+    await expect(page.locator('.fb-composer__stop')).toHaveCount(1);
+
+    const sized = ['.fb-composer__action', ...round.slice(1)];
+    const glyphs = [
+      '.fb-composer__action-icon',
+      '.fb-attachments__add-icon',
+      '.fb-mic-control__icon',
+      '.fb-page-context-button__trigger-icon',
+    ];
+
+    const measured = await page.evaluate(
+      ({ sized, glyphs }) => {
+        const boxes = (selector: string) =>
+          [...document.querySelectorAll(selector)].map((element) => {
+            const { width, height } = element.getBoundingClientRect();
+
+            return { width, height };
+          });
+
+        const overlaps = [...document.querySelectorAll('.fb-composer__controls')].flatMap((row) => {
+          const buttons = [...row.querySelectorAll(sized.join(','))].map((button) =>
+            button.getBoundingClientRect(),
+          );
+
+          return buttons.slice(1).map((box, index) => buttons[index].right - box.left);
+        });
+
+        return {
+          buttons: sized.flatMap(boxes),
+          icons: glyphs.flatMap(boxes),
+          overlaps,
+        };
+      },
+      { sized, glyphs },
+    );
+
+    expect(measured.buttons.length).toBeGreaterThanOrEqual(8);
+    expect(measured.icons.length).toBeGreaterThanOrEqual(8);
+    expect(measured.overlaps.length).toBeGreaterThan(0);
+
+    for (const box of measured.buttons) {
+      expect(box.width).toBeCloseTo(36, 0);
+      expect(box.height).toBeCloseTo(36, 0);
+    }
+
+    for (const box of measured.icons) {
+      expect(box.width).toBeCloseTo(18, 0);
+      expect(box.height).toBeCloseTo(18, 0);
+    }
+
+    for (const overlap of measured.overlaps) {
+      expect(overlap, 'neighbours overlap').toBeLessThanOrEqual(0.5);
+    }
+  });
+}
+
+for (const width of [1280, 375]) {
+  test(`the mic's recording ring clears its neighbours and the panel edge at ${width}px, and is gone while transcribing`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await renderGallery(page, { css: css.standalone, js, theme: 'light', admin: false });
+
+    const mics = page.locator('.fb-mic-control__button');
+    const indicators = page.locator('.fb-mic-control__indicator');
+
+    await mics.nth(0).click();
+    await mics.nth(1).click();
+    await expect(indicators.nth(0)).toHaveClass(/fb-mic-control__indicator--active/);
+    await expect(indicators.nth(1)).toHaveClass(/fb-mic-control__indicator--active/);
+    await page.mouse.move(0, 0);
+
+    const rings = await indicators.evaluateAll((elements) =>
+      elements.map((element) => {
+        const shadow = getComputedStyle(element).boxShadow;
+        const width = Number.parseFloat(shadow.split(' ').at(-1)!);
+        const box = element.getBoundingClientRect();
+        const control = element.closest('.fb-mic-control')!;
+        const panel = element.closest('.fb-composer__panel')!.getBoundingClientRect();
+        const before = control.previousElementSibling?.getBoundingClientRect();
+        const after = control.nextElementSibling!.getBoundingClientRect();
+
+        return {
+          shadows: shadow.split('px,').length,
+          width,
+          gapBefore: before ? box.left - width - before.right : Infinity,
+          gapAfter: after.left - (box.right + width),
+          inside:
+            box.left - width >= panel.left &&
+            box.right + width <= panel.right &&
+            box.top - width >= panel.top &&
+            box.bottom + width <= panel.bottom,
+        };
+      }),
+    );
+
+    expect(rings).toHaveLength(2);
+    expect(rings[1]?.gapBefore, 'the Stop composer has a control before the mic').not.toBe(
+      Infinity,
+    );
+
+    for (const ring of rings) {
+      expect(ring.shadows, 'one ring').toBe(1);
+      expect(ring.width).toBe(3);
+      expect(ring.gapBefore, 'clear of the control before it').toBeGreaterThanOrEqual(1);
+      expect(ring.gapAfter, 'clear of Send or Stop').toBeGreaterThanOrEqual(1);
+      expect(ring.inside, 'inside the panel').toBe(true);
+    }
+
+    const mic = mics.nth(0);
+    const indicator = indicators.nth(0);
+
+    await mic.click();
+    await expect(mic).toHaveAttribute('aria-busy', 'true');
+    await expect(indicator).not.toHaveClass(/fb-mic-control__indicator--active/);
+    await expect(indicator).toHaveCSS('box-shadow', 'none');
+    await expect(mic.locator('.fb-mic-control__spinner')).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Transcribing…' })).toHaveCount(1);
+  });
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test(`the ${theme} stop icon is one even fill with no stroke, at rest and on hover`, async ({
     page,

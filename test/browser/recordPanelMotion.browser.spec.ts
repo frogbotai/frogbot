@@ -105,7 +105,11 @@ async function overView(page: Page) {
   await page.mouse.move(view.x + 40, view.y + 40);
 }
 
-test('the panel meets the window top once the page header scrolls away', async ({ page }) => {
+test('in a short window, the panel meets the window top once the page header scrolls away', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 470 });
+
   const id = await todo(page, { title: 'Budget feature' });
 
   await openTodo(page, id, 'Budget feature');
@@ -130,7 +134,34 @@ test('the panel meets the window top once the page header scrolls away', async (
   await expect.poll(async () => (await panel(page).boundingBox())!.y).toBe(top!.y);
 });
 
-test('the panel stays at the window top while it slides out after a scroll', async ({ page }) => {
+test('on desktop, the panel keeps its place below the page header while the list scrolls', async ({
+  page,
+}) => {
+  const id = await todo(page, { title: 'Budget feature' });
+
+  await openTodo(page, id, 'Budget feature');
+
+  const top = (await panel(page).boundingBox())!.y;
+
+  await page.locator('.collection-view__view').evaluate((view) => {
+    const filler = document.createElement('div');
+
+    filler.style.height = '3000px';
+    view.append(filler);
+  });
+
+  await overView(page);
+  await page.mouse.wheel(0, 800);
+
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  expect((await panel(page).boundingBox())!.y).toBe(top);
+});
+
+test('in a short window, the panel stays at the window top while it slides out after a scroll', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 470 });
+
   const id = await todo(page, { title: 'Budget feature' });
 
   await openTodo(page, id, 'Budget feature');

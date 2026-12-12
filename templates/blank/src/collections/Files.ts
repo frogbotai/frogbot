@@ -1,8 +1,20 @@
 import type { CollectionConfig } from 'frogbot';
 
+/**
+ * Drive's file store. A new upload is shared with everyone signed in to view, so teammates see
+ * each other's profile photos; the owner changes that in Drive's sharing.
+ */
 export const Files: CollectionConfig = {
   slug: 'files',
   admin: { icon: 'file' },
   file: true,
+  hooks: {
+    beforeChange: [
+      ({ data, operation }) =>
+        operation === 'create' && data.everyone === undefined
+          ? { ...data, everyone: 'view' }
+          : data,
+    ],
+  },
   fields: [],
 };

@@ -134,7 +134,9 @@ test('edits money, select, date and relationship cells, and Esc restores', async
   await expect
     .poll(async () => String((await stored(page, 'deals', deal.id)).closeDate))
     .toBe('2026-06-20T12:00:00.000Z');
-  await expect(closeDate).toContainText('Jun 20, 2026');
+  await expect(closeDate).toContainText(
+    new Date().getFullYear() === 2026 ? 'Jun 20' : 'Jun 20, 2026',
+  );
 
   const relation = cell(page, name, 'company');
 

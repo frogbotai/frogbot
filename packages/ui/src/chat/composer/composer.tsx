@@ -1,7 +1,8 @@
 'use client';
 
-import { $getRoot, type LexicalEditor } from 'lexical';
+import { $getRoot, $getSelection, type LexicalEditor } from 'lexical';
 import {
+  type ComponentType,
   type DragEvent,
   type FormEvent,
   type ReactNode,
@@ -12,29 +13,30 @@ import {
   useState,
 } from 'react';
 
-import createLucideIcon from '../../icons/createLucideIcon.js';
-import ArrowUpIcon from '../../icons/icons/ArrowUpIcon.js';
 import type { ChatPlatformAdapter } from '../adapter.js';
 import {
-  AttachmentControl,
   AttachmentList,
   type ComposerAttachment,
   type ComposerModelInput,
   useAttachments,
 } from '../attachments.js';
 import { AudioWaveform } from '../audio-waveform.js';
-import { MicControl } from '../mic-control.js';
 import { useChatProvider } from '../provider.js';
+import { ComposerAddMenu } from './add-menu.js';
 import type { ComposerCommand, ComposerEditorContextValue } from './context.js';
+import {
+  type ComposerControls,
+  ComposerControlsProvider,
+  ComposerMicButton,
+  ComposerSendButton,
+  type PromptFocus,
+  PromptFocusProvider,
+} from './controls.js';
 import { ComposerEditor } from './editor.js';
 import { defaultComposerFeatures } from './features.js';
 import { createComposerHistory, localStorageHistory } from './history.js';
 import { $readPrompt, $writePrompt, type ComposerPrompt, emptyPrompt } from './prompt.js';
 import { matchCommand } from './slash-menu.js';
-
-const StopSquareIcon = createLucideIcon('StopSquare', [
-  ['rect', { width: '20', height: '20', x: '2', y: '2', rx: '3' }],
-]);
 
 /** A prompt about to be sent, with the attachments that go with it. */
 export type ComposerSubmission = ComposerPrompt & { attachments: readonly ComposerAttachment[] };
@@ -57,9 +59,27 @@ export interface ComposerHandle {
   edit: (entry: ComposerQueued) => boolean;
   /** Drops a queued entry's held attachment cards. */
   discard: (entry: ComposerQueued) => void;
+  /** Replaces the prompt's text, keeping attachments, and focuses the composer. */
+  fill: (text: string) => void;
+  /** Moves focus to the prompt, keeping what is typed. */
+  focus: () => void;
 }
 
 export interface ComposerProps {
+  /** Replaces the + button and its menu; reads the composer with `useComposer`. */
+  AddMenu?: ComponentType<{ children?: ReactNode }>;
+  /** Items in the + menu after "Add files or photos" and "Slash commands". */
+  menuItems?: ReactNode;
+  /** Controls after the + button. */
+  afterAddMenu?: ReactNode;
+  /** Controls on the right, before the model picker. */
+  beforeModelPicker?: ReactNode;
+  /** The model picker, right of `beforeModelPicker`. */
+  modelPicker?: ReactNode;
+  /** Replaces the microphone button; reads the composer with `useComposer`. */
+  MicButton?: ComponentType;
+  /** Replaces the send, stop and queue buttons; reads the composer with `useComposer`. */
+  SendButton?: ComponentType;
   adapter?: ChatPlatformAdapter;
   'aria-label'?: string;
   autoFocus?: boolean;
@@ -68,7 +88,6 @@ export interface ComposerProps {
   commands?: readonly ComposerCommand[];
   defaultValue?: string;
   disabled?: boolean;
-  endSlot?: ReactNode;
   hidden?: boolean;
   modelInputs?: readonly ComposerModelInput[];
   modelName?: string;
@@ -85,7 +104,6 @@ export interface ComposerProps {
   /** Whether a send goes to `onQueue`; defaults to `pending`. */
   queueing?: boolean;
   ref?: Ref<ComposerHandle>;
-  startSlot?: ReactNode;
   stopContent: ReactNode;
   submitContent: ReactNode;
 }
@@ -95,6 +113,13 @@ function toError(error: unknown) {
 }
 
 export function Composer({
+  AddMenu = ComposerAddMenu,
+  menuItems,
+  afterAddMenu,
+  beforeModelPicker,
+  modelPicker,
+  MicButton = ComposerMicButton,
+  SendButton = ComposerSendButton,
   adapter,
   'aria-label': ariaLabel = 'Message',
   autoFocus,
@@ -102,7 +127,6 @@ export function Composer({
   commands: ownCommands,
   defaultValue = '',
   disabled,
-  endSlot,
   hidden,
   modelInputs,
   modelName,
@@ -116,7 +140,6 @@ export function Composer({
   placeholder,
   queueing = pending,
   ref,
-  startSlot,
   stopContent,
   submitContent,
 }: ComposerProps) {
@@ -171,6 +194,13 @@ export function Composer({
     discard: (entry) => {
       if (entry.kind === 'message') state.current.attachments.clear(entry.keys);
     },
+    fill: (text) => {
+      const editor = editorRef.current;
+
+      editor?.update(() => $writePrompt({ text, mentions: [] }));
+      editor?.focus();
+    },
+    focus: () => editorRef.current?.focus(),
   }));
 
   const clearText = () => editorRef.current?.update(() => $writePrompt(emptyPrompt));
@@ -327,10 +357,59 @@ export function Composer({
     if (!disabled) setDragging(event.type === 'dragenter' || event.type === 'dragover');
   };
 
-  const appendText = (text: string) =>
+  const slashable = !prompt.text.trim() && (commands ?? []).some((command) => !command.disabled);
+
+  const [promptFocus] = useState<PromptFocus>(() => ({
+    requested: false,
+    focus: () => editorRef.current?.focus(),
+  }));
+
+  const openCommands = () => {
+    const editor = editorRef.current;
+
+    promptFocus.requested = true;
+
+    editor?.update(() => $writePrompt({ text: '/', mentions: [] }));
+    editor?.focus();
+  };
+
+  const appendText = (text: string) => {
+    if (disabled) return;
+
     editorRef.current?.update(() => {
       $getRoot().selectEnd().insertRawText(text);
     });
+  };
+
+  const insertText = (text: string) => {
+    const editor = editorRef.current;
+
+    if (disabled || !editor) return;
+
+    editor.update(() => {
+      ($getSelection() ?? $getRoot().selectEnd()).insertRawText(text);
+    });
+
+    promptFocus.requested = true;
+
+    editor.focus();
+  };
+
+  const controls: ComposerControls = {
+    disabled: Boolean(disabled),
+    sendable: sendable && !attachments.uploading,
+    pending,
+    queueing: queueing && Boolean(onQueue),
+    submit: () => submit(),
+    stop: onStop,
+    addFiles: attachments.storage ? (files) => void attachments.add(files) : undefined,
+    openCommands: slashable ? openCommands : undefined,
+    appendText,
+    insertText,
+    setWaveform: setAudioData,
+    submitLabel: submitContent,
+    stopLabel: stopContent,
+  };
 
   return (
     <form
@@ -377,62 +456,22 @@ export function Composer({
               onChange={setPrompt}
               placeholder={placeholder}
             />
-            <div className="fb-composer__controls">
-              <div className="fb-composer__start">
-                {attachments.storage && (
-                  <AttachmentControl
-                    add={(files) => void attachments.add(files)}
-                    disabled={disabled}
-                  />
-                )}
-                {startSlot}
-              </div>
-              <div className="fb-composer__end">
-                {endSlot}
-                {!disabled && <MicControl onWaveformChange={setAudioData} onText={appendText} />}
-                {!disabled && queueing && onQueue && sendable && !attachments.uploading && (
-                  <button
-                    key="queue"
-                    type="button"
-                    onClick={() => submit()}
-                    className="fb-composer__action fb-composer__queue fb-slide-up-1"
-                    aria-label="Queue message"
-                  >
-                    <ArrowUpIcon className="fb-composer__action-icon" />
-                  </button>
-                )}
-                {!disabled &&
-                  (pending ? (
-                    <button
-                      key="stop"
-                      type="button"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        onStop?.();
-                      }}
-                      className="fb-composer__action fb-composer__stop fb-slide-up-1"
-                      aria-label={typeof stopContent === 'string' ? stopContent : 'Stop response'}
-                    >
-                      <StopSquareIcon className="fb-composer__action-icon fb-composer__stop-icon" />
-                      <span className="fb-composer__sr-only">{stopContent}</span>
-                    </button>
-                  ) : (
-                    sendable &&
-                    !attachments.uploading &&
-                    !(queueing && onQueue) && (
-                      <button
-                        key="submit"
-                        type="submit"
-                        className="fb-composer__action fb-composer__submit fb-slide-up-1"
-                        aria-label={typeof submitContent === 'string' ? submitContent : 'Submit'}
-                      >
-                        <ArrowUpIcon className="fb-composer__action-icon" />
-                        <span className="fb-composer__sr-only">{submitContent}</span>
-                      </button>
-                    )
-                  ))}
-              </div>
-            </div>
+            <ComposerControlsProvider value={controls}>
+              <PromptFocusProvider value={promptFocus}>
+                <div className="fb-composer__controls">
+                  <div className="fb-composer__start">
+                    <AddMenu>{menuItems}</AddMenu>
+                    {afterAddMenu}
+                  </div>
+                  <div className="fb-composer__end">
+                    {beforeModelPicker}
+                    {modelPicker}
+                    <MicButton />
+                    <SendButton />
+                  </div>
+                </div>
+              </PromptFocusProvider>
+            </ComposerControlsProvider>
           </div>
         </div>
       </div>

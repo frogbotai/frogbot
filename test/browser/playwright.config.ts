@@ -111,6 +111,11 @@ const fixtures = {
     cli: 'next',
     env: { FROGBOT_SECRET: 'browser-sign-in-secret' },
   },
+  saml: {
+    dir: path.join(dirname, 'fixtures', 'saml'),
+    cli: 'next',
+    env: { FROGBOT_SECRET: 'browser-saml-secret' },
+  },
   'roles-synced': {
     dir: path.join(dirname, 'fixtures', 'roles-synced'),
     cli: 'frogbot',
@@ -128,6 +133,11 @@ const fixtures = {
   },
   crm: {
     dir: path.join(repoRoot, 'templates', 'crm'),
+    cli: 'frogbot',
+    env: { FROGBOT_SECRET: 'browser-test-secret', OPENAI_API_KEY: 'browser-test-key' },
+  },
+  agency: {
+    dir: path.join(repoRoot, 'templates', 'agency'),
     cli: 'frogbot',
     env: { FROGBOT_SECRET: 'browser-test-secret', OPENAI_API_KEY: 'browser-test-key' },
   },
@@ -260,6 +270,19 @@ const servers: Record<string, Server> = {
     port: testPort(3146),
     database: 'frogbot.linked-accounts.db',
   },
+  saml: { fixture: 'saml', port: testPort(3155), database: 'frogbot.saml.db' },
+  'saml-firefox': {
+    fixture: 'saml',
+    port: testPort(3156),
+    database: 'frogbot.saml-firefox.db',
+    devServer: 'saml',
+  },
+  'saml-webkit': {
+    fixture: 'saml',
+    port: testPort(3157),
+    database: 'frogbot.saml-webkit.db',
+    devServer: 'saml',
+  },
   'header-slots': {
     fixture: 'header-slots',
     port: testPort(3150),
@@ -276,6 +299,12 @@ const servers: Record<string, Server> = {
     port: testPort(3144),
     database: 'frogbot.crm.browser.db',
     seed: path.join(dirname, 'fixtures', 'crm', 'seed.ts'),
+  },
+  agency: {
+    fixture: 'agency',
+    port: testPort(3151),
+    database: 'frogbot.agency.browser.db',
+    seed: path.join(dirname, 'fixtures', 'agency', 'seed.ts'),
   },
   asana: {
     fixture: 'asana',
@@ -377,6 +406,7 @@ const testProjects = [
     name: 'question',
     testMatch: [
       'question.browser.spec.ts',
+      'agentPages.browser.spec.ts',
       'reasoningSelector.browser.spec.ts',
       'modelSelector.browser.spec.ts',
       'modelAllowlist.browser.spec.ts',
@@ -423,7 +453,10 @@ const testProjects = [
     testMatch: [...crossBrowserQuestionSpecs, 'phoneTouch.browser.spec.ts'],
   }),
   project({ name: 'rich-text', testMatch: 'richText.browser.spec.ts' }),
-  project({ name: 'deep-research', testMatch: 'deepResearch.browser.spec.ts' }),
+  project({
+    name: 'deep-research',
+    testMatch: ['deepResearch.browser.spec.ts', 'documentToolbar.browser.spec.ts'],
+  }),
   project({
     name: 'custom-field',
     testMatch: [
@@ -446,6 +479,7 @@ const testProjects = [
     testMatch: [
       'adminErrors.browser.spec.ts',
       'boxSizing.browser.spec.ts',
+      'composerInsert.browser.spec.ts',
       'composerSize.browser.spec.ts',
       'generalPicker.browser.spec.ts',
       'iconGeometry.browser.spec.ts',
@@ -499,6 +533,14 @@ const testProjects = [
   project({ name: 'plugin-import-export', testMatch: 'importMapping.browser.spec.ts' }),
   project({ name: 'sign-in-two-factor', testMatch: 'twoFactor.browser.spec.ts', signedOut: true }),
   project({ name: 'linked-accounts', testMatch: 'linkedAccounts.browser.spec.ts' }),
+  ...(['chromium', 'firefox', 'webkit'] as const).map((browser) =>
+    project({
+      name: browser === 'chromium' ? 'saml' : `saml-${browser}`,
+      browser,
+      testMatch: 'saml.browser.spec.ts',
+      signedOut: true,
+    }),
+  ),
   project({ name: 'roles-synced', testMatch: 'rolesSynced.browser.spec.ts' }),
   project({ name: 'header-slots', testMatch: 'headerSlots.browser.spec.ts' }),
   project({
@@ -523,17 +565,20 @@ const testProjects = [
       'listFilters.browser.spec.ts',
       'listPhoneRows.browser.spec.ts',
       'listStates.browser.spec.ts',
+      'listSticky.browser.spec.ts',
       'listSummary.browser.spec.ts',
       'notifications.browser.spec.ts',
       'recordPanel.browser.spec.ts',
       'views.browser.spec.ts',
     ],
   }),
+  project({ name: 'agency', testMatch: 'agency.browser.spec.ts' }),
   project({
     name: 'asana',
     testMatch: [
       'asana.browser.spec.ts',
       'asanaPolish.browser.spec.ts',
+      'driveShare.browser.spec.ts',
       'navSidebar.browser.spec.ts',
       'recordDates.browser.spec.ts',
     ],

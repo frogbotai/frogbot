@@ -137,6 +137,10 @@
       background: var(--fb-row-color);
     }
 
+    .fb-list-grid[data-phone-rows]:has(.cell-_select input:checked) .table tbody > tr {
+      padding-inline-start: calc(var(--spacer-5) + var(--spacer-4) + var(--spacer-1-5));
+    }
+
     .fb-list-grid[data-phone-rows]:has(.cell-_select input:checked)
       .table
       tbody
@@ -144,17 +148,16 @@
       > td.cell-_select {
       display: inline-flex;
       grid-row: 1;
-      grid-column: 1;
-      position: relative;
+      grid-column: 1 / -1;
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: calc(-1 * (var(--spacer-4) + var(--spacer-1-5)));
       z-index: 1;
-    }
-
-    .fb-list-grid[data-phone-rows]:has(.cell-_select input:checked)
-      .table
-      tbody
-      > tr
-      > td[data-phone-title] {
-      grid-column: 2 / -1;
+      align-items: center;
+      justify-content: center;
+      width: var(--spacer-4);
+      min-width: 0;
+      max-width: none;
     }
 
     .fb-list-grid[data-phone-rows]:has(.cell-_select input:checked) td[data-phone-title] a::after {

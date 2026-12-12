@@ -232,6 +232,7 @@ export function useCalendar<T extends CalendarEvent>({
 
     if (
       !pressed ||
+      String(drag.active.id).startsWith('more:') ||
       typeof cell !== 'string' ||
       isAllDayEvent(event, { timeZone: range.timeZone })
     ) {

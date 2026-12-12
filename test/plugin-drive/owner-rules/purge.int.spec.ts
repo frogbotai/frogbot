@@ -39,16 +39,14 @@ describe("Drive purge with the app's own owner-only rules", () => {
   beforeEach(async () => {
     await clearAndSeed(booted.frogbot, 'empty');
     ana = await signUp(booted, 'ana');
-    sam = await signUp(booted, 'sam', ['sales']);
+    sam = await signUp(booted, 'sam');
   });
 
   it('refuses a delete purge, and keeps everything, when the app forbids deleting a file inside', async () => {
     const box = await folder(booted, ana, 'Box');
     const anas = await file(booted, ana, { name: 'anas.txt', parent: box.id });
 
-    await share(booted, ana, { kind: 'folder', id: box.id }, [
-      { to: 'user', user: sam.id, level: 'edit' },
-    ]);
+    await share(booted, ana, { kind: 'folder', id: box.id }, { editors: [sam.id] });
 
     const samsFile = await file(booted, sam, { name: 'sams.txt', parent: box.id });
     const deletedAt = new Date().toISOString();
@@ -74,9 +72,7 @@ describe("Drive purge with the app's own owner-only rules", () => {
     const box = await folder(booted, ana, 'Box');
     const anas = await file(booted, ana, { name: 'anas.txt', parent: box.id });
 
-    await share(booted, ana, { kind: 'folder', id: box.id }, [
-      { to: 'user', user: sam.id, level: 'edit' },
-    ]);
+    await share(booted, ana, { kind: 'folder', id: box.id }, { editors: [sam.id] });
 
     const refused = await purge(sam, box.id, 'trash');
 

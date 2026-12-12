@@ -8,6 +8,7 @@ import {
   type PointerEvent,
   useEffect,
   useRef,
+  useState,
 } from 'react';
 
 import { CalendarHeader } from '../calendar/CalendarHeader.js';
@@ -135,9 +136,17 @@ export function Timeline<T extends TimelineItem>({
   const nowOffset = getNowOffset({ days: range.days, mode, now, timeZone });
   const width = clampBandWidth(bandWidth ?? BAND_WIDTH.default);
 
+  const shownMode = useRef(mode);
+  const [todayPresses, setTodayPresses] = useState(0);
+
   useEffect(() => {
-    if (scroller.current) scroller.current.scrollLeft = 0;
-  }, [date, mode]);
+    const node = scroller.current;
+    const today = centerTimelineDate(todayKey(timeZone), mode, compact);
+    const middle = compact && (mode !== shownMode.current || date === today);
+
+    shownMode.current = mode;
+    if (node) node.scrollLeft = middle ? (node.scrollWidth - node.clientWidth) / 2 : 0;
+  }, [compact, date, mode, timeZone, todayPresses]);
 
   const layout = useTimelineLayout({
     bands,
@@ -186,9 +195,10 @@ export function Timeline<T extends TimelineItem>({
   const hoveredBar = findBar(hovered?.id);
 
   const navigate = (direction: 'next' | 'previous' | 'today') => {
-    if (direction === 'today') {
-      return onNavigate?.(centerTimelineDate(todayKey(timeZone), mode, compact));
-    }
+    const today = centerTimelineDate(todayKey(timeZone), mode, compact);
+
+    if (direction === 'today' && compact && date === today) setTodayPresses((count) => count + 1);
+    if (direction === 'today') return onNavigate?.(today);
 
     onNavigate?.(
       stepTimelineDate({ date, direction: direction === 'next' ? 1 : -1, mode, timeZone }),

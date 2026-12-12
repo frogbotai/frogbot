@@ -323,14 +323,16 @@ test('shows true totals past one page and keeps them right after a move', async 
 
   await expect(count(page, 'Todo')).toHaveText('20');
   await expect(count(page, 'Done')).toHaveText('0');
-  await expect(column(page, 'Done').getByText('No cards')).toBeVisible();
+  const empty = column(page, 'Done').locator('.frog-board__empty');
+  await expect(empty).toBeVisible();
+  await expect(empty).toHaveCSS('border-top-width', '0px');
 
   await drag(page, titles(page, 'Todo').first(), column(page, 'Done'), 'middle');
 
   await expect(count(page, 'Todo')).toHaveText('19');
   await expect(count(page, 'Done')).toHaveText('1');
   await expect(titles(page, 'Done')).toHaveText(['Story 00']);
-  await expect(column(page, 'Done').getByText('No cards')).toHaveCount(0);
+  await expect(empty).toHaveCount(0);
   await expect
     .poll(async () => (await stored(page)).filter(({ status }) => status === 'done').length)
     .toBe(1);

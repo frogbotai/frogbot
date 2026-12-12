@@ -30,7 +30,7 @@ export type PartRun = {
 /** A run's summary, keyed by `runKey`. Sent while streaming as a transient `data-summary` part. */
 export type RunSummary = { key: string; text: string };
 
-const SKIPPED = new Set(['step-start', 'source-url', 'source-document', 'data-mention']);
+const SKIPPED = new Set(['step-start', 'source-url', 'source-document', 'data-mention', 'custom']);
 
 const MAX_GROUPS = 3;
 
@@ -45,8 +45,8 @@ export function partToolName(part: RunPart): string | undefined {
 }
 
 /**
- * Whether a part neither joins nor ends a run: step starts, sources, mentions, and text or
- * finished thinking with nothing but whitespace.
+ * Whether a part neither joins nor ends a run: step starts, sources, mentions, provider custom
+ * parts, and text or finished thinking with nothing but whitespace.
  */
 export function isSkippedPart(part: RunPart): boolean {
   const blank = typeof part.text !== 'string' || !part.text.trim();

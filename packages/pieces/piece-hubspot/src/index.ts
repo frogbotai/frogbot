@@ -183,6 +183,7 @@ export const hubspotOAuth = {
 export const createHubSpot = definePiece({
   slug: 'hubspot',
   label: 'HubSpot',
+  icon: 'brand-hub-spot',
   admin: {
     description:
       'Import, create, update and find HubSpot contacts, companies, deals, tickets, activities and lists',

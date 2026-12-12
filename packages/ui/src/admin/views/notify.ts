@@ -98,8 +98,12 @@ export type Notify = {
 /** Builds `Notify` over a translation function. */
 export function createNotify(t: Translate): Notify {
   return {
-    error: (error, { fallback, object = t('frogbot:toastRecord'), retry } = {}) => {
+    error: (error, { fallback, object = t('frogbot:toastRecord'), retry: offered } = {}) => {
       const online = typeof navigator === 'undefined' || navigator.onLine;
+
+      const final = error instanceof SaveRecordError && [401, 403, 409].includes(error.status ?? 0);
+
+      const retry = final ? undefined : offered;
 
       toast.error(sentence(describeError(error, { fallback, object, online, t })), {
         duration: retry ? TOAST_DURATION.errorWithRetry : TOAST_DURATION.error,

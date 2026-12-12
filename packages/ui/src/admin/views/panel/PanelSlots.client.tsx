@@ -52,7 +52,7 @@ export function PanelBridge() {
     });
   }, [autosave, editing, flush, modified, setForm, title]);
 
-  useEffect(() => () => setForm(undefined), [setForm]);
+  useLayoutEffect(() => () => setForm(undefined), [setForm]);
 
   useEffect(() => {
     if (editing) void getDocPreferences();

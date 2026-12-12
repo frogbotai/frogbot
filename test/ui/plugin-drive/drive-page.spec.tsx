@@ -52,7 +52,6 @@ function fakeAdapter(listings: Record<string, DriveBrowseResult>) {
         folderField: '_h_folders',
         usersSlug: 'users',
         user: 1,
-        roles: [],
       }),
     ),
     browse: vi.fn(({ folder, view, q }: { folder?: string; view?: string; q?: string }) =>
@@ -61,7 +60,7 @@ function fakeAdapter(listings: Record<string, DriveBrowseResult>) {
     details: vi.fn((item: { kind: 'file' | 'folder'; id: string | number }) =>
       Promise.resolve({
         ...entry(item.kind, Number(item.id), 'report.txt', { mimeType: 'text/plain', filesize: 5 }),
-        grants: [],
+        sharing: { viewers: [], editors: [], everyone: null },
       }),
     ),
     download: vi.fn(() => Promise.resolve(new Blob(['hello'], { type: 'text/plain' }))),
@@ -69,11 +68,13 @@ function fakeAdapter(listings: Record<string, DriveBrowseResult>) {
     upload: vi.fn((file: File) => Promise.resolve({ entry: entry('file', 100, file.name) })),
     rename: vi.fn(done),
     move: vi.fn(done),
-    movePreview: vi.fn(() => Promise.resolve({ gains: [], loses: [] })),
+    movePreview: vi.fn(() =>
+      Promise.resolve({ gains: [], loses: [], everyone: { before: null, after: null } }),
+    ),
     trash: vi.fn(done),
     remove: vi.fn(done),
     restore: vi.fn(done),
-    share: vi.fn(() => Promise.resolve([])),
+    share: vi.fn(() => Promise.resolve({ viewers: [], editors: [], everyone: null })),
     mark: vi.fn(done),
     people: vi.fn(() => Promise.resolve([])),
   } satisfies DriveAdapter;
@@ -346,21 +347,22 @@ describe('DrivePage', () => {
     );
   });
 
-  it('lists the grants a file takes from its folders on its Sharing tab', async () => {
+  it('lists the sharing a file takes from its folders on its Sharing tab', async () => {
     const user = userEvent.setup();
     const adapter = fakeAdapter({ 'folder:': root });
 
     adapter.details.mockImplementation((item) =>
       Promise.resolve({
         ...entry(item.kind, Number(item.id), 'report.txt', { mimeType: 'text/plain', parent: 7 }),
-        grants: [],
+        sharing: { viewers: [], editors: [], everyone: null },
         inherited: [
           {
             folder: { id: 7, name: 'Board Materials' },
-            grants: [
-              { to: 'user', user: { id: 2, name: 'Jordan Kim' }, level: 'edit' },
-              { to: 'everyone', level: 'view' },
-            ],
+            sharing: {
+              viewers: [],
+              editors: [{ id: 2, label: 'Jordan Kim' }],
+              everyone: 'view' as const,
+            },
           },
         ],
       }),
@@ -374,25 +376,25 @@ describe('DrivePage', () => {
     const inherited = await screen.findByRole('region', { name: 'Inherited from Board Materials' });
 
     expect(within(inherited).getByText('Jordan Kim')).toBeTruthy();
-    expect(within(inherited).getByText('Edit')).toBeTruthy();
+    expect(within(inherited).getByText('Editor')).toBeTruthy();
     expect(within(inherited).getByText('Everyone signed in')).toBeTruthy();
     expect(within(inherited).queryByRole('button')).toBeNull();
   });
 
-  it("reads the grants of the folders above an item, stopping at one the person can't open", async () => {
+  it("reads the sharing of the folders above an item, stopping at one the person can't open", async () => {
     const docs: Record<string, unknown> = {
       '/api/files/12': {
         id: 12,
         filename: 'deck.pptx',
         _h_folders: { id: 3, name: '2025 Archive' },
-        grants: [],
+        sharing: { viewers: [], editors: [], everyone: null },
       },
-      '/api/folders/3': { id: 3, name: '2025 Archive', _h_folders: 7, grants: [] },
+      '/api/folders/3': { id: 3, name: '2025 Archive', _h_folders: 7 },
       '/api/folders/7': {
         id: 7,
         name: 'Board Materials',
         _h_folders: 1,
-        grants: [{ to: 'user', user: { id: 2, name: 'Jordan Kim' }, level: 'view' }],
+        viewers: [{ id: 2, name: 'Jordan Kim' }],
       },
     };
 
@@ -423,7 +425,7 @@ describe('DrivePage', () => {
     expect(details.inherited).toEqual([
       {
         folder: { id: 7, name: 'Board Materials' },
-        grants: [{ to: 'user', user: { id: 2, name: 'Jordan Kim' }, level: 'view' }],
+        sharing: { viewers: [{ id: 2, label: 'Jordan Kim' }], editors: [], everyone: null },
       },
     ]);
   });
@@ -444,7 +446,7 @@ describe('DrivePage', () => {
         ...entry(item.kind, Number(item.id), 'old-deck-2003.ppt', {
           mimeType: 'application/vnd.ms-powerpoint',
         }),
-        grants: [],
+        sharing: { viewers: [], editors: [], everyone: null },
       }),
     );
 
