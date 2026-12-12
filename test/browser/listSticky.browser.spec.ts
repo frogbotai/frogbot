@@ -31,6 +31,7 @@ async function wheel(page: Page, on: Locator, deltaY: number) {
     box.x + Math.min(box.width / 2, 240),
     box.y + Math.min(box.height / 2, 200),
   );
+
   await page.mouse.wheel(0, deltaY);
 }
 
@@ -87,9 +88,11 @@ test('scrolls sideways under the frozen title, and the corner heading stays on t
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+
   await page.request.post('/api/payload-preferences/collection-deals-view-list', {
     data: { value: { widths: { amount: 800, company: 800, stage: 800 } } },
   });
+
   await page.goto(longList);
   await expect(rows(page)).toHaveCount(50);
 
