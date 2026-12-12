@@ -2,9 +2,11 @@ import type { UIMessage, UIMessageChunk } from 'ai';
 import { consumeStream, createUIMessageStream, generateId, toUIMessageStream } from 'ai';
 
 import { withAgentAccessChecked } from '../../agents/service.js';
+import { storedToolInputs } from '../../agents/toolHooks.js';
 import type { AgentInstance, AgentSelection, AgentStreamResult } from '../../agents/types.js';
 import { aiErrorText } from '../../ai/aiError.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
+import type { ToolApprovalDescriptor } from '../../tools/approval.js';
 import { isClientTool } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { toCompactedModelMessages } from '../compaction/history.js';
@@ -22,6 +24,8 @@ import { assertStoredSelection } from './selection.js';
 import { messageSourceIds, toolSources } from './sources.js';
 import { holdTurn, releaseTurn } from './state.js';
 import { runSummaries } from './summaries.js';
+import type { TurnHookArgs, TurnOutcome } from './turnHooks.js';
+import { runAfterTurn, runBeforeTurn } from './turnHooks.js';
 import type { ClientToolsOption, TurnClaim } from './types.js';
 
 export type StreamTurnProps = {
@@ -59,6 +63,22 @@ export function allClientTools(agent: AgentInstance): ClientToolsOption {
   };
 }
 
+function describeApprovals(toolInputs: ReadonlyMap<string, unknown>) {
+  return new TransformStream<UIMessageChunk, UIMessageChunk>({
+    transform: (chunk, controller) => {
+      if (chunk.type !== 'tool-approval-request' || !toolInputs.has(chunk.toolCallId)) {
+        controller.enqueue(chunk);
+
+        return;
+      }
+
+      const descriptor: ToolApprovalDescriptor = { input: toolInputs.get(chunk.toolCallId) };
+
+      controller.enqueue({ ...chunk, approvalDescriptor: descriptor });
+    },
+  });
+}
+
 export async function streamTurn({
   req,
   agent,
@@ -87,6 +107,23 @@ export async function streamTurn({
       : undefined) ?? new Date(Date.now() + 2).toISOString();
 
   const runId = generateId();
+  const hooks = agent.config.hooks;
+  const turnArgs: TurnHookArgs = {
+    req,
+    agent: { slug: agent.slug },
+    chat: { id: chatId },
+    turnId: messageId,
+  };
+
+  const afterTurn = (outcome: TurnOutcome, message?: UIMessage) =>
+    runAfterTurn({
+      hooks,
+      args: { ...turnArgs, outcome, ...(message ? { message } : {}) },
+      logger: req.frogbot.logger,
+    });
+
+  const toolInputs = storedToolInputs(uiMessages);
+  let failed = false;
   let result: AgentStreamResult;
   let mainModel: string;
   const compaction = createCompactionParts();
@@ -110,6 +147,9 @@ export async function streamTurn({
       onUnavailable: strictAttachments ? 'throw' : 'marker',
     });
 
+    const hookContext =
+      last?.role === 'assistant' ? [] : await runBeforeTurn({ hooks, args: turnArgs });
+
     result = await agent.aiAgent.stream({
       messages,
       options: withAgentAccessChecked({
@@ -122,6 +162,8 @@ export async function streamTurn({
         clientTools,
         compaction: { history: uiMessages, emit: compaction.emit },
         humanPaced: true,
+        toolInputs,
+        ...(hookContext.length > 0 ? { hookContext } : {}),
         ...(autoApprove === undefined ? {} : { autoApprove }),
         ...(remember === false ? { remember } : {}),
       }),
@@ -133,6 +175,8 @@ export async function streamTurn({
     if (await releaseTurn({ req: turnReq, claim, state: 'idle' })) {
       await promoteQueuedMessage({ req: turnReq, chatId });
     }
+
+    await afterTurn('failed');
 
     throw error;
   }
@@ -162,6 +206,7 @@ export async function streamTurn({
           req,
           agent: { slug: agent.slug, runId, chatId },
           overrideAccess,
+          chat: { id: chatId },
         },
         seen: messageSourceIds(last?.role === 'assistant' ? last : undefined),
       }),
@@ -169,11 +214,17 @@ export async function streamTurn({
 
   let awaiting = false;
 
-  const errorText =
+  const describeError =
     onError ??
     ((error: unknown) =>
       aiErrorText({ error, model: mainModel, config: req.frogbot.config.ai }) ??
       (isFrogBotError(error) && error.code !== 'internal' ? error.message : TURN_ERROR_MESSAGE));
+
+  const errorText = (error: unknown) => {
+    failed = true;
+
+    return describeError(error);
+  };
 
   const stream = createUIMessageStream({
     originalMessages: uiMessages,
@@ -196,6 +247,7 @@ export async function streamTurn({
                   : undefined,
             }),
           )
+          .pipeThrough(describeApprovals(toolInputs))
           .pipeThrough(
             runSummaries({
               req,
@@ -223,11 +275,13 @@ export async function streamTurn({
         checkpointFailure.abort(error);
       }
     },
-    onEnd: async ({ responseMessage }) => {
+    onEnd: async ({ responseMessage, isAborted, outcome }) => {
       lease.stop();
 
+      const saved = responseMessage.parts.length > 0;
+
       try {
-        if (responseMessage.parts.length > 0) {
+        if (saved) {
           await persistAssistantMessage({
             req: turnReq,
             chatId,
@@ -244,6 +298,17 @@ export async function streamTurn({
           await promoteQueuedMessage({ req: turnReq, chatId });
         }
       }
+
+      if (awaiting) return;
+
+      const ended: TurnOutcome =
+        failed || outcome.status === 'failed' || checkpointFailure.signal.aborted
+          ? 'failed'
+          : isAborted || outcome.status === 'aborted' || signals.some(({ aborted }) => aborted)
+            ? 'stopped'
+            : 'completed';
+
+      await afterTurn(ended, saved ? responseMessage : undefined);
     },
   });
 

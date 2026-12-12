@@ -1,0 +1,80 @@
+---
+title: Tool Hooks
+sidebarTitle: Tools
+description: Rewrite or block every tool call an agent makes, and read or replace its result.
+keywords: hooks, tools, tool calls, beforeToolCall, afterToolCall, input, block, redact, policy
+---
+
+Tool hooks run around every server tool call an agent makes: its own tools, root tools, piece actions, `ask_agent` and [MCP](/mcp/overview) tools. Use them to rewrite input, block calls a policy forbids, log calls or redact results. They never ask a person: that's the tool's [`approval`](/chat/tool-approval).
+
+Set them on an agent's [`hooks`](/agents/overview#agent-options):
+
+```ts
+import type { AgentConfig } from 'frogbot'
+
+export const supportAgent: AgentConfig = {
+  slug: 'support',
+  // ...
+  hooks: {
+    beforeToolCall: [
+      ({ tool, input }) => {
+        if (tool.slug === 'delete_ticket') throw new Error('Tickets are never deleted.')
+
+        return tool.slug === 'search' ? { ...(input as object), limit: 10 } : undefined
+      },
+    ],
+    afterToolCall: [
+      ({ tool, result }) => {
+        console.log(`[audit] ${tool.slug}`, result)
+      },
+    ],
+  },
+}
+```
+
+Each list runs in order. [Client tools](/chat/questions), which the person answers, have no tool hooks.
+
+<Tip>
+  A plugin adds hooks by mapping over `config.agents` and appending to each agent's `hooks`.
+</Tip>
+
+## Arguments
+
+Every tool hook gets:
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `tool` | `{ slug: string }` | The tool called. An MCP tool's slug is `<server>_<tool>`. |
+| `input` | `unknown` | The call's input, frozen: return a new one instead of changing it. |
+| `req` | `FrogBotRequest` | The run's request. |
+| `agent` | `{ slug: string }` | The agent that made the call. |
+| `chat` | `{ id: DocID } \| undefined` | The chat the run belongs to. Absent on a run outside a chat. |
+
+`afterToolCall` also gets `result` or `error`.
+
+## beforeToolCall
+
+Runs once per call, before the tool's `approval`. Return a new input, or nothing to keep it. Each hook gets the input the one before returned.
+
+| Hook does | Result |
+| --- | --- |
+| Returns nothing | The call goes on with its input. |
+| Returns a value | That value is the input. `approval`, the approval card and `execute` all get it. |
+| Throws | The tool never runs, and nobody is asked. The model reads the error's message as the call's result. |
+
+When the call waits for a person, FrogBot saves the hook's input with the approval. Approving runs the saved input; the hooks don't run again. Only the server writes assistant messages: REST can't create one, change one's `parts` or change a message's `role`, and a resubmitted message can't change the saved input either.
+
+The returned input goes to `execute` as is: FrogBot doesn't check it against the tool's schema again. Return the shape `execute` receives, after the schema has parsed it. The model's history keeps the input the model sent.
+
+## afterToolCall
+
+Runs after `execute`, with its `result` or `error`, and only when `execute` ran. Return `{ result }` to replace what the model sees and the chat stores, which also clears an error. Each hook sees the result the one before left.
+
+```ts
+afterToolCall: [
+  ({ result }) =>
+    typeof result === 'string' ? { result: result.replaceAll(/\d{16}/g, '[card]') } : undefined,
+]
+```
+
+A hook that throws turns the call into an error, `The tool ran, but a hook failed while checking its result.`, and the result never reaches the model.

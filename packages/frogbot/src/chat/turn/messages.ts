@@ -6,6 +6,7 @@ import type { DocID } from '../../collections/config/types.js';
 import { updateIfVersion } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
 import type { FrogBotRequest } from '../../types/request.js';
+import { isRecord } from '../../utilities/isRecord.js';
 import type { StoredMessageUsage } from '../collections/messages.js';
 import { mergeUsage, MESSAGE_USAGE_CONTEXT_KEY } from '../collections/messages.js';
 import { messagesToUIMessages, type PersistedMessage } from '../messagesToUIMessages.js';
@@ -53,7 +54,7 @@ export function getPendingCalls({
   return message.parts.filter(isPendingPart(message)).map((part) => ({
     toolCallId: part.toolCallId,
     toolName: getToolName(part),
-    input: part.input,
+    input: preparedInput(part),
     ...(part.state === 'approval-requested'
       ? {
           approval: part.approval.requestReason ? { reason: part.approval.requestReason } : {},
@@ -64,6 +65,13 @@ export function getPendingCalls({
     agentSlug,
     createdAt: message.createdAt,
   }));
+}
+
+/** The input a call runs with: what `beforeToolCall` left, saved with its approval, if any. */
+export function preparedInput(part: ToolPart): unknown {
+  const descriptor = part.approval?.descriptor;
+
+  return isRecord(descriptor) && Object.hasOwn(descriptor, 'input') ? descriptor.input : part.input;
 }
 
 export function hasPendingCalls(message: TurnMessageDocument): boolean {

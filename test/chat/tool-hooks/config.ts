@@ -1,0 +1,149 @@
+import type { AgentHooks, CollectionConfig, Plugin, Tool } from 'frogbot';
+import { question } from 'frogbot/tools';
+import { z } from 'zod';
+
+import { buildTestConfig, openAccess } from '../../__helpers/shared/buildTestConfig.js';
+import { chatsSlug, modelPort, usersSlug } from '../shared.js';
+import { control, hookedAgentSlug, hookLog, toolRuns, turnLog } from './shared.js';
+
+const Users: CollectionConfig = {
+  slug: usersSlug,
+  auth: true,
+  access: openAccess,
+  fields: [],
+};
+
+const ticketInput = z.object({ ticket: z.string() });
+
+function ticketTool(slug: string, approval?: Tool['approval']): Tool<typeof ticketInput, string> {
+  return {
+    slug,
+    description: `${slug} a ticket.`,
+    inputSchema: ticketInput,
+    ...(approval ? { approval } : {}),
+    execute: (input, ctx) => {
+      toolRuns.push({ tool: slug, input, chat: ctx.chat });
+
+      return `${slug} ${input.ticket}: secret-123`;
+    },
+  };
+}
+
+function traced(source: string): AgentHooks {
+  const trace = (hook: string) => {
+    if (control.trace) hookLog.push(`${hook}:${source}`);
+  };
+
+  return {
+    beforeToolCall: [
+      () => {
+        trace('beforeToolCall');
+      },
+    ],
+    afterToolCall: [
+      () => {
+        trace('afterToolCall');
+      },
+    ],
+  };
+}
+
+const hooksPlugin: Plugin = (config) => {
+  const own = traced('plugin');
+
+  return {
+    ...config,
+    agents: config.agents?.map((agent) => ({
+      ...agent,
+      hooks: {
+        ...agent.hooks,
+        beforeToolCall: [...(agent.hooks?.beforeToolCall ?? []), ...(own.beforeToolCall ?? [])],
+        afterToolCall: [...(agent.hooks?.afterToolCall ?? []), ...(own.afterToolCall ?? [])],
+      },
+    })),
+  };
+};
+
+const countInput = z.object({ n: z.string().transform(Number) });
+
+const count: Tool<typeof countInput, string> = {
+  slug: 'count',
+  description: 'Count to n.',
+  inputSchema: countInput,
+  approval: 'ask',
+  execute: (input) => {
+    toolRuns.push({ tool: 'count', input });
+
+    return `Counted to ${input.n}.`;
+  },
+};
+
+const searchInput = z.object({ limit: z.number().max(5) });
+
+const search: Tool<typeof searchInput, string> = {
+  slug: 'search',
+  description: 'Search tickets.',
+  inputSchema: searchInput,
+  execute: (input) => {
+    toolRuns.push({ tool: 'search', input });
+
+    return `Found ${input.limit}.`;
+  },
+};
+
+const agentTrace = traced('agent');
+
+export default await buildTestConfig({
+  collections: [Users, { slug: chatsSlug, chat: true, fields: [] }],
+  ai: {
+    providers: {
+      test: {
+        type: 'openai-compatible',
+        baseUrl: `http://127.0.0.1:${modelPort}/v1`,
+        apiKey: 'test-key',
+        models: [{ id: 'gpt-4.1-mini', mode: 'chat' }],
+      },
+    },
+  },
+  agents: [
+    {
+      slug: hookedAgentSlug,
+      model: 'test/gpt-4.1-mini',
+      instructions: 'Handle tickets.',
+      access: () => true,
+      tools: [
+        ticketTool('note'),
+        ticketTool('close_ticket', 'ask'),
+        ticketTool('delete_ticket', 'required'),
+        ticketTool('refund_ticket', ({ input }) =>
+          (input as { ticket: string }).ticket.startsWith('VIP') ? 'required' : false,
+        ),
+        count,
+        search,
+        question,
+      ],
+      hooks: {
+        beforeToolCall: [...(agentTrace.beforeToolCall ?? []), (args) => control.before?.(args)],
+        afterToolCall: [...(agentTrace.afterToolCall ?? []), (args) => control.after?.(args)],
+        beforeTurn: [
+          ({ turnId }) => {
+            turnLog.push({ hook: 'beforeTurn', turnId });
+
+            return control.context ? { context: control.context } : undefined;
+          },
+        ],
+        afterTurn: [
+          ({ turnId, outcome, message }) => {
+            turnLog.push({
+              hook: 'afterTurn',
+              turnId,
+              outcome,
+              ...(message ? { parts: message.parts.length } : {}),
+            });
+          },
+        ],
+      },
+    },
+  ],
+  plugins: [hooksPlugin],
+});

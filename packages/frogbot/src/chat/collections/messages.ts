@@ -189,11 +189,13 @@ export function defaultMessagesCollection({
         type: 'select',
         options: ['user', 'assistant', 'system'],
         required: true,
+        access: { create: ({ data }) => data?.role === 'user', update: () => false },
       },
       {
         name: 'parts',
         type: 'json',
         required: true,
+        access: { update: ({ doc }) => doc?.role !== 'assistant' },
         jsonSchema: [() => ({ tsType: "import('frogbot').UIMessage['parts']" })],
       },
       { name: 'metadata', type: 'json' },
