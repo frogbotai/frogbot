@@ -61,7 +61,8 @@ class FakeContext {
     FakeContext.instances.push(this);
   }
 
-  createMediaStreamSource() {
+  createMediaStreamSource(stream: FakeStream) {
+    if (stream.getAudioTracks().length === 0) throw new Error('InvalidStateError');
     if (FakeContext.refuseRate && this.options?.sampleRate) throw new Error('NotSupportedError');
 
     return this.source;
@@ -232,6 +233,51 @@ describe('pcmChunks', () => {
     node.send({ bytes: new ArrayBuffer(0), last: true });
     await next;
   });
+
+  it('yields nothing after the last chunk, even if the worklet posts more before the consumer drains', async () => {
+    const track = new MediaStreamTrack();
+    const chunks = pcmChunks(new MediaStream([track]), { sampleRate: 16000 });
+    const first = chunks.next();
+    const node = await latestNode();
+
+    node.send({ bytes: new ArrayBuffer(3200), last: false });
+    track.stop();
+    node.send({ bytes: new ArrayBuffer(3200), last: false });
+    node.send({ bytes: new ArrayBuffer(640), last: true });
+    node.send({ bytes: new ArrayBuffer(3200), last: false });
+
+    const sizes = [(await first).value?.byteLength];
+
+    for await (const chunk of { [Symbol.asyncIterator]: () => chunks })
+      sizes.push(chunk.byteLength);
+
+    expect(sizes).toEqual([3200, 3200, 640]);
+  });
+
+  it('ends after track.stop() even when the context produces no audio', async () => {
+    const track = new MediaStreamTrack();
+    const chunks = pcmChunks(new MediaStream([track]), { sampleRate: 16000 });
+    const next = chunks.next();
+
+    await latestNode();
+    track.stop();
+
+    const result = await Promise.race([
+      next,
+      new Promise<'hung'>((resolve) => setTimeout(() => resolve('hung'), 1000)),
+    ]);
+
+    expect(result).toEqual({ done: true, value: undefined });
+    expect(FakeContext.instances[0].close).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes every AudioContext it opened when the stream has no audio track', async () => {
+    const chunks = pcmChunks(new MediaStream([]), { sampleRate: 16000 });
+
+    await expect(chunks.next()).rejects.toThrow('InvalidStateError');
+    expect(FakeContext.instances).toHaveLength(2);
+    expect(FakeContext.instances.map((context) => context.close.mock.calls.length)).toEqual([1, 1]);
+  });
 });
 
 type Processor = {
@@ -359,5 +405,14 @@ describe('pcm-worklet.js', () => {
     expect(tail.last).toBe(true);
     expect(samples(tail)).toEqual(new Array(128).fill(-16384));
     expect(empty).toEqual({ bytes: new ArrayBuffer(0), last: true });
+  });
+
+  it('stops posting audio once it has flushed', async () => {
+    const { processor } = await loadProcessor(16000, 16000);
+
+    processor.port.onmessage();
+
+    expect(processor.process([[new Float32Array(1600).fill(0.5)]])).toBe(false);
+    expect(posted(processor)).toHaveLength(1);
   });
 });
