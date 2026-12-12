@@ -259,7 +259,7 @@ function isEmptyCell(cell: HTMLTableCellElement): boolean {
   const placeholder = cell.querySelector('.empty-cell')?.textContent ?? '';
   const text = (cell.textContent ?? '').replace(placeholder, '').trim();
 
-  return !text && !cell.querySelector('img, input');
+  return !text && !cell.querySelector('img, input, .fb-relationship-cell__shimmer');
 }
 
 function markPhoneCells(cells: HTMLTableCellElement[], titleClass?: string) {
