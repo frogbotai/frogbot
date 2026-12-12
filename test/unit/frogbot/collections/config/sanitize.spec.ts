@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { sanitizeCollection } from '../../../../../packages/frogbot/src/collections/config/sanitize.js';
 import type { CollectionConfig } from '../../../../../packages/frogbot/src/collections/config/types.js';
+import { isMissingFileHandler } from '../../../../../packages/frogbot/src/uploads/missingFile.js';
 
 const sanitize = (auth: unknown, hooks?: CollectionConfig['hooks']) =>
   sanitizeCollection({ slug: 'users', auth, fields: [], hooks } as CollectionConfig, vi.fn(), {
@@ -59,11 +60,23 @@ describe('sanitizeCollection upload', () => {
   );
 
   it('keeps a staticDir the collection sets', () => {
-    expect(upload({ staticDir: 'media', mimeTypes: ['image/*'] })).toEqual({
+    expect(upload({ staticDir: 'media', mimeTypes: ['image/*'] })).toMatchObject({
       staticDir: 'media',
       mimeTypes: ['image/*'],
     });
   });
+
+  it.each([true, { handlers: [vi.fn()] }])(
+    'ends the handlers with the missing-file handler, for upload: %j',
+    (value) => {
+      const { handlers } = upload(value) as {
+        handlers: Parameters<typeof isMissingFileHandler>[0][];
+      };
+
+      expect(handlers).toHaveLength(value === true ? 1 : 2);
+      expect(handlers.map(isMissingFileHandler)).toEqual(value === true ? [true] : [false, true]);
+    },
+  );
 
   it('leaves collections without uploads alone', () => {
     expect(upload(undefined)).toBeUndefined();
