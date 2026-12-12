@@ -70,7 +70,7 @@ describe('list groups', () => {
           payload: {
             config: {
               admin: { user: 'users' },
-              collections: [{ slug: 'users', admin: { useAsTitle: 'name' } }],
+              collections: [{ slug: 'users', admin: { useAsTitle: 'name' }, fields: [] }],
             },
             findDistinct,
           },
@@ -81,11 +81,54 @@ describe('list groups', () => {
         key: 'number:7',
         kind: 'user',
         label: 'Ada Lovelace',
-        user: { email: 'ada@example.com', id: 7, name: 'Ada Lovelace' },
+        user: { colorSeed: '7', email: 'ada@example.com', id: 7, name: 'Ada Lovelace' },
         value: 7,
       },
     ]);
     expect(findDistinct.mock.calls[0][0].populate).toEqual({ users: { email: true, name: true } });
+  });
+
+  it("reads a users column's photo, and asks Gravatar only when admin.avatar says so", async () => {
+    const owner = {
+      avatarURL: '/api/files/file/ada.jpg',
+      email: 'ada@example.com',
+      id: 7,
+      name: 'Ada Lovelace',
+    };
+
+    const findDistinct = vi.fn().mockResolvedValue({ values: [{ owner }] });
+    const photo = {
+      name: 'photo',
+      type: 'upload',
+      admin: { custom: { frogbot: { kind: { type: 'avatar' } } } },
+    };
+
+    const groups = await resolveGroups({
+      collectionSlug: 'deals',
+      field: { name: 'owner', type: 'relationship', relationTo: 'users' } as never,
+      path: 'owner',
+      req: {
+        payload: {
+          config: {
+            admin: { avatar: 'gravatar', user: 'users' },
+            collections: [{ slug: 'users', admin: { useAsTitle: 'name' }, fields: [photo] }],
+          },
+          findDistinct,
+        },
+      } as never,
+    });
+
+    expect(groups[0].user).toEqual({
+      colorSeed: '7',
+      email: 'ada@example.com',
+      gravatar: true,
+      id: 7,
+      name: 'Ada Lovelace',
+      src: '/api/files/file/ada.jpg',
+    });
+    expect(findDistinct.mock.calls[0][0].populate).toEqual({
+      users: { avatarURL: true, email: true, name: true, photo: true },
+    });
   });
 
   it('lists relationship groups from the values present under the view filter', async () => {

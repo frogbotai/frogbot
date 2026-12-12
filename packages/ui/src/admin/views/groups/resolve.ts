@@ -1,9 +1,12 @@
 import { getTranslation } from '@payloadcms/translations';
 import { formatDate } from '@payloadcms/ui/shared';
 import { GROUP_BY_FIELD_TYPES, type OptionColor } from 'frogbot';
+import { avatarSelect } from 'frogbot/fields';
 import type { Field, PayloadRequest, PopulateType, SelectIncludeType, Where } from 'payload';
 import { fieldIsVirtual, flattenTopLevelFields } from 'payload/shared';
 
+import type { BoardColumnUser } from '../../../board/ColumnHeader.js';
+import { resolveUserAvatar } from '../../../components/resolve-user-avatar.js';
 import { formatRecordDate, readDateSettings } from '../../fields/formatRecordDate.js';
 import { getOptionColor } from '../../fields/optionColor.js';
 import { readTimeZoneCookie, viewerTimeZone } from '../../fields/ViewerTime/zone.js';
@@ -13,14 +16,14 @@ import { getGroupKey } from './keys.js';
 /**
  * One group of a list or one board column: its key, label, option colour and stored value.
  * `kind` says what the value is: an `option` of a select, radio or checkbox, a `user` (with the
- * person's name and email for an avatar), or another `relation`.
+ * person's name and picture for an avatar), or another `relation`.
  */
 export type ResolvedGroup = {
   color?: OptionColor;
   key: string;
   kind?: 'option' | 'relation' | 'user';
   label: string;
-  user?: { email?: string; id: number | string; name?: string };
+  user?: BoardColumnUser;
   value: unknown;
 };
 
@@ -241,9 +244,13 @@ export async function resolveGroups({
           ({ slug: candidate }) => candidate === slug,
         );
 
-        const title = { [related?.admin.useAsTitle ?? 'id']: true as const };
+        const title: Record<string, true> = { [related?.admin.useAsTitle ?? 'id']: true };
 
-        return [slug, slug === req.payload.config.admin.user ? { ...title, email: true } : title];
+        if (slug !== req.payload.config.admin.user) return [slug, title];
+
+        const picture = avatarSelect(related?.fields).map((name) => [name, true] as const);
+
+        return [slug, { ...title, email: true, ...Object.fromEntries(picture) }];
       }),
     );
   }
@@ -284,7 +291,10 @@ export async function resolveGroups({
           ? {
               kind: 'user',
               user: {
-                email: typeof document?.email === 'string' ? document.email : undefined,
+                ...resolveUserAvatar({
+                  avatar: req.payload.config.admin.avatar,
+                  user: { ...document, id: value },
+                }),
                 id: value as number | string,
                 name: label,
               },

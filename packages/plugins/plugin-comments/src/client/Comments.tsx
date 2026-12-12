@@ -14,7 +14,7 @@ import { hasPinnedPosts, onPosted, pinnedKey, usePinnedBox } from './pinned.js';
 export type CommentsProps = {
   /** Pictures from a custom `admin.avatar` component, rendered on the server, by user id. */
   avatars?: Record<string, ReactNode>;
-  /** Pictures for everyone else: Gravatar, or initials. */
+  /** Asks Gravatar for people with no photo and none in `avatars`; otherwise they get initials. */
   gravatar?: boolean;
   heading?: ReactNode;
   initial: CommentItem[];

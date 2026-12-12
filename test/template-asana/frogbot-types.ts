@@ -298,6 +298,10 @@ export interface User {
   id: number;
   name?: string | null;
   /**
+   * The user's profile photo: the ID of an image in the files collection
+   */
+  avatar?: (number | null) | File;
+  /**
    * Leave empty to allow all models.
    */
   models?:
@@ -342,6 +346,7 @@ export interface User {
    */
   spendThisPeriodUSD?: number | null;
   roles?: ('admin' | 'manager' | 'member')[] | null;
+  avatarURL?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -382,62 +387,6 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "plugin-ai-policy-spend".
- */
-export interface PluginAiPolicySpend {
-  id: number;
-  key: string;
-  period: string;
-  amount: number;
-  user?: (number | null) | User;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "tasks".
- */
-export interface Task {
-  id: number;
-  _order?: string | null;
-  title: string;
-  completed?: boolean | null;
-  project?: (number | null) | Project;
-  status?: ('todo' | 'in-progress' | 'in-review' | 'done') | null;
-  priority?: ('low' | 'medium' | 'high') | null;
-  assignee?: (number | null) | User;
-  dueDate?: string | null;
-  description?: string | null;
-  subtasks?: {
-    docs?: (number | Task)[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
-  };
-  attachments?: (number | File)[] | null;
-  startDate?: string | null;
-  parent?: (number | null) | Task;
-  /**
-   * Number set by FrogBot when the record is created, unique within each project; read-only
-   */
-  number?: number | null;
-  /**
-   * Unique key set by FrogBot as <key>-<number>, like APP-123; read-only
-   */
-  key?: string | null;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -512,6 +461,62 @@ export interface Folder {
   deletedAt?: string | null;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "plugin-ai-policy-spend".
+ */
+export interface PluginAiPolicySpend {
+  id: number;
+  key: string;
+  period: string;
+  amount: number;
+  user?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tasks".
+ */
+export interface Task {
+  id: number;
+  _order?: string | null;
+  title: string;
+  completed?: boolean | null;
+  project?: (number | null) | Project;
+  status?: ('todo' | 'in-progress' | 'in-review' | 'done') | null;
+  priority?: ('low' | 'medium' | 'high') | null;
+  assignee?: (number | null) | User;
+  dueDate?: string | null;
+  description?: string | null;
+  subtasks?: {
+    docs?: (number | Task)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  attachments?: (number | File)[] | null;
+  startDate?: string | null;
+  parent?: (number | null) | Task;
+  /**
+   * Number set by FrogBot when the record is created, unique within each project; read-only
+   */
+  number?: number | null;
+  /**
+   * Unique key set by FrogBot as <key>-<number>, like APP-123; read-only
+   */
+  key?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -863,11 +868,13 @@ export interface TasksSelect {
  */
 export interface UsersSelect {
   name?: boolean;
+  avatar?: boolean;
   models?: boolean;
   monthlyBudget?: boolean;
   spendCounter?: boolean;
   spendThisPeriodUSD?: boolean;
   roles?: boolean;
+  avatarURL?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;

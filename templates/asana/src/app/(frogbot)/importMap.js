@@ -8,6 +8,7 @@ import { CommentsField as CommentsField_e8c8dd609de0901c90af99cf939acdd7 } from 
 import { ActivityField as ActivityField_43354f5f91541cf6def56094146bbf90 } from '@frogbotai/plugin-audit-log/rsc';
 import { BoardView as BoardView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { TimelineView as TimelineView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { AvatarField as AvatarField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { MoneyField as MoneyField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { ShareField as ShareField_8975bd6c7720eab89c1c53894b0a6ddc } from '@frogbotai/plugin-drive/client';
 import { NullField as NullField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
@@ -107,6 +108,8 @@ export const importMap = {
     BoardView_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#TimelineView':
     TimelineView_a9b31afd548db1251f21130da6e46588,
+  '@frogbotai/ui/admin#AvatarField':
+    AvatarField_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin#MoneyField': MoneyField_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/plugin-drive/client#ShareField':
     ShareField_8975bd6c7720eab89c1c53894b0a6ddc,

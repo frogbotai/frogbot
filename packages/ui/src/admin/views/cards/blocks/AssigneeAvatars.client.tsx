@@ -4,6 +4,7 @@ import { useConfig } from '@payloadcms/ui';
 
 import { Tooltip } from '../../../../components/tooltip.js';
 import { UserAvatar } from '../../../../components/user-avatar.js';
+import { useUserAvatar } from '../../../utilities/useUserAvatar.js';
 import { getPath } from '../../cells.js';
 import type { CardRow } from '../RecordCard.js';
 import { useCardContext } from './CardContext.client.js';
@@ -25,18 +26,19 @@ export function readUsers(value: unknown): UserDoc[] {
 }
 
 function Person({
-  photos,
+  ownFile,
   size,
   user,
   userTitle,
 }: {
-  photos: boolean;
+  ownFile: boolean;
   size: number;
   user: UserDoc;
   userTitle: string;
 }) {
+  const fileURL = ownFile ? (text(user.thumbnailURL) ?? text(user.url)) : undefined;
+  const picture = useUserAvatar()({ ...user, avatarURL: text(user.avatarURL) ?? fileURL });
   const name = text(user[userTitle]);
-  const src = photos ? (text(user.thumbnailURL) ?? text(user.url)) : undefined;
   const email = text(user.email);
   const label = name ?? email ?? String(user.id ?? '');
 
@@ -51,21 +53,16 @@ function Person({
       }
     >
       <span aria-label={label} className="fb-card__avatar" role="img">
-        <UserAvatar
-          colorSeed={String(user.id ?? label)}
-          email={email}
-          name={name}
-          size={size}
-          src={src}
-        />
+        <UserAvatar colorSeed={label} {...picture} name={name} size={size} />
       </span>
     </Tooltip>
   );
 }
 
 /**
- * The people in a relationship to the users collection: colored initials at 22px, or their
- * picture when the users collection is an upload collection, with the name and email on hover. Several overlap, three at most, then "+2".
+ * The people in a relationship to the users collection, at 22px: their `avatarField()` photo,
+ * else their own file when the users collection is an upload collection, else their colored
+ * initials, with the name and email on hover. Several overlap, three at most, then "+2".
  */
 export function AssigneeAvatars({
   field: path,
@@ -89,7 +86,7 @@ export function AssigneeAvatars({
 
   const usersConfig = getEntityConfig({ collectionSlug: userSlug });
   const userTitle = usersConfig?.admin?.useAsTitle || 'email';
-  const photos = Boolean(usersConfig?.upload);
+  const ownFile = Boolean(usersConfig?.upload);
   const rest = users.length - SHOWN;
 
   return (
@@ -97,7 +94,7 @@ export function AssigneeAvatars({
       {users.slice(0, rest > 0 ? SHOWN : users.length).map((user, index) => (
         <Person
           key={String(user.id ?? index)}
-          photos={photos}
+          ownFile={ownFile}
           size={size}
           user={user}
           userTitle={userTitle}

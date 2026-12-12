@@ -1,5 +1,7 @@
 /** A comment as the list shows it. */
 export type CommentItem = {
+  /** The author's photo from `avatarField()`. */
+  authorAvatarURL?: string;
   authorEmail?: string;
   authorId?: number | string;
   /** The author's display name: their title field, or the part of their email before the @. */
@@ -54,15 +56,12 @@ export function toCommentItem(doc: Doc, titleField: string | undefined): Comment
   const created = Date.parse(String(doc.createdAt));
   const updated = Date.parse(String(doc.updatedAt));
 
+  const loaded = author && typeof author === 'object' ? (author as Doc) : undefined;
+
   return {
-    authorEmail:
-      author && typeof author === 'object' && typeof (author as Doc).email === 'string'
-        ? ((author as Doc).email as string)
-        : undefined,
-    authorId:
-      author && typeof author === 'object'
-        ? (author as Doc).id
-        : (author as number | string | undefined),
+    authorAvatarURL: typeof loaded?.avatarURL === 'string' ? loaded.avatarURL : undefined,
+    authorEmail: typeof loaded?.email === 'string' ? loaded.email : undefined,
+    authorId: loaded ? loaded.id : (author as number | string | undefined),
     authorName: authorName(author, titleField),
     body: doc.body,
     createdAt: String(doc.createdAt),

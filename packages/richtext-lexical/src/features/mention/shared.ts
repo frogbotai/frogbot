@@ -15,8 +15,10 @@ export type SerializedMentionNode = MentionData & SerializedLexicalNode & { type
 /** What the client feature receives: the REST API's base URL, where to search for people, and which field names them. */
 export type MentionFeatureClientProps = {
   api: string;
-  /** Pictures in the @ menu: Gravatar, or initials for `'default'` and custom avatar components. */
+  /** For people with no photo in the @ menu: Gravatar, or initials for `'default'` and custom avatar components. */
   avatar: 'default' | 'gravatar';
+  /** The people collection's `avatarField()` and `avatarURL`, read with each person; empty without one. */
+  avatarFields: string[];
   relationTo: string;
   titleField: string;
 };

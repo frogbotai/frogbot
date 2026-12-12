@@ -97,10 +97,10 @@ With it, `commentsField()` in the panel shows only the list, and a comment poste
 Comments, the `@` menu and mentions name people the way the rest of the admin does:
 
 - **Name**: the users collection's `admin.useAsTitle`, then their email. Set `useAsTitle: 'name'` on a users collection with a name field to show names rather than emails.
-- **Picture**: the app's [`admin.avatar`](/admin/overview), with no extra setting.
+- **Picture**: the person's photo when the users collection lists [`avatarField()`](/fields/avatar), as everywhere else in the admin. A person without one is drawn as the app's [`admin.avatar`](/admin/overview) says, with no extra setting.
   - `'default'` (the default) shows initials.
   - `'gravatar'` shows each person's Gravatar, or their initials when they have none.
-  - A custom `{ Component }` renders on comment rows with the person as `user` and the size in pixels as `size`. Read the person from `user`, not the signed-in user. The `@` menu shows initials for it, since its results load in the browser.
+  - A custom `{ Component }` renders on comment rows, in place of the photo, with the person as `user` and the size in pixels as `size`. Read the person from `user`, not the signed-in user. The `@` menu shows the photo or initials for it, since its results load in the browser.
 
 ```tsx
 // admin: { avatar: { Component: '/components/UserPhoto#UserPhoto' } }
@@ -189,7 +189,7 @@ export async function DealSummary({ id, req }) {
 }
 ```
 
-`RecordComments` loads a record's comments with the signed-in user's access and renders the list and box, or nothing when the user can't read the record. The client parts are in `@frogbotai/plugin-comments/client`: `Comments` (list and box, reloading after changes), `CommentList`, `CommentBox`, `CommentEditor` (the rich text box with its own value) and `formatWhen`. `UserAvatar` from `@frogbotai/ui` draws a person's Gravatar or initials anywhere else.
+`RecordComments` loads a record's comments with the signed-in user's access and renders the list and box, or nothing when the user can't read the record. The client parts are in `@frogbotai/plugin-comments/client`: `Comments` (list and box, reloading after changes), `CommentList`, `CommentBox`, `CommentEditor` (the rich text box with its own value) and `formatWhen`. `UserAvatar` from `@frogbotai/ui` draws a person anywhere else; spread `resolveUserAvatar({ avatar, user })` into it to get the same photo, Gravatar or initials the admin shows.
 
 ## Options
 
