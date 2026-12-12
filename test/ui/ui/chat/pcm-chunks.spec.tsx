@@ -248,8 +248,9 @@ describe('pcmChunks', () => {
 
     const sizes = [(await first).value?.byteLength];
 
-    for await (const chunk of { [Symbol.asyncIterator]: () => chunks })
+    for await (const chunk of { [Symbol.asyncIterator]: () => chunks }) {
       sizes.push(chunk.byteLength);
+    }
 
     expect(sizes).toEqual([3200, 3200, 640]);
   });

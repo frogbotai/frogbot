@@ -12,10 +12,17 @@ class PcmProcessor extends AudioWorkletProcessor {
     this.sum = 0;
     this.count = 0;
     this.value = 0;
-    this.port.onmessage = () => this.send(true);
+    this.flushed = false;
+
+    this.port.onmessage = () => {
+      this.flushed = true;
+      this.send(true);
+    };
   }
 
   process([channels]) {
+    if (this.flushed) return false;
+
     const frames = channels[0]?.length ?? 128;
 
     for (let frame = 0; frame < frames; frame += 1) {
