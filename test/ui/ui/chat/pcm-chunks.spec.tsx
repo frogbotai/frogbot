@@ -102,7 +102,7 @@ const nodeAt = async (index: number) => {
 
 const latestNode = () => nodeAt(0);
 
-const end = async (chunks: AsyncGenerator<Uint8Array>, node: FakeNode) => {
+const end = async (chunks: AsyncGenerator<Uint8Array, void, undefined>, node: FakeNode) => {
   const next = chunks.next();
 
   node.send({ bytes: new ArrayBuffer(0), last: true });
@@ -293,12 +293,12 @@ describe('pcmChunks', () => {
   it.each([
     [
       'returns',
-      async (chunks: AsyncGenerator<Uint8Array>) =>
+      async (chunks: AsyncGenerator<Uint8Array, void, undefined>) =>
         expect(await chunks.return()).toEqual({ done: true, value: undefined }),
     ],
     [
       'throws',
-      async (chunks: AsyncGenerator<Uint8Array>) =>
+      async (chunks: AsyncGenerator<Uint8Array, void, undefined>) =>
         expect(chunks.throw(new Error('cancelled'))).rejects.toThrow('cancelled'),
     ],
   ])('releases the capture when the consumer %s before reading', async (_, stop) => {
