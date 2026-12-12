@@ -165,6 +165,15 @@ describe('withoutDataImages', () => {
     );
     expect(withoutDataImages('see data:image/png;base64,AAAA and more')).toBe('see  and more');
   });
+
+  it('keeps the text after a data URI that ends a line', () => {
+    expect(withoutDataImages('[logo]: data:image/png;base64,AAAA\n\nNext paragraph')).toBe(
+      '[logo]: \n\nNext paragraph',
+    );
+    expect(withoutDataImages(`![x](data:image/png;base64,${'A'.repeat(64)}\nCCCC==)\nNext`)).toBe(
+      '![x]()\nNext',
+    );
+  });
 });
 
 describe('fetchPage long pages', () => {
@@ -224,6 +233,23 @@ describe('fetchPage long pages', () => {
       content: '![logo]()\n\nAfter',
       truncated: false,
     });
+  });
+
+  it('keeps the paragraph after a markdown image reference', async () => {
+    const url = await serve(
+      '[logo]: data:image/png;base64,AAAA\n\nWelcome to the docs.',
+      'text/markdown',
+    );
+
+    await expect(fetchPage({ url })).resolves.toMatchObject({
+      content: '[logo]: \n\nWelcome to the docs.',
+    });
+  });
+
+  it('reads a page of many short lines after a data URI', async () => {
+    const url = await serve(`data:image/png;base64,${'A\n'.repeat(2_620_000)}!`);
+
+    await expect(fetchPage({ url })).resolves.toHaveProperty('content');
   });
 
   it('rejects a maxCharacters over 45,000 and an offset past the end', async () => {
