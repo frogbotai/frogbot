@@ -118,3 +118,17 @@ describe('sanitizeCollection admin', () => {
     );
   });
 });
+
+describe('sanitizeCollection admin icon', () => {
+  it("rejects Payload's admin.components.Icon and points to admin.icon", () => {
+    const collection = {
+      slug: 'posts',
+      admin: { components: { Icon: './Icon#Icon' } },
+      fields: [],
+    } as unknown as CollectionConfig;
+
+    expect(() => sanitizeCollection(collection, vi.fn(), { resolveFrogBot: vi.fn() })).toThrow(
+      "[frogbot] Collection 'posts' admin.components.Icon isn't a FrogBot option: set admin.icon to a built-in icon name or a component path. See https://docs.frogbot.ai/admin/admin-navigation#collection-icons-and-placement.",
+    );
+  });
+});
