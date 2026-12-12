@@ -41,7 +41,7 @@ describe('Drive search', () => {
   beforeEach(async () => {
     await clearAndSeed(booted.frogbot, 'empty');
     ana = await signUp(booted, 'ana');
-    sam = await signUp(booted, 'sam', ['sales']);
+    sam = await signUp(booted, 'sam');
   });
 
   it('finds a Word file by its text only for people who can read it', async () => {
@@ -66,9 +66,7 @@ describe('Drive search', () => {
     expect(await search(ana, 'pineapple')).toEqual([doc.filename]);
     expect(await search(sam, 'pineapple')).toEqual([]);
 
-    await share(booted, ana, { kind: 'folder', id: box.id }, [
-      { to: 'role', role: 'sales', level: 'view' },
-    ]);
+    await share(booted, ana, { kind: 'folder', id: box.id }, { viewers: [sam.id] });
 
     expect(await search(sam, 'pineapple')).toEqual([doc.filename]);
   });

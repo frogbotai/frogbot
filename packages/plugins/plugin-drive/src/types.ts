@@ -1,19 +1,19 @@
 import type { DocID, FrogBotRequest } from 'frogbot';
 
-/** Who a grant gives access to: one person, everyone with a role, or everyone signed in. */
-export type DriveGrantTarget = 'user' | 'role' | 'everyone';
-
-/** What a grant allows: `view` reads, `edit` also renames, moves, shares and uploads new versions. */
+/** What sharing allows: `view` reads, `edit` also renames, moves, shares and uploads new versions. */
 export type DriveLevel = 'view' | 'edit';
 
-/** One entry in a file's or folder's `grants`. A folder's grants flow down to everything inside it. */
-export type DriveGrant = {
-  to: DriveGrantTarget;
-  /** The person, when `to` is `user`. */
-  user?: DocID | { id: DocID } | null;
-  /** The role slug, when `to` is `role`. */
-  role?: string | null;
-  level: DriveLevel;
+/**
+ * Who an item is shared with besides its owner. A folder's sharing reaches everything inside it,
+ * however deep.
+ */
+export type DriveSharing = {
+  /** People who can view it. */
+  viewers: DocID[];
+  /** People who can edit it. */
+  editors: DocID[];
+  /** General access for everyone signed in, or `null` for only the people above. */
+  everyone: DriveLevel | null;
 };
 
 /** The two kinds of item Drive holds. */
@@ -22,21 +22,23 @@ export type DriveItemKind = 'file' | 'folder';
 /** A file or folder, as Drive's endpoints name one. */
 export type DriveItem = { kind: DriveItemKind; id: DocID };
 
-/** Decides whether the request's user may change an item's grants. */
+/** Decides whether the request's user may change an item's sharing. */
 export type DriveCanShare = (args: {
   req: FrogBotRequest;
   item: DriveItem;
 }) => boolean | Promise<boolean>;
 
+/** Decides whether the request's user skips Drive's rule, such as an admin. */
+export type DriveUserHasAccessToAll = (args: { req: FrogBotRequest }) => boolean | Promise<boolean>;
+
 export type DrivePluginOptions = {
-  /** Who may change an item's grants. Defaults to anyone who can edit the item. */
+  /** Who may change an item's sharing. Defaults to anyone who can edit the item. */
   canShare?: DriveCanShare;
   /**
-   * How many items a move or grant change recomputes within the request. A bigger subtree is
-   * recomputed by the `drive-recompute` job, and is hidden from everyone the changed folder no
-   * longer shares with until the job ends. Defaults to `200`.
+   * Whether the request's user skips Drive's rule on every file and folder: read, update and
+   * delete for good. The collections' own `access` still applies. Unset, nobody does.
    */
-  recomputeLimit?: number;
+  userHasAccessToAll?: DriveUserHasAccessToAll;
   /** `false` leaves out the Drive page, its sidebar link and the admin chat's Save to Drive. */
   admin?: false;
   /** `false` leaves out the `drive_search`, `drive_read` and `drive_save` agent tools. */
@@ -76,10 +78,14 @@ export type DriveBrowseResult = {
   nextCursor: string | null;
 };
 
-/** `POST /api/drive/move-preview`'s answer: who gains or loses access through the move. */
+/**
+ * `POST /api/drive/move-preview`'s answer: the people who gain or lose access through the move, and
+ * general access before and after it, the highest across the items.
+ */
 export type DriveMovePreview = {
-  gains: string[];
-  loses: string[];
+  gains: DocID[];
+  loses: DocID[];
+  everyone: { before: DriveLevel | null; after: DriveLevel | null };
 };
 
 /** `GET /api/drive/config`'s answer. */
@@ -91,6 +97,4 @@ export type DriveClientConfig = {
   usersSlug: string;
   /** The signed-in person. */
   user: DocID;
-  /** Their roles, as Drive grants name them. */
-  roles: string[];
 };

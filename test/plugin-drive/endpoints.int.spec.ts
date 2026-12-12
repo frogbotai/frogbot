@@ -33,7 +33,7 @@ describe('Drive endpoints', () => {
   beforeEach(async () => {
     await clearAndSeed(booted.frogbot, 'empty');
     ana = await signUp(booted, 'ana');
-    sam = await signUp(booted, 'sam', ['sales']);
+    sam = await signUp(booted, 'sam');
   });
 
   it('uploads a file into a folder whether the multipart body sends its id as text or a number', async () => {
@@ -159,14 +159,31 @@ describe('Drive endpoints', () => {
     expect((await browse(ana)).body.items.map(({ name }) => name)).toEqual(['notes.txt']);
   });
 
+  it('finds a file deep inside a folder shared with the person, and lists it in that folder', async () => {
+    const box = await folder(booted, ana, 'Box');
+    const inner = await folder(booted, ana, 'Inner', box.id);
+
+    await file(booted, ana, { name: 'budget-2026.txt', parent: inner.id });
+    await file(booted, ana, { name: 'budget-private.txt' });
+
+    expect((await browse(sam, '?q=budget')).body.items).toEqual([]);
+
+    await share(booted, ana, { kind: 'folder', id: box.id }, { viewers: [sam.id] });
+
+    const found = await browse(sam, '?q=budget');
+    const listed = await browse(sam, `?folder=${inner.id}`);
+
+    expect(found.body.items.map(({ name }) => name)).toEqual(['budget-2026.txt']);
+    expect(listed.body.items.map(({ name }) => name)).toEqual(['budget-2026.txt']);
+    expect(listed.body.breadcrumb.map(({ name }) => name)).toEqual(['Box', 'Inner']);
+  });
+
   it('trashes a folder subtree, then deletes it for good with its stored files', async () => {
     const box = await folder(booted, ana, 'Box');
     const inner = await folder(booted, ana, 'Inner', box.id);
     const deep = await file(booted, ana, { name: 'deep.txt', parent: inner.id });
 
-    await share(booted, ana, { kind: 'folder', id: box.id }, [
-      { to: 'user', user: sam.id, level: 'view' },
-    ]);
+    await share(booted, ana, { kind: 'folder', id: box.id }, { viewers: [sam.id] });
 
     const refused = await booted.restClient.post(
       '/api/drive/purge',
