@@ -23,6 +23,7 @@ import { createMicrosoftTeams } from '../../../../packages/pieces/piece-microsof
 import { createOidc } from '../../../../packages/pieces/piece-oidc/src/index.js';
 import { createOkta } from '../../../../packages/pieces/piece-okta/src/index.js';
 import { createSalesforce } from '../../../../packages/pieces/piece-salesforce/src/index.js';
+import { createSlack } from '../../../../packages/pieces/piece-slack/src/index.js';
 import { createXero } from '../../../../packages/pieces/piece-xero/src/index.js';
 import { createZoom } from '../../../../packages/pieces/piece-zoom/src/index.js';
 
@@ -64,6 +65,7 @@ const signInPieces: [string, PieceInstance][] = [
   ['brand-microsoft', createMicrosoftTeams({ oauth })],
   ['brand-okta', createOkta({ issuer, oauth })],
   ['brand-salesforce', createSalesforce({ oauth })],
+  ['brand-slack', createSlack({ oauth })],
   ['brand-xero', createXero({ oauth })],
   ['brand-zoom', createZoom({ oauth })],
 ] as [string, PieceInstance][];
