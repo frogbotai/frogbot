@@ -1,7 +1,6 @@
 import { createHeadlessEditor } from '@lexical/headless';
-import { $isTableNode } from '@lexical/table';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { $getRoot } from 'lexical';
+import { $getRoot, $isElementNode } from 'lexical';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ChatPlatformAdapter } from '../../../../packages/ui/src/chat/adapter';
@@ -135,7 +134,7 @@ describe('document kind tables', () => {
       () => {
         const table = $getRoot().getFirstChild();
 
-        if (!$isTableNode(table)) return;
+        if (!$isElementNode(table)) return;
 
         table.getFirstChild()?.remove();
       },
