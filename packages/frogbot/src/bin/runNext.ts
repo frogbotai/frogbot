@@ -40,18 +40,19 @@ export function resolveNextBin(cwd: string): string {
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
 
-function devHost(args: string[]): string | undefined {
-  for (const [index, arg] of args.entries()) {
-    if (arg === '-H' || arg === '--hostname') return args[index + 1];
-    if (arg.startsWith('--hostname=')) return arg.slice('--hostname='.length);
-  }
+function devHosts(args: string[]): string[] {
+  return args.flatMap((arg, index) => {
+    if (arg === '-H' || arg === '--hostname') return [args[index + 1] ?? ''];
+    if (arg.startsWith('--hostname=')) return [arg.slice('--hostname='.length)];
+    if (arg.startsWith('-H') && arg.length > 2) return [arg.slice(2)];
 
-  return undefined;
+    return [];
+  });
 }
 
 /**
  * The arguments and local sign-in flag for a `next` child. `next dev` listens on 127.0.0.1 unless
- * the command names a host; local sign-in stays on only while that host is loopback, since
+ * the command names a host; local sign-in stays on only while every host it names is loopback, since
  * request headers can't prove a request came from this computer.
  */
 export function nextLaunch(
@@ -60,11 +61,11 @@ export function nextLaunch(
 ): { args: string[]; localSignIn: boolean } {
   if (command !== 'dev') return { args, localSignIn: false };
 
-  const host = devHost(args);
+  const hosts = devHosts(args);
 
-  if (host === undefined) return { args: [...args, '-H', '127.0.0.1'], localSignIn: true };
+  if (hosts.length === 0) return { args: [...args, '-H', '127.0.0.1'], localSignIn: true };
 
-  return { args, localSignIn: LOOPBACK_HOSTS.has(host) };
+  return { args, localSignIn: hosts.every((host) => LOOPBACK_HOSTS.has(host)) };
 }
 
 export function runNext(command: 'dev' | 'start', args: string[] = []): void {

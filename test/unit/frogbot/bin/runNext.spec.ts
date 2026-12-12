@@ -156,6 +156,9 @@ describe('runNext', () => {
     runNext('dev', ['--hostname', 'localhost']);
     runNext('dev', ['-H', '0.0.0.0']);
     runNext('dev', ['--hostname=192.168.1.5']);
+    runNext('dev', ['-H', '127.0.0.1', '-H', '0.0.0.0']);
+    runNext('dev', ['--hostname=127.0.0.1', '--hostname', '0.0.0.0']);
+    runNext('dev', ['-H0.0.0.0']);
 
     const calls = mocks.spawn.mock.calls.map(([, args, options]) => ({
       args: (args as string[]).slice(2),
@@ -167,6 +170,9 @@ describe('runNext', () => {
       { args: ['--hostname', 'localhost'], signIn: '1' },
       { args: ['-H', '0.0.0.0'], signIn: '0' },
       { args: ['--hostname=192.168.1.5'], signIn: '0' },
+      { args: ['-H', '127.0.0.1', '-H', '0.0.0.0'], signIn: '0' },
+      { args: ['--hostname=127.0.0.1', '--hostname', '0.0.0.0'], signIn: '0' },
+      { args: ['-H0.0.0.0'], signIn: '0' },
     ]);
   });
 
