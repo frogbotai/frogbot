@@ -183,6 +183,7 @@ export const uiComponentExports: Readonly<Record<string, ReadonlySet<string>>> =
     'NullField',
     'TagIcon',
     'FolderIcon',
+    'DiagramIcon',
     'QueryPresetsAccessCell',
     'QueryPresetsColumnField',
     'QueryPresetsColumnsCell',

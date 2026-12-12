@@ -279,6 +279,7 @@ export { LLMInstructionsMenuItem } from '@payloadcms/ui';
 export { NullField } from '@payloadcms/ui';
 export { TagIcon } from '@payloadcms/ui';
 export { FolderIcon } from '@payloadcms/ui';
+export { DiagramIcon } from '@payloadcms/ui';
 export { QueryPresetsAccessCell } from '@payloadcms/ui';
 export { QueryPresetsColumnField } from '@payloadcms/ui';
 export { QueryPresetsColumnsCell } from '@payloadcms/ui';
