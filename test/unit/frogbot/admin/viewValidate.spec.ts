@@ -53,6 +53,60 @@ describe('view config validation', () => {
     ]);
   });
 
+  it('wants workHours to start before they end, within the day', () => {
+    for (const workHours of [
+      { start: 18, end: 9 },
+      { start: 9, end: 9 },
+      { start: -1, end: 17 },
+      { start: 9, end: 25 },
+      { start: '9', end: 17 },
+      { start: 9 },
+    ]) {
+      expect(problems({ type: 'calendar', start: 'due', workHours })).toEqual([
+        `[frogbot] Collection "tasks" calendar view "calendar" has workHours ${JSON.stringify(workHours)}; use hours from 0 to 24, with start before end.`,
+      ]);
+    }
+
+    expect(
+      problems({ type: 'calendar', start: 'due', workHours: { start: 9, end: 17.5 } }),
+    ).toEqual([]);
+    expect(problems({ type: 'calendar', start: 'due', workHours: { start: 0, end: 24 } })).toEqual(
+      [],
+    );
+  });
+
+  it('wants snap to divide an hour', () => {
+    for (const snap of [7, 45, 90]) {
+      expect(problems({ type: 'calendar', start: 'due', snap })).toEqual([
+        `[frogbot] Collection "tasks" calendar view "calendar" has snap ${snap}; use a whole number of minutes that divides 60.`,
+      ]);
+    }
+
+    for (const snap of [1, 5, 15, 20, 30, 60]) {
+      expect(problems({ type: 'calendar', start: 'due', snap })).toEqual([]);
+    }
+
+    expect(problems({ type: 'calendar', start: 'due', snap: '15' })).toEqual([
+      '[frogbot] Collection "tasks" calendar view "calendar" has snap "15"; use a whole number of minutes above 0.',
+    ]);
+    expect(problems({ type: 'calendar', start: 'due', snap: 20, defaultDuration: 15 })).toEqual([
+      '[frogbot] Collection "tasks" calendar view "calendar" has defaultDuration 15; use whole minutes of at least its snap (20).',
+    ]);
+  });
+
+  it('takes only false for inlineAdd', () => {
+    for (const type of ['list', 'board']) {
+      for (const inlineAdd of [true, { defaults: { status: 'todo' } }, 'false']) {
+        expect(problems({ type, inlineAdd })).toEqual([
+          `[frogbot] Collection "tasks" ${type} view "${type}" has inlineAdd ${JSON.stringify(inlineAdd)}, which can only be false; leave it out to keep inline add on.`,
+        ]);
+      }
+
+      expect(problems({ type, inlineAdd: false })).toEqual([]);
+      expect(problems({ type, inlineAdd: undefined })).toEqual([]);
+    }
+  });
+
   it('accepts a valid view of every type', () => {
     expect(problems({ type: 'list', defaultFields: ['title', 'status'], summary: {} })).toEqual([]);
     expect(

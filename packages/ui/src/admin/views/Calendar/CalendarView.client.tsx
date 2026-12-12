@@ -34,6 +34,7 @@ import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
+import { calendarUndoTarget } from '../undo/undoTarget.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { useViewWidth } from '../viewWidth.js';
 import {
@@ -380,7 +381,13 @@ export function CalendarViewClient({
     const title = titleOf(row);
 
     const { plural } = labels(collectionSlug);
-    const target = kind === 'moved' ? when(nextStart) : when(nextEnd);
+    const target = calendarUndoTarget({
+      dateOnly: Boolean(dateOnly),
+      end: end ? nextEnd : undefined,
+      locale: i18n.language,
+      start: nextStart,
+      timeZone: timeZone ?? undefined,
+    });
 
     undo.offer({
       changes: [
@@ -420,6 +427,7 @@ export function CalendarViewClient({
     defaultDuration: defaultDuration ?? DEFAULT_DURATION,
     end,
     endDateOnly,
+    field: cardColumns[0],
     filter,
     formatDate: when,
     normalizeRow,
@@ -461,6 +469,7 @@ export function CalendarViewClient({
             dateOnly={dateOnly}
             endDateOnly={endDateOnly}
             events={events}
+            failed={records.status === 'error'}
             loading={states.loading}
             mode={mode}
             modeLabels={getModeLabels(t)}

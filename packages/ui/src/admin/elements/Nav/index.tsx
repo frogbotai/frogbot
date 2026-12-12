@@ -1,9 +1,9 @@
 import { RenderServerComponent } from '@payloadcms/ui/elements/RenderServerComponent';
 import type { RootAdminComponents } from 'frogbot';
-import { attachRegisteredFrogBot } from 'frogbot/internal';
+import { attachRegisteredFrogBot, isNavLink } from 'frogbot/internal';
 import type { NavPreferences, PayloadRequest, ServerProps } from 'payload';
 import { formatAdminURL, PREFERENCE_KEYS } from 'payload/shared';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import FolderIcon from '../../../icons/icons/FolderIcon.js';
 import SettingIcon from '../../../icons/icons/SettingIcon.js';
@@ -16,7 +16,7 @@ import {
 } from '../../views/Settings/resolveSection.js';
 import { buildPaletteModel } from '../CommandPalette/buildPaletteModel.js';
 import { buildSettingsNav } from '../SettingsNav/buildSettingsNav.js';
-import { buildNavModel } from './buildNavModel.js';
+import { buildNavModel, type NavConfigItem } from './buildNavModel.js';
 import { FrogBotNavClient, FrogBotSettingsNavClient } from './index.client.js';
 import { renderNavIcon } from './renderNavIcon.js';
 import { resolveNavItems } from './resolveNavItems.js';
@@ -105,7 +105,15 @@ export async function FrogBotNav(props: FrogBotNavProps) {
     viewType,
   });
 
-  const modelProps = { config: payload.config, i18n, navItems, permissions, visibleEntities };
+  const navLinks = navItems.filter(isNavLink) as NavConfigItem[];
+  const modelProps = {
+    config: payload.config,
+    i18n,
+    navItems: navLinks,
+    permissions,
+    visibleEntities,
+  };
+
   const settingsEntries =
     frogbotReq && usesFrogBotSettings(payload.config)
       ? (
@@ -206,7 +214,7 @@ export async function FrogBotNav(props: FrogBotNavProps) {
   const navModel = buildNavModel(modelProps);
   const navPreferences = await getNavPreferences(req);
 
-  const configuredItems = navModel.items.map((item) => ({
+  const withIcon = (item: NavConfigItem) => ({
     ...item,
     icon: renderNavIcon({
       className: 'fb-app-sidebar__icon',
@@ -215,7 +223,18 @@ export async function FrogBotNav(props: FrogBotNavProps) {
       serverProps,
       size: 24,
     }),
-  }));
+  });
+
+  const configuredItems = [
+    ...navItems.map((item, index) =>
+      isNavLink(item) ? (
+        withIcon(item)
+      ) : (
+        <Fragment key={`nav-item-${index}`}>{render(item, `nav-item-${index}`)}</Fragment>
+      ),
+    ),
+    ...navModel.topLevelItems.map(withIcon),
+  ];
 
   const beforeNavLinks = admin.components.beforeNavLinks?.map((component, index) =>
     render(component, `before-nav-${index}`),

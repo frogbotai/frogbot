@@ -25,7 +25,7 @@ import {
   type TimelineMode,
   todayKey,
 } from '../../../timeline/core.js';
-import type { TimelineCreateRange } from '../../../timeline/create.js';
+import { createTimelineRange, type TimelineCreateRange } from '../../../timeline/create.js';
 import { fitRange } from '../../../timeline/fit.js';
 import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
 import { pickOptionColor } from '../../fields/optionColor.js';
@@ -47,6 +47,7 @@ import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
+import { timelineUndoTarget } from '../undo/undoTarget.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { getBandControlsKey, useProvideBandControls } from './bandControls.js';
 import { toggleBand } from './bands.js';
@@ -235,17 +236,18 @@ export function TimelineViewClient({
     timeZone: timeZone ?? undefined,
   });
 
-  const formatDate = (value: string) => dates.format(new Date(value));
   const rows = records.data?.rows ?? [];
+  const shown = timeZone ? getTimelineRange({ compact: phone, date, mode, timeZone }) : undefined;
+  const middle = Math.floor((shown?.days.length ?? 0) / 2);
+  const centre = shown && createTimelineRange({ first: middle, last: middle }, shown, dateOnly);
   const states = useViewStates({
     collectionConfig,
     isEmpty: records.isEmpty,
     next: records.data?.next
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
-    rangeLabel: timeZone
-      ? `in ${formatTimelineRange(getTimelineRange({ compact: phone, date, mode, timeZone }), i18n.language)}`
-      : undefined,
+    onCreate: canCreate && centre ? () => createAt(centre, '') : undefined,
+    rangeLabel: shown ? `in ${formatTimelineRange(shown, i18n.language)}` : undefined,
     ranged: records.data?.hasAny,
     records,
     timeZone: timeZone ?? undefined,
@@ -325,7 +327,6 @@ export function TimelineViewClient({
   };
 
   const createAt = (range: TimelineCreateRange, band: string) => {
-    if (panel.state.mode !== 'closed') return panel.close();
     setPending({ band, range });
 
     panel.create(
@@ -403,11 +404,11 @@ export function TimelineViewClient({
 
       apply(doc);
 
-      const moved = normalizeRow(doc);
-      const target =
-        moved.start && moved.end && moved.end !== moved.start
-          ? `${formatDate(moved.start)} – ${formatDate(moved.end)}`
-          : formatDate(moved.start ?? moved.end ?? '');
+      const target = timelineUndoTarget(normalizeRow(doc), {
+        dateOnly,
+        locale: i18n.language,
+        timeZone,
+      });
 
       undo.offer({
         changes: [
@@ -445,7 +446,7 @@ export function TimelineViewClient({
     end,
     field: fields[0],
     filter,
-    formatDate,
+    formatDate: (value: string) => dates.format(new Date(value)),
     getBand,
     groupBy,
     groupMany,

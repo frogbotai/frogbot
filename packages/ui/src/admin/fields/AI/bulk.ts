@@ -70,7 +70,7 @@ export function aiBulkMenuFields({
   if (!canUpdate || isInDrawer || viewType === 'trash') return [];
 
   return flattenTopLevelFields(fields).flatMap((field) => {
-    const kind = getFieldKind(field as ClientField);
+    const kind = getFieldKind(field);
 
     if (kind?.type !== 'ai' || !('name' in field) || !field.name) return [];
 

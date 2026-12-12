@@ -5,7 +5,13 @@ import { wrapFieldRequestFunctions } from '../../fields/config/wrapRequestFuncti
 import { toPayloadFields } from '../../seams/config.js';
 import { isRecord } from '../../utilities/isRecord.js';
 import { validateAdminIcon } from '../icons.js';
-import type { RootAdminComponents, RootAdminMetaConfig, SettingsEntry } from '../types.js';
+import type {
+  FrogBotComponent,
+  NavItem,
+  RootAdminComponents,
+  RootAdminMetaConfig,
+  SettingsEntry,
+} from '../types.js';
 import type { DashboardConfig } from '../views/types.js';
 
 export function validateAppIcon(appIcon: unknown): void {
@@ -110,10 +116,37 @@ function viewTitleText(title: unknown): string | undefined {
   return undefined;
 }
 
-export function navSections(
-  sections: RootAdminComponents['navSections'],
-): Pick<RootAdminComponents, 'navSections'> {
-  return { navSections: sections ?? ['@frogbotai/ui/admin/rsc#CollectionsSection'] };
+/**
+ * The sidebar's top items when `admin.components.navItems` is unset: Search, then New chat, which
+ * shows only when the person can chat with an agent. A plugin that adds an item appends to
+ * `navItems ?? defaultNavItems`, so the defaults stay.
+ */
+export const defaultNavItems: readonly NavItem[] = Object.freeze([
+  '@frogbotai/ui/admin#SearchNavItem',
+  '@frogbotai/ui/admin/rsc#NewChatNavItem',
+]);
+
+/**
+ * The sidebar's sections when `admin.components.navSections` is unset: Agents, which shows only
+ * when the person has an agent page, then Collections.
+ */
+export const defaultNavSections: readonly FrogBotComponent[] = Object.freeze([
+  '@frogbotai/ui/admin/rsc#AgentsSection',
+  '@frogbotai/ui/admin/rsc#CollectionsSection',
+]);
+
+/** Fills each unset sidebar option with its whole default; a set option is used as is. */
+export function navDefaults({
+  navItems,
+  navSections,
+}: Pick<RootAdminComponents, 'navItems' | 'navSections'>): Pick<
+  RootAdminComponents,
+  'navItems' | 'navSections'
+> {
+  return {
+    navItems: navItems ?? [...defaultNavItems],
+    navSections: navSections ?? [...defaultNavSections],
+  };
 }
 
 type PayloadDashboard = NonNullable<NonNullable<PayloadConfig['admin']>['dashboard']>;
@@ -143,6 +176,13 @@ export function wrapDashboard(
 
 export const CREATE_FIRST_USER_VIEW: AdminViewConfig = {
   Component: '@frogbotai/ui/admin/rsc#CreateFirstUserView',
+};
+
+/** Each agent's chat page, at `/agents/<slug>` and `/agents/<slug>/<chatId>`. */
+export const AGENTS_VIEW: AdminViewConfig = {
+  Component: '@frogbotai/ui/admin/rsc#AgentView',
+  exact: false,
+  path: '/agents',
 };
 
 export const SETTINGS_VIEW: AdminViewConfig = {

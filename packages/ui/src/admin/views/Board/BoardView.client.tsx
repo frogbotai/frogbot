@@ -182,6 +182,17 @@ export function BoardViewClient(props: BoardViewClientProps) {
   const titleOf = (row: Row) =>
     formatDocTitle({ collectionConfig, data: row, dateFormat: config.admin.dateFormat, i18n });
 
+  const moving = useRef(0);
+
+  const refreshTotals = async (): Promise<void> => {
+    if (moving.current === 0) await totals.refresh();
+  };
+
+  const refreshAndThrow = (error: unknown): never => {
+    void refreshTotals().catch(() => undefined);
+    throw error;
+  };
+
   const move = async (change: {
     after?: Row;
     before?: Row;
@@ -199,6 +210,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
       totals.adjust(from ?? '', -1, row);
       totals.adjust(to ?? '', 1, row);
+      moving.current += 1;
 
       const doc = await saveRecord({
         collectionSlug: props.collectionSlug,
@@ -207,20 +219,21 @@ export function BoardViewClient(props: BoardViewClientProps) {
         patch: setPath(props.groupBy, value),
         populate: props.populate,
         retry: () => void move(change).catch(() => undefined),
-      }).catch((error: unknown) => {
-        void totals.refresh();
-        throw error;
-      });
+      })
+        .finally(() => {
+          moving.current -= 1;
+        })
+        .catch(refreshAndThrow);
 
       upsertRow(doc);
     }
 
     const target = before ?? after;
-    if (isManual && target) await reorder(row, target, Boolean(before));
+    if (isManual && target) await reorder(row, target, Boolean(before)).catch(refreshAndThrow);
 
     await Promise.all([
       records.refetchColumns(isManual ? [to ?? ''] : [from ?? '', to ?? ''], row.id),
-      ...(from === to ? [] : [totals.refresh()]),
+      ...(from === to ? [] : [refreshTotals().catch(() => undefined)]),
     ]);
 
     undo.offer({
@@ -246,7 +259,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
             await Promise.all([
               records.refetchColumns([from ?? '', to ?? ''], row.id),
-              totals.refresh(),
+              refreshTotals().catch(() => undefined),
             ]);
           },
           save: { depth: 1, populate: props.populate },
@@ -284,7 +297,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
   const removeRow = (id: number | string) => {
     setRows((current) => current.filter((row) => String(row.id) !== String(id)));
-    void totals.refresh();
+    void refreshTotals().catch(() => undefined);
   };
 
   const cardData = (key: string, values: Record<string, unknown>, title?: string) =>
@@ -346,7 +359,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
       if (top && (!isManual || target)) await records.refetchColumns([draft.columnKey], doc.id);
 
-      void totals.refresh();
+      void refreshTotals().catch(() => undefined);
     },
   });
 
@@ -396,7 +409,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
       pendingDraft.current = undefined;
     }
 
-    void totals.refresh();
+    void refreshTotals().catch(() => undefined);
   });
 
   const openForm = (key: string, draft?: BoardDraft) => {
@@ -474,7 +487,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
         groupBy={props.groupBy}
         onSave={(doc) => {
           upsertRow(doc);
-          void totals.refresh();
+          void refreshTotals().catch(() => undefined);
         }}
         populate={props.populate}
       >

@@ -2,10 +2,11 @@ import type { Config as PayloadConfig, PayloadEmailAdapter } from 'payload';
 
 import { appIconEndpoints } from '../admin/appIcon/endpoints.js';
 import {
+  AGENTS_VIEW,
   CREATE_FIRST_USER_VIEW,
   fillViewMeta,
   isFrogBotSettingsView,
-  navSections,
+  navDefaults,
   sanitizeSettings,
   SETTINGS_VIEW,
   validateWeekStartsOn,
@@ -72,8 +73,11 @@ export function buildPayloadConfig({
   autonumbers = [],
   autonumberKeys = [],
   storage = [],
+  chatEnabled = false,
 }: {
   config: FrogBotConfig;
+  /** Chat is on, so agents get their admin pages. */
+  chatEnabled?: boolean;
   onInit: NonNullable<PayloadConfig['onInit']>;
   internalEndpoints?: Endpoint[];
   attachFrogBot: AttachFrogBot;
@@ -374,7 +378,10 @@ export function buildPayloadConfig({
         ? { chat: { ...admin?.components?.chat, ...chatAdditions } }
         : {}),
       Nav: admin?.components?.Nav ?? '@frogbotai/ui/admin/rsc#FrogBotNav',
-      ...navSections(admin?.components?.navSections),
+      ...navDefaults({
+        navItems: admin?.components?.navItems,
+        navSections: admin?.components?.navSections,
+      }),
       providers: [
         '@frogbotai/ui/admin/rsc#ViewerTimeProvider',
         ...(admin?.components?.providers ?? []),
@@ -395,6 +402,7 @@ export function buildPayloadConfig({
               }
             : {}),
           settings: admin?.components?.views?.settings ?? SETTINGS_VIEW,
+          ...(chatEnabled ? { agents: admin?.components?.views?.agents ?? AGENTS_VIEW } : {}),
         }).map(([key, view]) => [
           key,
           key === 'account' ||

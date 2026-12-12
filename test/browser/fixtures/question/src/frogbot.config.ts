@@ -91,14 +91,15 @@ export default buildConfig({
     components: {
       afterDashboard: ['/components/RootSlots#AfterDashboardSlot'],
       beforeDashboard: ['/components/RootSlots#BeforeDashboardSlot'],
-      beforeNavLinks: ['@frogbotai/ui/admin#SearchButton'],
       header: ['/components/RootSlots#HeaderSlot'],
       navItems: [
+        '@frogbotai/ui/admin#SearchNavItem',
         { label: 'New Chat', path: `/collections/${chatsSlug}/create`, icon: 'pencil-edit' },
         { label: 'Reports', path: reportsPath, icon: 'home' },
         { label: 'Insights', path: insightsPath, icon: 'home' },
       ],
       navSections: [
+        '@frogbotai/ui/admin/rsc#AgentsSection',
         '@frogbotai/ui/admin/rsc#CollectionsSection',
         '@frogbotai/ui/admin/rsc#RecentsSection',
       ],
@@ -429,7 +430,11 @@ export default buildConfig({
   agents: [
     {
       slug: agentSlug,
-      profile: { name: 'Questioner agent' },
+      profile: {
+        name: 'Questioner agent',
+        description: 'Asks the right questions before it plans your work.',
+        starters: ['Plan a launch', 'Review my brief', 'What should I ask?'],
+      },
       model: {
         default: 'browser/questioner',
         options: [
@@ -444,6 +449,7 @@ export default buildConfig({
     },
     {
       slug: detailAgentSlugs.verbose,
+      admin: { page: false },
       model: 'browser/questioner',
       instructions: 'Ask before acting.',
       access: ({ req }) => Boolean(req.user),
