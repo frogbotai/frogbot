@@ -1,5 +1,8 @@
+import { createDataloaderCacheKey } from 'payload';
+
 import type { CollectionConfig } from '../../../collections/config/types.js';
 import { flattenTopLevelFields } from '../../../seams/config.js';
+import { toPayloadRequest } from '../../../seams/request.js';
 import type { FrogBotRequest } from '../../../types/request.js';
 import type { Block, Field, FieldHook, TextField } from '../../config/types.js';
 import { AVATAR_FILES_PLACEHOLDER, type AvatarKind } from './index.js';
@@ -96,32 +99,59 @@ function pictureURL(file: unknown): null | string {
   return typeof url === 'string' && url ? url : null;
 }
 
+type LoadFileArgs = {
+  currentDepth?: number;
+  depth?: number;
+  draft?: boolean;
+  id: RecordID;
+  overrideAccess?: boolean;
+  req: FrogBotRequest;
+  showHiddenFields?: boolean;
+  slug: string;
+};
+
 function loadFile({
+  currentDepth = 1,
+  depth = 0,
+  draft,
   id,
   overrideAccess,
   req,
+  showHiddenFields,
   slug,
-}: {
-  id: RecordID;
-  overrideAccess: boolean;
-  req: FrogBotRequest;
-  slug: string;
-}): Promise<unknown> {
-  return req.frogbot.findByID({
-    collection: slug,
-    id,
-    depth: 0,
-    disableErrors: true,
-    overrideAccess,
-    req,
-  });
+}: LoadFileArgs): Promise<unknown> {
+  const payloadReq = toPayloadRequest(req);
+
+  return payloadReq.payloadDataLoader.load(
+    createDataloaderCacheKey({
+      collectionSlug: slug,
+      currentDepth: currentDepth + 1,
+      depth,
+      docID: id,
+      draft: draft!,
+      fallbackLocale: payloadReq.fallbackLocale!,
+      locale: payloadReq.locale!,
+      overrideAccess: overrideAccess!,
+      select: payloadReq.payload.collections[slug]?.config.defaultPopulate,
+      showHiddenFields: showHiddenFields!,
+      transactionID: payloadReq.transactionID!,
+    }),
+  );
 }
 
 function avatarURLField({ field, slug }: { field: Field; slug: string }): TextField {
   const name = fieldName(field);
   const read = 'access' in field ? field.access?.read : undefined;
 
-  const afterRead: FieldHook = async ({ overrideAccess, req, siblingData }) => {
+  const afterRead: FieldHook = async ({
+    currentDepth,
+    depth,
+    draft,
+    overrideAccess,
+    req,
+    showHiddenFields,
+    siblingData,
+  }) => {
     const value = (siblingData as Record<string, unknown> | undefined)?.[name];
 
     if (value === null || value === undefined || value === '') return null;
@@ -132,7 +162,16 @@ function avatarURLField({ field, slug }: { field: Field; slug: string }): TextFi
 
     try {
       return pictureURL(
-        await loadFile({ id: value, overrideAccess: overrideAccess ?? false, req, slug }),
+        await loadFile({
+          currentDepth,
+          depth,
+          draft,
+          id: value,
+          overrideAccess,
+          req,
+          showHiddenFields,
+          slug,
+        }),
       );
     } catch {
       return null;

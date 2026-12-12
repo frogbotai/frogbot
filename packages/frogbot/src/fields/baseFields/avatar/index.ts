@@ -7,7 +7,7 @@ export type AvatarKind = { type: 'avatar' };
 type SingleUploadField = Extract<UploadField, { hasMany?: false | undefined; relationTo: string }>;
 
 export type AvatarFieldArgs = Partial<
-  Omit<SingleUploadField, 'type' | 'relationTo' | 'hasMany' | 'minRows' | 'maxRows'>
+  Omit<SingleUploadField, 'type' | 'relationTo' | 'hasMany' | 'minRows' | 'maxRows' | 'virtual'>
 >;
 
 /** Stands in for the files collection's slug until `resolveAvatarFields` sets it at build time. */
@@ -19,7 +19,7 @@ export function avatarField(args: AvatarFieldArgs = {}): SingleUploadField {
   rejectFieldOptions({
     factory: 'avatarField',
     field: { ...args, name },
-    keys: ['relationTo', 'hasMany', 'minRows', 'maxRows'],
+    keys: ['relationTo', 'hasMany', 'minRows', 'maxRows', 'virtual'],
   });
 
   return applyFieldKind<SingleUploadField>(

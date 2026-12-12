@@ -24,7 +24,7 @@ export const Files: CollectionConfig = {
 }
 ```
 
-A user read at any depth then looks like this:
+A user read at `depth: 0` then looks like this:
 
 ```json
 { "id": 1, "name": "Ana", "avatar": 12, "avatarURL": "/api/files/file/ana-400x400.jpg" }
@@ -39,7 +39,7 @@ A user without a photo is drawn the way [`admin.avatar`](/admin/overview#admin-o
 - List it on an auth collection, such as `users`, as a top-level field. A row, a collapsible, or an unnamed group or tab around it is fine; an array, blocks, a named group or a named tab is not.
 - One `avatarField` per collection.
 - The app needs a collection marked `file: true`. The field points at it, so you don't name it.
-- The field accepts images only: a file whose type doesn't start with `image/` is refused when the user is saved.
+- The field accepts images only: a file whose type doesn't contain `image/`, such as `image/png`, is refused when the user is saved.
 - The field adds no access rule. Who may change a photo is the users collection's own `access`, and the field's `access` if you set one.
 
 Each rule fails at startup with an error naming the field:
@@ -76,7 +76,6 @@ Crop, size limits and image variants are the files collection's own upload setti
 | `access` | `{ create, read, update }` | Allowed | `FieldAccess` functions for each operation. See [field access control](/access-control/fields). |
 | `hidden` | `boolean` | `false` | Removes the field from API responses and the admin panel while keeping stored data. |
 | `saveToJWT` | `boolean \| string` | `false` | In an auth-enabled collection, copies the value into the user's token. A string sets the token key. See [token data](/authentication/token-data). |
-| `virtual` | `boolean \| string` | `false` | `true` skips database storage; a string reads a value through a relationship path. Virtual fields are read-only in the admin panel unless `admin.readOnly` is `false`. See [linking virtual fields](/fields/relationship#linking-virtual-fields-with-relationships). |
 | `disableDuplicate` | `boolean` | `false` | Leaves the value out when a document is duplicated, so the copy uses `defaultValue`. |
 | `admin` | `object` | — | The [Upload field's admin options](/fields/upload#admin-options). |
 | `custom` | `Record<string, any>` | — | Server-only metadata for your own code and plugins. Use `admin.custom` for data the browser also needs. |
