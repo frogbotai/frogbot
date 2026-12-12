@@ -1,3 +1,4 @@
+import { AvatarField as AvatarField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { FieldCell as FieldCell_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { MoneyField as MoneyField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { LLMInstructionsMenuItem as LLMInstructionsMenuItem_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
@@ -53,6 +54,8 @@ import { SignInButtons as SignInButtons_a9b31afd548db1251f21130da6e46588 } from 
 
 /** @type import('frogbot').ImportMap */
 export const importMap = {
+  '@frogbotai/ui/admin#AvatarField':
+    AvatarField_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin#FieldCell': FieldCell_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin#MoneyField': MoneyField_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin#LLMInstructionsMenuItem':

@@ -2,13 +2,17 @@ import type { HTMLAttributes, ReactNode } from 'react';
 
 import { AgentAvatar } from './agent-avatar.js';
 import { UserAvatar } from './user-avatar.js';
+import type { UserPicture } from './user-picture.js';
 import { formatValue } from './value.js';
 
 export type ActivityItem = {
   /** What happened, after the actor's name: `moved this to Won`. */
   action: ReactNode;
-  /** Who did it. `agent: true` marks an AI agent. */
-  actor: { agent?: boolean; email?: string; name: string };
+  /**
+   * Who did it, with the picture `userPicture` gives: `src`, `email`, `gravatar` and `colorSeed`.
+   * `agent: true` marks an AI agent.
+   */
+  actor: UserPicture & { agent?: boolean; name: string };
   /** A quote, comment or diff shown under the line. */
   detail?: ReactNode;
   /** Stable key. */
@@ -41,9 +45,12 @@ export function ActivityFeed({ className, items, now, ...props }: ActivityFeedPr
           ) : (
             <UserAvatar
               className="fb-activity__avatar"
+              colorSeed={item.actor.colorSeed}
               email={item.actor.email}
+              gravatar={item.actor.gravatar}
               name={item.actor.name}
               size={24}
+              src={item.actor.src}
             />
           )}
           <div className="fb-activity__body">

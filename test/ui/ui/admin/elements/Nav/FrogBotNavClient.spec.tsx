@@ -26,14 +26,16 @@ const openModal = vi.fn((slug: string) => {
 });
 
 vi.mock('@payloadcms/ui', () => ({
-  Account: () => <svg data-testid="payload-account" />,
   commandPaletteSlug: 'command-palette',
   Link: ({
     children,
     prefetch: _prefetch,
     ...props
   }: React.ComponentProps<'a'> & { prefetch?: boolean }) => <a {...props}>{children}</a>,
-  useConfig: () => ({ config: { routes: { admin: '/admin', api: '/api' } } }),
+  useAuth: () => ({ user: { email: 'ana@example.com', id: 7 } }),
+  useConfig: () => ({
+    config: { admin: { avatar: 'default' }, routes: { admin: '/admin', api: '/api' } },
+  }),
   useModal: () => ({ closeModal, modalState, openModal }),
   useTranslation: () => ({ t: (key: string) => key }),
   usePathname: () => pathname,
@@ -66,6 +68,7 @@ function Harness({
   return (
     <FrogBotNavClient
       CustomAvatar={CustomAvatar}
+      accountName="Ana Ruiz"
       accountPath="/admin/account"
       beforeNavLinks={beforeNavLinks}
       homePath="/admin"
@@ -176,11 +179,13 @@ describe('FrogBotNavClient', () => {
     expect(shell().className).toBe('fb-nav-shell');
   });
 
-  it("uses Payload's Account as the account icon without a CustomAvatar", () => {
+  it("draws the signed-in user's picture as the account icon without a CustomAvatar", () => {
     render(<Harness initialNavOpen />);
     const account = screen.getByRole('button', { name: 'Account' });
+    const avatar = account.querySelector<HTMLElement>('.fb-user-avatar');
 
-    expect(account.querySelector('[data-testid="payload-account"]')).not.toBeNull();
+    expect(avatar?.textContent).toBe('AR');
+    expect(avatar?.className).toContain('fb-user-avatar--colored');
     expect(account.querySelector('.lucide-folder-icon')).toBeNull();
   });
 
@@ -189,7 +194,7 @@ describe('FrogBotNavClient', () => {
     const account = screen.getByRole('button', { name: 'Account' });
 
     expect(account.querySelector('img[alt="custom avatar"]')).not.toBeNull();
-    expect(account.querySelector('[data-testid="payload-account"]')).toBeNull();
+    expect(account.querySelector('.fb-user-avatar')).toBeNull();
   });
 
   it('exposes desktop-nav-open and desktop-nav-closed on desktop', () => {

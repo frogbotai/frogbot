@@ -19,13 +19,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { UserAvatar } from '../../../components/user-avatar.js';
 import CheckIcon from '../../../icons/icons/CheckIcon.js';
+import { useUserPicture } from '../../utilities/useUserPicture.js';
 import type { Translate } from '../notify.js';
 import { emptyText } from './emptyText.js';
 
 type Id = number | string;
 
-/** A person as the picker shows them: a name, an email when the collection has one, and an id. */
-export type Person = { email?: string; id: Id; name?: string };
+/**
+ * A person as the picker shows them: a name, an email when the collection has one, their photo
+ * from `avatarField()`, and an id.
+ */
+export type Person = { avatarURL?: string; email?: string; id: Id; name?: string };
 
 export type PanelPersonFieldProps = {
   field: RelationshipFieldClient;
@@ -44,11 +48,13 @@ function toId(value: unknown): Id | undefined {
 
 const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
 
-function PersonLabel({ email, name }: Omit<Person, 'id'>) {
+function PersonLabel({ person, name }: { name?: string; person: Person }) {
+  const picture = useUserPicture()(person);
+
   return (
     <>
-      <UserAvatar email={email} name={name} size={20} />
-      <span className="fb-panel-person__name">{name ?? email}</span>
+      <UserAvatar {...picture} name={name} size={20} />
+      <span className="fb-panel-person__name">{name ?? person.email}</span>
     </>
   );
 }
@@ -98,6 +104,7 @@ export function PanelPersonField({ field, path, readOnly = false }: PanelPersonF
   const toPerson = useMemo(
     () =>
       (doc: Record<string, unknown>): Person => ({
+        avatarURL: text(doc.avatarURL),
         email: text(doc.email),
         id: doc.id as Id,
         name: titleField && titleField !== 'id' ? text(doc[titleField]) : undefined,
@@ -257,7 +264,7 @@ export function PanelPersonField({ field, path, readOnly = false }: PanelPersonF
 
               return (
                 <span className="fb-panel-person__option">
-                  <PersonLabel email={one.email} name={one.name ?? String(option.label)} />
+                  <PersonLabel name={one.name ?? String(option.label)} person={one} />
                   {context === 'menu' && one.id === me ? (
                     <span className="fb-panel-person__you">{t('frogbot:panelPersonYou')}</span>
                   ) : null}

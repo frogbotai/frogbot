@@ -27,6 +27,7 @@ export {
 export { StepNavReset, type StepNavResetProps } from '../elements/StepNavReset/index.client.js';
 export { type ViewTab, ViewTabs, type ViewTabsProps } from '../elements/ViewTabs/index.client.js';
 export { AICell, AIField } from '../fields/AI/index.client.js';
+export { AvatarField } from '../fields/Avatar/index.client.js';
 export { BarcodeCell } from '../fields/Barcode/index.client.js';
 export { ChannelCell, type ChannelCellProps } from '../fields/Channel/index.client.js';
 export { ColorCell, ColorField } from '../fields/Color/index.client.js';
@@ -45,6 +46,7 @@ export { RatingCell, RatingField } from '../fields/Rating/index.client.js';
 export { UrlCell } from '../fields/Url/index.client.js';
 export { useRecordDateContext } from '../fields/ViewerTime/index.client.js';
 export { shallowPopEvent, shallowRouteState } from '../utilities/shallowRoute.js';
+export { useUserPicture } from '../utilities/useUserPicture.js';
 export type { BoardCardProps, BoardColumnHeaderProps } from '../views/Board/BoardView.client.js';
 export { ColumnTotal } from '../views/Board/ColumnTotals.client.js';
 export type { CalendarEventProps } from '../views/Calendar/CalendarEvent.client.js';

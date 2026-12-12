@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'frogbot';
+import { avatarField, type CollectionConfig } from 'frogbot';
 
 import { aiLimitAccess, firstUserIsAdmin, userAccess } from '../roles';
 
@@ -10,6 +10,7 @@ export const Users: CollectionConfig = {
   hooks: { beforeChange: [firstUserIsAdmin] },
   fields: [
     { name: 'name', type: 'text', required: true },
+    avatarField(),
     { name: 'monthlyBudget', type: 'number', access: aiLimitAccess },
     {
       name: 'models',

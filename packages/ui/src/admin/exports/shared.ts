@@ -1,3 +1,4 @@
+export { avatarSelect } from '../../components/user-picture.js';
 export { Translation } from '@payloadcms/ui/shared';
 export { withMergedProps } from '@payloadcms/ui/shared';
 export { WithServerSideProps } from '@payloadcms/ui/shared';

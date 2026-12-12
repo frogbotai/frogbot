@@ -8,6 +8,7 @@ import { UserAvatar } from '../../../components/user-avatar.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { getItemEnds, type TimelineDateOnly } from '../../../timeline/core.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
+import { useUserPicture } from '../../utilities/useUserPicture.js';
 import { getPath } from '../cells.js';
 import type { TimelineRow } from './TimelineView.client.js';
 
@@ -72,6 +73,7 @@ export function BarField({
   value: unknown;
 }) {
   const { config, getEntityConfig } = useConfig();
+  const picture = useUserPicture();
   const userSlug = config.admin.user;
 
   if (
@@ -89,7 +91,7 @@ export function BarField({
 
     return (
       <span aria-label={label} className="collection-timeline__avatar" title={label}>
-        <UserAvatar email={email} name={name} size={size} />
+        <UserAvatar {...picture(user)} name={name} size={size} />
       </span>
     );
   }

@@ -32,7 +32,20 @@ A user read at `depth: 0` then looks like this:
 
 `avatarURL` is the file's thumbnail when the files collection makes one, otherwise the file itself, and `null` when the user has no photo or the reader can't read the file. It is read-only and never stored, and it follows the avatar field's own read `access`. When you [`select`](/queries/select) fields, select `avatar` along with `avatarURL`.
 
-A user without a photo is drawn the way [`admin.avatar`](/admin/overview#admin-options) says: their initials by default, or their Gravatar when it is `'gravatar'`.
+## In the admin
+
+On the account page, and wherever a user is edited, the field shows the photo, or the user's initials, with **Upload**, **Change** and **Remove**. Upload sends the picked image to the files collection, and the photo is kept when the user saves. Uploading needs `create` access on the files collection, and saving needs `update` access on the user, as for any other field.
+
+Every place the admin draws a person uses the photo: the sidebar's Account item, board cards and columns, people pickers, the timeline, comments and the `@` menu. A user without a photo is drawn the way [`admin.avatar`](/admin/overview#admin-options) says: their initials by default, or their Gravatar when it is `'gravatar'`.
+
+In your own components, `userPicture` from `@frogbotai/ui` gives the same picture, ready for `UserAvatar`, `PersonChip` or an `ActivityFeed` actor:
+
+```tsx
+import { UserAvatar, userPicture } from '@frogbotai/ui'
+
+// user: { id, email, avatarURL } from any read of the users collection
+<UserAvatar {...userPicture({ avatar: config.admin.avatar, user })} name={user.name} />
+```
 
 ## Rules
 

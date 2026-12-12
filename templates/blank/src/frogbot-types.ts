@@ -240,6 +240,10 @@ export interface User {
   id: number;
   name?: string | null;
   /**
+   * The user's profile photo: the ID of an image in the files collection
+   */
+  avatar?: (number | null) | File;
+  /**
    * Leave empty to allow all models.
    */
   models?:
@@ -283,6 +287,7 @@ export interface User {
    * Decimal amount in USD, in whole units, not minor units such as cents
    */
   spendThisPeriodUSD?: number | null;
+  avatarURL?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -323,19 +328,6 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "plugin-ai-policy-spend".
- */
-export interface PluginAiPolicySpend {
-  id: number;
-  key: string;
-  period: string;
-  amount: number;
-  user?: (number | null) | User;
-  updatedAt: string;
-  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -410,6 +402,19 @@ export interface Folder {
   deletedAt?: string | null;
   _h_slugPath?: string | null;
   _h_titlePath?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "plugin-ai-policy-spend".
+ */
+export interface PluginAiPolicySpend {
+  id: number;
+  key: string;
+  period: string;
+  amount: number;
+  user?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -643,10 +648,12 @@ export interface FrogBotWaitpoint {
  */
 export interface UsersSelect {
   name?: boolean;
+  avatar?: boolean;
   models?: boolean;
   monthlyBudget?: boolean;
   spendCounter?: boolean;
   spendThisPeriodUSD?: boolean;
+  avatarURL?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;

@@ -1,8 +1,8 @@
 'use client';
 
 import {
-  Account,
   Link,
+  useAuth,
   useNav,
   usePathname,
   usePreferences,
@@ -12,8 +12,10 @@ import {
 import { PREFERENCE_KEYS } from 'payload/shared';
 import type { MouseEvent, ReactNode } from 'react';
 
+import { UserAvatar } from '../../../components/user-avatar.js';
 import { NavAdapterProvider, type NavLinkProps } from '../../../nav/adapter.js';
 import { NavShell, type NavShellProps } from '../../../nav/NavShell.js';
+import { useUserPicture } from '../../utilities/useUserPicture.js';
 import { pendingSaves, settleSaves } from '../../views/records/saveRecord.js';
 import { ChatDetailSetting } from '../ChatDetailSetting/index.client.js';
 import type { PaletteModel } from '../CommandPalette/buildPaletteModel.js';
@@ -117,6 +119,13 @@ function PayloadNavAdapter({
   );
 }
 
+function AccountAvatar({ name }: { name?: string }) {
+  const { user } = useAuth();
+  const picture = useUserPicture();
+
+  return <UserAvatar {...picture(user ?? {})} name={name} size={24} />;
+}
+
 /** FrogBot's sidebar on Payload's router, preferences and nav state. */
 export function FrogBotNavClient({
   CustomAvatar,
@@ -130,7 +139,9 @@ export function FrogBotNavClient({
     <PayloadNavAdapter chatDetail={chatDetail} initialPreferences={initialPreferences}>
       <NavShell
         {...props}
-        accountIcon={CustomAvatar !== undefined ? CustomAvatar : <Account />}
+        accountIcon={
+          CustomAvatar !== undefined ? CustomAvatar : <AccountAvatar name={props.accountName} />
+        }
         navItems={items}
         scrollClassName="nav__scroll"
       />

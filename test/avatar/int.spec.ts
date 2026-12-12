@@ -135,6 +135,24 @@ describe('avatarField', () => {
     },
   );
 
+  it('returns avatarURL when a select names the photo and avatarURL, as people pickers do', async () => {
+    await payload.update({
+      collection: usersSlug,
+      id: ana.id,
+      data: { avatar: photo.id },
+      overrideAccess: true,
+    });
+
+    const { docs } = await payload.find({
+      collection: usersSlug,
+      depth: 0,
+      select: { avatar: true, avatarURL: true, email: true, name: true },
+      where: { id: { equals: ana.id } },
+    });
+
+    expect(docs[0]).toMatchObject({ avatarURL: photo.url, email: 'ana@example.com' });
+  });
+
   it('does not store avatarURL', async () => {
     await payload.update({
       collection: usersSlug,

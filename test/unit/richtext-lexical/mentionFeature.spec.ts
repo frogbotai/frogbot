@@ -85,12 +85,35 @@ describe('MentionFeature', () => {
 
     expect(feature?.clientFeatureProps).toEqual({
       api: '/api',
-      avatar: 'gravatar',
+      avatar: 'default',
+      pictureFields: [],
       relationTo: 'people',
       titleField: 'name',
     });
     expect(feature?.ClientFeature).toBe('@frogbotai/richtext-lexical/client#MentionFeatureClient');
     expect(editorConfig.features.nodes.map(({ node }) => node)).toContain(MentionNode);
+  });
+
+  it("reads each person's photo, and asks Gravatar only when admin.avatar says so", () => {
+    const avatar = {
+      name: 'avatar',
+      type: 'upload',
+      admin: { custom: { frogbot: { kind: { type: 'avatar' } } } },
+    };
+
+    const withPhotos = {
+      admin: { avatar: 'gravatar', user: 'people' },
+      collections: [{ slug: 'people', auth: {}, admin: { useAsTitle: 'name' }, fields: [avatar] }],
+    } as unknown as SanitizedConfig;
+
+    const feature = editorConfigFactory
+      .fromFeatures({ config: withPhotos, features: [MentionFeature()] })
+      .resolvedFeatureMap.get('mention');
+
+    expect(feature?.clientFeatureProps).toMatchObject({
+      avatar: 'gravatar',
+      pictureFields: ['avatar', 'avatarURL'],
+    });
   });
 
   it('rejects a collection that does not exist', () => {

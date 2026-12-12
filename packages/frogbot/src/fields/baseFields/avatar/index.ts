@@ -32,6 +32,7 @@ export function avatarField(args: AvatarFieldArgs = {}): SingleUploadField {
     },
     {
       kind: { type: 'avatar' },
+      Field: '@frogbotai/ui/admin#AvatarField',
       description: "The user's profile photo: the ID of an image in the files collection",
     },
   );
