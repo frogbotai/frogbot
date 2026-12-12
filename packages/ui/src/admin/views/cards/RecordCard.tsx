@@ -22,7 +22,7 @@ export type CardRow = Record<string, unknown> & { id: number | string };
 export type RecordCardProps<TRow extends CardRow = CardRow> = {
   cardColumns: Column[];
   /**
-   * `always` keeps the image area, with Payload's document icon when there is no image, so a grid
+   * `always` keeps the image area, with the collection's icon when there is no image, so a grid
    * stays aligned. `when-set` draws it only for an image, so a board card stays compact.
    */
   imageArea: 'always' | 'when-set';
@@ -43,6 +43,7 @@ export function CardImage({
   row,
   thumbnail,
 }: Pick<RecordCardProps, 'imageArea' | 'row' | 'thumbnail'>) {
+  const { placeholderIcon } = useCardContext();
   const src = getCardThumbnailURL(row, thumbnail);
 
   if (thumbnail === false || (!src && imageArea !== 'always')) return null;
@@ -51,7 +52,7 @@ export function CardImage({
     <div
       className={`fb-card__image${thumbnail && thumbnail.fit === 'contain' ? ' fb-card__image--contain' : ''}`}
     >
-      {src ? <img alt="" src={src} /> : <DocumentIcon />}
+      {src ? <img alt="" src={src} /> : (placeholderIcon ?? <DocumentIcon />)}
     </div>
   );
 }

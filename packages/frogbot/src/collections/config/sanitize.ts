@@ -4,7 +4,7 @@ import type {
   PayloadRequest,
 } from 'payload';
 
-import { validateAdminIcon } from '../../admin/icons.js';
+import { collectionIconComponent, validateAdminIcon } from '../../admin/icons.js';
 import type { CollectionView } from '../../admin/views/types.js';
 import { buildAggregateEndpoints } from '../../aggregate/endpoints.js';
 import { sessionAgeHooks, validateMaxSessionAge } from '../../auth/sessionAge.js';
@@ -277,6 +277,9 @@ export function sanitizeCollection(
         }
       : {}),
   };
+
+  const Icon = collectionIconComponent(c.admin?.icon);
+  if (Icon) out.admin = { ...out.admin, components: { ...out.admin?.components, Icon } };
 
   const scopedIndexes = scopedAutonumberIndexes({ collection: out, entries: scopedAutonumbers });
 

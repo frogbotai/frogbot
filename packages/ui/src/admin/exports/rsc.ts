@@ -1,3 +1,4 @@
+export { CollectionIcon, type CollectionIconProps } from '../elements/CollectionIcon.js';
 export { AgentsSection, type AgentsSectionProps } from '../elements/Nav/AgentsSection.js';
 export {
   CollectionsSection,

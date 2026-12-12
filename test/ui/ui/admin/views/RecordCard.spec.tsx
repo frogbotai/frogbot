@@ -84,11 +84,13 @@ function Provider({
   children,
   groupBy,
   onSave = vi.fn(),
+  placeholderIcon,
   populate,
 }: {
   children: ReactNode;
   groupBy?: string;
   onSave?: (row: Record<string, unknown> & { id: number | string }) => void;
+  placeholderIcon?: ReactNode;
   populate?: PopulateType;
 }) {
   return (
@@ -98,6 +100,7 @@ function Provider({
       dates={{ due: 'dueDate', start: 'startDate' }}
       groupBy={groupBy}
       onSave={onSave}
+      placeholderIcon={placeholderIcon}
       populate={populate}
     >
       {children}
@@ -111,9 +114,13 @@ const cardColumns = [
 
 const logo = { id: 1, mimeType: 'image/webp', url: '/api/media/file/logo.webp', width: 256 };
 
-function renderCard(props: Partial<Parameters<typeof RecordCard>[0]> = {}, groupBy?: string) {
+function renderCard(
+  props: Partial<Parameters<typeof RecordCard>[0]> = {},
+  groupBy?: string,
+  placeholderIcon?: ReactNode,
+) {
   return render(
-    <Provider groupBy={groupBy}>
+    <Provider groupBy={groupBy} placeholderIcon={placeholderIcon}>
       <RecordCard
         cardColumns={cardColumns}
         imageArea="always"
@@ -162,6 +169,20 @@ describe('RecordCard', () => {
 
     expect(container.querySelector('.fb-card__image img')).toBeNull();
     expect(getByTestId('document-icon')).toBeTruthy();
+  });
+
+  it("draws the collection's icon in place of the document icon when a gallery card has no image", () => {
+    const { container, getByTestId, queryByTestId } = renderCard(
+      { row: { id: 'a', industry: 'finance', logo: null, name: 'No logo company' } },
+      undefined,
+      <svg data-testid="collection-icon" />,
+    );
+
+    expect(
+      container.querySelector('.fb-card__image [data-testid="collection-icon"]'),
+    ).not.toBeNull();
+    expect(getByTestId('collection-icon')).toBeTruthy();
+    expect(queryByTestId('document-icon')).toBeNull();
   });
 
   it('leaves out the image area when a board card has no image', () => {
