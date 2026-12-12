@@ -6,6 +6,7 @@
     height: 1lh;
     vertical-align: top;
     border-radius: var(--fb-radius-sm);
+    background: color-mix(in srgb, currentColor 10%, transparent);
   }
   .fb-relationship-cell__empty {
     color: var(--color-text-tertiary);
