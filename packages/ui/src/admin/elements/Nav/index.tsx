@@ -23,7 +23,7 @@ import { renderNavIcon } from './renderNavIcon.js';
 import { resolveNavItems } from './resolveNavItems.js';
 
 type SavedNavPreferences = {
-  nav: NavPreferences | null;
+  nav: (NavPreferences & { width?: number | null }) | null;
   sections: Record<string, unknown>;
 };
 
@@ -53,7 +53,7 @@ async function getNavPreferences(req?: PayloadRequest): Promise<SavedNavPreferen
   });
 
   for (const { key, value } of result.docs) {
-    if (key === PREFERENCE_KEYS.NAV) saved.nav = value as NavPreferences;
+    if (key === PREFERENCE_KEYS.NAV) saved.nav = value as SavedNavPreferences['nav'];
     else if (typeof key === 'string' && key.startsWith(NAV_SECTION_PREFERENCE_PREFIX)) {
       saved.sections[key] = value;
     }
@@ -219,6 +219,7 @@ export async function FrogBotNav(props: FrogBotNavProps) {
         accountHref={settings.accountHref}
         backHref={settings.backHref}
         initialOpen={navPreferences.nav?.open}
+        initialWidth={navPreferences.nav?.width ?? undefined}
         items={settings.items.map(({ href, icon, kind, label }) => ({
           href,
           icon:
@@ -290,6 +291,7 @@ export async function FrogBotNav(props: FrogBotNavProps) {
       beforeSidebarClose={renderMany(shellComponents.beforeSidebarClose, 'before-sidebar-close')}
       homePath={homePath}
       initialOpen={navPreferences.nav?.open}
+      initialWidth={navPreferences.nav?.width ?? undefined}
       initialPreferences={navPreferences.sections}
       items={configuredItems}
       logo={logo}

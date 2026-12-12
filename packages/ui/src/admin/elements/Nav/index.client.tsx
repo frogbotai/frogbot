@@ -40,6 +40,7 @@ export type FrogBotSettingsNavClientProps = SettingsNavProps & {
   /** Chat is on, so the account page offers the chat detail level. */
   chatDetail?: boolean;
   initialOpen?: boolean;
+  initialWidth?: number;
   palette: PaletteModel;
 };
 
@@ -143,6 +144,7 @@ export function FrogBotNavClient({
 export function FrogBotSettingsNavClient({
   chatDetail,
   initialOpen,
+  initialWidth,
   palette,
   ...settings
 }: FrogBotSettingsNavClientProps) {
@@ -151,6 +153,7 @@ export function FrogBotSettingsNavClient({
       <NavShell
         homePath={settings.backHref}
         initialOpen={initialOpen}
+        initialWidth={initialWidth}
         scrollClassName="nav__scroll"
       >
         <SettingsNav {...settings} />
