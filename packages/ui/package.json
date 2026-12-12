@@ -125,7 +125,7 @@
     "*.css"
   ],
   "scripts": {
-    "build": "node ../../scripts/build-package.mjs --assets css",
+    "build": "node ../../scripts/build-package.mjs --assets css,js",
     "clean": "rm -rf dist",
     "typecheck": "tsc --noEmit && tsc --noEmit -p ../../test/types/ui/tsconfig.json"
   },
