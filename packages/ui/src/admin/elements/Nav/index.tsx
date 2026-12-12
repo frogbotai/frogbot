@@ -21,7 +21,9 @@ import { FrogBotNavClient, FrogBotSettingsNavClient } from './index.client.js';
 import { renderNavIcon } from './renderNavIcon.js';
 import { resolveNavItems } from './resolveNavItems.js';
 
-async function getNavPreferences(req?: PayloadRequest): Promise<NavPreferences | null> {
+async function getNavPreferences(
+  req?: PayloadRequest,
+): Promise<(NavPreferences & { width?: number | null }) | null> {
   if (!req?.user?.collection) return null;
   const result = await req.payload.find({
     collection: 'payload-preferences',
@@ -39,7 +41,7 @@ async function getNavPreferences(req?: PayloadRequest): Promise<NavPreferences |
     },
   });
 
-  return result.docs[0]?.value as NavPreferences | null;
+  return result.docs[0]?.value as (NavPreferences & { width?: number | null }) | null;
 }
 
 export type FrogBotNavProps = {
@@ -199,6 +201,7 @@ export async function FrogBotNav(props: FrogBotNavProps) {
         accountHref={settings.accountHref}
         backHref={settings.backHref}
         initialOpen={navPreferences?.open}
+        initialWidth={navPreferences?.width ?? undefined}
         items={settings.items.map(({ href, icon, kind, label }) => ({
           href,
           icon:
@@ -270,6 +273,7 @@ export async function FrogBotNav(props: FrogBotNavProps) {
       beforeSidebarClose={renderMany(shellComponents.beforeSidebarClose, 'before-sidebar-close')}
       homePath={homePath}
       initialOpen={navPreferences?.open}
+      initialWidth={navPreferences?.width ?? undefined}
       items={configuredItems}
       logo={logo}
       palette={palette}

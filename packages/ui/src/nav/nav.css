@@ -10,8 +10,34 @@
     width: var(--frogbot-nav-width, 17rem);
   }
 
+  .fb-nav-shell[data-nav-state="desktop-nav-open"] {
+    width: var(--frogbot-nav-open-width, var(--frogbot-nav-width, 17rem));
+  }
+
   .fb-nav-shell[data-nav-state="desktop-nav-closed"] {
     width: var(--frogbot-nav-width, 60px);
+  }
+
+  .fb-nav-shell__resize {
+    bottom: 0;
+    cursor: col-resize;
+    inset-inline-end: 0;
+    position: absolute;
+    top: 0;
+    touch-action: none;
+    width: 6px;
+    z-index: 2;
+  }
+
+  .fb-nav-shell__resize:hover,
+  .fb-nav-shell__resize:focus-visible {
+    background: linear-gradient(to left, var(--color-border-selected-strong) 2px, transparent 2px);
+    outline: none;
+  }
+
+  [dir="rtl"] .fb-nav-shell__resize:hover,
+  [dir="rtl"] .fb-nav-shell__resize:focus-visible {
+    background: linear-gradient(to right, var(--color-border-selected-strong) 2px, transparent 2px);
   }
 
   [dir="rtl"] .fb-nav-shell {

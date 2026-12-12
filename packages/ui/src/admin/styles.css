@@ -41,8 +41,8 @@
   }
 
   .template-default:has(.fb-nav-shell) {
-    --frogbot-nav-width: 17rem;
-    grid-template-columns: var(--frogbot-nav-width) minmax(0, 1fr);
+    --frogbot-nav-width: var(--frogbot-nav-open-width, 17rem);
+    grid-template-columns: auto minmax(0, 1fr);
   }
 
   .template-default:has(.fb-nav-shell[data-nav-state="desktop-nav-closed"]) {
