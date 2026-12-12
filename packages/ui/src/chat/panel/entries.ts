@@ -24,6 +24,7 @@ export function usePanelContextParts(): ChatContextPart[] {
   const entry = useSidePanel()?.entry;
   const artifact = useArtifact(entry?.kind === 'artifact' ? entry.id : undefined);
   const label = artifact.context?.label ?? artifact.record?.title ?? entry?.label;
+  const selection = artifact.context?.selection;
 
   return useMemo<ChatContextPart[]>(
     () =>
@@ -38,11 +39,12 @@ export function usePanelContextParts(): ChatContextPart[] {
                 kind: entry.kind,
                 id: entry.id,
                 label,
+                ...(selection ? { selection } : {}),
               },
             },
           ]
         : [],
-    [artifact.record, entry, label],
+    [artifact.record, entry, label, selection],
   );
 }
 

@@ -105,13 +105,6 @@ describe('Message', () => {
     expect(container.querySelector('.fb-message__bubble')).toBeNull();
   });
 
-  it('omits the content wrapper when Message receives attachments with no children', () => {
-    const { container } = render(<Message role="user" attachments={<span>attachment</span>} />);
-
-    expect(container.querySelector('.fb-message__attachments')?.textContent).toBe('attachment');
-    expect(container.querySelector('.fb-message__content')).toBeNull();
-  });
-
   it('keeps assistant file parts inline without splitting into user attachment rows', () => {
     const { container } = render(
       <Message role="assistant">

@@ -552,6 +552,7 @@ The composer row holds the + button, then `afterAddMenu`, then on the right `bef
 | --- | --- | --- |
 | `disabled` | `boolean` | The composer takes no input; the built-in buttons hide. |
 | `sendable` | `boolean` | There is text or an attachment to send, and no upload is running. |
+| `uploading` | `boolean` | At least one attachment is still uploading. |
 | `pending` | `boolean` | A reply is running. |
 | `queueing` | `boolean` | A send goes to the queue. |
 | `submit` | `() => void` | Sends the prompt, or queues it while `queueing`. |

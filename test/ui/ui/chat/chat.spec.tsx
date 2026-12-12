@@ -331,7 +331,7 @@ describe('Chat', () => {
     );
   });
 
-  it('shows no chip for a panel pointer with a selection and sends only the open pointer', async () => {
+  it('shows no chip for a panel pointer with a selection and sends it with the selection', async () => {
     const selected = {
       type: 'data-panel-context' as const,
       data: { kind: 'artifact', id: '2', label: 'Plan', selection: 'Risks paragraph' },
@@ -346,10 +346,7 @@ describe('Chat', () => {
 
     await waitFor(() =>
       expect(state.sendMessage).toHaveBeenLastCalledWith({
-        parts: [
-          { type: 'text', text: 'Shorten it' },
-          { type: 'data-panel-context', data: { kind: 'artifact', id: '2', label: 'Plan' } },
-        ],
+        parts: [{ type: 'text', text: 'Shorten it' }, selected],
         metadata: { source: 'ui' },
       }),
     );

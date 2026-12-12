@@ -27,18 +27,11 @@ export function contextSelection(part: ChatContextPart): string | undefined {
 
 /**
  * Whether `part` is what the side panel shows. The panel beside the chat already names it, so it
- * shows no chip in the composer and goes with every message while the panel is open, without any
- * selected text.
+ * shows no chip in the composer and goes with every message while the panel is open, with any
+ * text the person selected in it.
  */
 export function isPanelPointer(part: ChatContextPart): boolean {
   return part.type === 'data-panel-context';
-}
-
-/** `part` without the text the person selected. */
-export function withoutSelection(part: ChatContextPart): ChatContextPart {
-  const { selection: _selection, ...data } = part.data;
-
-  return { ...part, data };
 }
 
 const QUOTE_LIMIT = 40;
