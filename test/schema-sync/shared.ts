@@ -27,6 +27,27 @@ export const dropDealColumns: AfterSchemaInit = ({ schema }) => ({
   },
 });
 
+/** A connections table as 0.38 made it. */
+export const oldConnections: CollectionConfig = {
+  slug: 'conns',
+  fields: [
+    { name: 'piece', type: 'text', required: true },
+    { name: 'status', type: 'select', options: ['a', 'b'], defaultValue: 'a', required: true },
+  ],
+};
+
+/** The same table as 0.42 reshaped it: new columns, one with a falsy default, and a loosened one. */
+export const newConnections: CollectionConfig = {
+  slug: 'conns',
+  fields: [
+    { name: 'app', type: 'text', index: true, defaultValue: '' },
+    { name: 'holder', type: 'text', required: true },
+    { name: 'piece', type: 'text', required: true },
+    { name: 'status', type: 'select', options: ['a', 'b'] },
+    { name: 'isDefault', type: 'checkbox', defaultValue: false, required: true },
+  ],
+};
+
 /** Builds a fresh config on `db` (the sync takes over its adapter's `init`), then syncs it. */
 export async function sync(
   db: string,

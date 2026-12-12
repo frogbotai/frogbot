@@ -6,7 +6,18 @@ import { DatabaseSync } from 'node:sqlite';
 import type { CollectionConfig } from 'frogbot';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { columns, count, dropDealColumns, type Field, schemaDump, sync, tables } from './shared.js';
+import {
+  columns,
+  count,
+  dropDealColumns,
+  type Field,
+  newConnections,
+  oldConnections,
+  query,
+  schemaDump,
+  sync,
+  tables,
+} from './shared.js';
 
 const title: Field = { name: 'title', type: 'text' };
 const company: Field = { name: 'company', type: 'text' };
@@ -139,6 +150,37 @@ describe('syncSchema on a SQLite file', () => {
     });
     expect(schemaDump(db)).toEqual(before);
   });
+
+  it.each([0, 1])(
+    'rebuilds a pre-0.42 connections table with %i rows, copying only the columns it has',
+    async (rows) => {
+      const db = join(dir, `connections-${rows}.db`);
+
+      expect(await sync(db, [oldConnections])).toMatchObject({ ok: true });
+
+      const conn = new DatabaseSync(db);
+
+      for (let i = 0; i < rows; i++) {
+        conn.prepare('INSERT INTO conns (piece, status) VALUES (?, ?)').run('slack', 'b');
+      }
+
+      conn.close();
+
+      const before = query(db, 'SELECT id, piece, status, created_at FROM conns ORDER BY id');
+      const result = await sync(db, [newConnections]);
+
+      expect(result).toMatchObject({ ok: true });
+      expect(result.applied.some((s) => s.startsWith('INSERT INTO `__new_conns`'))).toBe(true);
+      expect(columns(db, 'conns').map((c) => c.name)).toEqual(
+        expect.arrayContaining(['app', 'holder', 'is_default']),
+      );
+      expect(query(db, 'SELECT id, piece, status, created_at FROM conns ORDER BY id')).toEqual(
+        before,
+      );
+      expect(count(db, 'SELECT count(*) FROM conns WHERE is_default = 0')).toBe(rows);
+      expect(await sync(db, [newConnections])).toMatchObject({ ok: true, applied: [] });
+    },
+  );
 
   it('leaves the version tables of a collection that turned versions off exactly as they are', async () => {
     const db = join(dir, 'versions-off.db');
