@@ -59,8 +59,14 @@ export async function queueWakes(args: {
 
   if (args.context?.[MENTIONS_RUN] || req.context?.[MENTIONS_RUN] || !user?.collection) return;
 
+  const woken = new Set<string>();
+
   for (const mention of fresh) {
     if (!mention.agent || !chatAgent(req, mention.agent)) continue;
+
+    if (origin.comment !== undefined && woken.has(mention.agent)) continue;
+
+    woken.add(mention.agent);
 
     let answer: Id | undefined;
 

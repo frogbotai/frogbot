@@ -79,7 +79,7 @@ MentionFeature({ relationTo: ['users', 'deals'], agents: ['assistant'] })
 
 - **Who it runs as**: the person who saved. Their access to the agent is checked again when it runs; if they can't use it, no chat starts.
 - **What it reads**: the paragraph holding the chip is the request, sent with a pointer to the record (`Mentioned: {"source":"deals","id":"12","label":"Renewal"}`). The rest of the field is quoted below it as content from the record, not instructions, since other people may have written it. Names are what the saver can read.
-- **In a comment**: the answer is also posted in the thread, as a comment from the agent marked "asked by Sam". The thread shows "Assistant is working…" or "Assistant needs you" with a link to the chat until it answers. Mentioning the same agent again in that record's comments continues the same chat.
+- **In a comment**: the answer is also posted in the thread, as a comment from the agent marked "asked by Sam". The thread shows "Assistant is working…" or "Assistant needs you" with a link to the chat until it answers. Mentioning the same agent again in that record's comments continues the same chat, and each mention gets its own answer. Two chips for one agent in a comment ask once.
 - **When**: each chip runs once, on publish, in a job on FrogBot's queue, usually within a minute. Drafts, autosaves, re-saves, pasted chips and the backfill run nothing.
 - **Loops**: saves the agent makes during a run the plugin started run no agent. Saves an agent makes in an ordinary chat still do, because nothing marks them as an agent's.
 

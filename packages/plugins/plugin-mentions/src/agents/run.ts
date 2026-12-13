@@ -214,9 +214,11 @@ export async function wakeAgent(args: {
     ).id;
 
   const admin = toPayloadRequest(req).payload.config.routes.admin;
+  const messageId = randomUUID();
   const started: AnswerAgent = {
     ...answerAgent,
     chat: String(chatId),
+    message: messageId,
     link: `${admin === '/' ? '' : admin}/collections/${chatConfig.chatsSlug}/${String(chatId)}`,
   };
 
@@ -232,7 +234,7 @@ export async function wakeAgent(args: {
         ...new Set((agent.config.tools ?? []).filter(isClientTool).map((tool) => tool.client.kind)),
       ],
     },
-    messages: [{ id: randomUUID(), parts: [{ text: message, type: 'text' }], role: 'user' }],
+    messages: [{ id: messageId, parts: [{ text: message, type: 'text' }], role: 'user' }],
     req: runReq,
   });
 
@@ -278,7 +280,7 @@ export function wakeTask(config: MentionsConfig): Task {
               slug: wake.agent,
               status: 'failed',
             },
-            body: `${agentName(frogbotReq, wake.agent)} couldn't answer: ${error instanceof Error ? error.message : 'the run failed'}.`,
+            body: `${agentName(frogbotReq, wake.agent)} couldn't answer. Open the chat for details.`,
             config,
             id: wake.answer,
             req: frogbotReq,

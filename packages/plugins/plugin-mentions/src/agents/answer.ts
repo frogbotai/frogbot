@@ -14,6 +14,8 @@ type Doc = Record<string, unknown> & { id: Id };
 export type AnswerAgent = {
   chat?: null | string;
   link?: null | string;
+  /** The id of the chat message that asked, so the answer is the reply to it and no other. */
+  message?: null | string;
   name?: null | string;
   slug: string;
   status: 'done' | 'failed' | 'needs-you' | 'working';
@@ -49,6 +51,46 @@ function isPending(message: Message) {
       (part.state === 'approval-requested' && part.approval?.isAutomatic !== true)) &&
     part.providerExecuted !== true &&
     !(part.toolCallId && message.settlements?.[part.toolCallId]);
+}
+
+async function replyTo(args: {
+  chat: string;
+  id: string;
+  req: FrogBotRequest;
+  slug: string;
+}): Promise<Message | undefined> {
+  const { chat, id, req, slug } = args;
+  const { docs: asked } = await req.frogbot.find({
+    collection: slug,
+    depth: 0,
+    limit: 1,
+    overrideAccess: true,
+    req,
+    select: { createdAt: true },
+    where: { and: [{ chat: { equals: chat } }, { id: { equals: id } }] },
+  });
+
+  const at = asked[0]?.createdAt;
+
+  if (typeof at !== 'string') return undefined;
+
+  const { docs } = await req.frogbot.find({
+    collection: slug,
+    depth: 0,
+    limit: 1,
+    overrideAccess: true,
+    req,
+    sort: 'createdAt',
+    where: {
+      and: [
+        { chat: { equals: chat } },
+        { role: { equals: 'assistant' } },
+        { createdAt: { greater_than: at } },
+      ],
+    },
+  });
+
+  return docs[0];
 }
 
 /** Writes the answer comment's status, and its body when given. Indexes and wakes nothing. */
@@ -107,28 +149,13 @@ export async function settleAnswer(args: {
       req,
     });
 
-  if (!agent.chat || !slug) {
+  if (!agent.chat || !agent.message || !slug) {
     if (stale) await fail();
 
     return;
   }
 
-  const { docs } = await req.frogbot.find({
-    collection: slug,
-    depth: 0,
-    limit: 1,
-    overrideAccess: true,
-    req,
-    sort: '-createdAt',
-    where: {
-      and: [
-        { chat: { equals: agent.chat } },
-        { createdAt: { greater_than_equal: String(answer.createdAt) } },
-      ],
-    },
-  });
-
-  const message = docs[0] as Message | undefined;
+  const message = await replyTo({ chat: agent.chat, id: agent.message, req, slug });
   const parts = message?.parts ?? [];
 
   if (message?.role === 'assistant' && parts.some(isPending(message))) {

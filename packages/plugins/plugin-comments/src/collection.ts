@@ -8,7 +8,7 @@ import {
   type Field,
 } from 'frogbot';
 
-import { authorAccess, createAccess, readAccess } from './access.js';
+import { authorAccess, authorUpdateAccess, createAccess, readAccess } from './access.js';
 import { mentionChanges, notifyMentions } from './mentions.js';
 import { hasContent } from './shared.js';
 import type { CommentsCollectionOverrides, CommentsEditor } from './types.js';
@@ -37,6 +37,7 @@ const agentField: Field = {
     { name: 'name', type: 'text' },
     { name: 'chat', type: 'text', index: true },
     { name: 'link', type: 'text' },
+    { name: 'message', type: 'text' },
     { name: 'status', type: 'select', index: true, options: [...AGENT_STATUSES] },
   ],
 };
@@ -170,7 +171,7 @@ export function createCommentsCollection(options: CollectionOptions): Collection
     access: {
       read: readAccess(targets),
       create: createAccess(targets, options.userSlug),
-      update: authorAccess(options.userSlug),
+      update: authorUpdateAccess(options.userSlug),
       delete: authorAccess(options.userSlug),
       ...overrides.access,
     },

@@ -706,6 +706,7 @@ export interface Comment {
     name?: string | null;
     chat?: string | null;
     link?: string | null;
+    message?: string | null;
     status?: ('working' | 'needs-you' | 'done' | 'failed') | null;
   };
   notified?: (number | User)[] | null;
@@ -1480,6 +1481,7 @@ export interface CommentsSelect {
         name?: boolean;
         chat?: boolean;
         link?: boolean;
+        message?: boolean;
         status?: boolean;
       };
   notified?: boolean;
