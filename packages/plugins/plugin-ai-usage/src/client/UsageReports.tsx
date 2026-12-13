@@ -2,7 +2,7 @@
 
 import './styles.css';
 
-import { useConfig, useTranslation } from '@frogbotai/ui/admin';
+import { useConfig, usePreferences, useTranslation } from '@frogbotai/ui/admin';
 import { formatMoney } from 'frogbot/fields';
 import { useEffect, useState } from 'react';
 
@@ -21,6 +21,29 @@ type SortField = keyof Pick<
   | 'reasoningTokens'
   | 'costUSD'
 >;
+
+type Group = Extract<UsageReportGroup, 'model' | 'user'>;
+
+type UsagePreference = {
+  ascending?: boolean;
+  custom?: { from: string; to: string };
+  days?: number;
+  groupBy?: Group;
+  sortField?: SortField;
+};
+
+const PREFERENCE_KEY = 'frogbot:usage-reports';
+
+const sortFields: readonly SortField[] = [
+  'label',
+  'requestCount',
+  'totalTokens',
+  'inputTokens',
+  'outputTokens',
+  'cachedInputTokens',
+  'reasoningTokens',
+  'costUSD',
+];
 
 const presets = [
   { label: 'Last 7 days', days: 7 },
@@ -48,6 +71,26 @@ function customRange(from: string, to: string): DateRange {
   };
 }
 
+const defaultSort = (group: Group): SortField => (group === 'model' ? 'totalTokens' : 'costUSD');
+
+const isDate = (value: unknown): value is string =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+function savedRange(saved: UsagePreference): DateRange | undefined {
+  const preset = presets.find(({ days }) => days === saved.days);
+
+  if (preset) return rangeForDays(preset.days, preset.label);
+  if (
+    isDate(saved.custom?.from) &&
+    isDate(saved.custom.to) &&
+    saved.custom.from <= saved.custom.to
+  ) {
+    return customRange(saved.custom.from, saved.custom.to);
+  }
+
+  return undefined;
+}
+
 function formatTokens(value: number): string {
   if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(1)}B`;
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
@@ -59,21 +102,72 @@ function formatTokens(value: number): string {
 export function UsageReports() {
   const { config } = useConfig();
   const { i18n } = useTranslation();
-  const [groupBy, setGroupBy] = useState<Extract<UsageReportGroup, 'model' | 'user'>>('model');
+  const { getPreference, setPreference } = usePreferences();
+  const [ready, setReady] = useState(false);
+  const [groupBy, setGroupBy] = useState<Group>('model');
   const [range, setRange] = useState<DateRange>(() => rangeForDays(30, 'Last 30 days'));
+  const [saved, setSaved] = useState<UsagePreference>({ days: 30 });
   const [showCustom, setShowCustom] = useState(false);
   const [customFrom, setCustomFrom] = useState(dateInput(range.from));
   const [customTo, setCustomTo] = useState(dateInput(range.to));
   const [report, setReport] = useState<UsageReport>();
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(true);
-  const [sortField, setSortField] = useState<SortField>(
-    groupBy === 'model' ? 'totalTokens' : 'costUSD',
-  );
-
+  const [sortField, setSortField] = useState<SortField>(defaultSort(groupBy));
   const [ascending, setAscending] = useState(false);
 
   useEffect(() => {
+    let current = true;
+
+    void getPreference<UsagePreference>(PREFERENCE_KEY)
+      .catch(() => undefined)
+      .then((value) => {
+        if (!current) return;
+
+        const group = value?.groupBy === 'user' ? 'user' : 'model';
+        const restored = value ? savedRange(value) : undefined;
+
+        setGroupBy(group);
+
+        setSortField(
+          value?.sortField && sortFields.includes(value.sortField)
+            ? value.sortField
+            : defaultSort(group),
+        );
+
+        setAscending(value?.ascending === true);
+
+        if (restored && value) {
+          setRange(restored);
+          setCustomFrom(dateInput(restored.from));
+          setCustomTo(dateInput(restored.to));
+          setSaved(value);
+        }
+
+        setReady(true);
+      });
+
+    return () => {
+      current = false;
+    };
+  }, [getPreference]);
+
+  const remember = (next: Partial<UsagePreference>) => {
+    const value = {
+      ascending,
+      groupBy,
+      sortField,
+      ...(saved.custom ? { custom: saved.custom } : { days: saved.days }),
+      ...next,
+    };
+
+    setSaved(value);
+    void setPreference(PREFERENCE_KEY, value);
+  };
+
+  useEffect(() => {
+    if (!ready) return;
+
     const controller = new AbortController();
     const params = new URLSearchParams({ groupBy, from: range.from, to: range.to });
     setLoading(true);
@@ -99,7 +193,7 @@ export function UsageReports() {
       });
 
     return () => controller.abort();
-  }, [config.routes.api, groupBy, range]);
+  }, [config.routes.api, groupBy, range, ready]);
 
   const rows = [...(report?.rows ?? [])].sort((a, b) => {
     const left = a[sortField];
@@ -138,11 +232,11 @@ export function UsageReports() {
   ];
 
   function sort(field: SortField) {
-    if (sortField === field) setAscending(!ascending);
-    else {
-      setSortField(field);
-      setAscending(false);
-    }
+    const next = sortField === field ? !ascending : false;
+
+    setSortField(field);
+    setAscending(next);
+    remember({ ascending: next, sortField: field });
   }
 
   return (
@@ -161,6 +255,7 @@ export function UsageReports() {
               onClick={() => {
                 setShowCustom(false);
                 setRange(rangeForDays(preset.days, preset.label));
+                remember({ custom: undefined, days: preset.days });
               }}
             >
               {preset.label}
@@ -200,6 +295,7 @@ export function UsageReports() {
             onClick={() => {
               setRange(customRange(customFrom, customTo));
               setShowCustom(false);
+              remember({ custom: { from: customFrom, to: customTo }, days: undefined });
             }}
           >
             Apply
@@ -214,8 +310,9 @@ export function UsageReports() {
             type="button"
             onClick={() => {
               setGroupBy(group);
-              setSortField(group === 'model' ? 'totalTokens' : 'costUSD');
+              setSortField(defaultSort(group));
               setAscending(false);
+              remember({ ascending: false, groupBy: group, sortField: defaultSort(group) });
             }}
           >
             {group === 'model' ? 'Models' : 'Users'}
