@@ -4,6 +4,7 @@ import {
   HeadingFeature,
   lexicalEditor,
   lexicalHTMLField,
+  MentionFeature,
 } from '@frogbotai/richtext-lexical';
 import type { HTMLConvertersFunctionAsync } from '@frogbotai/richtext-lexical/html-async';
 import type { CollectionConfig } from 'frogbot';
@@ -111,6 +112,16 @@ export const Articles: CollectionConfig = {
       type: 'richText',
       editor: lexicalEditor({ features: () => [HeadingFeature()] }),
     },
+    {
+      name: 'notes',
+      type: 'richText',
+      editor: lexicalEditor({
+        features: ({ defaultFeatures }) => [
+          ...defaultFeatures,
+          MentionFeature({ agents: ['assistant'], relationTo: [usersSlug, restrictedNotesSlug] }),
+        ],
+      }),
+    },
   ],
 };
 
@@ -145,6 +156,7 @@ const HTMLArticles: CollectionConfig = {
 
 const RestrictedNotes: CollectionConfig = {
   slug: restrictedNotesSlug,
+  admin: { useAsTitle: 'title' },
   access: {
     create: () => true,
     read: ({ req }) => Boolean(req.user),

@@ -16,11 +16,16 @@ export { getFrogBotPopulateFn } from './features/converters/utilities/frogbotPop
 export { LinkFeature, type LinkFeatureServerProps } from './features/link/server/index.js';
 export { MentionFeature, type MentionFeatureProps } from './features/mention/server/index.js';
 export {
+  type Mention,
+  type MentionCollection,
   type MentionData,
   mentionedIds,
   type MentionFeatureClientProps,
   mentionInitials,
+  mentionLabel,
+  mentionsOf,
   mentionText,
+  NO_ACCESS,
   type SerializedMentionNode,
 } from './features/mention/shared.js';
 export type {
