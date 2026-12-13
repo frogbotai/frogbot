@@ -3,12 +3,14 @@ import { commentsPlugin } from '@frogbotai/plugin-comments';
 import { mentionedInField, mentionsPlugin } from '@frogbotai/plugin-mentions';
 import { notificationsPlugin } from '@frogbotai/plugin-notifications';
 import { lexicalEditor, MentionFeature } from '@frogbotai/richtext-lexical';
-import type { Access, AgentSlug, CollectionConfig, Tool } from 'frogbot';
+import type { Access, AgentSlug, CatalogModelId, CollectionConfig, Tool } from 'frogbot';
 import { z } from 'zod';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
 import { getCurrentDatabaseAdapter } from '../__helpers/shared/db/dbAdapters.js';
 import { modelPort, notedDeals } from './shared.js';
+
+const chatModel = 'test/chat' as CatalogModelId;
 
 const ticketInput = z.object({ ticket: z.string() });
 
@@ -162,7 +164,7 @@ export default await buildTestConfig({
   }),
   admin: { user: 'users' },
   ai: {
-    defaultModel: 'test/chat',
+    defaultModel: chatModel,
     providers: {
       test: {
         type: 'openai-compatible',
@@ -175,7 +177,7 @@ export default await buildTestConfig({
   agents: [
     {
       slug: 'assistant',
-      model: 'test/chat',
+      model: chatModel,
       instructions: 'Help the user.',
       profile: { name: 'Assistant' },
       access: ({ req }) => Boolean(req.user && req.user.email !== 'nobot@frogbot.local'),

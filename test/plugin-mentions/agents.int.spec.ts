@@ -32,7 +32,7 @@ const text = (value: string) => ({
   version: 1,
 });
 
-const assistant = (chipId = randomUUID()) => ({
+const assistant = (chipId: string = randomUUID()) => ({
   chipId,
   kind: 'agent',
   label: 'Assistant',
