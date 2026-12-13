@@ -413,12 +413,15 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
 
         if (conflict) return conflict;
 
-        const changes = diffText(doc.content, next);
         const mode = await resolveArtifactMode({ req: ctx.req, kind, id: doc.id });
 
         if (editsOf(mode) === 'suggest') {
+          const changes = diffText(doc.content, next);
+
           return propose(ctx, kind, { ...doc, content: doc.content }, baseRevision, changes);
         }
+
+        const changes = diffText(doc.content, next, { exact: true });
 
         assertUntouched(doc.content, changes, suggestionsOf(doc));
 
