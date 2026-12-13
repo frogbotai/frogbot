@@ -3,7 +3,7 @@ import { question } from 'frogbot/tools';
 
 import { researchTask } from './job.js';
 import { runsCollection } from './runs.js';
-import { deepResearchStatusTool, deepResearchTool } from './tools.js';
+import { CARD, deepResearchStatusTool, deepResearchTool } from './tools.js';
 import type { DeepResearchPluginOptions } from './types.js';
 
 export { type SearchResult, searchResults } from './search.js';
@@ -95,6 +95,7 @@ const deepResearch = definePlugin<DeepResearchPluginOptions>({
 
     return {
       ...config,
+      admin: withToolComponents(config.admin),
       collections: [...config.collections, runsCollection({ folder, maxActiveRuns, store, users })],
       agents: (config.agents ?? []).map((agent) => {
         if (!agentSlugs.has(agent.slug)) return agent;
@@ -124,6 +125,23 @@ const deepResearch = definePlugin<DeepResearchPluginOptions>({
     };
   },
 });
+
+type Admin = NonNullable<FrogBotConfig['admin']> & {
+  dependencies?: Record<string, { path: string; type: 'component' }>;
+};
+
+function withToolComponents(admin: FrogBotConfig['admin']): Admin {
+  const current: Admin | undefined = admin;
+  const paths = [CARD, question.component].filter((path): path is string => Boolean(path));
+
+  return {
+    ...current,
+    dependencies: {
+      ...current?.dependencies,
+      ...Object.fromEntries(paths.map((path) => [path, { path, type: 'component' as const }])),
+    },
+  };
+}
 
 /**
  * Deep research for agents. Adds `deep_research`, which researches a question on the web in a background job and writes
