@@ -67,14 +67,19 @@ function clip(text: string): string {
 }
 
 /**
- * The plain text of the top-level block holding the chip at `path`, such as its paragraph. Only
+ * The plain text of the top-level block holding the chip `own`, such as its paragraph. Only
  * that chip and agent chips show their names; other record chips show `@…`, since the reader of
  * the row may not be able to read those records.
  */
-export function excerptAt(value: unknown, path: (number | string)[], chipId?: string): string {
+export function excerptAt(value: unknown, own: Mention): string {
+  const isOwn = (node: SerializedMentionNode) =>
+    own.chipId
+      ? node.chipId === own.chipId
+      : !node.chipId && node.value === own.value && node.relationTo === own.relationTo;
+
   if (!isRichText(value)) return '';
 
-  const index = path[2];
+  const index = own.path[2];
   const root = (value as { root: { children?: unknown[] } }).root;
   const block = typeof index === 'number' ? root.children?.[index] : undefined;
 
@@ -83,7 +88,7 @@ export function excerptAt(value: unknown, path: (number | string)[], chipId?: st
   const text = convertLexicalToPlaintext({
     converters: {
       mention: ({ node }: { node: SerializedMentionNode }) =>
-        node.kind === 'agent' || (chipId && node.chipId === chipId) ? mentionText(node) : '@…',
+        node.kind === 'agent' || isOwn(node) ? mentionText(node) : '@…',
     },
     data: { root: { ...root, children: [block] } } as Parameters<
       typeof convertLexicalToPlaintext
@@ -102,7 +107,7 @@ function readRichText(field: AnyField, value: unknown, walk: Walk) {
     locale: walk.localized ? walk.locale : null,
     mentions: mentionsOf(value).map((mention) => ({
       ...mention,
-      excerpt: walk.excerpts ? excerptAt(value, mention.path, mention.chipId) : '',
+      excerpt: walk.excerpts ? excerptAt(value, mention) : '',
     })),
   });
 }

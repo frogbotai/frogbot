@@ -372,7 +372,7 @@ describe('mentions plugin', () => {
 
     expect(await rows()).toHaveLength(1);
 
-    await booted.restClient.patch(
+    const trashed = await booted.restClient.patch(
       `/api/deals/${deal.id}`,
       { deletedAt: new Date().toISOString() },
       {
@@ -380,15 +380,19 @@ describe('mentions plugin', () => {
       },
     );
 
+    expect(trashed.status).toBe(200);
+
     expect(await mentionedIn('ana', 'companies', lumen.id)).toHaveLength(0);
 
-    await booted.restClient.patch(
+    const restored = await booted.restClient.patch(
       `/api/deals/${deal.id}?trash=true`,
       { deletedAt: null },
       {
         headers: users.ana.headers,
       },
     );
+
+    expect(restored.status).toBe(200);
 
     expect(await mentionedIn('ana', 'companies', lumen.id)).toHaveLength(1);
 

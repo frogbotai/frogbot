@@ -157,8 +157,12 @@ export async function syncRows(args: {
   const wanted: (FreshMention & { locale: null | string; seenBefore: boolean })[] = [];
 
   for (const field of scanned) {
-    for (const mention of field.mentions) {
-      if (!mention.chipId || seen.has(mention.chipId)) continue;
+    let unnamed = 0;
+
+    for (const { chipId: own, ...mention } of field.mentions) {
+      const chipId = own ?? `legacy:${field.fieldPath}:${field.locale ?? ''}:${unnamed++}`;
+
+      if (seen.has(chipId)) continue;
 
       const target =
         mention.kind === 'record' &&
@@ -171,13 +175,13 @@ export async function syncRows(args: {
 
       if (!target && !agent) continue;
 
-      seen.add(mention.chipId);
+      seen.add(chipId);
 
       const key = `${field.fieldPath}|${agent ? `agent:${agent}` : `${target?.relationTo}:${String(target?.value)}`}`;
 
       wanted.push({
         ...(agent ? { agent } : {}),
-        chipId: mention.chipId,
+        chipId,
         excerpt: mention.excerpt,
         fieldPath: field.fieldPath,
         locale: field.locale,

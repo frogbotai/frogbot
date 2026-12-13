@@ -55,8 +55,8 @@ function labelOf(labels: unknown, fallback: string): string {
 /**
  * With plugin-notifications installed, tells each person a save newly mentioned that they were
  * mentioned, unless they saved it or can't read the record. A person skipped for access is named
- * to the saver instead: "Sam wasn't notified: no access to this deal". Mentions in comments are
- * left to plugin-comments, which notifies them itself. Runs in the save's transaction.
+ * to the saver instead: "Sam wasn't notified: no access to this deal". A person mentioned in a
+ * comment is left to plugin-comments, which notifies them itself. Runs in the save's transaction.
  */
 export async function notifyPeople(args: {
   fresh: FreshMention[];
@@ -70,7 +70,7 @@ export async function notifyPeople(args: {
     NOTIFICATIONS_KEY
   ] as Notifications | undefined;
 
-  if (!notifications?.notify || origin.comment !== undefined) return;
+  if (!notifications?.notify) return;
 
   const { userSlug } = notifications;
   const saver = req.user && req.user.collection === userSlug ? req.user : undefined;
@@ -123,6 +123,8 @@ export async function notifyPeople(args: {
         select: {},
       })
       .catch(() => null);
+
+    if (canRead && origin.comment !== undefined) continue;
 
     if (canRead) {
       await notifications.notify(req, {

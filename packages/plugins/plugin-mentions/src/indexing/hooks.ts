@@ -86,13 +86,17 @@ async function savedValues(args: {
 
   if (collection === config.commentsSlug && bodyField) {
     source = { [bodyField]: doc.body ?? doc[bodyField] };
-  } else if (keys.some((key) => !(key in doc))) {
+  } else if (localeOf(req) !== null || keys.some((key) => !(key in doc))) {
+    const locale = localeOf(req);
+
     source = await req.frogbot.findByID({
       collection,
       depth: 0,
       id: doc.id,
+      ...(locale ? { fallbackLocale: 'none', locale } : {}),
       overrideAccess: true,
       req,
+      trash: true,
     });
   }
 
