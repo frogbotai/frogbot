@@ -85,6 +85,23 @@ describe.skipIf(process.platform !== 'linux')(
       ).resolves.toMatchObject({ hash: expect.any(String) });
     }, 30_000);
 
+    it('give up on a lock path that is not an empty directory', async () => {
+      const files = smolvmFiles(hostClient(), cwd);
+      const { hash } = await files.write({
+        path: 'blocked.txt',
+        body: new TextEncoder().encode('a'),
+      });
+
+      writeFileSync(join(cwd, 'blocked.txt.frogbot-lock'), 'not a lock');
+
+      await expect(
+        files.write({ path: 'blocked.txt', body: new TextEncoder().encode('b'), ifHash: hash }),
+      ).rejects.toThrow('exited 6');
+      expect((await readdir(cwd)).filter((name) => name.includes('.frogbot-'))).toEqual([
+        'blocked.txt.frogbot-lock',
+      ]);
+    }, 30_000);
+
     it('pass the kit file cases', async () => {
       await expect(
         checkFiles({ cwd, files: smolvmFiles(hostClient(), cwd) } as never),

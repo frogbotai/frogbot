@@ -23,7 +23,7 @@ find "$1" -mindepth 1 -maxdepth 1 -exec sh -c 'for p do printf "%s\\0%s\\0%s\\0"
 n=0
 until mkdir "$lock" 2>/dev/null; do
   n=$((n + 1))
-  if [ "$n" -gt 200 ]; then rmdir "$lock" 2>/dev/null; n=0; fi
+  if [ "$n" -gt 200 ]; then rmdir "$lock" 2>/dev/null || { rm -f -- "$2"; echo "$lock is held" >&2; exit 6; }; n=0; fi
   sleep 0.05
 done
 trap 'rmdir "$lock"' EXIT
