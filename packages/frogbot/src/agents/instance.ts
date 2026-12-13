@@ -16,6 +16,7 @@ import { resolveModelInputs } from '../ai/modelInputs.js';
 import { resolveModelDefaultReasoning } from '../ai/reasoning.js';
 import { resolveModel } from '../ai/resolve.js';
 import type { AIOutput, SanitizedAIConfig } from '../ai/types.js';
+import { ARTIFACT_AGENT_CONTEXT_KEY } from '../artifacts/collection.js';
 import { newestUserMessage, recordArtifactModes } from '../artifacts/mode.js';
 import { resolveChatContext } from '../chat/chatContext.js';
 import { compactionEpoch, toCompactedModelMessages } from '../chat/compaction/history.js';
@@ -206,6 +207,8 @@ export function createAgentInstance(
       const req = options.req!;
       const chatId = options.chatId;
       const run = runs.get(options)!;
+
+      req.context[ARTIFACT_AGENT_CONTEXT_KEY] = chatId ?? null;
 
       const mcpToolNames = Object.keys(run.mcpTools);
       const memory = agentConfig.memory ? { req, agent: ctx.agent } : undefined;
