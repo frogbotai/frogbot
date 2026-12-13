@@ -149,7 +149,7 @@ Each different editor gets its own hidden rich text field on the comments collec
 | `author` | The user who wrote it, set from the signed-in user. |
 | `mentions` | The users the body mentions, filled from its mention nodes on every save. Chips for other records and for agents are left out. |
 | `body` | The rich text, in the editor of the record's collection. |
-| `agent` | Set on an agent's answer: its `slug`, `name`, `chat`, `link`, the chat `message` that asked, and `status` (`working`, `needs-you`, `done` or `failed`). Written by the [mentions plugin](/plugins/mentions#agents), never through the API. |
+| `agent` | Added by the [mentions plugin](/plugins/mentions#agents) in an app with agents, and set on an agent's answer: its `slug`, `name`, `chat`, the chat `message` that asked, and `status` (`working`, `needs-you`, `done` or `failed`). `link`, the chat's admin path, is built from `chat` when it's read. Never written through the API. |
 
 ```ts
 await fetch('/api/comments', {
@@ -170,7 +170,7 @@ FrogBot adds no tenant rules. The defaults:
 
 - **Read**: signed in, and only comments on records the user may read, checked with each collection's own read access.
 - **Create**: signed in, on a collection with comments, on a record the user may read.
-- **Update**: the comment's author, except an agent's answer, which stays the agent's.
+- **Update**: the comment's author. With the mentions plugin, nobody updates an agent's answer, whatever `overrides.access` allows.
 - **Delete**: the comment's author, including an agent's answer to them.
 
 Change them with `overrides.access`.

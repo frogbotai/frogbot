@@ -701,14 +701,6 @@ export interface Comment {
   author?: (number | null) | User;
   mentions?: (number | User)[] | null;
   bodyField?: string | null;
-  agent?: {
-    slug?: string | null;
-    name?: string | null;
-    chat?: string | null;
-    link?: string | null;
-    message?: string | null;
-    status?: ('working' | 'needs-you' | 'done' | 'failed') | null;
-  };
   notified?: (number | User)[] | null;
   body_0?: LexicalRichText<LexicalNodes_A61051A9> | null;
   body?:
@@ -720,6 +712,14 @@ export interface Comment {
     | number
     | boolean
     | null;
+  agent?: {
+    slug?: string | null;
+    name?: string | null;
+    chat?: string | null;
+    link?: string | null;
+    message?: string | null;
+    status?: ('working' | 'needs-you' | 'done' | 'failed') | null;
+  };
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -1474,6 +1474,9 @@ export interface CommentsSelect {
   author?: boolean;
   mentions?: boolean;
   bodyField?: boolean;
+  notified?: boolean;
+  body_0?: boolean;
+  body?: boolean;
   agent?:
     | boolean
     | {
@@ -1484,9 +1487,6 @@ export interface CommentsSelect {
         message?: boolean;
         status?: boolean;
       };
-  notified?: boolean;
-  body_0?: boolean;
-  body?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;

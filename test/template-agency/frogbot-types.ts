@@ -1150,14 +1150,6 @@ export interface Comment {
   author?: (number | null) | User;
   mentions?: (number | User)[] | null;
   bodyField?: string | null;
-  agent?: {
-    slug?: string | null;
-    name?: string | null;
-    chat?: string | null;
-    link?: string | null;
-    message?: string | null;
-    status?: ('working' | 'needs-you' | 'done' | 'failed') | null;
-  };
   notified?: (number | User)[] | null;
   body_0?: LexicalRichText<LexicalNodes_A61051A9> | null;
   body?:
@@ -1946,16 +1938,6 @@ export interface CommentsSelect {
   author?: boolean;
   mentions?: boolean;
   bodyField?: boolean;
-  agent?:
-    | boolean
-    | {
-        slug?: boolean;
-        name?: boolean;
-        chat?: boolean;
-        link?: boolean;
-        message?: boolean;
-        status?: boolean;
-      };
   notified?: boolean;
   body_0?: boolean;
   body?: boolean;

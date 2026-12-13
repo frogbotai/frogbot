@@ -7,6 +7,7 @@ import {
 } from 'frogbot';
 
 import { settleTask } from './agents/answer.js';
+import { withAnswerField } from './agents/answerField.js';
 import { wakeTask } from './agents/run.js';
 import { backfillTask, mentionsCustomKey } from './backfill.js';
 import { createMentionsCollection, defaultMentionsSlug } from './collection.js';
@@ -105,12 +106,21 @@ const mentions = definePlugin<MentionsPluginOptions>({
       throw new Error('[plugin-mentions] No collection has a rich text field to index.');
     }
 
+    const agents = Boolean(config.agents?.length);
+
     return {
       ...config,
       collections: [
-        ...config.collections.map((collection) =>
-          withHooks({ ...collection, fields: pointJoins(collection.fields, slug) }, custom),
-        ),
+        ...config.collections.map((collection) => {
+          const hooked = withHooks(
+            { ...collection, fields: pointJoins(collection.fields, slug) },
+            custom,
+          );
+
+          return agents && collection.slug === custom.commentsSlug
+            ? withAnswerField(hooked)
+            : hooked;
+        }),
         createMentionsCollection({
           commentsSlug: custom.commentsSlug,
           overrides: options.overrides ?? {},
@@ -124,7 +134,7 @@ const mentions = definePlugin<MentionsPluginOptions>({
         tasks: [
           ...(config.jobs?.tasks ?? []),
           backfillTask(),
-          ...(config.agents?.length ? [wakeTask(custom), settleTask(custom)] : []),
+          ...(agents ? [wakeTask(custom), settleTask(custom)] : []),
         ],
       },
     } satisfies FrogBotConfig;

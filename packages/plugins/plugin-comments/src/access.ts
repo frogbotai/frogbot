@@ -77,15 +77,3 @@ export function authorAccess(userSlug: string): Access {
   return ({ req }) =>
     req.user?.collection === userSlug ? { author: { equals: req.user.id } } : false;
 }
-
-/** Update: the author, and only their own words; an agent's answer to them stays the agent's. */
-export function authorUpdateAccess(userSlug: string): Access {
-  const notAgent: Where = {
-    or: [{ 'agent.slug': { exists: false } }, { 'agent.slug': { equals: null } }],
-  };
-
-  return ({ req }) =>
-    req.user?.collection === userSlug
-      ? { and: [{ author: { equals: req.user.id } }, notAgent] }
-      : false;
-}
