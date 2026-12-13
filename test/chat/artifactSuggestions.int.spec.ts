@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { ToolCtx } from 'frogbot';
+import { reviewArtifactSuggestion, type ToolCtx } from 'frogbot';
 import { resolveChatContext } from 'frogbot/test';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -10,7 +10,6 @@ import {
   ARTIFACT_MODES_CONTEXT_KEY,
   artifactModePreferenceKey,
 } from '../../packages/frogbot/src/artifacts/mode.js';
-import { reviewArtifactSuggestion } from '../../packages/frogbot/src/artifacts/review.js';
 import type { ArtifactSuggestion } from '../../packages/frogbot/src/artifacts/types.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
