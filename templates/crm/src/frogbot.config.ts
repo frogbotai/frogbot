@@ -6,6 +6,7 @@ import { dojo } from '@frogbotai/plugin-dojo';
 import { importExportPlugin } from '@frogbotai/plugin-import-export';
 import { mentionsPlugin } from '@frogbotai/plugin-mentions';
 import { notificationsPlugin } from '@frogbotai/plugin-notifications';
+import { allow } from '@frogbotai/plugin-roles';
 import { lexicalEditor, MentionFeature } from '@frogbotai/richtext-lexical';
 import { sharpTransformer } from '@frogbotai/transformer-sharp';
 import type { FrogBotConfig } from 'frogbot';
@@ -88,7 +89,9 @@ const config: FrogBotConfig = {
     auditLogPlugin({ overrides: { access: auditLogAccess } }),
     commentsPlugin(),
     notificationsPlugin(),
-    mentionsPlugin(),
+    mentionsPlugin({
+      overrides: { access: { delete: allow('admin'), update: allow('admin') } },
+    }),
     importExportPlugin(importExport),
   ],
   upload: { transformers: [sharpTransformer()] },

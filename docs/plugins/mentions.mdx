@@ -55,25 +55,31 @@ The list shows only mentions in records the viewer may read, checked with each c
 
 Each chip is one row, so two `@Lumen Labs` in the same note are two rows. A save re-indexes only the fields and locale it wrote; other locales keep their rows.
 
-- **Drafts and autosaves** index nothing. Publishing does.
+- **Drafts and autosaves** index nothing. Publishing does. Moving a record to the trash, or restoring it, updates its rows even as a draft.
 - **Comments**: a mention in a comment lists the commented record as its source, with the comment in `comment`.
 - **Blocks**: chips in the rich text of blocks and inline blocks count, with the block's path in `fieldPath`, for example `sections.0.body`.
 - **Removing a chip** hides its row. If the same chip comes back, by undo or paste, the row shows again.
 - **Deleting** the record that holds the text, or the record a chip names, deletes the rows. Moving the record to the trash hides them until it's restored.
-- **Excerpt**: the paragraph around the chip, up to 140 characters. Other record chips in it show as `@…`, since the viewer may not be able to read those records. A field with its own `access.read` stores no excerpt.
+- **Excerpt**: the paragraph around the chip, up to 140 characters. Record chips in it, the row's own included, show as `@…`, since the viewer may not be able to read those records; agent chips keep their names. A field with its own `access.read` stores no excerpt.
 - **Agents**: an agent chip is stored with the agent's slug in `agent`.
 
 A chip fires once, ever. Saving the same text again, pasting a chip copied from another record, or giving an id to a chip saved before chips had ids notifies nobody.
 
 ## Notifications
 
-With the [notifications plugin](/plugins/notifications) installed, a new chip for a person notifies them: "Ana mentioned you in Renewal". Nobody is notified of their own mention. A person who can't read the record isn't notified, and the person who saved gets "Sam wasn't notified: no access to this deal" instead. Comments keep their own notification, so a mention in a comment notifies once.
+With the [notifications plugin](/plugins/notifications) installed, a new chip for a person notifies them: "Ana mentioned you in Renewal". Nobody is notified of their own mention. A person who can't read the record isn't notified, and the person who saved gets "Sam wasn't notified: no access to this deal" instead, or "Someone you mentioned wasn't notified" when they can't read that person. Comments keep their own notification, so a mention in a comment notifies once.
 
 ## Existing content
 
-Content saved before the plugin was installed has no rows. In the admin, open **Mentions** and choose **Index existing mentions** from the list menu, or `POST /api/mentions/backfill` as a signed-in user. It runs as a job, indexes every published record and comment, and notifies nobody. Running it again changes nothing.
+Content saved before the plugin was installed has no rows. In the admin, open **Mentions** and choose **Index existing mentions** from the list menu, or `POST /api/mentions/backfill`. It runs as a job, indexes every published record and comment, and notifies nobody. Rows of records in the trash, and of comments on them, stay hidden until the record is restored. Running it again changes nothing, and while one backfill is queued or running another is refused with `mentions.backfill-running`.
 
-From code, `backfill(req)` does the same in the caller's request.
+Starting it needs `update` and `delete` access to the mentions collection, as a search reindex does. Both are closed by default, so open them for the people who may run it:
+
+```ts
+mentionsPlugin({
+  overrides: { access: { delete: isAdmin, update: isAdmin } },
+});
+```
 
 ## The mentions collection
 
@@ -84,6 +90,7 @@ From code, `backfill(req)` does the same in the caller's request.
 | `fieldPath` | The rich text field, as a dot path. |
 | `locale` | The locale, for a localized field. |
 | `chipId` | The chip's id. |
+| `key` | Unique per chip, locale, source and comment, so one chip never has two rows. |
 | `target` | The record the chip names. Empty for an agent chip. |
 | `agent` | The agent's slug, for an agent chip. |
 | `excerpt` | The sentence around the chip. |

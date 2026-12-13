@@ -111,8 +111,8 @@ function sourceWhere(collection: string, id: Id): Where {
 
 /**
  * Re-indexes the mentions in the rich text this save wrote, then notifies the people it newly
- * mentions. Drafts and autosaves index nothing: the publish does. Trashing a record hides its
- * rows, and restoring it shows them again.
+ * mentions. Trashing a record hides its rows, and restoring it shows them again, drafts
+ * included. Otherwise drafts and autosaves index nothing: the publish does.
  */
 export function indexMentions(config: MentionsConfig): CollectionAfterChangeHook {
   return async ({ collection, context, data, doc, previousDoc, req }) => {
@@ -120,8 +120,6 @@ export function indexMentions(config: MentionsConfig): CollectionAfterChangeHook
 
     const saved = doc as Doc;
     const before = previousDoc as Doc | undefined;
-
-    if (collection.versions?.drafts && saved._status === 'draft') return doc;
 
     if (collection.trash && Boolean(saved.deletedAt) !== Boolean(before?.deletedAt)) {
       await setTrashed(
@@ -131,6 +129,8 @@ export function indexMentions(config: MentionsConfig): CollectionAfterChangeHook
         Boolean(saved.deletedAt),
       );
     }
+
+    if (collection.versions?.drafts && saved._status === 'draft') return doc;
 
     const origin = originOf(config, req, collection.slug, { ...before, ...saved });
 

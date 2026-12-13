@@ -1,6 +1,7 @@
 import { type Endpoint, type FrogBotConfig, frogbotError, type FrogBotRequest } from 'frogbot';
 import { toPayloadRequest } from 'frogbot/internal';
 
+import { mentionsError } from './errors.js';
 import { originOf } from './indexing/hooks.js';
 import { scanDocument } from './indexing/scan.js';
 import { syncRows } from './indexing/sync.js';
@@ -8,8 +9,9 @@ import type { MentionsConfig } from './types.js';
 
 type Task = NonNullable<NonNullable<FrogBotConfig['jobs']>['tasks']>[number];
 
-/** The backfill job's task slug. */
-export const BACKFILL_TASK = 'mentionsBackfill';
+const BACKFILL_TASK = 'mentionsBackfill';
+
+const JOBS = 'payload-jobs';
 
 /** Where the plugin stores its config in the app config's `custom`. */
 export const mentionsCustomKey = 'plugin-mentions';
@@ -23,15 +25,42 @@ export function mentionsConfig(req: FrogBotRequest): MentionsConfig {
   return custom?.[mentionsCustomKey] as MentionsConfig;
 }
 
-/**
- * Indexes every published record and comment that already has mentions, without notifying anyone
- * or waking an agent. Safe to run again: known chips keep their rows.
- */
-export async function backfill(req: FrogBotRequest): Promise<{ indexed: number }> {
+type Doc = Record<string, unknown> & { id: number | string };
+
+function trashedSources(req: FrogBotRequest) {
+  const known = new Map<string, Promise<boolean>>();
+
+  return (source: { relationTo: string; value: number | string }): Promise<boolean> => {
+    const key = `${source.relationTo}:${String(source.value)}`;
+    const cached = known.get(key);
+
+    if (cached) return cached;
+
+    const read = req.frogbot
+      .findByID({
+        collection: source.relationTo,
+        depth: 0,
+        disableErrors: true,
+        id: source.value,
+        overrideAccess: true,
+        req,
+        select: { deletedAt: true },
+        trash: true,
+      })
+      .then((doc) => Boolean((doc as Doc | null)?.deletedAt));
+
+    known.set(key, read);
+
+    return read;
+  };
+}
+
+async function backfill(req: FrogBotRequest): Promise<{ indexed: number }> {
   const config = mentionsConfig(req);
   const payload = toPayloadRequest(req).payload;
   const locale = payload.config.localization ? 'all' : null;
   const slugs = [...config.sources, ...(config.commentsSlug ? [config.commentsSlug] : [])];
+  const isTrashed = trashedSources(req);
   let indexed = 0;
 
   for (const slug of slugs) {
@@ -49,9 +78,10 @@ export async function backfill(req: FrogBotRequest): Promise<{ indexed: number }
         page,
         req,
         sort: 'id',
+        trash: true,
       });
 
-      for (const doc of result.docs as (Record<string, unknown> & { id: number | string })[]) {
+      for (const doc of result.docs as Doc[]) {
         if (collection.versions?.drafts && doc._status === 'draft') continue;
 
         const origin = originOf(config, req, slug, doc);
@@ -75,6 +105,8 @@ export async function backfill(req: FrogBotRequest): Promise<{ indexed: number }
           }),
           scope: { keys: 'all', locale: locale ?? null },
           silent: true,
+          trashed:
+            origin.comment === undefined ? Boolean(doc.deletedAt) : await isTrashed(origin.source),
         });
 
         indexed++;
@@ -96,7 +128,41 @@ export function backfillTask(): Task {
   } as Task;
 }
 
-/** `POST /api/<mentions>/backfill`: queues the backfill and starts it at once. Signed-in users only. */
+async function openJobs(req: FrogBotRequest): Promise<Doc[]> {
+  const { docs } = await req.frogbot.find({
+    collection: JOBS,
+    depth: 0,
+    overrideAccess: true,
+    pagination: false,
+    req,
+    select: {},
+    sort: ['createdAt', 'id'],
+    where: {
+      and: [
+        { taskSlug: { equals: BACKFILL_TASK } },
+        { completedAt: { exists: false } },
+        { hasError: { not_equals: true } },
+      ],
+    },
+  });
+
+  return docs;
+}
+
+async function allowed(req: FrogBotRequest, slug: string, action: 'delete' | 'update') {
+  const payloadReq = toPayloadRequest(req);
+  const access = payloadReq.payload.collections[slug]?.config.access[action];
+
+  if (!access) return false;
+
+  return (await access({ req: payloadReq } as Parameters<typeof access>[0])) === true;
+}
+
+/**
+ * `POST /api/<mentions>/backfill`: queues the backfill and starts it at once. Needs the mentions
+ * collection's own `update` and `delete` access, as Payload's search reindex does. Refused with a
+ * 409 while another backfill is queued or running.
+ */
 export function backfillEndpoint(): Endpoint {
   return {
     method: 'post',
@@ -104,12 +170,30 @@ export function backfillEndpoint(): Endpoint {
     handler: async (req) => {
       if (!req.user) throw frogbotError('auth.unauthenticated');
 
+      const slug = mentionsConfig(req).slug;
+
+      if (!(await allowed(req, slug, 'update')) || !(await allowed(req, slug, 'delete'))) {
+        throw frogbotError('auth.forbidden', {
+          detail: 'Indexing existing mentions needs update and delete access to mentions.',
+        });
+      }
+
+      if ((await openJobs(req)).length) throw mentionsError('mentions.backfill-running');
+
       const job = await req.frogbot.jobs.queue({
         input: {},
         overrideAccess: true,
         req,
         task: BACKFILL_TASK,
       });
+
+      const [first] = await openJobs(req);
+
+      if (first && String(first.id) !== String(job.id)) {
+        await req.frogbot.delete({ collection: JOBS, id: job.id, overrideAccess: true, req });
+
+        throw mentionsError('mentions.backfill-running');
+      }
 
       void req.frogbot.jobs
         .runByID({ id: job.id, overrideAccess: true })

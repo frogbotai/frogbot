@@ -43,6 +43,16 @@ function defaultFields({ commentsSlug, sources, targets }: CollectionOptions): F
     { name: 'locale', type: 'text', admin: { readOnly: true } },
     { name: 'chipId', type: 'text', required: true, index: true, admin: { readOnly: true } },
     {
+      name: 'key',
+      type: 'text',
+      required: true,
+      unique: true,
+      admin: {
+        hidden: true,
+        description: 'One row per chip, locale, source and comment.',
+      },
+    },
+    {
       name: 'target',
       type: 'relationship',
       relationTo: targets,

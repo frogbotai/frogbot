@@ -543,6 +543,10 @@ export interface Mention {
   fieldPath: string;
   locale?: string | null;
   chipId: string;
+  /**
+   * One row per chip, locale, source and comment.
+   */
+  key: string;
   target?:
     | ({
         relationTo: 'companies';
@@ -1478,6 +1482,7 @@ export interface MentionsSelect {
   fieldPath?: boolean;
   locale?: boolean;
   chipId?: boolean;
+  key?: boolean;
   target?: boolean;
   agent?: boolean;
   excerpt?: boolean;

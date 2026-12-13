@@ -13,13 +13,8 @@ import { deleteMentions, indexMentions } from './indexing/hooks.js';
 import { hasRichText } from './indexing/scan.js';
 import type { MentionsConfig, MentionsPluginOptions } from './types.js';
 
-export { backfill, BACKFILL_TASK } from './backfill.js';
 export { mentionedInField, type MentionedInFieldOptions } from './fields/mentionedIn.js';
-export type {
-  MentionsCollectionOverrides,
-  MentionsConfig,
-  MentionsPluginOptions,
-} from './types.js';
+export type { MentionsCollectionOverrides, MentionsPluginOptions } from './types.js';
 
 declare module 'frogbot' {
   interface RegisteredPlugins {

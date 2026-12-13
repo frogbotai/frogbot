@@ -732,7 +732,7 @@ describe('mentions plugin', () => {
     expect(started.status).toBe(403);
   });
 
-  it('refuses a second backfill while one is running, and writes one row per chip', async () => {
+  it('refuses a backfill while another is queued, and keeps one row per chip', async () => {
     const lumen = await company('Lumen');
 
     await save('ana', 'deals', {
@@ -747,14 +747,23 @@ describe('mentions plugin', () => {
       where: { id: { exists: true } },
     });
 
-    const start = () =>
-      booted.restClient.post('/api/mentions/backfill', {}, { headers: users.ana.headers });
+    const queued = await booted.frogbot.jobs.queue({
+      input: {},
+      overrideAccess: true,
+      task: 'mentionsBackfill',
+    });
 
-    const statuses = (await Promise.all([start(), start()])).map((response) => response.status);
+    const refused = await booted.restClient.post(
+      '/api/mentions/backfill',
+      {},
+      { headers: users.ana.headers },
+    );
 
-    expect(statuses.sort()).toEqual([202, 409]);
+    expect(refused.status).toBe(409);
 
-    await expect.poll(async () => (await rows()).length).toBe(1);
+    await booted.frogbot.jobs.runByID({ id: queued.id, overrideAccess: true });
+
+    expect(await rows()).toHaveLength(1);
 
     const [row] = await rows();
 
@@ -772,6 +781,10 @@ describe('mentions plugin', () => {
         overrideAccess: true,
       }),
     ).rejects.toThrow();
+
+    await runBackfill();
+
+    expect(await rows()).toHaveLength(1);
   });
 
   it('refuses writes to the mentions collection through the API', async () => {

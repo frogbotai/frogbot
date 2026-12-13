@@ -14,6 +14,7 @@ type Row = {
   locale?: null | string;
   removed?: boolean | null;
   target?: null | { relationTo: string; value: Id | { id: Id } };
+  trashed?: boolean | null;
 };
 
 /** A chip this save added that never fired before: the plugin notifies or wakes for it. */
@@ -56,10 +57,20 @@ function rowOf(doc: Record<string, unknown> & { id: Id }): Row {
     locale: text(doc.locale),
     removed: doc.removed === true,
     target: target && typeof target === 'object' ? target : null,
+    trashed: doc.trashed === true,
   };
 }
 
 const topKey = (fieldPath: string) => fieldPath.split('.')[0];
+
+const chipKey = (chipId: string, locale: null | string | undefined) => `${chipId}|${locale ?? ''}`;
+
+/** The row's unique key: one row per chip, locale, source and comment. */
+export function rowKey(origin: Origin, chipId: string, locale: null | string): string {
+  const { relationTo, value } = origin.source;
+
+  return `${relationTo}:${String(value)}|${String(origin.comment ?? '')}|${chipKey(chipId, locale)}`;
+}
 
 function targetKey(target: Row['target']): string {
   if (!target) return '';
@@ -152,7 +163,7 @@ export async function syncRows(args: {
   });
 
   const rows = docs.map(rowOf);
-  const byChip = new Map(rows.map((row) => [row.chipId, row]));
+  const byChip = new Map(rows.map((row) => [chipKey(row.chipId, row.locale), row]));
   const seen = new Set<string>();
   const wanted: (FreshMention & { locale: null | string; seenBefore: boolean })[] = [];
 
@@ -162,7 +173,7 @@ export async function syncRows(args: {
     for (const { chipId: own, ...mention } of field.mentions) {
       const chipId = own ?? `legacy:${field.fieldPath}:${field.locale ?? ''}:${unnamed++}`;
 
-      if (seen.has(chipId)) continue;
+      if (seen.has(chipKey(chipId, field.locale))) continue;
 
       const target =
         mention.kind === 'record' &&
@@ -175,7 +186,7 @@ export async function syncRows(args: {
 
       if (!target && !agent) continue;
 
-      seen.add(chipId);
+      seen.add(chipKey(chipId, field.locale));
 
       const key = `${field.fieldPath}|${agent ? `agent:${agent}` : `${target?.relationTo}:${String(target?.value)}`}`;
 
@@ -191,7 +202,8 @@ export async function syncRows(args: {
     }
   }
 
-  const unknownIds = wanted.filter((item) => !byChip.has(item.chipId)).map((item) => item.chipId);
+  const isNew = (item: (typeof wanted)[number]) => !byChip.has(chipKey(item.chipId, item.locale));
+  const unknownIds = wanted.filter(isNew).map((item) => item.chipId);
   const known = new Set<string>();
 
   if (unknownIds.length) {
@@ -208,10 +220,7 @@ export async function syncRows(args: {
     for (const row of elsewhere) known.add(String(row.chipId));
   }
 
-  const missing = await missingTargets(
-    req,
-    wanted.filter((item) => !byChip.has(item.chipId)),
-  );
+  const missing = await missingTargets(req, wanted.filter(isNew));
 
   const fresh: FreshMention[] = [];
 
@@ -224,13 +233,15 @@ export async function syncRows(args: {
       locale,
       removed: false,
       target: mention.target ?? null,
+      trashed: Boolean(args.trashed),
     };
 
-    const row = byChip.get(mention.chipId);
+    const row = byChip.get(chipKey(mention.chipId, locale));
 
     if (row) {
       const same =
         !row.removed &&
+        Boolean(row.trashed) === data.trashed &&
         row.fieldPath === data.fieldPath &&
         (row.locale ?? null) === locale &&
         (row.excerpt ?? '') === data.excerpt &&
@@ -258,8 +269,8 @@ export async function syncRows(args: {
       data: {
         ...data,
         chipId: mention.chipId,
+        key: rowKey(origin, mention.chipId, locale),
         source: origin.source,
-        trashed: Boolean(args.trashed),
         ...(origin.comment !== undefined ? { comment: origin.comment } : {}),
       },
       depth: 0,
@@ -270,7 +281,9 @@ export async function syncRows(args: {
     if (!args.silent && !seenBefore && !known.has(mention.chipId)) fresh.push(mention);
   }
 
-  const gone = rows.filter((row) => !row.removed && !seen.has(row.chipId) && inScope(row));
+  const gone = rows.filter(
+    (row) => !row.removed && !seen.has(chipKey(row.chipId, row.locale)) && inScope(row),
+  );
 
   if (gone.length) {
     await req.frogbot.update({

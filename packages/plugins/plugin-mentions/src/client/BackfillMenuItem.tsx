@@ -16,9 +16,14 @@ export function BackfillMenuItem({ collectionSlug }: { collectionSlug?: string }
       credentials: 'include',
     }).catch(() => null);
 
+    const problem = response?.ok
+      ? null
+      : ((await response?.json().catch(() => null)) as null | { title?: unknown });
+
     setBusy(false);
 
     if (response?.ok) toast.success('Indexing existing mentions. Refresh in a minute to see them.');
+    else if (typeof problem?.title === 'string') toast.error(problem.title);
     else toast.error('Could not start indexing. Try again.');
   };
 
