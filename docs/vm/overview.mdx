@@ -15,7 +15,14 @@ export default buildConfig({
   // ...
   vm: smolvmAdapter({
     url: process.env.SMOLVM_URL ?? 'http://127.0.0.1:8080',
-    machine: { image: 'node:22' },
+    machine: {
+      image: 'node:22',
+      credentials: {
+        credentials: [
+          { name: 'GITHUB_TOKEN', environment_variable: 'GITHUB_TOKEN', allowed_hosts: ['github.com', 'api.github.com'] },
+        ],
+      },
+    },
   }),
 })
 ```
@@ -54,7 +61,7 @@ smolvmAdapter({
 })
 ```
 
-A non-loopback `http://` URL fails at startup. Start smolvm with `--mtls-client-cn` too, so only your app's certificate is let in.
+A non-loopback `http://` URL fails at startup. Start smolvm with `--mtls-client-cn <your app certificate's CN>` too, so only your app's certificate is let in.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -113,7 +120,7 @@ A VM is `{ id, owner, contextRefs, environment, adapter, binding, state, stateRe
 | `running` | Booted. Commands and files work. |
 | `paused` | Frozen by `pause`. |
 | `stopped` | Made or stopped, not running. Commands and files throw `vm.not-running`. |
-| `failed` | Its machine couldn't be made or branched. Delete it and create a new one. |
+| `failed` | Its machine couldn't be made or branched, or the host reports it failed or unreachable. `inspect` again once the host is back; if it stays failed, delete it and create a new one. |
 | `lost` | The adapter can't find its machine anymore. |
 
 VMs live in a hidden `vms` collection with no REST or GraphQL access. Use `frogbot.vm`, which checks access.
@@ -192,10 +199,10 @@ Paths are absolute, or relative to the VM's working directory (`/workspace` on s
 
 Calls skip access unless you pass `overrideAccess: false`. Then the VM's owner, the person who created it, may do anything. Anyone else needs the adapter's `access`:
 
-- `read` for `get`, `find`, `inspect`, file reads (`stat`, `list`, `read`) and exec output (`read`, `list`).
+- `read` for `get`, `find`, `inspect`, file reads (`stat`, `list`, `read`, `watch`) and exec output (`read`, `list`).
 - `write` for everything else, including starting commands, `endpoint` and `branch`.
 
-Without the function, or with nobody signed in, the call fails with `Forbidden` before the adapter runs.
+Without the function, or with nobody signed in, the call fails with `Forbidden` before the adapter runs, and `find` returns no VMs.
 
 ```ts
 smolvmAdapter({
@@ -221,7 +228,7 @@ Each function gets `{ req, vm }`. `find` asks `read` for each VM it checks, so a
 
 Pass secrets such as a GitHub token as `credentials` on every `start` and `resume`. FrogBot hands them to the adapter and never stores them, not in the VM's record, its binding or the logs. A VM host can forget them when it restarts, which is why they're sent each time.
 
-smolvm holds the values in memory only and swaps them into requests to the hosts you allow, so the workload never sees the real secret. Declare each name as a binding in `machine.credentials`; smolvm refuses a value for a name the machine doesn't declare. See smolvm's [credential substitution](https://github.com/smol-machines/smolvm/blob/main/docs/credential-substitution.md).
+smolvm holds the values in memory only and swaps them into requests to the hosts you allow, so the workload never sees the real secret. Declare each name as a binding in `machine.credentials`, as in the config at the top of this page; smolvm refuses a value for a name the machine doesn't declare. See smolvm's [credential substitution](https://github.com/smol-machines/smolvm/blob/main/docs/credential-substitution.md).
 
 ## Write an adapter
 
