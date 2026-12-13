@@ -1,0 +1,68 @@
+import { createDataloaderCacheKey, type PayloadRequest } from 'payload';
+
+import { type MentionCollection, mentionsOf } from '../shared.js';
+import { nodeAt } from './fillChips.js';
+
+type Doc = Record<string, unknown> & { id: number | string };
+
+const pending = new WeakMap<object, Promise<void>>();
+
+/** Records a chip's lookup, so `labelsSettled()` can wait for the name it fills in. */
+export function track(node: object, lookedUp: Promise<void>): Promise<void> {
+  pending.set(node, lookedUp);
+
+  return lookedUp;
+}
+
+/**
+ * Waits until every chip in a rich text value read in this request shows its looked-up name. A
+ * field rendered from the value, such as `lexicalHTMLField()`, waits for this, so it shows the
+ * same names the value does: no hidden name, and no "No access" for a record the reader can read.
+ */
+export async function labelsSettled(value: unknown): Promise<void> {
+  await Promise.all(
+    mentionsOf(value).flatMap(({ path }) => {
+      const lookedUp = pending.get(nodeAt(value, path) ?? {});
+
+      return lookedUp ? [lookedUp] : [];
+    }),
+  );
+}
+
+/**
+ * Looks a chip's record up with the reader's access, through the request's dataloader, which
+ * batches every lookup in one collection into a single `find` and drops ids that aren't valid.
+ * Reads only the title field and email, so the record's own rich text, and the chips in it, are
+ * never read: a record that mentions itself can't loop.
+ */
+export async function lookup(args: {
+  collection: MentionCollection;
+  id: number | string;
+  overrideAccess: boolean;
+  req: PayloadRequest;
+}): Promise<Doc | undefined> {
+  const { collection, id, overrideAccess, req } = args;
+  const localization = req.payload.config.localization;
+  const locale =
+    req.locale === 'all' && localization ? localization.defaultLocale : (req.locale ?? 'en');
+
+  const doc: unknown = await req.payloadDataLoader
+    .load(
+      createDataloaderCacheKey({
+        collectionSlug: collection.slug,
+        currentDepth: 1,
+        depth: 0,
+        docID: id,
+        draft: false,
+        fallbackLocale: req.fallbackLocale ?? false,
+        locale,
+        overrideAccess,
+        select: { [collection.titleField]: true, ...(collection.auth ? { email: true } : {}) },
+        showHiddenFields: false,
+        transactionID: req.transactionID!,
+      }),
+    )
+    .catch(() => undefined);
+
+  return doc && typeof doc === 'object' ? (doc as Doc) : undefined;
+}

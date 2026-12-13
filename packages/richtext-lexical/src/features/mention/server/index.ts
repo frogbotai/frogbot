@@ -1,3 +1,4 @@
+import type { AgentSlug, CollectionSlug } from 'frogbot';
 import { avatarSelect } from 'frogbot/fields';
 import { toPayloadRequest } from 'frogbot/internal';
 import type { SanitizedConfig } from 'payload';
@@ -6,41 +7,79 @@ import { createServerFeature } from '../../../utilities/createServerFeature.js';
 import { createNode } from '../../typeUtilities.js';
 import { MentionNode } from '../node.js';
 import {
+  type MentionCollection,
   type MentionFeatureClientProps,
   personName,
   type SerializedMentionNode,
 } from '../shared.js';
+import { fillChips } from './fillChips.js';
+import { lookup, track } from './lookup.js';
 
 /** Options for `MentionFeature()`. */
 export type MentionFeatureProps = {
-  /** The auth collection people are mentioned from. Default `admin.user`, else the only auth collection. */
-  relationTo?: string;
+  /**
+   * The collections `@` searches: one slug or a list. Default: `admin.user`, else the only auth
+   * collection, as before.
+   */
+  relationTo?: CollectionSlug | CollectionSlug[];
+  /** Agents `@` lists, first, to the people who may use them. Default: none. */
+  agents?: AgentSlug[];
 };
 
-function peopleOf(config: SanitizedConfig, relationTo: string | undefined) {
-  const slug =
-    relationTo ??
-    config.admin?.user ??
-    config.collections.find((collection) => collection.auth)?.slug ??
-    'users';
+function pluralLabel(collection: SanitizedConfig['collections'][number]): string {
+  const plural: unknown = collection.labels?.plural;
 
-  const collection = config.collections.find((candidate) => candidate.slug === slug);
+  if (typeof plural === 'string') return plural;
 
-  if (!collection) throw new Error(`[MentionFeature] Collection '${slug}' does not exist.`);
+  if (plural && typeof plural === 'object') {
+    const first = (plural as Record<string, unknown>).en ?? Object.values(plural)[0];
 
-  return {
-    api: `${config.serverURL ?? ''}${config.routes?.api ?? '/api'}`,
-    avatar: config.admin?.avatar === 'gravatar' ? ('gravatar' as const) : ('default' as const),
-    avatarFields: avatarSelect(collection.fields),
-    relationTo: slug,
-    titleField: collection.admin?.useAsTitle ?? 'email',
-  };
+    if (typeof first === 'string') return first;
+  }
+
+  return collection.slug;
+}
+
+function collectionsOf(
+  config: SanitizedConfig,
+  relationTo: MentionFeatureProps['relationTo'],
+): MentionCollection[] {
+  const fallback =
+    config.admin?.user ?? config.collections.find((collection) => collection.auth)?.slug ?? 'users';
+
+  const slugs = relationTo === undefined ? [fallback] : [relationTo].flat();
+
+  if (!slugs.length) {
+    throw new Error('[MentionFeature] `relationTo` needs at least one collection.');
+  }
+
+  return [...new Set<string>(slugs)].map((slug) => {
+    const collection = config.collections.find((candidate) => candidate.slug === slug);
+
+    if (!collection) throw new Error(`[MentionFeature] Collection '${slug}' does not exist.`);
+
+    const auth = Boolean(collection.auth);
+    const title = collection.admin?.useAsTitle;
+
+    return {
+      auth,
+      avatarFields: auth ? avatarSelect(collection.fields) : [],
+      label: pluralLabel(collection),
+      slug,
+      titleField: title && title !== 'id' ? title : auth ? 'email' : 'id',
+    };
+  });
+}
+
+function hasValue(node: SerializedMentionNode): boolean {
+  return typeof node.value === 'number' || (typeof node.value === 'string' && node.value !== '');
 }
 
 /**
- * Mentions in any rich text field. Typing `@` lists the people the signed-in user may read, and
- * picking one inserts an inline node that stores the person's id and name: `@Sam`. Reads with
- * depth show the person's current name, looked up with the reader's access.
+ * Mentions in any rich text field. Typing `@` lists the agents the signed-in user may use, then
+ * the records they may read in each `relationTo` collection, and picking one inserts a chip that
+ * stores its id and name: `@Sam`. Reads show each record's current name, looked up with the
+ * reader's access, and "No access" for one the reader can't read.
  */
 export const MentionFeature = createServerFeature<
   MentionFeatureProps,
@@ -48,32 +87,53 @@ export const MentionFeature = createServerFeature<
   MentionFeatureClientProps
 >({
   feature: ({ config, props }) => {
-    const people = peopleOf(config, props?.relationTo);
+    const collections = collectionsOf(config, props?.relationTo);
+    const agents = [...new Set<string>(props?.agents ?? [])];
+    const bySlug = new Map(collections.map((collection) => [collection.slug, collection]));
+
+    const clientProps: MentionFeatureClientProps = {
+      agents,
+      api: `${config.serverURL ?? ''}${config.routes?.api ?? '/api'}`,
+      avatar: config.admin?.avatar === 'gravatar' ? 'gravatar' : 'default',
+      collections,
+    };
 
     return {
       ClientFeature: '@frogbotai/richtext-lexical/client#MentionFeatureClient',
-      clientFeatureProps: people,
+      clientFeatureProps: clientProps,
+      hooks: {
+        beforeChange: [
+          ({ previousValue, value }) => {
+            fillChips({ previousValue, value });
+
+            return value;
+          },
+        ],
+      },
       nodes: [
         createNode<MentionNode, SerializedMentionNode>({
           hooks: {
             afterRead: [
-              ({ depth, node, overrideAccess, populationPromises, req }) => {
-                if (!depth || node.relationTo !== people.relationTo) return node;
+              ({ node, overrideAccess, populationPromises, req }) => {
+                const collection =
+                  node.kind === 'agent' ? undefined : bySlug.get(node.relationTo ?? '');
+
+                if (!collection || !hasValue(node)) return node;
+
+                if (!overrideAccess) node.label = '';
 
                 populationPromises.push(
-                  toPayloadRequest(req)
-                    .payload.findByID({
-                      collection: people.relationTo,
-                      depth: 0,
-                      disableErrors: true,
+                  track(
+                    node,
+                    lookup({
+                      collection,
                       id: node.value,
-                      overrideAccess,
+                      overrideAccess: Boolean(overrideAccess),
                       req: toPayloadRequest(req),
-                    })
-                    .then((person) => {
-                      if (person) node.label = personName(person, people.titleField);
-                    })
-                    .catch(() => undefined),
+                    }).then((doc) => {
+                      if (doc) node.label = personName(doc, collection.titleField);
+                    }),
+                  ),
                 );
 
                 return node;
@@ -82,16 +142,23 @@ export const MentionFeature = createServerFeature<
           },
           node: MentionNode,
           validations: [
-            ({ node }) =>
-              node.relationTo === people.relationTo &&
-              (typeof node.value === 'number' ||
-                (typeof node.value === 'string' && node.value !== ''))
+            ({ node }) => {
+              if (!hasValue(node)) return 'A mention must name a record or an agent.';
+
+              if (node.kind === 'agent') {
+                return agents.includes(String(node.value))
+                  ? true
+                  : `Agent '${String(node.value)}' can't be mentioned here.`;
+              }
+
+              return bySlug.has(node.relationTo ?? '')
                 ? true
-                : 'A mention must name a person.',
+                : `Collection '${String(node.relationTo)}' can't be mentioned here.`;
+            },
           ],
         }),
       ],
-      sanitizedServerFeatureProps: people,
+      sanitizedServerFeatureProps: clientProps,
     };
   },
   key: 'mention',
