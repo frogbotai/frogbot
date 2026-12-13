@@ -1,0 +1,98 @@
+---
+title: Mentions
+description: Two-way @mentions. A record lists every record whose rich text mentions it.
+---
+
+The mentions plugin makes an [@mention](/rich-text/official-features#configure-mentions) link both ways. Type `@Lumen Labs` in a deal's notes and Lumen Labs' page lists that deal under **Mentioned in**, with the sentence that mentions it. People mentioned anywhere get a notification.
+
+The plugin adds no editor feature. You list `MentionFeature()` where you want `@`, and the plugin indexes every rich text field that has it.
+
+## Installation
+
+```bash
+pnpm add @frogbotai/plugin-mentions
+```
+
+## Configuration
+
+```ts
+import { mentionedInField, mentionsPlugin } from '@frogbotai/plugin-mentions'
+import { lexicalEditor, MentionFeature } from '@frogbotai/richtext-lexical'
+import { buildConfig } from 'frogbot'
+
+export default buildConfig({
+  editor: lexicalEditor({
+    features: ({ defaultFeatures }) => [
+      ...defaultFeatures,
+      MentionFeature({ relationTo: ['users', 'companies', 'deals'] }),
+    ],
+  }),
+  collections: [
+    {
+      slug: 'companies',
+      admin: { useAsTitle: 'name' },
+      fields: [
+        { name: 'name', type: 'text' },
+        { name: 'notes', type: 'richText' },
+        mentionedInField({ admin: { position: 'sidebar' } }),
+      ],
+    },
+    // ...
+  ],
+  plugins: [mentionsPlugin()],
+})
+```
+
+`MentionFeature` in the app's `editor` gives `@` to every rich text field, and to the comment box of the [comments plugin](/plugins/comments). List it in one field's `editor` instead to give `@` only there. The plugin runs with `order: 96`, after the comments plugin.
+
+## Placing the list
+
+`mentionedInField()` returns a `join` field on the mentions collection. Place it like any field: alone, in the sidebar with `admin: { position: 'sidebar' }`, or in a tab. It takes every join field option but `collection` and `on`, for example `name`, `label`, `defaultLimit` or `admin.defaultColumns` (default: source, excerpt, who mentioned it and when).
+
+The list shows only mentions in records the viewer may read, checked with each collection's own read access, and says nothing about the rest: no count, no "hidden" row.
+
+## What gets indexed
+
+Each chip is one row, so two `@Lumen Labs` in the same note are two rows. A save re-indexes only the fields and locale it wrote; other locales keep their rows.
+
+- **Drafts and autosaves** index nothing. Publishing does.
+- **Comments**: a mention in a comment lists the commented record as its source, with the comment in `comment`.
+- **Blocks**: chips in the rich text of blocks and inline blocks count, with the block's path in `fieldPath`, for example `sections.0.body`.
+- **Removing a chip** hides its row. If the same chip comes back, by undo or paste, the row shows again.
+- **Deleting** the record that holds the text, or the record a chip names, deletes the rows. Moving the record to the trash hides them until it's restored.
+- **Excerpt**: the paragraph around the chip, up to 140 characters. Other record chips in it show as `@…`, since the viewer may not be able to read those records. A field with its own `access.read` stores no excerpt.
+- **Agents**: an agent chip is stored with the agent's slug in `agent`.
+
+A chip fires once, ever. Saving the same text again, pasting a chip copied from another record, or giving an id to a chip saved before chips had ids notifies nobody.
+
+## Notifications
+
+With the [notifications plugin](/plugins/notifications) installed, a new chip for a person notifies them: "Ana mentioned you in Renewal". Nobody is notified of their own mention. A person who can't read the record isn't notified, and the person who saved gets "Sam wasn't notified: no access to this deal" instead. Comments keep their own notification, so a mention in a comment notifies once.
+
+## Existing content
+
+Content saved before the plugin was installed has no rows. In the admin, open **Mentions** and choose **Index existing mentions** from the list menu, or `POST /api/mentions/backfill` as a signed-in user. It runs as a job, indexes every published record and comment, and notifies nobody. Running it again changes nothing.
+
+From code, `backfill(req)` does the same in the caller's request.
+
+## The mentions collection
+
+| Field | Holds |
+| --- | --- |
+| `source` | The record whose rich text holds the chip, or the record a comment is on. |
+| `comment` | The comment, when the chip is in one. Only with the comments plugin. |
+| `fieldPath` | The rich text field, as a dot path. |
+| `locale` | The locale, for a localized field. |
+| `chipId` | The chip's id. |
+| `target` | The record the chip names. Empty for an agent chip. |
+| `agent` | The agent's slug, for an agent chip. |
+| `excerpt` | The sentence around the chip. |
+| `createdBy` | Who saved the chip. |
+
+**Read** follows the comments plugin's rule: signed in, and only rows whose source the user may read. Rows of removed chips and trashed records never show. Nobody creates, updates or deletes rows through the API; the plugin writes them. Change this with `overrides.access`.
+
+## Options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `overrides` | `Partial<CollectionConfig>` with `fields?: ({ defaultFields }) => Field[]` | None | Changes the mentions collection: `slug` (default `'mentions'`), `access`, `admin`, `hooks`, `fields` and any other collection key. |

@@ -115,7 +115,7 @@ test('says when nobody matches the mention', async ({ page }) => {
   await page.goto(`/collections/deals/${deal.id}`);
   await editor(page).click();
   await page.keyboard.type('@zzqxw');
-  await expect(page.locator('.fb-mention-menu__empty')).toHaveText('No people match');
+  await expect(page.locator('.fb-mention-menu__empty')).toHaveText('No matches');
   await expect(page.locator('.fb-mention-menu__item')).toHaveCount(0);
 });
 
