@@ -81,6 +81,11 @@
   },
   {
     "page": "agents/overview",
+    "heading": "Record tool options",
+    "type": "import('frogbot/tools').RecordToolsOptions"
+  },
+  {
+    "page": "agents/overview",
     "heading": "Agent options",
     "type": "import('frogbot').AgentConfig"
   },

@@ -1,0 +1,67 @@
+import { sqliteAdapter } from '@frogbotai/db-sqlite';
+import type { Access, CollectionConfig } from 'frogbot';
+import { recordTools } from 'frogbot/tools';
+
+import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
+import type { RecordUser } from './shared.js';
+import { agentSlug, databasePath, tasksSlug, usersSlug } from './shared.js';
+
+function userOf(req: { user?: unknown }): RecordUser | null {
+  return (req.user as RecordUser | null | undefined) ?? null;
+}
+
+const sameTeam: Access = ({ req }) => {
+  const user = userOf(req);
+
+  return user ? { team: { equals: user.team } } : false;
+};
+
+const editorOfTeam: Access = (args) =>
+  userOf(args.req)?.role === 'editor' ? sameTeam(args) : false;
+
+const Users: CollectionConfig = {
+  slug: usersSlug,
+  auth: true,
+  access: openAccess,
+  fields: [
+    { name: 'role', type: 'select', options: ['editor', 'viewer'], required: true },
+    { name: 'team', type: 'text', required: true },
+  ],
+};
+
+const Tasks: CollectionConfig = {
+  slug: tasksSlug,
+  admin: { useAsTitle: 'title' },
+  access: { read: sameTeam, create: editorOfTeam, update: editorOfTeam, delete: editorOfTeam },
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    { name: 'status', type: 'text' },
+    { name: 'budget', type: 'number', access: { update: () => false } },
+    { name: 'team', type: 'text', required: true },
+  ],
+};
+
+export const taskTools = recordTools({ collections: [tasksSlug] });
+
+export default await buildTestConfig({
+  collections: [Users, Tasks],
+  db: sqliteAdapter({ client: { url: `file:${databasePath}` }, transactionOptions: {} }),
+  ai: {
+    providers: {
+      test: {
+        type: 'openai-compatible',
+        baseUrl: 'http://127.0.0.1:9/v1',
+        apiKey: 'test-key',
+        models: [{ id: 'chat', mode: 'chat' }],
+      },
+    },
+  },
+  agents: [
+    {
+      slug: agentSlug,
+      model: 'test/chat',
+      instructions: 'Work with the team tasks.',
+      tools: [...taskTools],
+    },
+  ],
+});
