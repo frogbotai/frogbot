@@ -40,13 +40,7 @@ import {
 } from './composer/composer.js';
 import type { ComposerCommand } from './composer/context.js';
 import { type ComposerMention, composerParts, type ComposerPrompt } from './composer/prompt.js';
-import {
-  type ChatContextPart,
-  ContextChips,
-  contextPartKey,
-  contextSelection,
-  isPanelPointer,
-} from './context-chips.js';
+import type { ChatContextPart } from './context-parts.js';
 import { isFlagPart, renderFlagPart } from './flag-parts.js';
 import { Greeting, type GreetingProps } from './greeting.js';
 import { interruptCalls } from './interrupted.js';
@@ -177,10 +171,9 @@ export type ChatProps = {
   userMessageActions?: ComponentType<MessageActionsSlotProps> | false;
   assistantMessageActions?: ComponentType<MessageActionsSlotProps> | false;
   /**
-   * Parts sent with every message, each a removable chip in the composer. Defaults to what the side
-   * panel shows (`usePanelContextParts`); pass `[]` to send nothing. A `data-panel-context` part
-   * shows no chip, since the panel already shows the open item, and goes with every message
-   * along with any text the person selected in it.
+   * Parts sent with every message, out of sight: the composer shows no chip for them. Defaults to
+   * what the side panel shows (`usePanelContextParts`), with any text the person selected in it;
+   * pass `[]` to send nothing.
    */
   contextParts?: readonly ChatContextPart[];
   /** What the side panel shows while an entry is open; `ChatPanel` by default. */
@@ -346,12 +339,6 @@ function ChatInner({
   const [aborted, setAborted] = useState(false);
   const panelContextParts = usePanelContextParts();
   const contextParts = contextPartsProp ?? panelContextParts;
-  const [removedContext, setRemovedContext] = useState<ReadonlySet<string>>(new Set());
-  const sentContext = contextParts.flatMap((part) => {
-    if (isPanelPointer(part)) return [part];
-
-    return removedContext.has(contextPartKey(part)) ? [] : [part];
-  });
 
   const [actionError, setActionError] = useState<Error>();
   const [branching, setBranching] = useState(false);
@@ -602,7 +589,7 @@ function ChatInner({
       role: 'user',
       parts: [
         ...composerParts(next.prompt, next.attachments),
-        ...sentContext,
+        ...contextParts,
       ] as UIMessage['parts'],
     };
 
@@ -610,19 +597,10 @@ function ChatInner({
       const metadata = await adapter.buildMetadata?.(message);
 
       await adapter.steerMessage(chatId, { ...message, metadata });
-      dropSentSelections(sentContext);
     } catch (error) {
       mark(false);
       failAction(error, 'Failed to steer');
     }
-  }
-
-  function dropSentSelections(parts: readonly ChatContextPart[]) {
-    const sent = parts.filter((part) => contextSelection(part) !== undefined);
-
-    if (sent.length === 0) return;
-
-    setRemovedContext((current) => new Set([...current, ...sent.map(contextPartKey)]));
   }
 
   function failAction(error: unknown, fallback: string) {
@@ -879,12 +857,10 @@ function ChatInner({
     const message: UIMessage = {
       id: '',
       role: 'user',
-      parts: [...composerParts(prompt, attachments), ...sentContext] as UIMessage['parts'],
+      parts: [...composerParts(prompt, attachments), ...contextParts] as UIMessage['parts'],
     };
 
     const metadata = await adapter.buildMetadata?.(message);
-
-    dropSentSelections(sentContext);
 
     try {
       await chat.sendMessage({ parts: message.parts, metadata });
@@ -1404,17 +1380,7 @@ function ChatInner({
               onStop={stop}
               onSubmit={submit}
               placeholder={placeholder}
-              afterAddMenu={
-                <>
-                  <ContextChips
-                    onRemove={(part) =>
-                      setRemovedContext((current) => new Set(current).add(contextPartKey(part)))
-                    }
-                    parts={sentContext}
-                  />
-                  {afterAddMenu}
-                </>
-              }
+              afterAddMenu={afterAddMenu}
               beforeModelPicker={beforeModelPicker}
               modelPicker={modelPicker}
               submitContent={submitContent}

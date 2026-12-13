@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 
 import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-host.js';
 import { useArtifact } from '../artifacts/context.js';
-import type { ChatContextPart } from '../context-chips.js';
+import type { ChatContextPart } from '../context-parts.js';
 
 /** The entry kinds the chat panel has a view for. */
 export const chatPanelKinds: readonly string[] = ['asset', 'record'];

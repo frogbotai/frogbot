@@ -62,7 +62,7 @@ export type { ComposerMention, ComposerPrompt } from '../chat/composer/prompt.js
 export { composerParts } from '../chat/composer/prompt.js';
 export type { ComposerSelectOption, ComposerSelectProps } from '../chat/composer-select.js';
 export { ComposerSelect } from '../chat/composer-select.js';
-export type { ChatContextPart } from '../chat/context-chips.js';
+export type { ChatContextPart } from '../chat/context-parts.js';
 export { copyMarkdown } from '../chat/copy-markdown.js';
 export type { DataPartValue, DataRenderer } from '../chat/data-part.js';
 export { DataPart } from '../chat/data-part.js';

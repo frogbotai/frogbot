@@ -6,7 +6,7 @@ import type { ChatProps } from '../../../chat/chat.js';
 import { usePanelContextParts } from '../../../chat/panel/entries.js';
 
 /**
- * The chat with what its side panel shows sent as context, a removable chip in the composer: only
+ * The chat with what its side panel shows sent as context, with no chip in the composer: only
  * an entry the panel has a view for, once its content named it (an artifact once it has loaded).
  */
 export function ChatWithPanelContext({

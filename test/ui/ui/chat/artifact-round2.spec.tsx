@@ -15,7 +15,6 @@ import { DocumentEditor } from '../../../../packages/ui/src/chat/artifacts/docum
 import { documentShortcutTransformers } from '../../../../packages/ui/src/chat/artifacts/document/markdown';
 import type { ArtifactStore } from '../../../../packages/ui/src/chat/artifacts/store';
 import { ChatShell } from '../../../../packages/ui/src/chat/chat-shell';
-import { type ChatContextPart, ContextChips } from '../../../../packages/ui/src/chat/context-chips';
 import { ChatPanel } from '../../../../packages/ui/src/chat/panel/chat-panel';
 import { ChatProvider, useChatProvider } from '../../../../packages/ui/src/chat/provider';
 import { ToolPart } from '../../../../packages/ui/src/chat/tool-part';
@@ -239,48 +238,6 @@ describe('artifact round 2', () => {
       }
 
       expect(onSelection).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('2.2 panel context and custom chips', () => {
-    it('shows the quoted selection on a custom context part', () => {
-      const part: ChatContextPart = {
-        type: 'data-quote',
-        data: {
-          id: '2',
-          label: 'Q3 Launch Plan',
-          selection: 'Paragraph one about risks and how we handle them',
-        },
-      };
-
-      render(<ContextChips onRemove={() => undefined} parts={[part]} />);
-
-      const chip = screen.getByRole('listitem');
-
-      expect(chip.textContent).toContain('Q3 Launch Plan');
-      expect(chip.textContent).toContain('Paragraph one about risks');
-      expect(screen.getByRole('button', { name: 'Remove Q3 Launch Plan' })).toBeTruthy();
-    });
-
-    it('shows no chip for the open panel item with or without a selection, but one for a custom part', () => {
-      const open: ChatContextPart = {
-        type: 'data-panel-context',
-        data: { kind: 'artifact', id: '2', label: 'Q3 Launch Plan' },
-      };
-
-      const selected: ChatContextPart = {
-        type: 'data-panel-context',
-        data: { kind: 'artifact', id: '3', label: 'Notes', selection: 'Highlighted text' },
-      };
-
-      const custom: ChatContextPart = { type: 'data-ticket', data: { label: 'Ticket T-4' } };
-
-      render(<ContextChips onRemove={() => undefined} parts={[open, selected, custom]} />);
-
-      expect(screen.getAllByRole('listitem').map((chip) => chip.textContent)).toEqual([
-        'Ticket T-4',
-      ]);
-      expect(screen.getByRole('button', { name: 'Remove Ticket T-4' })).toBeTruthy();
     });
   });
 
