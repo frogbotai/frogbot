@@ -293,7 +293,13 @@ describe('recordTools', () => {
     const open = await createTask({ status: 'open' });
     const done = await createTask({ status: 'done' });
 
-    for (const where of [{ and: [] }, { or: [] }, { status: {} }]) {
+    for (const where of [
+      { and: [] },
+      { or: [] },
+      { status: {} },
+      { status: { in: null } },
+      { status: { not_in: null } },
+    ]) {
       expect(
         updateRecords.inputSchema.safeParse({ collection: tasksSlug, where, data: { status: 'x' } })
           .success,

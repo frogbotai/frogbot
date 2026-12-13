@@ -242,8 +242,14 @@ function narrows(where: unknown): boolean {
     if (key === 'and') return Array.isArray(value) && value.some(narrows);
     if (key === 'or') return Array.isArray(value) && value.length > 0 && value.every(narrows);
 
-    return isRecord(value) && Object.keys(value).length > 0;
+    return isRecord(value) && Object.entries(value).some(isCondition);
   });
+}
+
+const listOperators = new Set(['in', 'not_in', 'all']);
+
+function isCondition([operator, value]: [string, unknown]): boolean {
+  return !listOperators.has(operator) || Array.isArray(value);
 }
 
 function oneTarget({ id, where }: { id?: unknown; where?: Record<string, unknown> }): boolean {

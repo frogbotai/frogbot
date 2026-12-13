@@ -215,6 +215,8 @@ describe('recordTools', () => {
     ['an or with an empty branch', { where: { or: [{ status: { equals: 'a' } }, {}] } }],
     ['an empty field condition', { where: { status: {} } }],
     ['an and of empty conditions', { where: { and: [{}, { status: {} }] } }],
+    ['an in without a list', { where: { status: { in: null } } }],
+    ['a not_in without a list', { where: { status: { not_in: null } } }],
   ])('refuses an update or delete with %s', (_, target) => {
     const options = { collections: ['tasks'] };
 
