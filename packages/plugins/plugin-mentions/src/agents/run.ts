@@ -213,19 +213,7 @@ export async function wakeAgent(args: {
       })
     ).id;
 
-  const admin = toPayloadRequest(req).payload.config.routes.admin;
   const messageId = randomUUID();
-  const started: AnswerAgent = {
-    ...answerAgent,
-    chat: String(chatId),
-    message: messageId,
-    link: `${admin === '/' ? '' : admin}/collections/${chatConfig.chatsSlug}/${String(chatId)}`,
-  };
-
-  if (input.answer !== undefined) {
-    await writeAnswer({ agent: started, config, id: input.answer, req });
-  }
-
   const result = await agent.streamMessage({
     chatId,
     clientTools: {
@@ -237,6 +225,15 @@ export async function wakeAgent(args: {
     messages: [{ id: messageId, parts: [{ text: message, type: 'text' }], role: 'user' }],
     req: runReq,
   });
+
+  if (input.answer !== undefined) {
+    await writeAnswer({
+      agent: { ...answerAgent, chat: String(chatId), message: messageId },
+      config,
+      id: input.answer,
+      req,
+    });
+  }
 
   if ('status' in result) return;
 

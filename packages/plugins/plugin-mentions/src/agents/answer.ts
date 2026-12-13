@@ -1,4 +1,5 @@
 import { FROGBOT_QUEUE, type FrogBotConfig, type FrogBotRequest } from 'frogbot';
+import { findTurnState } from 'frogbot/internal';
 
 import { MENTIONS_WRITE } from '../indexing/hooks.js';
 import type { MentionsConfig } from '../types.js';
@@ -10,10 +11,9 @@ type Id = number | string;
 
 type Doc = Record<string, unknown> & { id: Id };
 
-/** Fields of an answer comment's `agent` group. */
+/** Fields of an answer comment's `agent` group. Its `link` is built from `chat` on read. */
 export type AnswerAgent = {
   chat?: null | string;
-  link?: null | string;
   /** The id of the chat message that asked, so the answer is the reply to it and no other. */
   message?: null | string;
   name?: null | string;
@@ -23,8 +23,6 @@ export type AnswerAgent = {
 
 /** The task that settles answer comments whose chat moved on, every minute on FrogBot's queue. */
 export const SETTLE_TASK = 'mentionsSettleAnswers';
-
-const STALE_MS = 24 * 60 * 60 * 1000;
 
 const BATCH = 100;
 
@@ -38,10 +36,11 @@ type Part = {
 };
 
 type Message = Doc & {
-  usage?: null | { model?: null | string };
+  createdAt?: string;
   parts?: Part[];
   role?: string;
   settlements?: null | Record<string, unknown>;
+  status?: string;
 };
 
 function isPending(message: Message) {
@@ -53,27 +52,14 @@ function isPending(message: Message) {
     !(part.toolCallId && message.settlements?.[part.toolCallId]);
 }
 
-async function replyTo(args: {
+async function firstAfter(args: {
   chat: string;
-  id: string;
+  at: string;
   req: FrogBotRequest;
+  role?: string;
   slug: string;
 }): Promise<Message | undefined> {
-  const { chat, id, req, slug } = args;
-  const { docs: asked } = await req.frogbot.find({
-    collection: slug,
-    depth: 0,
-    limit: 1,
-    overrideAccess: true,
-    req,
-    select: { createdAt: true, status: true },
-    where: { and: [{ chat: { equals: chat } }, { id: { equals: id } }] },
-  });
-
-  const at = asked[0]?.createdAt;
-
-  if (typeof at !== 'string' || asked[0]?.status === 'queued') return undefined;
-
+  const { at, chat, req, role, slug } = args;
   const { docs } = await req.frogbot.find({
     collection: slug,
     depth: 0,
@@ -84,8 +70,9 @@ async function replyTo(args: {
     where: {
       and: [
         { chat: { equals: chat } },
-        { role: { equals: 'assistant' } },
+        { status: { not_equals: 'queued' } },
         { createdAt: { greater_than: at } },
+        ...(role ? [{ role: { equals: role } }] : []),
       ],
     },
   });
@@ -93,7 +80,52 @@ async function replyTo(args: {
   return docs[0];
 }
 
-/** Writes the answer comment's status, and its body when given. Indexes and wakes nothing. */
+async function turnOf(args: {
+  chat: string;
+  id: string;
+  req: FrogBotRequest;
+  slug: string;
+}): Promise<
+  | { reply?: Message; state: 'ended' }
+  | { reply: Message; state: 'awaiting' }
+  | { state: 'queued' }
+  | { state: 'running' }
+> {
+  const { chat, id, req, slug } = args;
+  const asked = (await req.frogbot.findByID({
+    collection: slug,
+    depth: 0,
+    disableErrors: true,
+    id,
+    overrideAccess: true,
+    req,
+  })) as Message | null;
+
+  if (asked && String(asked.chat) !== chat) return { state: 'ended' };
+
+  if (asked?.status === 'queued') return { state: 'queued' };
+
+  const at = typeof asked?.createdAt === 'string' ? asked.createdAt : undefined;
+  const reply = at ? await firstAfter({ at, chat, req, role: 'assistant', slug }) : undefined;
+  const later = reply?.createdAt && (await firstAfter({ at: reply.createdAt, chat, req, slug }));
+
+  if (!at || later) return { reply, state: 'ended' };
+
+  const state = await findTurnState({ chatId: chat, req });
+
+  if (state === 'running') return { state: 'running' };
+
+  if (state === 'awaiting' && reply && (reply.parts ?? []).some(isPending(reply))) {
+    return { reply, state: 'awaiting' };
+  }
+
+  return { reply, state: 'ended' };
+}
+
+/**
+ * Writes the answer comment's status, and its body when given. Indexes and wakes nothing. An
+ * answer deleted meanwhile is left deleted.
+ */
 export async function writeAnswer(args: {
   agent: AnswerAgent;
   body?: string;
@@ -110,9 +142,9 @@ export async function writeAnswer(args: {
     context: { [MENTIONS_WRITE]: true },
     data: { agent, ...(body === undefined ? {} : { body: answerBody(body) }) },
     depth: 0,
-    id,
     overrideAccess: true,
     req,
+    where: { id: { equals: id } },
   });
 }
 
@@ -123,10 +155,11 @@ function messagesSlug(req: FrogBotRequest): string | undefined {
 }
 
 /**
- * Brings an answer comment in line with its chat: `needs-you` while the turn waits on an approval
- * or a question, the final text and `done` once the turn has finished, and `failed` when no turn
- * answered within a day. Only messages newer than the comment count, so a continued chat's older
- * answers never stand in for this one.
+ * Brings an answer comment in line with its turn: `working` while the turn is queued or running,
+ * `needs-you` while it waits on an approval or a question, and the reply's text with `done` once
+ * the turn has ended, or `failed` when it ended without a reply. Only the reply to the message
+ * that asked counts, so a continued chat's other answers never stand in for this one. An answer
+ * whose chat hasn't started is left to the wake job.
  */
 export async function settleAnswer(args: {
   answer: Doc;
@@ -139,55 +172,30 @@ export async function settleAnswer(args: {
 
   if (!agent || (agent.status !== 'working' && agent.status !== 'needs-you')) return;
 
-  const stale = Date.now() - Date.parse(String(answer.createdAt)) > STALE_MS;
-  const fail = () =>
-    writeAnswer({
-      agent: { ...agent, status: 'failed' },
-      body: `${agent.name ?? agent.slug} didn't finish. Open the chat to try again.`,
-      config,
-      id: answer.id,
-      req,
-    });
+  if (!agent.chat || !agent.message || !slug) return;
 
-  if (!agent.chat || !agent.message || !slug) {
-    if (stale) await fail();
+  const write = (status: AnswerAgent['status'], body?: string) =>
+    agent.status === status && body === undefined
+      ? Promise.resolve()
+      : writeAnswer({ agent: { ...agent, status }, body, config, id: answer.id, req });
 
-    return;
-  }
+  const turn = await turnOf({ chat: agent.chat, id: agent.message, req, slug });
+  const name = agent.name ?? agent.slug;
 
-  const message = await replyTo({ chat: agent.chat, id: agent.message, req, slug });
-  const parts = message?.parts ?? [];
+  if (turn.state === 'queued' || turn.state === 'running') return write('working');
 
-  if (message?.role === 'assistant' && parts.some(isPending(message))) {
-    if (agent.status !== 'needs-you') {
-      await writeAnswer({ agent: { ...agent, status: 'needs-you' }, config, id: answer.id, req });
-    }
+  if (turn.state === 'awaiting') return write('needs-you');
 
-    return;
-  }
+  if (!turn.reply) return write('failed', `${name} didn't finish. Open the chat to try again.`);
 
-  if (message?.role !== 'assistant' || !message.usage?.model) {
-    if (stale) await fail();
-    else if (agent.status !== 'working') {
-      await writeAnswer({ agent: { ...agent, status: 'working' }, config, id: answer.id, req });
-    }
-
-    return;
-  }
-
+  const parts: Part[] = turn.reply.parts ?? [];
   const text = parts
     .filter((part) => part.type === 'text' && typeof part.text === 'string')
     .map((part) => part.text!.trim())
     .filter(Boolean)
     .join('\n\n');
 
-  await writeAnswer({
-    agent: { ...agent, status: 'done' },
-    body: text || `${agent.name ?? agent.slug} finished. Open the chat to see what it did.`,
-    config,
-    id: answer.id,
-    req,
-  });
+  return write('done', text || `${name} finished. Open the chat to see what it did.`);
 }
 
 /** Settles every answer comment still working or waiting on the person who asked. */
