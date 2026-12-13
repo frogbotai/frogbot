@@ -43,6 +43,20 @@ const starterAgents = {
 };
 
 const profiles: Record<string, { title: RegExp; agents: object; liveKeys: string[] }> = {
+  agency: {
+    title: /<title>[^<]*- FrogBot<\/title>/,
+    agents: {
+      defaultAgent: 'assistant',
+      agents: [
+        expect.objectContaining({
+          slug: 'assistant',
+          defaultModel: 'openai/gpt-5.4-mini',
+          models: ['openai/gpt-5.4-mini'],
+        }),
+      ],
+    },
+    liveKeys: ['OPENAI_API_KEY'],
+  },
   gateway: {
     title: /<title>[^<]*- AI Gateway<\/title>/,
     agents: {
