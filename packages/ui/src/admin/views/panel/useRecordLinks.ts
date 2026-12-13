@@ -11,7 +11,8 @@ const INTERACTIVE =
 
 /**
  * Opens records in the panel from the view's own markup: a plain click on a link to a record's
- * edit page, or on a list row away from its controls. Cmd, Ctrl, Shift and middle clicks keep
+ * edit page, or on a list row away from its controls. With the panel off, links keep their own
+ * navigation and a row click opens the full edit page. Cmd, Ctrl, Shift and middle clicks keep
  * the link's own behavior, so they open the full page in a new tab; a list's title cell, which
  * has no link when it isn't the first column, opens that tab itself. A double click selects the
  * record's title.
@@ -79,9 +80,8 @@ export function useRecordLinks({
         return;
       }
 
-      if (!panelRef.current.enabled) return;
-
       if (anchor) {
+        if (!panelRef.current.enabled) return;
         const id = anchor.target && anchor.target !== '_self' ? undefined : recordFromLink(anchor);
         if (!id) return;
         event.preventDefault();
