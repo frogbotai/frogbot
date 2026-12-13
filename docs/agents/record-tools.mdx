@@ -24,6 +24,15 @@ export const assistant: AgentConfig = {
 
 `collections` takes your app's collection slugs, so a misspelled slug is a type error.
 
+<Tip>
+  Questions such as "what's due this week" need today's date. Put it in the agent's [instructions](/agents/overview#instructions-that-change), which can be a function of the request:
+
+  ```ts
+  instructions: ({ req }) =>
+    `Help ${req.user?.email ?? 'the team'} with their tasks. Today is ${new Date().toISOString().slice(0, 10)}.`
+  ```
+</Tip>
+
 ## Add one tool at a time
 
 List only the tools an agent should have. Each function takes the same options.
