@@ -260,3 +260,142 @@ test('clicking the chat while the link field is open hides the toolbar', async (
   await expect(composerInput(page)).toBeFocused();
   await expect(toolbar).toBeHidden();
 });
+
+const table = '# Plan\n\n| Task | Owner | Due |\n| :--- | :---: | ---: |\n| Ship | Ana | Fri |';
+
+async function savedMarkdown(page: Page): Promise<string> {
+  const response = await page.request.get(
+    '/api/frogbot-chat-artifacts?limit=1&sort=-updatedAt&depth=0',
+  );
+
+  const { docs } = (await response.json()) as { docs: { content: unknown }[] };
+
+  return String(docs[0]?.content);
+}
+
+async function cellAction(page: Page, cell: string, action: string, by: 'menu' | 'right-click') {
+  const target = page.locator('.fb-document__cell', { hasText: cell }).first();
+
+  if (by === 'right-click') {
+    await target.click({ button: 'right' });
+  } else {
+    await target.click();
+    await page.getByRole('button', { name: 'Table actions' }).click();
+  }
+
+  await page.getByRole('menuitem', { name: action }).click();
+}
+
+test('Insert table puts a table with a header row after the selected line', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await openDocument(page);
+  await selectText(page, 'A good tool');
+
+  await page
+    .getByRole('toolbar', { name: 'Formatting' })
+    .getByRole('button', { name: 'Insert table' })
+    .click();
+
+  await page.keyboard.type('Step');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Owner');
+
+  await expect(page.locator('.fb-document__table th')).toHaveCount(3);
+  await expect(page.locator('.fb-document__table td')).toHaveCount(6);
+  await expect
+    .poll(() => savedMarkdown(page))
+    .toContain('| Step | Owner |  |\n| --- | --- | --- |');
+});
+
+test('the cell menu and right-click edit rows and columns, and the table survives a reload', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  await openDocument(page, table);
+  await page.getByRole('button', { name: 'Expand' }).click();
+
+  await cellAction(page, 'Ana', 'Insert column left', 'menu');
+  await page.screenshot({ path: test.info().outputPath('document-table-dark.png') });
+  await cellAction(page, 'Ship', 'Insert row below', 'right-click');
+  await page.locator('.fb-document__table tr').last().locator('td').first().click();
+  await page.keyboard.type('Plan');
+  await cellAction(page, 'Due', 'Delete column', 'right-click');
+  await cellAction(page, 'Ship', 'Delete row', 'menu');
+
+  const expected = '# Plan\n\n| Task |  | Owner |\n| :--- | --- | :---: |\n| Plan |  |  |';
+
+  await expect.poll(() => savedMarkdown(page)).toBe(expected);
+
+  await page.reload();
+  await expect(page.locator('.fb-document__cell', { hasText: 'Plan' })).toBeVisible();
+  await expect(page.locator('.fb-document__table th')).toHaveCount(3);
+  expect(await savedMarkdown(page)).toBe(expected);
+});
+
+test('Tab in the last cell adds a row, and the hover button adds a column', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  await openDocument(page, table);
+
+  await page.locator('.fb-document__cell', { hasText: 'Fri' }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Next');
+
+  await page.locator('.fb-document__cell', { hasText: 'Due' }).hover();
+  await page.getByRole('button', { name: 'Add column' }).click();
+
+  await expect
+    .poll(() => savedMarkdown(page))
+    .toBe(
+      '# Plan\n\n| Task | Owner | Due |  |\n| :--- | :---: | ---: | --- |\n| Ship | Ana | Fri |  |\n| Next |  |  |  |',
+    );
+});
+
+function center(box: { x: number; y: number; width: number; height: number }) {
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+for (const [name, cell] of [
+  ['Add row', 'Ship'],
+  ['Add column', 'Due'],
+] as const) {
+  test(`the ${name} button stays while the mouse moves to it`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    await openDocument(page, table);
+
+    const from = await page.locator('.fb-document__cell', { hasText: cell }).first().boundingBox();
+
+    await page.mouse.move(center(from!).x, center(from!).y);
+
+    const button = page.getByRole('button', { name, exact: true });
+
+    await expect(button).toBeVisible();
+
+    const box = await button.boundingBox();
+
+    await page.mouse.move(center(box!).x, center(box!).y, { steps: 12 });
+    await expect(button).toBeVisible();
+    await page.mouse.click(center(box!).x, center(box!).y);
+
+    await expect
+      .poll(() => savedMarkdown(page))
+      .toContain(name === 'Add row' ? '| Ship | Ana | Fri |\n|  |  |  |' : '| Due |  |');
+  });
+}
+
+test('Escape on the Shift+F10 cell menu returns focus to the editor', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  const editor = await openDocument(page, table);
+
+  await page.locator('.fb-document__cell', { hasText: 'Ana' }).click();
+  await page.keyboard.press('Shift+F10');
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toBeHidden();
+  expect(await editor.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+});

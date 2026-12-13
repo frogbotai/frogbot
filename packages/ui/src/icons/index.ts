@@ -126,6 +126,7 @@ export { default as LightbulbIcon } from './icons/LightbulbIcon.js';
 export { default as LinkIcon } from './icons/LinkIcon.js';
 export { default as LinkSquareIcon } from './icons/LinkSquareIcon.js';
 export { default as ListIcon } from './icons/ListIcon.js';
+export { default as ListNumberedIcon } from './icons/ListNumberedIcon.js';
 export { default as LoadingIcon } from './icons/LoadingIcon.js';
 export { default as LockCheckIcon } from './icons/LockCheckIcon.js';
 export { default as LockIcon } from './icons/LockIcon.js';

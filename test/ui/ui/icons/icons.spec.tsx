@@ -89,6 +89,7 @@ const iconNames = [
   'LinkIcon',
   'LinkSquareIcon',
   'ListIcon',
+  'ListNumberedIcon',
   'LockIcon',
   'GoBackwardIcon',
   'GoForwardIcon',
