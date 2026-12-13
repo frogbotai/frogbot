@@ -1,0 +1,116 @@
+---
+title: "Record tools"
+sidebarTitle: "Record tools"
+description: "Let an agent find, read, create, update and delete records, with the chatting person's access."
+keywords: ["agents", "tools", "records", "recordTools", "find", "create", "update", "delete", "access", "approval"]
+---
+
+Record tools let an agent work with your app's records. The agent can do exactly what the person chatting could do in the admin panel, no more.
+
+## Add all five tools
+
+```ts
+// src/agents/assistant.ts
+import type { AgentConfig } from 'frogbot'
+import { recordTools } from 'frogbot/tools'
+
+export const assistant: AgentConfig = {
+  slug: 'assistant',
+  model: 'fast',
+  instructions: 'Help the team keep tasks and clients up to date.',
+  tools: [...recordTools({ collections: ['tasks', 'clients'] })]
+}
+```
+
+`collections` takes your app's collection slugs, so a misspelled slug is a type error.
+
+## Add one tool at a time
+
+List only the tools an agent should have. Each function takes the same options.
+
+```ts
+import { findRecords, getRecord, updateRecords } from 'frogbot/tools'
+
+tools: [
+  findRecords({ collections: ['tasks', 'clients'] }),
+  getRecord({ collections: ['tasks', 'clients'] }),
+  updateRecords({ collections: ['tasks'], approval: false })
+]
+```
+
+This agent can read tasks and clients and edit tasks without asking. It can't create or delete anything.
+
+## What each tool does
+
+| Function | Tool the model sees | Model sends | Returns | Asks first by default |
+| --- | --- | --- | --- | --- |
+| `findRecords` | `find_records` | `collection`, `where?`, `sort?`, `limit?`, `select?` | `{ docs, totalDocs }` | No |
+| `getRecord` | `get_record` | `collection`, `id` | The record | No |
+| `createRecord` | `create_record` | `collection`, `data` | The saved record | Yes |
+| `updateRecords` | `update_records` | `collection`, `id` or `where`, `data` | `{ docs, errors }` | Yes |
+| `deleteRecords` | `delete_records` | `collection`, `id` or `where` | `{ ids, errors }` | Yes |
+
+What the model sends looks like this:
+
+```jsonc
+// find_records
+{ "collection": "tasks", "where": { "status": { "equals": "open" } }, "sort": "-createdAt", "limit": 20, "select": { "title": true, "status": true } }
+
+// update_records: one record
+{ "collection": "tasks", "id": 42, "data": { "status": "done" } }
+
+// update_records: every match
+{ "collection": "tasks", "where": { "status": { "equals": "open" } }, "data": { "status": "late" } }
+
+// delete_records
+{ "collection": "tasks", "where": { "status": { "equals": "archived" } } }
+```
+
+- **Collections:** `collection` must be one you listed. Any other slug is refused before a query runs.
+- **One or many:** `update_records` and `delete_records` take `id` for one record or `where` for every match, as the [Local API](/local-api/overview) does. A `where` with no condition, such as `{}` or `{ or: [] }`, is refused, so one call can't change every record. `errors` lists any match that failed.
+- **Updates are patches:** fields left out of `data` keep their values.
+- **Finds:** `where` and `sort` take the Local API's shapes. `limit` defaults to 10, at most 100. `select` takes top-level fields. Records come back at depth 0, so relationships are ids.
+- **No bulk create:** `create_record` makes one record per call.
+
+## Access
+
+Every call runs the Local API with the run's `req` and `overrideAccess`. In a chat, access applies:
+
+- **Collection access:** a viewer asks to mark a task done. `update_records` gets the same Forbidden error the admin panel would, the model tells them, and nothing changes.
+- **Row access:** `find_records` returns only rows the person may read. An update or delete with `where` changes only rows they may change.
+- **Field access:** a field the person may not update keeps its value.
+- **Trusted runs:** a run started from code, such as a [schedule](/agents/overview#schedule-runs), has `overrideAccess: true` and skips access, as it does for every tool.
+
+A refused call comes back to the model as an error, never as an empty result.
+
+## Approval
+
+Writes [ask a person](/agents/overview#ask-before-a-tool-runs) on the approval card by default. Reads never ask unless you set `approval` on them.
+
+| `approval` | What the person sees |
+| --- | --- |
+| `false` | Nothing. The tool runs. |
+| `'ask'` | The approval card with **Allow once** and **Allow for this chat**. After **Allow for this chat**, the tool stops asking in that chat. |
+| `'required'` | The card on every call, even after **Allow for this chat**. |
+| A function | Decides per call and returns one of the above. |
+
+```ts
+recordTools({ collections: ['tasks'], approval: false })        // never ask
+recordTools({ collections: ['tasks'], approval: 'required' })   // always ask
+deleteRecords({ collections: ['tasks'], approval: 'required' }) // only deletes always ask
+```
+
+On `recordTools()`, `approval` sets the three writes.
+
+### Record tool options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `collections` | `CollectionSlug[]` | — | Required. The collections the tools reach. |
+| `approval` | `ToolApprovalOption` | `'ask'` on writes, `false` on reads | Whether a person approves each call. |
+
+An empty `collections`, a repeated slug, a bad `approval` or an unknown option throws `[frogbot] <function>: …` when the config loads.
+
+<Note>
+  Record tools are for agents. Don't add them to `mcpPlugin({ tools })`: MCP clients already get the plugin's own find, create, update and delete tools.
+</Note>

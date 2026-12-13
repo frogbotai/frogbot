@@ -387,7 +387,7 @@ It returns `{ answer, sources, chatId }`: the text of the asked agent's last ste
 
 Agents accept FrogBot `Tool` objects, not raw AI SDK tools. FrogBot converts them internally and supplies request, runtime, slug, and run ID context to every execution.
 
-To add integration actions, pass individual piece actions or a whole piece instance. To let an agent search your app's records, use [`searchTool()`](/search/overview#search-from-an-agent); to let it find, read, create, update and delete them, use [`recordTools()`](#work-with-records). To add current web results, use the [web search pieces](/pieces/web-search). To give an agent the tools of an MCP server, such as Sidekick's browser, add an [`mcpServer()`](/mcp/overview).
+To add integration actions, pass individual piece actions or a whole piece instance. To let an agent search your app's records, use [`searchTool()`](/search/overview#search-from-an-agent); to let it find, read, create, update and delete them, use [`recordTools()`](/agents/record-tools). To add current web results, use the [web search pieces](/pieces/web-search). To give an agent the tools of an MCP server, such as Sidekick's browser, add an [`mcpServer()`](/mcp/overview).
 
 ```ts
 import type { Tool } from 'frogbot'
@@ -725,65 +725,13 @@ Todos are stored on the current chat, survive continuations, and are deleted wit
 
 ## Work with records
 
-`recordTools()` lets an agent find, read, create, update and delete records in the collections you list. Every call runs as the person chatting, so the agent can do only what they could do in the admin panel.
+`recordTools()` lets an agent find, read, create, update and delete records in the collections you list, as the person chatting. See [Record tools](/agents/record-tools).
 
 ```ts
 import { recordTools } from 'frogbot/tools'
 
-export const assistant: AgentConfig = {
-  slug: 'assistant',
-  model: 'fast',
-  instructions: 'Keep the team tasks up to date.',
-  tools: [...recordTools({ collections: ['tasks', 'clients'] })]
-}
+tools: [...recordTools({ collections: ['tasks', 'clients'] })]
 ```
-
-The agent gets five tools. Each takes a `collection`, which must be one you listed:
-
-| Tool | Input | Returns | Asks first |
-| --- | --- | --- | --- |
-| `find_records` | `collection`, `where?`, `sort?`, `limit?`, `select?` | `{ docs, totalDocs }` | No |
-| `get_record` | `collection`, `id` | The record | No |
-| `create_record` | `collection`, `data` | The saved record | Yes |
-| `update_records` | `collection`, `id` or `where`, `data` | `{ docs, errors }` | Yes |
-| `delete_records` | `collection`, `id` or `where` | `{ ids, errors }` | Yes |
-
-- **Access:** calls pass the run's `req` and `overrideAccess`, so collection, row and field access apply. A refused read or write comes back to the model as an error, not as an empty result. [Trusted runs](#tool-context), such as schedules, skip access.
-- **One or many:** `update_records` and `delete_records` take `id` for one record or `where` for every match, as the [Local API](/local-api/overview) does. A `where` touches only the records the person may change; `errors` lists any match that failed. An empty `where` is refused.
-- **Updates** change only the fields in `data`. Other fields keep their values.
-- **Finds** take the same `where` and `sort` as the Local API. `limit` defaults to 10, at most 100. `select` takes top-level fields, such as `{ title: true }`. Records come back at depth 0, so relationships are ids.
-- **Approval:** the three writes [ask a person](#ask-before-a-tool-runs) by default. `approval` sets all three: `false`, `'ask'`, `'required'` or a function.
-
-To give an agent only some of the tools, list them one at a time. Each takes the same `collections` and its own `approval`:
-
-```ts
-import { findRecords, getRecord, updateRecords } from 'frogbot/tools'
-
-tools: [
-  findRecords({ collections: ['tasks'] }),
-  getRecord({ collections: ['tasks'] }),
-  updateRecords({ collections: ['tasks'], approval: false })
-]
-```
-
-| Function | Tool | `approval` default |
-| --- | --- | --- |
-| `findRecords` | `find_records` | `false` |
-| `getRecord` | `get_record` | `false` |
-| `createRecord` | `create_record` | `'ask'` |
-| `updateRecords` | `update_records` | `'ask'` |
-| `deleteRecords` | `delete_records` | `'ask'` |
-
-### Record tool options
-
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `collections` | `CollectionSlug[]` | — | Required. The collections the tools reach. |
-| `approval` | `ToolApprovalOption` | `'ask'` | Whether a person approves each create, update and delete. |
-
-<Note>
-  `recordTools()` is for agents. Don't add it to `mcpPlugin({ tools })`: MCP clients already get the plugin's own find, create, update and delete tools.
-</Note>
 
 ## Search earlier chats
 

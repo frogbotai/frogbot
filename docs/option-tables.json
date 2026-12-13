@@ -80,7 +80,7 @@
     "type": "Omit<import('frogbot').RootAdminMetaConfig, 'appIcon' | 'defaultOGImageType' | 'titleSuffix'>"
   },
   {
-    "page": "agents/overview",
+    "page": "agents/record-tools",
     "heading": "Record tool options",
     "type": "import('frogbot/tools').RecordToolsOptions"
   },
