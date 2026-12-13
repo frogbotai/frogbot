@@ -1,0 +1,258 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import type { VMAdapter, VMBinding } from '../../../packages/frogbot/src/exports/vm.js';
+import { testVMAdapter } from '../../../packages/frogbot/src/exports/vm-testing.js';
+import {
+  createSmolvmMachineClient,
+  smolvmAdapter,
+  smolvmDriver,
+} from '../../../packages/vm-smolvm/src/index.js';
+import { type FakeSmolvm, startFakeSmolvm } from './fakeSmolvm.js';
+
+describe('smolvmAdapter', () => {
+  let smolvm: FakeSmolvm;
+
+  beforeAll(async () => {
+    smolvm = await startFakeSmolvm();
+  });
+
+  afterAll(() => smolvm.close());
+
+  it('passes the VM adapter kit against a smolvm server, with every host event simulated', async () => {
+    await expect(
+      testVMAdapter(smolvmAdapter({ url: smolvm.url }), { simulate: smolvm.simulate }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('adopts the machine a 409 names when its labels match, and refuses one that is another VM', async () => {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const labels = { 'frogbot-vm': 'adopt-1' };
+    const first = await adapter.create({ vmId: 'adopt-1', labels });
+    const count = smolvm.simulate.machines();
+
+    await expect(adapter.create({ vmId: 'adopt-1', labels })).resolves.toEqual(first);
+    expect(smolvm.simulate.machines()).toBe(count);
+
+    await expect(
+      adapter.create({ vmId: 'adopt-1', labels: { 'frogbot-vm': 'someone-else' } }),
+    ).rejects.toThrow("a machine named 'frogbot-adopt-1' exists and isn't VM 'adopt-1'");
+
+    await adapter.destroy({ vmId: 'adopt-1', binding: first.binding });
+  });
+
+  it('sends credential values before every start and resume, and keeps them out of the binding', async () => {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const { binding } = await adapter.create({
+      vmId: 'creds-1',
+      labels: { 'frogbot-vm': 'creds-1' },
+    });
+
+    const ref = { vmId: 'creds-1', binding };
+
+    smolvm.requests.length = 0;
+    await adapter.start({ ...ref, credentials: { TOKEN: 'secret-1' } });
+    await adapter.pause!(ref);
+    await adapter.resume!({ ...ref, credentials: { TOKEN: 'secret-2' } });
+
+    expect(smolvm.requests.filter((line) => !line.startsWith('GET'))).toEqual([
+      'PUT /api/v1/machines/frogbot-creds-1/credential-values',
+      'POST /api/v1/machines/frogbot-creds-1/start',
+      'POST /api/v1/machines/frogbot-creds-1/pause',
+      'PUT /api/v1/machines/frogbot-creds-1/credential-values',
+      'POST /api/v1/machines/frogbot-creds-1/resume',
+    ]);
+    expect(smolvm.simulate.credentials(binding)).toEqual({ TOKEN: 'secret-2' });
+    expect(binding).toEqual({ url: smolvm.url, machine: 'frogbot-creds-1' });
+
+    await adapter.destroy({ vmId: 'creds-1', binding });
+  });
+
+  it('reports a machine the server no longer has as lost', async () => {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const binding = { url: smolvm.url, machine: 'frogbot-gone' };
+
+    await expect(adapter.inspect({ vmId: 'gone', binding })).resolves.toMatchObject({
+      state: 'lost',
+    });
+    await expect(adapter.destroy({ vmId: 'gone', binding })).resolves.toBeUndefined();
+  });
+
+  it('refuses plain HTTP to another host at startup', () => {
+    expect(() => smolvmAdapter({ url: 'http://10.0.0.5:8080' })).toThrow(
+      'plain HTTP to another host',
+    );
+    expect(() => smolvmAdapter({ url: 'http://localhost:8080' })).not.toThrow();
+  });
+});
+
+describe('a placement-service adapter built from the client exports', () => {
+  let service: FakeSmolvm;
+
+  beforeAll(async () => {
+    service = await startFakeSmolvm({ token: 'team-token' });
+  });
+
+  afterAll(() => service.close());
+
+  function placementAdapter(): VMAdapter {
+    const headers = { authorization: 'Bearer team-token' };
+    const call = async (method: string, path: string, body?: unknown) => {
+      const response = await fetch(`${service.url}/api/v1/machines${path}`, {
+        method,
+        headers: { ...headers, 'content-type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+
+      if (!response.ok && response.status !== 404) throw new Error(`placement ${response.status}`);
+
+      return response.status === 404
+        ? null
+        : ((await response.json().catch(() => ({}))) as Record<string, unknown>);
+    };
+
+    const machine = (binding: VMBinding) => `/${String(binding.machine)}`;
+
+    return {
+      name: 'placement',
+      capabilities: { pause: false, branch: false, pty: true, ports: false, watch: false },
+      async create({ labels, vmId }) {
+        await call('POST', '', { name: `team-${vmId}`, labels });
+
+        return { binding: { machine: `team-${vmId}` } };
+      },
+      async lookup({ labels }) {
+        const list = (await call('GET', '')) as {
+          machines: { name: string; labels: Record<string, string> }[];
+        };
+
+        const found = list.machines.find((entry) =>
+          Object.entries(labels).every(([k, v]) => entry.labels[k] === v),
+        );
+
+        return found ? { binding: { machine: found.name } } : null;
+      },
+      async inspect({ binding }) {
+        const found = await call('GET', machine(binding));
+
+        return { state: found ? (found.state === 'running' ? 'running' : 'stopped') : 'lost' };
+      },
+      async start({ binding, credentials }) {
+        await call('PUT', `${machine(binding)}/credential-values`, { values: credentials });
+        await call('POST', `${machine(binding)}/start`, {});
+      },
+      stop: async ({ binding }) => void (await call('POST', `${machine(binding)}/stop`, {})),
+      destroy: async ({ binding }) => void (binding && (await call('DELETE', machine(binding)))),
+      connect: ({ binding }) =>
+        Promise.resolve().then(() =>
+          smolvmDriver(
+            createSmolvmMachineClient({
+              url: service.url,
+              headers,
+              machine: String(binding.machine),
+            }),
+          ),
+        ),
+    };
+  }
+
+  it('passes the VM adapter kit', async () => {
+    await expect(
+      testVMAdapter(placementAdapter(), { simulate: service.simulate }),
+    ).resolves.toBeUndefined();
+  });
+});
+
+describe.skipIf(process.platform !== 'linux')('smolvmAdapter over mutual TLS', () => {
+  let dir: string;
+  let smolvm: FakeSmolvm;
+  const pem = (name: string) => readFileSync(join(dir, name));
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'vm-smolvm-tls-'));
+
+    const openssl = (...args: string[]) =>
+      execFileSync('openssl', args, { cwd: dir, stdio: 'ignore' });
+
+    const key = (name: string) => [
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-subj',
+      `/CN=${name}`,
+      '-keyout',
+      `${name}.key`,
+    ];
+
+    writeFileSync(join(dir, 'server.ext'), 'subjectAltName=IP:127.0.0.1\n');
+    openssl('req', '-x509', ...key('ca'), '-days', '1', '-out', 'ca.pem');
+    openssl('req', '-x509', ...key('stranger'), '-days', '1', '-out', 'stranger.pem');
+
+    for (const name of ['server', 'client']) {
+      openssl('req', ...key(name), '-out', `${name}.csr`);
+
+      openssl(
+        'x509',
+        '-req',
+        '-in',
+        `${name}.csr`,
+        '-CA',
+        'ca.pem',
+        '-CAkey',
+        'ca.key',
+        '-CAcreateserial',
+        '-days',
+        '1',
+        ...(name === 'server' ? ['-extfile', 'server.ext'] : []),
+        '-out',
+        `${name}.pem`,
+      );
+    }
+
+    smolvm = await startFakeSmolvm({
+      tls: {
+        ca: pem('ca.pem'),
+        cert: pem('server.pem'),
+        key: pem('server.key'),
+        requestCert: true,
+        rejectUnauthorized: true,
+      },
+    });
+  });
+
+  afterAll(async () => {
+    await smolvm.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('reaches the server with a client certificate, and is refused without one', async () => {
+    const tls = { ca: pem('ca.pem'), cert: pem('client.pem'), key: pem('client.key') };
+    const adapter = smolvmAdapter({ url: smolvm.url, tls });
+    const { binding } = await adapter.create({ vmId: 'tls-1', labels: { 'frogbot-vm': 'tls-1' } });
+
+    await expect(adapter.inspect({ vmId: 'tls-1', binding })).resolves.toEqual({
+      state: 'stopped',
+    });
+
+    const stranger = smolvmAdapter({
+      url: smolvm.url,
+      tls: { ...tls, cert: pem('stranger.pem'), key: pem('stranger.key') },
+    });
+
+    await expect(
+      stranger.lookup!({ vmId: 'tls-1', labels: { 'frogbot-vm': 'tls-1' } }),
+    ).rejects.toThrow();
+  });
+});
+
+describe.skipIf(!process.env.SMOLVM_URL)('smolvmAdapter against a real smolvm server', () => {
+  it('passes the VM adapter kit', async () => {
+    await expect(
+      testVMAdapter(smolvmAdapter({ url: process.env.SMOLVM_URL! }), { timeoutMs: 60_000 }),
+    ).resolves.toBeUndefined();
+  }, 600_000);
+});

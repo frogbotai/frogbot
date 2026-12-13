@@ -202,17 +202,37 @@ async function checkExec(
 
   check(name, failed.exit.code === 3, 'the exit code must come back');
 
-  await driver.exec.start({ execId: shell.execId, command: 'echo hello' });
+  const retried = randomUUID();
 
-  const reread = await drain('exec retry and re-read', driver, shell.execId, timeoutMs);
+  await driver.exec.start({ execId: retried, command: 'echo hello' });
+
+  let first = await driver.exec.read({ execId: retried, after: 0, waitMs: 500 });
+
+  for (let tries = 0; !first.chunks.length && !first.exit && tries < timeoutMs / 500; tries += 1) {
+    first = await driver.exec.read({ execId: retried, after: 0, waitMs: 500 });
+  }
+
+  const again = await driver.exec.read({ execId: retried, after: 0 });
+  const textOf = (page: typeof first) =>
+    page.chunks.map(({ data }) => decoder.decode(data)).join('');
+
+  check(
+    'exec retry and re-read',
+    textOf(first) !== '' && textOf(again).startsWith(textOf(first)),
+    'a read repeated with the same `after` must return the same bytes',
+  );
+
+  await driver.exec.start({ execId: retried, command: 'echo hello' });
+
+  const reread = await drain('exec retry and re-read', driver, retried, timeoutMs);
 
   check(
     'exec retry and re-read',
     reread.stdout === 'hello\n',
-    'a re-read must return the same bytes',
+    'a repeated `start` must join the session, not run it again',
   );
 
-  const tail = await drain('exec retry and re-read', driver, shell.execId, timeoutMs, reread.next);
+  const tail = await drain('exec retry and re-read', driver, retried, timeoutMs, reread.next);
 
   check(
     'exec retry and re-read',
@@ -242,7 +262,7 @@ async function checkExec(
 
   check(
     name,
-    listed.some(({ execId }) => execId === shell.execId),
+    listed.some(({ execId }) => execId === retried),
     '`list` must include a session',
   );
 
