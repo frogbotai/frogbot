@@ -66,7 +66,7 @@ test('a company lists the deal whose notes mention it', async ({ page }) => {
 
   await expect(list).toBeVisible();
   await expect(list).toContainText(deal.name);
-  await expect(list).toContainText(`Call @${company.name} about pricing`);
+  await expect(list).toContainText('Call @… about pricing');
 });
 
 test("a company doesn't list a mention once the chip is removed", async ({ page }) => {

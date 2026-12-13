@@ -67,16 +67,11 @@ function clip(text: string): string {
 }
 
 /**
- * The plain text of the top-level block holding the chip `own`, such as its paragraph. Only
- * that chip and agent chips show their names; other record chips show `@…`, since the reader of
+ * The plain text of the top-level block holding the chip `own`, such as its paragraph. Agent
+ * chips show their names; record chips, the chip's own included, show `@…`, since the reader of
  * the row may not be able to read those records.
  */
 export function excerptAt(value: unknown, own: Mention): string {
-  const isOwn = (node: SerializedMentionNode) =>
-    own.chipId
-      ? node.chipId === own.chipId
-      : !node.chipId && node.value === own.value && node.relationTo === own.relationTo;
-
   if (!isRichText(value)) return '';
 
   const index = own.path[2];
@@ -88,7 +83,7 @@ export function excerptAt(value: unknown, own: Mention): string {
   const text = convertLexicalToPlaintext({
     converters: {
       mention: ({ node }: { node: SerializedMentionNode }) =>
-        node.kind === 'agent' || isOwn(node) ? mentionText(node) : '@…',
+        node.kind === 'agent' ? mentionText(node) : '@…',
     },
     data: { root: { ...root, children: [block] } } as Parameters<
       typeof convertLexicalToPlaintext

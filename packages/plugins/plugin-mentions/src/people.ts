@@ -55,7 +55,8 @@ function labelOf(labels: unknown, fallback: string): string {
 /**
  * With plugin-notifications installed, tells each person a save newly mentioned that they were
  * mentioned, unless they saved it or can't read the record. A person skipped for access is named
- * to the saver instead: "Sam wasn't notified: no access to this deal". A person mentioned in a
+ * to the saver instead: "Sam wasn't notified: no access to this deal", or "Someone you mentioned"
+ * when the saver can't read that person. A person mentioned in a
  * comment is left to plugin-comments, which notifies them itself. Runs in the save's transaction.
  */
 export async function notifyPeople(args: {
@@ -105,6 +106,7 @@ export async function notifyPeople(args: {
   const admin = payload.config.routes.admin;
   const link = `${admin === '/' ? '' : admin}/collections/${origin.source.relationTo}/${String(origin.source.value)}`;
   const byId = new Map((docs as Doc[]).map((person) => [String(person.id), person]));
+  const unreached: string[] = [];
 
   for (const id of people) {
     const person = byId.get(id);
@@ -140,13 +142,30 @@ export async function notifyPeople(args: {
       continue;
     }
 
-    if (!saver) continue;
+    if (saver) unreached.push(id);
+  }
+
+  if (!saver || !unreached.length) return;
+
+  const { docs: visible } = await req.frogbot.find({
+    collection: userSlug,
+    depth: 0,
+    overrideAccess: false,
+    pagination: false,
+    req,
+    where: { id: { in: unreached } },
+  });
+
+  const named = new Map((visible as Doc[]).map((person) => [String(person.id), person]));
+
+  for (const id of unreached) {
+    const person = named.get(id);
 
     await notifications.notify(req, {
       kind: 'mention-not-sent',
       link,
       source: 'plugin-mentions',
-      title: `${nameOf(person)} wasn't notified: no access to this ${singular}`,
+      title: `${person ? nameOf(person) : 'Someone you mentioned'} wasn't notified: no access to this ${singular}`,
       user: saver.id,
     });
   }
