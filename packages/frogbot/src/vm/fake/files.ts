@@ -245,6 +245,16 @@ export function fakeFiles(disk: FakeDisk, cwd: string): Required<VMFiles> {
           throw frogbotError('vm.is-a-directory', `'${destination}' is a directory.`);
         }
 
+        if (disk.entries.get(source)?.type === 'directory') {
+          if (disk.entries.has(destination)) {
+            throw frogbotError('vm.not-a-directory', `'${destination}' is a file.`);
+          }
+
+          if (under(destination, source)) {
+            throw frogbotError('vm.invalid', `Can't move '${source}' into itself.`);
+          }
+        }
+
         for (const [each, stored] of [...disk.entries]) {
           if (!under(each, source)) continue;
 

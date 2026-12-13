@@ -9,8 +9,9 @@ import { isSmolvmError, toWebStream } from './http.js';
 
 /**
  * The file calls smolvm has no route for, as POSIX shell run in the machine. Each takes its paths as `$1` and `$2`.
- * It exits 3 when nothing is at a path, 4 when a directory was needed, 5 when a file was, and 7 when `ifHash` doesn't
- * match, printing the path on stderr.
+ * It exits 3 when nothing is at a path, 4 when a directory was needed, 5 when a file was, 7 when `ifHash` doesn't
+ * match, and 8 for a directory moved into itself, printing the path on stderr. An `ifHash` write takes a lock
+ * directory next to the file, and takes over one older than about 10 seconds, which an interrupted write left.
  */
 export const FILE_SCRIPTS = {
   stat: `[ -e "$1" ] || [ -L "$1" ] || exit 3
@@ -22,7 +23,7 @@ find "$1" -mindepth 1 -maxdepth 1 -exec sh -c 'for p do printf "%s\\0%s\\0%s\\0"
 n=0
 until mkdir "$lock" 2>/dev/null; do
   n=$((n + 1))
-  if [ "$n" -gt 200 ]; then rm -f -- "$2"; echo "$lock is held" >&2; exit 6; fi
+  if [ "$n" -gt 200 ]; then rmdir "$lock" 2>/dev/null; n=0; fi
   sleep 0.05
 done
 trap 'rmdir "$lock"' EXIT
@@ -37,6 +38,11 @@ p=$(dirname -- "$2")
 [ -e "$p" ] || { echo "$p" >&2; exit 3; }
 [ -d "$p" ] || { echo "$p" >&2; exit 4; }
 if [ -d "$2" ] && [ ! -L "$2" ]; then echo "$2" >&2; exit 5; fi
+if [ -d "$1" ] && [ ! -L "$1" ]; then
+  if [ -e "$2" ] || [ -L "$2" ]; then echo "$2" >&2; exit 4; fi
+  case "$2/" in "$1"/*) echo "$2 is inside $1" >&2; exit 8;; esac
+fi
+if [ -L "$2" ]; then rm -f -- "$2"; fi
 mv -f -- "$1" "$2"`,
   mkdir: `if [ -e "$1" ] && [ ! -d "$1" ]; then exit 4; fi
 mkdir -p -- "$1" 2>&1 | grep -q 'Not a directory' && exit 4
@@ -121,6 +127,9 @@ export function smolvmFiles(client: SmolvmMachineClient, cwd: string): VMFiles {
     if (exitCode === 4) throw frogbotError('vm.not-a-directory', `'${path}' is not a directory.`);
     if (exitCode === 5) throw frogbotError('vm.is-a-directory', `'${path}' is a directory.`);
     if (exitCode === 7) throw frogbotError('vm.conflict', `'${path}' changed since it was read.`);
+    if (exitCode === 8) {
+      throw frogbotError('vm.invalid', `Can't move a directory into itself: ${path}.`);
+    }
 
     throw new Error(
       `[vm-smolvm] files.${name} '${paths.join("' '")}' exited ${exitCode}: ${stderr}`,

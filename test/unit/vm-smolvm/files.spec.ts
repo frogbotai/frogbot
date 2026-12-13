@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import {
   createReadStream,
+  mkdirSync,
   mkdtempSync,
   rmSync,
   statSync,
@@ -70,6 +71,20 @@ describe.skipIf(process.platform !== 'linux')(
 
     afterAll(() => rmSync(cwd, { recursive: true, force: true }));
 
+    it('take over a lock an interrupted ifHash write left behind', async () => {
+      const files = smolvmFiles(hostClient(), cwd);
+      const { hash } = await files.write({
+        path: 'locked.txt',
+        body: new TextEncoder().encode('a'),
+      });
+
+      mkdirSync(join(cwd, 'locked.txt.frogbot-lock'));
+
+      await expect(
+        files.write({ path: 'locked.txt', body: new TextEncoder().encode('b'), ifHash: hash }),
+      ).resolves.toMatchObject({ hash: expect.any(String) });
+    }, 30_000);
+
     it('pass the kit file cases', async () => {
       await expect(
         checkFiles({ cwd, files: smolvmFiles(hostClient(), cwd) } as never),
@@ -91,6 +106,14 @@ describe.skipIf(process.platform !== 'linux')(
         { name: 'link', type: 'symlink', target: 'a b|c\nd.txt' },
       ]);
       expect(await readdir(dir)).toHaveLength(2);
+
+      await files.mkdir({ path: 'odd/target' });
+      symlinkSync('target', join(dir, 'to-dir'));
+      writeFileSync(join(dir, 'moving.txt'), 'm');
+      await files.move({ from: 'odd/moving.txt', to: 'odd/to-dir' });
+
+      expect(await files.stat({ path: 'odd/to-dir' })).toMatchObject({ type: 'file', size: 1 });
+      expect(await files.list({ path: 'odd/target' })).toEqual([]);
       expect(await files.stat({ path: 'odd/link' })).toMatchObject({
         type: 'symlink',
         target: 'a b|c\nd.txt',

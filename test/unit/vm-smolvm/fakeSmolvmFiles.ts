@@ -116,6 +116,8 @@ export async function fileScript(machine: FileMachine, argv: string[]) {
       return { exitCode: 5, stdout: '', stderr: '' };
     }
 
+    if (isFrogBotError(error, 'vm.invalid')) return { exitCode: 8, stdout: '', stderr: '' };
+
     throw error;
   }
 }

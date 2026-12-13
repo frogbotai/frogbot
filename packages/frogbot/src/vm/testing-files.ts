@@ -98,6 +98,15 @@ export async function checkFiles(driver: VMDriver): Promise<void> {
     files.move({ from: file, to: `${root}/notes` }),
   );
 
+  await files.mkdir({ path: `${root}/box/inner` });
+  await expectCode(name, 'vm.not-a-directory', () => files.move({ from: `${root}/box`, to: file }));
+
+  await expectCode(name, 'vm.invalid', () =>
+    files.move({ from: `${root}/box`, to: `${root}/box/inner/box` }),
+  );
+
+  await files.remove({ path: `${root}/box` });
+
   await files.move({ from: file, to: `${root}/moved.txt` });
 
   check(
