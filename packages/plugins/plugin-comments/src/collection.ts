@@ -24,6 +24,23 @@ type CollectionOptions = {
 
 const fixed = { update: () => false };
 
+/** Statuses of an agent's answer comment. */
+export const AGENT_STATUSES = ['working', 'needs-you', 'done', 'failed'] as const;
+
+const agentField: Field = {
+  name: 'agent',
+  type: 'group',
+  access: { create: () => false, update: () => false },
+  admin: { hidden: true },
+  fields: [
+    { name: 'slug', type: 'text', index: true },
+    { name: 'name', type: 'text' },
+    { name: 'chat', type: 'text', index: true },
+    { name: 'link', type: 'text' },
+    { name: 'status', type: 'select', index: true, options: [...AGENT_STATUSES] },
+  ],
+};
+
 function defaultFields({ editors, userSlug }: CollectionOptions): Field[] {
   return [
     { name: 'collection', type: 'text', required: true, index: true, access: fixed },
@@ -44,6 +61,7 @@ function defaultFields({ editors, userSlug }: CollectionOptions): Field[] {
       admin: { readOnly: true },
     },
     { name: 'bodyField', type: 'text', access: fixed, admin: { hidden: true } },
+    agentField,
     { name: 'notified', type: 'relationship', relationTo: userSlug, hasMany: true, hidden: true },
     ...[...editors].map(([name, editor]): Field => ({
       name,
