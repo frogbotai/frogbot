@@ -71,7 +71,7 @@ With the [notifications plugin](/plugins/notifications) installed, a new chip fo
 
 ## Existing content
 
-Content saved before the plugin was installed has no rows. In the admin, open **Mentions** and choose **Index existing mentions** from the list menu, or `POST /api/mentions/backfill`. It runs as a job, indexes every published record and comment, and notifies nobody. Rows of records in the trash, and of comments on them, stay hidden until the record is restored. Running it again changes nothing, and while one backfill is queued or running another is refused with `mentions.backfill-running`.
+Content saved before the plugin was installed has no rows. In the admin, open **Mentions** and choose **Index existing mentions** from the list menu, or `POST /api/mentions/backfill`. It runs as a job, indexes every published record and comment, and notifies nobody. Rows of records in the trash, and of comments on them, stay hidden until the record is restored. Running it again changes nothing. A backfill started while another is queued or running is refused with `mentions.backfill-running`; requests sent at the same instant may both start, and each chip still keeps one row.
 
 Starting it needs `update` and `delete` access to the mentions collection, as a search reindex does. Both are closed by default, so open them for the people who may run it:
 
