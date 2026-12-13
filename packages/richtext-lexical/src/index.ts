@@ -19,13 +19,10 @@ export {
   type Mention,
   type MentionCollection,
   type MentionData,
-  mentionedIds,
   type MentionFeatureClientProps,
   mentionInitials,
-  mentionLabel,
   mentionsOf,
   mentionText,
-  NO_ACCESS,
   type SerializedMentionNode,
 } from './features/mention/shared.js';
 export type {

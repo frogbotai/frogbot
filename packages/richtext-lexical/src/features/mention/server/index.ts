@@ -103,8 +103,8 @@ export const MentionFeature = createServerFeature<
       clientFeatureProps: clientProps,
       hooks: {
         beforeChange: [
-          async ({ req, value }) => {
-            await fillChips({ collections: bySlug, req, value });
+          ({ previousValue, value }) => {
+            fillChips({ previousValue, value });
 
             return value;
           },
@@ -127,7 +127,8 @@ export const MentionFeature = createServerFeature<
                     overrideAccess: Boolean(overrideAccess),
                     req: toPayloadRequest(req),
                   }).then((doc) => {
-                    node.label = doc ? personName(doc, collection.titleField) : '';
+                    if (doc) node.label = personName(doc, collection.titleField);
+                    else if (!overrideAccess) node.label = '';
                   }),
                 );
 

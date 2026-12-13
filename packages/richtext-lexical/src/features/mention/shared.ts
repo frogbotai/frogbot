@@ -186,23 +186,6 @@ export function mentionsOf(value: unknown): Mention[] {
   return found;
 }
 
-/**
- * The ids of every record a rich text value mentions, once each, in order. Agent chips are left
- * out; pass `relationTo` to keep one collection's, for example the users a comment mentions.
- */
-export function mentionedIds(value: unknown, relationTo?: string): (number | string)[] {
-  const ids = new Map<string, number | string>();
-
-  for (const mention of mentionsOf(value)) {
-    if (mention.kind !== 'record') continue;
-    if (relationTo && mention.relationTo && mention.relationTo !== relationTo) continue;
-
-    ids.set(String(mention.value), mention.value);
-  }
-
-  return [...ids.values()];
-}
-
 /** Plain-text converter: `convertLexicalToPlaintext({ converters: { ...MentionPlaintextConverter } })`. */
 export const MentionPlaintextConverter: PlaintextConverters = {
   mention: ({ node }: { node: SerializedMentionNode }) => mentionText(node),

@@ -1,4 +1,4 @@
-import { mentionedIds } from '@frogbotai/richtext-lexical';
+import { mentionsOf } from '@frogbotai/richtext-lexical';
 import {
   APIError,
   type CollectionAfterReadHook,
@@ -108,7 +108,14 @@ const fillMentions =
 
     if (body === undefined) return data;
 
-    const mentions = mentionedIds(body, userSlug);
+    const mentions = [
+      ...new Map(
+        mentionsOf(body)
+          .filter(({ kind, relationTo }) => kind === 'record' && relationTo === userSlug)
+          .map(({ value }) => [String(value), value]),
+      ).values(),
+    ];
+
     const { notified } = mentionChanges({
       author: data.author ?? originalDoc?.author,
       mentions,

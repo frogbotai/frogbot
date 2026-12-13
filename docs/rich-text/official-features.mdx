@@ -139,11 +139,11 @@ List it in the app's `editor` and every rich text field and comment box gets it,
 
 The menu waits for a 300 ms pause in typing, shows at most 5 rows per group, and doesn't open for an `@` right after a letter or digit, as in `a@b.com`.
 
-Every chip has a `chipId`, so two chips for the same record are told apart. The editor gives a new chip one, copy, paste and undo keep it, and a save fills it in for chips written through the API without one. Every read shows each record's current name, looked up with the reader's access. A chip for a record the reader can't read shows "No access", and its stored name is left out of the response; saving it keeps the stored name.
+Every chip has a `chipId`, so two chips for the same record are told apart. The editor gives a new chip one, copy, paste and undo keep it, and a save fills it in for chips written through the API without one. Every read shows each record's current name, looked up with the reader's access. A chip for a record the reader can't read shows "No access", and its stored name is left out of the response; saving it keeps the stored name, taken from the field's previous value by `chipId`, never looked up.
 
 An agent chip is only a chip: it validates, and nothing runs, unless a plugin acts on it.
 
-`mentionsOf(value)` lists every chip in a rich text value, in order, with its `chipId`, `kind` (`'record'` or `'agent'`), `relationTo`, `value` and `path`, including chips in the rich text of blocks. `mentionedIds(value, relationTo?)` returns the record ids a value mentions, once each, optionally from one collection. To render mentions, add the matching converter: `MentionJSXConverter` from `@frogbotai/richtext-lexical/react` draws a chip with initials and the name, and `MentionHTMLConverter` from `/html` or `/html-async` and `MentionPlaintextConverter` from `/plaintext` print `@Sam`:
+`mentionsOf(value)` lists every chip in a rich text value, in order, with its `chipId`, `kind` (`'record'` or `'agent'`), `relationTo`, `value` and `path`, including chips in the rich text of blocks. To render mentions, add the matching converter: `MentionJSXConverter` from `@frogbotai/richtext-lexical/react` draws a chip with initials and the name, and `MentionHTMLConverter` from `/html` or `/html-async` and `MentionPlaintextConverter` from `/plaintext` print `@Sam`:
 
 ```tsx
 <RichText converters={({ defaultConverters }) => ({ ...defaultConverters, ...MentionJSXConverter })} data={body} />

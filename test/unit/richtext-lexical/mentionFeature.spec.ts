@@ -1,5 +1,4 @@
 import {
-  mentionedIds,
   MentionFeature,
   mentionInitials,
   mentionsOf,
@@ -241,10 +240,10 @@ describe('MentionFeature', () => {
     expect(first).not.toBe(second);
   });
 
-  it('collects each mentioned id once, in order', () => {
-    expect(mentionedIds(state)).toEqual([7, 9]);
-    expect(mentionedIds(null)).toEqual([]);
-    expect(mentionedIds({ root: { children: [{ type: 'mention', value: '' }] } })).toEqual(['']);
+  it('lists nothing for an empty value', () => {
+    expect(mentionsOf(state).map(({ value }) => value)).toEqual([7, 9, 7]);
+    expect(mentionsOf(null)).toEqual([]);
+    expect(mentionsOf({ root: { children: [{ type: 'mention', value: '' }] } })).toHaveLength(1);
   });
 
   it('lists every chip with its id, collection or agent, and place, including block content', () => {
@@ -305,9 +304,6 @@ describe('MentionFeature', () => {
       0,
     ]);
     expect(found[4].path.slice(0, 7)).toEqual(['root', 'children', 1, 'fields', 'rows', 0, 'body']);
-
-    expect(mentionedIds(value)).toEqual([7, 3]);
-    expect(mentionedIds(value, 'people')).toEqual([7]);
   });
 
   it('renders @Name with the plain-text, HTML and JSX converters', () => {

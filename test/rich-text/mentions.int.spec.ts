@@ -87,6 +87,15 @@ describe('mention chips [sqlite]', () => {
     await clearAndSeed(booted.frogbot, 'empty');
   });
 
+  async function stored(id: number | string) {
+    return (
+      (await booted.frogbot.db.findOne<{ notes: unknown }>({
+        collection: articlesSlug,
+        where: { id: { equals: id } },
+      })) ?? {}
+    );
+  }
+
   async function seed() {
     const sam = await booted.frogbot.create({
       collection: usersSlug,
@@ -208,18 +217,131 @@ describe('mention chips [sqlite]', () => {
       collection: articlesSlug,
       data: {
         content,
-        notes: notes({ chipId: 'n', label: '', relationTo: restrictedNotesSlug, value: note.id }),
+        notes: notes({
+          chipId: 'n',
+          label: 'Lumen Labs',
+          relationTo: restrictedNotesSlug,
+          value: note.id,
+        }),
         title: 'Refill',
       },
       overrideAccess: true,
     });
 
-    const stored = await booted.frogbot.db.findOne<{ notes: unknown }>({
+    const seen = await booted.frogbot.findByID({
       collection: articlesSlug,
-      where: { id: { equals: article.id } },
+      id: article.id,
+      overrideAccess: false,
     });
 
-    expect(chips(stored ?? {})).toEqual([{ chipId: 'n', label: 'Lumen Labs', value: note.id }]);
+    expect(chips(seen)).toEqual([{ chipId: 'n', label: '', value: note.id }]);
+
+    await booted.frogbot.update({
+      collection: articlesSlug,
+      data: { notes: seen.notes, title: 'Refill 2' },
+      id: article.id,
+      overrideAccess: false,
+    });
+
+    expect(chips(await stored(article.id))).toEqual([
+      { chipId: 'n', label: 'Lumen Labs', value: note.id },
+    ]);
+  });
+
+  it('never fills in the name of a record the writer cannot read', async () => {
+    const { note } = await seed();
+
+    const probe = await booted.frogbot.create({
+      collection: articlesSlug,
+      data: {
+        content,
+        notes: notes({ chipId: 'x', label: '', relationTo: restrictedNotesSlug, value: note.id }),
+        title: 'Probe',
+      },
+      overrideAccess: false,
+    });
+
+    expect(chips(await stored(probe.id))).toEqual([{ chipId: 'x', label: '', value: note.id }]);
+
+    const { totalDocs } = await booted.frogbot.find({
+      collection: articlesSlug,
+      overrideAccess: false,
+      where: { and: [{ id: { equals: probe.id } }, { notes: { like: 'Lumen Labs' } }] },
+    });
+
+    expect(totalDocs).toBe(0);
+  });
+
+  it('keeps the stored name of a chip whose record was deleted', async () => {
+    const { note } = await seed();
+
+    const article = await booted.frogbot.create({
+      collection: articlesSlug,
+      data: {
+        content,
+        notes: notes({
+          chipId: 'n',
+          label: 'Lumen Labs',
+          relationTo: restrictedNotesSlug,
+          value: note.id,
+        }),
+        title: 'Deleted',
+      },
+      overrideAccess: true,
+    });
+
+    await booted.frogbot.delete({
+      collection: restrictedNotesSlug,
+      id: note.id,
+      overrideAccess: true,
+    });
+
+    const read = await booted.frogbot.findByID({
+      collection: articlesSlug,
+      id: article.id,
+      overrideAccess: true,
+    });
+
+    await booted.frogbot.update({
+      collection: articlesSlug,
+      data: { notes: read.notes, title: 'Deleted 2' },
+      id: article.id,
+      overrideAccess: true,
+    });
+
+    expect(chips(await stored(article.id))).toEqual([
+      { chipId: 'n', label: 'Lumen Labs', value: note.id },
+    ]);
+  });
+
+  it('names chips from the default locale when read with every locale', async () => {
+    const { note, sam } = await seed();
+
+    const article = await booted.frogbot.create({
+      collection: articlesSlug,
+      data: {
+        content,
+        notes: notes({
+          chipId: 'n',
+          label: 'Old',
+          relationTo: restrictedNotesSlug,
+          value: note.id,
+        }),
+        title: 'Locales',
+      },
+      overrideAccess: true,
+    });
+
+    const req = await booted.frogbot.createRequest({ user: { ...sam, collection: usersSlug } });
+    const read = (await booted.frogbot.findByID({
+      collection: articlesSlug,
+      id: article.id,
+      locale: 'all',
+      overrideAccess: false,
+      req,
+    })) as { notes?: unknown };
+
+    expect(chips(read)).toEqual([{ chipId: 'n', label: 'Lumen Labs', value: note.id }]);
   });
 
   it('accepts agent chips without the mentions plugin, and rejects targets the field does not list', async () => {

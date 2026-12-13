@@ -31,13 +31,16 @@ export function lookup(args: {
     const result = Promise.resolve().then(async () => {
       forRequest.delete(key);
 
+      const localization = req.payload.config.localization;
       const { docs } = await req.payload.find({
         collection,
         depth: 0,
+        ...(req.locale === 'all' && localization
+          ? { locale: localization.defaultLocale, user: req.user }
+          : { req }),
         limit: ids.size,
         overrideAccess,
         pagination: false,
-        req,
         where: { id: { in: [...ids] } },
       });
 
