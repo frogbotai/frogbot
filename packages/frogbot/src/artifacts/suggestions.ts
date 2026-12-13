@@ -10,7 +10,7 @@ export type TextChange = TextRange & { change: string };
 export type SuggestionPlace = TextRange | { orphaned: string };
 
 const ANCHOR_CONTEXT = [32, 128, 512, 2048];
-const LOCATE_CONTEXT = [Number.POSITIVE_INFINITY, 12, 4, 0];
+const LOCATE_CONTEXT = [Number.POSITIVE_INFINITY, 12, 4];
 const MAX_HITS = 50;
 const MAX_EDIT_COST = 2000;
 const MERGE_GAP_WORDS = 2;
@@ -32,35 +32,50 @@ function hits(content: string, needle: string): number[] {
   return found;
 }
 
+function places(
+  content: string,
+  { head, quote, tail }: { head: string; quote: string; tail: string },
+  { atStart, atEnd }: { atStart: boolean; atEnd: boolean },
+): number[] {
+  const needle = head + quote + tail;
+
+  if (atStart && atEnd) return content === needle ? [head.length] : [];
+
+  if (atStart) return content.startsWith(needle) ? [head.length] : [];
+
+  if (atEnd) return content.endsWith(needle) ? [content.length - tail.length - quote.length] : [];
+
+  return needle ? hits(content, needle).map((index) => index + head.length) : [];
+}
+
 /**
  * Finds a suggestion's text: its quote with all the stored context around it, then with less
- * context when the text nearby changed. It lands only where it matches exactly once; a match in
- * more than one place, or none, orphans it rather than move it to another occurrence.
+ * context, or with the context on one side only, when the text nearby changed. Some context always
+ * has to match, and an empty side means the start or end of the content. It lands only where it
+ * matches exactly once; a match in more than one place, or none, orphans it rather than move it to
+ * another occurrence.
  */
 export function locateSuggestion(
   content: string,
   { quote, before, after }: ArtifactSuggestionAnchor,
 ): SuggestionPlace {
-  if (!quote && !before && !after) {
-    return content === '' ? { start: 0, end: 0 } : { orphaned: "Can't find this text." };
-  }
+  const atStart = before === '';
+  const atEnd = after === '';
 
   for (const size of LOCATE_CONTEXT) {
     const head = size >= before.length ? before : before.slice(before.length - size);
     const tail = after.slice(0, size);
-    const needle = head + quote + tail;
+    const tries = [
+      places(content, { head, quote, tail }, { atStart, atEnd }),
+      places(content, { head, quote, tail: '' }, { atStart, atEnd: false }),
+      places(content, { head: '', quote, tail }, { atStart: false, atEnd }),
+    ];
 
-    if (!needle) continue;
+    const found = tries.find((starts) => starts.length > 0);
 
-    const found = hits(content, needle);
+    if (found?.length === 1) return { start: found[0], end: found[0] + quote.length };
 
-    if (found.length === 1) {
-      const start = found[0] + head.length;
-
-      return { start, end: start + quote.length };
-    }
-
-    if (found.length > 1) return { orphaned: 'This text now appears in more than one place.' };
+    if (found) return { orphaned: 'This text now appears in more than one place.' };
   }
 
   return { orphaned: "Can't find this text." };
@@ -205,7 +220,7 @@ function offsets(parts: readonly string[]): number[] {
   return at;
 }
 
-function wordChanges(old: string, next: string, base: number): TextChange[] {
+function wordChanges(old: string, next: string, base: number, exact: boolean): TextChange[] {
   if (!old || !next) return [{ start: base, end: base + old.length, change: next }];
 
   const a = old.match(TOKEN) ?? [];
@@ -219,7 +234,7 @@ function wordChanges(old: string, next: string, base: number): TextChange[] {
     const gap = last ? a.slice(last.a.end, hunk.a.start) : [];
     const words = gap.filter((token) => WORD.test(token)).length;
 
-    if (last && words <= MERGE_GAP_WORDS && !gap.join('').includes('\n')) {
+    if (!exact && last && words <= MERGE_GAP_WORDS && !gap.join('').includes('\n')) {
       last.a.end = hunk.a.end;
       last.b.end = hunk.b.end;
     } else {
@@ -238,16 +253,22 @@ function wordChanges(old: string, next: string, base: number): TextChange[] {
       MARKDOWN_SYNTAX.test(old.slice(start - base, end - base)) || MARKDOWN_SYNTAX.test(change),
   );
 
-  return crossesSyntax ? [{ start: base, end: base + old.length, change: next }] : changes;
+  return crossesSyntax && !exact
+    ? [{ start: base, end: base + old.length, change: next }]
+    : changes;
 }
 
 /**
  * The changes that turn `old` into `next`: changed lines first, then the changed words within
  * them, with edits a word or two apart joined into one. A change that touches markdown syntax,
  * such as `**` or a link's brackets, covers its whole changed lines, so accepting it never splits
- * a delimiter.
+ * a delimiter. `exact` skips the joining and widening, for checking what a write really touches.
  */
-export function diffText(old: string, next: string): TextChange[] {
+export function diffText(
+  old: string,
+  next: string,
+  { exact = false }: { exact?: boolean } = {},
+): TextChange[] {
   if (old === next) return [];
 
   const a = old.match(/[^\n]*\n|[^\n]+$/g) ?? [];
@@ -260,6 +281,7 @@ export function diffText(old: string, next: string): TextChange[] {
       old.slice(at[ra.start], at[ra.end]),
       next.slice(bt[rb.start], bt[rb.end]),
       at[ra.start],
+      exact,
     ),
   );
 }

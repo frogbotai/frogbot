@@ -120,6 +120,15 @@ describe('anchors', () => {
     });
   });
 
+  it('orphans when the text matches more than one place', () => {
+    const content = 'One fox. Two fox.';
+    const s = suggestion(content, 4, 7, 'cat');
+
+    expect(applySuggestion('One fox. One fox.', s)).toEqual({
+      orphaned: 'This text now appears in more than one place.',
+    });
+  });
+
   it('falls back to less context when the text right beside it changed', () => {
     const content = 'One two three four five six seven.';
     const start = content.indexOf('four');
@@ -134,9 +143,7 @@ describe('anchors', () => {
     const s = suggestion(content, 0, 3, 'cow');
     const edited = 'the cat sat; a cat ran';
 
-    expect(applySuggestion(edited, s)).toEqual({
-      orphaned: 'This text now appears in more than one place.',
-    });
+    expect(applySuggestion(edited, s)).toHaveProperty('orphaned');
   });
 
   it('never lands on another occurrence once its own text and context are gone', () => {
