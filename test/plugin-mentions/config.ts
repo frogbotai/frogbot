@@ -3,16 +3,22 @@ import { commentsPlugin } from '@frogbotai/plugin-comments';
 import { mentionedInField, mentionsPlugin } from '@frogbotai/plugin-mentions';
 import { notificationsPlugin } from '@frogbotai/plugin-notifications';
 import { lexicalEditor, MentionFeature } from '@frogbotai/richtext-lexical';
-import type { AgentSlug, CollectionConfig } from 'frogbot';
+import type { Access, AgentSlug, CollectionConfig } from 'frogbot';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
 import { getCurrentDatabaseAdapter } from '../__helpers/shared/db/dbAdapters.js';
+
+const isAna: Access = ({ req }) => req.user?.email === 'ana@frogbot.local';
 
 const Users: CollectionConfig = {
   slug: 'users',
   admin: { useAsTitle: 'name' },
   auth: true,
-  access: openAccess,
+  access: {
+    ...openAccess,
+    read: ({ req }) =>
+      req.user?.email === 'blocked@frogbot.local' ? { id: { equals: req.user.id } } : true,
+  },
   fields: [{ name: 'name', type: 'text' }],
 };
 
@@ -94,5 +100,9 @@ export default await buildTestConfig({
   admin: { user: 'users' },
   localization: { defaultLocale: 'en', locales: ['en', 'es'] },
   collections: [Users, Companies, Deals, Tasks, Notes],
-  plugins: [commentsPlugin({ collections: ['deals'] }), notificationsPlugin(), mentionsPlugin()],
+  plugins: [
+    commentsPlugin({ collections: ['deals'] }),
+    notificationsPlugin(),
+    mentionsPlugin({ overrides: { access: { delete: isAna, update: isAna } } }),
+  ],
 });

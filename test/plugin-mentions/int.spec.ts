@@ -21,6 +21,7 @@ type Row = Doc & {
   comment?: Id | null;
   excerpt?: null | string;
   fieldPath: string;
+  key?: string;
   locale?: null | string;
   removed?: boolean;
   source: { relationTo: string; value: Id };
@@ -229,7 +230,7 @@ describe('mentions plugin', () => {
 
     expect(saved).toHaveLength(3);
     expect(saved.map((row) => row.fieldPath)).toEqual(['notes', 'notes', 'notes']);
-    expect(saved[0].excerpt).toBe('Call @Lumen Labs about pricing');
+    expect(saved[0].excerpt).toBe('Call @… about pricing');
     expect(saved[0].source).toEqual({ relationTo: 'deals', value: deal.id });
     expect(idOf(saved[0].createdBy)).toBe(String(users.ana.id));
 
@@ -338,7 +339,7 @@ describe('mentions plugin', () => {
     expect(saved.map((row) => [row.fieldPath, row.excerpt ?? ''])).toEqual(
       expect.arrayContaining([
         ['secret', ''],
-        ['sections.0.body', '@Lumen'],
+        ['sections.0.body', '@…'],
       ]),
     );
     expect(saved).toHaveLength(2);
@@ -591,6 +592,186 @@ describe('mentions plugin', () => {
       "blocked wasn't notified: no access to this deal",
     ]);
     expect(await notifications('blocked')).toHaveLength(0);
+  });
+
+  async function deal(name: string): Promise<Doc> {
+    return booted.frogbot.create({
+      collection: 'deals',
+      data: { _status: 'published', name },
+      overrideAccess: true,
+    });
+  }
+
+  async function readMentions(as: string): Promise<Row[]> {
+    const response = await booted.restClient.get<{ docs: Row[] }>(
+      '/api/mentions?depth=0&limit=100',
+      { headers: users[as].headers },
+    );
+
+    expect(response.status).toBe(200);
+
+    return response.body.docs;
+  }
+
+  it("hides the name of a mentioned record from a row reader who can't read that record", async () => {
+    const secret = await deal('Secret Merger');
+
+    await save('ana', 'tasks', {
+      body: rich(paragraph('Prep for ', chip('deals', secret.id, 'Secret Merger'))),
+      title: 'Prep',
+    });
+
+    const visible = await readMentions('blocked');
+
+    expect(visible).toHaveLength(1);
+    expect(visible[0].excerpt).toBe('Prep for @…');
+  });
+
+  it("does not reveal an unreadable record's name to a writer who saves an empty chip for it", async () => {
+    const secret = await deal('Secret Merger');
+
+    await save('blocked', 'tasks', {
+      body: rich(paragraph(chip('deals', secret.id, ''))),
+      title: 'Probe',
+    });
+
+    const visible = await readMentions('blocked');
+
+    expect(visible).toHaveLength(1);
+    expect(JSON.stringify(visible)).not.toContain('Secret Merger');
+  });
+
+  it("names no person the saver can't read in the 'wasn't notified' notice", async () => {
+    await booted.frogbot.update({
+      collection: 'users',
+      data: { name: 'Sam Secret' },
+      id: users.sam.id,
+      overrideAccess: true,
+    });
+
+    await save('blocked', 'notes', {
+      body: rich(paragraph(chip('users', users.sam.id, ''))),
+      owner: users.blocked.id,
+      title: 'Probe',
+    });
+
+    const titles = (await notifications('blocked')).map((item) => item.title);
+
+    expect(titles).toEqual(["Someone you mentioned wasn't notified: no access to this note"]);
+    expect(await notifications('sam')).toHaveLength(0);
+  });
+
+  it("shows a trashed record's rows again once it is restored as a draft and published", async () => {
+    const lumen = await company('Lumen');
+    const notes = rich(paragraph(chip('companies', lumen.id, 'Lumen')));
+    const created = await save('ana', 'deals', { _status: 'published', name: 'A', notes });
+
+    await save('ana', 'deals', { deletedAt: new Date().toISOString() }, created.id);
+
+    expect(await mentionedIn('ana', 'companies', lumen.id)).toHaveLength(0);
+
+    await save('ana', 'deals', { _status: 'draft', deletedAt: null }, created.id, '?trash=true');
+    await save('ana', 'deals', { _status: 'published', name: 'A', notes }, created.id);
+
+    expect(await mentionedIn('ana', 'companies', lumen.id)).toHaveLength(1);
+  });
+
+  it('hides the rows of a published record trashed while it has a newer draft', async () => {
+    const lumen = await company('Lumen');
+    const notes = rich(paragraph(chip('companies', lumen.id, 'Lumen')));
+    const created = await save('ana', 'deals', { _status: 'published', name: 'A', notes });
+
+    await save('ana', 'deals', { name: 'A, edited' }, created.id, '?draft=true');
+    await save('ana', 'deals', { deletedAt: new Date().toISOString() }, created.id);
+
+    expect(await mentionedIn('ana', 'companies', lumen.id)).toHaveLength(0);
+  });
+
+  it("keeps a locale's row when its text is copied to another locale", async () => {
+    const lumen = await company('Lumen');
+    const summary = rich(paragraph('Pitch ', chip('companies', lumen.id, 'Lumen')));
+    const created = await save('ana', 'deals', { _status: 'published', name: 'A', summary });
+
+    await save('ana', 'deals', { _status: 'published', summary }, created.id, '?locale=es');
+
+    const live = (await rows()).filter((row) => !row.removed);
+
+    expect(live.map((row) => row.locale).sort()).toEqual(['en', 'es']);
+  });
+
+  it("keeps a trashed record's comment mentions hidden when the backfill indexes them", async () => {
+    const lumen = await company('Lumen');
+    const created = await save('ana', 'deals', { _status: 'published', name: 'Deal' });
+
+    await save('ana', 'comments', {
+      body: rich(paragraph(chip('companies', lumen.id, 'Lumen'))),
+      collection: 'deals',
+      documentId: String(created.id),
+    });
+
+    await booted.frogbot.delete({
+      collection: 'mentions',
+      overrideAccess: true,
+      where: { id: { exists: true } },
+    });
+
+    await save('ana', 'deals', { deletedAt: new Date().toISOString() }, created.id);
+    await runBackfill();
+
+    expect(await rows()).toHaveLength(1);
+    expect(await mentionedIn('ana', 'companies', lumen.id)).toHaveLength(0);
+  });
+
+  it('starts the backfill only for users who may update and delete mentions', async () => {
+    const started = await booted.restClient.post(
+      '/api/mentions/backfill',
+      {},
+      { headers: users.sam.headers },
+    );
+
+    expect(started.status).toBe(403);
+  });
+
+  it('refuses a second backfill while one is running, and writes one row per chip', async () => {
+    const lumen = await company('Lumen');
+
+    await save('ana', 'deals', {
+      _status: 'published',
+      name: 'A',
+      notes: rich(paragraph(chip('companies', lumen.id, 'Lumen'))),
+    });
+
+    await booted.frogbot.delete({
+      collection: 'mentions',
+      overrideAccess: true,
+      where: { id: { exists: true } },
+    });
+
+    const start = () =>
+      booted.restClient.post('/api/mentions/backfill', {}, { headers: users.ana.headers });
+
+    const statuses = (await Promise.all([start(), start()])).map((response) => response.status);
+
+    expect(statuses.sort()).toEqual([202, 409]);
+
+    await expect.poll(async () => (await rows()).length).toBe(1);
+
+    const [row] = await rows();
+
+    await expect(
+      booted.frogbot.create({
+        collection: 'mentions',
+        data: {
+          chipId: row.chipId,
+          fieldPath: row.fieldPath,
+          key: row.key,
+          locale: row.locale,
+          source: row.source,
+          target: row.target,
+        },
+        overrideAccess: true,
+      }),
+    ).rejects.toThrow();
   });
 
   it('refuses writes to the mentions collection through the API', async () => {
