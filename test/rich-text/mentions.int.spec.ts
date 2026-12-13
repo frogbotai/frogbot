@@ -91,7 +91,7 @@ describe('mention chips [sqlite]', () => {
 
   async function stored(id: number | string) {
     return (
-      (await booted.frogbot.db.findOne<{ notes: unknown }>({
+      (await booted.frogbot.db.findOne<{ id: number | string; notes: unknown }>({
         collection: articlesSlug,
         where: { id: { equals: id } },
       })) ?? {}
