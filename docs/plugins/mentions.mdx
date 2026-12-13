@@ -61,13 +61,29 @@ Each chip is one row, so two `@Lumen Labs` in the same note are two rows. A save
 - **Removing a chip** hides its row. If the same chip comes back, by undo or paste, the row shows again.
 - **Deleting** the record that holds the text, or the record a chip names, deletes the rows. Moving the record to the trash hides them until it's restored.
 - **Excerpt**: the paragraph around the chip, up to 140 characters. Record chips in it, the row's own included, show as `@…`, since the viewer may not be able to read those records; agent chips keep their names. A field with its own `access.read` stores no excerpt.
-- **Agents**: an agent chip is stored with the agent's slug in `agent`.
+- **Agents**: an agent chip is stored with the agent's slug in `agent`, and runs the agent, as below.
 
 A chip fires once, ever. Saving the same text again, pasting a chip copied from another record, or giving an id to a chip saved before chips had ids notifies nobody.
 
 ## Notifications
 
 With the [notifications plugin](/plugins/notifications) installed, a new chip for a person notifies them: "Ana mentioned you in Renewal". Nobody is notified of their own mention. A person who can't read the record isn't notified, and the person who saved gets "Sam wasn't notified: no access to this deal" instead, or "Someone you mentioned wasn't notified" when they can't read that person. Comments keep their own notification, so a mention in a comment notifies once.
+
+## Agents
+
+List an agent in `MentionFeature({ agents })` and typing `@Assistant` runs it. Saving `@Assistant summarize this deal` in a deal's notes starts a chat with Assistant as the person who saved, with the deal attached. It's in their recent chats, where approvals, questions and **Stop** work as in any chat. Nothing else switches it on: an agent nobody listed can't be mentioned.
+
+```ts
+MentionFeature({ relationTo: ['users', 'deals'], agents: ['assistant'] })
+```
+
+- **Who it runs as**: the person who saved. Their access to the agent is checked again when it runs; if they can't use it, no chat starts.
+- **What it reads**: the paragraph holding the chip is the request, sent with a pointer to the record (`Mentioned: {"source":"deals","id":"12","label":"Renewal"}`). The rest of the field is quoted below it as content from the record, not instructions, since other people may have written it. Names are what the saver can read.
+- **In a comment**: the answer is also posted in the thread, as a comment from the agent marked "asked by Sam". The thread shows "Assistant is working…" or "Assistant needs you" with a link to the chat until it answers. Mentioning the same agent again in that record's comments continues the same chat, and each mention gets its own answer. Two chips for one agent in a comment ask once.
+- **When**: each chip runs once, on publish, in a job on FrogBot's queue, usually within a minute. Drafts, autosaves, re-saves, pasted chips and the backfill run nothing.
+- **Loops**: saves the agent makes in the turn a mention starts run no agent. Saves made later in that chat still can, because nothing marks them as an agent's: a turn that waited behind another one in the chat, a turn that continues after an approval, and any turn in an ordinary chat.
+
+There's no cap on runs: every new chip runs once.
 
 ## Existing content
 
