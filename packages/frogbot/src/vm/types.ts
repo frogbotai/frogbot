@@ -1,0 +1,266 @@
+import type { DocID } from '../collections/config/types.js';
+import type { FrogBot } from '../frogbot.js';
+import type { FrogBotRequest } from '../types/request.js';
+
+/** Where a VM is in its life. `provisioning` is saved before the adapter's `create` runs. */
+export type VMState = 'provisioning' | 'running' | 'paused' | 'stopped' | 'failed' | 'lost';
+
+/** What an adapter needs to find its machine again. Core stores it as JSON and never reads it. */
+export type VMBinding = Record<string, unknown>;
+
+/** A document a VM belongs to, such as the chat or project it was made for. */
+export type VMContextRef = { collection: string; id: DocID };
+
+/** Labels core asks the adapter to put on a machine, so `lookup` can find it after a lost `create` answer. */
+export type VMLabels = Record<string, string>;
+
+/** Credential values by name. Core passes them through on every `start` and `resume` and never stores them. */
+export type VMCredentials = Record<string, string>;
+
+/** A saved VM. */
+export type VM = {
+  id: string;
+  /** The person who created it, or `null` when it was created without a user. */
+  owner: { collection: string; id: string } | null;
+  contextRefs: { collection: string; id: string }[];
+  /** The environment it starts from (#903). Core stores it and never reads it. */
+  environment: string | null;
+  /** The adapter's `name`. */
+  adapter: string;
+  binding: VMBinding | null;
+  state: VMState;
+  stateReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** What a driver can do beyond the required calls. Calling for a missing one throws `vm.unsupported` first. */
+export type VMCapabilities = {
+  /** `memory` keeps the running processes; `disk` keeps only the files. */
+  pause: false | 'memory' | 'disk';
+  branch: boolean;
+  /** Exec sessions with a terminal (`tty`) and `resize`. */
+  pty: boolean;
+  /** `driver.endpoint`. */
+  ports: boolean;
+  /** `driver.files.watch`. */
+  watch: boolean;
+};
+
+/** What a VM access function receives. */
+export type VMAccessArgs = { req: FrogBotRequest; vm: VM };
+
+/** Who besides the owner may use a VM when access is checked. Without a function, only the owner may. */
+export type VMAccess = {
+  /** `get`, `find`, `inspect`, file reads and exec output. */
+  read?: (args: VMAccessArgs) => boolean | Promise<boolean>;
+  /** Everything else, including `exec.start`, `endpoint` and `branch`. */
+  write?: (args: VMAccessArgs) => boolean | Promise<boolean>;
+};
+
+/** The machine a lifecycle call acts on. */
+export type VMRef = { vmId: string; binding: VMBinding; signal?: AbortSignal };
+
+/** The command an exec session runs: a shell string, or argv that is passed through without a shell. */
+export type VMCommand = string | string[];
+
+export type VMExecStartArgs = {
+  /** Chosen by the caller. A repeated `start` with the same id joins the session instead of running it again. */
+  execId: string;
+  command: VMCommand;
+  cwd?: string;
+  env?: Record<string, string>;
+  /** Kills the command after this long; its exit then has `reason: 'timeout'`. */
+  timeoutMs?: number;
+  /** Keeps stdin open for `write`. */
+  stdin?: boolean;
+  /** Runs it in a terminal. Needs the `pty` capability. */
+  tty?: { cols: number; rows: number };
+};
+
+/** One piece of output. `offset` counts bytes of the session's output, both streams together. */
+export type VMExecChunk = { offset: number; stream: 'stdout' | 'stderr'; data: Uint8Array };
+
+export type VMExecExit = { code: number; reason?: 'error' | 'killed' | 'timeout' };
+
+export type VMExecRead = {
+  chunks: VMExecChunk[];
+  /** Pass it as the next `after`. */
+  next: number;
+  /** Output the host dropped before it was read. */
+  lost?: { from: number; to: number };
+  /** Set once the command has ended and every chunk before it was returned. */
+  exit?: VMExecExit;
+};
+
+/** Exec sessions: output is kept by offset, so a dropped connection loses nothing a re-read can't return. */
+export type VMExec = {
+  start: (args: VMExecStartArgs) => Promise<void>;
+  /** Output after `after`. The same `after` returns the same bytes. Waits up to `waitMs` for new output. */
+  read: (args: {
+    execId: string;
+    after: number;
+    waitMs?: number;
+    signal?: AbortSignal;
+  }) => Promise<VMExecRead>;
+  /** Sends stdin. `seq` starts at 0; a repeated `seq` is ignored, so a retried write is safe. */
+  write: (args: { execId: string; seq: number; data: Uint8Array; eof?: boolean }) => Promise<void>;
+  resize: (args: { execId: string; cols: number; rows: number }) => Promise<void>;
+  kill: (args: { execId: string }) => Promise<void>;
+  list: () => Promise<{ execId: string; running: boolean; tty: boolean }[]>;
+};
+
+export type VMFileType = 'directory' | 'file' | 'symlink';
+
+export type VMFileStat = {
+  type: VMFileType;
+  size: number;
+  mtimeMs: number;
+  /** A symlink's target. */
+  target?: string;
+};
+
+export type VMDirEntry = VMFileStat & { name: string };
+
+/**
+ * Files in the VM. Paths are absolute, or relative to `cwd`. Errors are `vm.not-found`, `vm.not-a-directory`,
+ * `vm.is-a-directory` and, for a write whose `ifHash` doesn't match, `vm.conflict`.
+ */
+export type VMFiles = {
+  /** `null` when nothing is at the path. */
+  stat: (args: { path: string }) => Promise<VMFileStat | null>;
+  list: (args: { path: string }) => Promise<VMDirEntry[]>;
+  read: (args: {
+    path: string;
+    range?: { offset: number; length: number };
+    signal?: AbortSignal;
+  }) => Promise<{ stat: VMFileStat; body: ReadableStream<Uint8Array> }>;
+  /**
+   * Writes the whole file and returns the SHA-256 hex of what it wrote. With `ifHash`, writes only when the file
+   * exists and its SHA-256 hex matches.
+   */
+  write: (args: {
+    path: string;
+    body: Uint8Array | ReadableStream<Uint8Array>;
+    ifHash?: string;
+    mode?: number;
+  }) => Promise<{ hash: string }>;
+  /** Removes a file, or a directory and everything in it. */
+  remove: (args: { path: string }) => Promise<void>;
+  move: (args: { from: string; to: string }) => Promise<void>;
+  /** Makes a directory and any missing parents. */
+  mkdir: (args: { path: string }) => Promise<void>;
+  /** Changes under `path` until `signal` aborts. Needs the `watch` capability. */
+  watch?: (args: {
+    path: string;
+    signal: AbortSignal;
+  }) => AsyncIterable<{ path: string; type: 'remove' | 'write' }>;
+};
+
+/** A connection to one running machine, returned by `connect`. Core caches one per VM. */
+export type VMDriver = {
+  /** The working directory relative paths start from. */
+  cwd: string;
+  exec: VMExec;
+  files: VMFiles;
+  /** A URL the server can reach a port in the VM on, never one for a browser. Needs the `ports` capability. */
+  endpoint?: (args: {
+    port: number;
+    protocol: 'http' | 'ws';
+  }) => Promise<{ url: string; headers?: Record<string, string> }>;
+  close: () => Promise<void>;
+};
+
+/**
+ * A VM backend, such as `smolvmAdapter()`. Core checks access before any call. Without `lookup`, `create` must be
+ * safe to repeat for the same `vmId`: core repeats it after a lost answer.
+ */
+export type VMAdapter = {
+  name: string;
+  capabilities: VMCapabilities;
+  access?: VMAccess;
+  /** Called once at startup, to open clients. */
+  init?: (args: { frogbot: FrogBot }) => Promise<void> | void;
+  create: (args: { vmId: string; labels: VMLabels; signal?: AbortSignal }) => Promise<{
+    binding: VMBinding;
+  }>;
+  /** Finds the machine an earlier `create` made for this VM, or `null`. */
+  lookup?: (args: {
+    vmId: string;
+    labels: VMLabels;
+    signal?: AbortSignal;
+  }) => Promise<{ binding: VMBinding } | null>;
+  inspect: (args: VMRef) => Promise<{ state: VMState; reason?: string }>;
+  /** `branchable` keeps the machine ready for `branch`. */
+  start: (args: VMRef & { branchable?: boolean; credentials: VMCredentials }) => Promise<void>;
+  stop: (args: VMRef) => Promise<void>;
+  /** Succeeds when the binding is `null` or the machine is already gone. */
+  destroy: (args: {
+    vmId: string;
+    binding: VMBinding | null;
+    signal?: AbortSignal;
+  }) => Promise<void>;
+  pause?: (args: VMRef) => Promise<void>;
+  resume?: (args: VMRef & { credentials: VMCredentials }) => Promise<void>;
+  /** A copy-on-write copy of `source`, made as a new machine for `vmId`. */
+  branch?: (args: {
+    source: VMRef;
+    vmId: string;
+    labels: VMLabels;
+    signal?: AbortSignal;
+  }) => Promise<{ binding: VMBinding }>;
+  connect: (args: VMRef) => Promise<VMDriver>;
+};
+
+/** Who a `frogbot.vm` call runs as. */
+export type VMCallArgs = {
+  req?: Partial<FrogBotRequest>;
+  user?: FrogBotRequest['user'];
+  /** Skips `access`. Defaults to `true`, like every Local API operation. */
+  overrideAccess?: boolean;
+};
+
+/** A call on one VM. */
+export type VMTargetArgs = VMCallArgs & { id: string };
+
+/** What `exec.run` yields, ending with one `exit`. */
+export type VMExecEvent =
+  | { type: 'output'; stream: 'stdout' | 'stderr'; data: Uint8Array }
+  | { type: 'lost'; from: number; to: number }
+  | ({ type: 'exit' } & VMExecExit);
+
+type OnVM<F> = F extends (args: infer A) => infer R ? (args: VMTargetArgs & A) => R : never;
+
+/** `frogbot.vm`. Every call checks access first when `overrideAccess` is `false`. */
+export type FrogBotVM = {
+  /** Makes a VM and its machine. The caller becomes its owner. */
+  create: (
+    args: VMCallArgs & { environment?: string; contextRefs?: VMContextRef[] },
+  ) => Promise<VM>;
+  get: (args: VMTargetArgs) => Promise<VM>;
+  /** VMs the caller may read, newest first. */
+  find: (
+    args: VMCallArgs & { contextRef?: VMContextRef; limit?: number; page?: number },
+  ) => Promise<{ docs: VM[]; hasNextPage: boolean }>;
+  /** Asks the adapter for the machine's state and saves it. */
+  inspect: (args: VMTargetArgs) => Promise<VM>;
+  start: (
+    args: VMTargetArgs & { branchable?: boolean; credentials?: VMCredentials },
+  ) => Promise<VM>;
+  stop: (args: VMTargetArgs) => Promise<VM>;
+  pause: (args: VMTargetArgs) => Promise<VM>;
+  resume: (args: VMTargetArgs & { credentials?: VMCredentials }) => Promise<VM>;
+  /** A copy of the VM as a new one. The caller becomes its owner. */
+  branch: (args: VMTargetArgs & { contextRefs?: VMContextRef[] }) => Promise<VM>;
+  /** Destroys the machine and deletes the record. */
+  delete: (args: VMTargetArgs) => Promise<void>;
+  exec: { [K in keyof VMExec]: OnVM<VMExec[K]> } & {
+    /** Starts a command and yields its output until it exits. Aborting `signal` kills it. */
+    run: (
+      args: VMTargetArgs &
+        Omit<VMExecStartArgs, 'execId'> & { execId?: string; signal?: AbortSignal },
+    ) => AsyncIterable<VMExecEvent>;
+  };
+  files: { [K in keyof Required<VMFiles>]: OnVM<Required<VMFiles>[K]> };
+  endpoint: OnVM<NonNullable<VMDriver['endpoint']>>;
+};

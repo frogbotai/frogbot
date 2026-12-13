@@ -151,6 +151,45 @@ export const memoryErrors = {
   },
 } satisfies Record<string, ErrorDefinition>;
 
+export const vmErrors = {
+  'vm.invalid': {
+    status: 400,
+    title: 'The VM request is invalid.',
+    hint: 'Fix the input `detail` names, then send it again.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.not-found': {
+    status: 404,
+    title: 'The VM or the path in it was not found.',
+    hint: 'Check the VM id with `frogbot.vm.find`, or the path with `files.stat`.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.not-a-directory': {
+    status: 400,
+    title: 'The path is not a directory.',
+    hint: 'List or make a directory, not a file, at this path.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.is-a-directory': {
+    status: 400,
+    title: 'The path is a directory.',
+    hint: 'Read or write a file path, or `list` the directory instead.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.conflict': {
+    status: 409,
+    title: 'The file changed since it was read.',
+    hint: 'Read the file again, then write with its new hash as `ifHash`.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.unsupported': {
+    status: 400,
+    title: "This VM adapter can't do that.",
+    hint: "Check the adapter's `capabilities` before calling, or use an adapter that has it.",
+    docs: '/vm/overview#errors',
+  },
+} satisfies Record<string, ErrorDefinition>;
+
 export const searchErrors = {
   'search.invalid': {
     status: 400,

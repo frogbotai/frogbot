@@ -22,6 +22,7 @@ import type {
 } from '../types/payload.js';
 import type { FrogBotArgs, FrogBotRequest } from '../types/request.js';
 import type { StorageAdapter } from '../uploads/types.js';
+import type { VMAdapter } from '../vm/types.js';
 import type { FrogBotSanitizedConfig } from './sanitized.js';
 
 export type LivePreviewURLType = null | string | undefined;
@@ -148,6 +149,8 @@ export type FrogBotConfig = Omit<PayloadConfig, FrogBotOverridden> & {
   connections?: ConnectionsConfig;
   /** Memory adapter, such as `databaseMemory()`. Unset by default: no memory collection, no memory API. */
   memory?: MemoryAdapter;
+  /** VM adapter, such as `smolvmAdapter()`. Unset by default: no `vms` collection, no VM API. */
+  vm?: VMAdapter;
   /** File storage adapters from `@frogbotai/storage-*`. The first also serves FrogBot's upload collections. */
   storage?: StorageAdapter[];
   /** Plugin pipeline — runs serially, in order, before sanitization. */

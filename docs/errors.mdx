@@ -1204,6 +1204,66 @@ The file couldn't be read.
 
 **Read more:** [Uploads](/upload/overview)
 
+### <code id="vm.conflict">vm.conflict</code>
+
+`409` · Not retryable
+
+The file changed since it was read.
+
+**What to do:** Read the file again, then write with its new hash as `ifHash`.
+
+**Read more:** [VMs › Errors](/vm/overview#errors)
+
+### <code id="vm.invalid">vm.invalid</code>
+
+`400` · Not retryable
+
+The VM request is invalid.
+
+**What to do:** Fix the input `detail` names, then send it again.
+
+**Read more:** [VMs › Errors](/vm/overview#errors)
+
+### <code id="vm.is-a-directory">vm.is-a-directory</code>
+
+`400` · Not retryable
+
+The path is a directory.
+
+**What to do:** Read or write a file path, or `list` the directory instead.
+
+**Read more:** [VMs › Errors](/vm/overview#errors)
+
+### <code id="vm.not-a-directory">vm.not-a-directory</code>
+
+`400` · Not retryable
+
+The path is not a directory.
+
+**What to do:** List or make a directory, not a file, at this path.
+
+**Read more:** [VMs › Errors](/vm/overview#errors)
+
+### <code id="vm.not-found">vm.not-found</code>
+
+`404` · Not retryable
+
+The VM or the path in it was not found.
+
+**What to do:** Check the VM id with `frogbot.vm.find`, or the path with `files.stat`.
+
+**Read more:** [VMs › Errors](/vm/overview#errors)
+
+### <code id="vm.unsupported">vm.unsupported</code>
+
+`400` · Not retryable
+
+This VM adapter can't do that.
+
+**What to do:** Check the adapter's `capabilities` before calling, or use an adapter that has it.
+
+**Read more:** [VMs › Errors](/vm/overview#errors)
+
 ## `@frogbotai/plugin-api-keys`
 
 ### <code id="api-keys.expired">api-keys.expired</code>

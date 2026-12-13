@@ -1,0 +1,65 @@
+---
+title: VMs
+sidebarTitle: Overview
+description: Give agents a computer of their own, a VM with a shell and files, through an adapter like the database's.
+keywords: [vm, vms, sandbox, exec, shell, files, adapters]
+---
+
+A VM gives agent code a computer of its own: a shell, files and dev servers, apart from your app. Turn it on once in your config with a VM adapter, then create and use VMs with `frogbot.vm`.
+
+```ts
+import { buildConfig } from 'frogbot'
+
+export default buildConfig({
+  // ...
+  vm: myVMAdapter,
+})
+```
+
+`vm` is unset by default. Without it, FrogBot adds no `vms` collection and `frogbot.vm` calls fail with a message that names the fix.
+
+## Local API
+
+```ts
+const vm = await frogbot.vm.create({ contextRefs: [{ collection: 'chats', id: chat.id }] })
+
+await frogbot.vm.start({ id: vm.id, credentials: { GITHUB_TOKEN: token } })
+
+for await (const event of frogbot.vm.exec.run({ id: vm.id, command: 'npm test' })) {
+  if (event.type === 'output') process.stdout.write(event.data)
+}
+
+await frogbot.vm.files.write({ id: vm.id, path: 'notes.txt', body: new TextEncoder().encode('hi') })
+await frogbot.vm.delete({ id: vm.id })
+```
+
+Credentials go to the adapter on every `start` and `resume`, because a host can lose them when it restarts. FrogBot never stores them.
+
+## Access
+
+Calls skip access unless you pass `overrideAccess: false`. Then the VM's owner, the person who created it, may do anything. Anyone else needs the adapter's `access.read` (get, find, inspect, file reads and exec output) or `access.write` (everything else). Without that function, they're refused before the adapter runs.
+
+## Testing adapters
+
+`testVMAdapter` from `frogbot/vm/testing` runs the same cases against any adapter, and `fakeVMAdapter()` keeps machines and files in memory, running a few built-in commands and never anything on your host.
+
+```ts
+import { fakeVMAdapter, testVMAdapter } from 'frogbot/vm/testing'
+
+const adapter = fakeVMAdapter()
+
+await testVMAdapter(adapter, { simulate: adapter.simulate })
+```
+
+## Errors
+
+Adapters and `frogbot.vm` throw a `FrogBotError` with one of these codes.
+
+| Code | Status | When |
+| --- | --- | --- |
+| `vm.invalid` | `400` | The input is wrong. |
+| `vm.not-found` | `404` | No VM has that id, or nothing is at the path. |
+| `vm.not-a-directory` | `400` | A directory call reached a file. |
+| `vm.is-a-directory` | `400` | A file call reached a directory. |
+| `vm.conflict` | `409` | A write's `ifHash` doesn't match the file. |
+| `vm.unsupported` | `400` | The adapter doesn't have the capability the call needs. |

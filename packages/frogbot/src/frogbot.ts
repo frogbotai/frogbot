@@ -66,6 +66,7 @@ import type {
   UpdateByIDArgs,
   UpdateManyArgs,
 } from './collections/config/types.js';
+import { toCollection } from './collections/instance.js';
 import { resolveConfigDir } from './config/resolveConfigPath.js';
 import type { FrogBotSanitizedConfig } from './config/sanitized.js';
 import { Connections } from './connections/api.js';
@@ -100,6 +101,9 @@ import type {
   RestoreVersionArgs,
   TypeWithVersion,
 } from './versions/types.js';
+import { closeVMDrivers } from './vm/drivers.js';
+import { createVM } from './vm/index.js';
+import type { FrogBotVM } from './vm/types.js';
 
 type LogFn = {
   (obj: Record<string, unknown>, msg?: string): void;
@@ -123,10 +127,6 @@ export type InitOptions = {
   onInit?: (frogbot: FrogBot) => Promise<void> | void;
 };
 
-type FrogBotCustom = {
-  auth?: boolean;
-};
-
 type PayloadInitOptions = Pick<InitOptions, 'disableOnInit' | 'onInit' | 'startChannelGateway'> & {
   runPayloadOnInit?: boolean;
 };
@@ -137,6 +137,7 @@ type FrogBotState = {
   mcp?: MCPConnections;
   memory: FrogBotMemory;
   payload: Payload;
+  vm: FrogBotVM;
 };
 
 const states = new WeakMap<FrogBot, FrogBotState>();
@@ -192,6 +193,11 @@ export class FrogBot {
     return state(this).memory;
   }
 
+  /** VMs for agents: a shell, files and dev servers. Calls fail until the config sets `vm`. */
+  get vm(): FrogBotVM {
+    return state(this).vm;
+  }
+
   get email(): Payload['email'] {
     return state(this).payload.email;
   }
@@ -217,6 +223,7 @@ export class FrogBot {
   async destroy(): Promise<void> {
     await shutdownChannelHost(this);
     await state(this).mcp?.closeAll();
+    await closeVMDrivers(this);
     await state(this).payload.destroy();
   }
 
@@ -458,12 +465,15 @@ async function initialize(
     local: createFrogBotLocalAPI(payload),
     memory: createMemory(frogbot),
     payload,
+    vm: createVM(frogbot),
   });
 
   registerFrogBotInstance(payload, frogbot, config, async (next) => {
     await state(frogbot).mcp?.closeAll();
+    await closeVMDrivers(frogbot);
     refresh(frogbot, next);
     await next.memory?.init?.({ frogbot });
+    await next.vm?.init?.({ frogbot });
   });
 
   frogbot.secret = payload.secret;
@@ -483,6 +493,7 @@ async function initialize(
   refresh(frogbot, config);
 
   await config.memory?.init?.({ frogbot });
+  await config.vm?.init?.({ frogbot });
 
   await initializeChannelHost(frogbot, options.startChannelGateway !== false);
 
@@ -591,17 +602,5 @@ function aiDeps(frogbot: FrogBot) {
     config: frogbot.config.ai!,
     frogbot,
     logger: frogbot.logger,
-  };
-}
-
-function toCollection(frogbot: FrogBot, c: Payload['config']['collections'][number]): Collection {
-  const fb = (c.custom as { frogbot?: FrogBotCustom } | undefined)?.frogbot ?? {};
-  const search = frogbot.config.collections.find(({ slug }) => slug === c.slug)?.search;
-
-  return {
-    slug: c.slug,
-    auth: fb.auth ?? false,
-    useAsTitle: c.admin.useAsTitle ?? 'id',
-    ...(search ? { search } : {}),
   };
 }

@@ -11,6 +11,7 @@ import type { SanitizedPiecesConfig } from '../pieces/types.js';
 import type { SearchIndexDescriptors } from '../search/types.js';
 import type { IngressRegistry } from '../triggers/types.js';
 import type { SanitizedFilesConfig } from '../uploads/types.js';
+import type { VMAdapter } from '../vm/types.js';
 import type { CLICommand } from './types.js';
 
 export type SanitizedCollectionMeta = {
@@ -38,6 +39,7 @@ export type FrogBotSanitizedConfig = {
   connections: SanitizedConnectionsConfig;
   files?: SanitizedFilesConfig;
   memory?: MemoryAdapter;
+  vm?: VMAdapter;
   pieces: SanitizedPiecesConfig;
   settings: SettingsEntry[];
   typescript?: {

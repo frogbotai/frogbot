@@ -1,6 +1,6 @@
 import type { AgentErrorCode, TurnErrorCode } from '@frogbotai/protocol';
 
-import { aiErrors, memoryErrors, searchErrors } from './catalogFeatures.js';
+import { aiErrors, memoryErrors, searchErrors, vmErrors } from './catalogFeatures.js';
 import { connectionErrors, runtimeErrors } from './catalogRuntime.js';
 import { defineErrors, type ErrorDefinition } from './FrogBotError.js';
 
@@ -405,6 +405,7 @@ export const frogbotError = defineErrors({
   ...aiErrors,
   ...memoryErrors,
   ...searchErrors,
+  ...vmErrors,
   ...connectionErrors,
   ...runtimeErrors,
 });
@@ -414,3 +415,6 @@ export type FrogBotErrorCode = Parameters<typeof frogbotError>[0];
 
 /** The codes a memory adapter throws, such as `memory.not-found`. */
 export type MemoryErrorCode = Extract<FrogBotErrorCode, `memory.${string}`>;
+
+/** The codes a VM adapter throws, such as `vm.not-found`. */
+export type VMErrorCode = Extract<FrogBotErrorCode, `vm.${string}`>;
