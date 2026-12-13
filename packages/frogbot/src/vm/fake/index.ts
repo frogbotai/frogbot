@@ -8,7 +8,7 @@ import type {
   VMState,
 } from '../types.js';
 import { fakeExec, type FakeVMHandler, loseOutput } from './exec.js';
-import { copyDisk, createDisk, type FakeDisk, fakeFiles } from './files.js';
+import { copyDisk, createDisk, type FakeDisk, fakeFiles, whenRunning } from './files.js';
 import { settle } from './settle.js';
 
 const CWD = '/workspace';
@@ -187,7 +187,7 @@ export function fakeVMAdapter(
         return {
           cwd: CWD,
           exec,
-          files: fakeFiles(machine.disk, CWD),
+          files: whenRunning(fakeFiles(machine.disk, CWD), () => machine.state === 'running'),
           endpoint: ({ port, protocol }) =>
             Promise.resolve({ url: `${protocol}://${machine.name}.fake.invalid:${port}` }),
           close: () => Promise.resolve(),
