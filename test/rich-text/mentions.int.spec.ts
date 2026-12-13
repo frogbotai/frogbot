@@ -1,78 +1,16 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { type MentionData, mentionsOf } from '@frogbotai/richtext-lexical';
+import { mentionsOf } from '@frogbotai/richtext-lexical';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed';
-import type { RichTextArticle } from './frogbot-types.js';
-import { articlesSlug, restrictedNotesSlug, usersSlug } from './shared.js';
+import { type Chip, chips, content, notes } from './chips.js';
+import { articlesSlug, htmlArticlesSlug, restrictedNotesSlug, usersSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
-
-type Chip = MentionData;
-
-function notes(...chips: Chip[]): RichTextArticle['notes'] {
-  const value: unknown = {
-    root: {
-      children: [
-        {
-          children: chips.map((chip) => ({ ...chip, type: 'mention', version: 1 })),
-          direction: 'ltr',
-          format: '',
-          indent: 0,
-          textFormat: 0,
-          type: 'paragraph',
-          version: 1,
-        },
-      ],
-      direction: 'ltr',
-      format: '',
-      indent: 0,
-      type: 'root',
-      version: 1,
-    },
-  };
-
-  return value as RichTextArticle['notes'];
-}
-
-const content = {
-  root: {
-    children: [
-      {
-        children: [
-          {
-            detail: 0,
-            format: 0,
-            mode: 'normal',
-            style: '',
-            text: 'Body',
-            type: 'text',
-            version: 1,
-          },
-        ],
-        direction: 'ltr',
-        format: '',
-        indent: 0,
-        textFormat: 0,
-        type: 'paragraph',
-        version: 1,
-      },
-    ],
-    direction: 'ltr',
-    format: '',
-    indent: 0,
-    type: 'root',
-    version: 1,
-  },
-} as RichTextArticle['content'];
-
-function chips(doc: { notes?: unknown }) {
-  return mentionsOf(doc.notes).map(({ chipId, label, value }) => ({ chipId, label, value }));
-}
 
 describe('mention chips [sqlite]', () => {
   let booted: BootedFrogBot;
@@ -392,7 +330,7 @@ describe('mention chips [sqlite]', () => {
 
     await expect(create({ kind: 'agent', label: 'Other', value: 'other' })).rejects.toThrow();
     await expect(
-      create({ label: 'Article', relationTo: articlesSlug, value: sam.id }),
+      create({ label: 'Article', relationTo: htmlArticlesSlug, value: sam.id }),
     ).rejects.toThrow();
     await expect(create({ label: 'Nobody', relationTo: usersSlug, value: '' })).rejects.toThrow();
   });

@@ -304,6 +304,7 @@ export interface RichTextArticle {
   structuredContent?: LexicalRichText<LexicalNodes_E72E377C> | null;
   headingOnly?: LexicalRichText<LexicalNodes_7262A34B> | null;
   notes?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  notesHTML?: string | null;
   createdBy?: {
     relationTo: 'rich-text-users';
     value: number | RichTextUser;
@@ -434,6 +435,7 @@ export interface RichTextArticlesSelect {
   structuredContent?: boolean;
   headingOnly?: boolean;
   notes?: boolean;
+  notesHTML?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
