@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -76,6 +76,26 @@ describe('AppSidebar', () => {
     fireEvent.click(newChat);
 
     expect(onNavigate).toHaveBeenCalledWith('/admin/collections/chats/create');
+  });
+
+  it('renders a pending server element in navItems as an element, in its place among the links', () => {
+    render(
+      <AppSidebar
+        {...props}
+        navItems={[
+          { label: 'Chats', path: '/admin/collections/chats' },
+          lazyNode(<button type="button">Search</button>) as ReactElement,
+          { label: 'Users', path: '/admin/collections/users' },
+        ]}
+        open
+      />,
+    );
+
+    const nav = document.querySelector('.fb-app-sidebar__nav')!;
+    const names = [...nav.querySelectorAll('button, a')].map((item) => item.textContent);
+
+    expect(names).toEqual(['Chats', 'Search', 'Users']);
+    expect(screen.getByRole('button', { name: 'Search' }).closest('a')).toBeNull();
   });
 
   it('marks only the most specific link across the sidebar, sections included', () => {
