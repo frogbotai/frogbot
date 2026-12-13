@@ -240,6 +240,22 @@ describe('recordTools', () => {
     });
   });
 
+  it('sends no limit for one total over every match, which takes none', async () => {
+    const { ctx, aggregate } = makeCtx();
+
+    await aggregateRecords({ collections: ['tasks'] }).execute(
+      { collection: 'tasks', values: { tasks: { count: true } }, limit: 5 },
+      ctx,
+    );
+
+    expect(aggregate).toHaveBeenCalledWith({
+      collection: 'tasks',
+      values: { tasks: { count: true } },
+      req: ctx.req,
+      overrideAccess: false,
+    });
+  });
+
   it('refuses an aggregate with no values or an unknown total', () => {
     const { inputSchema } = aggregateRecords({ collections: ['tasks'] });
 

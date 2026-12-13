@@ -426,11 +426,18 @@ describe('recordTools', () => {
     ]);
     expect(result).toMatchObject({ totalGroups: 2, hasNextPage: false });
 
+    expect(
+      await aggregateRecords.execute(
+        { collection: tasksSlug, values: { tasks: { count: true }, budget: { sum: 'budget' } } },
+        await ctx(viewer),
+      ),
+    ).toMatchObject({ groups: [{ group: {}, values: { tasks: 3, budget: 45 } }] });
+
     await expect(
       aggregateRecords.execute(
-        { collection: tasksSlug, values: { tasks: { count: true } } },
+        { collection: tasksSlug, groupBy: 'status', values: { tasks: { count: true } } },
         await ctx(null),
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/not allowed|Forbidden/i);
   });
 });

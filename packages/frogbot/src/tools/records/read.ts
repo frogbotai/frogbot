@@ -207,10 +207,11 @@ export function aggregateRecords(
       const result = await ctx.req.frogbot.aggregate({
         collection: collectionOf(name, input.collection, ctx),
         values: input.values,
-        limit: Math.min(input.limit ?? 10, MAX_LIMIT),
         req: ctx.req,
         overrideAccess: ctx.overrideAccess,
-        ...(input.groupBy ? { groupBy: input.groupBy } : {}),
+        ...(input.groupBy
+          ? { groupBy: input.groupBy, limit: Math.min(input.limit ?? 10, MAX_LIMIT) }
+          : {}),
         ...(input.where ? { where: input.where as Where } : {}),
         ...(input.sort ? { sort: input.sort } : {}),
       });
