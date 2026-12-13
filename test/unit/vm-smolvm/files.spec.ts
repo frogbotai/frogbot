@@ -199,6 +199,17 @@ describe.skipIf(process.platform !== 'linux')(
       }
     });
 
+    it('keep the mode of the file a plain write through a symlink replaces', async () => {
+      const files = smolvmFiles(agentClient(), cwd);
+
+      await files.write({ path: 'tool.sh', body: text('echo a') });
+      chmodSync(join(cwd, 'tool.sh'), 0o755);
+      symlinkSync('tool.sh', join(cwd, 'tool-link.sh'));
+      await files.write({ path: 'tool-link.sh', body: text('echo b') });
+
+      expect(statSync(join(cwd, 'tool-link.sh')).mode & 0o777).toBe(0o755);
+    });
+
     it('give a lock that has gone stale to exactly one of two waiting ifHash writes', async () => {
       const files = smolvmFiles(hostClient(), cwd);
       const { hash } = await files.write({ path: 'stale.txt', body: text('base') });
