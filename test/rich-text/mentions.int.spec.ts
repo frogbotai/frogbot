@@ -344,6 +344,36 @@ describe('mention chips [sqlite]', () => {
     expect(chips(read)).toEqual([{ chipId: 'n', label: 'Lumen Labs', value: note.id }]);
   });
 
+  it('does not carry a stored name onto a chip retargeted to another record', async () => {
+    const { note, sam } = await seed();
+
+    const article = await booted.frogbot.create({
+      collection: articlesSlug,
+      data: {
+        content,
+        notes: notes({
+          chipId: 'n',
+          label: 'Lumen Labs',
+          relationTo: restrictedNotesSlug,
+          value: note.id,
+        }),
+        title: 'Retarget',
+      },
+      overrideAccess: true,
+    });
+
+    await booted.frogbot.update({
+      collection: articlesSlug,
+      data: { notes: notes({ chipId: 'n', label: '', relationTo: usersSlug, value: sam.id }) },
+      id: article.id,
+      overrideAccess: false,
+    });
+
+    const after = await stored(article.id);
+
+    expect(chips(after)).toEqual([{ chipId: 'n', label: '', value: sam.id }]);
+  });
+
   it('accepts agent chips without the mentions plugin, and rejects targets the field does not list', async () => {
     const { sam } = await seed();
 

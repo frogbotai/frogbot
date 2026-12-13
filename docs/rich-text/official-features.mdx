@@ -135,11 +135,11 @@ List it in the app's `editor` and every rich text field and comment box gets it,
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `relationTo` | `CollectionSlug \| CollectionSlug[]` | `admin.user`, else the only auth collection | The collections `@` searches. Each is searched by its `useAsTitle` field, and auth collections by `email` too. A slug that isn't a collection stops startup. |
-| `agents` | `AgentSlug[]` | None | Agents `@` lists, first. Each shows only to people its `access` lets use it, never when it is `hidden` or a `subagent`. |
+| `agents` | `AgentSlug[]` | None | Agents `@` lists, first. Each shows only to people its `access` lets use it, never when it is `hidden` or a `subagent`. Slugs are checked by type (`AgentSlug`) and when a chip is saved, not at startup. |
 
 The menu waits for a 300 ms pause in typing, shows at most 5 rows per group, and doesn't open for an `@` right after a letter or digit, as in `a@b.com`.
 
-Every chip has a `chipId`, so two chips for the same record are told apart. The editor gives a new chip one, copy, paste and undo keep it, and a save fills it in for chips written through the API without one. Every read shows each record's current name, looked up with the reader's access. A chip for a record the reader can't read shows "No access", and its stored name is left out of the response; saving it keeps the stored name, taken from the field's previous value by `chipId`, never looked up.
+Every chip has a `chipId`, so two chips for the same record are told apart. The editor gives a new chip one, copy, paste and undo keep it, and a save fills it in for chips written through the API without one. Every read shows each record's current name, looked up with the reader's access. A chip for a record the reader can't read shows "No access", and its stored name is left out of the response; saving it keeps the stored name, taken from the field's previous value for the same chip and record, never looked up.
 
 An agent chip is only a chip: it validates, and nothing runs, unless a plugin acts on it.
 
