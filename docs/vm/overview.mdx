@@ -61,17 +61,16 @@ smolvmAdapter({
 })
 ```
 
-A non-loopback `http://` URL fails at startup. Start smolvm with `--mtls-client-cn <your app certificate's CN>` too, so only your app's certificate is let in.
+A non-loopback `http://` URL, or an `https://` one without `tls`, fails at startup. Start smolvm with `--mtls-client-cn <your app certificate's CN>` too, so only your app's certificate is let in.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `url` | `string` | — | The smolvm server. `http://` for loopback only, `https://` otherwise. |
+| `url` | `string` | — | The smolvm server. `http://` for loopback only; another host needs `https://` and `tls`. |
 | `tls` | `{ ca, cert, key }` | — | Mutual TLS: the CA that signed the server's certificate, and your app's certificate and key. |
-| `headers` | `Record<string, string>` | — | Sent with every request, for a proxy in front of smolvm that authenticates by header. |
-| `machine` | `Record<string, unknown>` | — | More fields for smolvm's create body, such as `image`, `cpus`, `memoryMb` or `credentials`. FrogBot sets `name` and `labels`. |
+| `machine` | `{ image?, cpus?, memoryMb?, … }` | — | What every machine is created with: `image`, `cpus`, `memoryMb`, `storageGb`, `env`, `workdir`, `network` and `credentials`. FrogBot sets `name` and `labels`. |
 | `access` | `VMAccess` | — | Who besides a VM's owner may use it. See [Access](#access). |
 
-The adapter stores `{ url, machine }` for each VM, so it always knows which server a VM is on. Its capabilities are `pause: 'memory'`, `branch`, `pty` and `ports`.
+The adapter stores `{ url, machine }` for each VM, so it always knows which server a VM is on. Its capabilities are `pause: 'memory'`, `branch`, `pty`, and `ports` for a server on the same host only, because smolvm publishes ports on its own loopback.
 
 ## Use VMs from server code
 
@@ -162,7 +161,7 @@ for (;;) {
 }
 ```
 
-- **`execId` makes a start safe to retry.** You choose it: 8 to 64 of `A-Z a-z 0-9 _ -`. A second `start` with the same id joins the running session instead of running the command again.
+- **`execId` makes a start safe to retry.** You choose it. A second `start` with the same id joins the running session instead of running the command again.
 - **Output is kept by offset.** Save `next` and pass it back as `after`; the same `after` returns the same bytes, so a crash between reading and saving loses nothing. A host may drop output nobody reads for a while, and `lost` then says which offsets.
 - **Input and terminals.** Start with `stdin: true` and send input with `write({ execId, seq, data, eof? })`, where `seq` counts from 0 and a repeated one is ignored. Start with `tty: { cols, rows }` for a terminal and change its size with `resize`; both need the `pty` capability. `kill({ execId })` ends a command, and `list()` returns the sessions on the VM.
 
@@ -193,7 +192,7 @@ Paths are absolute, or relative to the VM's working directory (`/workspace` on s
 
 ## Reach a dev server
 
-`endpoint({ id, port, protocol })` returns `{ url, headers? }` for a port in the VM, with `protocol` `http` or `ws`. The URL is for your server only: send requests to it from server code, and never hand it to a browser, because the VM host can't tell your users apart. On smolvm, FrogBot publishes the port on the server the first time you ask.
+`endpoint({ id, port, protocol })` returns `{ url, headers? }` for a port in the VM, with `protocol` `http` or `ws`. The URL is for your server only: send requests to it from server code, and never hand it to a browser, because the VM host can't tell your users apart. On smolvm, FrogBot publishes the port on the server the first time you ask. That works only with a smolvm server on the same host; with one on another host, `endpoint` throws `vm.unsupported`.
 
 ## Access
 
