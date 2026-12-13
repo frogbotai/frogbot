@@ -1,13 +1,13 @@
 ---
 title: "Record tools"
 sidebarTitle: "Record tools"
-description: "Let an agent find, read, create, update and delete records, with the chatting person's access."
-keywords: ["agents", "tools", "records", "recordTools", "find", "create", "update", "delete", "access", "approval"]
+description: "Let an agent describe, find, count, total, create, update and delete records, with the chatting person's access."
+keywords: ["agents", "tools", "records", "recordTools", "describe", "find", "count", "aggregate", "create", "update", "delete", "access", "approval"]
 ---
 
 Record tools let an agent work with your app's records. The agent can do exactly what the person chatting could do in the admin panel, no more.
 
-## Add all five tools
+## Add every tool
 
 ```ts
 // src/agents/assistant.ts
@@ -44,8 +44,11 @@ This agent can read tasks and clients and edit tasks without asking. It can't cr
 
 | Function | Tool the model sees | Model sends | Returns | Asks first by default |
 | --- | --- | --- | --- | --- |
+| `describeCollection` | `describe_collection` | `collection` | Fields, versions and what the person may do | No |
 | `findRecords` | `find_records` | `collection`, `where?`, `sort?`, `limit?`, `select?` | `{ docs, totalDocs }` | No |
 | `getRecord` | `get_record` | `collection`, `id` | The record | No |
+| `countRecords` | `count_records` | `collection`, `where?` | `{ totalDocs }` | No |
+| `aggregateRecords` | `aggregate_records` | `collection`, `values`, `groupBy?`, `where?`, `sort?`, `limit?` | `{ groups, totalGroups, hasNextPage }` | No |
 | `createRecord` | `create_record` | `collection`, `data` | The saved record | Yes |
 | `updateRecords` | `update_records` | `collection`, `id` or `where`, `data` | `{ docs, errors }` | Yes |
 | `deleteRecords` | `delete_records` | `collection`, `id` or `where` | `{ ids, errors }` | Yes |
@@ -64,8 +67,16 @@ What the model sends looks like this:
 
 // delete_records
 { "collection": "tasks", "where": { "status": { "equals": "archived" } } }
+
+// aggregate_records: open deal value by stage
+{ "collection": "deals", "groupBy": "stage", "values": { "deals": { "count": true }, "value": { "sum": "amount" } }, "where": { "closedAt": { "exists": false } }, "sort": "-value" }
+
+// aggregate_records: hours logged per month
+{ "collection": "time-entries", "groupBy": { "field": "date", "by": "month" }, "values": { "hours": { "sum": "hours" } } }
 ```
 
+- **Describe first:** `describe_collection` returns each field's name, type, required flag, select options, relationships, nested fields and blocks, plus whether the collection keeps versions and drafts. It leaves out fields the person may not read, marks fields they may not change as `readOnly`, and says whether they may create, read, update and delete on `all` records, `some` (their access narrows it) or `none`. The model calls it before it writes a `where` or `data` for a collection.
+- **Totals:** `aggregate_records` counts, sums, averages and finds the min or max, optionally grouped by a field or a date unit (`day`, `week`, `month`, `quarter`, `year`), as [aggregate queries](/queries/aggregate) do. `limit` defaults to 10 groups, at most 100. Use it, or `count_records`, instead of finding records to add them up.
 - **Collections:** `collection` must be one you listed. Any other slug is refused before a query runs.
 - **One or many:** `update_records` and `delete_records` take `id` for one record or `where` for every match, as the [Local API](/local-api/overview) does. A `where` with no condition, such as `{}` or `{ or: [] }`, is refused, so one call can't change every record. `errors` lists any match that failed.
 - **Updates are patches:** fields left out of `data` keep their values.

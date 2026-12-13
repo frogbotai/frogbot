@@ -1,6 +1,9 @@
 import {
+  aggregateRecords,
+  countRecords,
   createRecord,
   deleteRecords,
+  describeCollection,
   findRecords,
   getRecord,
   recordTools,
@@ -19,6 +22,9 @@ recordTools({});
 // @ts-expect-error `approval` is false, 'ask', 'required' or a function.
 recordTools({ collections: ['sdk-pages'], approval: 'always' });
 
+describeCollection({ collections: ['sdk-pages'] });
+countRecords({ collections: ['sdk-pages'] });
+aggregateRecords({ collections: ['sdk-media'] });
 findRecords({ collections: ['sdk-pages'] });
 getRecord({ collections: ['sdk-pages'], approval: 'ask' });
 createRecord({ collections: ['sdk-media'] });
@@ -38,3 +44,6 @@ deleteRecords({ collections: ['sdk-pages', 'nope'] });
 
 // @ts-expect-error there is no `readOnly` option: list only the tools the agent should have.
 updateRecords({ collections: ['sdk-pages'], readOnly: true });
+
+// @ts-expect-error each tool checks its collection slugs too.
+aggregateRecords({ collections: ['nope'] });

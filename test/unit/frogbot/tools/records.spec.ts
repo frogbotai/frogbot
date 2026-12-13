@@ -4,13 +4,16 @@ import { z } from 'zod';
 import { resolveToolApproval } from '../../../../packages/frogbot/src/tools/approval.js';
 import { sanitizeToolList } from '../../../../packages/frogbot/src/tools/config/sanitize.js';
 import {
+  aggregateRecords,
+  countRecords,
   createRecord,
   deleteRecords,
+  describeCollection,
   findRecords,
   getRecord,
   recordTools,
   updateRecords,
-} from '../../../../packages/frogbot/src/tools/records.js';
+} from '../../../../packages/frogbot/src/tools/records/index.js';
 import type { ToolCtx } from '../../../../packages/frogbot/src/tools/types.js';
 
 function makeCtx({ overrideAccess = false } = {}) {
@@ -29,8 +32,18 @@ function makeCtx({ overrideAccess = false } = {}) {
     Promise.resolve(id === undefined ? { docs: [{ id: 4 }, { id: 5 }], errors: [] } : { id: 1 }),
   );
 
+  const count = vi.fn().mockResolvedValue({ totalDocs: 7 });
+  const aggregate = vi.fn().mockResolvedValue({
+    groups: [{ group: { stage: 'won' }, values: { tasks: 2 } }],
+    totalDocs: 1,
+    hasNextPage: false,
+    page: 1,
+  });
+
   const frogbot = {
     collections: { tasks: { slug: 'tasks' }, clients: { slug: 'clients' } },
+    count,
+    aggregate,
     find,
     findByID,
     create,
@@ -44,7 +57,7 @@ function makeCtx({ overrideAccess = false } = {}) {
     overrideAccess,
   } as unknown as ToolCtx;
 
-  return { ctx, find, findByID, create, update, remove };
+  return { ctx, find, findByID, create, update, remove, count, aggregate };
 }
 
 const logger = { error: vi.fn() };
@@ -63,26 +76,36 @@ async function approvalOf(tool: { slug: string; approval?: unknown }, ctx: ToolC
 }
 
 describe('recordTools', () => {
-  it('returns the five tools, which a tool list accepts', () => {
+  it('returns every record tool, which a tool list accepts', () => {
     const tools = recordTools({ collections: ['tasks'] });
 
     expect(tools.map(({ slug }) => slug)).toEqual([
+      'describe_collection',
       'find_records',
       'get_record',
+      'count_records',
+      'aggregate_records',
       'create_record',
       'update_records',
       'delete_records',
     ]);
-    expect(sanitizeToolList(tools, 'Agent').map(({ slug }) => slug)).toHaveLength(5);
+    expect(sanitizeToolList(tools, 'Agent').map(({ slug }) => slug)).toHaveLength(8);
   });
 
   it('makes each tool on its own, with the same slug as in the set', () => {
     const options = { collections: ['tasks'] };
 
     expect(
-      [findRecords, getRecord, createRecord, updateRecords, deleteRecords].map(
-        (make) => make(options).slug,
-      ),
+      [
+        describeCollection,
+        findRecords,
+        getRecord,
+        countRecords,
+        aggregateRecords,
+        createRecord,
+        updateRecords,
+        deleteRecords,
+      ].map((make) => make(options).slug),
     ).toEqual(recordTools(options).map(({ slug }) => slug));
     expect(() => updateRecords({ collections: [] })).toThrow(
       '[frogbot] updateRecords: `collections` must list at least one',
@@ -130,7 +153,7 @@ describe('recordTools', () => {
 
   it('runs each call with the run user and its access, at depth 0', async () => {
     const { ctx, find, findByID, create, update, remove } = makeCtx();
-    const [find_, get_, create_, update_, delete_] = recordTools({ collections: ['tasks'] });
+    const [, find_, get_, , , create_, update_, delete_] = recordTools({ collections: ['tasks'] });
 
     await find_.execute({ collection: 'tasks' }, ctx);
     await get_.execute({ collection: 'tasks', id: 1 }, ctx);
@@ -179,6 +202,51 @@ describe('recordTools', () => {
       }),
     );
     expect(result).toEqual({ docs: [{ id: 1, title: 'A' }], totalDocs: 1 });
+  });
+
+  it('counts and totals with the run user, capping groups at 100', async () => {
+    const { ctx, count, aggregate } = makeCtx();
+    const where = { status: { equals: 'open' } };
+
+    expect(
+      await countRecords({ collections: ['tasks'] }).execute({ collection: 'tasks', where }, ctx),
+    ).toEqual({ totalDocs: 7 });
+    expect(count).toHaveBeenCalledWith({
+      collection: 'tasks',
+      where,
+      req: ctx.req,
+      overrideAccess: false,
+    });
+
+    const values = { tasks: { count: true as const }, value: { sum: 'amount' } };
+
+    expect(
+      await aggregateRecords({ collections: ['tasks'] }).execute(
+        { collection: 'tasks', values, groupBy: { field: 'closedAt', by: 'month' }, limit: 500 },
+        ctx,
+      ),
+    ).toEqual({
+      groups: [{ group: { stage: 'won' }, values: { tasks: 2 } }],
+      totalGroups: 1,
+      hasNextPage: false,
+    });
+    expect(aggregate).toHaveBeenCalledWith({
+      collection: 'tasks',
+      values,
+      groupBy: { field: 'closedAt', by: 'month' },
+      limit: 100,
+      req: ctx.req,
+      overrideAccess: false,
+    });
+  });
+
+  it('refuses an aggregate with no values or an unknown total', () => {
+    const { inputSchema } = aggregateRecords({ collections: ['tasks'] });
+
+    expect(inputSchema.safeParse({ collection: 'tasks', values: {} }).success).toBe(false);
+    expect(
+      inputSchema.safeParse({ collection: 'tasks', values: { n: { median: 'amount' } } }).success,
+    ).toBe(false);
   });
 
   it('updates and deletes one record by id or every match of a where', async () => {
@@ -259,7 +327,7 @@ describe('recordTools', () => {
       recordTools({ collections: ['tasks'] }).map((tool) => approvalOf(tool, ctx)),
     );
 
-    expect(modes).toEqual([false, false, 'ask', 'ask', 'ask']);
+    expect(modes).toEqual([false, false, false, false, false, 'ask', 'ask', 'ask']);
   });
 
   it('takes the write approval from the approval option', async () => {
@@ -270,18 +338,11 @@ describe('recordTools', () => {
       approval: ({ tool }) => (tool.slug === 'delete_records' ? 'required' : false),
     });
 
-    expect(await Promise.all(off.map((tool) => approvalOf(tool, ctx)))).toEqual([
-      false,
-      false,
-      false,
-      false,
-      false,
-    ]);
+    expect(await Promise.all(off.map((tool) => approvalOf(tool, ctx)))).toEqual(
+      Array.from({ length: 8 }, () => false),
+    );
     expect(await Promise.all(ruled.map((tool) => approvalOf(tool, ctx)))).toEqual([
-      false,
-      false,
-      false,
-      false,
+      ...Array.from({ length: 7 }, () => false),
       'required',
     ]);
   });
@@ -304,11 +365,8 @@ describe('recordTools', () => {
     ]);
 
     expect(hints).toEqual([
-      [true, false],
-      [true, false],
-      [false, false],
-      [false, false],
-      [false, false],
+      ...Array.from({ length: 5 }, () => [true, false]),
+      ...Array.from({ length: 3 }, () => [false, false]),
     ]);
   });
 });

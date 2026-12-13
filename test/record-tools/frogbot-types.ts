@@ -258,9 +258,15 @@ export interface RecordUser {
 export interface RecordTask {
   id: number;
   title: string;
-  status?: string | null;
+  status?: ('open' | 'done' | 'late' | 'old') | null;
   budget?: number | null;
   team: string;
+  secret?: string | null;
+  owner?: (number | null) | RecordUser;
+  details?: {
+    notes?: string | null;
+  };
+  steps?: Check[] | null;
   createdBy?: {
     relationTo: 'record-users';
     value: number | RecordUser;
@@ -271,6 +277,16 @@ export interface RecordTask {
   } | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "Check".
+ */
+export interface Check {
+  done?: boolean | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'check';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -497,6 +513,24 @@ export interface RecordTasksSelect {
   status?: boolean;
   budget?: boolean;
   team?: boolean;
+  secret?: boolean;
+  owner?: boolean;
+  details?:
+    | boolean
+    | {
+        notes?: boolean;
+      };
+  steps?:
+    | boolean
+    | {
+        check?:
+          | boolean
+          | {
+              done?: boolean;
+              id?: boolean;
+              blockName?: boolean;
+            };
+      };
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;

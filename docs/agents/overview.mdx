@@ -387,7 +387,7 @@ It returns `{ answer, sources, chatId }`: the text of the asked agent's last ste
 
 Agents accept FrogBot `Tool` objects, not raw AI SDK tools. FrogBot converts them internally and supplies request, runtime, slug, and run ID context to every execution.
 
-To add integration actions, pass individual piece actions or a whole piece instance. To let an agent search your app's records, use [`searchTool()`](/search/overview#search-from-an-agent); to let it find, read, create, update and delete them, use [`recordTools()`](/agents/record-tools). To add current web results, use the [web search pieces](/pieces/web-search). To give an agent the tools of an MCP server, such as Sidekick's browser, add an [`mcpServer()`](/mcp/overview).
+To add integration actions, pass individual piece actions or a whole piece instance. To let an agent search your app's records, use [`searchTool()`](/search/overview#search-from-an-agent); to let it read, count, total and change them, use [`recordTools()`](/agents/record-tools). To add current web results, use the [web search pieces](/pieces/web-search). To give an agent the tools of an MCP server, such as Sidekick's browser, add an [`mcpServer()`](/mcp/overview).
 
 ```ts
 import type { Tool } from 'frogbot'
@@ -725,7 +725,7 @@ Todos are stored on the current chat, survive continuations, and are deleted wit
 
 ## Work with records
 
-`recordTools()` lets an agent find, read, create, update and delete records in the collections you list, as the person chatting. See [Record tools](/agents/record-tools).
+`recordTools()` lets an agent describe, find, count, total, create, update and delete records in the collections you list, as the person chatting. See [Record tools](/agents/record-tools).
 
 ```ts
 import { recordTools } from 'frogbot/tools'

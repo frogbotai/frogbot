@@ -35,9 +35,22 @@ const Tasks: CollectionConfig = {
   access: { read: sameTeam, create: editorOfTeam, update: editorOfTeam, delete: editorOfTeam },
   fields: [
     { name: 'title', type: 'text', required: true },
-    { name: 'status', type: 'text' },
+    { name: 'status', type: 'select', options: ['open', 'done', 'late', 'old'] },
     { name: 'budget', type: 'number', access: { update: () => false } },
     { name: 'team', type: 'text', required: true },
+    { name: 'secret', type: 'text', access: { read: () => false } },
+    {
+      type: 'tabs',
+      tabs: [
+        { label: 'Plan', fields: [{ name: 'owner', type: 'relationship', relationTo: usersSlug }] },
+        { name: 'details', fields: [{ name: 'notes', type: 'textarea' }] },
+      ],
+    },
+    {
+      name: 'steps',
+      type: 'blocks',
+      blocks: [{ slug: 'check', fields: [{ name: 'done', type: 'checkbox' }] }],
+    },
   ],
 };
 

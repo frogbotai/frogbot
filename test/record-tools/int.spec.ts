@@ -15,7 +15,16 @@ import { agentSlug, databasePath, tasksSlug, usersSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const [findRecords, getRecord, createRecord, updateRecords, deleteRecords] = taskTools;
+const [
+  describeCollection,
+  findRecords,
+  getRecord,
+  countRecords,
+  aggregateRecords,
+  createRecord,
+  updateRecords,
+  deleteRecords,
+] = taskTools;
 
 describe('recordTools', () => {
   let booted: BootedFrogBot;
@@ -74,10 +83,13 @@ describe('recordTools', () => {
     return { req, agent: { slug: agentSlug, runId: 'run-1' }, overrideAccess };
   }
 
-  it('boots an agent that lists the five record tools', () => {
+  it('boots an agent that lists every record tool', () => {
     expect(booted.frogbot.agents[agentSlug].config.tools?.map(({ slug }) => slug)).toEqual([
+      'describe_collection',
       'find_records',
       'get_record',
+      'count_records',
+      'aggregate_records',
       'create_record',
       'update_records',
       'delete_records',
@@ -319,6 +331,105 @@ describe('recordTools', () => {
       findRecords.execute(
         { collection: tasksSlug, where: { nope: { equals: 1 } } },
         await ctx(editor),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('describes the fields the user may read, and what they may do', async () => {
+    const asEditor = await describeCollection.execute({ collection: tasksSlug }, await ctx(editor));
+    const asViewer = await describeCollection.execute({ collection: tasksSlug }, await ctx(viewer));
+
+    expect(asEditor).toMatchObject({
+      collection: tasksSlug,
+      titleField: 'title',
+      access: { create: 'some', read: 'some', update: 'some', delete: 'some' },
+      versions: { drafts: false },
+    });
+    expect(asViewer.access).toEqual({
+      create: 'none',
+      read: 'some',
+      update: 'none',
+      delete: 'none',
+    });
+
+    const fields = new Map(asEditor.fields.map((field) => [field.name, field]));
+
+    expect(fields.get('title')).toMatchObject({ type: 'text', required: true });
+    expect(fields.get('status')).toMatchObject({
+      type: 'select',
+      options: ['open', 'done', 'late', 'old'],
+    });
+    expect(fields.get('budget')).toMatchObject({ type: 'number', readOnly: true });
+    expect(fields.has('secret')).toBe(false);
+    expect(fields.get('owner')).toMatchObject({ type: 'relationship', relationTo: usersSlug });
+    expect(fields.get('details')).toMatchObject({
+      type: 'group',
+      fields: [expect.objectContaining({ name: 'notes', type: 'textarea' })],
+    });
+    expect(fields.get('steps')).toMatchObject({
+      type: 'blocks',
+      blocks: [
+        {
+          slug: 'check',
+          fields: expect.arrayContaining([
+            expect.objectContaining({ name: 'done', type: 'checkbox' }),
+          ]),
+        },
+      ],
+    });
+  });
+
+  it('refuses to describe a collection the user may not read', async () => {
+    await expect(
+      describeCollection.execute({ collection: tasksSlug }, await ctx(null)),
+    ).rejects.toThrow("You may not read the 'record-tasks' collection.");
+  });
+
+  it('counts only the records the user may read', async () => {
+    await createTask({ status: 'open' });
+    await createTask({ status: 'done' });
+    await createTask({ status: 'open', team: 'toads' });
+
+    expect(await countRecords.execute({ collection: tasksSlug }, await ctx(viewer))).toEqual({
+      totalDocs: 2,
+    });
+    expect(
+      await countRecords.execute(
+        { collection: tasksSlug, where: { status: { equals: 'open' } } },
+        await ctx(viewer),
+      ),
+    ).toEqual({ totalDocs: 1 });
+    await expect(
+      countRecords.execute({ collection: tasksSlug }, await ctx(null)),
+    ).rejects.toThrow();
+  });
+
+  it('totals only the records the user may read', async () => {
+    await createTask({ status: 'open', budget: 10 });
+    await createTask({ status: 'open', budget: 30 });
+    await createTask({ status: 'done', budget: 5 });
+    await createTask({ status: 'open', budget: 1000, team: 'toads' });
+
+    const result = await aggregateRecords.execute(
+      {
+        collection: tasksSlug,
+        groupBy: 'status',
+        values: { tasks: { count: true }, budget: { sum: 'budget' } },
+        sort: '-budget',
+      },
+      await ctx(viewer),
+    );
+
+    expect(result.groups).toEqual([
+      { group: { status: 'open' }, values: { tasks: 2, budget: 40 } },
+      { group: { status: 'done' }, values: { tasks: 1, budget: 5 } },
+    ]);
+    expect(result).toMatchObject({ totalGroups: 2, hasNextPage: false });
+
+    await expect(
+      aggregateRecords.execute(
+        { collection: tasksSlug, values: { tasks: { count: true } } },
+        await ctx(null),
       ),
     ).rejects.toThrow();
   });
