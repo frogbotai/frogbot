@@ -88,7 +88,13 @@ function setup({
       chat: { enabled: true, assetsSlug: 'frogbot-chat-assets' },
     },
     createRequest: (req: Partial<FrogBotRequest> = {}) =>
-      Promise.resolve({ user: { id: 'user-1' }, payload: { db: {} }, ...req, frogbot }),
+      Promise.resolve({
+        user: { id: 'user-1' },
+        context: {},
+        payload: { db: {} },
+        ...req,
+        frogbot,
+      }),
     logger,
   };
 
