@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { VMAdapter, VMBinding } from '../../../packages/frogbot/src/exports/vm.js';
+import type { VMAdapter, VMBinding, VMDriver } from '../../../packages/frogbot/src/exports/vm.js';
 import { testVMAdapter } from '../../../packages/frogbot/src/exports/vm-testing.js';
 import {
   createSmolvmMachineClient,
@@ -18,8 +18,36 @@ function publishedAs(a: string, b: string, host: number): string {
   return [a, b].some((url) => new URL(url).port === String(host)) ? 'published' : 'stale';
 }
 
+const placeholderTLS = { ca: 'ca', cert: 'cert', key: 'key' };
+
+async function readAll(driver: VMDriver, execId: string) {
+  let after = 0;
+  let output = '';
+
+  for (let page = 0; page < 50; page += 1) {
+    const read = await driver.exec.read({ execId, after, waitMs: 1_000 });
+
+    for (const chunk of read.chunks) output += new TextDecoder().decode(chunk.data);
+
+    after = read.next;
+
+    if (read.exit) return { output, exit: read.exit };
+  }
+
+  throw new Error(`exec ${execId} never exited`);
+}
+
 describe('smolvmAdapter', () => {
   let smolvm: FakeSmolvm;
+
+  async function started(vmId: string): Promise<VMDriver> {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const { binding } = await adapter.create({ vmId, labels: { 'frogbot-vm': vmId } });
+
+    await adapter.start({ vmId, binding, credentials: {} });
+
+    return adapter.connect({ vmId, binding });
+  }
 
   beforeAll(async () => {
     smolvm = await startFakeSmolvm();
@@ -106,24 +134,33 @@ describe('smolvmAdapter', () => {
     await adapter.destroy({ vmId: 'ports-1', binding });
   });
 
-  it('refuses an execId smolvm would refuse, before sending it', async () => {
-    const adapter = smolvmAdapter({ url: smolvm.url });
-    const { binding } = await adapter.create({
-      vmId: 'exec-id-1',
-      labels: { 'frogbot-vm': 'exec-id-1' },
-    });
+  it('runs any execId, though smolvm takes only 8 to 64 of A-Z a-z 0-9 _ -', async () => {
+    const driver = await started('exec-id-1');
 
-    const ref = { vmId: 'exec-id-1', binding };
+    for (const execId of ['build', 'a.b/c d', 'x'.repeat(100)]) {
+      await driver.exec.start({ execId, command: 'echo hi' });
+      await driver.exec.start({ execId, command: 'echo hi' });
 
-    await adapter.start({ ...ref, credentials: {} });
+      expect(await readAll(driver, execId), execId).toEqual({ output: 'hi\n', exit: { code: 0 } });
+    }
 
-    const driver = await adapter.connect(ref);
+    expect((await driver.exec.list()).map(({ execId }) => execId).sort()).toEqual(
+      ['a.b/c d', 'build', 'x'.repeat(100)].sort(),
+    );
+  });
 
-    await expect(driver.exec.start({ execId: 'build', command: 'true' })).rejects.toMatchObject({
-      code: 'vm.invalid',
-    });
+  it('keeps a finished command exit and output after a late kill, as the fake VM does', async () => {
+    const driver = await started('late-kill-1');
+    const execId = 'late-kill-exec';
 
-    await adapter.destroy({ vmId: 'exec-id-1', binding });
+    await driver.exec.start({ execId, command: 'echo done' });
+
+    const before = await readAll(driver, execId);
+
+    await driver.exec.kill({ execId });
+
+    expect(before).toEqual({ output: 'done\n', exit: { code: 0 } });
+    expect(await readAll(driver, execId)).toEqual(before);
   });
 
   it('reports a machine the server no longer has as lost', async () => {
@@ -141,6 +178,25 @@ describe('smolvmAdapter', () => {
       'plain HTTP to another host',
     );
     expect(() => smolvmAdapter({ url: 'http://localhost:8080' })).not.toThrow();
+  });
+
+  it('refuses https:// to another host without mutual TLS at startup', () => {
+    expect(() => smolvmAdapter({ url: 'https://smolvm.example.com:8443' })).toThrow(
+      'needs mutual TLS',
+    );
+  });
+
+  it('reaches ports only on a server on this host, since smolvm publishes them on loopback', async () => {
+    expect(smolvmAdapter({ url: smolvm.url }).capabilities.ports).toBe(true);
+
+    const remote = smolvmAdapter({ url: 'https://vm-1.internal:8443', tls: placeholderTLS });
+    const driver = await remote.connect({
+      vmId: 'remote-1',
+      binding: { url: 'https://vm-1.internal:8443', machine: 'frogbot-remote-1' },
+    });
+
+    expect(remote.capabilities.ports).toBe(false);
+    expect(driver.endpoint).toBeUndefined();
   });
 });
 
