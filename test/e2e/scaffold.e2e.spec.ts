@@ -48,11 +48,8 @@ const profiles: Record<string, { title: RegExp; agents: object; liveKeys: string
     agents: {
       defaultAgent: 'assistant',
       agents: [
-        expect.objectContaining({
-          slug: 'assistant',
-          defaultModel: 'openai/gpt-5.4-mini',
-          models: ['openai/gpt-5.4-mini'],
-        }),
+        expect.objectContaining({ slug: 'assistant', defaultModel: 'openai/gpt-5.4-mini' }),
+        expect.objectContaining({ slug: 'general', defaultModel: 'openai/gpt-5.4-mini' }),
       ],
     },
     liveKeys: ['OPENAI_API_KEY'],
