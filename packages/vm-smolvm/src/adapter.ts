@@ -130,6 +130,8 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
     });
   }
 
+  const publishing = new Map<string, Promise<unknown>>();
+
   async function endpoint(binding: SmolvmBinding, port: number, protocol: 'http' | 'ws') {
     const http = server(binding.url);
     const host = new URL(binding.url).hostname;
@@ -243,7 +245,16 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
         const target = bindingOf(binding);
 
         return smolvmDriver(machineClient(server(target.url), target.machine), {
-          endpoint: ({ port, protocol }) => endpoint(target, port, protocol),
+          endpoint: ({ port, protocol }) => {
+            const key = `${target.url} ${target.machine}`;
+            const next = (publishing.get(key) ?? Promise.resolve())
+              .catch(() => undefined)
+              .then(() => endpoint(target, port, protocol));
+
+            publishing.set(key, next);
+
+            return next;
+          },
         });
       }),
   };

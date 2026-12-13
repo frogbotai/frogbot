@@ -206,6 +206,12 @@ export const vmErrors = {
     hint: 'Read the file again, then write with its new hash as `ifHash`.',
     docs: '/vm/overview#errors',
   },
+  'vm.not-running': {
+    status: 409,
+    title: "The VM isn't running.",
+    hint: 'Start it with `frogbot.vm.start` or `resume`, which also sends its credentials, then call again.',
+    docs: '/vm/overview#errors',
+  },
   'vm.unsupported': {
     status: 400,
     title: "This VM adapter can't do that.",

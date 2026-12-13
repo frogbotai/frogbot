@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { FrogBot } from '../frogbot.js';
 import type { TestVMSimulate } from './fake/index.js';
 import { VM_LABEL } from './run.js';
-import { check, fail } from './testing-assert.js';
+import { check, expectCode, fail } from './testing-assert.js';
 import { checkFiles, checkWatch } from './testing-files.js';
 import type { VMAdapter, VMBinding, VMDriver, VMExecExit, VMRef } from './types.js';
 
@@ -428,6 +428,20 @@ export async function testVMAdapter(
 
     if (simulate.restartHost) {
       simulate.restartHost();
+
+      const stale = await adapter.connect(ref);
+
+      try {
+        await expectCode('host restart', 'vm.not-running', () =>
+          stale.exec.start({ execId: randomUUID(), command: 'true' }),
+        );
+
+        await expectCode('host restart', 'vm.not-running', () =>
+          stale.files.stat({ path: stale.cwd }),
+        );
+      } finally {
+        await stale.close();
+      }
 
       const again = { KIT_TOKEN: randomUUID() };
 

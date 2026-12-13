@@ -61,7 +61,24 @@ export async function checkFiles(driver: VMDriver): Promise<void> {
     files.write({ path: file, body: encoder.encode('lost update'), ifHash: 'stale' }),
   );
 
-  await files.write({ path: file, body: encoder.encode('hello again'), ifHash: hash });
+  const raced = await Promise.allSettled([
+    files.write({ path: file, body: encoder.encode('hello again'), ifHash: hash }),
+    files.write({ path: file, body: encoder.encode('hello other'), ifHash: hash }),
+  ]);
+
+  check(
+    name,
+    raced.filter(({ status }) => status === 'fulfilled').length === 1,
+    'of two writes with the same `ifHash`, exactly one must succeed',
+  );
+
+  const current = (await text((await files.read({ path: file })).body)) === 'hello again';
+
+  if (!current) {
+    const { hash: other } = await files.write({ path: file, body: encoder.encode('hello other') });
+
+    await files.write({ path: file, body: encoder.encode('hello again'), ifHash: other });
+  }
 
   check(
     name,
@@ -72,6 +89,14 @@ export async function checkFiles(driver: VMDriver): Promise<void> {
   await expectCode(name, 'vm.not-found', () => files.read({ path: `${root}/missing.txt` }));
   await expectCode(name, 'vm.not-a-directory', () => files.list({ path: file }));
   await expectCode(name, 'vm.is-a-directory', () => files.read({ path: `${root}/notes` }));
+
+  await expectCode(name, 'vm.not-found', () =>
+    files.move({ from: file, to: `${root}/missing/moved.txt` }),
+  );
+
+  await expectCode(name, 'vm.is-a-directory', () =>
+    files.move({ from: file, to: `${root}/notes` }),
+  );
 
   await files.move({ from: file, to: `${root}/moved.txt` });
 

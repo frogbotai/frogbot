@@ -11,6 +11,8 @@ const KILLED_CODE = 137;
 
 const MAX_WAIT = 60;
 
+const EXEC_ID = /^[\w-]{8,64}$/;
+
 export type SmolvmDriverOptions = {
   /** Where relative paths start. Defaults to `/workspace`, smolvm's working directory. */
   cwd?: string;
@@ -59,12 +61,17 @@ function smolvmExec(client: SmolvmMachineClient): VMExec {
 
   return {
     async start({ command, cwd, env, execId, stdin, timeoutMs, tty }) {
+      if (!EXEC_ID.test(execId)) {
+        throw frogbotError('vm.invalid', `execId '${execId}' must be 8 to 64 of A-Z a-z 0-9 _ -.`);
+      }
+
       if (timeoutMs !== undefined) timed.add(execId);
 
       try {
         await client.execs.start({
           execId,
           command,
+          autoStart: false,
           ...(cwd ? { cwd } : {}),
           ...(env ? { env } : {}),
           ...(timeoutMs === undefined
@@ -75,6 +82,9 @@ function smolvmExec(client: SmolvmMachineClient): VMExec {
         });
       } catch (error) {
         if (isSmolvmError(error, 409) && /already ran/.test(error.message)) return;
+        if (isSmolvmError(error, 409) && /not running/.test(error.message)) {
+          throw frogbotError('vm.not-running', `The machine '${client.machine}' isn't running.`);
+        }
 
         throw error;
       }

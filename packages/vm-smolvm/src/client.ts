@@ -29,6 +29,8 @@ export type SmolvmExecStart = {
   cwd?: string;
   env?: Record<string, string>;
   timeoutSeconds?: number;
+  /** Boots a stopped machine to run the command. smolvm's default is `true`. */
+  autoStart?: boolean;
   interactive?: boolean;
   tty?: boolean;
   cols?: number;
@@ -69,6 +71,7 @@ export type SmolvmMachineClient = {
   };
   /** Runs a command in one request and answers its output. For short commands only. */
   run: (args: {
+    autoStart?: boolean;
     command: string[];
     cwd?: string;
     signal?: AbortSignal;
@@ -123,11 +126,15 @@ export function machineClient(http: SmolvmHttp, machine: string): SmolvmMachineC
         (await http.json<{ execs: SmolvmExecSummary[] }>({ method: 'GET', path: `${at}/execs` }))
           .execs,
     },
-    run: ({ command, cwd, signal }) =>
+    run: ({ autoStart, command, cwd, signal }) =>
       http.json({
         method: 'POST',
         path: `${at}/exec`,
-        json: { command, ...(cwd ? { cwd } : {}) },
+        json: {
+          command,
+          ...(cwd ? { cwd } : {}),
+          ...(autoStart === undefined ? {} : { autoStart }),
+        },
         ...(signal ? { signal } : {}),
       }),
     files: {

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { posix } from 'node:path';
 
 import { frogbotError, isFrogBotError } from 'frogbot';
@@ -8,8 +8,9 @@ import type { SmolvmMachineClient } from './client.js';
 import { isSmolvmError, toWebStream } from './http.js';
 
 /**
- * The file calls smolvm has no route for, as POSIX shell run in the machine. Each takes its paths as `$1` and `$2`,
- * and exits 3 when nothing is at the path, 4 when a directory was needed, and 5 when a file was.
+ * The file calls smolvm has no route for, as POSIX shell run in the machine. Each takes its paths as `$1` and `$2`.
+ * It exits 3 when nothing is at a path, 4 when a directory was needed, 5 when a file was, and 7 when `ifHash` doesn't
+ * match, printing the path on stderr.
  */
 export const FILE_SCRIPTS = {
   stat: `[ -e "$1" ] || [ -L "$1" ] || exit 3
@@ -17,12 +18,25 @@ printf '%s\\0%s' "$(stat -c '%F|%s|%Y' -- "$1")" "$(if [ -L "$1" ]; then readlin
   list: `[ -e "$1" ] || exit 3
 [ -d "$1" ] || exit 4
 find "$1" -mindepth 1 -maxdepth 1 -exec sh -c 'for p do printf "%s\\0%s\\0%s\\0" "$(stat -c "%F|%s|%Y" -- "$p")" "\${p##*/}" "$(if [ -L "$p" ]; then readlink -- "$p"; fi)"; done' sh {} +`,
-  hash: `[ -e "$1" ] || exit 3
-[ -d "$1" ] && exit 5
-sha256sum -- "$1"`,
+  swap: `lock="$1.frogbot-lock"
+n=0
+until mkdir "$lock" 2>/dev/null; do
+  n=$((n + 1))
+  if [ "$n" -gt 200 ]; then rm -f -- "$2"; echo "$lock is held" >&2; exit 6; fi
+  sleep 0.05
+done
+trap 'rmdir "$lock"' EXIT
+if [ ! -e "$1" ]; then rm -f -- "$2"; exit 3; fi
+if [ -d "$1" ]; then rm -f -- "$2"; exit 5; fi
+if [ "$(sha256sum -- "$1" | cut -d ' ' -f 1)" != "$3" ]; then rm -f -- "$2"; exit 7; fi
+mv -f -- "$2" "$1"`,
   remove: `[ -e "$1" ] || [ -L "$1" ] || exit 3
 rm -rf -- "$1"`,
   move: `[ -e "$1" ] || [ -L "$1" ] || exit 3
+p=$(dirname -- "$2")
+[ -e "$p" ] || { echo "$p" >&2; exit 3; }
+[ -d "$p" ] || { echo "$p" >&2; exit 4; }
+if [ -d "$2" ] && [ ! -L "$2" ]; then echo "$2" >&2; exit 5; fi
 mv -f -- "$1" "$2"`,
   mkdir: `if [ -e "$1" ] && [ ! -d "$1" ]; then exit 4; fi
 mkdir -p -- "$1" 2>&1 | grep -q 'Not a directory' && exit 4
@@ -90,15 +104,23 @@ export function smolvmFiles(client: SmolvmMachineClient, cwd: string): VMFiles {
   const at = (path: string) => posix.resolve(cwd, path);
 
   async function script(name: FileScript, paths: string[]): Promise<string> {
-    const { exitCode, stderr, stdout } = await client.run({ command: fileCommand(name, paths) });
+    const { exitCode, stderr, stdout } = await client
+      .run({ command: fileCommand(name, paths), autoStart: false })
+      .catch((error: unknown) => {
+        if (isSmolvmError(error, 409)) {
+          throw frogbotError('vm.not-running', `The machine '${client.machine}' isn't running.`);
+        }
+
+        throw error;
+      });
+
+    const path = stderr.trim() || paths[0];
 
     if (exitCode === 0) return stdout;
-    if (exitCode === 3) throw frogbotError('vm.not-found', `Nothing is at '${paths[0]}'.`);
-    if (exitCode === 4) {
-      throw frogbotError('vm.not-a-directory', `'${paths[0]}' is not a directory.`);
-    }
-
-    if (exitCode === 5) throw frogbotError('vm.is-a-directory', `'${paths[0]}' is a directory.`);
+    if (exitCode === 3) throw frogbotError('vm.not-found', `Nothing is at '${path}'.`);
+    if (exitCode === 4) throw frogbotError('vm.not-a-directory', `'${path}' is not a directory.`);
+    if (exitCode === 5) throw frogbotError('vm.is-a-directory', `'${path}' is a directory.`);
+    if (exitCode === 7) throw frogbotError('vm.conflict', `'${path}' changed since it was read.`);
 
     throw new Error(
       `[vm-smolvm] files.${name} '${paths.join("' '")}' exited ${exitCode}: ${stderr}`,
@@ -161,32 +183,40 @@ export function smolvmFiles(client: SmolvmMachineClient, cwd: string): VMFiles {
     async write({ body, ifHash, mode, path }) {
       const target = at(path);
 
+      const found = await stat(target);
+
+      if (found?.type === 'directory') {
+        throw frogbotError('vm.is-a-directory', `'${target}' is a directory.`);
+      }
+
+      if (ifHash !== undefined && !found) {
+        throw frogbotError(
+          'vm.conflict',
+          `'${target}' doesn't exist, so it can't match \`ifHash\`.`,
+        );
+      }
+
+      const data = await bytesOf(body);
+      const staged =
+        ifHash === undefined
+          ? target
+          : posix.join(posix.dirname(target), `.${posix.basename(target)}.frogbot-${randomUUID()}`);
+
+      await client.files.upload({
+        path: staged,
+        body: data,
+        ...(mode === undefined ? {} : { mode }),
+      });
+
       if (ifHash !== undefined) {
-        const current = await script('hash', [target]).catch((error: unknown) => {
+        await script('swap', [target, staged, ifHash]).catch((error: unknown) => {
           if (isFrogBotError(error, 'vm.not-found')) {
-            throw frogbotError(
-              'vm.conflict',
-              `'${target}' doesn't exist, so it can't match \`ifHash\`.`,
-            );
+            throw frogbotError('vm.conflict', `'${target}' was removed since it was read.`);
           }
 
           throw error;
         });
-
-        if (current.split(/\s/)[0] !== ifHash) {
-          throw frogbotError('vm.conflict', `'${target}' changed since it was read.`);
-        }
-      } else if ((await stat(target))?.type === 'directory') {
-        throw frogbotError('vm.is-a-directory', `'${target}' is a directory.`);
       }
-
-      const data = await bytesOf(body);
-
-      await client.files.upload({
-        path: target,
-        body: data,
-        ...(mode === undefined ? {} : { mode }),
-      });
 
       return { hash: sha256(data) };
     },

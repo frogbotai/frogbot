@@ -33,7 +33,7 @@ smolvmAdapter({
 });
 ```
 
-`machine` adds fields to smolvm's create body, such as `image`, `cpus`, `mem` or the `credentials` bindings whose values `frogbot.vm.start` sends. `access` sets who besides a VM's owner may read or use it.
+`machine` adds fields to smolvm's create body, such as `image`, `cpus`, `memoryMb` or the `credentials` bindings whose values `frogbot.vm.start` sends. `access` sets who besides a VM's owner may read or use it.
 
 ## Several servers
 

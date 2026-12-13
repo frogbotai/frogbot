@@ -121,6 +121,27 @@ export function appendBytes(
   emit(disk, { path, type: 'write' });
 }
 
+/** Makes every file call but `watch` throw `vm.not-running` while the machine isn't running. */
+export function whenRunning(files: Required<VMFiles>, isRunning: () => boolean): Required<VMFiles> {
+  const guard =
+    <A, R>(call: (args: A) => Promise<R>) =>
+    (args: A) =>
+      isRunning()
+        ? call(args)
+        : Promise.reject(frogbotError('vm.not-running', 'The fake machine is not running.'));
+
+  return {
+    stat: guard(files.stat),
+    list: guard(files.list),
+    read: guard(files.read),
+    write: guard(files.write),
+    remove: guard(files.remove),
+    move: guard(files.move),
+    mkdir: guard(files.mkdir),
+    watch: files.watch,
+  };
+}
+
 /** `VMFiles` over a fake disk. Relative paths start at `cwd`. */
 export function fakeFiles(disk: FakeDisk, cwd: string): Required<VMFiles> {
   const at = (path: string) => posix.resolve(cwd, path);
@@ -219,6 +240,10 @@ export function fakeFiles(disk: FakeDisk, cwd: string): Required<VMFiles> {
         if (!disk.entries.has(source)) notFound(source);
 
         parentOf(disk, destination);
+
+        if (disk.entries.get(destination)?.type === 'directory') {
+          throw frogbotError('vm.is-a-directory', `'${destination}' is a directory.`);
+        }
 
         for (const [each, stored] of [...disk.entries]) {
           if (!under(each, source)) continue;

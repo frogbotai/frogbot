@@ -46,7 +46,7 @@ function statLine(stat: VMFileStat): string {
 
 export async function fileScript(machine: FileMachine, argv: string[]) {
   const op = Object.entries(FILE_SCRIPTS).find(([, script]) => script === argv[2])?.[0];
-  const [path = '', to = ''] = argv.slice(4);
+  const [path = '', to = '', hash = ''] = argv.slice(4);
   const ok = (stdout: string) => ({ exitCode: 0, stdout, stderr: '' });
 
   if (argv[0] !== 'sh' || argv[1] !== '-c' || !op) {
@@ -67,15 +67,30 @@ export async function fileScript(machine: FileMachine, argv: string[]) {
         return ok(entries.map((entry) => `${statLine(entry)}\0${entry.name}\0\0`).join(''));
       }
 
-      case 'hash': {
+      case 'swap': {
         const stat = await machine.files.stat({ path });
+        const data =
+          stat?.type === 'file'
+            ? await new Response((await machine.files.read({ path })).body).arrayBuffer()
+            : undefined;
 
-        if (!stat) return { exitCode: 3, stdout: '', stderr: '' };
-        if (stat.type === 'directory') return { exitCode: 5, stdout: '', stderr: '' };
+        const exitCode = !stat
+          ? 3
+          : stat.type === 'directory'
+            ? 5
+            : createHash('sha256').update(new Uint8Array(data!)).digest('hex') !== hash
+              ? 7
+              : 0;
 
-        const data = await new Response((await machine.files.read({ path })).body).arrayBuffer();
+        if (exitCode) {
+          await machine.files.remove({ path: to });
 
-        return ok(`${createHash('sha256').update(new Uint8Array(data)).digest('hex')}  ${path}\n`);
+          return { exitCode, stdout: '', stderr: '' };
+        }
+
+        await machine.files.move({ from: to, to: path });
+
+        return ok('');
       }
 
       case 'remove':

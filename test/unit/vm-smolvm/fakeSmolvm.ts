@@ -133,8 +133,22 @@ export async function startFakeSmolvm(
     };
   }
 
+  function bootOrRefuse(machine: Machine, body: Record<string, unknown>): void {
+    if (machine.state === 'running') return;
+    if (body.autoStart === false) {
+      throw new HttpError(409, 'CONFLICT', 'machine is not running and autoStart is false');
+    }
+
+    machine.state = 'running';
+  }
+
   async function startSession(machine: Machine, body: Record<string, unknown>) {
     const execId = String(body.execId);
+
+    if (!/^[\w-]{8,64}$/.test(execId)) {
+      throw new HttpError(400, 'BAD_REQUEST', 'execId must be 8 to 64 of [A-Za-z0-9_-]');
+    }
+
     const fingerprint = JSON.stringify([body.command, body.cwd, body.env, body.tty]);
     const existing = machine.sessions.get(execId);
 
@@ -158,7 +172,7 @@ export async function startFakeSmolvm(
       );
     }
 
-    if (machine.state !== 'running') machine.state = 'running';
+    bootOrRefuse(machine, body);
 
     const interactive = Boolean(body.interactive) || Boolean(body.tty);
 
@@ -274,8 +288,14 @@ export async function startFakeSmolvm(
         return sendJSON(res, 200, info(child));
       }
 
-      case 'POST exec':
-        return sendJSON(res, 200, await fileScript(machine, (await json()).command as string[]));
+      case 'POST exec': {
+        const body = await json();
+
+        bootOrRefuse(machine, body);
+
+        return sendJSON(res, 200, await fileScript(machine, body.command as string[]));
+      }
+
       case 'POST execs': {
         const started = await startSession(machine, await json());
 

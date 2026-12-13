@@ -65,7 +65,10 @@ export type VMRef = { vmId: string; binding: VMBinding; signal?: AbortSignal };
 export type VMCommand = string | string[];
 
 export type VMExecStartArgs = {
-  /** Chosen by the caller. A repeated `start` with the same id joins the session instead of running it again. */
+  /**
+   * Chosen by the caller: 8 to 64 of `A-Z a-z 0-9 _ -`. A repeated `start` with the same id joins the session instead
+   * of running it again.
+   */
   execId: string;
   command: VMCommand;
   cwd?: string;
@@ -124,7 +127,8 @@ export type VMDirEntry = VMFileStat & { name: string };
 
 /**
  * Files in the VM. Paths are absolute, or relative to `cwd`. Errors are `vm.not-found`, `vm.not-a-directory`,
- * `vm.is-a-directory` and, for a write whose `ifHash` doesn't match, `vm.conflict`.
+ * `vm.is-a-directory`, `vm.not-running` for a machine that is stopped or paused, and, for a write whose `ifHash`
+ * doesn't match, `vm.conflict`.
  */
 export type VMFiles = {
   /** `null` when nothing is at the path. */
@@ -147,6 +151,7 @@ export type VMFiles = {
   }) => Promise<{ hash: string }>;
   /** Removes a file, or a directory and everything in it. */
   remove: (args: { path: string }) => Promise<void>;
+  /** Moves to exactly `to`, replacing a file there. A directory at `to` throws `vm.is-a-directory`. */
   move: (args: { from: string; to: string }) => Promise<void>;
   /** Makes a directory and any missing parents. */
   mkdir: (args: { path: string }) => Promise<void>;

@@ -14,6 +14,10 @@ import {
 } from '../../../packages/vm-smolvm/src/index.js';
 import { type FakeSmolvm, startFakeSmolvm } from './fakeSmolvm.js';
 
+function publishedAs(a: string, b: string, host: number): string {
+  return [a, b].some((url) => new URL(url).port === String(host)) ? 'published' : 'stale';
+}
+
 describe('smolvmAdapter', () => {
   let smolvm: FakeSmolvm;
 
@@ -70,6 +74,56 @@ describe('smolvmAdapter', () => {
     expect(binding).toEqual({ url: smolvm.url, machine: 'frogbot-creds-1' });
 
     await adapter.destroy({ vmId: 'creds-1', binding });
+  });
+
+  it('keeps both ports published when two endpoints open at once', async () => {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const { binding } = await adapter.create({
+      vmId: 'ports-1',
+      labels: { 'frogbot-vm': 'ports-1' },
+    });
+
+    const ref = { vmId: 'ports-1', binding };
+
+    await adapter.start({ ...ref, credentials: {} });
+
+    const driver = await adapter.connect(ref);
+    const [web, vite] = await Promise.all([
+      driver.endpoint!({ port: 3000, protocol: 'http' }),
+      driver.endpoint!({ port: 5173, protocol: 'http' }),
+    ]);
+
+    const info = (await (await fetch(`${smolvm.url}/api/v1/machines/frogbot-ports-1`)).json()) as {
+      ports: { host: number; guest: number }[];
+    };
+
+    expect(
+      info.ports
+        .map(({ guest, host }) => `${publishedAs(web.url, vite.url, host)}:${guest}`)
+        .sort(),
+    ).toEqual(['published:3000', 'published:5173']);
+
+    await adapter.destroy({ vmId: 'ports-1', binding });
+  });
+
+  it('refuses an execId smolvm would refuse, before sending it', async () => {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const { binding } = await adapter.create({
+      vmId: 'exec-id-1',
+      labels: { 'frogbot-vm': 'exec-id-1' },
+    });
+
+    const ref = { vmId: 'exec-id-1', binding };
+
+    await adapter.start({ ...ref, credentials: {} });
+
+    const driver = await adapter.connect(ref);
+
+    await expect(driver.exec.start({ execId: 'build', command: 'true' })).rejects.toMatchObject({
+      code: 'vm.invalid',
+    });
+
+    await adapter.destroy({ vmId: 'exec-id-1', binding });
   });
 
   it('reports a machine the server no longer has as lost', async () => {
