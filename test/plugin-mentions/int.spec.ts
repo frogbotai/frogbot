@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import type { Where } from 'frogbot';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -115,7 +116,7 @@ describe('mentions plugin', () => {
     }
   });
 
-  async function rows(where: Record<string, unknown> = {}): Promise<Row[]> {
+  async function rows(where: Where = {}): Promise<Row[]> {
     const { docs } = await booted.frogbot.find({
       collection: 'mentions',
       depth: 0,

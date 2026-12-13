@@ -3,7 +3,7 @@ import { commentsPlugin } from '@frogbotai/plugin-comments';
 import { mentionedInField, mentionsPlugin } from '@frogbotai/plugin-mentions';
 import { notificationsPlugin } from '@frogbotai/plugin-notifications';
 import { lexicalEditor, MentionFeature } from '@frogbotai/richtext-lexical';
-import type { CollectionConfig } from 'frogbot';
+import type { AgentSlug, CollectionConfig } from 'frogbot';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
 import { getCurrentDatabaseAdapter } from '../__helpers/shared/db/dbAdapters.js';
@@ -86,8 +86,7 @@ export default await buildTestConfig({
     features: ({ defaultFeatures }) => [
       ...defaultFeatures,
       MentionFeature({
-        // @ts-expect-error -- this app configures no agents, so `AgentSlug` rejects the slug
-        agents: ['assistant'],
+        agents: ['assistant'] as AgentSlug[],
         relationTo: ['users', 'companies', 'deals'],
       }),
     ],
