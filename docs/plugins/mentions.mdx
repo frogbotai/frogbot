@@ -47,7 +47,7 @@ export default buildConfig({
 
 ## Placing the list
 
-`mentionedInField()` returns a `join` field on the mentions collection. Place it like any field: alone, in the sidebar with `admin: { position: 'sidebar' }`, or in a tab. It takes every join field option but `collection` and `on`, for example `name`, `label`, `defaultLimit` or `admin.defaultColumns` (default: source, excerpt, who mentioned it and when).
+`mentionedInField()` returns a `join` field on the mentions collection. Place it like any field: alone, in the sidebar with `admin: { position: 'sidebar' }`, or in a tab. It takes every join field option but `collection` and `on`, for example `name`, `label`, `defaultLimit` or `admin.defaultColumns` (default: source and excerpt).
 
 The list shows only mentions in records the viewer may read, checked with each collection's own read access, and says nothing about the rest: no count, no "hidden" row.
 

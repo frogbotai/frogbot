@@ -24,7 +24,7 @@ export function mentionedInField(options: MentionedInFieldOptions = {}): JoinFie
     defaultSort: '-createdAt',
     admin: {
       allowCreate: false,
-      defaultColumns: ['source', 'excerpt', 'createdBy', 'createdAt'],
+      defaultColumns: ['source', 'excerpt'],
       ...options.admin,
     },
     custom: { ...options.custom, [MENTIONED_IN]: true },
