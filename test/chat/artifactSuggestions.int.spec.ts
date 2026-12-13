@@ -396,6 +396,25 @@ describe('chat artifact suggestions', () => {
     expect((await stored(created.id)).content).toBe('Beta fox two.\n');
   });
 
+  it('an orphan never moves to another line that starts the same way', async () => {
+    const { ctx, created, token } = await documentIn(
+      'suggesting',
+      'The fox one.\n\nThe fox two.\n',
+    );
+
+    const { suggestions } = (await tool('artifact_write')(
+      { id: created.id, baseRevision: 1, content: 'The cat one.\n\nThe fox two.\n' },
+      ctx,
+    )) as Proposed;
+
+    await rest('PATCH', `/${created.id}`, token, { content: 'The fox two.\n', revision: 2 });
+
+    const accept = await rest('POST', `/${created.id}/suggestions/${suggestions[0]}/accept`, token);
+
+    expect(accept.status).toBe(409);
+    expect((await stored(created.id)).content).toBe('The fox two.\n');
+  });
+
   it('keeps protecting a suggestion after an edit beside it', async () => {
     const content = 'Alpha fox one.\n\nBeta fox two.\n';
     const { ctx, created, token } = await documentIn('suggesting', content);
