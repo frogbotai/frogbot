@@ -17,6 +17,7 @@ import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { reviewSuggestionEndpoint } from './review.js';
+import { followSuggestions } from './suggestions.js';
 import type {
   AnyArtifactKind,
   ArtifactAuthor,
@@ -68,8 +69,10 @@ export function getChatArtifactsHooks(config: FrogBotConfig): readonly ChatArtif
 }
 
 /**
- * Set on a write's `context`, to the run's chat id, to save it as the agent's. Only core's artifact
- * tools set it. An anonymous run may write artifacts only in that chat.
+ * Set on a write's `context`, to the run's chat id, to save it as the agent's. Core's artifact
+ * tools set it on each write, and every agent run sets it on its request (`null` without a chat),
+ * so whatever a run's tools do counts as the agent's. An anonymous run may write artifacts only in
+ * that chat.
  */
 export const ARTIFACT_AGENT_CONTEXT_KEY = 'frogbotArtifactAgent';
 
@@ -89,9 +92,6 @@ export type ArtifactClaim = {
     suggestions: ArtifactSuggestion[];
   };
 };
-
-/** The most open suggestions one artifact holds. */
-export const ARTIFACT_MAX_SUGGESTIONS = 200;
 
 /** A person's saves within this long of their version's start update that version. */
 export const PERSON_VERSION_WINDOW_MS = 60_000;
@@ -262,15 +262,25 @@ function nextSuggestions({
     });
   }
 
-  if (next.length > ARTIFACT_MAX_SUGGESTIONS) {
-    return `An artifact holds at most ${ARTIFACT_MAX_SUGGESTIONS} open suggestions. Accept or reject some first.`;
-  }
-
   if (author === 'agent' && original.some((suggestion) => !next.includes(suggestion))) {
     return 'Only a person accepts or rejects a suggestion.';
   }
 
   return next;
+}
+
+function followKept(
+  old: string,
+  next: string,
+  suggestions: ArtifactSuggestion[],
+  original: ArtifactSuggestion[],
+): ArtifactSuggestion[] {
+  const kept = suggestions.filter((suggestion) => original.includes(suggestion));
+  const followed = new Map(
+    followSuggestions(old, next, kept).map((suggestion, index) => [kept[index], suggestion]),
+  );
+
+  return suggestions.map((suggestion) => followed.get(suggestion) ?? suggestion);
 }
 
 async function mergePersonVersion({ req, id }: { req: FrogBotRequest; id: DocID }): Promise<void> {
@@ -323,7 +333,8 @@ async function mergePersonVersion({ req, id }: { req: FrogBotRequest; id: DocID 
  * and a person's saves within a minute of their version's start update that version. A text
  * artifact keeps open suggestions beside its content: a new one gets its id, author and time from
  * the server, a stored one keeps its fields whatever the body sends, and the agent may add
- * suggestions but never drop one.
+ * suggestions but never drop one. Each save re-anchors the open suggestions it kept, so they stay
+ * on their own text.
  */
 export function defaultChatArtifactsCollection({
   chatsSlug,
@@ -423,6 +434,11 @@ export function defaultChatArtifactsCollection({
             };
           }
 
+          const followed =
+            typeof original?.content === 'string' && typeof parsed.data === 'string'
+              ? followKept(original.content, parsed.data, suggestions, originalSuggestions)
+              : suggestions;
+
           const current = original?.revision ?? 0;
           const base = req.context.isRestoringVersion === true ? original?.revision : data.revision;
           const updatedBy = authorOf(req);
@@ -455,7 +471,7 @@ export function defaultChatArtifactsCollection({
             kind: original?.kind,
             chat: detachingChat ? null : original?.chat,
             content: parsed.data,
-            suggestions,
+            suggestions: followed,
             revision: metadataOnly ? current : current + 1,
             updatedBy: metadataOnly ? (original?.updatedBy ?? updatedBy) : updatedBy,
           };
