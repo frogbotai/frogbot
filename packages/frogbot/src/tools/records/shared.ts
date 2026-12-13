@@ -90,6 +90,23 @@ export function collectionOf(name: string, slug: string, ctx: ToolCtx): Collecti
   return slug;
 }
 
+const writes = new WeakMap<object, Promise<unknown>>();
+
+/**
+ * Runs a write after the run's earlier writes settle. Parallel calls share one `req`, so started
+ * together they would share one transaction and one failure would undo the others.
+ */
+export function oneAtATime<T>(ctx: ToolCtx, write: () => Promise<T>): Promise<T> {
+  const next = (writes.get(ctx.req) ?? Promise.resolve()).then(write);
+
+  writes.set(
+    ctx.req,
+    next.catch(() => undefined),
+  );
+
+  return next;
+}
+
 export function named(calls: { input: { collection: string } }[], verb: string): string {
   const collections = [...new Set(calls.map(({ input }) => input.collection))];
 
