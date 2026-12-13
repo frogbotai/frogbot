@@ -5,15 +5,52 @@ import type { VMAccess, VMAdapter, VMBinding, VMLabels, VMState } from 'frogbot/
 
 import { machineClient } from './client.js';
 import { smolvmDriver } from './driver.js';
-import { isSmolvmError, type SmolvmConnection, type SmolvmHttp, smolvmHttp } from './http.js';
+import {
+  checkConnection,
+  isLoopback,
+  isSmolvmError,
+  type SmolvmHttp,
+  smolvmHttp,
+  type SmolvmTLS,
+} from './http.js';
 
-export type SmolvmAdapterOptions = SmolvmConnection & {
+/** A credential the machine may use, as smolvm's create body declares it. `start` sends its value by `name`. */
+export type SmolvmCredentialBinding = {
+  name: string;
+  /** The guest environment variable that receives the placeholder. */
+  environment_variable?: string;
+  /** Hosts the value may be sent to: lowercase DNS names, or `*.example.com`. */
+  allowed_hosts: string[];
+  methods?: string[];
+  /** Sets this request header to the value on every request to an allowed host. */
+  set_header?: string;
+};
+
+/** Fields of smolvm's create body. FrogBot sets `name` and `labels`. */
+export type SmolvmMachine = {
+  image?: string;
+  cpus?: number;
+  memoryMb?: number;
+  storageGb?: number;
+  env?: Record<string, string>;
+  workdir?: string;
+  /** Outbound access: `false` (smolvm's default), `true`, or the hosts and CIDRs the machine may reach. */
+  network?:
+    | boolean
+    | { mode: 'blocked' | 'open' }
+    | { mode: 'allowCidrs'; cidrs?: string[]; hosts?: string[] };
+  /** The credentials whose values `frogbot.vm.start` and `resume` send. */
+  credentials?: { credentials: SmolvmCredentialBinding[] };
+};
+
+export type SmolvmAdapterOptions = {
+  /** The smolvm server. `http://` is for one on this host; another host needs `https://` and `tls`. */
+  url: string;
+  /** Mutual TLS: the CA that signed the server's certificate, and this app's client certificate and key. */
+  tls?: SmolvmTLS;
   access?: VMAccess;
-  /**
-   * More fields for smolvm's create body, such as `image`, `cpus`, `mem` or `credentials` (the bindings whose values
-   * `start` sends). FrogBot sets `name` and `labels`.
-   */
-  machine?: Record<string, unknown>;
+  /** What every machine is created with, such as `{ image: 'node:22', memoryMb: 2048 }`. */
+  machine?: SmolvmMachine;
 };
 
 /** What `smolvmAdapter` stores for a VM: the server it is on and its machine name. */
@@ -64,10 +101,15 @@ function matches(info: MachineInfo, labels: VMLabels): boolean {
 
 /**
  * A VM adapter for one smolvm server (`smolvm serve`). Over another host it needs `https://` and mutual TLS:
- * `tls: { ca, cert, key }`.
+ * `tls: { ca, cert, key }`. smolvm publishes a machine's ports on its own loopback, so `endpoint` (the `ports`
+ * capability) works only with a server on this host.
  */
 export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
   const { access, machine: extra = {}, ...connection } = options;
+
+  checkConnection(connection, { mutualTLS: true });
+
+  const ports = isLoopback(connection.url);
   const servers = new Map<string, SmolvmHttp>([[connection.url, smolvmHttp(connection)]]);
 
   function server(url: string): SmolvmHttp {
@@ -134,8 +176,7 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
 
   async function endpoint(binding: SmolvmBinding, port: number, protocol: 'http' | 'ws') {
     const http = server(binding.url);
-    const host = new URL(binding.url).hostname;
-    const url = (published: number) => ({ url: `${protocol}://${host}:${published}` });
+    const url = (published: number) => ({ url: `${protocol}://127.0.0.1:${published}` });
 
     for (let attempt = 0; attempt < 10; attempt += 1) {
       const current = await info(http, binding.machine);
@@ -169,7 +210,7 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
 
   return {
     name: 'smolvm',
-    capabilities: { pause: 'memory', branch: true, pty: true, ports: true, watch: false },
+    capabilities: { pause: 'memory', branch: true, pty: true, ports, watch: false },
     ...(access ? { access } : {}),
     async create({ labels, signal, vmId }) {
       const name = machineName(vmId);
@@ -244,7 +285,11 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
       Promise.resolve().then(() => {
         const target = bindingOf(binding);
 
-        return smolvmDriver(machineClient(server(target.url), target.machine), {
+        const client = machineClient(server(target.url), target.machine);
+
+        if (!ports || !isLoopback(target.url)) return smolvmDriver(client);
+
+        return smolvmDriver(client, {
           endpoint: ({ port, protocol }) => {
             const key = `${target.url} ${target.machine}`;
             const next = (publishing.get(key) ?? Promise.resolve())

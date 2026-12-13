@@ -33,7 +33,9 @@ smolvmAdapter({
 });
 ```
 
-`machine` adds fields to smolvm's create body, such as `image`, `cpus`, `memoryMb` or the `credentials` bindings whose values `frogbot.vm.start` sends. `access` sets who besides a VM's owner may read or use it.
+`machine` sets what every machine is created with: `image`, `cpus`, `memoryMb`, `storageGb`, `env`, `workdir`, `network`, and the `credentials` bindings whose values `frogbot.vm.start` sends. `access` sets who besides a VM's owner may read or use it.
+
+smolvm publishes a machine's ports on its own loopback, so `endpoint` (the `ports` capability) works only with a server on the same host. With a server on another host, `frogbot.vm` throws `vm.unsupported` for it.
 
 ## Several servers
 

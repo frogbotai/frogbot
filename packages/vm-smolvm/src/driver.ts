@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { frogbotError } from 'frogbot';
 import type { VMDriver, VMExec, VMExecExit, VMExecRead } from 'frogbot/vm';
 
@@ -12,6 +14,12 @@ const KILLED_CODE = 137;
 const MAX_WAIT = 60;
 
 const EXEC_ID = /^[\w-]{8,64}$/;
+
+function smolvmId(execId: string): string {
+  return EXEC_ID.test(execId)
+    ? execId
+    : `fb_${createHash('sha256').update(execId).digest('base64url')}`;
+}
 
 export type SmolvmDriverOptions = {
   /** Where relative paths start. Defaults to `/workspace`, smolvm's working directory. */
@@ -57,19 +65,24 @@ function notFound(execId: string): never {
 function smolvmExec(client: SmolvmMachineClient): VMExec {
   const killed = new Set<string>();
   const timed = new Set<string>();
+  const named = new Map<string, string>();
   const flags = (execId: string) => ({ killed: killed.has(execId), timed: timed.has(execId) });
+
+  function idOf(execId: string): string {
+    const id = smolvmId(execId);
+
+    named.set(id, execId);
+
+    return id;
+  }
 
   return {
     async start({ command, cwd, env, execId, stdin, timeoutMs, tty }) {
-      if (!EXEC_ID.test(execId)) {
-        throw frogbotError('vm.invalid', `execId '${execId}' must be 8 to 64 of A-Z a-z 0-9 _ -.`);
-      }
-
       if (timeoutMs !== undefined) timed.add(execId);
 
       try {
         await client.execs.start({
-          execId,
+          execId: idOf(execId),
           command,
           autoStart: false,
           ...(cwd ? { cwd } : {}),
@@ -92,7 +105,7 @@ function smolvmExec(client: SmolvmMachineClient): VMExec {
     async read({ after, execId, signal, waitMs }) {
       try {
         const session = await client.execs.read({
-          execId,
+          execId: idOf(execId),
           after,
           ...(waitMs ? { wait: Math.min(MAX_WAIT, Math.ceil(waitMs / 1_000)) } : {}),
           ...(signal ? { signal } : {}),
@@ -109,21 +122,31 @@ function smolvmExec(client: SmolvmMachineClient): VMExec {
       }
     },
     async write({ data, eof, execId, seq }) {
-      await client.execs.stdin({ execId, seq: seq + 1, data, ...(eof ? { eof } : {}) });
+      await client.execs.stdin({
+        execId: idOf(execId),
+        seq: seq + 1,
+        data,
+        ...(eof ? { eof } : {}),
+      });
     },
-    resize: (args) => client.execs.resize(args),
+    resize: ({ execId, ...size }) => client.execs.resize({ execId: idOf(execId), ...size }),
     async kill({ execId }) {
+      const id = idOf(execId);
+      const session = (await client.execs.list()).find((listed) => listed.execId === id);
+
+      if (session?.state === 'exited') return;
+
       killed.add(execId);
 
       try {
-        await client.execs.delete({ execId });
+        await client.execs.delete({ execId: id });
       } catch (error) {
         if (!isSmolvmError(error, 404)) throw error;
       }
     },
     async list() {
       return (await client.execs.list()).map(({ execId, state, tty }) => ({
-        execId,
+        execId: named.get(execId) ?? execId,
         running: state !== 'exited',
         tty,
       }));

@@ -30,8 +30,18 @@ export function isSmolvmError(error: unknown, status?: number): error is SmolvmE
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 
-/** Refuses a URL smolvm itself would refuse to serve: plain HTTP is for loopback only. */
-export function checkConnection({ url }: SmolvmConnection): URL {
+export function isLoopback(url: string): boolean {
+  return LOOPBACK.has(new URL(url).hostname);
+}
+
+/**
+ * Refuses a URL smolvm itself would refuse to serve: plain HTTP is for loopback only. With `mutualTLS`, as for smolvm
+ * itself rather than a service in front of it, `https://` to another host needs `tls` too.
+ */
+export function checkConnection(
+  { tls, url }: SmolvmConnection,
+  { mutualTLS = false }: { mutualTLS?: boolean } = {},
+): URL {
   const parsed = new URL(url);
 
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
@@ -41,6 +51,12 @@ export function checkConnection({ url }: SmolvmConnection): URL {
   if (parsed.protocol === 'http:' && !LOOPBACK.has(parsed.hostname)) {
     throw new Error(
       `[vm-smolvm] '${url}' is plain HTTP to another host. smolvm serves other hosts only over mutual TLS: use https:// with \`tls: { ca, cert, key }\`.`,
+    );
+  }
+
+  if (mutualTLS && !tls && !LOOPBACK.has(parsed.hostname)) {
+    throw new Error(
+      `[vm-smolvm] '${url}' needs mutual TLS: smolvm serves other hosts only with \`tls: { ca, cert, key }\`.`,
     );
   }
 

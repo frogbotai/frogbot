@@ -65,10 +65,7 @@ export type VMRef = { vmId: string; binding: VMBinding; signal?: AbortSignal };
 export type VMCommand = string | string[];
 
 export type VMExecStartArgs = {
-  /**
-   * Chosen by the caller: 8 to 64 of `A-Z a-z 0-9 _ -`. A repeated `start` with the same id joins the session instead
-   * of running it again.
-   */
+  /** Chosen by the caller. A repeated `start` with the same id joins the session instead of running it again. */
   execId: string;
   command: VMCommand;
   cwd?: string;
