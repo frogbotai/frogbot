@@ -199,8 +199,10 @@ function escapeHTML(text: string): string {
     .replaceAll('"', '&quot;');
 }
 
-/** HTML converter, sync or async: `<span class="mention" data-id="7">@Sam</span>`. */
-export const MentionHTMLConverter: HTMLConverters = {
-  mention: ({ node }: { node: SerializedMentionNode }) =>
-    `<span class="mention${node.kind === 'agent' ? ' mention--agent' : ''}" data-id="${escapeHTML(String(node.value))}">${escapeHTML(mentionText(node))}</span>`,
-};
+/** A chip as HTML: `<span class="mention" data-id="7">@Sam</span>`. */
+export function mentionHTML({ node }: { node: SerializedMentionNode }): string {
+  return `<span class="mention${node.kind === 'agent' ? ' mention--agent' : ''}" data-id="${escapeHTML(String(node.value))}">${escapeHTML(mentionText(node))}</span>`;
+}
+
+/** HTML converter for `convertLexicalToHTML()`; `/html-async` exports one for the async converter. */
+export const MentionHTMLConverter: HTMLConverters = { mention: mentionHTML };
