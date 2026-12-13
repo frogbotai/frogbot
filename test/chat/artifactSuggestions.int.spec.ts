@@ -379,6 +379,72 @@ describe('chat artifact suggestions', () => {
     );
   });
 
+  it('an orphaned suggestion never moves to another occurrence when its own text is deleted', async () => {
+    const content = 'Alpha fox one.\n\nBeta fox two.\n';
+    const { ctx, created, token } = await documentIn('suggesting', content);
+
+    const { suggestions } = (await tool('artifact_write')(
+      { id: created.id, baseRevision: 1, content: 'Alpha cat one.\n\nBeta fox two.\n' },
+      ctx,
+    )) as Proposed;
+
+    await rest('PATCH', `/${created.id}`, token, { content: 'Beta fox two.\n', revision: 2 });
+
+    const accept = await rest('POST', `/${created.id}/suggestions/${suggestions[0]}/accept`, token);
+
+    expect(accept.status).toBe(409);
+    expect((await stored(created.id)).content).toBe('Beta fox two.\n');
+  });
+
+  it('keeps protecting a suggestion after an edit beside it', async () => {
+    const content = 'Alpha fox one.\n\nBeta fox two.\n';
+    const { ctx, created, token } = await documentIn('suggesting', content);
+
+    const { suggestions } = (await tool('artifact_write')(
+      { id: created.id, baseRevision: 1, content: 'Alpha cat one.\n\nBeta fox two.\n' },
+      ctx,
+    )) as Proposed;
+
+    inMode(ctx, created.id, 'editing');
+
+    await tool('artifact_edit')(
+      { id: created.id, baseRevision: 2, find: 'Alpha', replace: 'Gamma' },
+      ctx,
+    );
+
+    await expect(
+      tool('artifact_edit')(
+        { id: created.id, baseRevision: 3, find: 'Gamma fox one.\n\n', replace: '' },
+        ctx,
+      ),
+    ).rejects.toThrow(/open suggestion/);
+
+    await rest('POST', `/${created.id}/suggestions/${suggestions[0]}/accept`, token);
+
+    expect((await stored(created.id)).content).toBe('Gamma cat one.\n\nBeta fox two.\n');
+  });
+
+  it('allows a direct write that changes words beside a suggestion but not its text', async () => {
+    const { ctx, created } = await documentIn('suggesting', 'The quick fox jumps.\n');
+
+    await tool('artifact_edit')(
+      { id: created.id, baseRevision: 1, find: 'fox', replace: 'cat' },
+      ctx,
+    );
+
+    inMode(ctx, created.id, 'editing');
+
+    await tool('artifact_write')(
+      { id: created.id, baseRevision: 2, content: 'The slow fox leaps.\n' },
+      ctx,
+    );
+
+    expect(await stored(created.id)).toMatchObject({
+      content: 'The slow fox leaps.\n',
+      revision: 3,
+    });
+  });
+
   it('lands on the second of two identical table rows and never on the first', async () => {
     const content = '| a | b |\n| --- | --- |\n| x | y |\n| x | y |\n';
     const next = '| a | b |\n| --- | --- |\n| x | y |\n| x | z |\n';

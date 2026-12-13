@@ -139,6 +139,13 @@ describe('anchors', () => {
     });
   });
 
+  it('never lands on another occurrence once its own text and context are gone', () => {
+    const content = 'Alpha fox one.\n\nBeta fox two.\n';
+    const anchor = anchorAt(content, { start: 6, end: 9 });
+
+    expect(locateSuggestion('Beta fox two.\n', anchor)).toHaveProperty('orphaned');
+  });
+
   it('orphans when the quote is gone', () => {
     const content = 'cat and dog';
     const s = suggestion(content, 0, 3, 'cow');
@@ -150,6 +157,17 @@ describe('anchors', () => {
     const s = suggestion('', 0, 0, 'Hello');
 
     expect(applySuggestion('', s)).toEqual({ content: 'Hello' });
+  });
+});
+
+describe('exact diffs', () => {
+  it('neither joins nor widens, so a change beside a word stays beside it', () => {
+    const old = 'The quick fox jumps.\n';
+    const next = 'The slow fox leaps.\n';
+    const changes = diffText(old, next, { exact: true });
+
+    expect(changes.map(({ start, end }) => old.slice(start, end))).toEqual(['quick', 'jumps']);
+    expect(apply(old, changes)).toBe(next);
   });
 });
 
