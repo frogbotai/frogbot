@@ -73,6 +73,23 @@ admin: {
 
 `NavSection` gives each section a title, collapsible body, and scrolling content. Its collapsed state is saved for the current user under `frogbot-nav-section:{id}`, and the admin reads it on the server, so a collapsed section renders collapsed from the first frame. Give every section a stable, unique `id`.
 
+## Collections section header
+
+`CollectionsSection` puts the collection groups under a collapsible "Collections" header. To show the groups directly in the sidebar, set its `header` prop to `false` (it defaults to `true`) with a `serverProps` entry:
+
+```ts
+admin: {
+  components: {
+    navSections: [
+      '@frogbotai/ui/admin/rsc#AgentsSection',
+      { path: '@frogbotai/ui/admin/rsc#CollectionsSection', serverProps: { header: false } }
+    ]
+  }
+}
+```
+
+Setting `navSections` replaces the defaults, so list Agents too, as above. A headerless list can't be collapsed, and it saves no collapsed state.
+
 ## Agents section
 
 `AgentsSection` links to each agent page the person can open, with the agent's avatar or the FrogBot face. Under the agent whose page is open, it lists that agent's 10 latest chats, with Rename and Delete on each row, and keeps them fresh like Recents.

@@ -81,6 +81,12 @@
     color: var(--color-text);
   }
 
+  .frogbot-collections-section {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
   .frogbot-collections-section__group {
     display: flex;
     flex-direction: column;
