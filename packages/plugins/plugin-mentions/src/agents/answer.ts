@@ -66,13 +66,13 @@ async function replyTo(args: {
     limit: 1,
     overrideAccess: true,
     req,
-    select: { createdAt: true },
+    select: { createdAt: true, status: true },
     where: { and: [{ chat: { equals: chat } }, { id: { equals: id } }] },
   });
 
   const at = asked[0]?.createdAt;
 
-  if (typeof at !== 'string') return undefined;
+  if (typeof at !== 'string' || asked[0]?.status === 'queued') return undefined;
 
   const { docs } = await req.frogbot.find({
     collection: slug,
