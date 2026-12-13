@@ -6,6 +6,8 @@ import {
   type Plugin,
 } from 'frogbot';
 
+import { settleTask } from './agents/answer.js';
+import { wakeTask } from './agents/run.js';
 import { backfillTask, mentionsCustomKey } from './backfill.js';
 import { createMentionsCollection, defaultMentionsSlug } from './collection.js';
 import { MENTIONED_IN } from './fields/mentionedIn.js';
@@ -117,7 +119,14 @@ const mentions = definePlugin<MentionsPluginOptions>({
         }),
       ],
       custom: { ...config.custom, [mentionsCustomKey]: custom },
-      jobs: { ...config.jobs, tasks: [...(config.jobs?.tasks ?? []), backfillTask()] },
+      jobs: {
+        ...config.jobs,
+        tasks: [
+          ...(config.jobs?.tasks ?? []),
+          backfillTask(),
+          ...(config.agents?.length ? [wakeTask(custom), settleTask(custom)] : []),
+        ],
+      },
     } satisfies FrogBotConfig;
   },
 });
@@ -125,7 +134,9 @@ const mentions = definePlugin<MentionsPluginOptions>({
 /**
  * Two-way mentions. Indexes the `@` chips in every rich text field that lists `MentionFeature`,
  * so `mentionedInField()` can show where a record is mentioned, and notifies the people a save
- * newly mentions. Adds a `mentions` collection; adds no editor feature on its own.
+ * newly mentions. An agent chip starts a chat turn with that agent as the person who saved; in a
+ * comment, the answer also lands in the thread. Adds a `mentions` collection; adds no editor
+ * feature on its own.
  */
 export function mentionsPlugin(options: MentionsPluginOptions = {}): Plugin {
   if (options.overrides?.slug === '') {

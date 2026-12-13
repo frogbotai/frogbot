@@ -6,6 +6,7 @@ import type {
 } from 'frogbot';
 import { toPayloadRequest } from 'frogbot/internal';
 
+import { queueWakes } from '../agents/queue.js';
 import { notifyPeople } from '../people.js';
 import type { MentionsConfig } from '../types.js';
 import { scanDocument } from './scan.js';
@@ -111,8 +112,9 @@ function sourceWhere(collection: string, id: Id): Where {
 
 /**
  * Re-indexes the mentions in the rich text this save wrote, then notifies the people it newly
- * mentions. Trashing a record hides its rows, and restoring it shows them again, drafts
- * included. Otherwise drafts and autosaves index nothing: the publish does.
+ * mentions and queues a chat turn for each agent it newly mentions. Trashing a record hides its
+ * rows, and restoring it shows them again, drafts included. Otherwise drafts and autosaves index
+ * nothing: the publish does.
  */
 export function indexMentions(config: MentionsConfig): CollectionAfterChangeHook {
   return async ({ collection, context, data, doc, previousDoc, req }) => {
@@ -165,6 +167,7 @@ export function indexMentions(config: MentionsConfig): CollectionAfterChangeHook
 
     if (fresh.length) {
       await notifyPeople({ fresh, origin, req, sourceDoc: { ...before, ...saved } });
+      await queueWakes({ config, context, fresh, locale, origin, req });
     }
 
     return doc;
