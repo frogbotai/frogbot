@@ -9,7 +9,8 @@ import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
 import { taskTools } from './config.js';
-import type { RecordTask, RecordUser, Role } from './shared.js';
+import type { RecordTask, RecordUser } from './frogbot-types.js';
+import type { Role } from './shared.js';
 import { agentSlug, databasePath, tasksSlug, usersSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -46,7 +47,7 @@ describe('recordTools', () => {
       collection: usersSlug,
       data: { email: `user-${users}@frogbot.test`, password: 'frogbot-test', role, team },
       overrideAccess: true,
-    }) as Promise<RecordUser>;
+    });
   }
 
   function createTask(data: Partial<RecordTask>): Promise<RecordTask> {
@@ -54,15 +55,15 @@ describe('recordTools', () => {
       collection: tasksSlug,
       data: { title: 'Feed the frogs', team: 'frogs', ...data },
       overrideAccess: true,
-    }) as Promise<RecordTask>;
+    });
   }
 
-  function readTask(id: RecordTask['id']): Promise<RecordTask> {
+  function readTask(id: number | string): Promise<RecordTask> {
     return booted.frogbot.findByID({
       collection: tasksSlug,
       id,
       overrideAccess: true,
-    }) as Promise<RecordTask>;
+    });
   }
 
   async function ctx(user: RecordUser | null, overrideAccess = false): Promise<ToolCtx> {
@@ -251,12 +252,12 @@ describe('recordTools', () => {
   it('changes nothing when a user who may not update sends a where', async () => {
     const task = await createTask({ status: 'open' });
 
-    const result = await updateRecords
-      .execute(
+    const result: unknown = await Promise.resolve(
+      updateRecords.execute(
         { collection: tasksSlug, where: { status: { equals: 'open' } }, data: { status: 'late' } },
         await ctx(viewer),
-      )
-      .catch((error: unknown) => error);
+      ),
+    ).catch((error: unknown) => error);
 
     expect(result).not.toMatchObject({ docs: [expect.anything()] });
     expect((await readTask(task.id)).status).toBe('open');

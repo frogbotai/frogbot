@@ -3,7 +3,7 @@ import type { Access, CollectionConfig } from 'frogbot';
 import { recordTools } from 'frogbot/tools';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
-import type { RecordUser } from './shared.js';
+import type { RecordUser } from './frogbot-types.js';
 import { agentSlug, databasePath, tasksSlug, usersSlug } from './shared.js';
 
 function userOf(req: { user?: unknown }): RecordUser | null {
