@@ -375,4 +375,95 @@ describe('mentions plugin: agents', () => {
     expect(totalDocs).toBe(1);
     expect(await wakeJobs()).toHaveLength(0);
   });
+
+  it('gives each of two overlapping mentions in a thread its own answer', async () => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+
+    model.respond({ hold, text: 'First answer.' }, { text: 'Second answer.' });
+
+    const deal = await save('ana', 'deals', { _status: 'published', name: 'Lumen' });
+
+    await save('ana', 'comments', {
+      body: rich(paragraph(assistant(), ' first question')),
+      collection: 'deals',
+      documentId: String(deal.id),
+    });
+
+    const first = booted.frogbot.jobs.run({ overrideAccess: true, queue: 'frogbot' });
+
+    await expect.poll(() => model.requests.length, { timeout: 10_000 }).toBe(1);
+
+    await save('ana', 'comments', {
+      body: rich(paragraph(assistant(), ' second question')),
+      collection: 'deals',
+      documentId: String(deal.id),
+    });
+
+    await booted.frogbot.jobs.run({ overrideAccess: true, queue: 'frogbot' });
+
+    release();
+    await first;
+
+    await expect.poll(() => model.requests.length, { timeout: 10_000 }).toBe(2);
+    await expect
+      .poll(async () => {
+        await booted.frogbot.jobs.queue({
+          input: {},
+          overrideAccess: true,
+          queue: 'frogbot',
+          task: 'mentionsSettleAnswers',
+        });
+
+        await booted.frogbot.jobs.run({ overrideAccess: true, queue: 'frogbot' });
+
+        return (await answers(deal.id)).map((answer) => [answer.agent.status, plain(answer)]);
+      })
+      .toEqual([
+        ['done', 'First answer.'],
+        ['done', 'Second answer.'],
+      ]);
+
+    expect(await chats()).toHaveLength(1);
+  });
+
+  it("refuses the asker's edits to an agent's answer, and still lets them delete it", async () => {
+    model.respond({ text: 'Real answer.' });
+
+    const deal = await save('ana', 'deals', { _status: 'published', name: 'Lumen' });
+
+    await save('ana', 'comments', {
+      body: rich(paragraph(assistant(), ' q')),
+      collection: 'deals',
+      documentId: String(deal.id),
+    });
+
+    await runJobs();
+
+    const [answer] = await answers(deal.id);
+    const url = `/api/comments/${answer.id}`;
+    const options = { headers: users.ana.headers };
+    const edited = await booted.restClient.patch(url, { body: rich(paragraph('Forged')) }, options);
+
+    expect(edited.status).toBe(403);
+    expect(plain((await answers(deal.id))[0])).toBe('Real answer.');
+    expect((await booted.restClient.delete(url, options)).status).toBe(200);
+  });
+
+  it('answers two chips for one agent in a comment once', async () => {
+    model.respond({ text: 'One.' });
+
+    const deal = await save('ana', 'deals', { _status: 'published', name: 'Lumen' });
+
+    await save('ana', 'comments', {
+      body: rich(paragraph(assistant(), ' one'), paragraph(assistant(), ' two')),
+      collection: 'deals',
+      documentId: String(deal.id),
+    });
+
+    await runJobs();
+
+    expect(await chats()).toHaveLength(1);
+    expect((await answers(deal.id)).map(plain)).toEqual(['One.']);
+  });
 });
