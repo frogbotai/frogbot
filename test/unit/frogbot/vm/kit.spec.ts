@@ -52,6 +52,38 @@ describe('testVMAdapter', () => {
     );
   });
 
+  it('fails a driver whose repeated exec.start runs the command again', async () => {
+    const adapter = fakeVMAdapter();
+    let runs = 0;
+    const broken = withDriver(adapter, (driver) => {
+      const latest = new Map<string, string>();
+      const inner = (id: string) => latest.get(id) ?? id;
+
+      return {
+        ...driver,
+        exec: {
+          ...driver.exec,
+          start: async (args) => {
+            runs += 1;
+            const id = latest.has(args.execId) ? `${args.execId}#${runs}` : args.execId;
+
+            latest.set(args.execId, id);
+
+            return driver.exec.start({ ...args, execId: id });
+          },
+          read: (args) => driver.exec.read({ ...args, execId: inner(args.execId) }),
+          write: (args) => driver.exec.write({ ...args, execId: inner(args.execId) }),
+          kill: (args) => driver.exec.kill({ ...args, execId: inner(args.execId) }),
+          resize: (args) => driver.exec.resize({ ...args, execId: inner(args.execId) }),
+        },
+      };
+    });
+
+    await expect(testVMAdapter(broken, { simulate: adapter.simulate })).rejects.toThrow(
+      'a repeated `start` must not run the command again',
+    );
+  });
+
   it('fails a driver whose read ignores after', async () => {
     const adapter = fakeVMAdapter();
     const broken = withDriver(adapter, (driver) => ({

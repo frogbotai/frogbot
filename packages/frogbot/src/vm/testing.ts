@@ -209,7 +209,7 @@ async function checkExec(
   check(
     'exec retry and re-read',
     reread.stdout === 'hello\n',
-    'a repeated `start` must not run the command again, and a re-read must return the same bytes',
+    'a re-read must return the same bytes',
   );
 
   const tail = await drain('exec retry and re-read', driver, shell.execId, timeoutMs, reread.next);
@@ -219,6 +219,24 @@ async function checkExec(
     tail.stdout === '' && tail.exit.code === 0,
     'a read from the end must return no output and the exit',
   );
+
+  const once = `${driver.cwd}/kit-once-${randomUUID()}.txt`;
+  const append = { execId: randomUUID(), command: `echo ran >> ${once}` };
+
+  await driver.exec.start(append);
+  await drain('exec retry and re-read', driver, append.execId, timeoutMs);
+  await driver.exec.start(append);
+  await drain('exec retry and re-read', driver, append.execId, timeoutMs);
+
+  const ran = await new Response((await driver.files.read({ path: once })).body).text();
+
+  check(
+    'exec retry and re-read',
+    ran === 'ran\n',
+    'a repeated `start` must not run the command again',
+  );
+
+  await driver.files.remove({ path: once });
 
   const listed = await driver.exec.list();
 

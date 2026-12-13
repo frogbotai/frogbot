@@ -153,7 +153,9 @@ export async function provision({
   return refresh({ adapter, req, vm: { ...vm, binding } });
 }
 
-/** The VM's machine, made first when an earlier `create` never saved a binding. */
+const provisioning = new Map<string, Promise<VM>>();
+
+/** The VM's machine, made first when an earlier `create` never saved a binding. Concurrent calls share one attempt. */
 export async function bound({
   adapter,
   req,
@@ -163,7 +165,19 @@ export async function bound({
   req: FrogBotRequest;
   vm: VM;
 }): Promise<{ ref: VMRef; vm: VM }> {
-  const current = vm.binding ? vm : await provision({ adapter, fresh: false, req, vm });
+  let current = vm;
+
+  if (!vm.binding) {
+    const running = provisioning.get(vm.id) ?? provision({ adapter, fresh: false, req, vm });
+
+    provisioning.set(vm.id, running);
+
+    try {
+      current = await running;
+    } finally {
+      if (provisioning.get(vm.id) === running) provisioning.delete(vm.id);
+    }
+  }
 
   if (!current.binding) throw new Error('[frogbot] vm: the adapter returned no binding');
 

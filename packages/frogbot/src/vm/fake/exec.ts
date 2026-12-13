@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 
 import type { VMCommand, VMExec, VMExecChunk, VMExecExit, VMExecStartArgs } from '../types.js';
-import { type FakeDisk, readBytes } from './files.js';
+import { appendBytes, type FakeDisk, readBytes } from './files.js';
 import { settle } from './settle.js';
 
 /** What a fake command handler returns. `undefined` falls through to the built-in commands. */
@@ -93,9 +93,21 @@ export function fakeExec({
 
   async function builtIn(session: Session, args: VMExecStartArgs, argv: string[]): Promise<void> {
     const dir = posix.resolve(cwd, args.cwd ?? '.');
-    const toStderr = argv.at(-1) === '>&2';
-    const [name, ...rest] = toStderr ? argv.slice(0, -1) : argv;
-    const out = toStderr ? 'stderr' : 'stdout';
+    const redirect = ['>', '>>'].includes(argv.at(-2) ?? '') ? argv.slice(-2) : undefined;
+    const parts = redirect ? argv.slice(0, -2) : argv;
+    const toStderr = parts.at(-1) === '>&2';
+    const [name, ...rest] = toStderr ? parts.slice(0, -1) : parts;
+
+    const write = (text: string) => {
+      if (!redirect) return push(session, toStderr ? 'stderr' : 'stdout', text);
+
+      appendBytes(
+        disk,
+        posix.resolve(dir, redirect[1] ?? '.'),
+        encoder.encode(text),
+        redirect[0] === '>',
+      );
+    };
 
     while (args.stdin && !session.eof && !session.exit && name === 'cat' && !rest.length) {
       await waitForStdin(session);
@@ -119,15 +131,15 @@ export function fakeExec({
 
     switch (name) {
       case 'echo':
-        push(session, out, `${rest.join(' ')}\n`);
+        write(`${rest.join(' ')}\n`);
 
         return finish(session, { code: 0 });
       case 'pwd':
-        push(session, out, `${dir}\n`);
+        write(`${dir}\n`);
 
         return finish(session, { code: 0 });
       case 'printenv':
-        push(session, out, `${args.env?.[rest[0] ?? ''] ?? ''}\n`);
+        write(`${args.env?.[rest[0] ?? ''] ?? ''}\n`);
 
         return finish(session, { code: 0 });
       case 'true':
@@ -138,9 +150,7 @@ export function fakeExec({
         return finish(session, { code: Number(rest[0] ?? 0) });
       case 'cat':
         try {
-          push(
-            session,
-            out,
+          write(
             rest[0] === undefined
               ? session.stdin
               : new TextDecoder().decode(readBytes(disk, posix.resolve(dir, rest[0]))),

@@ -216,6 +216,80 @@ describe('frogbot.vm', () => {
     await frogbot.vm.delete({ id: source.id });
   });
 
+  it('delete after a lost create answer and a failed lookup leaves no machine behind', async () => {
+    const before = vm.simulate.machines();
+
+    vm.simulate.dropCreateAnswer();
+    vi.spyOn(vm, 'lookup').mockRejectedValueOnce(new Error('network blip'));
+
+    const failed = await frogbot.vm.create({}).catch((error: unknown) => error);
+
+    expect(failed).toBeInstanceOf(Error);
+
+    const [record] = (await frogbot.vm.find({})).docs;
+
+    expect(record).toMatchObject({ state: 'failed', binding: null });
+    expect(vm.simulate.machines()).toBe(before + 1);
+
+    await frogbot.vm.delete({ id: record?.id ?? '' });
+
+    expect((await frogbot.vm.find({})).docs).toHaveLength(0);
+    expect(vm.simulate.machines()).toBe(before);
+  });
+
+  it('two concurrent calls on an unbound VM make one machine (create not idempotent, lookup set)', async () => {
+    const before = vm.simulate.machines();
+    const original = vm.create.bind(vm);
+    let n = 0;
+
+    vi.spyOn(vm, 'create').mockRejectedValueOnce(new Error('lost'));
+    vi.spyOn(vm, 'lookup').mockRejectedValueOnce(new Error('network blip'));
+
+    await frogbot.vm.create({}).catch(() => undefined);
+
+    const [record] = (await frogbot.vm.find({})).docs;
+
+    vi.spyOn(vm, 'create').mockImplementation((args) =>
+      original({ ...args, vmId: `${args.vmId}-${(n += 1)}` }),
+    );
+
+    await Promise.all([
+      frogbot.vm.files.stat({ id: record?.id ?? '', path: '.' }).catch(() => undefined),
+      frogbot.vm.files.stat({ id: record?.id ?? '', path: '.' }).catch(() => undefined),
+    ]);
+
+    expect(vm.simulate.machines()).toBe(before + 1);
+  });
+
+  it('a read-only non-owner cannot run, branch, reach an endpoint or kill', async () => {
+    const ada = await createUser('ada2@example.com');
+    const ben = await createUser('ben2@example.com');
+    const owned = await frogbot.vm.create({ user: ada, overrideAccess: false });
+
+    await frogbot.vm.start({ id: owned.id, user: ada, overrideAccess: false, branchable: true });
+    policy.read = () => true;
+
+    const asBen = { id: owned.id, user: ben, overrideAccess: false };
+    const run = async () => {
+      for await (const _ of frogbot.vm.exec.run({ ...asBen, command: 'echo hi' })) void _;
+    };
+
+    await expect(run()).rejects.toMatchObject({ status: 403 });
+    await expect(frogbot.vm.branch(asBen)).rejects.toMatchObject({ status: 403 });
+    await expect(
+      frogbot.vm.endpoint({ ...asBen, port: 3000, protocol: 'http' }),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(frogbot.vm.exec.kill({ ...asBen, execId: 'x' })).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(frogbot.vm.stop(asBen)).rejects.toMatchObject({ status: 403 });
+
+    policy.write = () => true;
+    const copy = await frogbot.vm.branch(asBen);
+
+    expect(copy.owner).toEqual({ collection: usersSlug, id: String(ben.id) });
+  });
+
   describe('access', () => {
     it("refuses everyone but the owner before the adapter runs, until the app's access allows", async () => {
       const ada = await createUser('ada@example.com');

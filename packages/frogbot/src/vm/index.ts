@@ -195,8 +195,13 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
     async delete(args) {
       const { adapter, req, vm } = await loadVM({ args, frogbot, kind: 'write' });
 
+      const binding =
+        vm.binding ??
+        (await adapter.lookup?.({ vmId: vm.id, labels: vmLabels(vm.id) }))?.binding ??
+        null;
+
       await closeVMDriver(frogbot, vm.id);
-      await adapter.destroy({ vmId: vm.id, binding: vm.binding });
+      await adapter.destroy({ vmId: vm.id, binding });
       await deleteRecord(req, vm.id);
     },
     ...createVMDriverAPI(frogbot),

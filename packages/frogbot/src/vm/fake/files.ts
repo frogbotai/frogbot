@@ -97,6 +97,30 @@ export function readBytes(disk: FakeDisk, path: string): Uint8Array {
   return entry.data;
 }
 
+/** Appends to a file, making it when missing, for the fake's `>>` and `>` redirects. */
+export function appendBytes(
+  disk: FakeDisk,
+  path: string,
+  data: Uint8Array,
+  replace: boolean,
+): void {
+  parentOf(disk, path);
+
+  const existing = disk.entries.get(path);
+
+  if (existing?.type === 'directory') {
+    throw frogbotError('vm.is-a-directory', `'${path}' is a directory.`);
+  }
+
+  const before = existing && !replace ? existing.data : new Uint8Array();
+  const next = new Uint8Array(before.byteLength + data.byteLength);
+
+  next.set(before);
+  next.set(data, before.byteLength);
+  disk.entries.set(path, { type: 'file', data: next, mode: 0o644, mtimeMs: Date.now() });
+  emit(disk, { path, type: 'write' });
+}
+
 /** `VMFiles` over a fake disk. Relative paths start at `cwd`. */
 export function fakeFiles(disk: FakeDisk, cwd: string): Required<VMFiles> {
   const at = (path: string) => posix.resolve(cwd, path);
