@@ -1,4 +1,5 @@
-import type { PayloadRequest } from 'payload';
+import type { FieldsPermissions, Permission } from 'payload';
+import { getEntityPermissions } from 'payload/internal';
 import { z } from 'zod';
 
 import { frogbotError } from '../../errors/catalog.js';
@@ -27,33 +28,16 @@ export type DescribedField = {
 export type DescribedCollection = {
   collection: string;
   label?: string;
-  titleField: string;
   access: Record<'create' | 'read' | 'update' | 'delete', RecordPermission>;
   versions: false | { drafts: boolean };
-  trash: boolean;
-  upload: boolean;
-  auth: boolean;
   fields: DescribedField[];
 };
 
-type Rule = (args: { req: PayloadRequest }) => unknown;
+function permission(result: Permission | undefined): RecordPermission {
+  if (!result) return 'all';
+  if (!result.permission) return 'none';
 
-function isRule(value: unknown): value is Rule {
-  return typeof value === 'function';
-}
-
-async function permission(rule: unknown, req: PayloadRequest, trusted: boolean) {
-  if (trusted || !isRule(rule)) return 'all';
-
-  try {
-    const result = await rule({ req });
-
-    if (result === true) return 'all';
-
-    return isRecord(result) ? 'some' : 'none';
-  } catch {
-    return 'none';
-  }
+  return result.where ? 'some' : 'all';
 }
 
 function text(value: unknown): string | undefined {
@@ -70,17 +54,15 @@ function optionValues(options: unknown): string[] | undefined {
   });
 }
 
-type Walk = { req: PayloadRequest; trusted: boolean };
+type Walk = FieldsPermissions | undefined;
 
-async function describeFields(fields: unknown, walk: Walk): Promise<DescribedField[]> {
+function describeFields(fields: unknown, walk: Walk): DescribedField[] {
   if (!Array.isArray(fields)) return [];
 
-  const described = await Promise.all(fields.map((field) => describeField(field, walk)));
-
-  return described.flat();
+  return fields.flatMap((field) => describeField(field, walk));
 }
 
-async function describeField(field: unknown, walk: Walk): Promise<DescribedField[]> {
+function describeField(field: unknown, walk: Walk): DescribedField[] {
   if (!isRecord(field) || field.hidden === true) return [];
 
   const name = text(field.name);
@@ -88,40 +70,39 @@ async function describeField(field: unknown, walk: Walk): Promise<DescribedField
 
   if (!name) {
     if (type === 'tabs' && Array.isArray(field.tabs)) {
-      const tabs = await Promise.all(
-        field.tabs.map((tab: unknown) =>
-          isRecord(tab) && text(tab.name)
-            ? describeField({ ...tab, type: 'group' }, walk)
-            : describeFields(isRecord(tab) ? tab.fields : [], walk),
-        ),
+      return field.tabs.flatMap((tab: unknown) =>
+        isRecord(tab) && text(tab.name)
+          ? describeField({ ...tab, type: 'group' }, walk)
+          : describeFields(isRecord(tab) ? tab.fields : [], walk),
       );
-
-      return tabs.flat();
     }
 
     return describeFields(field.fields, walk);
   }
 
-  const access = isRecord(field.access) ? field.access : {};
+  const access = walk?.[name];
 
-  if ((await permission(access.read, walk.req, walk.trusted)) === 'none') return [];
+  if (access?.read?.permission === false) return [];
 
   const admin = isRecord(field.admin) ? field.admin : {};
-  const readOnly =
-    admin.readOnly === true || (await permission(access.update, walk.req, walk.trusted)) === 'none';
+  const readOnly = admin.readOnly === true || access?.update?.permission === false;
 
   const label = text(field.label);
   const options = optionValues(field.options);
   const relationTo = field.relationTo;
-  const nested = type === 'blocks' ? undefined : await describeFields(field.fields, walk);
+  const nested =
+    type === 'blocks' ? undefined : describeFields(field.fields, walk && (access?.fields ?? {}));
+
   const blocks =
     type === 'blocks' && Array.isArray(field.blocks)
-      ? await Promise.all(
-          field.blocks.filter(isRecord).map(async (block) => ({
-            slug: String(block.slug),
-            fields: await describeFields(block.fields, walk),
-          })),
-        )
+      ? field.blocks.filter(isRecord).map((block) => {
+          const slug = String(block.slug);
+
+          return {
+            slug,
+            fields: describeFields(block.fields, walk && (access?.blocks?.[slug]?.fields ?? {})),
+          };
+        })
       : undefined;
 
   return [
@@ -167,12 +148,19 @@ export function describeCollection(
       const slug = collectionOf(name, input.collection, ctx);
       const req = toPayloadRequest(ctx.req);
       const config = req.payload.collections[slug].config;
-      const walk = { req, trusted: ctx.overrideAccess };
-      const rules: Record<string, unknown> = { ...config.access };
-      const [create, read, update, remove] = await Promise.all(
-        (['create', 'read', 'update', 'delete'] as const).map((operation) =>
-          permission(rules[operation], req, walk.trusted),
-        ),
+      const permissions = ctx.overrideAccess
+        ? undefined
+        : await getEntityPermissions({
+            blockReferencesPermissions: {},
+            entity: config,
+            entityType: 'collection',
+            fetchData: false,
+            operations: ['create', 'read', 'update', 'delete'],
+            req,
+          });
+
+      const [create, read, update, remove] = (['create', 'read', 'update', 'delete'] as const).map(
+        (operation) => permission(permissions?.[operation]),
       );
 
       if (read === 'none') {
@@ -186,13 +174,9 @@ export function describeCollection(
       return {
         collection: slug,
         ...(label ? { label } : {}),
-        titleField: config.admin?.useAsTitle ?? 'id',
         access: { create, read, update, delete: remove },
         versions: config.versions ? { drafts: Boolean(config.versions.drafts) } : false,
-        trash: config.trash === true,
-        upload: Boolean(config.upload),
-        auth: Boolean(config.auth),
-        fields: await describeFields(config.fields, walk),
+        fields: describeFields(config.fields, permissions?.fields),
       };
     },
   };
