@@ -17,7 +17,7 @@ import { isSmolvmError, toWebStream } from './http.js';
  */
 export const FILE_SCRIPTS = {
   stat: `[ -e "$1" ] || [ -L "$1" ] || exit 3
-printf '%s\\0%s\\0%s' "$(stat -c '%F|%s|%Y|%a' -- "$1")" "$(if [ -L "$1" ]; then readlink -- "$1"; fi)" "$(if [ -L "$1" ]; then stat -L -c '%F' -- "$1" 2>/dev/null; fi)"`,
+printf '%s\\0%s\\0%s' "$(stat -c '%F|%s|%Y|%a' -- "$1")" "$(if [ -L "$1" ]; then readlink -- "$1"; fi)" "$(if [ -L "$1" ]; then stat -L -c '%F|%a' -- "$1" 2>/dev/null; fi)"`,
   list: `[ -e "$1" ] || exit 3
 [ -d "$1" ] || exit 4
 find "$1" -mindepth 1 -maxdepth 1 -exec sh -c 'for p do printf "%s\\0%s\\0%s\\0" "$(stat -c "%F|%s|%Y" -- "$p")" "\${p##*/}" "$(if [ -L "$p" ]; then readlink -- "$p"; fi)"; done' sh {} +`,
@@ -154,8 +154,9 @@ export function smolvmFiles(client: SmolvmMachineClient, cwd: string): VMFiles {
 
   async function stat(path: string): Promise<Found | null> {
     try {
-      const [meta = '', target = '', resolved = ''] = (await script('stat', [path])).split('\0');
-      const mode = meta.split('|')[3];
+      const [meta = '', target = '', followed = ''] = (await script('stat', [path])).split('\0');
+      const [resolved, linkedMode] = followed.split('|');
+      const mode = resolved ? linkedMode : meta.split('|')[3];
 
       return {
         stat: parseStat(meta, target),
@@ -233,7 +234,10 @@ export function smolvmFiles(client: SmolvmMachineClient, cwd: string): VMFiles {
           : posix.join(posix.dirname(target), `.frogbot-${randomUUID()}`);
 
       const kept =
-        mode ?? (ifHash === undefined && found?.stat.type === 'file' ? found.mode : undefined);
+        mode ??
+        (ifHash === undefined && (found?.resolved ?? found?.stat.type) === 'file'
+          ? found?.mode
+          : undefined);
 
       await client.files.upload({
         path: staged,
