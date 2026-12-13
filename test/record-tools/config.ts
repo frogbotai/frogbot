@@ -4,7 +4,7 @@ import { recordTools } from 'frogbot/tools';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
 import type { RecordUser } from './frogbot-types.js';
-import { agentSlug, databasePath, tasksSlug, usersSlug } from './shared.js';
+import { agentSlug, databasePath, notesSlug, tasksSlug, usersSlug } from './shared.js';
 
 function userOf(req: { user?: unknown }): RecordUser | null {
   return (req.user as RecordUser | null | undefined) ?? null;
@@ -54,10 +54,22 @@ const Tasks: CollectionConfig = {
   ],
 };
 
+const readOnlyForAll: Access = ({ req }) => req.operation === 'read';
+
+const Notes: CollectionConfig = {
+  slug: notesSlug,
+  trash: true,
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    { name: 'reviewedBy', type: 'text', access: { read: readOnlyForAll, update: readOnlyForAll } },
+  ],
+};
+
 export const taskTools = recordTools({ collections: [tasksSlug] });
+export const noteTools = recordTools({ collections: [notesSlug] });
 
 export default await buildTestConfig({
-  collections: [Users, Tasks],
+  collections: [Users, Tasks, Notes],
   db: sqliteAdapter({ client: { url: `file:${databasePath}` }, transactionOptions: {} }),
   ai: {
     providers: {

@@ -8,10 +8,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
-import { taskTools } from './config.js';
+import { noteTools, taskTools } from './config.js';
 import type { RecordTask, RecordUser } from './frogbot-types.js';
 import type { Role } from './shared.js';
-import { agentSlug, databasePath, tasksSlug, usersSlug } from './shared.js';
+import { agentSlug, databasePath, notesSlug, tasksSlug, usersSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -25,6 +25,8 @@ const [
   updateRecords,
   deleteRecords,
 ] = taskTools;
+
+const [describeNotes, , , , , , , deleteNotes] = noteTools;
 
 describe('recordTools', () => {
   let booted: BootedFrogBot;
@@ -341,7 +343,6 @@ describe('recordTools', () => {
 
     expect(asEditor).toMatchObject({
       collection: tasksSlug,
-      titleField: 'title',
       access: { create: 'some', read: 'some', update: 'some', delete: 'some' },
       versions: { drafts: false },
     });
@@ -366,6 +367,13 @@ describe('recordTools', () => {
       type: 'group',
       fields: [expect.objectContaining({ name: 'notes', type: 'textarea' })],
     });
+    expect(Object.keys(asEditor).sort()).toEqual([
+      'access',
+      'collection',
+      'fields',
+      'label',
+      'versions',
+    ]);
     expect(fields.get('steps')).toMatchObject({
       type: 'blocks',
       blocks: [
@@ -439,5 +447,60 @@ describe('recordTools', () => {
         await ctx(null),
       ),
     ).rejects.toThrow(/not allowed|Forbidden/i);
+  });
+
+  it('asks access rules the way the admin does, with the operation on the request', async () => {
+    const described = await describeNotes.execute({ collection: notesSlug }, await ctx(editor));
+
+    expect(described.fields.find(({ name }) => name === 'reviewedBy')).toMatchObject({
+      type: 'text',
+      readOnly: true,
+    });
+  });
+
+  it('saves each write sent in parallel that succeeds, and only fails the one that does', async () => {
+    const shared = await ctx(editor);
+    const results = await Promise.allSettled([
+      createRecord.execute(
+        { collection: tasksSlug, data: { title: 'One', team: 'frogs' } },
+        shared,
+      ),
+      createRecord.execute({ collection: tasksSlug, data: { team: 'frogs' } }, shared),
+      createRecord.execute(
+        { collection: tasksSlug, data: { title: 'Three', team: 'frogs' } },
+        shared,
+      ),
+    ]);
+
+    expect(results.map(({ status }) => status)).toEqual(['fulfilled', 'rejected', 'fulfilled']);
+
+    const { docs } = await booted.frogbot.find({ collection: tasksSlug, overrideAccess: true });
+
+    expect(docs.map(({ title }) => title).sort()).toEqual(['One', 'Three']);
+  });
+
+  it('moves deleted records to the trash in a collection with trash, as the admin does', async () => {
+    const note = await booted.frogbot.create({
+      collection: notesSlug,
+      data: { title: 'Recover me' },
+      overrideAccess: true,
+    });
+
+    expect(
+      await deleteNotes.execute({ collection: notesSlug, id: note.id }, await ctx(editor)),
+    ).toEqual({ ids: [note.id], errors: [] });
+
+    const live = await booted.frogbot.find({ collection: notesSlug, overrideAccess: true });
+    const trashed = await booted.frogbot.find({
+      collection: notesSlug,
+      where: { id: { equals: note.id } },
+      trash: true,
+      overrideAccess: true,
+    });
+
+    expect(live.docs.map(({ id }) => id)).not.toContain(note.id);
+    expect(trashed.docs).toEqual([
+      expect.objectContaining({ id: note.id, deletedAt: expect.any(String) }),
+    ]);
   });
 });

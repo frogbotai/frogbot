@@ -52,7 +52,7 @@ function makeCtx({ overrideAccess = false } = {}) {
   };
 
   const ctx = {
-    req: { frogbot },
+    req: { frogbot, payload: { collections: { tasks: { config: {} }, clients: { config: {} } } } },
     agent: { slug: 'assistant', runId: 'run-1' },
     overrideAccess,
   } as unknown as ToolCtx;
