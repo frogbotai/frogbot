@@ -210,6 +210,11 @@ describe('recordTools', () => {
     ['neither id nor where', {}],
     ['both id and where', { id: 1, where: { status: { equals: 'open' } } }],
     ['an empty where, which would match every record', { where: {} }],
+    ['an empty and', { where: { and: [] } }],
+    ['an empty or', { where: { or: [] } }],
+    ['an or with an empty branch', { where: { or: [{ status: { equals: 'a' } }, {}] } }],
+    ['an empty field condition', { where: { status: {} } }],
+    ['an and of empty conditions', { where: { and: [{}, { status: {} }] } }],
   ])('refuses an update or delete with %s', (_, target) => {
     const options = { collections: ['tasks'] };
 
@@ -220,6 +225,21 @@ describe('recordTools', () => {
     expect(
       deleteRecords(options).inputSchema.safeParse({ collection: 'tasks', ...target }).success,
     ).toBe(false);
+  });
+
+  it('accepts a where with a real condition, however it nests', () => {
+    const updates = updateRecords({ collections: ['tasks'] });
+
+    for (const where of [
+      { status: { equals: 'open' } },
+      { and: [{}, { status: { equals: 'open' } }] },
+      { or: [{ status: { equals: 'a' } }, { status: { equals: 'b' } }] },
+      { status: { equals: 'open' }, or: [] },
+    ]) {
+      expect(updates.inputSchema.safeParse({ collection: 'tasks', where, data: {} }).success).toBe(
+        true,
+      );
+    }
   });
 
   it("fails clearly on a listed collection the app doesn't have", async () => {

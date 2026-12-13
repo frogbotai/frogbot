@@ -235,13 +235,26 @@ const targetShape = {
     ),
 };
 
+function narrows(where: unknown): boolean {
+  if (!isRecord(where)) return false;
+
+  return Object.entries(where).some(([key, value]) => {
+    if (key === 'and') return Array.isArray(value) && value.some(narrows);
+    if (key === 'or') return Array.isArray(value) && value.length > 0 && value.every(narrows);
+
+    return isRecord(value) && Object.keys(value).length > 0;
+  });
+}
+
 function oneTarget({ id, where }: { id?: unknown; where?: Record<string, unknown> }): boolean {
   if (where === undefined) return id !== undefined;
 
-  return id === undefined && Object.keys(where).length > 0;
+  return id === undefined && narrows(where);
 }
 
-const targetMessage = { message: 'Send either `id` or a non-empty `where`, not both.' };
+const targetMessage = {
+  message: 'Send either `id` or a `where` with at least one condition, not both.',
+};
 
 type RecordError = { id: number | string; message: string };
 

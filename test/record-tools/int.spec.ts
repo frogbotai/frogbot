@@ -288,4 +288,31 @@ describe('recordTools', () => {
 
     expect(docs.map(({ id }) => id)).toEqual([toads.id]);
   });
+
+  it('refuses a where that would match every record, and changes nothing', async () => {
+    const open = await createTask({ status: 'open' });
+    const done = await createTask({ status: 'done' });
+
+    for (const where of [{ and: [] }, { or: [] }, { status: {} }]) {
+      expect(
+        updateRecords.inputSchema.safeParse({ collection: tasksSlug, where, data: { status: 'x' } })
+          .success,
+      ).toBe(false);
+      expect(deleteRecords.inputSchema.safeParse({ collection: tasksSlug, where }).success).toBe(
+        false,
+      );
+    }
+
+    expect((await readTask(open.id)).status).toBe('open');
+    expect((await readTask(done.id)).status).toBe('done');
+  });
+
+  it('refuses a where on a field the collection does not have', async () => {
+    await expect(
+      findRecords.execute(
+        { collection: tasksSlug, where: { nope: { equals: 1 } } },
+        await ctx(editor),
+      ),
+    ).rejects.toThrow();
+  });
 });
