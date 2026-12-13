@@ -389,6 +389,7 @@ describe('agent hook lifecycle', () => {
       context: {},
       payload: { db: {} },
     } as unknown as FrogBotRequest;
+
     const tool = {
       slug: 'lookup',
       description: 'Look up data',
