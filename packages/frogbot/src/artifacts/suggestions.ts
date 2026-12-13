@@ -12,6 +12,7 @@ export type SuggestionPlace = TextRange | { orphaned: string };
 const ANCHOR_CONTEXT = [32, 128, 512, 2048];
 const LOCATE_CONTEXT = [Number.POSITIVE_INFINITY, 12, 4];
 const MAX_HITS = 50;
+const ONE_SIDE_CONTEXT = 16;
 const MAX_EDIT_COST = 2000;
 const MERGE_GAP_WORDS = 2;
 const TOKEN = /\s+|[\p{L}\p{N}_'’]+|[^\s\p{L}\p{N}_]/gu;
@@ -49,9 +50,10 @@ function places(
 }
 
 /**
- * Finds a suggestion's text: its quote with all the stored context around it, then with less
- * context, or with the context on one side only, when the text nearby changed. Some context always
- * has to match, and an empty side means the start or end of the content. It lands only where it
+ * Finds a suggestion's text: its quote with the stored context on both sides, then with less of
+ * it when the text nearby changed. An empty side means the start or end of the content. When both
+ * sides changed, one side alone still finds it if that side is the start or end of the content, or
+ * all of its stored context (at least 16 characters) is still there. It lands only where it
  * matches exactly once; a match in more than one place, or none, orphans it rather than move it to
  * another occurrence.
  */
@@ -61,21 +63,27 @@ export function locateSuggestion(
 ): SuggestionPlace {
   const atStart = before === '';
   const atEnd = after === '';
+  const tries = LOCATE_CONTEXT.map((size) => ({
+    head: size >= before.length ? before : before.slice(before.length - size),
+    tail: after.slice(0, size),
+    atStart,
+    atEnd,
+  }));
 
-  for (const size of LOCATE_CONTEXT) {
-    const head = size >= before.length ? before : before.slice(before.length - size);
-    const tail = after.slice(0, size);
-    const tries = [
-      places(content, { head, quote, tail }, { atStart, atEnd }),
-      places(content, { head, quote, tail: '' }, { atStart, atEnd: false }),
-      places(content, { head: '', quote, tail }, { atStart: false, atEnd }),
-    ];
+  if (quote && (atStart || before.length >= ONE_SIDE_CONTEXT)) {
+    tries.push({ head: before, tail: '', atStart, atEnd: false });
+  }
 
-    const found = tries.find((starts) => starts.length > 0);
+  if (quote && (atEnd || after.length >= ONE_SIDE_CONTEXT)) {
+    tries.push({ head: '', tail: after, atStart: false, atEnd });
+  }
 
-    if (found?.length === 1) return { start: found[0], end: found[0] + quote.length };
+  for (const { head, tail, ...edges } of tries) {
+    const found = places(content, { head, quote, tail }, edges);
 
-    if (found) return { orphaned: 'This text now appears in more than one place.' };
+    if (found.length === 1) return { start: found[0], end: found[0] + quote.length };
+
+    if (found.length > 1) return { orphaned: 'This text now appears in more than one place.' };
   }
 
   return { orphaned: "Can't find this text." };

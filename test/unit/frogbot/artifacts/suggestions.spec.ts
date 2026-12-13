@@ -124,7 +124,7 @@ describe('anchors', () => {
     const content = 'One fox. Two fox.';
     const s = suggestion(content, 4, 7, 'cat');
 
-    expect(applySuggestion('One fox. One fox.', s)).toEqual({
+    expect(applySuggestion('One fox. Two fox. One fox. Two fox.', s)).toEqual({
       orphaned: 'This text now appears in more than one place.',
     });
   });
