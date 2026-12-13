@@ -466,4 +466,50 @@ describe('mentions plugin: agents', () => {
     expect(await chats()).toHaveLength(1);
     expect((await answers(deal.id)).map(plain)).toEqual(['One.']);
   });
+
+  it('keeps a queued mention working until its own turn answers', async () => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+
+    model.respond(
+      { hold, text: 'First.' },
+      { toolCalls: [{ id: 'call_1', input: { ticket: 'T-1' }, name: 'close_ticket' }] },
+    );
+
+    const deal = await save('ana', 'deals', { _status: 'published', name: 'Lumen' });
+    const ask = (question: string) =>
+      save('ana', 'comments', {
+        body: rich(paragraph(assistant(), question)),
+        collection: 'deals',
+        documentId: String(deal.id),
+      });
+
+    await ask(' one');
+
+    const first = booted.frogbot.jobs.run({ overrideAccess: true, queue: 'frogbot' });
+
+    await expect.poll(() => model.requests.length, { timeout: 10_000 }).toBe(1);
+
+    await ask(' two');
+    await booted.frogbot.jobs.run({ overrideAccess: true, queue: 'frogbot' });
+    await ask(' three');
+    await booted.frogbot.jobs.run({ overrideAccess: true, queue: 'frogbot' });
+    release();
+    await first;
+
+    await expect
+      .poll(async () => {
+        await booted.frogbot.jobs.queue({
+          input: {},
+          overrideAccess: true,
+          queue: 'frogbot',
+          task: 'mentionsSettleAnswers',
+        });
+
+        await booted.frogbot.jobs.run({ overrideAccess: true, queue: 'frogbot' });
+
+        return (await answers(deal.id)).map((answer) => answer.agent.status);
+      })
+      .toEqual(['done', 'needs-you', 'working']);
+  });
 });
