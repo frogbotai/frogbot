@@ -1,6 +1,6 @@
 {
   "name": "agency",
-  "version": "0.44.0",
+  "version": "0.45.0",
   "private": true,
   "description": "The FrogBot Agency template: a client-services studio's projects, tasks, meetings, clients, deals, time, invoices and playbooks, with sample records.",
   "license": "MIT",

@@ -10,7 +10,7 @@ description: >-
 license: MIT
 metadata:
   author: 'frogbotai'
-  version: '0.44.0'
+  version: '0.45.0'
 ---
 
 # FrogBot Application Development
