@@ -384,19 +384,12 @@ describe('chat artifact suggestions', () => {
       { text: 'Done.' },
     );
 
-    const result = await booted.frogbot.agents.general.streamMessage({
+    await booted.frogbot.agents.general.generate({
       req: await booted.frogbot.createRequest({
         user: { ...user, collection: usersSlug },
       } as never),
       prompt: 'Accept it.',
     });
-
-    expect(result).toHaveProperty('persistence');
-
-    const turn = result as { consumeStream: () => Promise<void>; persistence: Promise<unknown> };
-
-    await turn.consumeStream();
-    await turn.persistence;
 
     expect(outcome).toBe('artifact.person-only');
     expect((await stored(created.id)).content).toBe('Alpha beta.\n');
