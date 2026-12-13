@@ -6,5 +6,6 @@ export const agentSlug = 'assistant';
 export const tasksSlug = 'record-tasks';
 export const usersSlug = 'record-users';
 export const notesSlug = 'record-notes';
+export const postsSlug = 'record-posts';
 
 export type Role = 'editor' | 'viewer';

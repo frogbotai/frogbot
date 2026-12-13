@@ -147,6 +147,7 @@ export interface Config {
     'record-users': RecordUser;
     'record-tasks': RecordTask;
     'record-notes': RecordNote;
+    'record-posts': RecordPost;
     chats: Chat;
     messages: Message;
     'frogbot-chat-assets': FrogBotChatAsset;
@@ -159,6 +160,7 @@ export interface Config {
     'record-users': RecordUsersSelect;
     'record-tasks': RecordTasksSelect;
     'record-notes': RecordNotesSelect;
+    'record-posts': RecordPostsSelect;
     chats: ChatsSelect;
     messages: MessagesSelect;
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
@@ -309,6 +311,25 @@ export interface RecordNote {
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "record-posts".
+ */
+export interface RecordPost {
+  id: number;
+  title: string;
+  createdBy?: {
+    relationTo: 'record-users';
+    value: number | RecordUser;
+  } | null;
+  updatedBy?: {
+    relationTo: 'record-users';
+    value: number | RecordUser;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -573,6 +594,18 @@ export interface RecordNotesSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "record-posts_select".
+ */
+export interface RecordPostsSelect {
+  title?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  _status?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "chats_select".
  */
 export interface ChatsSelect {
@@ -751,7 +784,12 @@ export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
     relatedCollection:
-      'record-users' | 'record-tasks' | 'record-notes' | 'chats' | 'usage-logs';
+      | 'record-users'
+      | 'record-tasks'
+      | 'record-notes'
+      | 'record-posts'
+      | 'chats'
+      | 'usage-logs';
     where?:
       | {
           [k: string]: unknown;
@@ -779,6 +817,7 @@ export interface ActivityWidget {
           | 'record-users'
           | 'record-tasks'
           | 'record-notes'
+          | 'record-posts'
           | 'chats'
           | 'usage-logs'
         )[]

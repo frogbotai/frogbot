@@ -17,7 +17,10 @@ import {
 import type { ToolCtx } from '../../../../packages/frogbot/src/tools/types.js';
 
 function makeCtx({ overrideAccess = false } = {}) {
-  const find = vi.fn().mockResolvedValue({ docs: [{ id: 1, title: 'A' }], totalDocs: 1 });
+  const find = vi
+    .fn()
+    .mockResolvedValue({ docs: [{ id: 1, title: 'A' }], totalDocs: 1, hasNextPage: false });
+
   const findByID = vi.fn().mockResolvedValue({ id: 1, title: 'A' });
   const create = vi.fn().mockResolvedValue({ id: 2, title: 'B' });
   const update = vi.fn(({ id }: { id?: number }) =>
@@ -164,10 +167,15 @@ describe('recordTools', () => {
     const access = { req: ctx.req, overrideAccess: false, depth: 0 };
     const one = { collection: 'tasks', id: 1, ...access };
 
-    expect(find).toHaveBeenCalledWith({ collection: 'tasks', limit: 10, ...access });
+    expect(find).toHaveBeenCalledWith({ collection: 'tasks', limit: 10, page: 1, ...access });
     expect(findByID).toHaveBeenCalledWith(one);
-    expect(create).toHaveBeenCalledWith({ collection: 'tasks', data: { title: 'B' }, ...access });
-    expect(update).toHaveBeenCalledWith({ ...one, data: { title: 'C' } });
+    expect(create).toHaveBeenCalledWith({
+      collection: 'tasks',
+      data: { title: 'B' },
+      draft: true,
+      ...access,
+    });
+    expect(update).toHaveBeenCalledWith({ ...one, data: { title: 'C' }, draft: true });
     expect(remove).toHaveBeenCalledWith(one);
   });
 
@@ -201,7 +209,7 @@ describe('recordTools', () => {
         select: { title: true },
       }),
     );
-    expect(result).toEqual({ docs: [{ id: 1, title: 'A' }], totalDocs: 1 });
+    expect(result).toEqual({ docs: [{ id: 1, title: 'A' }], totalDocs: 1, hasNextPage: false });
   });
 
   it('counts and totals with the run user, capping groups at 100', async () => {
@@ -235,6 +243,7 @@ describe('recordTools', () => {
       values,
       groupBy: { field: 'closedAt', by: 'month' },
       limit: 100,
+      page: 1,
       req: ctx.req,
       overrideAccess: false,
     });

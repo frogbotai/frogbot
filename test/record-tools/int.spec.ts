@@ -8,10 +8,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
-import { noteTools, taskTools } from './config.js';
+import { noteTools, postTools, taskTools } from './config.js';
 import type { RecordTask, RecordUser } from './frogbot-types.js';
 import type { Role } from './shared.js';
-import { agentSlug, databasePath, notesSlug, tasksSlug, usersSlug } from './shared.js';
+import { agentSlug, databasePath, notesSlug, postsSlug, tasksSlug, usersSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -140,6 +140,77 @@ describe('recordTools', () => {
 
     expect(result.docs).toHaveLength(100);
     expect(result.totalDocs).toBe(105);
+    expect(result.hasNextPage).toBe(true);
+
+    const next = await findRecords.execute(
+      { collection: tasksSlug, limit: 100, page: 2 },
+      await ctx(viewer),
+    );
+
+    expect(next.docs).toHaveLength(5);
+    expect(next.hasNextPage).toBe(false);
+  });
+
+  it('pages through aggregate groups', async () => {
+    await Promise.all((['open', 'done', 'late'] as const).map((status) => createTask({ status })));
+
+    const values = { tasks: { count: true as const } };
+    const first = await aggregateRecords.execute(
+      { collection: tasksSlug, groupBy: 'status', values, sort: 'status', limit: 2 },
+      await ctx(viewer),
+    );
+
+    const second = await aggregateRecords.execute(
+      { collection: tasksSlug, groupBy: 'status', values, sort: 'status', limit: 2, page: 2 },
+      await ctx(viewer),
+    );
+
+    expect(first).toMatchObject({ totalGroups: 3, hasNextPage: true });
+    expect(second).toMatchObject({ groups: [{ group: { status: 'open' } }], hasNextPage: false });
+  });
+
+  it('saves a draft in a collection with drafts unless the model publishes', async () => {
+    const [, , , , , createPost, updatePosts] = postTools;
+    const draft = await createPost.execute(
+      { collection: postsSlug, data: { title: 'Idea' } },
+      await ctx(editor),
+    );
+
+    expect(draft._status).toBe('draft');
+
+    const live = await booted.frogbot.create({
+      collection: postsSlug,
+      data: { title: 'Live', _status: 'published' },
+      overrideAccess: true,
+    });
+
+    await updatePosts.execute(
+      { collection: postsSlug, id: live.id, data: { title: 'Live, edited' } },
+      await ctx(editor),
+    );
+
+    const published = await booted.frogbot.findByID({
+      collection: postsSlug,
+      id: live.id,
+      overrideAccess: true,
+    });
+
+    const latest = await booted.frogbot.findByID({
+      collection: postsSlug,
+      id: live.id,
+      draft: true,
+      overrideAccess: true,
+    });
+
+    expect(published).toMatchObject({ title: 'Live', _status: 'published' });
+    expect(latest).toMatchObject({ title: 'Live, edited', _status: 'draft' });
+
+    const { docs } = await updatePosts.execute(
+      { collection: postsSlug, id: live.id, data: { title: 'Live, edited', _status: 'published' } },
+      await ctx(editor),
+    );
+
+    expect(docs[0]).toMatchObject({ title: 'Live, edited', _status: 'published' });
   });
 
   it('refuses a user with no read access instead of returning nothing', async () => {

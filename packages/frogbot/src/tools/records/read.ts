@@ -30,6 +30,7 @@ function findInputOf(collection: Setup['collection']) {
         .min(1)
         .optional()
         .describe(`How many records to return. Default 10, at most ${MAX_LIMIT}.`),
+      page: z.number().int().min(1).optional().describe('Which page of results. Default 1.'),
       select: z
         .record(z.string(), z.literal(true))
         .optional()
@@ -40,11 +41,14 @@ function findInputOf(collection: Setup['collection']) {
 
 /**
  * The `find_records` tool: finds records in the listed collections, with `where`, `sort`, `limit`
- * (at most 100) and `select`, as the run's user. Returns `{ docs, totalDocs }`.
+ * (at most 100), `page` and `select`, as the run's user. Returns `{ docs, totalDocs, hasNextPage }`.
  */
 export function findRecords(
   options: RecordToolOptions,
-): Tool<ReturnType<typeof findInputOf>, { docs: RecordDoc[]; totalDocs: number }> {
+): Tool<
+  ReturnType<typeof findInputOf>,
+  { docs: RecordDoc[]; totalDocs: number; hasNextPage: boolean }
+> {
   const { name, listed, collection } = setup('findRecords', options);
 
   return {
@@ -60,6 +64,7 @@ export function findRecords(
         collection: collectionOf(name, input.collection, ctx),
         depth: 0,
         limit: Math.min(input.limit ?? 10, MAX_LIMIT),
+        page: input.page ?? 1,
         req: ctx.req,
         overrideAccess: ctx.overrideAccess,
         ...(input.where ? { where: input.where as Where } : {}),
@@ -67,7 +72,7 @@ export function findRecords(
         ...(input.select ? { select: input.select } : {}),
       });
 
-      return { docs: result.docs, totalDocs: result.totalDocs };
+      return { docs: result.docs, totalDocs: result.totalDocs, hasNextPage: result.hasNextPage };
     },
   };
 }
@@ -175,6 +180,7 @@ function aggregateInputOf(collection: Setup['collection']) {
         .min(1)
         .optional()
         .describe(`How many groups to return. Default 10, at most ${MAX_LIMIT}.`),
+      page: z.number().int().min(1).optional().describe('Which page of groups. Default 1.'),
     })
     .strict();
 }
@@ -210,7 +216,11 @@ export function aggregateRecords(
         req: ctx.req,
         overrideAccess: ctx.overrideAccess,
         ...(input.groupBy
-          ? { groupBy: input.groupBy, limit: Math.min(input.limit ?? 10, MAX_LIMIT) }
+          ? {
+              groupBy: input.groupBy,
+              limit: Math.min(input.limit ?? 10, MAX_LIMIT),
+              page: input.page ?? 1,
+            }
           : {}),
         ...(input.where ? { where: input.where as Where } : {}),
         ...(input.sort ? { sort: input.sort } : {}),

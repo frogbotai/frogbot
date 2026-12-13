@@ -18,6 +18,13 @@ import {
   whereSchema,
 } from './shared.js';
 
+const drafts =
+  "In a collection with drafts, the change is saved as a draft; send _status: 'published' in data to publish it.";
+
+function savesDraft(data: Record<string, unknown>): boolean {
+  return data._status !== 'published';
+}
+
 function createInputOf(collection: Setup['collection']) {
   return z.object({ collection, data: dataSchema }).strict();
 }
@@ -35,7 +42,7 @@ export function createRecord(
     slug: 'create_record',
     label: { en: 'Create record' },
     summary: ({ calls }) => named(calls, 'created a record in'),
-    description: `Create a record in one of these collections: ${listed}. Returns the saved record.`,
+    description: `Create a record in one of these collections: ${listed}. Returns the saved record. ${drafts}`,
     inputSchema: createInputOf(collection),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     approval: options.approval ?? 'ask',
@@ -44,6 +51,7 @@ export function createRecord(
         ctx.req.frogbot.create({
           collection: collectionOf(name, input.collection, ctx),
           data: input.data,
+          draft: savesDraft(input.data),
           depth: 0,
           req: ctx.req,
           overrideAccess: ctx.overrideAccess,
@@ -95,7 +103,7 @@ type Target = { collection: CollectionSlug; id?: number | string; where?: Record
 
 async function update(
   ctx: ToolCtx,
-  { id, where, ...args }: Target & { data: Record<string, unknown> },
+  { id, where, ...args }: Target & { data: Record<string, unknown>; draft?: boolean },
 ): Promise<{ docs: RecordDoc[]; errors: RecordError[] }> {
   const shared = { ...args, depth: 0, req: ctx.req, overrideAccess: ctx.overrideAccess };
 
@@ -138,7 +146,7 @@ export function updateRecords(
     slug: 'update_records',
     label: { en: 'Update records' },
     summary: ({ calls }) => named(calls, 'updated'),
-    description: `Change fields of one record by id, or of every record that matches a where query, in one of these collections: ${listed}. Send only the fields to change. Returns the saved records.`,
+    description: `Change fields of one record by id, or of every record that matches a where query, in one of these collections: ${listed}. Send only the fields to change. Returns the saved records. ${drafts}`,
     inputSchema: updateInputOf(collection),
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     approval: options.approval ?? 'ask',
@@ -149,6 +157,7 @@ export function updateRecords(
           id: input.id,
           where: input.where,
           data: input.data,
+          draft: savesDraft(input.data),
         }),
       );
     },
