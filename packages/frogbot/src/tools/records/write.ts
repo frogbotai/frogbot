@@ -1,13 +1,16 @@
 import { z } from 'zod';
 
+import { toPayloadRequest } from '../../seams/request.js';
+import type { CollectionSlug } from '../../types/generated.js';
 import type { Where } from '../../types/payload.js';
 import { isRecord } from '../../utilities/isRecord.js';
-import type { Tool } from '../types.js';
+import type { Tool, ToolCtx } from '../types.js';
 import {
   collectionOf,
   dataSchema,
   idSchema,
   named,
+  oneAtATime,
   type RecordDoc,
   type RecordToolOptions,
   type Setup,
@@ -36,14 +39,16 @@ export function createRecord(
     inputSchema: createInputOf(collection),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     approval: options.approval ?? 'ask',
-    async execute(input, ctx) {
-      return ctx.req.frogbot.create({
-        collection: collectionOf(name, input.collection, ctx),
-        data: input.data,
-        depth: 0,
-        req: ctx.req,
-        overrideAccess: ctx.overrideAccess,
-      });
+    execute(input, ctx) {
+      return oneAtATime(ctx, () =>
+        ctx.req.frogbot.create({
+          collection: collectionOf(name, input.collection, ctx),
+          data: input.data,
+          depth: 0,
+          req: ctx.req,
+          overrideAccess: ctx.overrideAccess,
+        }),
+      );
     },
   };
 }
@@ -86,6 +91,27 @@ const targetMessage = {
 
 type RecordError = { id: number | string; message: string };
 
+type Target = { collection: CollectionSlug; id?: number | string; where?: Record<string, unknown> };
+
+async function update(
+  ctx: ToolCtx,
+  { id, where, ...args }: Target & { data: Record<string, unknown> },
+): Promise<{ docs: RecordDoc[]; errors: RecordError[] }> {
+  const shared = { ...args, depth: 0, req: ctx.req, overrideAccess: ctx.overrideAccess };
+
+  if (id !== undefined) {
+    return { docs: [await ctx.req.frogbot.update({ ...shared, id })], errors: [] };
+  }
+
+  const result = await ctx.req.frogbot.update({ ...shared, where: where as Where });
+
+  return { docs: result.docs, errors: result.errors.map(errorOf) };
+}
+
+function errorOf({ id, message }: RecordError): RecordError {
+  return { id, message };
+}
+
 function updateInputOf(collection: Setup['collection']) {
   return z
     .object({
@@ -116,27 +142,36 @@ export function updateRecords(
     inputSchema: updateInputOf(collection),
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     approval: options.approval ?? 'ask',
-    async execute(input, ctx) {
-      const args = {
-        collection: collectionOf(name, input.collection, ctx),
-        data: input.data,
-        depth: 0,
-        req: ctx.req,
-        overrideAccess: ctx.overrideAccess,
-      };
-
-      if (input.id !== undefined) {
-        return { docs: [await ctx.req.frogbot.update({ ...args, id: input.id })], errors: [] };
-      }
-
-      const { docs, errors } = await ctx.req.frogbot.update({
-        ...args,
-        where: input.where as Where,
-      });
-
-      return { docs, errors: errors.map(({ id, message }) => ({ id, message })) };
+    execute(input, ctx) {
+      return oneAtATime(ctx, () =>
+        update(ctx, {
+          collection: collectionOf(name, input.collection, ctx),
+          id: input.id,
+          where: input.where,
+          data: input.data,
+        }),
+      );
     },
   };
+}
+
+function trashes(ctx: ToolCtx, collection: CollectionSlug): boolean {
+  return toPayloadRequest(ctx.req).payload.collections[collection]?.config.trash === true;
+}
+
+async function remove(
+  ctx: ToolCtx,
+  { id, where, ...args }: Target,
+): Promise<{ docs: RecordDoc[]; errors: RecordError[] }> {
+  const shared = { ...args, depth: 0, req: ctx.req, overrideAccess: ctx.overrideAccess };
+
+  if (id !== undefined) {
+    return { docs: [await ctx.req.frogbot.delete({ ...shared, id })], errors: [] };
+  }
+
+  const result = await ctx.req.frogbot.delete({ ...shared, where: where as Where });
+
+  return { docs: result.docs, errors: result.errors.map(errorOf) };
 }
 
 function deleteInputOf(collection: Setup['collection']) {
@@ -148,7 +183,8 @@ function deleteInputOf(collection: Setup['collection']) {
 
 /**
  * The `delete_records` tool: deletes one record by `id`, or every record a `where` matches, in the
- * listed collections, as the run's user. Returns the deleted ids, and an error for each match the
+ * listed collections, as the run's user. In a collection with `trash`, it moves them to the trash,
+ * as the admin does. Returns the deleted ids, and an error for each match the
  * user may not delete. Asks a person first unless `approval` says otherwise.
  */
 export function deleteRecords(
@@ -164,29 +200,20 @@ export function deleteRecords(
     inputSchema: deleteInputOf(collection),
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     approval: options.approval ?? 'ask',
-    async execute(input, ctx) {
-      const args = {
-        collection: collectionOf(name, input.collection, ctx),
-        depth: 0,
-        req: ctx.req,
-        overrideAccess: ctx.overrideAccess,
-      };
+    execute(input, ctx) {
+      return oneAtATime(ctx, async () => {
+        const target = {
+          collection: collectionOf(name, input.collection, ctx),
+          id: input.id,
+          where: input.where,
+        };
 
-      if (input.id !== undefined) {
-        const deleted = await ctx.req.frogbot.delete({ ...args, id: input.id });
+        const { docs, errors } = trashes(ctx, target.collection)
+          ? await update(ctx, { ...target, data: { deletedAt: new Date().toISOString() } })
+          : await remove(ctx, target);
 
-        return { ids: [deleted.id], errors: [] };
-      }
-
-      const { docs, errors } = await ctx.req.frogbot.delete({
-        ...args,
-        where: input.where as Where,
+        return { ids: docs.map(({ id }) => id), errors };
       });
-
-      return {
-        ids: docs.map(({ id }) => id),
-        errors: errors.map(({ id, message }) => ({ id, message })),
-      };
     },
   };
 }
