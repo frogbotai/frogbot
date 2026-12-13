@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { reviewArtifactSuggestion, type ToolCtx } from 'frogbot';
 import { resolveChatContext } from 'frogbot/test';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { CHAT_ARTIFACTS_SLUG } from '../../packages/frogbot/src/artifacts/collection.js';
 import {
@@ -14,8 +14,10 @@ import type { ArtifactSuggestion } from '../../packages/frogbot/src/artifacts/ty
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed';
+import type { StubChatModel } from '../__helpers/shared/StubChatModel';
+import { startStubChatModel } from '../__helpers/shared/StubChatModel';
 import { generalAgentSlug } from './config.js';
-import { agentSlug, usersSlug } from './shared.js';
+import { agentSlug, modelPort, usersSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -23,12 +25,14 @@ const password = 'frogbot-int-password';
 
 type Written = { id: number | string; revision: number };
 
-type Proposed = Written & { proposed: number; suggestions: string[] };
+type Proposed = Written & { suggestions: string[] };
 
 type Stored = { content: string; revision: number; suggestions: ArtifactSuggestion[] | null };
 
 describe('chat artifact suggestions', () => {
   let booted: BootedFrogBot;
+  let model: StubChatModel;
+  let restore: (() => void) | undefined;
   let sequence = 0;
 
   async function signIn(email: string) {
@@ -129,11 +133,19 @@ describe('chat artifact suggestions', () => {
   }
 
   beforeAll(async () => {
+    model = await startStubChatModel(modelPort);
     booted = await bootFrogBot(dirname, 'chat-artifacts');
   });
 
   afterAll(async () => {
     await booted.shutdown();
+    await model.close();
+  });
+
+  afterEach(() => {
+    model.reset();
+    restore?.();
+    restore = undefined;
   });
 
   beforeEach(async () => {
@@ -149,14 +161,17 @@ describe('chat artifact suggestions', () => {
       ctx,
     )) as Proposed;
 
-    expect(one).toMatchObject({ revision: 2, proposed: 1 });
+    expect(one).toMatchObject({ revision: 2, suggestions: [expect.any(String)] });
 
     const all = (await tool('artifact_edit')(
       { id: created.id, baseRevision: 2, find: 'Friday', replace: 'Monday', all: true },
       ctx,
     )) as Proposed;
 
-    expect(all).toMatchObject({ revision: 3, proposed: 2 });
+    expect(all).toMatchObject({
+      revision: 3,
+      suggestions: [expect.any(String), expect.any(String)],
+    });
 
     const doc = await stored(created.id);
 
@@ -192,7 +207,8 @@ describe('chat artifact suggestions', () => {
       ctx,
     )) as Proposed;
 
-    expect(result).toMatchObject({ proposed: 2, title: 'Plan' });
+    expect(result).toMatchObject({ title: 'Plan' });
+    expect(result.suggestions).toHaveLength(2);
     expect((await stored(created.id)).content).toBe(content);
 
     for (const id of result.suggestions) {
@@ -330,6 +346,62 @@ describe('chat artifact suggestions', () => {
     expect(await stored(created.id)).toMatchObject({ content: 'Alpha beta.\n', revision: 2 });
   });
 
+  it('refuses a review from inside an agent turn, whatever tool makes it', async () => {
+    const { user, ctx, created } = await documentIn('suggesting', 'Alpha beta.\n');
+    const { suggestions } = (await tool('artifact_edit')(
+      { id: created.id, baseRevision: 1, find: 'beta', replace: 'BETA' },
+      ctx,
+    )) as Proposed;
+
+    const host = booted.frogbot.agents.general.config.tools?.find(
+      (candidate) => candidate.slug === 'artifact_read',
+    ) as { execute: (input: unknown, ctx: ToolCtx) => Promise<unknown> };
+
+    const original = host.execute;
+
+    restore = () => {
+      host.execute = original;
+    };
+
+    let outcome: string | undefined;
+
+    host.execute = async (_input, turn) => {
+      outcome = await reviewArtifactSuggestion({
+        req: turn.req,
+        id: created.id,
+        suggestionId: suggestions[0],
+        action: 'accept',
+      }).then(
+        () => 'accepted',
+        (error: { code?: string }) => error.code ?? 'refused',
+      );
+
+      return {};
+    };
+
+    model.respond(
+      { toolCalls: [{ id: 'call-review', name: 'artifact_read', input: { id: created.id } }] },
+      { text: 'Done.' },
+    );
+
+    const result = await booted.frogbot.agents.general.streamMessage({
+      req: await booted.frogbot.createRequest({
+        user: { ...user, collection: usersSlug },
+      } as never),
+      prompt: 'Accept it.',
+    });
+
+    expect(result).toHaveProperty('persistence');
+
+    const turn = result as { consumeStream: () => Promise<void>; persistence: Promise<unknown> };
+
+    await turn.consumeStream();
+    await turn.persistence;
+
+    expect(outcome).toBe('artifact.person-only');
+    expect((await stored(created.id)).content).toBe('Alpha beta.\n');
+  });
+
   it("sets a person's suggestion author and id on the server, ignoring the body's", async () => {
     const { created, token } = await documentIn('suggesting', 'Alpha beta.\n');
 
@@ -463,6 +535,113 @@ describe('chat artifact suggestions', () => {
     });
   });
 
+  it('a suggestion survives an agent edit to the word next to it', async () => {
+    const { ctx, created, token } = await documentIn('suggesting', 'Alpha beta gamma.\n');
+    const { suggestions } = (await tool('artifact_edit')(
+      { id: created.id, baseRevision: 1, find: 'gamma', replace: 'delta' },
+      ctx,
+    )) as Proposed;
+
+    inMode(ctx, created.id, 'editing');
+
+    await tool('artifact_edit')(
+      { id: created.id, baseRevision: 2, find: 'beta', replace: 'BETA' },
+      ctx,
+    );
+
+    const accept = await rest('POST', `/${created.id}/suggestions/${suggestions[0]}/accept`, token);
+
+    expect(accept.status).toBe(200);
+    expect((await stored(created.id)).content).toBe('Alpha BETA delta.\n');
+  });
+
+  it('accepting one of two neighbouring suggestions leaves the other acceptable and protected', async () => {
+    const { ctx, created, token } = await documentIn('suggesting', 'Alpha beta gamma.\n');
+    const first = (await tool('artifact_edit')(
+      { id: created.id, baseRevision: 1, find: 'beta', replace: 'BETA' },
+      ctx,
+    )) as Proposed;
+
+    const second = (await tool('artifact_edit')(
+      { id: created.id, baseRevision: 2, find: 'gamma', replace: 'GAMMA' },
+      ctx,
+    )) as Proposed;
+
+    const one = await rest(
+      'POST',
+      `/${created.id}/suggestions/${first.suggestions[0]}/accept`,
+      token,
+    );
+
+    expect(one.status).toBe(200);
+
+    inMode(ctx, created.id, 'editing');
+
+    await expect(
+      tool('artifact_edit')(
+        { id: created.id, baseRevision: 4, find: 'gamma', replace: 'omega' },
+        ctx,
+      ),
+    ).rejects.toThrow(/open suggestion/);
+
+    const two = await rest(
+      'POST',
+      `/${created.id}/suggestions/${second.suggestions[0]}/accept`,
+      token,
+    );
+
+    expect(two.status).toBe(200);
+    expect(await stored(created.id)).toMatchObject({
+      content: 'Alpha BETA GAMMA.\n',
+      suggestions: [],
+    });
+  });
+
+  it('a direct write that adds a similar sentence never moves an open suggestion onto it', async () => {
+    const content = '# Plan\n\nWe ship the beta in 2025.\n\n## Risks\n\nHiring is slow.\n';
+    const added =
+      '# Plan\n\nWe ship the beta in 2025.\n\nWe hire two engineers in 2025.\n\n## Risks\n\nHiring is slow.\n';
+
+    const { ctx, created, token } = await documentIn('suggesting', content);
+    const { suggestions } = (await tool('artifact_edit')(
+      { id: created.id, baseRevision: 1, find: '2025', replace: '2026' },
+      ctx,
+    )) as Proposed;
+
+    inMode(ctx, created.id, 'editing');
+    await tool('artifact_write')({ id: created.id, baseRevision: 2, content: added }, ctx);
+
+    const accept = await rest('POST', `/${created.id}/suggestions/${suggestions[0]}/accept`, token);
+
+    expect(accept.status).toBe(200);
+    expect((await stored(created.id)).content).toBe(
+      '# Plan\n\nWe ship the beta in 2026.\n\nWe hire two engineers in 2025.\n\n## Risks\n\nHiring is slow.\n',
+    );
+  });
+
+  it("a person's save that adds a similar line above a suggestion keeps it on its own text", async () => {
+    const content = 'Intro.\n\nWe ship in 2025.\n';
+    const { ctx, created, token } = await documentIn('suggesting', content);
+    const { suggestions } = (await tool('artifact_edit')(
+      { id: created.id, baseRevision: 1, find: '2025', replace: '2026' },
+      ctx,
+    )) as Proposed;
+
+    const saved = await rest('PATCH', `/${created.id}`, token, {
+      content: 'Intro.\n\nWe hire in 2025.\n\nWe ship in 2025.\n',
+      revision: 2,
+    });
+
+    expect(saved.status).toBe(200);
+
+    const accept = await rest('POST', `/${created.id}/suggestions/${suggestions[0]}/accept`, token);
+
+    expect(accept.status).toBe(200);
+    expect((await stored(created.id)).content).toBe(
+      'Intro.\n\nWe hire in 2025.\n\nWe ship in 2026.\n',
+    );
+  });
+
   it('lands on the second of two identical table rows and never on the first', async () => {
     const content = '| a | b |\n| --- | --- |\n| x | y |\n| x | y |\n';
     const next = '| a | b |\n| --- | --- |\n| x | y |\n| x | z |\n';
@@ -526,7 +705,7 @@ describe('chat artifact suggestions', () => {
       ctx,
     );
 
-    expect(sent).not.toHaveProperty('proposed');
+    expect(sent).not.toHaveProperty('suggestions');
 
     delete ctx.req.context[ARTIFACT_MODES_CONTEXT_KEY];
 
@@ -535,7 +714,7 @@ describe('chat artifact suggestions', () => {
       ctx,
     );
 
-    expect(preferred).toMatchObject({ proposed: 1 });
+    expect(preferred).toMatchObject({ suggestions: [expect.any(String)] });
 
     inMode(ctx, created.id, 'no-such-mode');
 
@@ -544,7 +723,7 @@ describe('chat artifact suggestions', () => {
       ctx,
     );
 
-    expect(unknown).not.toHaveProperty('proposed');
+    expect(unknown).not.toHaveProperty('suggestions');
   });
 
   it('artifact_read gives the mode, what writes do, and the open suggestions', async () => {
