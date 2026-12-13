@@ -43,7 +43,7 @@ export function toVM(value: unknown): VM {
     typeof value.createdAt !== 'string' ||
     typeof value.updatedAt !== 'string'
   ) {
-    throw new Error('[frogbot] vm: a stored VM is malformed');
+    throw frogbotError('vm.malformed', 'A stored VM is malformed.');
   }
 
   const refs = Array.isArray(value.contextRefs) ? value.contextRefs : [];
@@ -121,7 +121,7 @@ export async function findRecords(
     depth: 0,
     limit,
     page,
-    sort: '-createdAt',
+    sort: ['-createdAt', 'id'],
     overrideAccess: true,
     req: payloadReq,
   });

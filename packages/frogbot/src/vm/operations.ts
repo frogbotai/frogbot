@@ -41,7 +41,7 @@ export function createVMDriverAPI(
     if (capability) requireCapability(requireAdapter(frogbot), capability);
 
     const loaded = await loadVM({ args: call, frogbot, kind });
-    const { ref } = await bound(loaded);
+    const { ref } = await bound({ ...loaded, kind });
 
     return connectVM({ adapter: loaded.adapter, frogbot, ref });
   }
@@ -69,6 +69,11 @@ export function createVMDriverAPI(
     signal?.throwIfAborted();
 
     await driver.exec.start({ execId, ...start });
+
+    if (signal?.aborted) {
+      await driver.exec.kill({ execId }).catch(() => undefined);
+      signal.throwIfAborted();
+    }
 
     const kill = () => void driver.exec.kill({ execId }).catch(() => undefined);
 

@@ -26,8 +26,9 @@ export function requireAdapter(frogbot: FrogBot): VMAdapter {
   const adapter = frogbot.config.vm;
 
   if (!adapter) {
-    throw new Error(
-      '[frogbot] VMs are not configured. Set `vm` to a VM adapter in your FrogBot config.',
+    throw frogbotError(
+      'vm.unconfigured',
+      'VMs are not configured. Set `vm` to a VM adapter in your FrogBot config.',
     );
   }
 
@@ -155,31 +156,70 @@ export async function provision({
 
 const provisioning = new Map<string, Promise<VM>>();
 
-/** The VM's machine, made first when an earlier `create` never saved a binding. Concurrent calls share one attempt. */
+/** Runs `attempt` as the VM's one provisioning attempt, so other calls on the VM wait for it instead of making another machine. */
+export async function track(vmId: string, attempt: Promise<VM>): Promise<VM> {
+  provisioning.set(vmId, attempt);
+
+  try {
+    return await attempt;
+  } finally {
+    if (provisioning.get(vmId) === attempt) provisioning.delete(vmId);
+  }
+}
+
+/** The VM as saved after its running provisioning attempt, if one is running. */
+export async function settled({ req, vm }: { req: FrogBotRequest; vm: VM }): Promise<VM> {
+  const running = provisioning.get(vm.id);
+
+  if (!running) return vm;
+
+  await running.catch(() => undefined);
+
+  return findRecord(req, vm.id);
+}
+
+/**
+ * The VM's machine. A call waits for a provisioning attempt that is still running. Only a write makes the machine,
+ * and only for a `provisioning` VM whose earlier attempt never saved a binding; a `failed` VM is refused.
+ */
 export async function bound({
   adapter,
+  kind,
   req,
   vm,
 }: {
   adapter: VMAdapter;
+  kind: VMOperationKind;
   req: FrogBotRequest;
   vm: VM;
 }): Promise<{ ref: VMRef; vm: VM }> {
-  let current = vm;
+  let current = vm.binding ? vm : await settled({ req, vm });
 
-  if (!vm.binding) {
-    const running = provisioning.get(vm.id) ?? provision({ adapter, fresh: false, req, vm });
-
-    provisioning.set(vm.id, running);
-
-    try {
-      current = await running;
-    } finally {
-      if (provisioning.get(vm.id) === running) provisioning.delete(vm.id);
+  if (!current.binding) {
+    if (current.state === 'failed') {
+      throw frogbotError(
+        'vm.failed',
+        `VM '${vm.id}' failed${current.stateReason ? `: ${current.stateReason}` : ''}. Delete it and create a new one.`,
+      );
     }
+
+    if (current.state !== 'provisioning') {
+      throw frogbotError('vm.malformed', `VM '${vm.id}' is ${current.state} but has no binding.`);
+    }
+
+    if (kind === 'read') {
+      throw frogbotError('vm.provisioning', `VM '${vm.id}' has no machine yet.`);
+    }
+
+    current = await track(
+      vm.id,
+      provisioning.get(vm.id) ?? provision({ adapter, fresh: false, req, vm: current }),
+    );
   }
 
-  if (!current.binding) throw new Error('[frogbot] vm: the adapter returned no binding');
+  if (!current.binding) {
+    throw frogbotError('vm.malformed', `The '${adapter.name}' VM adapter returned no binding.`);
+  }
 
   return { ref: { vmId: current.id, binding: current.binding }, vm: current };
 }

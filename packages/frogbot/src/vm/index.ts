@@ -17,9 +17,11 @@ import {
   requireCapability,
   resolveCreator,
   resolveRequest,
+  settled,
+  track,
   vmLabels,
 } from './run.js';
-import type { FrogBotVM, VMContextRef, VMCredentials } from './types.js';
+import type { FrogBotVM, VM, VMContextRef, VMCredentials } from './types.js';
 
 export const MAX_FIND_LIMIT = 100;
 
@@ -74,7 +76,7 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
         adapter: adapter.name,
       });
 
-      return provision({ adapter, fresh: true, req, vm });
+      return track(vm.id, provision({ adapter, fresh: true, req, vm }));
     },
     async get(args) {
       return (await loadVM({ args, frogbot, kind: 'read' })).vm;
@@ -92,24 +94,34 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
         ...(checked && !adapter.access?.read ? [{ owner: { equals: owner } }] : []),
       ];
 
-      const result = await findRecords(req, {
-        limit: pageNumber(limit, 10, MAX_FIND_LIMIT, 'limit'),
-        page: pageNumber(page, 1, Number.MAX_SAFE_INTEGER, 'page'),
-        ...(where.length ? { where: { and: where } } : {}),
-      });
+      const size = pageNumber(limit, 10, MAX_FIND_LIMIT, 'limit');
+      const number = pageNumber(page, 1, Number.MAX_SAFE_INTEGER, 'page');
+      const query = where.length ? { where: { and: where } } : {};
 
-      if (!checked) return result;
+      if (!checked || !adapter.access?.read) {
+        return findRecords(req, { limit: size, page: number, ...query });
+      }
 
-      const allowed = await Promise.all(
-        result.docs.map((vm) =>
-          checkVMAccess({ adapter, kind: 'read', req, vm }).then(
-            () => true,
-            () => false,
+      const skip = (number - 1) * size;
+      const allowed: VM[] = [];
+
+      for (let batch = 1; allowed.length <= skip + size; batch += 1) {
+        const result = await findRecords(req, { limit: MAX_FIND_LIMIT, page: batch, ...query });
+        const readable = await Promise.all(
+          result.docs.map((vm) =>
+            checkVMAccess({ adapter, kind: 'read', req, vm }).then(
+              () => true,
+              () => false,
+            ),
           ),
-        ),
-      );
+        );
 
-      return { ...result, docs: result.docs.filter((_, index) => allowed[index]) };
+        allowed.push(...result.docs.filter((_, index) => readable[index]));
+
+        if (!result.hasNextPage) break;
+      }
+
+      return { docs: allowed.slice(skip, skip + size), hasNextPage: allowed.length > skip + size };
     },
     async inspect(args) {
       const loaded = await loadVM({ args, frogbot, kind: 'read' });
@@ -119,7 +131,7 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
     async start({ branchable, credentials, ...args }) {
       const values = credentialsOf(credentials);
       const loaded = await loadVM({ args, frogbot, kind: 'write' });
-      const { ref, vm } = await bound(loaded);
+      const { ref, vm } = await bound({ ...loaded, kind: 'write' });
 
       await loaded.adapter.start({
         ...ref,
@@ -131,7 +143,7 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
     },
     async stop(args) {
       const loaded = await loadVM({ args, frogbot, kind: 'write' });
-      const { ref, vm } = await bound(loaded);
+      const { ref, vm } = await bound({ ...loaded, kind: 'write' });
 
       await loaded.adapter.stop(ref);
 
@@ -141,7 +153,7 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
       requireCapability(requireAdapter(frogbot), 'pause');
 
       const loaded = await loadVM({ args, frogbot, kind: 'write' });
-      const { ref, vm } = await bound(loaded);
+      const { ref, vm } = await bound({ ...loaded, kind: 'write' });
 
       await loaded.adapter.pause?.(ref);
 
@@ -152,7 +164,7 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
 
       const values = credentialsOf(credentials);
       const loaded = await loadVM({ args, frogbot, kind: 'write' });
-      const { ref, vm } = await bound(loaded);
+      const { ref, vm } = await bound({ ...loaded, kind: 'write' });
 
       await loaded.adapter.resume?.({ ...ref, credentials: values });
 
@@ -163,7 +175,7 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
 
       const loaded = await loadVM({ args, frogbot, kind: 'write' });
       const { adapter, req } = await resolveCreator(frogbot, { ...args, req: loaded.req });
-      const { ref } = await bound(loaded);
+      const { ref } = await bound({ ...loaded, kind: 'write' });
       const owner = userKey(req.user);
 
       const copy = await createRecord(req, {
@@ -175,25 +187,31 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
         adapter: adapter.name,
       });
 
-      try {
-        const { binding } = await adapter.branch!({
-          source: ref,
-          vmId: copy.id,
-          labels: vmLabels(copy.id),
-        });
+      const attempt = (async () => {
+        try {
+          const { binding } = await adapter.branch!({
+            source: ref,
+            vmId: copy.id,
+            labels: vmLabels(copy.id),
+          });
 
-        return await refresh({ adapter, req, vm: { ...copy, binding } });
-      } catch (error) {
-        await updateRecord(req, copy.id, {
-          state: 'failed',
-          stateReason: error instanceof Error ? error.message : String(error),
-        });
+          return await refresh({ adapter, req, vm: { ...copy, binding } });
+        } catch (error) {
+          await updateRecord(req, copy.id, {
+            state: 'failed',
+            stateReason: error instanceof Error ? error.message : String(error),
+          });
 
-        throw error;
-      }
+          throw error;
+        }
+      })();
+
+      return track(copy.id, attempt);
     },
     async delete(args) {
-      const { adapter, req, vm } = await loadVM({ args, frogbot, kind: 'write' });
+      const loaded = await loadVM({ args, frogbot, kind: 'write' });
+      const { adapter, req } = loaded;
+      const vm = await settled(loaded);
 
       const binding =
         vm.binding ??

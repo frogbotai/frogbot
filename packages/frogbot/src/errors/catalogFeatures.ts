@@ -152,6 +152,30 @@ export const memoryErrors = {
 } satisfies Record<string, ErrorDefinition>;
 
 export const vmErrors = {
+  'vm.unconfigured': {
+    status: 500,
+    title: 'VMs are not configured.',
+    hint: 'Set `vm` to a VM adapter in your FrogBot config.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.provisioning': {
+    status: 409,
+    title: 'The VM has no machine yet.',
+    hint: 'Start the VM, or call any write on it, to make its machine. Then read again.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.failed': {
+    status: 409,
+    title: 'The VM failed and has no usable machine.',
+    hint: 'Delete it and create a new one. Its `stateReason` says what failed.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.malformed': {
+    status: 500,
+    title: 'A VM record or adapter answer is malformed.',
+    hint: 'Check that the VM adapter returns a `binding` object, and that nothing else writes to the `vms` collection.',
+    docs: '/vm/overview#errors',
+  },
   'vm.invalid': {
     status: 400,
     title: 'The VM request is invalid.',

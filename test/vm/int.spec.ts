@@ -237,30 +237,6 @@ describe('frogbot.vm', () => {
     expect(vm.simulate.machines()).toBe(before);
   });
 
-  it('two concurrent calls on an unbound VM make one machine (create not idempotent, lookup set)', async () => {
-    const before = vm.simulate.machines();
-    const original = vm.create.bind(vm);
-    let n = 0;
-
-    vi.spyOn(vm, 'create').mockRejectedValueOnce(new Error('lost'));
-    vi.spyOn(vm, 'lookup').mockRejectedValueOnce(new Error('network blip'));
-
-    await frogbot.vm.create({}).catch(() => undefined);
-
-    const [record] = (await frogbot.vm.find({})).docs;
-
-    vi.spyOn(vm, 'create').mockImplementation((args) =>
-      original({ ...args, vmId: `${args.vmId}-${(n += 1)}` }),
-    );
-
-    await Promise.all([
-      frogbot.vm.files.stat({ id: record?.id ?? '', path: '.' }).catch(() => undefined),
-      frogbot.vm.files.stat({ id: record?.id ?? '', path: '.' }).catch(() => undefined),
-    ]);
-
-    expect(vm.simulate.machines()).toBe(before + 1);
-  });
-
   it('a read-only non-owner cannot run, branch, reach an endpoint or kill', async () => {
     const ada = await createUser('ada2@example.com');
     const ben = await createUser('ben2@example.com');

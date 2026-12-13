@@ -1,5 +1,4 @@
 export type { VMErrorCode } from '../errors/catalog.js';
-export { VM_LABEL } from '../vm/run.js';
 export type {
   FrogBotVM,
   VM,

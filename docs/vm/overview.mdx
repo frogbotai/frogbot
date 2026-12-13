@@ -63,3 +63,7 @@ Adapters and `frogbot.vm` throw a `FrogBotError` with one of these codes.
 | `vm.is-a-directory` | `400` | A file call reached a directory. |
 | `vm.conflict` | `409` | A write's `ifHash` doesn't match the file. |
 | `vm.unsupported` | `400` | The adapter doesn't have the capability the call needs. |
+| `vm.provisioning` | `409` | A read reached a VM whose machine isn't made yet. A write makes it. |
+| `vm.failed` | `409` | The VM's machine couldn't be made or branched. Delete it and create a new one. |
+| `vm.unconfigured` | `500` | `vm` isn't set in your config. |
+| `vm.malformed` | `500` | A stored VM, or an adapter's answer, is missing what FrogBot needs. |
