@@ -40,8 +40,7 @@ export type ArtifactToolResult = {
 
 /** What a write in a `'suggest'` mode returns: the changes it proposed, none of them saved yet. */
 export type ArtifactProposedResult = ArtifactToolResult & {
-  /** How many suggestions the write added. The content is unchanged until a person accepts them. */
-  proposed: number;
+  /** The ids of the suggestions the write added. The content is unchanged until a person accepts them. */
   suggestions: string[];
 };
 
@@ -188,7 +187,7 @@ async function propose(
   baseRevision: number,
   changes: TextChange[],
 ): Promise<ArtifactProposedResult | ArtifactConflict> {
-  if (changes.length === 0) return { ...toResult(doc), proposed: 0, suggestions: [] };
+  if (changes.length === 0) return { ...toResult(doc), suggestions: [] };
 
   assertUntouched(doc.content, changes, suggestionsOf(doc));
 
@@ -212,7 +211,7 @@ async function propose(
     .filter(({ id }) => !before.has(id))
     .map(({ id }) => id);
 
-  return { ...toResult(saved), proposed: ids.length, suggestions: ids };
+  return { ...toResult(saved), suggestions: ids };
 }
 
 function kindOf(kinds: readonly AnyArtifactKind[], slug: string): AnyArtifactKind {

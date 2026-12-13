@@ -4,6 +4,7 @@ import {
   anchorAt,
   applySuggestion,
   diffText,
+  followSuggestions,
   locateSuggestion,
   matchRanges,
   touchedSuggestion,
@@ -249,5 +250,33 @@ describe('matchRanges', () => {
       { start: 0, end: 2 },
       { start: 2, end: 4 },
     ]);
+  });
+});
+
+describe('followSuggestions', () => {
+  it('keeps a suggestion on its text when a similar sentence is added next to it', () => {
+    const old = 'We ship in 2025.\n';
+    const next = 'We ship in 2025.\nWe hire in 2025.\n';
+    const open = suggestion(old, 11, 15, '2026');
+    const [followed] = followSuggestions(old, next, [open]);
+
+    expect(applySuggestion(next, followed)).toEqual({
+      content: 'We ship in 2026.\nWe hire in 2025.\n',
+    });
+  });
+
+  it('moves a suggestion by text inserted right at its start', () => {
+    const old = 'Alpha beta.\n';
+    const next = 'Alpha very beta.\n';
+    const [followed] = followSuggestions(old, next, [suggestion(old, 6, 10, 'BETA')]);
+
+    expect(locateSuggestion(next, followed.anchor)).toEqual({ start: 11, end: 15 });
+  });
+
+  it('leaves the anchor of a suggestion whose own text changed', () => {
+    const old = 'Alpha beta.\n';
+    const open = suggestion(old, 6, 10, 'BETA');
+
+    expect(followSuggestions(old, 'Alpha gamma.\n', [open])).toEqual([open]);
   });
 });

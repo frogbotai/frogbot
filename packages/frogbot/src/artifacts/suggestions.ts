@@ -307,6 +307,42 @@ function overlaps(change: TextRange, place: TextRange): boolean {
 }
 
 /**
+ * The suggestions with anchors taken again after `old` became `next`, so the next lookup finds
+ * each one on its own text. A suggestion's place in `old` moves by the length the changes before
+ * it add or remove. One that a change touches, that is orphaned already, or whose text repeats
+ * too often to anchor keeps its anchor.
+ */
+export function followSuggestions(
+  old: string,
+  next: string,
+  suggestions: readonly ArtifactSuggestion[],
+): ArtifactSuggestion[] {
+  if (old === next || suggestions.length === 0) return [...suggestions];
+
+  const changes = diffText(old, next, { exact: true });
+
+  return suggestions.map((suggestion) => {
+    const place = locateSuggestion(old, suggestion.anchor);
+
+    if ('orphaned' in place || changes.some((change) => overlaps(change, place))) {
+      return suggestion;
+    }
+
+    const shift = changes
+      .filter((change) => change.end <= place.start)
+      .reduce((sum, change) => sum + change.change.length - (change.end - change.start), 0);
+
+    try {
+      const anchor = anchorAt(next, { start: place.start + shift, end: place.end + shift });
+
+      return { ...suggestion, anchor };
+    } catch {
+      return suggestion;
+    }
+  });
+}
+
+/**
  * The first open suggestion whose text one of `changes` would touch. Text under an open
  * suggestion stays as it is until a person accepts or rejects it. An orphaned suggestion has no
  * text to protect.
