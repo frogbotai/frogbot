@@ -1,57 +1,68 @@
-import type { PayloadRequest } from 'payload';
+import { createDataloaderCacheKey, type PayloadRequest } from 'payload';
+
+import { type MentionCollection, mentionsOf } from '../shared.js';
+import { nodeAt } from './fillChips.js';
 
 type Doc = Record<string, unknown> & { id: number | string };
 
-type Batch = { ids: Set<string>; result: Promise<Map<string, Doc>> };
+const pending = new WeakMap<object, Promise<void>>();
 
-const batches = new WeakMap<object, Map<string, Batch>>();
+/** Records a chip's lookup, so `labelsSettled()` can wait for the name it fills in. */
+export function track(node: object, lookedUp: Promise<void>): Promise<void> {
+  pending.set(node, lookedUp);
+
+  return lookedUp;
+}
 
 /**
- * Looks a chip's record up with the reader's access. Every lookup for one collection made in the
- * same tick of one request shares a single `find`, so a document with many chips, or a list of
- * documents, costs one query per collection.
+ * Waits until every chip in a rich text value read in this request shows its looked-up name. A
+ * field rendered from the value, such as `lexicalHTMLField()`, waits for this, so it shows the
+ * same names the value does: no hidden name, and no "No access" for a record the reader can read.
  */
-export function lookup(args: {
-  collection: string;
+export async function labelsSettled(value: unknown): Promise<void> {
+  await Promise.all(
+    mentionsOf(value).flatMap(({ path }) => {
+      const lookedUp = pending.get(nodeAt(value, path) ?? {});
+
+      return lookedUp ? [lookedUp] : [];
+    }),
+  );
+}
+
+/**
+ * Looks a chip's record up with the reader's access, through the request's dataloader, which
+ * batches every lookup in one collection into a single `find` and drops ids that aren't valid.
+ * Reads only the title field and email, so the record's own rich text, and the chips in it, are
+ * never read: a record that mentions itself can't loop.
+ */
+export async function lookup(args: {
+  collection: MentionCollection;
   id: number | string;
   overrideAccess: boolean;
   req: PayloadRequest;
 }): Promise<Doc | undefined> {
   const { collection, id, overrideAccess, req } = args;
-  const key = `${collection}\u0000${overrideAccess}`;
-  const forRequest = batches.get(req) ?? new Map<string, Batch>();
+  const localization = req.payload.config.localization;
+  const locale =
+    req.locale === 'all' && localization ? localization.defaultLocale : (req.locale ?? 'en');
 
-  batches.set(req, forRequest);
-
-  let batch = forRequest.get(key);
-
-  if (!batch) {
-    const ids = new Set<string>();
-
-    const result = Promise.resolve().then(async () => {
-      forRequest.delete(key);
-
-      const localization = req.payload.config.localization;
-      const { docs } = await req.payload.find({
-        collection,
+  const doc: unknown = await req.payloadDataLoader
+    .load(
+      createDataloaderCacheKey({
+        collectionSlug: collection.slug,
+        currentDepth: 1,
         depth: 0,
-        ...(req.locale === 'all' && localization
-          ? { locale: localization.defaultLocale, user: req.user }
-          : { req }),
-        limit: ids.size,
+        docID: id,
+        draft: false,
+        fallbackLocale: req.fallbackLocale ?? false,
+        locale,
         overrideAccess,
-        pagination: false,
-        where: { id: { in: [...ids] } },
-      });
+        select: { [collection.titleField]: true, ...(collection.auth ? { email: true } : {}) },
+        showHiddenFields: false,
+        transactionID: req.transactionID!,
+      }),
+    )
+    .catch(() => undefined);
 
-      return new Map((docs as Doc[]).map((doc) => [String(doc.id), doc]));
-    });
-
-    batch = { ids, result: result.catch(() => new Map<string, Doc>()) };
-    forRequest.set(key, batch);
-  }
-
-  batch.ids.add(String(id));
-
-  return batch.result.then((found) => found.get(String(id)));
+  return doc && typeof doc === 'object' ? (doc as Doc) : undefined;
 }

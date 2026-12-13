@@ -13,7 +13,7 @@ import {
   type SerializedMentionNode,
 } from '../shared.js';
 import { fillChips } from './fillChips.js';
-import { lookup } from './lookup.js';
+import { lookup, track } from './lookup.js';
 
 /** Options for `MentionFeature()`. */
 export type MentionFeatureProps = {
@@ -120,16 +120,20 @@ export const MentionFeature = createServerFeature<
 
                 if (!collection || !hasValue(node)) return node;
 
+                if (!overrideAccess) node.label = '';
+
                 populationPromises.push(
-                  lookup({
-                    collection: collection.slug,
-                    id: node.value,
-                    overrideAccess: Boolean(overrideAccess),
-                    req: toPayloadRequest(req),
-                  }).then((doc) => {
-                    if (doc) node.label = personName(doc, collection.titleField);
-                    else if (!overrideAccess) node.label = '';
-                  }),
+                  track(
+                    node,
+                    lookup({
+                      collection,
+                      id: node.value,
+                      overrideAccess: Boolean(overrideAccess),
+                      req: toPayloadRequest(req),
+                    }).then((doc) => {
+                      if (doc) node.label = personName(doc, collection.titleField);
+                    }),
+                  ),
                 );
 
                 return node;
