@@ -172,6 +172,33 @@ describe('mentions plugin', () => {
     return response.body.doc;
   }
 
+  async function runBackfill() {
+    const started = await booted.restClient.post<{ job: Id }>(
+      '/api/mentions/backfill',
+      {},
+      {
+        headers: users.ana.headers,
+      },
+    );
+
+    expect(started.status).toBe(202);
+
+    await expect
+      .poll(async () => {
+        const job = await booted.payload
+          .findByID({
+            collection: 'payload-jobs',
+            disableErrors: true,
+            id: started.body.job,
+            overrideAccess: true,
+          })
+          .catch(() => null);
+
+        return !job || Boolean(job.completedAt) || Boolean(job.hasError);
+      })
+      .toBe(true);
+  }
+
   async function mentionedIn(as: string, collection: string, id: Id): Promise<Row[]> {
     const response = await booted.restClient.get<{ mentionedIn?: { docs: Row[] } }>(
       `/api/${collection}/${id}?depth=1`,
@@ -495,33 +522,70 @@ describe('mentions plugin', () => {
       where: { id: { exists: true } },
     });
 
-    const started = await booted.restClient.post<{ job: Id }>(
-      '/api/mentions/backfill',
-      {},
-      {
-        headers: users.ana.headers,
-      },
-    );
-
-    expect(started.status).toBe(202);
-
-    await expect
-      .poll(async () => {
-        const job = await booted.payload
-          .findByID({
-            collection: 'payload-jobs',
-            disableErrors: true,
-            id: started.body.job,
-            overrideAccess: true,
-          })
-          .catch(() => null);
-
-        return !job || Boolean(job.completedAt) || Boolean(job.hasError);
-      })
-      .toBe(true);
+    await runBackfill();
 
     expect((await rows({ 'source.value': { equals: deal.id } })).length).toBe(2);
     expect(await notifications('sam')).toHaveLength(0);
+  });
+
+  it('backfills chips saved before chips had ids', async () => {
+    const task = await booted.frogbot.create({
+      collection: 'tasks',
+      data: { title: 'Old' },
+      overrideAccess: true,
+    });
+
+    const legacy = rich(
+      paragraph('Ping ', { label: 'sam', relationTo: 'users', value: users.sam.id }),
+    );
+
+    await booted.payload.db.updateOne({ collection: 'tasks', data: { body: legacy }, id: task.id });
+    await runBackfill();
+
+    expect(await rows()).toHaveLength(1);
+
+    await save('ana', 'tasks', { body: legacy, title: 'Old, edited' }, task.id);
+
+    expect((await rows()).filter((row) => !row.removed)).toHaveLength(1);
+    expect(await notifications('sam')).toHaveLength(0);
+  });
+
+  it("leaves a locale's rows alone when another locale falls back to its text", async () => {
+    const lumen = await company('Lumen');
+    const deal = await save('ana', 'deals', {
+      _status: 'published',
+      name: 'A',
+      summary: rich(paragraph('en ', chip('companies', lumen.id, 'Lumen'))),
+    });
+
+    await save('ana', 'deals', { _status: 'published', summary: null }, deal.id, '?locale=es');
+
+    expect((await rows()).map((row) => [row.locale, row.removed])).toEqual([['en', false]]);
+
+    await save(
+      'ana',
+      'deals',
+      { _status: 'published', summary: rich(paragraph('en, no chip')) },
+      deal.id,
+      '?locale=en',
+    );
+
+    expect(await mentionedIn('ana', 'companies', lumen.id)).toHaveLength(0);
+  });
+
+  it("tells a comment's author who wasn't notified for lack of access", async () => {
+    const deal = await save('ana', 'deals', { _status: 'published', name: 'Deal' });
+
+    await save('ana', 'comments', {
+      body: rich(paragraph(chip('users', users.blocked.id, 'blocked'))),
+      collection: 'deals',
+      documentId: String(deal.id),
+    });
+
+    expect((await notifications('ana')).map((item) => item.title)).toEqual([
+      "blocked wasn't notified: no access to this deal",
+    ]);
+    expect(await notifications('blocked')).toHaveLength(0);
   });
 
   it('refuses writes to the mentions collection through the API', async () => {
