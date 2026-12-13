@@ -272,6 +272,8 @@ export interface Config {
       createCollectionImport: TaskCreateCollectionImport;
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
       mentionsBackfill: TaskMentionsBackfill;
+      mentionsWakeAgent: TaskMentionsWakeAgent;
+      mentionsSettleAnswers: TaskMentionsSettleAnswers;
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
       'frogbot-cleanup-kv': TaskFrogBotCleanupKv;
       inline: {
@@ -699,6 +701,13 @@ export interface Comment {
   author?: (number | null) | User;
   mentions?: (number | User)[] | null;
   bodyField?: string | null;
+  agent?: {
+    slug?: string | null;
+    name?: string | null;
+    chat?: string | null;
+    link?: string | null;
+    status?: ('working' | 'needs-you' | 'done' | 'failed') | null;
+  };
   notified?: (number | User)[] | null;
   body_0?: LexicalRichText<LexicalNodes_A61051A9> | null;
   body?:
@@ -1464,6 +1473,15 @@ export interface CommentsSelect {
   author?: boolean;
   mentions?: boolean;
   bodyField?: boolean;
+  agent?:
+    | boolean
+    | {
+        slug?: boolean;
+        name?: boolean;
+        chat?: boolean;
+        link?: boolean;
+        status?: boolean;
+      };
   notified?: boolean;
   body_0?: boolean;
   body?: boolean;
@@ -1843,6 +1861,22 @@ export interface TaskPluginAiPolicyResetSpend {
  * via the `definition` "TaskMentionsBackfill".
  */
 export interface TaskMentionsBackfill {
+  input?: unknown;
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskMentionsWakeAgent".
+ */
+export interface TaskMentionsWakeAgent {
+  input?: unknown;
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskMentionsSettleAnswers".
+ */
+export interface TaskMentionsSettleAnswers {
   input?: unknown;
   output?: unknown;
 }
