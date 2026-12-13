@@ -167,6 +167,45 @@ describe('anchors', () => {
   });
 });
 
+describe('orphans', () => {
+  const at = (content: string, word: string) => {
+    const start = content.indexOf(word);
+
+    return anchorAt(content, { start, end: start + word.length });
+  };
+
+  it.each([
+    ['a shared prefix', 'The fox one.\nThe fox two.\n', 'The fox two.\n', 'fox'],
+    ['a shared suffix', 'Alpha fox jumps.\nBeta fox jumps.\n', 'Beta fox jumps.\n', 'fox'],
+    ['list items', '- buy milk today\n- buy eggs today\n', '- buy eggs today\n', 'buy'],
+    ['table rows', '| x | y |\n| z | y |\n', '| z | y |\n', 'y'],
+  ])(
+    'never moves to the line left after its own is deleted: %s',
+    (_name, content, edited, word) => {
+      expect(locateSuggestion(edited, at(content, word))).toHaveProperty('orphaned');
+    },
+  );
+
+  it('follows text at the start or end of the document when the other side changed', () => {
+    expect(locateSuggestion('Fox walks fast.\n', at('Fox runs fast.\n', 'Fox'))).toEqual({
+      start: 0,
+      end: 3,
+    });
+    expect(locateSuggestion('It was a fox', at('It is a fox', 'fox'))).toEqual({
+      start: 9,
+      end: 12,
+    });
+  });
+
+  it('keeps an insertion when one side changed, but not an empty-document one once text exists', () => {
+    const content = 'Alpha beta gamma delta.';
+    const insertion = anchorAt(content, { start: 11, end: 11 });
+
+    expect(locateSuggestion('Alpha beta gamma DELTA.', insertion)).toEqual({ start: 11, end: 11 });
+    expect(locateSuggestion('x', anchorAt('', { start: 0, end: 0 }))).toHaveProperty('orphaned');
+  });
+});
+
 describe('exact diffs', () => {
   it('neither joins nor widens, so a change beside a word stays beside it', () => {
     const old = 'The quick fox jumps.\n';
