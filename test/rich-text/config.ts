@@ -118,7 +118,11 @@ export const Articles: CollectionConfig = {
       editor: lexicalEditor({
         features: ({ defaultFeatures }) => [
           ...defaultFeatures,
-          MentionFeature({ agents: ['assistant'], relationTo: [usersSlug, restrictedNotesSlug] }),
+          MentionFeature({
+            // @ts-expect-error -- this app configures no agents, so `AgentSlug` rejects the slug; the tests cover the save-time check
+            agents: ['assistant'],
+            relationTo: [usersSlug, restrictedNotesSlug],
+          }),
         ],
       }),
     },

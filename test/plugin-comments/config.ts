@@ -79,7 +79,11 @@ export default await buildTestConfig({
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [
       ...defaultFeatures,
-      MentionFeature({ agents: ['assistant'], relationTo: ['users', 'tasks'] }),
+      MentionFeature({
+        // @ts-expect-error -- this app configures no agents, so `AgentSlug` rejects the slug; the tests cover the save-time check
+        agents: ['assistant'],
+        relationTo: ['users', 'tasks'],
+      }),
     ],
   }),
   admin: { user: 'users' },

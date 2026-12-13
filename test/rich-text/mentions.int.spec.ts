@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { mentionsOf, type SerializedMentionNode } from '@frogbotai/richtext-lexical';
+import { type MentionData, mentionsOf } from '@frogbotai/richtext-lexical';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
@@ -12,10 +12,10 @@ import { articlesSlug, restrictedNotesSlug, usersSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
-type Chip = Omit<SerializedMentionNode, 'type' | 'version'>;
+type Chip = MentionData;
 
 function notes(...chips: Chip[]): RichTextArticle['notes'] {
-  return {
+  const value: unknown = {
     root: {
       children: [
         {
@@ -34,7 +34,9 @@ function notes(...chips: Chip[]): RichTextArticle['notes'] {
       type: 'root',
       version: 1,
     },
-  } as RichTextArticle['notes'];
+  };
+
+  return value as RichTextArticle['notes'];
 }
 
 const content = {
