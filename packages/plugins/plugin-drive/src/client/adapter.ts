@@ -80,6 +80,11 @@ export type DriveAdapter = {
   share: (item: DriveItem, sharing: DriveSharing) => Promise<DriveSharing>;
   mark: (item: DriveItem, mark: { starred?: boolean; opened?: true }) => Promise<void>;
   people: (query: string, signal?: AbortSignal) => Promise<DrivePerson[]>;
+  /** Where Drive keeps each person's layout and panel tab. Without it, Drive opens on its defaults. */
+  preferences?: {
+    get: (key: string) => Promise<unknown>;
+    set: (key: string, value: unknown) => Promise<void>;
+  };
 };
 
 /** A failed Drive request, with the server's Problem title. */
@@ -216,8 +221,24 @@ export function createRestDriveAdapter({
       { signal },
     );
 
+  const preference = (key: string) => `${base}/payload-preferences/${encodeURIComponent(key)}`;
+
   return {
     config,
+    preferences: {
+      get: async (key) => {
+        const response = await fetcher(preference(key));
+
+        return response.ok ? ((await response.json()) as { value?: unknown }).value : undefined;
+      },
+      set: async (key, value) => {
+        await fetcher(preference(key), {
+          body: JSON.stringify({ value }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        });
+      },
+    },
     browse: ({ cursor, folder, kind, q, sort, view }, signal) => {
       const params = new URLSearchParams();
 

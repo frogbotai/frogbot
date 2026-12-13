@@ -264,7 +264,7 @@ describe('Chat', () => {
     );
   });
 
-  it('sends a custom context part with each message until its chip is removed', async () => {
+  it('sends a custom context part with every message and shows no chip for it', async () => {
     const context = {
       type: 'data-ticket' as const,
       data: { id: 'T-4', label: 'Ticket T-4' },
@@ -272,7 +272,8 @@ describe('Chat', () => {
 
     render(<Chat agent="support" contextParts={[context]} />);
 
-    expect(screen.getByRole('list', { name: 'Context' }).textContent).toBe('Ticket T-4');
+    expect(screen.queryByRole('list', { name: 'Context' })).toBeNull();
+    expect(screen.queryByText('Ticket T-4')).toBeNull();
 
     type('Summarise');
     press('Enter');
@@ -284,16 +285,12 @@ describe('Chat', () => {
       }),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Ticket T-4' }));
-
-    expect(screen.queryByRole('list', { name: 'Context' })).toBeNull();
-
     type('Again');
     press('Enter');
 
     await waitFor(() =>
       expect(state.sendMessage).toHaveBeenLastCalledWith({
-        parts: [{ type: 'text', text: 'Again' }],
+        parts: [{ type: 'text', text: 'Again' }, context],
         metadata: { source: 'ui' },
       }),
     );
@@ -349,45 +346,6 @@ describe('Chat', () => {
         parts: [{ type: 'text', text: 'Shorten it' }, selected],
         metadata: { source: 'ui' },
       }),
-    );
-  });
-
-  it('sends a custom selection once, then drops its chip until the selection changes', async () => {
-    const selected = {
-      type: 'data-note' as const,
-      data: { id: '2', label: 'Plan', selection: 'Risks paragraph' },
-    };
-
-    const { rerender } = render(<Chat agent="support" contextParts={[selected]} />);
-
-    type('Shorten this');
-    press('Enter');
-
-    await waitFor(() =>
-      expect(state.sendMessage).toHaveBeenLastCalledWith({
-        parts: [{ type: 'text', text: 'Shorten this' }, selected],
-        metadata: { source: 'ui' },
-      }),
-    );
-
-    await waitFor(() => expect(screen.queryByRole('list', { name: 'Context' })).toBeNull());
-
-    type('Unrelated question');
-    press('Enter');
-
-    await waitFor(() =>
-      expect(state.sendMessage).toHaveBeenLastCalledWith({
-        parts: [{ type: 'text', text: 'Unrelated question' }],
-        metadata: { source: 'ui' },
-      }),
-    );
-
-    const next = { ...selected, data: { ...selected.data, selection: 'Another paragraph' } };
-
-    rerender(<Chat agent="support" contextParts={[next]} />);
-
-    expect(screen.getByRole('list', { name: 'Context' }).textContent).toContain(
-      'Another paragraph',
     );
   });
 

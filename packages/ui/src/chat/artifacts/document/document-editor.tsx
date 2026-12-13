@@ -19,6 +19,7 @@ import {
 } from 'lexical';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
+import { DocumentTableTools } from './document-table.js';
 import { DocumentToolbar } from './document-toolbar.js';
 import { isLinkAddress } from './link-address.js';
 import {
@@ -156,6 +157,7 @@ export function DocumentEditor({
       <MarkdownShortcutPlugin transformers={[...documentShortcutTransformers]} />
       <MarkdownSync markdown={markdown} onChange={onChange} onSelection={onSelection} />
       <DocumentToolbar {...(onAsk ? { onAsk } : {})} />
+      <DocumentTableTools />
     </LexicalComposer>
   );
 }

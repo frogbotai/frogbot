@@ -58,7 +58,7 @@ Drive adds a page at `/drive` in the admin, with a **Drive** link in the sidebar
 - Select several with the checkboxes, Ctrl or Cmd, or Shift. **Enter** opens, **Delete** or Cmd+Backspace moves to the trash, with Undo on the notice, **F2** renames, Ctrl or Cmd+A selects all.
 - Drag files in from your computer to upload them into the folder you're in, with progress. Drag rows onto a folder to move them, or use **Move to…**.
 
-Starred and last opened are kept per person in the hidden `drive-marks` collection.
+Starred and last opened are kept per person in the hidden `drive-marks` collection. The list or grid layout and the panel tab last picked are kept in each person's preferences, so Drive opens the way they left it on any device.
 
 The page talks to the server only through a `DriveAdapter`, and is built only from `@frogbotai/ui`, so it runs in any React app, not only the admin:
 
@@ -73,7 +73,7 @@ export function Files() {
 }
 ```
 
-Uploads go through the server.
+Uploads go through the server. A custom adapter that leaves out `preferences` opens Drive on its defaults: a list, and the Preview tab.
 
 ## Chat
 

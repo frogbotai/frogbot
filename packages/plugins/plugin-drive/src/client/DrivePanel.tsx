@@ -78,7 +78,11 @@ function usePreview(
 }
 
 /** A tab to show when the panel opens an item: Share opens straight on `sharing`. */
-export type DrivePanelTab = { key: string; tab: 'preview' | 'details' | 'sharing' };
+export type DrivePanelTab = { key: string; tab: DrivePanelTabName };
+
+export type DrivePanelTabName = 'preview' | 'details' | 'sharing';
+
+const TAB_NAMES: readonly DrivePanelTabName[] = ['preview', 'details', 'sharing'];
 
 export type DrivePanelProps = {
   adapter: DriveAdapter;
@@ -87,6 +91,10 @@ export type DrivePanelProps = {
    * the item already open still turns to its Sharing tab.
    */
   tab?: DrivePanelTab;
+  /** The tab the person last picked, which the panel opens on until they pick another. */
+  lastTab?: DrivePanelTabName;
+  /** Called when the person picks a tab. */
+  onTabChange?: (tab: DrivePanelTabName) => void;
   /** Viewers tried before the built-in ones. */
   fileViewers?: readonly FileViewer[];
   /** The signed-in person, to tell what they own. */
@@ -104,8 +112,10 @@ export type DrivePanelProps = {
 export function DrivePanel({
   adapter,
   fileViewers = [],
+  lastTab,
   onChanged,
   onOpenFolder,
+  onTabChange,
   tab: requestedTab,
   user,
 }: DrivePanelProps) {
@@ -121,7 +131,11 @@ export function DrivePanel({
   const key = item ? `${item.kind}:${item.id}` : undefined;
   const loaded = details?.key === key ? details : undefined;
   const preview = usePreview(adapter, item, loaded?.value?.name, loaded?.value?.mimeType);
-  const [tab, setTab] = useState<string>('preview');
+  const [tab, setTab] = useState<DrivePanelTabName>(lastTab ?? 'preview');
+
+  useEffect(() => {
+    if (lastTab) setTab(lastTab);
+  }, [lastTab]);
 
   useEffect(() => {
     if (requestedTab && requestedTab.key === key) setTab(requestedTab.tab);
@@ -189,7 +203,18 @@ export function DrivePanel({
       {loaded?.failed ? (
         <p className="fb-drive-panel__notice">{loaded.failed}</p>
       ) : (
-        <Tabs className="fb-drive-panel__tabs" onValueChange={setTab} value={shownTab}>
+        <Tabs
+          className="fb-drive-panel__tabs"
+          onValueChange={(value) => {
+            const picked = TAB_NAMES.find((name) => name === value);
+
+            if (!picked) return;
+
+            setTab(picked);
+            onTabChange?.(picked);
+          }}
+          value={shownTab}
+        >
           <TabsList>
             {item.kind === 'file' ? <TabsTrigger value="preview">Preview</TabsTrigger> : null}
             <TabsTrigger value="details">Details</TabsTrigger>
