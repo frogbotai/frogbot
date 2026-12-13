@@ -202,7 +202,7 @@ Calls skip access unless you pass `overrideAccess: false`. Then the VM's owner, 
 - `read` for `get`, `find`, `inspect`, file reads (`stat`, `list`, `read`, `watch`) and exec output (`read`, `list`).
 - `write` for everything else, including starting commands, `endpoint` and `branch`.
 
-Without the function, or with nobody signed in, the call fails with `Forbidden` before the adapter runs, and `find` returns no VMs.
+Without the function, or with nobody signed in, the call fails with `Forbidden` before the adapter runs, and `find` returns only the caller's own VMs, or none when nobody is signed in.
 
 ```ts
 smolvmAdapter({
