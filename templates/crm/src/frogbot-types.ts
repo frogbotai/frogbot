@@ -163,6 +163,7 @@ export type LexicalNodes_A61051A9 =
       | 'audit-logs'
       | 'notifications'
       | 'comments'
+      | 'mentions'
       | 'chats'
       | 'messages'
       | 'frogbot-chat-turns'
@@ -208,6 +209,7 @@ export interface Config {
     'audit-logs': AuditLog;
     notifications: Notification;
     comments: Comment;
+    mentions: Mention;
     chats: Chat;
     messages: Message;
     'frogbot-chat-assets': FrogBotChatAsset;
@@ -217,7 +219,14 @@ export interface Config {
     'frogbot-waitpoints': FrogBotWaitpoint;
     folders: Folder;
   };
-  collectionsJoins: {};
+  collectionsJoins: {
+    companies: {
+      mentionedIn: 'mentions';
+    };
+    deals: {
+      mentionedIn: 'mentions';
+    };
+  };
   collectionsSelect: {
     companies: CompaniesSelect;
     contacts: ContactsSelect;
@@ -232,6 +241,7 @@ export interface Config {
     'audit-logs': AuditLogsSelect;
     notifications: NotificationsSelect;
     comments: CommentsSelect;
+    mentions: MentionsSelect;
     chats: ChatsSelect;
     messages: MessagesSelect;
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
@@ -261,6 +271,7 @@ export interface Config {
       createCollectionExport: TaskCreateCollectionExport;
       createCollectionImport: TaskCreateCollectionImport;
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
+      mentionsBackfill: TaskMentionsBackfill;
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
       'frogbot-cleanup-kv': TaskFrogBotCleanupKv;
       inline: {
@@ -317,6 +328,11 @@ export interface Company {
   employees?: number | null;
   owner?: (number | null) | User;
   notes?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  mentionedIn?: {
+    docs?: (number | Mention)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -497,21 +513,81 @@ export interface PluginAiPolicySpend {
   createdAt: string;
 }
 /**
+ * Where each record and agent is mentioned. Written by rich text saves.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "contacts".
+ * via the `definition` "mentions".
  */
-export interface Contact {
+export interface Mention {
   id: number;
-  name: string;
-  jobTitle?: string | null;
-  company?: (number | null) | Company;
-  email?: string | null;
   /**
-   * Phone number as text, for example +44 20 7946 0958 or (415) 555-9876
+   * The record whose text mentions the target.
    */
-  phone?: string | null;
-  owner?: (number | null) | User;
-  lastContacted?: string | null;
+  source:
+    | {
+        relationTo: 'companies';
+        value: number | Company;
+      }
+    | {
+        relationTo: 'deals';
+        value: number | Deal;
+      }
+    | {
+        relationTo: 'activities';
+        value: number | Activity;
+      };
+  /**
+   * The comment on the source, when the mention is in one.
+   */
+  comment?: (number | null) | Comment;
+  fieldPath: string;
+  locale?: string | null;
+  chipId: string;
+  /**
+   * One row per chip, locale, source and comment.
+   */
+  key: string;
+  target?:
+    | ({
+        relationTo: 'companies';
+        value: number | Company;
+      } | null)
+    | ({
+        relationTo: 'contacts';
+        value: number | Contact;
+      } | null)
+    | ({
+        relationTo: 'deals';
+        value: number | Deal;
+      } | null)
+    | ({
+        relationTo: 'activities';
+        value: number | Activity;
+      } | null)
+    | ({
+        relationTo: 'tasks';
+        value: number | Task;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'media';
+        value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'exports';
+        value: number | Export;
+      } | null)
+    | ({
+        relationTo: 'imports';
+        value: number | Import;
+      } | null);
+  agent?: string | null;
+  excerpt?: string | null;
+  removed?: boolean | null;
+  trashed?: boolean | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -542,6 +618,11 @@ export interface Deal {
   closeDate?: string | null;
   owner?: (number | null) | User;
   notes?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  mentionedIn?: {
+    docs?: (number | Mention)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -553,6 +634,33 @@ export interface Deal {
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "contacts".
+ */
+export interface Contact {
+  id: number;
+  name: string;
+  jobTitle?: string | null;
+  company?: (number | null) | Company;
+  email?: string | null;
+  /**
+   * Phone number as text, for example +44 20 7946 0958 or (415) 555-9876
+   */
+  phone?: string | null;
+  owner?: (number | null) | User;
+  lastContacted?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -569,6 +677,39 @@ export interface Activity {
   contacts?: (number | Contact)[] | null;
   owner?: (number | null) | User;
   notes?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comments".
+ */
+export interface Comment {
+  id: number;
+  collection: string;
+  documentId: string;
+  author?: (number | null) | User;
+  mentions?: (number | User)[] | null;
+  bodyField?: string | null;
+  notified?: (number | User)[] | null;
+  body_0?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  body?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -794,39 +935,6 @@ export interface Notification {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "comments".
- */
-export interface Comment {
-  id: number;
-  collection: string;
-  documentId: string;
-  author?: (number | null) | User;
-  mentions?: (number | User)[] | null;
-  bodyField?: string | null;
-  notified?: (number | User)[] | null;
-  body_0?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  body?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "chats".
  */
 export interface Chat {
@@ -1047,6 +1155,7 @@ export interface CompaniesSelect {
   employees?: boolean;
   owner?: boolean;
   notes?: boolean;
+  mentionedIn?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -1083,6 +1192,7 @@ export interface DealsSelect {
   closeDate?: boolean;
   owner?: boolean;
   notes?: boolean;
+  mentionedIn?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -1364,6 +1474,27 @@ export interface CommentsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "mentions_select".
+ */
+export interface MentionsSelect {
+  source?: boolean;
+  comment?: boolean;
+  fieldPath?: boolean;
+  locale?: boolean;
+  chipId?: boolean;
+  key?: boolean;
+  target?: boolean;
+  agent?: boolean;
+  excerpt?: boolean;
+  removed?: boolean;
+  trashed?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "chats_select".
  */
 export interface ChatsSelect {
@@ -1582,6 +1713,7 @@ export interface CollectionQueryWidget {
       | 'imports'
       | 'audit-logs'
       | 'comments'
+      | 'mentions'
       | 'chats'
       | 'usage-logs'
       | 'folders';
@@ -1620,6 +1752,7 @@ export interface ActivityWidget {
           | 'imports'
           | 'audit-logs'
           | 'comments'
+          | 'mentions'
           | 'chats'
           | 'usage-logs'
           | 'folders'
@@ -1702,6 +1835,14 @@ export interface TaskCreateCollectionImport {
  * via the `definition` "TaskPluginAiPolicyResetSpend".
  */
 export interface TaskPluginAiPolicyResetSpend {
+  input?: unknown;
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskMentionsBackfill".
+ */
+export interface TaskMentionsBackfill {
   input?: unknown;
   output?: unknown;
 }
