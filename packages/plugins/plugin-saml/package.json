@@ -1,6 +1,6 @@
 {
   "name": "@frogbotai/plugin-saml",
-  "version": "0.44.0",
+  "version": "0.45.0",
   "description": "SAML 2.0 single sign-on for FrogBot auth collections: a Continue with button, signed-assertion checks and email or pinned-subject matching.",
   "license": "MIT",
   "author": "Colby Gilbert",

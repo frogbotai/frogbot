@@ -141,6 +141,12 @@ describe.skipIf(!RUN_E2E)('cold REST e2e — templates/blank via next dev', () =
       names,
       reasoning,
       inputs,
+      mode: 'all',
+      ownRowTools: expect.arrayContaining(['write_todos']),
+      toolLabels: expect.objectContaining({
+        read_todos: 'Read to-dos',
+        write_todos: 'Update to-dos',
+      }),
     });
 
     const body = (await listResponse.json()) as { agents: { models: string[] }[] };

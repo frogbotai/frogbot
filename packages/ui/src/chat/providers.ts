@@ -411,7 +411,7 @@ export const providers: Record<
     },
   },
   xai: {
-    name: 'xAI',
+    name: 'SpaceXSI',
     logo: {
       viewBox: '0 0 40 40',
       nodes: [

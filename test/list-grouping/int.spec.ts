@@ -415,7 +415,7 @@ describe(`grouped list body [${adapterLabel}]`, () => {
       sections.map(({ count }) => count),
     );
     expect(sections[0].prefill).toEqual({ owner: ada.id });
-    expect(sections[2].prefill).toBeUndefined();
+    expect(sections[2].prefill).toEqual({ owner: null });
   });
 
   it('pages text groups by list size, "No value" last on the last page and after a descending sort', async () => {
