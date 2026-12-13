@@ -30,6 +30,23 @@ describe('deep research guards', () => {
     expect(() => plugin(config)).toThrow(/already has a tool named "deep_research"/);
   });
 
+  it('keeps its cards in the import map when no agent gets the tools', () => {
+    const plugin = deepResearchPlugin({ search: () => Promise.resolve({}), agents: [] });
+    const config = plugin({
+      collections: [
+        { slug: 'users', auth: true, fields: [] },
+        { slug: 'files', file: true, fields: [] },
+      ],
+      ai: { defaultModel: 'test/chat' },
+      agents: [{ slug: 'helper' }],
+    } as never) as { admin?: { dependencies?: Record<string, { path: string }> } };
+
+    expect(Object.keys(config.admin?.dependencies ?? {})).toEqual([
+      '@frogbotai/plugin-deep-research/client#DeepResearchCard',
+      '@frogbotai/ui/chat#QuestionToolRender',
+    ]);
+  });
+
   it('retries a rate-limited search once', async () => {
     vi.useFakeTimers();
     const search = vi
