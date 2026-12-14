@@ -158,9 +158,9 @@ jobs:
           - name: e2e create-app uploads
             args: "--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t 'uploaded files'"
           - name: e2e create-app builds 1
-            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|builds the complete) ''(sqlite-none|sqlite-zen|postgres-none)''"'
+            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''(sqlite-none|sqlite-zen|postgres-none)''"'
           - name: e2e create-app builds 2
-            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|builds the complete) ''(mongodb-none|asana-sqlite-none)''"'
+            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''(mongodb-none|asana-sqlite-none)''"'
           - name: e2e create-app rest
             args: "--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t '^(?!.*(builds the complete|uploaded files))'"
           - name: gateway-integration
