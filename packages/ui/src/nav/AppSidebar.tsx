@@ -5,7 +5,6 @@ import {
   createContext,
   createElement,
   Fragment,
-  isValidElement,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
@@ -137,7 +136,7 @@ export function SidebarNavLink({ active: activeProp, item }: SidebarNavLinkProps
 }
 
 function isLinkItem(item: AppSidebarNavItem | ReactElement): item is AppSidebarNavItem {
-  return !isValidElement(item);
+  return !isRenderableNode(item);
 }
 
 export function AppSidebar({
@@ -187,7 +186,7 @@ export function AppSidebar({
     isLinkItem(item) ? (
       <SidebarNavLink item={item} key={`${index}:${item.path}`} />
     ) : (
-      <Fragment key={item.key ?? index}>{item}</Fragment>
+      <Fragment key={index}>{item}</Fragment>
     );
 
   const showToggleIcon = !open && stripHovered;
