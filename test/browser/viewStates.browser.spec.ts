@@ -27,7 +27,8 @@ const views = {
 };
 
 const listing = (url: URL) => url.pathname === `/api/${tasksSlug}`;
-const emptyStates = '.fb-view-state__empty, .fb-view-state__pill, .frog-board__empty';
+const viewEmptyStates = '.fb-view-state__empty, .fb-view-state__pill';
+const emptyStates = `${viewEmptyStates}, .frog-board__empty`;
 const withQuery = (path: string, query: string) =>
   `${path}${path.includes('?') ? '&' : '?'}${query}`;
 
@@ -157,17 +158,77 @@ test('an empty calendar week names the range and jumps to the next record', asyn
   await expect(pill).toHaveCount(0);
 });
 
-test('a board with no records yet offers to create the first one above its columns', async ({
+test('a board with no records yet shows only its columns and their Add buttons', async ({
   page,
 }) => {
   await page.goto(views.board.path);
-
-  const empty = page.getByRole('status').filter({ hasText: 'No tasks yet' });
-
-  await expect(empty).toBeVisible();
   await expect(page.getByRole('button', { name: /^Add a card to/ }).first()).toBeVisible();
-  await empty.getByRole('button', { name: 'New task' }).click();
-  await expect(page.locator('.fb-record-panel')).toBeVisible();
+  await expect(page.locator('.fb-skeleton')).toHaveCount(0);
+  await expect(page.getByText('No tasks yet')).toHaveCount(0);
+  await expect(page.locator(viewEmptyStates)).toHaveCount(0);
+});
+
+test('a board search that finds nothing lays the pill over its columns', async ({ page }) => {
+  const column = page.locator('.frog-board__column').first();
+
+  await page.goto(views.board.path);
+  await expect(column).toBeVisible();
+
+  const top = (await column.boundingBox())?.y;
+
+  await page.goto(withQuery(views.board.path, 'search=zzzzqqq'));
+
+  const pill = page.locator('.fb-view-state__pill').filter({ hasText: 'No tasks match' });
+
+  await expect(pill.getByRole('button', { name: 'Clear search' })).toBeVisible();
+  await expect(page.locator('.fb-view-state__empty')).toHaveCount(0);
+  expect((await column.boundingBox())?.y).toBe(top);
+});
+
+test('an empty calendar shows no empty note', async ({ page }) => {
+  await page.goto(views.calendar.path);
+
+  await expect(page.locator('.frog-calendar[aria-busy]')).toHaveCount(0);
+  await expect(page.getByText('No tasks yet')).toHaveCount(0);
+  await expect(page.locator(viewEmptyStates)).toHaveCount(0);
+});
+
+test('an empty timeline keeps its header and shows one light row whose New dates the record today', async ({
+  page,
+}) => {
+  for (const query of ['', 'groupBy=channel']) {
+    await page.goto(query ? withQuery(views.timeline.path, query) : views.timeline.path);
+    await expect(page.locator('.frog-timeline[aria-busy]')).toHaveCount(0);
+
+    const row = page.locator('.frog-timeline__empty');
+
+    await expect(page.locator('.frog-timeline__scale')).toBeVisible();
+    await expect(row).toHaveText(/No tasks yet/);
+    await expect(page.locator(viewEmptyStates)).toHaveCount(0);
+
+    await row.getByRole('button', { name: 'New' }).click();
+
+    const panel = page.locator('.fb-record-panel');
+
+    await expect(panel.getByTitle('Due At')).toBeVisible();
+    await expect(panel.getByText('No due at')).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: 'Due At' })).toContainText('Today');
+  }
+});
+
+test("the timeline's toolbar New dates the record today", async ({ page }) => {
+  await page.goto(views.timeline.path);
+  await expect(page.locator('.frog-timeline[aria-busy]')).toHaveCount(0);
+
+  await page
+    .getByRole('button', { name: /^New task/ })
+    .first()
+    .click();
+
+  const panel = page.locator('.fb-record-panel');
+
+  await expect(panel.getByTitle('Due At')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Due At' })).toContainText('Today');
 });
 
 test('a calendar week whose only record starts at the next week boundary is empty', async ({
