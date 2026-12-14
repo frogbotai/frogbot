@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { sanitize as sanitizeConfig } from '../../../../packages/frogbot/src/config/sanitize.js';
+import type { FrogBotConfig } from '../../../../packages/frogbot/src/config/types.js';
 import { sanitizeVectorFields } from '../../../../packages/frogbot/src/fields/config/sanitizeVector.js';
 import type { Field } from '../../../../packages/frogbot/src/fields/config/types.js';
 
@@ -157,5 +159,41 @@ describe('the read-only field default', () => {
     expect(group).toMatchObject({
       fields: [{ admin: expect.not.objectContaining({ readOnly: true }) }],
     });
+  });
+
+  it('keeps the input on a config block that a read-only blocks field names', async () => {
+    const config: FrogBotConfig = {
+      secret: 'test-secret',
+      db: { defaultIDType: 'number' } as FrogBotConfig['db'],
+      blocks: [
+        { slug: 'hero', fields: [{ name: 'title', type: 'text' }] },
+        { slug: 'card', fields: [{ name: 'title', type: 'text' }] },
+      ],
+      collections: [
+        {
+          slug: 'pages',
+          fields: [
+            {
+              name: 'locked',
+              type: 'group',
+              admin: { readOnly: true },
+              fields: [{ name: 'layout', type: 'blocks', blocks: ['hero'] }],
+            },
+            { name: 'content', type: 'blocks', blocks: ['card'] },
+          ],
+        },
+      ],
+    };
+
+    const runtime = await sanitizeConfig(config)._internal.payloadConfig;
+    const title = (slug: string) =>
+      (
+        runtime.blocks?.find((block) => block.slug === slug)?.fields[0] as {
+          admin?: { components?: { Field?: unknown } };
+        }
+      )?.admin?.components?.Field;
+
+    expect(title('hero')).toBeUndefined();
+    expect(title('card')).toBe(READ_ONLY_FIELD);
   });
 });

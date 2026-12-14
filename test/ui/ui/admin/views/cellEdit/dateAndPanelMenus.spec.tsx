@@ -18,6 +18,10 @@ const mocks = vi.hoisted(() => {
   return state;
 });
 
+vi.mock('../../../../../../packages/ui/src/admin/fields/ReadOnly/index.client', () => ({
+  ReadOnlyField: () => null,
+}));
+
 vi.mock('@payloadcms/ui', () => ({
   RenderFields: () => <div data-testid="render-fields" />,
   useConfig: () => ({ config: { admin: {} }, getEntityConfig: () => undefined }),
