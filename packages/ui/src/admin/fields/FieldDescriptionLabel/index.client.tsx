@@ -28,6 +28,10 @@ const generatedIDPrefix: Record<string, string> = {
   textarea: 'field',
 };
 
+const requiredAccessibleState = new Set(['code', 'email', 'json', 'select', 'text']);
+
+const spanLabel = new Set(['code', 'json', 'upload']);
+
 function inputID(type: string, path: string, editDepth: number, uuid?: string) {
   const flat = path.replace(/\./g, '__');
   const prefix = generatedIDPrefix[type];
@@ -75,6 +79,8 @@ export function FieldDescriptionLabelClient({
 
   const fieldLabel = (
     <FieldLabel
+      as={spanLabel.has(type) ? 'span' : 'label'}
+      hasRequiredAccessibleState={requiredAccessibleState.has(type)}
       htmlFor={inputID(type, path, editDepth, uuid)}
       label={label || undefined}
       localized={localized}
