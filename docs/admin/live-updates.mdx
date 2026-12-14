@@ -44,8 +44,8 @@ An anonymous request gets `401`. The stream sends a `: keep-alive` comment every
 
 ## What a subscriber receives
 
-- **Only records it may read.** Each change is checked against the collection's `read` access as the subscriber, reloaded for each batch, before it is sent. When the subscriber's user has been deleted, the stream closes. A collection whose `read` returns `false` sends nothing. When `read` returns a query, only records that match it are sent. A delete is sent to every subscriber whose `read` isn't `false`; it reveals only that an id was deleted.
-- **Committed changes only.** Changes are sent after the operation's transaction commits, and never for one that rolls back. Changes made in one transaction arrive together as one event.
+- **Only records it may read.** Before each batch, the stream signs in again with the credentials it was opened with, then checks each change against the collection's `read` access as that user, the way the same request would. A stream opened with an API key is checked as the key, not as the key owner's session. When the sign-in no longer works (the user was deleted, the session logged out or expired, the API key revoked or expired), the stream closes; an `EventSource` reconnects with the browser's current cookie. A collection whose `read` returns `false` sends nothing. When `read` returns a query, only records that match it are sent. A delete is sent to every subscriber whose `read` isn't `false`; it reveals only that an id was deleted.
+- **Committed changes only.** Changes are sent after the operation's transaction commits, and never for one that rolls back. Changes made in one transaction arrive together as one event. With transactions off (SQLite's default, or MongoDB without a replica set), each record is sent as soon as it is saved, so a bulk update sends one event per record.
 - **App collections only.** FrogBot's own collections (chats, messages, jobs, key-value entries, preferences, usage logs) publish nothing.
 
 A write straight to the database adapter (`frogbot.db.updateOne` and the like) skips collection hooks, so it publishes nothing.
