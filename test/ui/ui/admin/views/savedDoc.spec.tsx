@@ -66,7 +66,7 @@ describe('mergeSavedDoc', () => {
     });
   });
 
-  it.each([
+  it.each<[string, Record<string, unknown>, Record<string, unknown>?]>([
     ['a single relationship', { owner: 2 }],
     ['a hasMany relationship', { tags: [8, 7] }],
     ['a polymorphic relationship', { parent: { relationTo: 'tasks', value: 3 } }],
