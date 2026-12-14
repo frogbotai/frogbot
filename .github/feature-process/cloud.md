@@ -80,7 +80,7 @@ The independent PR review task posts a fix list on the ticket issue when its rev
 - Docs findings need no test: make the docs match the code.
 - Skip the findings marked unproven, unless you can write a failing test for one first. Leave questions for the owner alone.
 - Don't change an existing test's expectation unless the PR body says why, for example because the old test asserted the bug.
-- Before you push, rerun the break-it tests and the specs related to the files you changed, then run the re-check from [the review step](step4_implementation.md). After the push, get CI green as [Getting CI green](#getting-ci-green) says.
+- Before you push, rerun the break-it tests and the specs related to the files you changed, then run the re-check from [the review step](step4_implementation.md). Then push right away: don't run `pnpm ticket verify` again or wait for a local browser run, because CI is the full gate. Add the `browser` label when the fix touches UI. Then get CI green as [Getting CI green](#getting-ci-green) says.
 - One round only. If the re-check still finds blocking issues, don't fix again: list them in the issue comment for the owner.
 
 ### The issue comment
@@ -126,6 +126,7 @@ Keep it short enough to read on a phone. Detail belongs in the linked files.
 
 - Branch `claude/ticket-<n>-<slug>` from `main`, in this checkout. When the issue lives in another repo than the code, as a platform issue or a frogbot issue built in Sidekick does, name it in the branch, `claude/ticket-platform-34-<slug>`, so `pnpm ticket verify` finds that issue's folder and no other. Stages, commits and logging follow [Step 4](step4_implementation.md). A bug fix commits its failing test before the fix.
 - Verify with `pnpm ticket verify`. It diffs against the local `main` that `cloud-setup.sh` made, and writes its ledger row to `.idea/_process/ledger.tsv`.
+- Push as soon as typecheck and the specs that cover your change pass; CI is the full gate, so don't hold a push for a whole local verify. The owner reviews and merges on green CI, and every minute a finished change sits unpushed is a minute he waits (owner, 2026-12-13). Run verify in the background while you open the draft PR, and fix what it or CI finds.
 - In the cloud, verify runs only the Chromium browser projects whose specs or fixture the diff touches. A change to a shared package (for example `@frogbotai/ui`) would otherwise pull in nearly every project, about 30 minutes on this machine, and the Firefox and WebKit projects can't run here at all. Verify lists the projects it left to CI: when it does, add the `browser` label to the PR so CI runs them, and the PR isn't ready until that run is green.
 - Before the PR, a fresh subagent reviews the change and tries to break it: see [Review before the PR](#review-before-the-pr). Its verdict, with the commit SHA it checked, goes in the log and the PR.
 - Every PR is squash-merged, and the commit on `main` is the PR title alone, with GitHub's `(#<n>)` added. So the title is the commit subject: a Conventional Commit, as in [Commits](../../CONTRIBUTING.md#commits), for example `fix(ui): keep the board's columns when switching to List`. The `pr-message` check refuses anything else.
