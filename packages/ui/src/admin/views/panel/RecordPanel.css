@@ -769,6 +769,11 @@
     min-width: 0;
   }
 
+  /* A read-only value's first line sits where an input's text would, 8 px in, centred on the label. */
+  .fb-record-panel-properties__row .fb-read-only__value {
+    padding: calc((32px - 1lh) / 2) var(--spacer-2);
+  }
+
   .fb-record-panel-properties__more {
     background: none;
     border: 0;

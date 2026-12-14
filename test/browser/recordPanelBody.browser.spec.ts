@@ -480,8 +480,14 @@ test('on a 390 px phone the labels are 96 px and a value shows in full', async (
 
 const centre = (box: { height: number; y: number }) => box.y + box.height / 2;
 
-function rowParts(page: Page, name: string, box: string) {
-  return row(page, name).evaluate((node, value) => {
+function rowParts(page: Page, name: string, box: string, label?: string) {
+  const line = label
+    ? panel(page).locator('.fb-record-panel-properties__row', {
+        has: page.locator('.field-label', { hasText: label }),
+      })
+    : row(page, name);
+
+  return line.evaluate((node, value) => {
     const rect = (element: Element | null) => {
       const { height, x, y } = element!.getBoundingClientRect();
 
@@ -502,7 +508,7 @@ function rowParts(page: Page, name: string, box: string) {
 const described = [
   { box: '#field-page', name: 'page' },
   { box: '.checkbox-input__input', name: 'canMintKeys' },
-  { box: '.rs__control', name: 'mintedBy' },
+  { box: '.fb-read-only__value', label: 'Minted By', name: 'mintedBy' },
 ];
 
 async function expectDescribedRows(page: Page, name: string, height: number, style?: string) {
@@ -519,8 +525,8 @@ async function expectDescribedRows(page: Page, name: string, height: number, sty
 
   const column = (await row(page, 'section').locator('.field-type__wrap').boundingBox())!.x;
 
-  for (const { box, name: field } of described) {
-    const { description, label, row: line, value } = await rowParts(page, field, box);
+  for (const { box, label: text, name: field } of described) {
+    const { description, label, row: line, value } = await rowParts(page, field, box, text);
     expect(Math.abs(centre(label) - centre(value)), field).toBeLessThanOrEqual(1);
     expect(description.y, field).toBeGreaterThanOrEqual(line.y + height / 2 + 15.5);
     expect(description.y, field).toBeLessThanOrEqual(line.y + height);
