@@ -9,7 +9,6 @@ import {
   useServerFunctions,
   useTranslation,
 } from '@payloadcms/ui';
-import { formatAdminURL } from 'payload/shared';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -56,9 +55,8 @@ const baseClass = 'fb-record-panel';
 export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement | null> }) {
   const panel = useRecordPanel();
   const { collectionSlug, embedded, settings, state } = panel;
-  const { config, getEntityConfig } = useConfig();
+  const { getEntityConfig } = useConfig();
   const recordCollection = state.mode === 'closed' ? collectionSlug : state.collection;
-  const drafts = Boolean(getEntityConfig({ collectionSlug: recordCollection })?.versions?.drafts);
   const { t } = useTranslation();
   const online = useOnline();
   const { modalState } = useModal();
@@ -261,33 +259,14 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
       current.switchTo(id);
     }
 
-    if (recordCollection !== collectionSlug) return;
+    if (recordCollection !== collectionSlug || doc?.id === undefined) return;
 
-    void fetch(
-      formatAdminURL({
-        apiRoute: config.routes.api,
-        path: `/${collectionSlug}/${encodeURIComponent(String(id))}?depth=1${drafts ? '&draft=true' : ''}`,
-      }),
-      { credentials: 'include' },
-    )
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((saved: ({ id: number | string } & Record<string, unknown>) | undefined) => {
-        if (saved) {
-          panelRef.current.notify({
-            doc: saved,
-            operation: isCreate ? 'create' : 'update',
-            type: 'saved',
-          });
-        }
-      });
-  }, [
-    collectionSlug,
-    config.routes.api,
-    drafts,
-    mostRecentUpdate,
-    recordCollection,
-    titleFocus.pending,
-  ]);
+    current.notify({
+      doc: doc as { id: number | string } & Record<string, unknown>,
+      operation: isCreate ? 'create' : 'update',
+      type: 'saved',
+    });
+  }, [collectionSlug, mostRecentUpdate, recordCollection, titleFocus.pending]);
 
   const open = state.mode !== 'closed';
   const { phase, settle } = usePanelPhase(open, !panel.embedded);

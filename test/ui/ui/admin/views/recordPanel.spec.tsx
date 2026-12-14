@@ -167,10 +167,16 @@ describe('record panel', () => {
     expect(panel.openId).toBe('7');
   });
 
-  it('reads the draft when it refreshes cards after a save on a drafts collection', async () => {
+  it('hands views the doc from the save event, with no request for it', async () => {
     mocks.search = new URLSearchParams('record=5');
     const { rerender } = render(<Tree />);
     await waitFor(() => expect(document.getElementById('form')).not.toBeNull());
+
+    const events: unknown[] = [];
+
+    act(() => {
+      panel.subscribe((event) => events.push(event));
+    });
 
     mocks.mostRecentUpdate = {
       doc: { _status: 'draft', id: 5, title: 'draft title' },
@@ -183,9 +189,14 @@ describe('record panel', () => {
 
     rerender(<Tree />);
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-
-    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toMatch(/[?&]draft=true/);
+    expect(events).toEqual([
+      {
+        doc: { _status: 'draft', id: 5, title: 'draft title' },
+        operation: 'update',
+        type: 'saved',
+      },
+    ]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('keeps the open record when the page hands down a new server function', async () => {

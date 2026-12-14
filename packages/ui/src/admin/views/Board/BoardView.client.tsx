@@ -17,9 +17,11 @@ import { appendQuery, getPath, setPath } from '../cells.js';
 import { adjustGroupCount, getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { sentence, type Translate, useNotify } from '../notify.js';
+import { useOverlaidRows } from '../panel/panelOverlay.client.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
+import { useSavedDoc } from '../records/savedDoc.js';
 import { useSaveRecord } from '../records/saveRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { ViewError } from '../states/ViewStates.js';
@@ -123,7 +125,9 @@ export function BoardViewClient(props: BoardViewClientProps) {
     searchIndex: props.searchIndex,
   });
 
-  const { fetchColumn, rows, setRows } = records;
+  const { fetchColumn, setRows } = records;
+  const rows = useOverlaidRows(props.collectionSlug, records.rows);
+  const savedDoc = useSavedDoc({ collectionSlug: props.collectionSlug, populate: props.populate });
   const latestRows = useRef(rows);
 
   useEffect(() => {
@@ -272,16 +276,6 @@ export function BoardViewClient(props: BoardViewClientProps) {
     });
   };
 
-  const refreshRow = async (id: Row['id']) => {
-    const params = new URLSearchParams({ depth: '1' });
-
-    appendQuery(params, 'populate', props.populate);
-
-    upsertRow(
-      (await request(`/${props.collectionSlug}/${id}?${params}`, { method: 'GET' }, false)) as Row,
-    );
-  };
-
   const upsertRow = (doc: Row) => {
     setRows((current) =>
       current.some((row) => row.id === doc.id)
@@ -392,11 +386,12 @@ export function BoardViewClient(props: BoardViewClientProps) {
     }
 
     const { doc } = event;
+    const previous = records.rows.find((row) => String(row.id) === String(doc.id));
 
-    if (event.operation !== 'create' && !rows.some((row) => String(row.id) === String(doc.id))) {
+    if (event.operation !== 'create' && !previous) {
       void records.refetchColumns([groupKey(doc)], doc.id);
     } else {
-      void refreshRow(doc.id).catch(() => upsertRow(doc));
+      void savedDoc(doc, previous, upsertRow);
     }
 
     if (event.operation === 'create' && pendingDraft.current) {

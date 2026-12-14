@@ -27,9 +27,11 @@ import { useWidth } from '../../../calendar/useWidth.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { getPath, setPath } from '../cells.js';
 import { type Translate, useNotify } from '../notify.js';
+import { keepSource, useOverlaidRows } from '../panel/panelOverlay.client.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
+import { usePanelSavedRows } from '../records/savedDoc.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useRevealRecord } from '../records/useRevealRecord.js';
@@ -179,7 +181,7 @@ export function CalendarViewClient({
     timeZone,
   });
 
-  const normalizeRow = (row: Record<string, unknown>): Row => {
+  const normalizeRow = keepSource((row: Record<string, unknown>): Row => {
     const startValue = String(getPath(row, start) ?? '');
     const endValue = end ? String(getPath(row, end) ?? '') || undefined : undefined;
     const range =
@@ -193,7 +195,7 @@ export function CalendarViewClient({
       color: color ? resolveEventColor({ optionColors, value: getPath(row, color) }) : undefined,
       id: String(row.id),
     };
-  };
+  });
 
   const shownRange = (value: string, zone: string) => {
     const zoned = getVisibleRange({ date: value, days, mode, timeZone: zone, weekStartsOn });
@@ -240,7 +242,8 @@ export function CalendarViewClient({
   });
 
   const { setRows } = records;
-  const rows = useMemo(() => records.data?.rows ?? [], [records.data?.rows]);
+  const loadedRows = useMemo(() => records.data?.rows ?? [], [records.data?.rows]);
+  const rows = useOverlaidRows(collectionSlug, loadedRows, normalizeRow);
   const events = useMemo(
     () => rows.map((row) => (row.id === panel.openId ? { ...row, current: true } : row)),
     [panel.openId, rows],
@@ -281,23 +284,9 @@ export function CalendarViewClient({
     if (event.type === 'closed' || (event.type === 'saved' && event.operation === 'create')) {
       setPending(null);
     }
-
-    if (event.type === 'closed') return;
-
-    if (event.type === 'deleted') {
-      setRows((current) => current.filter((item) => item.id !== String(event.id)));
-
-      return;
-    }
-
-    const saved = normalizeRow(event.doc);
-
-    setRows((current) =>
-      current.some((item) => item.id === saved.id)
-        ? current.map((item) => (item.id === saved.id ? saved : item))
-        : [...current, saved],
-    );
   });
+
+  usePanelSavedRows({ collectionSlug, normalize: normalizeRow, rows: loadedRows, setRows });
 
   const navigate = (key: 'date' | 'mode', value: string, also?: Record<string, string>) => {
     const params = new URLSearchParams(searchParams.toString());

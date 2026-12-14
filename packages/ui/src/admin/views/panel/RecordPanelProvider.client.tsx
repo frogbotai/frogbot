@@ -26,6 +26,7 @@ import {
   stackOnto,
   wantsTitle,
 } from './panelNavigation.js';
+import { PanelOverlayProvider } from './panelOverlay.client.js';
 import {
   CellEditContext,
   RecordPanelContext,
@@ -538,7 +539,9 @@ export function RecordPanelProvider({
   return (
     <RecordPanelContext value={value}>
       <RecordScopeContext value={recordScope}>
-        <CellEditContext value={cellEdit}>{children}</CellEditContext>
+        <CellEditContext value={cellEdit}>
+          <PanelOverlayProvider state={state}>{children}</PanelOverlayProvider>
+        </CellEditContext>
       </RecordScopeContext>
       <ConfirmationModal
         body={t('general:changesNotSaved')}
