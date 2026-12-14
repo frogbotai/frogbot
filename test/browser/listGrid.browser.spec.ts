@@ -862,7 +862,9 @@ test.describe('tasks columns', () => {
   });
 });
 
-test('a date near midnight reads the viewer’s day, with no hydration error', async ({ page }) => {
+test('a day-only date near midnight keeps its stored day in every zone, with no hydration error', async ({
+  page,
+}) => {
   const name = 'Late-evening renewal';
   const created = await page.request.post('/api/deals', {
     data: { closeDate: '2027-03-10T02:30:00.000Z', name },
@@ -890,7 +892,7 @@ test('a date near midnight reads the viewer’s day, with no hydration error', a
   await page.goto(path);
 
   await expect(page.locator('td.cell-closeDate time').first()).toHaveText(
-    new Date().getFullYear() === 2027 ? 'Mar 9' : 'Mar 9, 2027',
+    new Date().getFullYear() === 2027 ? 'Mar 10' : 'Mar 10, 2027',
   );
 
   await expect
