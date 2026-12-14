@@ -711,7 +711,7 @@ export interface Invoice {
       }[]
     | null;
   /**
-   * The sum of the lines, hours times rate. (decimal amount in USD, in whole units, not minor units such as cents)
+   * Decimal amount in USD, in whole units, not minor units such as cents
    */
   total?: number | null;
   /**
