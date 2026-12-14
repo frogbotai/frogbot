@@ -104,36 +104,76 @@ jobs:
   test:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        # The slowest e2e files (scaffold, createFrogBotApp, service: 10-23 min each) get
+        # jobs of their own, split by test name; the other e2e files share four shards.
         include:
-          - { project: int, shard: 1/12 }
-          - { project: int, shard: 2/12 }
-          - { project: int, shard: 3/12 }
-          - { project: int, shard: 4/12 }
-          - { project: int, shard: 5/12 }
-          - { project: int, shard: 6/12 }
-          - { project: int, shard: 7/12 }
-          - { project: int, shard: 8/12 }
-          - { project: int, shard: 9/12 }
-          - { project: int, shard: 10/12 }
-          - { project: int, shard: 11/12 }
-          - { project: int, shard: 12/12 }
-          - { project: e2e, shard: 1/7 }
-          - { project: e2e, shard: 2/7 }
-          - { project: e2e, shard: 3/7 }
-          - { project: e2e, shard: 4/7 }
-          - { project: e2e, shard: 5/7 }
-          - { project: e2e, shard: 6/7 }
-          - { project: e2e, shard: 7/7 }
-          - { project: gateway-integration, shard: 1/1 }
-          - { project: gateway-golden, shard: 1/1 }
-          - { project: gateway-e2e, shard: 1/1 }
-          - { project: gateway-zen, shard: 1/1 }
-          - { project: live, shard: 1/1 }
-    name: test (${{ matrix.project }} ${{ matrix.shard }})
+          - name: int 1/12
+            args: '--project int --shard=1/12'
+          - name: int 2/12
+            args: '--project int --shard=2/12'
+          - name: int 3/12
+            args: '--project int --shard=3/12'
+          - name: int 4/12
+            args: '--project int --shard=4/12'
+          - name: int 5/12
+            args: '--project int --shard=5/12'
+          - name: int 6/12
+            args: '--project int --shard=6/12'
+          - name: int 7/12
+            args: '--project int --shard=7/12'
+          - name: int 8/12
+            args: '--project int --shard=8/12'
+          - name: int 9/12
+            args: '--project int --shard=9/12'
+          - name: int 10/12
+            args: '--project int --shard=10/12'
+          - name: int 11/12
+            args: '--project int --shard=11/12'
+          - name: int 12/12
+            args: '--project int --shard=12/12'
+          - name: e2e 1/4
+            args: '--project e2e --shard=1/4 --exclude test/e2e/scaffold.e2e.spec.ts --exclude test/e2e/service.e2e.spec.ts --exclude test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts'
+          - name: e2e 2/4
+            args: '--project e2e --shard=2/4 --exclude test/e2e/scaffold.e2e.spec.ts --exclude test/e2e/service.e2e.spec.ts --exclude test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts'
+          - name: e2e 3/4
+            args: '--project e2e --shard=3/4 --exclude test/e2e/scaffold.e2e.spec.ts --exclude test/e2e/service.e2e.spec.ts --exclude test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts'
+          - name: e2e 4/4
+            args: '--project e2e --shard=4/4 --exclude test/e2e/scaffold.e2e.spec.ts --exclude test/e2e/service.e2e.spec.ts --exclude test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts'
+          - name: e2e service
+            args: '--project e2e test/e2e/service.e2e.spec.ts'
+          - name: e2e scaffold agency
+            args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/agency via|branding gate'"
+          - name: e2e scaffold asana
+            args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/asana via'"
+          - name: e2e scaffold blank
+            args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/blank via'"
+          - name: e2e scaffold crm
+            args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/crm via'"
+          - name: e2e scaffold gateway
+            args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/gateway via'"
+          - name: e2e create-app uploads
+            args: "--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t 'uploaded files'"
+          - name: e2e create-app builds 1
+            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "builds the complete ''(sqlite-none|sqlite-zen|postgres-none)''"'
+          - name: e2e create-app builds 2
+            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "builds the complete ''(mongodb-none|asana-sqlite-none)''"'
+          - name: e2e create-app rest
+            args: "--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t '^(?!.*(builds the complete|uploaded files))'"
+          - name: gateway-integration
+            args: '--project gateway-integration'
+          - name: gateway-golden
+            args: '--project gateway-golden'
+          - name: gateway-e2e
+            args: '--project gateway-e2e'
+          - name: gateway-zen
+            args: '--project gateway-zen'
+          - name: live
+            args: '--project live'
+    name: test (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
@@ -147,7 +187,7 @@ jobs:
             echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/vertex.json" >> "$GITHUB_ENV"
           fi
       - run: pnpm docker:start
-      - run: pnpm vitest run --project ${{ matrix.project }} --shard=${{ matrix.shard }}
+      - run: pnpm vitest run ${{ matrix.args }}
 
   databases:
     needs: build
