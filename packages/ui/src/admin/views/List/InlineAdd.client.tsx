@@ -24,6 +24,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useChangeHold } from '../../../hooks/use-change-hold.js';
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
 import { getPath, setPath } from '../cells.js';
 import { sentence, type Translate } from '../notify.js';
@@ -244,6 +245,8 @@ export function InlineAddRows({
   const target = useTable(containerRef, setup.titlePath);
   const [open, setOpen] = useState(autoOpen);
   const [title, setTitle] = useState('');
+
+  useChangeHold(title !== '');
   const focus = useRef(!autoOpen);
   const [invalid, setInvalid] = useState(false);
   const [drafts, setDrafts] = useState<Draft[]>([]);
