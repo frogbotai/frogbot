@@ -186,7 +186,8 @@ jobs:
             printf '%s' "$VERTEX_CREDENTIALS" > "$RUNNER_TEMP/vertex.json"
             echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/vertex.json" >> "$GITHUB_ENV"
           fi
-      - run: pnpm docker:start
+      # Image pulls from the registries sometimes drop mid-download; a second try resumes them.
+      - run: for try in 1 2 3; do pnpm docker:start && exit 0; done; exit 1
       - run: pnpm vitest run ${{ matrix.args }}
 
   databases:
@@ -207,7 +208,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
-      - run: pnpm docker:start
+      # Image pulls from the registries sometimes drop mid-download; a second try resumes them.
+      - run: for try in 1 2 3; do pnpm docker:start && exit 0; done; exit 1
       - run: ${{ matrix.run }}
 
   gate:
