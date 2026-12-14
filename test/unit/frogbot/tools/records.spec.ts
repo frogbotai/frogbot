@@ -437,6 +437,25 @@ describe('recordTools', () => {
     ]);
   });
 
+  it('lists no sources for a call skipped for client input', async () => {
+    const { ctx } = makeCtx();
+    const skipped = { skipped: true, reason: 'Not run' } as never;
+
+    expect(
+      await createRecord({ collections: ['pages'] }).sources?.(skipped, ctx, {
+        collection: 'pages',
+        data: {},
+      }),
+    ).toEqual([]);
+    expect(
+      await updateRecords({ collections: ['pages'] }).sources?.(skipped, ctx, {
+        collection: 'pages',
+        id: 1,
+        data: {},
+      }),
+    ).toEqual([]);
+  });
+
   it('marks reads read-only and every tool as inside the app', () => {
     const hints = recordTools({ collections: ['tasks'] }).map(({ annotations }) => [
       annotations?.readOnlyHint,

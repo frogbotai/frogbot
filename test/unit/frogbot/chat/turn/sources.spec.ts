@@ -102,6 +102,29 @@ describe('toolSources', () => {
     });
   });
 
+  it('writes a saved record again when an earlier source or the message already listed it', async () => {
+    const { ctx } = makeCtx();
+    const save = tool('save', () => [{ collection: 'posts', id: 1, preview: true }]);
+    const parts = await run([result('search', { ids: [1] }), result('save', {})], {
+      tools: [search, save],
+      ctx,
+    });
+
+    const resumed = await run([result('save', {}), result('save', {})], {
+      tools: [save],
+      ctx,
+      seen: ['posts:1'],
+    });
+
+    expect(parts.filter((part) => part.type === 'source')).toMatchObject([
+      { id: 'posts:1', providerMetadata: { frogbot: { id: 1 } } },
+      { id: 'posts:1', providerMetadata: { frogbot: { id: 1, preview: true } } },
+    ]);
+    expect(resumed.filter((part) => part.type === 'source')).toMatchObject([
+      { id: 'posts:1', providerMetadata: { frogbot: { id: 1, preview: true } } },
+    ]);
+  });
+
   it('writes a record once per message, counting sources already on it', async () => {
     const { ctx } = makeCtx();
     const parts = await run(
