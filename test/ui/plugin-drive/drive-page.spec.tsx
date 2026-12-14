@@ -504,7 +504,7 @@ describe('DrivePage', () => {
 
     expect(adapter.preferences.get).toHaveBeenCalledWith('frogbot:drive');
     expect(await screen.findByRole('button', { name: 'Show as list' })).toBeTruthy();
-    expect(document.querySelector('.fb-drive__grid')).toBeTruthy();
+    expect(await screen.findByRole('grid', { name: 'Files' })).toBeTruthy();
 
     fireEvent.click(await screen.findByText('report.txt'));
 
