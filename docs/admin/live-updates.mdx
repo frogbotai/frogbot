@@ -42,6 +42,36 @@ const res = await fetch(`/api/tasks?where[id][in]=${ids.join(',')}&depth=0`)
 
 An anonymous request gets `401`. The stream sends a `: keep-alive` comment every 30 seconds so proxies don't close it. When it drops, events sent in the meantime are gone: after reconnecting, fetch again whatever the page shows.
 
+### From a React component
+
+In a React component inside the admin, `useRecordChanges` from `@frogbotai/ui/admin` does this for you, under your config's `routes.api`. Every component in a tab shares one stream, and each hears only its own collections:
+
+```tsx
+'use client'
+import { useRecordChanges } from '@frogbotai/ui/admin'
+
+export function OverdueCount() {
+  useRecordChanges({
+    collections: ['tasks'],
+    onChange: ({ changes, resync }) => {
+      // resync: the stream was away, so refetch everything this component shows
+      // otherwise: fetch the changed ids and patch them in
+    },
+  })
+
+  return null
+}
+```
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `collections` | `string[]` | required | The collections to hear about. Nothing subscribes while it is empty. |
+| `onChange` | `({ changes, resync }) => void` | required | Gets each batch for these collections, or `{ changes: [], resync: true }` after the stream comes back. |
+
+A dropped stream reconnects after 1 second, doubling up to 2 minutes. A tab hidden for 60 seconds closes its stream so it holds no connection, and reopens it when shown again. Either way `onChange` then gets `resync: true`, because changes sent while it was away are gone.
+
+The admin's board, calendar, timeline and gallery views use it already: a record changed elsewhere moves or updates in place within about a second, without losing scroll or loaded cards, and nothing changes under a drag. The list view renders again from the server, at most once a second, and waits while a cell or inline add holds text.
+
 ## What a subscriber receives
 
 - **Only records it may read.** Before each batch, the stream signs in again with the credentials it was opened with, then checks each change against the collection's `read` access as that user, the way the same request would. A stream opened with an API key is checked as the key, not as the key owner's session. When the sign-in no longer works (the user was deleted, the session logged out or expired, the API key revoked or expired), the stream closes; an `EventSource` reconnects with the browser's current cookie. A collection whose `read` returns `false` sends nothing. When `read` returns a query, only records that match it are sent. A delete is sent to every subscriber whose `read` isn't `false`; it reveals only that an id was deleted.

@@ -1953,5 +1953,10 @@
     "page": "admin/collection-list",
     "heading": "Adding rows",
     "type": "Pick<import('frogbot').ListView, 'inlineAdd'>"
+  },
+  {
+    "page": "admin/live-updates",
+    "heading": "From a React component",
+    "type": "import('@frogbotai/ui/admin').UseRecordChangesProps"
   }
 ]

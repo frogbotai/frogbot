@@ -332,7 +332,7 @@ export function createApiKeysCollection(options: CollectionOptions): CollectionC
     {
       name: 'actions',
       type: 'ui',
-      admin: { components: { Cell: '@frogbotai/plugin-api-keys/client#RevokeApiKey' } },
+      admin: { components: { Cell: '@frogbotai/plugin-api-keys/client#ApiKeyActions' } },
     },
   ];
 

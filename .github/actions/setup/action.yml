@@ -1,0 +1,26 @@
+name: setup
+description: Install dependencies and, unless told not to, unpack the packages the build job built.
+
+inputs:
+  packages:
+    description: Download the built packages from the build job.
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v5
+      with:
+        node-version-file: .tool-versions
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile
+      shell: bash
+    - if: inputs.packages == 'true'
+      uses: actions/download-artifact@v4
+      with:
+        name: packages
+        path: ${{ runner.temp }}/packages
+    - if: inputs.packages == 'true'
+      run: tar -xf "$RUNNER_TEMP/packages/packages.tar"
+      shell: bash

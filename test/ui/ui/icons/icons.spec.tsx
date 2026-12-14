@@ -116,6 +116,7 @@ const iconNames = [
   'BrandRedditIcon',
   'RobotIcon',
   'RookIcon',
+  'RotateIcon',
   'ScrollIcon',
   'SendIcon',
   'ResizeIcon',

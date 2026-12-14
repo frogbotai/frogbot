@@ -34,6 +34,7 @@ import {
   useState,
 } from 'react';
 
+import { useChangeHold } from '../../../../hooks/use-change-hold.js';
 import { useRecordDateField } from '../../../fields/RecordDate/useRecordDateField.client.js';
 import { describeError, useNotify } from '../../notify.js';
 import { useCellEditSlot } from '../../panel/recordPanelContext.client.js';
@@ -445,6 +446,7 @@ export function CellEditor({
   settling = false,
   values,
 }: CellEditorProps) {
+  useChangeHold(true);
   const { config, getEntityConfig } = useConfig();
   const { user } = useAuth();
   const locale = useLocale();

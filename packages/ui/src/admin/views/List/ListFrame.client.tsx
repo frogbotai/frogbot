@@ -28,6 +28,8 @@ import type { ViewDefaults } from '../controls/toolbarState.js';
 import { useNotify } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewPreferenceKey } from '../preferences.js';
+import { useLiveRefresh } from '../records/useLiveRefresh.js';
+import { useRecordChanges } from '../records/useRecordChanges.js';
 import { useDelayedFlag } from '../records/useViewRecords.js';
 import { ResetViewButton, useResetView } from '../ResetViewMenuItem.client.js';
 import { PROGRESS_DELAY, useClearQuery } from '../states/useViewStates.js';
@@ -121,12 +123,15 @@ export function ListFrameClient({ listProps, ...frame }: ListFrameClientProps) {
   return <ListFrameInner {...frame} listProps={listProps} />;
 }
 
-function RefreshOnPanelSave() {
+function RefreshOnChanges({ collectionSlug }: { collectionSlug: string }) {
   const router = useRouter();
+  const refresh = useLiveRefresh();
 
   useRecordPanelEvents((event) => {
     if (event.type !== 'closed') router.refresh();
   });
+
+  useRecordChanges({ collections: [collectionSlug], onChange: refresh });
 
   return null;
 }
@@ -389,7 +394,7 @@ function ListFrameInner({
           type="list"
           viewType={viewType}
         >
-          <RefreshOnPanelSave />
+          <RefreshOnChanges collectionSlug={collectionSlug} />
           <ViewProgress active={pending} />
           <RecordRows
             cellValues={cellValues}

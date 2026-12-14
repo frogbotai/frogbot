@@ -107,4 +107,10 @@
     outline: 2px solid var(--accessibility-focus-color);
     outline-offset: 2px;
   }
+
+  .api-keys-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
 }
