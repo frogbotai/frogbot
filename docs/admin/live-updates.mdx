@@ -44,14 +44,10 @@ In a React component inside the admin, `useRecordChanges` from `@frogbotai/ui` d
 
 ```tsx
 'use client'
-import { useConfig } from '@payloadcms/ui'
 import { useRecordChanges } from '@frogbotai/ui'
 
 export function OverdueCount() {
-  const { config } = useConfig()
-
   useRecordChanges({
-    api: config.routes.api,
     collections: ['tasks'],
     onChange: ({ changes, resync }) => {
       // resync: the stream was away, so refetch everything this component shows
@@ -67,7 +63,7 @@ export function OverdueCount() {
 | --- | --- | --- | --- |
 | `collections` | `string[]` | required | The collections to hear about. Nothing subscribes while it is empty. |
 | `onChange` | `({ changes, resync }) => void` | required | Gets each batch for these collections, or `{ changes: [], resync: true }` after the stream comes back. |
-| `api` | `string` | `'/api'` | Payload's REST route, `config.routes.api`. |
+| `api` | `string` | `'/api'` | Your config's `routes.api`, when it isn't `/api`. |
 | `enabled` | `boolean` | `true` | Off to stop listening without unmounting. |
 
 A dropped stream reconnects after 1 second, doubling up to 2 minutes. A tab hidden for 60 seconds closes its stream so it holds no connection, and reopens it when shown again. Either way `onChange` then gets `resync: true`, because changes sent while it was away are gone.

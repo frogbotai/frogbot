@@ -19,7 +19,7 @@ export type RecordChangesEvent = {
 };
 
 export type UseRecordChangesProps = {
-  /** Payload's REST route, `config.routes.api`. */
+  /** The config's `routes.api`, when it isn't `/api`. */
   api?: string;
   /** The collections to hear about. Nothing subscribes while it is empty. */
   collections: string[];
