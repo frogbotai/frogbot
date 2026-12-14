@@ -7,6 +7,8 @@ import type { Field } from '../../../../../packages/frogbot/src/fields/config/ty
 
 const LABEL = '@frogbotai/ui/admin/rsc#FieldDescriptionLabel';
 const NO_DESCRIPTION = '@frogbotai/ui/admin/rsc#NoFieldDescription';
+const READ_ONLY_FIELD = '@frogbotai/ui/admin#ReadOnlyField';
+const READ_ONLY_CUSTOM = { frogbot: { readOnlyField: true } };
 
 function sanitizeOne(field: Field): Record<string, any> {
   return sanitizeVectorFields({ collection: 'tasks', fields: [field] })[0];
@@ -22,12 +24,13 @@ describe('admin.descriptionAppearance', () => {
 
     expect(field.admin).toEqual({
       description: 'Shown in search',
-      components: { Description: NO_DESCRIPTION, Label: LABEL },
+      components: { Description: NO_DESCRIPTION, Field: READ_ONLY_FIELD, Label: LABEL },
+      custom: READ_ONLY_CUSTOM,
     });
   });
 
   it('returns a field without the key as the same object', () => {
-    const input: Field = { name: 'title', type: 'text', admin: { description: 'Shown in search' } };
+    const input: Field = { name: 'notes', type: 'code', admin: { description: 'Shown in search' } };
 
     expect(sanitizeOne(input)).toBe(input);
   });
@@ -39,7 +42,11 @@ describe('admin.descriptionAppearance', () => {
       admin: { description: 'Shown in search', descriptionAppearance: 'inline' },
     });
 
-    expect(field.admin).toEqual({ description: 'Shown in search' });
+    expect(field.admin).toEqual({
+      components: { Field: READ_ONLY_FIELD },
+      custom: READ_ONLY_CUSTOM,
+      description: 'Shown in search',
+    });
   });
 
   it('fills nothing when the field has no description', () => {
@@ -49,7 +56,10 @@ describe('admin.descriptionAppearance', () => {
       admin: { descriptionAppearance: 'tooltip' },
     });
 
-    expect(field.admin).toEqual({});
+    expect(field.admin).toEqual({
+      components: { Field: READ_ONLY_FIELD },
+      custom: READ_ONLY_CUSTOM,
+    });
   });
 
   it("keeps the developer's own Label and Description", () => {
@@ -75,10 +85,12 @@ describe('admin.descriptionAppearance', () => {
 
     expect(label.admin.components).toEqual({
       Description: NO_DESCRIPTION,
+      Field: READ_ONLY_FIELD,
       Label: '/components/MyLabel#MyLabel',
     });
     expect(description.admin.components).toEqual({
       Description: '/components/MyDescription#MyDescription',
+      Field: READ_ONLY_FIELD,
       Label: LABEL,
     });
   });
@@ -94,6 +106,7 @@ describe('admin.descriptionAppearance', () => {
     expect(field.admin.components).toEqual({
       Cell: '@frogbotai/ui/admin#FieldCell',
       Description: NO_DESCRIPTION,
+      Field: READ_ONLY_FIELD,
       Label: LABEL,
     });
     expect(field.admin).not.toHaveProperty('descriptionAppearance');
@@ -207,7 +220,7 @@ describe('admin.descriptionAppearance', () => {
         expect.objectContaining({
           name: 'title',
           admin: expect.objectContaining({
-            components: { Description: NO_DESCRIPTION, Label: LABEL },
+            components: { Description: NO_DESCRIPTION, Field: READ_ONLY_FIELD, Label: LABEL },
           }),
         }),
       ]),

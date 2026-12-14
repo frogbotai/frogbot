@@ -141,27 +141,23 @@ describe('the read-only field default', () => {
     ]);
 
     const LOCKED = { admin: { custom: { frogbot: { lockedByParent: true } } } };
+    const tree = group as Record<string, any>;
 
     expect(group).toMatchObject({ fields: [LOCKED, {}, { fields: [LOCKED] }, { name: 'd' }] });
-    expect((group as { fields: Field[] }).fields[3]).not.toHaveProperty('admin');
+    expect(tree.fields[3]).not.toHaveProperty('admin');
     expect(array).toMatchObject({ fields: [LOCKED] });
     expect(tabs).toMatchObject({ tabs: [{ fields: [LOCKED] }] });
     expect(blocks).toMatchObject({ blocks: [{ fields: [LOCKED] }] });
 
-    const children = [
-      ...(group as { fields: Field[] }).fields,
-      ...((group as { fields: Field[] }).fields[2] as { fields: Field[] }).fields,
-      ...(array as { fields: Field[] }).fields,
+    const children: Record<string, any>[] = [
+      ...tree.fields,
+      ...tree.fields[2].fields,
+      ...(array as Record<string, any>).fields,
     ];
 
-    for (const child of children) {
-      expect((child as { admin?: { readOnly?: boolean } }).admin?.readOnly).not.toBe(true);
-    }
+    for (const child of children) expect(child.admin?.readOnly).not.toBe(true);
 
-    expect(
-      ((group as { fields: Field[] }).fields[1] as { admin: { custom: { frogbot: object } } }).admin
-        .custom.frogbot,
-    ).not.toHaveProperty('lockedByParent');
+    expect(tree.fields[1].admin.custom.frogbot).not.toHaveProperty('lockedByParent');
   });
 
   it('leaves fields outside a read-only container unlocked', () => {
@@ -187,7 +183,7 @@ describe('the read-only field default', () => {
       })._internal.payloadConfig;
 
       return (slug: string) =>
-        runtime.blocks?.find((block) => block.slug === slug)?.fields as BlockField[];
+        runtime.blocks?.find((block) => block.slug === slug)?.fields as unknown as BlockField[];
     }
 
     it('locks a config block that only read-only blocks fields use', async () => {
