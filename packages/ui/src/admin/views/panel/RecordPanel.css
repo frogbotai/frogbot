@@ -604,6 +604,22 @@
     padding-bottom: var(--spacer-2);
   }
 
+  /*
+   * Rows line up at the top: the label is one row high and the value starts half the gap between
+   * the row and its 32 px box down, so a description falls under the value instead of pulling the
+   * label down to the middle of both. A finger needs 44 px, so rows on touch screens grow to it.
+   */
+  .fb-record-panel-properties__row {
+    --fb-panel-row-height: 36px;
+    --fb-panel-row-offset: calc((var(--fb-panel-row-height) - 32px) / 2);
+  }
+
+  @media (pointer: coarse) {
+    .fb-record-panel-properties__row {
+      --fb-panel-row-height: 44px;
+    }
+  }
+
   .fb-record-panel-properties__row,
   .fb-record-panel-properties__row > .field-type,
   .fb-record-panel-properties__row > * > .field-type {
@@ -649,9 +665,10 @@
 
   .fb-record-panel-properties__row > .field-type,
   .fb-record-panel-properties__row > * > .field-type {
-    align-items: center;
+    align-items: start;
     margin: 0;
-    min-height: 36px;
+    min-height: var(--fb-panel-row-height);
+    row-gap: 0;
   }
 
   /* Payload nests a checkbox's label deeper, so its wrappers step aside. */
@@ -662,6 +679,21 @@
   .fb-record-panel-properties__row .checkbox-input__input {
     grid-column: 2;
     grid-row: 1;
+    margin-block: calc((var(--fb-panel-row-height) - var(--spacer-3)) / 2)
+      calc((32px - var(--spacer-3)) / 2);
+  }
+
+  /* A description sits right under its value, starting where the value's text starts. */
+  .fb-record-panel-properties__row .field-type__wrap {
+    row-gap: 0;
+  }
+
+  .fb-record-panel-properties__row .field-type__wrap > .field-description {
+    padding-inline: var(--spacer-2);
+  }
+
+  .fb-record-panel-properties__row .checkbox > .field-description {
+    padding-inline-start: 0;
   }
 
   .fb-record-panel-properties__row .field-type > .field-label,
@@ -672,7 +704,7 @@
     font-size: 13px;
     grid-column: 1;
     grid-row: 1;
-    line-height: 18px;
+    line-height: var(--fb-panel-row-height);
     margin: 0;
     max-width: 140px;
     overflow: hidden;
@@ -684,6 +716,10 @@
     font-size: var(--text-body-medium-font-size);
     grid-column: 2;
     min-width: 0;
+  }
+
+  .fb-record-panel-properties__row .field-type > :not(.field-label, label, .field-description) {
+    margin-top: var(--fb-panel-row-offset);
   }
 
   /* Values sit in a 32 px box inside the 36 px row, with a 6 px radius for the hover fill. */
@@ -728,14 +764,6 @@
   .fb-record-panel-properties__more:focus-visible {
     outline: var(--accessibility-outline);
     outline-offset: var(--accessibility-outline-offset);
-  }
-
-  /* A finger needs 44 px, so rows on touch screens grow to it. */
-  @media (pointer: coarse) {
-    .fb-record-panel-properties__row > .field-type,
-    .fb-record-panel-properties__row > * > .field-type {
-      min-height: 44px;
-    }
   }
 
   /*
@@ -926,6 +954,11 @@
 
   .fb-record-panel-properties__row .form-input-group input.form-input {
     background: transparent;
+  }
+
+  /* An input group's border wraps its 32 px input, so it overlaps the row's padding by a pixel. */
+  .fb-record-panel-properties__row .form-input-group {
+    margin-block: -1px;
   }
 
   .fb-record-panel-properties__row
