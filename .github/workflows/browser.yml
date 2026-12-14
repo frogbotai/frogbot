@@ -179,7 +179,31 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
       - run: pnpm exec playwright install --with-deps ${{ matrix.browsers }}
+      # buildFixtures.mjs skips a fixture whose stamp matches its inputs (its files, the
+      # lockfile and the built packages), so a restored older build is safe: only stale
+      # fixtures rebuild. Next's own cache is left out: it is about 1 GB a fixture.
+      - id: fixtures
+        uses: actions/cache/restore@v4
+        with:
+          path: &fixtures |
+            templates/*/.next
+            test/browser/fixtures/*/.next
+            test/e2e/fixtures/*/.next
+            !templates/*/.next/cache
+            !test/browser/fixtures/*/.next/cache
+            !test/e2e/fixtures/*/.next/cache
+          key: browser-fixtures-${{ runner.os }}-${{ matrix.group }}-${{ github.sha }}
+          restore-keys: browser-fixtures-${{ runner.os }}-${{ matrix.group }}-
       - run: pnpm test:browser ${{ matrix.projects }} --shard=${{ matrix.shard }}
+      - id: stamps
+        if: ${{ !cancelled() }}
+        run: echo "hash=${{ hashFiles('templates/*/.next/frogbot-browser/stamp.json', 'test/browser/fixtures/*/.next/frogbot-browser/stamp.json', 'test/e2e/fixtures/*/.next/frogbot-browser/stamp.json') }}" >> "$GITHUB_OUTPUT"
+      # Saved under the stamps' hash, so a run that rebuilt nothing saves nothing.
+      - if: ${{ !cancelled() && steps.stamps.outputs.hash != '' && !endsWith(steps.fixtures.outputs.cache-matched-key, steps.stamps.outputs.hash) }}
+        uses: actions/cache/save@v4
+        with:
+          path: *fixtures
+          key: browser-fixtures-${{ runner.os }}-${{ matrix.group }}-${{ steps.stamps.outputs.hash }}
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
