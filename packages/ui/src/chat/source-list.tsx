@@ -1,3 +1,5 @@
+'use client';
+
 import type { SourceDocumentUIPart, SourceUrlUIPart, UIMessage } from 'ai';
 import { use, useEffect } from 'react';
 
