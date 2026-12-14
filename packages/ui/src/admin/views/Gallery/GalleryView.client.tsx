@@ -8,7 +8,6 @@ import {
   PageControlsComponent,
   useConfig,
   useListQuery,
-  useRouter,
   useTableColumns,
   useTranslation,
 } from '@payloadcms/ui';
@@ -52,7 +51,6 @@ export function GalleryViewClient({
   populate,
   thumbnail,
 }: GalleryViewClientProps) {
-  const router = useRouter();
   const { i18n } = useTranslation();
   const { config, getEntityConfig } = useConfig();
   const { query } = useListQuery();
@@ -70,7 +68,7 @@ export function GalleryViewClient({
   useEffect(() => setRows(docs), [docs]);
 
   useRecordPanelEvents((event) => {
-    if (event.type !== 'closed') router.refresh();
+    if (event.type !== 'closed') refresh();
   });
 
   const replace = (doc: CardRow) =>
