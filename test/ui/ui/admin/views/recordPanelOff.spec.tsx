@@ -250,6 +250,83 @@ describe('an open cell edit with the record panel off', () => {
     expect(mocks.push).toHaveBeenCalledTimes(1);
   });
 
+  function hanging() {
+    let pending = true;
+    let saved: (value: boolean) => void = () => undefined;
+    const commit = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          saved = resolve;
+        }),
+    );
+
+    act(() => cells.setCellEdit({ commit, pending: () => pending }));
+
+    return {
+      commit,
+      save: (value: boolean) => saved(value),
+      stop: () => {
+        pending = false;
+      },
+    };
+  }
+
+  it('opens the row at once when the cell stops pending while an earlier leave waits', async () => {
+    render(<Tree />);
+    const edit = hanging();
+
+    clickEvent('link');
+    await settle();
+
+    expect(mocks.push).not.toHaveBeenCalled();
+
+    edit.stop();
+    clickEvent('text');
+
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+    expect(edit.commit).toHaveBeenCalledOnce();
+  });
+
+  it('opens the row at once after the cell edit closes mid-save, and drops the earlier leave', async () => {
+    render(<Tree />);
+    const edit = hanging();
+
+    clickEvent('link');
+    await settle();
+    act(() => cells.setCellEdit(undefined));
+    clickEvent('text');
+
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+
+    edit.save(true);
+    await settle();
+
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits on the new cell edit, not the closed one, when a leave is queued again', async () => {
+    render(<Tree />);
+    const first = hanging();
+
+    clickEvent('link');
+    await settle();
+    act(() => cells.setCellEdit(undefined));
+
+    const second = hanging();
+
+    clickEvent('text');
+    await settle();
+    first.save(true);
+    await settle();
+
+    expect(mocks.push).not.toHaveBeenCalled();
+
+    second.save(true);
+    await settle();
+
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the row where it is when the cell fails to save', async () => {
     render(<Tree />);
     editing(Promise.resolve(false));
