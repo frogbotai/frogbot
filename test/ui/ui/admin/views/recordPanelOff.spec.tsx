@@ -66,6 +66,11 @@ function Tree({ trash = false }: { trash?: boolean }) {
                 <td>
                   <input id="check" type="checkbox" />
                 </td>
+                <td>
+                  <a href="/admin/collections/people/7" id="other">
+                    Person
+                  </a>
+                </td>
                 <td data-cell-edit="" id="edit">
                   edit
                 </td>
@@ -136,6 +141,150 @@ describe('list rows with the record panel off', () => {
 
     click('cell');
 
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+});
+
+describe('an open cell edit with the record panel off', () => {
+  const settle = () =>
+    act(async () => {
+      for (let tick = 0; tick < 5; tick += 1) await Promise.resolve();
+    });
+
+  function editing(saves: Promise<boolean>) {
+    const commit = vi.fn(() => saves);
+
+    act(() => panel.setCellEdit({ commit, pending: () => true }));
+
+    return commit;
+  }
+
+  const clickEvent = (id: string, init: MouseEventInit = {}) => {
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, ...init });
+
+    act(() => {
+      document.getElementById(id)!.dispatchEvent(event);
+    });
+
+    return event;
+  };
+
+  const reaches = (id: string, init: MouseEventInit = {}) => {
+    const seen = vi.fn();
+
+    document.addEventListener('click', seen);
+    const event = clickEvent(id, init);
+    document.removeEventListener('click', seen);
+
+    return seen.mock.calls.length === 1 && seen.mock.calls[0]?.[0] === event;
+  };
+
+  it('saves the cell, then follows a title link once', async () => {
+    render(<Tree />);
+    const commit = editing(Promise.resolve(true));
+
+    expect(reaches('link')).toBe(false);
+
+    await settle();
+
+    expect(commit).toHaveBeenCalledOnce();
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+    expect(mocks.push).toHaveBeenCalledWith('/admin/collections/tasks/42');
+  });
+
+  it('stays on the list when the cell fails to save', async () => {
+    render(<Tree />);
+    editing(Promise.resolve(false));
+
+    clickEvent('link');
+    await settle();
+
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it('stays on the list when the save throws', async () => {
+    render(<Tree />);
+    editing(Promise.reject(new Error('network')));
+
+    clickEvent('link');
+    await settle();
+
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it('saves the cell, then opens the row once', async () => {
+    render(<Tree />);
+    const commit = editing(Promise.resolve(true));
+
+    clickEvent('text');
+    await settle();
+
+    expect(commit).toHaveBeenCalledOnce();
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the row where it is when the cell fails to save', async () => {
+    render(<Tree />);
+    editing(Promise.resolve(false));
+
+    clickEvent('text');
+    await settle();
+
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it('leaves a title link native when no cell edit is pending', async () => {
+    render(<Tree />);
+    const commit = vi.fn(() => Promise.resolve(true));
+    act(() => panel.setCellEdit({ commit, pending: () => false }));
+
+    expect(reaches('link')).toBe(true);
+
+    await settle();
+
+    expect(commit).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Cmd', { metaKey: true }],
+    ['Ctrl', { ctrlKey: true }],
+    ['Shift', { shiftKey: true }],
+    ['Alt', { altKey: true }],
+  ])('leaves a %s-click on the title link to the browser', async (_key, init) => {
+    render(<Tree />);
+    const commit = editing(Promise.resolve(true));
+
+    expect(reaches('link', init)).toBe(true);
+
+    await settle();
+
+    expect(commit).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it('leaves a link with its own target to the browser', async () => {
+    render(<Tree />);
+    document.getElementById('link')!.setAttribute('target', '_blank');
+    const commit = editing(Promise.resolve(true));
+
+    expect(reaches('link')).toBe(true);
+
+    await settle();
+
+    expect(commit).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it('leaves a link to another collection to the browser', async () => {
+    render(<Tree />);
+    const commit = editing(Promise.resolve(true));
+
+    expect(reaches('other')).toBe(true);
+
+    await settle();
+
+    expect(commit).not.toHaveBeenCalled();
     expect(mocks.push).not.toHaveBeenCalled();
   });
 });

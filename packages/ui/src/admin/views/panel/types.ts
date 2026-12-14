@@ -21,6 +21,12 @@ export type RecordPanelForm = {
   title?: string;
 };
 
+/**
+ * An inline cell edit open in the view: `pending` while it holds an unsaved or saving value, and
+ * `commit` to save it, resolving whether it saved.
+ */
+export type RecordPanelCellEdit = { commit: () => Promise<boolean>; pending: () => boolean };
+
 /** A record the panel was drilled into from, which its back link returns to. */
 export type RecordPanelParent = { collection: string; id: string; title: string };
 
@@ -59,6 +65,8 @@ export type RecordPanelContextValue = {
    * away. When the check fails for another reason, the panel stays where it is.
    */
   back: () => void;
+  /** Whether an open cell edit holds a value `guard` would save before leaving. */
+  cellEditPending: () => boolean;
   /** Closes the panel, asking first when the form has unsaved edits. */
   close: () => void;
   /**
@@ -78,9 +86,10 @@ export type RecordPanelContextValue = {
   /** How the panel last moved, which picks its slide: `push`, `pop` or `switch`. */
   lastNav: RecordPanelNav;
   /**
-   * Runs `action`, first asking with the leave-without-saving confirm when the form has unsaved
-   * edits. With `record`, it asks only when that record is open, and leaving renders the record
-   * again without the edits, as before a cell edit on it.
+   * Runs `action`, first saving an open cell edit and then asking with the leave-without-saving
+   * confirm when the form has unsaved edits. A cell edit that fails to save keeps its error and
+   * `action` never runs. With `record`, it asks only when that record is open, and leaving renders
+   * the record again without the edits, as before a cell edit on it.
    */
   guard: (action: () => void, record?: number | string) => void;
   /** Opens the open record's full edit page. */
@@ -117,6 +126,8 @@ export type RecordPanelContextValue = {
   /** Closes the panel without asking, as after a delete or a missing record. */
   reset: () => void;
   settings: PanelSettings;
+  /** Called by the view's cell editing with the open cell edit, and `undefined` when it closes. */
+  setCellEdit: (edit: RecordPanelCellEdit | undefined) => void;
   /** Called by the form inside the panel with its unsaved state. */
   setForm: (form: RecordPanelForm | undefined) => void;
   state: RecordPanelState;

@@ -64,8 +64,11 @@ export type CellEditorSaved = { after: Data; before: Data; id: string; path: str
 /** Why the open cell didn't save, shown under it; `retry` offers to send it again. */
 export type CellEditorError = { message: string; retry?: boolean };
 
-/** Lets the list save the open cell before something else takes over, such as another click. */
-export type CellEditorHandle = { commit: () => Promise<boolean> };
+/**
+ * Lets the list save the open cell before something else takes over, such as another click:
+ * `pending` while the cell holds an unsaved value or its save is in flight.
+ */
+export type CellEditorHandle = { commit: () => Promise<boolean>; pending: () => boolean };
 
 export type CellEditorProps = {
   collectionSlug: string;

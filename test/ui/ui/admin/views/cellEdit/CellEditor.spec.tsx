@@ -3,7 +3,10 @@ import type { ClientField } from 'payload';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CellEditor } from '../../../../../../packages/ui/src/admin/views/List/cellEdit/CellEditor.client';
+import {
+  CellEditor,
+  type CellEditorHandle,
+} from '../../../../../../packages/ui/src/admin/views/List/cellEdit/CellEditor.client';
 
 const mocks = vi.hoisted(() => ({ claims: new Set<string>(), modified: false }));
 
@@ -63,6 +66,7 @@ async function renderEditor({
   menu,
   values,
 }: { initialText?: string; menu?: boolean; values?: Record<string, unknown> } = {}) {
+  const handleRef: { current: CellEditorHandle | null } = { current: null };
   const onDone = vi.fn();
   const onSaved = vi.fn();
   const table = document.createElement('table');
@@ -74,7 +78,7 @@ async function renderEditor({
     <CellEditor
       collectionSlug="things"
       field={menu ? priority : field}
-      handleRef={{ current: null }}
+      handleRef={handleRef}
       id="1"
       initialText={initialText}
       onDone={onDone}
@@ -88,6 +92,7 @@ async function renderEditor({
   );
 
   return {
+    handleRef,
     input: menu ? await screen.findByRole('combobox') : await screen.findByLabelText('custom'),
     onDone,
     onSaved,
@@ -191,5 +196,75 @@ describe('CellEditor keys', () => {
     expect(patch?.[0]).toBe('/api/things/1?depth=0&locale=en');
     expect((patch?.[1]?.body as FormData).get('_payload')).toBe('{"title":"b"}');
     expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ after: { title: 'b' } }));
+  });
+});
+
+describe('CellEditor pending save', () => {
+  afterEach(() => {
+    mocks.modified = false;
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+  });
+
+  const patches = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'PATCH');
+
+  it('is not pending while unmodified', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('{}', { status: 200 }))),
+    );
+
+    const { handleRef } = await renderEditor();
+
+    await waitFor(() => expect(handleRef.current).not.toBeNull());
+
+    expect(handleRef.current!.pending()).toBe(false);
+  });
+
+  it('is pending while modified, and not once the save lands, so a second commit sends nothing', async () => {
+    mocks.modified = true;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) =>
+        Promise.resolve(
+          new Response(JSON.stringify(init?.method === 'PATCH' ? { doc: { title: 'b' } } : {}), {
+            status: 200,
+          }),
+        ),
+      ),
+    );
+
+    const { handleRef } = await renderEditor();
+
+    await waitFor(() => expect(handleRef.current?.pending()).toBe(true));
+
+    await expect(handleRef.current!.commit()).resolves.toBe(true);
+    expect(handleRef.current!.pending()).toBe(false);
+    await expect(handleRef.current!.commit()).resolves.toBe(true);
+    expect(patches()).toHaveLength(1);
+  });
+
+  it('stays pending with its error when the save fails', async () => {
+    mocks.modified = true;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) =>
+        Promise.resolve(
+          init?.method === 'PATCH'
+            ? new Response('{}', { status: 500, statusText: 'Server Error' })
+            : new Response('{}', { status: 200 }),
+        ),
+      ),
+    );
+
+    const { handleRef } = await renderEditor();
+
+    await waitFor(() => expect(handleRef.current?.pending()).toBe(true));
+
+    await expect(handleRef.current!.commit()).resolves.toBe(false);
+    expect(handleRef.current!.pending()).toBe(true);
+    expect(await screen.findByRole('dialog')).not.toBeNull();
   });
 });
