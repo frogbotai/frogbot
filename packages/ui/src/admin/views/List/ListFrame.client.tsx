@@ -78,6 +78,8 @@ export type ListFrameClientProps = {
   droppedFilter?: string;
   /** Why the collection list is empty, when it is; the trash keeps Payload's empty state. */
   empty?: ListEmpty;
+  /** Whether the collection publishes record changes, so the list follows them live. */
+  live?: boolean;
   /** The collection list's column widths and row height; absent in the trash. */
   grid?: ListGridSettings;
   /** Each row's own values for the editable columns, by row id and path. */
@@ -236,6 +238,7 @@ function ListFrameInner({
   editableColumns,
   inlineAdd,
   listProps,
+  live,
   loadError,
   pagedGroups,
   rowColors,
@@ -394,7 +397,7 @@ function ListFrameInner({
           type="list"
           viewType={viewType}
         >
-          <RefreshOnChanges collectionSlug={collectionSlug} />
+          {live ? <RefreshOnChanges collectionSlug={collectionSlug} /> : null}
           <ViewProgress active={pending} />
           <RecordRows
             cellValues={cellValues}
