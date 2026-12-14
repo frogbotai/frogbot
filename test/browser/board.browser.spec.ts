@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, type Request, test } from '@playwright/test';
 
+import { installClock } from './__helpers/clock';
 import {
   approvalsSlug,
   archivesSlug,
@@ -733,7 +734,7 @@ test('panel delete then Undo puts the card back in its old spot, before any relo
 test('an undo toast stays while hovered, closes 5 s after leaving, and fits a phone', async ({
   page,
 }) => {
-  await page.clock.install();
+  await installClock(page);
   await page.setViewportSize({ height: 844, width: 390 });
   await create(page, { status: 'todo', title: 'Phone' });
   await page.goto(`/collections/${storiesSlug}`);
