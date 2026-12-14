@@ -185,16 +185,52 @@ test('a board search that finds nothing lays the pill over its columns', async (
   expect((await column.boundingBox())?.y).toBe(top);
 });
 
-test('an empty calendar and an empty timeline show no empty note', async ({ page }) => {
-  for (const path of [views.calendar.path, views.timeline.path]) {
-    await page.goto(path);
+test('an empty calendar shows no empty note', async ({ page }) => {
+  await page.goto(views.calendar.path);
 
-    await expect(page.locator('.frog-calendar[aria-busy], .frog-timeline[aria-busy]')).toHaveCount(
-      0,
-    );
-    await expect(page.getByText('No tasks yet')).toHaveCount(0);
+  await expect(page.locator('.frog-calendar[aria-busy]')).toHaveCount(0);
+  await expect(page.getByText('No tasks yet')).toHaveCount(0);
+  await expect(page.locator(viewEmptyStates)).toHaveCount(0);
+});
+
+test('an empty timeline keeps its header and shows one light row whose New dates the record today', async ({
+  page,
+}) => {
+  for (const query of ['', 'groupBy=channel']) {
+    await page.goto(query ? withQuery(views.timeline.path, query) : views.timeline.path);
+    await expect(page.locator('.frog-timeline[aria-busy]')).toHaveCount(0);
+
+    const row = page.locator('.frog-timeline__empty');
+
+    await expect(page.locator('.frog-timeline__scale')).toBeVisible();
+    await expect(row).toHaveText(/No tasks yet/);
     await expect(page.locator(viewEmptyStates)).toHaveCount(0);
+
+    await row.getByRole('button', { name: 'New' }).click();
+
+    const panel = page.locator('.fb-record-panel');
+
+    await expect(panel.getByTitle('Due At')).toBeVisible();
+    await expect(panel.getByText('No due at')).toHaveCount(0);
+    await expect(panel.getByText(/Sep 8/).first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
   }
+});
+
+test("the timeline's toolbar New dates the record today", async ({ page }) => {
+  await page.goto(views.timeline.path);
+  await expect(page.locator('.frog-timeline[aria-busy]')).toHaveCount(0);
+
+  await page
+    .getByRole('button', { name: /^New task/ })
+    .first()
+    .click();
+
+  const panel = page.locator('.fb-record-panel');
+
+  await expect(panel.getByTitle('Due At')).toBeVisible();
+  await expect(panel.getByText(/Sep 8/).first()).toBeVisible();
 });
 
 test('a calendar week whose only record starts at the next week boundary is empty', async ({

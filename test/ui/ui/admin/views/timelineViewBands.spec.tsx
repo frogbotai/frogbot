@@ -1,6 +1,6 @@
 import { act, render } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   CreateDefaultsProvider,
@@ -173,7 +173,7 @@ describe('timeline view band state', () => {
 });
 
 describe('timeline view create defaults', () => {
-  it("gives the frame's New no dates, so it opens a blank record", () => {
+  function readDefaults(props: Partial<ComponentProps<typeof TimelineViewClient>> = {}) {
     let read: (() => Record<string, unknown>) | undefined;
 
     function Probe() {
@@ -184,11 +184,48 @@ describe('timeline view create defaults', () => {
 
     render(
       <CreateDefaultsProvider>
-        <TimelineViewClient {...base} end="due" groupBy={undefined} />
+        <TimelineViewClient {...base} end="due" groupBy={undefined} {...props} />
         <Probe />
       </CreateDefaultsProvider>,
     );
 
-    expect(read?.()).toEqual({});
+    return read?.();
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("dates the frame's New on today, one day long, when today is in view (DR-170)", () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-20T09:00:00.000Z'));
+
+    expect(readDefaults()).toEqual({
+      due: '2026-06-20T12:00:00.000Z',
+      start: '2026-06-20T12:00:00.000Z',
+    });
+  });
+
+  it("dates the frame's New on the middle day shown when today is out of view (DR-170)", () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-03-01T09:00:00.000Z'));
+
+    expect(readDefaults()).toEqual({
+      due: '2026-07-12T12:00:00.000Z',
+      start: '2026-07-12T12:00:00.000Z',
+    });
+  });
+
+  it('gives a date-only start its day at 12:00 UTC and no end without an end field', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-20T09:00:00.000Z'));
+
+    expect(readDefaults({ dateOnly: { start: true }, end: undefined })).toEqual({
+      start: '2026-06-20T12:00:00.000Z',
+    });
+  });
+
+  it("leaves the frame's New blank when the person can't create", () => {
+    expect(readDefaults({ canCreate: false })).toEqual({});
   });
 });
