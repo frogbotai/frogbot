@@ -160,7 +160,24 @@ describe('admin.descriptionAppearance', () => {
         type: 'text',
         admin: { description: 'x', descriptionAppearance: 'popover' as 'tooltip' },
       }),
-    ).toThrow("Field 'title': unknown admin.descriptionAppearance 'popover'");
+    ).toThrow(
+      "Field 'title' in collection 'tasks': unknown admin.descriptionAppearance 'popover'. Use 'inline' or 'tooltip'. See https://docs.frogbot.ai/fields/overview#description-as-a-tooltip",
+    );
+  });
+
+  it('names the block for an unknown value in a block', () => {
+    expect(() =>
+      sanitizeVectorFields({
+        block: 'hero',
+        fields: [
+          {
+            name: 'title',
+            type: 'text',
+            admin: { description: 'x', descriptionAppearance: 'popover' as 'tooltip' },
+          },
+        ],
+      }),
+    ).toThrow("Field 'title' in block 'hero': unknown admin.descriptionAppearance 'popover'");
   });
 
   it('never hands the key to Payload', async () => {
