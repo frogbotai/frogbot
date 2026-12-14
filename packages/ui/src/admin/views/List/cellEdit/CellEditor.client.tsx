@@ -462,6 +462,7 @@ export function CellEditor({
   const notify = useNotify();
   const labels = useRecordLabels();
   const [fields] = useState(pendingHandle);
+  const typedRef = useRef(initialText);
   const { setCellEdit } = useCellEditSlot();
   const drafts = Boolean(getEntityConfig({ collectionSlug })?.versions?.drafts);
   const pathsKey = cellPaths(field, path).join('\n');
@@ -490,6 +491,10 @@ export function CellEditor({
   const paths = useMemo(() => pathsKey.split('\n'), [pathsKey]);
 
   useEffect(() => {
+    typedRef.current = initialText;
+  }, [initialText]);
+
+  useEffect(() => {
     const handle: RecordPanelCellEdit = {
       commit: async () => {
         await fields.ready;
@@ -497,7 +502,7 @@ export function CellEditor({
 
         return fields.ref.current?.commit() ?? true;
       },
-      pending: () => fields.ref.current?.pending() ?? false,
+      pending: () => fields.ref.current?.pending() ?? Boolean(typedRef.current),
     };
 
     handleRef.current = handle;
