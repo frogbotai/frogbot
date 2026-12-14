@@ -34,9 +34,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Shards split by test, not file (`fullyParallel`). A project that depends on another
-        # (chat-assets-webkit after chat-assets) runs the whole chain in every shard, so chains
-        # stay in one job. Shard only lone projects.
+        # Shards split by file, so a shard is never shorter than its biggest file. A project
+        # that depends on another (chat-assets-webkit after chat-assets) runs the whole chain in
+        # every shard, so chains stay in one job. Shard only lone projects.
         include:
           - group: question
             shard: 1/8
@@ -151,15 +151,19 @@ jobs:
             projects: --project question-firefox
             browsers: chromium firefox
           - group: question-webkit
-            shard: 1/3
+            shard: 1/4
             projects: --project question-webkit
             browsers: chromium webkit
           - group: question-webkit
-            shard: 2/3
+            shard: 2/4
             projects: --project question-webkit
             browsers: chromium webkit
           - group: question-webkit
-            shard: 3/3
+            shard: 3/4
+            projects: --project question-webkit
+            browsers: chromium webkit
+          - group: question-webkit
+            shard: 4/4
             projects: --project question-webkit
             browsers: chromium webkit
           - group: custom-field-cross
