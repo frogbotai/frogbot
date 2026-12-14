@@ -623,15 +623,18 @@ To show every description in a collection as a tooltip, map over its fields:
 import type { CollectionConfig, Field } from 'frogbot'
 
 const asTooltip = (field: Field): Field =>
-  'admin' in field && field.admin?.description
+  'admin' in field && field.admin && 'description' in field.admin
     ? ({ ...field, admin: { ...field.admin, descriptionAppearance: 'tooltip' } } as Field)
     : field
 
+const fields: Field[] = [
+  { name: 'title', type: 'text', admin: { description: 'Shown on the board card.' } },
+  { name: 'notes', type: 'textarea' },
+]
+
 export const Tasks: CollectionConfig = {
   slug: 'tasks',
-  fields: [
-    { name: 'title', type: 'text', admin: { description: 'Shown on the board card.' } },
-  ].map(asTooltip),
+  fields: fields.map(asTooltip),
 }
 ```
 
