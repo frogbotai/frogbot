@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, type Route, test } from '@playwright/test';
 
+import { pressPayloadHotkey } from './__helpers/hotkey';
 import { prepareView } from './__helpers/viewShots';
 import { la, timezoneId, todayDate } from './fixtures/crm/shared';
 
@@ -179,7 +180,7 @@ test('saves with Save and Cmd-S, and the card changes only when it saves', async
   await expect(page.locator('.frog-board__card', { hasText: `${a.title} edited` })).toHaveCount(1);
 
   await panelTitle(page).fill(`${a.title} again`);
-  await page.keyboard.press('ControlOrMeta+s');
+  await pressPayloadHotkey(page, 's');
   await expect(page.locator('.frog-board__card', { hasText: `${a.title} again` })).toHaveCount(1);
 
   await page.reload();
