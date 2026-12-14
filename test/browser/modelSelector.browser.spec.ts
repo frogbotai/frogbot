@@ -843,6 +843,13 @@ const shortNames = { 'browser/questioner': 'o3', 'browser/sprinter': 'o4' };
 
 async function composerLayout(page: Page) {
   return page.locator('.fb-composer').evaluate(async (composer) => {
+    await Promise.all(
+      composer
+        .getAnimations({ subtree: true })
+        .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+        .map((animation) => animation.finished),
+    );
+
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
     const round = (value: number) => Math.round(value * 2) / 2;
