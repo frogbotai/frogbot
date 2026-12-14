@@ -8,11 +8,15 @@ const mocks = vi.hoisted(() => ({
   data: { id: 7, title: 'Home', updatedAt: '2026-12-14T08:00:00.000Z' } as Record<string, unknown>,
   dispatchFields: vi.fn(),
   fields: {} as FormState,
+  closeModal: vi.fn(),
   getFormState: vi.fn(),
+  isStale: false,
+  modalOpen: false,
   onChange: undefined as ((event: RecordChangesEvent) => void) | undefined,
   processing: false,
   reportUpdate: vi.fn(),
   setData: vi.fn(),
+  setIsStale: vi.fn(),
   subscribed: [] as string[],
 }));
 
@@ -25,11 +29,14 @@ vi.mock('@payloadcms/ui', () => ({
     docConfig: { slug: 'pages', versions: { drafts: true } },
     docPermissions: undefined,
     id: 7,
+    isStale: mocks.isStale,
     setData: mocks.setData,
+    setIsStale: mocks.setIsStale,
   }),
   useForm: () => ({ dispatchFields: mocks.dispatchFields, getFields: () => mocks.fields }),
   useFormProcessing: () => mocks.processing,
   useLocale: () => null,
+  useModal: () => ({ closeModal: mocks.closeModal, isModalOpen: () => mocks.modalOpen }),
   useServerFunctions: () => ({ getFormState: mocks.getFormState }),
 }));
 
@@ -122,6 +129,8 @@ describe('PanelRecordChanges', () => {
     };
 
     mocks.processing = false;
+    mocks.isStale = false;
+    mocks.modalOpen = false;
     mocks.getFormState.mockResolvedValue({ state: incoming });
 
     vi.stubGlobal(
@@ -201,5 +210,25 @@ describe('PanelRecordChanges', () => {
     await hear({ changes: [], resync: true });
 
     expect(mocks.dispatchFields).toHaveBeenCalledTimes(1);
+  });
+
+  it("turns Payload's stale-data check into a load, with no dialog", async () => {
+    mocks.isStale = true;
+    mocks.modalOpen = true;
+
+    await act(async () => {
+      render(<PanelRecordChanges />);
+
+      for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+    });
+
+    expect(mocks.setIsStale).toHaveBeenCalledWith(false);
+    expect(mocks.dispatchFields).toHaveBeenCalledTimes(1);
+    expect(mocks.closeModal).not.toHaveBeenCalled();
+
+    mocks.isStale = false;
+    render(<PanelRecordChanges />);
+
+    expect(mocks.closeModal).toHaveBeenCalledWith('document-stale-data');
   });
 });
