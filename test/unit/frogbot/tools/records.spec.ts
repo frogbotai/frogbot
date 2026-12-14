@@ -386,17 +386,17 @@ describe('recordTools', () => {
     );
   });
 
-  it('lists saved records as sources, marking the one record a call saved', async () => {
+  it('lists saved records as sources, without opening them', async () => {
     const { ctx } = makeCtx();
     const creates = createRecord({ collections: ['tasks', 'clients'] });
     const updates = updateRecords({ collections: ['tasks'] });
     const created = { id: 2, title: 'Launch post' };
 
     expect(await creates.sources?.(created, ctx, { collection: 'tasks', data: {} })).toEqual([
-      { collection: 'tasks', id: 2, title: 'Launch post', saved: true },
+      { collection: 'tasks', id: 2, title: 'Launch post' },
     ]);
     expect(await creates.sources?.(created, ctx, { collection: 'clients', data: {} })).toEqual([
-      { collection: 'clients', id: 2, saved: true },
+      { collection: 'clients', id: 2 },
     ]);
 
     const one = { docs: [{ id: 1, title: 'Home' }], errors: [] };
@@ -409,7 +409,7 @@ describe('recordTools', () => {
     };
 
     expect(await updates.sources?.(one, ctx, { collection: 'tasks', id: 1, data: {} })).toEqual([
-      { collection: 'tasks', id: 1, title: 'Home', saved: true },
+      { collection: 'tasks', id: 1, title: 'Home' },
     ]);
     expect(
       await updates.sources?.(two, ctx, {

@@ -146,10 +146,11 @@ export type ToolSource = {
   id: number | string;
   title?: string;
   /**
-   * The call saved this record and no other. A chat with a record panel opens it beside the answer
-   * while the reply streams, in Live Preview where its collection has it.
+   * Show this record to the person: a chat with a record panel opens it beside the answer while
+   * the reply streams, in Live Preview where its collection has it. Set by `open_record`; saving a
+   * record never opens it.
    */
-  saved?: boolean;
+  open?: boolean;
 };
 
 /** Decides whether a run is offered a server tool. */

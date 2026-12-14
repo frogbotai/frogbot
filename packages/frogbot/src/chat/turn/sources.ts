@@ -29,8 +29,8 @@ export function messageSourceIds(message: UIMessage | undefined): string[] {
 
 /**
  * Passes every part through and, after a server tool's final result, adds one `source` part per
- * record its `sources` returns that the message doesn't have yet. A record the call saved is added
- * again, once, marked `saved`, even when an earlier read or the resumed message listed it. Failed
+ * record its `sources` returns that the message doesn't have yet. A record the call opens is added
+ * again, once, marked `open`, even when an earlier read or the resumed message listed it. Failed
  * calls add none.
  */
 export function toolSources<TOOLS extends ToolSet>({
@@ -45,7 +45,7 @@ export function toolSources<TOOLS extends ToolSet>({
   );
 
   const written = new Set(seen);
-  const saved = new Set<string>();
+  const opened = new Set<string>();
 
   const read = async (
     sources: NonNullable<Tool['sources']>,
@@ -77,12 +77,12 @@ export function toolSources<TOOLS extends ToolSet>({
 
       for (const source of await read(sources, part)) {
         const id = sourceId(source);
-        const opens = source.saved === true && !saved.has(id);
+        const opens = source.open === true && !opened.has(id);
 
         if (written.has(id) && !opens) continue;
 
         written.add(id);
-        if (opens) saved.add(id);
+        if (opens) opened.add(id);
 
         controller.enqueue({
           type: 'source',
@@ -94,7 +94,7 @@ export function toolSources<TOOLS extends ToolSet>({
             frogbot: {
               collection: source.collection,
               id: source.id,
-              ...(opens ? { saved: true } : {}),
+              ...(opens ? { open: true } : {}),
             },
           },
         });

@@ -4,7 +4,7 @@ import { frogbotError } from '../../errors/catalog.js';
 import type { CollectionSlug } from '../../types/generated.js';
 import { isRecord } from '../../utilities/isRecord.js';
 import { assertToolApproval, type ToolApprovalOption } from '../approval.js';
-import type { ToolCtx } from '../types.js';
+import type { ToolCtx, ToolSource } from '../types.js';
 
 export type RecordToolOptions = {
   /** The collections the tool may reach. Each call still runs with the run's user's access. */
@@ -29,6 +29,14 @@ export type RecordToolsOptions = {
 };
 
 export type RecordDoc = { id: number | string } & Record<string, unknown>;
+
+/** A record as a source, titled by its collection's `useAsTitle` when that is text. */
+export function recordSource(ctx: ToolCtx, collection: CollectionSlug, doc: RecordDoc): ToolSource {
+  const field = ctx.req.frogbot.collections[collection]?.useAsTitle;
+  const title = field ? doc[field] : undefined;
+
+  return { collection, id: doc.id, ...(typeof title === 'string' && title ? { title } : {}) };
+}
 
 export const MAX_LIMIT = 100;
 
