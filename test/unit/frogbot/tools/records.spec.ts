@@ -11,6 +11,7 @@ import {
   describeCollection,
   findRecords,
   getRecord,
+  openRecord,
   recordTools,
   updateRecords,
 } from '../../../../packages/frogbot/src/tools/records/index.js';
@@ -89,13 +90,14 @@ describe('recordTools', () => {
       'describe_collection',
       'find_records',
       'get_record',
+      'open_record',
       'count_records',
       'aggregate_records',
       'create_record',
       'update_records',
       'delete_records',
     ]);
-    expect(sanitizeToolList(tools, 'Agent').map(({ slug }) => slug)).toHaveLength(8);
+    expect(sanitizeToolList(tools, 'Agent').map(({ slug }) => slug)).toHaveLength(9);
   });
 
   it('makes each tool on its own, with the same slug as in the set', () => {
@@ -106,6 +108,7 @@ describe('recordTools', () => {
         describeCollection,
         findRecords,
         getRecord,
+        openRecord,
         countRecords,
         aggregateRecords,
         createRecord,
@@ -159,7 +162,9 @@ describe('recordTools', () => {
 
   it('runs each call with the run user and its access, at depth 0', async () => {
     const { ctx, find, findByID, create, update, remove } = makeCtx();
-    const [, find_, get_, , , create_, update_, delete_] = recordTools({ collections: ['tasks'] });
+    const [, find_, get_, , , , create_, update_, delete_] = recordTools({
+      collections: ['tasks'],
+    });
 
     await find_.execute({ collection: 'tasks' }, ctx);
     await get_.execute({ collection: 'tasks', id: 1 }, ctx);
@@ -355,7 +360,7 @@ describe('recordTools', () => {
       recordTools({ collections: ['tasks'] }).map((tool) => approvalOf(tool, ctx)),
     );
 
-    expect(modes).toEqual([false, false, false, false, false, 'ask', 'ask', 'ask']);
+    expect(modes).toEqual([false, false, false, false, false, false, 'ask', 'ask', 'ask']);
   });
 
   it('takes the write approval from the approval option', async () => {
@@ -367,10 +372,10 @@ describe('recordTools', () => {
     });
 
     expect(await Promise.all(off.map((tool) => approvalOf(tool, ctx)))).toEqual(
-      Array.from({ length: 8 }, () => false),
+      Array.from({ length: 9 }, () => false),
     );
     expect(await Promise.all(ruled.map((tool) => approvalOf(tool, ctx)))).toEqual([
-      ...Array.from({ length: 7 }, () => false),
+      ...Array.from({ length: 8 }, () => false),
       'required',
     ]);
   });
@@ -423,6 +428,22 @@ describe('recordTools', () => {
     ]);
   });
 
+  it('opens a record the run user may read, as a source marked open', async () => {
+    const { ctx, findByID } = makeCtx();
+    const opens = openRecord({ collections: ['tasks'] });
+    const input = { collection: 'tasks', id: 1 } as const;
+    const result = await opens.execute(input, ctx);
+
+    expect(findByID).toHaveBeenCalledWith({
+      collection: 'tasks',
+      id: 1,
+      req: ctx.req,
+      overrideAccess: false,
+      depth: 0,
+    });
+    expect(await opens.sources?.(result, ctx, input)).toEqual([{ ...result, open: true }]);
+  });
+
   it('lists no sources for a call skipped for client input', async () => {
     const { ctx } = makeCtx();
     const skipped = { skipped: true, reason: 'Not run' } as never;
@@ -449,7 +470,7 @@ describe('recordTools', () => {
     ]);
 
     expect(hints).toEqual([
-      ...Array.from({ length: 5 }, () => [true, false]),
+      ...Array.from({ length: 6 }, () => [true, false]),
       ...Array.from({ length: 3 }, () => [false, false]),
     ]);
   });

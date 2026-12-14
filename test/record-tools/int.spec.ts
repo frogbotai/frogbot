@@ -90,6 +90,7 @@ describe('recordTools', () => {
       'describe_collection',
       'find_records',
       'get_record',
+      'open_record',
       'count_records',
       'aggregate_records',
       'create_record',
