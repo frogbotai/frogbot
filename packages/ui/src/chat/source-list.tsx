@@ -34,12 +34,15 @@ function useOpenSaved(sources: readonly SourceUIPart[], id: string | undefined) 
   const hasRecordPanel = Boolean(provider?.recordPanel);
   const previews = provider?.recordPreview;
 
-  const saved = sources.find(
-    (part): part is SourceDocumentUIPart => part.type === 'source-document' && isSavedSource(part),
-  );
+  const saved = sources.find((part): part is SourceDocumentUIPart => {
+    if (part.type !== 'source-document' || !isSavedSource(part)) return false;
 
-  const found = saved && sourceRecord(saved);
-  const record = found && previews?.(found) ? found : undefined;
+    const found = sourceRecord(part);
+
+    return found !== undefined && Boolean(previews?.(found));
+  });
+
+  const record = saved && sourceRecord(saved);
   const claim = record && id !== undefined ? `record:${id}` : undefined;
   const label = saved?.title;
   const collection = record?.collection;

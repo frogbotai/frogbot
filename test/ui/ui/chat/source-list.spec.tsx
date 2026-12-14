@@ -402,6 +402,21 @@ describe('SourceList opening a saved record', () => {
     });
   });
 
+  it('opens the page when a record without a preview was saved first in the same reply', () => {
+    const task = {
+      ...refunds,
+      title: 'Write the launch post',
+      providerMetadata: { frogbot: { collection: 'tasks', id: 3, saved: true } },
+    };
+
+    expect(renderSaved({ parts: [task, saved] }).current?.entry).toEqual({
+      id: 'articles/12',
+      kind: 'record',
+      label: 'Refund policy',
+      view: 'preview',
+    });
+  });
+
   it('opens nothing when recordPreview says the record has no preview, for a read, or for an old reply', () => {
     expect(renderSaved({ preview: false }).current?.entry).toBeUndefined();
     expect(renderSaved({ parts: [refunds] }).current?.entry).toBeUndefined();
