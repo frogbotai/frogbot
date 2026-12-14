@@ -5,7 +5,9 @@ import {
   useDocumentEvents,
   useDocumentInfo,
   useForm,
+  useFormBackgroundProcessing,
   useFormProcessing,
+  useLivePreviewContext,
   useLocale,
   useModal,
   useServerFunctions,
@@ -76,33 +78,60 @@ const isNewer = (updatedAt: unknown, held: unknown) =>
   typeof updatedAt === 'string' &&
   (typeof held !== 'string' || Date.parse(updatedAt) > Date.parse(held));
 
+const later = (a: string | true | undefined, b: string | true) =>
+  a === true || b === true ? true : a === undefined || isNewer(b, a) ? b : a;
+
 /**
  * Inside the panel's form: when the record it shows is saved anywhere else, by an agent's tool,
  * another person or a job, loads it into the form. Fields the person hasn't edited take the saved
- * values, fields with unsaved typing keep it, and the live preview follows the form. Nothing else
- * shows. It reads the record through a query, so a record moved to the trash or deleted meanwhile
- * reads as nothing rather than a failed request. A save of the panel's own, or one already held, is skipped, and so is a load that lands
- * while the panel is saving: that save sends every field and wins. Payload's "document modified"
- * dialog never shows in the panel: when Payload finds the record changed, the panel loads it the
- * same way, which also catches a save the stream missed.
+ * values, fields with unsaved typing keep it, the live preview follows the form and its URL, and
+ * the Draft or Changed tag follows the record's published state. Nothing else shows. It reads the
+ * record in the panel's locale with no fallback, through a query, so a record moved to the trash
+ * or deleted meanwhile reads as nothing rather than a failed request. A change heard while the
+ * panel is saving waits for that save to end, then loads only if it is newer than the save, so
+ * the panel's own save is never read back; a load that lands while the panel is saving is dropped,
+ * since that save sends every field and wins. Payload's "document modified" dialog never shows in
+ * the panel: when Payload finds the record changed, the panel loads it the same way, which also
+ * catches a save the stream missed.
  */
 export function PanelRecordChanges() {
   const { config } = useConfig();
-  const { collectionSlug, data, docConfig, docPermissions, id, isStale, setData, setIsStale } =
-    useDocumentInfo();
+  const {
+    collectionSlug,
+    data,
+    docConfig,
+    docPermissions,
+    id,
+    isStale,
+    setData,
+    setHasPublishedDoc,
+    setIsStale,
+    setUnpublishedVersionCount,
+    unpublishedVersionCount,
+  } = useDocumentInfo();
+
+  const livePreview = useLivePreviewContext();
 
   const { closeModal, isModalOpen } = useModal();
   const { dispatchFields, getFields } = useForm();
   const processing = useFormProcessing();
+  const backgroundProcessing = useFormBackgroundProcessing();
+  const busy = processing || backgroundProcessing;
   const locale = useLocale()?.code;
   const { reportUpdate } = useDocumentEvents();
   const { getFormState } = useServerFunctions();
   const record = id === undefined || id === null || id === '' ? undefined : String(id);
-  const held = useRef({ data, processing, updatedAt: data?.updatedAt as unknown });
+  const drafts = Boolean(docConfig && 'versions' in docConfig && docConfig.versions?.drafts);
+  const followURL = Boolean(
+    livePreview?.isLivePreviewEnabled && livePreview.typeofLivePreviewURL === 'function',
+  );
+
+  const held = useRef({ busy, data, updatedAt: data?.updatedAt as unknown });
+  const heardWhileBusy = useRef<string | true>(undefined);
   const loads = useRef(0);
   const controller = useRef<AbortController>(undefined);
 
-  held.current = { data, processing, updatedAt: data?.updatedAt };
+  held.current = { busy, data, updatedAt: data?.updatedAt };
 
   useEffect(() => () => controller.current?.abort(), []);
 
@@ -115,15 +144,13 @@ export function PanelRecordChanges() {
     controller.current = new AbortController();
 
     const { signal } = controller.current;
-    const params = new URLSearchParams({ depth: '0', limit: '1', 'where[id][equals]': record });
 
-    if (docConfig && 'versions' in docConfig && docConfig.versions?.drafts) {
-      params.set('draft', 'true');
-    }
+    const find = async (query: Record<string, string>) => {
+      const params = new URLSearchParams({ depth: '0', limit: '1', ...query });
 
-    if (config.localization && locale) params.set('locale', locale);
+      if (config.localization && locale) params.set('locale', locale);
+      params.set('fallback-locale', 'null');
 
-    try {
       const response = await fetch(
         formatAdminURL({
           apiRoute: config.routes.api,
@@ -132,14 +159,22 @@ export function PanelRecordChanges() {
         { credentials: 'include', signal },
       );
 
-      if (!response.ok) return;
+      if (!response.ok) return undefined;
 
       const { docs } = (await response.json()) as { docs: (Data & { id: number | string })[] };
-      const doc = docs[0];
+
+      return docs[0];
+    };
+
+    try {
+      const doc = await find({
+        'where[id][equals]': record,
+        ...(drafts ? { draft: 'true' } : {}),
+      });
 
       if (!doc || !isNewer(doc.updatedAt, held.current.updatedAt)) return;
 
-      const { state } = await getFormState({
+      const { livePreviewURL, previewURL, state } = await getFormState({
         id: record,
         collectionSlug,
         data: doc,
@@ -150,13 +185,15 @@ export function PanelRecordChanges() {
         }),
         operation: 'update',
         renderAllFields: false,
+        returnLivePreviewURL: followURL,
+        returnPreviewURL: Boolean(livePreview?.isPreviewEnabled),
         schemaPath: collectionSlug,
         signal,
         skipValidation: true,
       });
 
       if (!state || signal.aborted || load !== loads.current) return;
-      if (held.current.processing || !isNewer(doc.updatedAt, held.current.updatedAt)) return;
+      if (held.current.busy || !isNewer(doc.updatedAt, held.current.updatedAt)) return;
 
       dispatchFields({
         type: 'MERGE_SERVER_STATE',
@@ -167,6 +204,9 @@ export function PanelRecordChanges() {
       setData(doc);
       savedElsewhere.add(doc);
 
+      if (followURL && livePreviewURL) livePreview.setURL(livePreviewURL);
+      if (livePreview?.isPreviewEnabled && previewURL) livePreview.setPreviewURL(previewURL);
+
       reportUpdate({
         id: record,
         doc,
@@ -174,6 +214,25 @@ export function PanelRecordChanges() {
         operation: 'update',
         updatedAt: String(doc.updatedAt),
       });
+
+      if (!drafts || (doc._status !== 'published' && doc._status !== 'draft')) return;
+
+      const published =
+        doc._status === 'published'
+          ? doc
+          : await find({
+              'select[updatedAt]': 'true',
+              'where[and][0][id][equals]': record,
+              'where[and][1][_status][equals]': 'published',
+            });
+
+      if (signal.aborted || load !== loads.current) return;
+
+      setHasPublishedDoc(Boolean(published));
+
+      setUnpublishedVersionCount(
+        published && published !== doc ? Math.max(unpublishedVersionCount ?? 0, 1) : 0,
+      );
     } catch {
       return;
     }
@@ -193,17 +252,36 @@ export function PanelRecordChanges() {
     if (!isStale && isModalOpen(STALE_MODAL)) closeModal(STALE_MODAL);
   });
 
+  useEffect(() => {
+    const heard = heardWhileBusy.current;
+
+    if (busy || heard === undefined) return;
+    heardWhileBusy.current = undefined;
+    if (heard === true || isNewer(heard, data?.updatedAt)) void loadRef.current();
+  }, [busy, data?.updatedAt]);
+
   useRecordChanges({
     collections: collectionSlug && record ? [collectionSlug] : [],
     onChange: ({ changes, resync }) => {
-      const saved = changes.some(
+      const saved = changes.find(
         (change) =>
           change.operation === 'update' &&
           String(change.id) === record &&
           isNewer(change.updatedAt, held.current.updatedAt),
       );
 
-      if (resync || saved) void load();
+      if (!resync && !saved) return;
+
+      if (held.current.busy) {
+        heardWhileBusy.current = later(
+          heardWhileBusy.current,
+          resync ? true : String(saved?.updatedAt),
+        );
+
+        return;
+      }
+
+      void load();
     },
   });
 
