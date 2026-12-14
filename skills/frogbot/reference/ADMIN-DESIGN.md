@@ -29,33 +29,18 @@ Work these out from the request, the data, the collection names and the optional
 | A thumbnail that is only a URL, such as a YouTube image      | `text` hidden from the form, shown with `Media` in a custom field                         |
 | One saved settings record                                    | a global, not a collection with one row                                                   |
 
-## Read-only is display, not a grey input
+## Read-only fields already show as text
 
-A number, date or text the system saves and people only read (subscriber counts, scores, last synced, AI summaries) never shows as a disabled input: a `readOnly` field alone still renders its greyed-out input. Give the field a custom `admin.components.Field` that renders `FactList`, `Fact` and `Value`, and keep it in the sidebar with the other facts the system writes:
-
-```tsx
-// src/components/SubscribersField.tsx
-'use client';
-
-import { Fact, FactList, Value } from '@frogbotai/ui';
-import { useField } from '@frogbotai/ui/admin';
-import type { NumberFieldClientProps } from 'frogbot';
-
-export const SubscribersField = ({ field, path }: NumberFieldClientProps) => {
-  const { value } = useField<number>({ path });
-
-  return (
-    <FactList layout="stacked">
-      <Fact label={typeof field.label === 'string' ? field.label : 'Subscribers'}>
-        <Value format="compact" value={value} />
-      </Fact>
-    </FactList>
-  );
-};
-```
+A field the person can't edit, because the config says `admin.readOnly: true` or their access denies `update`, shows its label over its value as plain, dimmer text: option labels (coloured pills for coloured options), dates as lists write them, related records as linked titles, Yes or No for a checkbox, a dash when empty. This covers text, textarea, number, date, select, radio, checkbox, email and relationship fields, and the field kinds. Write no custom component for it; mark values the system writes `readOnly` and keep them in the sidebar with the other facts:
 
 ```ts
-{ name: 'subscribers', type: 'number', admin: { readOnly: true, position: 'sidebar', components: { Field: '/components/SubscribersField#SubscribersField' } } }
+{ name: 'subscribers', type: 'number', admin: { readOnly: true, position: 'sidebar' } }
+```
+
+To keep the greyed-out input on one field, set the plain input as its field component:
+
+```ts
+{ name: 'subscribers', type: 'number', admin: { readOnly: true, components: { Field: '@frogbotai/ui/admin#NumberField' } } }
 ```
 
 ## Pictures

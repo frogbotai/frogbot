@@ -137,6 +137,47 @@ function withFieldCell<T extends Field>(field: T): T {
   };
 }
 
+export const READ_ONLY_FIELD_PATH = '@frogbotai/ui/admin#ReadOnlyField';
+
+const READ_ONLY_FIELD_TYPES = new Set<Field['type']>([
+  'checkbox',
+  'date',
+  'email',
+  'number',
+  'radio',
+  'relationship',
+  'select',
+  'text',
+  'textarea',
+]);
+
+function withReadOnlyField(field: Field): Field {
+  if (!READ_ONLY_FIELD_TYPES.has(field.type)) return field;
+
+  const admin = ('admin' in field ? field.admin : undefined) as
+    { components?: { Field?: unknown }; custom?: Record<string, unknown> } | undefined;
+
+  if (admin?.components?.Field !== undefined) return field;
+
+  const custom = admin?.custom ?? {};
+  const frogbot = custom.frogbot;
+
+  return {
+    ...field,
+    admin: {
+      ...admin,
+      components: { ...admin?.components, Field: READ_ONLY_FIELD_PATH },
+      custom: {
+        ...custom,
+        frogbot: {
+          ...(frogbot && typeof frogbot === 'object' ? frogbot : {}),
+          readOnlyField: true,
+        },
+      },
+    },
+  } as Field;
+}
+
 export const LARGE_PREVIEW_CLASS = 'fb-upload-preview--large';
 
 function sanitizeUploadPreview(field: UploadField): Field {
@@ -173,16 +214,20 @@ function sanitizeFields(
     }
 
     if (field.type === 'select' || field.type === 'radio') {
-      return sanitizeOptionColors({ ...args, field, path });
+      return withReadOnlyField(sanitizeOptionColors({ ...args, field, path }));
     }
 
     if (field.type === 'json') return sanitizeJSONSchemaTransforms(field);
 
-    if (field.type === 'checkbox' || field.type === 'date') return withFieldCell(field);
+    if (field.type === 'checkbox' || field.type === 'date') {
+      return withReadOnlyField(withFieldCell(field));
+    }
 
     if (field.type === 'upload') return withFieldCell(sanitizeUploadPreview(field));
 
-    if (field.type === 'relationship' || field.type === 'join') return withFieldCell(field);
+    if (field.type === 'relationship') return withReadOnlyField(withFieldCell(field));
+
+    if (field.type === 'join') return withFieldCell(field);
 
     if ('fields' in field && Array.isArray(field.fields)) {
       return {
@@ -223,7 +268,7 @@ function sanitizeFields(
       };
     }
 
-    return field;
+    return withReadOnlyField(field);
   });
 }
 

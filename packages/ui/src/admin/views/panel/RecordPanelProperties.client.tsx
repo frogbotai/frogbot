@@ -23,6 +23,7 @@ import { getFieldPermissions } from 'payload/shared';
 import { type ComponentType, useEffect, useRef, useState } from 'react';
 
 import { hasOptionColors } from '../../fields/optionColor.js';
+import { ReadOnlyField } from '../../fields/ReadOnly/index.client.js';
 import { useRecordDateField } from '../../fields/RecordDate/useRecordDateField.client.js';
 import { type Translate } from '../notify.js';
 import { AUTO_ROWS_SHOWN, getPanelRowsPreferenceKey } from './config.js';
@@ -61,6 +62,14 @@ const PersonRow = withCondition(({ field, path, readOnly }: RowProps) => (
   <PanelPersonField field={field as RelationshipFieldClient} path={path} readOnly={readOnly} />
 ));
 
+function isDefaultReadOnlyField(field: ClientField): boolean {
+  return field.admin?.custom?.frogbot?.readOnlyField === true;
+}
+
+const PlainRow = ({ field, path, readOnly }: RowProps) => (
+  <ReadOnlyField field={field} path={path} readOnly={readOnly} />
+);
+
 function rowComponent(
   field: ClientField,
   isAuth: (slug: string) => boolean,
@@ -70,6 +79,8 @@ function rowComponent(
   }
 
   if (field.type === 'relationship' && isPersonField(field, isAuth)) return PersonRow;
+
+  if (isDefaultReadOnlyField(field)) return PlainRow;
 
   return undefined;
 }
@@ -102,7 +113,8 @@ function PanelProperty({
   const { i18n } = useTranslation();
   const operation = useOperation();
   const { getEntityConfig } = useConfig();
-  const custom = useFormFields(([fields]) => fields?.[path]?.customComponents?.Field);
+  const ownField = useFormFields(([fields]) => fields?.[path]?.customComponents?.Field);
+  const custom = isDefaultReadOnlyField(field) ? undefined : ownField;
   const menu = custom === undefined && isPanelMenuField(field);
   const isAuth = (collectionSlug: string) => Boolean(getEntityConfig({ collectionSlug })?.auth);
   const Row = custom === undefined && !menu ? rowComponent(shown, isAuth) : undefined;
@@ -155,7 +167,7 @@ function PanelProperty({
   return (
     <div className="fb-record-panel-properties__row">
       <Row
-        field={shown}
+        field={Row === PlainRow ? withEmptyText(shown, i18n) : shown}
         path={path}
         readOnly={
           !access.operation ||

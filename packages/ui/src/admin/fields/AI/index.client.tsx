@@ -48,6 +48,8 @@ import { getFieldKind, isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
 import { hasOptionColors } from '../optionColor.js';
 import { OptionPills } from '../OptionPills/index.client.js';
+import { OptionsText } from '../ReadOnly/OptionsText.client.js';
+import { ReadOnlyValue } from '../ReadOnly/ReadOnlyValue.client.js';
 import { type AIFieldDoc, watchAIFieldRecord } from './poller.js';
 import { requestRegenerate } from './requests.js';
 
@@ -546,7 +548,15 @@ function AIFieldComponent(props: AIFieldProps) {
       readOnly={readOnly || disabled}
       showError={showError}
     >
-      {isSelectField(field) ? (
+      {readOnly ? (
+        <ReadOnlyValue>
+          {isSelectField(field) ? (
+            <OptionsText field={field as ClientField} value={value} />
+          ) : (
+            value
+          )}
+        </ReadOnlyValue>
+      ) : isSelectField(field) ? (
         <AISelectInput {...inputProps} field={field} />
       ) : (
         <AITextInput {...inputProps} field={field} />
