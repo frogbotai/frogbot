@@ -126,11 +126,10 @@ export function ListFrameClient({ listProps, ...frame }: ListFrameClientProps) {
 }
 
 function RefreshOnChanges({ collectionSlug, live }: { collectionSlug: string; live?: boolean }) {
-  const router = useRouter();
   const refresh = useLiveRefresh();
 
   useRecordPanelEvents((event) => {
-    if (event.type !== 'closed') router.refresh();
+    if (event.type !== 'closed') refresh();
   });
 
   useRecordChanges({ collections: live ? [collectionSlug] : [], onChange: refresh });

@@ -5,45 +5,68 @@ import { useEffect, useRef } from 'react';
 
 import { whenChangesFree } from '../../../hooks/use-change-hold.js';
 
-/** The least time between two server refreshes caused by changes made elsewhere. */
+/** The least time between two server refreshes of the page. */
 export const LIVE_REFRESH_INTERVAL = 1000;
 
-/**
- * Asks the server-rendered view to render again after changes made elsewhere: at most once a
- * second, and never while a cell editor or inline add holds text; it waits for them instead.
- */
-export function useLiveRefresh(): () => void {
-  const router = useRouter();
-  const last = useRef(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const cancel = useRef<(() => void) | undefined>(undefined);
+type Refresh = () => void;
 
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
-      cancel.current?.();
+const page: {
+  cancel?: () => void;
+  last: number;
+  refresh?: Refresh;
+  timer?: ReturnType<typeof setTimeout>;
+  users: number;
+} = { last: 0, users: 0 };
+
+function schedule(): void {
+  if (page.timer !== undefined || page.cancel) return;
+
+  page.timer = setTimeout(
+    () => {
+      page.timer = undefined;
+
+      let ran = false;
+      const stop = whenChangesFree(() => {
+        ran = true;
+        page.cancel = undefined;
+        page.last = Date.now();
+        page.refresh?.();
+      });
+
+      if (!ran) page.cancel = stop;
     },
-    [],
+    Math.max(0, page.last + LIVE_REFRESH_INTERVAL - Date.now()),
   );
+}
 
-  return () => {
-    if (timer.current !== undefined || cancel.current) return;
+/**
+ * Asks the server-rendered view to render again, after a save in the record panel or a change made
+ * elsewhere. Every caller on the page shares one schedule: at most one refresh a second, and never
+ * while a cell editor or inline add holds text. Two refreshes in flight at once make Next.js give
+ * up on the soft refresh and reload the whole page, which loses open drafts and focus.
+ */
+export function useLiveRefresh(): Refresh {
+  const router = useRouter();
+  const routerRef = useRef(router);
 
-    timer.current = setTimeout(
-      () => {
-        timer.current = undefined;
+  routerRef.current = router;
 
-        let ran = false;
-        const stop = whenChangesFree(() => {
-          ran = true;
-          cancel.current = undefined;
-          last.current = Date.now();
-          router.refresh();
-        });
+  useEffect(() => {
+    page.users += 1;
+    page.refresh = () => routerRef.current.refresh();
 
-        if (!ran) cancel.current = stop;
-      },
-      Math.max(0, last.current + LIVE_REFRESH_INTERVAL - Date.now()),
-    );
-  };
+    return () => {
+      page.users -= 1;
+      if (page.users) return;
+
+      clearTimeout(page.timer);
+      page.cancel?.();
+      page.timer = undefined;
+      page.cancel = undefined;
+      page.last = 0;
+      page.refresh = undefined;
+    };
+  }, []);
+
+  return schedule;
 }

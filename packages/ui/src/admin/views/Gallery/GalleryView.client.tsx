@@ -8,7 +8,6 @@ import {
   PageControlsComponent,
   useConfig,
   useListQuery,
-  useRouter,
   useTableColumns,
   useTranslation,
 } from '@payloadcms/ui';
@@ -54,7 +53,6 @@ export function GalleryViewClient({
   populate,
   thumbnail,
 }: GalleryViewClientProps) {
-  const router = useRouter();
   const { i18n } = useTranslation();
   const { config, getEntityConfig } = useConfig();
   const { query } = useListQuery();
@@ -115,7 +113,7 @@ export function GalleryViewClient({
         : undefined;
 
     if (event.type !== 'saved' || !previous) {
-      router.refresh();
+      refresh();
 
       return;
     }
