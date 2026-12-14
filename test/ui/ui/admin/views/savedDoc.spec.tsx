@@ -1,4 +1,5 @@
 import { renderHook } from '@testing-library/react';
+import type { ClientField } from 'payload';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ drafts: false }));
@@ -9,7 +10,7 @@ const fields = [
   { hasMany: true, name: 'tags', relationTo: 'tags', type: 'relationship' },
   { name: 'parent', relationTo: ['tasks', 'projects'], type: 'relationship' },
   { fields: [{ name: 'label', type: 'text' }], name: 'meta', type: 'group' },
-];
+] as ClientField[];
 
 vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({
@@ -25,7 +26,7 @@ vi.mock('@payloadcms/ui', () => ({
 const { mergeSavedDoc, useSavedDoc } =
   await import('../../../../../packages/ui/src/admin/views/records/savedDoc.js');
 
-const row = {
+const row: Record<string, unknown> & { id: number } = {
   id: 5,
   meta: { label: 'x' },
   owner: { id: 1, name: 'Sam' },
