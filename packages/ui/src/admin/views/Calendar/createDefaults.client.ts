@@ -23,10 +23,7 @@ export function mergePaths(...values: Record<string, unknown>[]): Record<string,
   }, {});
 }
 
-/**
- * Gives the frame's create buttons the calendar's selected day at the next round hour, and returns
- * the same defaults for the calendar's own create button. `undefined` when the viewer can't create.
- */
+/** Gives the frame's create buttons the calendar's selected day at the next round hour. */
 export function useCalendarCreateDefaults({
   canCreate,
   date,
@@ -43,7 +40,7 @@ export function useCalendarCreateDefaults({
   endDateOnly?: boolean;
   start: string;
   timeZone?: string | null;
-}): (() => Record<string, unknown>) | undefined {
+}): void {
   const createDefaults = useMemo(
     () =>
       canCreate && timeZone
@@ -66,6 +63,4 @@ export function useCalendarCreateDefaults({
   );
 
   useCreateDefaults(createDefaults);
-
-  return createDefaults;
 }

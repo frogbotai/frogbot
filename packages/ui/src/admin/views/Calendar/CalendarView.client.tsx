@@ -169,7 +169,7 @@ export function CalendarViewClient({
     shownZone.current = timeZone;
   }, [notify, timeZone]);
 
-  const createDefaults = useCalendarCreateDefaults({
+  useCalendarCreateDefaults({
     canCreate,
     date,
     dateOnly,
@@ -270,7 +270,6 @@ export function CalendarViewClient({
     next: records.data?.next
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
-    onCreate: createDefaults ? () => panel.create(createDefaults()) : undefined,
     rangeLabel: days === 3 ? 'in these 3 days' : `this ${mode}`,
     ranged: records.data?.hasAny,
     records,

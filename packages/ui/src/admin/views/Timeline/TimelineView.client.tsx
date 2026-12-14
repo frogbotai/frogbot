@@ -24,7 +24,7 @@ import {
   type TimelineMode,
   todayKey,
 } from '../../../timeline/core.js';
-import { createTimelineRange, type TimelineCreateRange } from '../../../timeline/create.js';
+import type { TimelineCreateRange } from '../../../timeline/create.js';
 import { fitRange } from '../../../timeline/fit.js';
 import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
 import { pickOptionColor } from '../../fields/optionColor.js';
@@ -238,15 +238,12 @@ export function TimelineViewClient({
 
   const rows = records.data?.rows ?? [];
   const shown = timeZone ? getTimelineRange({ compact: phone, date, mode, timeZone }) : undefined;
-  const middle = Math.floor((shown?.days.length ?? 0) / 2);
-  const centre = shown && createTimelineRange({ first: middle, last: middle }, shown, dateOnly);
   const states = useViewStates({
     collectionConfig,
     isEmpty: records.isEmpty,
     next: records.data?.next
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
-    onCreate: canCreate && centre ? () => createAt(centre, '') : undefined,
     rangeLabel: shown ? `in ${formatTimelineRange(shown, i18n.language)}` : undefined,
     ranged: records.data?.hasAny,
     records,
