@@ -570,32 +570,12 @@
     "mode": "chat"
   },
   {
-    "id": "bedrock/mistral.ministral-3-14b-instruct",
-    "provider": "bedrock",
-    "mode": "chat"
-  },
-  {
-    "id": "bedrock/mistral.ministral-3-3b-instruct",
-    "provider": "bedrock",
-    "mode": "chat"
-  },
-  {
-    "id": "bedrock/mistral.ministral-3-8b-instruct",
-    "provider": "bedrock",
-    "mode": "chat"
-  },
-  {
     "id": "bedrock/mistral.mistral-large-3-675b-instruct",
     "provider": "bedrock",
     "mode": "chat"
   },
   {
     "id": "bedrock/mistral.pixtral-large-2502-v1:0",
-    "provider": "bedrock",
-    "mode": "chat"
-  },
-  {
-    "id": "bedrock/moonshotai.kimi-k2.5",
     "provider": "bedrock",
     "mode": "chat"
   },
@@ -951,11 +931,6 @@
   },
   {
     "id": "bedrock/xai.grok-4.6",
-    "provider": "bedrock",
-    "mode": "chat"
-  },
-  {
-    "id": "bedrock/zai.glm-5",
     "provider": "bedrock",
     "mode": "chat"
   },
@@ -3751,11 +3726,6 @@
   },
   {
     "id": "openrouter/z-ai/glm-4.6v",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
-    "id": "openrouter/z-ai/glm-4.7",
     "provider": "openrouter",
     "mode": "chat"
   },

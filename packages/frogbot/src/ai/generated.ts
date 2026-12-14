@@ -134,12 +134,8 @@ export type BedrockModelId =
   | 'bedrock/jp.anthropic.claude-sonnet-5-5'
   | 'bedrock/minimax.minimax-m2.5'
   | 'bedrock/mistral.magistral-small-2509'
-  | 'bedrock/mistral.ministral-3-14b-instruct'
-  | 'bedrock/mistral.ministral-3-3b-instruct'
-  | 'bedrock/mistral.ministral-3-8b-instruct'
   | 'bedrock/mistral.mistral-large-3-675b-instruct'
   | 'bedrock/mistral.pixtral-large-2502-v1:0'
-  | 'bedrock/moonshotai.kimi-k2.5'
   | 'bedrock/nvidia.nemotron-nano-3-30b'
   | 'bedrock/nvidia.nemotron-super-3-120b'
   | 'bedrock/openai.gpt-5.4'
@@ -210,8 +206,7 @@ export type BedrockModelId =
   | 'bedrock/us.zai.glm-5.4'
   | 'bedrock/writer.palmyra-vision-7b'
   | 'bedrock/xai.grok-4.3'
-  | 'bedrock/xai.grok-4.6'
-  | 'bedrock/zai.glm-5';
+  | 'bedrock/xai.grok-4.6';
 
 export type CerebrasModelId = 'cerebras/gpt-oss-120b' | 'cerebras/qwen-3.8-27b';
 
@@ -763,7 +758,6 @@ export type OpenrouterModelId =
   | 'openrouter/z-ai/glm-4.5-air'
   | 'openrouter/z-ai/glm-4.6'
   | 'openrouter/z-ai/glm-4.6v'
-  | 'openrouter/z-ai/glm-4.7'
   | 'openrouter/z-ai/glm-4.7-flash'
   | 'openrouter/z-ai/glm-5'
   | 'openrouter/z-ai/glm-5-turbo'
