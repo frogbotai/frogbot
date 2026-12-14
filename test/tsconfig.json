@@ -29,6 +29,7 @@
     "browser/fixtures/saml",
     "browser/fixtures/sign-in",
     "cascade-delete",
+    "changes",
     "chat",
     "collections-rest",
     "config",

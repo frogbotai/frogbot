@@ -106,7 +106,7 @@ export default buildConfig({
 
 ## Key-value store
 
-`frogbot.kv` stores JSON values by key. The default `databaseKVAdapter()` uses a collection in your database. Use `redisKVAdapter()` from `@frogbotai/kv-redis` to keep keys in Redis instead.
+`frogbot.kv` stores JSON values by key. The default `databaseKVAdapter()` uses a collection in your database. Use `redisKVAdapter()` from `@frogbotai/kv-redis` to keep keys in Redis instead. Redis also carries [live updates](/admin/live-updates#several-server-instances) between server instances.
 
 ```ts
 import { redisKVAdapter } from '@frogbotai/kv-redis'

@@ -1,0 +1,75 @@
+---
+title: Live updates
+description: Every saved change reaches open pages and API clients as a live event stream.
+---
+
+When a record is created, updated or deleted, FrogBot tells everyone who is watching that collection: open admin views, your own pages, and any HTTP client. It works through every write path that runs collection operations: the REST and GraphQL APIs, the local API, jobs and agents' tools. There is nothing to configure.
+
+## Subscribe
+
+Open a [Server-Sent Events](https://developer.mozilla.org/docs/Web/API/Server-sent_events) stream at `GET /api/frogbot/changes`, signed in as for any other request (the session cookie or an API key).
+
+```ts
+const changes = new EventSource('/api/frogbot/changes?collections=tasks,projects')
+
+changes.addEventListener('changes', (event) => {
+  const batch: RecordChange[] = JSON.parse(event.data)
+  // fetch the changed ids, then patch what the page shows
+})
+```
+
+| Query parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `collections` | comma-separated slugs | every app collection | Only send changes to these collections. An empty list, an unknown slug, or one of FrogBot's own collections answers `400`. |
+
+Each `changes` event carries an array of `RecordChange` (exported as a type from `frogbot`):
+
+```ts
+type RecordChange = {
+  collection: string
+  id: number | string
+  operation: 'create' | 'delete' | 'update'
+  updatedAt: string // the record's updatedAt; for a delete, when it was deleted
+}
+```
+
+An event names which records changed, not what they now hold. Fetch them through the normal API, which applies the subscriber's access, field access, `depth` and hooks:
+
+```ts
+const ids = batch.map((change) => change.id)
+const res = await fetch(`/api/tasks?where[id][in]=${ids.join(',')}&depth=0`)
+```
+
+An anonymous request gets `401`. The stream sends a `: keep-alive` comment every 30 seconds so proxies don't close it. When it drops, events sent in the meantime are gone: after reconnecting, fetch again whatever the page shows.
+
+## What a subscriber receives
+
+- **Only records it may read.** Before each batch, the stream signs in again with the credentials it was opened with, then checks each change against the collection's `read` access as that user, the way the same request would. A stream opened with an API key is checked as the key, not as the key owner's session. When the sign-in no longer works (the user was deleted, the session logged out or expired, the API key revoked or expired), the stream closes; an `EventSource` reconnects with the browser's current cookie. A collection whose `read` returns `false` sends nothing. When `read` returns a query, only records that match it are sent. A delete is sent to every subscriber whose `read` isn't `false`; it reveals only that an id was deleted.
+- **Committed changes only.** Changes are sent after the operation's transaction commits, and never for one that rolls back. Changes made in one transaction arrive together as one event. With transactions off (SQLite's default, or MongoDB without a replica set), each record is sent as soon as it is saved, so a bulk update sends one event per record.
+- **App collections only.** FrogBot's own collections (chats, messages, jobs, key-value entries, preferences, usage logs) publish nothing.
+
+A write straight to the database adapter (`frogbot.db.updateOne` and the like) skips collection hooks, so it publishes nothing.
+
+Server code doesn't need the stream: an [`afterChange`](/hooks/collections) or `afterDelete` hook already runs on every change.
+
+## Several server instances
+
+Each server instance holds its own subscribers. A change reaches subscribers on other instances through the app's [key-value store](/configuration/overview#key-value-store), when the store can carry messages:
+
+| `kv` adapter | Changes reach |
+| --- | --- |
+| `databaseKVAdapter()` (the default) | subscribers on the instance that made the change |
+| `redisKVAdapter()` from `@frogbotai/kv-redis` | subscribers on every instance, through Redis pub/sub on one channel per `keyPrefix` |
+
+One instance gets everything with either adapter: `next dev`, a single container, or an app on Dojo. An app that runs several instances behind a load balancer needs `redisKVAdapter()`.
+
+```ts
+import { redisKVAdapter } from '@frogbotai/kv-redis'
+
+export default buildConfig({
+  // required options omitted
+  kv: redisKVAdapter({ redisURL: process.env.REDIS_URL }),
+})
+```
+
+A custom `kv` adapter carries changes between instances by implementing `KVPubSubAdapter` from `frogbot/kv`: set `[kvPubSub]: true`, `publish(channel, message)`, and `subscribe(channel, handler)`, which resolves once the subscription is live with a function that ends it.

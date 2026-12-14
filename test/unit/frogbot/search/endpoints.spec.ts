@@ -285,6 +285,7 @@ describe('cross-collection search REST endpoint', () => {
       'head /frogbot/app-icon/:size',
       'head /frogbot/app-manifest',
       'get /frogbot/sign-in/local',
+      'get /frogbot/changes',
     ];
 
     expect(routes(indexed)).toEqual([...core, 'post /frogbot/search']);
