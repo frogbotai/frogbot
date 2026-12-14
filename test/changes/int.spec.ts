@@ -1,10 +1,11 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
+import { clearAndSeed } from '../__helpers/shared/clearAndSeed';
 import {
   otherCredentials,
   ownedSlug,
@@ -50,6 +51,10 @@ async function createTask(title: string) {
 describe('record changes', () => {
   beforeAll(async () => {
     booted = await bootFrogBot(dirname);
+  });
+
+  beforeEach(async () => {
+    await clearAndSeed(booted.frogbot, 'empty');
 
     const owner = await booted.payload.create({ collection: usersSlug, data: ownerCredentials });
 
@@ -60,12 +65,8 @@ describe('record changes', () => {
     otherToken = await signIn(otherCredentials);
   });
 
-  afterEach(async () => {
+  afterEach(() => {
     for (const stream of streams.splice(0)) stream.close();
-
-    for (const collection of [tasksSlug, secretsSlug, ownedSlug]) {
-      await booted.payload.delete({ collection, where: { id: { exists: true } } });
-    }
   });
 
   afterAll(async () => {
