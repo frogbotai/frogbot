@@ -189,8 +189,8 @@ function DeleteRecord({ onDeleted }: { onDeleted: () => void }) {
  * so it never saves them silently. It shrinks to a check circle once the
  * body's title scrolls under the bar; marking it complete offers Undo. The status slot shows Unsaved
  * and Save while a form without autosave has edits, else Saved for autosave, then the live preview
- * button when the collection has one and the record is saved; while the preview is on, the bar
- * shows the title. The ••• menu holds copy link, duplicate,
+ * button when the collection has one and the record is saved (on a phone, an item in the ••• menu,
+ * so the bar keeps its menu in view); while the preview is on, the bar shows the title. The ••• menu holds copy link, duplicate,
  * create new, the plugin `actions`, the saved time and delete, then, inside the chat's panel, the
  * other items opened in the chat. On the left, a back link when the record was opened from inside
  * the panel, sits under another through the collection's join to itself, or was drilled into in
@@ -221,7 +221,8 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
   const [completing, setCompleting] = useState<'idle' | 'pending' | 'saving'>('idle');
   const completed = useRef(false);
   const [hasActions, setHasActions] = useState(false);
-  const phone = usePhone() && !panel.embedded;
+  const narrow = usePhone();
+  const phone = narrow && !panel.embedded;
   const {
     collectionSlug = panel.collectionSlug,
     data,
@@ -454,6 +455,11 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
           {t('general:duplicate')}
         </SidePanelMenuItem>
       ) : null}
+      {narrow && preview.available ? (
+        <SidePanelMenuItem id="action-panel-live-preview" onSelect={preview.toggle}>
+          {preview.on ? 'Show fields' : t('general:livePreview')}
+        </SidePanelMenuItem>
+      ) : null}
       {phone ? (
         <SidePanelMenuItem id="action-panel-expand" onSelect={panel.expand}>
           Open full page
@@ -536,7 +542,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
                 rootRef={ref}
               />
             ) : null}
-            {preview.available ? (
+            {preview.available && !narrow ? (
               <PanelIconButton
                 icon={<EyeIcon aria-hidden size={16} />}
                 id="action-panel-live-preview"

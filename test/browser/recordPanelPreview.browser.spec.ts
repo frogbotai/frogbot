@@ -157,6 +157,28 @@ test.describe('live preview in the record panel', () => {
     await expect(iframe(panel(page))).toBeHidden();
   });
 
+  test('on a phone the preview is in the ••• menu, so the bar keeps its menu in view', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openInPanel(page);
+
+    const scope = panel(page);
+    const more = scope.getByRole('button', { name: 'More options' });
+
+    await expect(scope.locator('button#action-panel-live-preview')).toHaveCount(0);
+    expect((await more.boundingBox())!.x + 32).toBeLessThanOrEqual(375);
+
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Live Preview' }).click();
+    await expect(iframe(scope)).toBeVisible();
+    await expect(pageTitle(page)).toHaveText('Home', { timeout: 30_000 });
+
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Show fields' }).click();
+    await expect(scope.locator('.collection-edit__main')).toBeVisible();
+  });
+
   test('the chat side panel shows the same button and preview', async ({ page }) => {
     await page.goto(`/collections/chats/create?panel=record:pages/${id}`);
 
