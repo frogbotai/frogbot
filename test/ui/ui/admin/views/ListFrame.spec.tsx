@@ -278,7 +278,7 @@ describe('ListFrameClient states', () => {
 });
 
 describe('ListFrameClient panel saves', () => {
-  it.each([true, false])('refreshes the list after a panel save when live is %s', (live) => {
+  it.each([true, false])('refreshes the list after a panel save when live is %s', async (live) => {
     panelEvents.handlers.length = 0;
     panelEvents.refresh.mockClear();
 
@@ -290,6 +290,6 @@ describe('ListFrameClient panel saves', () => {
       }
     });
 
-    expect(panelEvents.refresh).toHaveBeenCalled();
+    await waitFor(() => expect(panelEvents.refresh).toHaveBeenCalledTimes(1));
   });
 });

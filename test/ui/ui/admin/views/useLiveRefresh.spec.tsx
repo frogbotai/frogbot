@@ -47,6 +47,32 @@ describe('useLiveRefresh', () => {
     unmount();
   });
 
+  it('shares one schedule across every caller on the page, so two refreshes never overlap', () => {
+    const panel = renderHook(() => useLiveRefresh());
+    const changes = renderHook(() => useLiveRefresh());
+
+    act(() => {
+      panel.result.current();
+      changes.result.current();
+    });
+
+    advance(0);
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    act(() => changes.result.current());
+    advance(LIVE_REFRESH_INTERVAL - 1);
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    advance(1);
+
+    expect(refresh).toHaveBeenCalledTimes(2);
+
+    changes.unmount();
+    panel.unmount();
+  });
+
   it('waits while a cell editor or inline add holds text', () => {
     const { result, unmount } = renderHook(() => useLiveRefresh());
     const editing = renderHook(({ active }) => useChangeHold(active), {

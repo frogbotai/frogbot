@@ -10,7 +10,6 @@ const mocks = vi.hoisted(() => ({
   liveRefresh: vi.fn(),
   liveRows: [] as Array<Record<string, unknown>>,
   query: vi.fn(),
-  refresh: vi.fn(),
 }));
 
 vi.mock('@payloadcms/ui', () => ({
@@ -41,7 +40,6 @@ vi.mock('@payloadcms/ui', () => ({
     }),
   }),
   useListQuery: () => ({ query: {} }),
-  useRouter: () => ({ refresh: mocks.refresh }),
   useTableColumns: () => ({ columns: [] }),
   useTranslation: () => ({ i18n: { language: 'en' } }),
 }));
@@ -113,7 +111,6 @@ beforeEach(() => {
   mocks.found = [];
   mocks.liveRefresh.mockClear();
   mocks.query.mockClear();
-  mocks.refresh.mockClear();
 });
 
 describe('gallery after a panel save', () => {
@@ -132,7 +129,7 @@ describe('gallery after a panel save', () => {
     expect(screen.getByTestId('card-1').textContent).toBe('B|archived');
     expect(mocks.liveRows[0]?.updatedAt).toBe('2026-01-02T00:00:00.000Z');
     expect(mocks.query).not.toHaveBeenCalled();
-    expect(mocks.refresh).not.toHaveBeenCalled();
+    expect(mocks.liveRefresh).not.toHaveBeenCalled();
   });
 
   it('checks that one record against the filter and drops the card that left it', async () => {
@@ -157,7 +154,7 @@ describe('gallery after a panel save', () => {
 
     await waitFor(() => expect(screen.queryByTestId('card-1')).toBeNull());
 
-    expect(mocks.refresh).not.toHaveBeenCalled();
+    expect(mocks.liveRefresh).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the card that still matches the filter', async () => {
@@ -177,7 +174,7 @@ describe('gallery after a panel save', () => {
     await waitFor(() => expect(mocks.query).toHaveBeenCalled());
 
     expect(screen.getByTestId('card-1').textContent).toBe('B|active');
-    expect(mocks.refresh).not.toHaveBeenCalled();
+    expect(mocks.liveRefresh).not.toHaveBeenCalled();
   });
 
   it('reloads the page for a create or a delete', async () => {
@@ -193,6 +190,6 @@ describe('gallery after a panel save', () => {
     await save({ doc: { id: 2, title: 'New' }, operation: 'create', type: 'saved' });
     await save({ doc: {}, id: 1, operation: 'delete', type: 'deleted' } as Event);
 
-    expect(mocks.refresh).toHaveBeenCalledTimes(2);
+    expect(mocks.liveRefresh).toHaveBeenCalledTimes(2);
   });
 });
