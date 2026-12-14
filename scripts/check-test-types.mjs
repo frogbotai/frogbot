@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
 import { importMaps, openLog } from './check.mjs';
 import { acquireSlot } from './lib/slot.mjs';
@@ -31,7 +32,11 @@ const ALWAYS_EXCLUDED = ['node_modules', 'dist', '.tmp', '.apps'];
 
 export const WRITE_LINE = `run \`pnpm check test-types --write\` to lower ${BASELINE}`;
 
-const USAGE = 'usage: pnpm check test-types [--write]';
+const USAGE = [
+  'usage: pnpm check test-types [--write]',
+  '       node scripts/check-test-types.mjs --shard <k>/<n> <result.json>',
+  '       node scripts/check-test-types.mjs --merge <result.json>...',
+].join('\n');
 
 const LOCATED = /^(\S.*?)\((\d+),(\d+)\): error (TS\d+): (.*)$/;
 
@@ -334,10 +339,25 @@ function tsc(config, tmp) {
   });
 }
 
-async function typecheck() {
-  const { programs, augmented } = discoverPrograms();
+/** Splits the programs across `total` machines: shard `index` (from 1) takes every `total`th one. */
+export function shardPrograms(programs, { index, total }) {
+  return programs.filter((_, position) => position % total === index - 1);
+}
+
+export function parseShard(value) {
+  const match = /^(\d+)\/(\d+)$/.exec(value ?? '');
+  const index = Number(match?.[1]);
+  const total = Number(match?.[2]);
+
+  return match && index >= 1 && index <= total ? { index, total } : null;
+}
+
+async function typecheck(shard = { index: 1, total: 1 }) {
+  const discovered = discoverPrograms();
+  const { augmented } = discovered;
+  const programs = shardPrograms(discovered.programs, shard);
   const problems = layoutProblems({
-    programs: programs.map((config) => ({
+    programs: discovered.programs.map((config) => ({
       config,
       exclude: readJSON(path.join(ROOT, config)).exclude ?? [],
     })),
@@ -378,20 +398,74 @@ function writeBaseline(baseline) {
   writeFileSync(path.join(ROOT, BASELINE), `${JSON.stringify(baseline, null, 2)}\n`);
 }
 
-async function main() {
-  const args = process.argv.slice(2);
-  const write = args.includes('--write');
+const OPTIONS = {
+  write: { type: 'boolean', default: false },
+  shard: { type: 'string' },
+  merge: { type: 'boolean', default: false },
+};
 
-  if (args.some((arg) => arg !== '--write')) {
+function parse(args) {
+  try {
+    return parseArgs({ args, options: OPTIONS, allowPositionals: true });
+  } catch {
+    return null;
+  }
+}
+
+async function results(args) {
+  const parsed = parse(args);
+
+  if (!parsed) return null;
+
+  const { values, positionals } = parsed;
+
+  if (values.merge) {
+    if (values.write || values.shard || positionals.length === 0) return null;
+
+    const parts = positionals.map((file) => readJSON(path.resolve(file)));
+
+    return {
+      write: false,
+      errors: mergeErrors(parts.map(({ errors }) => errors)),
+      global: parts.flatMap(({ global }) => global),
+    };
+  }
+
+  if (values.shard) {
+    const shard = parseShard(values.shard);
+
+    if (!shard || values.write || positionals.length !== 1) return null;
+
+    await acquireSlot('test-types');
+
+    const result = await typecheck(shard);
+
+    writeFileSync(path.resolve(positionals[0]), JSON.stringify(result));
+    console.log(`test-types shard ${values.shard}: ${result.errors.length} errors`);
+
+    return { done: true };
+  }
+
+  if (positionals.length > 0) return null;
+
+  await acquireSlot('test-types');
+
+  return { write: values.write, ...(await typecheck()) };
+}
+
+async function main() {
+  const outcome = await results(process.argv.slice(2));
+
+  if (!outcome) {
     console.log(USAGE);
     process.exitCode = 2;
 
     return;
   }
 
-  await acquireSlot('test-types');
+  if (outcome.done) return;
 
-  const { errors, global } = await typecheck();
+  const { write, errors, global } = outcome;
 
   if (global.length > 0) {
     console.log(global.join('\n'));
