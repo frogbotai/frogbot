@@ -19,9 +19,11 @@ import { RelationshipProvider } from '../../fields/RelationshipCell/provider.cli
 import { CardProvider } from '../cards/blocks/CardContext.client.js';
 import type { CardRow } from '../cards/RecordCard.js';
 import type { CardThumbnail } from '../cards/thumbnail.js';
+import { useOverlaidRows } from '../panel/panelOverlay.client.js';
 import { useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
 import { findRecords } from '../records/findRecords.js';
+import { useSavedDoc } from '../records/savedDoc.js';
 import { useLiveRecords } from '../records/useLiveRecords.js';
 import { useLiveRefresh } from '../records/useLiveRefresh.js';
 import { buildViewSearchWhere } from '../records/viewSearch.js';
@@ -69,8 +71,19 @@ export function GalleryViewClient({
 
   useEffect(() => setRows(docs), [docs]);
 
+  const savedDoc = useSavedDoc({ collectionSlug, populate });
+  const shownRows = useOverlaidRows(collectionSlug, rows);
+
   useRecordPanelEvents((event) => {
-    if (event.type !== 'closed') router.refresh();
+    if (event.type === 'closed') return;
+
+    const previous =
+      event.type === 'saved' && event.operation === 'update'
+        ? rows.find(({ id }) => String(id) === String(event.doc.id))
+        : undefined;
+
+    if (event.type === 'saved' && previous) void savedDoc(event.doc, previous).then(replace);
+    else router.refresh();
   });
 
   const replace = (doc: CardRow) =>
@@ -134,7 +147,7 @@ export function GalleryViewClient({
           ariaLabel={getTranslation(collectionConfig.labels.plural, i18n)}
           className="collection-gallery"
           getKey={(row) => String(row.id)}
-          items={rows}
+          items={shownRows}
           renderItem={(row) => (
             <GalleryDocumentCard
               Card={Card}

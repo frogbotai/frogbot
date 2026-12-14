@@ -244,7 +244,7 @@ The panel saves exactly like the collection's edit page. Its `versions` config d
 | `versions: { drafts: true }` | **Save draft** and **Publish**, with **Unsaved**, and **Draft** or **Changed** while the draft differs from the published record | asks "Leave without saving?" |
 | `versions: { drafts: { autosave: true } }` | **Publish** (plus **Save draft** with `autosave.showSaveDraftButton`), with **Saving…** then **Saved** as you type | saves the pending edit first, never asks |
 
-Each button presses the edit view's own button, so validation, hooks and Cmd/Ctrl-S work as on the edit page. **Mark complete** on a drafts collection saves a draft and never publishes. A save updates the record's card, row or event; unsaved values never show on it. Switching records, `j` and `k`, closing, Esc and clicking outside count as leaving.
+Each button presses the edit view's own button, so validation, hooks and Cmd/Ctrl-S work as on the edit page. **Mark complete** on a drafts collection saves a draft and never publishes. While you type, the record's card, event or bar on a board, calendar, timeline or gallery shows the new values at once, before anything saves; leaving without saving puts the saved values back. Relationship and upload fields show on the card once saved. The list shows a change once it saves. A save updates the view from the saved record, with no extra request unless a relationship changed. Switching records, `j` and `k`, closing, Esc and clicking outside count as leaving.
 
 Custom views hear about the panel with `useRecordPanelEvents`. Each event has a `type`:
 
@@ -253,6 +253,8 @@ Custom views hear about the panel with `useRecordPanelEvents`. Each event has a 
 | `saved`   | a create or update saved                    | `doc`, and `operation` (`create` or `update`) |
 | `deleted` | the record was deleted                      | `id`                                          |
 | `closed`  | the panel closed without saving or deleting | `mode` (`create` or `edit`)                   |
+
+The `saved` event's `doc` is the record as the form saved it, at depth 0: a relationship holds the related id, not the related record. Read the record again when the view shows related fields.
 
 A view that drew something for the panel, such as a placeholder for a record being created, removes it on `closed`.
 

@@ -33,14 +33,12 @@ import { getDatePath, getPath, mergePaths, setPath } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { type Translate } from '../notify.js';
-import {
-  toggleRecord,
-  useRecordPanel,
-  useRecordPanelEvents,
-} from '../panel/RecordPanelProvider.client.js';
+import { useOverlaidRows } from '../panel/panelOverlay.client.js';
+import { toggleRecord, useRecordPanel } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns, getViewPreferenceKey, patchPreference } from '../preferences.js';
 import { findRecords } from '../records/findRecords.js';
 import { useRecordLabels } from '../records/recordLabels.js';
+import { usePanelSavedRows } from '../records/savedDoc.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
@@ -237,7 +235,8 @@ export function TimelineViewClient({
     timeZone: timeZone ?? undefined,
   });
 
-  const rows = records.data?.rows ?? [];
+  const loadedRows = useMemo(() => records.data?.rows ?? [], [records.data?.rows]);
+  const rows = useOverlaidRows(collectionSlug, loadedRows, normalizeRow);
   const shown = timeZone ? getTimelineRange({ compact: phone, date, mode, timeZone }) : undefined;
   const createDefaults = useTimelineCreateDefaults({
     canCreate,
@@ -271,23 +270,7 @@ export function TimelineViewClient({
     rows,
   });
 
-  useRecordPanelEvents((event) => {
-    if (event.type === 'closed') return;
-
-    if (event.type === 'deleted') {
-      setRows((current) => current.filter((item) => item.id !== String(event.id)));
-
-      return;
-    }
-
-    const saved = normalizeRow(event.doc);
-
-    setRows((current) =>
-      current.some((item) => item.id === saved.id)
-        ? current.map((item) => (item.id === saved.id ? saved : item))
-        : [...current, saved],
-    );
-  });
+  usePanelSavedRows({ collectionSlug, normalize: normalizeRow, rows: loadedRows, setRows });
 
   const getBand = (row: TimelineRow) => {
     if (!groupBy) return '';
