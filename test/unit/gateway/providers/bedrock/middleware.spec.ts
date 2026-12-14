@@ -423,9 +423,8 @@ describe('bedrockReasoningEffort', () => {
   it('sends nothing to on/off models whose wire shape is unmeasured, and consumes the effort', async () => {
     for (const model of [
       'bedrock/deepseek.v3.2',
-      'bedrock/moonshotai.kimi-k2.5',
+      'bedrock/us.moonshotai.kimi-k3',
       'qwen.qwen3-32b-v1:0',
-      'bedrock/zai.glm-5',
     ]) {
       for (const effort of ['high', 'none']) {
         const args = makeArgs(model, {

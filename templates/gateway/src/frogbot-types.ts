@@ -243,7 +243,7 @@ export interface User {
         | 'bedrock/us.amazon.nova-lite-v1:0'
         | 'bedrock/us.anthropic.claude-haiku-5-5'
         | 'bedrock/us.anthropic.claude-sonnet-5-5'
-        | 'bedrock/zai.glm-5'
+        | 'bedrock/us.zai.glm-5.4'
         | 'openai/gpt-5.4-mini'
         | 'openai/gpt-5.5'
       )[]
@@ -335,7 +335,7 @@ export interface ApiKey {
         | 'bedrock/us.amazon.nova-lite-v1:0'
         | 'bedrock/us.anthropic.claude-haiku-5-5'
         | 'bedrock/us.anthropic.claude-sonnet-5-5'
-        | 'bedrock/zai.glm-5'
+        | 'bedrock/us.zai.glm-5.4'
         | 'openai/gpt-5.4-mini'
         | 'openai/gpt-5.5'
       )[]
@@ -959,7 +959,7 @@ declare module 'frogbot' {
       | 'bedrock/us.amazon.nova-lite-v1:0'
       | 'bedrock/us.anthropic.claude-haiku-5-5'
       | 'bedrock/us.anthropic.claude-sonnet-5-5'
-      | 'bedrock/zai.glm-5'
+      | 'bedrock/us.zai.glm-5.4'
       | 'openai/gpt-5.4-mini'
       | 'openai/gpt-5.5';
   }

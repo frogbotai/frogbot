@@ -3,6 +3,7 @@ import * as migration_20261204_160654_chat_parent_and_kind from './20261204_1606
 import * as migration_20261208_081716_chat_text_context_and_instructions from './20261208_081716_chat_text_context_and_instructions';
 import * as migration_20261212_065636_row_ids from './20261212_065636_row_ids';
 import * as migration_20261214_080700_usage_logs_client_user_id from './20261214_080700_usage_logs_client_user_id';
+import * as migration_20261214_080733_bedrock_glm_5_4 from './20261214_080733_bedrock_glm_5_4';
 
 export const migrations = [
   {
@@ -29,5 +30,10 @@ export const migrations = [
     up: migration_20261214_080700_usage_logs_client_user_id.up,
     down: migration_20261214_080700_usage_logs_client_user_id.down,
     name: '20261214_080700_usage_logs_client_user_id',
+  },
+  {
+    up: migration_20261214_080733_bedrock_glm_5_4.up,
+    down: migration_20261214_080733_bedrock_glm_5_4.down,
+    name: '20261214_080733_bedrock_glm_5_4',
   },
 ];

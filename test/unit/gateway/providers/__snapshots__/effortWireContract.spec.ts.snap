@@ -422,6 +422,44 @@ exports[`reasoning effort wire contract > bedrock/anthropic.claude-haiku-4-5-202
 }
 `;
 
+exports[`reasoning effort wire contract > bedrock/deepseek.v3.2 chat 1`] = `
+{
+  "inferenceConfig": {
+    "maxTokens": 16000,
+  },
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "hi",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "system": [],
+}
+`;
+
+exports[`reasoning effort wire contract > bedrock/deepseek.v3.2 responses 1`] = `
+{
+  "inferenceConfig": {
+    "maxTokens": 16000,
+  },
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "hi",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "system": [],
+}
+`;
+
 exports[`reasoning effort wire contract > bedrock/eu.amazon.nova-2-lite-v1:0 chat 1`] = `
 {
   "additionalModelRequestFields": {
@@ -813,44 +851,6 @@ exports[`reasoning effort wire contract > bedrock/xai.grok-4.6 responses 1`] = `
     "summary": "auto",
   },
   "stream": true,
-}
-`;
-
-exports[`reasoning effort wire contract > bedrock/zai.glm-5 chat 1`] = `
-{
-  "inferenceConfig": {
-    "maxTokens": 16000,
-  },
-  "messages": [
-    {
-      "content": [
-        {
-          "text": "hi",
-        },
-      ],
-      "role": "user",
-    },
-  ],
-  "system": [],
-}
-`;
-
-exports[`reasoning effort wire contract > bedrock/zai.glm-5 responses 1`] = `
-{
-  "inferenceConfig": {
-    "maxTokens": 16000,
-  },
-  "messages": [
-    {
-      "content": [
-        {
-          "text": "hi",
-        },
-      ],
-      "role": "user",
-    },
-  ],
-  "system": [],
 }
 `;
 

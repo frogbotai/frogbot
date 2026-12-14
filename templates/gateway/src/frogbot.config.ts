@@ -27,7 +27,7 @@ const config: FrogBotConfig = {
   // database schema, so run `npm run migrate:create` afterwards. A provider without a key only
   // fails the calls made to it.
   ai: {
-    defaultModel: 'bedrock/zai.glm-5',
+    defaultModel: 'bedrock/us.zai.glm-5.4',
     providers: {
       bedrock: {
         region: appEnv.awsRegion,
@@ -37,7 +37,7 @@ const config: FrogBotConfig = {
           'us.amazon.nova-lite-v1:0',
           'openai.gpt-oss-120b-1:0',
           'qwen.qwen3-32b-v1:0',
-          'zai.glm-5',
+          'us.zai.glm-5.4',
         ],
       },
       openai: {

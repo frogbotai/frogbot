@@ -3208,7 +3208,7 @@ describe('frogbot sanitize', () => {
           providers: {
             bedrock: {
               region: 'us-east-1',
-              models: ['zai.glm-5'],
+              models: ['us.zai.glm-5.4'],
             },
           },
         },
@@ -4087,14 +4087,14 @@ describe('frogbot sanitize', () => {
     });
 
     it('expands wildcard options to only the configured Bedrock chat allowlist', () => {
-      const defaultModel = 'bedrock/zai.glm-5';
+      const defaultModel = 'bedrock/us.zai.glm-5.4';
 
       const config = makeConfig({
         ai: {
           providers: {
             bedrock: {
               region: 'us-east-1',
-              models: ['zai.glm-5', 'amazon.nova-lite-v1:0'],
+              models: ['us.zai.glm-5.4', 'amazon.nova-lite-v1:0'],
             },
             openai: undefined,
           },
