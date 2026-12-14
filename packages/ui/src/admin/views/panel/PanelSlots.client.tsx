@@ -71,18 +71,13 @@ export function PanelBridge() {
   return null;
 }
 
-/**
- * The elements around the panel's scrolling body that the header, the live preview and `footer`
- * render into.
- */
+/** The elements above and under the panel's scrolling body that the header and `footer` render into. */
 export const PanelTargets = createContext<{
   footer: HTMLElement | null;
   header: HTMLElement | null;
-  preview: HTMLElement | null;
 }>({
   footer: null,
   header: null,
-  preview: null,
 });
 
 /**

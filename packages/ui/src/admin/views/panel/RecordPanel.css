@@ -334,43 +334,38 @@
   }
 
   .fb-record-panel__body .collection-edit > form > .doc-controls,
-  .fb-record-panel__body .collection-edit .doc-header {
+  .fb-record-panel__body .collection-edit .doc-header,
+  .fb-record-panel__body .collection-edit .live-preview-window {
     display: none;
   }
 
   /*
-   * The live preview takes the body's place while it is on. The form stays mounted under it, so
-   * typed edits survive and keep reaching the page. The page draws at the panel's width: Payload's
-   * breakpoint toolbar is left out of the panel.
+   * Payload's live preview window, while on, takes the body's place. Only the default header has
+   * the button to switch back, so a custom `Header` never shows it. The fields stay mounted under
+   * it, so typed edits survive and keep reaching the page. The page draws at the panel's width;
+   * Payload's breakpoint toolbar is left out of the panel.
    */
-  .fb-record-panel__preview {
-    display: none;
-  }
+  .fb-record-panel:has(.fb-record-panel-header) {
+    .fb-record-panel__body:has(.live-preview-window--is-live-previewing) {
+      overflow: hidden;
+    }
 
-  .fb-record-panel:has(> .fb-record-panel__preview .live-preview-window--is-live-previewing) {
-    > .fb-record-panel__body {
+    .fb-record-panel__body .collection-edit--is-live-previewing .collection-edit__main {
       display: none;
     }
 
-    > .fb-record-panel__preview {
-      display: flex;
-      flex: 1;
-      flex-direction: column;
-      min-height: 0;
+    .fb-record-panel__body .collection-edit .live-preview-window--is-live-previewing {
+      border-left: 0;
+      display: block;
+      height: auto;
+      inset: 0;
+      position: absolute;
+      width: 100%;
     }
-  }
 
-  .fb-record-panel__preview .live-preview-window {
-    border-left: 0;
-    flex: 1;
-    height: auto;
-    min-height: 0;
-    position: static;
-    width: 100%;
-  }
-
-  .fb-record-panel__preview .live-preview-toolbar {
-    display: none;
+    .fb-record-panel__body .live-preview-toolbar {
+      display: none;
+    }
   }
 
   .fb-record-panel__body .collection-edit__main-wrapper,

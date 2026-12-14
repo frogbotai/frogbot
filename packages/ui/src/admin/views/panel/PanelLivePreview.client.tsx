@@ -1,10 +1,6 @@
 'use client';
 
-import { LivePreviewWindow, useDocumentInfo, useLivePreviewContext } from '@payloadcms/ui';
-import { use } from 'react';
-import { createPortal } from 'react-dom';
-
-import { PanelTargets } from './PanelSlots.client.js';
+import { useDocumentInfo, useLivePreviewContext } from '@payloadcms/ui';
 
 /**
  * The record panel's live preview state, from Payload's `LivePreviewProvider` around the panel's
@@ -26,20 +22,4 @@ export function usePanelLivePreview(): { available: boolean; on: boolean; toggle
     on: available && isLivePreviewing,
     toggle: () => setIsLivePreviewing(!isLivePreviewing),
   };
-}
-
-/**
- * Payload's `LivePreviewWindow`, portalled beside the panel's scrolling body. While the preview is
- * on it takes the body's place; the form stays mounted under it, so typed edits survive the switch
- * and keep reaching the page. Payload renders the iframe on first use and never unmounts it, so
- * switching back is instant.
- */
-export function PanelLivePreview() {
-  const { preview } = use(PanelTargets);
-  const { available } = usePanelLivePreview();
-  const { collectionSlug } = useDocumentInfo();
-
-  if (!preview || !available) return null;
-
-  return createPortal(<LivePreviewWindow collectionSlug={collectionSlug} />, preview);
 }

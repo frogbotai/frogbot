@@ -83,8 +83,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
   const pendingCopy = useRef<HTMLElement>(undefined);
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const [header, setHeader] = useState<HTMLDivElement | null>(null);
-  const [preview, setPreview] = useState<HTMLDivElement | null>(null);
-  const targets = useMemo(() => ({ footer, header, preview }), [footer, header, preview]);
+  const targets = useMemo(() => ({ footer, header }), [footer, header]);
   const panelRef = useRef(panel);
   const { reset, save, setWidth, width } = usePanelWidth(
     collectionSlug,
@@ -533,7 +532,6 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
           <PanelSkeleton collectionSlug={recordCollection} title={seededTitle} />
         ) : null}
       </div>
-      <div className={`${baseClass}__preview`} ref={setPreview} />
       <div className={`${baseClass}__footer`} ref={setFooter} />
     </>
   );

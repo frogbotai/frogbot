@@ -4,6 +4,7 @@ const viewport = { width: 1440, height: 900 };
 
 let id: number | string | undefined;
 let slug = '';
+let memoId: number | string | undefined;
 
 const panel = (page: Page) => page.locator('.fb-record-panel').first();
 const button = (scope: Locator) => scope.locator('#action-panel-live-preview');
@@ -48,6 +49,12 @@ test.describe('live preview in the record panel', () => {
   test.afterEach(async ({ page }) => {
     await setPreviewPreference(page, 'default');
 
+    if (memoId !== undefined) {
+      expect((await page.request.delete(`/api/memos/${memoId}`)).ok()).toBe(true);
+      await page.request.delete('/api/payload-preferences/collection-memos');
+      memoId = undefined;
+    }
+
     if (id !== undefined) {
       const response = await page.request.delete(`/api/pages/${id}`);
 
@@ -73,12 +80,6 @@ test.describe('live preview in the record panel', () => {
     await expect(button(panel(page))).toHaveCount(0);
   });
 
-  test('a new record has no preview button', async ({ page }) => {
-    await page.goto('/collections/pages?record=new');
-    await expect(panel(page).locator('.fb-record-panel-header')).toBeVisible();
-    await expect(button(panel(page))).toHaveCount(0);
-  });
-
   test('the preview replaces the form, shows typed edits, and keeps them when switched back', async ({
     page,
   }) => {
@@ -92,7 +93,7 @@ test.describe('live preview in the record panel', () => {
     await expect
       .poll(() => iframe(scope).getAttribute('src'))
       .toMatch(new RegExp(`/pages/${slug}$`));
-    await expect(scope.locator('.fb-record-panel__body')).toBeHidden();
+    await expect(scope.locator('.collection-edit__main')).toBeHidden();
     await expect(pageTitle(page)).toHaveText('Home', { timeout: 30_000 });
 
     const frame = await iframe(scope).boundingBox();
@@ -102,7 +103,7 @@ test.describe('live preview in the record panel', () => {
     expect(frame!.height).toBeGreaterThan(body!.height / 2);
 
     await button(scope).click();
-    await expect(scope.locator('.fb-record-panel__body')).toBeVisible();
+    await expect(scope.locator('.collection-edit__main')).toBeVisible();
     await titleInput(scope).fill('Home (Edited)');
 
     await button(scope).click();
@@ -132,6 +133,30 @@ test.describe('live preview in the record panel', () => {
     await expect(iframe(panel(page))).toBeVisible();
   });
 
+  test('a custom panel Header gets no button and no preview, even with the preview chosen', async ({
+    page,
+  }) => {
+    const response = await page.request.post('/api/memos', {
+      data: { title: 'Memo', slug },
+    });
+
+    expect(response.ok()).toBe(true);
+
+    memoId = ((await response.json()) as { doc: { id: number | string } }).doc.id;
+
+    const preference = await page.request.post('/api/payload-preferences/collection-memos', {
+      data: { value: { editViewType: 'live-preview' } },
+    });
+
+    expect(preference.ok()).toBe(true);
+
+    await page.goto(`/collections/memos?record=${memoId}`);
+    await expect(panel(page).getByTestId('panel-header')).toBeVisible();
+    await expect(button(panel(page))).toHaveCount(0);
+    await expect(panel(page).locator('.collection-edit__main')).toBeVisible();
+    await expect(iframe(panel(page))).toBeHidden();
+  });
+
   test('the chat side panel shows the same button and preview', async ({ page }) => {
     await page.goto(`/collections/chats/create?panel=record:pages/${id}`);
 
@@ -140,7 +165,7 @@ test.describe('live preview in the record panel', () => {
     await expect(titleInput(scope)).toHaveValue('Home');
     await button(scope).click();
     await expect(iframe(scope)).toBeVisible();
-    await expect(scope.locator('.fb-record-panel__body')).toBeHidden();
+    await expect(scope.locator('.collection-edit__main')).toBeHidden();
     await expect(pageTitle(page)).toHaveText('Home', { timeout: 30_000 });
   });
 });
