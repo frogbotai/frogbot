@@ -52,7 +52,6 @@ import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { getBandControlsKey, useProvideBandControls } from './bandControls.js';
 import { toggleBand } from './bands.js';
 import { BarField, BarHoverCard, formatBarDates, TimelineBarBody } from './BarHoverCard.js';
-import { useTimelineCreateDefaults } from './createDefaults.client.js';
 import { getUpcomingQuery, toFitItem } from './fit.js';
 import { useTimelineOpening } from './useTimelineOpening.js';
 import { useTimelineTray } from './useTimelineTray.js';
@@ -239,8 +238,6 @@ export function TimelineViewClient({
 
   const rows = records.data?.rows ?? [];
   const shown = timeZone ? getTimelineRange({ compact: phone, date, mode, timeZone }) : undefined;
-
-  useTimelineCreateDefaults({ canCreate, dateOnly, end, shown, start });
   const states = useViewStates({
     collectionConfig,
     isEmpty: records.isEmpty,

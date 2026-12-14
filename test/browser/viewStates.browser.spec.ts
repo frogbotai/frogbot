@@ -197,24 +197,6 @@ test('an empty calendar and an empty timeline show no empty note', async ({ page
   }
 });
 
-test('an empty timeline grouped by a text field has no tracks, and New dates the record in range', async ({
-  page,
-}) => {
-  await page.goto(withQuery(views.timeline.path, 'groupBy=channel'));
-  await expect(page.locator('.frog-timeline')).toBeVisible();
-  await expect(page.locator('.frog-timeline[aria-busy]')).toHaveCount(0);
-
-  await page
-    .getByRole('button', { name: /^New task/ })
-    .first()
-    .click();
-
-  const panel = page.locator('.fb-record-panel');
-
-  await expect(panel.getByTitle('Due At')).toBeVisible();
-  await expect(panel.getByText('No due at')).toHaveCount(0);
-});
-
 test('a calendar week whose only record starts at the next week boundary is empty', async ({
   page,
 }) => {
