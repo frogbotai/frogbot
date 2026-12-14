@@ -141,6 +141,18 @@ describe('admin.descriptionAppearance', () => {
     expect(field.admin).toEqual({ description: 'More' });
   });
 
+  it.each([
+    ['point', { name: 'where', type: 'point' }],
+    ['slug', { name: 'slug', type: 'slug', useAsSlug: 'title' }],
+  ])('fills no slots on a %s field, whose Payload input ignores them', (_, base) => {
+    const field = sanitizeOne({
+      ...base,
+      admin: { description: 'Help', descriptionAppearance: 'tooltip' },
+    } as never);
+
+    expect(field.admin).toEqual({ description: 'Help' });
+  });
+
   it('names the field for an unknown value', () => {
     expect(() =>
       sanitizeOne({

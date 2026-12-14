@@ -20,13 +20,19 @@ export type FieldDescriptionLabelClientProps = {
   type: string;
 };
 
+const generatedIDPrefix: Record<string, string> = {
+  checkbox: 'field',
+  date: 'date-input',
+  select: 'input',
+  text: 'field',
+  textarea: 'field',
+};
+
 function inputID(type: string, path: string, editDepth: number, uuid?: string) {
   const flat = path.replace(/\./g, '__');
+  const prefix = generatedIDPrefix[type];
 
-  if (type === 'select') return `input-${flat}`;
-  if (type !== 'checkbox' && type !== 'date') return `field-${flat}`;
-
-  const prefix = type === 'date' ? 'date-input' : 'field';
+  if (!prefix) return `field-${flat}`;
 
   return `${prefix}-${flat}${editDepth > 1 ? `-${editDepth}` : ''}${uuid ? `-${uuid}` : ''}`;
 }

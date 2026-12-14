@@ -564,7 +564,7 @@ Every data field accepts these options. Each field type's page lists the extra o
 | `condition` | `(data, siblingData, ctx) => boolean` | — | Shows the field only when it returns `true`. The server also uses it to skip validating hidden fields. See [Conditional logic](#conditional-logic). |
 | `components` | `object` | — | Replaces the field or one of its component slots. See [Custom components](#custom-components). |
 | `description` | `string \| Record<string, string> \| (({ i18n, t }) => string)` | — | Editor guidance shown with the field and written as a comment in generated types. See [Field descriptions](#field-descriptions). |
-| `descriptionAppearance` | `'inline' \| 'tooltip'` | `'inline'` | Where the description shows: under the input, or behind an info button after the label. Not on `array`, `blocks`, `group`, `join`, `ui` or layout fields. See [Description as a tooltip](#description-as-a-tooltip). |
+| `descriptionAppearance` | `'inline' \| 'tooltip'` | `'inline'` | Where the description shows: under the input, or behind an info button after the label. Not on `array`, `blocks`, `group`, `join`, `point`, `slug`, `ui` or layout fields. See [Description as a tooltip](#description-as-a-tooltip). |
 | `position` | `'main' \| 'sidebar'` | `'main'` | Places the field in the main form or the edit view's sidebar. |
 | `width` | `string \| number` | Full width | CSS width, especially within a row. |
 | `style` | `CSSProperties` | — | Inline CSS properties added to the field root. |
@@ -601,7 +601,7 @@ export const Articles: CollectionConfig = {
 
 #### Description as a tooltip
 
-On a form where most fields carry help text, the text under every input makes the form long. Set `descriptionAppearance: 'tooltip'` to put the description behind a small info button after the field's label instead. Hovering, focusing or tapping the button shows it, and the record panel shows the same button.
+On a form where most fields carry help text, the text under every input makes the form long. Set `descriptionAppearance: 'tooltip'` to put the description behind a small info button after the field's label instead. Hovering, focusing or tapping the button shows it.
 
 ```ts
 {

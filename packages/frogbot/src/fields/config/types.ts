@@ -148,8 +148,8 @@ export type DescriptionAppearance = 'inline' | 'tooltip';
 export type DescriptionAppearanceAdmin = {
   /**
    * Where the field's `admin.description` shows. `inline` (default) draws it under the input;
-   * `tooltip` puts an info button after the label that shows it on hover, keyboard focus or tap,
-   * on the edit page and in the record panel. Use `tooltip` for help text a person reads once,
+   * `tooltip` puts an info button after the label that shows it on hover, keyboard focus or tap.
+   * Use `tooltip` for help text a person reads once,
    * and keep warnings inline, where nobody can miss them. A `Label` or `Description` component
    * you set on the field wins.
    */
@@ -210,7 +210,7 @@ export type JSONField = DescribedField<RetypedField<Omit<PayloadJSONField, 'json
 
 export type NumberField = DescribedField<RetypedField<PayloadNumberField>>;
 
-export type PointField = DescribedField<RetypedField<PayloadPointField>>;
+export type PointField = RetypedField<PayloadPointField>;
 
 export type RadioField = DescribedField<
   RetypedField<Omit<PayloadRadioField, 'options'> & { options: Option[] }>
@@ -228,9 +228,7 @@ export type Slugify<T extends TypeWithID = PayloadDocument> = (
   args: FrogBotArgs<Parameters<NonNullable<PayloadSlugField['slugify']>>[0]> & { data: T },
 ) => ReturnType<NonNullable<PayloadSlugField['slugify']>>;
 
-export type SlugField = DescribedField<RetypedField<Omit<PayloadSlugField, 'slugify'>>> & {
-  slugify?: Slugify;
-};
+export type SlugField = RetypedField<Omit<PayloadSlugField, 'slugify'>> & { slugify?: Slugify };
 
 export type TextareaField = DescribedField<RetypedField<PayloadTextareaField>>;
 

@@ -2,7 +2,9 @@ import type { I18nClient } from '@payloadcms/translations';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ClientField, Field } from 'payload';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const form = vi.hoisted(() => ({ editDepth: 1 }));
 
 vi.mock('@payloadcms/ui', () => ({
   FieldLabel: ({
@@ -24,7 +26,7 @@ vi.mock('@payloadcms/ui', () => ({
     ) : (
       <span className="field-label unstyled">{label}</span>
     ),
-  useEditDepth: () => 1,
+  useEditDepth: () => form.editDepth,
   useForm: () => ({ uuid: 'form-1' }),
   useTranslation: () => ({ i18n: { fallbackLanguage: 'en', language: 'en' } }),
 }));
@@ -58,6 +60,10 @@ function renderLabel({
 }
 
 describe('FieldDescriptionLabel', () => {
+  afterEach(() => {
+    form.editDepth = 1;
+  });
+
   it('draws the label, asterisk and an info button named after the label', () => {
     renderLabel({ description: 'How soon', required: true });
 
@@ -133,12 +139,20 @@ describe('FieldDescriptionLabel', () => {
   });
 
   it.each([
-    ['select', 'details.priority', 'input-details__priority'],
-    ['text', 'details.priority', 'field-details__priority'],
-    ['date', 'details.priority', 'date-input-details__priority-form-1'],
-    ['checkbox', 'details.priority', 'field-details__priority-form-1'],
-  ])('points a %s label at its input', (type, path, id) => {
-    renderLabel({ description: 'How soon', path, type });
+    [1, 'select', 'input-details__priority-form-1'],
+    [1, 'text', 'field-details__priority-form-1'],
+    [1, 'textarea', 'field-details__priority-form-1'],
+    [1, 'date', 'date-input-details__priority-form-1'],
+    [1, 'checkbox', 'field-details__priority-form-1'],
+    [1, 'email', 'field-details__priority'],
+    [1, 'number', 'field-details__priority'],
+    [2, 'text', 'field-details__priority-2-form-1'],
+    [2, 'select', 'input-details__priority-2-form-1'],
+    [2, 'email', 'field-details__priority'],
+  ])('at edit depth %i points a %s label at the id Payload gives its input', (depth, type, id) => {
+    form.editDepth = depth;
+
+    renderLabel({ description: 'How soon', path: 'details.priority', type });
 
     expect(screen.getByText('Priority').closest('label')?.getAttribute('for')).toBe(id);
   });
