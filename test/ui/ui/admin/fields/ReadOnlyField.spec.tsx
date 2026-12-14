@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   documents: {} as Record<string, Record<string, false | null | Record<string, unknown>>>,
+  formValues: {} as Record<string, unknown>,
   requests: [] as { relationTo: string; value: number | string }[][],
   value: undefined as unknown,
 }));
@@ -58,6 +59,12 @@ vi.mock('@payloadcms/ui', async (importOriginal) => {
       showError: false,
       value: mocks.value,
     }),
+    useFormFields: <T,>(selector: (context: [Record<string, { value: unknown }>]) => T) =>
+      selector([
+        Object.fromEntries(
+          Object.entries(mocks.formValues).map(([path, value]) => [path, { value }]),
+        ),
+      ]),
     useTranslation: () => ({
       i18n: { language: 'en' },
       t: (key: string) => (key === 'general:untitled' ? 'Untitled' : key),
@@ -110,6 +117,7 @@ function expectNoFormElement(container: HTMLElement) {
 
 beforeEach(() => {
   mocks.documents = {};
+  mocks.formValues = {};
   mocks.requests = [];
 });
 
@@ -155,6 +163,35 @@ describe('ReadOnlyField', () => {
     expect(
       valueText(show({ name: 'scores', type: 'number', hasMany: true }, [1, 2]).container),
     ).toBe('1, 2');
+  });
+
+  it('shows text when core marks the field locked by a read-only parent', () => {
+    const { container } = show(
+      { name: 'title', type: 'text', admin: { custom: { frogbot: { lockedByParent: true } } } },
+      'Acme',
+      false,
+    );
+
+    expect(valueText(container)).toBe('Acme');
+
+    expectNoFormElement(container);
+  });
+
+  it('writes a time-zone date in the zone it was saved in, as the list cell does', () => {
+    mocks.formValues = { startsAt_tz: 'America/New_York' };
+
+    const { container } = show(
+      {
+        name: 'startsAt',
+        type: 'date',
+        timezone: true,
+        admin: { date: { pickerAppearance: 'dayAndTime' } },
+      },
+      '2026-12-20T03:00:00.000Z',
+    );
+
+    expect(valueText(container)).toMatch(/Dec 19/);
+    expect(valueText(container)).toMatch(/10/);
   });
 
   it('writes a day-only date as FrogBot views do', () => {

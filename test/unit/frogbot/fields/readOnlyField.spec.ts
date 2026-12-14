@@ -108,7 +108,7 @@ describe('the read-only field default', () => {
     expect(blocks).toMatchObject({ blocks: [{ fields: [DEFAULT] }] });
   });
 
-  it('marks a field read-only under a read-only container, unless it says readOnly false', () => {
+  it('marks a field locked by a read-only container, unless it says readOnly false', () => {
     const [group, array, tabs, blocks] = sanitize([
       {
         name: 'locked',
@@ -118,6 +118,7 @@ describe('the read-only field default', () => {
           { name: 'a', type: 'text' },
           { name: 'b', type: 'text', admin: { readOnly: false } },
           { type: 'row', fields: [{ name: 'c', type: 'number' }] },
+          { name: 'd', type: 'json' },
         ],
       },
       {
@@ -139,61 +140,127 @@ describe('the read-only field default', () => {
       },
     ]);
 
-    expect(group).toMatchObject({
-      fields: [
-        { admin: { readOnly: true } },
-        { admin: { readOnly: false } },
-        { fields: [{ admin: { readOnly: true } }] },
-      ],
-    });
-    expect(array).toMatchObject({ fields: [{ admin: { readOnly: true } }] });
-    expect(tabs).toMatchObject({ tabs: [{ fields: [{ admin: { readOnly: true } }] }] });
-    expect(blocks).toMatchObject({ blocks: [{ fields: [{ admin: { readOnly: true } }] }] });
+    const LOCKED = { admin: { custom: { frogbot: { lockedByParent: true } } } };
+
+    expect(group).toMatchObject({ fields: [LOCKED, {}, { fields: [LOCKED] }, { name: 'd' }] });
+    expect((group as { fields: Field[] }).fields[3]).not.toHaveProperty('admin');
+    expect(array).toMatchObject({ fields: [LOCKED] });
+    expect(tabs).toMatchObject({ tabs: [{ fields: [LOCKED] }] });
+    expect(blocks).toMatchObject({ blocks: [{ fields: [LOCKED] }] });
+
+    const children = [
+      ...(group as { fields: Field[] }).fields,
+      ...((group as { fields: Field[] }).fields[2] as { fields: Field[] }).fields,
+      ...(array as { fields: Field[] }).fields,
+    ];
+
+    for (const child of children) {
+      expect((child as { admin?: { readOnly?: boolean } }).admin?.readOnly).not.toBe(true);
+    }
+
+    expect(
+      ((group as { fields: Field[] }).fields[1] as { admin: { custom: { frogbot: object } } }).admin
+        .custom.frogbot,
+    ).not.toHaveProperty('lockedByParent');
   });
 
-  it('leaves readOnly unset outside a read-only container', () => {
+  it('leaves fields outside a read-only container unlocked', () => {
     const [group] = sanitize([
       { name: 'meta', type: 'group', fields: [{ name: 'a', type: 'text' }] },
     ]);
 
     expect(group).toMatchObject({
-      fields: [{ admin: expect.not.objectContaining({ readOnly: true }) }],
+      fields: [
+        { admin: { custom: { frogbot: expect.not.objectContaining({ lockedByParent: true }) } } },
+      ],
     });
   });
 
-  it('keeps the input on a config block that a read-only blocks field names', async () => {
-    const config: FrogBotConfig = {
-      secret: 'test-secret',
-      db: { defaultIDType: 'number' } as FrogBotConfig['db'],
-      blocks: [
-        { slug: 'hero', fields: [{ name: 'title', type: 'text' }] },
-        { slug: 'card', fields: [{ name: 'title', type: 'text' }] },
-      ],
-      collections: [
-        {
-          slug: 'pages',
-          fields: [
-            {
-              name: 'locked',
-              type: 'group',
-              admin: { readOnly: true },
-              fields: [{ name: 'layout', type: 'blocks', blocks: ['hero'] }],
-            },
-            { name: 'content', type: 'blocks', blocks: ['card'] },
-          ],
+  describe('config blocks', () => {
+    type BlockField = { admin?: { components?: { Field?: unknown }; custom?: unknown } };
+
+    async function blockFields(config: Omit<FrogBotConfig, 'db' | 'secret'>) {
+      const runtime = await sanitizeConfig({
+        secret: 'test-secret',
+        db: { defaultIDType: 'number' } as FrogBotConfig['db'],
+        ...config,
+      })._internal.payloadConfig;
+
+      return (slug: string) =>
+        runtime.blocks?.find((block) => block.slug === slug)?.fields as BlockField[];
+    }
+
+    it('locks a config block that only read-only blocks fields use', async () => {
+      const fields = await blockFields({
+        blocks: [
+          { slug: 'hero', fields: [{ name: 'title', type: 'text' }] },
+          { slug: 'card', fields: [{ name: 'title', type: 'text' }] },
+        ],
+        collections: [
+          {
+            slug: 'pages',
+            fields: [
+              {
+                name: 'locked',
+                type: 'group',
+                admin: { readOnly: true },
+                fields: [{ name: 'layout', type: 'blocks', blocks: ['hero'] }],
+              },
+              { name: 'content', type: 'blocks', blocks: ['card'] },
+            ],
+          },
+        ],
+      });
+
+      expect(fields('hero')[0]).toMatchObject({
+        admin: {
+          components: { Field: READ_ONLY_FIELD },
+          custom: { frogbot: { lockedByParent: true } },
         },
-      ],
-    };
+      });
+      expect(fields('card')[0]).toMatchObject(DEFAULT);
+      expect(fields('card')[0]?.admin?.custom).not.toMatchObject({
+        frogbot: { lockedByParent: true },
+      });
+    });
 
-    const runtime = await sanitizeConfig(config)._internal.payloadConfig;
-    const title = (slug: string) =>
-      (
-        runtime.blocks?.find((block) => block.slug === slug)?.fields[0] as {
-          admin?: { components?: { Field?: unknown } };
-        }
-      )?.admin?.components?.Field;
+    it('keeps the text display on a block field that is read-only itself', async () => {
+      const fields = await blockFields({
+        blocks: [
+          {
+            slug: 'note',
+            fields: [{ name: 'summary', type: 'textarea', admin: { readOnly: true } }],
+          },
+        ],
+        collections: [
+          {
+            slug: 'pages',
+            fields: [
+              { name: 'layout', type: 'blocks', admin: { readOnly: true }, blocks: ['note'] },
+              { name: 'draft', type: 'blocks', blocks: ['note'] },
+            ],
+          },
+        ],
+      });
 
-    expect(title('hero')).toBeUndefined();
-    expect(title('card')).toBe(READ_ONLY_FIELD);
+      expect(fields('note')[0]).toMatchObject(DEFAULT);
+    });
+
+    it('keeps Payload’s input on a block locked in one place and editable in another', async () => {
+      const fields = await blockFields({
+        blocks: [{ slug: 'card', fields: [{ name: 'title', type: 'text' }] }],
+        collections: [
+          {
+            slug: 'pages',
+            fields: [
+              { name: 'layout', type: 'blocks', admin: { readOnly: true }, blocks: ['card'] },
+            ],
+          },
+          { slug: 'posts', fields: [{ name: 'content', type: 'blocks', blocks: ['card'] }] },
+        ],
+      });
+
+      expect(fields('card')[0]?.admin?.components?.Field).toBeUndefined();
+    });
   });
 });
