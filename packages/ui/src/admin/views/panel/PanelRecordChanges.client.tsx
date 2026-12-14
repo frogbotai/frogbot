@@ -92,7 +92,8 @@ const later = (a: string | true | undefined, b: string | true) =>
  * the panel's own save is never read back; a load that lands while the panel is saving is dropped,
  * since that save sends every field and wins. Payload's "document modified" dialog never shows in
  * the panel: when Payload finds the record changed, the panel loads it the same way, which also
- * catches a save the stream missed.
+ * catches a save the stream missed; when it finds the change while the panel is already loading
+ * the record, that load stands.
  */
 export function PanelRecordChanges() {
   const { config } = useConfig();
@@ -129,6 +130,7 @@ export function PanelRecordChanges() {
   const held = useRef({ busy, data, updatedAt: data?.updatedAt as unknown });
   const heardWhileBusy = useRef<string | true>(undefined);
   const loads = useRef(0);
+  const loading = useRef(false);
   const controller = useRef<AbortController>(undefined);
 
   held.current = { busy, data, updatedAt: data?.updatedAt };
@@ -144,6 +146,8 @@ export function PanelRecordChanges() {
     controller.current = new AbortController();
 
     const { signal } = controller.current;
+
+    loading.current = true;
 
     const find = async (query: Record<string, string>) => {
       const params = new URLSearchParams({ depth: '0', limit: '1', ...query });
@@ -235,6 +239,8 @@ export function PanelRecordChanges() {
       );
     } catch {
       return;
+    } finally {
+      if (load === loads.current) loading.current = false;
     }
   };
 
@@ -245,7 +251,7 @@ export function PanelRecordChanges() {
   useEffect(() => {
     if (!isStale) return;
     setIsStale(false);
-    void loadRef.current();
+    if (!loading.current) void loadRef.current();
   }, [isStale, setIsStale]);
 
   useEffect(() => {
