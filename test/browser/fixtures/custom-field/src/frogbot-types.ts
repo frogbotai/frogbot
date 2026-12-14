@@ -444,6 +444,9 @@ export interface FieldNote {
    */
   mintedBy?: (number | null) | FieldNote;
   section?: string | null;
+  stage?: 'draft' | null;
+  due?: string | null;
+  owner?: (number | null) | User;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -745,6 +748,9 @@ export interface FieldNotesSelect {
   canMintKeys?: boolean;
   mintedBy?: boolean;
   section?: boolean;
+  stage?: boolean;
+  due?: boolean;
+  owner?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;

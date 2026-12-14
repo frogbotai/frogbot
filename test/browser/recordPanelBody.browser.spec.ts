@@ -564,6 +564,134 @@ test.describe('on a touch screen', () => {
   });
 });
 
+function rowInk(page: Page) {
+  return panel(page).evaluate((node) => {
+    const seen = (color: string) => color !== 'rgba(0, 0, 0, 0)' && color !== 'transparent';
+
+    const left = (root: Element, skip = '') => {
+      const xs: number[] = [];
+      const walker = document.createTreeWalker(
+        root,
+        NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+        (at) =>
+          skip && at instanceof Element && at.matches(skip)
+            ? NodeFilter.FILTER_REJECT
+            : NodeFilter.FILTER_ACCEPT,
+      );
+
+      for (let at: Node | null = walker.nextNode(); at; at = walker.nextNode()) {
+        if (at instanceof Text) {
+          if (!at.textContent?.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(at);
+          xs.push(...[...range.getClientRects()].filter(({ width }) => width).map(({ x }) => x));
+          continue;
+        }
+
+        if (!(at instanceof Element)) continue;
+        const style = getComputedStyle(at);
+        const box = at.getBoundingClientRect();
+        if (style.visibility === 'hidden' || !box.width || !box.height) continue;
+        const before = getComputedStyle(at, '::before');
+
+        if (before.content !== 'none' && seen(before.borderLeftColor)) {
+          xs.push(box.x + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft));
+        }
+
+        if (at instanceof HTMLInputElement && at.type !== 'checkbox') {
+          if (at.value || at.placeholder) {
+            xs.push(box.x + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft));
+          }
+        } else if (
+          at.matches('svg, img') ||
+          seen(style.backgroundColor) ||
+          (parseFloat(style.borderLeftWidth) && seen(style.borderLeftColor))
+        ) {
+          xs.push(box.x);
+        }
+      }
+
+      return Math.round(Math.min(...xs));
+    };
+
+    return [...node.querySelectorAll('.fb-record-panel-properties__row')].map((row) => {
+      const description = row.querySelector('.field-description');
+
+      const box = row.getBoundingClientRect();
+      const under = description?.getBoundingClientRect();
+
+      return {
+        description: description ? left(description) : undefined,
+        gap: under && {
+          above: Math.round(under.top - box.top),
+          below: Math.round(box.bottom - under.bottom),
+        },
+        height: Math.round(box.height),
+        label: row.querySelector('.field-label, label')?.textContent?.trim(),
+        value: left(row, '.field-label, label, .field-description'),
+      };
+    });
+  });
+}
+
+for (const width of [1280, 375]) {
+  test(`at ${width} px every value and description starts on one line, and described rows keep one rhythm`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const response = await page.request.post('/api/field-notes', {
+      data: {
+        due: '2026-12-24T12:00:00.000Z',
+        page: '/pricing',
+        stage: 'draft',
+        title: 'Lined up',
+      },
+    });
+
+    const { doc } = (await response.json()) as { doc: { id: number } };
+    await page.goto(`/collections/field-notes?record=${doc.id}`);
+    await expect(title(page)).toHaveValue('Lined up');
+    await expect(row(page, 'section').locator('input')).toHaveAttribute(
+      'placeholder',
+      'No section',
+    );
+
+    await page.mouse.move(0, 0);
+
+    const rows = await rowInk(page);
+
+    expect(rows.map(({ label }) => label)).toEqual([
+      'Page',
+      'Can mint keys',
+      'Minted By',
+      'Section',
+      'Stage',
+      'Due',
+      'Owner',
+    ]);
+
+    const [line] = rows.map(({ value }) => value);
+
+    for (const { label, value } of rows) {
+      expect(Math.abs(value - line), `${label} value`).toBeLessThanOrEqual(1);
+    }
+
+    const described = rows.filter(({ description }) => description !== undefined);
+
+    for (const { description, label } of described) {
+      expect(Math.abs(description! - line), `${label} description`).toBeLessThanOrEqual(1);
+    }
+
+    expect(described).toHaveLength(3);
+    expect(new Set(described.map(({ gap }) => JSON.stringify(gap))).size).toBe(1);
+    expect(
+      rows.filter(({ description }) => description === undefined).map(({ height }) => height),
+    ).toEqual([36, 36, 36, 36]);
+
+    await page.request.delete(`/api/field-notes/${doc.id}`);
+  });
+}
+
 test('in a narrow panel the label is level with the first line of a wrapped value', async ({
   page,
 }) => {

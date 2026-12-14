@@ -195,7 +195,10 @@ export const Contacts: CollectionConfig = {
   ],
 };
 
-/** Rows whose fields have a description, beside one without, to line labels up with their inputs. */
+/**
+ * Rows whose fields have a description, beside plain ones of every kind the panel draws (an option
+ * pill, a date, a person), to line labels and values up.
+ */
 export const FieldNotes: CollectionConfig = {
   slug: 'field-notes',
   admin,
@@ -220,5 +223,12 @@ export const FieldNotes: CollectionConfig = {
       admin: { description: 'The note that minted this one.', readOnly: true },
     },
     { name: 'section', type: 'text' },
+    {
+      name: 'stage',
+      type: 'select',
+      options: [{ label: 'Draft', value: 'draft', color: 'gray' }],
+    },
+    { name: 'due', type: 'date' },
+    { name: 'owner', type: 'relationship', relationTo: 'users' },
   ],
 };
