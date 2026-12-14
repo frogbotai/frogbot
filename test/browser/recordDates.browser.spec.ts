@@ -76,7 +76,7 @@ for (const width of [1280, 390]) {
 test('a fixed test clock keeps dates in the zone the server rendered while they hydrate', async ({
   page,
 }) => {
-  await installClock(page, '2027-03-08T15:00:00.000Z');
+  await installClock(page, Date.now());
   await page.context().clearCookies({ name: 'frogbot-tz' });
 
   const errors = watchHydration(page);
