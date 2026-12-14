@@ -80,13 +80,49 @@ describe('toolSources', () => {
     });
   });
 
-  it('passes the call ctx and the raw result to sources', async () => {
+  it('passes the raw result, the call ctx and the call input to sources', async () => {
     const { ctx } = makeCtx();
     const sources = vi.fn().mockReturnValue([]);
 
-    await run([result('lookup', { raw: true })], { tools: [tool('lookup', sources)], ctx });
+    await run([result('lookup', { raw: true }, { input: { collection: 'posts' } })], {
+      tools: [tool('lookup', sources)],
+      ctx,
+    });
 
-    expect(sources).toHaveBeenCalledWith({ raw: true }, ctx);
+    expect(sources).toHaveBeenCalledWith({ raw: true }, ctx, { collection: 'posts' });
+  });
+
+  it('marks a record the call saved', async () => {
+    const { ctx } = makeCtx();
+    const save = tool('save', () => [{ collection: 'posts', id: 7, saved: true }]);
+    const parts = await run([result('save', {})], { tools: [save], ctx });
+
+    expect(parts[1]).toMatchObject({
+      providerMetadata: { frogbot: { collection: 'posts', id: 7, saved: true } },
+    });
+  });
+
+  it('writes a saved record again when an earlier source or the message already listed it', async () => {
+    const { ctx } = makeCtx();
+    const save = tool('save', () => [{ collection: 'posts', id: 1, saved: true }]);
+    const parts = await run([result('search', { ids: [1] }), result('save', {})], {
+      tools: [search, save],
+      ctx,
+    });
+
+    const resumed = await run([result('save', {}), result('save', {})], {
+      tools: [save],
+      ctx,
+      seen: ['posts:1'],
+    });
+
+    expect(parts.filter((part) => part.type === 'source')).toMatchObject([
+      { id: 'posts:1', providerMetadata: { frogbot: { id: 1 } } },
+      { id: 'posts:1', providerMetadata: { frogbot: { id: 1, saved: true } } },
+    ]);
+    expect(resumed.filter((part) => part.type === 'source')).toMatchObject([
+      { id: 'posts:1', providerMetadata: { frogbot: { id: 1, saved: true } } },
+    ]);
   });
 
   it('writes a record once per message, counting sources already on it', async () => {

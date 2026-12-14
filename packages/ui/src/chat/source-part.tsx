@@ -24,6 +24,13 @@ export function sourceRecord(part: SourceDocumentUIPart): SourceRecord | undefin
   return { collection, id };
 }
 
+/** Whether a tool saved the record a source points at, and no other in the same call. */
+export function isSavedSource(part: SourceDocumentUIPart): boolean {
+  const record = part.providerMetadata?.frogbot;
+
+  return Boolean(record && typeof record === 'object' && 'saved' in record && record.saved);
+}
+
 function isPlainClick(event: MouseEvent) {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }

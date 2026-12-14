@@ -208,6 +208,12 @@ export function ChatViewClient({
           })
         }
         recordPanel={ChatRecordPanel}
+        recordPreview={({ collection }) =>
+          Boolean(
+            getEntityConfig({ collectionSlug: collection })?.admin.livePreview ||
+            config.admin.livePreview?.collections?.includes(collection),
+          )
+        }
         sourceHref={({ collection, id }) =>
           formatAdminURL({
             adminRoute: config.routes.admin,

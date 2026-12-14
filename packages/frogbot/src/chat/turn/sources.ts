@@ -29,7 +29,9 @@ export function messageSourceIds(message: UIMessage | undefined): string[] {
 
 /**
  * Passes every part through and, after a server tool's final result, adds one `source` part per
- * record its `sources` returns that the message doesn't have yet. Failed calls add none.
+ * record its `sources` returns that the message doesn't have yet. A record the call saved is added
+ * again, once, marked `saved`, even when an earlier read or the resumed message listed it. Failed
+ * calls add none.
  */
 export function toolSources<TOOLS extends ToolSet>({
   tools,
@@ -43,10 +45,14 @@ export function toolSources<TOOLS extends ToolSet>({
   );
 
   const written = new Set(seen);
+  const saved = new Set<string>();
 
-  const read = async (sources: NonNullable<Tool['sources']>, output: unknown, toolName: string) => {
+  const read = async (
+    sources: NonNullable<Tool['sources']>,
+    { input, output, toolName }: { input: unknown; output: unknown; toolName: string },
+  ) => {
     try {
-      const listed = await sources(output, ctx);
+      const listed = await sources(output, ctx, input);
 
       return Array.isArray(listed) ? listed.filter(isToolSource) : [];
     } catch (error) {
@@ -69,12 +75,14 @@ export function toolSources<TOOLS extends ToolSet>({
 
       if (!sources) return;
 
-      for (const source of await read(sources, part.output, part.toolName)) {
+      for (const source of await read(sources, part)) {
         const id = sourceId(source);
+        const opens = source.saved === true && !saved.has(id);
 
-        if (written.has(id)) continue;
+        if (written.has(id) && !opens) continue;
 
         written.add(id);
+        if (opens) saved.add(id);
 
         controller.enqueue({
           type: 'source',
@@ -82,7 +90,13 @@ export function toolSources<TOOLS extends ToolSet>({
           id,
           mediaType: 'application/json',
           title: source.title || String(source.id),
-          providerMetadata: { frogbot: { collection: source.collection, id: source.id } },
+          providerMetadata: {
+            frogbot: {
+              collection: source.collection,
+              id: source.id,
+              ...(opens ? { saved: true } : {}),
+            },
+          },
         });
       }
     },

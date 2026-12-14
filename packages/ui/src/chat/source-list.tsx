@@ -1,8 +1,16 @@
-import type { SourceDocumentUIPart, SourceUrlUIPart, UIMessage } from 'ai';
+'use client';
 
+import type { SourceDocumentUIPart, SourceUrlUIPart, UIMessage } from 'ai';
+import { use, useEffect } from 'react';
+
+import { useSidePanel } from '../components/side-panel-host.js';
 import { linkedRecordKey, useLinkedRecordKeys } from './linked-records.js';
 import type { MessagePartValue } from './message-part.js';
-import { SourcePart, sourceRecord } from './source-part.js';
+import { recordEntry } from './panel/entries.js';
+import { useToolViews } from './panel/tool-views.js';
+import { useChatProvider } from './provider.js';
+import { isSavedSource, SourcePart, sourceRecord } from './source-part.js';
+import { LiveContext } from './use-paced-text.js';
 
 type SourceUIPart = SourceDocumentUIPart | SourceUrlUIPart;
 
@@ -18,19 +26,65 @@ function isLinked(part: SourceUIPart, linked: ReadonlySet<string>): boolean {
   return record !== undefined && linked.has(linkedRecordKey(record));
 }
 
+function useOpenSaved(sources: readonly SourceUIPart[], id: string | undefined) {
+  const live = use(LiveContext);
+  const panel = useSidePanel();
+  const views = useToolViews();
+  const provider = useChatProvider();
+  const hasRecordPanel = Boolean(provider?.recordPanel);
+  const previews = provider?.recordPreview;
+
+  const saved = sources.find((part): part is SourceDocumentUIPart => {
+    if (part.type !== 'source-document' || !isSavedSource(part)) return false;
+
+    const found = sourceRecord(part);
+
+    return found !== undefined && Boolean(previews?.(found));
+  });
+
+  const record = saved && sourceRecord(saved);
+  const claim = record && id !== undefined ? `record:${id}` : undefined;
+  const label = saved?.title;
+  const collection = record?.collection;
+  const recordId = record?.id;
+  const open = panel?.open;
+
+  useEffect(() => {
+    if (live && id !== undefined) views?.markStreamed(id);
+  }, [id, live, views]);
+
+  useEffect(() => {
+    if (!claim || !id || !collection || recordId === undefined || !open || !hasRecordPanel) return;
+    if (!views?.streamed(id) || !views.claimAutoOpen(claim)) return;
+
+    open(
+      recordEntry({ collection, id: recordId, label: label ?? String(recordId), view: 'preview' }),
+      { agent: true },
+    );
+  }, [claim, collection, hasRecordPanel, id, label, open, recordId, views]);
+}
+
 /**
  * A message's sources as one list, for under its answer, leaving out a record the answer already
- * links to inside the same `LinkedRecords`. Renders nothing without sources.
+ * links to inside the same `LinkedRecords`, and listing a record once when several sources name
+ * it, with the latest title. Renders nothing without sources. While the reply streams, a record a
+ * tool saved opens in the side panel in Live Preview, when `ChatProvider`'s `recordPreview` says
+ * it has one: once per reply (`id`, the message's) and only when the panel is closed.
  */
 export function SourceList({
+  id,
   parts,
 }: {
+  id?: string;
   parts: readonly (UIMessage['parts'][number] | MessagePartValue)[];
 }) {
   const linked = useLinkedRecordKeys();
-  const sources = parts
-    .filter(isSourcePart)
-    .map((part, index) => ({ part, key: `${part.sourceId}-${index}` }))
+  const all = parts.filter(isSourcePart);
+
+  useOpenSaved(all, id);
+
+  const sources = [...new Map(all.map((part) => [part.sourceId, part])).values()]
+    .map((part) => ({ part, key: part.sourceId }))
     .filter(({ part }) => !isLinked(part, linked));
 
   if (sources.length === 0) return null;

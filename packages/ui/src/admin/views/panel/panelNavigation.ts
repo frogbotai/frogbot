@@ -131,7 +131,7 @@ export function scopeToCollection(
   collection: string,
   scoped: {
     guard: (action: () => void, record: number | string | undefined, collection: string) => void;
-    reload: (id: number | string, collection: string) => void;
+    reload: (id: number | string, collection: string, updatedAt?: string) => void;
     settings: PanelSettings;
   },
 ): RecordPanelContextValue {
@@ -147,7 +147,7 @@ export function scopeToCollection(
     open: (id, options) => panel.open(id, { collection, ...options }),
     openId: state.mode === 'edit' ? state.id : undefined,
     recordParam: (id) => formatRecordParam(panel.collectionSlug, collection, String(id)),
-    reload: (id) => scoped.reload(id, collection),
+    reload: (id, updatedAt) => scoped.reload(id, collection, updatedAt),
     settings: scoped.settings,
   };
 }

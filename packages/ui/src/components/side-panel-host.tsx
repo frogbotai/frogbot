@@ -30,6 +30,11 @@ export type SidePanelEntry = {
   label: string;
   /** Content held in memory for an entry that can't be loaded again by id, such as pasted text. Such entries stay out of the URL. */
   data?: unknown;
+  /**
+   * How its content shows it this time, for example `preview` for a record the agent saved. It
+   * stays out of the URL, so a reload shows the content's own default.
+   */
+  view?: string;
 };
 
 /** How an entry opens. */
@@ -86,6 +91,14 @@ const EscapeContext = createContext<() => boolean>(() => false);
 
 function sameEntry(a: SidePanelEntry | undefined, b: SidePanelEntry | undefined) {
   return Boolean(a && b && a.kind === b.kind && a.id === b.id);
+}
+
+function withoutView(entry: SidePanelEntry): SidePanelEntry {
+  if (entry.view === undefined) return entry;
+
+  const { view: _view, ...rest } = entry;
+
+  return rest;
 }
 
 function readParam(param: string): SidePanelEntry | undefined {
@@ -165,7 +178,10 @@ export function SidePanelProvider({
       setEntry(next);
       setParents(stack);
       if (!next) setExpanded(false);
-      if (next) setOpened((list) => [next, ...list.filter((item) => !sameEntry(item, next))]);
+      if (next) {
+        setOpened((list) => [withoutView(next), ...list.filter((item) => !sameEntry(item, next))]);
+      }
+
       if (param) writeParam(param, next);
     },
     [param],
@@ -196,7 +212,7 @@ export function SidePanelProvider({
         return true;
       }
 
-      const stack = options?.from === 'panel' && current ? [...parents, current] : [];
+      const stack = options?.from === 'panel' && current ? [...parents, withoutView(current)] : [];
 
       guarded(() => show(next, stack));
 

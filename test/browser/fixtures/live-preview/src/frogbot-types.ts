@@ -799,6 +799,6 @@ declare module 'frogbot' {
     agents: {
       assistant: unknown;
     };
-    models: 'browser/unused';
+    models: 'browser/chat';
   }
 }

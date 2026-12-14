@@ -220,6 +220,22 @@ describe('SidePanelHost', () => {
     expect(panel.entry).toBe(file);
   });
 
+  it("keeps an entry's view on the entry shown only, out of the back stack and the opened list", () => {
+    renderHost();
+    act(() => void panel.open({ ...record, view: 'preview' }, { agent: true }));
+
+    expect(panel.entry).toEqual({ ...record, view: 'preview' });
+
+    act(() => void panel.open({ ...record, label: 'Renamed' }));
+
+    expect(panel.entry?.view).toBe('preview');
+
+    act(() => void panel.open(file, { from: 'panel' }));
+
+    expect(panel.parent?.view).toBeUndefined();
+    expect(panel.opened.every((entry) => entry.view === undefined)).toBe(true);
+  });
+
   it('goes back to the entry it was drilled into from, and lists everything opened', () => {
     renderHost();
     act(() => void panel.open(file));

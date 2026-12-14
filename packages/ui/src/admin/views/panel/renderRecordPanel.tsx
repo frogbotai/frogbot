@@ -33,6 +33,11 @@ export type RenderRecordPanelArgs = {
   embedded?: boolean;
   id?: number | string;
   initialData?: Data;
+  /**
+   * Opens in Live Preview, where the collection has it, for this render only, as when the agent
+   * opened the record. Payload saves the person's choice only when they switch, so it stays.
+   */
+  livePreview?: boolean;
 };
 
 export type RenderRecordPanelResult =
@@ -128,6 +133,33 @@ function withPanelFields(
   return next;
 }
 
+type LivePreviewProps = {
+  children?: ReactNode;
+  isLivePreviewEnabled?: boolean;
+  isLivePreviewing?: boolean;
+  url?: unknown;
+};
+
+function inPreview(node: ReactNode, depth = 0): ReactNode {
+  if (!isValidElement<LivePreviewProps>(node)) return node;
+
+  const { children, isLivePreviewEnabled, url } = node.props;
+
+  if ('isLivePreviewing' in node.props) {
+    return isLivePreviewEnabled && url ? cloneElement(node, { isLivePreviewing: true }) : node;
+  }
+
+  if (depth === 2 || children === undefined) return node;
+
+  return cloneElement(
+    node,
+    undefined,
+    Array.isArray(children)
+      ? children.map((child: ReactNode) => inPreview(child, depth + 1))
+      : inPreview(children, depth + 1),
+  );
+}
+
 function withSlots(
   Document: ReactNode,
   slots: Slots,
@@ -164,13 +196,23 @@ function withSlots(
  * button pushes the related record onto the panel's stack (`PanelRelationshipLinks`). A
  * missing or unreadable record comes back as `notFound`, with `trashed` when the reader can still
  * read it in the collection's trash. A new record of an autosave collection comes back as
- * `created`, the id of the draft Payload creates on open.
+ * `created`, the id of the draft Payload creates on open. With `livePreview`, the panel starts in
+ * Live Preview where the collection has it.
  */
 export const renderRecordPanelHandler: ServerFunction<
   RenderRecordPanelArgs,
   Promise<RenderRecordPanelResult>
 > = async (args) => {
-  const { collectionSlug, embedded = false, importMap, initialData, permissions, req } = args;
+  const {
+    collectionSlug,
+    embedded = false,
+    importMap,
+    initialData,
+    livePreview = false,
+    permissions,
+    req,
+  } = args;
+
   let id = args.id;
   const collection = req.payload.collections[collectionSlug]?.config;
 
@@ -306,7 +348,7 @@ export const renderRecordPanelHandler: ServerFunction<
     created,
     data,
     Panel: withSlots(
-      Document,
+      livePreview ? inPreview(Document) : Document,
       { AfterFields, BeforeFields },
       { joins: sameCollectionJoins(collection), uploads: panelUploads(collection) },
       embedded,
