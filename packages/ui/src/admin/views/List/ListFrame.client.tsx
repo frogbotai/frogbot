@@ -405,7 +405,6 @@ function ListFrameInner({
                   <InlineAddRows
                     collectionSlug={collectionSlug}
                     containerRef={containerRef}
-                    ghost
                     setup={inlineAdd}
                   />
                 ) : null}
