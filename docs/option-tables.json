@@ -1957,6 +1957,6 @@
   {
     "page": "admin/live-updates",
     "heading": "From a React component",
-    "type": "import('@frogbotai/ui').UseRecordChangesProps"
+    "type": "import('@frogbotai/ui/admin').UseRecordChangesProps"
   }
 ]

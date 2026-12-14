@@ -1,7 +1,7 @@
 'use client';
 
 import { useConfig, useListQuery } from '@payloadcms/ui';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import { getPath, setPath } from '../cells.js';
 import { findRecords } from './findRecords.js';
@@ -184,9 +184,10 @@ export function useRangeRecords<T extends Dated>({
       };
     };
 
+  const viewKey = `${range?.key ?? ''}|${queryKey}`;
   const records = useViewRecords<RangeRecords<T>>({
     enabled: Boolean(range),
-    key: `${range?.key ?? ''}|${queryKey}`,
+    key: viewKey,
     load: (signal) =>
       range ? loadRange(range)(signal) : Promise.resolve({ rows: [], truncated: false }),
     placeholder: ({ rows }) => {
@@ -200,15 +201,53 @@ export function useRangeRecords<T extends Dated>({
     })),
   });
 
-  const { setData } = records;
+  const { refresh, setData, status } = records;
   const setRows = useCallback(
     (update: (rows: T[]) => T[]) =>
       setData((current) => ({ ...current, rows: update(current.rows) })),
     [setData],
   );
 
+  const shownKey = useRef({ key: viewKey, ready: status === 'ready' });
+  const fetchedFor = useRef<string | undefined>(undefined);
+  const missed = useRef(false);
+
+  shownKey.current = { key: viewKey, ready: status === 'ready' };
+
+  const stale = () => {
+    const fetched = fetchedFor.current;
+
+    fetchedFor.current = undefined;
+
+    if (shownKey.current.ready && (fetched ?? shownKey.current.key) === shownKey.current.key) {
+      return false;
+    }
+
+    missed.current = true;
+
+    return true;
+  };
+
+  const caughtUpKey = status === 'ready' ? viewKey : undefined;
+
+  useEffect(() => {
+    if (caughtUpKey === undefined || !missed.current) return;
+
+    missed.current = false;
+    refresh();
+  }, [caughtUpKey, refresh]);
+
   useLiveRecords<T>({
-    apply: ({ docs, missing, removed }) =>
+    apply: ({ docs, missing, removed }) => {
+      if (stale()) {
+        if (shownKey.current.ready) {
+          missed.current = false;
+          refresh();
+        }
+
+        return;
+      }
+
       setRows((current) => {
         const gone = new Set([...missing, ...removed]);
         const fresh = new Map(docs.map((doc) => [doc.id, doc]));
@@ -217,10 +256,12 @@ export function useRangeRecords<T extends Dated>({
           .map((row) => fresh.get(row.id) ?? row);
 
         return [...kept, ...docs.filter((doc) => !current.some((row) => row.id === doc.id))];
-      }),
+      });
+    },
     collectionSlug,
-    enabled: Boolean(range) && records.data !== undefined,
     fetch: async (ids, signal) => {
+      fetchedFor.current = viewKey;
+
       if (!range) return [];
 
       const { where } = await rangeQuery(range, signal);
@@ -236,7 +277,9 @@ export function useRangeRecords<T extends Dated>({
 
       return result.docs.map(normalize);
     },
-    resync: records.refresh,
+    resync: () => {
+      if (!stale()) refresh();
+    },
     rows: records.data?.rows ?? [],
   });
 

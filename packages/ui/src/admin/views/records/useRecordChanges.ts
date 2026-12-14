@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfig } from '@payloadcms/ui';
 import { useEffect, useRef } from 'react';
 
 /** One record created, updated or deleted, as FrogBot's live stream sends it. */
@@ -19,12 +20,8 @@ export type RecordChangesEvent = {
 };
 
 export type UseRecordChangesProps = {
-  /** The config's `routes.api`, when it isn't `/api`. */
-  api?: string;
   /** The collections to hear about. Nothing subscribes while it is empty. */
   collections: string[];
-  /** Off to stop listening without unmounting. */
-  enabled?: boolean;
   onChange: (event: RecordChangesEvent) => void;
 };
 
@@ -40,9 +37,11 @@ type Stream = {
   away: boolean;
   delay: number;
   hiddenTimer?: ReturnType<typeof setTimeout>;
+  live?: EventSource;
   parked: boolean;
   retryTimer?: ReturnType<typeof setTimeout>;
   source?: EventSource;
+  sources: Set<EventSource>;
   subscribers: Set<Subscriber>;
   url?: string;
   visibility?: () => void;
@@ -69,9 +68,17 @@ function broadcast(stream: Stream, event: RecordChangesEvent): void {
 }
 
 function close(stream: Stream): void {
-  stream.source?.close();
+  stream.sources.forEach((source) => source.close());
+  stream.sources.clear();
+  stream.live = undefined;
   stream.source = undefined;
   stream.url = undefined;
+}
+
+function drop(stream: Stream, source: EventSource): void {
+  source.close();
+  stream.sources.delete(source);
+  if (stream.live === source) stream.live = undefined;
 }
 
 function connect(api: string, stream: Stream): void {
@@ -79,20 +86,32 @@ function connect(api: string, stream: Stream): void {
 
   if (!url || stream.parked || url === stream.url) return;
 
-  const previous = stream.source;
   const source = new EventSource(url, { withCredentials: true });
 
   stream.source = source;
+  stream.sources.add(source);
   stream.url = url;
 
   source.addEventListener('changes', (message) => {
+    if (source !== (stream.live ?? stream.source)) return;
+
     const changes = JSON.parse((message as MessageEvent<string>).data) as RecordChange[];
 
     broadcast(stream, { changes, resync: false });
   });
 
   source.addEventListener('open', () => {
-    if (previous && previous !== stream.source) previous.close();
+    if (source !== stream.source) {
+      stream.live ??= source;
+
+      return;
+    }
+
+    stream.sources.forEach((other) => {
+      if (other !== source) drop(stream, other);
+    });
+
+    stream.live = source;
     stream.delay = RECONNECT_FIRST;
 
     if (!stream.away) return;
@@ -102,10 +121,12 @@ function connect(api: string, stream: Stream): void {
   });
 
   source.addEventListener('error', () => {
-    source.close();
-    if (stream.source !== source) return;
+    if (source !== stream.source) {
+      drop(stream, source);
 
-    previous?.close();
+      return;
+    }
+
     close(stream);
     stream.away = true;
     clearTimeout(stream.retryTimer);
@@ -142,6 +163,7 @@ function subscribe(api: string, subscriber: Subscriber): () => void {
     away: false,
     delay: RECONNECT_FIRST,
     parked: false,
+    sources: new Set(),
     subscribers: new Set(),
   };
 
@@ -179,14 +201,11 @@ function subscribe(api: string, subscriber: Subscriber): () => void {
  * gets only its own collections. A dropped stream reconnects with backoff (1 s doubling to 2 min)
  * and then calls `onChange` with `resync: true`, as does a tab that comes back after 60 s hidden,
  * because changes sent while it was away are gone. A change names the record, not its values:
- * fetch the ids to see them, with your own access.
+ * fetch the ids to see them, with your own access. It reads the API route from the admin's config.
  */
-export function useRecordChanges({
-  api = '/api',
-  collections,
-  enabled = true,
-  onChange,
-}: UseRecordChangesProps): void {
+export function useRecordChanges({ collections, onChange }: UseRecordChangesProps): void {
+  const { config } = useConfig();
+  const api = config.routes.api;
   const latest = useRef(onChange);
   const key = [...new Set(collections)].sort().join(',');
 
@@ -195,11 +214,11 @@ export function useRecordChanges({
   });
 
   useEffect(() => {
-    if (!enabled || !key || typeof EventSource === 'undefined') return undefined;
+    if (!key || typeof EventSource === 'undefined') return undefined;
 
     return subscribe(api, {
       collections: new Set(key.split(',')),
       onChange: (event) => latest.current(event),
     });
-  }, [api, enabled, key]);
+  }, [api, key]);
 }

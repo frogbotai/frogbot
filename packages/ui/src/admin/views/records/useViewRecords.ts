@@ -49,7 +49,10 @@ export type UseViewRecordsProps<T> = ViewRecordsRequest<T> & {
 export type ViewRecords<T> = {
   data?: T;
   error?: Error;
-  /** Runs the current load again quietly: the data on screen stays, with no refreshing state. */
+  /**
+   * Runs the current load again quietly: the data on screen stays, with no refreshing state. Only
+   * the newest refresh applies, and one that `setData` changed data under runs again.
+   */
   refresh: () => void;
   /** Runs the current load again, showing the skeleton when no data is on screen. */
   retry: () => void;
@@ -126,6 +129,8 @@ export function useViewRecords<T>({
   const latest = useRef({ load, placeholder, prefetch });
   const retried = useRef<string | undefined>(undefined);
   const active = useRef<{ key: string; signal: AbortSignal } | undefined>(undefined);
+  const refreshes = useRef(0);
+  const edits = useRef(0);
 
   useEffect(() => {
     latest.current = { load, placeholder, prefetch };
@@ -222,9 +227,18 @@ export function useViewRecords<T>({
 
     if (!current || current.signal.aborted) return;
 
+    const token = ++refreshes.current;
+    const edited = edits.current;
+
     latest.current.load(current.signal).then(
       (data) => {
-        if (current.signal.aborted) return;
+        if (current.signal.aborted || token !== refreshes.current) return;
+        if (edited !== edits.current) {
+          refresh();
+
+          return;
+        }
+
         remember(cache.current, current.key, data);
         setState((state) => (state.key === current.key ? { ...state, data } : state));
       },
@@ -233,6 +247,8 @@ export function useViewRecords<T>({
   }, []);
 
   const setData = useCallback((update: (current: T) => T) => {
+    edits.current += 1;
+
     setState((current) => {
       if (current.data === undefined) return current;
 

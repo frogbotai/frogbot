@@ -6,7 +6,7 @@ import {
   RECONNECT_FIRST,
   type RecordChangesEvent,
   useRecordChanges,
-} from '../../../../packages/ui/src/hooks/use-record-changes';
+} from '../../../../packages/ui/src/admin/views/records/useRecordChanges';
 
 vi.mock('@payloadcms/ui', () => ({ useConfig: () => ({ config: { routes: { api: '/api' } } }) }));
 

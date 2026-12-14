@@ -19,7 +19,6 @@ import {
 import type { ListViewClientProps } from 'payload';
 import { type ReactNode, useEffect, useRef } from 'react';
 
-import { useRecordChanges } from '../../../hooks/use-record-changes.js';
 import type { ViewTab } from '../../elements/ViewTabs/index.client.js';
 import { aiBulkMenuFields } from '../../fields/AI/bulk.js';
 import { AIFieldListMenuItem } from '../../fields/AI/ListMenuItem.client.js';
@@ -30,6 +29,7 @@ import { useNotify } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewPreferenceKey } from '../preferences.js';
 import { useLiveRefresh } from '../records/useLiveRefresh.js';
+import { useRecordChanges } from '../records/useRecordChanges.js';
 import { useDelayedFlag } from '../records/useViewRecords.js';
 import { ResetViewButton, useResetView } from '../ResetViewMenuItem.client.js';
 import { PROGRESS_DELAY, useClearQuery } from '../states/useViewStates.js';
@@ -125,14 +125,13 @@ export function ListFrameClient({ listProps, ...frame }: ListFrameClientProps) {
 
 function RefreshOnChanges({ collectionSlug }: { collectionSlug: string }) {
   const router = useRouter();
-  const { config } = useConfig();
   const refresh = useLiveRefresh();
 
   useRecordPanelEvents((event) => {
     if (event.type !== 'closed') router.refresh();
   });
 
-  useRecordChanges({ api: config.routes.api, collections: [collectionSlug], onChange: refresh });
+  useRecordChanges({ collections: [collectionSlug], onChange: refresh });
 
   return null;
 }

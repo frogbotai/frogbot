@@ -1,10 +1,9 @@
 'use client';
 
-import { useConfig } from '@payloadcms/ui';
 import { useEffect, useRef } from 'react';
 
 import { whenChangesFree } from '../../../hooks/use-change-hold.js';
-import { type RecordChange, useRecordChanges } from '../../../hooks/use-record-changes.js';
+import { type RecordChange, useRecordChanges } from './useRecordChanges.js';
 
 /** How long pushed changes gather before one fetch, so a job saving 20 records costs one request. */
 export const LIVE_BATCH_DELAY = 250;
@@ -23,7 +22,6 @@ export type UseLiveRecordsProps<T extends { id: number | string }> = {
   /** Applies a batch to the view's rows. Runs only while no drag or open editor holds changes. */
   apply: (batch: LiveRecordsBatch<T>) => void;
   collectionSlug: string;
-  enabled?: boolean;
   /** Fetches the changed ids with the view's own filter, search, range, depth and populate. */
   fetch: (ids: string[], signal: AbortSignal) => Promise<T[]>;
   /** Refetches what the view shows, keeping loaded pages, after the stream was away. */
@@ -47,12 +45,10 @@ function isNewer(change: RecordChange, row: { updatedAt?: unknown } | undefined)
 export function useLiveRecords<T extends { id: number | string }>({
   apply,
   collectionSlug,
-  enabled = true,
   fetch,
   resync,
   rows,
 }: UseLiveRecordsProps<T>): void {
-  const { config } = useConfig();
   const latest = useRef({ apply, fetch, resync, rows });
   const queue = useRef(new Map<string, RecordChange>());
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -71,6 +67,7 @@ export function useLiveRecords<T extends { id: number | string }>({
     return () => {
       current.abort();
       clearTimeout(timer.current);
+      timer.current = undefined;
       queue.current.clear();
     };
   }, [collectionSlug]);
@@ -117,9 +114,7 @@ export function useLiveRecords<T extends { id: number | string }>({
   };
 
   useRecordChanges({
-    api: config.routes.api,
     collections: [collectionSlug],
-    enabled,
     onChange: ({ changes, resync }) => {
       const { signal } = controller.current;
 

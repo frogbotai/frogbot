@@ -66,6 +66,12 @@ export {
   useRecordPanel,
   useRecordPanelEvents,
 } from '../views/panel/RecordPanelProvider.client.js';
+export {
+  type RecordChange,
+  type RecordChangesEvent,
+  useRecordChanges,
+  type UseRecordChangesProps,
+} from '../views/records/useRecordChanges.js';
 export { PHONE_VIEW_WIDTH, useViewWidth, type ViewWidth } from '../views/viewWidth.js';
 export type { FieldType } from '@payloadcms/ui';
 export type { Options } from '@payloadcms/ui';

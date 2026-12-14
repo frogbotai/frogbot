@@ -285,29 +285,54 @@ export function useBoardRecords({
 
     if (!results.length) return;
 
+    const now = latest.current;
+    const grown = results.flatMap(({ key }) =>
+      now?.loadId === loadId &&
+      !now.columns[key]?.error &&
+      (now.columns[key]?.page ?? 1) > loaded(key)
+        ? [key]
+        : [],
+    );
+
     const pages = results.flatMap((item) =>
       'result' in item ? [{ docs: item.result.docs, key: item.key }] : [],
     );
 
-    setData((current) =>
-      current.loadId !== loadId
-        ? current
-        : {
-            ...current,
-            columns: {
-              ...current.columns,
-              ...Object.fromEntries(
-                results.map((item) => [
-                  item.key,
-                  'error' in item
-                    ? { error: item.error, hasMore: false, page: 1 }
-                    : { hasMore: item.result.hasNextPage, page: loaded(item.key) },
-                ]),
-              ),
-            },
-            rows: mergeColumnPages({ groupKey, movedId, pages, rows: current.rows }),
-          },
-    );
+    setData((current) => {
+      if (current.loadId !== loadId) return current;
+
+      const kept = (key: string, docs: BoardRow[]) =>
+        grown.includes(key)
+          ? current.rows.filter(
+              (row) => groupKey(row) === key && !docs.some(({ id }) => id === row.id),
+            )
+          : [];
+
+      return {
+        ...current,
+        columns: {
+          ...current.columns,
+          ...Object.fromEntries(
+            results.map((item) => [
+              item.key,
+              'error' in item
+                ? { error: item.error, hasMore: false, page: 1 }
+                : grown.includes(item.key)
+                  ? current.columns[item.key]
+                  : { hasMore: item.result.hasNextPage, page: loaded(item.key) },
+            ]),
+          ),
+        },
+        rows: mergeColumnPages({
+          groupKey,
+          movedId,
+          pages: pages.map(({ docs, key }) => ({ docs: [...docs, ...kept(key, docs)], key })),
+          rows: current.rows,
+        }),
+      };
+    });
+
+    if (grown.length) await refetchColumns(grown, movedId);
   };
 
   const missed = useRef(false);
@@ -345,7 +370,6 @@ export function useBoardRecords({
       );
     },
     collectionSlug,
-    enabled: data !== undefined,
     fetch: async (ids, signal) => {
       const result = await findRecords<{ docs: BoardRow[] }>({
         api,
