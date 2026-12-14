@@ -8,6 +8,7 @@ import type { RecordChange } from './types.js';
 type ChangesUser = NonNullable<PayloadRequest['user']>;
 
 export type ChangesSubscriber = {
+  close: () => void;
   collections: ReadonlySet<string> | null;
   send: (changes: RecordChange[]) => void;
   user: ChangesUser;
@@ -100,6 +101,24 @@ async function readable({
   return allowed;
 }
 
+async function reload({
+  payload,
+  user,
+}: {
+  payload: Payload;
+  user: ChangesUser;
+}): Promise<ChangesUser | null> {
+  const fresh = await payload.findByID({
+    collection: user.collection,
+    depth: 0,
+    disableErrors: true,
+    id: user.id,
+    overrideAccess: true,
+  });
+
+  return fresh ? { ...user, ...fresh } : null;
+}
+
 async function dispatch({
   changes,
   payload,
@@ -122,7 +141,15 @@ async function dispatch({
 
       if (!wanted.length) return;
 
-      const allowed = await readable({ changes: wanted, payload, user: group[0].user });
+      const user = await reload({ payload, user: group[0].user });
+
+      if (!user) {
+        for (const subscriber of group) subscriber.close();
+
+        return;
+      }
+
+      const allowed = await readable({ changes: wanted, payload, user });
 
       for (const subscriber of group) {
         const sent = wanted.filter(

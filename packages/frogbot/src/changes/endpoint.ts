@@ -18,6 +18,12 @@ function parseCollections(req: FrogBotRequest): ReadonlySet<string> | null {
     .map((slug) => slug.trim())
     .filter(Boolean);
 
+  if (!slugs.length) {
+    throw frogbotError('request.invalid', {
+      detail: '`collections`: name at least one collection, or leave it out for all of them.',
+    });
+  }
+
   const unknown = slugs.filter((slug) => {
     const collection = toPayloadRequest(req).payload.collections[slug]?.config;
 
@@ -58,13 +64,14 @@ async function streamChanges(req: FrogBotRequest): Promise<Response> {
   };
 
   const unsubscribe = await runtime.subscribe({
+    close: () => abort(),
     collections,
     send: (changes: RecordChange[]) =>
       write(`event: changes\ndata: ${JSON.stringify(changes)}\n\n`),
     user,
   });
 
-  const abort = () => {
+  function abort() {
     stop();
 
     try {
@@ -72,7 +79,7 @@ async function streamChanges(req: FrogBotRequest): Promise<Response> {
     } catch {
       return;
     }
-  };
+  }
 
   function stop() {
     clearInterval(keepAlive);

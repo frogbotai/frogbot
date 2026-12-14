@@ -20,7 +20,7 @@ changes.addEventListener('changes', (event) => {
 
 | Query parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `collections` | comma-separated slugs | every app collection | Only send changes to these collections. An unknown slug, or one of FrogBot's own collections, answers `400`. |
+| `collections` | comma-separated slugs | every app collection | Only send changes to these collections. An empty list, an unknown slug, or one of FrogBot's own collections answers `400`. |
 
 Each `changes` event carries an array of `RecordChange` (exported as a type from `frogbot`):
 
@@ -44,7 +44,7 @@ An anonymous request gets `401`. The stream sends a `: keep-alive` comment every
 
 ## What a subscriber receives
 
-- **Only records it may read.** Each change is checked against the collection's `read` access as the subscriber before it is sent. A collection whose `read` returns `false` sends nothing. When `read` returns a query, only records that match it are sent. A delete is sent to every subscriber whose `read` isn't `false`; it reveals only that an id was deleted.
+- **Only records it may read.** Each change is checked against the collection's `read` access as the subscriber, reloaded for each batch, before it is sent. When the subscriber's user has been deleted, the stream closes. A collection whose `read` returns `false` sends nothing. When `read` returns a query, only records that match it are sent. A delete is sent to every subscriber whose `read` isn't `false`; it reveals only that an id was deleted.
 - **Committed changes only.** Changes are sent after the operation's transaction commits, and never for one that rolls back. Changes made in one transaction arrive together as one event.
 - **App collections only.** FrogBot's own collections (chats, messages, jobs, key-value entries, preferences, usage logs) publish nothing.
 

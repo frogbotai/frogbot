@@ -104,7 +104,16 @@ export class RedisKVAdapter
 
     entry.handlers.add(handler);
     this.channels.set(key, entry);
-    await entry.ready;
+
+    try {
+      await entry.ready;
+    } catch (error) {
+      entry.handlers.delete(handler);
+
+      if (this.channels.get(key) === entry) this.channels.delete(key);
+
+      throw error;
+    }
 
     return async () => {
       entry.handlers.delete(handler);
