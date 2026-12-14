@@ -80,13 +80,26 @@ describe('toolSources', () => {
     });
   });
 
-  it('passes the call ctx and the raw result to sources', async () => {
+  it('passes the raw result, the call ctx and the call input to sources', async () => {
     const { ctx } = makeCtx();
     const sources = vi.fn().mockReturnValue([]);
 
-    await run([result('lookup', { raw: true })], { tools: [tool('lookup', sources)], ctx });
+    await run([result('lookup', { raw: true }, { input: { collection: 'posts' } })], {
+      tools: [tool('lookup', sources)],
+      ctx,
+    });
 
-    expect(sources).toHaveBeenCalledWith({ raw: true }, ctx);
+    expect(sources).toHaveBeenCalledWith({ raw: true }, ctx, { collection: 'posts' });
+  });
+
+  it('marks a source the chat opens in the preview', async () => {
+    const { ctx } = makeCtx();
+    const save = tool('save', () => [{ collection: 'posts', id: 7, preview: true }]);
+    const parts = await run([result('save', {})], { tools: [save], ctx });
+
+    expect(parts[1]).toMatchObject({
+      providerMetadata: { frogbot: { collection: 'posts', id: 7, preview: true } },
+    });
   });
 
   it('writes a record once per message, counting sources already on it', async () => {

@@ -24,6 +24,13 @@ export function sourceRecord(part: SourceDocumentUIPart): SourceRecord | undefin
   return { collection, id };
 }
 
+/** Whether a tool saved the record a source points at and asks the chat to open it in the preview. */
+export function opensInPreview(part: SourceDocumentUIPart): boolean {
+  const record = part.providerMetadata?.frogbot;
+
+  return Boolean(record && typeof record === 'object' && 'preview' in record && record.preview);
+}
+
 function isPlainClick(event: MouseEvent) {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }

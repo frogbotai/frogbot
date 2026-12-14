@@ -1,11 +1,12 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { buildConfig } from 'frogbot';
+import { recordTools } from 'frogbot/tools';
 
 import { Memos } from './collections/Memos';
 import { Notes } from './collections/Notes';
 import { Pages } from './collections/Pages';
 import { Users } from './collections/Users';
-import { pagesSlug, serverURL } from './shared';
+import { modelPort, pagesSlug, serverURL } from './shared';
 
 export default buildConfig({
   secret: process.env.FROGBOT_SECRET || '',
@@ -31,17 +32,18 @@ export default buildConfig({
     providers: {
       browser: {
         type: 'openai-compatible',
-        baseUrl: 'http://127.0.0.1:9/v1',
+        baseUrl: `http://127.0.0.1:${modelPort}/v1`,
         apiKey: 'browser-provider-key',
-        models: [{ id: 'unused', mode: 'chat' }],
+        models: [{ id: 'chat', mode: 'chat' }],
       },
     },
   },
   agents: [
     {
       slug: 'assistant',
-      model: 'browser/unused',
+      model: 'browser/chat',
       instructions: 'Edit pages.',
+      tools: [...recordTools({ collections: [pagesSlug, 'users'], approval: false })],
       access: ({ req }) => Boolean(req.user),
     },
   ],

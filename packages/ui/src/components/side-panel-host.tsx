@@ -50,6 +50,8 @@ export type SidePanelContextValue = {
   entry?: SidePanelEntry;
   /** The entry the back link returns to, when the panel was drilled into. */
   parent?: SidePanelEntry;
+  /** The agent opened the entry shown now. False once the person opens, goes back to or closes an entry. */
+  byAgent: boolean;
   /** Every entry opened since the provider mounted, the latest first. */
   opened: readonly SidePanelEntry[];
   expanded: boolean;
@@ -141,7 +143,9 @@ export function SidePanelProvider({
   const [parents, setParents] = useState<SidePanelEntry[]>([]);
   const [opened, setOpened] = useState<SidePanelEntry[]>([]);
   const [expanded, setExpanded] = useState(false);
+  const [byAgent, setByAgent] = useState(false);
   const entryRef = useRef(entry);
+  const byAgentRef = useRef(byAgent);
   const guardRef = useRef<SidePanelGuard | undefined>(undefined);
   const layersRef = useRef(0);
 
@@ -160,9 +164,11 @@ export function SidePanelProvider({
   }, [param]);
 
   const show = useCallback(
-    (next: SidePanelEntry | undefined, stack: SidePanelEntry[]) => {
+    (next: SidePanelEntry | undefined, stack: SidePanelEntry[], agent = false) => {
       entryRef.current = next;
+      byAgentRef.current = agent;
       setEntry(next);
+      setByAgent(agent);
       setParents(stack);
       if (!next) setExpanded(false);
       if (next) setOpened((list) => [next, ...list.filter((item) => !sameEntry(item, next))]);
@@ -185,7 +191,9 @@ export function SidePanelProvider({
       if (options?.agent && current) return false;
 
       if (sameEntry(current, next)) {
-        if (current && next.label !== current.label) show({ ...current, ...next }, parents);
+        if (current && next.label !== current.label) {
+          show({ ...current, ...next }, parents, byAgentRef.current);
+        }
 
         return true;
       }
@@ -198,7 +206,7 @@ export function SidePanelProvider({
 
       const stack = options?.from === 'panel' && current ? [...parents, current] : [];
 
-      guarded(() => show(next, stack));
+      guarded(() => show(next, stack, options?.agent === true));
 
       return true;
     },
@@ -238,6 +246,7 @@ export function SidePanelProvider({
   const value = useMemo<SidePanelContextValue>(
     () => ({
       back,
+      byAgent,
       close,
       entry,
       expanded,
@@ -248,7 +257,7 @@ export function SidePanelProvider({
       setExpanded,
       setGuard,
     }),
-    [back, close, entry, expanded, holdEscape, open, opened, parents, setGuard],
+    [back, byAgent, close, entry, expanded, holdEscape, open, opened, parents, setGuard],
   );
 
   return (

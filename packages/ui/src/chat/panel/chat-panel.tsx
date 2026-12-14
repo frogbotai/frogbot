@@ -151,7 +151,9 @@ export function ChatPanel() {
   const record = recordFromEntry(entry);
   const RecordPanel: ComponentType<ChatRecordPanelProps> | undefined = provider?.recordPanel;
 
-  if (record && RecordPanel) return <RecordPanel {...record} />;
+  if (record && RecordPanel) {
+    return <RecordPanel {...record} {...(panel.byAgent ? { view: 'preview' as const } : {})} />;
+  }
 
   const file = loaded?.file;
   const viewers = [...(provider?.fileViewers ?? []), ...coreFileViewers];

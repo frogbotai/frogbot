@@ -161,7 +161,12 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     const controller = new AbortController();
     const args: RenderRecordPanelArgs =
       current.mode === 'edit'
-        ? { collectionSlug: current.collection, embedded, id: current.id }
+        ? {
+            collectionSlug: current.collection,
+            embedded,
+            id: current.id,
+            ...(current.preview && !current.version ? { livePreview: true } : {}),
+          }
         : { collectionSlug: current.collection, embedded, initialData: current.initialData };
 
     setLoading(true);

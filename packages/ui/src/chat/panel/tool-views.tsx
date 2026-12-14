@@ -37,6 +37,7 @@ function createToolViewStore() {
   const views = new Map<string, ToolView>();
   const latest = new Map<string, ToolView['props']>();
   const opened = new Set<string>();
+  const streamed = new Set<string>();
   const holders = new Map<string, number>();
   const listeners = new Set<Listener>();
 
@@ -89,6 +90,10 @@ function createToolViewStore() {
         if (views.delete(id)) listeners.forEach((listener) => listener());
       };
     },
+    markStreamed(id: string) {
+      streamed.add(id);
+    },
+    streamed: (id: string) => streamed.has(id),
     claimAutoOpen(id: string): boolean {
       if (opened.has(id)) return false;
 

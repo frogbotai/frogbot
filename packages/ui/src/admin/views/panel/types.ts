@@ -63,7 +63,14 @@ export type RecordPanelNav = 'pop' | 'push' | 'switch';
 
 /** What the panel shows: a record, a create form, each in its own collection, or nothing. */
 export type RecordPanelState =
-  | { collection: string; id: string; mode: 'edit'; version?: number }
+  | {
+      collection: string;
+      id: string;
+      mode: 'edit';
+      /** The first render opens in Live Preview, as when the agent opened the record. */
+      preview?: boolean;
+      version?: number;
+    }
   | { collection: string; initialData?: Data; key: number; mode: 'create' }
   | { mode: 'closed' };
 

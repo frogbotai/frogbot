@@ -117,7 +117,11 @@ export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = Bas
    * `ctx`; the model never sees what it returns. When it throws, the error is logged and the call
    * adds no sources.
    */
-  sources?: (result: TResult, ctx: ToolCtx) => ToolSource[] | Promise<ToolSource[]>;
+  sources?: (
+    result: TResult,
+    ctx: ToolCtx,
+    input: z.infer<TSchema>,
+  ) => ToolSource[] | Promise<ToolSource[]>;
   /** Hints for clients about what a call does. FrogBot doesn't act on them; MCP clients may. */
   annotations?: ToolAnnotations;
 };
@@ -141,6 +145,12 @@ export type ToolSource = {
   collection: CollectionSlug;
   id: number | string;
   title?: string;
+  /**
+   * The call saved this record, and its collection has Live Preview: while the reply streams, the
+   * chat opens it beside the answer in the preview, once per reply and only when the side panel
+   * is closed. The person's saved choice of view is left as it is.
+   */
+  preview?: boolean;
 };
 
 /** Decides whether a run is offered a server tool. */

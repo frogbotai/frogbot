@@ -75,11 +75,14 @@ const LEAVE_MODAL = 'fb-record-panel-leave';
 export function RecordPanelProvider({
   children,
   collectionSlug,
+  livePreview = false,
   onClose,
   record,
 }: {
   children: ReactNode;
   collectionSlug: string;
+  /** The embedded panel's `record` opens in Live Preview, where its collection has it, without saving the person's choice. */
+  livePreview?: boolean;
   /**
    * Runs the panel inside another side panel, such as the chat's: it shows `record` and leaves the
    * URL alone, moving to another record replaces that side panel's entry, and closing it calls
@@ -110,7 +113,12 @@ export function RecordPanelProvider({
 
   const [state, setState] = useState<RecordPanelState>(() =>
     enabled && linked && !linked.withoutPanel
-      ? { collection: linked.collection, id: linked.id, mode: 'edit' }
+      ? {
+          collection: linked.collection,
+          id: linked.id,
+          mode: 'edit',
+          ...(embedded && livePreview ? { preview: true } : {}),
+        }
       : { mode: 'closed' },
   );
 

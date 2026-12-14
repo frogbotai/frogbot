@@ -44,7 +44,11 @@ function makeCtx({ overrideAccess = false } = {}) {
   });
 
   const frogbot = {
-    collections: { tasks: { slug: 'tasks' }, clients: { slug: 'clients' } },
+    collections: {
+      tasks: { slug: 'tasks', useAsTitle: 'title' },
+      clients: { slug: 'clients' },
+      pages: { slug: 'pages', useAsTitle: 'title' },
+    },
     count,
     aggregate,
     find,
@@ -55,7 +59,17 @@ function makeCtx({ overrideAccess = false } = {}) {
   };
 
   const ctx = {
-    req: { frogbot, payload: { collections: { tasks: { config: {} }, clients: { config: {} } } } },
+    req: {
+      frogbot,
+      payload: {
+        config: { admin: { livePreview: { url: '/preview', collections: ['clients'] } } },
+        collections: {
+          tasks: { config: { admin: {} } },
+          clients: { config: { admin: {} } },
+          pages: { config: { admin: { livePreview: { url: () => '/page' } } } },
+        },
+      },
+    },
     agent: { slug: 'assistant', runId: 'run-1' },
     overrideAccess,
   } as unknown as ToolCtx;
@@ -381,6 +395,46 @@ describe('recordTools', () => {
     expect(await approvalOf(createRecord({ collections: ['tasks'], approval: false }), ctx)).toBe(
       false,
     );
+  });
+
+  it('lists saved records as sources, for the preview only when one record has Live Preview', async () => {
+    const { ctx } = makeCtx();
+    const creates = createRecord({ collections: ['tasks', 'pages', 'clients'] });
+    const updates = updateRecords({ collections: ['tasks', 'pages'] });
+    const created = { id: 2, title: 'Launch post' };
+
+    expect(await creates.sources?.(created, ctx, { collection: 'pages', data: {} })).toEqual([
+      { collection: 'pages', id: 2, title: 'Launch post', preview: true },
+    ]);
+    expect(await creates.sources?.(created, ctx, { collection: 'clients', data: {} })).toEqual([
+      { collection: 'clients', id: 2, preview: true },
+    ]);
+    expect(await creates.sources?.(created, ctx, { collection: 'tasks', data: {} })).toEqual([
+      { collection: 'tasks', id: 2, title: 'Launch post' },
+    ]);
+
+    const one = { docs: [{ id: 1, title: 'Home' }], errors: [] };
+    const two = {
+      docs: [
+        { id: 1, title: 'Home' },
+        { id: 3, title: '' },
+      ],
+      errors: [],
+    };
+
+    expect(await updates.sources?.(one, ctx, { collection: 'pages', id: 1, data: {} })).toEqual([
+      { collection: 'pages', id: 1, title: 'Home', preview: true },
+    ]);
+    expect(
+      await updates.sources?.(two, ctx, {
+        collection: 'pages',
+        where: { title: { exists: true } },
+        data: {},
+      }),
+    ).toEqual([
+      { collection: 'pages', id: 1, title: 'Home' },
+      { collection: 'pages', id: 3 },
+    ]);
   });
 
   it('marks reads read-only and every tool as inside the app', () => {

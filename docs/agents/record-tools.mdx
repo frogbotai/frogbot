@@ -94,6 +94,7 @@ What the model sends looks like this:
 - **Updates are patches:** fields left out of `data` keep their values.
 - **Finds:** `where` and `sort` take the Local API's shapes. `limit` defaults to 10, at most 100, and `page` gets the next ones. `select` takes top-level fields. Records come back at depth 0, so relationships are ids.
 - **No bulk create:** `create_record` makes one record per call.
+- **Sources:** `create_record` and `update_records` list the records they saved as [sources](/agents/overview#tool-options) under the answer. When one call saves one record of a collection with [Live Preview](/live-preview/overview#options), the chat's side panel opens on it in the preview, if the panel is closed.
 
 ## Access
 

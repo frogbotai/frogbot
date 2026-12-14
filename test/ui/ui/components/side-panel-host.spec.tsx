@@ -220,6 +220,26 @@ describe('SidePanelHost', () => {
     expect(panel.entry).toBe(file);
   });
 
+  it('says the agent opened the entry shown, until the person opens one or closes it', () => {
+    renderHost();
+    act(() => void panel.open(record, { agent: true }));
+
+    expect(panel.byAgent).toBe(true);
+
+    act(() => void panel.open({ ...record, label: 'Renamed' }));
+
+    expect(panel.byAgent).toBe(true);
+
+    act(() => void panel.open(file));
+
+    expect(panel.byAgent).toBe(false);
+
+    act(() => panel.close());
+    act(() => void panel.open(record));
+
+    expect(panel.byAgent).toBe(false);
+  });
+
   it('goes back to the entry it was drilled into from, and lists everything opened', () => {
     renderHost();
     act(() => void panel.open(file));

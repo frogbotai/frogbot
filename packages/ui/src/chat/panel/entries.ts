@@ -49,7 +49,15 @@ export function usePanelContextParts(): ChatContextPart[] {
 }
 
 /** A record the chat panel shows with the app's `recordPanel`. */
-export type ChatRecordPanelProps = { collection: string; id: string };
+export type ChatRecordPanelProps = {
+  collection: string;
+  id: string;
+  /**
+   * `'preview'` when the agent opened the record: the panel starts in Live Preview, where the
+   * collection has it, without changing the person's saved choice of view.
+   */
+  view?: 'preview';
+};
 
 /** A file held in memory for an entry with no stored file, such as pasted text or a file not sent yet. */
 export type ChatPanelLocalFile = { blob: Blob; name: string };

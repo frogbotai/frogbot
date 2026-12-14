@@ -32,6 +32,8 @@ export default buildConfig({
 
 Once configured, a Live Preview button appears at the top of enabled documents, and in the bar of the [record panel](/admin/record-panel#layout), including records opened beside a chat. In the panel the preview takes the place of the form and draws the page at the panel's width, without the toolbar.
 
+When an agent's [`create_record` or `update_records`](/agents/record-tools#what-each-tool-does) saves one record of an enabled collection, the chat's side panel opens on it in the preview while the reply streams, as artifacts open. It opens once per reply and only when the side panel is closed, so it never takes the panel from the person. The person's saved choice between form and preview is left as it is: their own opens keep it. A collection without Live Preview isn't opened; its record shows as a source under the answer instead. If the `url` function returns nothing for the record, the panel opens on the form.
+
 A collection is enabled when its slug is in the root `collections` list or when it sets its own `admin.livePreview`. Its options are merged key by key over the root options, so a collection can override only `breakpoints` and keep the root `url`.
 
 | Option | Type | Default | Description |

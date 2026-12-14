@@ -31,9 +31,10 @@ function SidePanelBinding() {
 /**
  * A record in the chat's side panel: the record panel's form and bar for any collection, with no
  * navigation away. Closing it, or opening something else over unsaved edits, asks first, and Esc
- * closes a drawer or dialog inside it before the panel.
+ * closes a drawer or dialog inside it before the panel. With `view: 'preview'` it starts in Live
+ * Preview where the collection has it.
  */
-export function ChatRecordPanel({ collection, id }: ChatRecordPanelProps) {
+export function ChatRecordPanel({ collection, id, view }: ChatRecordPanelProps) {
   const sidePanel = useSidePanel();
   const nav = useChatPanelNav();
   const { getEntityConfig } = useConfig();
@@ -54,7 +55,12 @@ export function ChatRecordPanel({ collection, id }: ChatRecordPanelProps) {
   }
 
   return (
-    <RecordPanelProvider collectionSlug={collection} onClose={() => sidePanel?.close()} record={id}>
+    <RecordPanelProvider
+      collectionSlug={collection}
+      livePreview={view === 'preview'}
+      onClose={() => sidePanel?.close()}
+      record={id}
+    >
       <SidePanelBinding />
       <RecordPanel viewRef={viewRef} />
     </RecordPanelProvider>

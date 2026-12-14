@@ -44,9 +44,12 @@ export function toolSources<TOOLS extends ToolSet>({
 
   const written = new Set(seen);
 
-  const read = async (sources: NonNullable<Tool['sources']>, output: unknown, toolName: string) => {
+  const read = async (
+    sources: NonNullable<Tool['sources']>,
+    { input, output, toolName }: { input: unknown; output: unknown; toolName: string },
+  ) => {
     try {
-      const listed = await sources(output, ctx);
+      const listed = await sources(output, ctx, input);
 
       return Array.isArray(listed) ? listed.filter(isToolSource) : [];
     } catch (error) {
@@ -69,7 +72,7 @@ export function toolSources<TOOLS extends ToolSet>({
 
       if (!sources) return;
 
-      for (const source of await read(sources, part.output, part.toolName)) {
+      for (const source of await read(sources, part)) {
         const id = sourceId(source);
 
         if (written.has(id)) continue;
@@ -82,7 +85,13 @@ export function toolSources<TOOLS extends ToolSet>({
           id,
           mediaType: 'application/json',
           title: source.title || String(source.id),
-          providerMetadata: { frogbot: { collection: source.collection, id: source.id } },
+          providerMetadata: {
+            frogbot: {
+              collection: source.collection,
+              id: source.id,
+              ...(source.preview === true ? { preview: true } : {}),
+            },
+          },
         });
       }
     },
