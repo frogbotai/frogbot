@@ -8,21 +8,29 @@ const form = vi.hoisted(() => ({ editDepth: 1 }));
 
 vi.mock('@payloadcms/ui', () => ({
   FieldLabel: ({
+    as: Element = 'label',
+    hasRequiredAccessibleState,
     htmlFor,
     label,
     path,
     required,
   }: {
+    as?: 'label' | 'span';
+    hasRequiredAccessibleState?: boolean;
     htmlFor?: string;
     label?: string;
     path?: string;
     required?: boolean;
   }) =>
     path ? (
-      <label className="field-label" htmlFor={htmlFor}>
+      <Element className="field-label" htmlFor={Element === 'label' ? htmlFor : undefined}>
         {label}
-        {required && <span className="required">*</span>}
-      </label>
+        {required && (
+          <span aria-hidden={hasRequiredAccessibleState || undefined} className="required">
+            *
+          </span>
+        )}
+      </Element>
     ) : (
       <span className="field-label unstyled">{label}</span>
     ),
@@ -155,6 +163,33 @@ describe('FieldDescriptionLabel', () => {
     renderLabel({ description: 'How soon', path: 'details.priority', type });
 
     expect(screen.getByText('Priority').closest('label')?.getAttribute('for')).toBe(id);
+  });
+
+  it.each([
+    ['text', true],
+    ['select', true],
+    ['email', true],
+    ['code', true],
+    ['json', true],
+    ['textarea', false],
+    ['number', false],
+  ])('hides a %s asterisk from screen readers as Payload does: %s', (type, hidden) => {
+    renderLabel({ description: 'How soon', required: true, type });
+
+    const asterisk = screen.getByText('*');
+
+    expect(asterisk.getAttribute('aria-hidden')).toBe(hidden ? 'true' : null);
+  });
+
+  it.each([
+    ['upload', 'SPAN'],
+    ['code', 'SPAN'],
+    ['json', 'SPAN'],
+    ['text', 'LABEL'],
+  ])('draws a %s label as a %s, as Payload does', (type, tag) => {
+    renderLabel({ description: 'How soon', type });
+
+    expect(screen.getByText('Priority').tagName).toBe(tag);
   });
 
   it('keeps app CSS able to restyle the button with one class', () => {
