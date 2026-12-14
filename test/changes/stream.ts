@@ -9,16 +9,18 @@ export type ChangeStream = {
 
 export async function openChangeStream({
   fetcher = fetch,
+  headers,
   token,
   url,
 }: {
   fetcher?: (url: string, init: RequestInit) => Promise<Response>;
+  headers?: Record<string, string>;
   token?: string;
   url: string;
 }): Promise<ChangeStream> {
   const controller = new AbortController();
   const response = await fetcher(url, {
-    headers: token ? { Authorization: `JWT ${token}` } : {},
+    headers: headers ?? (token ? { Authorization: `JWT ${token}` } : {}),
     signal: controller.signal,
   });
 

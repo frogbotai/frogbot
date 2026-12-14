@@ -7,10 +7,12 @@ import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed';
 import {
+  hookLoginEmail,
   otherCredentials,
   ownedSlug,
   ownerCredentials,
   secretsSlug,
+  sessionsOnlySlug,
   tasksSlug,
   usersSlug,
 } from './shared.js';
@@ -33,8 +35,13 @@ async function signIn(credentials: { email: string; password: string }) {
   return response.body.token;
 }
 
-async function subscribe({ query = '', token = ownerToken } = {}) {
+async function subscribe({
+  headers,
+  query = '',
+  token = ownerToken,
+}: { headers?: Record<string, string>; query?: string; token?: string } = {}) {
   const stream = await openChangeStream({
+    headers,
     token,
     url: `${booted.baseUrl}/api/frogbot/changes${query}`,
   });
@@ -42,6 +49,22 @@ async function subscribe({ query = '', token = ownerToken } = {}) {
   streams.push(stream);
 
   return stream;
+}
+
+async function mintKey(token: string) {
+  const response = await fetch(`${booted.baseUrl}/api/api-keys/mint`, {
+    body: JSON.stringify({ name: 'Stream key' }),
+    headers: { Authorization: `JWT ${token}`, 'Content-Type': 'application/json' },
+    method: 'POST',
+  });
+
+  expect(response.status).toBe(201);
+
+  return (await response.json()) as { id: number | string; token: string };
+}
+
+function refs(changes: { collection: string; id: number | string }[]) {
+  return changes.map(({ collection, id }) => `${collection}:${String(id)}`);
 }
 
 async function createTask(title: string) {
@@ -233,5 +256,92 @@ describe('record changes', () => {
     await stream.ended;
 
     await expect(stream.next(100)).rejects.toThrow();
+  });
+
+  it("checks read access as the key, not as the same user's session", async () => {
+    const key = await mintKey(ownerToken);
+    const query = `?collections=${sessionsOnlySlug},${tasksSlug}`;
+    const session = await subscribe({ query });
+    const byKey = await subscribe({ headers: { 'x-api-key': key.token }, query });
+
+    const secret = await booted.payload.create({
+      collection: sessionsOnlySlug,
+      data: { title: 'Session only' },
+    });
+
+    const sentinel = await createTask('Sentinel');
+
+    expect(refs(await session.next())).toEqual([`${sessionsOnlySlug}:${String(secret.id)}`]);
+    expect(refs(await byKey.next())).toEqual([`${tasksSlug}:${String(sentinel.id)}`]);
+  });
+
+  it("checks read access as the session when the same user's key stream came first", async () => {
+    const key = await mintKey(ownerToken);
+    const query = `?collections=${sessionsOnlySlug}`;
+
+    await subscribe({ headers: { 'x-api-key': key.token }, query });
+
+    const session = await subscribe({ query });
+
+    const secret = await booted.payload.create({
+      collection: sessionsOnlySlug,
+      data: { title: 'Session only' },
+    });
+
+    expect(refs(await session.next(2_000))).toEqual([`${sessionsOnlySlug}:${String(secret.id)}`]);
+  });
+
+  it('stops sending to a stream whose session was logged out', async () => {
+    const stream = await subscribe({ query: `?collections=${tasksSlug}`, token: otherToken });
+
+    const logout = await fetch(`${booted.baseUrl}/api/${usersSlug}/logout`, {
+      headers: { Authorization: `JWT ${otherToken}` },
+      method: 'POST',
+    });
+
+    expect(logout.status).toBe(200);
+
+    await createTask('After logout');
+    await stream.ended;
+
+    await expect(stream.next(100)).rejects.toThrow('No change message arrived.');
+  });
+
+  it('stops sending to a stream whose API key was revoked', async () => {
+    const key = await mintKey(ownerToken);
+    const stream = await subscribe({
+      headers: { 'x-api-key': key.token },
+      query: `?collections=${tasksSlug}`,
+    });
+
+    const revoke = await fetch(`${booted.baseUrl}/api/api-keys/${String(key.id)}/revoke`, {
+      headers: { Authorization: `JWT ${ownerToken}` },
+      method: 'POST',
+    });
+
+    expect(revoke.status).toBe(200);
+
+    await createTask('After revoke');
+    await stream.ended;
+
+    await expect(stream.next(100)).rejects.toThrow('No change message arrived.');
+  });
+
+  it('publishes a record an afterLogin hook creates', async () => {
+    const credentials = { email: hookLoginEmail, password: 'hook-password' };
+
+    await booted.payload.create({ collection: usersSlug, data: credentials });
+
+    const stream = await subscribe({ query: `?collections=${tasksSlug}` });
+
+    await signIn(credentials);
+
+    const created = await booted.payload.find({
+      collection: tasksSlug,
+      where: { title: { equals: 'From login' } },
+    });
+
+    expect(created.totalDocs).toBe(1);
+    expect((await stream.next(2_000)).map(({ id }) => id)).toEqual([created.docs[0].id]);
   });
 });

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { redisKVAdapter } from '@frogbotai/kv-redis';
+import { type RedisKVAdapter, redisKVAdapter } from '@frogbotai/kv-redis';
 import { createPayloadRequest } from 'payload';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -39,27 +39,34 @@ describe('record changes across instances [Redis]', () => {
     if (!reachable) ctx.skip();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     stream?.close();
+    stream = undefined;
+
+    if (!reachable) return;
+
+    await first.payload.delete({ collection: 'users', where: {}, overrideAccess: true });
   });
 
   afterAll(async () => {
     await harness.close();
   });
 
-  it('sends a change made on one instance to a subscriber on another', async () => {
+  async function subscribeOnSecond() {
     const user = await first.payload.create({
       collection: 'users',
       data: credentials,
       overrideAccess: true,
     });
 
+    const { token } = await first.payload.login({ collection: 'users', data: credentials });
     const endpoint = second.payload.config.endpoints.find(
       ({ path }) => path === '/frogbot/changes',
     );
 
     const req = await createPayloadRequest({
       payload: second.payload,
+      req: { headers: new Headers({ Authorization: `JWT ${String(token)}` }) },
       user: { ...user, collection: 'users' },
     });
 
@@ -68,6 +75,12 @@ describe('record changes across instances [Redis]', () => {
       url: 'http://localhost/api/frogbot/changes',
     });
 
+    return user;
+  }
+
+  it('sends a change made on one instance to a subscriber on another', async () => {
+    const user = await subscribeOnSecond();
+
     await first.payload.update({
       collection: 'users',
       id: user.id,
@@ -75,7 +88,27 @@ describe('record changes across instances [Redis]', () => {
       overrideAccess: true,
     });
 
-    expect(await stream.next()).toEqual([
+    expect(await stream!.next()).toEqual([
+      expect.objectContaining({ collection: 'users', id: user.id, operation: 'update' }),
+    ]);
+  });
+
+  it('skips a malformed message and keeps delivering', async () => {
+    const user = await subscribeOnSecond();
+    const kv = first.payload.kv as RedisKVAdapter;
+    const channel = `${keyPrefix}frogbot:changes`;
+
+    await kv.redisClient.publish(channel, 'not json');
+    await kv.redisClient.publish(channel, JSON.stringify({ changes: [{}], instance: 'other' }));
+
+    await first.payload.update({
+      collection: 'users',
+      id: user.id,
+      data: {},
+      overrideAccess: true,
+    });
+
+    expect(await stream!.next()).toEqual([
       expect.objectContaining({ collection: 'users', id: user.id, operation: 'update' }),
     ]);
   });
