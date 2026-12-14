@@ -34,6 +34,7 @@ export {
   describeCollection,
   findRecords,
   getRecord,
+  openRecord,
   recordTools,
   updateRecords,
 } from '../tools/records/index.js';

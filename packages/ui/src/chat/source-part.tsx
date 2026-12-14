@@ -24,11 +24,11 @@ export function sourceRecord(part: SourceDocumentUIPart): SourceRecord | undefin
   return { collection, id };
 }
 
-/** Whether a tool saved the record a source points at, and no other in the same call. */
-export function isSavedSource(part: SourceDocumentUIPart): boolean {
+/** Whether the agent asked to show the person the record a source points at (`open_record`). */
+export function isOpenSource(part: SourceDocumentUIPart): boolean {
   const record = part.providerMetadata?.frogbot;
 
-  return Boolean(record && typeof record === 'object' && 'saved' in record && record.saved);
+  return Boolean(record && typeof record === 'object' && 'open' in record && record.open);
 }
 
 function isPlainClick(event: MouseEvent) {

@@ -56,6 +56,7 @@ This agent can read tasks and clients and edit tasks without asking. It can't cr
 | `describeCollection` | `describe_collection` | `collection` | Fields, versions and what the person may do | No |
 | `findRecords` | `find_records` | `collection`, `where?`, `sort?`, `limit?`, `page?`, `select?` | `{ docs, totalDocs, hasNextPage }` | No |
 | `getRecord` | `get_record` | `collection`, `id` | The record | No |
+| `openRecord` | `open_record` | `collection`, `id` | `{ collection, id, title? }`, and shows the record beside the chat | No |
 | `countRecords` | `count_records` | `collection`, `where?` | `{ totalDocs }` | No |
 | `aggregateRecords` | `aggregate_records` | `collection`, `values`, `groupBy?`, `where?`, `sort?`, `limit?`, `page?` | `{ groups, totalGroups, hasNextPage }` | No |
 | `createRecord` | `create_record` | `collection`, `data` | The saved record | Yes |
@@ -94,7 +95,8 @@ What the model sends looks like this:
 - **Updates are patches:** fields left out of `data` keep their values.
 - **Finds:** `where` and `sort` take the Local API's shapes. `limit` defaults to 10, at most 100, and `page` gets the next ones. `select` takes top-level fields. Records come back at depth 0, so relationships are ids.
 - **No bulk create:** `create_record` makes one record per call.
-- **Sources:** `create_record` and `update_records` list the records they saved as [sources](/agents/overview#tool-options) under the answer. When one call saves one record, it is marked `saved`, and in a collection with [Live Preview](/live-preview/overview#options) the chat's side panel opens on it in the preview, if the panel is closed.
+- **Sources:** `create_record` and `update_records` list the records they saved as [sources](/agents/overview#tool-options) under the answer. Saving a record never opens it.
+- **Opening:** `open_record` (`openRecord`, input `collection`, `id`) shows the person one record they may read: the chat's side panel opens on it, in [Live Preview](/live-preview/overview#options) where its collection has it, else in its fields, if the panel is closed. The agent calls it when the person should see the record.
 
 ## Access
 

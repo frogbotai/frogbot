@@ -1,13 +1,14 @@
 import { z } from 'zod';
 
 import type { Where } from '../../types/payload.js';
-import type { Tool } from '../types.js';
+import type { Tool, ToolSource } from '../types.js';
 import {
   collectionOf,
   idSchema,
   MAX_LIMIT,
   named,
   type RecordDoc,
+  recordSource,
   type RecordToolOptions,
   type Setup,
   setup,
@@ -104,6 +105,43 @@ export function getRecord(
         overrideAccess: ctx.overrideAccess,
       });
     },
+  };
+}
+
+function openInputOf(collection: Setup['collection']) {
+  return z.object({ collection, id: idSchema }).strict();
+}
+
+/**
+ * The `open_record` tool: shows the person one record from the listed collections beside the chat,
+ * in Live Preview where its collection has it, after checking the run's user may read it. Saving a
+ * record never opens it; the agent calls this when the person should see one.
+ */
+export function openRecord(
+  options: RecordToolOptions,
+): Tool<ReturnType<typeof openInputOf>, ToolSource> {
+  const { name, listed, collection } = setup('openRecord', options);
+
+  return {
+    slug: 'open_record',
+    label: { en: 'Open record' },
+    summary: ({ calls }) => named(calls, 'opened'),
+    description: `Show the person one record from one of these collections beside the chat, in Live Preview when its collection has one: ${listed}. Use it when they ask to see a record, or when seeing it is the point of the answer, such as a page you just built for them. Saving a record doesn't show it.`,
+    inputSchema: openInputOf(collection),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    approval: options.approval ?? false,
+    async execute(input, ctx) {
+      const doc = await ctx.req.frogbot.findByID({
+        collection: collectionOf(name, input.collection, ctx),
+        id: input.id,
+        depth: 0,
+        req: ctx.req,
+        overrideAccess: ctx.overrideAccess,
+      });
+
+      return recordSource(ctx, input.collection, doc);
+    },
+    sources: (source) => [{ ...source, open: true }],
   };
 }
 
