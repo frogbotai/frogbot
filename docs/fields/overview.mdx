@@ -601,7 +601,7 @@ export const Articles: CollectionConfig = {
 
 #### Description as a tooltip
 
-On a form where most fields carry help text, the text under every input makes the form long. Set `descriptionAppearance: 'tooltip'` to put the description behind a small info button after the field's label instead. Hovering, focusing or tapping the button shows it.
+On a form where most fields carry help text, the text under every input makes the form long. Set `descriptionAppearance: 'tooltip'` to put the description behind a small info button after the field's label instead. Hovering, focusing or tapping the button shows it. The record panel shows the same button in its label column, and list column headers show the plain label.
 
 ```ts
 {
@@ -966,7 +966,7 @@ A Filter component must be a client component. FrogBot renders it without filter
 
 ### Label
 
-The Label component is used wherever the admin panel labels a field, most commonly in Edit views.
+The Label component is used wherever the admin panel labels a field, most commonly in Edit views. The record panel draws it too, in its label column.
 
 ```ts
 import type { Field } from 'frogbot'

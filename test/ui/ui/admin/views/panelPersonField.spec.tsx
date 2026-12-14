@@ -14,6 +14,8 @@ const select: { onInputChange?: (term: string) => void; onMenuOpen?: () => void 
 
 vi.mock('@payloadcms/ui', () => ({
   FieldError: () => null,
+  RenderCustomComponent: ({ Fallback }: { Fallback: ReactNode }) => Fallback,
+  useFormFields: () => undefined,
   FieldLabel: ({ label }: { label: ReactNode }) => <label>{label}</label>,
   ReactSelect: ({
     formatOptionLabel,
