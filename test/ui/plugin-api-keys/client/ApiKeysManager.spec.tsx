@@ -160,6 +160,38 @@ describe('API key controls', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('marks Key name as required, and only Key name', () => {
+    openCreate();
+    const name = screen.getByLabelText('Key name');
+    const marker = document.querySelector(`label[for="${name.id}"] .api-keys-dialog__required`);
+
+    expect(name.hasAttribute('required')).toBe(true);
+    expect(name.getAttribute('aria-required')).toBe('true');
+    expect(marker?.textContent).toBe('*');
+    expect(marker?.getAttribute('aria-hidden')).toBe('true');
+
+    const expires = screen.getByLabelText('Expires');
+
+    expect(expires.hasAttribute('required')).toBe(false);
+    expect(expires.hasAttribute('aria-required')).toBe(false);
+    expect(document.querySelectorAll('.api-keys-dialog__required')).toHaveLength(1);
+  });
+
+  it('enables Generate only once the name has text', () => {
+    openCreate();
+    const button = screen.getByRole('button', { name: 'Generate' });
+
+    expect(button.hasAttribute('disabled')).toBe(true);
+
+    fireEvent.change(screen.getByLabelText('Key name'), { target: { value: '   ' } });
+
+    expect(button.hasAttribute('disabled')).toBe(true);
+
+    fireEvent.change(screen.getByLabelText('Key name'), { target: { value: 'Deploy' } });
+
+    expect(button.hasAttribute('disabled')).toBe(false);
+  });
+
   it('copies the token with feedback', async () => {
     mint();
     openCreate();
