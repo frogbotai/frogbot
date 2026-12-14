@@ -9,6 +9,7 @@ import { type MouseEvent, type ReactNode, useState } from 'react';
 
 import { Tooltip } from '../../../components/tooltip.js';
 import InfoCircleIcon from '../../../icons/icons/InfoCircleIcon.js';
+import { useFieldLabelFor } from './labelFor.client.js';
 
 /** A field's label with an info button after it that shows `description` on hover, focus or tap. */
 export type FieldDescriptionLabelClientProps = {
@@ -74,6 +75,7 @@ export function FieldDescriptionLabelClient({
   const { i18n } = useTranslation();
   const { uuid } = useForm();
   const editDepth = useEditDepth();
+  const labelFor = useFieldLabelFor();
 
   if (!path) return <FieldLabel hideLocale label={label || undefined} unstyled />;
 
@@ -81,7 +83,7 @@ export function FieldDescriptionLabelClient({
     <FieldLabel
       as={spanLabel.has(type) ? 'span' : 'label'}
       hasRequiredAccessibleState={requiredAccessibleState.has(type)}
-      htmlFor={inputID(type, path, editDepth, uuid)}
+      htmlFor={labelFor ?? inputID(type, path, editDepth, uuid)}
       label={label || undefined}
       localized={localized}
       path={path}

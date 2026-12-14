@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock('@payloadcms/ui', () => ({
+  RenderCustomComponent: ({ Fallback }: { Fallback: ReactNode }) => Fallback,
   RenderFields: () => <div data-testid="render-fields" />,
   useConfig: () => ({ config: { admin: {} }, getEntityConfig: () => undefined }),
   useDocumentInfo: () => ({
