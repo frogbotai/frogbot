@@ -408,8 +408,7 @@ describe('Drive adopts the items saved before it', () => {
       await booted.frogbot.update({
         collection: 'files',
         id: old.id,
-        data: {},
-        file: { data: Buffer.from(text), mimetype: 'text/plain', name: 'old.txt', size: 3 },
+        data: { name: text },
         user: ana.doc,
         overrideAccess: false,
       });
