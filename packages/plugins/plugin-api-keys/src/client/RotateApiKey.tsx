@@ -123,7 +123,7 @@ export function RotateApiKey({ rowData }: { rowData: ApiKeyRow }) {
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
         <Button size="sm" type="button" variant="secondary">
-          <RotateIcon />
+          <RotateIcon size={16} />
           Rotate
         </Button>
       </DialogTrigger>
