@@ -3,7 +3,7 @@ import { FROGBOT_QUEUE } from 'frogbot';
 import { toPayloadRequest, updateColumns } from 'frogbot/internal';
 import type { Where } from 'payload';
 
-import { ADOPT_TASK, type DriveRuntime, relationId } from './runtime.js';
+import { ADOPT_TASK, type DriveRuntime, relationId, sharingOf } from './runtime.js';
 
 const PAGE = 500;
 
@@ -13,37 +13,68 @@ const UNSTAMPED: Where = {
 
 type AdoptCounts = { owned: number; opened: number; named: number };
 
-function uploaderOf(runtime: DriveRuntime, createdBy: unknown): DocID | undefined {
-  if (typeof createdBy === 'object' && createdBy !== null && 'relationTo' in createdBy) {
+type CreatedByTarget = string | string[] | undefined;
+
+function uploaderOf(
+  runtime: DriveRuntime,
+  target: CreatedByTarget,
+  createdBy: unknown,
+): DocID | undefined {
+  if (Array.isArray(target)) {
+    if (typeof createdBy !== 'object' || createdBy === null || !('relationTo' in createdBy)) {
+      return undefined;
+    }
+
     const { relationTo, value } = createdBy as { relationTo: unknown; value: unknown };
 
     return relationTo === runtime.usersSlug ? relationId(value) : undefined;
   }
 
-  return relationId(createdBy);
+  return target === runtime.usersSlug ? relationId(createdBy) : undefined;
 }
 
-function hasCreatedBy(req: FrogBotRequest, collection: string): boolean {
-  return toPayloadRequest(req).payload.collections[collection]?.config.flattenedFields.some(
-    (field) => field.name === 'createdBy' && field.type === 'relationship',
+function createdByTarget(req: FrogBotRequest, collection: string): CreatedByTarget {
+  const field = toPayloadRequest(req).payload.collections[collection]?.config.flattenedFields.find(
+    (candidate) => candidate.name === 'createdBy' && candidate.type === 'relationship',
   );
+
+  return field?.type === 'relationship' ? field.relationTo : undefined;
+}
+
+async function existingUsers(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  ids: DocID[],
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+
+  const { docs } = await req.frogbot.find({
+    collection: runtime.usersSlug,
+    where: { id: { in: ids } },
+    select: {},
+    pagination: false,
+    depth: 0,
+    overrideAccess: true,
+    req,
+  });
+
+  return new Set(docs.map((doc) => String(doc.id)));
 }
 
 function fixOf(
-  runtime: DriveRuntime,
   isFile: boolean,
   doc: Record<string, unknown>,
+  uploader: DocID | undefined,
 ): { data: Record<string, unknown>; counts: AdoptCounts } {
   const data: Record<string, unknown> = { driveStamped: true };
   const counts: AdoptCounts = { owned: 0, opened: 0, named: 0 };
+  const { viewers, editors, everyone } = sharingOf(doc);
 
   if (relationId(doc.owner) === undefined) {
-    const uploader = uploaderOf(runtime, doc.createdBy);
-
     if (uploader !== undefined) {
       data.owner = uploader;
       counts.owned = 1;
-    } else if (doc.everyone !== 'view' && doc.everyone !== 'edit') {
+    } else if (!everyone && viewers.length === 0 && editors.length === 0) {
       data.everyone = 'view';
       counts.opened = 1;
     }
@@ -80,11 +111,15 @@ async function shareVersions(
     req: payloadReq,
   });
 
-  for (const row of docs as { id: DocID; version: Record<string, unknown> }[]) {
+  for (const row of docs as {
+    id: DocID;
+    updatedAt: string;
+    version: Record<string, unknown>;
+  }[]) {
     await req.frogbot.db.updateVersion({
       collection,
       id: row.id,
-      versionData: { version: { ...row.version, ...sharing } },
+      versionData: { version: { ...row.version, ...sharing }, updatedAt: row.updatedAt },
       req: payloadReq,
       returning: false,
     });
@@ -102,7 +137,7 @@ export async function adoptPage(
   collection: string,
 ): Promise<{ more: boolean; counts: AdoptCounts }> {
   const isFile = collection === runtime.filesSlug;
-  const withCreatedBy = hasCreatedBy(req, collection);
+  const target = createdByTarget(req, collection);
   const counts: AdoptCounts = { owned: 0, opened: 0, named: 0 };
 
   const { docs } = await req.frogbot.find({
@@ -111,8 +146,10 @@ export async function adoptPage(
     select: {
       owner: true,
       everyone: true,
+      viewers: true,
+      editors: true,
       ...(isFile ? { name: true, filename: true } : {}),
-      ...(withCreatedBy ? { createdBy: true } : {}),
+      ...(target === undefined ? {} : { createdBy: true }),
     },
     sort: 'id',
     limit: PAGE,
@@ -123,8 +160,26 @@ export async function adoptPage(
     req,
   });
 
-  for (const doc of docs as (Record<string, unknown> & { id: DocID })[]) {
-    const fix = fixOf(runtime, isFile, doc);
+  const rows = docs as (Record<string, unknown> & { id: DocID })[];
+  const uploaders = new Map(
+    rows.flatMap((doc) => {
+      if (relationId(doc.owner) !== undefined) return [];
+
+      const uploader = uploaderOf(runtime, target, doc.createdBy);
+
+      return uploader === undefined ? [] : [[String(doc.id), uploader] as const];
+    }),
+  );
+
+  const existing = await existingUsers(runtime, req, [...new Set(uploaders.values())]);
+
+  for (const doc of rows) {
+    const uploader = uploaders.get(String(doc.id));
+    const fix = fixOf(
+      isFile,
+      doc,
+      uploader !== undefined && existing.has(String(uploader)) ? uploader : undefined,
+    );
 
     await updateColumns({
       req: toPayloadRequest(req),
@@ -141,6 +196,11 @@ export async function adoptPage(
   }
 
   return { more: docs.length === PAGE, counts };
+}
+
+/** The concurrency key that runs one `drive-adopt` page at a time per collection. */
+export function adoptKey(collection: string): string {
+  return `${ADOPT_TASK}:${collection}`;
 }
 
 /** The `drive-adopt` job for one collection: a page per run, re-queued until none is left. */
@@ -175,16 +235,40 @@ export async function runAdopt(
   );
 }
 
-/** Queues `drive-adopt` for the files and folders collections on boot, without waiting for it. */
+async function adoptPending(frogbot: FrogBot, collection: string): Promise<boolean> {
+  const { totalDocs } = await frogbot.count({
+    collection: 'payload-jobs',
+    where: {
+      and: [
+        { taskSlug: { equals: ADOPT_TASK } },
+        { concurrencyKey: { equals: adoptKey(collection) } },
+        { completedAt: { exists: false } },
+        { hasError: { not_equals: true } },
+      ],
+    },
+    overrideAccess: true,
+  });
+
+  return totalDocs > 0;
+}
+
+/**
+ * Queues `drive-adopt` for the files and folders collections on boot, without waiting for it. A
+ * collection whose fill is still under way keeps its run, so its log line counts every page.
+ */
 export async function queueAdopt(runtime: DriveRuntime, frogbot: FrogBot): Promise<void> {
   for (const collection of [runtime.foldersSlug, runtime.filesSlug]) {
-    await frogbot.jobs
-      .queue({
-        task: ADOPT_TASK,
-        queue: FROGBOT_QUEUE,
-        input: { collection },
-        overrideAccess: true,
-      })
+    await adoptPending(frogbot, collection)
+      .then((pending) =>
+        pending
+          ? undefined
+          : frogbot.jobs.queue({
+              task: ADOPT_TASK,
+              queue: FROGBOT_QUEUE,
+              input: { collection },
+              overrideAccess: true,
+            }),
+      )
       .catch((error: unknown) =>
         frogbot.logger.warn(
           `[plugin-drive] Could not queue adopting the '${collection}' items saved before Drive: ${error instanceof Error ? error.message : String(error)}`,

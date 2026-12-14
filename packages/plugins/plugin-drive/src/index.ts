@@ -1,7 +1,7 @@
 import type { CollectionConfig, FrogBotConfig, OnInit } from 'frogbot';
 import { defaultNavItems, definePlugin, FROGBOT_QUEUE } from 'frogbot';
 
-import { queueAdopt, runAdopt } from './adopt.js';
+import { adoptKey, queueAdopt, runAdopt } from './adopt.js';
 import { withDrive } from './collections.js';
 import { browseEndpoint } from './endpoints/browse.js';
 import { configEndpoint } from './endpoints/config.js';
@@ -167,8 +167,7 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
           { name: 'named', type: 'number' },
         ],
         concurrency: {
-          key: ({ input }) => `${ADOPT_TASK}:${(input as { collection: string }).collection}`,
-          supersedes: true,
+          key: ({ input }) => adoptKey((input as { collection: string }).collection),
         },
         handler: async ({ input, req }) => {
           await runAdopt(runtime, req, input as { collection: string });

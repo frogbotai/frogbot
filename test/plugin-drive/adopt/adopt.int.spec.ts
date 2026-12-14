@@ -6,7 +6,11 @@ import { FROGBOT_QUEUE } from 'frogbot';
 import { createPayloadRequest } from 'payload';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { adoptPage, runAdopt } from '../../../packages/plugins/plugin-drive/src/adopt.js';
+import {
+  adoptPage,
+  queueAdopt,
+  runAdopt,
+} from '../../../packages/plugins/plugin-drive/src/adopt.js';
 import type { DriveRuntime } from '../../../packages/plugins/plugin-drive/src/runtime.js';
 import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
@@ -455,6 +459,8 @@ describe('Drive adopts the items saved before it', () => {
   });
 
   it('counts every page in its one log line when a server boots between pages', async () => {
+    await runJobs(booted);
+
     for (let index = 0; index <= 500; index++) {
       await booted.frogbot.db.create({
         collection: 'files',
@@ -471,7 +477,8 @@ describe('Drive adopts the items saved before it', () => {
     const info = vi.spyOn(booted.frogbot.logger, 'info');
 
     await runAdopt(runtime, await systemReq(), { collection: 'files' });
-    await boot();
+    await queueAdopt(runtime, booted.frogbot);
+    await runJobs(booted);
     await runJobs(booted);
 
     const lines = adoptLines(info);

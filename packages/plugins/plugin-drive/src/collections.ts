@@ -176,13 +176,17 @@ async function syncVersions(
     req: payloadReq,
   });
 
-  for (const row of docs as { id: DocID; version: Record<string, unknown> }[]) {
+  for (const row of docs as {
+    id: DocID;
+    updatedAt: string;
+    version: Record<string, unknown>;
+  }[]) {
     if (sharingKey(runtime, row.version) === sharingKey(runtime, doc)) continue;
 
     await req.frogbot.db.updateVersion({
       collection: runtime.filesSlug,
       id: row.id,
-      versionData: { version: { ...row.version, ...sharing } },
+      versionData: { version: { ...row.version, ...sharing }, updatedAt: row.updatedAt },
       req: payloadReq,
       returning: false,
     });
