@@ -6,8 +6,7 @@
     vertical-align: middle;
   }
 
-  .fb-list-add > tr > td.fb-list-add__lead,
-  .fb-list-add__ghost > td {
+  .fb-list-add > tr > td.fb-list-add__lead {
     background: transparent;
   }
 
@@ -134,10 +133,6 @@
     to {
       transform: rotate(1turn);
     }
-  }
-
-  .fb-list-add__ghost {
-    cursor: text;
   }
 
   .fb-list-add__standalone table {
