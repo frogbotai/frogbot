@@ -477,3 +477,88 @@ test('on a 390 px phone the labels are 96 px and a value shows in full', async (
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await shoot(page, 'rows-phone');
 });
+
+const centre = (box: { height: number; y: number }) => box.y + box.height / 2;
+
+function rowParts(page: Page, name: string, box: string) {
+  return row(page, name).evaluate((node, value) => {
+    const rect = (element: Element | null) => {
+      const { height, x, y } = element!.getBoundingClientRect();
+
+      return { height, x, y };
+    };
+
+    return {
+      description: rect(node.querySelector('.field-description')),
+      label: rect(
+        node.querySelector('.field-type > .field-label, .checkbox-input__wrap > .field-label'),
+      ),
+      row: rect(node),
+      value: rect(node.querySelector(value)),
+    };
+  }, box);
+}
+
+const described = [
+  { box: '#field-page', name: 'page' },
+  { box: '.checkbox-input__input', name: 'canMintKeys' },
+  { box: '.rs__control', name: 'mintedBy' },
+];
+
+async function expectDescribedRows(page: Page, name: string, height: number) {
+  const response = await page.request.post('/api/field-notes', {
+    data: { page: '/pricing', title: name },
+  });
+
+  const { doc } = (await response.json()) as { doc: { id: number } };
+  await page.goto(`/collections/field-notes?record=${doc.id}`);
+  await expect(title(page)).toHaveValue(name);
+  await page.mouse.move(0, 0);
+  await shoot(page, name.toLowerCase().replaceAll(' ', '-'));
+
+  const column = (await row(page, 'section').locator('.field-type__wrap').boundingBox())!.x;
+
+  for (const { box, name: field } of described) {
+    const { description, label, row: line, value } = await rowParts(page, field, box);
+    expect(Math.abs(centre(label) - centre(value)), field).toBeLessThanOrEqual(1);
+    expect(description.y, field).toBeGreaterThanOrEqual(line.y + height / 2 + 16);
+    expect(description.y, field).toBeLessThanOrEqual(line.y + height);
+    expect(Math.abs(description.x - column), field).toBeLessThanOrEqual(1);
+  }
+
+  const plain = await row(page, 'section').evaluate((node) => {
+    const top = node.getBoundingClientRect().y;
+    const label = node.querySelector('.field-label')!.getBoundingClientRect();
+    const value = node.querySelector('input')!.getBoundingClientRect();
+
+    return {
+      height: node.getBoundingClientRect().height,
+      label: label.y + label.height / 2 - top,
+      value: value.y + value.height / 2 - top,
+    };
+  });
+
+  expect(plain).toEqual({ height, label: height / 2, value: height / 2 });
+
+  await page.request.delete(`/api/field-notes/${doc.id}`);
+}
+
+for (const width of [1280, 375]) {
+  test(`at ${width} px a described field's label lines up with its input, with the description under it`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await expectDescribedRows(page, `Described ${width}`, 36);
+  });
+}
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("rows are 44 px and a described field's label still lines up with its input", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectDescribedRows(page, 'Described touch', 44);
+  });
+});

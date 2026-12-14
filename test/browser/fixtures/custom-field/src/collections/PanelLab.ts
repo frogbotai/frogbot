@@ -194,3 +194,31 @@ export const Contacts: CollectionConfig = {
     { type: 'tabs', tabs: [{ label: 'More', fields: [{ name: 'nickname', type: 'text' }] }] },
   ],
 };
+
+/** Rows whose fields have a description, beside one without, to line labels up with their inputs. */
+export const FieldNotes: CollectionConfig = {
+  slug: 'field-notes',
+  admin,
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    {
+      name: 'page',
+      type: 'text',
+      admin: { description: 'The page this note belongs to, as its path.' },
+    },
+    {
+      name: 'canMintKeys',
+      type: 'checkbox',
+      label: 'Can mint keys',
+      admin: { description: 'Lets this key create other keys, up to its own access.' },
+    },
+    {
+      name: 'mintedBy',
+      type: 'relationship',
+      relationTo: 'field-notes',
+      label: 'Minted By',
+      admin: { description: 'The note that minted this one.', readOnly: true },
+    },
+    { name: 'section', type: 'text' },
+  ],
+};
