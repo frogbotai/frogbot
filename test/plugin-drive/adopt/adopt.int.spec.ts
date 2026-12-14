@@ -56,7 +56,37 @@ describe('Drive adopts the items saved before it', () => {
       },
       returning: false,
     });
+
+    if (collection !== 'files') return;
+
+    const { docs } = await booted.frogbot.db.findVersions({
+      collection,
+      where: { parent: { equals: id } },
+      pagination: false,
+    });
+
+    for (const row of docs as { id: DocID; version: Record<string, unknown> }[]) {
+      await booted.frogbot.db.updateVersion({
+        collection,
+        id: row.id,
+        versionData: {
+          version: { ...row.version, owner: null, everyone: null, driveStamped: null, ...extra },
+        },
+        returning: false,
+      });
+    }
   };
+
+  const listedVersions = async (as: DriveUser, id: DocID) =>
+    (
+      await booted.frogbot.findVersions({
+        collection: 'files',
+        where: { parent: { equals: id } },
+        depth: 0,
+        user: as.doc,
+        overrideAccess: false,
+      })
+    ).totalDocs;
 
   const boot = async () => {
     for (const collection of ['folders', 'files']) {
@@ -148,6 +178,7 @@ describe('Drive adopts the items saved before it', () => {
     expect(await versionCount(old.id)).toBe(versions);
     expect(await canRead(booted, ana, 'files', old.id)).toBe(true);
     expect(await canRead(booted, bea, 'files', old.id)).toBe(false);
+    expect(await listedVersions(ana, old.id)).toBe(versions);
   });
 
   it('opens an old item with no usable uploader to everyone signed in', async () => {
@@ -174,6 +205,7 @@ describe('Drive adopts the items saved before it', () => {
       expect(after.owner ?? null).toBeNull();
       expect(after.everyone).toBe('view');
       expect(await canRead(booted, bea, 'files', id)).toBe(true);
+      expect(await listedVersions(bea, id)).toBeGreaterThan(0);
     }
   });
 
