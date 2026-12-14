@@ -105,4 +105,57 @@ describe('the read-only field default', () => {
     expect(array).toMatchObject({ fields: [DEFAULT] });
     expect(blocks).toMatchObject({ blocks: [{ fields: [DEFAULT] }] });
   });
+
+  it('marks a field read-only under a read-only container, unless it says readOnly false', () => {
+    const [group, array, tabs, blocks] = sanitize([
+      {
+        name: 'locked',
+        type: 'group',
+        admin: { readOnly: true },
+        fields: [
+          { name: 'a', type: 'text' },
+          { name: 'b', type: 'text', admin: { readOnly: false } },
+          { type: 'row', fields: [{ name: 'c', type: 'number' }] },
+        ],
+      },
+      {
+        name: 'items',
+        type: 'array',
+        admin: { readOnly: true },
+        fields: [{ name: 'd', type: 'date' }],
+      },
+      {
+        type: 'tabs',
+        admin: { readOnly: true },
+        tabs: [{ label: 'One', fields: [{ name: 'e', type: 'select', options: ['x'] }] }],
+      },
+      {
+        name: 'layout',
+        type: 'blocks',
+        admin: { readOnly: true },
+        blocks: [{ slug: 'quote', fields: [{ name: 'f', type: 'textarea' }] }],
+      },
+    ]);
+
+    expect(group).toMatchObject({
+      fields: [
+        { admin: { readOnly: true } },
+        { admin: { readOnly: false } },
+        { fields: [{ admin: { readOnly: true } }] },
+      ],
+    });
+    expect(array).toMatchObject({ fields: [{ admin: { readOnly: true } }] });
+    expect(tabs).toMatchObject({ tabs: [{ fields: [{ admin: { readOnly: true } }] }] });
+    expect(blocks).toMatchObject({ blocks: [{ fields: [{ admin: { readOnly: true } }] }] });
+  });
+
+  it('leaves readOnly unset outside a read-only container', () => {
+    const [group] = sanitize([
+      { name: 'meta', type: 'group', fields: [{ name: 'a', type: 'text' }] },
+    ]);
+
+    expect(group).toMatchObject({
+      fields: [{ admin: expect.not.objectContaining({ readOnly: true }) }],
+    });
+  });
 });
