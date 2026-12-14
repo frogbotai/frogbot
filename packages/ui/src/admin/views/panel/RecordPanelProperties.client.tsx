@@ -74,7 +74,7 @@ function rowComponent(
   return undefined;
 }
 
-const EMPTY_TEXT_TYPES = new Set(['relationship', 'select']);
+const EMPTY_TEXT_TYPES = new Set(['email', 'number', 'relationship', 'select', 'text']);
 
 function withEmptyText(field: ClientField, i18n: I18nClient): ClientField {
   const admin = (field as { admin?: { placeholder?: unknown } }).admin;

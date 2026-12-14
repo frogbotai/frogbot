@@ -677,24 +677,31 @@
     display: contents;
   }
 
+  /*
+   * Every value's text, pill, avatar or checkbox starts 8 px into the value column, on one line
+   * with the descriptions, whatever drew it: an input's 1 px border counts toward the 8 px.
+   */
   .fb-record-panel-properties__row .checkbox-input__input {
     grid-column: 2;
     grid-row: 1;
     margin-block: calc((var(--fb-panel-row) - var(--spacer-3)) / 2)
       calc((32px - var(--spacer-3)) / 2);
+    margin-inline-start: var(--spacer-2);
   }
 
-  /* A description sits right under its value, starting where the value's text starts. */
+  .fb-record-panel-properties__row input:not([type="checkbox"], [type="radio"]),
+  .fb-record-panel-properties__row .rs__control {
+    padding-inline-start: calc(var(--spacer-2) - 1px);
+  }
+
   .fb-record-panel-properties__row .field-type__wrap {
     row-gap: 0;
   }
 
-  .fb-record-panel-properties__row .field-type__wrap > .field-description {
+  /* A description sits right under its value, and leaves the same gap under every described row. */
+  .fb-record-panel-properties__row .field-description {
+    padding-block-end: var(--spacer-2);
     padding-inline: var(--spacer-2);
-  }
-
-  .fb-record-panel-properties__row .checkbox > .field-description {
-    padding-inline-start: 0;
   }
 
   .fb-record-panel-properties__row .field-type > .field-label,
@@ -705,8 +712,8 @@
     font-size: 13px;
     grid-column: 1;
     grid-row: 1;
-    line-height: var(--fb-panel-row);
-    margin: 0;
+    line-height: 32px;
+    margin: var(--fb-panel-row-offset) 0 0;
     max-width: 140px;
     overflow: hidden;
     text-overflow: ellipsis;
