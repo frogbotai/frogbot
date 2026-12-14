@@ -18,13 +18,21 @@ concurrency:
 permissions:
   contents: read
 
+# Suites whose keys are missing here skip and say which key they miss; set the
+# GATE_REQUIRE_KEYS variable to 1 once every secret below exists, to fail them instead.
 env:
   RUN_E2E: '1'
-  E2E_REQUIRE_KEYS: '1'
+  E2E_REQUIRE_KEYS: ${{ vars.GATE_REQUIRE_KEYS }}
   RUN_COMPILER_CHECKS: '1'
   OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
   ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
   GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
+  GOOGLE_VERTEX_PROJECT: ${{ secrets.GOOGLE_VERTEX_PROJECT }}
+  AZURE_API_KEY: ${{ secrets.AZURE_API_KEY }}
+  AZURE_RESOURCE_NAME: ${{ secrets.AZURE_RESOURCE_NAME }}
+  XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+  OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+  AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
   FIREWORKS_API_KEY: ${{ secrets.FIREWORKS_API_KEY }}
   GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
   MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
@@ -37,6 +45,24 @@ env:
   ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
   DEEPGRAM_API_KEY: ${{ secrets.DEEPGRAM_API_KEY }}
   OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+  EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
+  BRAVE_API_KEY: ${{ secrets.BRAVE_API_KEY }}
+  RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+  STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
+  SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+  DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+  TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+  NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+  LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+  AIRTABLE_TOKEN: ${{ secrets.AIRTABLE_TOKEN }}
+  GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+  GITLAB_TEST_PROJECT: ${{ secrets.GITLAB_TEST_PROJECT }}
+  GITHUB_TEST_REPO: ${{ secrets.GITHUB_TEST_REPO }}
+  GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+  GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+  GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+  NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+  ATLAS_URI: ${{ secrets.ATLAS_URI }}
 
 jobs:
   build:
@@ -111,6 +137,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
+      # The secret holds the service account JSON; Vertex wants a path.
+      - name: Write Vertex credentials
+        env:
+          VERTEX_CREDENTIALS: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}
+        run: |
+          if [ -n "$VERTEX_CREDENTIALS" ]; then
+            printf '%s' "$VERTEX_CREDENTIALS" > "$RUNNER_TEMP/vertex.json"
+            echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/vertex.json" >> "$GITHUB_ENV"
+          fi
       - run: pnpm docker:start
       - run: pnpm vitest run --project ${{ matrix.project }} --shard=${{ matrix.shard }}
 
