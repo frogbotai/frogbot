@@ -21,6 +21,21 @@ export type RecordPanelForm = {
   title?: string;
 };
 
+/**
+ * An inline cell edit open in the view: `pending` while it holds an unsaved or saving value, and
+ * `commit` to save it, resolving whether it saved.
+ */
+export type RecordPanelCellEdit = { commit: () => Promise<boolean>; pending: () => boolean };
+
+/**
+ * The panel's slot for the view's open cell edit: `setCellEdit` is called with the edit, and with
+ * `undefined` when it closes; `cellEditPending` says whether `guard` would save it before leaving.
+ */
+export type RecordPanelCellEditSlot = {
+  cellEditPending: () => boolean;
+  setCellEdit: (edit: RecordPanelCellEdit | undefined) => void;
+};
+
 /** A record the panel was drilled into from, which its back link returns to. */
 export type RecordPanelParent = { collection: string; id: string; title: string };
 
@@ -78,9 +93,10 @@ export type RecordPanelContextValue = {
   /** How the panel last moved, which picks its slide: `push`, `pop` or `switch`. */
   lastNav: RecordPanelNav;
   /**
-   * Runs `action`, first asking with the leave-without-saving confirm when the form has unsaved
-   * edits. With `record`, it asks only when that record is open, and leaving renders the record
-   * again without the edits, as before a cell edit on it.
+   * Runs `action`, first saving an open cell edit and then asking with the leave-without-saving
+   * confirm when the form has unsaved edits. A cell edit that fails to save keeps its error and
+   * `action` never runs. With `record`, it asks only when that record is open, and leaving renders
+   * the record again without the edits, as before a cell edit on it.
    */
   guard: (action: () => void, record?: number | string) => void;
   /** Opens the open record's full edit page. */

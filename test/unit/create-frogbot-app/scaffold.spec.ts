@@ -348,13 +348,16 @@ export default buildConfig({
     const dest = copyTemplate();
     const source = fs
       .readFileSync(path.join(dest, 'src', 'frogbot.config.ts'), 'utf8')
-      .replace('  admin: {},', "  admin: { user: 'users', meta: { titleSuffix: ' - Frog' } },");
+      .replace(
+        '  admin: { autoLogin: {} },',
+        "  admin: { autoLogin: {}, user: 'users', meta: { titleSuffix: ' - Frog' } },",
+      );
 
     writeConfig(dest, source);
     applyTemplate(dest, templateOptions);
 
     expect(readConfig(dest)).toMatch(
-      /admin: \{ user: 'users', meta: \{ titleSuffix: ' - Frog',\s+applicationName: 'my-app'\s+\} \}/,
+      /admin: \{ autoLogin: \{\}, user: 'users', meta: \{ titleSuffix: ' - Frog',\s+applicationName: 'my-app'\s+\} \}/,
     );
   });
 
@@ -502,7 +505,7 @@ export default buildConfig({
     const dest = copyTemplate();
     const source = fs
       .readFileSync(path.join(dest, 'src', 'frogbot.config.ts'), 'utf8')
-      .replace('  admin: {},', '  admin: adminSettings,');
+      .replace('  admin: { autoLogin: {} },', '  admin: adminSettings,');
 
     writeConfig(dest, source);
 

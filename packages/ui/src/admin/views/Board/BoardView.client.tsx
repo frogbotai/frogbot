@@ -117,6 +117,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
     filter: props.filter,
     groupBy: props.groupBy,
     limit: props.limit,
+    onLiveChange: () => void refreshTotals().catch(() => undefined),
     onLoad: (where) => void totals.refresh({ where }).catch(() => undefined),
     populate: props.populate,
     searchIndex: props.searchIndex,
@@ -151,7 +152,6 @@ export function BoardViewClient(props: BoardViewClientProps) {
   const states = useViewStates({
     collectionConfig,
     isEmpty: records.isEmpty,
-    onCreate: props.canCreate ? () => panel.create({}) : undefined,
     records,
     variant: 'block',
   });

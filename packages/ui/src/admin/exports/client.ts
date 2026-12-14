@@ -43,6 +43,7 @@ export { MoneyCell, MoneyField } from '../fields/Money/index.client.js';
 export { PercentCell, PercentField } from '../fields/Percent/index.client.js';
 export { PhoneCell, PhoneField } from '../fields/Phone/index.client.js';
 export { RatingCell, RatingField } from '../fields/Rating/index.client.js';
+export { ReadOnlyField } from '../fields/ReadOnly/index.client.js';
 export { UrlCell } from '../fields/Url/index.client.js';
 export { useRecordDateContext } from '../fields/ViewerTime/index.client.js';
 export { shallowPopEvent, shallowRouteState } from '../utilities/shallowRoute.js';
@@ -66,6 +67,12 @@ export {
   useRecordPanel,
   useRecordPanelEvents,
 } from '../views/panel/RecordPanelProvider.client.js';
+export {
+  type RecordChange,
+  type RecordChangesEvent,
+  useRecordChanges,
+  type UseRecordChangesProps,
+} from '../views/records/useRecordChanges.js';
 export { PHONE_VIEW_WIDTH, useViewWidth, type ViewWidth } from '../views/viewWidth.js';
 export type { FieldType } from '@payloadcms/ui';
 export type { Options } from '@payloadcms/ui';

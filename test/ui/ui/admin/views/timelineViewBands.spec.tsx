@@ -1,7 +1,11 @@
 import { act, render } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  CreateDefaultsProvider,
+  useReadCreateDefaults,
+} from '../../../../../packages/ui/src/admin/views/controls/createDefaults.client';
 import {
   type TimelineBandControls,
   useBandControls,
@@ -13,7 +17,6 @@ type TimelineProps = { bandWidth?: number; collapsed?: string[] };
 const mocks = vi.hoisted(() => ({
   close: vi.fn(),
   create: vi.fn(),
-  onCreate: undefined as (() => void) | undefined,
   panelMode: 'closed',
   rows: [] as Record<string, unknown>[],
   serverFunction: vi.fn(() => Promise.resolve(undefined)),
@@ -63,11 +66,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/records/useRangeRecords.js',
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/states/useViewStates.js', () => ({
-  useViewStates: ({ onCreate }: { onCreate?: () => void }) => {
-    mocks.onCreate = onCreate;
-
-    return { loading: false, refreshing: false };
-  },
+  useViewStates: () => ({ loading: false, refreshing: false }),
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
@@ -124,7 +123,6 @@ beforeEach(() => {
   mocks.close.mockClear();
   mocks.create.mockClear();
   mocks.panelMode = 'closed';
-  mocks.onCreate = undefined;
   mocks.rows = [];
   mocks.timeZone = 'UTC';
   mocks.timeline = [];
@@ -174,39 +172,60 @@ describe('timeline view band state', () => {
   });
 });
 
-describe('timeline view empty state', () => {
-  it("New task opens a record dated on the shown range's centre day, so it lands on the timeline", () => {
-    render(<TimelineViewClient {...base} end="due" groupBy={undefined} />);
-    mocks.onCreate?.();
+describe('timeline view create defaults', () => {
+  function readDefaults(props: Partial<ComponentProps<typeof TimelineViewClient>> = {}) {
+    let read: (() => Record<string, unknown>) | undefined;
 
-    expect(mocks.create).toHaveBeenCalledWith({
+    function Probe() {
+      read = useReadCreateDefaults();
+
+      return null;
+    }
+
+    render(
+      <CreateDefaultsProvider>
+        <TimelineViewClient {...base} end="due" groupBy={undefined} {...props} />
+        <Probe />
+      </CreateDefaultsProvider>,
+    );
+
+    return read?.();
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("dates the frame's New on today, one day long, when today is in view (DR-170)", () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-20T09:00:00.000Z'));
+
+    expect(readDefaults()).toEqual({
+      due: '2026-06-20T12:00:00.000Z',
+      start: '2026-06-20T12:00:00.000Z',
+    });
+  });
+
+  it("dates the frame's New on the middle day shown when today is out of view (DR-170)", () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-03-01T09:00:00.000Z'));
+
+    expect(readDefaults()).toEqual({
       due: '2026-07-12T12:00:00.000Z',
       start: '2026-07-12T12:00:00.000Z',
     });
   });
 
-  it('New task saves a date-only field at 12:00 UTC and a date-time field at local noon', () => {
-    mocks.timeZone = 'America/New_York';
+  it('gives a date-only start its day at 12:00 UTC and no end without an end field', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-20T09:00:00.000Z'));
 
-    render(
-      <TimelineViewClient {...base} dateOnly={{ start: true }} end="due" groupBy={undefined} />,
-    );
-
-    mocks.onCreate?.();
-
-    expect(mocks.create).toHaveBeenCalledWith({
-      due: '2026-07-12T16:00:00.000Z',
-      start: '2026-07-12T12:00:00.000Z',
+    expect(readDefaults({ dateOnly: { start: true }, end: undefined })).toEqual({
+      start: '2026-06-20T12:00:00.000Z',
     });
   });
 
-  it('New task opens a new record even while a create form is open', () => {
-    mocks.panelMode = 'create';
-
-    render(<TimelineViewClient {...base} groupBy={undefined} />);
-    mocks.onCreate?.();
-
-    expect(mocks.close).not.toHaveBeenCalled();
-    expect(mocks.create).toHaveBeenCalledWith({ start: '2026-07-12T12:00:00.000Z' });
+  it("leaves the frame's New blank when the person can't create", () => {
+    expect(readDefaults({ canCreate: false })).toEqual({});
   });
 });

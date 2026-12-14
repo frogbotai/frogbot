@@ -9,15 +9,11 @@ import { createPortal } from 'react-dom';
 import { type Translate } from '../../notify.js';
 import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../../panel/recordSteps.js';
+import type { RecordPanelCellEdit } from '../../panel/types.js';
 import { useRecordLabels } from '../../records/recordLabels.js';
 import { useUndoableChange } from '../../undo/useUndoableChange.js';
 import { cellChangeLabel } from './cellChangeLabel.js';
-import {
-  CellEditor,
-  type CellEditorDone,
-  type CellEditorHandle,
-  type CellEditorSaved,
-} from './CellEditor.client.js';
+import { CellEditor, type CellEditorDone, type CellEditorSaved } from './CellEditor.client.js';
 import { resolveFieldAtPath } from './fieldPath.js';
 
 type ActiveCell = {
@@ -118,7 +114,7 @@ export function CellEditing({
   const [titleCells, setTitleCells] = useState<HTMLTableCellElement[]>([]);
   const [refreshing, startTransition] = useTransition();
   const refreshSeen = useRef(false);
-  const handleRef = useRef<CellEditorHandle | null>(null);
+  const handleRef = useRef<RecordPanelCellEdit | null>(null);
   const activeRef = useRef(active);
   const panelRef = useRef(panel);
   const collection = getEntityConfig({ collectionSlug });

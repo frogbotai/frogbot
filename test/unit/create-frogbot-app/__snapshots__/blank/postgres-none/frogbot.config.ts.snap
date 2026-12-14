@@ -16,7 +16,7 @@ const config: FrogBotConfig = {
   }),
   editor: lexicalEditor(),
   collections: [Users, Files],
-  admin: { meta: { applicationName: 'my-app' } },
+  admin: { autoLogin: {}, meta: { applicationName: 'my-app' } },
   plugins: [dojo(), drivePlugin()],
   upload: { transformers: [sharpTransformer()] },
 };

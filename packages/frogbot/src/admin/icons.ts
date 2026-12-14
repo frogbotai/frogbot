@@ -171,6 +171,7 @@ export const adminIconExports = [
   'RobotIcon',
   'RocketIcon',
   'RookIcon',
+  'RotateIcon',
   'ScaleIcon',
   'ScrollIcon',
   'SearchIcon',

@@ -10,6 +10,11 @@
     gap: 0.5rem;
   }
 
+  .api-keys-dialog__required {
+    margin-inline-start: 0.125rem;
+    color: var(--color-text-danger);
+  }
+
   .api-keys-dialog__expiry {
     display: flex;
     flex-wrap: wrap;
@@ -101,5 +106,11 @@
   .api-keys-dialog__token:focus-visible {
     outline: 2px solid var(--accessibility-focus-color);
     outline-offset: 2px;
+  }
+
+  .api-keys-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
 }

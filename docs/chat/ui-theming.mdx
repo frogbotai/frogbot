@@ -228,6 +228,16 @@ To use Tailwind CSS in the admin, import only its theme and utilities, after `@f
 @import 'tailwindcss/utilities.css' layer(utilities);
 ```
 
+### Required fields note
+
+The admin opens every edit form that has a required field with the line "Fields marked with * are required." Required fields already show a red asterisk, so FrogBot hides the line. To show it again, set `--fb-required-fields-info` to a `display` value on `:root`, or on an element around one form. The account setting "Show Guidance Tips" still controls the admin's other hints.
+
+```css
+:root {
+  --fb-required-fields-info: flex;
+}
+```
+
 ## Upgrade from the `theme` and `brand` props
 
 `ThemeProvider` no longer accepts `theme` or `brand`, and `@frogbotai/ui/theme` no longer exports `ThemeTokens` or `BrandTheme`. `BrandConfig` no longer has `tokens`. Passing either prop is a TypeScript error. Move the values into CSS:

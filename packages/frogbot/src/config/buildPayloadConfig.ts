@@ -19,6 +19,8 @@ import { withArtifactContentStorage } from '../artifacts/contentStorage.js';
 import { withArtifactRevisionClaims } from '../artifacts/revisionClaim.js';
 import { collectArtifactKinds } from '../artifacts/sanitize.js';
 import { localSignInEndpoint } from '../auth/localSignIn.js';
+import { buildChangesEndpoint } from '../changes/endpoint.js';
+import { withChangeHooks } from '../changes/hooks.js';
 import { buildManifestEndpoint } from '../chat/manifest.js';
 import { resolveUserSlug } from '../chat/resolveUserSlug.js';
 import { sanitizeCollection } from '../collections/config/sanitize.js';
@@ -27,7 +29,7 @@ import {
   defaultAutonumberKeysCollection,
   defaultAutonumbersCollection,
 } from '../fields/baseFields/autonumber/collection.js';
-import { sanitizeVectorFields } from '../fields/config/sanitizeVector.js';
+import { getBlockUses, sanitizeVectorFields } from '../fields/config/sanitizeVector.js';
 import { wrapFieldRequestFunctions } from '../fields/config/wrapRequestFunctions.js';
 import { buildResumeEndpoints } from '../jobs/endpoints/resume.js';
 import { pieceEmailAdapter } from '../pieces/email.js';
@@ -106,15 +108,17 @@ export function buildPayloadConfig({
   };
 
   const collections = config.collections.map((collection) =>
-    sanitizeCollection(withAdminDefaults(collection), attachFrogBot, {
-      mapVectorField,
-      onAutonumber: (path, scope) =>
-        autonumbers.push({ collection: collection.slug, path, ...(scope ? { scope } : {}) }),
-      onAutonumberKey: (path, key) =>
-        autonumberKeys.push({ collection: collection.slug, path, ...key }),
-      resolveFrogBot,
-      search: searchCollections.find(({ slug }) => slug === collection.slug)?.search,
-    }),
+    withChangeHooks(
+      sanitizeCollection(withAdminDefaults(collection), attachFrogBot, {
+        mapVectorField,
+        onAutonumber: (path, scope) =>
+          autonumbers.push({ collection: collection.slug, path, ...(scope ? { scope } : {}) }),
+        onAutonumberKey: (path, key) =>
+          autonumberKeys.push({ collection: collection.slug, path, ...key }),
+        resolveFrogBot,
+        search: searchCollections.find(({ slug }) => slug === collection.slug)?.search,
+      }),
+    ),
   );
 
   if (!collections.some((collection) => Boolean(collection.auth))) {
@@ -170,6 +174,11 @@ export function buildPayloadConfig({
 
   const loggingLevels = { FrogBotError: false as const, ...payloadKeys.loggingLevels };
 
+  const blockUses = getBlockUses({
+    blocks: config.blocks,
+    fieldLists: config.collections.map((collection) => collection.fields),
+  });
+
   const out: PayloadConfig = {
     ...toPayloadConfig(payloadKeys),
     ...(config.blocks
@@ -181,6 +190,10 @@ export function buildPayloadConfig({
                 sanitizeVectorFields({
                   block: block.slug,
                   fields: block.fields,
+                  locked: blockUses.get(block.slug)?.editable === false,
+                  partlyLocked:
+                    blockUses.get(block.slug)?.locked === true &&
+                    blockUses.get(block.slug)?.editable === true,
                   mapVectorField,
                 }),
               ),
@@ -241,6 +254,7 @@ export function buildPayloadConfig({
     buildManifestEndpoint(),
     ...appIconEndpoints(),
     localSignInEndpoint,
+    buildChangesEndpoint(),
     ...agentEndpoints,
     ...internalEndpoints,
   ];
@@ -290,7 +304,7 @@ export function buildPayloadConfig({
 
   const { admin } = config;
   const settings = sanitizeSettings(config.settings);
-  const { autoLogin = {}, dashboard, livePreview, weekStartsOn, ...adminRest } = admin ?? {};
+  const { autoLogin = false, dashboard, livePreview, weekStartsOn, ...adminRest } = admin ?? {};
 
   validateWeekStartsOn(weekStartsOn);
   const adaptedDashboard = dashboard ? wrapDashboard(dashboard, attachFrogBot) : undefined;

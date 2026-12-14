@@ -34,7 +34,7 @@ import {
 } from './core.js';
 import { CurrentTimeIndicator, useNow } from './CurrentTimeIndicator.js';
 import { BAR_GAP } from './labels.js';
-import { getTicks } from './ticks.js';
+import { getNowMarker, getTicks } from './ticks.js';
 import { TimelineBandLabel, TimelineBandResizer } from './TimelineBandLabel.js';
 import { TimelineBandGhosts } from './TimelineGhost.js';
 import { TimelineHoverCard, useBarHoverCard } from './TimelineHoverCard.js';
@@ -109,6 +109,7 @@ export function Timeline<T extends TimelineItem>({
   onToggleBand,
   ordered = false,
   overlay,
+  empty,
   placeholder,
   refreshing = false,
   renderAside,
@@ -381,17 +382,7 @@ export function Timeline<T extends TimelineItem>({
                 days={days}
                 active={Boolean(dragged ?? drawn)}
                 hovered={marked}
-                now={
-                  nowOffset === undefined
-                    ? undefined
-                    : {
-                        label:
-                          mode === 'day'
-                            ? 'Today'
-                            : String(Number(range.days[Math.floor(nowOffset)].slice(8))),
-                        offset: nowOffset,
-                      }
-                }
+                now={getNowMarker(range, mode, nowOffset)}
                 ticks={ticks}
               />
               {bands.map((band, index) => {
@@ -515,6 +506,11 @@ export function Timeline<T extends TimelineItem>({
                   </Fragment>
                 );
               })}
+              {empty && !loading ? (
+                <div className="frog-timeline__empty" style={{ gridRow: bands.length * 2 + 2 }}>
+                  {empty}
+                </div>
+              ) : null}
               {labelled && onBandWidth ? (
                 <TimelineBandResizer
                   bands={bands.length}

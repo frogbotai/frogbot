@@ -101,7 +101,7 @@ describe('API keys collection', () => {
     expect(collection.admin?.components?.CreateButton).toEqual(manager());
     expect(collection.fields.at(-1)).toMatchObject({
       name: 'actions',
-      admin: { components: { Cell: '@frogbotai/plugin-api-keys/client#RevokeApiKey' } },
+      admin: { components: { Cell: '@frogbotai/plugin-api-keys/client#ApiKeyActions' } },
     });
 
     const revokedAt = collection.fields.find(

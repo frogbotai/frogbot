@@ -493,6 +493,7 @@ const testProjects = [
       'navShell.browser.spec.ts',
       'navStandalone.browser.spec.ts',
       'chatRowHover.browser.spec.ts',
+      'requiredFieldsInfo.browser.spec.ts',
       'settingsShell.browser.spec.ts',
       'slideMotion.browser.spec.ts',
       'uiParity.browser.spec.ts',
@@ -573,11 +574,15 @@ const testProjects = [
       'listSticky.browser.spec.ts',
       'listSummary.browser.spec.ts',
       'notifications.browser.spec.ts',
+      'readOnlyFields.browser.spec.ts',
       'recordPanel.browser.spec.ts',
       'views.browser.spec.ts',
     ],
   }),
-  project({ name: 'agency', testMatch: 'agency.browser.spec.ts' }),
+  project({
+    name: 'agency',
+    testMatch: ['agency.browser.spec.ts', 'fieldDescription.browser.spec.ts'],
+  }),
   project({
     name: 'asana',
     testMatch: [
