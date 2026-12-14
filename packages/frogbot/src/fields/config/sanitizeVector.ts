@@ -19,6 +19,7 @@ type VectorOwner =
 
 type SanitizeVectorFieldsArgs = VectorOwner & {
   fields: readonly Field[];
+  inputsOnly?: boolean;
   mapVectorField?: MapVectorField;
   onAutonumber?: OnAutonumber;
   onAutonumberKey?: OnAutonumberKey;
@@ -164,8 +165,8 @@ function isLocked(field: Field, lockedParent: boolean): boolean {
   return readOnly === false ? false : lockedParent || readOnly === true;
 }
 
-function withReadOnlyField(field: Field, lockedParent: boolean): Field {
-  if (!READ_ONLY_FIELD_TYPES.has(field.type)) return field;
+function withReadOnlyField(field: Field, lockedParent: boolean, inputsOnly?: boolean): Field {
+  if (inputsOnly || !READ_ONLY_FIELD_TYPES.has(field.type)) return field;
 
   const admin = ('admin' in field ? field.admin : undefined) as ReadOnlyAdmin | undefined;
 
@@ -228,19 +229,23 @@ function sanitizeFields(
     }
 
     if (field.type === 'select' || field.type === 'radio') {
-      return withReadOnlyField(sanitizeOptionColors({ ...args, field, path }), lockedParent);
+      return withReadOnlyField(
+        sanitizeOptionColors({ ...args, field, path }),
+        lockedParent,
+        args.inputsOnly,
+      );
     }
 
     if (field.type === 'json') return sanitizeJSONSchemaTransforms(field);
 
     if (field.type === 'checkbox' || field.type === 'date') {
-      return withReadOnlyField(withFieldCell(field), lockedParent);
+      return withReadOnlyField(withFieldCell(field), lockedParent, args.inputsOnly);
     }
 
     if (field.type === 'upload') return withFieldCell(sanitizeUploadPreview(field));
 
     if (field.type === 'relationship') {
-      return withReadOnlyField(withFieldCell(field), lockedParent);
+      return withReadOnlyField(withFieldCell(field), lockedParent, args.inputsOnly);
     }
 
     if (field.type === 'join') return withFieldCell(field);
@@ -291,10 +296,64 @@ function sanitizeFields(
       };
     }
 
-    return withReadOnlyField(field, lockedParent);
+    return withReadOnlyField(field, lockedParent, args.inputsOnly);
   });
 }
 
 export function sanitizeVectorFields(args: SanitizeVectorFieldsArgs): Field[] {
   return sanitizeFields(args, '', args.block !== undefined);
+}
+
+function collectLockedBlocks(fields: readonly Field[], lockedParent: boolean, slugs: Set<string>) {
+  for (const field of fields) {
+    const locked = isLocked(field, lockedParent);
+
+    if ('fields' in field && Array.isArray(field.fields)) {
+      collectLockedBlocks(field.fields, locked, slugs);
+    }
+
+    if (field.type === 'tabs') {
+      for (const tab of field.tabs) collectLockedBlocks(tab.fields, locked, slugs);
+    }
+
+    if (field.type === 'blocks') {
+      for (const block of field.blocks) {
+        if (typeof block === 'string') {
+          if (locked) slugs.add(block);
+        } else {
+          collectLockedBlocks(block.fields, locked, slugs);
+        }
+      }
+    }
+  }
+}
+
+/**
+ * The config blocks a read-only blocks field names by slug. Payload hands their fields no read-only
+ * flag from the parent, so they keep Payload's own inputs, which take it in the browser.
+ */
+export function getLockedBlockSlugs({
+  blocks = [],
+  fieldLists,
+}: {
+  blocks?: readonly { fields: readonly Field[]; slug: string }[];
+  fieldLists: readonly (readonly Field[])[];
+}): Set<string> {
+  const slugs = new Set<string>();
+
+  for (const fields of fieldLists) collectLockedBlocks(fields, false, slugs);
+
+  for (const block of blocks) collectLockedBlocks(block.fields, false, slugs);
+
+  let size = -1;
+
+  while (size !== slugs.size) {
+    size = slugs.size;
+
+    for (const block of blocks) {
+      if (slugs.has(block.slug)) collectLockedBlocks(block.fields, true, slugs);
+    }
+  }
+
+  return slugs;
 }
