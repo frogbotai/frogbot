@@ -2231,7 +2231,7 @@ describe('frogbot sanitize', () => {
     const payloadConfig = await result._internal.payloadConfig;
     const endpoints = (payloadConfig as any).endpoints as any[];
 
-    expect(endpoints).toHaveLength(10);
+    expect(endpoints).toHaveLength(11);
     expect(endpoints.find(({ path }) => path === '/health').handler).not.toBe(handler);
   });
 
@@ -5202,6 +5202,7 @@ describe('frogbot sanitize', () => {
         'head /frogbot/app-icon/:size',
         'head /frogbot/app-manifest',
         'get /frogbot/sign-in/local',
+        'get /frogbot/changes',
         'post /agents/:slug',
         'get /agents/:slug/chats/:chatId/pending',
         'post /agents/:slug/chats/:chatId/settle',
@@ -5241,6 +5242,7 @@ describe('frogbot sanitize', () => {
         '/frogbot/app-icon/:size',
         '/frogbot/app-manifest',
         '/frogbot/sign-in/local',
+        '/frogbot/changes',
       ]);
     });
 
@@ -5254,6 +5256,7 @@ describe('frogbot sanitize', () => {
           '/frogbot/app-icon/:size',
           '/frogbot/app-manifest',
           '/frogbot/sign-in/local',
+          '/frogbot/changes',
         ],
       },
       {
@@ -5266,6 +5269,7 @@ describe('frogbot sanitize', () => {
           '/frogbot/app-icon/:size',
           '/frogbot/app-manifest',
           '/frogbot/sign-in/local',
+          '/frogbot/changes',
         ],
       },
     ])(
