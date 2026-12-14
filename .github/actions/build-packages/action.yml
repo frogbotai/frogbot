@@ -1,0 +1,35 @@
+name: build-packages
+description: >-
+  Build every package once, starting from the last build's output so only what changed
+  rebuilds, and share the result with the test jobs as the `packages` artifact.
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup
+      with:
+        packages: 'false'
+    # build-package.mjs skips a package whose inputs and outputs match its stamp, so a
+    # restored older build is safe: only stale packages rebuild.
+    - uses: actions/cache@v4
+      with:
+        path: |
+          packages/*/dist
+          packages/*/*/dist
+          packages/*/node_modules/.cache/frogbot-build
+          packages/*/*/node_modules/.cache/frogbot-build
+        key: packages-${{ runner.os }}-${{ hashFiles('packages/**', '!packages/**/node_modules/**', '!packages/**/dist/**', 'pnpm-lock.yaml', 'scripts/build-package.mjs', 'tsconfig*.json', '.tool-versions') }}
+        restore-keys: packages-${{ runner.os }}-
+    - run: pnpm -r --filter './packages/**' build
+      shell: bash
+    - run: |
+        shopt -s nullglob
+        tar -cf "$RUNNER_TEMP/packages.tar" \
+          packages/*/dist packages/*/*/dist \
+          packages/*/node_modules/.cache/frogbot-build packages/*/*/node_modules/.cache/frogbot-build
+      shell: bash
+    - uses: actions/upload-artifact@v4
+      with:
+        name: packages
+        path: ${{ runner.temp }}/packages.tar
+        retention-days: 1

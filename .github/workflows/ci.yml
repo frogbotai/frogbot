@@ -12,75 +12,85 @@ concurrency:
 permissions:
   contents: read
 
+# Every test job imports the packages' built output. The build job builds them once and
+# hands them to the rest as the `packages` artifact, so no job repeats the 4-minute build.
 jobs:
-  ci:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/build-packages
+
+  ci:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       # `pnpm check` diffs against a local main to find changed workspaces.
       - run: git branch -f main origin/main 2>/dev/null || true
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: .tool-versions
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: mkdir -p .idea/tmp
       - run: pnpm check
 
-  # Not in the ruleset's required checks yet, so a red test doesn't block merges or
-  # ticket:automerge. Add `unit` and `ui` there once main is green.
   unit:
+    needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    name: unit (${{ matrix.shard }}/8)
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - run: pnpm test:unit --shard=${{ matrix.shard }}/8
+
+  ui:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
-    name: unit (${{ matrix.shard }}/3)
+    name: ui (${{ matrix.shard }}/3)
     steps:
       - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: .tool-versions
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # Unit and UI tests import the packages' built output.
-      - run: pnpm -r --filter './packages/**' build
-      - run: pnpm test:unit --shard=${{ matrix.shard }}/3
+      - uses: ./.github/actions/setup
+      - run: pnpm test:ui --shard=${{ matrix.shard }}/3
 
-  ui:
+  # Type-checks the tests and fixtures against the packages' built output, which
+  # `pnpm check` leaves out because it takes about 10 minutes.
+  typed-lint:
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: .tool-versions
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm -r --filter './packages/**' build
-      - run: pnpm test:ui
+      - uses: ./.github/actions/setup
+      - run: mkdir -p .idea/tmp
+      - run: pnpm check typed-lint --all
 
-  # Type-checks the tests and fixtures against the packages' built output, which
-  # `pnpm check` leaves out because it takes about 10 minutes.
-  types:
+  test-types:
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: .tool-versions
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: mkdir -p .idea/tmp
-      - run: pnpm -r --filter './packages/**' build
-      - run: pnpm check typed-lint --all
       - run: pnpm check test-types
+
+  # The one check the ruleset needs to require: it passes only when every job above did.
+  tests:
+    if: always()
+    needs: [build, ci, unit, ui, typed-lint, test-types]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: '[ "${{ !contains(needs.*.result, ''failure'') && !contains(needs.*.result, ''cancelled'') && !contains(needs.*.result, ''skipped'') }}" = true ]'
