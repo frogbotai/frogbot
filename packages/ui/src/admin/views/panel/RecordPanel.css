@@ -648,6 +648,7 @@
   }
 
   .fb-panel-menu-property__value:disabled {
+    color: var(--field-color-text-disabled);
     cursor: default;
   }
 

@@ -19,6 +19,8 @@ type VectorOwner =
 
 type SanitizeVectorFieldsArgs = VectorOwner & {
   fields: readonly Field[];
+  locked?: boolean;
+  partlyLocked?: boolean;
   mapVectorField?: MapVectorField;
   onAutonumber?: OnAutonumber;
   onAutonumberKey?: OnAutonumberKey;
@@ -137,6 +139,66 @@ function withFieldCell<T extends Field>(field: T): T {
   };
 }
 
+export const READ_ONLY_FIELD_PATH = '@frogbotai/ui/admin#ReadOnlyField';
+
+const READ_ONLY_FIELD_TYPES = new Set<Field['type']>([
+  'checkbox',
+  'date',
+  'email',
+  'number',
+  'radio',
+  'relationship',
+  'select',
+  'text',
+  'textarea',
+]);
+
+type ReadOnlyAdmin = {
+  components?: { Field?: unknown };
+  custom?: Record<string, unknown>;
+  readOnly?: boolean;
+};
+
+function ownReadOnly(field: Field): boolean | undefined {
+  return ('admin' in field ? (field.admin as ReadOnlyAdmin | undefined) : undefined)?.readOnly;
+}
+
+function isLocked(field: Field, lockedParent: boolean): boolean {
+  const readOnly = ownReadOnly(field);
+
+  return readOnly === false ? false : lockedParent || readOnly === true;
+}
+
+function withReadOnlyField(field: Field, lockedParent: boolean, args: SanitizeVectorFieldsArgs) {
+  if (!READ_ONLY_FIELD_TYPES.has(field.type)) return field;
+
+  if (args.partlyLocked && ownReadOnly(field) === undefined) return field;
+
+  const admin = ('admin' in field ? field.admin : undefined) as ReadOnlyAdmin | undefined;
+
+  if (admin?.components?.Field !== undefined) return field;
+
+  const custom = admin?.custom ?? {};
+  const frogbot = custom.frogbot;
+  const lockedByParent = lockedParent && ownReadOnly(field) === undefined;
+
+  return {
+    ...field,
+    admin: {
+      ...admin,
+      components: { ...admin?.components, Field: READ_ONLY_FIELD_PATH },
+      custom: {
+        ...custom,
+        frogbot: {
+          ...(frogbot && typeof frogbot === 'object' ? frogbot : {}),
+          ...(lockedByParent ? { lockedByParent: true } : {}),
+          readOnlyField: true,
+        },
+      },
+    },
+  } as Field;
+}
+
 export const LARGE_PREVIEW_CLASS = 'fb-upload-preview--large';
 
 function sanitizeUploadPreview(field: UploadField): Field {
@@ -153,6 +215,7 @@ function sanitizeFields(
   args: SanitizeVectorFieldsArgs,
   parent: string,
   repeated: boolean,
+  lockedParent = false,
 ): Field[] {
   return args.fields.map((input) => {
     const path = 'name' in input ? joinPath(parent, input.name) : parent;
@@ -173,16 +236,22 @@ function sanitizeFields(
     }
 
     if (field.type === 'select' || field.type === 'radio') {
-      return sanitizeOptionColors({ ...args, field, path });
+      return withReadOnlyField(sanitizeOptionColors({ ...args, field, path }), lockedParent, args);
     }
 
     if (field.type === 'json') return sanitizeJSONSchemaTransforms(field);
 
-    if (field.type === 'checkbox' || field.type === 'date') return withFieldCell(field);
+    if (field.type === 'checkbox' || field.type === 'date') {
+      return withReadOnlyField(withFieldCell(field), lockedParent, args);
+    }
 
     if (field.type === 'upload') return withFieldCell(sanitizeUploadPreview(field));
 
-    if (field.type === 'relationship' || field.type === 'join') return withFieldCell(field);
+    if (field.type === 'relationship') {
+      return withReadOnlyField(withFieldCell(field), lockedParent, args);
+    }
+
+    if (field.type === 'join') return withFieldCell(field);
 
     if ('fields' in field && Array.isArray(field.fields)) {
       return {
@@ -191,6 +260,7 @@ function sanitizeFields(
           { ...args, fields: field.fields },
           path,
           repeated || field.type === 'array',
+          isLocked(field, lockedParent),
         ),
       };
     }
@@ -204,6 +274,7 @@ function sanitizeFields(
             { ...args, fields: tab.fields },
             joinPath(parent, 'name' in tab && tab.name ? tab.name : ''),
             repeated,
+            isLocked(field, lockedParent),
           ),
         })),
       };
@@ -212,7 +283,12 @@ function sanitizeFields(
     if (field.type === 'blocks') {
       const sanitizeBlock = <T extends { fields: Field[]; slug: string }>(block: T): T => ({
         ...block,
-        fields: sanitizeFields({ ...args, fields: block.fields }, joinPath(path, block.slug), true),
+        fields: sanitizeFields(
+          { ...args, fields: block.fields },
+          joinPath(path, block.slug),
+          true,
+          isLocked(field, lockedParent),
+        ),
       });
 
       return {
@@ -223,10 +299,71 @@ function sanitizeFields(
       };
     }
 
-    return field;
+    return withReadOnlyField(field, lockedParent, args);
   });
 }
 
 export function sanitizeVectorFields(args: SanitizeVectorFieldsArgs): Field[] {
-  return sanitizeFields(args, '', args.block !== undefined);
+  return sanitizeFields(args, '', args.block !== undefined, args.locked === true);
+}
+
+type BlockUse = { editable: boolean; locked: boolean };
+
+function collectBlockUses(
+  fields: readonly Field[],
+  lockedParent: boolean,
+  visit: (slug: string, locked: boolean) => void,
+) {
+  for (const field of fields) {
+    const locked = isLocked(field, lockedParent);
+
+    if ('fields' in field && Array.isArray(field.fields)) {
+      collectBlockUses(field.fields, locked, visit);
+    }
+
+    if (field.type === 'tabs') {
+      for (const tab of field.tabs) collectBlockUses(tab.fields, locked, visit);
+    }
+
+    if (field.type === 'blocks') {
+      for (const block of field.blocks) {
+        if (typeof block === 'string') visit(block, locked);
+        else collectBlockUses(block.fields, locked, visit);
+      }
+    }
+  }
+}
+
+/**
+ * Where each config block is used: under a read-only container, outside one, or both. Payload hands
+ * a block's fields no read-only flag from the parent, so a block locked everywhere carries the lock
+ * as a marker, and one locked in some places only keeps Payload's own inputs, which take the flag
+ * in the browser.
+ */
+export function getBlockUses({
+  blocks = [],
+  fieldLists,
+}: {
+  blocks?: readonly { fields: readonly Field[]; slug: string }[];
+  fieldLists: readonly (readonly Field[])[];
+}): Map<string, BlockUse> {
+  const uses = new Map<string, BlockUse>();
+  const fieldsOf = new Map(blocks.map((block) => [block.slug, block.fields]));
+
+  const visit = (slug: string, locked: boolean) => {
+    const use = uses.get(slug) ?? { editable: false, locked: false };
+    const key = locked ? 'locked' : 'editable';
+
+    if (use[key]) return;
+
+    uses.set(slug, { ...use, [key]: true });
+
+    const fields = fieldsOf.get(slug);
+
+    if (fields) collectBlockUses(fields, locked, visit);
+  };
+
+  for (const fields of fieldLists) collectBlockUses(fields, false, visit);
+
+  return uses;
 }

@@ -569,7 +569,7 @@ Every data field accepts these options. Each field type's page lists the extra o
 | `width` | `string \| number` | Full width | CSS width, especially within a row. |
 | `style` | `CSSProperties` | — | Inline CSS properties added to the field root. |
 | `className` | `string` | — | CSS class added to the field root. |
-| `readOnly` | `boolean` | `false`, or `true` for virtual fields | Prevents editing in the admin panel but does not restrict API writes. |
+| `readOnly` | `boolean` | `false`, or `true` for virtual fields | Prevents editing in the admin panel but does not restrict API writes. Text, textarea, number, date, select, radio, checkbox, email and relationship fields then show their value as plain text, as they do when the person's access denies `update`. |
 | `disabled` | `boolean \| { field?, column?, filter?, groupBy?, bulkEdit? }` | `false` | `true` omits the field everywhere in the admin panel. An object omits it from one area each: the edit form, list columns, list filters, list grouping or bulk editing. |
 | `hidden` | `boolean` | `false` | Hides the input while retaining its submitted value. |
 | `custom` | `Record<string, any>` | — | Metadata available on the server and in the browser. Use the field's top-level `custom` for server-only data. |
@@ -736,7 +736,7 @@ The following component options are available:
 
 | Component | Type | Default | Description |
 | --- | --- | --- | --- |
-| `Field` | `FrogBotComponent` | Built-in | The form control rendered in the Edit view. [Details](#field). |
+| `Field` | `FrogBotComponent` | Built-in | The form control rendered in the Edit view. Text, textarea, number, date, select, radio, checkbox, email and relationship fields default to `@frogbotai/ui/admin#ReadOnlyField`, the input while editable and plain text while read-only; setting your own replaces it. [Details](#field). |
 | `Cell` | `FrogBotComponent` | Built-in | The value rendered in a List view table. [Details](#cell). |
 | `Filter` | `FrogBotComponent` | Built-in | The control rendered in the List view's filter menu. [Details](#filter). |
 | `Label` | `FrogBotComponent` | Built-in | Replaces the field label. [Details](#label). |

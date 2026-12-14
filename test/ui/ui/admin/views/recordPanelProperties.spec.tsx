@@ -61,6 +61,20 @@ vi.mock(
   }),
 );
 
+vi.mock('../../../../../packages/ui/src/admin/fields/ReadOnly/index.client.js', () => ({
+  ReadOnlyField: ({
+    field,
+    readOnly,
+  }: {
+    field: { admin?: { placeholder?: string }; name: string };
+    readOnly: boolean;
+  }) => (
+    <div data-placeholder={field.admin?.placeholder} data-read-only={readOnly} data-testid="row">
+      {field.name}
+    </div>
+  ),
+}));
+
 const { RecordPanelProperties } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanelProperties.client.js');
 
@@ -204,5 +218,27 @@ describe('RecordPanelProperties', () => {
     render(<RecordPanelProperties />);
 
     expect(placeholders()).toEqual(['No vertrag']);
+  });
+
+  it('renders the read-only default itself, with the panel placeholder, not the form state Field', () => {
+    mocks.rows = [
+      {
+        field: {
+          admin: { custom: { frogbot: { readOnlyField: true } }, readOnly: true },
+          label: 'Deal',
+          name: 'deal',
+          type: 'relationship',
+        },
+        parentPath: '',
+        path: 'deal',
+      },
+    ];
+
+    mocks.fields = { deal: { customComponents: { Field: <span>server</span> } } } as never;
+
+    render(<RecordPanelProperties />);
+
+    expect(placeholders()).toEqual(['No deal']);
+    expect(screen.getByTestId('row').getAttribute('data-read-only')).toBe('true');
   });
 });

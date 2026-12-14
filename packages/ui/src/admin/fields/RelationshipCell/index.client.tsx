@@ -18,13 +18,13 @@ export type RelationshipCellProps = DefaultCellComponentProps & {
   empty?: 'blank' | 'dash';
 };
 
-type RelatedValue = { relationTo: string; value: number | string };
+export type RelatedValue = { relationTo: string; value: number | string };
 
 type RelatedDoc = Record<string, unknown> & { id: number | string };
 
 const TOTAL_TO_SHOW = 3;
 
-function toRelatedValues(field: ClientField, cellData: unknown): RelatedValue[] {
+export function toRelatedValues(field: ClientField, cellData: unknown): RelatedValue[] {
   const raw =
     field.type === 'join' ? (cellData as { docs?: unknown } | null | undefined)?.docs : cellData;
 
