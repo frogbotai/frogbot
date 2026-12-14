@@ -1,7 +1,7 @@
 import { getTranslation } from '@payloadcms/translations';
 import { getClientConfig } from '@payloadcms/ui/utilities/getClientConfig';
 import { LIST_DEFAULT_LIMIT } from 'frogbot';
-import { getSummaryKind, SUMMARY_OPERATIONS } from 'frogbot/internal';
+import { getSummaryKind, publishesChanges, SUMMARY_OPERATIONS } from 'frogbot/internal';
 import type {
   AdminViewServerProps,
   ListViewServerProps,
@@ -511,6 +511,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       Description={clientProps.Description ?? slots.Description}
       doneEditable={doneEditable}
       doneIds={doneIds}
+      live={publishesChanges(collectionConfig)}
       droppedFilter={droppedFilter}
       empty={empty}
       grid={grid}
