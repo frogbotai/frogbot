@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test, type TestInfo } from '@playwright/test';
 
+import { installClock } from './__helpers/clock';
 import { tasksSlug } from './fixtures/question/shared';
 
 const now = '2026-09-08T15:00:00.000Z';
@@ -57,7 +58,7 @@ test.beforeEach(async ({ page }) => {
   });
 
   await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
-  await page.clock.setFixedTime(now);
+  await installClock(page, now);
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 
   const response = await page.request.post(`/api/${tasksSlug}`, { data: review });

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import { installClock } from './__helpers/clock';
 import { timelineStart } from './__helpers/timelineDate';
 import { tasksSlug } from './fixtures/question/shared';
 
@@ -46,7 +47,7 @@ test.beforeEach(async ({ page }) => {
     }
   });
 
-  await page.clock.setFixedTime(now);
+  await installClock(page, now);
   await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 });
