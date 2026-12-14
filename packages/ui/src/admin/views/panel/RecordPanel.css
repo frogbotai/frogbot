@@ -334,8 +334,42 @@
   }
 
   .fb-record-panel__body .collection-edit > form > .doc-controls,
-  .fb-record-panel__body .collection-edit .doc-header,
-  .fb-record-panel__body .collection-edit .live-preview-window {
+  .fb-record-panel__body .collection-edit .doc-header {
+    display: none;
+  }
+
+  /*
+   * The live preview takes the body's place while it is on. The form stays mounted under it, so
+   * typed edits survive and keep reaching the page. The page draws at the panel's width: Payload's
+   * breakpoint toolbar is left out of the panel.
+   */
+  .fb-record-panel__preview {
+    display: none;
+  }
+
+  .fb-record-panel:has(> .fb-record-panel__preview .live-preview-window--is-live-previewing) {
+    > .fb-record-panel__body {
+      display: none;
+    }
+
+    > .fb-record-panel__preview {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+    }
+  }
+
+  .fb-record-panel__preview .live-preview-window {
+    border-left: 0;
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    position: static;
+    width: 100%;
+  }
+
+  .fb-record-panel__preview .live-preview-toolbar {
     display: none;
   }
 

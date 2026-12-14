@@ -25,4 +25,22 @@ export default buildConfig({
       breakpoints: [{ label: 'Mobile', name: 'mobile', width: 375, height: 667 }],
     },
   },
+  ai: {
+    providers: {
+      browser: {
+        type: 'openai-compatible',
+        baseUrl: 'http://127.0.0.1:9/v1',
+        apiKey: 'browser-provider-key',
+        models: [{ id: 'unused', mode: 'chat' }],
+      },
+    },
+  },
+  agents: [
+    {
+      slug: 'assistant',
+      model: 'browser/unused',
+      instructions: 'Edit pages.',
+      access: ({ req }) => Boolean(req.user),
+    },
+  ],
 });

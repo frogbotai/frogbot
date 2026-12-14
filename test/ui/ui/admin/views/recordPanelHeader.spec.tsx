@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   done: false,
   embedded: false,
   form: {} as Record<string, { value: unknown }>,
+  livePreview: { enabled: false, on: false, set: vi.fn(), url: '' },
   modified: false,
   open: vi.fn(),
   permissions: {} as Record<string, unknown>,
@@ -17,15 +18,25 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@payloadcms/ui', () => ({
   Button: ({
+    'aria-label': label,
+    'aria-pressed': pressed,
     children,
     disabled,
     onClick,
   }: {
+    'aria-label'?: string;
+    'aria-pressed'?: boolean;
     children: unknown;
     disabled?: boolean;
     onClick?: () => void;
   }) => (
-    <button disabled={disabled} onClick={onClick} type="button">
+    <button
+      aria-label={label}
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={onClick}
+      type="button"
+    >
       {children as never}
     </button>
   ),
@@ -61,6 +72,12 @@ vi.mock('@payloadcms/ui', () => ({
   useFormBackgroundProcessing: () => false,
   useFormModified: () => mocks.modified,
   useFormProcessing: () => false,
+  useLivePreviewContext: () => ({
+    isLivePreviewEnabled: mocks.livePreview.enabled,
+    isLivePreviewing: mocks.livePreview.on,
+    setIsLivePreviewing: mocks.livePreview.set,
+    url: mocks.livePreview.url,
+  }),
   useLocale: () => undefined,
   useModal: () => ({ closeModal: vi.fn(), openModal: vi.fn() }),
   useTranslation: () => ({
@@ -116,6 +133,7 @@ beforeEach(() => {
   mocks.versions = undefined;
 
   mocks.form = {};
+  mocks.livePreview = { enabled: false, on: false, set: vi.fn(), url: '' };
   mocks.embedded = false;
   mocks.open.mockReset();
 });
@@ -178,6 +196,73 @@ describe('record panel header', () => {
     expect(mocks.open).toHaveBeenCalledWith('4');
 
     vi.unstubAllGlobals();
+  });
+
+  describe('live preview', () => {
+    beforeEach(() => {
+      mocks.livePreview = {
+        enabled: true,
+        on: false,
+        set: vi.fn(),
+        url: 'http://localhost/pages/home',
+      };
+    });
+
+    it('shows the button beside the save state for a saved record, and toggles Payload’s preview', async () => {
+      const user = userEvent.setup();
+
+      mocks.docInfo = { ...mocks.docInfo, id: 9 };
+
+      const { container } = render(<RecordPanelHeader />);
+      const button = screen.getByRole('button', { name: 'general:livePreview' });
+
+      expect(button.getAttribute('aria-pressed')).toBe('false');
+      expect(button.closest('.fb-side-panel-bar__status')).toBe(
+        container.querySelector('.fb-side-panel-bar__status'),
+      );
+
+      await user.click(button);
+
+      expect(mocks.livePreview.set).toHaveBeenCalledWith(true);
+    });
+
+    it('shows the button pressed and the title in the bar while the preview is on', () => {
+      mocks.docInfo = { ...mocks.docInfo, id: 9 };
+      mocks.livePreview.on = true;
+
+      const { container } = render(<RecordPanelHeader />);
+
+      expect(
+        screen.getByRole('button', { name: 'general:livePreview' }).getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(container.querySelector('.fb-side-panel-bar__title')?.textContent).toBe(
+        'Budget feature',
+      );
+    });
+
+    it('leaves the button out of a new record', () => {
+      render(<RecordPanelHeader />);
+
+      expect(screen.queryByRole('button', { name: 'general:livePreview' })).toBeNull();
+    });
+
+    it('leaves the button out when the collection has no live preview URL', () => {
+      mocks.docInfo = { ...mocks.docInfo, id: 9 };
+      mocks.livePreview.url = '';
+
+      render(<RecordPanelHeader />);
+
+      expect(screen.queryByRole('button', { name: 'general:livePreview' })).toBeNull();
+    });
+
+    it('leaves the button out when the collection has no live preview', () => {
+      mocks.docInfo = { ...mocks.docInfo, id: 9 };
+      mocks.livePreview.enabled = false;
+
+      render(<RecordPanelHeader />);
+
+      expect(screen.queryByRole('button', { name: 'general:livePreview' })).toBeNull();
+    });
   });
 
   it('hides the ••• button on a new record when no item applies and the action renders nothing', () => {

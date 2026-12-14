@@ -533,7 +533,11 @@ const testProjects = [
   }),
   project({
     name: 'live-preview',
-    testMatch: ['accountMenu.browser.spec.ts', 'livePreview.browser.spec.ts'],
+    testMatch: [
+      'accountMenu.browser.spec.ts',
+      'livePreview.browser.spec.ts',
+      'recordPanelPreview.browser.spec.ts',
+    ],
   }),
   project({ name: 'plugin-seo', testMatch: 'seoFields.browser.spec.ts' }),
   project({ name: 'plugin-import-export', testMatch: 'importMapping.browser.spec.ts' }),
