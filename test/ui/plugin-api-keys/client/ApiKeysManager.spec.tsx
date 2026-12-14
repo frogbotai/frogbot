@@ -676,8 +676,10 @@ describe('API key controls', () => {
     const entry = await import('../../../../packages/plugins/plugin-api-keys/src/client.js');
 
     expect(Object.keys(entry).sort()).toEqual([
+      'ApiKeyActions',
       'ApiKeysManager',
       'RevokeApiKey',
+      'RotateApiKey',
       'useCreateKeyData',
     ]);
   });

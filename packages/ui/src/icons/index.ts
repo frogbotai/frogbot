@@ -171,6 +171,7 @@ export { default as ResizeIcon } from './icons/ResizeIcon.js';
 export { default as RobotIcon } from './icons/RobotIcon.js';
 export { default as RocketIcon } from './icons/RocketIcon.js';
 export { default as RookIcon } from './icons/RookIcon.js';
+export { default as RotateIcon } from './icons/RotateIcon.js';
 export { default as ScaleIcon } from './icons/ScaleIcon.js';
 export { default as ScrollIcon } from './icons/ScrollIcon.js';
 export { default as SearchIcon } from './icons/SearchIcon.js';
