@@ -28,7 +28,7 @@ const generatedIDPrefix: Record<string, string> = {
   textarea: 'field',
 };
 
-const requiredAccessibleState = new Set(['code', 'email', 'json', 'select', 'text']);
+const requiredAccessibleState = new Set(['code', 'email', 'json', 'richText', 'select', 'text']);
 
 const spanLabel = new Set(['code', 'json', 'upload']);
 
