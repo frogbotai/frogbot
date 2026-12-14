@@ -578,7 +578,10 @@ const testProjects = [
       'views.browser.spec.ts',
     ],
   }),
-  project({ name: 'agency', testMatch: 'agency.browser.spec.ts' }),
+  project({
+    name: 'agency',
+    testMatch: ['agency.browser.spec.ts', 'fieldDescription.browser.spec.ts'],
+  }),
   project({
     name: 'asana',
     testMatch: [

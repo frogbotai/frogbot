@@ -775,11 +775,17 @@ export interface Task {
   completed?: boolean | null;
   project?: (number | null) | Project;
   status?: ('backlog' | 'todo' | 'in-progress' | 'in-review' | 'done') | null;
+  /**
+   * How soon this needs doing compared with the rest of the project.
+   */
   priority?: ('low' | 'medium' | 'high' | 'urgent') | null;
   assignee?: (number | null) | User;
+  /**
+   * The day the client expects it. Leave empty when there is no deadline.
+   */
   dueDate?: string | null;
   /**
-   * Duration in whole seconds, for example 5400 for 1 hour 30 minutes
+   * Hours you expect it to take, such as 1:30. (duration in whole seconds, for example 5400 for 1 hour 30 minutes)
    */
   estimate?: number | null;
   description?: string | null;
