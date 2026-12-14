@@ -23,6 +23,7 @@ const slotScript = path.join(repoRoot, 'scripts', 'lib', 'slot.mjs');
 const dev = process.env.FROGBOT_BROWSER_DEV === '1';
 
 process.env.FROGBOT_TEST_PORT_OFFSET = String(testPortOffset);
+process.env.TZ = 'UTC';
 
 stopServersOnSignal();
 
