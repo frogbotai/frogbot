@@ -396,8 +396,19 @@ export function CellEditing({
 
       activeRef.current = following;
       setActive(following);
-      if (following) focusCell(following.cell);
-      else window.requestAnimationFrame(() => !activeRef.current && focusCell(td));
+      if (following) {
+        focusCell(following.cell);
+
+        return;
+      }
+
+      focusCell(td);
+
+      window.requestAnimationFrame(() => {
+        const lost = !document.activeElement || document.activeElement === document.body;
+
+        if (lost && !activeRef.current) focusCell(td);
+      });
     },
     [containerRef],
   );
