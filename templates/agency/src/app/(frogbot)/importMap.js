@@ -66,7 +66,7 @@ import { ExportSaveButton as ExportSaveButton_4174734ae0c0aa7fd57002a832979351 }
 import { ImportColumnsField as ImportColumnsField_6771adfffbedc23be239d1e57fc08159 } from '@frogbotai/plugin-import-export/client';
 import { ImportPreview as ImportPreview_4174734ae0c0aa7fd57002a832979351 } from '@frogbotai/plugin-import-export/rsc';
 import { ImportSaveButton as ImportSaveButton_4174734ae0c0aa7fd57002a832979351 } from '@frogbotai/plugin-import-export/rsc';
-import { RevokeApiKey as RevokeApiKey_da5b1e8ed1210a079e514867fb7c4ae9 } from '@frogbotai/plugin-api-keys/client';
+import { ApiKeyActions as ApiKeyActions_da5b1e8ed1210a079e514867fb7c4ae9 } from '@frogbotai/plugin-api-keys/client';
 import { KeyModelsDescription as KeyModelsDescription_a283bfe2e052b53bfcc520c468446b7c } from '@frogbotai/plugin-ai-policy/rsc';
 import { KeyBudgetDescription as KeyBudgetDescription_a283bfe2e052b53bfcc520c468446b7c } from '@frogbotai/plugin-ai-policy/rsc';
 import { ApiKeysManagerServer as ApiKeysManagerServer_86a7e1bdd84856c31e58b39b8522d232 } from '@frogbotai/plugin-api-keys/rsc';
@@ -245,8 +245,8 @@ export const importMap = {
     ImportPreview_4174734ae0c0aa7fd57002a832979351,
   '@frogbotai/plugin-import-export/rsc#ImportSaveButton':
     ImportSaveButton_4174734ae0c0aa7fd57002a832979351,
-  '@frogbotai/plugin-api-keys/client#RevokeApiKey':
-    RevokeApiKey_da5b1e8ed1210a079e514867fb7c4ae9,
+  '@frogbotai/plugin-api-keys/client#ApiKeyActions':
+    ApiKeyActions_da5b1e8ed1210a079e514867fb7c4ae9,
   '@frogbotai/plugin-ai-policy/rsc#KeyModelsDescription':
     KeyModelsDescription_a283bfe2e052b53bfcc520c468446b7c,
   '@frogbotai/plugin-ai-policy/rsc#KeyBudgetDescription':

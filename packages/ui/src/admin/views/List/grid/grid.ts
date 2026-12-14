@@ -50,6 +50,7 @@ const TYPE_WIDTHS: Record<string, number> = {
   select: 140,
   text: 200,
   textarea: 240,
+  ui: 224,
 };
 
 /** The parts of a field its default column width depends on. */
@@ -65,7 +66,8 @@ export type WidthField = {
 /**
  * A column's width when nobody has resized it, from its field's type: the title 320, ids,
  * autonumber keys and short key-like text 96, dates 120 (160 with a time), numbers 110, checkboxes 72, selects 140, people
- * 160, other relationships 180 (200 for many), long text 240, and 160 for anything else.
+ * 160, other relationships 180 (200 for many), long text 240, `ui` fields (row actions, room for two
+ * small buttons) 224, and 160 for anything else.
  */
 export function defaultColumnWidth(
   field: WidthField | undefined,
