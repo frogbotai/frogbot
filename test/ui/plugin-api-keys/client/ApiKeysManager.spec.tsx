@@ -165,6 +165,7 @@ describe('API key controls', () => {
     const name = screen.getByLabelText('Key name');
     const marker = document.querySelector(`label[for="${name.id}"] .api-keys-dialog__required`);
 
+    expect(screen.getByRole('textbox', { name: 'Key name' })).toBe(name);
     expect(name.hasAttribute('required')).toBe(true);
     expect(name.getAttribute('aria-required')).toBe('true');
     expect(marker?.textContent).toBe('*');
