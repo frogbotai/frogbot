@@ -615,7 +615,7 @@ On a form where most fields carry help text, the text under every input makes th
 }
 ```
 
-Use it for help a person reads once. Keep warnings and rules people must follow inline (the default), where nobody can miss them. A field without a description shows no button, and a `Label` or `Description` component you set on the field is used as it is.
+Use it for help a person reads once. Keep warnings and rules people must follow inline (the default), where nobody can miss them. A field without a description shows no button. If you set the field's own `Label` or `Description` component, FrogBot uses it as it is and fills neither slot, so showing the description is up to your component.
 
 To show every description in a collection as a tooltip, map over its fields:
 
