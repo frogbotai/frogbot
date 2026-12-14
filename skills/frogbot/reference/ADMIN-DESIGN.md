@@ -148,6 +148,7 @@ Don't copy FrogBot's `fb-*` class names into your markup: they are internal and 
 - Numbers and dates go through `Value`: "1.2M", "$4,120", "yesterday", not `1203344` or an ISO timestamp.
 - An empty value is blank in a list and a dash in a record, never "<No title>" or "null".
 - Labels are sentence case and short: "Due", not "Due Date Timestamp".
+- A field's `admin.description` shows under its input. When most fields of a form carry help a person reads once, set `admin.descriptionAppearance: 'tooltip'` on them to move it behind an info button after the label, which also shows in the record panel. Keep warnings and rules inline, the default. To do every field of a collection, map over `fields` and add the key where `admin.description` is set. Docs: https://docs.frogbot.ai/fields/overview#description-as-a-tooltip
 
 ## Don't
 

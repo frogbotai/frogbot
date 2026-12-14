@@ -4,6 +4,7 @@ import { json as validateJSON } from 'payload/shared';
 import type { MapVectorField } from '../../database/types.js';
 import { fromPayloadField, toPayloadField } from '../../seams/config.js';
 import { validateVector } from '../validations.js';
+import { sanitizeDescriptionAppearance } from './sanitizeDescriptionAppearance.js';
 import { FIELD_CELL_PATH, sanitizeOptionColors } from './sanitizeOptionColors.js';
 import {
   getSystemKind,
@@ -154,8 +155,8 @@ function sanitizeFields(
   repeated: boolean,
 ): Field[] {
   return args.fields.map((input) => {
-    const field = sanitizeVirtualPath(input);
-    const path = 'name' in field ? joinPath(parent, field.name) : parent;
+    const path = 'name' in input ? joinPath(parent, input.name) : parent;
+    const field = sanitizeDescriptionAppearance(sanitizeVirtualPath(input), path);
     const systemKind = getSystemKind(field);
 
     if (systemKind) {

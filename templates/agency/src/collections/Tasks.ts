@@ -126,7 +126,12 @@ export const Tasks: CollectionConfig = {
         { label: 'High', value: 'high', color: 'yellow' },
         { label: 'Urgent', value: 'urgent', color: 'red' },
       ],
-      admin: { placeholder: 'No priority' },
+      admin: {
+        description:
+          'How soon this needs doing compared with the rest of the project.',
+        descriptionAppearance: 'tooltip',
+        placeholder: 'No priority',
+      },
     },
     {
       name: 'assignee',
@@ -137,12 +142,22 @@ export const Tasks: CollectionConfig = {
     {
       name: 'dueDate',
       type: 'date',
-      admin: { ...dayOnly, placeholder: 'No due date' },
+      admin: {
+        ...dayOnly,
+        description:
+          'The day the client expects it. Leave empty when there is no deadline.',
+        descriptionAppearance: 'tooltip',
+        placeholder: 'No due date',
+      },
     },
     durationField({
       name: 'estimate',
       format: 'h:mm',
-      admin: { placeholder: 'No estimate' },
+      admin: {
+        description: 'Hours you expect it to take, such as 1:30.',
+        descriptionAppearance: 'tooltip',
+        placeholder: 'No estimate',
+      },
     }),
     {
       name: 'description',

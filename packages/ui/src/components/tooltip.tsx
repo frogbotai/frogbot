@@ -21,6 +21,8 @@ export interface TooltipProps extends Omit<
   disabled?: boolean;
   /** The tooltip's text or content. */
   label: ReactNode;
+  /** Called when hover, focus, Escape or a press outside would show or hide the tooltip. */
+  onOpenChange?: (open: boolean) => void;
   /** Shows or hides the tooltip yourself, instead of on hover and focus. */
   open?: boolean;
   /** The side of `children` the tooltip prefers; it flips when there isn't room. @default 'top' */
@@ -52,6 +54,7 @@ export function Tooltip({
   delay = 500,
   disabled = false,
   label,
+  onOpenChange,
   open,
   side = 'top',
   ...triggerProps
@@ -61,7 +64,10 @@ export function Tooltip({
   return (
     <TooltipPrimitive.Provider delayDuration={delay} disableHoverableContent>
       <TooltipPrimitive.Root
-        onOpenChange={(next) => setHovered(next && !disabled)}
+        onOpenChange={(next) => {
+          setHovered(next && !disabled);
+          onOpenChange?.(next);
+        }}
         open={!disabled && (open ?? hovered)}
       >
         <TooltipPrimitive.Trigger asChild {...triggerProps}>

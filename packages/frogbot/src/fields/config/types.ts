@@ -141,6 +141,23 @@ type RetypedMember<T, TField> = T extends unknown
 
 type RetypedField<T> = RetypedMember<T, T>;
 
+/** Where a field's `admin.description` shows. */
+export type DescriptionAppearance = 'inline' | 'tooltip';
+
+/** The `admin` key a field with a label and a description takes to choose where it shows. */
+export type DescriptionAppearanceAdmin = {
+  /**
+   * Where the field's `admin.description` shows. `inline` (default) draws it under the input;
+   * `tooltip` puts an info button after the label that shows it on hover, keyboard focus or tap,
+   * on the edit page and in the record panel. Use `tooltip` for help text a person reads once,
+   * and keep warnings inline, where nobody can miss them. A `Label` or `Description` component
+   * you set on the field wins.
+   */
+  descriptionAppearance?: DescriptionAppearance;
+};
+
+type DescribedField<T> = T & { admin?: DescriptionAppearanceAdmin };
+
 type LayoutIgnoredKey =
   | 'access'
   | 'defaultValue'
@@ -168,9 +185,9 @@ export type ArrayField = RetypedField<Omit<PayloadArrayField, 'fields'>> & Field
 
 export type BlocksField = RetypedField<Omit<PayloadBlocksField, 'blocks'>> & BlockList;
 
-export type CheckboxField = RetypedField<PayloadCheckboxField>;
+export type CheckboxField = DescribedField<RetypedField<PayloadCheckboxField>>;
 
-export type CodeField = RetypedField<PayloadCodeField>;
+export type CodeField = DescribedField<RetypedField<PayloadCodeField>>;
 
 export type CollapsibleField = DistributiveOmit<
   PayloadCollapsibleField,
@@ -178,46 +195,50 @@ export type CollapsibleField = DistributiveOmit<
 > &
   FieldContainer;
 
-export type DateField = RetypedField<PayloadDateField>;
+export type DateField = DescribedField<RetypedField<PayloadDateField>>;
 
-export type EmailField = RetypedField<PayloadEmailField>;
+export type EmailField = DescribedField<RetypedField<PayloadEmailField>>;
 
 export type JoinField = RetypedField<PayloadJoinField>;
 
 export type JSONSchemaTransform = NonNullable<PayloadFieldBase['jsonSchema']>[number];
 
-export type JSONField = RetypedField<Omit<PayloadJSONField, 'jsonSchema'>> & {
+export type JSONField = DescribedField<RetypedField<Omit<PayloadJSONField, 'jsonSchema'>>> & {
   /** The editor's schema, or transforms of the generated type, as on any other field. */
   jsonSchema?: PayloadJSONField['jsonSchema'] | JSONSchemaTransform[];
 };
 
-export type NumberField = RetypedField<PayloadNumberField>;
+export type NumberField = DescribedField<RetypedField<PayloadNumberField>>;
 
-export type PointField = RetypedField<PayloadPointField>;
+export type PointField = DescribedField<RetypedField<PayloadPointField>>;
 
-export type RadioField = RetypedField<Omit<PayloadRadioField, 'options'> & { options: Option[] }>;
+export type RadioField = DescribedField<
+  RetypedField<Omit<PayloadRadioField, 'options'> & { options: Option[] }>
+>;
 
-export type RelationshipField = RetypedField<PayloadRelationshipField>;
+export type RelationshipField = DescribedField<RetypedField<PayloadRelationshipField>>;
 
 export type RowField = Omit<PayloadRowField, 'fields' | LayoutIgnoredKey> & FieldContainer;
 
-export type SelectField = RetypedField<
-  DistributiveOmit<PayloadSelectField, 'options'> & { options: Option[] }
+export type SelectField = DescribedField<
+  RetypedField<DistributiveOmit<PayloadSelectField, 'options'> & { options: Option[] }>
 >;
 
 export type Slugify<T extends TypeWithID = PayloadDocument> = (
   args: FrogBotArgs<Parameters<NonNullable<PayloadSlugField['slugify']>>[0]> & { data: T },
 ) => ReturnType<NonNullable<PayloadSlugField['slugify']>>;
 
-export type SlugField = RetypedField<Omit<PayloadSlugField, 'slugify'>> & { slugify?: Slugify };
+export type SlugField = DescribedField<RetypedField<Omit<PayloadSlugField, 'slugify'>>> & {
+  slugify?: Slugify;
+};
 
-export type TextareaField = RetypedField<PayloadTextareaField>;
+export type TextareaField = DescribedField<RetypedField<PayloadTextareaField>>;
 
-export type TextField = RetypedField<PayloadTextField>;
+export type TextField = DescribedField<RetypedField<PayloadTextField>>;
 
 export type UIField = RetypedField<PayloadUIField>;
 
-export type UploadField = RetypedField<PayloadUploadField> & {
+export type UploadField = DescribedField<RetypedField<PayloadUploadField>> & {
   /**
    * How big the picture shows on the record. `small` (default) is a thumbnail beside the file
    * name; `large` shows it across the form, for fields where the picture is the point, such as a
@@ -240,7 +261,7 @@ export type RichTextField<
   TValue extends object = PayloadDocument,
   TAdapterProps = PayloadDocument,
   TExtraProperties = object,
-> = RetypedField<PayloadRichTextField<TValue, TAdapterProps, TExtraProperties>>;
+> = DescribedField<RetypedField<PayloadRichTextField<TValue, TAdapterProps, TExtraProperties>>>;
 
 export type NamedGroupField = RetypedField<Omit<PayloadNamedGroupField, 'fields'>> & FieldContainer;
 
