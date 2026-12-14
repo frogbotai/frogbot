@@ -83,7 +83,8 @@ export function GalleryViewClient({
         : undefined;
 
     if (event.type === 'saved' && previous) void savedDoc(event.doc, previous).then(replace);
-    else router.refresh();
+
+    router.refresh();
   });
 
   const replace = (doc: CardRow) =>
