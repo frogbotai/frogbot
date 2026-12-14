@@ -364,7 +364,7 @@ describe('SourceList opening a saved record', () => {
     live = true,
     preview = true,
     parts = [saved],
-  }: { live?: boolean; preview?: boolean; parts?: (typeof refunds | typeof saved)[] } = {}) {
+  }: { live?: boolean; preview?: boolean; parts?: UIMessage['parts'] } = {}) {
     const panel: { current?: SidePanelContextValue } = {};
 
     function Probe() {
