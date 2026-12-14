@@ -32,15 +32,38 @@ function ownerPath(path: string): string {
 
 const under = (path: string, owner: string) => path === owner || path.startsWith(`${owner}.`);
 
+function savedAt(saved: Data | undefined, path: string): unknown {
+  return path
+    .split('.')
+    .reduce<unknown>(
+      (value, segment) =>
+        value && typeof value === 'object'
+          ? (value as Record<string, unknown>)[segment]
+          : undefined,
+      saved,
+    );
+}
+
+const rowIds = (rows: unknown) =>
+  Array.isArray(rows)
+    ? rows.map((row) => (row && typeof row === 'object' && 'id' in row ? String(row.id) : ''))
+    : [];
+
 /**
  * The form state a save from elsewhere brings, minus every path that holds unsaved typing, so
  * those fields keep what the person typed. A change inside an array or blocks row keeps the
- * whole array, since its rows can't be matched to the saved ones field by field.
+ * whole array, since its rows can't be matched to the saved ones field by field, and so do rows
+ * moved, added or removed since `saved`, the record the form last loaded or saved.
  */
-export function keepTyping(current: FormState, incoming: FormState): FormState {
-  const edited = Object.entries(current).flatMap(([path, field]) =>
-    'initialValue' in field && !same(field.value, field.initialValue) ? [ownerPath(path)] : [],
-  );
+export function keepTyping(current: FormState, incoming: FormState, saved?: Data): FormState {
+  const edited = Object.entries(current).flatMap(([path, field]) => {
+    if ('initialValue' in field && !same(field.value, field.initialValue)) return [ownerPath(path)];
+    if (!saved || !Array.isArray(field.rows)) return [];
+
+    const held = savedAt(saved, path);
+
+    return Array.isArray(held) && !same(rowIds(field.rows), rowIds(held)) ? [path] : [];
+  });
 
   if (!edited.length) return incoming;
 
@@ -74,11 +97,11 @@ export function PanelRecordChanges() {
   const { reportUpdate } = useDocumentEvents();
   const { getFormState } = useServerFunctions();
   const record = id === undefined || id === null || id === '' ? undefined : String(id);
-  const held = useRef({ processing, updatedAt: data?.updatedAt as unknown });
+  const held = useRef({ data, processing, updatedAt: data?.updatedAt as unknown });
   const loads = useRef(0);
   const controller = useRef<AbortController>(undefined);
 
-  held.current = { processing, updatedAt: data?.updatedAt };
+  held.current = { data, processing, updatedAt: data?.updatedAt };
 
   useEffect(() => () => controller.current?.abort(), []);
 
@@ -136,7 +159,7 @@ export function PanelRecordChanges() {
       dispatchFields({
         type: 'MERGE_SERVER_STATE',
         acceptValues: true,
-        serverState: keepTyping(getFields(), state),
+        serverState: keepTyping(getFields(), state, held.current.data),
       });
 
       setData(doc);

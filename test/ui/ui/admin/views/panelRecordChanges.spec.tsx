@@ -106,6 +106,29 @@ describe('keepTyping', () => {
     expect(keepTyping(current, server)).toEqual({ title: server.title });
   });
 
+  it('keeps an array whose rows were reordered, added or removed since the record loaded', () => {
+    const current: FormState = {
+      items: { initialValue: 2, rows: [{ id: 'b' }, { id: 'a' }], value: 2 },
+      'items.0.text': { initialValue: 'two', value: 'two' },
+      'items.1.text': { initialValue: 'one', value: 'one' },
+      title: { initialValue: 'Home', value: 'Home' },
+    };
+
+    const server: FormState = {
+      items: { initialValue: 2, rows: [{ id: 'a' }, { id: 'b' }], value: 2 },
+      'items.0.text': { initialValue: 'uno', value: 'uno' },
+      'items.1.text': { initialValue: 'dos', value: 'dos' },
+      title: { initialValue: 'Theirs', value: 'Theirs' },
+    };
+
+    const loaded = { items: [{ id: 'a' }, { id: 'b' }], title: 'Home' };
+
+    expect(Object.keys(keepTyping(current, server, loaded))).toEqual(['title']);
+    expect(
+      Object.keys(keepTyping(current, server, { ...loaded, items: [{ id: 'b' }, { id: 'a' }] })),
+    ).toEqual(['items', 'items.0.text', 'items.1.text', 'title']);
+  });
+
   it('keeps a group field edited on its own without holding its siblings', () => {
     const current: FormState = {
       'hero.heading': { initialValue: 'Hi', value: 'Hello' },

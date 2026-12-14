@@ -256,6 +256,60 @@ test.describe('live preview in the record panel', () => {
     await expect(titleInput(scope)).toHaveValue('Saved again');
   });
 
+  test('typing in the field a save from elsewhere changes keeps the typing, and your save wins', async ({
+    page,
+  }) => {
+    await openInPanel(page);
+
+    const scope = panel(page);
+
+    await titleInput(scope).fill('Mine');
+
+    const theirs = await page.request.patch(`/api/pages/${id}?draft=true`, {
+      data: { title: 'Theirs', slug: `${slug}-theirs` },
+    });
+
+    expect(theirs.ok()).toBe(true);
+    await expect(scope.locator('#field-slug')).toHaveValue(`${slug}-theirs`, { timeout: 15_000 });
+    await expect(titleInput(scope)).toHaveValue('Mine');
+
+    await page.keyboard.press('ControlOrMeta+s');
+
+    await expect
+      .poll(
+        async () =>
+          (
+            (await (await page.request.get(`/api/pages/${id}?draft=true`)).json()) as {
+              title: string;
+            }
+          ).title,
+        { timeout: 15_000 },
+      )
+      .toBe('Mine');
+
+    const later = await page.request.patch(`/api/pages/${id}?draft=true`, {
+      data: { title: 'Later' },
+    });
+
+    expect(later.ok()).toBe(true);
+    await expect(titleInput(scope)).toHaveValue('Later', { timeout: 15_000 });
+  });
+
+  test('the chat side panel takes a save from elsewhere', async ({ page }) => {
+    await page.goto(`/collections/chats/create?panel=record:pages/${id}`);
+
+    const scope = page.locator('.fb-record-panel--embedded');
+
+    await expect(titleInput(scope)).toHaveValue('Home');
+
+    const theirs = await page.request.patch(`/api/pages/${id}?draft=true`, {
+      data: { title: 'Agent wrote this' },
+    });
+
+    expect(theirs.ok()).toBe(true);
+    await expect(titleInput(scope)).toHaveValue('Agent wrote this', { timeout: 15_000 });
+  });
+
   test('the chat side panel shows the same button and preview', async ({ page }) => {
     await page.goto(`/collections/chats/create?panel=record:pages/${id}`);
 
