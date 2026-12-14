@@ -7,7 +7,7 @@ import { type RefObject, useCallback, useEffect, useRef, useState, useTransition
 import { createPortal } from 'react-dom';
 
 import { type Translate } from '../../notify.js';
-import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
+import { useCellEditSlot, useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../../panel/recordSteps.js';
 import { useRecordLabels } from '../../records/recordLabels.js';
 import { useUndoableChange } from '../../undo/useUndoableChange.js';
@@ -220,6 +220,13 @@ export function CellEditing({
   }, []);
 
   const commit = useCallback(async () => handleRef.current?.commit() ?? true, []);
+  const { setCellEdit } = useCellEditSlot();
+
+  useEffect(() => {
+    setCellEdit({ commit, pending: () => handleRef.current?.pending() ?? false });
+
+    return () => setCellEdit(undefined);
+  }, [commit, setCellEdit]);
 
   const start = useCallback(
     async (next: ActiveCell) => {

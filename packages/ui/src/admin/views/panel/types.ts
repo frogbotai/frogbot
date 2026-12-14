@@ -27,6 +27,15 @@ export type RecordPanelForm = {
  */
 export type RecordPanelCellEdit = { commit: () => Promise<boolean>; pending: () => boolean };
 
+/**
+ * The panel's slot for the view's open cell edit: `setCellEdit` is called with the edit, and with
+ * `undefined` when it closes; `cellEditPending` says whether `guard` would save it before leaving.
+ */
+export type RecordPanelCellEditSlot = {
+  cellEditPending: () => boolean;
+  setCellEdit: (edit: RecordPanelCellEdit | undefined) => void;
+};
+
 /** A record the panel was drilled into from, which its back link returns to. */
 export type RecordPanelParent = { collection: string; id: string; title: string };
 
@@ -65,8 +74,6 @@ export type RecordPanelContextValue = {
    * away. When the check fails for another reason, the panel stays where it is.
    */
   back: () => void;
-  /** Whether an open cell edit holds a value `guard` would save before leaving. */
-  cellEditPending: () => boolean;
   /** Closes the panel, asking first when the form has unsaved edits. */
   close: () => void;
   /**
@@ -126,8 +133,6 @@ export type RecordPanelContextValue = {
   /** Closes the panel without asking, as after a delete or a missing record. */
   reset: () => void;
   settings: PanelSettings;
-  /** Called by the view's cell editing with the open cell edit, and `undefined` when it closes. */
-  setCellEdit: (edit: RecordPanelCellEdit | undefined) => void;
   /** Called by the form inside the panel with its unsaved state. */
   setForm: (form: RecordPanelForm | undefined) => void;
   state: RecordPanelState;

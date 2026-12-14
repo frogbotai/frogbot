@@ -251,11 +251,9 @@ describe('CellEditor pending save', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((_url: string, init?: RequestInit) =>
-        Promise.resolve(
-          init?.method === 'PATCH'
-            ? new Response('{}', { status: 500, statusText: 'Server Error' })
-            : new Response('{}', { status: 200 }),
-        ),
+        init?.method === 'PATCH'
+          ? Promise.reject(new TypeError('Failed to fetch'))
+          : Promise.resolve(new Response('{}', { status: 200 })),
       ),
     );
 
@@ -265,6 +263,6 @@ describe('CellEditor pending save', () => {
 
     await expect(handleRef.current!.commit()).resolves.toBe(false);
     expect(handleRef.current!.pending()).toBe(true);
-    expect(await screen.findByRole('dialog')).not.toBeNull();
+    expect((await screen.findByRole('dialog')).textContent).toContain("couldn't reach the server");
   });
 });

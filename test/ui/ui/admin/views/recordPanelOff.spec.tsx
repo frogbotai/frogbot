@@ -29,19 +29,21 @@ vi.mock('@payloadcms/ui', () => ({
   useTranslation: () => ({ i18n: { language: 'en', t: (k: string) => k }, t: (k: string) => k }),
 }));
 
-const { RecordPanelProvider, useRecordPanel } =
+const { RecordPanelProvider, useCellEditSlot, useRecordPanel } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js');
 
 const { useRecordLinks } =
   await import('../../../../../packages/ui/src/admin/views/panel/useRecordLinks.js');
 
 let panel: ReturnType<typeof useRecordPanel>;
+let cells: ReturnType<typeof useCellEditSlot>;
 
 function Tree({ trash = false }: { trash?: boolean }) {
   const ref = useRef<HTMLElement>(null);
 
   function Capture() {
     panel = useRecordPanel();
+    cells = useCellEditSlot();
     useRecordLinks({ collectionSlug: 'tasks', disabled: trash, viewRef: ref });
 
     return null;
@@ -154,7 +156,7 @@ describe('an open cell edit with the record panel off', () => {
   function editing(saves: Promise<boolean>) {
     const commit = vi.fn(() => saves);
 
-    act(() => panel.setCellEdit({ commit, pending: () => true }));
+    act(() => cells.setCellEdit({ commit, pending: () => true }));
 
     return commit;
   }
@@ -236,7 +238,7 @@ describe('an open cell edit with the record panel off', () => {
   it('leaves a title link native when no cell edit is pending', async () => {
     render(<Tree />);
     const commit = vi.fn(() => Promise.resolve(true));
-    act(() => panel.setCellEdit({ commit, pending: () => false }));
+    act(() => cells.setCellEdit({ commit, pending: () => false }));
 
     expect(reaches('link')).toBe(true);
 

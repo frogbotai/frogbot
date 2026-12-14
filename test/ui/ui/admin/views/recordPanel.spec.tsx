@@ -64,7 +64,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/PanelConfig.client.js'
   }),
 }));
 
-const { RecordPanelProvider, useRecordPanel } =
+const { RecordPanelProvider, useCellEditSlot, useRecordPanel } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js');
 
 const { RecordPanel } =
@@ -77,6 +77,7 @@ const { RecordPanelTitle } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanelTitle.client.js');
 
 let panel: ReturnType<typeof useRecordPanel>;
+let cells: ReturnType<typeof useCellEditSlot>;
 const found = () => Promise.resolve({ json: () => Promise.resolve({ id: 5 }), ok: true });
 const fetchMock = vi.fn(found);
 
@@ -85,6 +86,7 @@ function Tree({ children, trash = false }: { children?: ReactNode; trash?: boole
 
   function Capture() {
     panel = useRecordPanel();
+    cells = useCellEditSlot();
     useRecordLinks({ collectionSlug: 'tasks', disabled: trash, viewRef: ref });
 
     return null;
@@ -712,7 +714,7 @@ describe('record panel motion', () => {
 
       const action = vi.fn(() => order.push('action'));
 
-      act(() => panel.setCellEdit({ commit, pending: () => true }));
+      act(() => cells.setCellEdit({ commit, pending: () => true }));
       act(() => panel.guard(action));
 
       expect(action).not.toHaveBeenCalled();
@@ -729,7 +731,7 @@ describe('record panel motion', () => {
       render(<Tree />);
       const action = vi.fn();
 
-      act(() => panel.setCellEdit({ commit: saves, pending: () => true }));
+      act(() => cells.setCellEdit({ commit: saves, pending: () => true }));
       act(() => panel.guard(action));
       await settle();
 
@@ -742,7 +744,7 @@ describe('record panel motion', () => {
       const commit = vi.fn(() => Promise.resolve(true));
       const action = vi.fn();
 
-      act(() => panel.setCellEdit({ commit, pending: () => false }));
+      act(() => cells.setCellEdit({ commit, pending: () => false }));
       act(() => panel.guard(action));
 
       expect(action).toHaveBeenCalledOnce();
@@ -754,8 +756,8 @@ describe('record panel motion', () => {
       const commit = vi.fn(() => Promise.resolve(true));
       const action = vi.fn();
 
-      act(() => panel.setCellEdit({ commit, pending: () => true }));
-      act(() => panel.setCellEdit(undefined));
+      act(() => cells.setCellEdit({ commit, pending: () => true }));
+      act(() => cells.setCellEdit(undefined));
       act(() => panel.guard(action));
 
       expect(action).toHaveBeenCalledOnce();
@@ -780,7 +782,7 @@ describe('record panel motion', () => {
       });
 
       act(() => panel.setForm({ autosave: true, flush, modified: true }));
-      act(() => panel.setCellEdit({ commit, pending: () => true }));
+      act(() => cells.setCellEdit({ commit, pending: () => true }));
       act(() => panel.open('2'));
       await settle();
 
@@ -801,7 +803,7 @@ describe('record panel motion', () => {
       );
 
       act(() => panel.setForm({ modified: true }));
-      act(() => panel.setCellEdit({ commit, pending: () => true }));
+      act(() => cells.setCellEdit({ commit, pending: () => true }));
       act(() => panel.open('2'));
 
       expect(mocks.openModal).not.toHaveBeenCalled();

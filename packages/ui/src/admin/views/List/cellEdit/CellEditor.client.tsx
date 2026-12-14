@@ -185,7 +185,11 @@ function CellEditorFields({
         ...(drafts ? { _status: 'draft' } : {}),
       });
 
-      if (response?.ok) setModified(false);
+      if (response?.ok) {
+        modifiedRef.current = false;
+        setModified(false);
+      }
+
       if (response) await onResponse(response);
 
       if (!savedRef.current && !refusedRef.current) {
@@ -226,7 +230,10 @@ function CellEditorFields({
   }, [error, modified]);
 
   useEffect(() => {
-    handleRef.current = { commit };
+    handleRef.current = {
+      commit,
+      pending: () => modifiedRef.current || pendingRef.current !== null,
+    };
 
     return () => {
       if (handleRef.current?.commit === commit) handleRef.current = null;
@@ -491,6 +498,7 @@ export function CellEditor({
 
         return fields.ref.current?.commit() ?? true;
       },
+      pending: () => fields.ref.current?.pending() ?? false,
     };
 
     handleRef.current = handle;
