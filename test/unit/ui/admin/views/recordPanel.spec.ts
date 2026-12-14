@@ -134,6 +134,7 @@ describe('record panel fields', () => {
         { name: 'secret', type: 'text', admin: { hidden: true } },
         { name: 'off', type: 'text', admin: { disabled: true } },
         { name: 'listOnly', type: 'text', admin: { disabled: { listView: true } } },
+        { name: 'formOff', type: 'number', admin: { disabled: { field: true, column: true } } },
         { name: 'internal', type: 'email' },
         { name: 'radio', type: 'radio', options: [] },
         { name: 'items', type: 'array', fields: [{ name: 'x', type: 'text' }] },
