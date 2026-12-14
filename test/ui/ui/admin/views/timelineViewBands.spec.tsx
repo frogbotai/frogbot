@@ -3,6 +3,10 @@ import type { ComponentProps, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  CreateDefaultsProvider,
+  useReadCreateDefaults,
+} from '../../../../../packages/ui/src/admin/views/controls/createDefaults.client';
+import {
   type TimelineBandControls,
   useBandControls,
 } from '../../../../../packages/ui/src/admin/views/Timeline/bandControls';
@@ -165,5 +169,26 @@ describe('timeline view band state', () => {
     expect(sent?.[0]).toMatchObject({
       args: { patch: { collapsed: expect.arrayContaining(['string:web', 'string:archive']) } },
     });
+  });
+});
+
+describe('timeline view create defaults', () => {
+  it("gives the frame's New no dates, so it opens a blank record", () => {
+    let read: (() => Record<string, unknown>) | undefined;
+
+    function Probe() {
+      read = useReadCreateDefaults();
+
+      return null;
+    }
+
+    render(
+      <CreateDefaultsProvider>
+        <TimelineViewClient {...base} end="due" groupBy={undefined} />
+        <Probe />
+      </CreateDefaultsProvider>,
+    );
+
+    expect(read?.()).toEqual({});
   });
 });
