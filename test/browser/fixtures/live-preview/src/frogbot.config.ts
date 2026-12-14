@@ -2,6 +2,7 @@ import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { buildConfig } from 'frogbot';
 
 import { Memos } from './collections/Memos';
+import { Notes } from './collections/Notes';
 import { Pages } from './collections/Pages';
 import { Users } from './collections/Users';
 import { pagesSlug, serverURL } from './shared';
@@ -11,7 +12,7 @@ export default buildConfig({
   db: sqliteAdapter({
     client: { url: process.env.DATABASE_URL || '' },
   }),
-  collections: [Users, Pages, Memos],
+  collections: [Users, Pages, Memos, Notes],
   typescript: { autoGenerate: false },
   admin: {
     avatar: 'default',

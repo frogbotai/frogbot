@@ -5,6 +5,7 @@ const viewport = { width: 1440, height: 900 };
 let id: number | string | undefined;
 let slug = '';
 let memoId: number | string | undefined;
+let noteId: number | string | undefined;
 
 const panel = (page: Page) => page.locator('.fb-record-panel').first();
 const button = (scope: Locator) => scope.locator('#action-panel-live-preview');
@@ -53,6 +54,12 @@ test.describe('live preview in the record panel', () => {
       expect((await page.request.delete(`/api/memos/${memoId}`)).ok()).toBe(true);
       await page.request.delete('/api/payload-preferences/collection-memos');
       memoId = undefined;
+    }
+
+    if (noteId !== undefined) {
+      expect((await page.request.delete(`/api/notes/${noteId}`)).ok()).toBe(true);
+      await page.request.delete('/api/payload-preferences/collection-notes');
+      noteId = undefined;
     }
 
     if (id !== undefined) {
@@ -166,6 +173,33 @@ test.describe('live preview in the record panel', () => {
     await expect(button(panel(page))).toHaveCount(0);
     await expect(panel(page).locator('.collection-edit__main')).toBeVisible();
     await expect(iframe(panel(page))).toBeHidden();
+  });
+
+  test('a new record of a string-url collection opens on its form, with the preview chosen', async ({
+    page,
+  }) => {
+    const created = await page.request.post('/api/notes', { data: { title: 'Note' } });
+
+    expect(created.ok()).toBe(true);
+
+    noteId = ((await created.json()) as { doc: { id: number | string } }).doc.id;
+
+    const preference = await page.request.post('/api/payload-preferences/collection-notes', {
+      data: { value: { editViewType: 'live-preview' } },
+    });
+
+    expect(preference.ok()).toBe(true);
+
+    const scope = panel(page);
+
+    await page.goto(`/collections/notes?record=${noteId}`);
+    await expect(titleInput(scope)).toHaveValue('Note');
+    await expect(iframe(scope)).toBeVisible();
+
+    await scope.getByRole('button', { name: 'More options' }).click();
+    await page.getByRole('menuitem', { name: 'Create New' }).click();
+    await expect(button(scope)).toHaveCount(0);
+    await expect(scope.locator('.collection-edit__main')).toBeVisible();
   });
 
   test('on a phone the preview is in the ••• menu, so the bar keeps its menu in view', async ({

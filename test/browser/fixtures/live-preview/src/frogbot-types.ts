@@ -147,6 +147,7 @@ export interface Config {
     users: User;
     pages: Page;
     memos: Memo;
+    notes: Note;
     chats: Chat;
     messages: Message;
     'frogbot-chat-assets': FrogBotChatAsset;
@@ -159,6 +160,7 @@ export interface Config {
     users: UsersSelect;
     pages: PagesSelect;
     memos: MemosSelect;
+    notes: NotesSelect;
     chats: ChatsSelect;
     messages: MessagesSelect;
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
@@ -280,6 +282,24 @@ export interface Memo {
   id: number;
   title: string;
   slug?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notes".
+ */
+export interface Note {
+  id: number;
+  title: string;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -533,6 +553,17 @@ export interface MemosSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notes_select".
+ */
+export interface NotesSelect {
+  title?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "chats_select".
  */
 export interface ChatsSelect {
@@ -710,7 +741,8 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'users' | 'pages' | 'memos' | 'chats' | 'usage-logs';
+    relatedCollection:
+      'users' | 'pages' | 'memos' | 'notes' | 'chats' | 'usage-logs';
     where?:
       | {
           [k: string]: unknown;
@@ -734,7 +766,7 @@ export interface CollectionQueryWidget {
 export interface ActivityWidget {
   data?: {
     excludedCollections?:
-      ('users' | 'pages' | 'memos' | 'chats' | 'usage-logs')[] | null;
+      ('users' | 'pages' | 'memos' | 'notes' | 'chats' | 'usage-logs')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
