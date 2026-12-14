@@ -157,10 +157,16 @@ jobs:
             args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/gateway via'"
           - name: e2e create-app uploads
             args: "--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t 'uploaded files'"
-          - name: e2e create-app builds 1
-            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''(sqlite-none|sqlite-zen|postgres-none)''"'
-          - name: e2e create-app builds 2
-            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''(mongodb-none|asana-sqlite-none)''"'
+          - name: e2e create-app build sqlite-none
+            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''sqlite-none''"'
+          - name: e2e create-app build sqlite-zen
+            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''sqlite-zen''"'
+          - name: e2e create-app build postgres-none
+            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''postgres-none''"'
+          - name: e2e create-app build mongodb-none
+            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''mongodb-none''"'
+          - name: e2e create-app build asana-sqlite-none
+            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''asana-sqlite-none''"'
           - name: e2e create-app rest
             args: "--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t '^(?!.*(builds the complete|uploaded files))'"
           - name: gateway-integration
