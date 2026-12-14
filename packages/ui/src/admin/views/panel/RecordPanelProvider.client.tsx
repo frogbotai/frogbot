@@ -75,11 +75,14 @@ const LEAVE_MODAL = 'fb-record-panel-leave';
 export function RecordPanelProvider({
   children,
   collectionSlug,
+  livePreview = false,
   onClose,
   record,
 }: {
   children: ReactNode;
   collectionSlug: string;
+  /** The embedded panel's `record` opens in Live Preview, where its collection has it, without saving the person's choice. */
+  livePreview?: boolean;
   /**
    * Runs the panel inside another side panel, such as the chat's: it shows `record` and leaves the
    * URL alone, moving to another record replaces that side panel's entry, and closing it calls
@@ -110,7 +113,12 @@ export function RecordPanelProvider({
 
   const [state, setState] = useState<RecordPanelState>(() =>
     enabled && linked && !linked.withoutPanel
-      ? { collection: linked.collection, id: linked.id, mode: 'edit' }
+      ? {
+          collection: linked.collection,
+          id: linked.id,
+          mode: 'edit',
+          ...(embedded && livePreview ? { preview: true } : {}),
+        }
       : { mode: 'closed' },
   );
 
@@ -183,9 +191,11 @@ export function RecordPanelProvider({
   );
 
   const rerender = useCallback((id: string, collection: string) => {
+    const previewing = formRef.current?.previewing === true;
+
     setState((current) =>
       current.mode === 'edit' && current.id === id && current.collection === collection
-        ? { ...current, version: (current.version ?? 0) + 1 }
+        ? { ...current, preview: previewing, version: (current.version ?? 0) + 1 }
         : current,
     );
   }, []);
@@ -396,14 +406,18 @@ export function RecordPanelProvider({
   const reset = useCallback(() => go({ mode: 'closed' }), [go]);
 
   const reloadIn = useCallback(
-    (id: number | string, collection: string) => {
-      if (!formRef.current?.modified) rerender(String(id), collection);
+    (id: number | string, collection: string, updatedAt?: string) => {
+      const form = formRef.current;
+
+      if (form?.modified || (updatedAt && form?.updatedAt && form.updatedAt >= updatedAt)) return;
+
+      rerender(String(id), collection);
     },
     [rerender],
   );
 
   const reload = useCallback(
-    (id: number | string) => reloadIn(id, collectionSlug),
+    (id: number | string, updatedAt?: string) => reloadIn(id, collectionSlug, updatedAt),
     [collectionSlug, reloadIn],
   );
 

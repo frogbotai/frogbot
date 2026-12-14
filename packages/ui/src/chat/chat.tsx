@@ -1217,7 +1217,7 @@ function ChatInner({
               role={message.role}
               dataRenderer={(part) => (isFlagPart(part) ? renderFlagPart : undefined)}
             />
-            <SourceList parts={message.parts} />
+            <SourceList id={message.id} parts={message.parts} />
           </LinkedRecords>
         )}
       </Message>

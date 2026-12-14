@@ -536,6 +536,7 @@ const testProjects = [
     name: 'live-preview',
     testMatch: [
       'accountMenu.browser.spec.ts',
+      'agentOpensPreview.browser.spec.ts',
       'livePreview.browser.spec.ts',
       'recordPanelPreview.browser.spec.ts',
     ],

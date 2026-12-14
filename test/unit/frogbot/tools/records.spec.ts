@@ -44,7 +44,10 @@ function makeCtx({ overrideAccess = false } = {}) {
   });
 
   const frogbot = {
-    collections: { tasks: { slug: 'tasks' }, clients: { slug: 'clients' } },
+    collections: {
+      tasks: { slug: 'tasks', useAsTitle: 'title' },
+      clients: { slug: 'clients' },
+    },
     count,
     aggregate,
     find,
@@ -381,6 +384,62 @@ describe('recordTools', () => {
     expect(await approvalOf(createRecord({ collections: ['tasks'], approval: false }), ctx)).toBe(
       false,
     );
+  });
+
+  it('lists saved records as sources, marking the one record a call saved', async () => {
+    const { ctx } = makeCtx();
+    const creates = createRecord({ collections: ['tasks', 'clients'] });
+    const updates = updateRecords({ collections: ['tasks'] });
+    const created = { id: 2, title: 'Launch post' };
+
+    expect(await creates.sources?.(created, ctx, { collection: 'tasks', data: {} })).toEqual([
+      { collection: 'tasks', id: 2, title: 'Launch post', saved: true },
+    ]);
+    expect(await creates.sources?.(created, ctx, { collection: 'clients', data: {} })).toEqual([
+      { collection: 'clients', id: 2, saved: true },
+    ]);
+
+    const one = { docs: [{ id: 1, title: 'Home' }], errors: [] };
+    const two = {
+      docs: [
+        { id: 1, title: 'Home' },
+        { id: 3, title: '' },
+      ],
+      errors: [],
+    };
+
+    expect(await updates.sources?.(one, ctx, { collection: 'tasks', id: 1, data: {} })).toEqual([
+      { collection: 'tasks', id: 1, title: 'Home', saved: true },
+    ]);
+    expect(
+      await updates.sources?.(two, ctx, {
+        collection: 'tasks',
+        where: { title: { exists: true } },
+        data: {},
+      }),
+    ).toEqual([
+      { collection: 'tasks', id: 1, title: 'Home' },
+      { collection: 'tasks', id: 3 },
+    ]);
+  });
+
+  it('lists no sources for a call skipped for client input', async () => {
+    const { ctx } = makeCtx();
+    const skipped = { skipped: true, reason: 'Not run' } as never;
+
+    expect(
+      await createRecord({ collections: ['tasks'] }).sources?.(skipped, ctx, {
+        collection: 'tasks',
+        data: {},
+      }),
+    ).toEqual([]);
+    expect(
+      await updateRecords({ collections: ['tasks'] }).sources?.(skipped, ctx, {
+        collection: 'tasks',
+        id: 1,
+        data: {},
+      }),
+    ).toEqual([]);
   });
 
   it('marks reads read-only and every tool as inside the app', () => {
