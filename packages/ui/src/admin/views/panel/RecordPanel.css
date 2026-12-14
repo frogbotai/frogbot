@@ -976,6 +976,13 @@
     background: transparent;
   }
 
+  /* On touch, Assign to me fills the whole 44 px row, so it reaches past the value's offset. */
+  @media (pointer: coarse) {
+    .fb-record-panel-properties__row .fb-panel-person__me {
+      margin-block: calc(-1 * var(--fb-panel-row-offset));
+    }
+  }
+
   /* An input group's border wraps its 32 px input, so it overlaps the row's padding by a pixel. */
   .fb-record-panel-properties__row .form-input-group {
     margin-block: -1px;
