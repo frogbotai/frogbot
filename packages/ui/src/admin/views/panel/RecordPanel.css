@@ -684,12 +684,14 @@
    * A label with a description button (`admin.descriptionAppearance: 'tooltip'`) keeps the button
    * whole and its outline unclipped, and cuts off the label text instead.
    */
-  .fb-record-panel-properties__row .field-type > .fb-field-description-label {
+  .fb-record-panel-properties__row .field-type > .fb-field-description-label,
+  .fb-record-panel-properties__row .checkbox-input__wrap > .fb-field-description-label {
     overflow: visible;
   }
 
   .fb-record-panel-properties__row .fb-field-description-label > .field-label {
     color: inherit;
+    display: block;
     font-size: inherit;
     line-height: inherit;
     overflow: hidden;
