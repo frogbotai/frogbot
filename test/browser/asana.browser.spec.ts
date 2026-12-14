@@ -1370,7 +1370,9 @@ test.describe('the tasks timeline', () => {
     expect(await sizes()).toEqual(['11px']);
   });
 
-  test('a timeline with no records yet shows only its track, no empty note', async ({ page }) => {
+  test('a timeline with no records yet shows one light row under its header, no empty note', async ({
+    page,
+  }) => {
     await page.route(
       (url) => url.pathname === '/api/tasks',
       async (route) => {
@@ -1388,7 +1390,7 @@ test.describe('the tasks timeline', () => {
 
     await expect(page.locator('.frog-timeline')).toBeVisible();
     await expect(page.locator('.frog-timeline[aria-busy]')).toHaveCount(0);
-    await expect(page.getByText('No tasks yet')).toHaveCount(0);
-    await expect(page.locator('.fb-view-state__pill')).toHaveCount(0);
+    await expect(page.locator('.frog-timeline__empty')).toHaveText(/No tasks yet/);
+    await expect(page.locator('.fb-view-state__empty, .fb-view-state__pill')).toHaveCount(0);
   });
 });
