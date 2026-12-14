@@ -79,7 +79,7 @@ test('posts a bold comment with a mention on the edit page, leaving the form cle
     `/api/comments?where[documentId][equals]=${deal.id}&where[collection][equals]=deals&depth=0`,
   );
 
-  const { docs } = (await stored.json()) as { docs: { mentions: number[] }[] };
+  const { docs } = (await stored.json()) as { docs: { createdAt: string; mentions: number[] }[] };
 
   expect(docs).toHaveLength(1);
   expect(docs[0].mentions).toHaveLength(1);
@@ -100,6 +100,11 @@ test('posts a bold comment with a mention on the edit page, leaving the form cle
   await posted.locator('[contenteditable="true"]').click();
   await caretToEnd(posted.locator('[contenteditable="true"]'));
   await page.keyboard.type(' Thanks!');
+
+  await expect
+    .poll(() => Date.now() - Date.parse(docs[0].createdAt), { intervals: [100] })
+    .toBeGreaterThan(1000);
+
   await posted.getByRole('button', { name: 'Save' }).click();
   await expect(posted.locator('.fb-comments__body')).toContainText('Thanks!');
   await expect(posted.locator('.fb-comments__edited')).toHaveText('(edited)');
