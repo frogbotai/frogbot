@@ -18,7 +18,11 @@ export type RecordPanelForm = {
   /** Saves the pending autosave edit now; resolves whether it saved. */
   flush?: () => Promise<boolean>;
   modified: boolean;
+  /** The form shows Live Preview. */
+  previewing?: boolean;
   title?: string;
+  /** The saved record's `updatedAt`. */
+  updatedAt?: string;
 };
 
 /**
@@ -67,7 +71,7 @@ export type RecordPanelState =
       collection: string;
       id: string;
       mode: 'edit';
-      /** The first render opens in Live Preview, as when the agent opened the record. */
+      /** It renders in Live Preview, as when the agent opened it or it was showing the preview. */
       preview?: boolean;
       version?: number;
     }
@@ -129,9 +133,11 @@ export type RecordPanelContextValue = {
   parent?: RecordPanelParent;
   /**
    * Renders the open record again after it changed elsewhere, as after a cell edit. Does nothing
-   * when another record is open or the panel's form has unsaved edits.
+   * when another record is open or the panel's form has unsaved edits, or, given the change's
+   * `updatedAt`, when the open copy is that new already, as after the panel's own save. A record
+   * shown in Live Preview stays in it.
    */
-  reload: (id: number | string) => void;
+  reload: (id: number | string, updatedAt?: string) => void;
   /**
    * The `?record=` value that names a record of `collectionSlug`: its id, or `<slug>:<id>` when
    * the collection isn't the view's, as in `?record=projects:42`.

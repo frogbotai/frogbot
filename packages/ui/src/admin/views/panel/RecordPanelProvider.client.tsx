@@ -191,9 +191,11 @@ export function RecordPanelProvider({
   );
 
   const rerender = useCallback((id: string, collection: string) => {
+    const previewing = formRef.current?.previewing === true;
+
     setState((current) =>
       current.mode === 'edit' && current.id === id && current.collection === collection
-        ? { ...current, version: (current.version ?? 0) + 1 }
+        ? { ...current, preview: previewing, version: (current.version ?? 0) + 1 }
         : current,
     );
   }, []);
@@ -404,14 +406,18 @@ export function RecordPanelProvider({
   const reset = useCallback(() => go({ mode: 'closed' }), [go]);
 
   const reloadIn = useCallback(
-    (id: number | string, collection: string) => {
-      if (!formRef.current?.modified) rerender(String(id), collection);
+    (id: number | string, collection: string, updatedAt?: string) => {
+      const form = formRef.current;
+
+      if (form?.modified || (updatedAt && form?.updatedAt && form.updatedAt >= updatedAt)) return;
+
+      rerender(String(id), collection);
     },
     [rerender],
   );
 
   const reload = useCallback(
-    (id: number | string) => reloadIn(id, collectionSlug),
+    (id: number | string, updatedAt?: string) => reloadIn(id, collectionSlug, updatedAt),
     [collectionSlug, reloadIn],
   );
 

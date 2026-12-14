@@ -165,7 +165,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
             collectionSlug: current.collection,
             embedded,
             id: current.id,
-            ...(current.preview && !current.version ? { livePreview: true } : {}),
+            ...(current.preview ? { livePreview: true } : {}),
           }
         : { collectionSlug: current.collection, embedded, initialData: current.initialData };
 

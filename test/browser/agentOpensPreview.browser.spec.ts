@@ -105,6 +105,33 @@ test.describe('the agent opens a saved record beside the chat', () => {
     await expect(iframe(page)).toHaveCount(0);
   });
 
+  test('a later save of the open page reaches the preview, which stays on', async ({ page }) => {
+    createsPage('Before');
+    await send(page, 'Draft the launch post');
+    await expect(pageTitle(page)).toHaveText('Before', { timeout: 30_000 });
+
+    const id = new URL(page.url()).searchParams.get('panel')!.split('/').pop()!;
+
+    chat.respond(
+      {
+        toolCalls: [
+          {
+            id: `call-${slug}-rename`,
+            name: 'update_records',
+            input: { collection: 'pages', id, data: { title: 'After' } },
+          },
+        ],
+      },
+      { text: 'I renamed the page.' },
+    );
+
+    await send(page, 'Rename it');
+    await expect(page.getByText('I renamed the page.')).toBeVisible();
+    await expect(pageTitle(page)).toHaveText('After', { timeout: 15_000 });
+    await expect(recordPanel(page).locator('.collection-edit__main')).toBeHidden();
+    expect(await editViewType(page)).toBe('default');
+  });
+
   test('an open side panel stays as it was, and the source chip opens the record', async ({
     page,
   }) => {
