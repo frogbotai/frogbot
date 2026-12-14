@@ -11,6 +11,7 @@ import {
   TextareaField,
   TextField,
   useField,
+  useFormFields,
   useTranslation,
   withCondition,
 } from '@payloadcms/ui';
@@ -27,8 +28,7 @@ import { isEmptyReadOnlyValue, toValueList } from './readOnlyText.js';
 import { ReadOnlyValue } from './ReadOnlyValue.client.js';
 import { RelatedTitles } from './RelatedTitles.client.js';
 
-/** Props for {@link ReadOnlyField}: the props Payload gives any field's `Field` component. */
-export type ReadOnlyFieldProps = ClientFieldBase<ClientField> & { readonly path: string };
+type ReadOnlyFieldProps = ClientFieldBase<ClientField> & { readonly path: string };
 
 const INPUTS: Record<string, ComponentType<never>> = {
   checkbox: CheckboxField,
@@ -46,12 +46,14 @@ function joined(items: ReactNode[]): ReactNode {
   return items.flatMap((item, index) => (index === 0 ? [item] : [', ', item]));
 }
 
-function DateText({ field, value }: { field: ClientField; value: unknown }) {
+function DateText({ field, path, value }: { field: ClientField; path: string; value: unknown }) {
   const context = useRecordDateContext();
+  const zone = useFormFields(([fields]) => fields?.[`${path}_tz`]?.value);
 
   if (isEmptyReadOnlyValue(value)) return null;
 
-  const date = formatRecordDate(value, { ...context, field: field as RecordDateField });
+  const row = 'name' in field ? { [`${field.name}_tz`]: zone } : undefined;
+  const date = formatRecordDate(value, { ...context, field: field as RecordDateField, row });
 
   return date ? <time dateTime={date.dateTime}>{date.text}</time> : String(value);
 }
@@ -70,12 +72,12 @@ function NumberText({ value }: { value: unknown }) {
   );
 }
 
-function ValueText({ field, value }: { field: ClientField; value: unknown }) {
+function ValueText({ field, path, value }: { field: ClientField; path: string; value: unknown }) {
   switch (field.type) {
     case 'checkbox':
       return value === true ? 'Yes' : 'No';
     case 'date':
-      return <DateText field={field} value={value} />;
+      return <DateText field={field} path={path} value={value} />;
     case 'number':
       return <NumberText value={value} />;
     case 'radio':
@@ -106,7 +108,7 @@ function ReadOnlyFieldText({ field, path: pathFromProps }: ReadOnlyFieldProps) {
     >
       <ReadOnlyValue>
         {field.type !== 'checkbox' && isEmptyReadOnlyValue(value) ? null : (
-          <ValueText field={field} value={value} />
+          <ValueText field={field} path={path} value={value} />
         )}
       </ReadOnlyValue>
     </KindFieldLayout>
@@ -115,17 +117,25 @@ function ReadOnlyFieldText({ field, path: pathFromProps }: ReadOnlyFieldProps) {
 
 const ReadOnlyText = withCondition(ReadOnlyFieldText);
 
+function isLockedByParent(field: ClientField): boolean {
+  const custom = field.admin?.custom as { frogbot?: { lockedByParent?: unknown } } | undefined;
+
+  return custom?.frogbot?.lockedByParent === true;
+}
+
 /**
  * The default `Field` core puts on text, textarea, number, date, select, radio, checkbox, email and
  * relationship fields. Editable, it is Payload's own field for the type. Read-only, from the config,
  * a read-only parent or the viewer's access, it is the field's label over its value as plain text:
  * option labels or coloured pills, dates as every FrogBot view writes them, related records as
- * linked titles, Yes or No, a dash when empty. Set another `Field` to get the input back.
+ * linked titles, Yes or No, a dash when empty. Set another `Field` to get the input back. Payload
+ * hands a custom `Field` no read-only flag from its parent, so core marks a field under a
+ * read-only container `custom.frogbot.lockedByParent`, and only this component reads it.
  */
 export function ReadOnlyField(props: ReadOnlyFieldProps) {
   const Input = INPUTS[props.field.type];
 
-  if (Input && !isKindReadOnly(props)) {
+  if (Input && !isKindReadOnly(props) && !isLockedByParent(props.field)) {
     const Editable = Input as ComponentType<ReadOnlyFieldProps>;
 
     return <Editable {...props} />;
