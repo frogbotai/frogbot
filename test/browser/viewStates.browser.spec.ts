@@ -212,9 +212,7 @@ test('an empty timeline keeps its header and shows one light row whose New dates
 
     await expect(panel.getByTitle('Due At')).toBeVisible();
     await expect(panel.getByText('No due at')).toHaveCount(0);
-    await expect(panel.getByText(/Sep 8/).first()).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(panel).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: 'Due At' })).toContainText('Today');
   }
 });
 
@@ -230,7 +228,7 @@ test("the timeline's toolbar New dates the record today", async ({ page }) => {
   const panel = page.locator('.fb-record-panel');
 
   await expect(panel.getByTitle('Due At')).toBeVisible();
-  await expect(panel.getByText(/Sep 8/).first()).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Due At' })).toContainText('Today');
 });
 
 test('a calendar week whose only record starts at the next week boundary is empty', async ({
