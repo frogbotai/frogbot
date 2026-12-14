@@ -21,6 +21,10 @@ import type { CardRow } from '../cards/RecordCard.js';
 import type { CardThumbnail } from '../cards/thumbnail.js';
 import { useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
+import { findRecords } from '../records/findRecords.js';
+import { useLiveRecords } from '../records/useLiveRecords.js';
+import { useLiveRefresh } from '../records/useLiveRefresh.js';
+import { buildViewSearchWhere } from '../records/viewSearch.js';
 import { GalleryDocumentCard } from './GalleryDocumentCard.js';
 
 export type GalleryViewClientProps = {
@@ -28,6 +32,8 @@ export type GalleryViewClientProps = {
   canToggleDone: boolean;
   collectionSlug: string;
   docs: CardRow[];
+  /** The gallery's own fixed filter, ANDed into every fetch. */
+  filter?: Record<string, unknown>;
   /** The collection's icon, drawn on cards without an image. */
   placeholderIcon?: ReactNode;
   /** Payload's `populate` for the card image's upload. */
@@ -41,13 +47,16 @@ export function GalleryViewClient({
   canToggleDone,
   collectionSlug,
   docs,
+  filter,
   placeholderIcon,
   populate,
   thumbnail,
 }: GalleryViewClientProps) {
   const router = useRouter();
   const { i18n } = useTranslation();
-  const { getEntityConfig } = useConfig();
+  const { config, getEntityConfig } = useConfig();
+  const { query } = useListQuery();
+  const refresh = useLiveRefresh();
   const { columns: columnState } = useTableColumns();
   const collectionConfig = getEntityConfig({ collectionSlug });
   const useAsTitle = collectionConfig.admin?.useAsTitle;
@@ -66,6 +75,51 @@ export function GalleryViewClient({
 
   const replace = (doc: CardRow) =>
     setRows((current) => current.map((row) => (row.id === doc.id ? doc : row)));
+
+  const remove = (ids: string[]) =>
+    setRows((current) => current.filter((row) => !ids.includes(String(row.id))));
+
+  useLiveRecords<CardRow>({
+    apply: ({ docs, missing, removed }) => {
+      const shown = new Set(rows.map(({ id }) => String(id)));
+
+      docs.forEach(replace);
+      remove([...missing, ...removed]);
+
+      if (
+        docs.some(({ id }) => !shown.has(String(id))) ||
+        [...missing, ...removed].some((id) => shown.has(id))
+      ) {
+        refresh();
+      }
+    },
+    collectionSlug,
+    fetch: async (ids, signal) => {
+      const search = await buildViewSearchWhere({
+        apiRoute: config.routes.api,
+        collectionConfig,
+        search: query.search,
+        signal,
+      });
+
+      const result = await findRecords<{ docs: CardRow[] }>({
+        api: config.routes.api,
+        collectionSlug,
+        query: {
+          depth: 1,
+          limit: ids.length,
+          pagination: false,
+          populate,
+          where: { and: [filter, query.where, search, { id: { in: ids } }].filter(Boolean) },
+        },
+        signal,
+      });
+
+      return result.docs;
+    },
+    resync: refresh,
+    rows,
+  });
 
   return (
     <RelationshipProvider>

@@ -129,6 +129,7 @@ describe('column widths by field type', () => {
     expect(defaultColumnWidth({ maxLength: 12, type: 'text' })).toBe(96);
     expect(defaultColumnWidth({ name: 'id', type: 'number' })).toBe(96);
     expect(defaultColumnWidth({ type: 'textarea' })).toBe(240);
+    expect(defaultColumnWidth({ type: 'ui' })).toBe(224);
     expect(defaultColumnWidth({ type: 'select' })).toBe(140);
     expect(defaultColumnWidth({ type: 'radio' })).toBe(140);
     expect(defaultColumnWidth({ relationTo: 'deals', type: 'relationship' })).toBe(180);

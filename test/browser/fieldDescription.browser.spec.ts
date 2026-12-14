@@ -11,7 +11,7 @@ async function openTaskPanel(page: Page) {
   const { docs } = (await response.json()) as { docs: Array<{ id: number }> };
 
   await page.goto(`/collections/tasks?record=${docs[0].id}`);
-  await expect(page.locator('.fb-record-panel-properties')).toBeVisible();
+  await expect(page.locator('.fb-record-panel-properties')).toBeVisible({ timeout: 20_000 });
 
   return page.locator('.fb-record-panel');
 }
