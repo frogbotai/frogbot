@@ -180,4 +180,22 @@ describe('useRecordChanges', () => {
 
     unmount();
   });
+
+  it('closes after 60 s when the tab was already hidden when it subscribed', () => {
+    visibility = 'hidden';
+
+    const { unmount } = renderHook(() =>
+      useRecordChanges({ collections: ['tasks'], onChange: () => undefined }),
+    );
+
+    expect(open()).toHaveLength(1);
+
+    act(() => {
+      vi.advanceTimersByTime(HIDDEN_CLOSE);
+    });
+
+    expect(open()).toHaveLength(0);
+
+    unmount();
+  });
 });

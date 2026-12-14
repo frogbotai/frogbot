@@ -24,6 +24,7 @@ import { getViewCardColumns } from '../preferences.js';
 import { findRecords } from '../records/findRecords.js';
 import { useLiveRecords } from '../records/useLiveRecords.js';
 import { useLiveRefresh } from '../records/useLiveRefresh.js';
+import { buildViewSearchWhere } from '../records/viewSearch.js';
 import { GalleryDocumentCard } from './GalleryDocumentCard.js';
 
 export type GalleryViewClientProps = {
@@ -31,6 +32,8 @@ export type GalleryViewClientProps = {
   canToggleDone: boolean;
   collectionSlug: string;
   docs: CardRow[];
+  /** The gallery's own fixed filter, ANDed into every fetch. */
+  filter?: Record<string, unknown>;
   /** The collection's icon, drawn on cards without an image. */
   placeholderIcon?: ReactNode;
   /** Payload's `populate` for the card image's upload. */
@@ -44,6 +47,7 @@ export function GalleryViewClient({
   canToggleDone,
   collectionSlug,
   docs,
+  filter,
   placeholderIcon,
   populate,
   thumbnail,
@@ -91,6 +95,13 @@ export function GalleryViewClient({
     },
     collectionSlug,
     fetch: async (ids, signal) => {
+      const search = await buildViewSearchWhere({
+        apiRoute: config.routes.api,
+        collectionConfig,
+        search: query.search,
+        signal,
+      });
+
       const result = await findRecords<{ docs: CardRow[] }>({
         api: config.routes.api,
         collectionSlug,
@@ -99,7 +110,7 @@ export function GalleryViewClient({
           limit: ids.length,
           pagination: false,
           populate,
-          where: { and: [query.where, { id: { in: ids } }].filter(Boolean) },
+          where: { and: [filter, query.where, search, { id: { in: ids } }].filter(Boolean) },
         },
         signal,
       });

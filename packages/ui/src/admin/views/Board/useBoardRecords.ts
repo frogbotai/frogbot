@@ -312,6 +312,8 @@ export function useBoardRecords({
 
   useLiveRecords<BoardRow>({
     apply: ({ docs, missing, removed }) => {
+      if (latest.current?.loadId !== loads.current) return;
+
       const shown = new Map((latest.current?.rows ?? []).map((row) => [String(row.id), row]));
       const touched = [
         ...docs.map(groupKey),
@@ -351,7 +353,11 @@ export function useBoardRecords({
 
       return result.docs;
     },
-    resync: () => void refetchColumns(keys).finally(() => onLiveChange?.()),
+    resync: () => {
+      if (latest.current?.loadId === loads.current) {
+        void refetchColumns(keys).finally(() => onLiveChange?.());
+      }
+    },
     rows: data?.rows ?? [],
   });
 

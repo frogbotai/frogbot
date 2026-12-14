@@ -205,13 +205,16 @@ describe('useBoardRecords with live changes', () => {
   ];
 
   const renderBoard = () =>
-    renderHook(() =>
-      useBoardRecords({
-        collectionSlug: 'tasks',
-        columns: liveColumns,
-        groupBy: 'status',
-        limit: 10,
-      }),
+    renderHook(
+      (props: { filter?: Record<string, unknown> }) =>
+        useBoardRecords({
+          collectionSlug: 'tasks',
+          columns: liveColumns,
+          filter: props.filter,
+          groupBy: 'status',
+          limit: 10,
+        }),
+      { initialProps: {} },
     );
 
   let server: LiveRow[];
@@ -348,5 +351,40 @@ describe('useBoardRecords with live changes', () => {
     push('x', '2026-12-14T00:02:00.000Z', 'delete');
 
     await waitFor(() => expect(result.current.rows.map(({ id }) => id)).toEqual(['y']));
+  });
+
+  it('lets a new query finish while changes keep arriving', async () => {
+    server = [card('x', 'backlog')];
+
+    const { rerender, result } = renderBoard();
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    const columnFetch = vi.mocked(fetch).getMockImplementation();
+    let aborted = 0;
+
+    vi.mocked(fetch).mockImplementation((url, init) => {
+      if (String(init?.body).includes('%5Bid%5D%5Bin%5D')) return columnFetch!(url, init);
+
+      return new Promise<Response>((_resolve, reject) =>
+        init?.signal?.addEventListener('abort', () => {
+          aborted += 1;
+          reject(new DOMException('aborted', 'AbortError'));
+        }),
+      );
+    });
+
+    rerender({ filter: { title: { like: 'Card' } } });
+    requests = [];
+    push('x', card('x', 'backlog', 2).updatedAt);
+
+    await waitFor(() => expect(requests.some(({ ids }) => ids)).toBe(true));
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(aborted).toBe(0);
+    expect(result.current.status).toBe('refreshing');
   });
 });

@@ -150,6 +150,7 @@ function subscribe(api: string, subscriber: Subscriber): () => void {
   if (!stream.visibility) {
     stream.visibility = onVisibility(api, stream);
     document.addEventListener('visibilitychange', stream.visibility);
+    if (document.visibilityState === 'hidden') stream.visibility();
   }
 
   stream.subscribers.add(subscriber);
