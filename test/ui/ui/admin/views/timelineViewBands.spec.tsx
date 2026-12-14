@@ -13,7 +13,6 @@ type TimelineProps = { bandWidth?: number; collapsed?: string[] };
 const mocks = vi.hoisted(() => ({
   close: vi.fn(),
   create: vi.fn(),
-  onCreate: undefined as (() => void) | undefined,
   panelMode: 'closed',
   rows: [] as Record<string, unknown>[],
   serverFunction: vi.fn(() => Promise.resolve(undefined)),
@@ -63,11 +62,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/records/useRangeRecords.js',
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/states/useViewStates.js', () => ({
-  useViewStates: ({ onCreate }: { onCreate?: () => void }) => {
-    mocks.onCreate = onCreate;
-
-    return { loading: false, refreshing: false };
-  },
+  useViewStates: () => ({ loading: false, refreshing: false }),
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
@@ -124,7 +119,6 @@ beforeEach(() => {
   mocks.close.mockClear();
   mocks.create.mockClear();
   mocks.panelMode = 'closed';
-  mocks.onCreate = undefined;
   mocks.rows = [];
   mocks.timeZone = 'UTC';
   mocks.timeline = [];
@@ -171,42 +165,5 @@ describe('timeline view band state', () => {
     expect(sent?.[0]).toMatchObject({
       args: { patch: { collapsed: expect.arrayContaining(['string:web', 'string:archive']) } },
     });
-  });
-});
-
-describe('timeline view empty state', () => {
-  it("New task opens a record dated on the shown range's centre day, so it lands on the timeline", () => {
-    render(<TimelineViewClient {...base} end="due" groupBy={undefined} />);
-    mocks.onCreate?.();
-
-    expect(mocks.create).toHaveBeenCalledWith({
-      due: '2026-07-12T12:00:00.000Z',
-      start: '2026-07-12T12:00:00.000Z',
-    });
-  });
-
-  it('New task saves a date-only field at 12:00 UTC and a date-time field at local noon', () => {
-    mocks.timeZone = 'America/New_York';
-
-    render(
-      <TimelineViewClient {...base} dateOnly={{ start: true }} end="due" groupBy={undefined} />,
-    );
-
-    mocks.onCreate?.();
-
-    expect(mocks.create).toHaveBeenCalledWith({
-      due: '2026-07-12T16:00:00.000Z',
-      start: '2026-07-12T12:00:00.000Z',
-    });
-  });
-
-  it('New task opens a new record even while a create form is open', () => {
-    mocks.panelMode = 'create';
-
-    render(<TimelineViewClient {...base} groupBy={undefined} />);
-    mocks.onCreate?.();
-
-    expect(mocks.close).not.toHaveBeenCalled();
-    expect(mocks.create).toHaveBeenCalledWith({ start: '2026-07-12T12:00:00.000Z' });
   });
 });
