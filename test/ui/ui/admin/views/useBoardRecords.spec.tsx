@@ -387,4 +387,37 @@ describe('useBoardRecords with live changes', () => {
     expect(aborted).toBe(0);
     expect(result.current.status).toBe('refreshing');
   });
+
+  it('catches up on a change skipped while a new query loaded', async () => {
+    server = [card('x', 'backlog')];
+
+    const { rerender, result } = renderBoard();
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    const base = vi.mocked(fetch).getMockImplementation();
+    const held: (() => void)[] = [];
+
+    vi.mocked(fetch).mockImplementation((url, init) => {
+      const answer = base!(url, init);
+
+      if (String(init?.body).includes('%5Bid%5D%5Bin%5D')) return answer;
+
+      return new Promise<Response>((resolve) => held.push(() => void answer.then(resolve)));
+    });
+
+    rerender({ filter: { title: { like: 'Card' } } });
+    await waitFor(() => expect(held.length).toBeGreaterThanOrEqual(2));
+    requests = [];
+    server = [card('x', 'done', 2)];
+    push('x', server[0].updatedAt);
+    await waitFor(() => expect(requests.some(({ ids }) => ids)).toBe(true));
+
+    vi.mocked(fetch).mockImplementation(base!);
+    act(() => held.forEach((release) => release()));
+
+    await waitFor(() =>
+      expect(result.current.rows.find((row) => row.id === 'x')?.status).toBe('done'),
+    );
+  });
 });

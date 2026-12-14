@@ -310,9 +310,18 @@ export function useBoardRecords({
     );
   };
 
+  const missed = useRef(false);
+  const stale = () => {
+    if (latest.current?.loadId === loads.current) return false;
+
+    missed.current = true;
+
+    return true;
+  };
+
   useLiveRecords<BoardRow>({
     apply: ({ docs, missing, removed }) => {
-      if (latest.current?.loadId !== loads.current) return;
+      if (stale()) return;
 
       const shown = new Map((latest.current?.rows ?? []).map((row) => [String(row.id), row]));
       const touched = [
@@ -354,12 +363,22 @@ export function useBoardRecords({
       return result.docs;
     },
     resync: () => {
-      if (latest.current?.loadId === loads.current) {
-        void refetchColumns(keys).finally(() => onLiveChange?.());
-      }
+      if (!stale()) void refetchColumns(keys).finally(() => onLiveChange?.());
     },
     rows: data?.rows ?? [],
   });
+
+  const catchUp = useRef(refetchColumns);
+
+  catchUp.current = refetchColumns;
+  const caughtUpKey = records.status === 'ready' ? data?.loadId : undefined;
+
+  useEffect(() => {
+    if (caughtUpKey === undefined || !missed.current) return;
+
+    missed.current = false;
+    void catchUp.current(keys).finally(() => onLiveChange?.());
+  }, [caughtUpKey]);
 
   const fetchLatest = useRef(fetchColumn);
 
