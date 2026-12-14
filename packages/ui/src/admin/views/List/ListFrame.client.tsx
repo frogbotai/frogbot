@@ -125,7 +125,7 @@ export function ListFrameClient({ listProps, ...frame }: ListFrameClientProps) {
   return <ListFrameInner {...frame} listProps={listProps} />;
 }
 
-function RefreshOnChanges({ collectionSlug }: { collectionSlug: string }) {
+function RefreshOnChanges({ collectionSlug, live }: { collectionSlug: string; live?: boolean }) {
   const router = useRouter();
   const refresh = useLiveRefresh();
 
@@ -133,7 +133,7 @@ function RefreshOnChanges({ collectionSlug }: { collectionSlug: string }) {
     if (event.type !== 'closed') router.refresh();
   });
 
-  useRecordChanges({ collections: [collectionSlug], onChange: refresh });
+  useRecordChanges({ collections: live ? [collectionSlug] : [], onChange: refresh });
 
   return null;
 }
@@ -397,7 +397,7 @@ function ListFrameInner({
           type="list"
           viewType={viewType}
         >
-          {live ? <RefreshOnChanges collectionSlug={collectionSlug} /> : null}
+          <RefreshOnChanges collectionSlug={collectionSlug} live={live} />
           <ViewProgress active={pending} />
           <RecordRows
             cellValues={cellValues}
