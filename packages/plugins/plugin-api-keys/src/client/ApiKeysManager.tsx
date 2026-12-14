@@ -71,6 +71,7 @@ export function ApiKeysManager(props: ApiKeysManagerProps) {
   const collectionSlug = props.collectionSlug ?? listQuery.collectionSlug;
   const { clearRouteCache } = useRouteCache();
   const nameId = useId();
+  const nameLabelId = useId();
   const expiresId = useId();
   const expiresHintId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -217,11 +218,19 @@ export function ApiKeysManager(props: ApiKeysManagerProps) {
               Name the key after the script or tool that uses it.
             </DialogDescription>
             <div className="api-keys-dialog__field">
-              <Label htmlFor={nameId}>Key name</Label>
+              <Label htmlFor={nameId}>
+                <span id={nameLabelId}>Key name</span>
+                <span aria-hidden="true" className="api-keys-dialog__required">
+                  *
+                </span>
+              </Label>
               <Input
+                aria-labelledby={nameLabelId}
+                aria-required="true"
                 id={nameId}
                 placeholder="Key name (e.g. My MacBook CLI)"
                 readOnly={loading}
+                required
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 onKeyDown={(event) => {
