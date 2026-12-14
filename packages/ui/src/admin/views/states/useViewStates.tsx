@@ -56,6 +56,11 @@ export function useClearQuery(): () => void {
 
 /** What a view draws for its records' state, from one place for every view. */
 export type ViewStates = {
+  /**
+   * The collection has no records at all, and nothing of the app's own shows for it. The view
+   * draws its empty canvas with no note, or, like the timeline, its own light prompt.
+   */
+  blank: boolean;
   /** The overlay takes the records' place: a failed first load, or the view's own `Loading`. */
   covering: boolean;
   /**
@@ -116,6 +121,7 @@ export function useViewStates({
   })();
 
   const failed = records.status === 'error';
+  const blank = records.status === 'ready' && isEmpty && reason === 'none' && !custom;
 
   const empty =
     records.status === 'ready' && isEmpty ? (
@@ -146,6 +152,7 @@ export function useViewStates({
     ) : undefined;
 
   return {
+    blank,
     covering: Boolean(error) || Boolean(customLoading && records.status === 'loading'),
     loading: loading && !customLoading,
     overlay: error ?? empty ?? ownLoading,

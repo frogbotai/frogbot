@@ -97,6 +97,7 @@ describe('useViewStates', () => {
     const { getByText } = render(<>{result.current.overlay}</>);
 
     expect(result.current.covering).toBe(false);
+    expect(result.current.blank).toBe(false);
     expect(getByText('Nothing here yet')).toBeTruthy();
   });
 
@@ -105,6 +106,7 @@ describe('useViewStates', () => {
 
     expect(result.current.overlay).toBeUndefined();
     expect(result.current.covering).toBe(false);
+    expect(result.current.blank).toBe(true);
   });
 
   it('draws a search that finds nothing as the pill, whatever the variant', () => {
@@ -116,6 +118,7 @@ describe('useViewStates', () => {
     expect(overlay.type).toBe(ViewEmpty);
     expect(overlay.props.variant).toBe('pill');
     expect(overlay.props.action?.label).toBe('Clear search');
+    expect(result.current.blank).toBe(false);
   });
 
   it('keeps a failed first load as the block with Retry', () => {

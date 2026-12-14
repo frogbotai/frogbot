@@ -131,3 +131,17 @@ export function getTicks(
 
   return { bottom, lines, minor, top };
 }
+
+/** The scale's now pill: `Today` at day zoom, else today's day of the month. */
+export function getNowMarker(
+  range: TimelineRange,
+  mode: TimelineMode,
+  offset: number | undefined,
+): { label: string; offset: number } | undefined {
+  if (offset === undefined) return undefined;
+
+  return {
+    label: mode === 'day' ? 'Today' : String(Number(range.days[Math.floor(offset)].slice(8))),
+    offset,
+  };
+}
