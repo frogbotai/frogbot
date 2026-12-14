@@ -7,6 +7,7 @@ import {
   Briefs,
   Cards,
   Contacts,
+  FieldNotes,
   Journal,
   Memos,
   Notes,
@@ -32,6 +33,7 @@ const config: FrogBotConfig = {
     Scraps,
     Todos,
     Contacts,
+    FieldNotes,
   ],
   plugins: [apiKeysPlugin(), auditLogPlugin({ collections: ['tickets'] })],
   admin: {

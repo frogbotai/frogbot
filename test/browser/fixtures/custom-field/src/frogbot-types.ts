@@ -78,6 +78,7 @@ export interface Config {
     scraps: Scrap;
     todos: Todo;
     contacts: Contact;
+    'field-notes': FieldNote;
     'api-keys': ApiKey;
     'audit-logs': AuditLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
@@ -99,6 +100,7 @@ export interface Config {
     scraps: ScrapsSelect;
     todos: TodosSelect;
     contacts: ContactsSelect;
+    'field-notes': FieldNotesSelect;
     'api-keys': ApiKeysSelect;
     'audit-logs': AuditLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
@@ -424,6 +426,40 @@ export interface Contact {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "field-notes".
+ */
+export interface FieldNote {
+  id: number;
+  title: string;
+  /**
+   * The page this note belongs to, as its path.
+   */
+  page?: string | null;
+  /**
+   * Lets this key create other keys, up to its own access.
+   */
+  canMintKeys?: boolean | null;
+  /**
+   * The note that minted this one.
+   */
+  mintedBy?: (number | null) | FieldNote;
+  section?: string | null;
+  stage?: 'draft' | null;
+  due?: string | null;
+  owner?: (number | null) | User;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "api-keys".
  */
 export interface ApiKey {
@@ -695,6 +731,24 @@ export interface ContactsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "field-notes_select".
+ */
+export interface FieldNotesSelect {
+  title?: boolean;
+  page?: boolean;
+  canMintKeys?: boolean;
+  mintedBy?: boolean;
+  section?: boolean;
+  stage?: boolean;
+  due?: boolean;
+  owner?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "api-keys_select".
  */
 export interface ApiKeysSelect {
@@ -806,6 +860,7 @@ export interface CollectionQueryWidget {
       | 'scraps'
       | 'todos'
       | 'contacts'
+      | 'field-notes'
       | 'api-keys'
       | 'audit-logs';
     where?:
@@ -843,6 +898,7 @@ export interface ActivityWidget {
           | 'scraps'
           | 'todos'
           | 'contacts'
+          | 'field-notes'
           | 'api-keys'
           | 'audit-logs'
         )[]

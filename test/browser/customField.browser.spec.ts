@@ -104,6 +104,7 @@ test('lists ungrouped collections under one Collections heading, with internal o
     'Scraps',
     'Todos',
     'Contacts',
+    'Field Notes',
     'API Keys',
     'Audit Logs',
   ]);
@@ -132,6 +133,7 @@ test('lists ungrouped collection cards directly under the Collections settings p
     'Scraps',
     'Todos',
     'Contacts',
+    'Field Notes',
   ]);
 });
 

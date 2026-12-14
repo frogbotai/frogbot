@@ -477,3 +477,276 @@ test('on a 390 px phone the labels are 96 px and a value shows in full', async (
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await shoot(page, 'rows-phone');
 });
+
+const centre = (box: { height: number; y: number }) => box.y + box.height / 2;
+
+function rowParts(page: Page, name: string, box: string) {
+  return row(page, name).evaluate((node, value) => {
+    const rect = (element: Element | null) => {
+      const { height, x, y } = element!.getBoundingClientRect();
+
+      return { height, x, y };
+    };
+
+    return {
+      description: rect(node.querySelector('.field-description')),
+      label: rect(
+        node.querySelector('.field-type > .field-label, .checkbox-input__wrap > .field-label'),
+      ),
+      row: rect(node),
+      value: rect(node.querySelector(value)),
+    };
+  }, box);
+}
+
+const described = [
+  { box: '#field-page', name: 'page' },
+  { box: '.checkbox-input__input', name: 'canMintKeys' },
+  { box: '.rs__control', name: 'mintedBy' },
+];
+
+async function expectDescribedRows(page: Page, name: string, height: number, style?: string) {
+  const response = await page.request.post('/api/field-notes', {
+    data: { page: '/pricing', title: name },
+  });
+
+  const { doc } = (await response.json()) as { doc: { id: number } };
+  await page.goto(`/collections/field-notes?record=${doc.id}`);
+  if (style) await page.addStyleTag({ content: style });
+  await expect(title(page)).toHaveValue(name);
+  await page.mouse.move(0, 0);
+  await shoot(page, name.toLowerCase().replaceAll(' ', '-'));
+
+  const column = (await row(page, 'section').locator('.field-type__wrap').boundingBox())!.x;
+
+  for (const { box, name: field } of described) {
+    const { description, label, row: line, value } = await rowParts(page, field, box);
+    expect(Math.abs(centre(label) - centre(value)), field).toBeLessThanOrEqual(1);
+    expect(description.y, field).toBeGreaterThanOrEqual(line.y + height / 2 + 15.5);
+    expect(description.y, field).toBeLessThanOrEqual(line.y + height);
+    expect(Math.abs(description.x - column), field).toBeLessThanOrEqual(1);
+  }
+
+  const plain = await row(page, 'section').evaluate((node) => {
+    const top = node.getBoundingClientRect().y;
+    const label = node.querySelector('.field-label')!.getBoundingClientRect();
+    const value = node.querySelector('input')!.getBoundingClientRect();
+
+    return {
+      height: Math.round(node.getBoundingClientRect().height),
+      label: Math.round(label.y + label.height / 2 - top),
+      value: Math.round(value.y + value.height / 2 - top),
+    };
+  });
+
+  expect(plain).toEqual({ height, label: height / 2, value: height / 2 });
+
+  await page.request.delete(`/api/field-notes/${doc.id}`);
+}
+
+for (const width of [1280, 375]) {
+  test(`at ${width} px a described field's label lines up with its input, with the description under it`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await expectDescribedRows(page, `Described ${width}`, 36);
+  });
+}
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("rows are 44 px and a described field's label still lines up with its input", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectDescribedRows(page, 'Described touch', 44);
+  });
+});
+
+function rowInk(page: Page) {
+  return panel(page).evaluate((node) => {
+    const seen = (color: string) => color !== 'rgba(0, 0, 0, 0)' && color !== 'transparent';
+
+    const left = (root: Element, skip = '') => {
+      const xs: number[] = [];
+      const walker = document.createTreeWalker(
+        root,
+        NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+        (at) =>
+          skip && at instanceof Element && at.matches(skip)
+            ? NodeFilter.FILTER_REJECT
+            : NodeFilter.FILTER_ACCEPT,
+      );
+
+      for (let at: Node | null = walker.nextNode(); at; at = walker.nextNode()) {
+        if (at instanceof Text) {
+          if (!at.textContent?.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(at);
+          xs.push(...[...range.getClientRects()].filter(({ width }) => width).map(({ x }) => x));
+          continue;
+        }
+
+        if (!(at instanceof Element)) continue;
+        const style = getComputedStyle(at);
+        const box = at.getBoundingClientRect();
+        if (style.visibility === 'hidden' || !box.width || !box.height) continue;
+        const before = getComputedStyle(at, '::before');
+
+        if (before.content !== 'none' && seen(before.borderLeftColor)) {
+          xs.push(box.x + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft));
+        }
+
+        if (at instanceof HTMLInputElement && at.type !== 'checkbox') {
+          if (at.value || at.placeholder) {
+            xs.push(box.x + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft));
+          }
+        } else if (
+          at.matches('svg, img') ||
+          seen(style.backgroundColor) ||
+          (parseFloat(style.borderLeftWidth) && seen(style.borderLeftColor))
+        ) {
+          xs.push(box.x);
+        }
+      }
+
+      return Math.round(Math.min(...xs));
+    };
+
+    return [...node.querySelectorAll('.fb-record-panel-properties__row')].map((row) => {
+      const description = row.querySelector('.field-description');
+
+      const box = row.getBoundingClientRect();
+      const under = description?.getBoundingClientRect();
+
+      return {
+        description: description ? left(description) : undefined,
+        gap: under && {
+          above: Math.round(under.top - box.top),
+          below: Math.round(box.bottom - under.bottom),
+        },
+        height: Math.round(box.height),
+        label: row.querySelector('.field-label, label')?.textContent?.trim(),
+        value: left(row, '.field-label, label, .field-description'),
+      };
+    });
+  });
+}
+
+for (const width of [1280, 375]) {
+  test(`at ${width} px every value and description starts on one line, and described rows keep one rhythm`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const response = await page.request.post('/api/field-notes', {
+      data: {
+        due: '2026-12-24T12:00:00.000Z',
+        page: '/pricing',
+        stage: 'draft',
+        title: 'Lined up',
+      },
+    });
+
+    const { doc } = (await response.json()) as { doc: { id: number } };
+    await page.goto(`/collections/field-notes?record=${doc.id}`);
+    await expect(title(page)).toHaveValue('Lined up');
+    await expect(row(page, 'section').locator('input')).toHaveAttribute(
+      'placeholder',
+      'No section',
+    );
+
+    await page.mouse.move(0, 0);
+
+    const rows = await rowInk(page);
+
+    expect(rows.map(({ label }) => label)).toEqual([
+      'Page',
+      'Can mint keys',
+      'Minted By',
+      'Section',
+      'Stage',
+      'Due',
+      'Owner',
+    ]);
+
+    const [line] = rows.map(({ value }) => value);
+
+    for (const { label, value } of rows) {
+      expect(Math.abs(value - line), `${label} value`).toBeLessThanOrEqual(1);
+    }
+
+    const described = rows.filter(({ description }) => description !== undefined);
+
+    for (const { description, label } of described) {
+      expect(Math.abs(description! - line), `${label} description`).toBeLessThanOrEqual(1);
+    }
+
+    expect(described).toHaveLength(3);
+    expect(new Set(described.map(({ gap }) => JSON.stringify(gap))).size).toBe(1);
+    expect(
+      rows.filter(({ description }) => description === undefined).map(({ height }) => height),
+    ).toEqual([36, 36, 36, 36]);
+
+    await page.request.delete(`/api/field-notes/${doc.id}`);
+  });
+}
+
+test('in a narrow panel the label is level with the first line of a wrapped value', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  const parent = await todo(page, {
+    title: 'A very long parent title that has to wrap across two or three lines in a narrow panel',
+  });
+
+  const id = await todo(page, { parent, title: 'Wrapped first line' });
+  await openTodo(page, id, 'Wrapped first line');
+  await page.mouse.move(0, 0);
+  const value = row(page, 'parent').locator('.relationship--single-value__text');
+  await expect(value).toBeVisible();
+
+  const { first, label, lines } = await row(page, 'parent').evaluate((node) => {
+    const box = node.querySelector('.field-label')!.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(node.querySelector('.relationship--single-value__text')!);
+    const rects = [...range.getClientRects()];
+
+    return {
+      first: rects[0].y + rects[0].height / 2,
+      label: box.y + box.height / 2,
+      lines: new Set(rects.map(({ y }) => Math.round(y))).size,
+    };
+  });
+
+  expect(lines).toBeGreaterThan(1);
+  expect(Math.abs(label - first)).toBeLessThanOrEqual(1);
+  await shoot(page, 'rows-wrapped');
+});
+
+test('an app sets the row height on a container with --fb-panel-row-height', async ({ page }) => {
+  await expectDescribedRows(
+    page,
+    'Described tall',
+    48,
+    '.fb-record-panel { --fb-panel-row-height: 48px; }',
+  );
+});
+
+test.describe('on a touch screen, one row rhythm', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('an empty person row, with Assign to me, is as tall as every other row', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const id = await todo(page, { title: 'Touch rhythm' });
+    await openTodo(page, id, 'Touch rhythm');
+    await expect(row(page, 'owner').locator('.fb-panel-person__me')).toBeVisible();
+    const rows = await rowInk(page);
+
+    expect(rows.map(({ height, label }) => [label, height])).toEqual(
+      rows.map(({ label }) => [label, 44]),
+    );
+  });
+});

@@ -114,7 +114,7 @@ describe('RecordPanelProperties', () => {
     render(<RecordPanelProperties />);
 
     expect(screen.getAllByTestId('row').map((row) => row.getAttribute('data-placeholder'))).toEqual(
-      ['No deal', 'Pick a contact', null],
+      ['No deal', 'Pick a contact', 'No notes'],
     );
   });
 
@@ -155,7 +155,7 @@ describe('RecordPanelProperties', () => {
     expect(placeholders()).toEqual(['No tags']);
   });
 
-  it('leaves empty text, email, number, checkbox and upload rows without a placeholder', () => {
+  it('gives empty text, email and number rows "No <label>", and leaves checkbox and upload rows without one', () => {
     mocks.rows = [
       {
         field: { label: 'Job Title', name: 'jobTitle', type: 'text' },
@@ -182,7 +182,7 @@ describe('RecordPanelProperties', () => {
 
     render(<RecordPanelProperties />);
 
-    expect(placeholders()).toEqual([null, null, null, null, null]);
+    expect(placeholders()).toEqual(['No job title', 'No email', 'No employees', null, null]);
   });
 
   it('uses the label in the current language for an i18n label object', () => {

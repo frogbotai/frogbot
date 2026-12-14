@@ -194,3 +194,41 @@ export const Contacts: CollectionConfig = {
     { type: 'tabs', tabs: [{ label: 'More', fields: [{ name: 'nickname', type: 'text' }] }] },
   ],
 };
+
+/**
+ * Rows whose fields have a description, beside plain ones of every kind the panel draws (an option
+ * pill, a date, a person), to line labels and values up.
+ */
+export const FieldNotes: CollectionConfig = {
+  slug: 'field-notes',
+  admin,
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    {
+      name: 'page',
+      type: 'text',
+      admin: { description: 'The page this note belongs to, as its path.' },
+    },
+    {
+      name: 'canMintKeys',
+      type: 'checkbox',
+      label: 'Can mint keys',
+      admin: { description: 'Lets this key create other keys, up to its own access.' },
+    },
+    {
+      name: 'mintedBy',
+      type: 'relationship',
+      relationTo: 'field-notes',
+      label: 'Minted By',
+      admin: { description: 'The note that minted this one.', readOnly: true },
+    },
+    { name: 'section', type: 'text' },
+    {
+      name: 'stage',
+      type: 'select',
+      options: [{ label: 'Draft', value: 'draft', color: 'gray' }],
+    },
+    { name: 'due', type: 'date' },
+    { name: 'owner', type: 'relationship', relationTo: 'users' },
+  ],
+};
