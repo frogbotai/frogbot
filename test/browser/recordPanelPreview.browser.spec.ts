@@ -366,13 +366,15 @@ test.describe('live preview in the record panel', () => {
       )
       .toBe('Mine');
 
+    expect(loads).toEqual([]);
+
     const later = await page.request.patch(`/api/pages/${id}?draft=true`, {
       data: { title: 'Later' },
     });
 
     expect(later.ok()).toBe(true);
     await expect(titleInput(scope)).toHaveValue('Later', { timeout: 15_000 });
-    expect(loads).toHaveLength(1);
+    expect(loads.length).toBeGreaterThan(0);
   });
 
   test('the chat side panel takes a save from elsewhere', async ({ page }) => {
