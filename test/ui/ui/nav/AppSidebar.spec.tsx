@@ -98,6 +98,30 @@ describe('AppSidebar', () => {
     expect(screen.getByRole('button', { name: 'Search' }).closest('a')).toBeNull();
   });
 
+  it('keeps an element item mounted when it goes from pending to ready', () => {
+    const search = (
+      <button key="nav-item-1" type="button">
+        Search
+      </button>
+    );
+
+    const links = (item: ReactElement) => [
+      { label: 'Chats', path: '/admin/collections/chats' },
+      item,
+      { label: 'Users', path: '/admin/collections/users' },
+    ];
+
+    const { rerender } = render(
+      <AppSidebar {...props} navItems={links(lazyNode(search) as ReactElement)} open />,
+    );
+
+    const pending = screen.getByRole('button', { name: 'Search' });
+
+    rerender(<AppSidebar {...props} navItems={links(search)} open />);
+
+    expect(screen.getByRole('button', { name: 'Search' })).toBe(pending);
+  });
+
   it('marks only the most specific link across the sidebar, sections included', () => {
     const navItems = [
       { label: 'Chats', path: '/admin/collections/chats' },
