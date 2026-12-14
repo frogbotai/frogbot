@@ -23,6 +23,7 @@ const slotScript = path.join(repoRoot, 'scripts', 'lib', 'slot.mjs');
 const dev = process.env.FROGBOT_BROWSER_DEV === '1';
 
 process.env.FROGBOT_TEST_PORT_OFFSET = String(testPortOffset);
+process.env.TZ = 'UTC';
 
 stopServersOnSignal();
 
@@ -680,6 +681,7 @@ const webServer = (name: string) => {
       PORT: String(port),
       DATABASE_URL: `file:./${database}`,
       NEXT_TELEMETRY_DISABLED: '1',
+      TZ: 'UTC',
     },
   };
 };
@@ -735,6 +737,7 @@ export default defineConfig<{ signInOptions: SignInOptions; authFile: string }, 
   timeout: 30_000,
   expect: { timeout: 5_000 },
   use: {
+    timezoneId: 'UTC',
     trace: 'retain-on-failure',
     screenshot: 'off',
     video: 'off',

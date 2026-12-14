@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
+import { pressPayloadHotkey } from './__helpers/hotkey';
+
 const viewport = { width: 1440, height: 900 };
 
 let id: number | string | undefined;
@@ -273,7 +275,7 @@ test.describe('live preview in the record panel', () => {
     await expect(scope.locator('#field-slug')).toHaveValue(`${slug}-theirs`, { timeout: 15_000 });
     await expect(titleInput(scope)).toHaveValue('Mine');
 
-    await page.keyboard.press('ControlOrMeta+s');
+    await pressPayloadHotkey(page, 's');
 
     await expect
       .poll(
