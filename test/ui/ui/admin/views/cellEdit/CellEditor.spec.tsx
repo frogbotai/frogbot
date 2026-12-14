@@ -3,10 +3,9 @@ import type { ClientField } from 'payload';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  CellEditor,
-  type CellEditorHandle,
-} from '../../../../../../packages/ui/src/admin/views/List/cellEdit/CellEditor.client';
+import { CellEditor } from '../../../../../../packages/ui/src/admin/views/List/cellEdit/CellEditor.client';
+import { CellEditContext } from '../../../../../../packages/ui/src/admin/views/panel/recordPanelContext.client';
+import type { RecordPanelCellEdit } from '../../../../../../packages/ui/src/admin/views/panel/types';
 
 const mocks = vi.hoisted(() => ({ claims: new Set<string>(), modified: false }));
 
@@ -66,7 +65,7 @@ async function renderEditor({
   menu,
   values,
 }: { initialText?: string; menu?: boolean; values?: Record<string, unknown> } = {}) {
-  const handleRef: { current: CellEditorHandle | null } = { current: null };
+  const handleRef: { current: RecordPanelCellEdit | null } = { current: null };
   const onDone = vi.fn();
   const onSaved = vi.fn();
   const table = document.createElement('table');
@@ -207,6 +206,44 @@ describe('CellEditor pending save', () => {
   });
 
   const patches = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'PATCH');
+
+  it('registers itself as the open cell edit, and clears it when it closes', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('{}', { status: 200 }))),
+    );
+
+    const setCellEdit = vi.fn();
+    const handleRef: { current: RecordPanelCellEdit | null } = { current: null };
+    const table = document.createElement('table');
+
+    document.body.append(table);
+
+    const { unmount } = render(
+      <CellEditContext value={{ cellEditPending: () => false, setCellEdit }}>
+        <CellEditor
+          collectionSlug="things"
+          field={field}
+          handleRef={handleRef}
+          id="1"
+          onDone={vi.fn()}
+          onSaved={vi.fn()}
+          parentPath=""
+          path="title"
+          permissions={undefined}
+        />
+      </CellEditContext>,
+      { container: table.insertRow().insertCell() },
+    );
+
+    await waitFor(() => expect(handleRef.current).not.toBeNull());
+
+    expect(setCellEdit).toHaveBeenLastCalledWith(handleRef.current);
+
+    unmount();
+
+    expect(setCellEdit).toHaveBeenLastCalledWith(undefined);
+  });
 
   it('is not pending while unmodified', async () => {
     vi.stubGlobal(
