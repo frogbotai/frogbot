@@ -302,6 +302,12 @@ export {
 export { useControlledState } from './hooks/use-controlled-state.js';
 export { useHotkey } from './hooks/use-hotkey.js';
 export { useIsMobile } from './hooks/use-mobile.js';
+export {
+  type RecordChange,
+  type RecordChangesEvent,
+  useRecordChanges,
+  type UseRecordChangesProps,
+} from './hooks/use-record-changes.js';
 export { useScrollToBottom } from './hooks/use-scroll-to-bottom.js';
 export { composeRefs } from './lib/utils.js';
 export {
