@@ -608,15 +608,16 @@
    * Rows line up at the top: the label is one row high and the value starts half the gap between
    * the row and its 32 px box down, so a description falls under the value instead of pulling the
    * label down to the middle of both. A finger needs 44 px, so rows on touch screens grow to it.
+   * Apps set --fb-panel-row-height on :root or any container; --fb-panel-row is the value in use.
    */
   .fb-record-panel-properties__row {
-    --fb-panel-row-height: 36px;
-    --fb-panel-row-offset: calc((var(--fb-panel-row-height) - 32px) / 2);
+    --fb-panel-row: var(--fb-panel-row-height, 36px);
+    --fb-panel-row-offset: calc((var(--fb-panel-row) - 32px) / 2);
   }
 
   @media (pointer: coarse) {
     .fb-record-panel-properties__row {
-      --fb-panel-row-height: 44px;
+      --fb-panel-row: var(--fb-panel-row-height, 44px);
     }
   }
 
@@ -667,7 +668,7 @@
   .fb-record-panel-properties__row > * > .field-type {
     align-items: start;
     margin: 0;
-    min-height: var(--fb-panel-row-height);
+    min-height: var(--fb-panel-row);
     row-gap: 0;
   }
 
@@ -679,7 +680,7 @@
   .fb-record-panel-properties__row .checkbox-input__input {
     grid-column: 2;
     grid-row: 1;
-    margin-block: calc((var(--fb-panel-row-height) - var(--spacer-3)) / 2)
+    margin-block: calc((var(--fb-panel-row) - var(--spacer-3)) / 2)
       calc((32px - var(--spacer-3)) / 2);
   }
 
@@ -704,7 +705,7 @@
     font-size: 13px;
     grid-column: 1;
     grid-row: 1;
-    line-height: var(--fb-panel-row-height);
+    line-height: var(--fb-panel-row);
     margin: 0;
     max-width: 140px;
     overflow: hidden;
@@ -771,6 +772,8 @@
    * 96 px column and long values wrap instead of cutting off, each row growing to fit, with an open
    * arrow beside the last line. Pill corners stop at half a one-line pill (13 px for a record,
    * 11 px for an option), so a wrapped pill stays a rounded box and its corners cut no letters.
+   * A wrapped value starts its first line where a one-line value sits, so the label stays level
+   * with it.
    * The same rules are written twice, in the same order: one trigger is a container query and the
    * other an attribute, and CSS has no selector that says either.
    */
@@ -800,6 +803,11 @@
 
     .fb-record-panel-properties__row .rs__control {
       height: auto;
+      padding-block: 3px;
+    }
+
+    .fb-record-panel-properties__row .rs__single-value {
+      padding-block: 2px;
     }
 
     .fb-record-panel-properties__row
@@ -859,6 +867,11 @@
 
   .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .rs__control {
     height: auto;
+    padding-block: 3px;
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .rs__single-value {
+    padding-block: 2px;
   }
 
   .fb-record-panel[data-layout="sheet"]
