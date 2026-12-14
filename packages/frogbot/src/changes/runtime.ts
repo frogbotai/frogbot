@@ -228,12 +228,16 @@ function createChangesRuntime({ payload }: { payload: Payload }): ChangesState {
 }
 
 /** Holds each transaction's change events until it commits, and drops them when it rolls back. */
-export function installChangesRuntime({ payload }: { payload: Payload }): ChangesRuntime {
+export function installChangesRuntime({
+  db,
+  payload,
+}: {
+  db: ReturnType<Config['db']['init']>;
+  payload: Payload;
+}): ChangesRuntime {
   const state = runtimes.get(payload) ?? createChangesRuntime({ payload });
 
   runtimes.set(payload, state);
-
-  const db = payload.db;
 
   if (wrapped.has(db)) return state;
 
@@ -270,13 +274,11 @@ export function withChangesRuntime({ adapter }: { adapter: Config['db'] }): Conf
   return {
     ...adapter,
     init(args) {
-      const database = adapter.init(args);
+      const db = adapter.init(args);
 
-      args.payload.db = database;
+      installChangesRuntime({ db, payload: args.payload });
 
-      installChangesRuntime({ payload: args.payload });
-
-      return database;
+      return db;
     },
   };
 }
