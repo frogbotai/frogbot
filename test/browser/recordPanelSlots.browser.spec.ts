@@ -39,6 +39,12 @@ test('panel: false opens rows on the edit page and redirects ?record there', asy
   await page.locator('tbody tr', { hasText: 'No panel note' }).getByRole('link').first().click();
   await expect(page).toHaveURL(new RegExp(`/collections/notes/${id}$`));
   await expect(panel(page)).toHaveCount(0);
+
+  await page.goto('/collections/notes');
+  const row = page.locator('tbody tr', { hasText: 'No panel note' });
+  await row.locator('td:not(:has(a, input, button))').last().click();
+  await expect(page).toHaveURL(new RegExp(`/collections/notes/${id}$`));
+  await expect(panel(page)).toHaveCount(0);
 });
 
 test('a drafts-autosave collection saves as you type, shows Publish and never asks to leave', async ({
