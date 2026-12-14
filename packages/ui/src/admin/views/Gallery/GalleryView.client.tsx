@@ -21,6 +21,9 @@ import type { CardRow } from '../cards/RecordCard.js';
 import type { CardThumbnail } from '../cards/thumbnail.js';
 import { useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
+import { findRecords } from '../records/findRecords.js';
+import { useLiveRecords } from '../records/useLiveRecords.js';
+import { useLiveRefresh } from '../records/useLiveRefresh.js';
 import { GalleryDocumentCard } from './GalleryDocumentCard.js';
 
 export type GalleryViewClientProps = {
@@ -47,7 +50,9 @@ export function GalleryViewClient({
 }: GalleryViewClientProps) {
   const router = useRouter();
   const { i18n } = useTranslation();
-  const { getEntityConfig } = useConfig();
+  const { config, getEntityConfig } = useConfig();
+  const { query } = useListQuery();
+  const refresh = useLiveRefresh();
   const { columns: columnState } = useTableColumns();
   const collectionConfig = getEntityConfig({ collectionSlug });
   const useAsTitle = collectionConfig.admin?.useAsTitle;
@@ -66,6 +71,44 @@ export function GalleryViewClient({
 
   const replace = (doc: CardRow) =>
     setRows((current) => current.map((row) => (row.id === doc.id ? doc : row)));
+
+  const remove = (ids: string[]) =>
+    setRows((current) => current.filter((row) => !ids.includes(String(row.id))));
+
+  useLiveRecords<CardRow>({
+    apply: ({ docs, missing, removed }) => {
+      const shown = new Set(rows.map(({ id }) => String(id)));
+
+      docs.forEach(replace);
+      remove([...missing, ...removed]);
+
+      if (
+        docs.some(({ id }) => !shown.has(String(id))) ||
+        [...missing, ...removed].some((id) => shown.has(id))
+      ) {
+        refresh();
+      }
+    },
+    collectionSlug,
+    fetch: async (ids, signal) => {
+      const result = await findRecords<{ docs: CardRow[] }>({
+        api: config.routes.api,
+        collectionSlug,
+        query: {
+          depth: 1,
+          limit: ids.length,
+          pagination: false,
+          populate,
+          where: { and: [query.where, { id: { in: ids } }].filter(Boolean) },
+        },
+        signal,
+      });
+
+      return result.docs;
+    },
+    resync: refresh,
+    rows,
+  });
 
   return (
     <RelationshipProvider>

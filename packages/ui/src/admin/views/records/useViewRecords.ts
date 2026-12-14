@@ -49,6 +49,8 @@ export type UseViewRecordsProps<T> = ViewRecordsRequest<T> & {
 export type ViewRecords<T> = {
   data?: T;
   error?: Error;
+  /** Runs the current load again quietly: the data on screen stays, with no refreshing state. */
+  refresh: () => void;
   /** Runs the current load again, showing the skeleton when no data is on screen. */
   retry: () => void;
   /** Changes the data on screen, such as after a save in the record panel. */
@@ -123,6 +125,7 @@ export function useViewRecords<T>({
   const cache = useRef(new Map<string, CacheEntry<T>>());
   const latest = useRef({ load, placeholder, prefetch });
   const retried = useRef<string | undefined>(undefined);
+  const active = useRef<{ key: string; signal: AbortSignal } | undefined>(undefined);
 
   useEffect(() => {
     latest.current = { load, placeholder, prefetch };
@@ -134,6 +137,8 @@ export function useViewRecords<T>({
     const controller = new AbortController();
     const { signal } = controller;
     const cached = fresh(cache.current, key);
+
+    active.current = { key, signal };
     let cancelIdle: (() => void) | undefined;
     let retryTimer: number | undefined;
 
@@ -212,6 +217,21 @@ export function useViewRecords<T>({
     setAttempt((value) => value + 1);
   }, []);
 
+  const refresh = useCallback(() => {
+    const current = active.current;
+
+    if (!current || current.signal.aborted) return;
+
+    latest.current.load(current.signal).then(
+      (data) => {
+        if (current.signal.aborted) return;
+        remember(cache.current, current.key, data);
+        setState((state) => (state.key === current.key ? { ...state, data } : state));
+      },
+      () => undefined,
+    );
+  }, []);
+
   const setData = useCallback((update: (current: T) => T) => {
     setState((current) => {
       if (current.data === undefined) return current;
@@ -224,7 +244,14 @@ export function useViewRecords<T>({
     });
   }, []);
 
-  return { data: state.data, error: state.error, retry, setData, status: state.status };
+  return {
+    data: state.data,
+    error: state.error,
+    refresh,
+    retry,
+    setData,
+    status: state.status,
+  };
 }
 
 /**
