@@ -149,7 +149,7 @@ With `admin.autoLogin` set, opening the admin signs you in when the FrogBot CLI 
 - **The admin only.** REST, GraphQL and `frogbot.auth()` requests without a session or API key stay anonymous, as they do in production.
 - **This computer only.** `frogbot dev` listens on `127.0.0.1`, so another computer on your network can't reach the app at all. If you pass `-H` with another address, such as `-H 0.0.0.0` to test from a phone, Auto-Login turns off and everyone gets the login page. A request must also come from a `localhost` or loopback host with no `Forwarded`, `X-Forwarded-For` or `X-Forwarded-Host` header, so a tunnel or a reverse proxy gets the login page too.
 - **Never in production.** It is always off for `frogbot start`, `frogbot up --autostart` and every deploy, including Dojo, whatever the config says.
-- **Local strategy only.** It is off when the `admin.user` collection sets `auth.disableLocalStrategy` and has no `signIn` methods, because that collection can't read the session cookie Auto-Login sets. People sign in through the collection's own strategy instead.
+- **Local strategy only.** It is off when the `admin.user` collection sets `auth.disableLocalStrategy` and doesn't take sign-in (no `signIn` methods and no sign-in plugin such as SAML), because that collection can't read the session cookie Auto-Login sets. People sign in through the collection's own strategy instead.
 
 Turn it on, or pick the user, with `autoLogin` in the FrogBot Config:
 
