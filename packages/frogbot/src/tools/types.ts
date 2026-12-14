@@ -146,11 +146,10 @@ export type ToolSource = {
   id: number | string;
   title?: string;
   /**
-   * The call saved this record, and its collection has Live Preview: while the reply streams, the
-   * chat opens it beside the answer in the preview, once per reply and only when the side panel
-   * is closed. The person's saved choice of view is left as it is.
+   * The call saved this record and no other. A chat with a record panel opens it beside the answer
+   * while the reply streams, in Live Preview where its collection has it.
    */
-  preview?: boolean;
+  saved?: boolean;
 };
 
 /** Decides whether a run is offered a server tool. */

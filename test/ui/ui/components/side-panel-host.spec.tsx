@@ -220,24 +220,20 @@ describe('SidePanelHost', () => {
     expect(panel.entry).toBe(file);
   });
 
-  it('says the agent opened the entry shown, until the person opens one or closes it', () => {
+  it("keeps an entry's view on the entry shown only, out of the back stack and the opened list", () => {
     renderHost();
-    act(() => void panel.open(record, { agent: true }));
+    act(() => void panel.open({ ...record, view: 'preview' }, { agent: true }));
 
-    expect(panel.byAgent).toBe(true);
+    expect(panel.entry).toEqual({ ...record, view: 'preview' });
 
     act(() => void panel.open({ ...record, label: 'Renamed' }));
 
-    expect(panel.byAgent).toBe(true);
+    expect(panel.entry?.view).toBe('preview');
 
-    act(() => void panel.open(file));
+    act(() => void panel.open(file, { from: 'panel' }));
 
-    expect(panel.byAgent).toBe(false);
-
-    act(() => panel.close());
-    act(() => void panel.open(record));
-
-    expect(panel.byAgent).toBe(false);
+    expect(panel.parent?.view).toBeUndefined();
+    expect(panel.opened.every((entry) => entry.view === undefined)).toBe(true);
   });
 
   it('goes back to the entry it was drilled into from, and lists everything opened', () => {

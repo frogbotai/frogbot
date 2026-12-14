@@ -47,7 +47,6 @@ function makeCtx({ overrideAccess = false } = {}) {
     collections: {
       tasks: { slug: 'tasks', useAsTitle: 'title' },
       clients: { slug: 'clients' },
-      pages: { slug: 'pages', useAsTitle: 'title' },
     },
     count,
     aggregate,
@@ -59,17 +58,7 @@ function makeCtx({ overrideAccess = false } = {}) {
   };
 
   const ctx = {
-    req: {
-      frogbot,
-      payload: {
-        config: { admin: { livePreview: { url: '/preview', collections: ['clients'] } } },
-        collections: {
-          tasks: { config: { admin: {} } },
-          clients: { config: { admin: {} } },
-          pages: { config: { admin: { livePreview: { url: () => '/page' } } } },
-        },
-      },
-    },
+    req: { frogbot, payload: { collections: { tasks: { config: {} }, clients: { config: {} } } } },
     agent: { slug: 'assistant', runId: 'run-1' },
     overrideAccess,
   } as unknown as ToolCtx;
@@ -397,20 +386,17 @@ describe('recordTools', () => {
     );
   });
 
-  it('lists saved records as sources, for the preview only when one record has Live Preview', async () => {
+  it('lists saved records as sources, marking the one record a call saved', async () => {
     const { ctx } = makeCtx();
-    const creates = createRecord({ collections: ['tasks', 'pages', 'clients'] });
-    const updates = updateRecords({ collections: ['tasks', 'pages'] });
+    const creates = createRecord({ collections: ['tasks', 'clients'] });
+    const updates = updateRecords({ collections: ['tasks'] });
     const created = { id: 2, title: 'Launch post' };
 
-    expect(await creates.sources?.(created, ctx, { collection: 'pages', data: {} })).toEqual([
-      { collection: 'pages', id: 2, title: 'Launch post', preview: true },
+    expect(await creates.sources?.(created, ctx, { collection: 'tasks', data: {} })).toEqual([
+      { collection: 'tasks', id: 2, title: 'Launch post', saved: true },
     ]);
     expect(await creates.sources?.(created, ctx, { collection: 'clients', data: {} })).toEqual([
-      { collection: 'clients', id: 2, preview: true },
-    ]);
-    expect(await creates.sources?.(created, ctx, { collection: 'tasks', data: {} })).toEqual([
-      { collection: 'tasks', id: 2, title: 'Launch post' },
+      { collection: 'clients', id: 2, saved: true },
     ]);
 
     const one = { docs: [{ id: 1, title: 'Home' }], errors: [] };
@@ -422,18 +408,18 @@ describe('recordTools', () => {
       errors: [],
     };
 
-    expect(await updates.sources?.(one, ctx, { collection: 'pages', id: 1, data: {} })).toEqual([
-      { collection: 'pages', id: 1, title: 'Home', preview: true },
+    expect(await updates.sources?.(one, ctx, { collection: 'tasks', id: 1, data: {} })).toEqual([
+      { collection: 'tasks', id: 1, title: 'Home', saved: true },
     ]);
     expect(
       await updates.sources?.(two, ctx, {
-        collection: 'pages',
+        collection: 'tasks',
         where: { title: { exists: true } },
         data: {},
       }),
     ).toEqual([
-      { collection: 'pages', id: 1, title: 'Home' },
-      { collection: 'pages', id: 3 },
+      { collection: 'tasks', id: 1, title: 'Home' },
+      { collection: 'tasks', id: 3 },
     ]);
   });
 
@@ -442,14 +428,14 @@ describe('recordTools', () => {
     const skipped = { skipped: true, reason: 'Not run' } as never;
 
     expect(
-      await createRecord({ collections: ['pages'] }).sources?.(skipped, ctx, {
-        collection: 'pages',
+      await createRecord({ collections: ['tasks'] }).sources?.(skipped, ctx, {
+        collection: 'tasks',
         data: {},
       }),
     ).toEqual([]);
     expect(
-      await updateRecords({ collections: ['pages'] }).sources?.(skipped, ctx, {
-        collection: 'pages',
+      await updateRecords({ collections: ['tasks'] }).sources?.(skipped, ctx, {
+        collection: 'tasks',
         id: 1,
         data: {},
       }),

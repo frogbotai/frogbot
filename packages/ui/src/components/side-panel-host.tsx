@@ -30,6 +30,11 @@ export type SidePanelEntry = {
   label: string;
   /** Content held in memory for an entry that can't be loaded again by id, such as pasted text. Such entries stay out of the URL. */
   data?: unknown;
+  /**
+   * How its content shows it this time, for example `preview` for a record the agent saved. It
+   * stays out of the URL, so a reload shows the content's own default.
+   */
+  view?: string;
 };
 
 /** How an entry opens. */
@@ -50,8 +55,6 @@ export type SidePanelContextValue = {
   entry?: SidePanelEntry;
   /** The entry the back link returns to, when the panel was drilled into. */
   parent?: SidePanelEntry;
-  /** The agent opened the entry shown now. False once the person opens, goes back to or closes an entry. */
-  byAgent: boolean;
   /** Every entry opened since the provider mounted, the latest first. */
   opened: readonly SidePanelEntry[];
   expanded: boolean;
@@ -88,6 +91,14 @@ const EscapeContext = createContext<() => boolean>(() => false);
 
 function sameEntry(a: SidePanelEntry | undefined, b: SidePanelEntry | undefined) {
   return Boolean(a && b && a.kind === b.kind && a.id === b.id);
+}
+
+function withoutView(entry: SidePanelEntry): SidePanelEntry {
+  if (entry.view === undefined) return entry;
+
+  const { view: _view, ...rest } = entry;
+
+  return rest;
 }
 
 function readParam(param: string): SidePanelEntry | undefined {
@@ -143,9 +154,7 @@ export function SidePanelProvider({
   const [parents, setParents] = useState<SidePanelEntry[]>([]);
   const [opened, setOpened] = useState<SidePanelEntry[]>([]);
   const [expanded, setExpanded] = useState(false);
-  const [byAgent, setByAgent] = useState(false);
   const entryRef = useRef(entry);
-  const byAgentRef = useRef(byAgent);
   const guardRef = useRef<SidePanelGuard | undefined>(undefined);
   const layersRef = useRef(0);
 
@@ -164,14 +173,15 @@ export function SidePanelProvider({
   }, [param]);
 
   const show = useCallback(
-    (next: SidePanelEntry | undefined, stack: SidePanelEntry[], agent = false) => {
+    (next: SidePanelEntry | undefined, stack: SidePanelEntry[]) => {
       entryRef.current = next;
-      byAgentRef.current = agent;
       setEntry(next);
-      setByAgent(agent);
       setParents(stack);
       if (!next) setExpanded(false);
-      if (next) setOpened((list) => [next, ...list.filter((item) => !sameEntry(item, next))]);
+      if (next) {
+        setOpened((list) => [withoutView(next), ...list.filter((item) => !sameEntry(item, next))]);
+      }
+
       if (param) writeParam(param, next);
     },
     [param],
@@ -191,9 +201,7 @@ export function SidePanelProvider({
       if (options?.agent && current) return false;
 
       if (sameEntry(current, next)) {
-        if (current && next.label !== current.label) {
-          show({ ...current, ...next }, parents, byAgentRef.current);
-        }
+        if (current && next.label !== current.label) show({ ...current, ...next }, parents);
 
         return true;
       }
@@ -204,9 +212,9 @@ export function SidePanelProvider({
         return true;
       }
 
-      const stack = options?.from === 'panel' && current ? [...parents, current] : [];
+      const stack = options?.from === 'panel' && current ? [...parents, withoutView(current)] : [];
 
-      guarded(() => show(next, stack, options?.agent === true));
+      guarded(() => show(next, stack));
 
       return true;
     },
@@ -246,7 +254,6 @@ export function SidePanelProvider({
   const value = useMemo<SidePanelContextValue>(
     () => ({
       back,
-      byAgent,
       close,
       entry,
       expanded,
@@ -257,7 +264,7 @@ export function SidePanelProvider({
       setExpanded,
       setGuard,
     }),
-    [back, byAgent, close, entry, expanded, holdEscape, open, opened, parents, setGuard],
+    [back, close, entry, expanded, holdEscape, open, opened, parents, setGuard],
   );
 
   return (

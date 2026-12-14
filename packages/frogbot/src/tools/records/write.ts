@@ -25,18 +25,9 @@ function savesDraft(data: Record<string, unknown>): boolean {
   return data._status !== 'published';
 }
 
-function hasLivePreview(ctx: ToolCtx, collection: CollectionSlug): boolean {
-  const { config, collections } = toPayloadRequest(ctx.req).payload;
-  const root = config.admin?.livePreview;
-  const own = collections[collection]?.config.admin?.livePreview;
-  const enabled = Boolean(own) || Boolean(root?.collections?.includes(collection));
-
-  return enabled && Boolean(own?.url ?? root?.url);
-}
-
 function savedSources(ctx: ToolCtx, collection: CollectionSlug, docs: RecordDoc[]): ToolSource[] {
   const field = ctx.req.frogbot.collections[collection]?.useAsTitle;
-  const preview = docs.length === 1 && hasLivePreview(ctx, collection);
+  const saved = docs.length === 1;
 
   return docs.map((doc) => {
     const title = field ? doc[field] : undefined;
@@ -45,7 +36,7 @@ function savedSources(ctx: ToolCtx, collection: CollectionSlug, docs: RecordDoc[
       collection,
       id: doc.id,
       ...(typeof title === 'string' && title ? { title } : {}),
-      ...(preview ? { preview: true } : {}),
+      ...(saved ? { saved: true } : {}),
     };
   });
 }
@@ -56,8 +47,8 @@ function createInputOf(collection: Setup['collection']) {
 
 /**
  * The `create_record` tool: creates a record in the listed collections, as the run's user, and
- * returns it, listing it as a source. In a collection with Live Preview, the chat opens it beside
- * the answer in the preview. Asks a person first unless `approval` says otherwise.
+ * returns it, listing it as a source the chat opens beside the answer. Asks a person first unless
+ * `approval` says otherwise.
  */
 export function createRecord(
   options: RecordToolOptions,
@@ -84,7 +75,8 @@ export function createRecord(
         }),
       );
     },
-    sources: (doc, ctx, input) => savedSources(ctx, input.collection, [doc]),
+    sources: (doc, ctx, input) =>
+      savedSources(ctx, input.collection, doc.id === undefined ? [] : [doc]),
   };
 }
 
@@ -162,8 +154,8 @@ function updateInputOf(collection: Setup['collection']) {
  * The `update_records` tool: changes only the fields it is sent, on one record by `id` or on every
  * record a `where` matches, in the listed collections, as the run's user. Returns the saved
  * records, listing them as sources, and an error for each match the user may not change. When it
- * saves one record in a collection with Live Preview, the chat opens it beside the answer in the
- * preview. Asks a person first unless `approval` says otherwise.
+ * saves one record, the chat opens it beside the answer. Asks a person first unless `approval`
+ * says otherwise.
  */
 export function updateRecords(
   options: RecordToolOptions,
@@ -189,7 +181,7 @@ export function updateRecords(
         }),
       );
     },
-    sources: ({ docs }, ctx, input) => savedSources(ctx, input.collection, docs),
+    sources: ({ docs = [] }, ctx, input) => savedSources(ctx, input.collection, docs),
   };
 }
 

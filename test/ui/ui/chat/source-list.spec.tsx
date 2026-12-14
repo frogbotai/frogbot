@@ -8,6 +8,12 @@ import { MessageList } from '../../../../packages/ui/src/chat/message-list';
 import { MessagePart } from '../../../../packages/ui/src/chat/message-part';
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
 import { SourceList } from '../../../../packages/ui/src/chat/source-list';
+import { LiveContext } from '../../../../packages/ui/src/chat/use-paced-text';
+import {
+  type SidePanelContextValue,
+  SidePanelProvider,
+  useSidePanel,
+} from '../../../../packages/ui/src/components/side-panel-host';
 
 const adapter = { loadManifest: () => new Promise(() => undefined) } as never;
 const sourceHref = ({ collection, id }: { collection: string; id: number | string }) =>
@@ -330,5 +336,75 @@ describe('a source the answer links inline', () => {
     );
 
     expect(chips(container)).toEqual(['Shipping policy']);
+  });
+
+  it('lists a record once when a save named it again, with the latest title', () => {
+    const saved = {
+      ...refunds,
+      title: 'Refund policy v2',
+      providerMetadata: { frogbot: { collection: 'articles', id: 12, saved: true } },
+    };
+
+    render(withHref(<SourceList parts={[refunds, web, saved]} />));
+
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Refund policy v2',
+      expect.stringContaining('Shipping times'),
+    ]);
+  });
+});
+
+describe('SourceList opening a saved record', () => {
+  const saved = {
+    ...refunds,
+    providerMetadata: { frogbot: { collection: 'articles', id: 12, saved: true } },
+  };
+
+  function renderSaved({
+    live = true,
+    preview = true,
+    parts = [saved],
+  }: { live?: boolean; preview?: boolean; parts?: (typeof refunds | typeof saved)[] } = {}) {
+    const panel: { current?: SidePanelContextValue } = {};
+
+    function Probe() {
+      panel.current = useSidePanel();
+
+      return null;
+    }
+
+    render(
+      <SidePanelProvider param={false}>
+        <ChatProvider
+          adapter={adapter}
+          recordPanel={() => null}
+          recordPreview={({ collection }) => preview && collection === 'articles'}
+        >
+          <LiveContext value={live}>
+            <Probe />
+            <SourceList id="m1" parts={parts} />
+          </LiveContext>
+        </ChatProvider>
+      </SidePanelProvider>,
+    );
+
+    return panel;
+  }
+
+  it('opens it in the preview while the reply streams', () => {
+    const panel = renderSaved();
+
+    expect(panel.current?.entry).toEqual({
+      id: 'articles/12',
+      kind: 'record',
+      label: 'Refund policy',
+      view: 'preview',
+    });
+  });
+
+  it('opens nothing when recordPreview says the record has no preview, for a read, or for an old reply', () => {
+    expect(renderSaved({ preview: false }).current?.entry).toBeUndefined();
+    expect(renderSaved({ parts: [refunds] }).current?.entry).toBeUndefined();
+    expect(renderSaved({ live: false }).current?.entry).toBeUndefined();
   });
 });

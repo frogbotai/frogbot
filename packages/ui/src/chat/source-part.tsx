@@ -24,11 +24,11 @@ export function sourceRecord(part: SourceDocumentUIPart): SourceRecord | undefin
   return { collection, id };
 }
 
-/** Whether a tool saved the record a source points at and asks the chat to open it in the preview. */
-export function opensInPreview(part: SourceDocumentUIPart): boolean {
+/** Whether a tool saved the record a source points at, and no other in the same call. */
+export function isSavedSource(part: SourceDocumentUIPart): boolean {
   const record = part.providerMetadata?.frogbot;
 
-  return Boolean(record && typeof record === 'object' && 'preview' in record && record.preview);
+  return Boolean(record && typeof record === 'object' && 'saved' in record && record.saved);
 }
 
 function isPlainClick(event: MouseEvent) {

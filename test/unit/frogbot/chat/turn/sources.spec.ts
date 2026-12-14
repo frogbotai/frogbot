@@ -92,19 +92,19 @@ describe('toolSources', () => {
     expect(sources).toHaveBeenCalledWith({ raw: true }, ctx, { collection: 'posts' });
   });
 
-  it('marks a source the chat opens in the preview', async () => {
+  it('marks a record the call saved', async () => {
     const { ctx } = makeCtx();
-    const save = tool('save', () => [{ collection: 'posts', id: 7, preview: true }]);
+    const save = tool('save', () => [{ collection: 'posts', id: 7, saved: true }]);
     const parts = await run([result('save', {})], { tools: [save], ctx });
 
     expect(parts[1]).toMatchObject({
-      providerMetadata: { frogbot: { collection: 'posts', id: 7, preview: true } },
+      providerMetadata: { frogbot: { collection: 'posts', id: 7, saved: true } },
     });
   });
 
   it('writes a saved record again when an earlier source or the message already listed it', async () => {
     const { ctx } = makeCtx();
-    const save = tool('save', () => [{ collection: 'posts', id: 1, preview: true }]);
+    const save = tool('save', () => [{ collection: 'posts', id: 1, saved: true }]);
     const parts = await run([result('search', { ids: [1] }), result('save', {})], {
       tools: [search, save],
       ctx,
@@ -118,10 +118,10 @@ describe('toolSources', () => {
 
     expect(parts.filter((part) => part.type === 'source')).toMatchObject([
       { id: 'posts:1', providerMetadata: { frogbot: { id: 1 } } },
-      { id: 'posts:1', providerMetadata: { frogbot: { id: 1, preview: true } } },
+      { id: 'posts:1', providerMetadata: { frogbot: { id: 1, saved: true } } },
     ]);
     expect(resumed.filter((part) => part.type === 'source')).toMatchObject([
-      { id: 'posts:1', providerMetadata: { frogbot: { id: 1, preview: true } } },
+      { id: 'posts:1', providerMetadata: { frogbot: { id: 1, saved: true } } },
     ]);
   });
 

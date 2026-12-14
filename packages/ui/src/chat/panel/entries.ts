@@ -53,8 +53,8 @@ export type ChatRecordPanelProps = {
   collection: string;
   id: string;
   /**
-   * `'preview'` when the agent opened the record: the panel starts in Live Preview, where the
-   * collection has it, without changing the person's saved choice of view.
+   * `'preview'` when the agent opened the record it saved: the panel starts in Live Preview, where
+   * the collection has it, without changing the person's saved choice of view.
    */
   view?: 'preview';
 };
@@ -79,17 +79,19 @@ export function localFileEntry(file: ChatPanelLocalFile, key: string): SidePanel
   return { data: file, id: `local:${key}`, kind: 'asset', label: file.name };
 }
 
-/** The panel entry for a record. */
+/** The panel entry for a record; `view: 'preview'` opens it in Live Preview this time. */
 export function recordEntry({
   collection,
   id,
   label,
+  view,
 }: {
   collection: string;
   id: number | string;
   label: string;
+  view?: 'preview';
 }): SidePanelEntry {
-  return { id: `${collection}/${id}`, kind: 'record', label };
+  return { id: `${collection}/${id}`, kind: 'record', label, ...(view ? { view } : {}) };
 }
 
 export function recordFromEntry(entry: SidePanelEntry): ChatRecordPanelProps | undefined {
@@ -97,7 +99,11 @@ export function recordFromEntry(entry: SidePanelEntry): ChatRecordPanelProps | u
 
   if (entry.kind !== 'record' || slash < 1 || slash === entry.id.length - 1) return undefined;
 
-  return { collection: entry.id.slice(0, slash), id: entry.id.slice(slash + 1) };
+  return {
+    collection: entry.id.slice(0, slash),
+    id: entry.id.slice(slash + 1),
+    ...(entry.view === 'preview' ? { view: 'preview' as const } : {}),
+  };
 }
 
 export function isLocalFile(value: unknown): value is ChatPanelLocalFile {

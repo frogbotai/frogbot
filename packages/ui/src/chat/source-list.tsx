@@ -9,7 +9,7 @@ import type { MessagePartValue } from './message-part.js';
 import { recordEntry } from './panel/entries.js';
 import { useToolViews } from './panel/tool-views.js';
 import { useChatProvider } from './provider.js';
-import { opensInPreview, SourcePart, sourceRecord } from './source-part.js';
+import { isSavedSource, SourcePart, sourceRecord } from './source-part.js';
 import { LiveContext } from './use-paced-text.js';
 
 type SourceUIPart = SourceDocumentUIPart | SourceUrlUIPart;
@@ -30,13 +30,16 @@ function useOpenSaved(sources: readonly SourceUIPart[], id: string | undefined) 
   const live = use(LiveContext);
   const panel = useSidePanel();
   const views = useToolViews();
-  const hasRecordPanel = Boolean(useChatProvider()?.recordPanel);
+  const provider = useChatProvider();
+  const hasRecordPanel = Boolean(provider?.recordPanel);
+  const previews = provider?.recordPreview;
 
   const saved = sources.find(
-    (part): part is SourceDocumentUIPart => part.type === 'source-document' && opensInPreview(part),
+    (part): part is SourceDocumentUIPart => part.type === 'source-document' && isSavedSource(part),
   );
 
-  const record = saved && sourceRecord(saved);
+  const found = saved && sourceRecord(saved);
+  const record = found && previews?.(found) ? found : undefined;
   const claim = record && id !== undefined ? `record:${id}` : undefined;
   const label = saved?.title;
   const collection = record?.collection;
@@ -51,17 +54,19 @@ function useOpenSaved(sources: readonly SourceUIPart[], id: string | undefined) 
     if (!claim || !id || !collection || recordId === undefined || !open || !hasRecordPanel) return;
     if (!views?.streamed(id) || !views.claimAutoOpen(claim)) return;
 
-    open(recordEntry({ collection, id: recordId, label: label ?? String(recordId) }), {
-      agent: true,
-    });
+    open(
+      recordEntry({ collection, id: recordId, label: label ?? String(recordId), view: 'preview' }),
+      { agent: true },
+    );
   }, [claim, collection, hasRecordPanel, id, label, open, recordId, views]);
 }
 
 /**
  * A message's sources as one list, for under its answer, leaving out a record the answer already
- * links to inside the same `LinkedRecords`. Renders nothing without sources. While the reply
- * streams, a record a tool saved for the preview opens in the side panel, once per reply (`id`,
- * the message's) and only when the panel is closed.
+ * links to inside the same `LinkedRecords`, and listing a record once when several sources name
+ * it, with the latest title. Renders nothing without sources. While the reply streams, a record a
+ * tool saved opens in the side panel in Live Preview, when `ChatProvider`'s `recordPreview` says
+ * it has one: once per reply (`id`, the message's) and only when the panel is closed.
  */
 export function SourceList({
   id,
@@ -75,8 +80,8 @@ export function SourceList({
 
   useOpenSaved(all, id);
 
-  const sources = all
-    .map((part, index) => ({ part, key: `${part.sourceId}-${index}` }))
+  const sources = [...new Map(all.map((part) => [part.sourceId, part])).values()]
+    .map((part) => ({ part, key: part.sourceId }))
     .filter(({ part }) => !isLinked(part, linked));
 
   if (sources.length === 0) return null;
