@@ -86,6 +86,11 @@ function props(): ServerProps {
   } as unknown as ServerProps;
 }
 
+const navText = (container: Element) =>
+  [...container.querySelectorAll('a, .frogbot-collections-section__group-label')].map(
+    (node) => node.textContent,
+  );
+
 describe('CollectionsSection', () => {
   beforeEach(() => {
     renderServerComponent.mockClear();
@@ -154,6 +159,49 @@ describe('CollectionsSection', () => {
 
     expect(screen.getByRole('link', { name: 'Pages' }).dataset.element).toBe('element');
     expect(screen.getByTestId('icon-Pages').innerHTML).toBe(iconMarkup(FolderIcon));
+  });
+
+  it('keeps the Collections section with header unset or true', () => {
+    const unset = render(<CollectionsSection {...props()} />);
+    const unsetMarkup = unset.container.innerHTML;
+
+    unset.unmount();
+    const headed = render(<CollectionsSection {...props()} header />);
+
+    expect(screen.getByRole('region', { name: 'Collections' })).not.toBeNull();
+    expect(headed.container.innerHTML).toBe(unsetMarkup);
+    expect(headed.container.querySelector('.frogbot-collections-section')).toBeNull();
+  });
+
+  it('renders the same items and groups without a section when header is false', () => {
+    const headed = render(<CollectionsSection {...props()} />);
+    const headedText = navText(headed.container);
+
+    headed.unmount();
+
+    const { container } = render(<CollectionsSection {...props()} header={false} />);
+    const list = container.querySelector('.frogbot-collections-section');
+
+    expect(screen.queryByRole('region', { name: 'Collections' })).toBeNull();
+    expect(container.querySelector('section')).toBeNull();
+    expect(list).not.toBeNull();
+    expect(container.firstElementChild).toBe(list);
+    expect(navText(container)).toEqual(headedText);
+    expect(screen.getByRole('link', { name: 'Posts' }).getAttribute('href')).toBe(
+      '/admin/collections/posts',
+    );
+  });
+
+  it('renders nothing headerless when no collection is permitted', () => {
+    const { container } = render(
+      <CollectionsSection
+        {...props()}
+        header={false}
+        permissions={{ collections: {}, globals: {} }}
+      />,
+    );
+
+    expect(container.innerHTML).toBe('');
   });
 
   it('renders nothing without the collection model inputs', () => {
