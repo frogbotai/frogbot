@@ -5,10 +5,9 @@ import type { ClientField } from 'payload';
 import { flattenTopLevelFields } from 'payload/shared';
 import {
   createContext,
-  type Dispatch,
   type ReactNode,
-  type SetStateAction,
   use,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -20,10 +19,11 @@ import type { RecordPanelState } from './types.js';
 /** The panel's unsaved values for the record it shows, which views draw on top of its row. */
 export type PanelOverlay = { collection: string; id: string; values: Record<string, unknown> };
 
-type SetOverlay = Dispatch<SetStateAction<PanelOverlay | undefined>>;
+type WriteOverlay = (collection: string, id: string, values?: Record<string, unknown>) => void;
 
 const OverlayContext = createContext<PanelOverlay | undefined>(undefined);
-const SetOverlayContext = createContext<SetOverlay | undefined>(undefined);
+const WriteOverlayContext = createContext<WriteOverlay | undefined>(undefined);
+const SOURCE = Symbol('source');
 
 const OVERLAY_TYPES = new Set([
   'checkbox',
@@ -44,7 +44,8 @@ const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.s
 
 /**
  * Holds the panel's overlay. It clears whenever the panel moves: to another record, closed, or
- * rendered again without its edits after "leave anyway".
+ * rendered again without its edits after "leave anyway". Only the record the panel shows now can
+ * set it, so a form still mounted for the record it left can't write its unsaved values back.
  */
 export function PanelOverlayProvider({
   children,
@@ -54,13 +55,31 @@ export function PanelOverlayProvider({
   state: RecordPanelState;
 }) {
   const [overlay, setOverlay] = useState<PanelOverlay>();
+  const shown = useRef(state);
+
+  shown.current = state;
 
   useEffect(() => setOverlay(undefined), [state]);
 
+  const write = useCallback<WriteOverlay>((collection, id, values) => {
+    const current = shown.current;
+
+    if (current.mode !== 'edit' || current.collection !== collection || current.id !== id) return;
+
+    setOverlay((previous) => {
+      const mine = previous?.collection === collection && previous.id === id;
+
+      if (!values) return mine ? undefined : previous;
+      if (mine && same(previous.values, values)) return previous;
+
+      return { collection, id, values };
+    });
+  }, []);
+
   return (
-    <SetOverlayContext value={setOverlay}>
+    <WriteOverlayContext value={write}>
       <OverlayContext value={overlay}>{children}</OverlayContext>
-    </SetOverlayContext>
+    </WriteOverlayContext>
   );
 }
 
@@ -72,7 +91,7 @@ export function PanelOverlayProvider({
  * show once saved.
  */
 export function PanelFieldsBridge() {
-  const setOverlay = use(SetOverlayContext);
+  const write = use(WriteOverlayContext);
   const { getEntityConfig } = useConfig();
   const { collectionSlug, id } = useDocumentInfo();
   const fields = useFormFields(([state]) => state);
@@ -88,7 +107,7 @@ export function PanelFieldsBridge() {
   );
 
   useEffect(() => {
-    if (!setOverlay || !collectionSlug || !record) return;
+    if (!write || !collectionSlug || !record) return;
 
     const frame = requestAnimationFrame(() => {
       const values = Object.fromEntries(
@@ -99,40 +118,41 @@ export function PanelFieldsBridge() {
         }),
       );
 
-      setOverlay((current) => {
-        const mine = current?.collection === collectionSlug && current.id === record;
-
-        if (!Object.keys(values).length) return mine ? undefined : current;
-        if (mine && same(current.values, values)) return current;
-
-        return { collection: collectionSlug, id: record, values };
-      });
+      write(collectionSlug, record, Object.keys(values).length ? values : undefined);
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [collectionSlug, fields, names, record, setOverlay]);
+  }, [collectionSlug, fields, names, record, write]);
 
   useEffect(
-    () => () =>
-      setOverlay?.((current) =>
-        current && current.collection === collectionSlug && current.id === record
-          ? undefined
-          : current,
-      ),
-    [collectionSlug, record, setOverlay],
+    () => () => {
+      if (write && collectionSlug && record) write(collectionSlug, record);
+    },
+    [collectionSlug, record, write],
   );
 
   return null;
 }
 
 /**
- * The view's rows with the panel's unsaved values on top of the open record's row, passed through
- * `normalize` when the view derives its row from the record, as calendar and timeline do.
+ * Wraps a calendar's or timeline's `normalize` so each row it makes keeps the record it came from,
+ * and `useOverlaidRows` can put the panel's values on that record before normalizing it again.
+ */
+export function keepSource<T extends object>(
+  normalize: (doc: Record<string, unknown>) => T,
+): (doc: Record<string, unknown>) => T {
+  return (doc) => Object.assign(normalize(doc), { [SOURCE]: doc });
+}
+
+/**
+ * The view's rows with the panel's unsaved values on top of the open record's row. A view that
+ * derives its rows from records, as calendar and timeline do, passes the `normalize` it wrapped in
+ * `keepSource`, so the values go on the record before it is normalized, never on the derived row.
  */
 export function useOverlaidRows<T extends { id: number | string }>(
   collectionSlug: string,
   rows: T[],
-  normalize?: (row: T) => T,
+  normalize?: (doc: Record<string, unknown>) => T,
 ): T[] {
   const overlay = use(OverlayContext);
   const normalizeRef = useRef(normalize);
@@ -145,9 +165,15 @@ export function useOverlaidRows<T extends { id: number | string }>(
     return rows.map((row) => {
       if (String(row.id) !== overlay.id) return row;
 
-      const next = { ...row, ...overlay.values };
+      const recalc = normalizeRef.current;
 
-      return normalizeRef.current ? normalizeRef.current(next) : next;
+      if (!recalc) return { ...row, ...overlay.values };
+
+      const source = SOURCE in row ? row[SOURCE] : undefined;
+      const doc: Record<string, unknown> =
+        source && typeof source === 'object' ? { ...source } : { ...row };
+
+      return recalc({ ...doc, ...overlay.values });
     });
   }, [collectionSlug, overlay, rows]);
 }

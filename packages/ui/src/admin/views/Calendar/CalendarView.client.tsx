@@ -27,7 +27,7 @@ import { useWidth } from '../../../calendar/useWidth.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { getPath, setPath } from '../cells.js';
 import { type Translate, useNotify } from '../notify.js';
-import { useOverlaidRows } from '../panel/panelOverlay.client.js';
+import { keepSource, useOverlaidRows } from '../panel/panelOverlay.client.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
@@ -181,7 +181,7 @@ export function CalendarViewClient({
     timeZone,
   });
 
-  const normalizeRow = (row: Record<string, unknown>): Row => {
+  const normalizeRow = keepSource((row: Record<string, unknown>): Row => {
     const startValue = String(getPath(row, start) ?? '');
     const endValue = end ? String(getPath(row, end) ?? '') || undefined : undefined;
     const range =
@@ -195,7 +195,7 @@ export function CalendarViewClient({
       color: color ? resolveEventColor({ optionColors, value: getPath(row, color) }) : undefined,
       id: String(row.id),
     };
-  };
+  });
 
   const shownRange = (value: string, zone: string) => {
     const zoned = getVisibleRange({ date: value, days, mode, timeZone: zone, weekStartsOn });

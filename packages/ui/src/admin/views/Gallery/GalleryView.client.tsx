@@ -13,7 +13,7 @@ import {
   useTranslation,
 } from '@payloadcms/ui';
 import type { PopulateType } from 'payload';
-import { type ComponentType, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { CardProvider } from '../cards/blocks/CardContext.client.js';
@@ -74,6 +74,38 @@ export function GalleryViewClient({
   const savedDoc = useSavedDoc({ collectionSlug, populate });
   const shownRows = useOverlaidRows(collectionSlug, rows);
 
+  const replace = (doc: CardRow) =>
+    setRows((current) => current.map((row) => (row.id === doc.id ? doc : row)));
+
+  const remove = (ids: string[]) =>
+    setRows((current) => current.filter((row) => !ids.includes(String(row.id))));
+
+  const fetchShown = async (ids: string[], signal?: AbortSignal) => {
+    const search = await buildViewSearchWhere({
+      apiRoute: config.routes.api,
+      collectionConfig,
+      search: query.search,
+      signal,
+    });
+
+    const result = await findRecords<{ docs: CardRow[] }>({
+      api: config.routes.api,
+      collectionSlug,
+      query: {
+        depth: 1,
+        limit: ids.length,
+        pagination: false,
+        populate,
+        where: { and: [filter, query.where, search, { id: { in: ids } }].filter(Boolean) },
+      },
+      signal,
+    });
+
+    return result.docs;
+  };
+
+  const checks = useRef(new Map<string, number>());
+
   useRecordPanelEvents((event) => {
     if (event.type === 'closed') return;
 
@@ -82,16 +114,30 @@ export function GalleryViewClient({
         ? rows.find(({ id }) => String(id) === String(event.doc.id))
         : undefined;
 
-    if (event.type === 'saved' && previous) void savedDoc(event.doc, previous).then(replace);
+    if (event.type !== 'saved' || !previous) {
+      router.refresh();
 
-    router.refresh();
+      return;
+    }
+
+    const id = String(event.doc.id);
+    const check = (checks.current.get(id) ?? 0) + 1;
+
+    checks.current.set(id, check);
+    void savedDoc(event.doc, previous, replace);
+
+    if (!filter && !query.where && !query.search) return;
+
+    void fetchShown([id]).then(
+      (shown) => {
+        if (shown.length || checks.current.get(id) !== check) return;
+
+        remove([id]);
+        refresh();
+      },
+      () => undefined,
+    );
   });
-
-  const replace = (doc: CardRow) =>
-    setRows((current) => current.map((row) => (row.id === doc.id ? doc : row)));
-
-  const remove = (ids: string[]) =>
-    setRows((current) => current.filter((row) => !ids.includes(String(row.id))));
 
   useLiveRecords<CardRow>({
     apply: ({ docs, missing, removed }) => {
@@ -108,29 +154,7 @@ export function GalleryViewClient({
       }
     },
     collectionSlug,
-    fetch: async (ids, signal) => {
-      const search = await buildViewSearchWhere({
-        apiRoute: config.routes.api,
-        collectionConfig,
-        search: query.search,
-        signal,
-      });
-
-      const result = await findRecords<{ docs: CardRow[] }>({
-        api: config.routes.api,
-        collectionSlug,
-        query: {
-          depth: 1,
-          limit: ids.length,
-          pagination: false,
-          populate,
-          where: { and: [filter, query.where, search, { id: { in: ids } }].filter(Boolean) },
-        },
-        signal,
-      });
-
-      return result.docs;
-    },
+    fetch: fetchShown,
     resync: refresh,
     rows,
   });

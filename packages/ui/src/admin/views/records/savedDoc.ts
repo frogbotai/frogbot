@@ -3,6 +3,7 @@
 import { useConfig } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
 import { flattenTopLevelFields, formatAdminURL } from 'payload/shared';
+import { useRef } from 'react';
 
 import type { CardRow as Doc } from '../cards/RecordCard.js';
 import { appendQuery } from '../cells.js';
@@ -42,9 +43,10 @@ function refs(value: unknown): string | undefined {
 
 /**
  * The row a view shows after a save, from the saved doc, which Payload's save event carries at
- * depth 0. Relationships that still point at the same records keep the row's populated values.
- * Returns `undefined` when the doc can't stand in for a fetch: a relationship, or a field holding
- * one, changed, or there is no row to take populated values from.
+ * depth 0. Relationships that still point at the same records keep the row's populated values, and
+ * ones the doc leaves out, as a join after an update on a SQL database, keep the row's value.
+ * `complete` is false when the row still needs a read for populated values: a relationship, or a
+ * field holding one, changed, or there is no row to take populated values from.
  */
 export function mergeSavedDoc({
   doc,
@@ -54,36 +56,42 @@ export function mergeSavedDoc({
   doc: Doc;
   fields: ClientField[];
   previous: Record<string, unknown> | undefined;
-}): Doc | undefined {
-  const merged: Doc = { ...doc };
+}): { complete: boolean; row: Doc } {
+  const row: Doc = { ...doc };
+  let complete = true;
 
   for (const field of flattenTopLevelFields(fields) as ClientField[]) {
-    if (!('name' in field) || !(field.name in doc)) continue;
+    if (!('name' in field)) continue;
 
     const { name } = field;
     const relation = RELATION_TYPES.has(field.type);
 
     if (!relation && !NESTED_TYPES.has(field.type)) continue;
 
+    if (!(name in doc)) {
+      if (relation && previous && name in previous) row[name] = previous[name];
+
+      continue;
+    }
+
     const saved = doc[name];
     const shown = previous?.[name];
 
     if (JSON.stringify(saved) === JSON.stringify(shown)) continue;
-    if (!previous || !relation) return undefined;
 
-    const target = refs(saved);
+    const target = previous && relation ? refs(saved) : undefined;
 
-    if (target === undefined || target !== refs(shown)) return undefined;
-
-    merged[name] = shown;
+    if (target !== undefined && target === refs(shown)) row[name] = shown;
+    else complete = false;
   }
 
-  return merged;
+  return { complete, row };
 }
 
 /**
- * Turns a saved doc from the record panel into the row a view shows: merged into the row it had
- * when that is enough, else read once at depth 1 with the view's `populate`, drafts included.
+ * Turns a saved doc from the record panel into the row a view shows. `apply` gets the merged row at
+ * once, then, when it needs populated values, the record read once at depth 1 with the view's
+ * `populate`, drafts included. A read is dropped when a later save of the same record came first.
  */
 export function useSavedDoc({
   collectionSlug,
@@ -91,14 +99,24 @@ export function useSavedDoc({
 }: {
   collectionSlug: string;
   populate?: unknown;
-}): (doc: Doc, previous: Record<string, unknown> | undefined) => Promise<Doc> {
+}): (
+  doc: Doc,
+  previous: Record<string, unknown> | undefined,
+  apply: (row: Doc) => void,
+) => Promise<void> {
   const { config, getEntityConfig } = useConfig();
   const collection = getEntityConfig({ collectionSlug });
+  const saves = useRef(new Map<string, number>());
 
-  return async (doc, previous) => {
-    const merged = mergeSavedDoc({ doc, fields: collection?.fields ?? [], previous });
+  return async (doc, previous, apply) => {
+    const id = String(doc.id);
+    const save = (saves.current.get(id) ?? 0) + 1;
+    const { complete, row } = mergeSavedDoc({ doc, fields: collection?.fields ?? [], previous });
 
-    if (merged) return merged;
+    saves.current.set(id, save);
+    apply(row);
+
+    if (complete) return;
 
     const params = new URLSearchParams({ depth: '1' });
 
@@ -108,12 +126,14 @@ export function useSavedDoc({
     const response = await fetch(
       formatAdminURL({
         apiRoute: config.routes.api,
-        path: `/${collectionSlug}/${encodeURIComponent(String(doc.id))}?${params}`,
+        path: `/${collectionSlug}/${encodeURIComponent(id)}?${params}`,
       }),
       { credentials: 'include' },
     ).catch(() => undefined);
 
-    return response?.ok ? ((await response.json()) as Doc) : doc;
+    const read = response?.ok ? ((await response.json()) as Doc) : undefined;
+
+    if (read && saves.current.get(id) === save) apply(read);
   };
 }
 
@@ -145,7 +165,7 @@ export function usePanelSavedRows<T extends { id: string }>({
 
     const previous = rows.find((item) => item.id === String(event.doc.id));
 
-    void savedDoc(event.doc, previous).then((doc) => {
+    void savedDoc(event.doc, previous, (doc) => {
       const saved = normalize(doc);
 
       setRows((current) =>

@@ -391,7 +391,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
     if (event.operation !== 'create' && !previous) {
       void records.refetchColumns([groupKey(doc)], doc.id);
     } else {
-      void savedDoc(doc, previous).then((saved) => upsertRow(saved));
+      void savedDoc(doc, previous, upsertRow);
     }
 
     if (event.operation === 'create' && pendingDraft.current) {

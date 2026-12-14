@@ -33,7 +33,7 @@ import { getDatePath, getPath, mergePaths, setPath } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { type Translate } from '../notify.js';
-import { useOverlaidRows } from '../panel/panelOverlay.client.js';
+import { keepSource, useOverlaidRows } from '../panel/panelOverlay.client.js';
 import { toggleRecord, useRecordPanel } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns, getViewPreferenceKey, patchPreference } from '../preferences.js';
 import { findRecords } from '../records/findRecords.js';
@@ -190,13 +190,13 @@ export function TimelineViewClient({
       ? undefined
       : resolveEventColor({ optionColors, value });
 
-  const normalizeRow = (row: Record<string, unknown>): TimelineRow => ({
+  const normalizeRow = keepSource((row: Record<string, unknown>): TimelineRow => ({
     ...row,
     color: color ? barColor(getPath(row, color)) : undefined,
     end: getDatePath(row, end),
     id: String(row.id),
     start: getDatePath(row, start),
-  });
+  }));
 
   const toRange = (value: string, zone: string): RecordRange => {
     const visible = getTimelineRange({ compact: phone, date: value, mode, timeZone: zone });
