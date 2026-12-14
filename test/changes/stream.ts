@@ -2,6 +2,7 @@ import type { RecordChange } from 'frogbot';
 
 export type ChangeStream = {
   close: () => void;
+  ended: Promise<void>;
   next: (timeout?: number) => Promise<RecordChange[]>;
   status: number;
 };
@@ -24,7 +25,12 @@ export async function openChangeStream({
   const close = () => controller.abort();
 
   if (!response.ok || !response.body) {
-    return { close, next: () => Promise.reject(new Error('No stream.')), status: response.status };
+    return {
+      close,
+      ended: Promise.resolve(),
+      next: () => Promise.reject(new Error('No stream.')),
+      status: response.status,
+    };
   }
 
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -32,7 +38,7 @@ export async function openChangeStream({
   const waiting: ((changes: RecordChange[]) => void)[] = [];
   let buffer = '';
 
-  void (async () => {
+  const ended = (async () => {
     try {
       for (;;) {
         const { done, value } = await reader.read();
@@ -88,5 +94,5 @@ export async function openChangeStream({
     });
   };
 
-  return { close, next, status: response.status };
+  return { close, ended, next, status: response.status };
 }

@@ -229,6 +229,8 @@ describe('record changes', () => {
     await booted.payload.delete({ collection: usersSlug, id: leaving.id });
     await createTask('After leaving');
 
-    await expect(stream.next(1_000)).rejects.toThrow();
+    await stream.ended;
+
+    await expect(stream.next(100)).rejects.toThrow();
   });
 });
