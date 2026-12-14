@@ -58,7 +58,9 @@ const profiles: Record<string, { title: RegExp; agents: object; liveKeys: string
     title: /<title>[^<]*- AI Gateway<\/title>/,
     agents: {
       defaultAgent: 'assistant',
-      agents: [expect.objectContaining({ slug: 'assistant', defaultModel: 'bedrock/zai.glm-5' })],
+      agents: [
+        expect.objectContaining({ slug: 'assistant', defaultModel: 'bedrock/us.zai.glm-5.4' }),
+      ],
     },
     liveKeys: ['AWS_BEARER_TOKEN_BEDROCK'],
   },
