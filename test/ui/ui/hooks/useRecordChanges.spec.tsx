@@ -8,6 +8,8 @@ import {
   useRecordChanges,
 } from '../../../../packages/ui/src/hooks/use-record-changes';
 
+vi.mock('@payloadcms/ui', () => ({ useConfig: () => ({ config: { routes: { api: '/api' } } }) }));
+
 class FakeEventSource {
   static all: FakeEventSource[] = [];
   closed = false;
