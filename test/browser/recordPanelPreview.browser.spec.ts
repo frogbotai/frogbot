@@ -95,6 +95,17 @@ test.describe('live preview in the record panel', () => {
       .toMatch(new RegExp(`/pages/${slug}$`));
     await expect(scope.locator('.collection-edit__main')).toBeHidden();
     await expect(pageTitle(page)).toHaveText('Home', { timeout: 30_000 });
+    await page.mouse.move(0, 0);
+
+    const middle = async (locator: Locator) => {
+      const box = (await locator.boundingBox())!;
+
+      return box.y + box.height / 2;
+    };
+
+    await expect
+      .poll(() => middle(button(scope)))
+      .toBeCloseTo(await middle(scope.getByRole('button', { name: 'More options' })), 0);
 
     const frame = await iframe(scope).boundingBox();
     const body = await scope.boundingBox();
