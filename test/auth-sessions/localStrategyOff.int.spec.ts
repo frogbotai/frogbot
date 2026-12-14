@@ -47,7 +47,7 @@ describe(`local sign-in for an admin collection without the local strategy [${DB
     const response = await request(frogbot, `${signInPath}?redirect=%2F`);
 
     expect(response.status).toBe(404);
-    expect(await response.json()).toMatchObject({ errors: [{ code: 'route.not-found' }] });
+    expect(await response.json()).toMatchObject({ code: 'route.not-found' });
     expect(tokenCookie(response)).toBeUndefined();
   });
 
