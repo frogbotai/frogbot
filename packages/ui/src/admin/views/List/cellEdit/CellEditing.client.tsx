@@ -397,7 +397,7 @@ export function CellEditing({
       activeRef.current = following;
       setActive(following);
       if (following) focusCell(following.cell);
-      else window.requestAnimationFrame(() => focusCell(td));
+      else window.requestAnimationFrame(() => !activeRef.current && focusCell(td));
     },
     [containerRef],
   );
