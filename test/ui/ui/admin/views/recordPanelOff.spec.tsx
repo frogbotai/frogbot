@@ -29,19 +29,21 @@ vi.mock('@payloadcms/ui', () => ({
   useTranslation: () => ({ i18n: { language: 'en', t: (k: string) => k }, t: (k: string) => k }),
 }));
 
-const { RecordPanelProvider, useRecordPanel } =
+const { RecordPanelProvider, useCellEditSlot, useRecordPanel } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js');
 
 const { useRecordLinks } =
   await import('../../../../../packages/ui/src/admin/views/panel/useRecordLinks.js');
 
 let panel: ReturnType<typeof useRecordPanel>;
+let cells: ReturnType<typeof useCellEditSlot>;
 
 function Tree({ trash = false }: { trash?: boolean }) {
   const ref = useRef<HTMLElement>(null);
 
   function Capture() {
     panel = useRecordPanel();
+    cells = useCellEditSlot();
     useRecordLinks({ collectionSlug: 'tasks', disabled: trash, viewRef: ref });
 
     return null;
@@ -65,6 +67,11 @@ function Tree({ trash = false }: { trash?: boolean }) {
                 </td>
                 <td>
                   <input id="check" type="checkbox" />
+                </td>
+                <td>
+                  <a href="/admin/collections/people/7" id="other">
+                    Person
+                  </a>
                 </td>
                 <td data-cell-edit="" id="edit">
                   edit
@@ -136,6 +143,252 @@ describe('list rows with the record panel off', () => {
 
     click('cell');
 
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+});
+
+describe('an open cell edit with the record panel off', () => {
+  const settle = () =>
+    act(async () => {
+      for (let tick = 0; tick < 5; tick += 1) await Promise.resolve();
+    });
+
+  function editing(saves: Promise<boolean>) {
+    const commit = vi.fn(() => saves);
+
+    act(() => cells.setCellEdit({ commit, pending: () => true }));
+
+    return commit;
+  }
+
+  const clickEvent = (id: string, init: MouseEventInit = {}) => {
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, ...init });
+
+    act(() => {
+      document.getElementById(id)!.dispatchEvent(event);
+    });
+
+    return event;
+  };
+
+  const reaches = (id: string, init: MouseEventInit = {}) => {
+    const seen = vi.fn();
+
+    document.addEventListener('click', seen);
+    const event = clickEvent(id, init);
+    document.removeEventListener('click', seen);
+
+    return seen.mock.calls.length === 1 && seen.mock.calls[0]?.[0] === event;
+  };
+
+  it('saves the cell, then follows a title link once', async () => {
+    render(<Tree />);
+    const commit = editing(Promise.resolve(true));
+
+    expect(reaches('link')).toBe(false);
+
+    await settle();
+
+    expect(commit).toHaveBeenCalledOnce();
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+    expect(mocks.push).toHaveBeenCalledWith('/admin/collections/tasks/42');
+  });
+
+  it('stays on the list when the cell fails to save', async () => {
+    render(<Tree />);
+    editing(Promise.resolve(false));
+
+    clickEvent('link');
+    await settle();
+
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it('stays on the list when the save throws', async () => {
+    render(<Tree />);
+    editing(Promise.reject(new Error('network')));
+
+    clickEvent('link');
+    await settle();
+
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it('saves the cell, then opens the row once', async () => {
+    render(<Tree />);
+    const commit = editing(Promise.resolve(true));
+
+    clickEvent('text');
+    await settle();
+
+    expect(commit).toHaveBeenCalledOnce();
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('navigates once when a title link is clicked twice while the cell saves', async () => {
+    render(<Tree />);
+    let saved: (value: boolean) => void = () => undefined;
+    let pending = true;
+    const saving = new Promise<boolean>((resolve) => {
+      saved = resolve;
+    });
+
+    const commit = vi.fn(() =>
+      saving.then((value) => {
+        pending = false;
+
+        return value;
+      }),
+    );
+
+    act(() => cells.setCellEdit({ commit, pending: () => pending }));
+    clickEvent('link', { detail: 1 });
+    clickEvent('link', { detail: 2 });
+    saved(true);
+    await settle();
+
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+  });
+
+  function hanging() {
+    let pending = true;
+    let saved: (value: boolean) => void = () => undefined;
+    const commit = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          saved = resolve;
+        }),
+    );
+
+    act(() => cells.setCellEdit({ commit, pending: () => pending }));
+
+    return {
+      commit,
+      save: (value: boolean) => saved(value),
+      stop: () => {
+        pending = false;
+      },
+    };
+  }
+
+  it('opens the row at once when the cell stops pending while an earlier leave waits', async () => {
+    render(<Tree />);
+    const edit = hanging();
+
+    clickEvent('link');
+    await settle();
+
+    expect(mocks.push).not.toHaveBeenCalled();
+
+    edit.stop();
+    clickEvent('text');
+
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+    expect(edit.commit).toHaveBeenCalledOnce();
+  });
+
+  it('opens the row at once after the cell edit closes mid-save, and drops the earlier leave', async () => {
+    render(<Tree />);
+    const edit = hanging();
+
+    clickEvent('link');
+    await settle();
+    act(() => cells.setCellEdit(undefined));
+    clickEvent('text');
+
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+
+    edit.save(true);
+    await settle();
+
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits on the new cell edit, not the closed one, when a leave is queued again', async () => {
+    render(<Tree />);
+    const first = hanging();
+
+    clickEvent('link');
+    await settle();
+    act(() => cells.setCellEdit(undefined));
+
+    const second = hanging();
+
+    clickEvent('text');
+    await settle();
+    first.save(true);
+    await settle();
+
+    expect(mocks.push).not.toHaveBeenCalled();
+
+    second.save(true);
+    await settle();
+
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the row where it is when the cell fails to save', async () => {
+    render(<Tree />);
+    editing(Promise.resolve(false));
+
+    clickEvent('text');
+    await settle();
+
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it('leaves a title link native when no cell edit is pending', async () => {
+    render(<Tree />);
+    const commit = vi.fn(() => Promise.resolve(true));
+    act(() => cells.setCellEdit({ commit, pending: () => false }));
+
+    expect(reaches('link')).toBe(true);
+
+    await settle();
+
+    expect(commit).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Cmd', { metaKey: true }],
+    ['Ctrl', { ctrlKey: true }],
+    ['Shift', { shiftKey: true }],
+    ['Alt', { altKey: true }],
+  ])('leaves a %s-click on the title link to the browser', async (_key, init) => {
+    render(<Tree />);
+    const commit = editing(Promise.resolve(true));
+
+    expect(reaches('link', init)).toBe(true);
+
+    await settle();
+
+    expect(commit).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it('leaves a link with its own target to the browser', async () => {
+    render(<Tree />);
+    document.getElementById('link')!.setAttribute('target', '_blank');
+    const commit = editing(Promise.resolve(true));
+
+    expect(reaches('link')).toBe(true);
+
+    await settle();
+
+    expect(commit).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it('leaves a link to another collection to the browser', async () => {
+    render(<Tree />);
+    const commit = editing(Promise.resolve(true));
+
+    expect(reaches('other')).toBe(true);
+
+    await settle();
+
+    expect(commit).not.toHaveBeenCalled();
     expect(mocks.push).not.toHaveBeenCalled();
   });
 });

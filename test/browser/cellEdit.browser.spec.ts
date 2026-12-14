@@ -362,6 +362,59 @@ test('clicking elsewhere saves, and the open panel shows the new value', async (
   await expect(page.locator('.fb-record-panel input[name="amount"]')).toHaveValue('321');
 });
 
+test('a title link waits for the open cell to save, and stays when the save fails', async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 900, width: 1680 });
+  const name = `Leave ${stamp()}`;
+  const deal = await create(page, 'deals', { name, amount: 100, stage: 'lead' });
+  let refuse = true;
+
+  await openDeals(page, name);
+
+  await page.route(
+    (url) => url.pathname === `/api/deals/${deal.id}`,
+    (route) =>
+      refuse && route.request().method() === 'PATCH'
+        ? route.fulfill({
+            contentType: 'application/json',
+            json: {
+              errors: [
+                {
+                  data: { errors: [{ message: 'Amount is too high.', path: 'amount' }] },
+                  message: 'The following field is invalid: Amount',
+                  name: 'ValidationError',
+                },
+              ],
+            },
+            status: 400,
+          })
+        : route.fallback(),
+  );
+
+  const amount = cell(page, name, 'amount');
+  const link = page.locator('tbody tr', { hasText: name }).getByRole('link', { name });
+
+  await amount.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('654');
+  await link.click();
+
+  await expect(page.locator('.fb-cell-popover[role="alert"]')).toHaveText('Amount is too high.');
+  await expect(editor(amount).locator('input')).toHaveValue('654');
+  await expect(page).not.toHaveURL(/[?&]record=/);
+  await expect(page.locator('.fb-record-panel')).toHaveCount(0);
+  await page.screenshot({ path: path.join(shots, 'cell-edit-leave-refused.png') });
+
+  refuse = false;
+  await link.click();
+
+  await expect(page).toHaveURL(new RegExp(`[?&]record=${deal.id}`));
+  await expect(page.locator('.fb-record-panel input[name="amount"]')).toHaveValue('654');
+  expect((await stored(page, 'deals', deal.id)).amount).toBe(654);
+  await page.screenshot({ path: path.join(shots, 'cell-edit-leave-saved.png') });
+});
+
 test('select-all pressed while the editor loads selects the old value', async ({ page }) => {
   const name = `SelectAll ${stamp()}`;
   const deal = await create(page, 'deals', { name, amount: 100, stage: 'lead' });

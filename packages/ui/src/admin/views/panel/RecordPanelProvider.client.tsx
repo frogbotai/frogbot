@@ -27,6 +27,7 @@ import {
   wantsTitle,
 } from './panelNavigation.js';
 import {
+  CellEditContext,
   RecordPanelContext,
   type RecordScope,
   RecordScopeContext,
@@ -40,6 +41,7 @@ import type {
   RecordPanelState,
   RecordPanelTitleFocus,
 } from './types.js';
+import { useCellEdit } from './useCellEdit.js';
 import { useLinkedRecord } from './useLinkedRecord.js';
 import { isPhone } from './usePhone.js';
 import { useSidePanelRecord } from './useSidePanelRecord.js';
@@ -52,6 +54,7 @@ export {
 } from './panelNavigation.js';
 export {
   RecordPanelRecordScope,
+  useCellEditSlot,
   useRecordPanel,
   useRecordPanelEvents,
 } from './recordPanelContext.client.js';
@@ -121,6 +124,7 @@ export function RecordPanelProvider({
   const listenersRef = useRef(new Set<(event: RecordPanelEvent) => void>());
   const createKeyRef = useRef(0);
   const navigationRef = useRef(0);
+  const { afterCellEdit, slot: cellEdit } = useCellEdit();
 
   const stateRef = useRef(state);
 
@@ -217,32 +221,33 @@ export function RecordPanelProvider({
   });
 
   const guardIn = useCallback(
-    (action: () => void, record: number | string | undefined, collection: string) => {
-      const id = record === undefined ? undefined : String(record);
-      const current = stateRef.current;
-      const isOpen =
-        id === undefined ||
-        (current.mode === 'edit' && current.id === id && current.collection === collection);
+    (action: () => void, record: number | string | undefined, collection: string) =>
+      afterCellEdit(() => {
+        const id = record === undefined ? undefined : String(record);
+        const current = stateRef.current;
+        const isOpen =
+          id === undefined ||
+          (current.mode === 'edit' && current.id === id && current.collection === collection);
 
-      const form = formRef.current;
+        const form = formRef.current;
 
-      if (!form?.modified || !isOpen) {
-        action();
+        if (!form?.modified || !isOpen) {
+          action();
 
-        return;
-      }
+          return;
+        }
 
-      if (form.autosave && form.flush) {
-        const ask = () => askToLeave(action, id, collection);
+        if (form.autosave && form.flush) {
+          const ask = () => askToLeave(action, id, collection);
 
-        void form.flush().then((saved) => (saved ? action() : ask()), ask);
+          void form.flush().then((saved) => (saved ? action() : ask()), ask);
 
-        return;
-      }
+          return;
+        }
 
-      askToLeave(action, id, collection);
-    },
-    [askToLeave],
+        askToLeave(action, id, collection);
+      }),
+    [afterCellEdit, askToLeave],
   );
 
   const guard = useCallback<RecordPanelContextValue['guard']>(
@@ -532,7 +537,9 @@ export function RecordPanelProvider({
 
   return (
     <RecordPanelContext value={value}>
-      <RecordScopeContext value={recordScope}>{children}</RecordScopeContext>
+      <RecordScopeContext value={recordScope}>
+        <CellEditContext value={cellEdit}>{children}</CellEditContext>
+      </RecordScopeContext>
       <ConfirmationModal
         body={t('general:changesNotSaved')}
         cancelLabel={t('general:stayOnThisPage')}

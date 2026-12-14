@@ -3,7 +3,7 @@
 import { useConfig } from '@payloadcms/ui';
 import { type RefObject, useEffect, useRef } from 'react';
 
-import { useRecordPanel } from './RecordPanelProvider.client.js';
+import { useCellEditSlot, useRecordPanel } from './RecordPanelProvider.client.js';
 import { rowRecordId } from './recordSteps.js';
 
 const INTERACTIVE =
@@ -12,7 +12,8 @@ const INTERACTIVE =
 /**
  * Opens records in the panel from the view's own markup: a plain click on a link to a record's
  * edit page, or on a list row away from its controls. With the panel off, links keep their own
- * navigation and a row click opens the full edit page. Cmd, Ctrl, Shift and middle clicks keep
+ * navigation and a row click opens the full edit page; while a cell edit is pending, a record link
+ * opens that page through `guard` too, so the cell saves first. Cmd, Ctrl, Shift and middle clicks keep
  * the link's own behavior, so they open the full page in a new tab; a list's title cell, which
  * has no link when it isn't the first column, opens that tab itself. A double click selects the
  * record's title.
@@ -30,6 +31,7 @@ export function useRecordLinks({
   const { config, getEntityConfig } = useConfig();
   const panel = useRecordPanel();
   const panelRef = useRef(panel);
+  const { cellEditPending } = useCellEditSlot();
   const adminRoute = config.routes.admin;
   const views = (
     getEntityConfig({ collectionSlug }).admin?.custom?.frogbot as
@@ -81,7 +83,7 @@ export function useRecordLinks({
       }
 
       if (anchor) {
-        if (!panelRef.current.enabled) return;
+        if (!panelRef.current.enabled && !cellEditPending()) return;
         const id = anchor.target && anchor.target !== '_self' ? undefined : recordFromLink(anchor);
         if (!id) return;
         event.preventDefault();
@@ -100,5 +102,5 @@ export function useRecordLinks({
     document.addEventListener('click', onClick, true);
 
     return () => document.removeEventListener('click', onClick, true);
-  }, [adminRoute, collectionSlug, disabled, reservedKey, viewRef]);
+  }, [adminRoute, cellEditPending, collectionSlug, disabled, reservedKey, viewRef]);
 }
