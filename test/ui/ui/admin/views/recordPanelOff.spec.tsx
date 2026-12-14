@@ -225,6 +225,31 @@ describe('an open cell edit with the record panel off', () => {
     expect(mocks.push).toHaveBeenCalledTimes(1);
   });
 
+  it('navigates once when a title link is clicked twice while the cell saves', async () => {
+    render(<Tree />);
+    let saved: (value: boolean) => void = () => undefined;
+    let pending = true;
+    const saving = new Promise<boolean>((resolve) => {
+      saved = resolve;
+    });
+
+    const commit = vi.fn(() =>
+      saving.then((value) => {
+        pending = false;
+
+        return value;
+      }),
+    );
+
+    act(() => cells.setCellEdit({ commit, pending: () => pending }));
+    clickEvent('link', { detail: 1 });
+    clickEvent('link', { detail: 2 });
+    saved(true);
+    await settle();
+
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the row where it is when the cell fails to save', async () => {
     render(<Tree />);
     editing(Promise.resolve(false));
