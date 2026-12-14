@@ -61,8 +61,8 @@ afterEach(() => vi.unstubAllGlobals());
 describe('mergeSavedDoc', () => {
   it("takes the saved fields and keeps the row's populated relationships that still point the same way", () => {
     expect(mergeSavedDoc({ doc: saved, fields, previous: row })).toEqual({
-      ...row,
-      title: 'New',
+      complete: true,
+      row: { ...row, title: 'New' },
     });
   });
 
@@ -72,46 +72,70 @@ describe('mergeSavedDoc', () => {
     ['a polymorphic relationship', { parent: { relationTo: 'tasks', value: 3 } }],
     ['a relationship set from empty', { owner: 1 }, { ...row, owner: null }],
     ['a group', { meta: { label: 'y' } }],
-  ])('needs a fetch when %s changed', (_, change, previous = row) => {
-    expect(mergeSavedDoc({ doc: { ...saved, ...change }, fields, previous })).toBeUndefined();
+  ])('takes the saved value and needs a read when %s changed', (_, change, previous = row) => {
+    const merged = mergeSavedDoc({ doc: { ...saved, ...change }, fields, previous });
+
+    expect(merged.complete).toBe(false);
+    expect(merged.row).toMatchObject({ ...change, title: 'New' });
   });
 
-  it('needs a fetch for a new record that has a relationship', () => {
-    expect(mergeSavedDoc({ doc: saved, fields, previous: undefined })).toBeUndefined();
+  it('needs a read for a new record that has a relationship', () => {
+    expect(mergeSavedDoc({ doc: saved, fields, previous: undefined })).toEqual({
+      complete: false,
+      row: saved,
+    });
     expect(mergeSavedDoc({ doc: { id: 9, title: 'Plain' }, fields, previous: undefined })).toEqual({
-      id: 9,
-      title: 'Plain',
+      complete: true,
+      row: { id: 9, title: 'Plain' },
     });
   });
 
   it('treats an empty relationship and an empty list alike', () => {
     expect(
-      mergeSavedDoc({ doc: { ...saved, tags: [] }, fields, previous: { ...row, tags: null } }),
+      mergeSavedDoc({ doc: { ...saved, tags: [] }, fields, previous: { ...row, tags: null } }).row,
     ).toMatchObject({ tags: null, title: 'New' });
+  });
+
+  it("keeps the row's join when the saved doc leaves it out, as SQL writes do", () => {
+    const tasks = { docs: [{ id: 40, title: 'Write copy' }], hasNextPage: false };
+    const withJoin = [
+      ...fields,
+      { collection: 'tasks', name: 'tasks', on: 'project', type: 'join' },
+    ] as ClientField[];
+
+    expect(mergeSavedDoc({ doc: saved, fields: withJoin, previous: { ...row, tasks } })).toEqual({
+      complete: true,
+      row: { ...row, tasks, title: 'New' },
+    });
   });
 });
 
 describe('useSavedDoc', () => {
-  it('makes no request when the saved doc is enough', async () => {
+  it('applies the merged row and makes no request when the saved doc is enough', async () => {
+    const apply = vi.fn();
     const { result } = renderHook(() => useSavedDoc({ collectionSlug: 'tasks' }));
 
-    await expect(result.current(saved, row)).resolves.toMatchObject({
-      owner: row.owner,
-      title: 'New',
-    });
+    await result.current(saved, row, apply);
+
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(apply).toHaveBeenCalledWith(expect.objectContaining({ owner: row.owner, title: 'New' }));
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("reads the record once, with the view's populate and the draft, when a relationship changed", async () => {
+  it("applies the saved doc at once, then the record read once with the view's populate and the draft", async () => {
     mocks.drafts = true;
+    const apply = vi.fn();
     const { result } = renderHook(() =>
       useSavedDoc({ collectionSlug: 'tasks', populate: { users: { name: true } } }),
     );
 
-    await expect(result.current({ ...saved, owner: 2 }, row)).resolves.toEqual({
-      fetched: true,
-      id: 5,
-    });
+    const done = result.current({ ...saved, owner: 2 }, row, apply);
+
+    expect(apply).toHaveBeenCalledWith(expect.objectContaining({ owner: 2, title: 'New' }));
+
+    await done;
+
+    expect(apply).toHaveBeenLastCalledWith({ fetched: true, id: 5 });
 
     const url = String((fetchMock.mock.calls[0] as unknown[])[0]);
 
@@ -122,12 +146,37 @@ describe('useSavedDoc', () => {
     expect(decodeURIComponent(url)).toMatch(/populate\[users\]\[name\]=true/);
   });
 
-  it('falls back to the saved doc when that read fails', async () => {
+  it('keeps the saved doc when that read fails', async () => {
     fetchMock.mockRejectedValue(new Error('offline'));
+    const apply = vi.fn();
     const { result } = renderHook(() => useSavedDoc({ collectionSlug: 'tasks' }));
 
-    await expect(result.current({ ...saved, owner: 2 }, row)).resolves.toMatchObject({
-      owner: 2,
+    await result.current({ ...saved, owner: 2 }, row, apply);
+
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(apply).toHaveBeenCalledWith(expect.objectContaining({ owner: 2 }));
+  });
+
+  it("drops an older save's read that lands after a newer save", async () => {
+    let resolveRead: (value: unknown) => void = () => undefined;
+
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => (resolveRead = resolve)));
+
+    const shown: Record<string, unknown>[] = [];
+    const apply = (doc: Record<string, unknown>) => shown.push(doc);
+    const { result } = renderHook(() => useSavedDoc({ collectionSlug: 'tasks' }));
+
+    const first = result.current({ ...saved, owner: 2, title: 'First' }, row, apply);
+
+    await result.current({ ...saved, title: 'Second' }, row, apply);
+
+    resolveRead({
+      json: () => Promise.resolve({ ...row, owner: { id: 2, name: 'Kim' }, title: 'First' }),
+      ok: true,
     });
+
+    await first;
+
+    expect(shown.at(-1)?.title).toBe('Second');
   });
 });

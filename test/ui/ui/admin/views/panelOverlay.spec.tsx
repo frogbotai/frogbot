@@ -25,10 +25,11 @@ vi.mock('@payloadcms/ui', () => ({
     select([mocks.form]),
 }));
 
-const { PanelFieldsBridge, PanelOverlayProvider, useOverlaidRows } =
+const { keepSource, PanelFieldsBridge, PanelOverlayProvider, useOverlaidRows } =
   await import('../../../../../packages/ui/src/admin/views/panel/panelOverlay.client.js');
 
 type Row = {
+  color?: string;
   due?: string;
   id: number;
   owner?: unknown;
@@ -39,7 +40,9 @@ type Row = {
 
 const fetchMock = vi.fn();
 
-function Card({ normalize, rows }: { normalize?: (row: Row) => Row; rows: Row[] }) {
+type Normalize = (doc: Record<string, unknown>) => Row;
+
+function Card({ normalize, rows }: { normalize?: Normalize; rows: Row[] }) {
   const shown = useOverlaidRows('tasks', rows, normalize);
 
   return (
@@ -47,6 +50,7 @@ function Card({ normalize, rows }: { normalize?: (row: Row) => Row; rows: Row[] 
       {shown.map((row) => (
         <li data-testid={`card-${row.id}`} key={row.id}>
           {row.title}|{row.stage}|{JSON.stringify(row.owner)}|{row.when ?? ''}
+          {row.color ? `|${row.color}` : ''}
         </li>
       ))}
     </ul>
@@ -68,7 +72,7 @@ function Tree({
 }: {
   form?: boolean;
   list?: Row[];
-  normalize?: (row: Row) => Row;
+  normalize?: Normalize;
   state?: { collection: string; id: string; mode: 'edit' };
 }) {
   return (
@@ -191,7 +195,7 @@ describe('panel overlay', () => {
   });
 
   it("derives the view's row again from the overlaid record", async () => {
-    const normalize = (row: Row) => ({ ...row, when: row.due });
+    const normalize = keepSource((doc) => ({ ...(doc as Row), when: String(doc.due) }));
     const view = render(<Tree normalize={normalize} />);
 
     mocks.form = { ...mocks.form, due: { initialValue: '2026-12-01', value: '2026-12-20' } };
@@ -207,6 +211,40 @@ describe('panel overlay', () => {
 
     mocks.form = { ...mocks.form, title: { initialValue: '', value: 'New' } };
     view.rerender(<Tree />);
+    await frame();
+
+    expect(card(5)).toMatch(/^Old title/);
+  });
+
+  it('derives the row from the record, not from the row it derived before', async () => {
+    const normalize = keepSource((doc) => ({
+      ...(doc as Row),
+      color: doc.color === 'high' ? 'red' : undefined,
+    }));
+
+    const list = [normalize({ color: 'high', id: 5, stage: 'todo', title: 'Old title' })];
+    const view = render(<Tree list={list} normalize={normalize} />);
+
+    expect(card(5)).toMatch(/\|red$/);
+
+    mocks.form = { ...mocks.form, title: { initialValue: 'Old title', value: 'Typed' } };
+    view.rerender(<Tree list={list} normalize={normalize} />);
+    await frame();
+
+    expect(card(5)).toMatch(/^Typed.*\|red$/);
+  });
+
+  it("ignores the old form's late writes after the panel moved to another record", async () => {
+    const view = render(<Tree />);
+    const next = { collection: 'tasks', id: '6', mode: 'edit' as const };
+
+    mocks.form = { ...mocks.form, title: { initialValue: 'Old title', value: 'Unsaved' } };
+    view.rerender(<Tree />);
+    await frame();
+    view.rerender(<Tree state={next} />);
+
+    mocks.form = { ...mocks.form, title: { initialValue: 'Old title', value: 'Unsaved again' } };
+    view.rerender(<Tree state={next} />);
     await frame();
 
     expect(card(5)).toMatch(/^Old title/);
