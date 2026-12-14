@@ -5,12 +5,16 @@ import type {
   PayloadRequest,
 } from 'payload';
 
+import { unwrapSessionPayload } from '../auth/operation.js';
 import { isInternalCollection } from '../collections/config/internal.js';
 import { getChangesRuntime } from './runtime.js';
 import type { RecordChange } from './types.js';
 
 async function record({ change, req }: { change: RecordChange; req: PayloadRequest }) {
-  getChangesRuntime(req.payload)?.record({ change, transactionID: await req.transactionID });
+  getChangesRuntime(unwrapSessionPayload(req.payload))?.record({
+    change,
+    transactionID: await req.transactionID,
+  });
 }
 
 const publishChange: CollectionAfterChangeHook = async ({ collection, doc, operation, req }) => {

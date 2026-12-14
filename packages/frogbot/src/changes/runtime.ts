@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
-import { type Config, createPayloadRequest, type Payload, type PayloadRequest } from 'payload';
+import {
+  type Config,
+  createPayloadRequest,
+  executeAuthStrategies,
+  type Payload,
+  type PayloadRequest,
+} from 'payload';
 
 import { isKVPubSub } from '../kv/index.js';
 import type { RecordChange } from './types.js';
@@ -10,8 +16,9 @@ type ChangesUser = NonNullable<PayloadRequest['user']>;
 export type ChangesSubscriber = {
   close: () => void;
   collections: ReadonlySet<string> | null;
+  /** The subscribing request's headers, signed in again before each batch. */
+  headers: Headers;
   send: (changes: RecordChange[]) => void;
-  user: ChangesUser;
 };
 
 export type ChangesRuntime = {
@@ -101,22 +108,21 @@ async function readable({
   return allowed;
 }
 
-async function reload({
+async function authenticate({
+  headers,
   payload,
-  user,
 }: {
+  headers: Headers;
   payload: Payload;
-  user: ChangesUser;
 }): Promise<ChangesUser | null> {
-  const fresh = await payload.findByID({
-    collection: user.collection,
-    depth: 0,
-    disableErrors: true,
-    id: user.id,
-    overrideAccess: true,
+  const { user } = await executeAuthStrategies({
+    canSetHeaders: false,
+    headers,
+    isGraphQL: false,
+    payload,
   });
 
-  return fresh ? { ...user, ...fresh } : null;
+  return user;
 }
 
 async function dispatch({
@@ -128,20 +134,17 @@ async function dispatch({
   payload: Payload;
   subscribers: ChangesSubscriber[];
 }): Promise<void> {
-  const byUser = groupBy(
-    subscribers,
-    ({ user }) => `${String(user.collection)}:${String(user.id)}`,
-  );
+  const byCredential = groupBy(subscribers, ({ headers }) => JSON.stringify([...headers]));
 
   await Promise.all(
-    [...byUser.values()].map(async (group) => {
+    [...byCredential.values()].map(async (group) => {
       const wanted = changes.filter((change) =>
         group.some((subscriber) => wants(subscriber, change.collection)),
       );
 
       if (!wanted.length) return;
 
-      const user = await reload({ payload, user: group[0].user });
+      const user = await authenticate({ headers: group[0].headers, payload });
 
       if (!user) {
         for (const subscriber of group) subscriber.close();
@@ -162,6 +165,23 @@ async function dispatch({
   );
 }
 
+function isChange(value: unknown): value is RecordChange {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'collection' in value &&
+    typeof value.collection === 'string' &&
+    'id' in value &&
+    (typeof value.id === 'string' || typeof value.id === 'number') &&
+    'operation' in value &&
+    (value.operation === 'create' ||
+      value.operation === 'update' ||
+      value.operation === 'delete') &&
+    'updatedAt' in value &&
+    typeof value.updatedAt === 'string'
+  );
+}
+
 function isMessage(value: unknown): value is { changes: RecordChange[]; instance: string } {
   return (
     typeof value === 'object' &&
@@ -169,7 +189,8 @@ function isMessage(value: unknown): value is { changes: RecordChange[]; instance
     'instance' in value &&
     typeof value.instance === 'string' &&
     'changes' in value &&
-    Array.isArray(value.changes)
+    Array.isArray(value.changes) &&
+    value.changes.every(isChange)
   );
 }
 
@@ -200,9 +221,19 @@ function createChangesRuntime({ payload }: { payload: Payload }): ChangesState {
   };
 
   const receive = (message: string) => {
-    const parsed: unknown = JSON.parse(message);
+    let parsed: unknown;
 
-    if (isMessage(parsed) && parsed.instance !== instance) deliver(parsed.changes);
+    try {
+      parsed = JSON.parse(message);
+    } catch (error) {
+      return fail(error);
+    }
+
+    if (!isMessage(parsed)) {
+      return payload.logger.warn('[frogbot] Ignored a malformed record-changes message.');
+    }
+
+    if (parsed.instance !== instance) deliver(parsed.changes);
   };
 
   const state: ChangesState = {

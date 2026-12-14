@@ -40,7 +40,7 @@ function parseCollections(req: FrogBotRequest): ReadonlySet<string> | null {
 }
 
 async function streamChanges(req: FrogBotRequest): Promise<Response> {
-  const { payload, user } = toPayloadRequest(req);
+  const { headers, payload, user } = toPayloadRequest(req);
   const runtime = getChangesRuntime(payload);
 
   if (!user) throw frogbotError('auth.unauthenticated');
@@ -66,9 +66,9 @@ async function streamChanges(req: FrogBotRequest): Promise<Response> {
   const unsubscribe = await runtime.subscribe({
     close: () => abort(),
     collections,
+    headers: new Headers(headers),
     send: (changes: RecordChange[]) =>
       write(`event: changes\ndata: ${JSON.stringify(changes)}\n\n`),
-    user,
   });
 
   function abort() {
