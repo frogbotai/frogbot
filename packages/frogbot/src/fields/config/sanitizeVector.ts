@@ -156,7 +156,12 @@ function sanitizeFields(
 ): Field[] {
   return args.fields.map((input) => {
     const path = 'name' in input ? joinPath(parent, input.name) : parent;
-    const field = sanitizeDescriptionAppearance(sanitizeVirtualPath(input), path);
+    const field = sanitizeDescriptionAppearance({
+      ...args,
+      field: sanitizeVirtualPath(input),
+      path,
+    });
+
     const systemKind = getSystemKind(field);
 
     if (systemKind) {
