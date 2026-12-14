@@ -56,6 +56,27 @@ function createsPage(title: string) {
   );
 }
 
+async function opensPage(page: Page, title: string) {
+  const response = await page.request.post('/api/pages?draft=true', { data: { title, slug } });
+
+  expect(response.ok()).toBe(true);
+
+  const { doc } = (await response.json()) as { doc: { id: number | string } };
+
+  chat.respond(
+    {
+      toolCalls: [
+        {
+          id: `call-${slug}`,
+          name: 'open_record',
+          input: { collection: 'pages', id: doc.id },
+        },
+      ],
+    },
+    { text: 'I drafted the page.' },
+  );
+}
+
 test.beforeAll(async () => {
   chat = await startStubChatModel(modelPort);
 });
@@ -78,10 +99,10 @@ test.afterAll(async () => {
 });
 
 test.describe('the agent opens a saved record beside the chat', () => {
-  test('a page it creates opens in Live Preview, and the saved view stays the same', async ({
+  test('a page it opens shows in Live Preview, and the saved view stays the same', async ({
     page,
   }) => {
-    createsPage('Launch post');
+    await opensPage(page, 'Launch post');
     await send(page, 'Draft the launch post');
 
     await expect(page.getByText('I drafted the page.')).toBeVisible();
@@ -106,7 +127,7 @@ test.describe('the agent opens a saved record beside the chat', () => {
   });
 
   test('a later save of the open page reaches the preview, which stays on', async ({ page }) => {
-    createsPage('Before');
+    await opensPage(page, 'Before');
     await send(page, 'Draft the launch post');
     await expect(pageTitle(page)).toHaveText('Before', { timeout: 30_000 });
 
