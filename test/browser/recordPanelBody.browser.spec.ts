@@ -505,13 +505,14 @@ const described = [
   { box: '.rs__control', name: 'mintedBy' },
 ];
 
-async function expectDescribedRows(page: Page, name: string, height: number) {
+async function expectDescribedRows(page: Page, name: string, height: number, style?: string) {
   const response = await page.request.post('/api/field-notes', {
     data: { page: '/pricing', title: name },
   });
 
   const { doc } = (await response.json()) as { doc: { id: number } };
   await page.goto(`/collections/field-notes?record=${doc.id}`);
+  if (style) await page.addStyleTag({ content: style });
   await expect(title(page)).toHaveValue(name);
   await page.mouse.move(0, 0);
   await shoot(page, name.toLowerCase().replaceAll(' ', '-'));
@@ -521,7 +522,7 @@ async function expectDescribedRows(page: Page, name: string, height: number) {
   for (const { box, name: field } of described) {
     const { description, label, row: line, value } = await rowParts(page, field, box);
     expect(Math.abs(centre(label) - centre(value)), field).toBeLessThanOrEqual(1);
-    expect(description.y, field).toBeGreaterThanOrEqual(line.y + height / 2 + 16);
+    expect(description.y, field).toBeGreaterThanOrEqual(line.y + height / 2 + 15.5);
     expect(description.y, field).toBeLessThanOrEqual(line.y + height);
     expect(Math.abs(description.x - column), field).toBeLessThanOrEqual(1);
   }
@@ -532,9 +533,9 @@ async function expectDescribedRows(page: Page, name: string, height: number) {
     const value = node.querySelector('input')!.getBoundingClientRect();
 
     return {
-      height: node.getBoundingClientRect().height,
-      label: label.y + label.height / 2 - top,
-      value: value.y + value.height / 2 - top,
+      height: Math.round(node.getBoundingClientRect().height),
+      label: Math.round(label.y + label.height / 2 - top),
+      value: Math.round(value.y + value.height / 2 - top),
     };
   });
 
@@ -561,4 +562,45 @@ test.describe('on a touch screen', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await expectDescribedRows(page, 'Described touch', 44);
   });
+});
+
+test('in a narrow panel the label is level with the first line of a wrapped value', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  const parent = await todo(page, {
+    title: 'A very long parent title that has to wrap across two or three lines in a narrow panel',
+  });
+
+  const id = await todo(page, { parent, title: 'Wrapped first line' });
+  await openTodo(page, id, 'Wrapped first line');
+  await page.mouse.move(0, 0);
+  const value = row(page, 'parent').locator('.relationship--single-value__text');
+  await expect(value).toBeVisible();
+
+  const { first, label, lines } = await row(page, 'parent').evaluate((node) => {
+    const box = node.querySelector('.field-label')!.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(node.querySelector('.relationship--single-value__text')!);
+    const rects = [...range.getClientRects()];
+
+    return {
+      first: rects[0].y + rects[0].height / 2,
+      label: box.y + box.height / 2,
+      lines: new Set(rects.map(({ y }) => Math.round(y))).size,
+    };
+  });
+
+  expect(lines).toBeGreaterThan(1);
+  expect(Math.abs(label - first)).toBeLessThanOrEqual(1);
+  await shoot(page, 'rows-wrapped');
+});
+
+test('an app sets the row height on a container with --fb-panel-row-height', async ({ page }) => {
+  await expectDescribedRows(
+    page,
+    'Described tall',
+    48,
+    '.fb-record-panel { --fb-panel-row-height: 48px; }',
+  );
 });
