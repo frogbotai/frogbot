@@ -732,3 +732,21 @@ test('an app sets the row height on a container with --fb-panel-row-height', asy
     '.fb-record-panel { --fb-panel-row-height: 48px; }',
   );
 });
+
+test.describe('on a touch screen, one row rhythm', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('an empty person row, with Assign to me, is as tall as every other row', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const id = await todo(page, { title: 'Touch rhythm' });
+    await openTodo(page, id, 'Touch rhythm');
+    await expect(row(page, 'owner').locator('.fb-panel-person__me')).toBeVisible();
+    const rows = await rowInk(page);
+
+    expect(rows.map(({ height, label }) => [label, height])).toEqual(
+      rows.map(({ label }) => [label, 44]),
+    );
+  });
+});
