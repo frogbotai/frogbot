@@ -23,7 +23,7 @@ const Users: CollectionConfig = enableSignIn({
       async ({ req, user }) => {
         if (user.email !== hookLoginEmail) return;
 
-        await req.payload.create({ collection: tasksSlug, data: { title: 'From login' }, req });
+        await req.frogbot.create({ collection: tasksSlug, data: { title: 'From login' }, req });
       },
     ],
   },
