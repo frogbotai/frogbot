@@ -151,11 +151,23 @@ const READ_ONLY_FIELD_TYPES = new Set<Field['type']>([
   'textarea',
 ]);
 
-function withReadOnlyField(field: Field): Field {
+type ReadOnlyAdmin = {
+  components?: { Field?: unknown };
+  custom?: Record<string, unknown>;
+  readOnly?: boolean;
+};
+
+function isLocked(field: Field, lockedParent: boolean): boolean {
+  const readOnly = ('admin' in field ? (field.admin as ReadOnlyAdmin | undefined) : undefined)
+    ?.readOnly;
+
+  return readOnly === false ? false : lockedParent || readOnly === true;
+}
+
+function withReadOnlyField(field: Field, lockedParent: boolean): Field {
   if (!READ_ONLY_FIELD_TYPES.has(field.type)) return field;
 
-  const admin = ('admin' in field ? field.admin : undefined) as
-    { components?: { Field?: unknown }; custom?: Record<string, unknown> } | undefined;
+  const admin = ('admin' in field ? field.admin : undefined) as ReadOnlyAdmin | undefined;
 
   if (admin?.components?.Field !== undefined) return field;
 
@@ -166,6 +178,7 @@ function withReadOnlyField(field: Field): Field {
     ...field,
     admin: {
       ...admin,
+      ...(isLocked(field, lockedParent) ? { readOnly: true } : {}),
       components: { ...admin?.components, Field: READ_ONLY_FIELD_PATH },
       custom: {
         ...custom,
@@ -194,6 +207,7 @@ function sanitizeFields(
   args: SanitizeVectorFieldsArgs,
   parent: string,
   repeated: boolean,
+  lockedParent = false,
 ): Field[] {
   return args.fields.map((input) => {
     const path = 'name' in input ? joinPath(parent, input.name) : parent;
@@ -214,18 +228,20 @@ function sanitizeFields(
     }
 
     if (field.type === 'select' || field.type === 'radio') {
-      return withReadOnlyField(sanitizeOptionColors({ ...args, field, path }));
+      return withReadOnlyField(sanitizeOptionColors({ ...args, field, path }), lockedParent);
     }
 
     if (field.type === 'json') return sanitizeJSONSchemaTransforms(field);
 
     if (field.type === 'checkbox' || field.type === 'date') {
-      return withReadOnlyField(withFieldCell(field));
+      return withReadOnlyField(withFieldCell(field), lockedParent);
     }
 
     if (field.type === 'upload') return withFieldCell(sanitizeUploadPreview(field));
 
-    if (field.type === 'relationship') return withReadOnlyField(withFieldCell(field));
+    if (field.type === 'relationship') {
+      return withReadOnlyField(withFieldCell(field), lockedParent);
+    }
 
     if (field.type === 'join') return withFieldCell(field);
 
@@ -236,6 +252,7 @@ function sanitizeFields(
           { ...args, fields: field.fields },
           path,
           repeated || field.type === 'array',
+          isLocked(field, lockedParent),
         ),
       };
     }
@@ -249,6 +266,7 @@ function sanitizeFields(
             { ...args, fields: tab.fields },
             joinPath(parent, 'name' in tab && tab.name ? tab.name : ''),
             repeated,
+            isLocked(field, lockedParent),
           ),
         })),
       };
@@ -257,7 +275,12 @@ function sanitizeFields(
     if (field.type === 'blocks') {
       const sanitizeBlock = <T extends { fields: Field[]; slug: string }>(block: T): T => ({
         ...block,
-        fields: sanitizeFields({ ...args, fields: block.fields }, joinPath(path, block.slug), true),
+        fields: sanitizeFields(
+          { ...args, fields: block.fields },
+          joinPath(path, block.slug),
+          true,
+          isLocked(field, lockedParent),
+        ),
       });
 
       return {
@@ -268,7 +291,7 @@ function sanitizeFields(
       };
     }
 
-    return withReadOnlyField(field);
+    return withReadOnlyField(field, lockedParent);
   });
 }
 
