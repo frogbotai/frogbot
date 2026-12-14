@@ -342,7 +342,7 @@ describe('a source the answer links inline', () => {
     const saved = {
       ...refunds,
       title: 'Refund policy v2',
-      providerMetadata: { frogbot: { collection: 'articles', id: 12, saved: true } },
+      providerMetadata: { frogbot: { collection: 'articles', id: 12, open: true } },
     };
 
     render(withHref(<SourceList parts={[refunds, web, saved]} />));
@@ -354,10 +354,10 @@ describe('a source the answer links inline', () => {
   });
 });
 
-describe('SourceList opening a saved record', () => {
+describe('SourceList opening a record the agent opens', () => {
   const saved = {
     ...refunds,
-    providerMetadata: { frogbot: { collection: 'articles', id: 12, saved: true } },
+    providerMetadata: { frogbot: { collection: 'articles', id: 12, open: true } },
   };
 
   function renderSaved({
@@ -402,11 +402,11 @@ describe('SourceList opening a saved record', () => {
     });
   });
 
-  it('opens the page when a record without a preview was saved first in the same reply', () => {
+  it('opens the record the agent opened, not one a save only listed', () => {
     const task = {
       ...refunds,
       title: 'Write the launch post',
-      providerMetadata: { frogbot: { collection: 'tasks', id: 3, saved: true } },
+      providerMetadata: { frogbot: { collection: 'tasks', id: 3 } },
     };
 
     expect(renderSaved({ parts: [task, saved] }).current?.entry).toEqual({
@@ -417,8 +417,15 @@ describe('SourceList opening a saved record', () => {
     });
   });
 
-  it('opens nothing when recordPreview says the record has no preview, for a read, or for an old reply', () => {
-    expect(renderSaved({ preview: false }).current?.entry).toBeUndefined();
+  it('opens a record without a preview in its fields', () => {
+    expect(renderSaved({ preview: false }).current?.entry).toEqual({
+      id: 'articles/12',
+      kind: 'record',
+      label: 'Refund policy',
+    });
+  });
+
+  it('opens nothing for a read or a save, or for an old reply', () => {
     expect(renderSaved({ parts: [refunds] }).current?.entry).toBeUndefined();
     expect(renderSaved({ live: false }).current?.entry).toBeUndefined();
   });
