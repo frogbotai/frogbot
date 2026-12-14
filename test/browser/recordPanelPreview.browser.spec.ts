@@ -1,0 +1,238 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+
+const viewport = { width: 1440, height: 900 };
+
+let id: number | string | undefined;
+let slug = '';
+let memoId: number | string | undefined;
+let noteId: number | string | undefined;
+
+const panel = (page: Page) => page.locator('.fb-record-panel').first();
+const button = (scope: Locator) => scope.locator('#action-panel-live-preview');
+const iframe = (scope: Locator) => scope.locator('#live-preview-iframe');
+const titleInput = (scope: Locator) =>
+  scope.locator('.fb-record-panel__layer .fb-record-panel-title__input');
+
+const pageTitle = (page: Page) =>
+  page.frameLocator('.fb-record-panel #live-preview-iframe').locator('#page-title');
+
+async function setPreviewPreference(page: Page, editViewType: 'default' | 'live-preview') {
+  const response = await page.request.post('/api/payload-preferences/collection-pages', {
+    data: { value: { editViewType } },
+  });
+
+  expect(response.ok()).toBe(true);
+}
+
+async function openInPanel(page: Page) {
+  await page.goto(`/collections/pages?record=${id}`);
+  await expect(titleInput(panel(page))).toHaveValue('Home');
+}
+
+test.describe('live preview in the record panel', () => {
+  test.use({ viewport });
+
+  test.beforeEach(async ({ page }) => {
+    slug = `panel-${Date.now()}`;
+
+    const response = await page.request.post('/api/pages?draft=true', {
+      data: { title: 'Home', slug, _status: 'draft' },
+    });
+
+    expect(response.ok()).toBe(true);
+
+    const created = await response.json();
+    id = created.doc?.id ?? created.id;
+
+    await setPreviewPreference(page, 'default');
+  });
+
+  test.afterEach(async ({ page }) => {
+    await setPreviewPreference(page, 'default');
+
+    if (memoId !== undefined) {
+      expect((await page.request.delete(`/api/memos/${memoId}`)).ok()).toBe(true);
+      await page.request.delete('/api/payload-preferences/collection-memos');
+      memoId = undefined;
+    }
+
+    if (noteId !== undefined) {
+      expect((await page.request.delete(`/api/notes/${noteId}`)).ok()).toBe(true);
+      await page.request.delete('/api/payload-preferences/collection-notes');
+      noteId = undefined;
+    }
+
+    if (id !== undefined) {
+      const response = await page.request.delete(`/api/pages/${id}`);
+
+      expect(response.ok()).toBe(true);
+    }
+
+    id = undefined;
+  });
+
+  test('the bar shows the preview button for a collection with live preview, not for one without', async ({
+    page,
+  }) => {
+    await openInPanel(page);
+
+    await expect(button(panel(page))).toBeVisible();
+    await expect(button(panel(page))).toHaveAttribute('aria-pressed', 'false');
+
+    const me = await page.request.get('/api/users/me');
+    const { user } = (await me.json()) as { user: { id: number | string } };
+
+    await page.goto(`/collections/users?record=${user.id}`);
+    await expect(panel(page).locator('.fb-record-panel-header')).toBeVisible();
+    await expect(button(panel(page))).toHaveCount(0);
+  });
+
+  test('the preview replaces the form, shows typed edits, and keeps them when switched back', async ({
+    page,
+  }) => {
+    await openInPanel(page);
+
+    const scope = panel(page);
+
+    await button(scope).click();
+    await expect(button(scope)).toHaveAttribute('aria-pressed', 'true');
+    await expect(iframe(scope)).toBeVisible();
+    await expect
+      .poll(() => iframe(scope).getAttribute('src'))
+      .toMatch(new RegExp(`/pages/${slug}$`));
+    await expect(scope.locator('.collection-edit__main')).toBeHidden();
+    await expect(pageTitle(page)).toHaveText('Home', { timeout: 30_000 });
+    await page.mouse.move(0, 0);
+
+    const middle = async (locator: Locator) => {
+      const box = (await locator.boundingBox())!;
+
+      return box.y + box.height / 2;
+    };
+
+    await expect
+      .poll(() => middle(button(scope)))
+      .toBeCloseTo(await middle(scope.getByRole('button', { name: 'More options' })), 0);
+
+    const frame = await iframe(scope).boundingBox();
+    const body = await scope.boundingBox();
+
+    expect(frame!.width).toBeGreaterThan(body!.width - 4);
+    expect(frame!.height).toBeGreaterThan(body!.height / 2);
+
+    await button(scope).click();
+    await expect(scope.locator('.collection-edit__main')).toBeVisible();
+    await titleInput(scope).fill('Home (Edited)');
+
+    await button(scope).click();
+    await expect(pageTitle(page)).toHaveText('Home (Edited)', { timeout: 15_000 });
+
+    await button(scope).click();
+    await expect(titleInput(scope)).toHaveValue('Home (Edited)');
+  });
+
+  test('the choice is remembered when the panel opens again', async ({ page }) => {
+    await openInPanel(page);
+    await button(panel(page)).click();
+    await expect(iframe(panel(page))).toBeVisible();
+
+    await expect
+      .poll(async () => {
+        const response = await page.request.get('/api/payload-preferences/collection-pages');
+
+        return ((await response.json()) as { value?: { editViewType?: string } }).value
+          ?.editViewType;
+      })
+      .toBe('live-preview');
+
+    await page.goto('/collections/pages');
+    await page.goto(`/collections/pages?record=${id}`);
+    await expect(button(panel(page))).toHaveAttribute('aria-pressed', 'true');
+    await expect(iframe(panel(page))).toBeVisible();
+  });
+
+  test('a custom panel Header gets no button and no preview, even with the preview chosen', async ({
+    page,
+  }) => {
+    const response = await page.request.post('/api/memos', {
+      data: { title: 'Memo', slug },
+    });
+
+    expect(response.ok()).toBe(true);
+
+    memoId = ((await response.json()) as { doc: { id: number | string } }).doc.id;
+
+    const preference = await page.request.post('/api/payload-preferences/collection-memos', {
+      data: { value: { editViewType: 'live-preview' } },
+    });
+
+    expect(preference.ok()).toBe(true);
+
+    await page.goto(`/collections/memos?record=${memoId}`);
+    await expect(panel(page).getByTestId('panel-header')).toBeVisible();
+    await expect(button(panel(page))).toHaveCount(0);
+    await expect(panel(page).locator('.collection-edit__main')).toBeVisible();
+    await expect(iframe(panel(page))).toBeHidden();
+  });
+
+  test('a new record of a string-url collection opens on its form, with the preview chosen', async ({
+    page,
+  }) => {
+    const created = await page.request.post('/api/notes', { data: { title: 'Note' } });
+
+    expect(created.ok()).toBe(true);
+
+    noteId = ((await created.json()) as { doc: { id: number | string } }).doc.id;
+
+    const preference = await page.request.post('/api/payload-preferences/collection-notes', {
+      data: { value: { editViewType: 'live-preview' } },
+    });
+
+    expect(preference.ok()).toBe(true);
+
+    const scope = panel(page);
+
+    await page.goto(`/collections/notes?record=${noteId}`);
+    await expect(titleInput(scope)).toHaveValue('Note');
+    await expect(iframe(scope)).toBeVisible();
+
+    await scope.getByRole('button', { name: 'More options' }).click();
+    await page.getByRole('menuitem', { name: 'Create New' }).click();
+    await expect(button(scope)).toHaveCount(0);
+    await expect(scope.locator('.collection-edit__main')).toBeVisible();
+  });
+
+  test('on a phone the preview is in the ••• menu, so the bar keeps its menu in view', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openInPanel(page);
+
+    const scope = panel(page);
+    const more = scope.getByRole('button', { name: 'More options' });
+
+    await expect(scope.locator('button#action-panel-live-preview')).toHaveCount(0);
+    expect((await more.boundingBox())!.x + 32).toBeLessThanOrEqual(375);
+
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Live Preview' }).click();
+    await expect(iframe(scope)).toBeVisible();
+    await expect(pageTitle(page)).toHaveText('Home', { timeout: 30_000 });
+
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Show fields' }).click();
+    await expect(scope.locator('.collection-edit__main')).toBeVisible();
+  });
+
+  test('the chat side panel shows the same button and preview', async ({ page }) => {
+    await page.goto(`/collections/chats/create?panel=record:pages/${id}`);
+
+    const scope = page.locator('.fb-record-panel--embedded');
+
+    await expect(titleInput(scope)).toHaveValue('Home');
+    await button(scope).click();
+    await expect(iframe(scope)).toBeVisible();
+    await expect(scope.locator('.collection-edit__main')).toBeHidden();
+    await expect(pageTitle(page)).toHaveText('Home', { timeout: 30_000 });
+  });
+});

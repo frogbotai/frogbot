@@ -26,6 +26,8 @@ import {
 } from '../../../components/side-panel-bar.js';
 import CheckIcon from '../../../icons/icons/CheckIcon.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
+import EyeIcon from '../../../icons/icons/EyeIcon.js';
+import { PanelIconButton } from '../../elements/PanelIconButton/index.client.js';
 import { setPath } from '../cells.js';
 import { sentence, type Translate, useNotify } from '../notify.js';
 import { useRecordLabels } from '../records/recordLabels.js';
@@ -34,6 +36,7 @@ import { SaveRecordError } from '../records/saveRecordError.js';
 import { getUseAsDone } from '../records/state.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { usePanelLayout } from './PanelConfig.client.js';
+import { usePanelLivePreview } from './PanelLivePreview.client.js';
 import { PanelSaveStatus } from './PanelSaveStatus.client.js';
 import { useRecordPanel } from './RecordPanelProvider.client.js';
 import { useSaveDraft } from './saveDraft.js';
@@ -185,7 +188,9 @@ function DeleteRecord({ onDeleted }: { onDeleted: () => void }) {
  * `useAsDone` collection leads with Mark complete, hidden while unsaved edits wait for Save
  * so it never saves them silently. It shrinks to a check circle once the
  * body's title scrolls under the bar; marking it complete offers Undo. The status slot shows Unsaved
- * and Save while a form without autosave has edits, else Saved for autosave. The ••• menu holds copy link, duplicate,
+ * and Save while a form without autosave has edits, else Saved for autosave, then the live preview
+ * button when the collection has one and the record is saved (on a phone, an item in the ••• menu,
+ * so the bar keeps its menu in view); while the preview is on, the bar shows the title. The ••• menu holds copy link, duplicate,
  * create new, the plugin `actions`, the saved time and delete, then, inside the chat's panel, the
  * other items opened in the chat. On the left, a back link when the record was opened from inside
  * the panel, sits under another through the collection's join to itself, or was drilled into in
@@ -197,7 +202,8 @@ function DeleteRecord({ onDeleted }: { onDeleted: () => void }) {
  */
 export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const titleScrolledOut = useTitleScrolledOut(ref);
+  const preview = usePanelLivePreview();
+  const titleScrolledOut = useTitleScrolledOut(ref) || preview.on;
   const { i18n, t } = useTranslation();
   const { config, getEntityConfig } = useConfig();
   const { permissions } = useAuth();
@@ -215,7 +221,8 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
   const [completing, setCompleting] = useState<'idle' | 'pending' | 'saving'>('idle');
   const completed = useRef(false);
   const [hasActions, setHasActions] = useState(false);
-  const phone = usePhone() && !panel.embedded;
+  const narrow = usePhone();
+  const phone = narrow && !panel.embedded;
   const {
     collectionSlug = panel.collectionSlug,
     data,
@@ -448,6 +455,11 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
           {t('general:duplicate')}
         </SidePanelMenuItem>
       ) : null}
+      {narrow && preview.available ? (
+        <SidePanelMenuItem id="action-panel-live-preview" onSelect={preview.toggle}>
+          {preview.on ? 'Show fields' : t('general:livePreview')}
+        </SidePanelMenuItem>
+      ) : null}
       {phone ? (
         <SidePanelMenuItem id="action-panel-expand" onSelect={panel.expand}>
           Open full page
@@ -522,13 +534,24 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
         onClose={panel.close}
         onExpand={phone ? undefined : panel.expand}
         status={
-          completing === 'idle' ? (
-            <PanelSaveStatus
-              canSave={Boolean(hasSavePermission)}
-              collectionConfig={collectionConfig}
-              rootRef={ref}
-            />
-          ) : undefined
+          <>
+            {completing === 'idle' ? (
+              <PanelSaveStatus
+                canSave={Boolean(hasSavePermission)}
+                collectionConfig={collectionConfig}
+                rootRef={ref}
+              />
+            ) : null}
+            {preview.available && !narrow ? (
+              <PanelIconButton
+                icon={<EyeIcon aria-hidden size={16} />}
+                id="action-panel-live-preview"
+                label={t('general:livePreview')}
+                onClick={preview.toggle}
+                pressed={preview.on}
+              />
+            ) : null}
+          </>
         }
         title={title}
         titleInBody={Boolean(titlePath)}

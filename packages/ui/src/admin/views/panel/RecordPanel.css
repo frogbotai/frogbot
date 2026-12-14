@@ -339,6 +339,38 @@
     display: none;
   }
 
+  /*
+   * Payload's live preview window, while shown, takes the body's place. Payload marks a new record
+   * as previewing without drawing a window, so the fields hide only when the window is there. Only the default header has
+   * the button to switch back, so a custom `Header` never shows it. The fields stay mounted under
+   * it, so typed edits survive and keep reaching the page. The page draws at the panel's width;
+   * Payload's breakpoint toolbar is left out of the panel.
+   */
+  .fb-record-panel:has(.fb-record-panel-header) {
+    .fb-record-panel__body:has(.live-preview-window--is-live-previewing) {
+      overflow: hidden;
+    }
+
+    .fb-record-panel__body
+      .collection-edit:has(.live-preview-window--is-live-previewing)
+      .collection-edit__main {
+      display: none;
+    }
+
+    .fb-record-panel__body .collection-edit .live-preview-window--is-live-previewing {
+      border-left: 0;
+      display: block;
+      height: auto;
+      inset: 0;
+      position: absolute;
+      width: 100%;
+    }
+
+    .fb-record-panel__body .live-preview-toolbar {
+      display: none;
+    }
+  }
+
   .fb-record-panel__body .collection-edit__main-wrapper,
   .fb-record-panel__body .collection-edit__main {
     display: block;

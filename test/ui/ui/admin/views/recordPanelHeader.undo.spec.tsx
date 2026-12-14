@@ -69,6 +69,7 @@ vi.mock('@payloadcms/ui', () => ({
   useFormBackgroundProcessing: () => false,
   useFormModified: () => false,
   useFormProcessing: () => false,
+  useLivePreviewContext: () => ({ isLivePreviewEnabled: false, isLivePreviewing: false }),
   useLocale: () => undefined,
   useModal: () => ({ closeModal: vi.fn(), openModal: vi.fn() }),
   useTranslation: () => ({ i18n: { language: 'en', t }, t }),
