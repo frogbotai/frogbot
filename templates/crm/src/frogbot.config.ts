@@ -38,6 +38,7 @@ const config: FrogBotConfig = {
     providers: { openai: true },
   },
   admin: {
+    autoLogin: {},
     components: {
       beforeDashboard: ['/components/SeedPanel#SeedPanel'],
     },

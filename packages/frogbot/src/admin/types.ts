@@ -151,10 +151,12 @@ export type ChatFileViewerConfig = {
 export interface RootAdminConfig {
   /**
    * Signs a browser on this computer straight in when the FrogBot CLI runs the app (`frogbot dev`,
-   * `frogbot up`), as the first user in the admin collection or the one named here. `false` turns it
-   * off. It is always off for `frogbot start`, `frogbot up --autostart` and deploys.
+   * `frogbot up`), as the first user in the admin collection or the one named here. `{}` turns it on.
+   * It is always off for `frogbot start`, `frogbot up --autostart` and deploys, and for an admin
+   * collection that disables the local strategy and doesn't take sign-in (no `signIn` methods and no
+   * sign-in plugin such as SAML).
    *
-   * @default {}
+   * @default false
    */
   autoLogin?:
     | false

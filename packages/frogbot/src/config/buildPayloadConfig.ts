@@ -290,7 +290,7 @@ export function buildPayloadConfig({
 
   const { admin } = config;
   const settings = sanitizeSettings(config.settings);
-  const { autoLogin = {}, dashboard, livePreview, weekStartsOn, ...adminRest } = admin ?? {};
+  const { autoLogin = false, dashboard, livePreview, weekStartsOn, ...adminRest } = admin ?? {};
 
   validateWeekStartsOn(weekStartsOn);
   const adaptedDashboard = dashboard ? wrapDashboard(dashboard, attachFrogBot) : undefined;
