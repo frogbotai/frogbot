@@ -60,6 +60,37 @@ function fixOf(
   return { data, counts };
 }
 
+async function shareVersions(
+  req: FrogBotRequest,
+  collection: string,
+  id: DocID,
+  data: Record<string, unknown>,
+): Promise<void> {
+  const sharing = Object.fromEntries(
+    Object.entries(data).filter(([key]) => key === 'owner' || key === 'everyone'),
+  );
+
+  if (Object.keys(sharing).length === 0) return;
+
+  const payloadReq = toPayloadRequest(req);
+  const { docs } = await req.frogbot.db.findVersions({
+    collection,
+    where: { parent: { equals: id } },
+    pagination: false,
+    req: payloadReq,
+  });
+
+  for (const row of docs as { id: DocID; version: Record<string, unknown> }[]) {
+    await req.frogbot.db.updateVersion({
+      collection,
+      id: row.id,
+      versionData: { version: { ...row.version, ...sharing } },
+      req: payloadReq,
+      returning: false,
+    });
+  }
+}
+
 /**
  * Fixes one page of a Drive collection's items that existed before Drive: an owner from `createdBy`
  * when it is one of Drive's users, otherwise view access for everyone signed in, a name from the
@@ -101,6 +132,8 @@ export async function adoptPage(
       where: { and: [{ id: { equals: doc.id } }, UNSTAMPED] },
       data: fix.data,
     });
+
+    if (isFile) await shareVersions(req, collection, doc.id, fix.data);
 
     counts.owned += fix.counts.owned;
     counts.opened += fix.counts.opened;
