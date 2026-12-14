@@ -203,6 +203,7 @@ export interface Config {
     tasks: {
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
       'drive-text': TaskDriveText;
+      'drive-adopt': TaskDriveAdopt;
       'drive-purge': TaskDrivePurge;
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
       'frogbot-cleanup-kv': TaskFrogBotCleanupKv;
@@ -340,6 +341,7 @@ export interface File {
   viewers?: (number | User)[] | null;
   editors?: (number | User)[] | null;
   everyone?: ('view' | 'edit') | null;
+  driveStamped?: boolean | null;
   _h_folders?: (number | null) | Folder;
   createdBy?: {
     relationTo: 'users';
@@ -387,6 +389,7 @@ export interface Folder {
   viewers?: (number | User)[] | null;
   editors?: (number | User)[] | null;
   everyone?: ('view' | 'edit') | null;
+  driveStamped?: boolean | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -693,6 +696,7 @@ export interface FilesSelect {
   viewers?: boolean;
   editors?: boolean;
   everyone?: boolean;
+  driveStamped?: boolean;
   _h_folders?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
@@ -747,6 +751,7 @@ export interface FoldersSelect {
   viewers?: boolean;
   editors?: boolean;
   everyone?: boolean;
+  driveStamped?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -1025,6 +1030,19 @@ export interface TaskDriveText {
       | number
       | boolean
       | null;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskDrive-adopt".
+ */
+export interface TaskDriveAdopt {
+  input: {
+    collection: string;
+    owned?: number | null;
+    opened?: number | null;
+    named?: number | null;
   };
   output?: unknown;
 }
