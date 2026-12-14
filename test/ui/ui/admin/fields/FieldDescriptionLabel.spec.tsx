@@ -171,6 +171,7 @@ describe('FieldDescriptionLabel', () => {
     ['email', true],
     ['code', true],
     ['json', true],
+    ['richText', true],
     ['textarea', false],
     ['number', false],
   ])('hides a %s asterisk from screen readers as Payload does: %s', (type, hidden) => {
