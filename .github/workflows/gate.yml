@@ -136,15 +136,29 @@ jobs:
           - name: int 12/12
             args: '--project int --shard=12/12'
           - name: e2e 1/4
-            args: "--project e2e --shard=1/4 $(find test/e2e -name '*.e2e.spec.ts' -not -path '*/fixtures/*' | grep -vE '/(scaffold|service|createFrogBotApp)[.]e2e' | sort)"
+            args: "--project e2e --shard=1/4 $(find test/e2e -name '*.e2e.spec.ts' -not -path '*/fixtures/*' | grep -vE '/(scaffold[.]e2e|service/|createFrogBotApp[.]e2e)' | sort)"
           - name: e2e 2/4
-            args: "--project e2e --shard=2/4 $(find test/e2e -name '*.e2e.spec.ts' -not -path '*/fixtures/*' | grep -vE '/(scaffold|service|createFrogBotApp)[.]e2e' | sort)"
+            args: "--project e2e --shard=2/4 $(find test/e2e -name '*.e2e.spec.ts' -not -path '*/fixtures/*' | grep -vE '/(scaffold[.]e2e|service/|createFrogBotApp[.]e2e)' | sort)"
           - name: e2e 3/4
-            args: "--project e2e --shard=3/4 $(find test/e2e -name '*.e2e.spec.ts' -not -path '*/fixtures/*' | grep -vE '/(scaffold|service|createFrogBotApp)[.]e2e' | sort)"
+            args: "--project e2e --shard=3/4 $(find test/e2e -name '*.e2e.spec.ts' -not -path '*/fixtures/*' | grep -vE '/(scaffold[.]e2e|service/|createFrogBotApp[.]e2e)' | sort)"
           - name: e2e 4/4
-            args: "--project e2e --shard=4/4 $(find test/e2e -name '*.e2e.spec.ts' -not -path '*/fixtures/*' | grep -vE '/(scaffold|service|createFrogBotApp)[.]e2e' | sort)"
-          - name: e2e service
-            args: '--project e2e test/e2e/service.e2e.spec.ts'
+            args: "--project e2e --shard=4/4 $(find test/e2e -name '*.e2e.spec.ts' -not -path '*/fixtures/*' | grep -vE '/(scaffold[.]e2e|service/|createFrogBotApp[.]e2e)' | sort)"
+          - name: e2e service up
+            args: '--project e2e test/e2e/service/up.e2e.spec.ts'
+          - name: e2e service config
+            args: '--project e2e test/e2e/service/config.e2e.spec.ts'
+          - name: e2e service liveUpdate
+            args: '--project e2e test/e2e/service/liveUpdate.e2e.spec.ts'
+          - name: e2e service deletedRoute
+            args: '--project e2e test/e2e/service/deletedRoute.e2e.spec.ts'
+          - name: e2e service apiError
+            args: '--project e2e test/e2e/service/apiError.e2e.spec.ts'
+          - name: e2e service schema
+            args: '--project e2e test/e2e/service/schema.e2e.spec.ts'
+          - name: e2e service recovery
+            args: '--project e2e test/e2e/service/recovery.e2e.spec.ts'
+          - name: e2e service modes
+            args: '--project e2e test/e2e/service/modes.e2e.spec.ts'
           - name: e2e scaffold agency
             args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/agency via|branding gate'"
           - name: e2e scaffold asana
