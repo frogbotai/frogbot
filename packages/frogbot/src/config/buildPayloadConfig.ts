@@ -29,7 +29,7 @@ import {
   defaultAutonumberKeysCollection,
   defaultAutonumbersCollection,
 } from '../fields/baseFields/autonumber/collection.js';
-import { getLockedBlockSlugs, sanitizeVectorFields } from '../fields/config/sanitizeVector.js';
+import { getBlockUses, sanitizeVectorFields } from '../fields/config/sanitizeVector.js';
 import { wrapFieldRequestFunctions } from '../fields/config/wrapRequestFunctions.js';
 import { buildResumeEndpoints } from '../jobs/endpoints/resume.js';
 import { pieceEmailAdapter } from '../pieces/email.js';
@@ -174,7 +174,7 @@ export function buildPayloadConfig({
 
   const loggingLevels = { FrogBotError: false as const, ...payloadKeys.loggingLevels };
 
-  const lockedBlocks = getLockedBlockSlugs({
+  const blockUses = getBlockUses({
     blocks: config.blocks,
     fieldLists: config.collections.map((collection) => collection.fields),
   });
@@ -190,7 +190,10 @@ export function buildPayloadConfig({
                 sanitizeVectorFields({
                   block: block.slug,
                   fields: block.fields,
-                  inputsOnly: lockedBlocks.has(block.slug),
+                  locked: blockUses.get(block.slug)?.editable === false,
+                  partlyLocked:
+                    blockUses.get(block.slug)?.locked === true &&
+                    blockUses.get(block.slug)?.editable === true,
                   mapVectorField,
                 }),
               ),
