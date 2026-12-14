@@ -10,32 +10,49 @@ const mocks = vi.hoisted(() => ({
   fields: {} as FormState,
   closeModal: vi.fn(),
   getFormState: vi.fn(),
+  hasPublishedDoc: false,
   isStale: false,
+  livePreview: {
+    isLivePreviewEnabled: true,
+    isPreviewEnabled: false,
+    setPreviewURL: vi.fn(),
+    setURL: vi.fn(),
+    typeofLivePreviewURL: 'function',
+  },
+  locale: null as null | { code: string },
+  localization: false as false | Record<string, unknown>,
   modalOpen: false,
   onChange: undefined as ((event: RecordChangesEvent) => void) | undefined,
   processing: false,
   reportUpdate: vi.fn(),
   setData: vi.fn(),
+  setHasPublishedDoc: vi.fn(),
   setIsStale: vi.fn(),
+  setUnpublishedVersionCount: vi.fn(),
   subscribed: [] as string[],
 }));
 
 vi.mock('@payloadcms/ui', () => ({
-  useConfig: () => ({ config: { routes: { api: '/api' } } }),
+  useConfig: () => ({ config: { localization: mocks.localization, routes: { api: '/api' } } }),
   useDocumentEvents: () => ({ reportUpdate: mocks.reportUpdate }),
   useDocumentInfo: () => ({
     collectionSlug: 'pages',
     data: mocks.data,
     docConfig: { slug: 'pages', versions: { drafts: true } },
     docPermissions: undefined,
+    hasPublishedDoc: mocks.hasPublishedDoc,
     id: 7,
     isStale: mocks.isStale,
     setData: mocks.setData,
+    setHasPublishedDoc: mocks.setHasPublishedDoc,
     setIsStale: mocks.setIsStale,
+    setUnpublishedVersionCount: mocks.setUnpublishedVersionCount,
   }),
   useForm: () => ({ dispatchFields: mocks.dispatchFields, getFields: () => mocks.fields }),
+  useFormBackgroundProcessing: () => false,
   useFormProcessing: () => mocks.processing,
-  useLocale: () => null,
+  useLivePreviewContext: () => mocks.livePreview,
+  useLocale: () => mocks.locale,
   useModal: () => ({ closeModal: mocks.closeModal, isModalOpen: () => mocks.modalOpen }),
   useServerFunctions: () => ({ getFormState: mocks.getFormState }),
 }));
@@ -151,7 +168,12 @@ describe('PanelRecordChanges', () => {
       title: { initialValue: 'Home', value: 'Mine' },
     };
 
+    mocks.data = { id: 7, title: 'Home', updatedAt: '2026-12-14T08:00:00.000Z' };
     mocks.processing = false;
+    mocks.hasPublishedDoc = false;
+    mocks.locale = null;
+    mocks.localization = false;
+    mocks.livePreview.typeofLivePreviewURL = 'function';
     mocks.isStale = false;
     mocks.modalOpen = false;
     mocks.getFormState.mockResolvedValue({ state: incoming });
@@ -175,7 +197,7 @@ describe('PanelRecordChanges', () => {
     await hear(change(saved.updatedAt));
 
     expect(fetch).toHaveBeenCalledWith(
-      '/api/pages?depth=0&limit=1&where%5Bid%5D%5Bequals%5D=7&draft=true',
+      '/api/pages?depth=0&limit=1&where%5Bid%5D%5Bequals%5D=7&draft=true&fallback-locale=null',
       expect.anything(),
     );
     expect(mocks.getFormState).toHaveBeenCalledWith(
@@ -214,15 +236,123 @@ describe('PanelRecordChanges', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('drops a load that lands while the panel is saving', async () => {
-    mocks.processing = true;
+  it("reads the record in the panel's locale with no fallback to another locale", async () => {
+    mocks.locale = { code: 'es' };
+    mocks.localization = { defaultLocale: 'en', fallback: true, locales: ['en', 'es'] };
     render(<PanelRecordChanges />);
 
     await hear(change(saved.updatedAt));
 
-    expect(fetch).toHaveBeenCalled();
-    expect(mocks.dispatchFields).not.toHaveBeenCalled();
-    expect(mocks.setData).not.toHaveBeenCalled();
+    const url = new URL(String(vi.mocked(fetch).mock.calls[0]?.[0]), 'http://localhost');
+
+    expect(url.searchParams.get('locale')).toBe('es');
+    expect(url.searchParams.get('fallback-locale')).toBe('null');
+  });
+
+  it("moves the live preview to the URL the saved record gives, as Payload's own save does", async () => {
+    mocks.getFormState.mockResolvedValue({ livePreviewURL: '/pages/theirs', state: incoming });
+    const view = render(<PanelRecordChanges />);
+
+    await hear(change(saved.updatedAt));
+
+    expect(mocks.getFormState).toHaveBeenCalledWith(
+      expect.objectContaining({ returnLivePreviewURL: true }),
+    );
+    expect(mocks.livePreview.setURL).toHaveBeenCalledWith('/pages/theirs');
+
+    vi.clearAllMocks();
+    mocks.livePreview.typeofLivePreviewURL = 'string';
+    mocks.getFormState.mockResolvedValue({ state: incoming });
+    vi.mocked(fetch).mockReturnValue(reply({ ...saved, updatedAt: '2026-12-14T10:00:00.000Z' }));
+    view.rerender(<PanelRecordChanges />);
+    await hear(change('2026-12-14T10:00:00.000Z'));
+
+    expect(mocks.getFormState).toHaveBeenCalledWith(
+      expect.objectContaining({ returnLivePreviewURL: false }),
+    );
+    expect(mocks.livePreview.setURL).not.toHaveBeenCalled();
+  });
+
+  it('marks the record published after a publish from elsewhere', async () => {
+    vi.mocked(fetch).mockReturnValue(reply({ ...saved, _status: 'published' }));
+    render(<PanelRecordChanges />);
+
+    await hear(change(saved.updatedAt));
+
+    expect(mocks.setHasPublishedDoc).toHaveBeenCalledWith(true);
+    expect(mocks.setUnpublishedVersionCount).toHaveBeenCalledWith(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the record changed after a draft from elsewhere, or draft when nothing is published', async () => {
+    const draft = { ...saved, _status: 'draft' };
+
+    vi.mocked(fetch)
+      .mockReturnValueOnce(reply(draft))
+      .mockReturnValueOnce(reply({ id: 7, updatedAt: '2026-12-14T08:30:00.000Z' }));
+
+    render(<PanelRecordChanges />);
+
+    await hear(change(saved.updatedAt));
+
+    const published = new URL(String(vi.mocked(fetch).mock.calls[1]?.[0]), 'http://localhost');
+
+    expect(published.searchParams.get('where[and][1][_status][equals]')).toBe('published');
+    expect(published.searchParams.has('draft')).toBe(false);
+    expect(mocks.setHasPublishedDoc).toHaveBeenCalledWith(true);
+    expect(mocks.setUnpublishedVersionCount).toHaveBeenCalledWith(1);
+
+    vi.clearAllMocks();
+    vi.mocked(fetch).mockReset();
+
+    vi.mocked(fetch)
+      .mockReturnValueOnce(reply({ ...draft, updatedAt: '2026-12-14T10:00:00.000Z' }))
+      .mockReturnValueOnce(
+        Promise.resolve({ json: () => Promise.resolve({ docs: [] }), ok: true } as Response),
+      );
+
+    await hear(change('2026-12-14T10:00:00.000Z'));
+
+    expect(mocks.setHasPublishedDoc).toHaveBeenCalledWith(false);
+    expect(mocks.setUnpublishedVersionCount).toHaveBeenCalledWith(0);
+  });
+
+  it("waits out the panel's own save, then skips the change that save made", async () => {
+    mocks.processing = true;
+    const view = render(<PanelRecordChanges />);
+
+    await hear(change(saved.updatedAt));
+
+    expect(fetch).not.toHaveBeenCalled();
+
+    mocks.processing = false;
+    mocks.data = { ...mocks.data, updatedAt: saved.updatedAt };
+
+    act(() => {
+      view.rerender(<PanelRecordChanges />);
+    });
+
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('loads a save from elsewhere that landed during the panel’s own save, once it ends', async () => {
+    mocks.processing = true;
+    const view = render(<PanelRecordChanges />);
+
+    await hear(change(saved.updatedAt));
+
+    expect(fetch).not.toHaveBeenCalled();
+
+    mocks.processing = false;
+
+    await act(async () => {
+      view.rerender(<PanelRecordChanges />);
+
+      for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+    });
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.setData).toHaveBeenCalledWith(saved);
   });
 
   it('reloads after a resync, and only applies a record newer than the one held', async () => {

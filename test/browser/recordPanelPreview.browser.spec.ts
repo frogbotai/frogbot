@@ -295,6 +295,86 @@ test.describe('live preview in the record panel', () => {
     await expect(titleInput(scope)).toHaveValue('Later', { timeout: 15_000 });
   });
 
+  test('a save from elsewhere that changes the slug moves the preview to the new URL', async ({
+    page,
+  }) => {
+    await openInPanel(page);
+
+    const scope = panel(page);
+
+    await button(scope).click();
+    await expect(iframe(scope)).toHaveAttribute('src', new RegExp(`/pages/${slug}$`));
+
+    const theirs = await page.request.patch(`/api/pages/${id}?draft=true`, {
+      data: { slug: `${slug}-moved` },
+    });
+
+    expect(theirs.ok()).toBe(true);
+    await expect(iframe(scope)).toHaveAttribute('src', new RegExp(`/pages/${slug}-moved$`), {
+      timeout: 15_000,
+    });
+  });
+
+  test('a publish from elsewhere clears the Draft tag and the Publish button', async ({ page }) => {
+    await openInPanel(page);
+
+    const scope = panel(page);
+
+    await expect(scope.locator('.fb-record-panel-header__tag')).toBeVisible();
+
+    const theirs = await page.request.patch(`/api/pages/${id}`, {
+      data: { _status: 'published', title: 'Published elsewhere' },
+    });
+
+    expect(theirs.ok()).toBe(true);
+    await expect(titleInput(scope)).toHaveValue('Published elsewhere', { timeout: 15_000 });
+    await expect(scope.locator('.fb-record-panel-header__tag')).toHaveCount(0);
+    await expect(scope.locator('.fb-record-panel-header__save--publish')).toBeDisabled();
+  });
+
+  test("the panel's own save doesn't make it read the record back", async ({ page }) => {
+    await openInPanel(page);
+
+    const scope = panel(page);
+    const loads: string[] = [];
+
+    page.on('request', (request) => {
+      if (decodeURIComponent(request.url()).includes('where[id][equals]')) {
+        loads.push(request.url());
+      }
+    });
+
+    await titleInput(scope).fill('Mine');
+
+    const own = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' &&
+        new URL(response.url()).pathname.endsWith(`/api/pages/${id}`),
+    );
+
+    await scope.locator('.fb-record-panel-header__save--saveDraft').click();
+    await own;
+
+    await expect
+      .poll(
+        async () =>
+          (
+            (await (await page.request.get(`/api/pages/${id}?draft=true`)).json()) as {
+              title: string;
+            }
+          ).title,
+      )
+      .toBe('Mine');
+
+    const later = await page.request.patch(`/api/pages/${id}?draft=true`, {
+      data: { title: 'Later' },
+    });
+
+    expect(later.ok()).toBe(true);
+    await expect(titleInput(scope)).toHaveValue('Later', { timeout: 15_000 });
+    expect(loads).toHaveLength(1);
+  });
+
   test('the chat side panel takes a save from elsewhere', async ({ page }) => {
     await page.goto(`/collections/chats/create?panel=record:pages/${id}`);
 
