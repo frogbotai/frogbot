@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import { caretToEnd } from './__helpers/caret';
 import { user } from './__helpers/signIn';
 import { prepareView } from './__helpers/viewShots';
 import { timezoneId } from './fixtures/crm/shared';
@@ -97,7 +98,7 @@ test('posts a bold comment with a mention on the edit page, leaving the form cle
   await posted.getByRole('button', { name: 'Comment options' }).click();
   await page.getByRole('menuitem', { name: 'Edit comment' }).click();
   await posted.locator('[contenteditable="true"]').click();
-  await page.keyboard.press('ControlOrMeta+End');
+  await caretToEnd(posted.locator('[contenteditable="true"]'));
   await page.keyboard.type(' Thanks!');
   await posted.getByRole('button', { name: 'Save' }).click();
   await expect(posted.locator('.fb-comments__body')).toContainText('Thanks!');
