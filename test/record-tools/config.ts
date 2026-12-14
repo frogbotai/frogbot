@@ -1,0 +1,100 @@
+import { sqliteAdapter } from '@frogbotai/db-sqlite';
+import type { Access, CollectionConfig, FieldAccess } from 'frogbot';
+import { recordTools } from 'frogbot/tools';
+
+import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
+import type { RecordUser } from './frogbot-types.js';
+import { agentSlug, databasePath, notesSlug, postsSlug, tasksSlug, usersSlug } from './shared.js';
+
+function userOf(req: { user?: unknown }): RecordUser | null {
+  return (req.user as RecordUser | null | undefined) ?? null;
+}
+
+const sameTeam: Access = ({ req }) => {
+  const user = userOf(req);
+
+  return user ? { team: { equals: user.team } } : false;
+};
+
+const editorOfTeam: Access = (args) =>
+  userOf(args.req)?.role === 'editor' ? sameTeam(args) : false;
+
+const Users: CollectionConfig = {
+  slug: usersSlug,
+  auth: true,
+  access: openAccess,
+  fields: [
+    { name: 'role', type: 'select', options: ['editor', 'viewer'], required: true },
+    { name: 'team', type: 'text', required: true },
+  ],
+};
+
+const Tasks: CollectionConfig = {
+  slug: tasksSlug,
+  admin: { useAsTitle: 'title' },
+  access: { read: sameTeam, create: editorOfTeam, update: editorOfTeam, delete: editorOfTeam },
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    { name: 'status', type: 'select', options: ['open', 'done', 'late', 'old'] },
+    { name: 'budget', type: 'number', access: { update: () => false } },
+    { name: 'team', type: 'text', required: true },
+    { name: 'secret', type: 'text', access: { read: () => false } },
+    {
+      type: 'tabs',
+      tabs: [
+        { label: 'Plan', fields: [{ name: 'owner', type: 'relationship', relationTo: usersSlug }] },
+        { name: 'details', fields: [{ name: 'notes', type: 'textarea' }] },
+      ],
+    },
+    {
+      name: 'steps',
+      type: 'blocks',
+      blocks: [{ slug: 'check', fields: [{ name: 'done', type: 'checkbox' }] }],
+    },
+  ],
+};
+
+const readOnlyForAll: FieldAccess = ({ req }) => req.operation === 'read';
+
+const Notes: CollectionConfig = {
+  slug: notesSlug,
+  trash: true,
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    { name: 'reviewedBy', type: 'text', access: { read: readOnlyForAll, update: readOnlyForAll } },
+  ],
+};
+
+const Posts: CollectionConfig = {
+  slug: postsSlug,
+  versions: { drafts: true },
+  access: openAccess,
+  fields: [{ name: 'title', type: 'text', required: true }],
+};
+
+export const taskTools = recordTools({ collections: [tasksSlug] });
+export const noteTools = recordTools({ collections: [notesSlug] });
+export const postTools = recordTools({ collections: [postsSlug] });
+
+export default await buildTestConfig({
+  collections: [Users, Tasks, Notes, Posts],
+  db: sqliteAdapter({ client: { url: `file:${databasePath}` }, transactionOptions: {} }),
+  ai: {
+    providers: {
+      test: {
+        type: 'openai-compatible',
+        baseUrl: 'http://127.0.0.1:9/v1',
+        apiKey: 'test-key',
+        models: [{ id: 'chat', mode: 'chat' }],
+      },
+    },
+  },
+  agents: [
+    {
+      slug: agentSlug,
+      model: 'test/chat',
+      instructions: 'Work with the team tasks.',
+      tools: [...taskTools],
+    },
+  ],
+});

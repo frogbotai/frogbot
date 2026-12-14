@@ -1,0 +1,236 @@
+import { z } from 'zod';
+
+import type { Where } from '../../types/payload.js';
+import type { Tool } from '../types.js';
+import {
+  collectionOf,
+  idSchema,
+  MAX_LIMIT,
+  named,
+  type RecordDoc,
+  type RecordToolOptions,
+  type Setup,
+  setup,
+  untrusted,
+  whereSchema,
+} from './shared.js';
+
+function findInputOf(collection: Setup['collection']) {
+  return z
+    .object({
+      collection,
+      where: whereSchema.optional(),
+      sort: z
+        .union([z.string(), z.array(z.string())])
+        .optional()
+        .describe("A field name to sort by; prefix '-' for descending, such as '-createdAt'."),
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .optional()
+        .describe(`How many records to return. Default 10, at most ${MAX_LIMIT}.`),
+      page: z.number().int().min(1).optional().describe('Which page of results. Default 1.'),
+      select: z
+        .record(z.string(), z.literal(true))
+        .optional()
+        .describe('The top-level fields to return, such as { title: true, status: true }.'),
+    })
+    .strict();
+}
+
+/**
+ * The `find_records` tool: finds records in the listed collections, with `where`, `sort`, `limit`
+ * (at most 100), `page` and `select`, as the run's user. Returns `{ docs, totalDocs, hasNextPage }`.
+ */
+export function findRecords(
+  options: RecordToolOptions,
+): Tool<
+  ReturnType<typeof findInputOf>,
+  { docs: RecordDoc[]; totalDocs: number; hasNextPage: boolean }
+> {
+  const { name, listed, collection } = setup('findRecords', options);
+
+  return {
+    slug: 'find_records',
+    label: { en: 'Find records' },
+    summary: ({ calls }) => named(calls, 'searched'),
+    description: `Find records in one of these collections: ${listed}. ${untrusted}`,
+    inputSchema: findInputOf(collection),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    approval: options.approval ?? false,
+    async execute(input, ctx) {
+      const result = await ctx.req.frogbot.find({
+        collection: collectionOf(name, input.collection, ctx),
+        depth: 0,
+        limit: Math.min(input.limit ?? 10, MAX_LIMIT),
+        page: input.page ?? 1,
+        req: ctx.req,
+        overrideAccess: ctx.overrideAccess,
+        ...(input.where ? { where: input.where as Where } : {}),
+        ...(input.sort ? { sort: input.sort } : {}),
+        ...(input.select ? { select: input.select } : {}),
+      });
+
+      return { docs: result.docs, totalDocs: result.totalDocs, hasNextPage: result.hasNextPage };
+    },
+  };
+}
+
+function getInputOf(collection: Setup['collection']) {
+  return z.object({ collection, id: idSchema }).strict();
+}
+
+/** The `get_record` tool: reads one record by `id` from the listed collections, as the run's user. */
+export function getRecord(
+  options: RecordToolOptions,
+): Tool<ReturnType<typeof getInputOf>, RecordDoc> {
+  const { name, listed, collection } = setup('getRecord', options);
+
+  return {
+    slug: 'get_record',
+    label: { en: 'Read record' },
+    summary: ({ calls }) => named(calls, 'read'),
+    description: `Read one record by id from one of these collections: ${listed}. ${untrusted}`,
+    inputSchema: getInputOf(collection),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    approval: options.approval ?? false,
+    async execute(input, ctx) {
+      return ctx.req.frogbot.findByID({
+        collection: collectionOf(name, input.collection, ctx),
+        id: input.id,
+        depth: 0,
+        req: ctx.req,
+        overrideAccess: ctx.overrideAccess,
+      });
+    },
+  };
+}
+
+function countInputOf(collection: Setup['collection']) {
+  return z.object({ collection, where: whereSchema.optional() }).strict();
+}
+
+/** The `count_records` tool: counts the records in the listed collections that the run's user may read. */
+export function countRecords(
+  options: RecordToolOptions,
+): Tool<ReturnType<typeof countInputOf>, { totalDocs: number }> {
+  const { name, listed, collection } = setup('countRecords', options);
+
+  return {
+    slug: 'count_records',
+    label: { en: 'Count records' },
+    summary: ({ calls }) => named(calls, 'counted'),
+    description: `Count the records in one of these collections: ${listed}, optionally only those that match a where query.`,
+    inputSchema: countInputOf(collection),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    approval: options.approval ?? false,
+    async execute(input, ctx) {
+      return ctx.req.frogbot.count({
+        collection: collectionOf(name, input.collection, ctx),
+        req: ctx.req,
+        overrideAccess: ctx.overrideAccess,
+        ...(input.where ? { where: input.where as Where } : {}),
+      });
+    },
+  };
+}
+
+const fieldPath = z.string().min(1);
+
+const aggregateValue = z.union([
+  z.object({ count: z.literal(true) }).strict(),
+  z.object({ sum: fieldPath }).strict(),
+  z.object({ avg: fieldPath }).strict(),
+  z.object({ min: fieldPath }).strict(),
+  z.object({ max: fieldPath }).strict(),
+]);
+
+const groupBy = z.union([
+  fieldPath,
+  z.object({ field: fieldPath, by: z.enum(['day', 'week', 'month', 'quarter', 'year']) }).strict(),
+]);
+
+function aggregateInputOf(collection: Setup['collection']) {
+  return z
+    .object({
+      collection,
+      values: z
+        .record(z.string(), aggregateValue)
+        .refine((values) => Object.keys(values).length > 0, 'Name at least one value.')
+        .describe(
+          "Named totals, such as { deals: { count: true }, value: { sum: 'amount' }, average: { avg: 'amount' } }. min and max also take date fields.",
+        ),
+      groupBy: z
+        .union([groupBy, z.array(groupBy).min(1)])
+        .optional()
+        .describe(
+          "A field to group by, such as 'stage', or a date by unit, such as { field: 'closedAt', by: 'month' }. Leave out for one total over every match.",
+        ),
+      where: whereSchema.optional(),
+      sort: z
+        .union([z.string(), z.array(z.string())])
+        .optional()
+        .describe(
+          "A group field or value name to sort by; prefix '-' for descending, such as '-value'.",
+        ),
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .optional()
+        .describe(`How many groups to return. Default 10, at most ${MAX_LIMIT}.`),
+      page: z.number().int().min(1).optional().describe('Which page of groups. Default 1.'),
+    })
+    .strict();
+}
+
+export type RecordAggregate = {
+  groups: { group: Record<string, unknown>; values: Record<string, unknown> }[];
+  totalGroups: number;
+  hasNextPage: boolean;
+};
+
+/**
+ * The `aggregate_records` tool: counts, sums, averages and finds the smallest or largest value of
+ * the records the run's user may read in the listed collections, optionally grouped by a field or
+ * a date unit.
+ */
+export function aggregateRecords(
+  options: RecordToolOptions,
+): Tool<ReturnType<typeof aggregateInputOf>, RecordAggregate> {
+  const { name, listed, collection } = setup('aggregateRecords', options);
+
+  return {
+    slug: 'aggregate_records',
+    label: { en: 'Total records' },
+    summary: ({ calls }) => named(calls, 'totaled'),
+    description: `Count, sum, average or find the min or max of fields across the records of one of these collections: ${listed}, optionally grouped by a field or by day, week, month, quarter or year. Use it instead of finding records to add them up.`,
+    inputSchema: aggregateInputOf(collection),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    approval: options.approval ?? false,
+    async execute(input, ctx) {
+      const result = await ctx.req.frogbot.aggregate({
+        collection: collectionOf(name, input.collection, ctx),
+        values: input.values,
+        req: ctx.req,
+        overrideAccess: ctx.overrideAccess,
+        ...(input.groupBy
+          ? {
+              groupBy: input.groupBy,
+              limit: Math.min(input.limit ?? 10, MAX_LIMIT),
+              page: input.page ?? 1,
+            }
+          : {}),
+        ...(input.where ? { where: input.where as Where } : {}),
+        ...(input.sort ? { sort: input.sort } : {}),
+      });
+
+      return {
+        groups: result.groups,
+        totalGroups: result.totalDocs,
+        hasNextPage: result.hasNextPage,
+      };
+    },
+  };
+}

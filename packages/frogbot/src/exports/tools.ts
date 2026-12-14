@@ -17,6 +17,26 @@ export type {
   ToolApprovalResult,
 } from '../tools/approval.js';
 export { question, QuestionInput, QuestionOutput } from '../tools/question.js';
+export type {
+  DescribedCollection,
+  DescribedField,
+  RecordAggregate,
+  RecordDoc,
+  RecordPermission,
+  RecordToolOptions,
+  RecordToolsOptions,
+} from '../tools/records/index.js';
+export {
+  aggregateRecords,
+  countRecords,
+  createRecord,
+  deleteRecords,
+  describeCollection,
+  findRecords,
+  getRecord,
+  recordTools,
+  updateRecords,
+} from '../tools/records/index.js';
 export type { SearchToolHit, SearchToolOptions } from '../tools/search.js';
 export { searchTool } from '../tools/search.js';
 export { read_todos, TodoItem, todoTools, write_todos } from '../tools/todos.js';
