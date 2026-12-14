@@ -69,7 +69,7 @@ const change = (updatedAt: string, operation: 'delete' | 'update' = 'update') =>
 });
 
 const reply = (doc: Record<string, unknown>) =>
-  Promise.resolve({ json: () => Promise.resolve(doc), ok: true } as Response);
+  Promise.resolve({ json: () => Promise.resolve({ docs: [doc] }), ok: true } as Response);
 
 async function hear(event: RecordChangesEvent) {
   await act(async () => {
@@ -174,7 +174,10 @@ describe('PanelRecordChanges', () => {
 
     await hear(change(saved.updatedAt));
 
-    expect(fetch).toHaveBeenCalledWith('/api/pages/7?depth=0&draft=true', expect.anything());
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/pages?depth=0&limit=1&where%5Bid%5D%5Bequals%5D=7&draft=true',
+      expect.anything(),
+    );
     expect(mocks.getFormState).toHaveBeenCalledWith(
       expect.objectContaining({ id: '7', collectionSlug: 'pages', data: saved }),
     );

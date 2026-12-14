@@ -80,7 +80,8 @@ const isNewer = (updatedAt: unknown, held: unknown) =>
  * Inside the panel's form: when the record it shows is saved anywhere else, by an agent's tool,
  * another person or a job, loads it into the form. Fields the person hasn't edited take the saved
  * values, fields with unsaved typing keep it, and the live preview follows the form. Nothing else
- * shows. A save of the panel's own, or one already held, is skipped, and so is a load that lands
+ * shows. It reads the record through a query, so a record moved to the trash or deleted meanwhile
+ * reads as nothing rather than a failed request. A save of the panel's own, or one already held, is skipped, and so is a load that lands
  * while the panel is saving: that save sends every field and wins. Payload's "document modified"
  * dialog never shows in the panel: when Payload finds the record changed, the panel loads it the
  * same way, which also catches a save the stream missed.
@@ -114,7 +115,7 @@ export function PanelRecordChanges() {
     controller.current = new AbortController();
 
     const { signal } = controller.current;
-    const params = new URLSearchParams({ depth: '0' });
+    const params = new URLSearchParams({ depth: '0', limit: '1', 'where[id][equals]': record });
 
     if (docConfig && 'versions' in docConfig && docConfig.versions?.drafts) {
       params.set('draft', 'true');
@@ -126,16 +127,17 @@ export function PanelRecordChanges() {
       const response = await fetch(
         formatAdminURL({
           apiRoute: config.routes.api,
-          path: `/${collectionSlug}/${encodeURIComponent(record)}?${params}`,
+          path: `/${collectionSlug}?${params}`,
         }),
         { credentials: 'include', signal },
       );
 
       if (!response.ok) return;
 
-      const doc = (await response.json()) as Data & { id: number | string };
+      const { docs } = (await response.json()) as { docs: (Data & { id: number | string })[] };
+      const doc = docs[0];
 
-      if (!isNewer(doc.updatedAt, held.current.updatedAt)) return;
+      if (!doc || !isNewer(doc.updatedAt, held.current.updatedAt)) return;
 
       const { state } = await getFormState({
         id: record,
