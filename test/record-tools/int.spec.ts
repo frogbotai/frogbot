@@ -19,6 +19,7 @@ const [
   describeCollection,
   findRecords,
   getRecord,
+  ,
   countRecords,
   aggregateRecords,
   createRecord,
@@ -26,7 +27,7 @@ const [
   deleteRecords,
 ] = taskTools;
 
-const [describeNotes, , , , , , , deleteNotes] = noteTools;
+const [describeNotes, , , , , , , , deleteNotes] = noteTools;
 
 describe('recordTools', () => {
   let booted: BootedFrogBot;
@@ -90,6 +91,7 @@ describe('recordTools', () => {
       'describe_collection',
       'find_records',
       'get_record',
+      'open_record',
       'count_records',
       'aggregate_records',
       'create_record',
@@ -170,7 +172,7 @@ describe('recordTools', () => {
   });
 
   it('saves a draft in a collection with drafts unless the model publishes', async () => {
-    const [, , , , , createPost, updatePosts] = postTools;
+    const [, , , , , , createPost, updatePosts] = postTools;
     const draft = await createPost.execute(
       { collection: postsSlug, data: { title: 'Idea' } },
       await ctx(editor),
