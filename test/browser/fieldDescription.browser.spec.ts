@@ -6,6 +6,16 @@ const help = {
   Priority: 'How soon this needs doing compared with the rest of the project.',
 };
 
+async function openTaskPanel(page: Page) {
+  const response = await page.request.get('/api/tasks?limit=1&depth=0&sort=id');
+  const { docs } = (await response.json()) as { docs: Array<{ id: number }> };
+
+  await page.goto(`/collections/tasks?record=${docs[0].id}`);
+  await expect(page.locator('.fb-record-panel-properties')).toBeVisible();
+
+  return page.locator('.fb-record-panel');
+}
+
 async function openNewTask(page: Page) {
   await page.goto('/collections/tasks/create');
   await expect(page.locator('#field-title')).toBeVisible();
@@ -66,6 +76,44 @@ test.describe('field description as a tooltip', () => {
     await page.goto('/collections/tasks');
     await expect(page.locator('thead').first()).toContainText('Priority');
     await expect(page.locator('thead .fb-field-description-label__button')).toHaveCount(0);
+  });
+});
+
+test.describe('field description as a tooltip in the record panel', () => {
+  test('puts the button in the label column of every opted-in row', async ({ page }) => {
+    const panel = await openTaskPanel(page);
+
+    for (const [label, text] of Object.entries(help)) {
+      const row = panel.locator('.fb-record-panel-properties__row', {
+        has: page.getByRole('button', { name: `About ${label}` }),
+      });
+
+      const button = row.getByRole('button', { name: `About ${label}` });
+      const name = row.locator('.fb-field-description-label > .field-label');
+
+      await expect(button).toBeVisible();
+      await expect(name).toHaveText(label);
+      await expect(row.getByText(text, { exact: true })).toHaveCount(0);
+
+      const [labelBox, buttonBox, valueBox] = await Promise.all([
+        name.boundingBox(),
+        button.boundingBox(),
+        row.locator('.field-type > :not(.field-label, label)').first().boundingBox(),
+      ]);
+
+      expect(buttonBox!.x).toBeGreaterThan(labelBox!.x);
+      expect(buttonBox!.x + buttonBox!.width).toBeLessThanOrEqual(valueBox!.x);
+      expect(
+        Math.abs(buttonBox!.y + buttonBox!.height / 2 - (labelBox!.y + labelBox!.height / 2)),
+      ).toBeLessThan(4);
+
+      const htmlFor = await name.getAttribute('for');
+
+      await expect(row.locator(`[id="${htmlFor}"]`)).toHaveCount(1);
+    }
+
+    await panel.getByRole('button', { name: 'About Priority' }).hover();
+    await expect(page.getByRole('tooltip')).toHaveText(help.Priority);
   });
 });
 
