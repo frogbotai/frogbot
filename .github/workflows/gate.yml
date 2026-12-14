@@ -109,7 +109,7 @@ jobs:
       fail-fast: false
       matrix:
         # The slowest e2e files (scaffold, createFrogBotApp, service: 10-23 min each) get
-        # jobs of their own, split by test name; the other e2e files share four shards.
+        # jobs of their own, split by test name; the other e2e files share four shards (vitest's --exclude doesn't reach a project's include, so they're listed).
         include:
           - name: int 1/12
             args: '--project int --shard=1/12'
@@ -136,13 +136,13 @@ jobs:
           - name: int 12/12
             args: '--project int --shard=12/12'
           - name: e2e 1/4
-            args: '--project e2e --shard=1/4 --exclude test/e2e/scaffold.e2e.spec.ts --exclude test/e2e/service.e2e.spec.ts --exclude test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts'
+            args: "--project e2e --shard=1/4 $(find test/e2e -name '*.e2e.spec.ts' -not -path '*/fixtures/*' | grep -vE '/(scaffold|service|createFrogBotApp)[.]e2e' | sort)"
           - name: e2e 2/4
-            args: '--project e2e --shard=2/4 --exclude test/e2e/scaffold.e2e.spec.ts --exclude test/e2e/service.e2e.spec.ts --exclude test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts'
+            args: "--project e2e --shard=2/4 $(find test/e2e -name '*.e2e.spec.ts' -not -path '*/fixtures/*' | grep -vE '/(scaffold|service|createFrogBotApp)[.]e2e' | sort)"
           - name: e2e 3/4
-            args: '--project e2e --shard=3/4 --exclude test/e2e/scaffold.e2e.spec.ts --exclude test/e2e/service.e2e.spec.ts --exclude test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts'
+            args: "--project e2e --shard=3/4 $(find test/e2e -name '*.e2e.spec.ts' -not -path '*/fixtures/*' | grep -vE '/(scaffold|service|createFrogBotApp)[.]e2e' | sort)"
           - name: e2e 4/4
-            args: '--project e2e --shard=4/4 --exclude test/e2e/scaffold.e2e.spec.ts --exclude test/e2e/service.e2e.spec.ts --exclude test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts'
+            args: "--project e2e --shard=4/4 $(find test/e2e -name '*.e2e.spec.ts' -not -path '*/fixtures/*' | grep -vE '/(scaffold|service|createFrogBotApp)[.]e2e' | sort)"
           - name: e2e service
             args: '--project e2e test/e2e/service.e2e.spec.ts'
           - name: e2e scaffold agency
