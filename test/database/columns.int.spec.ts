@@ -36,10 +36,10 @@ describe('Column writes that skip the document lifecycle', () => {
   };
 
   const updatedAt = async (id: number | string) => {
-    const doc = await booted.frogbot.db.findOne<{ updatedAt: unknown }>({
+    const doc = (await booted.frogbot.db.findOne({
       collection: postsSlug,
       where: { id: { equals: id } },
-    });
+    })) as { updatedAt?: unknown } | null;
 
     return new Date(String(doc?.updatedAt)).toISOString();
   };
