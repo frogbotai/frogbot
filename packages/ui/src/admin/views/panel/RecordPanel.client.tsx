@@ -23,6 +23,7 @@ import { usePanelWidth, useTitleFocusRequests } from './panelHooks.js';
 import { isInsideOpenModal, isPlainKey, isTyping } from './panelKeys.js';
 import { type PanelError, PanelMessage } from './PanelMessage.client.js';
 import { copyLayer, playCopy, usePanelPhase, usePinnedTop } from './panelMotion.js';
+import { savedElsewhere } from './PanelRecordChanges.client.js';
 import { PanelSkeleton } from './PanelSkeleton.client.js';
 import { PanelTargets } from './PanelSlots.client.js';
 import { RecordPanelRecordScope, useRecordPanel } from './RecordPanelProvider.client.js';
@@ -234,6 +235,7 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     if (mostRecentUpdate.entitySlug !== recordCollection) return;
     const current = panelRef.current;
     const doc = mostRecentUpdate.doc as { id?: number | string } | undefined;
+    if (doc && savedElsewhere.has(doc)) return;
     const id = doc?.id ?? mostRecentUpdate.id;
     if (id === undefined || id === null) return;
 

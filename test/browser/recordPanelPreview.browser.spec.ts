@@ -224,6 +224,38 @@ test.describe('live preview in the record panel', () => {
     await expect(scope.locator('.collection-edit__main')).toBeVisible();
   });
 
+  test('a save from elsewhere updates the open form and preview, and keeps unsaved typing', async ({
+    page,
+  }) => {
+    await openInPanel(page);
+
+    const scope = panel(page);
+    const slugInput = scope.locator('#field-slug');
+
+    await slugInput.fill(`${slug}-typed`);
+
+    const theirs = await page.request.patch(`/api/pages/${id}?draft=true`, {
+      data: { title: 'Saved elsewhere' },
+    });
+
+    expect(theirs.ok()).toBe(true);
+    await expect(titleInput(scope)).toHaveValue('Saved elsewhere', { timeout: 15_000 });
+    await expect(slugInput).toHaveValue(`${slug}-typed`);
+
+    await slugInput.fill(slug);
+    await button(scope).click();
+    await expect(pageTitle(page)).toHaveText('Saved elsewhere', { timeout: 30_000 });
+
+    const again = await page.request.patch(`/api/pages/${id}?draft=true`, {
+      data: { title: 'Saved again' },
+    });
+
+    expect(again.ok()).toBe(true);
+    await expect(pageTitle(page)).toHaveText('Saved again', { timeout: 15_000 });
+    await button(scope).click();
+    await expect(titleInput(scope)).toHaveValue('Saved again');
+  });
+
   test('the chat side panel shows the same button and preview', async ({ page }) => {
     await page.goto(`/collections/chats/create?panel=record:pages/${id}`);
 
