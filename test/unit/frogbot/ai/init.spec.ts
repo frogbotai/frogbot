@@ -127,13 +127,13 @@ describe('buildGatewayConfig', () => {
   it('preserves Bedrock model allowlists while renaming the provider', () => {
     const config = buildGatewayConfig(
       makeAIConfig({
-        bedrock: { region: 'us-east-1', models: ['zai.glm-5'] },
+        bedrock: { region: 'us-east-1', models: ['us.zai.glm-5.4'] },
       }),
     );
 
     expect(config.providers.bedrock).toEqual({
       region: 'us-east-1',
-      models: ['zai.glm-5'],
+      models: ['us.zai.glm-5.4'],
     });
   });
 
