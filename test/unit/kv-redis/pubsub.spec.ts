@@ -74,4 +74,37 @@ describe.skipIf(!process.env.REDIS_TEST_URL)('Redis pub/sub', () => {
     await unsubscribeB();
     await vi.waitFor(async () => expect((await clients()).length).toBe(before - 1));
   });
+
+  it('subscribes again after a subscribe failed', async () => {
+    const adapter = new RedisKVAdapter(keyPrefix, process.env.REDIS_TEST_URL!);
+    const duplicate = adapter.redisClient.duplicate.bind(adapter.redisClient);
+    let failed = false;
+
+    vi.spyOn(adapter.redisClient, 'duplicate').mockImplementation((...args) => {
+      const client = duplicate(...args);
+      const subscribe = client.subscribe.bind(client);
+
+      client.subscribe = ((...channels: never[]) => {
+        if (failed) return subscribe(...channels);
+
+        failed = true;
+
+        return Promise.reject(new Error('Connection is closed.'));
+      }) as typeof client.subscribe;
+
+      return client;
+    });
+
+    await expect(adapter.subscribe('retry', () => {})).rejects.toThrow('Connection is closed.');
+
+    const received = nextMessage();
+    const unsubscribe = await adapter.subscribe('retry', received.handler);
+
+    await first.publish('retry', 'again');
+
+    expect(await received.message).toBe('again');
+
+    await unsubscribe();
+    adapter.redisClient.disconnect();
+  });
 });

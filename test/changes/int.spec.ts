@@ -78,6 +78,12 @@ describe('record changes', () => {
     expect(stream.status).toBe(401);
   });
 
+  it('refuses an empty collections list', async () => {
+    const stream = await subscribe({ query: '?collections=' });
+
+    expect(stream.status).toBe(400);
+  });
+
   it('refuses a collection that publishes nothing', async () => {
     const internal = await subscribe({ query: '?collections=tasks,payload-preferences' });
     const missing = await subscribe({ query: '?collections=nope' });
@@ -213,5 +219,16 @@ describe('record changes', () => {
     expect(await other.next()).toEqual([
       expect.objectContaining({ id: owned.id, operation: 'delete' }),
     ]);
+  });
+
+  it('stops sending to a user who was deleted', async () => {
+    const credentials = { email: 'leaving@frogbot.local', password: 'leaving-password' };
+    const leaving = await booted.payload.create({ collection: usersSlug, data: credentials });
+    const stream = await subscribe({ token: await signIn(credentials) });
+
+    await booted.payload.delete({ collection: usersSlug, id: leaving.id });
+    await createTask('After leaving');
+
+    await expect(stream.next(1_000)).rejects.toThrow();
   });
 });
