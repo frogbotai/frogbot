@@ -80,6 +80,7 @@ const config: FrogBotConfig = {
       })
     : undefined,
   admin: {
+    autoLogin: {},
     meta: { titleSuffix: '- AI Gateway' },
     components: {
       navItems: [
