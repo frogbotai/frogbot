@@ -24,7 +24,7 @@ test("Payload's required fields note is hidden until an app sets --fb-required-f
   await expect(note).toBeVisible();
   expect(await page.evaluate(display('.required-fields-info'))).toBe('flex');
 
-  await onForm.evaluate((style) => style.remove());
+  await onForm.evaluate((style) => style.parentNode?.removeChild(style));
   await expect(note).toBeHidden();
 
   await page.addStyleTag({ content: ':root { --fb-required-fields-info: flex; }' });
