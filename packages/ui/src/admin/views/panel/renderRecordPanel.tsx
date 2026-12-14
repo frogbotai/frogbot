@@ -16,6 +16,7 @@ import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 
 import { getPanelComponents } from './config.js';
 import { PanelJoinField } from './PanelJoinField.client.js';
 import { PanelFieldsBridge } from './panelOverlay.client.js';
+import { PanelRecordChanges } from './PanelRecordChanges.client.js';
 import { PanelRelationshipLinks } from './PanelRelationshipLinks.client.js';
 import { PanelBridge, PanelClientSlot, PanelFooter, PanelHeader } from './PanelSlots.client.js';
 import { PanelUploadField } from './PanelUploadField.client.js';
@@ -270,6 +271,7 @@ export const renderRecordPanelHandler: ServerFunction<
     <>
       <PanelBridge />
       <PanelFieldsBridge />
+      <PanelRecordChanges />
       <PanelRelationshipLinks />
       <PanelHeader>
         {components.Header ? (

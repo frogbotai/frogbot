@@ -224,6 +224,172 @@ test.describe('live preview in the record panel', () => {
     await expect(scope.locator('.collection-edit__main')).toBeVisible();
   });
 
+  test('a save from elsewhere updates the open form and preview, and keeps unsaved typing', async ({
+    page,
+  }) => {
+    await openInPanel(page);
+
+    const scope = panel(page);
+    const slugInput = scope.locator('#field-slug');
+
+    await slugInput.fill(`${slug}-typed`);
+
+    const theirs = await page.request.patch(`/api/pages/${id}?draft=true`, {
+      data: { title: 'Saved elsewhere' },
+    });
+
+    expect(theirs.ok()).toBe(true);
+    await expect(titleInput(scope)).toHaveValue('Saved elsewhere', { timeout: 15_000 });
+    await expect(slugInput).toHaveValue(`${slug}-typed`);
+
+    await slugInput.fill(slug);
+    await button(scope).click();
+    await expect(pageTitle(page)).toHaveText('Saved elsewhere', { timeout: 30_000 });
+
+    const again = await page.request.patch(`/api/pages/${id}?draft=true`, {
+      data: { title: 'Saved again' },
+    });
+
+    expect(again.ok()).toBe(true);
+    await expect(pageTitle(page)).toHaveText('Saved again', { timeout: 15_000 });
+    await button(scope).click();
+    await expect(titleInput(scope)).toHaveValue('Saved again');
+  });
+
+  test('typing in the field a save from elsewhere changes keeps the typing, and your save wins', async ({
+    page,
+  }) => {
+    await openInPanel(page);
+
+    const scope = panel(page);
+
+    await titleInput(scope).fill('Mine');
+
+    const theirs = await page.request.patch(`/api/pages/${id}?draft=true`, {
+      data: { title: 'Theirs', slug: `${slug}-theirs` },
+    });
+
+    expect(theirs.ok()).toBe(true);
+    await expect(scope.locator('#field-slug')).toHaveValue(`${slug}-theirs`, { timeout: 15_000 });
+    await expect(titleInput(scope)).toHaveValue('Mine');
+
+    await page.keyboard.press('ControlOrMeta+s');
+
+    await expect
+      .poll(
+        async () =>
+          (
+            (await (await page.request.get(`/api/pages/${id}?draft=true`)).json()) as {
+              title: string;
+            }
+          ).title,
+        { timeout: 15_000 },
+      )
+      .toBe('Mine');
+
+    const later = await page.request.patch(`/api/pages/${id}?draft=true`, {
+      data: { title: 'Later' },
+    });
+
+    expect(later.ok()).toBe(true);
+    await expect(titleInput(scope)).toHaveValue('Later', { timeout: 15_000 });
+  });
+
+  test('a save from elsewhere that changes the slug moves the preview to the new URL', async ({
+    page,
+  }) => {
+    await openInPanel(page);
+
+    const scope = panel(page);
+
+    await button(scope).click();
+    await expect(iframe(scope)).toHaveAttribute('src', new RegExp(`/pages/${slug}$`));
+
+    const theirs = await page.request.patch(`/api/pages/${id}?draft=true`, {
+      data: { slug: `${slug}-moved` },
+    });
+
+    expect(theirs.ok()).toBe(true);
+    await expect(iframe(scope)).toHaveAttribute('src', new RegExp(`/pages/${slug}-moved$`), {
+      timeout: 15_000,
+    });
+  });
+
+  test('a publish from elsewhere clears the Draft tag and the Publish button', async ({ page }) => {
+    await openInPanel(page);
+
+    const scope = panel(page);
+
+    await expect(scope.locator('.fb-record-panel-header__tag')).toBeVisible();
+
+    const theirs = await page.request.patch(`/api/pages/${id}`, {
+      data: { _status: 'published', title: 'Published elsewhere' },
+    });
+
+    expect(theirs.ok()).toBe(true);
+    await expect(titleInput(scope)).toHaveValue('Published elsewhere', { timeout: 15_000 });
+    await expect(scope.locator('.fb-record-panel-header__tag')).toHaveCount(0);
+    await expect(scope.locator('.fb-record-panel-header__save--publish')).toBeDisabled();
+  });
+
+  test("the panel's own save doesn't make it read the record back", async ({ page }) => {
+    await openInPanel(page);
+
+    const scope = panel(page);
+    const loads: string[] = [];
+
+    page.on('request', (request) => {
+      if (decodeURIComponent(request.url()).includes('where[id][equals]')) {
+        loads.push(request.url());
+      }
+    });
+
+    await titleInput(scope).fill('Mine');
+
+    const own = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' &&
+        new URL(response.url()).pathname.endsWith(`/api/pages/${id}`),
+    );
+
+    await scope.locator('.fb-record-panel-header__save--saveDraft').click();
+    await own;
+
+    await expect
+      .poll(
+        async () =>
+          (
+            (await (await page.request.get(`/api/pages/${id}?draft=true`)).json()) as {
+              title: string;
+            }
+          ).title,
+      )
+      .toBe('Mine');
+
+    const later = await page.request.patch(`/api/pages/${id}?draft=true`, {
+      data: { title: 'Later' },
+    });
+
+    expect(later.ok()).toBe(true);
+    await expect(titleInput(scope)).toHaveValue('Later', { timeout: 15_000 });
+    expect(loads).toHaveLength(1);
+  });
+
+  test('the chat side panel takes a save from elsewhere', async ({ page }) => {
+    await page.goto(`/collections/chats/create?panel=record:pages/${id}`);
+
+    const scope = page.locator('.fb-record-panel--embedded');
+
+    await expect(titleInput(scope)).toHaveValue('Home');
+
+    const theirs = await page.request.patch(`/api/pages/${id}?draft=true`, {
+      data: { title: 'Agent wrote this' },
+    });
+
+    expect(theirs.ok()).toBe(true);
+    await expect(titleInput(scope)).toHaveValue('Agent wrote this', { timeout: 15_000 });
+  });
+
   test('the chat side panel shows the same button and preview', async ({ page }) => {
     await page.goto(`/collections/chats/create?panel=record:pages/${id}`);
 

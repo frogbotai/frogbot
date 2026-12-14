@@ -30,7 +30,7 @@ export default buildConfig({
 
 ## Options
 
-Once configured, a Live Preview button appears at the top of enabled documents, and in the bar of the [record panel](/admin/record-panel#layout), including records opened beside a chat. In the panel the preview takes the place of the form and draws the page at the panel's width, without the toolbar.
+Once configured, a Live Preview button appears at the top of enabled documents, and in the bar of the [record panel](/admin/record-panel#layout), including records opened beside a chat. In the panel the preview takes the place of the form and draws the page at the panel's width, without the toolbar. The panel's preview also follows saves made elsewhere while it is open, such as an agent's edits from the chat.
 
 A collection is enabled when its slug is in the root `collections` list or when it sets its own `admin.livePreview`. Its options are merged key by key over the root options, so a collection can override only `breakpoints` and keep the root `url`.
 
