@@ -2,6 +2,9 @@ import { type APIRequestContext, expect, type Page } from '@playwright/test';
 
 export type SignInOptions = { adminRoute?: string; timeout?: number };
 
+/** One server copy to sign in to, and where to save its signed-in state. */
+export type SignIn = { baseURL: string; authFile: string };
+
 export const user = { email: 'browser@example.com', password: 'browser-test-password' };
 
 export const signedOut = { cookies: [], origins: [] };

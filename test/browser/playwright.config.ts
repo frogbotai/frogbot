@@ -7,7 +7,7 @@ import { defineConfig, devices } from '@playwright/test';
 import { testPort, testPortOffset } from '../__helpers/shared/testPorts';
 import { freeStalePorts } from './__helpers/freeStalePorts';
 import type { QuestionOptions } from './__helpers/questionTest';
-import { signedOut as signedOutState, type SignInOptions } from './__helpers/signIn';
+import { signedOut as signedOutState, type SignIn, type SignInOptions } from './__helpers/signIn';
 import { stopServersOnSignal } from './__helpers/stopServersOnSignal';
 import { researchPort as deepResearchModelPort } from './fixtures/deep-research/shared';
 import { dojoBuildEnv, dojoEnv } from './fixtures/dojo/shared';
@@ -21,6 +21,8 @@ const buildFixturesScript = path.join(dirname, 'buildFixtures.mjs');
 const slotScript = path.join(repoRoot, 'scripts', 'lib', 'slot.mjs');
 
 const dev = process.env.FROGBOT_BROWSER_DEV === '1';
+const workers = dev ? 1 : 4;
+const copy = Number(process.env.TEST_PARALLEL_INDEX ?? 0);
 
 process.env.FROGBOT_TEST_PORT_OFFSET = String(testPortOffset);
 
@@ -157,6 +159,7 @@ type Server = {
   env?: Record<string, string>;
   modelPort?: number;
   seed?: string;
+  perWorker?: boolean;
 };
 
 const chatProviderPort = testPort(3126);
@@ -166,7 +169,7 @@ const questionServer = (port: number, database: string, modelPort: number): Serv
   port,
   database,
   modelPort,
-  env: { BROWSER_MODEL_URL: `http://127.0.0.1:${modelPort}/v1` },
+  perWorker: true,
 });
 
 const servers: Record<string, Server> = {
@@ -183,20 +186,28 @@ const servers: Record<string, Server> = {
     fixture: 'custom-field',
     port: testPort(3112),
     database: 'frogbot.custom-field.browser.db',
+    perWorker: true,
   },
   'custom-field-firefox': {
     fixture: 'custom-field',
     port: testPort(3134),
     database: 'frogbot.custom-field-firefox.browser.db',
     devServer: 'custom-field',
+    perWorker: true,
   },
   'custom-field-webkit': {
     fixture: 'custom-field',
     port: testPort(3135),
     database: 'frogbot.custom-field-webkit.browser.db',
     devServer: 'custom-field',
+    perWorker: true,
   },
-  blank: { fixture: 'blank', port: testPort(3111), database: 'frogbot.browser.db' },
+  blank: {
+    fixture: 'blank',
+    port: testPort(3111),
+    database: 'frogbot.browser.db',
+    perWorker: true,
+  },
   'rich-text': { fixture: 'rich-text', port: testPort(3113), database: 'rich-text.browser.db' },
   'chat-assets': {
     fixture: 'chat-assets',
@@ -237,7 +248,13 @@ const servers: Record<string, Server> = {
     database: 'plugin-import-export.browser.db',
     readyPath: '/admin',
   },
-  dojo: { fixture: 'dojo', port: testPort(3138), database: 'frogbot.db', env: dojoEnv },
+  dojo: {
+    fixture: 'dojo',
+    port: testPort(3138),
+    database: 'frogbot.db',
+    env: dojoEnv,
+    perWorker: true,
+  },
   'first-user-blank': {
     fixture: 'blank',
     port: testPort(3139),
@@ -298,29 +315,43 @@ const servers: Record<string, Server> = {
     fixture: 'crm',
     port: testPort(3144),
     database: 'frogbot.crm.browser.db',
+    perWorker: true,
     seed: path.join(dirname, 'fixtures', 'crm', 'seed.ts'),
   },
   agency: {
     fixture: 'agency',
     port: testPort(3151),
     database: 'frogbot.agency.browser.db',
+    perWorker: true,
     seed: path.join(dirname, 'fixtures', 'agency', 'seed.ts'),
   },
   asana: {
     fixture: 'asana',
     port: testPort(3145),
     database: 'frogbot.asana.browser.db',
+    perWorker: true,
     seed: path.join(dirname, 'fixtures', 'asana', 'seed.ts'),
   },
 };
+
+const copies = (server: string) => (servers[server].perWorker ? workers : 1);
+
+const copyPort = (port: number, n: number) => port + 10_000 * n;
+
+const copyDatabase = (database: string, n: number) =>
+  n === 0 ? database : database.replace(/(\.db)?$/, `.${n}$1`);
+
+const copyNumbers = (server: string) => Array.from({ length: copies(server) }, (_, n) => n);
 
 if (!dev && process.env.TEST_WORKER_INDEX === undefined) {
   freeStalePorts(
     [
       chatProviderPort,
       deepResearchModelPort,
-      ...Object.values(servers).flatMap(({ port, modelPort }) =>
-        modelPort ? [port, modelPort] : [port],
+      ...Object.entries(servers).flatMap(([name, { port, modelPort }]) =>
+        copyNumbers(name).flatMap((n) =>
+          modelPort ? [copyPort(port, n), copyPort(modelPort, n)] : [copyPort(port, n)],
+        ),
       ),
     ],
     repoRoot,
@@ -335,16 +366,19 @@ const browsers = {
   webkit: devices['Desktop Safari'],
 };
 
-const authFile = (server: string) => path.join(dirname, '.auth', `${server}.json`);
+const authFile = (server: string, n: number) =>
+  path.join(dirname, '.auth', n === 0 ? `${server}.json` : `${server}.${n}.json`);
 
 const setupProject = (server: string, signInOptions: SignInOptions = {}) => ({
   name: `${server}-setup`,
   testMatch: 'auth.setup.ts',
   use: {
     ...browsers.chromium,
-    baseURL: `http://localhost:${servers[server].port}`,
     signInOptions,
-    authFile: authFile(server),
+    signIns: copyNumbers(server).map((n) => ({
+      baseURL: `http://localhost:${copyPort(servers[server].port, n)}`,
+      authFile: authFile(server, n),
+    })),
   },
 });
 
@@ -363,6 +397,7 @@ const project = ({
 }) => {
   const server = serverFor(name);
   const { port, modelPort } = servers[server];
+  const n = copies(server) > 1 ? copy : 0;
 
   return {
     name,
@@ -370,12 +405,12 @@ const project = ({
     ...(grep ? { grep } : {}),
     ...(signedOut ? { retries: 0 } : {}),
     dependencies: signedOut ? [] : [`${server}-setup`],
-    workers: 1,
+    workers: copies(server),
     use: {
       ...browsers[browser],
-      baseURL: `http://localhost:${port}`,
-      storageState: signedOut ? signedOutState : authFile(server),
-      ...(modelPort ? { modelPort } : {}),
+      baseURL: `http://localhost:${copyPort(port, n)}`,
+      storageState: signedOut ? signedOutState : authFile(server, n),
+      ...(modelPort ? { modelPort: copyPort(modelPort, n) } : {}),
     },
   };
 };
@@ -646,14 +681,17 @@ const nextBin = (fixture: Fixture) =>
 const schemaDatabase = (fixture: Fixture) =>
   path.join(fixture.dir, '.next', 'frogbot-browser', 'schema.db');
 
-const webServer = (name: string) => {
-  const { fixture: fixtureName, port, database, readyPath = '', env, seed } = servers[name];
+const webServer = (name: string, n: number) => {
+  const { fixture: fixtureName, readyPath = '', env, seed } = servers[name];
+  const port = copyPort(servers[name].port, n);
+  const database = copyDatabase(servers[name].database, n);
+  const modelPort = servers[name].modelPort && copyPort(servers[name].modelPort, n);
   const fixture: Fixture = fixtures[fixtureName];
   const reset = dev ? [database] : [database, schemaDatabase(fixture)];
   const serve = dev ? [nextBin(fixture), 'dev', '--webpack'] : [nextBin(fixture), 'start'];
 
   return {
-    name,
+    name: n === 0 ? name : `${name}.${n}`,
     command: [
       `node ${quoted(resetDatabaseScript, ...reset)}`,
       ...(seed ? [`node ${quoted(frogbotBin, 'run', seed)}`] : []),
@@ -671,6 +709,9 @@ const webServer = (name: string) => {
     env: {
       ...fixture.env,
       ...env,
+      ...(fixtureName === 'question' && modelPort
+        ? { BROWSER_MODEL_URL: `http://127.0.0.1:${modelPort}/v1` }
+        : {}),
       PORT: String(port),
       DATABASE_URL: `file:./${database}`,
       NEXT_TELEMETRY_DISABLED: '1',
@@ -717,12 +758,12 @@ const slotServer = {
   stderr: 'pipe' as const,
 };
 
-export default defineConfig<{ signInOptions: SignInOptions; authFile: string }, QuestionOptions>({
+export default defineConfig<{ signInOptions: SignInOptions; signIns: SignIn[] }, QuestionOptions>({
   testDir: dirname,
   testMatch: '*.browser.spec.ts',
   outputDir: path.join(dirname, 'test-results'),
   fullyParallel: false,
-  workers: dev ? 1 : 4,
+  workers,
   maxFailures: process.env.CI ? undefined : 3,
   retries: process.env.CI ? 2 : 0,
   reporter: [['list', { printSteps: true }]],
@@ -749,6 +790,6 @@ export default defineConfig<{ signInOptions: SignInOptions; authFile: string }, 
     ...(selectedServers.some((name) => servers[name].fixture === 'chat-assets')
       ? [chatProvider]
       : []),
-    ...selectedServers.map(webServer),
+    ...selectedServers.flatMap((name) => copyNumbers(name).map((n) => webServer(name, n))),
   ],
 });

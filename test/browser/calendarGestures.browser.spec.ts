@@ -279,8 +279,14 @@ test('holding a moved chip at the right edge pages to next week, and the drop sa
   await page.mouse.down();
   await page.mouse.move(days.x + days.width - 8, y, { steps: 16 });
 
-  await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 13 – 19, 2026');
-  await page.mouse.move(days.x + days.width - days.width / 14, y, { steps: 4 });
+  await page.waitForFunction(
+    () =>
+      document.querySelector('.frog-calendar__header strong')?.textContent === 'Sep 13 – 19, 2026',
+    undefined,
+    { polling: 'raf' },
+  );
+
+  await page.mouse.move(days.x + days.width - days.width / 14, y);
   await attach(page, testInfo, 'edge-page');
   await page.mouse.up();
 
