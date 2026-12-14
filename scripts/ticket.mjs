@@ -1554,12 +1554,13 @@ async function affectedGroups(root, log) {
     };
   }
 
-  const set = affectedSet(inputs);
+  const set = affectedSet({ ...inputs, remote: process.env.CLAUDE_CODE_REMOTE === 'true' });
 
   return {
     failed: null,
     groups: verifyGroups(set),
     uncovered: set.uncovered.filter((file) => existsSync(path.join(root, file))),
+    deferred: set.browserDeferred,
   };
 }
 
@@ -1618,13 +1619,23 @@ async function commandVerify(main, { list }) {
 
   const tier = tierOf(found.plan == null ? null : parseTouches(found.plan));
   const log = openLog(main, `${key}-verify`);
-  const { groups, uncovered, failed } = REPOS[repo].gates
+  const {
+    groups,
+    uncovered,
+    failed,
+    deferred = [],
+  } = REPOS[repo].gates
     ? {
         groups: repoGroups(repoGates(REPOS[repo].gates, packageScripts(root))),
         uncovered: [],
         failed: null,
       }
     : await affectedGroups(root, log);
+
+  const deferredNote =
+    deferred.length > 0
+      ? `browser projects left to CI (add the \`browser\` label to the PR): ${deferred.join(', ')}`
+      : null;
 
   if (failed) {
     if (!list) recordFailure(main, { key, patchId: worktreePatchId(root), failed });
@@ -1634,11 +1645,13 @@ async function commandVerify(main, { list }) {
 
   if (list) {
     console.log(formatList({ tier, groups, uncovered }).join('\n'));
+    if (deferredNote) console.log(deferredNote);
 
     return;
   }
 
   console.log(`tier: ${tier}`);
+  if (deferredNote) console.log(deferredNote);
 
   if (groups.length === 0) refuse('no check or test covers this diff; nothing ran, no ledger row');
 
