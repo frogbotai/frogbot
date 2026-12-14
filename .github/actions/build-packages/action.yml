@@ -9,17 +9,17 @@ runs:
     - uses: ./.github/actions/setup
       with:
         packages: 'false'
-    # build-package.mjs skips a package whose inputs and outputs match its stamp, so a
-    # restored older build is safe: only stale packages rebuild.
-    - uses: actions/cache@v4
+    # build-package.mjs skips a package whose inputs and outputs match its stamp, so the
+    # newest earlier build is always safe to start from: only stale packages rebuild.
+    - id: restore
+      uses: actions/cache/restore@v4
       with:
-        path: |
-          packages/*/dist
-          packages/*/*/dist
-          packages/*/node_modules/.cache/frogbot-build
-          packages/*/*/node_modules/.cache/frogbot-build
-        key: packages-${{ runner.os }}-${{ hashFiles('packages/**', '!packages/**/node_modules/**', '!packages/**/dist/**', 'pnpm-lock.yaml', 'scripts/build-package.mjs', 'tsconfig*.json', '.tool-versions') }}
+        path: ${{ runner.temp }}/packages.tar
+        key: packages-${{ runner.os }}-${{ github.sha }}
         restore-keys: packages-${{ runner.os }}-
+    - if: steps.restore.outputs.cache-matched-key != ''
+      run: tar -xf "$RUNNER_TEMP/packages.tar"
+      shell: bash
     - run: pnpm -r --filter './packages/**' build
       shell: bash
     - run: |
@@ -28,6 +28,11 @@ runs:
           packages/*/dist packages/*/*/dist \
           packages/*/node_modules/.cache/frogbot-build packages/*/*/node_modules/.cache/frogbot-build
       shell: bash
+    - if: steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/packages.tar
+        key: packages-${{ runner.os }}-${{ github.sha }}
     - uses: actions/upload-artifact@v4
       with:
         name: packages
