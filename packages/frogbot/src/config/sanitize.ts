@@ -12,6 +12,7 @@ import { unwrapSessionPayload } from '../auth/operation.js';
 import { validateSignIn } from '../auth/signIn/validate.js';
 import { coreDeployTargetNames } from '../bin/deploy/names.js';
 import type { DeployTarget } from '../bin/deploy/types.js';
+import { withChangesRuntime } from '../changes/runtime.js';
 import { buildChannelGatewayEndpoints } from '../channels/endpoints.js';
 import {
   CHANNEL_QUESTION_UPDATE_TASK_SLUG,
@@ -508,7 +509,7 @@ export function sanitize(
 
   payloadConfig.db = withAggregateRuntime({
     adapter: withSearchRuntime({
-      adapter: withJobsRuntime({ adapter: payloadConfig.db }),
+      adapter: withChangesRuntime({ adapter: withJobsRuntime({ adapter: payloadConfig.db }) }),
       collections: searchCollections,
       search: config.db.search,
     }),

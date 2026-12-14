@@ -1,0 +1,282 @@
+import { randomUUID } from 'node:crypto';
+
+import { type Config, createPayloadRequest, type Payload, type PayloadRequest } from 'payload';
+
+import { isKVPubSub } from '../kv/index.js';
+import type { RecordChange } from './types.js';
+
+type ChangesUser = NonNullable<PayloadRequest['user']>;
+
+export type ChangesSubscriber = {
+  collections: ReadonlySet<string> | null;
+  send: (changes: RecordChange[]) => void;
+  user: ChangesUser;
+};
+
+export type ChangesRuntime = {
+  record: (args: {
+    change: RecordChange;
+    transactionID: number | string | null | undefined;
+  }) => void;
+  /** Resolves once the subscriber also receives other instances' changes. */
+  subscribe: (subscriber: ChangesSubscriber) => Promise<() => void>;
+};
+
+type ChangesState = ChangesRuntime & {
+  close: () => Promise<void>;
+  end: (args: { commit: boolean; transactionID: number | string }) => void;
+  listen: () => Promise<unknown>;
+};
+
+const CHANNEL = 'frogbot:changes';
+
+const runtimes = new WeakMap<Payload, ChangesState>();
+const wrapped = new WeakSet<object>();
+
+export function getChangesRuntime(payload: Payload): ChangesRuntime | undefined {
+  return runtimes.get(payload);
+}
+
+function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+
+  for (const item of items) groups.set(key(item), [...(groups.get(key(item)) ?? []), item]);
+
+  return groups;
+}
+
+function wants(subscriber: ChangesSubscriber, collection: string): boolean {
+  return subscriber.collections === null || subscriber.collections.has(collection);
+}
+
+async function readable({
+  changes,
+  payload,
+  user,
+}: {
+  changes: RecordChange[];
+  payload: Payload;
+  user: ChangesUser;
+}): Promise<Set<RecordChange>> {
+  const req = await createPayloadRequest({ payload, user });
+  const allowed = new Set<RecordChange>();
+  const byCollection = groupBy(changes, (change) => change.collection);
+
+  await Promise.all(
+    [...byCollection].map(async ([slug, list]) => {
+      const read = payload.collections[slug]?.config.access.read;
+      const access = read ? await read({ req, slug }) : Boolean(user);
+
+      if (!access) return;
+
+      const deletes = list.filter((change) => change.operation === 'delete');
+      const writes = list.filter((change) => change.operation !== 'delete');
+
+      for (const change of deletes) allowed.add(change);
+
+      if (access === true || !writes.length) {
+        for (const change of writes) allowed.add(change);
+
+        return;
+      }
+
+      const found = await payload.find({
+        collection: slug,
+        depth: 0,
+        overrideAccess: false,
+        pagination: false,
+        req,
+        select: { id: true },
+        trash: true,
+        where: { id: { in: [...new Set(writes.map((change) => change.id))] } },
+      });
+
+      const ids = new Set(found.docs.map((doc) => String(doc.id)));
+
+      for (const change of writes) if (ids.has(String(change.id))) allowed.add(change);
+    }),
+  );
+
+  return allowed;
+}
+
+async function dispatch({
+  changes,
+  payload,
+  subscribers,
+}: {
+  changes: RecordChange[];
+  payload: Payload;
+  subscribers: ChangesSubscriber[];
+}): Promise<void> {
+  const byUser = groupBy(
+    subscribers,
+    ({ user }) => `${String(user.collection)}:${String(user.id)}`,
+  );
+
+  await Promise.all(
+    [...byUser.values()].map(async (group) => {
+      const wanted = changes.filter((change) =>
+        group.some((subscriber) => wants(subscriber, change.collection)),
+      );
+
+      if (!wanted.length) return;
+
+      const allowed = await readable({ changes: wanted, payload, user: group[0].user });
+
+      for (const subscriber of group) {
+        const sent = wanted.filter(
+          (change) => allowed.has(change) && wants(subscriber, change.collection),
+        );
+
+        if (sent.length) subscriber.send(sent);
+      }
+    }),
+  );
+}
+
+function isMessage(value: unknown): value is { changes: RecordChange[]; instance: string } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'instance' in value &&
+    typeof value.instance === 'string' &&
+    'changes' in value &&
+    Array.isArray(value.changes)
+  );
+}
+
+function createChangesRuntime({ payload }: { payload: Payload }): ChangesState {
+  const instance = randomUUID();
+  const pending = new Map<number | string, RecordChange[]>();
+  const subscribers = new Set<ChangesSubscriber>();
+  let queue = Promise.resolve();
+  let bus: Promise<(() => Promise<void>) | undefined> | undefined;
+
+  const fail = (error: unknown) =>
+    payload.logger.error({ err: error, msg: '[frogbot] Could not send record changes.' });
+
+  const deliver = (changes: RecordChange[]) => {
+    if (!subscribers.size) return;
+
+    const current = [...subscribers];
+
+    queue = queue.then(() => dispatch({ changes, payload, subscribers: current })).catch(fail);
+  };
+
+  const publish = (changes: RecordChange[]) => {
+    deliver(changes);
+
+    if (isKVPubSub(payload.kv)) {
+      payload.kv.publish(CHANNEL, JSON.stringify({ changes, instance })).catch(fail);
+    }
+  };
+
+  const receive = (message: string) => {
+    const parsed: unknown = JSON.parse(message);
+
+    if (isMessage(parsed) && parsed.instance !== instance) deliver(parsed.changes);
+  };
+
+  const state: ChangesState = {
+    record({ change, transactionID }) {
+      if (transactionID === undefined || transactionID === null) return publish([change]);
+
+      pending.set(transactionID, [...(pending.get(transactionID) ?? []), change]);
+    },
+    end({ commit, transactionID }) {
+      const changes = pending.get(transactionID);
+
+      pending.delete(transactionID);
+
+      if (commit && changes?.length) publish(changes);
+    },
+    listen() {
+      if (bus || !subscribers.size || !payload.kv || !isKVPubSub(payload.kv)) {
+        return bus ?? Promise.resolve();
+      }
+
+      bus = payload.kv.subscribe(CHANNEL, receive).catch((error: unknown) => {
+        fail(error);
+        bus = undefined;
+
+        return undefined;
+      });
+
+      return bus;
+    },
+    async subscribe(subscriber) {
+      subscribers.add(subscriber);
+      await state.listen();
+
+      return () => {
+        subscribers.delete(subscriber);
+      };
+    },
+    async close() {
+      const current = bus;
+
+      bus = undefined;
+
+      await (
+        await current
+      )?.();
+    },
+  };
+
+  return state;
+}
+
+/** Holds each transaction's change events until it commits, and drops them when it rolls back. */
+export function installChangesRuntime({ payload }: { payload: Payload }): ChangesRuntime {
+  const state = runtimes.get(payload) ?? createChangesRuntime({ payload });
+
+  runtimes.set(payload, state);
+
+  const db = payload.db;
+
+  if (wrapped.has(db)) return state;
+
+  wrapped.add(db);
+  void state.listen();
+
+  const end =
+    (native: typeof db.commitTransaction, commit: boolean): typeof db.commitTransaction =>
+    async (id) => {
+      let committed = false;
+
+      try {
+        await native.call(db, id);
+        committed = commit;
+      } finally {
+        state.end({ commit: committed, transactionID: await id });
+      }
+    };
+
+  const nativeDestroy = db.destroy?.bind(db);
+
+  db.commitTransaction = end(db.commitTransaction, true);
+  db.rollbackTransaction = end(db.rollbackTransaction, false);
+
+  db.destroy = async () => {
+    await state.close();
+    await nativeDestroy?.();
+  };
+
+  return state;
+}
+
+export function withChangesRuntime({ adapter }: { adapter: Config['db'] }): Config['db'] {
+  return {
+    ...adapter,
+    init(args) {
+      const database = adapter.init(args);
+
+      args.payload.db = database;
+
+      installChangesRuntime({ payload: args.payload });
+
+      return database;
+    },
+  };
+}

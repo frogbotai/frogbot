@@ -19,6 +19,8 @@ import { withArtifactContentStorage } from '../artifacts/contentStorage.js';
 import { withArtifactRevisionClaims } from '../artifacts/revisionClaim.js';
 import { collectArtifactKinds } from '../artifacts/sanitize.js';
 import { localSignInEndpoint } from '../auth/localSignIn.js';
+import { buildChangesEndpoint } from '../changes/endpoint.js';
+import { withChangeHooks } from '../changes/hooks.js';
 import { buildManifestEndpoint } from '../chat/manifest.js';
 import { resolveUserSlug } from '../chat/resolveUserSlug.js';
 import { sanitizeCollection } from '../collections/config/sanitize.js';
@@ -106,15 +108,17 @@ export function buildPayloadConfig({
   };
 
   const collections = config.collections.map((collection) =>
-    sanitizeCollection(withAdminDefaults(collection), attachFrogBot, {
-      mapVectorField,
-      onAutonumber: (path, scope) =>
-        autonumbers.push({ collection: collection.slug, path, ...(scope ? { scope } : {}) }),
-      onAutonumberKey: (path, key) =>
-        autonumberKeys.push({ collection: collection.slug, path, ...key }),
-      resolveFrogBot,
-      search: searchCollections.find(({ slug }) => slug === collection.slug)?.search,
-    }),
+    withChangeHooks(
+      sanitizeCollection(withAdminDefaults(collection), attachFrogBot, {
+        mapVectorField,
+        onAutonumber: (path, scope) =>
+          autonumbers.push({ collection: collection.slug, path, ...(scope ? { scope } : {}) }),
+        onAutonumberKey: (path, key) =>
+          autonumberKeys.push({ collection: collection.slug, path, ...key }),
+        resolveFrogBot,
+        search: searchCollections.find(({ slug }) => slug === collection.slug)?.search,
+      }),
+    ),
   );
 
   if (!collections.some((collection) => Boolean(collection.auth))) {
@@ -241,6 +245,7 @@ export function buildPayloadConfig({
     buildManifestEndpoint(),
     ...appIconEndpoints(),
     localSignInEndpoint,
+    buildChangesEndpoint(),
     ...agentEndpoints,
     ...internalEndpoints,
   ];
