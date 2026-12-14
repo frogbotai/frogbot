@@ -6,7 +6,7 @@ import { FROGBOT_QUEUE } from 'frogbot';
 import { createPayloadRequest } from 'payload';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { adoptPage } from '../../../packages/plugins/plugin-drive/src/adopt.js';
+import { adoptPage, runAdopt } from '../../../packages/plugins/plugin-drive/src/adopt.js';
 import type { DriveRuntime } from '../../../packages/plugins/plugin-drive/src/runtime.js';
 import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
@@ -29,6 +29,7 @@ describe('Drive adopts the items saved before it', () => {
   let booted: BootedFrogBot;
   let ana: DriveUser;
   let bea: DriveUser;
+  let cara: DriveUser;
   let queuedOnBoot: string[];
 
   const stored = async (collection: Kind, id: DocID) =>
@@ -101,6 +102,21 @@ describe('Drive adopts the items saved before it', () => {
     await runJobs(booted);
   };
 
+  const adoptLines = (info: { mock: { calls: unknown[][] } }) =>
+    info.mock.calls.map(([line]) => String(line)).filter((line) => line.includes('[plugin-drive]'));
+
+  const versionDates = async (id: DocID) =>
+    (
+      (
+        await booted.frogbot.db.findVersions({
+          collection: 'files',
+          where: { parent: { equals: id } },
+          sort: '-updatedAt',
+          pagination: false,
+        })
+      ).docs as { id: DocID; updatedAt: string }[]
+    ).map((row) => [String(row.id), new Date(row.updatedAt).toISOString()]);
+
   const systemReq = async () =>
     Object.assign(await createPayloadRequest({ payload: booted.payload }), {
       frogbot: booted.frogbot,
@@ -136,6 +152,7 @@ describe('Drive adopts the items saved before it', () => {
     await clearAndSeed(booted.frogbot, 'empty');
     ana = await signUp(booted, 'ana');
     bea = await signUp(booted, 'bea');
+    cara = await signUp(booted, 'cara');
   });
 
   afterEach(() => {
@@ -351,4 +368,115 @@ describe('Drive adopts the items saved before it', () => {
       }
     },
   );
+
+  it('keeps an ownerless old file or folder shared with viewers or editors closed to everyone else', async () => {
+    const shared = await booted.frogbot.create({
+      collection: 'files',
+      data: { viewers: [bea.id] },
+      file: { data: Buffer.from('x'), mimetype: 'text/plain', name: 'shared.txt', size: 1 },
+      overrideAccess: true,
+    });
+
+    const box = await booted.frogbot.create({
+      collection: 'folders',
+      data: { name: 'Team', editors: [bea.id] },
+      overrideAccess: true,
+    });
+
+    const inside = await file(booted, bea, { name: 'inside.txt', parent: box.id });
+
+    await preDrive('files', shared.id, { viewers: [bea.id] });
+    await preDrive('folders', box.id);
+    await boot();
+
+    expect((await stored('files', shared.id)).everyone ?? null).toBeNull();
+    expect((await stored('folders', box.id)).everyone ?? null).toBeNull();
+    expect((await stored('files', shared.id)).driveStamped).toBe(true);
+    expect(await canRead(booted, bea, 'files', shared.id)).toBe(true);
+    expect(await canRead(booted, cara, 'files', shared.id)).toBe(false);
+    expect(await canRead(booted, cara, 'files', inside.id)).toBe(false);
+  });
+
+  it('keeps each version of an old file its updatedAt and its order', async () => {
+    const old = await file(booted, ana, { name: 'old.txt' });
+
+    for (const text of ['two', 'three']) {
+      await booted.frogbot.update({
+        collection: 'files',
+        id: old.id,
+        data: {},
+        file: { data: Buffer.from(text), mimetype: 'text/plain', name: 'old.txt', size: 3 },
+        user: ana.doc,
+        overrideAccess: false,
+      });
+    }
+
+    await preDrive('files', old.id);
+
+    const { docs } = await booted.frogbot.db.findVersions({
+      collection: 'files',
+      where: { parent: { equals: old.id } },
+      sort: 'createdAt',
+      pagination: false,
+    });
+
+    for (const [index, row] of (
+      docs as { id: DocID; version: Record<string, unknown> }[]
+    ).entries()) {
+      await booted.frogbot.db.updateVersion({
+        collection: 'files',
+        id: row.id,
+        versionData: { version: row.version, updatedAt: `2021-0${index + 1}-01T00:00:00.000Z` },
+        returning: false,
+      });
+    }
+
+    const before = await versionDates(old.id);
+
+    expect(before.length).toBeGreaterThan(1);
+
+    await boot();
+
+    expect(await versionDates(old.id)).toEqual(before);
+  });
+
+  it('opens an old file whose uploader was deleted instead of giving it a dead owner', async () => {
+    const gone = await signUp(booted, 'gone');
+    const old = await file(booted, gone, { name: 'orphan.txt' });
+
+    await preDrive('files', old.id);
+    await booted.frogbot.delete({ collection: 'users', id: gone.id, overrideAccess: true });
+    await boot();
+
+    const after = await stored('files', old.id);
+
+    expect(after.owner ?? null).toBeNull();
+    expect(after.everyone).toBe('view');
+  });
+
+  it('counts every page in its one log line when a server boots between pages', async () => {
+    for (let index = 0; index <= 500; index++) {
+      await booted.frogbot.db.create({
+        collection: 'files',
+        data: {
+          filename: `old-${index}.txt`,
+          mimeType: 'text/plain',
+          filesize: 1,
+          createdBy: { relationTo: 'users', value: ana.id },
+        },
+        returning: false,
+      });
+    }
+
+    const info = vi.spyOn(booted.frogbot.logger, 'info');
+
+    await runAdopt(runtime, await systemReq(), { collection: 'files' });
+    await boot();
+    await runJobs(booted);
+
+    const lines = adoptLines(info);
+
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('501 got their uploader as owner');
+  }, 240_000);
 });
