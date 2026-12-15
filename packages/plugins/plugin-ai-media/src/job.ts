@@ -324,7 +324,10 @@ export async function readVideoJob(
   };
 }
 
-/** Cancels a video job that hasn't finished; a cancelled job saves nothing. */
+/**
+ * Cancels a video job that is queued or still being made; a cancelled job saves nothing. Once the
+ * video is made and being saved, it is already paid for, so the job is left to finish.
+ */
 export async function cancelVideoJob(
   req: FrogBotRequest,
   jobId: string,
@@ -332,9 +335,7 @@ export async function cancelVideoJob(
 ): Promise<VideoJob> {
   const current = await readVideoJob(req, jobId, overrideAccess);
 
-  if (current.status === 'done' || current.status === 'failed' || current.status === 'cancelled') {
-    return current;
-  }
+  if (current.status !== 'queued' && current.status !== 'running') return current;
 
   const { row } = await findKept(req, jobId, overrideAccess);
   await req.frogbot.jobs.cancelByID({ id: row, overrideAccess: true, req });
