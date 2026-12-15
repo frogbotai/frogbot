@@ -17,6 +17,8 @@ import { formatAdminURL, mergeListSearchAndWhere } from 'payload/shared';
 import * as qs from 'qs-esm';
 import { Fragment, useCallback, useState } from 'react';
 
+import { useNotify } from '../../notify.js';
+import { useRecordLabels } from '../../records/recordLabels.js';
 import { readBulkResult } from './bulkResult.js';
 import { ListSelectionButton } from './ListSelectionBar.js';
 
@@ -70,6 +72,10 @@ export function DeleteMany({
 
   const locale = useLocale()?.code;
   const { openModal } = useModal();
+  const notify = useNotify();
+  const labels = useRecordLabels();
+  const tf = (key: string, vars?: Record<string, unknown>) =>
+    i18n.t(key as Parameters<typeof i18n.t>[0], vars);
 
   const [deletePermanently, setDeletePermanently] = useState(false);
   const confirmManyDeleteDrawerSlug = `${modalPrefix ? `${modalPrefix}-` : ''}confirm-delete-many-docs`;
@@ -148,18 +154,14 @@ export function DeleteMany({
         const deletedCount = outcome.changedIDs.length;
 
         if (response.status < 400 || deletedCount > 0) {
-          const { plural, singular } = collectionConfig.labels;
-          const successKey = !permanentlyDelete
-            ? 'general:trashedCountSuccessfully'
-            : viewType === 'trash' || (hasDeletePermission && deletePermanently)
-              ? 'general:permanentlyDeletedCountSuccessfully'
-              : 'general:deletedCountSuccessfully';
+          const { plural, singular } = labels(relationTo);
 
-          toast.success(
-            t(successKey, {
+          notify.success(
+            permanentlyDelete ? 'frogbot:toastDeletedMany' : 'frogbot:toastTrashedMany',
+            {
               count: deletedCount,
-              label: getTranslation(deletedCount === 1 ? singular : plural, i18n),
-            }),
+              objects: deletedCount === 1 ? singular : plural,
+            },
           );
         }
 
@@ -189,7 +191,9 @@ export function DeleteMany({
     deletePermanently,
     hasDeletePermission,
     hasTrashPermission,
+    labels,
     locale,
+    notify,
     search,
     api,
     i18n,
@@ -225,12 +229,20 @@ export function DeleteMany({
     { label: '', labelCount: undefined },
   );
 
+  const canTrash = Boolean(trash) && hasTrashPermission;
+  const permanent = viewType === 'trash' || !canTrash || (hasDeletePermission && deletePermanently);
+
+  const open = () => {
+    setDeletePermanently(false);
+    openModal(confirmManyDeleteDrawerSlug);
+  };
+
   return (
     <Fragment>
       <ListSelectionButton
         aria-label={t('general:delete')}
         className="delete-documents__toggle"
-        onClick={() => openModal(confirmManyDeleteDrawerSlug)}
+        onClick={open}
       >
         {t('general:delete')}
       </ListSelectionButton>
@@ -238,28 +250,26 @@ export function DeleteMany({
         body={
           <Fragment>
             <p>
-              {trash && hasTrashPermission ? (
-                viewType === 'trash' ? (
-                  <Translation
-                    elements={{
-                      '0': ({ children }) => <strong>{children}</strong>,
-                      '1': ({ children }) => <strong>{children}</strong>,
-                    }}
-                    i18nKey="general:aboutToPermanentlyDeleteTrash"
-                    t={i18n.t as TFunction}
-                    variables={{ count: labelCount ?? 0, label: labelString }}
-                  />
-                ) : (
-                  t('general:aboutToTrashCount', { count: labelCount, label: labelString })
-                )
+              {viewType === 'trash' && canTrash ? (
+                <Translation
+                  elements={{
+                    '0': ({ children }) => <strong>{children}</strong>,
+                    '1': ({ children }) => <strong>{children}</strong>,
+                  }}
+                  i18nKey="general:aboutToPermanentlyDeleteTrash"
+                  t={i18n.t as TFunction}
+                  variables={{ count: labelCount ?? 0, label: labelString }}
+                />
+              ) : permanent ? (
+                tf('frogbot:deletePermanentlyCount', { count: labelCount, label: labelString })
               ) : (
-                t('general:aboutToDeleteCount', { count: labelCount, label: labelString })
+                t('general:aboutToTrashCount', { count: labelCount, label: labelString })
               )}
             </p>
-            {trash && hasTrashPermission && hasDeletePermission && viewType !== 'trash' && (
+            {canTrash && hasDeletePermission && viewType !== 'trash' && (
               <CheckboxInput
                 checked={deletePermanently}
-                id="delete-forever"
+                id={`${confirmManyDeleteDrawerSlug}-skip-trash`}
                 label={t('general:deletePermanently')}
                 name="delete-forever"
                 onToggle={(event) => setDeletePermanently(event.target.checked)}
@@ -268,6 +278,9 @@ export function DeleteMany({
           </Fragment>
         }
         confirmingLabel={t('general:deleting')}
+        confirmLabel={
+          permanent ? tf('frogbot:confirmDeletePermanently') : tf('frogbot:moveToTrash')
+        }
         heading={t('general:confirmDeletion')}
         modalSlug={confirmManyDeleteDrawerSlug}
         onConfirm={handleDelete}

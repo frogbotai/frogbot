@@ -69,7 +69,9 @@ export function ToolCard({
           {title}
         </span>
         {subtitle !== undefined && subtitle !== null && subtitle !== '' && (
-          <span className="fb-tool-card__subtitle">{subtitle}</span>
+          <span className="fb-tool-card__subtitle" dir="auto">
+            {subtitle}
+          </span>
         )}
       </span>
       {body && <ChevronDownIcon className="fb-tool-card__chevron" aria-hidden />}

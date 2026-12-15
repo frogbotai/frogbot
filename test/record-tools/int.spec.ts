@@ -215,6 +215,159 @@ describe('recordTools', () => {
     expect(docs[0]).toMatchObject({ title: 'Live, edited', _status: 'published' });
   });
 
+  describe('draft reads', () => {
+    const [, findPosts, getPost, openPost, , , createPost, updatePosts] = postTools;
+    const sections = Array.from({ length: 5 }, (_, index) => ({
+      blockType: 'text' as const,
+      body: `Section ${index + 1}`,
+    }));
+
+    function createPublished(title: string) {
+      return booted.frogbot.create({
+        collection: postsSlug,
+        data: { title, _status: 'published' },
+        overrideAccess: true,
+      });
+    }
+
+    it('reads back a never-published draft saved twice, by id and by its new title', async () => {
+      const first = await createPost.execute(
+        { collection: postsSlug, data: { title: 'Pricing' } },
+        await ctx(editor),
+      );
+
+      const { docs } = await updatePosts.execute(
+        { collection: postsSlug, id: first.id, data: { title: 'Pricing, new', sections } },
+        await ctx(editor),
+      );
+
+      const blockIds = (docs[0].sections as { id: string }[]).map(({ id }) => id);
+
+      expect(blockIds).toHaveLength(5);
+
+      const read = await getPost.execute(
+        { collection: postsSlug, id: first.id, draft: true },
+        await ctx(editor),
+      );
+
+      expect(read).toMatchObject({ title: 'Pricing, new', _status: 'draft' });
+      expect((read.sections as { id: string }[]).map(({ id }) => id)).toEqual(blockIds);
+
+      const found = await findPosts.execute(
+        { collection: postsSlug, where: { title: { equals: 'Pricing, new' } }, draft: true },
+        await ctx(editor),
+      );
+
+      expect(found.docs.map(({ id }) => id)).toEqual([first.id]);
+      expect(found.docs[0].sections).toHaveLength(5);
+    });
+
+    it('reads the newer draft of a published record only when asked, and says which version came back', async () => {
+      const live = await createPublished('Live');
+      const settled = await createPublished('Settled');
+
+      await updatePosts.execute(
+        { collection: postsSlug, id: live.id, data: { title: 'Live, edited' } },
+        await ctx(editor),
+      );
+
+      expect(
+        await getPost.execute(
+          { collection: postsSlug, id: live.id, draft: true },
+          await ctx(editor),
+        ),
+      ).toMatchObject({ title: 'Live, edited', _status: 'draft' });
+      expect(
+        await getPost.execute({ collection: postsSlug, id: live.id }, await ctx(editor)),
+      ).toMatchObject({ title: 'Live', _status: 'published' });
+      expect(
+        await getPost.execute(
+          { collection: postsSlug, id: settled.id, draft: true },
+          await ctx(editor),
+        ),
+      ).toMatchObject({ title: 'Settled', _status: 'published' });
+
+      const published = await findPosts.execute(
+        { collection: postsSlug, where: { title: { equals: 'Live, edited' } } },
+        await ctx(editor),
+      );
+
+      expect(published.docs).toEqual([]);
+    });
+
+    it('titles the opened record from the version it read', async () => {
+      const live = await createPublished('Live');
+
+      await updatePosts.execute(
+        { collection: postsSlug, id: live.id, data: { title: 'Live, edited' } },
+        await ctx(editor),
+      );
+
+      expect(
+        await openPost.execute(
+          { collection: postsSlug, id: live.id, draft: true },
+          await ctx(editor),
+        ),
+      ).toEqual({ collection: postsSlug, id: live.id, title: 'Live, edited' });
+      expect(
+        await openPost.execute({ collection: postsSlug, id: live.id }, await ctx(editor)),
+      ).toEqual({ collection: postsSlug, id: live.id, title: 'Live' });
+    });
+
+    it('keeps read access: a published-only reader finds no record whose newest version is a draft, and still may not update', async () => {
+      const live = await createPublished('Live');
+      const settled = await createPublished('Settled');
+
+      await updatePosts.execute(
+        { collection: postsSlug, id: live.id, data: { title: 'Live, edited' } },
+        await ctx(editor),
+      );
+
+      const unpublished = await booted.frogbot.create({
+        collection: postsSlug,
+        data: { title: 'Secret' },
+        overrideAccess: true,
+      });
+
+      for (const tool of [getPost, openPost]) {
+        await expect(
+          tool.execute(
+            { collection: postsSlug, id: unpublished.id, draft: true },
+            await ctx(viewer),
+          ),
+        ).rejects.toThrow();
+      }
+
+      await expect(
+        getPost.execute(
+          { collection: tasksSlug, id: unpublished.id, draft: true },
+          await ctx(editor),
+        ),
+      ).rejects.toThrow();
+
+      const found = await findPosts.execute(
+        { collection: postsSlug, draft: true },
+        await ctx(viewer),
+      );
+
+      expect(found.docs.map(({ id }) => id)).toEqual([settled.id]);
+
+      await expect(
+        updatePosts.execute(
+          { collection: postsSlug, id: settled.id, data: { title: 'Hijacked' } },
+          await ctx(viewer),
+        ),
+      ).rejects.toThrow();
+      expect(
+        await booted.frogbot.findByID({
+          collection: postsSlug,
+          id: settled.id,
+          overrideAccess: true,
+        }),
+      ).toMatchObject({ title: 'Settled' });
+    });
+  });
+
   it('refuses a user with no read access instead of returning nothing', async () => {
     const task = await createTask({});
 

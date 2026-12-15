@@ -1,5 +1,7 @@
 'use client';
 
+import './ListSelection.css';
+
 import {
   EditMany,
   parseSearchParams,
@@ -110,82 +112,84 @@ export function ListSelection({
   };
 
   return (
-    <ListSelectionBar
-      count={count}
-      ListActions={[
-        !selectingAll && count < totalDocs && showSelectAllAcrossPages !== false ? (
-          <ListSelectionButton
-            aria-label={t('general:selectAll', { count: `(${totalDocs})`, label })}
-            id="select-all-across-pages"
-            key="select-all"
-            onClick={() => toggleAll(true)}
-          >
-            {t('general:selectAll', { count: `(${totalDocs})`, label: '' })}
-          </ListSelectionButton>
-        ) : null,
-      ].filter(Boolean)}
-      SelectionActions={[
-        !disableBulkEdit && !isTrashView && collectionConfig && (
-          <Fragment key="bulk-actions">
-            <EditMany
+    <div className="fb-list-selection">
+      <ListSelectionBar
+        count={count}
+        ListActions={[
+          !selectingAll && count < totalDocs && showSelectAllAcrossPages !== false ? (
+            <ListSelectionButton
+              aria-label={t('general:selectAll', { count: `(${totalDocs})`, label })}
+              id="select-all-across-pages"
+              key="select-all"
+              onClick={() => toggleAll(true)}
+            >
+              {t('general:selectAll', { count: `(${totalDocs})`, label: '' })}
+            </ListSelectionButton>
+          ) : null,
+        ].filter(Boolean)}
+        SelectionActions={[
+          !disableBulkEdit && !isTrashView && collectionConfig && (
+            <Fragment key="bulk-actions">
+              <EditMany
+                collection={collectionConfig}
+                count={count}
+                ids={selectedIDs}
+                modalPrefix={modalPrefix}
+                onSuccess={onActionSuccess}
+                selectAll={selectingAll}
+                where={bulkActionWhere}
+              />
+              <PublishMany
+                collection={collectionConfig}
+                count={count}
+                ids={selectedIDs}
+                modalPrefix={modalPrefix}
+                onSuccess={onActionSuccess}
+                selectAll={selectingAll}
+                where={bulkActionWhere}
+              />
+              <UnpublishMany
+                collection={collectionConfig}
+                count={count}
+                ids={selectedIDs}
+                modalPrefix={modalPrefix}
+                onSuccess={onActionSuccess}
+                selectAll={selectingAll}
+                where={bulkActionWhere}
+              />
+            </Fragment>
+          ),
+          isTrashView && (
+            <RestoreMany
               collection={collectionConfig}
-              count={count}
-              ids={selectedIDs}
+              key="bulk-restore"
               modalPrefix={modalPrefix}
-              onSuccess={onActionSuccess}
-              selectAll={selectingAll}
+              viewType={viewType}
               where={bulkActionWhere}
             />
-            <PublishMany
-              collection={collectionConfig}
-              count={count}
-              ids={selectedIDs}
+          ),
+          !disableBulkDelete && canShowDeleteButton && collectionConfig && (
+            <DeleteMany
+              afterDelete={afterDelete}
+              hasDeletePermission={hasDeletePermission}
+              hasTrashPermission={hasTrashPermission}
+              key="bulk-delete"
               modalPrefix={modalPrefix}
-              onSuccess={onActionSuccess}
-              selectAll={selectingAll}
+              search={parseSearchParams(searchParams)?.search as string}
+              selections={{
+                [collectionConfig.slug]: {
+                  all: selectingAll,
+                  ids: deleteIDs,
+                  totalCount: selectingAll ? count : deleteIDs.length,
+                },
+              }}
+              trash={Boolean(collectionConfig.trash)}
+              viewType={viewType}
               where={bulkActionWhere}
             />
-            <UnpublishMany
-              collection={collectionConfig}
-              count={count}
-              ids={selectedIDs}
-              modalPrefix={modalPrefix}
-              onSuccess={onActionSuccess}
-              selectAll={selectingAll}
-              where={bulkActionWhere}
-            />
-          </Fragment>
-        ),
-        isTrashView && (
-          <RestoreMany
-            collection={collectionConfig}
-            key="bulk-restore"
-            modalPrefix={modalPrefix}
-            viewType={viewType}
-            where={bulkActionWhere}
-          />
-        ),
-        !disableBulkDelete && canShowDeleteButton && collectionConfig && (
-          <DeleteMany
-            afterDelete={afterDelete}
-            hasDeletePermission={hasDeletePermission}
-            hasTrashPermission={hasTrashPermission}
-            key="bulk-delete"
-            modalPrefix={modalPrefix}
-            search={parseSearchParams(searchParams)?.search as string}
-            selections={{
-              [collectionConfig.slug]: {
-                all: selectingAll,
-                ids: deleteIDs,
-                totalCount: selectingAll ? count : deleteIDs.length,
-              },
-            }}
-            trash={Boolean(collectionConfig.trash)}
-            viewType={viewType}
-            where={bulkActionWhere}
-          />
-        ),
-      ].filter(Boolean)}
-    />
+          ),
+        ].filter(Boolean)}
+      />
+    </div>
   );
 }
