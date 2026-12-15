@@ -371,7 +371,8 @@
     }
   }
 
-  .fb-record-panel__body .collection-edit__main-wrapper,
+  .fb-record-panel__body
+    .collection-edit__main-wrapper:not(.collection-edit__main-wrapper--has-upload-panel),
   .fb-record-panel__body .collection-edit__main {
     display: block;
     overflow: visible;

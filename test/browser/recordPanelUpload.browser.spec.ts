@@ -55,7 +55,7 @@ test('an upload record shows the image and its toolbar above the fields', async 
   expect(managerBox.y).toBeLessThan(fieldsBox.y);
 
   await expect(image).toBeInViewport();
-  await expect(manager.locator('.file-details, .file-manager__toolbar').first()).toBeInViewport();
+  await expect(manager.getByRole('button').first()).toBeInViewport();
   await shoot(page, 'upload');
 });
 
