@@ -276,3 +276,35 @@ test("a new row takes the value the view's config filter fixes", async ({ page }
     })
     .toBe('starred');
 });
+
+test('the status column tells a new draft from a changed published record and fits', async ({
+  page,
+}) => {
+  const title = `Status ${stamp()}`;
+  const live = await create(page, cellDraftsSlug, { title: `${title} live`, _status: 'published' });
+  const edited = await page.request.patch(`/api/${cellDraftsSlug}/${live.id}?draft=true`, {
+    data: { note: 'unpublished edit', _status: 'draft' },
+  });
+
+  expect(edited.ok()).toBe(true);
+  await create(page, cellDraftsSlug, { title: `${title} new`, _status: 'draft' });
+
+  await page.setViewportSize({ width: 1520, height: 860 });
+
+  await page.goto(
+    `/collections/${cellDraftsSlug}?search=${encodeURIComponent(title)}&columns=${encodeURIComponent(
+      JSON.stringify(['title', '_status', 'updatedAt']),
+    )}`,
+  );
+
+  const changed = cell(page, `${title} live`, '_status');
+  const badge = changed.locator('.fb-status-cell');
+
+  await expect(cell(page, `${title} new`, '_status')).toHaveText('Draft');
+  await expect(badge).toHaveText(/^Changed/);
+  await expect(badge).toHaveAttribute('title', 'Draft (has published version)');
+
+  const [cellBox, badgeBox] = await Promise.all([changed.boundingBox(), badge.boundingBox()]);
+
+  expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(cellBox!.x + cellBox!.width);
+});
