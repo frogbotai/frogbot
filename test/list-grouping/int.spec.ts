@@ -86,6 +86,7 @@ describe(`grouped list body [${adapterLabel}]`, () => {
   ) {
     const config = booted.payload.collections[collection].config;
     const result = await renderGroupedTable({
+      access: { hasDeletePermission: true, hasTrashPermission: false, mode: 'permanent' },
       canCreate: true,
       clientCollectionConfig: {} as never,
       collapsed: [],

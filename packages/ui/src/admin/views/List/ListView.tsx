@@ -21,6 +21,7 @@ import {
   resolveCollectionViews,
   type RuntimeCollectionView,
 } from '../collectionViews.js';
+import { deleteAccess } from '../deleteAccess.js';
 import { buildFrameSlots } from '../frame.js';
 import { selectPath } from '../groups/resolve.js';
 import { redirectRecordParam } from '../panel/redirectRecord.js';
@@ -236,8 +237,15 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
     searchParams,
     server,
     user,
-    ...clientProps
+    ...payloadProps
   } = props;
+
+  const access = deleteAccess({ ...payloadProps, trash: collectionConfig.trash });
+  const clientProps = {
+    ...payloadProps,
+    hasDeletePermission: access.hasDeletePermission,
+    hasTrashPermission: access.hasTrashPermission,
+  };
 
   const isPage = Array.isArray((params as { segments?: unknown } | undefined)?.segments);
   if (!isPage || clientProps.viewType === 'hierarchy') return <DefaultListView {...clientProps} />;
@@ -353,6 +361,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       grouped = await renderGroupedTable({
         baseFilter: clientProps.baseFilter,
         canCreate: clientProps.hasCreatePermission,
+        access,
         clientCollectionConfig: getClientConfig({
           config: payload.config,
           i18n,
@@ -430,7 +439,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
     adminRoute: payload.config.routes.admin,
     collectionConfig,
     hasCreatePermission: clientProps.hasCreatePermission,
-    hasDeletePermission: Boolean(clientProps.hasDeletePermission),
+    hasDeletePermission: clientProps.hasDeletePermission,
     i18n,
     importMap: payload.importMap,
     runtime,

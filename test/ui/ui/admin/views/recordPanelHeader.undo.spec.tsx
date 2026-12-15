@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
     success: (...args: unknown[]) => void;
   },
   trash: false,
+  trashAllowed: true,
   useAsDone: undefined as string | undefined,
 }));
 
@@ -59,6 +60,7 @@ vi.mock('@payloadcms/ui', () => ({
     collectionSlug: 'tasks',
     hasDeletePermission: true,
     hasSavePermission: true,
+    hasTrashPermission: mocks.trashAllowed || undefined,
     id: 9,
   }),
   useDocumentTitle: () => ({ title: 'Budget' }),
@@ -105,6 +107,7 @@ let calls: { method: string; url: string }[];
 beforeEach(() => {
   mocks.guardBlocks = false;
   mocks.trash = false;
+  mocks.trashAllowed = true;
   mocks.useAsDone = undefined;
   calls = [];
 
@@ -186,6 +189,33 @@ describe('record panel header undo and errors', () => {
     expect(vi.mocked(mocks.toast.error).mock.calls[0][0]).toMatch(
       /^.rogbot:toastNoAccess\(task\)$/,
     );
+  });
+
+  it('a trash collection the user may not trash deletes permanently, after asking', async () => {
+    mocks.trash = true;
+    mocks.trashAllowed = false;
+
+    const user = userEvent.setup();
+
+    render(<RecordPanelHeader />);
+    await user.click(screen.getByRole('button', { name: 'general:moreOptions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'general:permanentlyDelete' }));
+
+    expect(calls).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'confirm-delete' }));
+
+    await waitFor(() => expect(calls).toEqual([{ method: 'DELETE', url: '/api/tasks/9' }]));
+  });
+
+  it('a trash collection the user may trash moves the record to the trash without asking', async () => {
+    mocks.trash = true;
+
+    await choose('general:delete');
+
+    expect(screen.queryByRole('button', { name: 'confirm-delete' })).toBeNull();
+
+    await waitFor(() => expect(calls.map(({ method }) => method)).toEqual(['PATCH']));
   });
 
   it('Undo of a duplicate asks before switching away from unsaved edits', async () => {

@@ -52,6 +52,15 @@ import {
   wrapRootHooks,
 } from './wrapRequest.js';
 
+const permanentDelete =
+  "You are about to permanently delete {{count}} {{label}}. This can't be undone.";
+
+const permanentDeleteCount = {
+  aboutToDeleteCount_many: permanentDelete,
+  aboutToDeleteCount_one: permanentDelete,
+  aboutToDeleteCount_other: permanentDelete,
+};
+
 const noopEmailAdapter: PayloadEmailAdapter<void> = ({ payload }) => ({
   name: 'frogbot-noop',
   defaultFromAddress: 'noop@frogbot.local',
@@ -482,7 +491,11 @@ export function buildPayloadConfig({
           frogbot: frogbotTranslations(language, own?.frogbot),
           ...(language === 'en'
             ? {
-                general: { payloadSettings: 'FrogBot Settings', ...own?.general },
+                general: {
+                  ...permanentDeleteCount,
+                  payloadSettings: 'FrogBot Settings',
+                  ...own?.general,
+                },
                 upload: { pasteURL: 'Paste link', ...own?.upload },
               }
             : {}),

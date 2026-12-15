@@ -58,6 +58,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/records/recordLabels.js', ()
 const setup = { data: { status: 'todo' }, form: false, pickers: [], titlePath: 'title' };
 
 const props: Omit<GroupSectionProps, 'count'> = {
+  access: { hasDeletePermission: true, hasTrashPermission: false, mode: 'permanent' },
   canCreate: true,
   collapsed: false,
   collectionSlug: 'tasks',
