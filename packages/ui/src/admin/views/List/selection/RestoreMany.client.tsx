@@ -132,13 +132,15 @@ export function RestoreMany({
       toast.error(t('error:unknown'));
     }
 
-    if (changed.length === 0) return;
+    const settled = keepFailedSelected({ selection, changedIDs: changed, failed });
 
-    keepFailedSelected({ selection, changedIDs: changed, failed });
+    if (settled === 'unchanged') return;
+
+    const params = parseSearchParams(new URLSearchParams(window.location.search));
 
     void router.replace(
       qs.stringify(
-        { ...parseSearchParams(searchParams), page: selectingAll ? '1' : undefined },
+        settled === 'kept' ? params : { ...params, page: selectingAll ? '1' : undefined },
         { addQueryPrefix: true },
       ),
     );

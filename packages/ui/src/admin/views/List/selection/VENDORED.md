@@ -29,9 +29,18 @@ exported from `@payloadcms/ui`.
   `docs` counts, a failed request shows one error with each distinct reason once, and a request that
   changed nothing reports no success.
 - `DeleteMany`'s `afterDelete` result names the changed and failed IDs. `ListSelection` and
-  `RestoreMany` leave the selection and the page alone when nothing changed, and keep the failed rows
-  selected when some changed (`keepFailedSelected.ts`). An across-pages selection is still cleared.
+  `RestoreMany` leave the selection and the page alone when a request failed and changed nothing.
+  When it changed some, they keep the failed rows selected and stay on the current page
+  (`keepFailedSelected.ts`); an across-pages selection is still cleared. A success clears and
+  reloads as Payload does, even when it changed nothing.
+- Both navigate from `window.location.search`, not `useSearchParams()`. The list rewrites its URL
+  with `history.replaceState`, which Next's search params don't see, so navigating from them
+  restores the old URL and Payload's `SelectionProvider` clears the selection.
 - `shouldPermanentlyDelete` is inlined in `DeleteMany`.
 - Comments stripped; house code style.
+
+Delete the port when Payload's bulk delete and restore count only an array `docs` (or FrogBot's
+`Problem` drops its top-level `docs`, #1239) and keep the failed rows selected after a refused or
+partial request.
 
 Run `pnpm vendored`, port what it lists, then update `Commit:` and `Tag:`.

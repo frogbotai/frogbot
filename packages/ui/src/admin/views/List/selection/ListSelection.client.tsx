@@ -89,19 +89,19 @@ export function ListSelection({
 
   const afterDelete = (result: DeleteManyResult) => {
     const outcomes = Object.values(result);
-    const changedIDs = outcomes.flatMap((outcome) => outcome.ids);
-
-    if (changedIDs.length === 0) return;
-
-    keepFailedSelected({
+    const settled = keepFailedSelected({
       selection,
-      changedIDs,
+      changedIDs: outcomes.flatMap((outcome) => outcome.ids),
       failed: outcomes.some((outcome) => outcome.failed),
     });
 
+    if (settled === 'unchanged') return;
+
+    const params = parseSearchParams(new URLSearchParams(window.location.search));
+
     void router.replace(
       qs.stringify(
-        { ...parseSearchParams(searchParams), page: selectingAll ? '1' : undefined },
+        settled === 'kept' ? params : { ...params, page: selectingAll ? '1' : undefined },
         { addQueryPrefix: true },
       ),
     );
