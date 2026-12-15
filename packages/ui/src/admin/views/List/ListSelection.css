@@ -18,7 +18,7 @@
     padding: 0;
   }
 
-  .fb-list-selection > .list-selection__button.btn {
+  .fb-list-selection > .list-selection__button {
     flex-shrink: 0;
     margin: 0;
   }
