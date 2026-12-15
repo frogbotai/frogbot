@@ -730,7 +730,7 @@ function ChatInner({
     );
 
     reportedChatId.current = created;
-    todoView.move(chatKey, created);
+    todoView.move(`new:${agent}`, created);
     setActiveChatId(createdChatId.current);
     createdChatId.current = undefined;
     chats.refresh();
