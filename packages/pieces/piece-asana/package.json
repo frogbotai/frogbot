@@ -1,6 +1,6 @@
 {
   "name": "@frogbotai/piece-asana",
-  "version": "0.46.0",
+  "version": "0.46.1",
   "description": "Asana workspaces, projects, tasks, comments and attachments for FrogBot.",
   "license": "MIT",
   "author": "Colby Gilbert",

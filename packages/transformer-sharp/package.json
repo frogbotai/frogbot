@@ -1,6 +1,6 @@
 {
   "name": "@frogbotai/transformer-sharp",
-  "version": "0.46.0",
+  "version": "0.46.1",
   "description": "Sharp image resizing for FrogBot uploads.",
   "license": "MIT",
   "author": "Colby Gilbert",
