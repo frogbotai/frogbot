@@ -105,18 +105,14 @@
     text-transform: uppercase;
   }
 
-  .fb-bulk-selection__menu-item {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
   .fb-bulk-selection__menu-icon {
-    flex: none;
+    display: inline-block;
     width: 1rem;
     height: 1rem;
     background-color: currentColor;
+    margin-inline-end: 0.5rem;
     mask: var(--fb-tool-icon) center / 1rem no-repeat;
+    vertical-align: -0.1875rem;
   }
 
   /* Phones: Edit and Delete as icons, named for screen readers; More actions keeps its word. */

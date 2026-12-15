@@ -284,6 +284,7 @@ export function BulkSelection(props: BulkSelectionProps) {
             className={`${baseClass}__more`}
             horizontalAlign="right"
             id="bulk-more-actions"
+            noBackground
             popupType="menu"
             render={({ close }) => (
               <PopupList.ButtonGroup>
@@ -292,7 +293,6 @@ export function BulkSelection(props: BulkSelectionProps) {
                 </div>
                 {overflow.map(({ action, button, label }) => (
                   <PopupList.Button
-                    className={`${baseClass}__menu-item`}
                     key={label}
                     onClick={() => {
                       close();
