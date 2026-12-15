@@ -9,10 +9,8 @@ import { resolveToolRenderer } from './tool-registry.js';
 
 const SUMMARY_KEYS = ['description', 'query', 'url', 'path', 'pattern', 'name'];
 const SUMMARY_FIELDS = 3;
-/** The most characters one input value shows in the summary; the opened step shows all of it. */
 const SUMMARY_VALUE_MAX = 48;
 
-/** A value on one line, cut to `SUMMARY_VALUE_MAX` characters, so a long prompt isn't read out in full. */
 function clip(value: string | number | boolean) {
   const flat = String(value).replace(/\s+/g, ' ').trim();
   const chars = Array.from(flat);
