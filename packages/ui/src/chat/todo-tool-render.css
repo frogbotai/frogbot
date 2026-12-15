@@ -32,13 +32,9 @@
   }
 
   .fb-todo-tool__fold-chevron {
+    flex: 0 0 auto;
     inline-size: 1rem;
     block-size: 1rem;
-    transition: rotate 150ms ease;
-  }
-
-  .fb-todo-tool__fold[aria-expanded="true"] .fb-todo-tool__fold-chevron {
-    rotate: 180deg;
   }
 
   .fb-todo-pinned {
@@ -57,8 +53,10 @@
   }
 
   .fb-todo-pinned__body {
-    max-block-size: 14.5rem;
+    max-block-size: min(22rem, 45dvh);
     overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 0.25rem;
   }
 
   .fb-todo-tool__items {

@@ -5,6 +5,7 @@ import { createContext, use, useEffect, useRef, useState } from 'react';
 import { GlowSpinner } from '../components/glow-spinner.js';
 import CheckIcon from '../icons/icons/CheckIcon.js';
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
+import ChevronUpIcon from '../icons/icons/ChevronUpIcon.js';
 import { activeTodo, foldedTodos, type Todo } from './chat-todos.js';
 import { ToolCard } from './tool-card.js';
 
@@ -94,7 +95,11 @@ export function TodoItems({ todos }: { todos: readonly Todo[] }) {
           type="button"
         >
           {unfolded ? 'Hide earlier steps' : `${folded} earlier ${folded === 1 ? 'step' : 'steps'}`}
-          <ChevronDownIcon aria-hidden className="fb-todo-tool__fold-chevron" />
+          {unfolded ? (
+            <ChevronUpIcon aria-hidden className="fb-todo-tool__fold-chevron" />
+          ) : (
+            <ChevronDownIcon aria-hidden className="fb-todo-tool__fold-chevron" />
+          )}
         </button>
       )}
       <ul className="fb-todo-tool__items">
