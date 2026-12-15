@@ -13,7 +13,6 @@ import {
   useRouter,
   useRouteTransition,
   useTranslation,
-  useWindowInfo,
 } from '@payloadcms/ui';
 import type { ListViewClientProps } from 'payload';
 import { type ReactNode, useEffect, useRef } from 'react';
@@ -254,9 +253,6 @@ function ListFrameInner({
   const { permissions } = useAuth();
   const { i18n } = useTranslation();
   const { data, isGroupingBy } = useListQuery();
-  const {
-    breakpoints: { s: smallBreak },
-  } = useWindowInfo();
 
   const collectionConfig = getEntityConfig({ collectionSlug });
   const label = getTranslation(collectionConfig.labels.plural, i18n);
@@ -310,9 +306,6 @@ function ListFrameInner({
   const footer =
     docs.length > 0 && !isGroupingBy ? (
       <PageControls
-        AfterPageControls={
-          smallBreak ? <div className="collection-list__list-selection">{selection}</div> : null
-        }
         collectionConfig={collectionConfig}
         tableId={`payload-table-${collectionSlug}`}
       />
@@ -365,7 +358,6 @@ function ListFrameInner({
           Footer={footer}
           hasCreatePermission={listProps.hasCreatePermission}
           hasDeletePermission={Boolean(listProps.hasDeletePermission)}
-          HeaderActions={!smallBreak && !isGroupingBy ? [selection] : undefined}
           TitleActions={
             canBulkUpload
               ? [<BulkUploadButton collectionSlug={collectionSlug} key="bulk" />]
@@ -395,6 +387,7 @@ function ListFrameInner({
               : frame.Toolbar
           }
           isEmpty={ownStates ? false : frame.isEmpty}
+          Selection={isGroupingBy ? undefined : selection}
           type="list"
           viewType={viewType}
         >

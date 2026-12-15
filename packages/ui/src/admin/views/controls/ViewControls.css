@@ -123,6 +123,44 @@
     align-items: center;
   }
 
+  /* While rows are selected, the count and bulk actions take the toolbar row's place. */
+  .view-controls :is(.list-controls__search-row, .fb-phone-tools) {
+    position: relative;
+  }
+
+  .view-controls__selection {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    background: var(--color-bg);
+  }
+
+  .view-controls__selection:empty {
+    display: none;
+  }
+
+  .fb-phone-tools > .view-controls__selection {
+    padding-inline: var(--gutter-h);
+  }
+
+  .view-controls
+    :is(.list-controls__search-row, .fb-phone-tools):has(> .view-controls__selection:not(:empty))
+    > :not(.view-controls__selection) {
+    visibility: hidden;
+  }
+
+  .view-controls__selection > .list-selection {
+    flex: 1 1 auto;
+    margin-inline-start: 0;
+  }
+
+  .view-controls__selection .list-selection__count {
+    color: var(--color-text);
+    font-weight: 500;
+  }
+
   .view-controls .list-controls__left {
     flex: 0 1 15rem;
     min-width: 0;
