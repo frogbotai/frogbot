@@ -8,7 +8,7 @@ import { composerInput, fillComposer } from './__helpers/composer';
 import { chatsSlug, imagePort, modelPort } from './fixtures/ai-media/shared';
 
 const PNG =
-  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGNgaGAAIgADhwEBNuNewQAAAABJRU5ErkJggg==';
+  'iVBORw0KGgoAAAANSUhEUgAAAUAAAACgCAIAAADywSLLAAADW0lEQVR42u3T2Y2UBxCF0QmHIAiRZzCLwWBWs9jgjX03FBBKJYF4Gw1SC2t6uv7795FOBFX3OzhbDYQ6cAIQMDAR8LlqIJSAQcDASMA/VQOhBAwCBkYCPl8NhBIwCBgYCfhCNRBKwCBgYCTgi9VAKAGDgIGRgC9VA6EEDAIGRgL+uRoIJWAQMDAS8OVqIJSAQcDASMBXqoFQAgYBAyMB/1INhBIwCBgYCfhqNRBKwCBgYCTga9VAKAGDgIGRgH+tBkIJGAQMjAR8vRoIJWAQMDAS8I1qIJSAQcDASMA3q4FQAgYBAyMB36oGQgmY/+3UmdPb4pgCJiZXSW8/4NvVcNiOi93MOzYTMIuLVswCZj3dKnlTwHeq2Teh3X7PKwUsXRkLGOnKeCTg36pZt9Wne9i+PVfA0pWxgJGujEcCvlvNmuj2iHW/W8Dq1bCAka6MRwK+V006cf6g9b1ewOrVsICRroxHAr5fTSIRHtM6ZiBg9WpYwKhXwyMBP6gmi+q2KH0MAlavhgWMejU8EvDv1USQ2YkKXYWABYyAUa+GRwL+o5qFk9bOxG1DwAJGwKhXwyMBP6xmyRS1Y1nzELCAETDq1fBIwI+qWSwtjQhaiIAFjIARsIBHAv6zmmUS0qCUkQhYwAgYAQt4JOC/qlkmFQ1KGYmABYyAEbCARwL+u5plUtGglJEIWMOk1itgARMe8D/VLJaWRgQtRMACRsBoWL0jAf9bzZIpasey5iFgASNgNKzekYAfV7NwutqZuG0IWMOk1itgDRNc77eAn1QTQWMnKnQVAtYwp3MnIWANqzd4DwdPq8kiuS1KH4OABSxgAaNh9Y4E/KyaRPI7pnXMQMAaVq+AkbF0RwJ+Xk06Wf6g9b1ewBpWr4CRsXRHAn5RzZrI9Yh1v1vAMpaugJGxdEcCflnNuu1Vuvv2XAHLWLoCRsbSHQn4VTX7ZjXpeqWAlaxbAaNk3Y4E/LoaDltUtN6xmYBZVs8OLmBiknbM4wb8phoIJWAQMDAS8NtqIJSAQcDASMDvqoFQAgYBAyMBv68GQgkYBAyMBPxfNRBKwCBgYCTgD9VAKAGDgIGRgD9WA6EEDAIGRgKuaiCUgEHAwEjAn6qBUAIGAQMjAX+uBkIJGAQMjAT8pRoI9RVMHpUxYfRHKQAAAABJRU5ErkJggg==';
 
 const prompt = 'A wide photo of a frog on a leaf, with space on the left for a headline';
 
@@ -89,11 +89,14 @@ test('shows the image on the step with the prompt under it, and opens it beside 
   const card = page.locator('.fb-media-card');
 
   await expect(card).toContainText('Creating image…');
+  await opened(card);
   await expect(card.locator('.fb-media-card__frame--pending')).toBeVisible();
+  await card.screenshot({ path: test.info().outputPath('creating.png') });
 
   release();
 
   await expect(page.getByText('Here is your photo.')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Generated 1 image' }).click();
   await opened(card);
   await expect(card.locator('.fb-tool-card__title')).toHaveText('Generated image');
   await expect(card.locator('.fb-tool-card__subtitle')).toHaveText(prompt);
@@ -103,13 +106,23 @@ test('shows the image on the step with the prompt under it, and opens it beside 
   await expect(image).toBeVisible();
   await expect
     .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
-    .toBe(2);
+    .toBe(320);
   expect(imageCalls).toBe(1);
   await expect(page).not.toHaveURL(/panel=/);
+  await card.screenshot({ path: test.info().outputPath('generated-1280.png') });
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  await card.screenshot({ path: test.info().outputPath('generated-1280-dark.png') });
+  await page.setViewportSize({ width: 375, height: 800 });
+  await card.screenshot({ path: test.info().outputPath('generated-375-dark.png') });
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+  await card.screenshot({ path: test.info().outputPath('generated-375.png') });
+  await page.setViewportSize({ width: 1280, height: 720 });
 
   await card.getByRole('button', { name: 'Open A frog on a leaf beside the chat' }).click();
 
   await expect(page).toHaveURL(/panel=asset/);
+  await expect(page.getByRole('toolbar', { name: 'Image' })).toContainText('320 × 160');
+  await page.screenshot({ path: test.info().outputPath('opened.png') });
   expect(imageCalls).toBe(1);
 });
 
