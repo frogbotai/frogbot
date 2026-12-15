@@ -1269,7 +1269,7 @@ function ChatInner({
         )}
         <div ref={composerRef} className="fb-chat__composer">
           {todos.length > 0 && !isFinished(todos) && (
-            <TodoRow key={chatKey} running={pending} todos={todos} />
+            <TodoRow key={runtimeChatId} running={pending} todos={todos} />
           )}
           <ChatStatus
             aborted={aborted}
