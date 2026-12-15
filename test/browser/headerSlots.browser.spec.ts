@@ -137,6 +137,104 @@ test('selecting rows swaps the toolbar for the bulk actions in place', async ({ 
   expect(await layout()).toEqual(before);
 });
 
+test('Esc and Clear selection clear the bulk selection, and the count is announced', async ({
+  page,
+}) => {
+  for (const title of ['Write the header', 'Ship the header', 'Test the header']) {
+    await createTask(page, title);
+  }
+
+  await page.goto(`/collections/${tasksSlug}`);
+
+  const checks = page.locator('main.collection-view tbody tr input[type="checkbox"]');
+  const bar = (count: number) => page.getByRole('toolbar', { name: `${count} selected` });
+  const live = page.locator('main.collection-view [aria-live="polite"].fb-view-state__live');
+  const toolbar = page.locator('main.collection-view .list-controls__search-row');
+
+  await expect(checks).toHaveCount(3);
+  await checks.nth(0).check();
+  await checks.nth(1).check();
+  await expect(bar(2)).toBeVisible();
+  await expect(live.filter({ hasText: '2 selected' })).toHaveCount(1);
+
+  await toolbar.locator('.list-controls__popup button').first().click();
+  await expect(page.locator('.popup__content')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.popup__content')).toHaveCount(0);
+  await expect(bar(2)).toBeVisible();
+
+  await checks.nth(1).focus();
+  await page.keyboard.press('Escape');
+  await expect(bar(2)).toHaveCount(0);
+  await expect(checks.nth(0)).not.toBeChecked();
+  await expect(checks.nth(1)).not.toBeChecked();
+  await expect(live.filter({ hasText: '0 selected' })).toHaveCount(1);
+  await expect(toolbar.locator('.list-controls__left')).toBeVisible();
+
+  await checks.nth(2).check();
+  await expect(bar(1)).toBeVisible();
+  await bar(1).getByRole('button', { name: 'Clear selection' }).click();
+  await expect(bar(1)).toHaveCount(0);
+  await expect(checks.nth(2)).not.toBeChecked();
+});
+
+test('on a phone, bulk actions that do not fit move into More actions', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+
+  for (const title of ['Write the header', 'Ship the header', 'Test the header']) {
+    await createTask(page, title);
+  }
+
+  await page.goto(`/collections/${tasksSlug}`);
+
+  const checks = page.locator('main.collection-view tbody tr input[type="checkbox"]');
+
+  await expect(checks).toHaveCount(3);
+  await checks.nth(0).check();
+  await checks.nth(1).check();
+
+  const bar = page.getByRole('toolbar', { name: '2 selected' });
+
+  await expect(bar).toBeVisible();
+
+  const barBox = await bar.boundingBox();
+
+  expect(barBox).not.toBeNull();
+  expect((barBox?.x ?? 0) + (barBox?.width ?? 0)).toBeLessThanOrEqual(375);
+
+  for (const button of await bar.locator('button:visible').all()) {
+    const { button: rect, clip } = await button.evaluate((element) => {
+      const { left, right } = element.getBoundingClientRect();
+      const container = element.closest('.list-selection') ?? element.closest('[role="toolbar"]');
+      const bounds = container?.getBoundingClientRect();
+
+      return {
+        button: { left, right },
+        clip: { left: bounds?.left ?? 0, right: bounds?.right ?? 0 },
+      };
+    });
+
+    const name = (await button.getAttribute('aria-label')) ?? (await button.innerText());
+
+    expect(rect.left, name).toBeGreaterThanOrEqual(clip.left - 1);
+    expect(rect.right, name).toBeLessThanOrEqual(clip.right + 1);
+  }
+
+  await expect(bar.getByRole('button', { name: 'Clear selection' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Delete' })).toBeHidden();
+
+  await bar.getByRole('button', { name: 'More actions' }).click();
+
+  const menu = page.locator('.popup__content');
+
+  await expect(menu.getByRole('button', { name: 'Delete' })).toBeVisible();
+  await menu.getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('Confirm deletion')).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(bar).toBeVisible();
+});
+
 test('the list root shows its NoResults slot when nothing matches', async ({ page }) => {
   await page.goto(`/collections/${tasksSlug}?where[title][equals]=nothing-matches`);
 
