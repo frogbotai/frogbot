@@ -323,6 +323,28 @@ describe('recordTools', () => {
         await ctx(editor),
       );
 
+      const unpublished = await booted.frogbot.create({
+        collection: postsSlug,
+        data: { title: 'Secret' },
+        overrideAccess: true,
+      });
+
+      for (const tool of [getPost, openPost]) {
+        await expect(
+          tool.execute(
+            { collection: postsSlug, id: unpublished.id, draft: true },
+            await ctx(viewer),
+          ),
+        ).rejects.toThrow();
+      }
+
+      await expect(
+        getPost.execute(
+          { collection: tasksSlug, id: unpublished.id, draft: true },
+          await ctx(editor),
+        ),
+      ).rejects.toThrow();
+
       const found = await findPosts.execute(
         { collection: postsSlug, draft: true },
         await ctx(viewer),
