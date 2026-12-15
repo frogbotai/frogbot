@@ -182,7 +182,17 @@
   }
 
   .fb-tool-card--line .fb-tool-card__title {
+    max-width: 100%;
+    flex-shrink: 0;
+    overflow: hidden;
     font-weight: 400;
+    overflow-wrap: normal;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fb-tool-card--line .fb-tool-card__title:not(:last-child) {
+    max-width: calc(100% - 0.5rem);
   }
 
   .fb-tool-card--line .fb-tool-card__text {

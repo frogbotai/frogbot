@@ -27,7 +27,13 @@ const rows = [320, 518, 760].flatMap((width) =>
 );
 
 createRoot(document.getElementById('root')!).render(
-  <div className="fb-theme" data-fb-ui="" id="g" style={{ display: 'grid', gap: 16, padding: 16 }}>
+  <div
+    className="fb-theme"
+    data-fb-ui=""
+    data-theme={document.documentElement.dataset.galleryTheme}
+    id="g"
+    style={{ display: 'grid', gap: 16, padding: 16, background: 'var(--color-bg)' }}
+  >
     <ToolCardLineContext value>{rows}</ToolCardLineContext>
   </div>,
 );
