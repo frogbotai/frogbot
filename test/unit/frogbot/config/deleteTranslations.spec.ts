@@ -38,4 +38,19 @@ describe('bulk delete confirmation', () => {
     expect(en.general.aboutToDeleteCount_other).toBe('Mine');
     expect(en.general.payloadSettings).toBe('FrogBot Settings');
   });
+
+  it.each(['aboutToDeleteCount', 'aboutToDeleteCount_other'])(
+    "keeps the app's %s for any count, with none of FrogBot's plural forms left to win",
+    async (key) => {
+      const { en } = await translations({ translations: { en: { general: { [key]: 'Mine' } } } });
+
+      expect(en.general[key]).toBe('Mine');
+
+      for (const own of Object.keys(en.general).filter((name) =>
+        name.startsWith('aboutToDeleteCount'),
+      )) {
+        expect(en.general[own]).not.toContain('permanently');
+      }
+    },
+  );
 });
