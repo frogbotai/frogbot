@@ -55,6 +55,10 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.afterEach(async ({ page }) => {
+  await page.request.patch(`/api/${tasksSlug}?where[title][like]=Undeletable&trash=true`, {
+    data: { title: 'Deletable now' },
+  });
+
   await page.request.delete(`/api/${tasksSlug}?where[id][exists]=true&trash=true`);
 });
 
@@ -135,3 +139,38 @@ test('the trash view deletes permanently and says so', async ({ page }) => {
 
   expect((await storedTasks(page)).map((task) => task.title)).toEqual([titles[2]]);
 });
+
+const partialFailures = [
+  { mode: 'trash', button: 'Move to trash', skipTrash: false, reason: 'trash' },
+  { mode: 'permanent', button: 'Delete permanently', skipTrash: true, reason: 'delete' },
+];
+
+for (const { button, mode, reason, skipTrash } of partialFailures) {
+  test(`a ${mode} delete that fails for some records names them`, async ({ page }) => {
+    await createTask(page, 'Undeletable one');
+
+    await page.goto(`/collections/${tasksSlug}`);
+    await expect(row(page, 'Undeletable one')).toBeVisible();
+    await page.locator('thead input[type="checkbox"]').first().check();
+
+    const dialog = await openDelete(page);
+
+    await permanent(dialog).setChecked(skipTrash);
+
+    const response = page.waitForResponse(
+      (candidate) =>
+        new URL(candidate.url()).pathname === `/api/${tasksSlug}` &&
+        ['DELETE', 'PATCH'].includes(candidate.request().method()),
+    );
+
+    await dialog.getByRole('button', { name: button }).click();
+
+    const body = await (await response).json();
+
+    expect(body.docs).toHaveLength(3);
+    expect(body.errors).toHaveLength(1);
+    await expect(page.getByText(body.message)).toBeVisible();
+    await expect(page.getByText(`Fixture refuses to ${reason} Undeletable one`)).toBeVisible();
+    await expect(page.getByText('An unknown error has occurred')).toHaveCount(0);
+  });
+}
