@@ -119,7 +119,8 @@
     "dist",
     "src",
     "src/admin/styles.css",
-    "src/styles.css"
+    "src/styles.css",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "sideEffects": [
     "*.css"
