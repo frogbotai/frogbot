@@ -300,11 +300,28 @@ test('the status column tells a new draft from a changed published record and fi
   const changed = cell(page, `${title} live`, '_status');
   const badge = changed.locator('.fb-status-cell');
 
-  await expect(cell(page, `${title} new`, '_status')).toHaveText('Draft');
+  const draft = cell(page, `${title} new`, '_status');
+
+  await expect(draft).toHaveText('Draft');
   await expect(badge).toHaveText(/^Changed/);
-  await expect(badge).toHaveAttribute('title', 'Draft (has published version)');
+  await expect(badge).not.toHaveAttribute('title');
 
   const [cellBox, badgeBox] = await Promise.all([changed.boundingBox(), badge.boundingBox()]);
 
   expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(cellBox!.x + cellBox!.width);
+
+  for (const target of [changed, draft]) {
+    const clipped = await target
+      .locator('.fb-status-cell')
+      .evaluate((pill) =>
+        [pill, pill.querySelector<HTMLElement>('.fb-status-cell__label')!].some(
+          (part) => part.scrollWidth > part.clientWidth,
+        ),
+      );
+
+    expect(clipped).toBe(false);
+  }
+
+  await badge.hover();
+  await expect(page.getByRole('tooltip')).toContainText('Draft (has published version)');
 });

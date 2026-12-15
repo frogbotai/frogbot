@@ -1,6 +1,7 @@
-import { render } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ClientField, DefaultCellComponentProps } from 'payload';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const english: Record<string, string> = {
   'version:changed': 'Changed',
@@ -43,14 +44,31 @@ function renderStatus(cellData: unknown) {
   return render(<FieldCell {...props} />).container.querySelector<HTMLElement>('.fb-status-cell');
 }
 
+function clipLabels(clipped: boolean) {
+  vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(clipped ? 120 : 60);
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(80);
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
 describe('the _status cell', () => {
-  it('names unpublished edits to a live record Changed and keeps the full meaning', () => {
+  it('names unpublished edits to a live record Changed and keeps the full meaning', async () => {
     const badge = renderStatus('changed');
 
     expect(badge?.querySelector('[aria-hidden]')?.textContent).toBe('Changed');
-    expect(badge?.title).toBe('Draft (has published version)');
     expect(badge?.textContent).toContain('Draft (has published version)');
     expect(badge?.className).toContain('status-cell--changed');
+    expect(badge?.hasAttribute('title')).toBe(false);
+
+    clipLabels(false);
+    await userEvent.hover(badge!);
+
+    expect((await screen.findByRole('tooltip')).textContent).toContain(
+      'Draft (has published version)',
+    );
   });
 
   it.each([
@@ -61,8 +79,28 @@ describe('the _status cell', () => {
     const badge = renderStatus(value);
 
     expect(badge?.textContent).toBe(label);
-    expect(badge?.title).toBe(label);
+    expect(badge?.hasAttribute('title')).toBe(false);
     expect(badge?.className).toContain(`status-cell--${modifier}`);
+  });
+
+  it('shows no tooltip on a label that fits', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    clipLabels(false);
+
+    await userEvent
+      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .hover(renderStatus('published')!);
+
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('shows the whole label in a tooltip when the column cuts it off', async () => {
+    clipLabels(true);
+    await userEvent.hover(renderStatus('published')!);
+
+    expect((await screen.findByRole('tooltip')).textContent).toContain('Published');
   });
 
   it('renders nothing without a status', () => {
