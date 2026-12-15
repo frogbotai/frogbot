@@ -3,10 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../../../../packages/gateway/src/app.js';
 import { DEFAULT_MODEL_CATALOG } from '../../../../../packages/gateway/src/providers/catalog.data.js';
-import {
-  buildProviderModelAllowlists,
-  type ProviderRegistry,
-} from '../../../../../packages/gateway/src/providers/registry.js';
+import type { ProviderRegistry } from '../../../../../packages/gateway/src/providers/registry.js';
 
 describe('transcriptionsRoute', () => {
   it('serves POST /v1/audio/transcriptions', async () => {
@@ -78,9 +75,7 @@ describe('transcriptionsRoute', () => {
         }),
       } as unknown as ProviderRegistry,
       catalog: DEFAULT_MODEL_CATALOG,
-      allowlists: buildProviderModelAllowlists({
-        google: { apiKey: 'k', models: ['gemini-transcribe-1'] },
-      }),
+      allowlists: new Map([['google', new Set(['google/gemini-transcribe-1'])]]),
     });
 
     const form = new FormData();
