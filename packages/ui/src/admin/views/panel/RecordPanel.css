@@ -584,13 +584,19 @@
 
   .fb-record-panel-header__primary > * {
     margin: 0;
+  }
+
+  .fb-record-panel-header__primary :where(a, button, div, span) {
     max-width: 100%;
     min-width: 0;
   }
 
-  .fb-record-panel-header__primary .btn__content,
-  .fb-record-panel-header__primary .btn__label {
-    min-width: 0;
+  .fb-record-panel-header__primary :where(a, button) {
+    overflow: hidden;
+  }
+
+  .fb-record-panel-header__primary > span,
+  .fb-record-panel-header__primary :where(.btn__content, .btn__label, .fb-button > span) {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
