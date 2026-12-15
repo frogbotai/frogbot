@@ -2,7 +2,6 @@
 
 import { getTranslation } from '@payloadcms/translations';
 import {
-  ListSelection,
   PageControls,
   SelectionProvider,
   TableColumnsProvider,
@@ -48,6 +47,7 @@ import type { InlineAddSetup } from './inlineAddFields.js';
 import type { ListEmpty } from './listEmpty.js';
 import { ListErrorBoundary } from './ListErrorBoundary.client.js';
 import { RecordRows } from './RecordRows.client.js';
+import { ListSelection } from './selection/ListSelection.client.js';
 import { ListSummary, type ListSummaryProps } from './summary/ListSummary.client.js';
 
 /** The footer totals' setup, resolved on the server for the collection's list view. */

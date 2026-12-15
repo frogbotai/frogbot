@@ -573,6 +573,7 @@ const testProjects = [
       'crm.browser.spec.ts',
       'gallery.browser.spec.ts',
       'listGrid.browser.spec.ts',
+      'listBulkDelete.browser.spec.ts',
       'listGrouping.browser.spec.ts',
       'listInlineAdd.browser.spec.ts',
       'listFilters.browser.spec.ts',
