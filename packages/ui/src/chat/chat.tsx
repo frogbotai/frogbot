@@ -1113,7 +1113,13 @@ function ChatInner({
     ...(isReadonly ? {} : { focusComposer: () => composerHandle.current?.focus() }),
   };
 
-  const todos = todoList({ messages: chat.messages, saved: activeChat.chat?.todos });
+  const todos = todoList({
+    messages: chat.messages,
+    saved:
+      activeChatId !== undefined && String(activeChat.chat?.id) === String(activeChatId)
+        ? activeChat.chat?.todos
+        : undefined,
+  });
 
   const detailState = {
     level: detail.level,
