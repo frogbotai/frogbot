@@ -1,5 +1,5 @@
 @layer frogbot {
-  /* The count, the actions that fit, then More actions and Clear selection at the end. */
+  /* The count, Select all, a divider, the actions that fit, then More actions and Clear selection. */
   .fb-bulk-selection {
     display: flex;
     align-items: center;
@@ -17,10 +17,76 @@
     display: none;
   }
 
+  /* Payload's em dashes: the first goes, the one before the actions becomes a thin divider. */
+  .fb-bulk-selection .list-selection > span:not([class]) {
+    display: none;
+  }
+
+  .fb-bulk-selection
+    .list-selection
+    > .list-selection__actions:not([data-fb-bulk-hidden])
+    ~ span:not([class]):not([data-fb-bulk-hidden]) {
+    display: block;
+    flex: none;
+    width: 1px;
+    height: 1.25rem;
+    margin-inline: var(--spacer-1);
+    overflow: hidden;
+    background: var(--color-border);
+    color: transparent;
+  }
+
+  .fb-bulk-selection .list-selection__button[style*="--fb-tool-icon"] .btn__label::before {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    margin-inline-end: 0.375rem;
+    background-color: currentColor;
+    content: "";
+    mask: var(--fb-tool-icon) center / 1rem no-repeat;
+    vertical-align: -0.1875rem;
+  }
+
+  .fb-bulk-selection .list-selection__button[data-fb-action="delete"] {
+    color: var(--color-text-danger);
+  }
+
   .fb-bulk-selection__end {
     display: flex;
     flex: none;
     align-items: center;
     gap: var(--spacer-1);
+  }
+
+  .fb-bulk-selection__clear-icon {
+    display: none;
+  }
+
+  /* Phones: Edit and Delete as icons, named for screen readers; Clear selection as an ×. */
+  .fb-bulk-selection[data-phone] .list-selection__button[data-fb-action],
+  .fb-bulk-selection[data-phone] .fb-bulk-selection__clear {
+    justify-content: center;
+    min-width: 2rem;
+    min-height: 2rem;
+    padding-inline: 0.5rem;
+  }
+
+  .fb-bulk-selection[data-phone] .list-selection__button[data-fb-action] .btn__label {
+    font-size: 0;
+  }
+
+  .fb-bulk-selection[data-phone]
+    .list-selection__button[style*="--fb-tool-icon"]
+    .btn__label::before {
+    margin-inline-end: 0;
+    vertical-align: middle;
+  }
+
+  .fb-bulk-selection[data-phone] .fb-bulk-selection__clear-label {
+    display: none;
+  }
+
+  .fb-bulk-selection[data-phone] .fb-bulk-selection__clear-icon {
+    display: block;
   }
 }

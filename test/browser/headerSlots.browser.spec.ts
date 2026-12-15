@@ -178,7 +178,9 @@ test('Esc and Clear selection clear the bulk selection, and the count is announc
   await expect(checks.nth(2)).not.toBeChecked();
 });
 
-test('on a phone, bulk actions that do not fit move into More actions', async ({ page }) => {
+test('on a phone, a long press selects, and the bulk bar fits beside View options', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 375, height: 800 });
 
   for (const title of ['Write the header', 'Ship the header', 'Test the header']) {
@@ -187,49 +189,31 @@ test('on a phone, bulk actions that do not fit move into More actions', async ({
 
   await page.goto(`/collections/${tasksSlug}`);
 
-  const checks = page.locator('main.collection-view tbody tr input[type="checkbox"]');
+  const rows = page.locator('main.collection-view tbody tr');
+  const checks = rows.locator('.cell-_select input[type="checkbox"]');
 
-  await expect(checks).toHaveCount(3);
-  await checks.nth(0).check();
+  await expect(rows).toHaveCount(3);
+
+  const title = await rows.first().locator('td[data-phone-title]').boundingBox();
+
+  await page.mouse.move((title?.x ?? 0) + 8, (title?.y ?? 0) + 8);
+  await page.mouse.down();
+  await expect(checks.nth(0)).toBeChecked();
+  await page.mouse.up();
   await checks.nth(1).check();
 
   const bar = page.getByRole('toolbar', { name: '2 selected' });
 
   await expect(bar).toBeVisible();
 
-  const barBox = await bar.boundingBox();
+  for (const name of ['Edit', 'Delete', 'More actions', 'Clear selection']) {
+    const box = await bar.getByRole('button', { name, exact: true }).boundingBox();
 
-  expect(barBox).not.toBeNull();
-  expect((barBox?.x ?? 0) + (barBox?.width ?? 0)).toBeLessThanOrEqual(375);
-
-  for (const button of await bar.locator('button:visible').all()) {
-    const { button: rect, clip } = await button.evaluate((element) => {
-      const { left, right } = element.getBoundingClientRect();
-      const container = element.closest('.list-selection') ?? element.closest('[role="toolbar"]');
-      const bounds = container?.getBoundingClientRect();
-
-      return {
-        button: { left, right },
-        clip: { left: bounds?.left ?? 0, right: bounds?.right ?? 0 },
-      };
-    });
-
-    const name = (await button.getAttribute('aria-label')) ?? (await button.innerText());
-
-    expect(rect.left, name).toBeGreaterThanOrEqual(clip.left - 1);
-    expect(rect.right, name).toBeLessThanOrEqual(clip.right + 1);
+    expect(box && box.x + box.width, name).toBeLessThanOrEqual(375);
   }
 
-  await expect(bar.getByRole('button', { name: 'Clear selection' })).toBeVisible();
-  await expect(bar.getByRole('button', { name: 'Delete' })).toBeHidden();
-
-  await bar.getByRole('button', { name: 'More actions' }).click();
-
-  const menu = page.locator('.popup__content');
-
-  await expect(menu.getByRole('button', { name: 'Delete' })).toBeVisible();
-  await menu.getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByText('Confirm deletion')).toBeVisible();
+  await bar.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Confirm deletion' })).toBeVisible();
 
   await page.keyboard.press('Escape');
   await expect(bar).toBeVisible();

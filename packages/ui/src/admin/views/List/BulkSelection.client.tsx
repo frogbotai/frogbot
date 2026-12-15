@@ -14,6 +14,12 @@ import {
 } from '@payloadcms/ui';
 import { type ComponentProps, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import { deleteIcon } from '../../../icons/icons/DeleteIcon.js';
+import { goBackwardIcon } from '../../../icons/icons/GoBackwardIcon.js';
+import { pencilEditIcon } from '../../../icons/icons/PencilEditIcon.js';
+import { webIcon } from '../../../icons/icons/WebIcon.js';
+import XIcon from '../../../icons/icons/XIcon.js';
+import { iconMask } from '../controls/toolbarState.js';
 import type { Translate } from '../notify.js';
 
 const baseClass = 'fb-bulk-selection';
@@ -21,6 +27,45 @@ const baseClass = 'fb-bulk-selection';
 const HIDDEN = 'data-fb-bulk-hidden';
 
 type Overflow = { button: HTMLButtonElement; label: string };
+
+type Action = 'delete' | 'edit' | 'publish' | 'restore' | 'select-all' | 'unpublish';
+
+const icons: Partial<Record<Action, string>> = {
+  delete: iconMask(deleteIcon),
+  edit: iconMask(pencilEditIcon, '0 0 24 24'),
+  publish: iconMask(webIcon, '0 0 24 24'),
+  restore: iconMask(goBackwardIcon, '0 0 24 24'),
+  unpublish: iconMask(goBackwardIcon, '0 0 24 24'),
+};
+
+const PHONE_ACTIONS = new Set<Action | undefined>(['delete', 'edit']);
+
+function tagActions(list: HTMLElement, t: Translate) {
+  const byLabel: Record<string, Action> = {
+    [t('general:restore')]: 'restore',
+    [t('version:publish')]: 'publish',
+    [t('version:unpublish')]: 'unpublish',
+  };
+
+  for (const button of list.querySelectorAll<HTMLButtonElement>('.list-selection__button')) {
+    const action: Action | undefined =
+      button.id === 'select-all-across-pages'
+        ? 'select-all'
+        : button.classList.contains('delete-documents__toggle')
+          ? 'delete'
+          : button.closest('.edit-many')
+            ? 'edit'
+            : byLabel[button.getAttribute('aria-label') ?? ''];
+
+    if (!action || button.dataset.fbAction === action) continue;
+
+    button.dataset.fbAction = action;
+
+    const icon = icons[action];
+
+    if (icon) button.style.setProperty('--fb-tool-icon', icon);
+  }
+}
 
 function actionItems(list: HTMLElement): { button: HTMLButtonElement; item: HTMLElement }[] {
   return [...list.querySelectorAll<HTMLButtonElement>('.list-selection__button')].map((button) => {
@@ -48,38 +93,59 @@ function hideEmptyRows(list: HTMLElement) {
   }
 }
 
-function fit(root: HTMLElement, list: HTMLElement, clear: HTMLElement): Overflow[] {
+const overflowEntry = (button: HTMLButtonElement): Overflow => ({
+  button,
+  label: button.textContent?.trim() ?? '',
+});
+
+function fit(root: HTMLElement, list: HTMLElement, clear: HTMLElement, phone: boolean): Overflow[] {
   for (const el of root.querySelectorAll(`[${HIDDEN}]`)) el.removeAttribute(HIDDEN);
 
-  const gap = parseFloat(getComputedStyle(root).columnGap) || 0;
-  const room = root.clientWidth - clear.offsetWidth - gap;
-
-  if (list.scrollWidth <= room) return [];
-
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  const roomWithMenu = room - 2 * rem - gap;
   const items = actionItems(list);
   const hidden: Overflow[] = [];
 
-  for (let index = items.length - 1; index >= 0; index -= 1) {
-    const { button, item } = items[index];
+  if (phone) {
+    for (const { button, item } of items) {
+      if (PHONE_ACTIONS.has(button.dataset.fbAction as Action | undefined)) continue;
+
+      item.setAttribute(HIDDEN, '');
+      hidden.push(overflowEntry(button));
+    }
+
+    hideEmptyRows(list);
+  }
+
+  const gap = parseFloat(getComputedStyle(root).columnGap) || 0;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const menu = 2 * rem + gap;
+  const room = root.clientWidth - clear.offsetWidth - gap - (hidden.length ? menu : 0);
+
+  if (list.scrollWidth <= room) return hidden;
+
+  const roomWithMenu = hidden.length ? room : room - menu;
+  const visible = items.filter(({ item }) => !item.hasAttribute(HIDDEN));
+  const extra: Overflow[] = [];
+
+  for (let index = visible.length - 1; index >= 0; index -= 1) {
+    const { button, item } = visible[index];
 
     item.setAttribute(HIDDEN, '');
-    hidden.unshift({ button, label: button.textContent?.trim() ?? '' });
+    extra.unshift(overflowEntry(button));
     hideEmptyRows(list);
 
     if (list.scrollWidth <= roomWithMenu) break;
   }
 
-  return hidden;
+  return [...hidden, ...extra];
 }
 
 export type BulkSelectionProps = ComponentProps<typeof ListSelection>;
 
 /**
- * Payload's count and bulk actions as one toolbar in place of the list's toolbar row. Actions
- * that don't fit go into a `More actions` menu, `Clear selection` ends the bar, and Esc clears
- * the selection.
+ * Payload's count and bulk actions as one toolbar in place of the list's toolbar row. On desktop
+ * each action shows its icon and its word; on a phone only Edit and Delete stay, as icons, and
+ * the rest go into a `More actions` menu, as do actions that don't fit. `Clear selection` ends
+ * the bar, and Esc clears the selection.
  */
 export function BulkSelection(props: BulkSelectionProps) {
   const { count, toggleAll } = useSelection();
@@ -98,13 +164,19 @@ export function BulkSelection(props: BulkSelectionProps) {
 
     if (!selected || !root) return;
 
+    const phone = Boolean(root.closest('.fb-phone-tools'));
+
+    root.toggleAttribute('data-phone', phone);
+
     const refit = () => {
       const list = root.querySelector<HTMLElement>('.list-selection');
       const clear = root.querySelector<HTMLElement>(`.${baseClass}__clear`);
 
       if (!list || !clear) return;
 
-      const next = fit(root, list, clear);
+      tagActions(list, t);
+
+      const next = fit(root, list, clear, phone);
 
       setOverflow((previous) =>
         previous.length === next.length &&
@@ -131,7 +203,7 @@ export function BulkSelection(props: BulkSelectionProps) {
       observer.disconnect();
       mutations.disconnect();
     };
-  }, [count, selected]);
+  }, [count, selected, t]);
 
   useEffect(() => {
     if (!selected) return;
@@ -145,14 +217,16 @@ export function BulkSelection(props: BulkSelectionProps) {
         return;
       }
 
-      if (modalOpen.current || document.querySelector('.popup__content')) return;
+      const layer = document.querySelectorAll('.popup__content, [role="dialog"], dialog[open]');
+
+      if (modalOpen.current || [...layer].some((element) => element.checkVisibility())) return;
 
       toggleAll();
     };
 
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
 
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [selected, toggleAll]);
 
   if (!selected) return null;
@@ -193,11 +267,13 @@ export function BulkSelection(props: BulkSelectionProps) {
           />
         ) : null}
         <Button
+          aria-label={t('frogbot:clearSelection')}
           buttonStyle="ghost"
           className={`list-selection__button ${baseClass}__clear`}
           onClick={() => toggleAll()}
         >
-          {t('frogbot:clearSelection')}
+          <XIcon aria-hidden className={`${baseClass}__clear-icon`} size={16} />
+          <span className={`${baseClass}__clear-label`}>{t('frogbot:clearSelection')}</span>
         </Button>
       </div>
     </div>
