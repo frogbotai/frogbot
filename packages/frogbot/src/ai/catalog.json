@@ -1810,6 +1810,11 @@
     "mode": "chat"
   },
   {
+    "id": "google/gemini-transcribe-1",
+    "provider": "google",
+    "mode": "audio_transcription"
+  },
+  {
     "id": "google/gemma-4-26b-a4b-it",
     "provider": "google",
     "mode": "chat"

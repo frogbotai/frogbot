@@ -3617,6 +3617,19 @@ describe('frogbot sanitize', () => {
       expect(result.ai?.transcriptionModel).toBe('stt');
     });
 
+    it('preserves Gemini Transcribe 1 as the only allowed Google model', () => {
+      const result = sanitize(
+        makeConfig({
+          ai: {
+            providers: { google: { apiKey: 'k', models: ['gemini-transcribe-1'] } },
+            transcriptionModel: 'google/gemini-transcribe-1',
+          },
+        }),
+      );
+
+      expect(result.ai?.transcriptionModel).toBe('google/gemini-transcribe-1');
+    });
+
     it.each(rejections)('rejects $name', ({ ai, transcriptionModel, message }) => {
       const config = makeConfig({ ai: { ...ai, transcriptionModel } as never });
 

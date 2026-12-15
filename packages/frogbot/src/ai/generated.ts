@@ -390,6 +390,7 @@ export type GoogleModelId =
   | 'google/gemini-flash-latest'
   | 'google/gemini-flash-lite-latest'
   | 'google/gemini-pro-latest'
+  | 'google/gemini-transcribe-1'
   | 'google/gemma-4-26b-a4b-it'
   | 'google/gemma-4-31b-it'
   | 'google/lyria-3-clip-preview'
