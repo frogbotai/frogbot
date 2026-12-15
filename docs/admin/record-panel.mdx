@@ -67,7 +67,7 @@ Settings go in `admin.panel`, React components in `admin.components.panel`, the 
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `actions` | `FrogBotComponent[]` | — | Items in the header's ••• menu, after create new. Render `SidePanelMenuItem`s. They also render hidden while the menu is closed, so the header can hide the ••• button when none of them renders anything; keep them free of side effects. |
+| `actions` | `FrogBotComponent[]` | — | Items in the header's ••• menu, after create new. For the visible button beside the save status, use the edit view's [`PublishButton`](#primary-action). Render `SidePanelMenuItem`s. They also render hidden while the menu is closed, so the header can hide the ••• button when none of them renders anything; keep them free of side effects. |
 | `afterFields` | `FrogBotComponent[]` | — | After the last field. |
 | `beforeFields` | `FrogBotComponent[]` | — | Before the property list, under the title when the body shows one. |
 | `Component` | `FrogBotComponent` | Built-in panel | Replaces the whole panel, edit form and footer included. |
@@ -245,6 +245,15 @@ The panel saves exactly like the collection's edit page. Its `versions` config d
 | `versions: { drafts: { autosave: true } }` | **Publish** (plus **Save draft** with `autosave.showSaveDraftButton`), with **Saving…** then **Saved** as you type | saves the pending edit first, never asks |
 
 Each button presses the edit view's own button, so validation, hooks and Cmd/Ctrl-S work as on the edit page. **Mark complete** on a drafts collection saves a draft and never publishes. While you type, the record's card, event or bar on a board, calendar, timeline or gallery shows the new values at once, before anything saves; leaving without saving puts the saved values back. Relationship and upload fields show on the card once saved. The list shows a change once it saves. When someone or something else saves the open record, such as an agent's tool beside the chat, another person or a job, the panel's form and its Live Preview take the saved values at once, through [live updates](/admin/live-updates), with nothing else shown. Fields you have typed into keep your text, and your save wins. An array or blocks field keeps all of its rows as you have them once you edit a field inside one row, or move, add or remove a row, so a change made elsewhere to another of its rows doesn't show, and your save writes your rows. A save updates the view from the saved record at once. It reads the record once more only when a relationship changed, and a filtered gallery reads it once to check it still matches the filter. Switching records, `j` and `k`, closing, Esc and clicking outside count as leaving.
+
+### Primary action
+
+A collection with drafts that sets [`admin.components.edit.PublishButton`](/custom-components/edit-view#publishbutton) shows it in the header in place of **Publish**, beside the save status and the **Live Preview** button, in the panel beside a view, beside the chat and in Live Preview. It shows to the same people as on the edit page: those who can save the record. Use it for a review flow: one component that renders **Submit for review**, a read-only **In review**, or **Publish** once approved, from the form and the record. It renders inside the edit form, so `useForm`, `useField`, `useDocumentInfo` and `useFormModified` work, and it re-renders as the draft changes and when a save from elsewhere lands. Return `null` to show nothing there.
+
+- `actions` are items in the ••• menu; `PublishButton` is the one visible primary action. **Save draft**, the save status, **Live Preview**, the menu, open full page and close stay.
+- The component owns the record's version status here, so the panel leaves out its **Draft** or **Changed** tag. Below 480 px wide the **Saved** marker hides too, and a long label truncates before the menu, open full page or close move.
+- The hidden edit form renders the component as well, so it mounts twice: keep it free of one-time side effects.
+- Submit with `useForm().submit()` in `onClick`, as Payload's buttons do. A `type="submit"` button also saves the record from the header, which sits outside the form's element. Disable it while `useFormProcessing()` is true; the panel's own buttons are also disabled offline.
 
 Custom views hear about the panel with `useRecordPanelEvents`. Each event has a `type`:
 

@@ -89,7 +89,10 @@ export type PanelComponentProps = {
 
 /** The record side panel's component slots, in `admin.components.panel`. */
 export type RecordPanelComponents = {
-  /** Header buttons, before copy link. */
+  /**
+   * Items in the header's ••• menu, after Create new, such as `SidePanelMenuItem`s. The visible
+   * primary action beside the save status is `admin.components.edit.PublishButton`.
+   */
   actions?: FrogBotComponent[];
   /** After the last field. */
   afterFields?: FrogBotComponent[];

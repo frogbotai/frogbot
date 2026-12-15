@@ -10,7 +10,11 @@ import {
   type SanitizedCollectionConfig,
   type ServerFunction,
 } from 'payload';
-import { hasAutosaveEnabled, isReactServerComponentOrFunction } from 'payload/shared';
+import {
+  hasAutosaveEnabled,
+  hasDraftsEnabled,
+  isReactServerComponentOrFunction,
+} from 'payload/shared';
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 
 import { getPanelComponents } from './config.js';
@@ -185,6 +189,20 @@ function withSlots(
   });
 }
 
+function publishButton(
+  collection: SanitizedCollectionConfig,
+  importMap: Parameters<typeof RenderServerComponent>[0]['importMap'],
+  serverProps: Record<string, unknown>,
+): ReactNode {
+  if (!hasDraftsEnabled(collection)) return null;
+
+  const Component = collection.admin.components?.edit?.PublishButton;
+
+  if (!Component) return null;
+
+  return RenderServerComponent({ Component, importMap, key: 'publish', serverProps });
+}
+
 /**
  * Renders the record panel: Payload's own edit view from `renderDocument`, with the panel's
  * header, title, properties and slots placed inside its form through `BeforeFields` and
@@ -319,7 +337,10 @@ export const renderRecordPanelHandler: ServerFunction<
         {components.Header ? (
           render(components.Header, 'header')
         ) : (
-          <RecordPanelHeader actions={render(components.actions, 'action')} />
+          <RecordPanelHeader
+            actions={render(components.actions, 'action')}
+            publish={publishButton(collection, importMap, serverProps)}
+          />
         )}
       </PanelHeader>
       <RecordPanelTitle />

@@ -96,6 +96,8 @@ export function SaveDraft(_props: SaveDraftButtonClientProps) {
 
 `PublishButton` is available when drafts are enabled. Submit with the published status.
 
+The [record panel](/admin/record-panel#primary-action) shows it in its header too, in place of its own Publish. There it mounts a second time, beside the hidden edit form's copy, so keep it free of one-time side effects.
+
 ```tsx
 'use client'
 

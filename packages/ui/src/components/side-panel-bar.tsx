@@ -50,7 +50,10 @@ export interface SidePanelBarProps {
   menu?: ReactNode;
   onClose?: () => void;
   onExpand?: () => void;
-  /** At most one thing before the menu: a state such as `Saved`, or a labelled button. */
+  /**
+   * What sits before the menu: a state such as `Saved`, a tag and the primary buttons. It shrinks
+   * before the menu, expand and close do, where the bar's owner lets it.
+   */
   status?: ReactNode;
   title?: ReactNode;
   /** The body shows the title large, so the bar shows it only once that scrolls out. */

@@ -465,6 +465,92 @@ describe('record panel header', () => {
       expect(screen.getByText('version:changed')).toBeTruthy();
     });
 
+    describe("the collection's PublishButton", () => {
+      function ReviewButton() {
+        const modified = mocks.modified;
+
+        return modified ? (
+          <button onClick={() => mocks.submit()} type="button">
+            Submit for review
+          </button>
+        ) : (
+          <span>In review</span>
+        );
+      }
+
+      it('takes Publish’s place and the tag’s, keeping Save draft and the marker', () => {
+        mocks.versions = { drafts: true };
+        mocks.modified = true;
+        mocks.docInfo = { ...saved, hasPublishedDoc: true, unpublishedVersionCount: 1 };
+        render(<RecordPanelHeader publish={<ReviewButton />} />);
+
+        expect(screen.getByRole('button', { name: 'Submit for review' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'version:publish' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'version:saveDraft' })).toBeTruthy();
+        expect(screen.getByText('Unsaved')).toBeTruthy();
+      });
+
+      it('leaves out the Changed tag the built-in Publish shows', () => {
+        mocks.versions = { drafts: true };
+        mocks.docInfo = { ...saved, hasPublishedDoc: true, unpublishedVersionCount: 1 };
+        render(<RecordPanelHeader publish={<ReviewButton />} />);
+
+        expect(screen.getByText('In review')).toBeTruthy();
+        expect(screen.queryByText('version:changed')).toBeNull();
+      });
+
+      it('follows the form as the draft changes, without reopening', () => {
+        mocks.versions = { drafts: { autosave: true } };
+        mocks.docInfo = { ...saved, hasPublishedDoc: true };
+        const { rerender } = render(<RecordPanelHeader publish={<ReviewButton />} />);
+
+        expect(screen.getByText('In review')).toBeTruthy();
+
+        mocks.modified = true;
+        rerender(<RecordPanelHeader publish={<ReviewButton />} />);
+
+        expect(screen.getByRole('button', { name: 'Submit for review' })).toBeTruthy();
+        expect(screen.getByText('Saved')).toBeTruthy();
+      });
+
+      it('shows nothing to a user who can’t save', () => {
+        mocks.versions = { drafts: true };
+        mocks.docInfo = { ...saved, hasSavePermission: false };
+        render(<RecordPanelHeader publish={<span>In review</span>} />);
+
+        expect(screen.queryByText('In review')).toBeNull();
+      });
+
+      it('submits the record’s form from a submit button that belongs to no form', async () => {
+        const user = userEvent.setup();
+        mocks.versions = { drafts: true };
+        mocks.docInfo = saved;
+
+        render(
+          <RecordPanelHeader
+            publish={
+              <>
+                <button type="submit">Submit for review</button>
+                <button type="button">Other</button>
+                <form onSubmit={(event) => event.preventDefault()}>
+                  <button type="submit">Own form</button>
+                </form>
+              </>
+            }
+          />,
+        );
+
+        await user.click(screen.getByRole('button', { name: 'Other' }));
+        await user.click(screen.getByRole('button', { name: 'Own form' }));
+
+        expect(mocks.submit).not.toHaveBeenCalled();
+
+        await user.click(screen.getByRole('button', { name: 'Submit for review' }));
+
+        expect(mocks.submit).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('marks complete as a draft on a drafts collection, never publishing', async () => {
       const user = userEvent.setup();
       mocks.versions = { drafts: true };
