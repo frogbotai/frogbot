@@ -79,7 +79,7 @@ export default buildConfig({
         ],
         beforeDelete: [
           async ({ collection, id, req }) => {
-            const doc = await req.payload.findByID({
+            const doc = await req.frogbot.findByID({
               collection: collection.slug,
               id,
               req,
