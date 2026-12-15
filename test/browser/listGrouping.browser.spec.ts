@@ -221,8 +221,8 @@ test('deleting the selected rows of one group leaves the other groups alone', as
 
   await lost.getByRole('button', { name: /^delete$/i }).click();
   await expect(page.getByText('You are about to move 2 Deals to the trash')).toBeVisible();
-  await page.getByRole('button', { name: /^confirm$/i }).click();
-  await expect(page.getByText(/2 Deals moved to trash/)).toBeVisible();
+  await page.getByRole('button', { name: 'Move to trash' }).click();
+  await expect(page.getByText('2 deals moved to the trash')).toBeVisible();
 
   const read = async (id: number) => {
     const plain = (await page.request.get(`/api/deals/${id}?depth=0`)).status();

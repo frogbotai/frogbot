@@ -1,7 +1,9 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import { buildConfig } from 'frogbot';
+import { APIError, buildConfig } from 'frogbot';
 
 import { filesSlug, tasksSlug } from '../shared';
+
+const refused = (title: unknown) => typeof title === 'string' && title.startsWith('Undeletable');
 
 const slot = (name: string) => `/components/Slots#${name}`;
 
@@ -65,6 +67,31 @@ export default buildConfig({
           ],
         },
       ],
+      hooks: {
+        beforeChange: [
+          ({ data, originalDoc }) => {
+            if (data.deletedAt && refused(originalDoc?.title)) {
+              throw new APIError(`Fixture refuses to trash ${originalDoc.title}`, 400, null, true);
+            }
+
+            return data;
+          },
+        ],
+        beforeDelete: [
+          async ({ collection, id, req }) => {
+            const doc = await req.frogbot.findByID({
+              collection: collection.slug,
+              id,
+              req,
+              trash: true,
+            });
+
+            if (refused(doc.title)) {
+              throw new APIError(`Fixture refuses to delete ${doc.title}`, 400, null, true);
+            }
+          },
+        ],
+      },
       trash: true,
     },
     { slug: filesSlug, upload: true, fields: [] },
