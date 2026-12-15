@@ -146,7 +146,7 @@ test('a refused bulk delete reports the reason once and keeps the rows selected'
   const toasts = page.locator('[data-sonner-toast]');
   await expect(toasts.filter({ hasText: forbidden.detail })).toHaveCount(1);
   await expect(toasts).toHaveCount(1);
-  await expect(page.getByText(/moved to trash/i)).toHaveCount(0);
+  await expect(page.getByText(/moved to (the )?trash/i)).toHaveCount(0);
   await expect(page.getByText(/unknown error/i)).toHaveCount(0);
 
   await expect(rows.nth(0).locator('input[type="checkbox"]')).toBeChecked();
@@ -170,7 +170,7 @@ test('a partial delete counts only the trashed record and keeps the failed row s
   await box(page, 'Partial B').check();
   await deleteSelected(page, 400);
 
-  await expect(toasts(page).filter({ hasText: '1 Deal moved to trash.' })).toHaveCount(1);
+  await expect(toasts(page).filter({ hasText: '1 deal moved to the trash' })).toHaveCount(1);
   await expect(row(page, 'Partial A')).toHaveCount(0);
   await expect(box(page, 'Partial B')).toBeChecked();
   await expect(box(page, 'Partial C')).not.toBeChecked();

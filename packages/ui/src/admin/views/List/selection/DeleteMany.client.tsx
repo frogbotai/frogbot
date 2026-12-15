@@ -17,6 +17,8 @@ import { formatAdminURL, mergeListSearchAndWhere } from 'payload/shared';
 import * as qs from 'qs-esm';
 import { Fragment, useCallback, useState } from 'react';
 
+import { useNotify } from '../../notify.js';
+import { useRecordLabels } from '../../records/recordLabels.js';
 import { readBulkResult } from './bulkResult.js';
 import { ListSelectionButton } from './ListSelectionBar.js';
 
@@ -70,6 +72,8 @@ export function DeleteMany({
 
   const locale = useLocale()?.code;
   const { openModal } = useModal();
+  const notify = useNotify();
+  const labels = useRecordLabels();
   const tf = (key: string, vars?: Record<string, unknown>) =>
     i18n.t(key as Parameters<typeof i18n.t>[0], vars);
 
@@ -150,18 +154,14 @@ export function DeleteMany({
         const deletedCount = outcome.changedIDs.length;
 
         if (response.status < 400 || deletedCount > 0) {
-          const { plural, singular } = collectionConfig.labels;
-          const successKey = !permanentlyDelete
-            ? 'general:trashedCountSuccessfully'
-            : viewType === 'trash' || (hasDeletePermission && deletePermanently)
-              ? 'general:permanentlyDeletedCountSuccessfully'
-              : 'general:deletedCountSuccessfully';
+          const { plural, singular } = labels(relationTo);
 
-          toast.success(
-            t(successKey, {
+          notify.success(
+            permanentlyDelete ? 'frogbot:toastDeletedMany' : 'frogbot:toastTrashedMany',
+            {
               count: deletedCount,
-              label: getTranslation(deletedCount === 1 ? singular : plural, i18n),
-            }),
+              objects: deletedCount === 1 ? singular : plural,
+            },
           );
         }
 
@@ -191,7 +191,9 @@ export function DeleteMany({
     deletePermanently,
     hasDeletePermission,
     hasTrashPermission,
+    labels,
     locale,
+    notify,
     search,
     api,
     i18n,
