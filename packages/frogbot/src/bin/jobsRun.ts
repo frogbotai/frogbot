@@ -101,7 +101,9 @@ export async function jobsRun(args: string[]): Promise<void> {
       const payloadConfig = await config._internal.payloadConfig;
 
       payloadConfig.jobs = { ...payloadConfig.jobs, autoRun: [] };
-      payloadConfig.logger = 'sync';
+      // A production worker keeps the app's logger (JSON at LOG_LEVEL by default), so log
+      // shippers get one line per entry; elsewhere logs print synchronously and pretty.
+      if (process.env.NODE_ENV !== 'production') payloadConfig.logger = 'sync';
 
       const [{ BasePayload }, { initFrogBotFromPayload }, { seedFrogBotCache }] = await Promise.all(
         [import('payload'), import('../frogbot.js'), import('../getFrogBot.js')],

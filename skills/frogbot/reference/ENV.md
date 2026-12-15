@@ -31,12 +31,12 @@ Empty strings count as unset. All present values are parsed and all parse or mis
 
 `frogbotEnv` provides:
 
-| Property        | Name             | Behavior                                                 |
-| --------------- | ---------------- | -------------------------------------------------------- |
-| `databaseUrl`   | `DATABASE_URL`   | Required string                                          |
-| `frogbotSecret` | `FROGBOT_SECRET` | Required string                                          |
-| `logLevel`      | `LOG_LEVEL`      | Defaults to `info`; also sets the default logger's level |
-| `nodeEnv`       | `NODE_ENV`       | Defaults to `production`                                 |
-| `port`          | `PORT`           | Defaults to `3000`                                       |
+| Property        | Name             | Behavior                                                           |
+| --------------- | ---------------- | ------------------------------------------------------------------ |
+| `databaseUrl`   | `DATABASE_URL`   | Required string                                                    |
+| `frogbotSecret` | `FROGBOT_SECRET` | Required string                                                    |
+| `logLevel`      | `LOG_LEVEL`      | Defaults to `info`, any case; also sets the default logger's level |
+| `nodeEnv`       | `NODE_ENV`       | Defaults to `production`                                           |
+| `port`          | `PORT`           | Defaults to `3000`                                                 |
 
 Do not expose server secrets to client components. In Next.js, only variables intentionally prefixed with `NEXT_PUBLIC_` are available to client code.

@@ -228,6 +228,28 @@ describe('jobs:run lifecycle', () => {
     expect(mocks.payload.destroy).toHaveBeenCalledOnce();
   });
 
+  it('keeps the configured logger in production', async () => {
+    const logger = { options: { level: 'trace' as const } };
+    payloadConfig.logger = logger;
+
+    await start();
+
+    expect(mocks.payload.init.mock.calls[0][0]).toMatchObject({ config: { logger } });
+
+    await signal();
+  });
+
+  it('logs synchronously outside production', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    payloadConfig.logger = { options: { level: 'trace' } };
+
+    await start();
+
+    expect(mocks.payload.init.mock.calls[0][0]).toMatchObject({ config: { logger: 'sync' } });
+
+    await signal();
+  });
+
   it('handles schedules before claiming jobs with the same queue and request', async () => {
     const order: string[] = [];
 
