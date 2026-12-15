@@ -601,10 +601,6 @@
       .fb-record-panel-header__marker {
       display: none;
     }
-
-    .fb-record-panel-header__primary {
-      max-width: 9rem;
-    }
   }
 
   .fb-record-panel-header__marker {
