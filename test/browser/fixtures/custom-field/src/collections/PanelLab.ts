@@ -10,7 +10,10 @@ export const Notes: CollectionConfig = {
   fields: [{ name: 'title', type: 'text', required: true }],
 };
 
-/** Drafts autosave, with the panel's actions, beforeFields, afterFields and a text-only footer. */
+/**
+ * Drafts autosave, with the panel's actions, beforeFields, afterFields and a text-only footer. A
+ * read-only sidebar group renders before afterFields.
+ */
 export const Journal: CollectionConfig = {
   slug: 'journal',
   admin: {
@@ -28,6 +31,12 @@ export const Journal: CollectionConfig = {
   fields: [
     { name: 'title', type: 'text' },
     { name: 'mood', type: 'text', admin: { position: 'sidebar' } },
+    {
+      name: 'weather',
+      type: 'group',
+      admin: { position: 'sidebar', readOnly: true },
+      fields: [{ name: 'sky', type: 'text' }],
+    },
   ],
 };
 

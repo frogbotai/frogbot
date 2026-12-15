@@ -177,6 +177,19 @@ export function omitPanelFields(
   });
 }
 
+/**
+ * The fields with `admin.position: 'sidebar'` moved into the main column, in config order, as
+ * Payload's `disableSidebar` does for upload collections. The panel has one column, so a sidebar
+ * field it doesn't pin as a property renders with the other long fields, before `afterFields`.
+ */
+export function inlineSidebarFields(fields: ClientField[]): ClientField[] {
+  return fields.map((field) =>
+    fieldIsSidebar(field)
+      ? ({ ...field, admin: { ...field.admin, position: undefined } } as ClientField)
+      : field,
+  );
+}
+
 const CONTAINER_TYPES = new Set(['array', 'blocks', 'group']);
 
 /**

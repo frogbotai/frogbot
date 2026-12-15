@@ -190,6 +190,19 @@ test('renders the actions, beforeFields and afterFields slots in place', async (
   await expect(page.locator('.fb-record-panel-properties .field-label')).toHaveText([/Mood/]);
   await expect(page.getByTestId('panel-after')).toHaveText('After journal');
 
+  const group = panel(page).locator('.document-fields__fields > #field-weather');
+  await expect(group).toBeVisible();
+  await expect(panel(page).locator('.document-fields__sidebar-wrap')).toHaveCount(0);
+  expect(
+    await group.evaluate((node) => {
+      const after = document.querySelector('[data-testid="panel-after"]');
+
+      return Boolean(
+        after && node.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    }),
+  ).toBe(true);
+
   await header.getByRole('button', { name: 'More options' }).click();
   await page.getByRole('menuitem', { name: 'Slot close' }).click();
   await expect(panel(page)).toHaveCount(0);
