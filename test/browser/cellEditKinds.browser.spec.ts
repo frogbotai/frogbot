@@ -325,3 +325,66 @@ test('the status column tells a new draft from a changed published record and fi
   await badge.hover();
   await expect(page.getByRole('tooltip')).toContainText('Draft (has published version)');
 });
+
+const statusPreference = `/api/payload-preferences/collection-${cellDraftsSlug}-view-list`;
+
+test.describe('a narrowed status column', () => {
+  test.afterEach(async ({ page }) => {
+    await page.request.delete(statusPreference);
+  });
+
+  test('ends the badge in an ellipsis and shows the whole label on hover', async ({ page }) => {
+    const title = `Narrow ${stamp()}`;
+    const live = await create(page, cellDraftsSlug, {
+      title: `${title} changed`,
+      _status: 'published',
+    });
+
+    const edited = await page.request.patch(`/api/${cellDraftsSlug}/${live.id}?draft=true`, {
+      data: { note: 'unpublished edit', _status: 'draft' },
+    });
+
+    expect(edited.ok()).toBe(true);
+    await create(page, cellDraftsSlug, { title: `${title} published`, _status: 'published' });
+
+    await page.request.post(statusPreference, { data: { value: { widths: { _status: 60 } } } });
+
+    await page.setViewportSize({ width: 1520, height: 860 });
+
+    await page.goto(
+      `/collections/${cellDraftsSlug}?search=${encodeURIComponent(title)}&columns=${encodeURIComponent(
+        JSON.stringify(['title', '_status', 'updatedAt']),
+      )}`,
+    );
+
+    const target = cell(page, `${title} changed`, '_status');
+    const badge = target.locator('.fb-status-cell');
+    const published = cell(page, `${title} published`, '_status').locator('.fb-status-cell');
+
+    await expect(badge).toBeVisible();
+
+    const shown = await target.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const pill = element.querySelector<HTMLElement>('.fb-status-cell')!;
+      const label = element.querySelector<HTMLElement>('.fb-status-cell__label')!;
+      const clipping = [pill, label].find((part) => part.scrollWidth > part.clientWidth);
+
+      return {
+        clipped: Boolean(clipping),
+        ellipsis: clipping ? getComputedStyle(clipping).textOverflow : 'none',
+        inside: pill.getBoundingClientRect().right <= box.right + 0.5,
+        width: Math.round(box.width),
+      };
+    });
+
+    expect(shown).toEqual({ clipped: true, ellipsis: 'ellipsis', inside: true, width: 60 });
+
+    await badge.hover();
+    await expect(page.getByRole('tooltip')).toContainText('Draft (has published version)');
+
+    await page.mouse.move(0, 0);
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await published.hover();
+    await expect(page.getByRole('tooltip')).toHaveText('Published');
+  });
+});
