@@ -1,0 +1,26 @@
+@layer frogbot {
+  /* The count, the actions that fit, then More actions and Clear selection at the end. */
+  .fb-bulk-selection {
+    display: flex;
+    align-items: center;
+    gap: var(--spacer-1);
+    min-width: 0;
+  }
+
+  .fb-bulk-selection > .list-selection {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .fb-bulk-selection [data-fb-bulk-hidden] {
+    display: none;
+  }
+
+  .fb-bulk-selection__end {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--spacer-1);
+  }
+}

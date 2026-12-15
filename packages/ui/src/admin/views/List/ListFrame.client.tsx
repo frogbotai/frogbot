@@ -33,6 +33,7 @@ import { useDelayedFlag } from '../records/useViewRecords.js';
 import { ResetViewButton, useResetView } from '../ResetViewMenuItem.client.js';
 import { PROGRESS_DELAY, useClearQuery } from '../states/useViewStates.js';
 import { ViewEmpty, ViewError, ViewProgress } from '../states/ViewStates.js';
+import { BulkSelection, SelectionAnnouncer } from './BulkSelection.client.js';
 import { BulkUploadButton } from './BulkUploadButton.client.js';
 import { DefaultListView } from './DefaultListView.client.js';
 import {
@@ -290,7 +291,7 @@ function ListFrameInner({
   });
 
   const selection = (
-    <ListSelection
+    <BulkSelection
       collectionConfig={collectionConfig}
       disableBulkDelete={disableBulkDelete}
       disableBulkEdit={disableBulkEdit}
@@ -393,6 +394,7 @@ function ListFrameInner({
         >
           <RefreshOnChanges collectionSlug={collectionSlug} live={live} />
           <ViewProgress active={pending} />
+          {isGroupingBy ? null : <SelectionAnnouncer />}
           <RecordRows
             cellValues={cellValues}
             checks={viewType !== 'trash'}
