@@ -2,6 +2,7 @@
 
 import './undoToast.css';
 
+import { GlowSpinner } from '../../../components/glow-spinner.js';
 import type { UndoToastState } from './undoToasts.js';
 
 /**
@@ -30,7 +31,7 @@ export function UndoToastAction({
       }}
       type="button"
     >
-      {undoing ? <span aria-hidden className="fb-undo-toast__spinner" /> : null}
+      {undoing ? <GlowSpinner size={12} /> : null}
       {undoing ? labels.undoing : labels.undo}
     </button>
   );

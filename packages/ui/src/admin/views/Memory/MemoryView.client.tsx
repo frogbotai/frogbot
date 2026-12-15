@@ -4,9 +4,9 @@ import { useState } from 'react';
 
 import { Badge } from '../../../components/badge.js';
 import { Button } from '../../../components/button.js';
+import { GlowSpinner } from '../../../components/glow-spinner.js';
 import { SearchInput } from '../../../components/search-input.js';
 import DeleteIcon from '../../../icons/icons/DeleteIcon.js';
-import LoadingIcon from '../../../icons/icons/LoadingIcon.js';
 import type { MemoryItem, MemoryViewClientProps } from './types.js';
 
 export function MemoryViewClient({
@@ -140,11 +140,7 @@ export function MemoryViewClient({
                 disabled={pending !== undefined}
                 onClick={() => void forget(memory)}
               >
-                {pending === memory.id ? (
-                  <LoadingIcon size={16} className="frogbot-memory__spinner" />
-                ) : (
-                  <DeleteIcon size={16} />
-                )}
+                {pending === memory.id ? <GlowSpinner size={16} /> : <DeleteIcon size={16} />}
               </Button>
             </li>
           ))}

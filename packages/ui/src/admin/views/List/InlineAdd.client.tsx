@@ -24,6 +24,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { GlowSpinner } from '../../../components/glow-spinner.js';
 import { useChangeHold } from '../../../hooks/use-change-hold.js';
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
 import { getPath, setPath } from '../cells.js';
@@ -401,9 +402,7 @@ export function InlineAddRows({
           {lead ?? <td aria-hidden className={`${baseClass}__lead`} />}
           <td colSpan={columns.rest}>
             <div className={`${baseClass}__cell`}>
-              {draft.error ? null : (
-                <span aria-label="Saving" className={`${baseClass}__spinner`} role="status" />
-              )}
+              {draft.error ? null : <GlowSpinner label="Saving" role="status" size={12} />}
               <span className={`${baseClass}__title`}>
                 {String(getPath(draft.data, setup.titlePath) ?? '')}
               </span>

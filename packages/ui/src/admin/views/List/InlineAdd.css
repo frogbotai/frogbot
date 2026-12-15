@@ -121,23 +121,6 @@
     text-decoration: underline;
   }
 
-  .fb-list-add__spinner {
-    flex: none;
-    width: 12px;
-    height: 12px;
-    box-sizing: border-box;
-    border: 2px solid var(--color-border);
-    border-radius: 50%;
-    border-block-start-color: var(--color-text-secondary);
-    animation: fb-list-add-spin 700ms linear infinite;
-  }
-
-  @keyframes fb-list-add-spin {
-    to {
-      transform: rotate(1turn);
-    }
-  }
-
   .fb-list-add__standalone table {
     width: 100%;
     border-collapse: collapse;
@@ -165,12 +148,6 @@
     .fb-list-add__picker,
     .fb-list-add__input {
       min-height: 44px;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .fb-list-add__spinner {
-      animation: none;
     }
   }
 }

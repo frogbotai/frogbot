@@ -10,9 +10,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../../../components/dropdown-menu.js';
+import { GlowSpinner } from '../../../components/glow-spinner.js';
 import DeleteIcon from '../../../icons/icons/DeleteIcon.js';
 import LinkSquareIcon from '../../../icons/icons/LinkSquareIcon.js';
-import LoadingIcon from '../../../icons/icons/LoadingIcon.js';
 import MoreHorizontalIcon from '../../../icons/icons/MoreHorizontalIcon.js';
 import { ConnectionForm } from './ConnectionForm.js';
 import { PieceLogo } from './PieceLogo.js';
@@ -66,11 +66,7 @@ function SlotRow({
                   disabled={busy}
                   aria-label={`Options for ${app}`}
                 >
-                  {busy ? (
-                    <LoadingIcon className="frogbot-connections__spinner" size={16} />
-                  ) : (
-                    <MoreHorizontalIcon size={16} />
-                  )}
+                  {busy ? <GlowSpinner size={16} /> : <MoreHorizontalIcon size={16} />}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">

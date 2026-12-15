@@ -164,17 +164,8 @@
   }
 
   .fb-tool-card--line .fb-tool-card__spinner {
-    width: 0.875rem;
-    height: 0.875rem;
+    --fb-glow-spinner-size: 0.875rem;
     margin: 0.0625rem;
-  }
-
-  .fb-tool-card--line .fb-tool-card__spinner::before {
-    inset: -0.1875rem;
-  }
-
-  .fb-tool-card--line .fb-tool-card__spinner .fb-glow-spinner__ring::after {
-    inset: 2px;
   }
 
   .fb-tool-card--line .fb-tool-card__icon--done {
