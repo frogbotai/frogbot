@@ -146,7 +146,9 @@ test('folds the earlier finished steps of a long list, in the pinned card and th
   await fold.click();
 
   await expect(fold).toHaveText('Hide earlier steps');
+  await expect(fold.locator('svg')).toHaveClass(/lucide-chevron-up/);
   await expect(pinned(page).getByRole('listitem')).toHaveCount(9);
+  await expect(pinned(page).getByRole('listitem').last()).toBeInViewport({ ratio: 1 });
 
   await taskList(page).locator('.fb-tool-card__header').click();
 
