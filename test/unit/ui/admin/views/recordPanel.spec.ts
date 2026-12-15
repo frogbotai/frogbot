@@ -264,6 +264,29 @@ describe('record panel fields', () => {
     ).toEqual(['due', 'status']);
   });
 
+  it('leaves sidebar groups, arrays and blocks out of the default properties', () => {
+    const sidebar = { position: 'sidebar' };
+    const media = {
+      fields: [
+        { name: 'alt', type: 'text', admin: sidebar },
+        {
+          name: 'compliance',
+          type: 'group',
+          admin: { ...sidebar, readOnly: true },
+          fields: [{ name: 'approved', type: 'checkbox' }],
+        },
+        { name: 'credits', type: 'array', admin: sidebar, fields: [] },
+        { name: 'notes', type: 'blocks', admin: sidebar, blocks: [] },
+      ],
+      slug: 'media',
+    } as never;
+
+    expect(resolvePropertyPaths(media, { hidden: [], width: 560 })).toEqual(['alt']);
+    expect(
+      resolvePropertyPaths(media, { hidden: [], properties: ['compliance'], width: 560 }),
+    ).toEqual(['compliance']);
+  });
+
   it('leaves hidden fields out of the default properties', () => {
     expect(resolvePropertyPaths(collection({}), { hidden: ['status'], width: 560 })).toEqual([]);
   });
