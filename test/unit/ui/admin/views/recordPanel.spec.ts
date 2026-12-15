@@ -6,6 +6,7 @@ import {
   clampPanelWidth,
   findPanelField,
   getPanelSettings,
+  inlineSidebarFields,
   isShortField,
   omitPanelFields,
   resolveAutoRowPaths,
@@ -262,6 +263,54 @@ describe('record panel fields', () => {
         width: 560,
       }),
     ).toEqual(['due', 'status']);
+  });
+
+  it('leaves sidebar groups, arrays and blocks out of the default properties', () => {
+    const sidebar = { position: 'sidebar' };
+    const media = {
+      fields: [
+        { name: 'alt', type: 'text', admin: sidebar },
+        {
+          name: 'compliance',
+          type: 'group',
+          admin: { ...sidebar, readOnly: true },
+          fields: [{ name: 'approved', type: 'checkbox' }],
+        },
+        { name: 'credits', type: 'array', admin: sidebar, fields: [] },
+        { name: 'notes', type: 'blocks', admin: sidebar, blocks: [] },
+      ],
+      slug: 'media',
+    } as never;
+
+    expect(resolvePropertyPaths(media, { hidden: [], width: 560 })).toEqual(['alt']);
+    expect(
+      resolvePropertyPaths(media, { hidden: [], properties: ['compliance'], width: 560 }),
+    ).toEqual(['compliance']);
+  });
+
+  it('moves sidebar fields into the main column, in config order', () => {
+    const inlined = inlineSidebarFields([
+      { name: 'body', type: 'textarea' },
+      {
+        name: 'compliance',
+        type: 'group',
+        admin: { description: 'Checked by legal.', position: 'sidebar', readOnly: true },
+        fields: [{ name: 'approved', type: 'checkbox' }],
+      },
+      { name: 'notes', type: 'json' },
+    ] as never);
+
+    expect(inlined.map((field) => ('name' in field ? field.name : field.type))).toEqual([
+      'body',
+      'compliance',
+      'notes',
+    ]);
+    expect(
+      inlined.some(
+        (field) => (field.admin as { position?: string } | undefined)?.position === 'sidebar',
+      ),
+    ).toBe(false);
+    expect(inlined[1]?.admin).toMatchObject({ description: 'Checked by legal.', readOnly: true });
   });
 
   it('leaves hidden fields out of the default properties', () => {

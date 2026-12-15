@@ -177,7 +177,26 @@ export function omitPanelFields(
   });
 }
 
-/** The panel's property paths: the configured ones, or the top-level sidebar fields. */
+/**
+ * The fields with `admin.position: 'sidebar'` moved into the main column, in config order, as
+ * Payload's `disableSidebar` does for upload collections. The panel has one column, so a sidebar
+ * field it doesn't pin as a property renders with the other long fields, before `afterFields`.
+ */
+export function inlineSidebarFields(fields: ClientField[]): ClientField[] {
+  return fields.map((field) =>
+    fieldIsSidebar(field)
+      ? ({ ...field, admin: { ...field.admin, position: undefined } } as ClientField)
+      : field,
+  );
+}
+
+const CONTAINER_TYPES = new Set(['array', 'blocks', 'group']);
+
+/**
+ * The panel's property paths: the configured ones, or the top-level sidebar fields. A sidebar
+ * group, array or blocks field holds its own fields, so it stays out of the label and value grid
+ * and renders whole, with its heading and description, among the panel's sections.
+ */
 export function resolvePropertyPaths(
   collectionConfig: ClientCollectionConfig,
   settings: Exclude<PanelSettings, false>,
@@ -185,7 +204,7 @@ export function resolvePropertyPaths(
   if (settings.properties) return [...new Set(settings.properties)];
 
   return collectionConfig.fields
-    .filter((field) => fieldIsSidebar(field) && isNamed(field))
+    .filter((field) => fieldIsSidebar(field) && isNamed(field) && !CONTAINER_TYPES.has(field.type))
     .map((field) => (field as Named).name)
     .filter((name) => !settings.hidden.includes(name));
 }
