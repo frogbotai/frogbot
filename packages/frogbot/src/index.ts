@@ -173,6 +173,7 @@ export type {
   EvaluateResult,
   EvaluationQuestion,
   GenerateImageOpts,
+  GenerateImagePrompt,
   GenerateSpeechOpts,
   GenerateTextOpts,
   GenerateVideoOpts,
