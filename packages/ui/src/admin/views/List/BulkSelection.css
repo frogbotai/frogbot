@@ -7,9 +7,11 @@
     min-width: 0;
   }
 
-  .fb-bulk-selection > .list-selection {
+  .fb-bulk-selection > .fb-list-selection {
     flex: 0 1 auto;
     min-width: 0;
+    margin-left: 0;
+    padding: 0;
     overflow: hidden;
   }
 

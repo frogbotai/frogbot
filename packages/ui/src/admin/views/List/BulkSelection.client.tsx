@@ -4,7 +4,6 @@ import './BulkSelection.css';
 
 import {
   Button,
-  ListSelection,
   MoreButton,
   Popup,
   PopupList,
@@ -21,6 +20,7 @@ import { webIcon } from '../../../icons/icons/WebIcon.js';
 import XIcon from '../../../icons/icons/XIcon.js';
 import { iconMask } from '../controls/toolbarState.js';
 import type { Translate } from '../notify.js';
+import { ListSelection } from './selection/ListSelection.client.js';
 
 const baseClass = 'fb-bulk-selection';
 

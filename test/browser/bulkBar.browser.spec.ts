@@ -117,6 +117,8 @@ test('phone: Edit and Delete stay as named icons, the rest go into More actions'
   await page.setViewportSize({ width: 375, height: 800 });
   await openList(page);
 
+  await expect(rows(page).nth(2).locator('td[data-phone-meta]').first()).toBeVisible();
+
   const before = await rows(page).nth(2).boundingBox();
   const bar = await select(page, 2);
   const after = await rows(page).nth(2).boundingBox();
