@@ -76,6 +76,13 @@ import {
   userDefaultModel,
   withAgentAccessChecked,
 } from './service.js';
+import {
+  bindToolInputs,
+  hookBase,
+  prepareToolCall,
+  storedToolInputs,
+  withToolHooks,
+} from './toolHooks.js';
 import { toAISDKTools, toAISDKToolsContext } from './tools.js';
 import type {
   AgentCallOptions,
@@ -106,6 +113,7 @@ type AgentRun = {
   hashes: AttachmentHashes;
   mcpTools: ToolSet;
   mcpApprovals: ReadonlyMap<string, ToolApprovalOption>;
+  toolInputs: Map<string, unknown>;
   askTool?: ToolSet[string];
   autoApprove: boolean;
   denied: ReadonlySet<string>;
@@ -126,8 +134,11 @@ export function createAgentInstance(
   const clientTools = (agentConfig.tools ?? []).filter(isClientTool);
   const clientToolSlugs = new Set(clientTools.map(({ slug }) => slug));
   const clientSteps = new WeakSet<ModelMessage[]>();
+  const hooks = agentConfig.hooks;
   const tools = toAISDKTools(agentConfig.tools, {
     skip: (messages) => clientSteps.has(messages),
+    hooks,
+    logger: frogbot.logger,
   });
 
   const mcpServers = agentConfig.mcp ?? [];
@@ -175,6 +186,8 @@ export function createAgentInstance(
 
     return toAISDKTools([askAgentTool({ targets: [first, ...rest] })], {
       skip: (messages) => clientSteps.has(messages),
+      hooks,
+      logger: frogbot.logger,
     })[ASK_AGENT_SLUG];
   };
 
@@ -195,12 +208,17 @@ export function createAgentInstance(
         req: options.req!,
         agent: agentConfig.memory ? markMemoryAgentRun(agent) : agent,
         overrideAccess: options.overrideAccess === true,
+        ...(options.chatId === undefined ? {} : { chat: { id: options.chatId } }),
       };
+
+      const base = hookBase(ctx);
+      const run = runs.get(options)!;
+
+      bindToolInputs(ctx, run.toolInputs);
 
       const kinds = new Set(options.clientTools?.kinds ?? []);
       const req = options.req!;
       const chatId = options.chatId;
-      const run = runs.get(options)!;
 
       const mcpToolNames = Object.keys(run.mcpTools);
       const memory = agentConfig.memory ? { req, agent: ctx.agent } : undefined;
@@ -245,6 +263,7 @@ export function createAgentInstance(
           scopes,
           build,
           ...(memory ? { recall: (query, exclude) => recallHits(memory, query, exclude) } : {}),
+          ...(options.hookContext ? { hooks: options.hookContext } : {}),
         });
 
         run.baseline = chat.baseline;
@@ -275,7 +294,7 @@ export function createAgentInstance(
           : {
               tools: {
                 ...tools,
-                ...run.mcpTools,
+                ...withToolHooks({ tools: run.mcpTools, hooks, ctx, logger: frogbot.logger }),
                 ...(run.askTool ? { [ASK_AGENT_SLUG]: run.askTool } : {}),
               },
             }),
@@ -300,11 +319,33 @@ export function createAgentInstance(
           const approval =
             approvals.get(toolCall.toolName) ?? run.mcpApprovals.get(toolCall.toolName);
 
-          if (approval === undefined) return { type: 'not-applicable' };
+          const prepares =
+            !!hooks?.beforeToolCall?.length && !clientToolSlugs.has(toolCall.toolName);
+
+          if (approval === undefined && !prepares) return { type: 'not-applicable' };
+
+          let input = toolCall.input;
+
+          if (run.toolInputs.has(toolCall.toolCallId)) {
+            input = run.toolInputs.get(toolCall.toolCallId);
+          } else if (prepares && hooks) {
+            const prepared = await prepareToolCall({
+              hooks,
+              base,
+              tool: toolCall.toolName,
+              input,
+              logger: frogbot.logger,
+            });
+
+            if (prepared.blocked !== undefined) return { type: 'denied', reason: prepared.blocked };
+
+            input = prepared.input;
+            run.toolInputs.set(toolCall.toolCallId, input);
+          }
 
           const resolved = await resolveToolApproval({
             approval,
-            input: toolCall.input,
+            input,
             req,
             agent: ctx.agent,
             tool: { slug: toolCall.toolName },
@@ -498,6 +539,12 @@ export function createAgentInstance(
       ...(opts.autoApprove === undefined ? {} : { autoApprove: opts.autoApprove }),
     };
 
+    const uiMessages = (opts.messages ?? []).filter(
+      (message): message is UIMessage => 'parts' in message,
+    );
+
+    if (uiMessages.length > 0) options.toolInputs = storedToolInputs(uiMessages);
+
     return {
       ...(await buildPrompt({ ...opts, req })),
       options: accessChecked ? withAgentAccessChecked(options) : options,
@@ -572,6 +619,7 @@ export function createAgentInstance(
       ...(askTool ? { askTool } : {}),
       autoApprove,
       denied,
+      toolInputs: options.toolInputs ?? new Map(),
       cacheTtl,
       ...(options.chatId !== undefined && options.compaction
         ? {

@@ -159,6 +159,7 @@ export async function startChatContext({
   scopes,
   build,
   recall,
+  hooks,
 }: {
   req: FrogBotRequest;
   /** The agent's slug, named in the warning when its instructions rebuild the prompt. */
@@ -172,6 +173,8 @@ export async function startChatContext({
   build: BuildSections;
   /** Recalls memories for the query, leaving out the ones whose line, by ID, is already in the chat. */
   recall?: (query: string, exclude: ReadonlyMap<string, string>) => Promise<Memory[]>;
+  /** What the turn's `beforeTurn` hooks added: stored on a new turn's context. */
+  hooks?: readonly string[];
 }): Promise<ChatContext> {
   const compacted = compactedHistory(history);
   const compaction = compactionEpoch(compacted);
@@ -243,6 +246,7 @@ export async function startChatContext({
               : [{ id: memory.id, scopeId, line: memoryLine(memory) }];
           }),
         }),
+    ...(hooks?.length ? { hooks: [...hooks] } : {}),
   };
 
   const text = turnContextText(context, { baseline: baseline.id, readable, stale }, turn.id);

@@ -19,6 +19,13 @@ export type ToolApproval = (args: {
   tool: { slug: string };
 }) => ToolApprovalResult | Promise<ToolApprovalResult>;
 
+/**
+ * What a call's approval request carries as its `descriptor`: the input `beforeToolCall` left,
+ * which runs when the person approves. The AI SDK stores it with the part and never sends it to
+ * the model.
+ */
+export type ToolApprovalDescriptor = { input?: unknown };
+
 export type ToolApprovalOption = false | ToolApprovalMode | ToolApproval;
 
 export type ResolvedToolApproval = { mode: false | ToolApprovalMode; reason?: string };

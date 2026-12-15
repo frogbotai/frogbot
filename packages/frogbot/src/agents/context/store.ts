@@ -34,6 +34,8 @@ export type TurnContext = {
   notices?: PromptSections;
   /** The recalled memories, as their rendered lines. A line is sent again only while the run can read its scope. */
   recalled?: { id: string; scopeId: string; line: string }[];
+  /** What the turn's `beforeTurn` hooks added, sent with the turn on every run. */
+  hooks?: string[];
 };
 
 /** What decides which parts of a stored turn context are sent. */
@@ -100,7 +102,11 @@ export function turnContextText(
     readable.has(scopeId) && !changed?.has(id) ? [line] : [],
   );
 
-  const blocks = [...notices, ...(lines.length === 0 ? [] : [savedMemories(lines)])];
+  const blocks = [
+    ...notices,
+    ...(lines.length === 0 ? [] : [savedMemories(lines)]),
+    ...(context.hooks ?? []),
+  ];
 
   return blocks.length === 0 ? undefined : blocks.join('\n\n');
 }

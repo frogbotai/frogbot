@@ -22,6 +22,7 @@ import {
 } from './messages.js';
 import { promoteQueuedMessage } from './queue.js';
 import { closeAwaitingTurn, findTurnState } from './state.js';
+import { runAfterTurn } from './turnHooks.js';
 import type { ClientToolSettlement, PendingCall, TurnActor } from './types.js';
 
 export const DISMISSED_TOOL_ERROR = 'Dismissed by the user.';
@@ -190,6 +191,19 @@ export async function settleCall({
     const allSettled = pending.length === 1 || closes;
 
     if (closes && (await closeAwaitingTurn({ req, chatId }))) {
+      await runAfterTurn({
+        hooks: agent.config.hooks,
+        args: {
+          req,
+          agent: { slug: agentSlug },
+          chat: { id: chatId },
+          turnId: message.id,
+          outcome: 'stopped',
+          message: { id: message.id, role: message.role, parts },
+        },
+        logger: req.frogbot.logger,
+      });
+
       await promoteQueuedMessage({ req, chatId });
     }
 

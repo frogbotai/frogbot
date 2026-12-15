@@ -47,6 +47,10 @@ A run started in code reads the chat's `autoApprove` unless it sets its own:
 await frogbot.agents.support.generate({ prompt: 'Close SUP-42', chatId, req, autoApprove: true })
 ```
 
+## Hooks
+
+[Tool hooks](/hooks/tools) never ask a person: `approval` is the only place that does. A `beforeToolCall` hook runs before `approval`, so the rule and the card see the input the hook returned, and that input is what runs when the person approves. A hook that throws blocks the call before anyone is asked.
+
 ## Nobody to ask
 
 `agent.generate()`, workflows, jobs, the [MCP plugin](/plugins/mcp#tools) and channels whose piece can't ask questions can't pause. There, a call that needs approval is denied and the model reads:

@@ -1,6 +1,7 @@
 import type { UIMessage } from 'ai';
 import { commitTransaction, initTransaction, killTransaction } from 'payload';
 
+import { TURN_CONTEXT_FIELD } from '../agents/context/store.js';
 import type { AgentSelection } from '../agents/types.js';
 import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
@@ -258,7 +259,12 @@ async function persistIncoming({
         await req.frogbot.update({
           collection: messagesSlug,
           id: existing.id,
-          data: { parts: message.parts, metadata: message.metadata, ...selectionData(selection) },
+          data: {
+            parts: message.parts,
+            metadata: message.metadata,
+            ...selectionData(selection),
+            [TURN_CONTEXT_FIELD]: null,
+          },
           req,
           overrideAccess,
         });
