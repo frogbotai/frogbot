@@ -164,6 +164,21 @@ describe('the to-do helpers', () => {
     expect(map.get('w1')).toEqual(end);
   });
 
+  it('starts a new card when a write replaces a finished list, each ending on its own list', () => {
+    const done = plan('completed', 'completed');
+    const next = plan('in_progress');
+    const map = todoCards([
+      assistant(
+        'a',
+        write(plan('in_progress', 'pending'), 'w1'),
+        write(done, 'w2'),
+        write(next, 'n1'),
+      ),
+    ]);
+
+    expect(Object.fromEntries(map)).toEqual({ w1: done, n1: next });
+  });
+
   it('names the step in progress, else the next pending one', () => {
     expect(activeTodo(plan('completed', 'in_progress', 'pending'))?.index).toBe(1);
     expect(activeTodo(plan('completed', 'pending', 'pending'))?.index).toBe(1);
@@ -427,5 +442,60 @@ describe('the Task List card in the chat', () => {
       expect(fold?.getAttribute('aria-expanded')).toBe('true');
       expect(items(node)).toHaveLength(9);
     }
+  });
+
+  it('keeps a finished plan in its own card when a new plan starts later in the same turn', () => {
+    state.messages = [
+      assistant(
+        'a',
+        write(plan('in_progress', 'pending', 'pending'), 'w1'),
+        write(plan('completed', 'completed', 'completed'), 'w2'),
+        text('First plan done, starting the second.'),
+        write([{ content: 'Draft the email', status: 'in_progress' }], 'n1'),
+      ),
+    ];
+
+    render(<Chat agent="support" />);
+
+    const lists = cards().map((card) => {
+      fireEvent.click(header(card)!);
+
+      return items(card);
+    });
+
+    expect(lists).toEqual([
+      ['Draft the copy', 'Checking the preview', 'Ship it'],
+      ['Draft the email'],
+    ]);
+  });
+
+  it("titles a folded to-do step line with the tool's label", () => {
+    state.messages = [
+      assistant(
+        'a',
+        text('Planning.'),
+        write(plan('in_progress', 'pending'), 'w1'),
+        text('Working.'),
+        {
+          type: 'tool-read_page',
+          toolCallId: 'a',
+          state: 'output-available',
+          input: {},
+          output: 'ok',
+        },
+        write(plan('completed', 'in_progress'), 'w2'),
+        read(plan('completed', 'in_progress'), 'r1'),
+        text('Done.'),
+      ),
+    ];
+
+    render(<Chat agent="support" />);
+    fireEvent.click(document.querySelector<HTMLElement>('.fb-part-run [aria-expanded="false"]')!);
+
+    const titles = [
+      ...document.querySelectorAll('.fb-part-run .fb-tool-card--line .fb-tool-card__title'),
+    ].map((node) => node.textContent);
+
+    expect(titles).toEqual(['read_page', 'Update to-dos', 'Read to-dos']);
   });
 });

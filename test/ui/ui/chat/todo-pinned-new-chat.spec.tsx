@@ -173,3 +173,92 @@ describe('a turn that writes no list', () => {
     expect(header()).toBeNull();
   });
 });
+
+const tool = (name: string, id: string): Part => ({
+  type: `tool-${name}`,
+  toolCallId: id,
+  state: 'output-available',
+  input: {},
+  output: 'ok',
+});
+
+const text = (value: string): Part => ({ type: 'text', text: value, state: 'done' });
+
+describe("the server's run summaries", () => {
+  it('reach the runs on both sides of a Task List card', () => {
+    state.messages = [
+      { id: 'u1', role: 'user', parts: [text('Go')] },
+      assistant(
+        'a',
+        text('Looking.'),
+        tool('read_page', 'a'),
+        tool('read_page', 'b'),
+        write(plan('in_progress', 'pending'), 'W'),
+        tool('run_command', 'c'),
+        text('Done.'),
+      ),
+    ];
+
+    render(<Chat agent="support" />);
+
+    act(() => {
+      const { onData } = state.init as { onData: (part: unknown) => void };
+
+      onData({ type: 'data-summary', data: { key: 'a+2', text: 'Read 2 pages' } });
+      onData({ type: 'data-summary', data: { key: 'c+1', text: 'Ran a command' } });
+    });
+
+    const lines = [...document.querySelectorAll('.fb-part-run__title')].map((n) => n.textContent);
+
+    expect(lines).toEqual(['Read 2 pages', 'Ran a command']);
+  });
+});
+
+describe("a new chat's fold choice", () => {
+  it('is kept under the id the chat gets, when the person leaves and comes back', () => {
+    const long: Todo[] = ['completed', 'completed', 'completed', 'completed', 'in_progress'].map(
+      (status, index) => ({ content: `Step ${index + 1}`, status: status as Todo['status'] }),
+    );
+
+    const message = assistant('a', write(long, 'w1'));
+    const fold = () =>
+      document.querySelector('.fb-chat__composer > .fb-todo-pinned .fb-todo-tool__fold');
+
+    const onChatIdChange = vi.fn();
+
+    state.status = 'streaming';
+    state.messages = [message];
+
+    const { rerender } = render(
+      <Chat agent="support" chatId={undefined} onChatIdChange={onChatIdChange} />,
+    );
+
+    fireEvent.click(header()!);
+    fireEvent.click(fold()!);
+
+    act(() => (state.onChatId as (id: string) => void)('42'));
+
+    state.status = 'ready';
+
+    act(() =>
+      (state.init as { onFinish: (options: unknown) => void }).onFinish({
+        isAbort: false,
+        isError: false,
+        isDisconnect: false,
+        message,
+        messages: state.messages,
+      }),
+    );
+
+    rerender(<Chat agent="support" chatId="42" onChatIdChange={onChatIdChange} />);
+
+    state.messages = [assistant('b', write(plan('in_progress'), 'o1'))];
+    rerender(<Chat agent="support" chatId="7" onChatIdChange={onChatIdChange} />);
+
+    state.status = 'streaming';
+    state.messages = [message];
+    rerender(<Chat agent="support" chatId="42" onChatIdChange={onChatIdChange} />);
+
+    expect(fold()?.textContent).toBe('Hide earlier steps');
+  });
+});
