@@ -44,7 +44,37 @@ describe('markUntitled', () => {
     expect(lead({ children: empty, title: false })).toBe('ID: 42');
   });
 
+  it('treats a title of only spaces as empty', () => {
+    expect(lead({ children: '   ' })).toBe('Untitled - ID: 42');
+  });
+
   it('leaves a link with text alone', () => {
     expect(lead({ children: 'Week 6: redirects plan' })).toBeUndefined();
+  });
+
+  it('drops the label once the record gets a title', () => {
+    const { container } = render(
+      <table>
+        <tbody>
+          <tr data-id="42">
+            <td className="cell--linked" data-phone-title="" data-title-cell="">
+              <a href="/collections/updates/42">{empty}</a>
+            </td>
+          </tr>
+        </tbody>
+      </table>,
+    );
+
+    const row = container.querySelector('tr') as HTMLTableRowElement;
+    const link = row.querySelector('a') as HTMLAnchorElement;
+
+    markUntitled(row, 'Untitled');
+
+    expect(link.dataset.untitled).toBe('Untitled - ID: 42');
+
+    link.textContent = 'Week 6: redirects plan';
+    markUntitled(row, 'Untitled');
+
+    expect(link.dataset.untitled).toBeUndefined();
   });
 });

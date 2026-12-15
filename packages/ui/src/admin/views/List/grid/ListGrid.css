@@ -56,12 +56,12 @@
     display: none;
   }
 
-  .fb-list-grid a .empty-cell[data-untitled]::before {
+  .fb-list-grid a[data-untitled]::before {
     content: attr(data-untitled);
     color: var(--color-text-secondary);
   }
 
-  .fb-list-grid a .empty-cell[data-untitled] > .sr-only {
+  .fb-list-grid a[data-untitled] .empty-cell {
     display: none;
   }
 
