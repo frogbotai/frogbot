@@ -170,8 +170,12 @@
     padding-inline-start: var(--gutter-h);
   }
 
-  .view-controls__selection > .list-selection {
+  .view-controls__selection > * {
     flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .view-controls__selection .list-selection {
     margin-inline-start: 0;
   }
 
