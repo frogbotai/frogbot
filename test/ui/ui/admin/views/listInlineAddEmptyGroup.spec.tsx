@@ -155,6 +155,7 @@ describe('Esc with a required picker still empty', () => {
         collectionSlug="activities"
         containerRef={{ current: container }}
         setup={{ data: {}, form: false, pickers: ['start'], titlePath: 'title' }}
+        trash={false}
       />,
     );
 
