@@ -72,6 +72,10 @@ Before the model is called, the tool checks that the run's user can create a rec
 
 ## In the chat
 
-While the images are made, the card shows "Creating image…" and a placeholder of the requested shape. Then it shows the images, with the prompt under the title. Clicking an image opens it beside the chat. The card loads each image as the person viewing the chat, so someone who can't read the file sees "Image unavailable".
+While the images are made, the card shows "Creating image…" (or "Creating 2 images…") over a placeholder of the requested shape, with an estimated percentage. Then it shows the image itself, with the prompt under the title. Square and tall images are at most 25rem wide, images up to 2:1 at most 30rem, and wider ones fill the column; nothing is cropped. Several images show as one large image and a rail of thumbnails: click one, or use the arrow keys, Home and End, to show it.
+
+Clicking an image opens it beside the chat, where the panel's menu has **Download image** and **Copy image**. The card loads each image as the person viewing the chat, trying twice more if it fails, so someone who can't read the file sees "Image unavailable".
+
+A failed call reads "Image generation failed", "Image generation timed out" or "Image generation stopped", with the provider's message and **Try again**, which asks the agent to try again. A retry is a new paid generation, so nothing retries by itself.
 
 A new image never opens the side panel by itself, as a saved record doesn't.

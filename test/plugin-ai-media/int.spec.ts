@@ -1,4 +1,5 @@
 import { once } from 'node:events';
+import fs from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -60,6 +61,10 @@ describe('ai media plugin: images', () => {
   afterAll(async () => {
     await booted.shutdown();
     await new Promise<void>((resolve) => provider.close(() => resolve()));
+
+    for (const slug of ['frogbot-chat-assets', mediaSlug]) {
+      await fs.rm(path.resolve('files', slug), { recursive: true, force: true });
+    }
   });
 
   beforeEach(async () => {
@@ -75,6 +80,13 @@ describe('ai media plugin: images', () => {
     }
   });
 
+  function chatConfig() {
+    const config = booted.frogbot.config.chat;
+    if (!config.enabled) throw new Error('Chat is off.');
+
+    return config;
+  }
+
   function tool(agent: 'designer' | 'filer') {
     const found = booted.frogbot.config.agents
       ?.find((entry) => entry.slug === agent)
@@ -89,7 +101,7 @@ describe('ai media plugin: images', () => {
 
   async function createChat(as: string): Promise<number | string> {
     const chat = await booted.frogbot.create({
-      collection: booted.frogbot.config.chat.chatsSlug,
+      collection: 'chats',
       data: { user: users[as].id, agent: 'designer' },
       overrideAccess: true,
     });
@@ -145,7 +157,7 @@ describe('ai media plugin: images', () => {
       chatId,
     );
 
-    const assets = booted.frogbot.config.chat.assetsSlug;
+    const assets = chatConfig().assetsSlug;
 
     expect(calls).toHaveLength(1);
     expect(JSON.parse(calls[0].body)).toMatchObject({ n: 2, prompt: 'Two wide frog photos' });
@@ -163,7 +175,7 @@ describe('ai media plugin: images', () => {
     expect(sources).toEqual([]);
 
     const stored = await booted.frogbot.findByID({
-      collection: assets,
+      collection: 'frogbot-chat-assets',
       id: output.files[1].id,
       depth: 0,
       overrideAccess: true,

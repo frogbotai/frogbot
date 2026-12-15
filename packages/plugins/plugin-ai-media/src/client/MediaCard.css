@@ -1,13 +1,7 @@
 @layer frogbot {
-  .fb-media-card__grid {
-    display: grid;
-    gap: 0.5rem;
-    grid-template-columns: minmax(0, 1fr);
+  .fb-media-card .fb-tool-card__body > .fb-media-card__frame,
+  .fb-media-card__gallery {
     margin-top: 0.75rem;
-  }
-
-  .fb-media-card__grid:not([data-count="1"]) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .fb-media-card__frame {
@@ -15,12 +9,11 @@
     display: flex;
     overflow: hidden;
     width: 100%;
-    max-height: 28rem;
     align-items: center;
     justify-content: center;
     padding: 0;
-    border: 1px solid var(--color-border);
-    border-radius: 0.75rem;
+    border: 0;
+    border-radius: 16px;
     background-color: var(--color-bg-secondary);
     color: var(--color-text-secondary);
     font: inherit;
@@ -31,7 +24,8 @@
     cursor: zoom-in;
   }
 
-  .fb-media-card__frame--button:focus-visible {
+  .fb-media-card__frame--button:focus-visible,
+  .fb-media-card__thumb:focus-visible {
     outline: 2px solid var(--accessibility-focus-color);
     outline-offset: 2px;
   }
@@ -40,24 +34,96 @@
     display: block;
     width: 100%;
     height: 100%;
+    object-fit: contain;
+  }
+
+  .fb-media-card__frame--pending {
+    background-image: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--color-text-secondary) 35%, transparent) 1px,
+      transparent 1.5px
+    );
+    background-size: 12px 12px;
+    animation: fb-media-card-dots 2.4s linear infinite;
+  }
+
+  .fb-media-card__pill {
+    position: absolute;
+    inset-block-end: 0.875rem;
+    inset-inline-end: 0.875rem;
+    display: flex;
+    min-width: 3.5rem;
+    height: 1.75rem;
+    align-items: center;
+    justify-content: center;
+    padding: 0 0.5rem;
+    border-radius: 9999px;
+    background-color: color-mix(in srgb, var(--color-bg-elevated) 80%, transparent);
+    box-shadow:
+      0 0 0 0.5px var(--color-border),
+      0 10px 15px -3px rgb(0 0 0 / 0.1);
+    backdrop-filter: blur(12px);
+    color: var(--color-text);
+    font-size: var(--fb-text-sm);
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+  }
+
+  .fb-media-card__missing {
+    padding: 1rem;
+  }
+
+  .fb-media-card__gallery {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .fb-media-card__main {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 0;
+  }
+
+  .fb-media-card__rail {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    gap: 0.5rem;
+  }
+
+  .fb-media-card__thumb {
+    display: block;
+    overflow: hidden;
+    width: 3.5rem;
+    height: 3.5rem;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background-color: var(--color-bg-secondary);
+    cursor: pointer;
+  }
+
+  .fb-media-card__thumb[aria-pressed="true"] {
+    box-shadow: 0 0 0 2px var(--color-text);
+  }
+
+  .fb-media-card__thumb--pending {
+    cursor: default;
+  }
+
+  .fb-media-card__thumb-image {
+    display: block;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
   }
 
-  .fb-media-card__progress {
-    position: absolute;
-    inset: auto 0 0;
-    overflow: hidden;
-    height: 3px;
-    background-color: var(--color-border);
-  }
-
-  .fb-media-card__progress::after {
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 40%;
-    animation: fb-media-card-progress 1.4s ease-in-out infinite;
-    background-color: var(--color-text-secondary);
-    content: "";
+  .fb-media-card__failure {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
   }
 
   .fb-media-card__error {
@@ -67,21 +133,15 @@
     overflow-wrap: anywhere;
   }
 
-  @keyframes fb-media-card-progress {
-    from {
-      transform: translateX(-100%);
-    }
-
+  @keyframes fb-media-card-dots {
     to {
-      transform: translateX(250%);
+      background-position: 12px 12px;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .fb-media-card__progress::after {
-      width: 100%;
+    .fb-media-card__frame--pending {
       animation: none;
-      opacity: 0.5;
     }
   }
 }

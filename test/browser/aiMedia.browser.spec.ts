@@ -23,14 +23,24 @@ test.beforeAll(async () => {
   chat = await startStubChatModel(modelPort);
 
   images = createServer((req, res) => {
-    req.resume();
+    const chunks: Buffer[] = [];
+
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
 
     req.on('end', () => {
       imageCalls++;
 
+      const { n = 1 } = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { n?: number };
+
       void hold.then(() => {
         res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ created: 1, data: [{ b64_json: PNG }] }));
+
+        res.end(
+          JSON.stringify({
+            created: 1,
+            data: Array.from({ length: n }, () => ({ b64_json: PNG })),
+          }),
+        );
       });
     });
   });
@@ -39,7 +49,8 @@ test.beforeAll(async () => {
   await once(images, 'listening');
 });
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ context, page }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   chat.reset();
   imageCalls = 0;
   hold = Promise.resolve();
@@ -90,7 +101,10 @@ test('shows the image on the step with the prompt under it, and opens it beside 
 
   await expect(card).toContainText('Creating image…');
   await opened(card);
-  await expect(card.locator('.fb-media-card__frame--pending')).toBeVisible();
+  const placeholder = card.getByRole('img', { name: 'Generating image...' });
+
+  await expect(placeholder).toHaveAttribute('aria-busy', 'true');
+  await expect(placeholder).toContainText(/^\d+%$/);
   await card.screenshot({ path: test.info().outputPath('creating.png') });
 
   release();
@@ -124,6 +138,53 @@ test('shows the image on the step with the prompt under it, and opens it beside 
   await expect(page.getByRole('toolbar', { name: 'Image' })).toContainText('320 × 160');
   await page.screenshot({ path: test.info().outputPath('opened.png') });
   expect(imageCalls).toBe(1);
+
+  await page.getByRole('button', { name: 'More options' }).last().click();
+  await expect(page.getByRole('menuitem', { name: 'Download image' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Copy image' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Copied image.' })).toBeVisible();
+  expect(
+    await page.evaluate(async () => (await navigator.clipboard.read())[0]?.types ?? []),
+  ).toContain('image/png');
+});
+
+test('shows several candidates as one large image and a rail to pick from', async ({ page }) => {
+  chat.respond(
+    {
+      toolCalls: [
+        {
+          id: 'call-1',
+          name: 'generate_image',
+          input: { prompt, alt: 'A frog on a leaf', n: 2, aspectRatio: '2:1' },
+        },
+      ],
+    },
+    { text: 'Here are two.' },
+  );
+
+  await fillComposer(page, 'Make two wide photos');
+  await composerInput(page).press('Enter');
+  await expect(page.getByText('Here are two.')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Generated 2 images' }).click();
+
+  const card = page.locator('.fb-media-card');
+
+  await opened(card);
+  await expect(card.locator('.fb-tool-card__title')).toHaveText('Generated 2 images');
+
+  const rail = card.getByRole('group', { name: 'Generated images' });
+  const first = rail.getByRole('button', { name: 'Show generated image 1' });
+  const second = rail.getByRole('button', { name: 'Show generated image 2' });
+
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await second.click();
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  await expect(first).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Home');
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await expect(first).toBeFocused();
+  await card.screenshot({ path: test.info().outputPath('two-candidates.png') });
+  expect(imageCalls).toBe(1);
 });
 
 test('shows why a generation failed', async ({ page }) => {
@@ -144,8 +205,13 @@ test('shows why a generation failed', async ({ page }) => {
   await composerInput(page).press('Enter');
   await expect(page.getByText('That model is not available.')).toBeVisible({ timeout: 30_000 });
 
-  await expect(
-    page.locator('.fb-media-card .fb-tool-card__title', { hasText: 'Image generation failed' }),
-  ).toBeVisible();
+  const card = page.locator('.fb-media-card');
+
+  await expect(card.locator('.fb-tool-card__title')).toContainText('Image generation failed');
   expect(imageCalls).toBe(0);
+
+  chat.respond({ text: 'Trying again.' });
+  await card.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('Try generating that image again.')).toBeVisible();
+  await expect(page.getByText('Trying again.')).toBeVisible({ timeout: 30_000 });
 });

@@ -12,6 +12,7 @@ export type {
   MediaFile,
   MediaReference,
   MediaToolsOptions,
+  UploadSlug,
 } from './types.js';
 
 declare module 'frogbot' {

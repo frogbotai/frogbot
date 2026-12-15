@@ -24,7 +24,12 @@ type DestinationData<TDoc, TInput> =
  * object or a function of the request and the call's input.
  */
 export type MediaDestination<TInput = Record<string, unknown>> = {
-  [S in CollectionSlug]: { collection: S; data?: DestinationData<TypedCollection<S>, TInput> };
+  [S in UploadSlug]: { collection: S; data?: DestinationData<TypedCollection<S>, TInput> };
+}[UploadSlug];
+
+/** The slugs of upload collections: those whose documents have a `filename`. */
+export type UploadSlug = {
+  [S in CollectionSlug]: 'filename' extends keyof TypedCollection<S> ? S : never;
 }[CollectionSlug];
 
 /** Options every media tool kit takes. */
