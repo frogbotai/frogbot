@@ -82,19 +82,47 @@ test('the list root keeps every slot, with the title alone in the header row', a
   await expectIn(page, slots.menuItem, '.popup__content');
   await page.keyboard.press('Escape');
 
-  await page
-    .locator('main.collection-view tbody tr')
-    .first()
-    .locator('input[type="checkbox"]')
-    .check();
-
-  await expect(
-    page.locator(
-      '.list-header__after-header-content .collection-view__tabs-actions .list-selection',
-    ),
-  ).toBeVisible();
-
   await expect(page).toHaveTitle(/^Tasks /);
+});
+
+test('selecting rows swaps the toolbar for the bulk actions in place', async ({ page }) => {
+  for (const title of ['Write the header', 'Ship the header', 'Test the header']) {
+    await createTask(page, title);
+  }
+
+  await page.goto(`/collections/${tasksSlug}`);
+
+  const checks = page.locator('main.collection-view tbody tr input[type="checkbox"]');
+  const toolbar = page.locator('main.collection-view .list-controls__search-row');
+  const tabs = page.locator('main.collection-view .collection-view__tabs-row');
+  const selection = toolbar.locator('.list-selection');
+  const search = toolbar.locator('.list-controls__left');
+  const layout = async () => ({
+    check: await checks.first().boundingBox(),
+    tabs: await tabs.boundingBox(),
+    toolbar: await toolbar.boundingBox(),
+  });
+
+  await expect(checks).toHaveCount(3);
+  await expect(search).toBeVisible();
+  const before = await layout();
+
+  await checks.nth(0).check();
+  await expect(selection).toBeVisible();
+  await expect(search).toBeHidden();
+  expect(await layout()).toEqual(before);
+
+  await checks.nth(1).check();
+  await checks.nth(2).check();
+  await expect(selection.locator('.list-selection__count')).toContainText('3');
+  await expect(page.locator('.list-header .list-selection')).toHaveCount(0);
+  expect(await layout()).toEqual(before);
+
+  for (const index of [0, 1, 2]) await checks.nth(index).uncheck();
+
+  await expect(selection).toHaveCount(0);
+  await expect(search).toBeVisible();
+  expect(await layout()).toEqual(before);
 });
 
 test('the list root shows its NoResults slot when nothing matches', async ({ page }) => {
