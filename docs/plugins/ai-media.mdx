@@ -28,7 +28,7 @@ export default buildConfig({
       slug: 'designer',
       tools: [
         ...imageTools({
-          models: ['openai/gpt-image-1'],
+          models: ['xai/grok-imagine-image'],
           destination: {
             collection: 'media',
             data: ({ req, input }) => ({ owner: req.user?.id, alt: input.alt }),

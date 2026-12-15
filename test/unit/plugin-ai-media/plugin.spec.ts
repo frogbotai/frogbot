@@ -12,7 +12,7 @@ function configWith(collections: Record<string, unknown>[], destination: string)
       {
         slug: 'designer',
         tools: imageTools({
-          models: ['openai/gpt-image-1'],
+          models: ['xai/grok-imagine-image'],
           destination: { collection: destination },
         }),
       },
@@ -59,19 +59,20 @@ describe('imageTools', () => {
   });
 
   it('offers only the listed models, the first by default', () => {
-    const [tool] = imageTools({ models: ['openai/gpt-image-1', 'openai/dall-e-3'] });
+    const [tool] = imageTools({ models: ['xai/grok-imagine-image', 'google/gemini-3-pro-image'] });
 
     expect(tool.slug).toBe('generate_image');
     expect(tool.inputSchema.safeParse({ prompt: 'p', alt: 'a', model: 'x/y' }).success).toBe(false);
     expect(
-      tool.inputSchema.safeParse({ prompt: 'p', alt: 'a', model: 'openai/dall-e-3' }).success,
+      tool.inputSchema.safeParse({ prompt: 'p', alt: 'a', model: 'google/gemini-3-pro-image' })
+        .success,
     ).toBe(true);
     expect(tool.approval).toBeUndefined();
   });
 
   it('passes access and approval through', () => {
     const access = () => true;
-    const [tool] = imageTools({ models: ['openai/gpt-image-1'], access, approval: 'ask' });
+    const [tool] = imageTools({ models: ['xai/grok-imagine-image'], access, approval: 'ask' });
 
     expect(tool).toMatchObject({ access, approval: 'ask' });
   });
