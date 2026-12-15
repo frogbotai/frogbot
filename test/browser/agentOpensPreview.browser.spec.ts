@@ -1,6 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { startStubChatModel, type StubChatModel } from '../__helpers/shared/StubChatModel';
+import {
+  startStubChatModel,
+  type StubChatModel,
+  type StubChatResponse,
+} from '../__helpers/shared/StubChatModel';
 import { composerInput, fillComposer } from './__helpers/composer';
 import { modelPort } from './fixtures/live-preview/src/shared';
 
@@ -56,6 +60,45 @@ function createsPage(title: string) {
   );
 }
 
+function createsAndOpensPage(page: Page, title: string) {
+  let release = () => {};
+
+  const opening: StubChatResponse = { hold: new Promise((resolve) => (release = resolve)) };
+
+  chat.respond(
+    {
+      toolCalls: [
+        {
+          id: `call-${slug}`,
+          name: 'create_record',
+          input: { collection: 'pages', data: { title, slug } },
+        },
+      ],
+    },
+    opening,
+    { text: 'I drafted the page.' },
+  );
+
+  return async () => {
+    let id: number | string | undefined;
+
+    await expect
+      .poll(async () => {
+        const response = await page.request.get(`/api/pages?where[slug][equals]=${slug}&depth=0`);
+        id = ((await response.json()) as { docs: Array<{ id: number | string }> }).docs[0]?.id;
+
+        return id;
+      })
+      .toBeDefined();
+
+    opening.toolCalls = [
+      { id: `call-${slug}-open`, name: 'open_record', input: { collection: 'pages', id } },
+    ];
+
+    release();
+  };
+}
+
 test.beforeAll(async () => {
   chat = await startStubChatModel(modelPort);
 });
@@ -78,11 +121,12 @@ test.afterAll(async () => {
 });
 
 test.describe('the agent opens a saved record beside the chat', () => {
-  test('a page it creates opens in Live Preview, and the saved view stays the same', async ({
+  test('a page it creates and opens shows in Live Preview, and the saved view stays the same', async ({
     page,
   }) => {
-    createsPage('Launch post');
+    const open = createsAndOpensPage(page, 'Launch post');
     await send(page, 'Draft the launch post');
+    await open();
 
     await expect(page.getByText('I drafted the page.')).toBeVisible();
     await expect(iframe(page)).toBeVisible();
@@ -106,9 +150,18 @@ test.describe('the agent opens a saved record beside the chat', () => {
   });
 
   test('a later save of the open page reaches the preview, which stays on', async ({ page }) => {
-    createsPage('Before');
+    const pagesStream = page.waitForResponse(
+      (response) =>
+        response.url().includes('/frogbot/changes?') &&
+        new URL(response.url()).searchParams.get('collections')!.split(',').includes('pages'),
+    );
+
+    const open = createsAndOpensPage(page, 'Before');
     await send(page, 'Draft the launch post');
+    await open();
+    await expect(page.getByText('I drafted the page.')).toBeVisible();
     await expect(pageTitle(page)).toHaveText('Before', { timeout: 30_000 });
+    await pagesStream;
 
     const id = new URL(page.url()).searchParams.get('panel')!.split('/').pop()!;
 
