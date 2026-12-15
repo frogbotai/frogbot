@@ -38,7 +38,12 @@ vi.mock('@payloadcms/ui', () => {
     TableSection: Section,
     useConfig: () => ({
       config: { routes: { api: '/api' } },
-      getEntityConfig: () => ({ fields: [], labels: { singular: 'Task' }, slug: 'tasks' }),
+      getEntityConfig: () => ({
+        fields: [],
+        labels: { singular: 'Task' },
+        slug: 'tasks',
+        trash: true,
+      }),
     }),
     useDocumentDrawer: () => [() => null, null, { closeDrawer: vi.fn(), openDrawer: vi.fn() }],
     useForm: () => ({ getData: () => ({}) }),
@@ -54,8 +59,10 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.cl
   useRecordPanel: () => ({ create: vi.fn() }),
 }));
 
+const undoRemove = vi.hoisted(() => vi.fn((_: unknown) => ({})));
+
 vi.mock('../../../../../packages/ui/src/admin/views/undo/useUndoableChange.js', () => ({
-  useUndoableChange: () => ({ offer: vi.fn(), remove: vi.fn(() => ({})) }),
+  useUndoableChange: () => ({ offer: vi.fn(), remove: undoRemove }),
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/records/recordLabels.js', () => ({
@@ -177,5 +184,38 @@ describe("a group's selection", () => {
       hasDeletePermission: true,
       hasTrashPermission: false,
     });
+  });
+});
+
+describe('Undo of an inline add', () => {
+  it.each([
+    { mode: 'permanent' as const, trash: false },
+    { mode: 'trash' as const, trash: true },
+  ])('removes the record the way the user may delete it ($mode)', async ({ mode, trash }) => {
+    undoRemove.mockClear();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(new Response(JSON.stringify({ doc: { id: 1 } }), { status: 201 })),
+      ),
+    );
+
+    render(
+      <GroupSection
+        {...props}
+        access={{ hasDeletePermission: true, hasTrashPermission: mode === 'trash', mode }}
+        count={0}
+      />,
+    );
+
+    const input = screen.getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: 'First' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await waitFor(() => expect(undoRemove).toHaveBeenCalled());
+
+    expect(undoRemove.mock.lastCall?.[0]).toMatchObject({ trash });
   });
 });

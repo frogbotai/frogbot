@@ -232,6 +232,31 @@ describe('record panel header undo and errors', () => {
     expect(mocks.panel.switchTo).toHaveBeenCalledTimes(1);
   });
 
+  it('Undo of a duplicate deletes the copy when the user may not trash it', async () => {
+    mocks.trash = true;
+    mocks.trashAllowed = false;
+
+    await choose('general:duplicate');
+    await waitFor(() => expect(mocks.panel.switchTo).toHaveBeenCalledWith(77));
+
+    calls = [];
+    act(() => lastUndo()());
+
+    await waitFor(() => expect(calls).toEqual([{ method: 'DELETE', url: '/api/tasks/77' }]));
+  });
+
+  it('Undo of a duplicate trashes the copy when the user may', async () => {
+    mocks.trash = true;
+
+    await choose('general:duplicate');
+    await waitFor(() => expect(mocks.panel.switchTo).toHaveBeenCalledWith(77));
+
+    calls = [];
+    act(() => lastUndo()());
+
+    await waitFor(() => expect(calls.map(({ method }) => method)).toEqual(['PATCH']));
+  });
+
   it('Undo of a duplicate switches back only while the panel still shows the copy', async () => {
     await choose('general:duplicate');
     await waitFor(() => expect(mocks.panel.switchTo).toHaveBeenCalledWith(77));
