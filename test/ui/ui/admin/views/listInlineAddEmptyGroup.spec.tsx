@@ -8,6 +8,8 @@ import {
 } from '../../../../../packages/ui/src/admin/views/List/GroupSection.client.js';
 import { InlineAddRows } from '../../../../../packages/ui/src/admin/views/List/InlineAdd.client.js';
 
+const selection = vi.hoisted(() => ({ props: [] as Record<string, unknown>[] }));
+
 vi.mock('@payloadcms/ui', () => {
   const Section = Object.assign(
     ({ children }: { children?: ReactNode }) => <section>{children}</section>,
@@ -26,7 +28,11 @@ vi.mock('@payloadcms/ui', () => {
     ChevronIcon: () => null,
     Form: ({ children }: { children?: ReactNode }) => <>{children}</>,
     GroupByPageControls: () => null,
-    ListSelection: () => null,
+    ListSelection: (props: Record<string, unknown>) => {
+      selection.props.push(props);
+
+      return null;
+    },
     OperationProvider: ({ children }: { children?: ReactNode }) => <>{children}</>,
     SelectionProvider: ({ children }: { children?: ReactNode }) => <>{children}</>,
     TableSection: Section,
@@ -36,6 +42,7 @@ vi.mock('@payloadcms/ui', () => {
     }),
     useDocumentDrawer: () => [() => null, null, { closeDrawer: vi.fn(), openDrawer: vi.fn() }],
     useForm: () => ({ getData: () => ({}) }),
+    useListQuery: () => ({ refineListData: vi.fn() }),
     useLocale: () => ({ code: 'en' }),
     usePreferences: () => ({ setPreference: vi.fn() }),
     useRouter: () => ({ refresh: vi.fn() }),
@@ -153,5 +160,22 @@ describe('Esc with a required picker still empty', () => {
 
     expect(fetch).not.toHaveBeenCalled();
     expect(screen.queryByRole<HTMLInputElement>('textbox')?.value).toBe('Kickoff');
+  });
+});
+
+describe("a group's selection", () => {
+  it('passes a denied trash permission on, so bulk Delete never defaults to Trash', () => {
+    selection.props = [];
+
+    render(
+      <GroupSection {...props} count={1} data={{ docs: [{ id: 1 }] } as never}>
+        {table}
+      </GroupSection>,
+    );
+
+    expect(selection.props.at(-1)).toMatchObject({
+      hasDeletePermission: true,
+      hasTrashPermission: false,
+    });
   });
 });
