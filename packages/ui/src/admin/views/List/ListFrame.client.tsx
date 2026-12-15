@@ -13,7 +13,6 @@ import {
   useRouter,
   useRouteTransition,
   useTranslation,
-  useWindowInfo,
 } from '@payloadcms/ui';
 import type { ListViewClientProps } from 'payload';
 import { type ReactNode, useEffect, useRef } from 'react';
@@ -34,6 +33,7 @@ import { useDelayedFlag } from '../records/useViewRecords.js';
 import { ResetViewButton, useResetView } from '../ResetViewMenuItem.client.js';
 import { PROGRESS_DELAY, useClearQuery } from '../states/useViewStates.js';
 import { ViewEmpty, ViewError, ViewProgress } from '../states/ViewStates.js';
+import { BulkSelection, SelectionAnnouncer } from './BulkSelection.client.js';
 import { BulkUploadButton } from './BulkUploadButton.client.js';
 import { DefaultListView } from './DefaultListView.client.js';
 import {
@@ -48,7 +48,6 @@ import type { InlineAddSetup } from './inlineAddFields.js';
 import type { ListEmpty } from './listEmpty.js';
 import { ListErrorBoundary } from './ListErrorBoundary.client.js';
 import { RecordRows } from './RecordRows.client.js';
-import { ListSelection } from './selection/ListSelection.client.js';
 import { ListSummary, type ListSummaryProps } from './summary/ListSummary.client.js';
 
 /** The footer totals' setup, resolved on the server for the collection's list view. */
@@ -253,9 +252,6 @@ function ListFrameInner({
   const { permissions } = useAuth();
   const { i18n } = useTranslation();
   const { data, isGroupingBy } = useListQuery();
-  const {
-    breakpoints: { s: smallBreak },
-  } = useWindowInfo();
 
   const collectionConfig = getEntityConfig({ collectionSlug });
   const label = getTranslation(collectionConfig.labels.plural, i18n);
@@ -293,7 +289,7 @@ function ListFrameInner({
   });
 
   const selection = (
-    <ListSelection
+    <BulkSelection
       collectionConfig={collectionConfig}
       disableBulkDelete={disableBulkDelete}
       disableBulkEdit={disableBulkEdit}
@@ -309,9 +305,6 @@ function ListFrameInner({
   const footer =
     docs.length > 0 && !isGroupingBy ? (
       <PageControls
-        AfterPageControls={
-          smallBreak ? <div className="collection-list__list-selection">{selection}</div> : null
-        }
         collectionConfig={collectionConfig}
         tableId={`payload-table-${collectionSlug}`}
       />
@@ -364,7 +357,6 @@ function ListFrameInner({
           Footer={footer}
           hasCreatePermission={listProps.hasCreatePermission}
           hasDeletePermission={Boolean(listProps.hasDeletePermission)}
-          HeaderActions={!smallBreak && !isGroupingBy ? [selection] : undefined}
           TitleActions={
             canBulkUpload
               ? [<BulkUploadButton collectionSlug={collectionSlug} key="bulk" />]
@@ -394,11 +386,13 @@ function ListFrameInner({
               : frame.Toolbar
           }
           isEmpty={ownStates ? false : frame.isEmpty}
+          Selection={isGroupingBy ? undefined : selection}
           type="list"
           viewType={viewType}
         >
           <RefreshOnChanges collectionSlug={collectionSlug} live={live} />
           <ViewProgress active={pending} />
+          {isGroupingBy ? null : <SelectionAnnouncer />}
           <RecordRows
             cellValues={cellValues}
             checks={viewType !== 'trash'}

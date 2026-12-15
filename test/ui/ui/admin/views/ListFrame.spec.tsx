@@ -43,11 +43,13 @@ vi.mock('@payloadcms/ui', () => {
     }),
     useListDrawerContext: () => ({ isInDrawer: false }),
     useListQuery: () => state,
+    useModal: () => ({ oneModalIsOpen: false }),
     usePathname: () => '/admin/collections/tasks',
     toast,
     usePreferences: () => ({ setPreference, syncPreference: () => undefined }),
     useRouter: () => ({ refresh: panelEvents.refresh }),
     useRouteTransition: () => ({ isTransitioning: false }),
+    useSelection: () => ({ count: 0, toggleAll: () => undefined }),
     useTranslation: () => ({ i18n: { language: 'en', t: (k: string) => k } }),
     useWindowInfo: () => ({ breakpoints: { s: false } }),
   };

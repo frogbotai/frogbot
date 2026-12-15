@@ -25,6 +25,8 @@ exported from `@payloadcms/ui`.
 
 ## Local modifications
 
+- The Select all button reads "Select all 6", not "Select all (6)", to match the bulk bar's design
+  (DR-176).
 - `DeleteMany` and `RestoreMany` read responses with `readBulkResult` (`bulkResult.ts`): only an array
   `docs` counts, a failed request shows one error with each distinct reason once, and a request that
   changed nothing reports no success.

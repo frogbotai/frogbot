@@ -82,19 +82,141 @@ test('the list root keeps every slot, with the title alone in the header row', a
   await expectIn(page, slots.menuItem, '.popup__content');
   await page.keyboard.press('Escape');
 
-  await page
-    .locator('main.collection-view tbody tr')
-    .first()
-    .locator('input[type="checkbox"]')
-    .check();
-
-  await expect(
-    page.locator(
-      '.list-header__after-header-content .collection-view__tabs-actions .list-selection',
-    ),
-  ).toBeVisible();
-
   await expect(page).toHaveTitle(/^Tasks /);
+});
+
+test('selecting rows swaps the toolbar for the bulk actions in place', async ({ page }) => {
+  for (const title of ['Write the header', 'Ship the header', 'Test the header']) {
+    await createTask(page, title);
+  }
+
+  await page.goto(`/collections/${tasksSlug}`);
+
+  const checks = page.locator('main.collection-view tbody tr input[type="checkbox"]');
+  const toolbar = page.locator('main.collection-view .list-controls__search-row');
+  const tabs = page.locator('main.collection-view .collection-view__tabs-row');
+  const selection = toolbar.locator('.list-selection');
+  const search = toolbar.locator('.list-controls__left');
+  const layout = async () => ({
+    check: await checks.first().boundingBox(),
+    tabs: await tabs.boundingBox(),
+    toolbar: await toolbar.boundingBox(),
+  });
+
+  await expect(checks).toHaveCount(3);
+  await expect(search).toBeVisible();
+  const before = await layout();
+
+  await checks.nth(0).check();
+  await expect(selection).toBeVisible();
+  await expect(search).toBeHidden();
+  expect(await layout()).toEqual(before);
+
+  await checks.nth(1).check();
+  await checks.nth(2).check();
+  await expect(selection.locator('.list-selection__count')).toContainText('3');
+  await expect(page.locator('.list-header .list-selection')).toHaveCount(0);
+  expect(await layout()).toEqual(before);
+
+  const more = toolbar.locator('.list-controls__popup button').first();
+  const moreBox = await more.boundingBox();
+  const selectionBox = await selection.boundingBox();
+
+  expect(moreBox && selectionBox && selectionBox.x + selectionBox.width).toBeLessThanOrEqual(
+    moreBox?.x ?? 0,
+  );
+
+  await more.click();
+  await expectIn(page, slots.menuItem, '.popup__content');
+  await page.keyboard.press('Escape');
+
+  for (const index of [0, 1, 2]) await checks.nth(index).uncheck();
+
+  await expect(selection).toHaveCount(0);
+  await expect(search).toBeVisible();
+  expect(await layout()).toEqual(before);
+});
+
+test('Esc and Clear selection clear the bulk selection, and the count is announced', async ({
+  page,
+}) => {
+  for (const title of ['Write the header', 'Ship the header', 'Test the header']) {
+    await createTask(page, title);
+  }
+
+  await page.goto(`/collections/${tasksSlug}`);
+
+  const checks = page.locator('main.collection-view tbody tr input[type="checkbox"]');
+  const bar = (count: number) => page.getByRole('toolbar', { name: `${count} selected` });
+  const live = page.locator('main.collection-view [aria-live="polite"].fb-view-state__live');
+  const toolbar = page.locator('main.collection-view .list-controls__search-row');
+
+  await expect(checks).toHaveCount(3);
+  await checks.nth(0).check();
+  await checks.nth(1).check();
+  await expect(bar(2)).toBeVisible();
+  await expect(live.filter({ hasText: '2 selected' })).toHaveCount(1);
+
+  await toolbar.locator('.list-controls__popup button').first().click();
+  await expect(page.locator('.popup__content')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.popup__content')).toHaveCount(0);
+  await expect(bar(2)).toBeVisible();
+
+  await checks.nth(1).focus();
+  await page.keyboard.press('Escape');
+  await expect(bar(2)).toHaveCount(0);
+  await expect(checks.nth(0)).not.toBeChecked();
+  await expect(checks.nth(1)).not.toBeChecked();
+  await expect(live.filter({ hasText: '0 selected' })).toHaveCount(1);
+  await expect(toolbar.locator('.list-controls__left')).toBeVisible();
+
+  await checks.nth(2).check();
+  await expect(bar(1)).toBeVisible();
+  await bar(1).getByRole('button', { name: 'Clear selection' }).click();
+  await expect(bar(1)).toHaveCount(0);
+  await expect(checks.nth(2)).not.toBeChecked();
+});
+
+test('on a phone, a long press selects, and the bulk bar fits beside View options', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+
+  for (const title of ['Write the header', 'Ship the header', 'Test the header']) {
+    await createTask(page, title);
+  }
+
+  await page.goto(`/collections/${tasksSlug}`);
+
+  const rows = page.locator('main.collection-view tbody tr');
+  const checks = rows.locator('.cell-_select input[type="checkbox"]');
+
+  await expect(rows).toHaveCount(3);
+
+  const title = await rows.first().locator('td[data-phone-title]').boundingBox();
+
+  await page.mouse.move((title?.x ?? 0) + 8, (title?.y ?? 0) + 8);
+  await page.mouse.down();
+  await expect(checks.nth(0)).toBeChecked();
+  await page.mouse.up();
+  await checks.nth(1).check();
+
+  const bar = page.getByRole('toolbar', { name: '2 selected' });
+
+  await expect(bar).toBeVisible();
+
+  for (const name of ['Edit', 'Delete', 'More actions', 'Clear selection']) {
+    const box = await bar.getByRole('button', { name, exact: true }).boundingBox();
+
+    expect(box && box.x + box.width, name).toBeLessThanOrEqual(375);
+  }
+
+  await bar.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Confirm deletion' })).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(bar).toBeVisible();
 });
 
 test('the list root shows its NoResults slot when nothing matches', async ({ page }) => {
