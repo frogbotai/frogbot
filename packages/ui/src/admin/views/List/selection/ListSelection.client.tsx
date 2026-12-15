@@ -118,12 +118,12 @@ export function ListSelection({
         ListActions={[
           !selectingAll && count < totalDocs && showSelectAllAcrossPages !== false ? (
             <ListSelectionButton
-              aria-label={t('general:selectAll', { count: `(${totalDocs})`, label })}
+              aria-label={t('general:selectAll', { count: `${totalDocs}`, label })}
               id="select-all-across-pages"
               key="select-all"
               onClick={() => toggleAll(true)}
             >
-              {t('general:selectAll', { count: `(${totalDocs})`, label: '' })}
+              {t('general:selectAll', { count: `${totalDocs}`, label: '' }).trim()}
             </ListSelectionButton>
           ) : null,
         ].filter(Boolean)}

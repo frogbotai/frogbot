@@ -2,22 +2,24 @@
 
 import './BulkSelection.css';
 
+import { Button, Popup, PopupList, useModal, useSelection, useTranslation } from '@payloadcms/ui';
 import {
-  Button,
-  MoreButton,
-  Popup,
-  PopupList,
-  useModal,
-  useSelection,
-  useTranslation,
-} from '@payloadcms/ui';
-import { type ComponentProps, useEffect, useLayoutEffect, useRef, useState } from 'react';
+  type ComponentProps,
+  type CSSProperties,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
+import { checkmarkCircleIcon } from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { deleteIcon } from '../../../icons/icons/DeleteIcon.js';
 import { goBackwardIcon } from '../../../icons/icons/GoBackwardIcon.js';
+import MoreHorizontalIcon from '../../../icons/icons/MoreHorizontalIcon.js';
 import { pencilEditIcon } from '../../../icons/icons/PencilEditIcon.js';
-import { webIcon } from '../../../icons/icons/WebIcon.js';
+import { unavailableIcon } from '../../../icons/icons/UnavailableIcon.js';
 import XIcon from '../../../icons/icons/XIcon.js';
+import type { IconNode } from '../../../icons/types.js';
 import { iconMask } from '../controls/toolbarState.js';
 import type { Translate } from '../notify.js';
 import { ListSelection } from './selection/ListSelection.client.js';
@@ -26,16 +28,22 @@ const baseClass = 'fb-bulk-selection';
 
 const HIDDEN = 'data-fb-bulk-hidden';
 
-type Overflow = { button: HTMLButtonElement; label: string };
+type Overflow = { action?: Action; button: HTMLButtonElement; label: string };
 
 type Action = 'delete' | 'edit' | 'publish' | 'restore' | 'select-all' | 'unpublish';
+
+const selectAllIcon: IconNode = [
+  ['rect', { height: '18', rx: '3', width: '18', x: '3', y: '3' }],
+  ['path', { d: 'm8 12 3 3 5-6' }],
+];
 
 const icons: Partial<Record<Action, string>> = {
   delete: iconMask(deleteIcon),
   edit: iconMask(pencilEditIcon, '0 0 24 24'),
-  publish: iconMask(webIcon, '0 0 24 24'),
+  publish: iconMask(checkmarkCircleIcon, '0 0 24 24'),
   restore: iconMask(goBackwardIcon, '0 0 24 24'),
-  unpublish: iconMask(goBackwardIcon, '0 0 24 24'),
+  'select-all': iconMask(selectAllIcon, '0 0 24 24'),
+  unpublish: iconMask(unavailableIcon, '0 0 24 24'),
 };
 
 const PHONE_ACTIONS = new Set<Action | undefined>(['delete', 'edit']);
@@ -94,11 +102,16 @@ function hideEmptyRows(list: HTMLElement) {
 }
 
 const overflowEntry = (button: HTMLButtonElement): Overflow => ({
+  action: button.dataset.fbAction as Action | undefined,
   button,
   label: button.textContent?.trim() ?? '',
 });
 
-function fit(root: HTMLElement, list: HTMLElement, clear: HTMLElement, phone: boolean): Overflow[] {
+function fit(
+  root: HTMLElement,
+  list: HTMLElement,
+  { fixed, menu, phone }: { fixed: number; menu: number; phone: boolean },
+): Overflow[] {
   for (const el of root.querySelectorAll(`[${HIDDEN}]`)) el.removeAttribute(HIDDEN);
 
   const items = actionItems(list);
@@ -115,10 +128,7 @@ function fit(root: HTMLElement, list: HTMLElement, clear: HTMLElement, phone: bo
     hideEmptyRows(list);
   }
 
-  const gap = parseFloat(getComputedStyle(root).columnGap) || 0;
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  const menu = 2 * rem + gap;
-  const room = root.clientWidth - clear.offsetWidth - gap - (hidden.length ? menu : 0);
+  const room = root.clientWidth - fixed - (hidden.length ? menu : 0);
 
   if (list.scrollWidth <= room) return hidden;
 
@@ -142,10 +152,10 @@ function fit(root: HTMLElement, list: HTMLElement, clear: HTMLElement, phone: bo
 export type BulkSelectionProps = ComponentProps<typeof ListSelection>;
 
 /**
- * Payload's count and bulk actions as one toolbar in place of the list's toolbar row. On desktop
- * each action shows its icon and its word; on a phone only Edit and Delete stay, as icons, and
- * the rest go into a `More actions` menu, as do actions that don't fit. `Clear selection` ends
- * the bar, and Esc clears the selection.
+ * Payload's count and bulk actions as one toolbar in place of the list's toolbar row, after a
+ * `Clear selection` ✕. On desktop each action shows its icon and its word, and an `Esc` hint ends
+ * the bar; on a phone only Edit and Delete stay, as icons, and the rest go into a `More actions`
+ * menu, as do actions that don't fit. Esc clears the selection.
  */
 export function BulkSelection(props: BulkSelectionProps) {
   const { count, toggleAll } = useSelection();
@@ -171,12 +181,20 @@ export function BulkSelection(props: BulkSelectionProps) {
     const refit = () => {
       const list = root.querySelector<HTMLElement>('.list-selection');
       const clear = root.querySelector<HTMLElement>(`.${baseClass}__clear`);
+      const hint = root.querySelector<HTMLElement>(`.${baseClass}__hint`);
+      const more = root.querySelector<HTMLElement>(`.${baseClass}__more`);
 
       if (!list || !clear) return;
 
       tagActions(list, t);
 
-      const next = fit(root, list, clear, phone);
+      const gap = parseFloat(getComputedStyle(root).columnGap) || 0;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const next = fit(root, list, {
+        fixed: clear.offsetWidth + gap + (hint?.offsetWidth ? hint.offsetWidth + gap : 0),
+        menu: (more ? more.offsetWidth : (phone ? 7 : 2) * rem) + gap,
+        phone,
+      });
 
       setOverflow((previous) =>
         previous.length === next.length &&
@@ -192,6 +210,10 @@ export function BulkSelection(props: BulkSelectionProps) {
     const mutations = new MutationObserver(refit);
 
     observer.observe(root);
+
+    const end = root.querySelector(`.${baseClass}__end`);
+
+    if (end) observer.observe(end);
 
     mutations.observe(root.querySelector('.list-selection') ?? root, {
       characterData: true,
@@ -238,26 +260,52 @@ export function BulkSelection(props: BulkSelectionProps) {
       ref={rootRef}
       role="toolbar"
     >
+      <Button
+        aria-label={t('frogbot:clearSelection')}
+        buttonStyle="ghost"
+        className={`list-selection__button ${baseClass}__clear`}
+        onClick={() => toggleAll()}
+        tooltip={t('frogbot:clearSelection')}
+      >
+        <XIcon aria-hidden size={16} />
+      </Button>
       <ListSelection {...props} />
       <div className={`${baseClass}__end`}>
         {overflow.length ? (
           <Popup
-            button={<MoreButton aria-label={t('frogbot:moreActions')} />}
-            buttonType="custom"
+            button={
+              <span className={`${baseClass}__more-button`}>
+                <MoreHorizontalIcon aria-hidden size={16} />
+                <span className={`${baseClass}__more-label`}>{t('frogbot:moreActions')}</span>
+              </span>
+            }
+            buttonAriaLabel={t('frogbot:moreActions')}
+            buttonType="default"
             className={`${baseClass}__more`}
             horizontalAlign="right"
             id="bulk-more-actions"
             popupType="menu"
             render={({ close }) => (
               <PopupList.ButtonGroup>
-                {overflow.map(({ button, label }) => (
+                <div aria-hidden className={`${baseClass}__menu-heading`}>
+                  {t('frogbot:moreActions')}
+                </div>
+                {overflow.map(({ action, button, label }) => (
                   <PopupList.Button
+                    className={`${baseClass}__menu-item`}
                     key={label}
                     onClick={() => {
                       close();
                       button.click();
                     }}
                   >
+                    {action && icons[action] ? (
+                      <span
+                        aria-hidden
+                        className={`${baseClass}__menu-icon`}
+                        style={{ '--fb-tool-icon': icons[action] } as CSSProperties}
+                      />
+                    ) : null}
                     {label}
                   </PopupList.Button>
                 ))}
@@ -266,15 +314,9 @@ export function BulkSelection(props: BulkSelectionProps) {
             verticalAlign="bottom"
           />
         ) : null}
-        <Button
-          aria-label={t('frogbot:clearSelection')}
-          buttonStyle="ghost"
-          className={`list-selection__button ${baseClass}__clear`}
-          onClick={() => toggleAll()}
-        >
-          <XIcon aria-hidden className={`${baseClass}__clear-icon`} size={16} />
-          <span className={`${baseClass}__clear-label`}>{t('frogbot:clearSelection')}</span>
-        </Button>
+        <kbd aria-hidden className={`${baseClass}__hint`} title={t('frogbot:escClearsSelection')}>
+          Esc
+        </kbd>
       </div>
     </div>
   );

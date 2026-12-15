@@ -206,6 +206,7 @@ export { default as TrendingDownIcon } from './icons/TrendingDownIcon.js';
 export { default as TrendingUpIcon } from './icons/TrendingUpIcon.js';
 export { default as TrophyIcon } from './icons/TrophyIcon.js';
 export { default as TruckIcon } from './icons/TruckIcon.js';
+export { default as UnavailableIcon } from './icons/UnavailableIcon.js';
 export { default as UploadIcon } from './icons/UploadIcon.js';
 export { default as UserAddIcon } from './icons/UserAddIcon.js';
 export { default as UserShieldIcon } from './icons/UserShieldIcon.js';

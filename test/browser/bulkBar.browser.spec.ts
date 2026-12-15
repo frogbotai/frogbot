@@ -56,6 +56,14 @@ async function select(page: Page, count: number) {
   return bar;
 }
 
+const mask = (button: Locator) =>
+  button.evaluate(
+    (element) => getComputedStyle(element.querySelector('.btn__label')!, '::before').maskImage,
+  );
+
+const firstButtonName = (bar: Locator) =>
+  bar.getByRole('button').first().getAttribute('aria-label');
+
 const middle = (locator: Locator) =>
   locator.evaluate((element) => {
     const { height, top } = element.getBoundingClientRect();
@@ -90,17 +98,21 @@ test('desktop: every bulk action shows its icon and its word, and Delete is red'
 
     await expect(button, name).toBeVisible();
     await expect(button, name).toHaveText(name);
-    expect(
-      await button.evaluate(
-        (element) => getComputedStyle(element.querySelector('.btn__label')!, '::before').maskImage,
-      ),
-      name,
-    ).toContain('data:image/svg+xml');
+    expect(await mask(button), name).toContain('data:image/svg+xml');
   }
 
-  await expect(bar.getByRole('button', { name: /Select all/ })).toBeVisible();
+  const publish = await mask(bar.getByRole('button', { name: 'Publish', exact: true }));
+
+  expect(publish).toContain(encodeURIComponent('M8 12.5L10.5 15L16 9'));
+  expect(await mask(bar.getByRole('button', { name: 'Unpublish', exact: true }))).toContain(
+    encodeURIComponent('M4.92893 4.92893L19.0711 19.0711'),
+  );
+
+  expect(await firstButtonName(bar)).toBe('Clear selection');
+  await expect(bar.getByRole('button', { name: 'Clear selection' })).toHaveText('');
+  await expect(bar.getByRole('button', { name: /Select all/ })).toHaveText('Select all 4');
   await expect(bar.getByRole('button', { name: 'More actions' })).toHaveCount(0);
-  await expect(bar.getByRole('button', { name: 'Clear selection' })).toHaveText('Clear selection');
+  await expect(bar.locator('kbd')).toHaveText('Esc');
 
   const color = (name: string) =>
     bar
@@ -130,7 +142,10 @@ test('phone: Edit and Delete stay as named icons, the rest go into More actions'
 
   expect((barBox?.x ?? 0) + (barBox?.width ?? 0)).toBeLessThanOrEqual(375);
 
-  for (const name of ['Edit', 'Delete', 'Clear selection', 'More actions']) {
+  expect(await firstButtonName(bar)).toBe('Clear selection');
+  await expect(bar.locator('kbd')).toBeHidden();
+
+  for (const name of ['Edit', 'Delete', 'Clear selection']) {
     const button = bar.getByRole('button', { name, exact: true });
     const box = await button.boundingBox();
 
@@ -138,6 +153,12 @@ test('phone: Edit and Delete stay as named icons, the rest go into More actions'
     expect(box && box.x + box.width, name).toBeLessThanOrEqual(375);
     expect(box?.width, name).toBeLessThanOrEqual(40);
   }
+
+  const more = bar.getByRole('button', { name: 'More actions' });
+  const moreBox = await more.boundingBox();
+
+  await expect(more).toHaveText('More actions');
+  expect((moreBox?.x ?? 0) + (moreBox?.width ?? 0)).toBeLessThanOrEqual(375);
 
   for (const name of ['Publish', 'Unpublish']) {
     await expect(bar.getByRole('button', { name, exact: true }), name).toBeHidden();
@@ -147,7 +168,9 @@ test('phone: Edit and Delete stay as named icons, the rest go into More actions'
 
   const menu = page.locator('.popup__content');
 
+  await expect(menu).toContainText('More actions');
   await expect(menu.getByRole('menuitem')).toHaveText([/Select all/, 'Publish', 'Unpublish']);
+  await expect(menu.locator('.fb-bulk-selection__menu-icon')).toHaveCount(3);
   await menu.getByRole('menuitem', { name: 'Publish', exact: true }).click();
 
   await expect(page.getByRole('dialog', { name: 'Confirm publish' })).toBeVisible();

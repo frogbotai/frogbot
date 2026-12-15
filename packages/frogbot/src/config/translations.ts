@@ -19,6 +19,7 @@ const FROGBOT_TRANSLATIONS = {
   continueWith: 'Continue with {{label}}',
   deletePermanentlyCount:
     'You are about to permanently delete {{count}} {{label}}. This can’t be undone.',
+  escClearsSelection: 'Esc clears the selection',
   fitToTasks: 'Fit to tasks',
   moreActions: 'More actions',
   moveToTrash: 'Move to trash',
