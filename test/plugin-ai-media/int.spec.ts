@@ -1,0 +1,249 @@
+import { once } from 'node:events';
+import { createServer, type Server } from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import type { MediaFile } from '@frogbotai/plugin-ai-media';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
+import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
+import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
+import type { User } from './frogbot-types.js';
+import { imagePort, mediaSlug, noMediaName } from './shared.js';
+
+const dirname = path.dirname(fileURLToPath(import.meta.url));
+
+const PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGNgaGAAIgADhwEBNuNewQAAAABJRU5ErkJggg==';
+
+type Call = { path: string; body: string };
+
+type Result = { files: MediaFile[]; warnings?: unknown[] };
+
+describe('ai media plugin: images', () => {
+  let booted: BootedFrogBot;
+  let provider: Server;
+  const calls: Call[] = [];
+  const users: Record<string, User> = {};
+
+  beforeAll(async () => {
+    provider = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+
+      req.on('data', (chunk: Buffer) => chunks.push(chunk));
+
+      req.on('end', () => {
+        const body = Buffer.concat(chunks).toString('utf8');
+        calls.push({ path: req.url ?? '', body });
+
+        const n = req.url?.endsWith('/generations')
+          ? (JSON.parse(body) as { n?: number }).n
+          : Number(/name="n"\r\n\r\n(\d+)/.exec(body)?.[1]);
+
+        res.writeHead(200, { 'content-type': 'application/json' });
+
+        res.end(
+          JSON.stringify({
+            created: 1,
+            data: Array.from({ length: n || 1 }, () => ({ b64_json: PNG })),
+          }),
+        );
+      });
+    });
+
+    provider.listen(imagePort, '127.0.0.1');
+    await once(provider, 'listening');
+    booted = await bootFrogBot(dirname);
+  });
+
+  afterAll(async () => {
+    await booted.shutdown();
+    await new Promise<void>((resolve) => provider.close(() => resolve()));
+  });
+
+  beforeEach(async () => {
+    calls.length = 0;
+    await clearAndSeed(booted.frogbot, 'empty');
+
+    for (const name of ['ana', 'sam', noMediaName]) {
+      users[name] = await booted.frogbot.create({
+        collection: 'users',
+        data: { email: `${name}@frogbot.local`, password: `${name}-password`, name },
+        overrideAccess: true,
+      });
+    }
+  });
+
+  function tool(agent: 'designer' | 'filer') {
+    const found = booted.frogbot.config.agents
+      ?.find((entry) => entry.slug === agent)
+      ?.tools?.find((entry) => 'slug' in entry && entry.slug === 'generate_image');
+
+    if (!found || !('execute' in found) || !found.execute) {
+      throw new Error('generate_image is missing.');
+    }
+
+    return found;
+  }
+
+  async function createChat(as: string): Promise<number | string> {
+    const chat = await booted.frogbot.create({
+      collection: booted.frogbot.config.chat.chatsSlug,
+      data: { user: users[as].id, agent: 'designer' },
+      overrideAccess: true,
+    });
+
+    return chat.id;
+  }
+
+  async function generate(
+    agent: 'designer' | 'filer',
+    as: string,
+    input: Record<string, unknown>,
+    chatId?: number | string,
+  ) {
+    const found = tool(agent);
+    const req = await booted.frogbot.createRequest({
+      user: { ...users[as], collection: 'users' },
+    });
+
+    const ctx = {
+      req,
+      agent: { slug: agent, runId: 'run-1', ...(chatId === undefined ? {} : { chatId }) },
+      overrideAccess: false,
+    };
+
+    const output: Result = await found.execute(input, ctx);
+    const sources = await found.sources?.(output, ctx, input);
+
+    return { output, sources };
+  }
+
+  it('refuses a model outside the list before calling the provider', async () => {
+    const chatId = await createChat('ana');
+
+    await expect(
+      generate(
+        'designer',
+        'ana',
+        { prompt: 'A frog', alt: 'A frog', model: 'test/other-image' },
+        chatId,
+      ),
+    ).rejects.toThrow(
+      'Model "test/other-image" isn\'t one this tool may use. Use one of: test/image.',
+    );
+    expect(calls).toHaveLength(0);
+  });
+
+  it('saves two candidates as private files of the chat, with no image bytes in the result', async () => {
+    const chatId = await createChat('ana');
+    const { output, sources } = await generate(
+      'designer',
+      'ana',
+      { prompt: 'Two wide frog photos', alt: 'A frog on a leaf', n: 2, aspectRatio: '16:9' },
+      chatId,
+    );
+
+    const assets = booted.frogbot.config.chat.assetsSlug;
+
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(calls[0].body)).toMatchObject({ n: 2, prompt: 'Two wide frog photos' });
+    expect(output.files).toEqual([
+      expect.objectContaining({
+        collection: assets,
+        pointer: expect.stringMatching(/^asset:/),
+        filename: 'a-frog-on-a-leaf-1.png',
+        alt: 'A frog on a leaf',
+      }),
+      expect.objectContaining({ collection: assets, filename: 'a-frog-on-a-leaf-2.png' }),
+    ]);
+    expect(JSON.stringify(output)).not.toContain(PNG.slice(0, 24));
+    expect(output.warnings).toEqual([expect.objectContaining({ feature: 'aspectRatio' })]);
+    expect(sources).toEqual([]);
+
+    const stored = await booted.frogbot.findByID({
+      collection: assets,
+      id: output.files[1].id,
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    expect(stored).toMatchObject({ chat: chatId, owner: users.ana.id, mimeType: 'image/png' });
+  });
+
+  it('fails outside a chat when no destination is set, before calling the provider', async () => {
+    await expect(generate('designer', 'ana', { prompt: 'A frog', alt: 'A frog' })).rejects.toThrow(
+      'There is no chat to save the file in.',
+    );
+    expect(calls).toHaveLength(0);
+  });
+
+  it('saves to the destination collection with its data, through the upload path', async () => {
+    const { output, sources } = await generate('filer', 'ana', {
+      prompt: 'A frog',
+      alt: 'A frog on a leaf',
+    });
+
+    const [file] = output.files;
+    const doc = await booted.frogbot.findByID({
+      collection: mediaSlug,
+      id: file.id,
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    expect(file).toEqual({
+      id: doc.id,
+      collection: mediaSlug,
+      filename: 'a-frog-on-a-leaf.png',
+      alt: 'A frog on a leaf',
+      width: 2,
+      height: 1,
+    });
+    expect(doc).toMatchObject({ owner: users.ana.id, alt: 'A frog on a leaf', width: 2 });
+    expect(sources).toEqual([{ collection: mediaSlug, id: doc.id, title: 'A frog on a leaf' }]);
+    expect(sources?.some((source) => 'open' in source)).toBe(false);
+  });
+
+  it('refuses a user who cannot create in the destination before calling the provider', async () => {
+    await expect(
+      generate('filer', noMediaName, { prompt: 'A frog', alt: 'A frog' }),
+    ).rejects.toThrow(`You can't create files in "${mediaSlug}".`);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('reads references as the user: the owner can edit an image, another user gets nothing', async () => {
+    const { output } = await generate('filer', 'ana', { prompt: 'A frog', alt: 'A frog' });
+    const reference = { collection: mediaSlug, id: output.files[0].id };
+
+    calls.length = 0;
+
+    await expect(
+      generate('filer', 'sam', {
+        prompt: 'Make it blue',
+        alt: 'A blue frog',
+        references: [reference],
+      }),
+    ).rejects.toThrow(`Reference ${mediaSlug}/${reference.id} isn't a file you can read.`);
+    expect(calls).toHaveLength(0);
+
+    await expect(
+      generate('filer', 'ana', {
+        prompt: 'Make it blue',
+        alt: 'A blue frog',
+        references: [{ collection: mediaSlug, id: 999999 }],
+      }),
+    ).rejects.toThrow(`Reference ${mediaSlug}/999999 isn't a file you can read.`);
+    expect(calls).toHaveLength(0);
+
+    const edited = await generate('filer', 'ana', {
+      prompt: 'Make it blue',
+      alt: 'A blue frog',
+      references: [reference],
+    });
+
+    expect(calls.map((call) => call.path)).toEqual(['/v1/images/edits']);
+    expect(edited.output.files).toHaveLength(1);
+  });
+});

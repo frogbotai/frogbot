@@ -1,0 +1,62 @@
+{
+  "name": "@frogbotai/plugin-ai-media",
+  "version": "0.46.0",
+  "description": "Image and video tools for FrogBot agents: generate, save, show and reuse media in a chat.",
+  "license": "MIT",
+  "author": "Colby Gilbert",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/frogbotai/frogbot.git",
+    "directory": "packages/plugins/plugin-ai-media"
+  },
+  "homepage": "https://github.com/frogbotai/frogbot#readme",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./client": {
+      "import": "./dist/client.js",
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "build": "node ../../../scripts/build-package.mjs --assets css",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=24.22.3"
+  },
+  "peerDependencies": {
+    "@frogbotai/ui": "workspace:*",
+    "frogbot": "workspace:*",
+    "payload": "catalog:",
+    "react": "^19.0.1 || ^19.1.2 || ^19.2.1"
+  },
+  "devDependencies": {
+    "@frogbotai/ui": "workspace:*",
+    "@types/react": "19.2.14",
+    "frogbot": "workspace:*",
+    "payload": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "zod": "^4.3.6"
+  }
+}

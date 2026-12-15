@@ -1400,6 +1400,11 @@
     "type": "import('@frogbotai/plugin-audit-log').AuditLogPluginOptions"
   },
   {
+    "page": "plugins/ai-media",
+    "heading": "Options",
+    "type": "import('@frogbotai/plugin-ai-media').ImageToolsOptions"
+  },
+  {
     "page": "plugins/deep-research",
     "heading": "Options",
     "type": "import('@frogbotai/plugin-deep-research').DeepResearchPluginOptions"

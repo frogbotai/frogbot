@@ -1,0 +1,81 @@
+import { sqliteAdapter } from '@frogbotai/db-sqlite';
+import { aiMediaPlugin, imageTools } from '@frogbotai/plugin-ai-media';
+import type { CollectionConfig } from 'frogbot';
+
+import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
+import { getCurrentDatabaseAdapter } from '../__helpers/shared/db/dbAdapters.js';
+import { imagePort, mediaSlug, noMediaName } from './shared.js';
+
+const Users: CollectionConfig = {
+  slug: 'users',
+  auth: true,
+  access: openAccess,
+  fields: [{ name: 'name', type: 'text' }],
+};
+
+const Media: CollectionConfig = {
+  slug: mediaSlug,
+  upload: true,
+  access: {
+    create: ({ req }) => Boolean(req.user) && req.user?.name !== noMediaName,
+    read: ({ req }) => (req.user ? { owner: { equals: req.user.id } } : false),
+  },
+  fields: [
+    { name: 'owner', type: 'relationship', relationTo: 'users' },
+    { name: 'alt', type: 'text' },
+  ],
+};
+
+export default await buildTestConfig({
+  ...(getCurrentDatabaseAdapter() === 'sqlite'
+    ? {
+        db: sqliteAdapter({
+          client: {
+            url: process.env.SQLITE_URL || process.env.DATABASE_URL || 'file:./test-payload.db',
+          },
+          transactionOptions: {},
+        }),
+      }
+    : {}),
+  admin: { user: 'users' },
+  collections: [Users, Media],
+  ai: {
+    providers: {
+      test: {
+        type: 'openai-compatible',
+        baseUrl: `http://127.0.0.1:${imagePort}/v1`,
+        apiKey: 'test-key',
+        models: [
+          { id: 'chat', mode: 'chat' },
+          { id: 'image', mode: 'image_generation' },
+          { id: 'other-image', mode: 'image_generation' },
+        ],
+      },
+    },
+  },
+  agents: [
+    {
+      slug: 'designer',
+      model: 'test/chat',
+      instructions: 'Make images.',
+      access: () => true,
+      tools: [...imageTools({ models: ['test/image'] })],
+    },
+    {
+      slug: 'filer',
+      model: 'test/chat',
+      instructions: 'Make images.',
+      access: () => true,
+      tools: [
+        ...imageTools({
+          models: ['test/image'],
+          destination: {
+            collection: mediaSlug,
+            data: ({ req, input }) => ({ owner: req.user?.id, alt: input.alt }),
+          },
+        }),
+      ],
+    },
+  ],
+  plugins: [aiMediaPlugin()],
+});

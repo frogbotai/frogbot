@@ -1,0 +1,77 @@
+---
+title: AI media
+description: Let agents generate images, save them as files, and show them in the chat.
+keywords: ["image generation", "generate image", "media", "agents", "uploads", "chat"]
+---
+
+The AI media plugin gives agents a `generate_image` tool. It makes images with a model you choose, saves each one through the ordinary upload path, and shows them on the call's card in the chat. The agent gets back each file's collection and ID, never the image bytes, so it can pass a file on as a reference without paying to make it again.
+
+## Installation
+
+```bash
+pnpm add @frogbotai/plugin-ai-media
+```
+
+## Configuration
+
+List `aiMediaPlugin()` in `plugins`, which registers the chat card, and the tools in an agent's `tools`. Nothing is added to an agent you don't list it on.
+
+```ts
+import { aiMediaPlugin, imageTools } from '@frogbotai/plugin-ai-media'
+import { buildConfig } from 'frogbot'
+
+export default buildConfig({
+  // ...
+  plugins: [aiMediaPlugin()],
+  agents: [
+    {
+      slug: 'designer',
+      tools: [
+        ...imageTools({
+          models: ['openai/gpt-image-1'],
+          destination: {
+            collection: 'media',
+            data: ({ req, input }) => ({ owner: req.user?.id, alt: input.alt }),
+          },
+        }),
+      ],
+    },
+  ],
+})
+```
+
+The model must be configured under [`ai.providers`](/ai/overview).
+
+### Options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `models` | `ModelId[]` | Required | The models the agent may use. The first is the default, and a model outside the list is refused before anything is sent. |
+| `destination` | `{ collection, data? }` | A private file of the chat | The upload collection to save to. `data` is the record's other fields, as an object or a function of `{ req, input }`, where `input` is the call's input. |
+| `access` | `ToolAccess` | — | Whether a run's user is offered the tool. See [tool options](/agents/overview#tool-options). |
+| `approval` | `ToolApprovalOption` | `false` | Whether a person approves each call first. Set `'ask'` to show the approval card before generating. |
+
+Without `destination`, each image is saved as a file of the chat, which only people who can read the chat can open, and is deleted with the chat. A call outside a chat, such as a schedule, needs a `destination`.
+
+## The generate_image tool
+
+| Input | Description |
+| --- | --- |
+| `prompt` | What to draw. |
+| `alt` | A short description of the image, used as its alt text and filename. |
+| `model` | One of `models`. Defaults to the first. |
+| `n` | How many images to make, from 1 to 4, to offer alternatives. |
+| `size` | Width x height in pixels, such as `1536x1024`. |
+| `aspectRatio` | Width to height, such as `16:9`. |
+| `seed` | A seed, where the model takes one. |
+| `references` | Up to 4 images to edit or follow, each `{ collection, id }`. |
+
+It returns `{ files, warnings? }`. Each file is `{ id, collection, pointer?, filename, alt, width?, height? }`; `pointer` is the file's [pointer](/upload/files), such as `asset:12`, where it has one. `warnings` holds what the model reported, such as an option it doesn't support. The model reads it and can try again.
+
+Before the model is called, the tool checks that the run's user can create a record in `destination`, and reads each reference as that user. A file they can't read fails the same way as one that doesn't exist, and no paid call is made.
+
+## In the chat
+
+While the images are made, the card shows "Creating image…" and a placeholder of the requested shape. Then it shows the images, with the prompt under the title. Clicking an image opens it beside the chat. The card loads each image as the person viewing the chat, so someone who can't read the file sees "Image unavailable".
+
+A new image never opens the side panel by itself, as a saved record doesn't.

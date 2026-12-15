@@ -9,6 +9,7 @@ import { freeStalePorts } from './__helpers/freeStalePorts';
 import type { QuestionOptions } from './__helpers/questionTest';
 import { signedOut as signedOutState, type SignInOptions } from './__helpers/signIn';
 import { stopServersOnSignal } from './__helpers/stopServersOnSignal';
+import { imagePort as aiMediaImagePort } from './fixtures/ai-media/shared';
 import { researchPort as deepResearchModelPort } from './fixtures/deep-research/shared';
 import { dojoBuildEnv, dojoEnv } from './fixtures/dojo/shared';
 import { firstUserFields, signInOnly } from './fixtures/sign-in/shared';
@@ -81,6 +82,11 @@ const fixtures = {
     dir: path.join(repoRoot, 'test', 'e2e', 'fixtures', 'rich-text'),
     cli: 'frogbot',
     env: { FROGBOT_SECRET: 'browser-test-secret' },
+  },
+  'ai-media': {
+    dir: path.join(dirname, 'fixtures', 'ai-media'),
+    cli: 'next',
+    env: { FROGBOT_SECRET: 'browser-ai-media-secret' },
   },
   'deep-research': {
     dir: path.join(dirname, 'fixtures', 'deep-research'),
@@ -225,6 +231,12 @@ const servers: Record<string, Server> = {
     env: { BROWSER_PROVIDER_URL: `http://localhost:${chatProviderPort}/v1` },
   },
   'live-preview': { fixture: 'live-preview', port: testPort(3114), database: 'frogbot.browser.db' },
+  'ai-media': {
+    fixture: 'ai-media',
+    port: testPort(3158),
+    database: 'frogbot.db',
+    modelPort: testPort(3159),
+  },
   'deep-research': {
     fixture: 'deep-research',
     port: testPort(3152),
@@ -330,6 +342,7 @@ if (!dev && process.env.TEST_WORKER_INDEX === undefined) {
     [
       chatProviderPort,
       deepResearchModelPort,
+      aiMediaImagePort,
       ...Object.values(servers).flatMap(({ port, modelPort }) =>
         modelPort ? [port, modelPort] : [port],
       ),
@@ -467,6 +480,7 @@ const testProjects = [
     testMatch: [...crossBrowserQuestionSpecs, 'phoneTouch.browser.spec.ts'],
   }),
   project({ name: 'rich-text', testMatch: 'richText.browser.spec.ts' }),
+  project({ name: 'ai-media', testMatch: 'aiMedia.browser.spec.ts' }),
   project({
     name: 'deep-research',
     testMatch: ['deepResearch.browser.spec.ts', 'documentToolbar.browser.spec.ts'],
