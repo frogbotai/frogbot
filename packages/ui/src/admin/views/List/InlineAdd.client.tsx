@@ -402,7 +402,9 @@ export function InlineAddRows({
           {lead ?? <td aria-hidden className={`${baseClass}__lead`} />}
           <td colSpan={columns.rest}>
             <div className={`${baseClass}__cell`}>
-              {draft.error ? null : <GlowSpinner label="Saving" role="status" size={12} />}
+              {draft.error ? null : (
+                <GlowSpinner delay={200} label="Saving" role="status" size={12} />
+              )}
               <span className={`${baseClass}__title`}>
                 {String(getPath(draft.data, setup.titlePath) ?? '')}
               </span>

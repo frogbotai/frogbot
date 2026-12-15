@@ -66,7 +66,7 @@ function SlotRow({
                   disabled={busy}
                   aria-label={`Options for ${app}`}
                 >
-                  {busy ? <GlowSpinner size={16} /> : <MoreHorizontalIcon size={16} />}
+                  {busy ? <GlowSpinner delay={200} size={16} /> : <MoreHorizontalIcon size={16} />}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">

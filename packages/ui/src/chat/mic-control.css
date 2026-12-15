@@ -93,14 +93,9 @@
     cursor: wait;
   }
 
-  .fb-mic-control__icon,
-  .fb-mic-control__spinner {
+  .fb-mic-control__icon {
     width: 1.125rem;
     height: 1.125rem;
-  }
-
-  .fb-mic-control__spinner .fb-glow-spinner__ring::after {
-    background: var(--color-bg-tertiary);
   }
 
   .fb-mic-control__stop-icon {

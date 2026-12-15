@@ -1,12 +1,16 @@
 @layer frogbot {
-  .fb-glow-spinner {
-    --fb-glow-spinner-size: 1.25rem;
-    --fb-glow-spinner-ring: max(2px, calc(var(--fb-glow-spinner-size) * 0.15));
-    --fb-glow-spinner-halo: calc(var(--fb-glow-spinner-size) * 0.2);
+  .fb-glow-spinner,
+  .icon--spinner {
     --fb-glow-spinner-pink: #f7aab2;
     --fb-glow-spinner-purple: #d8b4fe;
     --fb-glow-spinner-blue: #93c5fd;
     --fb-glow-spinner-yellow: #fde047;
+  }
+
+  .fb-glow-spinner {
+    --fb-glow-spinner-size: 1.25rem;
+    --fb-glow-spinner-ring: max(2px, calc(var(--fb-glow-spinner-size) * 0.15));
+    --fb-glow-spinner-halo: calc(var(--fb-glow-spinner-size) * 0.2);
     position: relative;
     display: block;
     flex: none;
@@ -26,6 +30,22 @@
       transparent calc(100% - var(--fb-glow-spinner-halo) - var(--fb-glow-spinner-ring)),
       #000 calc(100% - var(--fb-glow-spinner-halo) - var(--fb-glow-spinner-ring) + 0.5px)
     );
+  }
+
+  .icon--spinner {
+    border-radius: 50%;
+    background: linear-gradient(
+      90deg,
+      var(--fb-glow-spinner-pink),
+      var(--fb-glow-spinner-purple),
+      var(--fb-glow-spinner-blue),
+      var(--fb-glow-spinner-yellow)
+    );
+    mask: radial-gradient(closest-side, transparent 70%, #000 calc(70% + 0.5px));
+  }
+
+  .icon--spinner path {
+    display: none;
   }
 
   .fb-glow-spinner__ring {
@@ -61,7 +81,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     .fb-glow-spinner,
-    .fb-glow-spinner__ring {
+    .fb-glow-spinner__ring,
+    .icon--spinner {
       animation: none;
     }
   }

@@ -271,7 +271,7 @@ export function AICell(props: DefaultCellComponentProps) {
     return (
       <span className="ai-cell ai-cell--pending">
         {drawn}
-        <GlowSpinner label="Generating" size={14} />
+        <GlowSpinner className="ai-cell__spinner" label="Generating" size={14} />
       </span>
     );
   }

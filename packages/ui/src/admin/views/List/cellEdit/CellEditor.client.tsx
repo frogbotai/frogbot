@@ -576,7 +576,9 @@ export function CellEditor({
           initialState={loaded.state}
           schemaPath={collectionSlug}
         >
-          {settling ? <GlowSpinner className={`${baseClass}__spinner`} size={12} /> : null}
+          {settling ? (
+            <GlowSpinner className={`${baseClass}__spinner`} delay={200} size={12} />
+          ) : null}
           <ReadyCellEditorFields
             action={action}
             drafts={drafts}

@@ -31,7 +31,7 @@ export function UndoToastAction({
       }}
       type="button"
     >
-      {undoing ? <GlowSpinner size={12} /> : null}
+      {undoing ? <GlowSpinner delay={200} size={12} /> : null}
       {undoing ? labels.undoing : labels.undo}
     </button>
   );

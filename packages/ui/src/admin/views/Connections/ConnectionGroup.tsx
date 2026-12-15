@@ -67,7 +67,7 @@ function ConnectionRow({
               disabled={busy}
               aria-label={`Options for ${name}`}
             >
-              {busy ? <GlowSpinner size={16} /> : <MoreHorizontalIcon size={16} />}
+              {busy ? <GlowSpinner delay={200} size={16} /> : <MoreHorizontalIcon size={16} />}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">

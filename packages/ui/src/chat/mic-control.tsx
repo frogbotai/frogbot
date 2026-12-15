@@ -2,6 +2,7 @@
 
 import { use, useCallback, useEffect, useRef, useState } from 'react';
 
+import { GlowSpinner } from '../components/glow-spinner.js';
 import { Tooltip } from '../components/tooltip.js';
 import createLucideIcon from '../icons/createLucideIcon.js';
 import MicIcon from '../icons/icons/MicIcon.js';
@@ -144,9 +145,7 @@ export function MicControl({
           className="fb-mic-control__button fb-mic-control__stop fb-slide-none"
         >
           {transcribing ? (
-            <span className="fb-glow-spinner fb-mic-control__spinner" aria-hidden="true">
-              <span className="fb-glow-spinner__ring" />
-            </span>
+            <GlowSpinner className="fb-mic-control__spinner" size={18} />
           ) : (
             <StopSquareIcon className="fb-mic-control__stop-icon" />
           )}

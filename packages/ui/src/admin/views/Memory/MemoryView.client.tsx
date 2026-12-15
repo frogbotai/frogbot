@@ -140,7 +140,11 @@ export function MemoryViewClient({
                 disabled={pending !== undefined}
                 onClick={() => void forget(memory)}
               >
-                {pending === memory.id ? <GlowSpinner size={16} /> : <DeleteIcon size={16} />}
+                {pending === memory.id ? (
+                  <GlowSpinner delay={200} size={16} />
+                ) : (
+                  <DeleteIcon size={16} />
+                )}
               </Button>
             </li>
           ))}
