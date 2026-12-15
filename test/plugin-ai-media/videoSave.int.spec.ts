@@ -217,25 +217,22 @@ describe('ai media plugin: saving a video', () => {
     expect(assets.totalDocs).toBe(1);
   });
 
-  it('cancelling while the video is being saved saves nothing', async () => {
+  it('leaves a video that is being saved to finish, since it is already paid for', async () => {
     const chatId = await createChat('ana');
-    let release!: () => void;
-    let waiting = false;
-    const original = booted.frogbot.getVideoStatus;
-    let calls = 0;
+    const kvSet = booted.frogbot.kv.set.bind(booted.frogbot.kv);
+    let answer: VideoJob | undefined;
+    let jobId = '';
 
     restore = () => {
-      booted.frogbot.getVideoStatus = original;
+      booted.frogbot.kv.set = kvSet;
     };
 
-    booted.frogbot.getVideoStatus = () => {
-      calls += 1;
-      if (calls === 1) return Promise.resolve({ status: 'completed', videos: [], warnings: [] });
-      waiting = true;
+    booted.frogbot.kv.set = async (key, value, opts) => {
+      if (!answer && (value as { status?: string }).status === 'done') {
+        answer = await call<VideoJob>('director', 'cancel_video', 'ana', { jobId });
+      }
 
-      return new Promise((resolve) => {
-        release = () => resolve(done);
-      });
+      return kvSet(key, value, opts);
     };
 
     const started = await call<GenerateVideoResult>(
@@ -246,25 +243,18 @@ describe('ai media plugin: saving a video', () => {
       chatId,
     );
 
-    await idle(started.jobId);
-    const run = rerun(started.jobId);
+    jobId = started.jobId;
 
-    await vi.waitFor(() => expect(waiting).toBe(true), { timeout: 20_000 });
-
-    const cancelled = await call<VideoJob>('director', 'cancel_video', 'ana', {
-      jobId: started.jobId,
+    await expect(settled(started.jobId, ['done', 'failed', 'cancelled'])).resolves.toMatchObject({
+      status: 'done',
     });
-
-    release();
-    await run.catch(() => undefined);
 
     const assets = await booted.frogbot.count({
       collection: 'frogbot-chat-assets',
       overrideAccess: true,
     });
 
-    expect(cancelled.status).toBe('cancelled');
-    expect((await status(started.jobId)).status).toBe('cancelled');
-    expect(assets.totalDocs).toBe(0);
+    expect(answer?.status).toBe('saving');
+    expect(assets.totalDocs).toBe(1);
   });
 });
