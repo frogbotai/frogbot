@@ -1,8 +1,11 @@
 @layer frogbot {
+  .fb-list-add > tr {
+    border-top: 1px solid var(--color-border);
+  }
+
   .fb-list-add > tr > td {
     height: var(--fb-row-height, calc(var(--spacer-5) + var(--spacer-1)));
     padding-block: 0;
-    border-top: 1px solid var(--color-border);
     vertical-align: middle;
   }
 
@@ -10,7 +13,7 @@
     background: transparent;
   }
 
-  .fb-list-add__row:not([data-open]) > td {
+  .fb-list-add__row:not([data-open]) {
     border-top-color: transparent;
   }
 
