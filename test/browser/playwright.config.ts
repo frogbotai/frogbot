@@ -497,6 +497,7 @@ const testProjects = [
       'requiredFieldsInfo.browser.spec.ts',
       'settingsShell.browser.spec.ts',
       'slideMotion.browser.spec.ts',
+      'toolLineTitle.browser.spec.ts',
       'uiParity.browser.spec.ts',
       'uploadDropzone.browser.spec.ts',
     ],
