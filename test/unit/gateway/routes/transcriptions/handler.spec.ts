@@ -53,6 +53,44 @@ describe('transcriptionsRoute', () => {
     );
   });
 
+  it('transcribes a clip with Gemini Transcribe 1', async () => {
+    const doGenerate = vi.fn(() =>
+      Promise.resolve({
+        text: 'Dictated with Gemini',
+        segments: [],
+        language: 'en',
+        durationInSeconds: 2,
+        warnings: [],
+        response: { id: 'resp-1', timestamp: new Date(0), modelId: 'gemini-transcribe-1' },
+      }),
+    );
+
+    const app = createApp({
+      registry: {
+        google: new MockProviderV4({
+          transcriptionModels: {
+            'gemini-transcribe-1': new MockTranscriptionModelV4({ doGenerate }),
+          },
+        }),
+      } as unknown as ProviderRegistry,
+    });
+
+    const form = new FormData();
+    form.set('model', 'google/gemini-transcribe-1');
+    form.set('file', new File([new Uint8Array([4, 5, 6])], 'clip.webm', { type: 'audio/webm' }));
+
+    const res = await app.request('/v1/audio/transcriptions', {
+      method: 'POST',
+      body: form,
+    });
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ text: 'Dictated with Gemini' });
+    expect(doGenerate).toHaveBeenCalledWith(
+      expect.objectContaining({ audio: new Uint8Array([4, 5, 6]) }),
+    );
+  });
+
   it('returns plain text for response_format text', async () => {
     const app = createApp({
       registry: {

@@ -11982,6 +11982,27 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['google'],
   }),
+  model('google/gemini-transcribe-1', {
+    name: 'Gemini Transcribe 1',
+    created: '2026-12-10',
+    modalities: {
+      input: ['audio'],
+      output: ['text'],
+    },
+    operations: ['audio.transcriptions'],
+    capabilities: {
+      streaming: true,
+    },
+    context: {
+      input: 0,
+      output: 0,
+    },
+    cost: {
+      input: 1.25,
+      output: 7.5,
+    },
+    providers: ['google'],
+  }),
   model('google/gemma-4-26b-a4b-it', {
     name: 'Gemma 4 26B A4B IT',
     created: '2026-04-02',
