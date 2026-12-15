@@ -199,7 +199,9 @@ function Gallery({ files, input }: { files: File[]; input: Input }) {
   return (
     <div className="fb-media-card__gallery">
       <div className="fb-media-card__main">
-        {current ? <Shown file={current} input={input} /> : null}
+        {current ? (
+          <Shown key={`${current.collection}/${current.id}`} file={current} input={input} />
+        ) : null}
       </div>
       <div ref={rail} aria-label="Generated images" className="fb-media-card__rail" role="group">
         {files.map((file, index) => (
