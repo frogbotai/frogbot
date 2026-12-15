@@ -427,7 +427,7 @@ export const lookupTicket: Tool<
 | `inputSchema` | `z.ZodType` | Required | Zod schema for the input. The model's arguments are validated against it before `execute` runs. |
 | `execute` | `(input, ctx: ToolCtx) => TResult \| Promise<TResult>` | Required | Runs the tool and returns its result to the model. `ctx` is described in [Tool context](#tool-context). |
 | `component` | `FrogBotComponent` | Generic tool render | Import-map component that renders the tool call in chat. See below. |
-| `ownRow` | `boolean` | `true` for client tools and tools with `panel`, `false` otherwise | Whether the `component` card stays out of [folded chat lines](/chat/overview#detail-levels). Set it on an interactive card, such as a to-do list; leave it off for a display card, such as search results, which folds with the run and shows when the line opens. |
+| `ownRow` | `boolean` | `true` for client tools and tools with `panel`, `false` otherwise | Whether the `component` card stays out of [folded chat lines](/chat/overview#detail-levels). Set it on an interactive card, such as a question; leave it off for a display card, such as search results, which folds with the run and shows when the line opens. |
 | `panel` | `true \| 'auto'` | — | Lets `component` open in the chat's [side panel](/chat/side-panel#tool-views). `true` passes the card `openPanel`; `'auto'` also opens the panel when a call starts, if it's closed. |
 | `maxOutput` | `{ lines?: number; bytes?: number } \| false` | `{ lines: 2000, bytes: 51200 }` | How much of the result the model sees. A longer result is cut to its first lines, followed by `[showing lines 1-N of M; output truncated]`; the line that crosses the byte limit keeps its start, and the note then adds `line N cut`. An object result is cut from its indented JSON, so a long string field keeps its start. `false` sends the whole result. The chat keeps the full result, and errors are never cut. |
 | `approval` | `false \| 'ask' \| 'required' \| ToolApproval` | `false` | Whether a person approves each call before `execute` runs. `'ask'` pauses for Approve or Deny unless the chat auto-approves, `'required'` always pauses, and a function `({ input, req, agent, tool }) => false \| 'ask' \| 'required' \| { mode, reason? }` decides per call. |
@@ -697,7 +697,7 @@ Piece actions and whole piece instances can be supplied directly in root and age
 
 ## Track chat todos
 
-FrogBot provides `write_todos` and `read_todos` as an optional toolkit. `write_todos` replaces the entire list, and `read_todos` returns the current chat's list. Both render a task-list card with pending and completed counts by default.
+FrogBot provides `write_todos` and `read_todos` as an optional toolkit. `write_todos` replaces the entire list, and `read_todos` returns the current chat's list. The chat shows the current list once, as a collapsed row above the composer, such as "1 of 3 done · Checking the preview", that opens to every task. It comes from the latest successful `write_todos` or `read_todos` call, so a failed or still-streaming write never changes it, and a reload shows the chat's saved list. A task in progress spins only while the agent is working. When every task is completed, the row leaves and the write that finished the plan stays in the conversation as a closed "3 of 3 done" line, which a later plan never changes. Each call folds with its run like any other tool call, and opens to its own snapshot of the list; a failed write shows its error and no list.
 
 ```ts
 import { todoTools } from 'frogbot/tools'
