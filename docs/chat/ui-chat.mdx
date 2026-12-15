@@ -825,7 +825,7 @@ const mic = useTranscription({
 
 `stop()` waits up to 8 seconds for the service's last words, then ends with an empty `partial`. While recording, `mic.stream` is the live microphone, for a waveform of your own.
 
-While the microphone records, the composer row keeps only the + button and Send, and the microphone grows into a recorder between them: a live waveform of the microphone, the time so far, and **Stop dictation**, with Send still beside it. While the last words arrive, the waveform gives way to "Finishing…". The composer keeps its height throughout.
+While the microphone records, the composer row keeps only the + button and Send, and the microphone grows into a recorder between them: a live waveform of the microphone, the time so far, and **Stop dictation**, with Send still beside it. While the last words arrive, the waveform gives way to "Finishing…" and Stop turns into a busy **Finishing dictation…** button with the rainbow spinner. The composer keeps its height throughout.
 
 Permission, access, network, and empty-audio failures appear beside the microphone without clearing the draft.
 

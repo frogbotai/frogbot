@@ -58,6 +58,7 @@ export function MicControl({
 
   const recording = transcription.status === 'recording';
   const transcribing = transcription.status === 'transcribing';
+  const stopLabel = transcribing ? 'Finishing dictation…' : 'Stop dictation';
   const active = recording || transcribing;
   const elapsed = useElapsed(recording);
   const handoff = useRef(false);
@@ -128,11 +129,11 @@ export function MicControl({
           {elapsed}
         </span>
       )}
-      <Tooltip label="Stop dictation">
+      <Tooltip label={stopLabel}>
         <button
           ref={takeFocus}
           type="button"
-          aria-label="Stop dictation"
+          aria-label={stopLabel}
           aria-busy={transcribing || undefined}
           aria-disabled={transcribing || undefined}
           onClick={(event) => {
