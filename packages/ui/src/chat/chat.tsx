@@ -321,7 +321,7 @@ function ChatInner({
   );
 
   const chatKey = activeChatId === undefined ? runtimeChatId : String(activeChatId);
-  const todoView = useTodoViews(runtimeChatId);
+  const todoView = useTodoViews(chatKey);
 
   const createdChatId = useRef<ChatId | undefined>(undefined);
   const reportedChatId = useRef<string | undefined>(undefined);
@@ -730,6 +730,7 @@ function ChatInner({
     );
 
     reportedChatId.current = created;
+    todoView.move(chatKey, created);
     setActiveChatId(createdChatId.current);
     createdChatId.current = undefined;
     chats.refresh();

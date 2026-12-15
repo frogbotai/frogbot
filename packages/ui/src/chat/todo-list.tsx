@@ -17,6 +17,8 @@ export type TodoView = {
   set: (change: Partial<Pick<TodoView, 'open' | 'unfolded'>>) => void;
   /** Drops what a chat key remembered, as when a new chat starts under the same key. */
   forget: (chatKey: string) => void;
+  /** Moves what a chat key remembered to another, as when a new chat gets its id. */
+  move: (from: string, to: string) => void;
 };
 
 /** The active chat's to-do view, shared by its pinned card and its Task List cards. */
@@ -38,6 +40,13 @@ export function useTodoViews(chatKey: string): TodoView {
         const { [key]: _forgotten, ...rest } = current;
 
         return rest;
+      }),
+    move: (from, to) =>
+      setViews((current) => {
+        if (!(from in current)) return current;
+        const { [from]: moved, ...rest } = current;
+
+        return { ...rest, [to]: moved };
       }),
   };
 }
