@@ -32,6 +32,7 @@ import {
   rowHeightPx,
   type RowHeightValue,
 } from './grid.js';
+import { markUntitled } from './untitledLink.js';
 import { usePhoneSelect } from './usePhoneSelect.js';
 
 const baseClass = 'fb-list-grid';
@@ -262,14 +263,6 @@ function isEmptyCell(cell: HTMLTableCellElement): boolean {
   const text = (cell.textContent ?? '').replace(placeholder, '').trim();
 
   return !text && !cell.querySelector('img, input, .fb-relationship-cell__shimmer');
-}
-
-function markUntitled(row: HTMLTableRowElement, untitled: string) {
-  const empty = row.querySelector<HTMLElement>('td[data-phone-title] a .empty-cell');
-  const id = rowRecordId(row);
-  const label = id === undefined ? untitled : `${untitled} - ID: ${id}`;
-
-  if (empty && empty.dataset.untitled !== label) empty.dataset.untitled = label;
 }
 
 function markPhoneCells(cells: HTMLTableCellElement[], titleClass?: string) {
