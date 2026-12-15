@@ -89,7 +89,7 @@
   }
 
   .fb-mic-control__stop[aria-disabled="true"] {
-    color: var(--color-text-secondary);
+    background-color: transparent;
     cursor: wait;
   }
 
@@ -99,15 +99,15 @@
     height: 1.125rem;
   }
 
+  .fb-mic-control__spinner .fb-glow-spinner__ring::after {
+    background: var(--color-bg-tertiary);
+  }
+
   .fb-mic-control__stop-icon {
     width: 0.75rem;
     height: 0.75rem;
     fill: currentColor;
     stroke: none;
-  }
-
-  .fb-mic-control__spinner {
-    animation: fb-mic-control-spin 1s linear infinite;
   }
 
   .fb-mic-control__status {
@@ -126,17 +126,5 @@
     color: var(--color-text-danger);
     font-size: 0.75rem;
     line-height: 1rem;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .fb-mic-control__spinner {
-      animation: none;
-    }
-  }
-
-  @keyframes fb-mic-control-spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
 }

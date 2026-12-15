@@ -4,7 +4,6 @@ import { use, useCallback, useEffect, useRef, useState } from 'react';
 
 import { Tooltip } from '../components/tooltip.js';
 import createLucideIcon from '../icons/createLucideIcon.js';
-import LoadingIcon from '../icons/icons/LoadingIcon.js';
 import MicIcon from '../icons/icons/MicIcon.js';
 import { ComposerDictationContext } from './composer/context.js';
 import { DictationWaveform } from './dictation-waveform.js';
@@ -59,6 +58,7 @@ export function MicControl({
 
   const recording = transcription.status === 'recording';
   const transcribing = transcription.status === 'transcribing';
+  const stopLabel = transcribing ? 'Finishing dictation…' : 'Stop dictation';
   const active = recording || transcribing;
   const elapsed = useElapsed(recording);
   const handoff = useRef(false);
@@ -129,11 +129,11 @@ export function MicControl({
           {elapsed}
         </span>
       )}
-      <Tooltip label="Stop dictation">
+      <Tooltip label={stopLabel}>
         <button
           ref={takeFocus}
           type="button"
-          aria-label="Stop dictation"
+          aria-label={stopLabel}
           aria-busy={transcribing || undefined}
           aria-disabled={transcribing || undefined}
           onClick={(event) => {
@@ -144,7 +144,9 @@ export function MicControl({
           className="fb-mic-control__button fb-mic-control__stop fb-slide-none"
         >
           {transcribing ? (
-            <LoadingIcon className="fb-mic-control__spinner" />
+            <span className="fb-glow-spinner fb-mic-control__spinner" aria-hidden="true">
+              <span className="fb-glow-spinner__ring" />
+            </span>
           ) : (
             <StopSquareIcon className="fb-mic-control__stop-icon" />
           )}
