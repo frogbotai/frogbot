@@ -253,7 +253,8 @@ A collection with drafts that sets [`admin.components.edit.PublishButton`](/cust
 - `actions` are items in the ••• menu; `PublishButton` is the one visible primary action. **Save draft**, the save status, **Live Preview**, the menu, open full page and close stay.
 - The component owns the record's version status here, so the panel leaves out its **Draft** or **Changed** tag. Below 480 px wide the **Saved** marker hides too, and a long label truncates, so the menu, open full page and close keep their place.
 - The hidden edit form renders the component as well, so it mounts twice: keep it free of one-time side effects.
-- Submit with `useForm().submit()` in `onClick`, as the [example](/custom-components/edit-view#publishbutton) does. A `type="submit"` button also saves the record from the header, which sits outside the form's element. Disable it while `useFormProcessing()` is true; the panel's own buttons are also disabled offline.
+- Submit with `useForm().submit()` in `onClick`, as the [example](/custom-components/edit-view#publishbutton) does. A `type="submit"` button also saves the record from the header, which sits outside the form's element. Disable it while `useFormProcessing()` is true, and offline with `useOnline()` from `@frogbotai/ui/admin`, as the panel's own buttons are.
+- For a long label, render a full and a short one and swap them with a container query on the header, so a phone shows **Submit** and a wide panel **Submit for review**.
 
 Custom views hear about the panel with `useRecordPanelEvents`. Each event has a `type`:
 
