@@ -339,7 +339,6 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
     panel.notify({ doc: copy, operation: 'create', type: 'saved' });
     panel.switchTo(copyId);
 
-    // Undo removes the copy, so it's offered only to someone who may remove it.
     if (!deleteMode) return;
 
     undo.offer({

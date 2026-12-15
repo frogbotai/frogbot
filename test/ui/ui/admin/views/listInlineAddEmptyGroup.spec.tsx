@@ -50,7 +50,7 @@ vi.mock('@payloadcms/ui', () => {
     useListQuery: () => ({ refineListData: vi.fn() }),
     useLocale: () => ({ code: 'en' }),
     usePreferences: () => ({ setPreference: vi.fn() }),
-    useRouter: () => ({ refresh: vi.fn() }),
+    useRouter: () => ({ refresh: routerRefresh }),
     useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
   };
 });
@@ -59,6 +59,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.cl
   useRecordPanel: () => ({ create: vi.fn() }),
 }));
 
+const routerRefresh = vi.hoisted(() => vi.fn());
 const undoRemove = vi.hoisted(() => vi.fn((_: unknown) => ({})));
 
 vi.mock('../../../../../packages/ui/src/admin/views/undo/useUndoableChange.js', () => ({
@@ -222,6 +223,7 @@ describe('Undo of an inline add', () => {
 
   it('offers no Undo when the user may neither trash nor delete the record', async () => {
     undoRemove.mockClear();
+    routerRefresh.mockClear();
 
     vi.stubGlobal(
       'fetch',
@@ -243,8 +245,7 @@ describe('Undo of an inline add', () => {
     fireEvent.change(input, { target: { value: 'First' } });
     fireEvent.keyDown(input, { key: 'Enter' });
 
-    await waitFor(() => expect(fetch).toHaveBeenCalled());
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalled());
 
     expect(undoRemove).not.toHaveBeenCalled();
   });

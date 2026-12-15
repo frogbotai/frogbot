@@ -515,7 +515,11 @@ describe('BoardView: Undo of an add', () => {
   it('offers no Undo when the user may neither trash nor delete the card', async () => {
     const calls = stubFetch();
 
-    const { container, getByRole } = renderBoard({ canDelete: false, canTrash: false, trash: true });
+    const { container, getByRole } = renderBoard({
+      canDelete: false,
+      canTrash: false,
+      trash: true,
+    });
 
     fireEvent.click(getByRole('button', { name: 'Add a card to To do' }));
 
@@ -525,6 +529,7 @@ describe('BoardView: Undo of an add', () => {
     );
 
     await waitFor(() => expect(posts(calls)).toHaveLength(1));
+
     await waitFor(() =>
       expect(
         Array.from(column(container, 'To do').querySelectorAll('.board-test-card')).map(
