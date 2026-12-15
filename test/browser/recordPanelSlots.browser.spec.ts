@@ -441,3 +441,160 @@ test('without a text useAsTitle, the top row still shows the title', async ({ pa
   await page.locator('.fb-record-panel__body').evaluate((node) => node.scrollTo(0, 400));
   await expect(start).toContainText(String(id));
 });
+
+test('a collection’s PublishButton takes Publish’s place and follows the draft', async ({
+  page,
+}) => {
+  const id = await create(page, 'reviews', 'Quarterly plan');
+
+  await page.goto(`/collections/reviews?record=${id}`);
+  const header = page.locator('.fb-record-panel-header');
+  const primary = header.locator('.fb-record-panel-header__primary');
+  await expect(page.locator('.fb-record-panel-title__input')).toHaveValue('Quarterly plan');
+  await expect(primary).toHaveText('Submit for review');
+  await expect(header.locator('.fb-record-panel-header__save--publish')).toHaveCount(0);
+  await expect(header.locator('.fb-record-panel-header__tag')).toHaveCount(0);
+  await expect(header.locator('.fb-record-panel-header__marker')).toHaveText('Saved');
+
+  const end = await header
+    .locator('.fb-side-panel-bar__end > *')
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute('aria-label') ?? node.textContent),
+    );
+
+  expect(end).toEqual(['SavedSubmit for review', 'More options', 'Open full page', 'Close']);
+  await page.screenshot({ path: test.info().outputPath('primary-1280.png') });
+
+  await primary.getByRole('button', { name: 'Submit for review' }).click();
+  await expect(primary).toHaveText('In review');
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(`/api/reviews/${id}?draft=true`);
+
+      return ((await response.json()) as { review?: string }).review;
+    })
+    .toBe('in-review');
+});
+
+test('at 375 px a PublishButton truncates before the menu or close moves', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 600 });
+  const id = await create(page, 'reviews', 'Narrow plan');
+
+  await page.goto(`/collections/reviews?record=${id}`);
+  const header = page.locator('.fb-record-panel-header');
+  const primary = header.locator('.fb-record-panel-header__primary');
+  await expect(primary).toHaveText('Submit for review');
+  expect((await header.boundingBox())!.height).toBeLessThan(64);
+
+  const slot = (await primary.boundingBox())!;
+
+  for (const name of ['More options', 'Close']) {
+    const box = (await header.getByRole('button', { name }).boundingBox())!;
+    expect(box.width).toBe(32);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    expect(box.x >= slot.x + slot.width || box.x + box.width <= slot.x).toBe(true);
+  }
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.screenshot({ path: test.info().outputPath('primary-375.png') });
+});
+
+for (const collection of ['briefs', 'reviews']) {
+  test(`at 560 px a long title in the bar never pushes ${collection}' status over the menu`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 240 });
+    const long = 'A reasonably long title that has to truncate in the bar';
+    const id = await create(page, collection, long);
+
+    await page.goto(`/collections/${collection}?record=${id}`);
+    const header = page.locator('.fb-record-panel-header');
+    await expect(page.locator('.fb-record-panel-title__input')).toHaveValue(long);
+    await page.locator('.fb-record-panel__body').evaluate((node) => node.scrollTo(0, 400));
+    await expect(header.locator('.fb-side-panel-bar__title')).toHaveText(long);
+
+    const last = (await header.locator('.fb-side-panel-bar__status > *').last().boundingBox())!;
+    const more = (await header.getByRole('button', { name: 'More options' }).boundingBox())!;
+    const close = (await header.getByRole('button', { name: 'Close' }).boundingBox())!;
+
+    expect(last.x + last.width).toBeLessThanOrEqual(more.x);
+    expect(close.x + close.width).toBeLessThanOrEqual(1440);
+  });
+}
+
+test('at 375 px, Save draft beside a long PublishButton label never pushes the menu or close out', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 600 });
+  const id = await create(page, 'reviews', 'Narrow plan');
+
+  await page.goto(`/collections/reviews?record=${id}`);
+  const header = page.locator('.fb-record-panel-header');
+  const primary = header.locator('.fb-record-panel-header__primary');
+  await expect(primary).toHaveText('Submit for review');
+
+  await primary.evaluate((node) => {
+    const label = node.querySelector('.btn__label') ?? node.querySelector('button')!;
+    label.textContent = 'Submit this plan for the quarterly leadership review';
+    const draft = document.createElement('button');
+
+    draft.className =
+      'btn btn--style-secondary btn--size-medium fb-record-panel-header__save fb-record-panel-header__save--saveDraft';
+
+    draft.innerHTML =
+      '<span class="btn__content"><span class="btn__label">Save draft</span></span>';
+
+    node.before(draft);
+  });
+
+  const bar = (await header.boundingBox())!;
+  const slot = (await primary.boundingBox())!;
+
+  for (const name of ['More options', 'Close']) {
+    const box = (await header.getByRole('button', { name }).boundingBox())!;
+    expect(box.x + box.width, name).toBeLessThanOrEqual(Math.min(375, bar.x + bar.width));
+    expect(box.x, name).toBeGreaterThanOrEqual(bar.x);
+    expect(box.x >= slot.x + slot.width || box.x + box.width <= slot.x, name).toBe(true);
+  }
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+for (const [name, markup] of [
+  [
+    'FormSubmit',
+    '<div class="form-submit"><button class="btn btn--style-primary btn--size-medium" type="submit"><span class="btn__content"><span class="btn__label">LABEL</span></span></button></div>',
+  ],
+  [
+    '@frogbotai/ui Button',
+    '<button class="fb-button fb-button--default fb-button--size-default" type="button"><span>LABEL</span></button>',
+  ],
+] as const) {
+  test(`a long label in a ${name} truncates inside the PublishButton slot`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 600 });
+    const id = await create(page, 'reviews', 'Truncated plan');
+
+    await page.goto(`/collections/reviews?record=${id}`);
+    const primary = page.locator('.fb-record-panel-header__primary');
+    await expect(primary).toHaveText('Submit for review');
+
+    const fit = await primary.evaluate((node, html) => {
+      node.innerHTML = html.replace(
+        'LABEL',
+        'Submit this plan for the quarterly leadership review and sign-off',
+      );
+
+      const slot = node.getBoundingClientRect();
+      const button = node.querySelector('button')!.getBoundingClientRect();
+      const label = [...node.querySelectorAll('button span')].at(-1)!;
+
+      return {
+        buttonInside: button.right <= slot.right + 0.5,
+        ellipsis: getComputedStyle(label).textOverflow,
+        truncated: label.scrollWidth > label.clientWidth,
+      };
+    }, markup);
+
+    expect(fit).toEqual({ buttonInside: true, ellipsis: 'ellipsis', truncated: true });
+  });
+}

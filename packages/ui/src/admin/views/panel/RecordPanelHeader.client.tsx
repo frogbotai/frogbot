@@ -47,6 +47,8 @@ import { usePhone } from './usePhone.js';
 
 const baseClass = 'fb-record-panel-header';
 
+type RecordPanelHeaderProps = { actions?: ReactNode; publish?: ReactNode };
+
 function useTitleScrolledOut(ref: React.RefObject<HTMLElement | null>): boolean {
   const [scrolledOut, setScrolledOut] = useState(false);
 
@@ -132,7 +134,7 @@ function MarkComplete({
  * restores the record and reopens it; otherwise delete asks first and can't be undone. Duplicate
  * offers Undo too, which removes the copy the same way and returns to the original.
  */
-export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
+export function RecordPanelHeader({ actions, publish }: RecordPanelHeaderProps) {
   const ref = useRef<HTMLDivElement>(null);
   const preview = usePanelLivePreview();
   const titleScrolledOut = useTitleScrolledOut(ref) || preview.on;
@@ -479,6 +481,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
               <PanelSaveStatus
                 canSave={Boolean(hasSavePermission)}
                 collectionConfig={collectionConfig}
+                publish={publish}
                 rootRef={ref}
               />
             ) : null}

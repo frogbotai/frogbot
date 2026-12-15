@@ -3,14 +3,16 @@
 import {
   Button,
   useDocumentInfo,
+  useForm,
   useFormBackgroundProcessing,
   useFormModified,
   useFormProcessing,
   useTranslation,
 } from '@payloadcms/ui';
 import type { ClientCollectionConfig } from 'payload';
-import type { RefObject } from 'react';
+import type { MouseEvent, ReactNode, RefObject } from 'react';
 
+import { HeaderCopy } from './HeaderCopy.client.js';
 import { type PanelSaveButton, panelSaveMode, recordPanelStatus } from './status.js';
 import { useDelayed } from './useDelayed.js';
 import { useOnline } from './useOnline.js';
@@ -25,6 +27,25 @@ const SAVE_IDS: Record<PanelSaveButton, string> = {
 
 const SAVING_DELAY = 300;
 
+function PrimaryAction({ children }: { children: ReactNode }) {
+  const { submit } = useForm();
+
+  const onClick = (event: MouseEvent<HTMLDivElement>) => {
+    const button = (event.target as Element).closest('button');
+
+    if (event.defaultPrevented || !button || button.type !== 'submit' || button.form) return;
+    if (button.disabled || !event.currentTarget.contains(button)) return;
+
+    void submit();
+  };
+
+  return (
+    <div className={`${baseClass}__primary`} onClick={onClick} role="presentation">
+      <HeaderCopy>{children}</HeaderCopy>
+    </div>
+  );
+}
+
 function saveHint(label: string): string {
   const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -35,18 +56,25 @@ function saveHint(label: string): string {
  * The header's status slot: the save buttons of the collection's save mode, as Payload's edit
  * view has them, with an Unsaved, Saving… or Saved marker and Payload's Draft or Changed tag.
  * Each button clicks the edit view's own hidden button, so Payload keeps validation, hooks and
- * Cmd/Ctrl-S. Offline, the buttons are disabled.
+ * Cmd/Ctrl-S. Offline, the buttons are disabled. The collection's `edit.PublishButton`, when it
+ * has one, renders in Publish's place, and then owns the version status, so the Draft or Changed
+ * tag is left out. As on the edit page, neither shows on a trashed record or while another user
+ * holds the lock (the form is disabled).
  */
 export function PanelSaveStatus({
   canSave,
   collectionConfig,
+  publish,
   rootRef,
 }: {
   canSave: boolean;
   collectionConfig: ClientCollectionConfig;
+  /** The collection's `edit.PublishButton`, rendered on the server. */
+  publish?: ReactNode;
   rootRef: RefObject<HTMLElement | null>;
 }) {
   const { t } = useTranslation();
+  const { disabled: readOnly } = useForm();
   const modified = useFormModified();
   const processing = useFormProcessing();
   const backgroundProcessing = useFormBackgroundProcessing();
@@ -55,6 +83,7 @@ export function PanelSaveStatus({
     hasPublishedDoc,
     hasPublishPermission,
     id,
+    isTrashed,
     unpublishedVersionCount = 0,
   } = useDocumentInfo();
 
@@ -79,7 +108,11 @@ export function PanelSaveStatus({
         : 'published',
   });
 
-  if (!status.marker && !status.buttons.length) return null;
+  const buttons = status.buttons.filter(
+    (button) => button !== 'publish' || !publish || (!readOnly && !isTrashed),
+  );
+
+  if (!status.marker && !buttons.length) return null;
 
   const canPublish =
     Boolean(hasPublishPermission) && (modified || unpublishedVersionCount > 0 || !hasPublishedDoc);
@@ -113,22 +146,26 @@ export function PanelSaveStatus({
           {{ saved: 'Saved', saving: 'Saving…', unsaved: 'Unsaved' }[status.marker]}
         </span>
       ) : null}
-      {status.tag ? (
+      {status.tag && !publish ? (
         <span className={`${baseClass}__tag`}>{t(`version:${status.tag}`)}</span>
       ) : null}
-      {status.buttons.map((button) => (
-        <Button
-          buttonStyle={button === 'saveDraft' ? 'secondary' : 'primary'}
-          className={`${baseClass}__save ${baseClass}__save--${button}`}
-          disabled={!online || disabled[button]}
-          key={button}
-          onClick={() => click(button)}
-          size="medium"
-          tooltip={saveHint(labels[button])}
-        >
-          {labels[button]}
-        </Button>
-      ))}
+      {buttons.map((button) =>
+        button === 'publish' && publish ? (
+          <PrimaryAction key={button}>{publish}</PrimaryAction>
+        ) : (
+          <Button
+            buttonStyle={button === 'saveDraft' ? 'secondary' : 'primary'}
+            className={`${baseClass}__save ${baseClass}__save--${button}`}
+            disabled={!online || disabled[button]}
+            key={button}
+            onClick={() => click(button)}
+            size="medium"
+            tooltip={saveHint(labels[button])}
+          >
+            {labels[button]}
+          </Button>
+        ),
+      )}
     </>
   );
 }

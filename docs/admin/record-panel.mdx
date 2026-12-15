@@ -27,7 +27,7 @@ export const Tasks: CollectionConfig = {
 
 From the top, the panel shows:
 
-1. The header, one bar pinned to the top, the same bar every side panel uses. On the right, always in this order: a status slot, a ••• menu, open full page and close (✕). The status slot holds the save buttons the collection's [save mode](#saving) gives, with an **Unsaved**, **Saving…** or **Saved** marker, then, for a saved record of a collection with [Live Preview](/live-preview/overview), a **Live Preview** button (on a phone, a **Live Preview** item in the ••• menu, which reads **Show fields** while the preview is on). Pressed, the preview takes the place of the body and draws your page at the panel's width, and the header shows the title; press it again for the form. Edits you type reach the page as you type, saves made elsewhere, such as an agent's, reach it as they land, and survive the switch, and the save buttons work in both. The choice is the same one the edit page's Live Preview toggle saves, per person and collection, so it follows you between the two. A custom `Component` or `Header` gets no button. A saved record of a collection with [`useAsDone`](/configuration/collections#admin-options) leads the bar on the left with **Mark complete**, as in Asana. It saves at once and reads **Completed** in green; marking a record complete shows **Task completed · Undo**. It shrinks to a check circle once the body's title scrolls under the header, and below 480 px wide. The menu holds copy link, duplicate, create new, your `actions`, the last saved time and delete in red. On the left the header never repeats what you can see: nothing at rest, since the view behind the panel already names the collection (also after a reload or a shared link), and a back link (`‹ Budget feature`) when the record was opened from inside the panel, or, opened from the view, when it sits under another record through a [join to the collection itself](#related-records), such as a subtask under its task. The back link shows the parent's whole title when there is room. The title joins it once the body's title scrolls under the header, and then the back link takes at most about half the space. At narrow widths the back link and title truncate; the buttons never wrap.
+1. The header, one bar pinned to the top, the same bar every side panel uses. On the right, always in this order: a status slot, a ••• menu, open full page and close (✕). The status slot holds the save buttons the collection's [save mode](#saving) gives, with an **Unsaved**, **Saving…** or **Saved** marker, and the collection's [primary action](#primary-action) in **Publish**'s place when it sets one, then, for a saved record of a collection with [Live Preview](/live-preview/overview), a **Live Preview** button (on a phone, a **Live Preview** item in the ••• menu, which reads **Show fields** while the preview is on). Pressed, the preview takes the place of the body and draws your page at the panel's width, and the header shows the title; press it again for the form. Edits you type reach the page as you type, saves made elsewhere, such as an agent's, reach it as they land, and survive the switch, and the save buttons work in both. The choice is the same one the edit page's Live Preview toggle saves, per person and collection, so it follows you between the two. A custom `Component` or `Header` gets no button. A saved record of a collection with [`useAsDone`](/configuration/collections#admin-options) leads the bar on the left with **Mark complete**, as in Asana. It saves at once and reads **Completed** in green; marking a record complete shows **Task completed · Undo**. It shrinks to a check circle once the body's title scrolls under the header, and below 480 px wide. The menu holds copy link, duplicate, create new, your `actions`, the last saved time and delete in red. On the left the header never repeats what you can see: nothing at rest, since the view behind the panel already names the collection (also after a reload or a shared link), and a back link (`‹ Budget feature`) when the record was opened from inside the panel, or, opened from the view, when it sits under another record through a [join to the collection itself](#related-records), such as a subtask under its task. The back link shows the parent's whole title when there is room. The title joins it once the body's title scrolls under the header, and then the back link takes at most about half the space. At narrow widths the back link and title truncate; the buttons never wrap.
 2. The `useAsTitle` field as a large heading you edit in place, wrapping onto more lines rather than cutting off. It needs a text, textarea or email field. Without one, the header always shows the title.
 3. Your `beforeFields` components.
 4. The property rows: the `properties` fields first, in order, then every other short field in config order. Short fields are selects, radios, relationships, dates, numbers, checkboxes, emails, one-line text, and uploads to more than one collection. These stay in the body instead: a field inside tabs, a field, row, collapsible or group with its own `Field` component (unless you pin the field in `properties`), the fields of a read-only row, collapsible or group, and system fields such as `_status`. Past eight of those other fields, the rest wait behind **Show N more fields**, which each user's choice keeps open per collection, and which opens by itself when one of them has an error and stays open after it's fixed.
@@ -67,7 +67,7 @@ Settings go in `admin.panel`, React components in `admin.components.panel`, the 
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `actions` | `FrogBotComponent[]` | — | Items in the header's ••• menu, after create new. Render `SidePanelMenuItem`s. They also render hidden while the menu is closed, so the header can hide the ••• button when none of them renders anything; keep them free of side effects. |
+| `actions` | `FrogBotComponent[]` | — | Items in the header's ••• menu, after create new. For the visible button beside the save status, use the edit view's [`PublishButton`](#primary-action). Render `SidePanelMenuItem`s. They also render hidden while the menu is closed, so the header can hide the ••• button when none of them renders anything; keep them free of side effects. |
 | `afterFields` | `FrogBotComponent[]` | — | After the last field. |
 | `beforeFields` | `FrogBotComponent[]` | — | Before the property list, under the title when the body shows one. |
 | `Component` | `FrogBotComponent` | Built-in panel | Replaces the whole panel, edit form and footer included. |
@@ -95,7 +95,11 @@ import { useRecordPanel } from '@frogbotai/ui/admin'
 export function CloseButton() {
   const { close } = useRecordPanel()
 
-  return <button onClick={close}>Done</button>
+  return (
+    <button onClick={close} type="button">
+      Done
+    </button>
+  )
 }
 ```
 
@@ -132,7 +136,11 @@ import { useRecordPanel } from '@frogbotai/ui/admin'
 export function SubtaskLink({ id, title }: { id: string; title: string }) {
   const { open } = useRecordPanel()
 
-  return <button onClick={() => open(id, { from: 'panel' })}>{title}</button>
+  return (
+    <button onClick={() => open(id, { from: 'panel' })} type="button">
+      {title}
+    </button>
+  )
 }
 ```
 
@@ -245,6 +253,69 @@ The panel saves exactly like the collection's edit page. Its `versions` config d
 | `versions: { drafts: { autosave: true } }` | **Publish** (plus **Save draft** with `autosave.showSaveDraftButton`), with **Saving…** then **Saved** as you type | saves the pending edit first, never asks |
 
 Each button presses the edit view's own button, so validation, hooks and Cmd/Ctrl-S work as on the edit page. **Mark complete** on a drafts collection saves a draft and never publishes. While you type, the record's card, event or bar on a board, calendar, timeline or gallery shows the new values at once, before anything saves; leaving without saving puts the saved values back. Relationship and upload fields show on the card once saved. The list shows a change once it saves. When someone or something else saves the open record, such as an agent's tool beside the chat, another person or a job, the panel's form and its Live Preview take the saved values at once, through [live updates](/admin/live-updates), with nothing else shown. Fields you have typed into keep your text, and your save wins. An array or blocks field keeps all of its rows as you have them once you edit a field inside one row, or move, add or remove a row, so a change made elsewhere to another of its rows doesn't show, and your save writes your rows. A save updates the view from the saved record at once. It reads the record once more only when a relationship changed, and a filtered gallery reads it once to check it still matches the filter. Switching records, `j` and `k`, closing, Esc and clicking outside count as leaving.
+
+### Primary action
+
+A collection with drafts that sets [`admin.components.edit.PublishButton`](/custom-components/edit-view#publishbutton) shows it in the header in place of **Publish**, beside the save status and the **Live Preview** button, in the panel beside a view, beside the chat and in Live Preview. It shows to the same people as on the edit page: those who can save the record. Use it for a review flow: one component that renders **Submit for review**, a read-only **In review**, or **Publish** once approved, from the form and the record. It renders inside the edit form, so `useForm`, `useField`, `useDocumentInfo` and `useFormModified` work, and it re-renders as the draft changes and when a save from elsewhere lands. Return `null` to show nothing there.
+
+- `actions` are items in the ••• menu; `PublishButton` is the one visible primary action. **Save draft**, the save status, **Live Preview**, the menu, open full page and close stay.
+- It shows where the edit page shows it: not on a trashed record, and not while another user holds the record's [lock](/configuration/collections#collection-config-options) (`lockDocuments`).
+- The component owns the record's version status here, so the panel leaves out its **Draft** or **Changed** tag. Below 480 px wide the **Saved** marker hides too.
+- The hidden edit form renders the component as well, so it mounts twice: keep it free of one-time side effects. Register keyboard shortcuts with `useHotkey` from `@frogbotai/ui/admin`, which stays quiet in the header's copy, so Cmd/Ctrl+S runs once.
+- Give buttons `type="button"` and save with `useForm().submit()` in `onClick`, as the example below does. A `type="submit"` button also saves the record from the header, which sits outside the form's element. Disable it while `useFormProcessing()` is true, and offline with `useOnline()` from `@frogbotai/ui/admin`, as the panel's own buttons are.
+- When the header runs short, the title gives way first, then the primary action, so the menu, open full page and close keep their place. The action is at most 12 rem wide, and a long label ends in an ellipsis when its text sits in its own element: the `Button` and `FormSubmit` from `@frogbotai/ui/admin` do this, and with the `Button` from `@frogbotai/ui`, wrap the label in a `<span>`.
+
+For a label that is still too long, render a full and a short one and swap them with a container query, as the edit page's own **Publish** does. The panel's header sits in an inline-size container:
+
+```tsx
+'use client'
+
+import type { PublishButtonClientProps } from 'frogbot'
+import { Button, useField, useForm, useFormProcessing } from '@frogbotai/ui/admin'
+
+export function ReviewButton(_props: PublishButtonClientProps) {
+  const { setValue, value } = useField<string>({ path: 'review' })
+  const { submit } = useForm()
+  const processing = useFormProcessing()
+
+  if (value === 'in-review') return <span>In review</span>
+
+  if (value === 'approved') {
+    return (
+      <Button
+        disabled={processing}
+        onClick={() => void submit({ overrides: { _status: 'published' } })}
+        type="button"
+      >
+        Publish
+      </Button>
+    )
+  }
+
+  return (
+    <Button disabled={processing} onClick={() => setValue('in-review')} type="button">
+      <span className="review-button__label--full">Submit for review</span>
+      <span className="review-button__label--short">Submit</span>
+    </Button>
+  )
+}
+```
+
+```css
+.review-button__label--short {
+  display: none;
+}
+
+@container (width < 480px) {
+  .review-button__label--full {
+    display: none;
+  }
+
+  .review-button__label--short {
+    display: inline;
+  }
+}
+```
 
 Custom views hear about the panel with `useRecordPanelEvents`. Each event has a `type`:
 

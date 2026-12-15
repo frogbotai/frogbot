@@ -1,5 +1,6 @@
 import { PageLocaleProvider } from '@payloadcms/ui';
 import { RenderServerComponent } from '@payloadcms/ui/elements/RenderServerComponent';
+import { getDocumentPermissions } from '@payloadcms/ui/utilities/getDocumentPermissions';
 import { renderDocumentHandler } from '@payloadcms/ui/views/Document/handleServerFunction';
 import {
   canAccessAdmin,
@@ -7,10 +8,15 @@ import {
   type Field,
   type FormState,
   type PayloadComponent,
+  type PayloadRequest,
   type SanitizedCollectionConfig,
   type ServerFunction,
 } from 'payload';
-import { hasAutosaveEnabled, isReactServerComponentOrFunction } from 'payload/shared';
+import {
+  hasAutosaveEnabled,
+  hasDraftsEnabled,
+  isReactServerComponentOrFunction,
+} from 'payload/shared';
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 
 import { getPanelComponents } from './config.js';
@@ -185,6 +191,39 @@ function withSlots(
   });
 }
 
+async function publishButton({
+  collection,
+  data,
+  id,
+  importMap,
+  req,
+  serverProps,
+}: {
+  collection: SanitizedCollectionConfig;
+  data: Data;
+  id?: number | string;
+  importMap: Parameters<typeof RenderServerComponent>[0]['importMap'];
+  req: PayloadRequest;
+  serverProps: Record<string, unknown>;
+}): Promise<ReactNode> {
+  if (!hasDraftsEnabled(collection)) return null;
+
+  const Component = collection.admin.components?.edit?.PublishButton;
+
+  if (!Component) return null;
+
+  const { hasSavePermission } = await getDocumentPermissions({
+    id,
+    collectionConfig: collection,
+    data,
+    req,
+  });
+
+  if (!hasSavePermission) return null;
+
+  return RenderServerComponent({ Component, importMap, key: 'publish', serverProps });
+}
+
 /**
  * Renders the record panel: Payload's own edit view from `renderDocument`, with the panel's
  * header, title, properties and slots placed inside its form through `BeforeFields` and
@@ -309,6 +348,10 @@ export const renderRecordPanelHandler: ServerFunction<
 
   serverProps = { ...serverProps, doc: data };
 
+  const publish = components.Header
+    ? null
+    : await publishButton({ id, collection, data, importMap, req, serverProps });
+
   const BeforeFields = (
     <>
       <PanelBridge />
@@ -319,7 +362,7 @@ export const renderRecordPanelHandler: ServerFunction<
         {components.Header ? (
           render(components.Header, 'header')
         ) : (
-          <RecordPanelHeader actions={render(components.actions, 'action')} />
+          <RecordPanelHeader actions={render(components.actions, 'action')} publish={publish} />
         )}
       </PanelHeader>
       <RecordPanelTitle />

@@ -575,6 +575,40 @@
     margin: 0;
   }
 
+  .fb-record-panel-header__primary {
+    align-items: center;
+    display: flex;
+    max-width: 12rem;
+    min-width: 0;
+  }
+
+  .fb-record-panel-header__primary > * {
+    margin: 0;
+  }
+
+  .fb-record-panel-header__primary :where(a, button, div, span) {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .fb-record-panel-header__primary :where(a, button) {
+    overflow: hidden;
+  }
+
+  .fb-record-panel-header__primary > span,
+  .fb-record-panel-header__primary :where(.btn__content, .btn__label, .fb-button > span) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @container (width < 480px) {
+    .fb-side-panel-bar__status:has(.fb-record-panel-header__primary)
+      .fb-record-panel-header__marker {
+      display: none;
+    }
+  }
+
   .fb-record-panel-header__marker {
     align-items: center;
     color: var(--color-text-secondary);

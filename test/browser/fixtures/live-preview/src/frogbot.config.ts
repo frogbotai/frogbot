@@ -5,6 +5,7 @@ import { recordTools } from 'frogbot/tools';
 import { Memos } from './collections/Memos';
 import { Notes } from './collections/Notes';
 import { Pages } from './collections/Pages';
+import { Reviews } from './collections/Reviews';
 import { Users } from './collections/Users';
 import { modelPort, pagesSlug, serverURL } from './shared';
 
@@ -13,7 +14,7 @@ export default buildConfig({
   db: sqliteAdapter({
     client: { url: process.env.DATABASE_URL || '' },
   }),
-  collections: [Users, Pages, Memos, Notes],
+  collections: [Users, Pages, Memos, Notes, Reviews],
   typescript: { autoGenerate: false },
   admin: {
     avatar: 'default',
