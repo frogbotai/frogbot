@@ -46,12 +46,14 @@ const failed = (part: ToolPartValue) =>
   part.state === 'output-error' || part.state === 'output-denied';
 
 /**
- * The chat's current to-do list: the latest finished `write_todos` input or `read_todos` output in
- * `messages`. Streaming, failed and denied calls never change it.
+ * The current turn's to-do list: the latest finished `write_todos` input or `read_todos` output
+ * after the last user message, so a turn that doesn't touch the list never shows an earlier one.
+ * Streaming, failed and denied calls never change it.
  */
 export function todoList(messages: readonly UIMessage[]): Todo[] {
   for (let m = messages.length - 1; m >= 0; m--) {
-    const { parts } = messages[m];
+    const { parts, role } = messages[m];
+    if (role === 'user') break;
 
     for (let p = parts.length - 1; p >= 0; p--) {
       const part = parts[p];

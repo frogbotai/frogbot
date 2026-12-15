@@ -321,6 +321,7 @@ function ChatInner({
   );
 
   const chatKey = activeChatId === undefined ? runtimeChatId : String(activeChatId);
+  const todoView = useTodoViews(runtimeChatId);
 
   const createdChatId = useRef<ChatId | undefined>(undefined);
   const reportedChatId = useRef<string | undefined>(undefined);
@@ -743,6 +744,7 @@ function ChatInner({
     setEditingMessageId(undefined);
     setQueued([]);
     setRuntimeChatId(`new:${agent}`);
+    todoView.forget(`new:${agent}`);
     chat.setMessages([]);
   };
 
@@ -1115,9 +1117,8 @@ function ChatInner({
   };
 
   const todos = todoList(chat.messages);
-  const cards = useMemo(() => todoCards(chat.messages), [chat.messages]);
-  const todoView = useTodoViews(runtimeChatId);
 
+  const cards = useMemo(() => todoCards(chat.messages), [chat.messages]);
   const detailState = {
     level: detail.level,
     summaries: detail.summaries,

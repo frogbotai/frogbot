@@ -15,6 +15,8 @@ export type TodoView = {
   /** Whether the finished steps that lead a long list are shown. */
   unfolded: boolean;
   set: (change: Partial<Pick<TodoView, 'open' | 'unfolded'>>) => void;
+  /** Drops what a chat key remembered, as when a new chat starts under the same key. */
+  forget: (chatKey: string) => void;
 };
 
 /** The active chat's to-do view, shared by its pinned card and its Task List cards. */
@@ -30,6 +32,13 @@ export function useTodoViews(chatKey: string): TodoView {
     unfolded: view?.unfolded ?? false,
     set: (change) =>
       setViews((current) => ({ ...current, [chatKey]: { ...current[chatKey], ...change } })),
+    forget: (key) =>
+      setViews((current) => {
+        if (!(key in current)) return current;
+        const { [key]: _forgotten, ...rest } = current;
+
+        return rest;
+      }),
   };
 }
 
