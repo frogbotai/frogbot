@@ -408,14 +408,20 @@ export function withImageModelHooks(model: ImageModelV4, options: ModelHookOptio
   });
 }
 
+type HookedMethod = 'doGenerate' | 'doStart' | 'doRerank' | 'doDecide' | 'doEvaluate';
+
 function withMethodHooks<T extends object>(args: {
-  method: 'doGenerate' | 'doRerank' | 'doDecide' | 'doEvaluate';
+  method: HookedMethod | readonly HookedMethod[];
   model: T;
   options: ModelHookOptions;
 }): T {
+  const methods: readonly unknown[] = Array.isArray(args.method) ? args.method : [args.method];
+
   return new Proxy(args.model, {
     get(target, property, receiver) {
-      if (property !== args.method) return Reflect.get(target, property, receiver);
+      const value: unknown = Reflect.get(target, property, receiver);
+
+      if (!methods.includes(property) || typeof value !== 'function') return value;
 
       return async (callOptions: CallOptions) => {
         const hooks = createModelHooks(args.options);
@@ -446,7 +452,8 @@ function withMethodHooks<T extends object>(args: {
 export const withVideoModelHooks = (
   model: Experimental_VideoModelV4,
   options: ModelHookOptions,
-): Experimental_VideoModelV4 => withMethodHooks({ method: 'doGenerate', model, options });
+): Experimental_VideoModelV4 =>
+  withMethodHooks({ method: ['doGenerate', 'doStart'], model, options });
 
 export const withSpeechModelHooks = (
   model: GatewaySpeechModel,
