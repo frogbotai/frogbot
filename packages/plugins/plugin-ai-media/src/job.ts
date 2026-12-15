@@ -220,7 +220,16 @@ export function videoWorkflow(): WorkflowConfig<VideoJobInput> {
             alt: call.alt,
           });
 
-          await keep({ status: 'done', file });
+          try {
+            await stopIfCancelled(req, job.id);
+            await keep({ status: 'done', file });
+          } catch (error) {
+            await req.frogbot
+              .delete({ collection: file.collection, id: file.id, overrideAccess: true, req })
+              .catch(() => undefined);
+
+            throw error;
+          }
 
           return { output: { file } };
         },
@@ -298,23 +307,21 @@ export async function readVideoJob(
   const kept = await findKept(req, jobId, overrideAccess);
   const base = { jobId, createdAt: kept.createdAt };
 
-  if (kept.status) {
-    return {
-      ...base,
-      status: kept.status,
-      ...(kept.file ? { file: kept.file } : {}),
-      ...(kept.error ? { error: kept.error } : {}),
-    };
-  }
-
   const job = await findJob(req, kept.row);
   const input = job?.input as Partial<VideoJobInput> | undefined;
 
-  if (!job || job.workflowSlug !== VIDEO_WORKFLOW || input?.key !== jobId) {
-    return { ...base, status: 'failed', error: 'The video job is gone.' };
+  if (job && job.workflowSlug === VIDEO_WORKFLOW && input?.key === jobId) {
+    return { ...toVideoJob(job), jobId };
   }
 
-  return { ...toVideoJob(job), jobId };
+  if (!kept.status) return { ...base, status: 'failed', error: 'The video job is gone.' };
+
+  return {
+    ...base,
+    status: kept.status,
+    ...(kept.file ? { file: kept.file } : {}),
+    ...(kept.error ? { error: kept.error } : {}),
+  };
 }
 
 /** Cancels a video job that hasn't finished; a cancelled job saves nothing. */
