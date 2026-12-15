@@ -3,7 +3,7 @@
 import './ListGrid.css';
 import './PhoneRows.css';
 
-import { useServerFunctions } from '@payloadcms/ui';
+import { useServerFunctions, useTranslation } from '@payloadcms/ui';
 import {
   createContext,
   type CSSProperties,
@@ -217,6 +217,7 @@ function useRowMarks(
 ) {
   const key = JSON.stringify(colors);
   const titleClass = title ? `cell-${title.replace(/\./g, '__')}` : undefined;
+  const untitled = useTranslation().t('general:untitled');
 
   useEffect(() => {
     const container = ref.current;
@@ -233,6 +234,7 @@ function useRowMarks(
           const color = id === undefined ? undefined : byId[id];
 
           markPhoneCells(Array.from(row.cells), titleClass);
+          markUntitled(row, untitled);
 
           if (row.dataset.rowColor === color) return;
           if (color) row.dataset.rowColor = color;
@@ -246,7 +248,7 @@ function useRowMarks(
     observer.observe(container, { childList: true, subtree: true });
 
     return () => observer.disconnect();
-  }, [key, ref, titleClass]);
+  }, [key, ref, titleClass, untitled]);
 }
 
 const isDataCell = (cell: HTMLTableCellElement) =>
@@ -260,6 +262,14 @@ function isEmptyCell(cell: HTMLTableCellElement): boolean {
   const text = (cell.textContent ?? '').replace(placeholder, '').trim();
 
   return !text && !cell.querySelector('img, input, .fb-relationship-cell__shimmer');
+}
+
+function markUntitled(row: HTMLTableRowElement, untitled: string) {
+  const empty = row.querySelector<HTMLElement>('td[data-phone-title] a .empty-cell');
+  const id = rowRecordId(row);
+  const label = id === undefined ? untitled : `${untitled} - ID: ${id}`;
+
+  if (empty && empty.dataset.untitled !== label) empty.dataset.untitled = label;
 }
 
 function markPhoneCells(cells: HTMLTableCellElement[], titleClass?: string) {
