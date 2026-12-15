@@ -224,13 +224,60 @@ function hasCard(tool: AnyTool | undefined, part: RunToolPart): boolean {
   return !!tool && (keepsOwnRow(tool) || (isClientTool(tool) && part.state === 'input-available'));
 }
 
+function savedTodos(part: RunToolPart): unknown[] | undefined {
+  if (part.state !== 'output-available') return undefined;
+
+  const name = partToolName(part);
+  const list =
+    name === 'write_todos'
+      ? (part.input as { todos?: unknown } | undefined)?.todos
+      : name === 'read_todos'
+        ? part.output
+        : undefined;
+
+  return Array.isArray(list) ? list : undefined;
+}
+
+const finished = (list: readonly unknown[] | undefined) =>
+  !!list?.length && list.every((todo) => (todo as { status?: unknown })?.status === 'completed');
+
+/**
+ * The `write_todos` calls that start a Task List card, which ends a run: a message's first write
+ * that didn't fail, and each later one that replaces a finished list. The chat UI's `todoCards`
+ * applies the same rule, so both sides key runs alike.
+ */
+export function todoCardIds(parts: readonly RunPart[]): Set<string> {
+  const ids = new Set<string>();
+  let latest: unknown[] | undefined;
+
+  for (const part of parts) {
+    if (!isToolPart(part)) continue;
+
+    if (
+      partToolName(part) === 'write_todos' &&
+      !OWN_ROW_STATES.has(part.state ?? '') &&
+      (ids.size === 0 || finished(latest))
+    ) {
+      ids.add(part.toolCallId);
+      latest = undefined;
+    }
+
+    latest = savedTodos(part) ?? latest;
+  }
+
+  return ids;
+}
+
 /** The summaries of a message's runs that have tool calls, by `runKey`. */
 export function summarizeRuns({
   parts,
   ...props
 }: SummarizeProps & { parts: readonly RunPart[] }): Record<string, string> {
+  const cards = todoCardIds(parts);
   const ownRow = (part: RunToolPart) =>
-    hasOwnRow(part) || hasCard(props.tools.get(partToolName(part)!), part);
+    hasOwnRow(part) ||
+    cards.has(part.toolCallId) ||
+    hasCard(props.tools.get(partToolName(part)!), part);
 
   return Object.fromEntries(
     partRuns({ parts, ownRow }).flatMap(({ calls }) => {

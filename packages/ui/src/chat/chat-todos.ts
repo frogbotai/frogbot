@@ -65,10 +65,14 @@ export function todoList(messages: readonly UIMessage[]): Todo[] {
   return [];
 }
 
+const finished = (todos: readonly Todo[] | undefined) =>
+  !!todos?.length && todos.every(({ status }) => status === 'completed');
+
 /**
- * The Task List card of each message: its first `write_todos` call that didn't fail, mapped to the
- * message's latest finished list, so one card per turn shows where the plan ended up. The message's
- * other to-do calls fold like any tool call.
+ * Each Task List card by the id of the `write_todos` call that starts it, with the list it ends
+ * on. A card starts at a message's first write that didn't fail and at each later one that replaces
+ * a finished list, so a new plan never changes a finished one; core's `todoCardIds` splits runs at
+ * the same calls. The message's other to-do calls fold like any tool call.
  */
 export function todoCards(messages: readonly UIMessage[]): Map<string, Todo[]> {
   const cards = new Map<string, Todo[]>();
@@ -76,14 +80,21 @@ export function todoCards(messages: readonly UIMessage[]): Map<string, Todo[]> {
   for (const { parts } of messages) {
     let card: ToolPartValue | undefined;
     let latest: Todo[] | undefined;
+    const close = () => card && cards.set(card.toolCallId, latest ?? partTodos(card));
 
     for (const part of parts) {
       if (!isToolUIPart(part)) continue;
-      if (!card && getToolName(part) === 'write_todos' && !failed(part)) card = part;
+
+      if (getToolName(part) === 'write_todos' && !failed(part) && (!card || finished(latest))) {
+        close();
+        card = part;
+        latest = undefined;
+      }
+
       latest = savedTodos(part) ?? latest;
     }
 
-    if (card) cards.set(card.toolCallId, latest ?? partTodos(card));
+    close();
   }
 
   return cards;

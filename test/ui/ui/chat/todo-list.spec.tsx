@@ -448,8 +448,8 @@ describe('the Task List card in the chat', () => {
     state.messages = [
       assistant(
         'a',
-        write(plan('in_progress', 'pending', 'pending'), 'w1'),
-        write(plan('completed', 'completed', 'completed'), 'w2'),
+        write(plan('in_progress', 'pending'), 'w1'),
+        write(plan('completed', 'completed'), 'w2'),
         text('First plan done, starting the second.'),
         write([{ content: 'Draft the email', status: 'in_progress' }], 'n1'),
       ),
@@ -463,10 +463,7 @@ describe('the Task List card in the chat', () => {
       return items(card);
     });
 
-    expect(lists).toEqual([
-      ['Draft the copy', 'Checking the preview', 'Ship it'],
-      ['Draft the email'],
-    ]);
+    expect(lists).toEqual([['Draft the copy', 'Checking the preview'], ['Draft the email']]);
   });
 
   it("titles a folded to-do step line with the tool's label", () => {
