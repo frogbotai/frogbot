@@ -492,7 +492,11 @@ export function buildPayloadConfig({
           ...(language === 'en'
             ? {
                 general: {
-                  ...permanentDeleteCount,
+                  ...(Object.keys(own?.general ?? {}).some((key) =>
+                    key.startsWith('aboutToDeleteCount'),
+                  )
+                    ? {}
+                    : permanentDeleteCount),
                   payloadSettings: 'FrogBot Settings',
                   ...own?.general,
                 },
