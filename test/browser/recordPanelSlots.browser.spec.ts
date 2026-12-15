@@ -498,3 +498,26 @@ test('at 375 px a PublishButton truncates before the menu or close moves', async
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await page.screenshot({ path: test.info().outputPath('primary-375.png') });
 });
+
+for (const collection of ['briefs', 'reviews']) {
+  test(`at 560 px a long title in the bar never pushes ${collection}' status over the menu`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 240 });
+    const long = 'A reasonably long title that has to truncate in the bar';
+    const id = await create(page, collection, long);
+
+    await page.goto(`/collections/${collection}?record=${id}`);
+    const header = page.locator('.fb-record-panel-header');
+    await expect(page.locator('.fb-record-panel-title__input')).toHaveValue(long);
+    await page.locator('.fb-record-panel__body').evaluate((node) => node.scrollTo(0, 400));
+    await expect(header.locator('.fb-side-panel-bar__title')).toHaveText(long);
+
+    const last = (await header.locator('.fb-side-panel-bar__status > *').last().boundingBox())!;
+    const more = (await header.getByRole('button', { name: 'More options' }).boundingBox())!;
+    const close = (await header.getByRole('button', { name: 'Close' }).boundingBox())!;
+
+    expect(last.x + last.width).toBeLessThanOrEqual(more.x);
+    expect(close.x + close.width).toBeLessThanOrEqual(1440);
+  });
+}

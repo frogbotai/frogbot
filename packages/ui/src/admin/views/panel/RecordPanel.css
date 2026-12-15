@@ -575,19 +575,6 @@
     margin: 0;
   }
 
-  .fb-record-panel-header .fb-side-panel-bar__end {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-
-  .fb-record-panel-header .fb-side-panel-bar__end > :not(.fb-side-panel-bar__status) {
-    flex: none;
-  }
-
-  .fb-record-panel-header .fb-side-panel-bar__status {
-    min-width: 0;
-  }
-
   .fb-record-panel-header__primary {
     align-items: center;
     display: flex;
@@ -613,6 +600,10 @@
     .fb-side-panel-bar__status:has(.fb-record-panel-header__primary)
       .fb-record-panel-header__marker {
       display: none;
+    }
+
+    .fb-record-panel-header__primary {
+      max-width: 9rem;
     }
   }
 

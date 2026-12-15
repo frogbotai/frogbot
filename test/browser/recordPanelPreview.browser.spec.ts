@@ -412,6 +412,16 @@ test.describe('a PublishButton in the record panel with Live Preview', () => {
 
   const primary = (scope: Locator) => scope.locator('.fb-record-panel-header__primary');
 
+  async function expectUnclipped(scope: Locator) {
+    const header = scope.locator('.fb-record-panel-header');
+    const last = (await header.locator('.fb-side-panel-bar__status > *').last().boundingBox())!;
+    const more = (await header.getByRole('button', { name: 'More options' }).boundingBox())!;
+    const close = (await header.getByRole('button', { name: 'Close' }).boundingBox())!;
+
+    expect(last.x + last.width).toBeLessThanOrEqual(more.x);
+    expect(close.x + close.width).toBeLessThanOrEqual(viewport.width);
+  }
+
   test.beforeEach(async ({ page }) => {
     const response = await page.request.post('/api/reviews?draft=true', {
       data: { title: 'Launch plan', review: 'in-review', _status: 'draft' },
@@ -443,6 +453,7 @@ test.describe('a PublishButton in the record panel with Live Preview', () => {
     await button(scope).click();
     await expect(iframe(scope)).toBeVisible();
     await expect(primary(scope)).toHaveText('In review');
+    await expectUnclipped(scope);
 
     const theirs = await page.request.patch(`/api/reviews/${reviewId}?draft=true`, {
       data: { review: 'approved' },
@@ -475,6 +486,7 @@ test.describe('a PublishButton in the record panel with Live Preview', () => {
     await button(scope).click();
     await expect(iframe(scope)).toBeVisible();
     await expect(primary(scope)).toHaveText('In review');
+    await expectUnclipped(scope);
     await page.screenshot({ path: test.info().outputPath('primary-chat.png') });
   });
 });
