@@ -157,6 +157,42 @@ test('folds the earlier finished steps of a long list, in the pinned card and th
   await expect(pinned(page)).toHaveCount(0);
 });
 
+for (const [width, height] of [
+  [1280, 800],
+  [375, 812],
+] as const) {
+  test(`the open pinned card shows every step of a nine-step list, with an up chevron to hide the earlier ones, at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+
+    const release = await startPlan(page, steps(nine, 5));
+
+    await header(page).click();
+
+    const fold = pinned(page).locator('.fb-todo-tool__fold');
+
+    await expect(fold.locator('.lucide-chevron-down-icon')).toBeVisible();
+    await fold.click();
+    await expect(fold.locator('.lucide-chevron-up-icon')).toBeVisible();
+    await expect(fold.locator('.lucide-chevron-down-icon')).toHaveCount(0);
+
+    const body = pinned(page).locator('.fb-todo-pinned__body');
+
+    await expect(pinned(page).getByRole('listitem')).toHaveCount(9);
+    await expect
+      .poll(() => body.evaluate((element) => element.scrollHeight - element.clientHeight))
+      .toBeLessThanOrEqual(0);
+
+    for (const item of await pinned(page).getByRole('listitem').all()) {
+      await expect(item).toBeInViewport({ ratio: 1 });
+    }
+
+    release();
+    await expect(pinned(page)).toHaveCount(0);
+  });
+}
+
 test('a saved chat shows no pinned card, one Task List card for its turn, and a failed write as its error', async ({
   page,
 }) => {
