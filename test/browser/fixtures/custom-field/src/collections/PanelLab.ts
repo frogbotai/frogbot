@@ -31,7 +31,10 @@ export const Journal: CollectionConfig = {
   ],
 };
 
-/** Drafts without autosave: Save draft and Publish, and Mark complete saving a draft. */
+/**
+ * Drafts without autosave: Save draft and Publish, and Mark complete saving a draft. A read-only
+ * sidebar group renders whole beside the sidebar property.
+ */
 export const Briefs: CollectionConfig = {
   slug: 'briefs',
   admin: { ...admin, useAsDone: 'done' },
@@ -40,6 +43,19 @@ export const Briefs: CollectionConfig = {
     { name: 'title', type: 'text' },
     { name: 'done', type: 'checkbox' },
     { name: 'owner', type: 'text', admin: { position: 'sidebar' } },
+    {
+      name: 'compliance',
+      type: 'group',
+      admin: {
+        description: 'Checked by legal before release.',
+        position: 'sidebar',
+        readOnly: true,
+      },
+      fields: [
+        { name: 'approved', type: 'checkbox' },
+        { name: 'reviewer', type: 'text' },
+      ],
+    },
   ],
 };
 
