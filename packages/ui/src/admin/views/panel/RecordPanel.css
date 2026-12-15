@@ -582,7 +582,7 @@
     min-width: 0;
   }
 
-  .fb-record-panel-header__primary .btn {
+  .fb-record-panel-header__primary > * {
     margin: 0;
     max-width: 100%;
     min-width: 0;
