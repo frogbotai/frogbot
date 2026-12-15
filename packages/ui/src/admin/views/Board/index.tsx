@@ -15,6 +15,7 @@ import { canUpdateField } from '../fieldPermissions.js';
 import { getCollapsedKey } from '../groups/keys.js';
 import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
+import { canTrash } from '../trashAccess.js';
 import { resolveViewSetup } from '../viewSetup.js';
 import { BoardViewClient, type BoardViewClientProps } from './BoardView.client.js';
 import {
@@ -150,6 +151,7 @@ export async function BoardView(input: AdminViewServerProps) {
   });
 
   const thumbnail = resolveCardThumbnail({ collectionConfig, view: board });
+  const trashable = await canTrash({ collectionSlug, req: initPageResult.req });
   const colorField = board.color
     ? getFieldByPath({ fields: collectionConfig.flattenedFields, path: board.color })?.field
     : undefined;
@@ -200,6 +202,7 @@ export async function BoardView(input: AdminViewServerProps) {
         thumbnail={thumbnail}
         viewSlug={board.slug}
         canCreate={Boolean(permissions?.create)}
+        canTrash={trashable}
         canToggleDone={Boolean(
           permissions?.update && useAsDone && canUpdateField(permissions.fields, useAsDone),
         )}

@@ -187,6 +187,7 @@ export function GroupSection({
                   containerRef={contentRef}
                   openSignal={openSignal}
                   setup={inlineAdd}
+                  trash={access.mode === 'trash'}
                 />
               ) : null}
             </div>

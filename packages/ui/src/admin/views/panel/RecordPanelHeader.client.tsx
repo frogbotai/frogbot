@@ -128,9 +128,9 @@ function MarkComplete({
  * the panel, sits under another through the collection's join to itself, or was drilled into in
  * the chat's panel, and the title once the body's title scrolls under the
  * bar. The view behind the panel already names the collection, so the bar never does. Where the
- * collection has trash, delete closes the panel at once and offers Undo, which restores the
- * record and reopens it; without trash, delete asks first and can't be undone. Duplicate offers Undo too, which
- * removes the copy and returns to the original.
+ * user may move the record to the trash, delete closes the panel at once and offers Undo, which
+ * restores the record and reopens it; otherwise delete asks first and can't be undone. Duplicate
+ * offers Undo too, which removes the copy the same way and returns to the original.
  */
 export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -348,7 +348,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
             panel.notify({ id: copyId, type: 'deleted' });
             panel.guard(() => panel.switchTo(original, { from: copyId }), copyId);
           },
-          trash,
+          trash: deleteMode === 'trash',
         }),
       ],
       kind: 'duplicated',

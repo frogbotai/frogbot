@@ -413,6 +413,7 @@ function ListFrameInner({
                     collectionSlug={collectionSlug}
                     containerRef={containerRef}
                     setup={inlineAdd}
+                    trash={Boolean(listProps.hasTrashPermission)}
                   />
                 ) : null}
                 {summary && !frame.isEmpty ? (

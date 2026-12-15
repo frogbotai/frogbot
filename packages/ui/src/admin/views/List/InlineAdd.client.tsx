@@ -224,6 +224,7 @@ export function InlineAddRows({
   containerRef,
   openSignal = 0,
   setup,
+  trash,
 }: {
   /** An empty, expanded group: the row starts open and stays. */
   autoOpen?: boolean;
@@ -233,6 +234,8 @@ export function InlineAddRows({
   /** Bumped by the group header's "+ Add" to open the row and focus it. */
   openSignal?: number;
   setup: InlineAddSetup;
+  /** Undo moves a new record to the trash; otherwise it deletes it, for people who may not trash. */
+  trash: boolean;
 }) {
   const { config, getEntityConfig } = useConfig();
   const { i18n } = useTranslation();
@@ -326,7 +329,7 @@ export function InlineAddRows({
               collectionSlug,
               id,
               onReverted: () => startRefresh(() => router.refresh()),
-              trash: Boolean(collection?.trash),
+              trash,
             }),
           ],
           kind: 'added',
