@@ -371,10 +371,40 @@
     }
   }
 
-  .fb-record-panel__body .collection-edit__main-wrapper,
+  .fb-record-panel__body
+    .collection-edit__main-wrapper:not(.collection-edit__main-wrapper--has-upload-panel),
   .fb-record-panel__body .collection-edit__main {
     display: block;
     overflow: visible;
+  }
+
+  /*
+   * Payload puts an upload beside its fields once the form is 1024px wide, pinned against page
+   * chrome the panel hides. Chat's Expand makes the panel that wide, so the file stays on top.
+   */
+  @container edit-main (min-width: 1024px) {
+    .fb-record-panel__body .collection-edit__main-wrapper--has-upload-panel {
+      flex-direction: column-reverse;
+      gap: var(--spacer-5);
+      height: auto;
+      overflow: visible;
+
+      .file-manager {
+        border-bottom: var(--stroke-width-small) solid var(--color-border);
+        border-inline-start: 0;
+        flex: none;
+        min-height: 400px;
+      }
+
+      .file-manager__panel {
+        height: auto;
+        position: static;
+      }
+
+      .file-manager__content {
+        flex-direction: column;
+      }
+    }
   }
 
   .fb-record-panel__body .document-fields {
