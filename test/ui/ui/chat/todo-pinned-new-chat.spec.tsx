@@ -132,3 +132,44 @@ describe('the pinned card in a new chat', () => {
     expect(header()!.getAttribute('aria-expanded')).toBe('true');
   });
 });
+
+describe('a second new chat', () => {
+  it("starts with its pinned card closed, not the last new chat's choice", () => {
+    state.status = 'streaming';
+    state.messages = [assistant('a', write(plan('completed', 'in_progress', 'pending'), '1'))];
+    const onChatIdChange = vi.fn();
+
+    const { rerender } = render(
+      <Chat agent="support" chatId={undefined} onChatIdChange={onChatIdChange} />,
+    );
+
+    fireEvent.click(header()!);
+
+    expect(header()!.getAttribute('aria-expanded')).toBe('true');
+
+    rerender(<Chat agent="support" chatId={42} onChatIdChange={onChatIdChange} />);
+    rerender(<Chat agent="support" chatId={undefined} onChatIdChange={onChatIdChange} />);
+
+    state.messages = [assistant('b', write(plan('in_progress', 'pending'), '9'))];
+    rerender(<Chat agent="support" chatId={undefined} onChatIdChange={onChatIdChange} />);
+
+    expect(header()!.getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
+describe('a turn that writes no list', () => {
+  it('pins nothing when only an earlier, stopped turn wrote a list', () => {
+    state.status = 'streaming';
+
+    state.messages = [
+      { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Do the plan' }] },
+      assistant('a', write(plan('completed', 'in_progress', 'pending'), '1')),
+      { id: 'u2', role: 'user', parts: [{ type: 'text', text: 'Unrelated: what time is it?' }] },
+      assistant('b', { type: 'text', text: 'It is' }),
+    ];
+
+    render(<Chat agent="support" />);
+
+    expect(header()).toBeNull();
+  });
+});
