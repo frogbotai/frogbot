@@ -2,7 +2,11 @@ import { MockProviderV4, MockTranscriptionModelV4 } from 'ai/test';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../../../../packages/gateway/src/app.js';
-import type { ProviderRegistry } from '../../../../../packages/gateway/src/providers/registry.js';
+import { DEFAULT_MODEL_CATALOG } from '../../../../../packages/gateway/src/providers/catalog.data.js';
+import {
+  buildProviderModelAllowlists,
+  type ProviderRegistry,
+} from '../../../../../packages/gateway/src/providers/registry.js';
 
 describe('transcriptionsRoute', () => {
   it('serves POST /v1/audio/transcriptions', async () => {
@@ -53,7 +57,7 @@ describe('transcriptionsRoute', () => {
     );
   });
 
-  it('transcribes a clip with Gemini Transcribe 1', async () => {
+  it('transcribes a clip with Gemini Transcribe 1 as the only allowed catalog model', async () => {
     const doGenerate = vi.fn(() =>
       Promise.resolve({
         text: 'Dictated with Gemini',
@@ -73,6 +77,10 @@ describe('transcriptionsRoute', () => {
           },
         }),
       } as unknown as ProviderRegistry,
+      catalog: DEFAULT_MODEL_CATALOG,
+      allowlists: buildProviderModelAllowlists({
+        google: { apiKey: 'k', models: ['gemini-transcribe-1'] },
+      }),
     });
 
     const form = new FormData();
