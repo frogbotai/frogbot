@@ -84,6 +84,8 @@ export function generateVideoTool(options: VideoToolsOptions): GenerateVideoTool
   const tool: GenerateVideoTool = {
     slug: 'generate_video',
     label: 'Generate video',
+    summary: ({ calls }) =>
+      calls.length === 1 ? 'started a video' : `started ${calls.length} videos`,
     component: VIDEO_CARD,
     description:
       'Make a short video clip with a video model, in the background, and save it. It returns a `jobId` at once and takes a few minutes. The person sees progress, and then the clip, on this call’s card, so don’t describe or link it; tell them it’s on its way. Use video_status to get the saved file once it’s done, for example to pass it on as a reference. Each call is a new paid generation, so don’t call it again for a clip that is still being made.',

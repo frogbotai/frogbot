@@ -190,7 +190,9 @@ export interface Config {
         output: unknown;
       };
     };
-    workflows: unknown;
+    workflows: {
+      'ai-media-video': WorkflowAiMediaVideo;
+    };
   };
 }
 export interface UserAuthOperations {
@@ -853,6 +855,13 @@ export interface TaskFrogBotCleanupKv {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "WorkflowAi-media-video".
+ */
+export interface WorkflowAiMediaVideo {
+  input?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "auth".
  */
 export interface Auth {
@@ -864,6 +873,8 @@ declare module 'frogbot' {
     agents: {
       designer: unknown;
       filer: unknown;
+      director: unknown;
+      editor: unknown;
     };
     models: 'test/chat' | 'test/image' | 'test/other-image' | 'test/video';
   }

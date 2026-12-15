@@ -9,3 +9,5 @@ export const agentSlug = 'designer';
 export const modelPort = offset + 3159;
 /** The image model's stub. */
 export const imagePort = offset + 3160;
+/** The video model's stub, an xAI-shaped video API. */
+export const videoPort = offset + 3161;

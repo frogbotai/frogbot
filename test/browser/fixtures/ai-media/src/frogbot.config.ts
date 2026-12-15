@@ -1,5 +1,5 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import { aiMediaPlugin, imageTools } from '@frogbotai/plugin-ai-media';
+import { aiMediaPlugin, imageTools, videoTools } from '@frogbotai/plugin-ai-media';
 import { buildConfig } from 'frogbot';
 
 import {
@@ -10,7 +10,19 @@ import {
   messagesSlug,
   modelPort,
   usersSlug,
+  videoPort,
 } from '../shared';
+
+const XAI = 'https://api.x.ai/v1/videos';
+const realFetch = globalThis.fetch;
+
+globalThis.fetch = (input, init) => {
+  const url = input instanceof Request ? input.url : String(input);
+
+  return url.startsWith(XAI)
+    ? realFetch(url.replace(XAI, `http://127.0.0.1:${videoPort}/v1/videos`), init)
+    : realFetch(input, init);
+};
 
 const provider = (port: number, id: string, mode: 'chat' | 'image_generation') => ({
   type: 'openai-compatible' as const,
@@ -30,6 +42,7 @@ export default buildConfig({
     providers: {
       chat: provider(modelPort, 'chat', 'chat'),
       images: provider(imagePort, 'image', 'image_generation'),
+      xai: { apiKey: 'browser-provider-key', models: ['grok-imagine-video'] },
     },
   },
   agents: [
@@ -37,7 +50,10 @@ export default buildConfig({
       slug: agentSlug,
       model: 'chat/chat',
       instructions: 'Design.',
-      tools: [...imageTools({ models: ['images/image'] })],
+      tools: [
+        ...imageTools({ models: ['images/image'] }),
+        ...videoTools({ models: ['xai/grok-imagine-video'] }),
+      ],
       access: ({ req }) => Boolean(req.user),
     },
   ],
