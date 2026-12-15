@@ -3,7 +3,7 @@
 import './ListGrid.css';
 import './PhoneRows.css';
 
-import { useServerFunctions } from '@payloadcms/ui';
+import { useServerFunctions, useTranslation } from '@payloadcms/ui';
 import {
   createContext,
   type CSSProperties,
@@ -32,6 +32,7 @@ import {
   rowHeightPx,
   type RowHeightValue,
 } from './grid.js';
+import { markUntitled } from './untitledLink.js';
 import { usePhoneSelect } from './usePhoneSelect.js';
 
 const baseClass = 'fb-list-grid';
@@ -217,6 +218,7 @@ function useRowMarks(
 ) {
   const key = JSON.stringify(colors);
   const titleClass = title ? `cell-${title.replace(/\./g, '__')}` : undefined;
+  const untitled = useTranslation().t('general:untitled');
 
   useEffect(() => {
     const container = ref.current;
@@ -233,6 +235,7 @@ function useRowMarks(
           const color = id === undefined ? undefined : byId[id];
 
           markPhoneCells(Array.from(row.cells), titleClass);
+          markUntitled(row, untitled);
 
           if (row.dataset.rowColor === color) return;
           if (color) row.dataset.rowColor = color;
@@ -246,7 +249,7 @@ function useRowMarks(
     observer.observe(container, { childList: true, subtree: true });
 
     return () => observer.disconnect();
-  }, [key, ref, titleClass]);
+  }, [key, ref, titleClass, untitled]);
 }
 
 const isDataCell = (cell: HTMLTableCellElement) =>

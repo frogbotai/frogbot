@@ -56,6 +56,15 @@
     display: none;
   }
 
+  .fb-list-grid a[data-untitled]::before {
+    content: attr(data-untitled);
+    color: var(--color-text-secondary);
+  }
+
+  .fb-list-grid a[data-untitled] .empty-cell {
+    display: none;
+  }
+
   .fb-list-grid tbody tr[data-row-color] > :first-child {
     position: relative;
   }
