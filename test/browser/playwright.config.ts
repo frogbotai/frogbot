@@ -554,7 +554,10 @@ const testProjects = [
     }),
   ),
   project({ name: 'roles-synced', testMatch: 'rolesSynced.browser.spec.ts' }),
-  project({ name: 'header-slots', testMatch: 'headerSlots.browser.spec.ts' }),
+  project({
+    name: 'header-slots',
+    testMatch: ['headerSlots.browser.spec.ts', 'bulkDelete.browser.spec.ts'],
+  }),
   project({
     name: 'forms',
     testMatch: [
