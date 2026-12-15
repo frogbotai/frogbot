@@ -39,6 +39,8 @@ exported from `@payloadcms/ui`.
 - `shouldPermanentlyDelete` is inlined in `DeleteMany`. Each opening of its dialog starts from the
   trash again, and the text and confirm button name the operation: Move to trash, or Delete
   permanently (FrogBot's `deletePermanentlyCount`, `moveToTrash`, `confirmDeletePermanently`).
+- `DeleteMany`'s success toast uses FrogBot's `toastTrashedMany` / `toastDeletedMany` with the
+  record labels ("2 deals moved to the trash"), like the rest of FrogBot's toasts.
 - `ListSelection` wraps the bar in `.fb-list-selection` (`ListSelection.css`) so it scrolls
   sideways in a narrow toolbar.
 - Comments stripped; house code style.
