@@ -2,7 +2,6 @@
 
 import { getTranslation } from '@payloadcms/translations';
 import {
-  ListSelection,
   PageControls,
   SelectionProvider,
   TableColumnsProvider,
@@ -47,6 +46,7 @@ import { InlineAddRows } from './InlineAdd.client.js';
 import type { InlineAddSetup } from './inlineAddFields.js';
 import type { ListEmpty } from './listEmpty.js';
 import { ListErrorBoundary } from './ListErrorBoundary.client.js';
+import { ListSelection } from './ListSelection.client.js';
 import { RecordRows } from './RecordRows.client.js';
 import { ListSummary, type ListSummaryProps } from './summary/ListSummary.client.js';
 

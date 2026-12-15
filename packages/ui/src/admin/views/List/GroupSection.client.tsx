@@ -5,7 +5,6 @@ import './GroupSection.css';
 import {
   Button,
   ChevronIcon,
-  ListSelection,
   SelectionProvider,
   TableSection,
   useConfig,
@@ -25,6 +24,7 @@ import { PROGRESS_DELAY } from '../states/useViewStates.js';
 import { GroupLoadMore } from './GroupLoadMore.client.js';
 import { InlineAddRows } from './InlineAdd.client.js';
 import type { InlineAddSetup } from './inlineAddFields.js';
+import { ListSelection } from './ListSelection.client.js';
 import { ListSkeleton } from './ListSkeleton.js';
 
 const baseClass = 'fb-list-group';

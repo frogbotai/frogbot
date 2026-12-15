@@ -194,7 +194,7 @@
       flex-wrap: wrap;
     }
 
-    .fb-list-group__header .list-selection {
+    .fb-list-group__header .fb-list-selection {
       position: static;
       flex-basis: 100%;
       order: 1;
