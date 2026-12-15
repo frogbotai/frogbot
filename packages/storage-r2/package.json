@@ -1,6 +1,6 @@
 {
   "name": "@frogbotai/storage-r2",
-  "version": "0.46.0",
+  "version": "0.46.1",
   "description": "Cloudflare R2 storage adapter for FrogBot.",
   "license": "MIT",
   "author": "Colby Gilbert",

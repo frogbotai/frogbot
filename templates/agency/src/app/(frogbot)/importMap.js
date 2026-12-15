@@ -86,9 +86,12 @@ import { RecentsSection as RecentsSection_a9b31afd548db1251f21130da6e46588 } fro
 import { DocumentArtifact as DocumentArtifact_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { PageArtifact as PageArtifact_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { TodoToolRender as TodoToolRender_2c719b98e38ed5e4255b99adee478a55 } from '@frogbotai/ui/chat';
+import { DeepResearchCard as DeepResearchCard_be970123db5d2256ab368df8bbf2d7f8 } from '@frogbotai/plugin-deep-research/client';
+import { QuestionToolRender as QuestionToolRender_2c719b98e38ed5e4255b99adee478a55 } from '@frogbotai/ui/chat';
 import { ArtifactToolCard as ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd } from '@frogbotai/ui/chat/artifacts';
 import { MemoryView as MemoryView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { NotificationsBell as NotificationsBell_62d784baad230d85fe82a00495e99c91 } from '@frogbotai/plugin-notifications/rsc';
+import { SignInButtons as SignInButtons_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { SeedPanel as SeedPanel_66d8080948ca3305f56d70e4a9bc7f3b } from '../../components/SeedPanel';
 import { LocalSignIn as LocalSignIn_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { ViewerTimeProvider as ViewerTimeProvider_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
@@ -98,6 +101,7 @@ import { StepNavReset as StepNavReset_53ccb9913b2925da8adcdf5fd85e01f4 } from '@
 import { HierarchySidebarTabServer as HierarchySidebarTabServer_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { InboxView as InboxView_62d784baad230d85fe82a00495e99c91 } from '@frogbotai/plugin-notifications/rsc';
 import { DriveView as DriveView_295580ab83347127edb7ffd76350afc2 } from '@frogbotai/plugin-drive/rsc';
+import { CreateFirstUserView as CreateFirstUserView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { SettingsView as SettingsView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { AgentView as AgentView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { MCPAuthorizeView as MCPAuthorizeView_42fd96eca9efca0f49d0873338faa434 } from '@frogbotai/plugin-mcp/rsc';
@@ -112,11 +116,8 @@ import { ActivityWidget as ActivityWidget_a9b31afd548db1251f21130da6e46588 } fro
 import { CollectionFilter as CollectionFilter_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { UploadDropzoneWidget as UploadDropzoneWidget_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { UploadDropzoneCollectionsField as UploadDropzoneCollectionsField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
-import { DeepResearchCard as DeepResearchCard_be970123db5d2256ab368df8bbf2d7f8 } from '@frogbotai/plugin-deep-research/client';
-import { QuestionToolRender as QuestionToolRender_2c719b98e38ed5e4255b99adee478a55 } from '@frogbotai/ui/chat';
 import { KeyLimitsCreateFields as KeyLimitsCreateFields_a283bfe2e052b53bfcc520c468446b7c } from '@frogbotai/plugin-ai-policy/rsc';
 import { DojoBadge as DojoBadge_9ffc089388a556cc3f5fcdbf59693fab } from '@frogbotai/plugin-dojo/client';
-import { SignInButtons as SignInButtons_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 
 /** @type import('frogbot').ImportMap */
 export const importMap = {
@@ -283,12 +284,18 @@ export const importMap = {
     PageArtifact_395d333d57d27aa90e40fbb9937dfbfd,
   '@frogbotai/ui/chat#TodoToolRender':
     TodoToolRender_2c719b98e38ed5e4255b99adee478a55,
+  '@frogbotai/plugin-deep-research/client#DeepResearchCard':
+    DeepResearchCard_be970123db5d2256ab368df8bbf2d7f8,
+  '@frogbotai/ui/chat#QuestionToolRender':
+    QuestionToolRender_2c719b98e38ed5e4255b99adee478a55,
   '@frogbotai/ui/chat/artifacts#ArtifactToolCard':
     ArtifactToolCard_395d333d57d27aa90e40fbb9937dfbfd,
   '@frogbotai/ui/admin/rsc#MemoryView':
     MemoryView_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/plugin-notifications/rsc#NotificationsBell':
     NotificationsBell_62d784baad230d85fe82a00495e99c91,
+  '@frogbotai/ui/admin/rsc#SignInButtons':
+    SignInButtons_a9b31afd548db1251f21130da6e46588,
   '/components/SeedPanel#SeedPanel': SeedPanel_66d8080948ca3305f56d70e4a9bc7f3b,
   '@frogbotai/ui/admin/rsc#LocalSignIn':
     LocalSignIn_a9b31afd548db1251f21130da6e46588,
@@ -306,6 +313,8 @@ export const importMap = {
     InboxView_62d784baad230d85fe82a00495e99c91,
   '@frogbotai/plugin-drive/rsc#DriveView':
     DriveView_295580ab83347127edb7ffd76350afc2,
+  '@frogbotai/ui/admin/rsc#CreateFirstUserView':
+    CreateFirstUserView_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#SettingsView':
     SettingsView_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#AgentView':
@@ -334,14 +343,8 @@ export const importMap = {
     UploadDropzoneWidget_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin#UploadDropzoneCollectionsField':
     UploadDropzoneCollectionsField_53ccb9913b2925da8adcdf5fd85e01f4,
-  '@frogbotai/plugin-deep-research/client#DeepResearchCard':
-    DeepResearchCard_be970123db5d2256ab368df8bbf2d7f8,
-  '@frogbotai/ui/chat#QuestionToolRender':
-    QuestionToolRender_2c719b98e38ed5e4255b99adee478a55,
   '@frogbotai/plugin-ai-policy/rsc#KeyLimitsCreateFields':
     KeyLimitsCreateFields_a283bfe2e052b53bfcc520c468446b7c,
   '@frogbotai/plugin-dojo/client#DojoBadge':
     DojoBadge_9ffc089388a556cc3f5fcdbf59693fab,
-  '@frogbotai/ui/admin/rsc#SignInButtons':
-    SignInButtons_a9b31afd548db1251f21130da6e46588,
 };

@@ -1,6 +1,6 @@
 {
   "name": "@frogbotai/plugin-stripe",
-  "version": "0.46.0",
+  "version": "0.46.1",
   "description": "Payload Stripe integration for FrogBot.",
   "license": "MIT",
   "author": "Colby Gilbert",
