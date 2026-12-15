@@ -149,7 +149,10 @@ describe('MicControl', () => {
     await waitFor(() => expect(stop.getAttribute('aria-busy')).toBe('true'));
 
     expect(stop.getAttribute('aria-disabled')).toBe('true');
-    expect(stop.querySelector('.fb-mic-control__spinner')).toBeTruthy();
+    expect(
+      stop.querySelector('.fb-mic-control__spinner.fb-glow-spinner .fb-glow-spinner__ring'),
+    ).toBeTruthy();
+    expect(stop.querySelector('svg')).toBeNull();
     expect(container.querySelector('.fb-dictation-waveform')).toBeNull();
     expect(container.querySelector('.fb-mic-control__finishing')?.textContent).toBe('Finishing…');
     expect(container.querySelector('.fb-mic-control__time')).toBeNull();

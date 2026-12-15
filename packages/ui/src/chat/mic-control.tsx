@@ -4,7 +4,6 @@ import { use, useCallback, useEffect, useRef, useState } from 'react';
 
 import { Tooltip } from '../components/tooltip.js';
 import createLucideIcon from '../icons/createLucideIcon.js';
-import LoadingIcon from '../icons/icons/LoadingIcon.js';
 import MicIcon from '../icons/icons/MicIcon.js';
 import { ComposerDictationContext } from './composer/context.js';
 import { DictationWaveform } from './dictation-waveform.js';
@@ -144,7 +143,9 @@ export function MicControl({
           className="fb-mic-control__button fb-mic-control__stop fb-slide-none"
         >
           {transcribing ? (
-            <LoadingIcon className="fb-mic-control__spinner" />
+            <span className="fb-glow-spinner fb-mic-control__spinner" aria-hidden="true">
+              <span className="fb-glow-spinner__ring" />
+            </span>
           ) : (
             <StopSquareIcon className="fb-mic-control__stop-icon" />
           )}
