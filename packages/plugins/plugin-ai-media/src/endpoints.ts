@@ -6,8 +6,9 @@ function jobID(req: FrogBotRequest): string {
   if (!req.user) throw frogbotError('auth.unauthenticated', 'Sign in to read a video job.');
   const id = req.routeParams?.id;
 
-  if (typeof id !== 'string' || !id)
+  if (typeof id !== 'string' || !id) {
     throw frogbotError('request.invalid', 'The job id is missing.');
+  }
 
   return id;
 }
