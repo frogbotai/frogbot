@@ -118,6 +118,18 @@ test('selecting rows swaps the toolbar for the bulk actions in place', async ({ 
   await expect(page.locator('.list-header .list-selection')).toHaveCount(0);
   expect(await layout()).toEqual(before);
 
+  const more = toolbar.locator('.list-controls__popup button').first();
+  const moreBox = await more.boundingBox();
+  const selectionBox = await selection.boundingBox();
+
+  expect(moreBox && selectionBox && selectionBox.x + selectionBox.width).toBeLessThanOrEqual(
+    moreBox?.x ?? 0,
+  );
+
+  await more.click();
+  await expectIn(page, slots.menuItem, '.popup__content');
+  await page.keyboard.press('Escape');
+
   for (const index of [0, 1, 2]) await checks.nth(index).uncheck();
 
   await expect(selection).toHaveCount(0);
