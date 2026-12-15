@@ -865,6 +865,6 @@ declare module 'frogbot' {
       designer: unknown;
       filer: unknown;
     };
-    models: 'test/chat' | 'test/image' | 'test/other-image';
+    models: 'test/chat' | 'test/image' | 'test/other-image' | 'test/video';
   }
 }

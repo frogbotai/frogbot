@@ -10,15 +10,15 @@ import {
   ToolCard,
   ToolCardLineContext,
   toolCardStatus,
-  type ToolPartValue,
   type ToolRendererProps,
   useToolApprovalFooter,
 } from '@frogbotai/ui/chat/tools';
-import { type CSSProperties, type KeyboardEvent, use, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent,
+  type ReactNode, use, useEffect, useRef, useState } from 'react';
 
 import { useProgress } from './progress.js';
 
-type File = {
+export type File = {
   id: number | string;
   collection: string;
   pointer?: string;
@@ -28,7 +28,7 @@ type File = {
   height?: number;
 };
 
-type Input = {
+export type Input = {
   prompt?: string;
   n?: number;
   size?: string;
@@ -41,7 +41,7 @@ const MAX_LOAD_RETRIES = 2;
 const RETRY_DELAY_MS = 500;
 const COPIED_MS = 2000;
 
-function isFile(value: unknown): value is File {
+export function isFile(value: unknown): value is File {
   if (!value || typeof value !== 'object') return false;
   const file = value as Partial<File>;
 
@@ -62,7 +62,7 @@ function ratioOf(input: Input): string | undefined {
   return input.aspectRatio ?? input.size;
 }
 
-function aspectOf(input: Input, file?: File): number {
+export function aspectOf(input: Input, file?: File): number {
   if (file?.width && file.height) return file.width / file.height;
 
   const [width, height] = (ratioOf(input)?.replace('x', ':') ?? '1:1').split(':').map(Number);
@@ -70,7 +70,7 @@ function aspectOf(input: Input, file?: File): number {
   return width > 0 && height > 0 ? width / height : 1;
 }
 
-function frameStyle(aspect: number): CSSProperties {
+export function frameStyle(aspect: number): CSSProperties {
   const maxWidth = aspect < 1.01 ? '25rem' : aspect <= 2 ? '30rem' : '100%';
 
   return { aspectRatio: String(aspect), maxWidth };
@@ -118,7 +118,7 @@ function useLookup(): (file: Named, signal?: AbortSignal) => Promise<string> {
 
 type Loaded = { key: string; url?: string; failed?: boolean };
 
-function useFileURL({ collection, id }: Named): Loaded {
+export function useFileURL({ collection, id }: Named): Loaded {
   const lookup = useLookup();
   const key = `${collection}/${id}`;
   const [loaded, setLoaded] = useState<Loaded>({ key });
@@ -178,7 +178,7 @@ function FileImage({ file, className }: { file: File; className: string }) {
   );
 }
 
-function useOpen(file: File | undefined): (() => void) | undefined {
+export function useOpen(file: File | undefined): (() => void) | undefined {
   const panel = useSidePanel();
   const provider = useChatProvider();
 
@@ -274,16 +274,20 @@ function Shown({ file, input, label }: { file: File; input: Input; label: string
   );
 }
 
-function Placeholder({
+export function Placeholder({
+  children,
+  expectedMs,
   input,
   label,
   startedAt,
 }: {
+  children?: ReactNode;
+  expectedMs?: number;
   input: Input;
   label: string;
   startedAt: number;
 }) {
-  const progress = useProgress(startedAt, true);
+  const progress = useProgress(startedAt, true, expectedMs);
 
   return (
     <div
@@ -296,6 +300,7 @@ function Placeholder({
       <span aria-hidden className="fb-media-card__status">
         {label}
       </span>
+      {children}
       <span
         aria-label="Progress"
         aria-valuemax={100}
@@ -310,18 +315,21 @@ function Placeholder({
   );
 }
 
-function Failure({
+export function Failure({
+  error,
   input,
-  part,
-  stopped,
+  kind = 'image',
+  retry = true,
+  title,
 }: {
+  error?: string;
   input: Input;
-  part: ToolPartValue;
-  stopped: boolean;
+  kind?: 'image' | 'video';
+  retry?: boolean;
+  title: string;
 }) {
   const actions = use(ToolActionsContext);
-  const ask = actions?.isReadonly ? undefined : actions?.ask;
-  const error = part.state === 'output-error' ? part.errorText : undefined;
+  const ask = actions?.isReadonly || !retry ? undefined : actions?.ask;
 
   return (
     <div
@@ -329,10 +337,10 @@ function Failure({
       role="alert"
       style={frameStyle(aspectOf(input))}
     >
-      <strong className="fb-media-card__failure">{failureTitle(error, stopped)}</strong>
+      <strong className="fb-media-card__failure">{title}</strong>
       {error ? <p className="fb-media-card__error">{error}</p> : null}
       {ask ? (
-        <Button size="sm" variant="outline" onClick={() => ask('Try generating that image again.')}>
+        <Button size="sm" variant="outline" onClick={() => ask(`Try generating that ${kind} again.`)}>
           Try again
         </Button>
       ) : null}
@@ -427,7 +435,15 @@ function PendingGallery({
   );
 }
 
-function Caption({ file, prompt }: { file?: File; prompt?: string }) {
+export function Caption({
+  file,
+  kind = 'image',
+  prompt,
+}: {
+  file?: File;
+  kind?: 'image' | 'video';
+  prompt?: string;
+}) {
   const lookup = useLookup();
   const [copied, setCopied] = useState(false);
 
@@ -464,7 +480,7 @@ function Caption({ file, prompt }: { file?: File; prompt?: string }) {
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 0);
       },
-      () => toast.error('Could not download image'),
+      () => toast.error(`Could not download ${kind}`),
     );
   };
 
@@ -495,12 +511,16 @@ function count(n: number, one: string, many: string): string {
   return n === 1 ? one : many.replace('#', String(n));
 }
 
-function failureTitle(error: string | undefined, stopped: boolean): string {
-  if (stopped) return 'Image generation stopped';
+export function failureTitle(
+  kind: 'Image' | 'Video',
+  error: string | undefined,
+  stopped: boolean,
+): string {
+  if (stopped) return `${kind} generation stopped`;
 
   return /timed?[\s-]?out|timeout/i.test(error ?? '')
-    ? 'Image generation timed out'
-    : 'Image generation failed';
+    ? `${kind} generation timed out`
+    : `${kind} generation failed`;
 }
 
 /**
@@ -534,7 +554,15 @@ export function MediaCard({ part }: ToolRendererProps) {
         <PendingGallery input={input} label={`${working}…`} startedAt={startedAt} wanted={wanted} />
       )
     ) : status === 'error' || status === 'stopped' ? (
-      <Failure input={input} part={part} stopped={status === 'stopped'} />
+      <Failure
+        error={part.state === 'output-error' ? part.errorText : undefined}
+        input={input}
+        title={failureTitle(
+          'Image',
+          part.state === 'output-error' ? part.errorText : undefined,
+          status === 'stopped',
+        )}
+      />
     ) : files.length === 1 ? (
       <Shown file={files[0]} input={input} label={files[0].alt || 'the generated image'} />
     ) : files.length > 1 ? (
