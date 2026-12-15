@@ -36,7 +36,13 @@ exported from `@payloadcms/ui`.
 - Both navigate from `window.location.search`, not `useSearchParams()`. The list rewrites its URL
   with `history.replaceState`, which Next's search params don't see, so navigating from them
   restores the old URL and Payload's `SelectionProvider` clears the selection.
-- `shouldPermanentlyDelete` is inlined in `DeleteMany`.
+- `shouldPermanentlyDelete` is inlined in `DeleteMany`. Each opening of its dialog starts from the
+  trash again, and the text and confirm button name the operation: Move to trash, or Delete
+  permanently (FrogBot's `deletePermanentlyCount`, `moveToTrash`, `confirmDeletePermanently`).
+- `DeleteMany`'s success toast uses FrogBot's `toastTrashedMany` / `toastDeletedMany` with the
+  record labels ("2 deals moved to the trash"), like the rest of FrogBot's toasts.
+- `ListSelection` wraps the bar in `.fb-list-selection` (`ListSelection.css`) so it scrolls
+  sideways in a narrow toolbar.
 - Comments stripped; house code style.
 
 Delete the port when Payload's bulk delete and restore count only an array `docs` (or FrogBot's
