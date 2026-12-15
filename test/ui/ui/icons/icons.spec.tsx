@@ -133,6 +133,7 @@ const iconNames = [
   'TimerIcon',
   'ThumbsUpIcon',
   'BrandTwitterIcon',
+  'UnavailableIcon',
   'UploadIcon',
   'UserAddIcon',
   'VideoIcon',
