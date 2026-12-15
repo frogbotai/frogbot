@@ -88,6 +88,8 @@
     flex: 1 1 0;
     overflow: hidden;
     color: var(--color-text-secondary);
+    /* `dir="auto"` sets the summary's own direction; it still lines up with the chat's start. */
+    text-align: match-parent;
     text-overflow: ellipsis;
     white-space: nowrap;
   }

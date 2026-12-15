@@ -4,6 +4,8 @@ import { ToolCard, ToolCardLineContext } from '../../../../packages/ui/src/chat/
 
 const prompt = `page: 5 · prompt: ${'A watercolor tree frog resting on a broad green leaf after rain, soft morning light, droplets on its skin, '.repeat(4)}· aspectRatio: 16:9`;
 
+const hebrewPrompt = 'צבע מים של צפרדע עצים על עלה ירוק רחב אחרי הגשם, אור בוקר רך, '.repeat(3);
+
 const longName = 'Generate a very detailed image with every option this provider offers today';
 
 const rows = [320, 518, 760].flatMap((width) =>
@@ -34,6 +36,13 @@ createRoot(document.getElementById('root')!).render(
     id="g"
     style={{ display: 'grid', gap: 16, padding: 16, background: 'var(--color-bg)' }}
   >
-    <ToolCardLineContext value>{rows}</ToolCardLineContext>
+    <ToolCardLineContext value>
+      {rows}
+      <div data-rtl-input="" style={{ width: 518 }}>
+        <ToolCard icon="image" status="done" subtitle={hebrewPrompt} title="Generate image">
+          <pre>{hebrewPrompt}</pre>
+        </ToolCard>
+      </div>
+    </ToolCardLineContext>
   </div>,
 );

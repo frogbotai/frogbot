@@ -65,6 +65,37 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+test('a right-to-left input runs and cuts off in its own direction, after the name', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await renderGallery(page, { css, js, theme: 'light', admin: false });
+
+  const row = await page.evaluate(() => {
+    const root = document.querySelector<HTMLElement>('[data-rtl-input]')!;
+    const title = root.querySelector('.fb-tool-card__title')!.getBoundingClientRect();
+    const subtitle = root.querySelector<HTMLElement>('.fb-tool-card__subtitle')!;
+    const box = subtitle.getBoundingClientRect();
+
+    return {
+      direction: getComputedStyle(subtitle).direction,
+      truncated: subtitle.scrollWidth > subtitle.clientWidth,
+      afterTitle: box.left >= title.right,
+      insideRow: box.right <= root.getBoundingClientRect().right + 0.5,
+      height: root.querySelector('.fb-tool-card__header')!.getBoundingClientRect().height,
+    };
+  });
+
+  expect(row).toEqual({
+    direction: 'rtl',
+    truncated: true,
+    afterTitle: true,
+    insideRow: true,
+    height: expect.any(Number),
+  });
+  expect(row.height).toBeLessThanOrEqual(24);
+});
+
 test('the opened step shows the full input', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await renderGallery(page, { css, js, theme: 'light', admin: false });
