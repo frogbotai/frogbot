@@ -187,6 +187,77 @@ describe('recordTools', () => {
     expect(remove).toHaveBeenCalledWith(one);
   });
 
+  it.each([true, false])(
+    'passes draft: %s to the three reads as sent, and only they accept it',
+    async (draft) => {
+      const { ctx, find, findByID } = makeCtx();
+      const [, find_, get_, open_] = recordTools({ collections: ['tasks'] });
+      const access = { req: ctx.req, overrideAccess: false, depth: 0 };
+
+      await find_.execute({ collection: 'tasks', draft }, ctx);
+      await get_.execute({ collection: 'tasks', id: 1, draft }, ctx);
+      await open_.execute({ collection: 'tasks', id: 1, draft }, ctx);
+
+      expect(find).toHaveBeenCalledWith({
+        collection: 'tasks',
+        limit: 10,
+        page: 1,
+        draft,
+        ...access,
+      });
+      expect(findByID).toHaveBeenNthCalledWith(1, { collection: 'tasks', id: 1, draft, ...access });
+      expect(findByID).toHaveBeenNthCalledWith(2, { collection: 'tasks', id: 1, draft, ...access });
+    },
+  );
+
+  it('accepts draft only as a boolean, and only on find, get and open', () => {
+    const reads = new Set(['find_records', 'get_record', 'open_record']);
+    const inputs = {
+      describe_collection: { collection: 'tasks' },
+      find_records: { collection: 'tasks' },
+      get_record: { collection: 'tasks', id: 1 },
+      open_record: { collection: 'tasks', id: 1 },
+      count_records: { collection: 'tasks' },
+      aggregate_records: { collection: 'tasks', values: { all: { count: true } } },
+      create_record: { collection: 'tasks', data: {} },
+      update_records: { collection: 'tasks', id: 1, data: {} },
+      delete_records: { collection: 'tasks', id: 1 },
+    };
+
+    for (const tool of recordTools({ collections: ['tasks'] })) {
+      const input = inputs[tool.slug as keyof typeof inputs];
+
+      expect(tool.inputSchema.safeParse(input).success).toBe(true);
+      expect(tool.inputSchema.safeParse({ ...input, draft: true }).success).toBe(
+        reads.has(tool.slug),
+      );
+      expect(tool.inputSchema.safeParse({ ...input, draft: 'true' }).success).toBe(false);
+    }
+  });
+
+  it('describes draft to the model, and tells it after a save how to read the draft back', () => {
+    const tools = recordTools({ collections: ['tasks'] });
+    const [, find_, get_, open_, , , create_, update_] = tools;
+
+    for (const tool of [find_, get_, open_]) {
+      expect(z.toJSONSchema(tool.inputSchema)).toMatchObject({
+        properties: {
+          draft: {
+            type: 'boolean',
+            description:
+              'true: read the latest saved version, draft or published. Leave it out for the published version. Ignored in collections without drafts.',
+          },
+        },
+      });
+    }
+
+    for (const tool of [create_, update_]) {
+      expect(tool.description).toContain(
+        'To read a saved draft later, call get_record or find_records with draft: true.',
+      );
+    }
+  });
+
   it('keeps a trusted run trusted', async () => {
     const { ctx, find } = makeCtx({ overrideAccess: true });
 

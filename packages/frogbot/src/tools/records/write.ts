@@ -20,7 +20,7 @@ import {
 } from './shared.js';
 
 const drafts =
-  "In a collection with drafts, the change is saved as a draft; send _status: 'published' in data to publish it.";
+  "In a collection with drafts, the change is saved as a draft; send _status: 'published' in data to publish it. To read a saved draft later, call get_record or find_records with draft: true.";
 
 function savesDraft(data: Record<string, unknown>): boolean {
   return data._status !== 'published';

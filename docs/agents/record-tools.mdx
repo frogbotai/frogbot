@@ -54,9 +54,9 @@ This agent can read tasks and clients and edit tasks without asking. It can't cr
 | Function | Tool the model sees | Model sends | Returns | Asks first by default |
 | --- | --- | --- | --- | --- |
 | `describeCollection` | `describe_collection` | `collection` | Fields, versions and what the person may do | No |
-| `findRecords` | `find_records` | `collection`, `where?`, `sort?`, `limit?`, `page?`, `select?` | `{ docs, totalDocs, hasNextPage }` | No |
-| `getRecord` | `get_record` | `collection`, `id` | The record | No |
-| `openRecord` | `open_record` | `collection`, `id` | `{ collection, id, title? }`, and shows the record beside the chat | No |
+| `findRecords` | `find_records` | `collection`, `where?`, `sort?`, `limit?`, `page?`, `select?`, `draft?` | `{ docs, totalDocs, hasNextPage }` | No |
+| `getRecord` | `get_record` | `collection`, `id`, `draft?` | The record | No |
+| `openRecord` | `open_record` | `collection`, `id`, `draft?` | `{ collection, id, title? }`, and shows the record beside the chat | No |
 | `countRecords` | `count_records` | `collection`, `where?` | `{ totalDocs }` | No |
 | `aggregateRecords` | `aggregate_records` | `collection`, `values`, `groupBy?`, `where?`, `sort?`, `limit?`, `page?` | `{ groups, totalGroups, hasNextPage }` | No |
 | `createRecord` | `create_record` | `collection`, `data` | The saved record | Yes |
@@ -90,7 +90,7 @@ What the model sends looks like this:
 - **Collections:** `collection` must be one you listed. Any other slug is refused before a query runs.
 - **One or many:** `update_records` and `delete_records` take `id` for one record or `where` for every match, as the [Local API](/local-api/overview) does. A `where` with no condition, such as `{}` or `{ or: [] }`, is refused. A condition that happens to match every record, such as `{ id: { exists: true } }`, is not, so [approval](#approval), on by default for writes, is the safeguard against a broad change. `errors` lists any match that failed.
 - **Trash:** in a collection with `trash: true`, `delete_records` moves records to the trash, as the admin's delete does. Elsewhere it deletes them for good.
-- **Drafts:** in a collection with drafts, `create_record` and `update_records` save a draft, as the admin's Save draft does. The model publishes by sending `_status: 'published'` in `data`.
+- **Drafts:** in a collection with drafts, `create_record` and `update_records` save a draft, as the admin's Save draft does. The model publishes by sending `_status: 'published'` in `data`. `find_records`, `get_record` and `open_record` read the published version unless the model sends `draft: true`, which reads the latest saved version, draft or published, and titles `open_record`'s preview from it; collections without drafts ignore it. With `draft: true`, `_status` tells you which version you got. A draft find can count differently from `count_records`, and a reader whose access allows only published rows doesn't find a record whose newest version is a draft.
 - **One write at a time:** writes the model sends together run in turn, so one that fails doesn't undo the others.
 - **Updates are patches:** fields left out of `data` keep their values.
 - **Finds:** `where` and `sort` take the Local API's shapes. `limit` defaults to 10, at most 100, and `page` gets the next ones. `select` takes top-level fields. Records come back at depth 0, so relationships are ids.
