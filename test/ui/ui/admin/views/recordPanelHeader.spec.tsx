@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   done: false,
   embedded: false,
   form: {} as Record<string, { value: unknown }>,
+  formDisabled: false,
   livePreview: { enabled: false, on: false, set: vi.fn(), url: '' },
   modified: false,
   open: vi.fn(),
@@ -59,6 +60,7 @@ vi.mock('@payloadcms/ui', () => ({
   }),
   useDocumentInfo: () => mocks.docInfo,
   useDocumentTitle: () => ({ title: 'Budget feature' }),
+  useEditDepth: () => 1,
   useField: () => ({
     setValue: (value: boolean) => {
       mocks.done = value;
@@ -66,12 +68,13 @@ vi.mock('@payloadcms/ui', () => ({
     },
     value: mocks.done,
   }),
-  useForm: () => ({ submit: mocks.submit }),
+  useForm: () => ({ disabled: mocks.formDisabled, submit: mocks.submit }),
   useFormFields: (selector: (state: [Record<string, { value: unknown }>]) => unknown) =>
     selector([mocks.form]),
   useFormBackgroundProcessing: () => false,
   useFormModified: () => mocks.modified,
   useFormProcessing: () => false,
+  useHotkey: vi.fn(),
   useLivePreviewContext: () => ({
     isLivePreviewEnabled: mocks.livePreview.enabled,
     isLivePreviewing: mocks.livePreview.on,
@@ -133,6 +136,7 @@ beforeEach(() => {
   mocks.versions = undefined;
 
   mocks.form = {};
+  mocks.formDisabled = false;
   mocks.livePreview = { enabled: false, on: false, set: vi.fn(), url: '' };
   mocks.embedded = false;
   mocks.open.mockReset();
@@ -511,6 +515,25 @@ describe('record panel header', () => {
 
         expect(screen.getByRole('button', { name: 'Submit for review' })).toBeTruthy();
         expect(screen.getByText('Saved')).toBeTruthy();
+      });
+
+      it('shows nothing on a trashed record, even to a user who can save', () => {
+        mocks.versions = { drafts: true };
+        mocks.docInfo = { ...saved, isTrashed: true };
+        render(<RecordPanelHeader publish={<span>In review</span>} />);
+
+        expect(screen.queryByText('In review')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'version:publish' })).toBeNull();
+      });
+
+      it('shows nothing while another user holds the record’s lock', () => {
+        mocks.versions = { drafts: true };
+        mocks.docInfo = { ...saved, currentEditor: { id: 2 }, isLocked: true };
+        mocks.formDisabled = true;
+        render(<RecordPanelHeader publish={<span>In review</span>} />);
+
+        expect(screen.queryByText('In review')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'version:publish' })).toBeNull();
       });
 
       it('shows nothing to a user who can’t save', () => {
