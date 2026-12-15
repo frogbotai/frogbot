@@ -28,11 +28,6 @@ vi.mock('@payloadcms/ui', () => {
     ChevronIcon: () => null,
     Form: ({ children }: { children?: ReactNode }) => <>{children}</>,
     GroupByPageControls: () => null,
-    ListSelection: (props: Record<string, unknown>) => {
-      selection.props.push(props);
-
-      return null;
-    },
     OperationProvider: ({ children }: { children?: ReactNode }) => <>{children}</>,
     SelectionProvider: ({ children }: { children?: ReactNode }) => <>{children}</>,
     TableSection: Section,
@@ -54,6 +49,17 @@ vi.mock('@payloadcms/ui', () => {
     useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
   };
 });
+
+vi.mock(
+  '../../../../../packages/ui/src/admin/views/List/selection/ListSelection.client.js',
+  () => ({
+    ListSelection: (props: Record<string, unknown>) => {
+      selection.props.push(props);
+
+      return null;
+    },
+  }),
+);
 
 vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
   useRecordPanel: () => ({ create: vi.fn() }),
