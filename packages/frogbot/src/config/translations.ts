@@ -14,8 +14,8 @@ const FROGBOT_TRANSLATIONS = {
   chatDetail_focus: 'Focus',
   chatDetail_normal: 'Normal',
   chatDetail_verbose: 'Verbose',
+  confirmDeletePermanently: 'Delete permanently',
   continueWith: 'Continue with {{label}}',
-  deletePermanently: 'Delete permanently',
   deletePermanentlyCount:
     'You are about to permanently delete {{count}} {{label}}. This can’t be undone.',
   fitToTasks: 'Fit to tasks',

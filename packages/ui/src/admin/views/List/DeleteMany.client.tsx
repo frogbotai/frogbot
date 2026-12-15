@@ -121,7 +121,7 @@ export function DeleteMany({
     );
 
     const body = (await response.json().catch(() => undefined)) as
-      { docs?: unknown[]; errors?: unknown[] } | undefined;
+      { docs?: unknown[]; errors?: { message?: string }[]; message?: string } | undefined;
 
     const done = body?.docs?.length ?? 0;
     const { plural, singular } = labels(collectionSlug);
@@ -135,7 +135,11 @@ export function DeleteMany({
       });
     }
 
-    if (!response.ok || body?.errors?.length) {
+    if (body?.message && body.errors?.length) {
+      notify.error(body.message, {
+        description: body.errors.flatMap(({ message }) => (message ? [message] : [])).join('\n'),
+      });
+    } else if (!response.ok || body?.errors?.length) {
       notify.error(new SaveRecordError(response.statusText, response.status, body), {
         fallback: t('error:unknown'),
         object: plural,
@@ -175,7 +179,7 @@ export function DeleteMany({
           </>
         }
         confirmingLabel={t('general:deleting')}
-        confirmLabel={permanent ? t('frogbot:deletePermanently') : t('frogbot:moveToTrash')}
+        confirmLabel={permanent ? t('frogbot:confirmDeletePermanently') : t('frogbot:moveToTrash')}
         heading={t('general:confirmDeletion')}
         modalSlug={modalSlug}
         onConfirm={confirm}
