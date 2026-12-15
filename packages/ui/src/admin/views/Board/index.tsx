@@ -202,6 +202,7 @@ export async function BoardView(input: AdminViewServerProps) {
         thumbnail={thumbnail}
         viewSlug={board.slug}
         canCreate={Boolean(permissions?.create)}
+        canDelete={Boolean(permissions?.delete)}
         canTrash={trashable}
         canToggleDone={Boolean(
           permissions?.update && useAsDone && canUpdateField(permissions.fields, useAsDone),

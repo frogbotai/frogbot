@@ -186,8 +186,8 @@ export function GroupSection({
                   collectionSlug={collectionSlug}
                   containerRef={contentRef}
                   openSignal={openSignal}
+                  deleteMode={access.mode}
                   setup={inlineAdd}
-                  trash={access.mode === 'trash'}
                 />
               ) : null}
             </div>

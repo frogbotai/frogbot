@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 type Answer = { body: unknown; status: number };
 
 const mocks = vi.hoisted(() => ({
+  deleteAllowed: true,
   guardBlocks: false,
   panel: {
     guard: undefined as unknown as (action: () => void, record?: number | string) => void,
@@ -69,7 +70,7 @@ vi.mock('@payloadcms/ui', () => ({
   }),
   useDocumentInfo: () => ({
     collectionSlug: 'tasks',
-    hasDeletePermission: true,
+    hasDeletePermission: mocks.deleteAllowed,
     hasSavePermission: true,
     hasTrashPermission: mocks.trashAllowed || undefined,
     id: 9,
@@ -116,6 +117,7 @@ let answer: (url: string, init?: RequestInit) => Answer;
 let calls: { method: string; url: string }[];
 
 beforeEach(() => {
+  mocks.deleteAllowed = true;
   mocks.guardBlocks = false;
   mocks.trash = false;
   mocks.trashAllowed = true;
@@ -238,6 +240,17 @@ describe('record panel header undo and errors', () => {
 
     expect(modal.textContent).toContain('general:aboutToPermanentlyDelete');
     expect(modal.dataset.confirmLabel).toBe('general:permanentlyDelete');
+  });
+
+  it('a duplicate the user may not delete offers no Undo the server would refuse', async () => {
+    mocks.deleteAllowed = false;
+    mocks.trash = true;
+    mocks.trashAllowed = false;
+
+    await choose('general:duplicate');
+    await waitFor(() => expect(mocks.panel.switchTo).toHaveBeenCalledWith(77));
+
+    expect(undoToasts()).toEqual([]);
   });
 
   it('a trash collection the user may trash moves the record to the trash without asking', async () => {

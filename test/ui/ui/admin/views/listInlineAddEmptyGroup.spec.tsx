@@ -154,8 +154,8 @@ describe('Esc with a required picker still empty', () => {
       <InlineAddRows
         collectionSlug="activities"
         containerRef={{ current: container }}
+        deleteMode="permanent"
         setup={{ data: {}, form: false, pickers: ['start'], titlePath: 'title' }}
-        trash={false}
       />,
     );
 
@@ -218,5 +218,34 @@ describe('Undo of an inline add', () => {
     await waitFor(() => expect(undoRemove).toHaveBeenCalled());
 
     expect(undoRemove.mock.lastCall?.[0]).toMatchObject({ trash });
+  });
+
+  it('offers no Undo when the user may neither trash nor delete the record', async () => {
+    undoRemove.mockClear();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(new Response(JSON.stringify({ doc: { id: 1 } }), { status: 201 })),
+      ),
+    );
+
+    render(
+      <GroupSection
+        {...props}
+        access={{ hasDeletePermission: false, hasTrashPermission: false }}
+        count={0}
+      />,
+    );
+
+    const input = screen.getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: 'First' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    expect(undoRemove).not.toHaveBeenCalled();
   });
 });

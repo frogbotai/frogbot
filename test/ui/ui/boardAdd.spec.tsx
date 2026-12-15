@@ -242,6 +242,7 @@ function renderBoard(
   return render(
     <BoardViewClient
       canCreate
+      canDelete
       canTrash
       canToggleDone={false}
       canUpdate
@@ -509,5 +510,29 @@ describe('BoardView: Undo of an add', () => {
     await waitFor(() => expect(undoRemove).toHaveBeenCalled());
 
     expect(undoRemove.mock.lastCall?.[0]).toMatchObject({ trash: row.trash });
+  });
+
+  it('offers no Undo when the user may neither trash nor delete the card', async () => {
+    const calls = stubFetch();
+
+    const { container, getByRole } = renderBoard({ canDelete: false, canTrash: false, trash: true });
+
+    fireEvent.click(getByRole('button', { name: 'Add a card to To do' }));
+
+    await typeAndEnter(
+      column(container, 'To do').querySelector('.frog-board__inline-input')!,
+      'Ship it',
+    );
+
+    await waitFor(() => expect(posts(calls)).toHaveLength(1));
+    await waitFor(() =>
+      expect(
+        Array.from(column(container, 'To do').querySelectorAll('.board-test-card')).map(
+          (card) => card.textContent,
+        ),
+      ).toContain('Ship it'),
+    );
+
+    expect(undoRemove).not.toHaveBeenCalled();
   });
 });
