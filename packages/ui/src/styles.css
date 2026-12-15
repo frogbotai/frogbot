@@ -38,6 +38,7 @@
 @import "./components/context-menu.css";
 @import "./components/dialog.css";
 @import "./components/dot.css";
+@import "./components/glow-spinner.css";
 @import "./components/editable-text.css";
 @import "./components/dropdown-menu.css";
 @import "./components/input.css";

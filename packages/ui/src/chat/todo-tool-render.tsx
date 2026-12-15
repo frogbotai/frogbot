@@ -3,6 +3,7 @@
 import { getToolName } from 'ai';
 import { use } from 'react';
 
+import { GlowSpinner } from '../components/glow-spinner.js';
 import CheckIcon from '../icons/icons/CheckIcon.js';
 import { useToolActions } from './tool-actions.js';
 import { ToolCard, ToolCardLineContext, toolCardStatus } from './tool-card.js';
@@ -55,11 +56,7 @@ export function TodoToolRender({ part }: ToolRendererProps) {
             {todo.status === 'completed' && (
               <CheckIcon className="fb-todo-tool__check" strokeWidth={2} />
             )}
-            {todo.status === 'in_progress' && (
-              <span className="fb-glow-spinner">
-                <span className="fb-glow-spinner__ring" />
-              </span>
-            )}
+            {todo.status === 'in_progress' && <GlowSpinner />}
           </span>
           <span
             className={

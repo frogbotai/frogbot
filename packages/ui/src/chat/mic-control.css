@@ -93,14 +93,18 @@
     cursor: wait;
   }
 
-  .fb-mic-control__icon,
-  .fb-mic-control__spinner {
-    width: 1.125rem;
-    height: 1.125rem;
+  .fb-mic-control__stop[aria-busy="true"],
+  .fb-mic-control__stop[aria-busy="true"]:hover {
+    background-color: transparent;
   }
 
-  .fb-mic-control__spinner .fb-glow-spinner__ring::after {
-    background: var(--color-bg-tertiary);
+  .fb-mic-control__spinner::before {
+    display: none;
+  }
+
+  .fb-mic-control__icon {
+    width: 1.125rem;
+    height: 1.125rem;
   }
 
   .fb-mic-control__stop-icon {

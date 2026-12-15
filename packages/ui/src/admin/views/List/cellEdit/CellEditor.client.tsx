@@ -34,6 +34,7 @@ import {
   useState,
 } from 'react';
 
+import { GlowSpinner } from '../../../../components/glow-spinner.js';
 import { useChangeHold } from '../../../../hooks/use-change-hold.js';
 import { useRecordDateField } from '../../../fields/RecordDate/useRecordDateField.client.js';
 import { describeError, useNotify } from '../../notify.js';
@@ -575,7 +576,9 @@ export function CellEditor({
           initialState={loaded.state}
           schemaPath={collectionSlug}
         >
-          {settling ? <span aria-hidden className={`${baseClass}__spinner`} /> : null}
+          {settling ? (
+            <GlowSpinner className={`${baseClass}__spinner`} delay={200} size={12} />
+          ) : null}
           <ReadyCellEditorFields
             action={action}
             drafts={drafts}
