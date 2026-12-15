@@ -1,3 +1,5 @@
+'use client';
+
 import { type ComponentProps, type CSSProperties, useEffect, useState } from 'react';
 
 /** Props for {@link GlowSpinner}. */
