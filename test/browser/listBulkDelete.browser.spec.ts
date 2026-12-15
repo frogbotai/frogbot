@@ -80,7 +80,7 @@ async function deleteSelected(page: Page, status: number) {
     (response) => response.request().method() === 'PATCH' && response.status() === status,
   );
 
-  await page.getByRole('button', { name: /^confirm$/i }).click();
+  await page.getByRole('button', { name: /^move to trash$/i }).click();
   await answered;
 }
 
@@ -140,7 +140,7 @@ test('a refused bulk delete reports the reason once and keeps the rows selected'
     (response) => response.request().method() === 'PATCH' && response.status() === 403,
   );
 
-  await page.getByRole('button', { name: /^confirm$/i }).click();
+  await page.getByRole('button', { name: /^move to trash$/i }).click();
   await refused;
 
   const toasts = page.locator('[data-sonner-toast]');
