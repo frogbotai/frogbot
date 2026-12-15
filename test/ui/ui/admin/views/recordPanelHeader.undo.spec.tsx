@@ -39,10 +39,21 @@ vi.mock('@payloadcms/ui', () => ({
   Button: ({ children }: { children: unknown }) => (
     <button type="button">{children as never}</button>
   ),
-  ConfirmationModal: ({ onConfirm }: { onConfirm: () => void }) => (
-    <button onClick={onConfirm} type="button">
-      confirm-delete
-    </button>
+  ConfirmationModal: ({
+    body,
+    confirmLabel,
+    onConfirm,
+  }: {
+    body: unknown;
+    confirmLabel: string;
+    onConfirm: () => void;
+  }) => (
+    <div data-confirm-label={confirmLabel} data-testid="confirm-delete">
+      {body as never}
+      <button onClick={onConfirm} type="button">
+        confirm-delete
+      </button>
+    </div>
   ),
   toast: mocks.toast,
   useAuth: () => ({ permissions: { collections: { tasks: { create: true } } } }),
@@ -206,6 +217,27 @@ describe('record panel header undo and errors', () => {
     await user.click(screen.getByRole('button', { name: 'confirm-delete' }));
 
     await waitFor(() => expect(calls).toEqual([{ method: 'DELETE', url: '/api/tasks/9' }]));
+  });
+
+  it('a collection without trash asks with the permanent wording, like bulk delete', () => {
+    render(<RecordPanelHeader />);
+
+    const modal = screen.getByTestId('confirm-delete');
+
+    expect(modal.textContent).toContain('general:aboutToPermanentlyDelete');
+    expect(modal.dataset.confirmLabel).toBe('general:delete');
+  });
+
+  it('a trash collection the user may not trash names the permanent delete on its button', () => {
+    mocks.trash = true;
+    mocks.trashAllowed = false;
+
+    render(<RecordPanelHeader />);
+
+    const modal = screen.getByTestId('confirm-delete');
+
+    expect(modal.textContent).toContain('general:aboutToPermanentlyDelete');
+    expect(modal.dataset.confirmLabel).toBe('general:permanentlyDelete');
   });
 
   it('a trash collection the user may trash moves the record to the trash without asking', async () => {

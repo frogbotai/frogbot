@@ -32,7 +32,10 @@ export function deleteModalSlug(collectionSlug: string | undefined): string {
   return `fb-record-panel-delete-${collectionSlug}`;
 }
 
-/** Asks before deleting the panel's record; `permanent` says it skips the trash. */
+/**
+ * Asks before deleting the panel's record, always saying the delete is permanent. `permanent`
+ * names it on the button too, where the collection has a trash this delete skips.
+ */
 export function DeleteRecord({
   onDeleted,
   permanent,
@@ -83,10 +86,7 @@ export function DeleteRecord({
     <ConfirmationModal
       body={
         <Emphasized
-          text={t(permanent ? 'general:aboutToPermanentlyDelete' : 'general:aboutToDelete', {
-            label,
-            title: title || String(id),
-          })}
+          text={t('general:aboutToPermanentlyDelete', { label, title: title || String(id) })}
         />
       }
       confirmLabel={t(permanent ? 'general:permanentlyDelete' : 'general:delete')}
