@@ -46,7 +46,7 @@ describe('the default logger', () => {
       },
     });
 
-    pino(options, sink).trace({ a: 1 }, 'hello');
+    pino({ level: options.level }, sink).trace({ a: 1 }, 'hello');
 
     expect(destination).toBeUndefined();
     expect(options.transport).toBeUndefined();
