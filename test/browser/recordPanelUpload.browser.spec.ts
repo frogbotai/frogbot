@@ -80,6 +80,10 @@ test('an image in the expanded chat side panel stays above its fields', async ({
 
   await expectAboveFields(page, manager(page));
   await expect(body(page).locator('.file-manager__panel')).toHaveCSS('position', 'static');
+  expect((await manager(page).boundingBox())!.y).toBeGreaterThanOrEqual(
+    (await body(page).boundingBox())!.y,
+  );
+  await expect(manager(page).getByRole('button').first()).toBeInViewport();
   await expect(manager(page).locator('img').first()).toBeInViewport();
   await shoot(page, 'chat-expanded');
 });
