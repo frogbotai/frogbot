@@ -24,6 +24,7 @@ import { AIFieldListMenuItem } from '../../fields/AI/ListMenuItem.client.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { CollectionViewFrame } from '../CollectionViewFrame.client.js';
 import type { ViewDefaults } from '../controls/toolbarState.js';
+import { deleteAccess } from '../deleteAccess.js';
 import { useNotify } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewPreferenceKey } from '../preferences.js';
@@ -413,6 +414,13 @@ function ListFrameInner({
                   <InlineAddRows
                     collectionSlug={collectionSlug}
                     containerRef={containerRef}
+                    deleteMode={
+                      deleteAccess({
+                        hasDeletePermission: listProps.hasDeletePermission,
+                        hasTrashPermission: listProps.hasTrashPermission,
+                        trash: collectionConfig.trash,
+                      }).mode
+                    }
                     setup={inlineAdd}
                   />
                 ) : null}

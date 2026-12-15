@@ -18,6 +18,7 @@ import { type ReactNode, useRef, useState, useTransition } from 'react';
 
 import { OptionPill } from '../../../components/option-pill.js';
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
+import type { DeleteAccess } from '../deleteAccess.js';
 import { toggleCollapsed } from '../groups/layout.js';
 import { useDelayedFlag } from '../records/useViewRecords.js';
 import { PROGRESS_DELAY } from '../states/useViewStates.js';
@@ -31,6 +32,8 @@ import { ListSelection } from './selection/ListSelection.client.js';
 const baseClass = 'fb-list-group';
 
 export type GroupSectionProps = {
+  /** What the user may delete, so the group's selection offers only what the server allows. */
+  access: DeleteAccess;
   canCreate: boolean;
   children?: ReactNode;
   collapsed: boolean;
@@ -63,6 +66,7 @@ export type GroupSectionProps = {
  * Payload's bulk delete would drop the group's filter and delete matching rows in every group.
  */
 export function GroupSection({
+  access,
   canCreate,
   children,
   collapsed: initialCollapsed,
@@ -138,6 +142,8 @@ export function GroupSection({
           {!collapsed && docs.length > 0 ? (
             <ListSelection
               collectionConfig={collectionConfig}
+              hasDeletePermission={access.hasDeletePermission}
+              hasTrashPermission={access.hasTrashPermission}
               label={label}
               modalPrefix={groupKey}
               showSelectAllAcrossPages={false}
@@ -181,6 +187,7 @@ export function GroupSection({
                   collectionSlug={collectionSlug}
                   containerRef={contentRef}
                   openSignal={openSignal}
+                  deleteMode={access.mode}
                   setup={inlineAdd}
                 />
               ) : null}

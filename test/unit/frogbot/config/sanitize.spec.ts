@@ -2966,7 +2966,14 @@ describe('frogbot sanitize', () => {
     const payloadConfig = (await result._internal.payloadConfig) as any;
 
     expect(payloadConfig.i18n.fallbackLanguage).toBe('en');
+
+    const permanentDelete =
+      "You are about to permanently delete {{count}} {{label}}. This can't be undone.";
+
     expect(payloadConfig.i18n.translations.en.general).toEqual({
+      aboutToDeleteCount_many: permanentDelete,
+      aboutToDeleteCount_one: permanentDelete,
+      aboutToDeleteCount_other: permanentDelete,
       dashboard: 'Home',
       payloadSettings: 'FrogBot Settings',
     });

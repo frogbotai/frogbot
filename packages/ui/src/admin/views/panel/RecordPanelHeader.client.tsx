@@ -1,8 +1,6 @@
 'use client';
 
-import { getTranslation } from '@payloadcms/translations';
 import {
-  ConfirmationModal,
   useAuth,
   useConfig,
   useDocumentInfo,
@@ -29,12 +27,14 @@ import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import EyeIcon from '../../../icons/icons/EyeIcon.js';
 import { PanelIconButton } from '../../elements/PanelIconButton/index.client.js';
 import { setPath } from '../cells.js';
+import { deleteAccess } from '../deleteAccess.js';
 import { sentence, type Translate, useNotify } from '../notify.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { SaveRecordError } from '../records/saveRecordError.js';
 import { getUseAsDone } from '../records/state.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
+import { deleteModalSlug, DeleteRecord } from './DeleteRecord.client.js';
 import { usePanelLayout } from './PanelConfig.client.js';
 import { usePanelLivePreview } from './PanelLivePreview.client.js';
 import { PanelSaveStatus } from './PanelSaveStatus.client.js';
@@ -115,74 +115,6 @@ function MarkComplete({
   );
 }
 
-function Emphasized({ text }: { text: string }) {
-  const [before, rest = ''] = text.split('<1>');
-  const [strong, after = ''] = rest.split('</1>');
-
-  return (
-    <p>
-      {before}
-      <strong>{strong}</strong>
-      {after}
-    </p>
-  );
-}
-
-function deleteModalSlug(collectionSlug: string | undefined): string {
-  return `fb-record-panel-delete-${collectionSlug}`;
-}
-
-function DeleteRecord({ onDeleted }: { onDeleted: () => void }) {
-  const { i18n, t } = useTranslation();
-  const { config, getEntityConfig } = useConfig();
-  const { closeModal } = useModal();
-  const notify = useNotify();
-  const labels = useRecordLabels();
-  const { collectionSlug = '', id } = useDocumentInfo();
-  const { title } = useDocumentTitle();
-  const collectionConfig = getEntityConfig({ collectionSlug });
-  const modalSlug = deleteModalSlug(collectionSlug);
-  const label = getTranslation(collectionConfig.labels.singular, i18n);
-
-  const confirm = async () => {
-    const response = await fetch(
-      formatAdminURL({
-        apiRoute: config.routes.api,
-        path: `/${collectionSlug}/${encodeURIComponent(String(id))}`,
-      }),
-      { credentials: 'include', method: 'DELETE' },
-    );
-
-    closeModal(modalSlug);
-
-    if (!response.ok) {
-      notify.error(
-        new SaveRecordError(
-          response.statusText,
-          response.status,
-          await response.json().catch(() => undefined),
-        ),
-        { fallback: t('error:deletingTitle', { title }), object: labels(collectionSlug).singular },
-      );
-
-      return;
-    }
-
-    notify.success('frogbot:toastDeleted', { object: labels(collectionSlug).singular });
-    onDeleted();
-  };
-
-  return (
-    <ConfirmationModal
-      body={<Emphasized text={t('general:aboutToDelete', { label, title: title || String(id) })} />}
-      confirmLabel={t('general:delete')}
-      heading={t('general:confirmDeletion')}
-      modalSlug={modalSlug}
-      onConfirm={confirm}
-    />
-  );
-}
-
 /**
  * The panel's default header: the shared side panel bar, pinned to the top. A saved record of a
  * `useAsDone` collection leads with Mark complete, hidden while unsaved edits wait for Save
@@ -196,9 +128,9 @@ function DeleteRecord({ onDeleted }: { onDeleted: () => void }) {
  * the panel, sits under another through the collection's join to itself, or was drilled into in
  * the chat's panel, and the title once the body's title scrolls under the
  * bar. The view behind the panel already names the collection, so the bar never does. Where the
- * collection has trash, delete closes the panel at once and offers Undo, which restores the
- * record and reopens it; without trash, delete asks first and can't be undone. Duplicate offers Undo too, which
- * removes the copy and returns to the original.
+ * user may move the record to the trash, delete closes the panel at once and offers Undo, which
+ * restores the record and reopens it; otherwise delete asks first and can't be undone. Duplicate
+ * offers Undo too, which removes the copy the same way and returns to the original.
  */
 export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -228,6 +160,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
     data,
     hasDeletePermission,
     hasSavePermission,
+    hasTrashPermission,
     id,
     lastUpdateTime,
   } = useDocumentInfo();
@@ -406,6 +339,8 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
     panel.notify({ doc: copy, operation: 'create', type: 'saved' });
     panel.switchTo(copyId);
 
+    if (!deleteMode) return;
+
     undo.offer({
       changes: [
         undo.remove({
@@ -415,7 +350,7 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
             panel.notify({ id: copyId, type: 'deleted' });
             panel.guard(() => panel.switchTo(original, { from: copyId }), copyId);
           },
-          trash,
+          trash: deleteMode === 'trash',
         }),
       ],
       kind: 'duplicated',
@@ -436,7 +371,8 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
       : undefined;
 
   const canDuplicate = isEditing && canCreate && !collectionConfig.disableDuplicate;
-  const canDelete = isEditing && Boolean(hasDeletePermission);
+  const { mode: deleteMode } = deleteAccess({ hasDeletePermission, hasTrashPermission, trash });
+  const canDelete = isEditing && deleteMode !== undefined;
   const hasMenu = phone || isEditing || canCreate || hasActions || Boolean(opened);
 
   const menu = hasMenu ? (
@@ -485,10 +421,14 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
             disabled={!online}
             id="action-panel-delete"
             onSelect={() =>
-              trash ? void trashRecord() : openModal(deleteModalSlug(collectionSlug))
+              deleteMode === 'trash'
+                ? void trashRecord()
+                : openModal(deleteModalSlug(collectionSlug))
             }
           >
-            {t('general:delete')}
+            {t(
+              trash && deleteMode === 'permanent' ? 'general:permanentlyDelete' : 'general:delete',
+            )}
           </SidePanelMenuItem>
         </>
       ) : null}
@@ -558,8 +498,9 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
         titleScrolledOut={titleScrolledOut}
       />
       {actions ? <SidePanelMenuProbe onRender={setHasActions}>{actions}</SidePanelMenuProbe> : null}
-      {canDelete && !trash ? (
+      {canDelete && deleteMode === 'permanent' ? (
         <DeleteRecord
+          permanent={trash}
           onDeleted={() => {
             panel.notify({ id, type: 'deleted' });
             panel.reset();

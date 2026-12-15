@@ -14,6 +14,7 @@ import { isValidElement, type ReactNode } from 'react';
 
 import { canCreateField } from '../Board/inlineAdd.js';
 import { setPath } from '../cells.js';
+import type { DeleteAccess } from '../deleteAccess.js';
 import { buildGroupWhere } from '../groups/keys.js';
 import { type CountedGroup, getGroupLimit, layoutGroups } from '../groups/layout.js';
 import {
@@ -69,6 +70,7 @@ export type GroupedTable = {
  * group by, so Payload's own grouping renders.
  */
 export async function renderGroupedTable({
+  access,
   baseFilter,
   canCreate,
   clientCollectionConfig,
@@ -87,6 +89,8 @@ export async function renderGroupedTable({
   sort,
   viewType,
 }: {
+  /** What the user may delete, for each group's selection. */
+  access: DeleteAccess;
   baseFilter?: Where;
   canCreate: boolean;
   clientCollectionConfig: ClientCollectionConfig;
@@ -188,6 +192,7 @@ export async function renderGroupedTable({
       const groupCanCreate = group.value === null ? canCreate : canPrefill;
 
       return renderGroup({
+        access,
         canCreate: groupCanCreate,
         clientCollectionConfig,
         collapsed: isCollapsed,
@@ -220,6 +225,7 @@ export async function renderGroupedTable({
 }
 
 function renderGroup({
+  access,
   canCreate,
   clientCollectionConfig,
   collapsed,
@@ -240,6 +246,7 @@ function renderGroup({
   step,
   viewType,
 }: {
+  access: DeleteAccess;
   canCreate: boolean;
   clientCollectionConfig: ClientCollectionConfig;
   collapsed: boolean;
@@ -290,6 +297,7 @@ function renderGroup({
 
   return (
     <GroupSection
+      access={access}
       canCreate={canCreate}
       inlineAdd={inlineAdd?.(prefill)}
       collapsed={collapsed}

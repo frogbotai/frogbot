@@ -27,6 +27,7 @@ import { createPortal } from 'react-dom';
 import { useChangeHold } from '../../../hooks/use-change-hold.js';
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
 import { getPath, setPath } from '../cells.js';
+import type { DeleteAccess } from '../deleteAccess.js';
 import { sentence, type Translate } from '../notify.js';
 import { useRecordPanel } from '../panel/RecordPanelProvider.client.js';
 import { useRecordLabels } from '../records/recordLabels.js';
@@ -223,6 +224,7 @@ export function InlineAddRows({
   collectionSlug,
   containerRef,
   openSignal = 0,
+  deleteMode,
   setup,
 }: {
   /** An empty, expanded group: the row starts open and stays. */
@@ -230,6 +232,11 @@ export function InlineAddRows({
   collectionSlug: string;
   /** Holds the table the row follows. */
   containerRef: RefObject<HTMLElement | null>;
+  /**
+   * How Undo removes a new record: `trash` moves it to the trash, `permanent` deletes it. Absent
+   * when the user may do neither, so an add offers no Undo.
+   */
+  deleteMode: DeleteAccess['mode'];
   /** Bumped by the group header's "+ Add" to open the row and focus it. */
   openSignal?: number;
   setup: InlineAddSetup;
@@ -320,13 +327,15 @@ export function InlineAddRows({
         patch(draft.id, { saved: true });
         startRefresh(() => router.refresh());
 
+        if (!deleteMode) return;
+
         undo.offer({
           changes: [
             undo.remove({
               collectionSlug,
               id,
               onReverted: () => startRefresh(() => router.refresh()),
-              trash: Boolean(collection?.trash),
+              trash: deleteMode === 'trash',
             }),
           ],
           kind: 'added',
