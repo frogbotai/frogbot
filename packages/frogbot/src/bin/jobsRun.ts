@@ -101,7 +101,7 @@ export async function jobsRun(args: string[]): Promise<void> {
       const payloadConfig = await config._internal.payloadConfig;
 
       payloadConfig.jobs = { ...payloadConfig.jobs, autoRun: [] };
-      payloadConfig.logger = 'sync';
+      if (process.env.NODE_ENV !== 'production') payloadConfig.logger = 'sync';
 
       const [{ BasePayload }, { initFrogBotFromPayload }, { seedFrogBotCache }] = await Promise.all(
         [import('payload'), import('../frogbot.js'), import('../getFrogBot.js')],

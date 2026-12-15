@@ -37,6 +37,7 @@ import { toPayloadConfig, toPayloadFields, toPayloadJobs } from '../seams/config
 import { buildSearchQueries } from '../search/graphQL.js';
 import type { SearchCollection } from '../search/types.js';
 import { withLocalizedRowRepair } from '../versions/repairLocalizedRows.js';
+import { defaultLogger } from './logger.js';
 import type { AutonumberEntry, AutonumberKeyDeclaration } from './sanitized.js';
 import { resolveSourceDir } from './sourceDir.js';
 import { frogbotTranslations } from './translations.js';
@@ -203,6 +204,7 @@ export function buildPayloadConfig({
       : {}),
     collections,
     hooks: wrapRootHooks(config.hooks, attachFrogBot),
+    logger: config.logger ?? defaultLogger(),
     loggingLevels,
     ...(config.jobs ? { jobs: wrapJobs(toPayloadJobs(config.jobs), attachFrogBot) } : {}),
     ...(config.localization !== undefined
