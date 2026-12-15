@@ -148,6 +148,7 @@ export interface Config {
     pages: Page;
     memos: Memo;
     notes: Note;
+    reviews: Review;
     chats: Chat;
     messages: Message;
     'frogbot-chat-assets': FrogBotChatAsset;
@@ -161,6 +162,7 @@ export interface Config {
     pages: PagesSelect;
     memos: MemosSelect;
     notes: NotesSelect;
+    reviews: ReviewsSelect;
     chats: ChatsSelect;
     messages: MessagesSelect;
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
@@ -310,6 +312,26 @@ export interface Note {
   } | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviews".
+ */
+export interface Review {
+  id: number;
+  title: string;
+  review?: ('draft' | 'in-review' | 'approved') | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -564,6 +586,19 @@ export interface NotesSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviews_select".
+ */
+export interface ReviewsSelect {
+  title?: boolean;
+  review?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  _status?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "chats_select".
  */
 export interface ChatsSelect {
@@ -742,7 +777,13 @@ export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
     relatedCollection:
-      'users' | 'pages' | 'memos' | 'notes' | 'chats' | 'usage-logs';
+      | 'users'
+      | 'pages'
+      | 'memos'
+      | 'notes'
+      | 'reviews'
+      | 'chats'
+      | 'usage-logs';
     where?:
       | {
           [k: string]: unknown;
@@ -766,7 +807,16 @@ export interface CollectionQueryWidget {
 export interface ActivityWidget {
   data?: {
     excludedCollections?:
-      ('users' | 'pages' | 'memos' | 'notes' | 'chats' | 'usage-logs')[] | null;
+      | (
+          | 'users'
+          | 'pages'
+          | 'memos'
+          | 'notes'
+          | 'reviews'
+          | 'chats'
+          | 'usage-logs'
+        )[]
+      | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }

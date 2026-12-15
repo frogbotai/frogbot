@@ -441,3 +441,60 @@ test('without a text useAsTitle, the top row still shows the title', async ({ pa
   await page.locator('.fb-record-panel__body').evaluate((node) => node.scrollTo(0, 400));
   await expect(start).toContainText(String(id));
 });
+
+test('a collection’s PublishButton takes Publish’s place and follows the draft', async ({
+  page,
+}) => {
+  const id = await create(page, 'reviews', 'Quarterly plan');
+
+  await page.goto(`/collections/reviews?record=${id}`);
+  const header = page.locator('.fb-record-panel-header');
+  const primary = header.locator('.fb-record-panel-header__primary');
+  await expect(page.locator('.fb-record-panel-title__input')).toHaveValue('Quarterly plan');
+  await expect(primary).toHaveText('Submit for review');
+  await expect(header.locator('.fb-record-panel-header__save--publish')).toHaveCount(0);
+  await expect(header.locator('.fb-record-panel-header__tag')).toHaveCount(0);
+  await expect(header.locator('.fb-record-panel-header__marker')).toHaveText('Saved');
+
+  const end = await header
+    .locator('.fb-side-panel-bar__end > *')
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute('aria-label') ?? node.textContent),
+    );
+
+  expect(end).toEqual(['SavedSubmit for review', 'More options', 'Open full page', 'Close']);
+  await page.screenshot({ path: test.info().outputPath('primary-1280.png') });
+
+  await primary.getByRole('button', { name: 'Submit for review' }).click();
+  await expect(primary).toHaveText('In review');
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(`/api/reviews/${id}?draft=true`);
+
+      return ((await response.json()) as { review?: string }).review;
+    })
+    .toBe('in-review');
+});
+
+test('at 375 px a PublishButton truncates before the menu or close moves', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 600 });
+  const id = await create(page, 'reviews', 'Narrow plan');
+
+  await page.goto(`/collections/reviews?record=${id}`);
+  const header = page.locator('.fb-record-panel-header');
+  const primary = header.locator('.fb-record-panel-header__primary');
+  await expect(primary).toHaveText('Submit for review');
+  expect((await header.boundingBox())!.height).toBeLessThan(64);
+
+  const slot = (await primary.boundingBox())!;
+
+  for (const name of ['More options', 'Close']) {
+    const box = (await header.getByRole('button', { name }).boundingBox())!;
+    expect(box.width).toBe(32);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    expect(box.x >= slot.x + slot.width || box.x + box.width <= slot.x).toBe(true);
+  }
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.screenshot({ path: test.info().outputPath('primary-375.png') });
+});

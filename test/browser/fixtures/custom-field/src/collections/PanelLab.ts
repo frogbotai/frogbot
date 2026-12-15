@@ -40,6 +40,26 @@ export const Journal: CollectionConfig = {
   ],
 };
 
+/** Drafts autosave with its own `edit.PublishButton`: a review flow in Publish's place. */
+export const Reviews: CollectionConfig = {
+  slug: 'reviews',
+  admin: {
+    ...admin,
+    components: { edit: { PublishButton: '/components/ReviewButton#ReviewButton' } },
+  },
+  versions: { drafts: { autosave: { interval: 100 } } },
+  fields: [
+    { name: 'title', type: 'text' },
+    {
+      name: 'review',
+      type: 'select',
+      defaultValue: 'draft',
+      options: ['draft', 'in-review', 'approved'],
+      admin: { position: 'sidebar' },
+    },
+  ],
+};
+
 /**
  * Drafts without autosave: Save draft and Publish, and Mark complete saving a draft. A read-only
  * sidebar group renders whole beside the sidebar property.

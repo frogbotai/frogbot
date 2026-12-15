@@ -71,6 +71,7 @@ export interface Config {
     posts: Post;
     notes: Note;
     journal: Journal;
+    reviews: Review;
     briefs: Brief;
     memos: Memo;
     cards: Card;
@@ -93,6 +94,7 @@ export interface Config {
     posts: PostsSelect;
     notes: NotesSelect;
     journal: JournalSelect;
+    reviews: ReviewsSelect;
     briefs: BriefsSelect;
     memos: MemosSelect;
     cards: CardsSelect;
@@ -247,6 +249,26 @@ export interface Journal {
   id: number;
   title?: string | null;
   mood?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviews".
+ */
+export interface Review {
+  id: number;
+  title?: string | null;
+  review?: ('draft' | 'in-review' | 'approved') | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -617,6 +639,19 @@ export interface JournalSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviews_select".
+ */
+export interface ReviewsSelect {
+  title?: boolean;
+  review?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  _status?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "briefs_select".
  */
 export interface BriefsSelect {
@@ -853,6 +888,7 @@ export interface CollectionQueryWidget {
       | 'posts'
       | 'notes'
       | 'journal'
+      | 'reviews'
       | 'briefs'
       | 'memos'
       | 'cards'
@@ -891,6 +927,7 @@ export interface ActivityWidget {
           | 'posts'
           | 'notes'
           | 'journal'
+          | 'reviews'
           | 'briefs'
           | 'memos'
           | 'cards'
