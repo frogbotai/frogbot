@@ -103,7 +103,15 @@ describe('the _status cell', () => {
     expect((await screen.findByRole('tooltip')).textContent).toContain('Published');
   });
 
+  it('shows a status it does not know as it is', () => {
+    const badge = renderStatus('scheduled');
+
+    expect(badge?.textContent).toBe('scheduled');
+    expect(badge?.className).toContain('status-cell--draft');
+  });
+
   it('renders nothing without a status', () => {
     expect(renderStatus(null)).toBeNull();
+    expect(renderStatus('')).toBeNull();
   });
 });

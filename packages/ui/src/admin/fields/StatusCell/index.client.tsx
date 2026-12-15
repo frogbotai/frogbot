@@ -37,7 +37,7 @@ function clips(element: HTMLElement | null): boolean {
  * published record reads "Changed", as in the record's header, and keeps "Draft (has published
  * version)" as its tooltip and for screen readers. A narrowed column ends the label in an ellipsis,
  * and then the tooltip shows the whole label. The list grid clips the badge itself; other views
- * clip the label inside it, so both are measured.
+ * clip the label inside it, so both are measured. A value FrogBot doesn't know shows as it is.
  */
 export function StatusCell({ cellData }: DefaultCellComponentProps) {
   const { t } = useTranslation();
@@ -45,16 +45,17 @@ export function StatusCell({ cellData }: DefaultCellComponentProps) {
   const [clipped, setClipped] = useState(false);
   const value: unknown = Array.isArray(cellData) ? cellData[0] : cellData;
 
-  if (!isStatus(value)) return null;
+  if (value === null || value === undefined || value === '') return null;
 
-  const label = t(LABELS[value]);
+  const known = isStatus(value);
+  const label = known ? t(LABELS[value]) : String(value);
   const meaning = value === 'changed' ? t('version:draftHasPublishedVersion') : label;
   const explained = meaning !== label;
 
   return (
     <Tooltip disabled={!explained && !clipped} label={meaning}>
       <span
-        className={`fb-status-cell status-cell status-cell--${MODIFIERS[value]}`}
+        className={`fb-status-cell status-cell status-cell--${known ? MODIFIERS[value] : 'draft'}`}
         onPointerEnter={(event) =>
           setClipped(clips(event.currentTarget) || clips(labelRef.current))
         }
