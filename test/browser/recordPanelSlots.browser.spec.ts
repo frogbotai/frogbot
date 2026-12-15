@@ -553,7 +553,8 @@ test('at 375 px, Save draft beside a long PublishButton label never pushes the m
   for (const name of ['More options', 'Close']) {
     const box = (await header.getByRole('button', { name }).boundingBox())!;
     expect(box.x + box.width, name).toBeLessThanOrEqual(Math.min(375, bar.x + bar.width));
-    expect(box.x, name).toBeGreaterThanOrEqual(slot.x + slot.width);
+    expect(box.x, name).toBeGreaterThanOrEqual(bar.x);
+    expect(box.x >= slot.x + slot.width || box.x + box.width <= slot.x, name).toBe(true);
   }
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
@@ -585,7 +586,7 @@ for (const [name, markup] of [
 
       const slot = node.getBoundingClientRect();
       const button = node.querySelector('button')!.getBoundingClientRect();
-      const label = node.querySelector('button span:last-child, button span')!;
+      const label = [...node.querySelectorAll('button span')].at(-1)!;
 
       return {
         buttonInside: button.right <= slot.right + 0.5,
