@@ -32,6 +32,7 @@ import { ChannelConversationNotice } from './channel-conversation-notice.js';
 import { deriveChatTitle } from './chat-history.js';
 import { ChatShell } from './chat-shell.js';
 import { ChatStatus } from './chat-status.js';
+import { isFinished, isFinishedPlan, todoList } from './chat-todos.js';
 import {
   Composer,
   type ComposerHandle,
@@ -56,6 +57,7 @@ import { hasOwnRow } from './part-runs.js';
 import { useChatProvider } from './provider.js';
 import { SourceList } from './source-list.js';
 import { speechText } from './speech-text.js';
+import { TodoRow } from './todo-row.js';
 import { type ToolActions, ToolActionsContext } from './tool-actions.js';
 import { ToolPart } from './tool-part.js';
 import { resolveToolRenderer, type ToolPartValue, type ToolRenderer } from './tool-registry.js';
@@ -1111,12 +1113,15 @@ function ChatInner({
     ...(isReadonly ? {} : { focusComposer: () => composerHandle.current?.focus() }),
   };
 
+  const todos = todoList({ messages: chat.messages, saved: activeChat.chat?.todos });
+
   const detailState = {
     level: detail.level,
     summaries: detail.summaries,
     toolLabels: agentEntry?.toolLabels,
     ownRow: (part: ToolPartValue) =>
       hasOwnRow(part) ||
+      isFinishedPlan(part) ||
       (aborted && (part.state === 'input-streaming' || part.state === 'input-available')) ||
       pendingToolCallIds.has(part.toolCallId) ||
       dockedToolCallIds.has(part.toolCallId) ||
@@ -1263,6 +1268,9 @@ function ChatInner({
           </ChatDetailContext>
         )}
         <div ref={composerRef} className="fb-chat__composer">
+          {todos.length > 0 && !isFinished(todos) && (
+            <TodoRow key={chatKey} running={pending} todos={todos} />
+          )}
           <ChatStatus
             aborted={aborted}
             abortedContent={abortedContent}

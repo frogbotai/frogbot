@@ -120,6 +120,7 @@
 @import "./chat/tool-card.css";
 @import "./chat/tool-part.css";
 @import "./chat/todo-tool-render.css";
+@import "./chat/todo-row.css";
 @import "./chat/web-tool-cards.css";
 @import "./chat/tool-selector.css";
 @import "./chat/working.css";

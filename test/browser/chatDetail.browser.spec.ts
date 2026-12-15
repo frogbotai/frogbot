@@ -53,7 +53,7 @@ test.afterAll(async () => {
   await model.close();
 });
 
-test('folds each run into a worded line that opens to step lines, each opening its card, keeping the error and the to-do card out', async ({
+test('folds each run into a worded line that opens to step lines, each opening its card, keeping the error out and the plan above the composer', async ({
   page,
 }) => {
   await openToolRun(page);
@@ -67,7 +67,10 @@ test('folds each run into a worded line that opens to step lines, each opening i
   await expect(thread(page).locator('[data-part="tool"][data-state="output-error"]')).toHaveCount(
     1,
   );
-  await expect(thread(page).locator('.fb-todo-tool')).toBeVisible();
+  await expect(page.locator('.fb-chat__composer > .fb-todo-row button')).toHaveText(
+    '1 of 3 done · Redeploy staging',
+  );
+  await expect(thread(page).locator('.fb-todo-row')).toHaveCount(0);
   await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(1);
   await expect(page.locator('.fb-chat__dock [data-part="tool"]')).toHaveCount(1);
 
@@ -198,7 +201,7 @@ test('a level picked on the account page, next to Theme, wins over the agent’s
   await pickOnAccount(page, 'Agent default');
   await page.goto(chat);
 
-  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(8);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(9);
 });
 
 type Box = { x: number; y: number; width: number; height: number };

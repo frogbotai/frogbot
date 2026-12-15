@@ -14,6 +14,8 @@ export type ChatDocument = {
   channel?: string | null;
   channelLabel?: string | null;
   channelThread?: ChannelThreadReference | null;
+  /** The chat's saved to-do list, as the agent's `write_todos` last wrote it. */
+  todos?: { content: string; status: 'pending' | 'in_progress' | 'completed' }[] | null;
 };
 
 export type ChatPage = {
