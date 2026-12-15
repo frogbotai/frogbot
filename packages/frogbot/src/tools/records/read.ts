@@ -16,6 +16,13 @@ import {
   whereSchema,
 } from './shared.js';
 
+const draftInput = z
+  .boolean()
+  .optional()
+  .describe(
+    'true: read the latest saved version, draft or published. Leave it out for the published version. Ignored in collections without drafts.',
+  );
+
 function findInputOf(collection: Setup['collection']) {
   return z
     .object({
@@ -36,6 +43,7 @@ function findInputOf(collection: Setup['collection']) {
         .record(z.string(), z.literal(true))
         .optional()
         .describe('The top-level fields to return, such as { title: true, status: true }.'),
+      draft: draftInput,
     })
     .strict();
 }
@@ -71,6 +79,7 @@ export function findRecords(
         ...(input.where ? { where: input.where as Where } : {}),
         ...(input.sort ? { sort: input.sort } : {}),
         ...(input.select ? { select: input.select } : {}),
+        ...(input.draft !== undefined ? { draft: input.draft } : {}),
       });
 
       return { docs: result.docs, totalDocs: result.totalDocs, hasNextPage: result.hasNextPage };
@@ -79,7 +88,7 @@ export function findRecords(
 }
 
 function getInputOf(collection: Setup['collection']) {
-  return z.object({ collection, id: idSchema }).strict();
+  return z.object({ collection, id: idSchema, draft: draftInput }).strict();
 }
 
 /** The `get_record` tool: reads one record by `id` from the listed collections, as the run's user. */
@@ -103,13 +112,14 @@ export function getRecord(
         depth: 0,
         req: ctx.req,
         overrideAccess: ctx.overrideAccess,
+        ...(input.draft !== undefined ? { draft: input.draft } : {}),
       });
     },
   };
 }
 
 function openInputOf(collection: Setup['collection']) {
-  return z.object({ collection, id: idSchema }).strict();
+  return z.object({ collection, id: idSchema, draft: draftInput }).strict();
 }
 
 /**
@@ -137,6 +147,7 @@ export function openRecord(
         depth: 0,
         req: ctx.req,
         overrideAccess: ctx.overrideAccess,
+        ...(input.draft !== undefined ? { draft: input.draft } : {}),
       });
 
       return recordSource(ctx, input.collection, doc);

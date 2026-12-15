@@ -319,6 +319,7 @@ export interface RecordNote {
 export interface RecordPost {
   id: number;
   title: string;
+  sections?: Text[] | null;
   createdBy?: {
     relationTo: 'record-users';
     value: number | RecordUser;
@@ -330,6 +331,16 @@ export interface RecordPost {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "Text".
+ */
+export interface Text {
+  body?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'text';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -598,6 +609,17 @@ export interface RecordNotesSelect {
  */
 export interface RecordPostsSelect {
   title?: boolean;
+  sections?:
+    | boolean
+    | {
+        text?:
+          | boolean
+          | {
+              body?: boolean;
+              id?: boolean;
+              blockName?: boolean;
+            };
+      };
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
