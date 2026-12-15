@@ -22,7 +22,7 @@ describe('TodoToolRender', () => {
   it.each([
     ['write_todos', { input: { todos }, output: undefined }],
     ['read_todos', { input: {}, output: todos }],
-  ])('draws %s as a closed card that opens to its snapshot', (toolName, values) => {
+  ])('draws %s as a closed Task List card that opens to its snapshot', (toolName, values) => {
     render(
       <TodoToolRender
         part={{
@@ -35,14 +35,17 @@ describe('TodoToolRender', () => {
       />,
     );
 
-    expect(screen.getByText('1 of 3 done')).toBeTruthy();
+    expect(screen.getByText('Task List')).toBeTruthy();
+    expect(screen.getByText('3 steps')).toBeTruthy();
     expect(screen.queryByText('Plan work')).toBeNull();
 
     fireEvent.click(document.querySelector('.fb-tool-card__header')!);
 
-    expect(screen.getByText('Plan work').className).toContain('completed');
-    expect(screen.getByLabelText('Ship work, in progress')).toBeTruthy();
-    expect(document.querySelectorAll('.fb-glow-spinner')).toHaveLength(0);
+    expect(screen.getByLabelText('Plan work, completed').getAttribute('data-status')).toBe(
+      'completed',
+    );
+    expect(screen.getByLabelText('Ship work, in progress').hasAttribute('data-active')).toBe(true);
+    expect(document.querySelectorAll('.fb-todo-tool__items .fb-glow-spinner')).toHaveLength(1);
   });
 
   it('keeps each task row when the list reorders', () => {
@@ -65,15 +68,23 @@ describe('TodoToolRender', () => {
     expect(screen.getAllByText('Ship work')).toHaveLength(2);
   });
 
-  it('draws the write that finishes a plan as the closed plan line', () => {
+  it('folds a long list without a chat, on its own', () => {
     render(
-      <TodoToolRender part={write(todos.map((todo) => ({ ...todo, status: 'completed' })))} />,
+      <TodoToolRender
+        part={write(
+          Array.from({ length: 5 }, (_, index) => ({
+            content: `Step ${index + 1}`,
+            status: index < 4 ? 'completed' : 'in_progress',
+          })),
+        )}
+      />,
     );
 
-    const button = screen.getByRole('button', { name: '3 of 3 done' });
+    fireEvent.click(document.querySelector('.fb-tool-card__header')!);
+    fireEvent.click(screen.getByRole('button', { name: '2 earlier steps' }));
 
-    expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(document.querySelector('.fb-tool-card')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Hide earlier steps' })).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
   });
 
   it('renders an empty task list', () => {
@@ -90,7 +101,7 @@ describe('TodoToolRender', () => {
       />,
     );
 
-    expect(screen.getByText('0 of 0 done')).toBeTruthy();
+    expect(screen.getByText('Task List')).toBeTruthy();
     expect(document.querySelector('.fb-tool-card__chevron')).toBeNull();
   });
 });

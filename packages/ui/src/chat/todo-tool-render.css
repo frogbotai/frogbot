@@ -1,28 +1,53 @@
 @layer frogbot {
-  .fb-todo-tool {
+  .fb-todo-tool__list {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.25rem;
   }
 
-  .fb-todo-tool__header {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .fb-todo-tool__title {
-    margin: 0;
-    font-size: inherit;
-    font-weight: 700;
-    line-height: inherit;
-  }
-
-  .fb-todo-tool__summary {
-    display: flex;
-    gap: 0.5rem;
+  .fb-todo-tool__fold {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 0.25rem;
+    padding-block: 0.125rem;
+    padding-inline: 2rem 0;
+    border: 0;
+    background: none;
     color: var(--color-text-secondary);
-    font-size: 0.75rem;
-    line-height: 1rem;
+    font: inherit;
+    font-size: var(--fb-text-sm);
+    line-height: var(--fb-text-sm--line-height);
+    cursor: pointer;
+  }
+
+  .fb-todo-tool__fold:hover {
+    color: var(--color-text);
+  }
+
+  .fb-todo-tool__fold:focus-visible {
+    border-radius: var(--fb-radius-sm);
+    outline: 2px solid var(--accessibility-focus-color);
+    outline-offset: 2px;
+  }
+
+  .fb-todo-tool__fold-chevron {
+    inline-size: 1rem;
+    block-size: 1rem;
+    transition: rotate 150ms ease;
+  }
+
+  .fb-todo-tool__fold[aria-expanded="true"] .fb-todo-tool__fold-chevron {
+    rotate: 180deg;
+  }
+
+  .fb-todo-pinned {
+    margin-block-end: 0.75rem;
+  }
+
+  .fb-todo-pinned__body {
+    max-block-size: 14.5rem;
+    overflow-y: auto;
   }
 
   .fb-todo-tool__items {
@@ -69,22 +94,17 @@
     border: 0;
   }
 
-  .fb-todo-tool__status--idle {
-    border: 1.25px solid var(--color-text-secondary);
-    background: linear-gradient(to right, var(--color-text-secondary) 50%, transparent 50%);
-  }
-
-  .fb-todo-tool__status--idle:dir(rtl) {
-    background: linear-gradient(to left, var(--color-text-secondary) 50%, transparent 50%);
-  }
-
   .fb-todo-tool__content {
     min-width: 0;
     font-size: 0.875rem;
     line-height: 1.5rem;
   }
 
-  .fb-todo-tool__content--completed {
+  .fb-todo-tool__item[data-active] .fb-todo-tool__content {
+    font-weight: 600;
+  }
+
+  .fb-todo-tool__item[data-status="completed"] .fb-todo-tool__content {
     opacity: 0.4;
     text-decoration: line-through;
   }

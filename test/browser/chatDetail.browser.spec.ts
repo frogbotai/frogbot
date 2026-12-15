@@ -53,7 +53,7 @@ test.afterAll(async () => {
   await model.close();
 });
 
-test('folds each run into a worded line that opens to step lines, each opening its card, keeping the error and the to-do card out', async ({
+test('folds each run into a worded line that opens to step lines, each opening its card, keeping the error and the Task List card out', async ({
   page,
 }) => {
   await openToolRun(page);
@@ -67,14 +67,16 @@ test('folds each run into a worded line that opens to step lines, each opening i
   await expect(thread(page).locator('[data-part="tool"][data-state="output-error"]')).toHaveCount(
     1,
   );
-  await expect(thread(page).locator('.fb-todo-tool')).toBeVisible();
-  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(1);
+  await expect(
+    thread(page).locator('[data-part="tool"]:visible', { hasText: 'Task List' }),
+  ).toHaveText(/Task List\s*3 steps/);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(2);
   await expect(page.locator('.fb-chat__dock [data-part="tool"]')).toHaveCount(1);
 
   await line.click();
 
   await expect(line).toHaveAttribute('aria-expanded', 'true');
-  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(7);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(8);
   await expect(line.locator('.fb-part-run__icon')).toBeVisible();
 
   const steps = line.locator('xpath=..').locator('.fb-tool-card--line');
@@ -187,7 +189,7 @@ test('a level picked on the account page, next to Theme, wins over the agent’s
   await expect(page.getByText('Redeploying staging now.')).toBeVisible();
 
   await expect(thread(page).locator('[data-part="run"]:visible')).toHaveCount(0);
-  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(1);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(2);
   await expect(thread(page).locator('[data-part="reasoning"]:visible')).toHaveCount(0);
 
   await pickOnAccount(page, 'Normal');
@@ -198,7 +200,7 @@ test('a level picked on the account page, next to Theme, wins over the agent’s
   await pickOnAccount(page, 'Agent default');
   await page.goto(chat);
 
-  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(8);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(9);
 });
 
 type Box = { x: number; y: number; width: number; height: number };

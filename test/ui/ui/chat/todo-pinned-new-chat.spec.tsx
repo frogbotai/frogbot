@@ -6,7 +6,6 @@ const state = vi.hoisted(() => ({
   messages: [] as UIMessage[],
   status: 'ready' as 'ready' | 'streaming' | 'submitted',
   detail: 'normal' as 'verbose' | 'normal' | 'focus',
-  saved: undefined as unknown,
   adapter: undefined as unknown,
   renderers: [] as unknown[],
   init: undefined as unknown,
@@ -68,7 +67,7 @@ vi.mock('../../../../packages/ui/src/chat/use-chat', () => ({
 vi.mock('../../../../packages/ui/src/chat/use-chats', () => ({
   emitChatMutation: vi.fn(),
   useChatDocument: ({ chatId }: { chatId?: string | number }) => {
-    if (chatId !== undefined) state.doc = { id: chatId, agent: 'support', todos: state.saved };
+    if (chatId !== undefined) state.doc = { id: chatId, agent: 'support' };
 
     return { chat: state.doc, refresh: vi.fn() };
   },
@@ -103,83 +102,33 @@ const write = (todos: Todo[], id: string, extra: Record<string, unknown> = {}): 
 
 const assistant = (id: string, ...parts: Part[]): UIMessage => ({ id, role: 'assistant', parts });
 
-const row = () => document.querySelector('.fb-chat__composer > .fb-todo-row');
+const header = () =>
+  document.querySelector('.fb-chat__composer > .fb-todo-pinned .fb-tool-card__header');
 
 beforeEach(() => {
   state.messages = [];
   state.status = 'ready';
   state.detail = 'normal';
-  state.saved = undefined;
   state.doc = undefined;
 });
 
-describe('clearing a new chat after it got its id', () => {
-  it("drops the plan row, never showing the earlier chat's saved list", async () => {
-    state.status = 'streaming';
-    const todos = plan('completed', 'in_progress', 'pending');
-    state.messages = [assistant('a', write(todos, '1'))];
-    state.saved = todos;
-    const onChange = vi.fn();
-
-    const { rerender } = render(
-      <Chat agent="support" chatId={undefined} onChatIdChange={onChange} />,
-    );
-
-    fireEvent.click(row()!.querySelector('button')!);
-    state.status = 'ready';
-
-    act(() => {
-      (state.onChatId as (id: string) => void)('42');
-
-      (state.init as ChatInit<UIMessage>).onFinish!({
-        isAbort: false,
-        isDisconnect: false,
-        isError: false,
-        message: state.messages[0],
-        messages: state.messages,
-      });
-    });
-
-    rerender(<Chat agent="support" chatId="42" onChatIdChange={onChange} />);
-    await act(async () => {});
-
-    expect(row()!.querySelector('button')!.getAttribute('aria-expanded')).toBe('true');
-
-    state.messages = [];
-    rerender(<Chat agent="support" chatId={undefined} onChatIdChange={onChange} />);
-    await act(async () => {});
-
-    expect(row()).toBeNull();
-  });
-});
-
-describe('the plan row in a new chat', () => {
-  it('keeps the plan row open when the first turn ends and the chat gets its id', () => {
+describe('the pinned card in a new chat', () => {
+  it('stays open when the chat gets its id mid-turn', () => {
     state.status = 'streaming';
     state.messages = [assistant('a', write(plan('completed', 'in_progress', 'pending'), '1'))];
 
     const { rerender } = render(<Chat agent="support" />);
 
-    fireEvent.click(row()!.querySelector('button')!);
+    fireEvent.click(header()!);
 
-    expect(row()!.querySelector('button')!.getAttribute('aria-expanded')).toBe('true');
-
-    state.status = 'ready';
+    expect(header()!.getAttribute('aria-expanded')).toBe('true');
 
     act(() => {
       (state.onChatId as (id: string) => void)('42');
-
-      (state.init as ChatInit<UIMessage>).onFinish!({
-        isAbort: false,
-        isDisconnect: false,
-        isError: false,
-        message: state.messages[0],
-        messages: state.messages,
-      });
     });
 
     rerender(<Chat agent="support" />);
 
-    expect(row()!.querySelector('button')!.getAttribute('aria-expanded')).toBe('true');
+    expect(header()!.getAttribute('aria-expanded')).toBe('true');
   });
 });

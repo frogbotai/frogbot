@@ -2,17 +2,92 @@ import path from 'node:path';
 
 import { expect, type Page } from '@playwright/test';
 
+import { startStubChatModel, type StubChatModel } from '../__helpers/shared/StubChatModel';
+import { composerInput, fillComposer } from './__helpers/composer';
 import { test } from './__helpers/questionTest';
 import { chatsSlug, todoChatPath } from './fixtures/question/shared';
 
 const shots = process.env.CHAT_TODO_SCREENSHOTS;
 
 test.use({ deviceScaleFactor: shots ? 2 : 1 });
-test.setTimeout(120_000);
+test.setTimeout(180_000);
 
-type State = 'mid' | 'long' | 'done' | 'next' | 'failed' | 'rtl';
+type Status = 'completed' | 'in_progress' | 'pending';
 
-async function openTodoChat(page: Page, state: State) {
+const five = [
+  'Read the bulk delete code',
+  'Write a failing test for the toast',
+  'Fix the toast wording',
+  'Run the browser tests',
+  'Open the pull request',
+];
+
+const nine = [
+  'Read the bulk delete code',
+  'Find where the toast is built',
+  'Check Payload’s wording',
+  'Write a failing test for the toast',
+  'Fix the toast wording',
+  'Update the delete dialog',
+  'Run the browser tests',
+  'Take screenshots',
+  'Open the pull request',
+];
+
+const steps = (names: string[], active: number): Array<{ content: string; status: Status }> =>
+  names.map((content, index) => ({
+    content,
+    status: index < active ? 'completed' : index === active ? 'in_progress' : 'pending',
+  }));
+
+let model: StubChatModel;
+
+test.beforeAll(async ({ modelPort }) => {
+  model = await startStubChatModel(modelPort);
+});
+
+test.afterEach(async ({ page }) => {
+  expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
+});
+
+test.afterAll(async () => {
+  await model.close();
+});
+
+const thread = (page: Page) => page.locator('.fb-message-list');
+const pinned = (page: Page) => page.locator('.fb-chat__composer > .fb-todo-pinned');
+const header = (page: Page) => pinned(page).locator('.fb-tool-card__header');
+const taskList = (page: Page) =>
+  thread(page).locator('[data-part="tool"]:visible', { hasText: 'Task List' });
+
+async function startPlan(page: Page, todos: ReturnType<typeof steps>) {
+  let release = () => {};
+
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  model.reset();
+
+  model.respond(
+    {
+      text: 'I’ll trace the toast, write a test that fails first, then fix it.',
+      toolCalls: [{ id: 'plan-1', name: 'write_todos', input: { todos } }],
+    },
+    { text: 'Fixed. The toast now says “2 deals moved to the trash”.', hold },
+  );
+
+  expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
+
+  await page.goto(`/collections/${chatsSlug}/create`);
+  await fillComposer(page, 'The bulk delete toast says the wrong thing. Can you fix it?');
+  await composerInput(page).press('Enter');
+  await expect(pinned(page)).toBeVisible();
+
+  return release;
+}
+
+async function openSaved(page: Page, state: 'done' | 'failed') {
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 
   const created = await page.request.post(`/api${todoChatPath}?state=${state}`);
@@ -22,72 +97,76 @@ async function openTodoChat(page: Page, state: State) {
   const { chatId } = (await created.json()) as { chatId: string | number };
 
   await page.goto(`/collections/${chatsSlug}/${chatId}`);
-  await expect(page.locator('.fb-message-list [data-part="run"]').first()).toBeVisible();
+  await expect(taskList(page).first()).toBeVisible();
 }
 
-const row = (page: Page) => page.locator('.fb-chat__composer > .fb-todo-row');
-const thread = (page: Page) => page.locator('.fb-message-list');
-
-test.afterEach(async ({ page }) => {
-  expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
-});
-
-test('shows one plan row first in the composer, opening to every task, with the calls folded', async ({
+test('pins the active step above the composer while the turn runs, and leaves the Task List card when it ends', async ({
   page,
 }) => {
-  await openTodoChat(page, 'mid');
+  const release = await startPlan(page, steps(five, 2));
 
-  const button = row(page).getByRole('button');
+  await expect(page.locator('.fb-chat__composer > :first-child')).toHaveClass(/fb-todo-pinned/);
+  await expect(pinned(page).locator('.fb-tool-card__title')).toHaveText('Fix the toast wording');
+  await expect(pinned(page).locator('.fb-tool-card__subtitle')).toHaveText('3 of 5');
+  await expect(header(page)).toHaveAttribute('aria-expanded', 'false');
 
-  await expect(button).toHaveText('1 of 3 done · Checking the preview');
-  await expect(page.locator('.fb-chat__composer > :first-child')).toHaveClass(/fb-todo-row/);
-  await expect(page.locator('.fb-todo-row')).toHaveCount(1);
-  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(0);
-  await expect(row(page).locator('.fb-glow-spinner')).toHaveCount(0);
+  await header(page).click();
 
-  await button.click();
+  const active = pinned(page).locator('li[data-active]');
 
-  await expect(button).toHaveAttribute('aria-expanded', 'true');
-  await expect(row(page).getByRole('listitem')).toHaveCount(3);
+  await expect(pinned(page).getByRole('listitem')).toHaveCount(5);
+  await expect(active).toHaveText('Fix the toast wording');
+  await expect(active.locator('.fb-glow-spinner')).toBeVisible();
+  await expect(active.locator('.fb-todo-tool__content')).toHaveCSS('font-weight', '600');
 
-  await page.keyboard.press('Escape');
+  release();
 
-  await expect(button).toHaveAttribute('aria-expanded', 'false');
-  await expect(button).toBeFocused();
+  await expect(thread(page).getByText('2 deals moved to the trash')).toBeVisible();
+  await expect(pinned(page)).toHaveCount(0);
+  await expect(taskList(page)).toHaveCount(1);
+  await expect(taskList(page).locator('.fb-tool-card__subtitle')).toHaveText('5 steps');
 });
 
-test('scrolls a long plan inside its row', async ({ page }) => {
-  await openTodoChat(page, 'long');
-  await row(page).getByRole('button').click();
-
-  const list = row(page).locator('.fb-todo-row__list');
-  const { clientHeight, scrollHeight } = await list.evaluate((node) => ({
-    clientHeight: node.clientHeight,
-    scrollHeight: node.scrollHeight,
-  }));
-
-  expect(scrollHeight).toBeGreaterThan(clientHeight);
-  await expect(row(page).getByRole('listitem', { name: /Checking the preview/ })).toBeInViewport();
-});
-
-test('moves a finished plan into the conversation and gives the row to the next plan', async ({
+test('folds the earlier finished steps of a long list, in the pinned card and the chat', async ({
   page,
 }) => {
-  await openTodoChat(page, 'done');
+  const release = await startPlan(page, steps(nine, 5));
 
-  await expect(row(page)).toHaveCount(0);
-  await expect(thread(page).locator('.fb-todo-row button')).toHaveText('3 of 3 done');
+  await expect(pinned(page).locator('.fb-tool-card__subtitle')).toHaveText('6 of 9');
+  await header(page).click();
 
-  await openTodoChat(page, 'next');
+  const fold = pinned(page).locator('.fb-todo-tool__fold');
 
-  await expect(thread(page).locator('.fb-todo-row button')).toHaveText('3 of 3 done');
-  await expect(row(page).getByRole('button')).toHaveText('0 of 2 done · Draft the release note');
+  await expect(fold).toHaveText('3 earlier steps');
+  await expect(pinned(page).getByRole('listitem')).toHaveCount(6);
+  await expect(pinned(page).getByRole('listitem').first()).toHaveText(
+    'Write a failing test for the toast',
+  );
+
+  await fold.click();
+
+  await expect(fold).toHaveText('Hide earlier steps');
+  await expect(pinned(page).getByRole('listitem')).toHaveCount(9);
+
+  await taskList(page).locator('.fb-tool-card__header').click();
+
+  await expect(taskList(page).locator('.fb-todo-tool__fold')).toHaveText('Hide earlier steps');
+  await expect(taskList(page).getByRole('listitem')).toHaveCount(9);
+
+  release();
+  await expect(pinned(page)).toHaveCount(0);
 });
 
-test('keeps the row on a failed write, which shows only its error', async ({ page }) => {
-  await openTodoChat(page, 'failed');
+test('a saved chat shows no pinned card, one Task List card for its turn, and a failed write as its error', async ({
+  page,
+}) => {
+  await openSaved(page, 'done');
 
-  await expect(row(page).getByRole('button')).toHaveText('1 of 3 done · Checking the preview');
+  await expect(pinned(page)).toHaveCount(0);
+  await expect(taskList(page)).toHaveCount(1);
+  await expect(taskList(page).locator('.fb-tool-card__subtitle')).toHaveText('3 steps');
+
+  await openSaved(page, 'failed');
 
   const failed = thread(page).locator('[data-part="tool"][data-status="error"]');
 
@@ -95,48 +174,60 @@ test('keeps the row on a failed write, which shows only its error', async ({ pag
   await expect(failed.locator('.fb-todo-tool__items')).toHaveCount(0);
 });
 
-async function enterState(page: Page, state: State, open: boolean) {
-  await openTodoChat(page, state);
+type Release = () => void;
 
-  if (state === 'rtl') {
-    await page.evaluate(() => document.documentElement.setAttribute('dir', 'rtl'));
-  }
+const prepare: Record<
+  'closed' | 'open' | 'unfolded' | 'done',
+  (page: Page, release: Release) => Promise<void>
+> = {
+  closed: async () => {},
+  open: async (page) => {
+    await header(page).click();
+  },
+  unfolded: async (page) => {
+    await header(page).click();
+    await pinned(page).locator('.fb-todo-tool__fold').click();
+  },
+  done: async (page, release) => {
+    release();
+    await expect(pinned(page)).toHaveCount(0);
+  },
+};
 
-  if (open) await row(page).getByRole('button').click();
-
-  if (state === 'failed') {
-    await thread(page).locator('[data-part="tool"][data-status="error"]').scrollIntoViewIfNeeded();
-  }
-}
-
-test('screenshots every plan state, width and theme', async ({ page }) => {
+test('screenshots every state the mockup shows', async ({ page }) => {
   test.skip(!shots, 'Set CHAT_TODO_SCREENSHOTS to a folder to save the PR screenshots.');
 
-  const states: Array<[string, State, boolean]> = [
-    ['collapsed', 'mid', false],
-    ['expanded', 'mid', true],
-    ['long', 'long', true],
-    ['done', 'done', false],
-    ['next', 'next', false],
-    ['failed', 'failed', false],
-    ['rtl', 'rtl', true],
+  const states: Array<[string, number, string[], keyof typeof prepare]> = [
+    ['collapsed', 2, five, 'closed'],
+    ['expanded', 2, five, 'open'],
+    ['long', 5, nine, 'open'],
+    ['longopen', 5, nine, 'unfolded'],
+    ['done', 2, five, 'done'],
   ];
 
-  for (const [name, state, open] of states) {
-    for (const width of [375, 1280]) {
-      await page.setViewportSize({ width, height: width === 375 ? 812 : 800 });
-      await enterState(page, state, open);
+  const views: Array<[number, number, 'light' | 'dark']> = [
+    [1280, 800, 'light'],
+    [1280, 800, 'dark'],
+    [375, 812, 'light'],
+  ];
+
+  for (const [name, active, names, view] of states) {
+    for (const [width, height, theme] of views) {
+      await page.setViewportSize({ width, height });
+
+      const release = await startPlan(page, steps(names, active));
+
+      await page.evaluate(
+        (value) => document.documentElement.setAttribute('data-theme', value),
+        theme,
+      );
+
+      await prepare[view](page, release);
       await expect(page.locator('.fb-chat__composer')).toBeVisible();
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: path.join(shots!, `${name}-${width}-${theme}.png`) });
 
-      for (const theme of ['light', 'dark']) {
-        await page.evaluate(
-          (value) => document.documentElement.setAttribute('data-theme', value),
-          theme,
-        );
-
-        await page.mouse.move(0, 0);
-        await page.screenshot({ path: path.join(shots!, `${name}-${width}-${theme}.png`) });
-      }
+      release();
     }
   }
 });

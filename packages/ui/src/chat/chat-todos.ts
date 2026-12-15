@@ -42,20 +42,14 @@ function savedTodos(part: ToolPartValue): Todo[] | undefined {
   return undefined;
 }
 
+const failed = (part: ToolPartValue) =>
+  part.state === 'output-error' || part.state === 'output-denied';
+
 /**
  * The chat's current to-do list: the latest finished `write_todos` input or `read_todos` output in
- * `messages`. `saved`, the chat document's `todos`, counts only while there are no messages, so an
- * edit that drops every write leaves no list. Streaming, failed and denied calls never change it.
+ * `messages`. Streaming, failed and denied calls never change it.
  */
-export function todoList({
-  messages,
-  saved,
-}: {
-  messages: readonly UIMessage[];
-  saved?: readonly unknown[] | null;
-}): Todo[] {
-  if (messages.length === 0) return todosOf(saved) ?? [];
-
+export function todoList(messages: readonly UIMessage[]): Todo[] {
   for (let m = messages.length - 1; m >= 0; m--) {
     const { parts } = messages[m];
 
@@ -69,31 +63,45 @@ export function todoList({
   return [];
 }
 
-/** Whether a list has tasks and every one is completed. */
-export function isFinished(todos: readonly Todo[]): boolean {
-  return todos.length > 0 && todos.every(({ status }) => status === 'completed');
+/**
+ * The Task List card of each message: its first `write_todos` call that didn't fail, mapped to the
+ * message's latest finished list, so one card per turn shows where the plan ended up. The message's
+ * other to-do calls fold like any tool call.
+ */
+export function todoCards(messages: readonly UIMessage[]): Map<string, Todo[]> {
+  const cards = new Map<string, Todo[]>();
+
+  for (const { parts } of messages) {
+    let card: ToolPartValue | undefined;
+    let latest: Todo[] | undefined;
+
+    for (const part of parts) {
+      if (!isToolUIPart(part)) continue;
+      if (!card && getToolName(part) === 'write_todos' && !failed(part)) card = part;
+      latest = savedTodos(part) ?? latest;
+    }
+
+    if (card) cards.set(card.toolCallId, latest ?? partTodos(card));
+  }
+
+  return cards;
 }
 
-/** Whether a call is the finished write that completes a plan, which keeps its own row. */
-export function isFinishedPlan(part: ToolPartValue): boolean {
-  return (
-    part.state === 'output-available' &&
-    getToolName(part) === 'write_todos' &&
-    isFinished(savedTodos(part) ?? [])
-  );
+/** The step being worked on: the one in progress, else the next pending one, with its index. */
+export function activeTodo(todos: readonly Todo[]): { index: number; todo: Todo } | undefined {
+  const index = todos.findIndex(({ status }) => status === 'in_progress');
+  const at = index >= 0 ? index : todos.findIndex(({ status }) => status === 'pending');
+
+  return at >= 0 ? { index: at, todo: todos[at] } : undefined;
 }
 
-/** How many tasks are done, of how many, and the task to name: in progress, else next pending. */
-export function todoSummary(todos: readonly Todo[]): {
-  done: number;
-  total: number;
-  current?: Todo;
-} {
-  return {
-    done: todos.filter(({ status }) => status === 'completed').length,
-    total: todos.length,
-    current:
-      todos.find(({ status }) => status === 'in_progress') ??
-      todos.find(({ status }) => status === 'pending'),
-  };
+/**
+ * How many finished steps at the start of a list fold into one "earlier steps" row: all but the
+ * last 2, as Claude's Progress list does. 0 when 2 or fewer lead the list.
+ */
+export function foldedTodos(todos: readonly Todo[]): number {
+  const leading = todos.findIndex(({ status }) => status !== 'completed');
+  const finished = leading < 0 ? todos.length : leading;
+
+  return finished > 2 ? finished - 2 : 0;
 }

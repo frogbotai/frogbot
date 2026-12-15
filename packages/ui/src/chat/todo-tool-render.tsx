@@ -1,43 +1,41 @@
 'use client';
 
-import { getToolName } from 'ai';
+import { createContext, use } from 'react';
 
-import { isFinishedPlan, partTodos, todoSummary } from './chat-todos.js';
-import { TodoItems, TodoRow } from './todo-row.js';
+import { partTodos, type Todo } from './chat-todos.js';
+import { TodoItems } from './todo-list.js';
 import { useToolActions } from './tool-actions.js';
 import { ToolCard, toolCardStatus } from './tool-card.js';
 import type { ToolRendererProps } from './tool-registry.js';
 
+/** Each message's Task List card, by tool call id, with the list it ends on (see `todoCards`). */
+export const TodoCardsContext = createContext<ReadonlyMap<string, Todo[]> | undefined>(undefined);
+
 /**
- * A to-do call. The chat shows the current list once, above the composer, so a call is a line
- * that opens to its own snapshot; a failed call shows only its error, and the write that finishes
- * a plan is that plan's closed summary line.
+ * A to-do call as the Task List card, closed, opening to its list. A message's card shows the list
+ * the message ends on; its other calls show their own snapshot, and a failed call only its error.
  */
 export function TodoToolRender({ part }: ToolRendererProps) {
   const actions = useToolActions();
-  const todos = partTodos(part);
-
-  if (isFinishedPlan(part)) return <TodoRow running={false} todos={todos} />;
-
-  const status = toolCardStatus(part, actions?.aborted);
+  const card = use(TodoCardsContext)?.get(part.toolCallId);
   const failed = part.state === 'output-error' || part.state === 'output-denied';
-  const { done, total } = todoSummary(todos);
+  const todos = card ?? partTodos(part);
 
   return (
     <ToolCard
       data-part="tool"
       icon="check-list"
-      status={status}
-      title={actions?.toolLabels?.[getToolName(part)] ?? 'Task List'}
+      status={toolCardStatus(part, actions?.aborted)}
       subtitle={
         part.state === 'output-error'
           ? part.errorText
-          : failed || status === 'running'
+          : failed || todos.length === 0
             ? undefined
-            : `${done} of ${total} done`
+            : `${todos.length} ${todos.length === 1 ? 'step' : 'steps'}`
       }
+      title="Task List"
     >
-      {!failed && todos.length > 0 && <TodoItems running={false} todos={todos} />}
+      {!failed && todos.length > 0 && <TodoItems todos={todos} />}
     </ToolCard>
   );
 }
