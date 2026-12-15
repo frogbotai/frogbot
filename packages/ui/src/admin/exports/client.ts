@@ -61,6 +61,7 @@ export {
   type CreateFirstUserClientProps,
 } from '../views/CreateFirstUser/index.client.js';
 export { DefaultListView } from '../views/List/DefaultListView.client.js';
+export { useHotkey } from '../views/panel/HeaderCopy.client.js';
 export {
   type RecordPanelContextValue,
   type RecordPanelEvent,

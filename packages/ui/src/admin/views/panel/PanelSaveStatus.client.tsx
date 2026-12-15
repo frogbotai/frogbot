@@ -12,6 +12,7 @@ import {
 import type { ClientCollectionConfig } from 'payload';
 import type { MouseEvent, ReactNode, RefObject } from 'react';
 
+import { HeaderCopy } from './HeaderCopy.client.js';
 import { type PanelSaveButton, panelSaveMode, recordPanelStatus } from './status.js';
 import { useDelayed } from './useDelayed.js';
 import { useOnline } from './useOnline.js';
@@ -40,7 +41,7 @@ function PrimaryAction({ children }: { children: ReactNode }) {
 
   return (
     <div className={`${baseClass}__primary`} onClick={onClick} role="presentation">
-      {children}
+      <HeaderCopy>{children}</HeaderCopy>
     </div>
   );
 }
@@ -57,7 +58,8 @@ function saveHint(label: string): string {
  * Each button clicks the edit view's own hidden button, so Payload keeps validation, hooks and
  * Cmd/Ctrl-S. Offline, the buttons are disabled. The collection's `edit.PublishButton`, when it
  * has one, renders in Publish's place, and then owns the version status, so the Draft or Changed
- * tag is left out.
+ * tag is left out. As on the edit page, neither shows on a trashed record or while another user
+ * holds the lock (the form is disabled).
  */
 export function PanelSaveStatus({
   canSave,
@@ -72,6 +74,7 @@ export function PanelSaveStatus({
   rootRef: RefObject<HTMLElement | null>;
 }) {
   const { t } = useTranslation();
+  const { disabled: readOnly } = useForm();
   const modified = useFormModified();
   const processing = useFormProcessing();
   const backgroundProcessing = useFormBackgroundProcessing();
@@ -80,6 +83,7 @@ export function PanelSaveStatus({
     hasPublishedDoc,
     hasPublishPermission,
     id,
+    isTrashed,
     unpublishedVersionCount = 0,
   } = useDocumentInfo();
 
@@ -104,7 +108,11 @@ export function PanelSaveStatus({
         : 'published',
   });
 
-  if (!status.marker && !status.buttons.length) return null;
+  const buttons = status.buttons.filter(
+    (button) => button !== 'publish' || !publish || (!readOnly && !isTrashed),
+  );
+
+  if (!status.marker && !buttons.length) return null;
 
   const canPublish =
     Boolean(hasPublishPermission) && (modified || unpublishedVersionCount > 0 || !hasPublishedDoc);
@@ -141,7 +149,7 @@ export function PanelSaveStatus({
       {status.tag && !publish ? (
         <span className={`${baseClass}__tag`}>{t(`version:${status.tag}`)}</span>
       ) : null}
-      {status.buttons.map((button) =>
+      {buttons.map((button) =>
         button === 'publish' && publish ? (
           <PrimaryAction key={button}>{publish}</PrimaryAction>
         ) : (
