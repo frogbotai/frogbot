@@ -472,7 +472,7 @@
   {
     "page": "custom-components/overview",
     "heading": "Tooltips",
-    "type": "Pick<import('@frogbotai/ui').TooltipProps, 'children' | 'contentClassName' | 'delay' | 'disabled' | 'label' | 'open' | 'side'>"
+    "type": "Pick<import('@frogbotai/ui').TooltipProps, 'children' | 'contentClassName' | 'delay' | 'disabled' | 'fallbackSide' | 'label' | 'open' | 'side'>"
   },
   {
     "page": "custom-components/root-components",
