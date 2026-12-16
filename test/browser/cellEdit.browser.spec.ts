@@ -752,6 +752,30 @@ test('the Rename pencil takes the background of its row', async ({ page }) => {
   await blends(cell(page, `${name} 3`, 'title'));
 });
 
+test('the Rename pencil shows only on the hovered row, with a tooltip', async ({ page }) => {
+  const name = `Pencil ${stamp()}`;
+
+  for (const n of [1, 2, 3]) await create(page, 'tasks', { title: `${name} ${n}` });
+
+  await prepareView(page);
+  await page.goto(`/collections/tasks?search=${encodeURIComponent(name)}`);
+
+  const pencil = (n: number) => cell(page, `${name} ${n}`, 'title').locator('.fb-cell-pencil');
+
+  await cell(page, `${name} 1`, '_select').locator('input').click();
+  await page.keyboard.down('Shift');
+  await cell(page, `${name} 3`, '_select').locator('input').click();
+  await page.keyboard.up('Shift');
+
+  await cell(page, `${name} 2`, 'title').hover();
+  await expect(pencil(2)).toBeVisible();
+  await expect(pencil(3)).toBeHidden();
+  await expect(pencil(1)).toBeHidden();
+
+  await pencil(2).hover();
+  await expect(page.getByRole('tooltip', { name: 'Rename' })).toBeVisible();
+});
+
 test('a select cell menu stays inside the viewport and typing filters it', async ({ page }) => {
   const name = `Menu ${stamp()}`;
 

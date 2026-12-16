@@ -69,7 +69,8 @@
     outline: var(--accessibility-outline);
   }
 
-  .table tr:is(:hover, :focus-within) td:not([data-cell-editing]) > .fb-cell-pencil {
+  .table tr:hover td:not([data-cell-editing]) > .fb-cell-pencil,
+  .table td:not([data-cell-editing]):focus-within > .fb-cell-pencil {
     display: flex;
   }
 
