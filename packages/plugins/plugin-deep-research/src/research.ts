@@ -371,10 +371,32 @@ export function citeUsed(
   return { body: renumbered, cited };
 }
 
-/** Writes the final markdown report from the learnings, with inline [n] citations and a list of the sources it cites. */
 /** The report's last line when the writing call stopped at the model's output limit. */
 export const CUT_OFF_LINE = "This report was cut off at the model's length limit.";
 
+/**
+ * Closes the fenced code block the markdown ends inside, if any, with a fence as long as its opener and on the same
+ * indent or `>` prefix, so what is appended after it renders as markdown, not code.
+ */
+export function closeFence(markdown: string): string {
+  let open: { prefix: string; fence: string } | undefined;
+
+  for (const line of markdown.split('\n')) {
+    const match = /^((?:[ \t]*>)*[ \t]*)(`{3,}|~{3,})(.*)$/.exec(line);
+    if (!match) continue;
+
+    const [, prefix, fence, rest] = match;
+    if (!open) {
+      if (!(fence[0] === '`' && rest.includes('`'))) open = { prefix, fence };
+    } else if (fence[0] === open.fence[0] && fence.length >= open.fence.length && !rest.trim()) {
+      open = undefined;
+    }
+  }
+
+  return open ? `${markdown}\n${open.prefix}${open.fence}` : markdown;
+}
+
+/** Writes the final markdown report from the learnings, with inline [n] citations and a list of the sources it cites. */
 export async function writeReport(
   loop: Pick<ResearchLoop, 'maxOutputTokens' | 'model' | 'req'>,
   question: string,
@@ -395,7 +417,8 @@ export async function writeReport(
   });
 
   const cutOff = finishReason === 'length';
-  const { body, cited } = citeUsed(cleanMarkdown(text.trim()), found.sources);
+  const { body, cited } = citeUsed(closeFence(cleanMarkdown(text.trim())), found.sources);
+
   const list = cited
     .map(
       (source) =>
