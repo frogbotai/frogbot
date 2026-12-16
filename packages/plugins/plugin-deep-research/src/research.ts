@@ -18,6 +18,8 @@ export type ResearchProgress = {
 export type ResearchLoop = {
   req: FrogBotRequest;
   model: ModelId;
+  /** The most tokens the report may use. Unset, the report's call sends no limit. */
+  maxOutputTokens?: number;
   breadth: number;
   depth: number;
   /** The most searches the whole run may make. */
@@ -371,7 +373,7 @@ export function citeUsed(
 
 /** Writes the final markdown report from the learnings, with inline [n] citations and a list of the sources it cites. */
 export async function writeReport(
-  loop: Pick<ResearchLoop, 'model' | 'req'>,
+  loop: Pick<ResearchLoop, 'maxOutputTokens' | 'model' | 'req'>,
   question: string,
   title: string,
   found: Learnings,
@@ -386,6 +388,7 @@ export async function writeReport(
     prompt: `Write a detailed research report in markdown that answers the question below, using every learning. Aim for three pages or more. Start with a short summary, then organize the rest under ## headings. Cite sources inline as [n], using the numbers in the source list, right after the claim they support. Don't write a sources section; it is added for you. Don't include images. Output only the report body, with no title and no preamble.\n\n<question>${question}</question>\n\n<learnings>\n${found.learnings.join('\n')}\n</learnings>\n\n<sources>\n${sourceList}\n</sources>`,
     abortSignal: AbortSignal.timeout(REPORT_MS),
     req: loop.req,
+    ...(loop.maxOutputTokens === undefined ? {} : { maxOutputTokens: loop.maxOutputTokens }),
   });
 
   const { body, cited } = citeUsed(cleanMarkdown(text.trim()), found.sources);

@@ -45,6 +45,14 @@ function whole(name: string, value: number | undefined, fallback: number, max: n
   return resolved;
 }
 
+function atLeastOne(name: string, value: number | undefined): number | undefined {
+  if (value !== undefined && (!Number.isInteger(value) || value < 1)) {
+    fail(`${name} must be a whole number of at least 1.`);
+  }
+
+  return value;
+}
+
 const deepResearch = definePlugin<DeepResearchPluginOptions>({
   slug: 'plugin-deep-research',
   plugin: ({ config, options }) => {
@@ -113,6 +121,7 @@ const deepResearch = definePlugin<DeepResearchPluginOptions>({
             breadth: whole('breadth', options.breadth, 3, 10),
             depth: whole('depth', options.depth, 3, 10),
             folder,
+            maxOutputTokens: atLeastOne('maxOutputTokens', options.maxOutputTokens),
             maxSearches: whole('maxSearches', options.maxSearches, 40, 500),
             model,
             search: options.search,

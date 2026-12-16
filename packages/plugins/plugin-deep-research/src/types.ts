@@ -16,6 +16,8 @@ export type DeepResearchPluginOptions = {
   search: PieceAction | DeepResearchSearch;
   /** The model that writes queries, learnings and the report. Defaults to `ai.defaultModel`. */
   model?: ModelId;
+  /** The most tokens the report may use. Unset, the report's call sends no limit. */
+  maxOutputTokens?: number;
   /** Search queries per round. The next round uses half. @default 3 */
   breadth?: number;
   /** Rounds of follow-up searches. @default 3 */

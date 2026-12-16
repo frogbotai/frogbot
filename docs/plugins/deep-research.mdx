@@ -65,6 +65,7 @@ The job starts in the same process right away, so a run works without a job work
 | --- | --- | --- | --- |
 | `search` | piece action or function | Required | What searches the web: Brave Search `searchWeb`, Exa `search`, or [your own search](#your-own-search). |
 | `model` | `ModelId` | `ai.defaultModel` | The model that writes queries, learnings and the report. |
+| `maxOutputTokens` | `number` | None | The most tokens the report may use, a whole number of at least 1. Unset, the report's call sends no limit. Queries and learnings never get it. |
 | `breadth` | `number` | `3` | Search queries in the first round, from 1 to 10. Each later round uses half, rounded up. |
 | `depth` | `number` | `3` | Rounds of searching, from 1 to 10. |
 | `folder` | `string` | `'Research'` | The folder **Save to Files** uses when the person names none. It's created if it's missing. |
@@ -73,6 +74,8 @@ The job starts in the same process right away, so a run works without a job work
 | `maxSearches` | `number` | `40` | The most searches one run can make, whatever `breadth` and `depth` allow. |
 | `timeoutMinutes` | `number` | `20` | Minutes a run may search before it writes its report from what it has. |
 | `allowPrivateNetwork` | `boolean` | `false` | Lets the page reader reach private addresses. See the [HTTP piece](/pieces/index#read-web-pages-with-the-http-piece). |
+
+A `maxOutputTokens` above the model's own output limit is sent as set, and the provider rejects it when the report is written, after the research has run.
 
 ### Your own search
 
