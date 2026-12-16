@@ -42,8 +42,10 @@ function schedule(): void {
 /**
  * Asks the server-rendered view to render again, after a save in the record panel or a change made
  * elsewhere. Every caller on the page shares one schedule: at most one refresh a second, and never
- * while a cell editor or inline add holds text. Two refreshes in flight at once make Next.js give
- * up on the soft refresh and reload the whole page, which loses open drafts and focus.
+ * while a cell editor or inline add holds text, or the record panel's create form is open. Two
+ * refreshes in flight at once make Next.js give up on the soft refresh and reload the whole page,
+ * which loses open drafts and focus. So does a `?record=` write while a refresh is in flight, which
+ * a create form's save makes when the panel switches to the new record.
  */
 export function useLiveRefresh(): Refresh {
   const router = useRouter();

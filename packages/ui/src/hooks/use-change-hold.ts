@@ -6,8 +6,9 @@ let holds = 0;
 const waiting = new Set<() => void>();
 
 /**
- * Holds pushed record changes in this tab while `active`, such as during a drag or while a cell
- * editor is open, so the page never changes under a gesture. They apply once nothing holds.
+ * Holds pushed record changes and live refreshes in this tab while `active`, such as during a drag,
+ * while a cell editor is open, or while the record panel creates a record, so the page never
+ * changes under a gesture. They apply once nothing holds.
  */
 export function useChangeHold(active: boolean): void {
   useEffect(() => {

@@ -367,7 +367,7 @@ test('saving a new record from the panel’s create form keeps its scroll positi
     .poll(() => new URL(page.url()).searchParams.get('record'), { timeout: 10_000 })
     .not.toBeNull();
 
-  tasks.push((await findTask(page, name)).id);
+  tasks.push(Number(new URL(page.url()).searchParams.get('record')));
   await expect(panel(page).getByRole('button', { name: 'Mark complete' })).toBeVisible();
   await expect(title(page)).toHaveValue(name);
   await expect(
