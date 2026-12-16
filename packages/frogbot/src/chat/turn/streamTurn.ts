@@ -192,7 +192,10 @@ export async function streamTurn({
               sendSources: true,
               messageMetadata: ({ part }) =>
                 part.type === 'finish'
-                  ? { usage: createMessageUsage(part.totalUsage, mainModel, lastStepInputTokens) }
+                  ? {
+                      usage: createMessageUsage(part.totalUsage, mainModel, lastStepInputTokens),
+                      finishReason: part.finishReason,
+                    }
                   : undefined,
             }),
           )

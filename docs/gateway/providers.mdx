@@ -263,6 +263,10 @@ createGateway({
 
 ---
 
+## Bedrock output limit
+
+Bedrock stops a reply at 4,096 tokens when the request sets no limit. So when a call sets no limit (`maxOutputTokens` in code, `max_tokens` or its equivalent over HTTP), the gateway sends the model's own output limit from the catalog, such as 128,000 for Claude Sonnet 5.5, lowered to the room the prompt leaves in the context window. With a thinking budget, the limit leaves room for it. A model the catalog has no limit for is sent unchanged. If Bedrock throttles your account on large requests, set `maxOutputTokens` lower.
+
 ## Bedrock prompt caching
 
 Bedrock Claude models translate Anthropic-style `cache_control` markers from `/v1/chat/completions` and `/v1/messages` into Bedrock `cachePoint` blocks. Markers are supported on system blocks, messages, and message content parts, including tool results. A request-level marker applies to the last message, caching the conversation prefix through that point.

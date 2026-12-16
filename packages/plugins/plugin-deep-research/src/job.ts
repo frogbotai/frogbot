@@ -195,7 +195,14 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
           user: { ...user, collection: settings.users },
         });
 
-        await update({ status: 'running', phase: 'searching', error: null, failedSearches: 0 });
+        await update({
+          status: 'running',
+          phase: 'searching',
+          error: null,
+          failedSearches: 0,
+          cutOff: false,
+        });
+
         const search = searcher(settings, asUser);
         const loop = {
           req: asUser,
@@ -231,7 +238,7 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
 
         await stillWanted();
         await update({ phase: 'writing', topics: [], sources: found.sources.length });
-        const { markdown, sources } = await writeReport(loop, question, title, found);
+        const { markdown, sources, cutOff } = await writeReport(loop, question, title, found);
         await stillWanted();
         const saved = await saveRun({ run, markdown, req: asUser, settings, title });
 
@@ -242,6 +249,7 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
           markdown,
           topics: [],
           cited: sources,
+          cutOff,
         });
       } catch (error) {
         if (error instanceof RunStopped) return { output: {} };

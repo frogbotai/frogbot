@@ -6,8 +6,10 @@ import type {
 import type { BeforeUpstreamHook } from '../../hooks.js';
 import { calculateReasoningBudgetFromEffort } from '../../utils/params.js';
 import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
+import type { ModelContext } from '../catalog.js';
 import { claudeAdaptiveEffort, claudeInfo, reasoningForEffort } from '../reasoning.js';
 import type { OptionKeys } from '../types.js';
+import { bedrockOutputLimit, estimatePromptTokens } from './outputLimit.js';
 
 type BedrockReasoningConfig = NonNullable<BedrockProviderOptions['reasoningConfig']>;
 
@@ -314,9 +316,51 @@ export const bedrockReasoningEffort: BeforeUpstreamHook = (args) => {
   }
 };
 
+function catalogContext(model: string): ModelContext | undefined {
+  const id = model.startsWith('bedrock/') ? model : `bedrock/${model}`;
+  const base = id.slice('bedrock/'.length).replace(REGION_PREFIX, '');
+
+  for (const candidate of [id, `bedrock/${base}`, ...REGIONS.map((r) => `bedrock/${r}.${base}`)]) {
+    const context = DEFAULT_MODEL_CATALOG.get(candidate)?.context;
+    if (context && context.output > 0) return context;
+  }
+
+  return undefined;
+}
+
+function thinkingBudget(providerOptions: Record<string, Options>): number {
+  const config = record(providerOptions[converseNamespace(providerOptions)]?.['reasoningConfig']);
+  const budget = config?.['type'] === 'enabled' ? config['budgetTokens'] : undefined;
+
+  return typeof budget === 'number' ? budget : 0;
+}
+
+/**
+ * Sends the model's own output limit when the caller sets none, because Bedrock otherwise stops
+ * at 4,096 tokens. The limit is fitted to the room the prompt leaves in the context window, and
+ * leaves room for a thinking budget, which Bedrock adds on top. A set `maxOutputTokens` and a
+ * model the catalog has no limit for are left alone. Runs after `bedrockThinkingEffort`, so it
+ * sees the budget that hook sets.
+ */
+export const bedrockOutputLimitDefault: BeforeUpstreamHook = (args) => {
+  if (!args.params || args.params.maxOutputTokens != null) return;
+
+  const context = catalogContext(args.model);
+  if (!context) return;
+
+  const limit = bedrockOutputLimit({
+    context,
+    promptTokens: estimatePromptTokens({ messages: args.messages, tools: args.tools }),
+    thinkingBudget: thinkingBudget(args.providerOptions),
+  });
+
+  if (limit !== undefined) args.params.maxOutputTokens = limit;
+};
+
 export const bedrockBeforeUpstream: BeforeUpstreamHook[] = [
   bedrockThinkingEffort,
   bedrockReasoningEffort,
   bedrockCachePoint,
   bedrockEmbedDimensions,
+  bedrockOutputLimitDefault,
 ];

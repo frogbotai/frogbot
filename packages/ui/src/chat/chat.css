@@ -41,6 +41,10 @@
     margin-bottom: 0.5rem;
   }
 
+  .fb-chat__length-stop {
+    margin-top: 0.5rem;
+  }
+
   .fb-chat__queued {
     display: flex;
     flex-direction: column;
