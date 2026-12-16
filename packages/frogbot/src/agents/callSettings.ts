@@ -97,16 +97,33 @@ function withoutAmazonBedrock(options: ProviderOptions): ProviderOptions {
   return { ...rest, bedrock: deepMerge(rest.bedrock, amazonBedrock) as ProviderOptions[string] };
 }
 
+const ANSWER_RESERVE_TOKENS = 1024;
+
+const BUDGET_FIELDS = { anthropic: 'thinking', bedrock: 'reasoningConfig' } as const;
+
 function thinkingBudget(value: unknown): number {
   return isRecord(value) && value.type === 'enabled' && typeof value.budgetTokens === 'number'
     ? value.budgetTokens
     : 0;
 }
 
+function withBudget(
+  options: ProviderOptions,
+  namespace: keyof typeof BUDGET_FIELDS,
+  budgetTokens: number,
+): ProviderOptions {
+  const field = BUDGET_FIELDS[namespace];
+
+  return deepMerge(options, {
+    [namespace]: { [field]: { budgetTokens } },
+  }) as ProviderOptions;
+}
+
 /**
  * The call settings for one step of an agent's run: the agent's own settings, with
  * `maxOutputTokens` lowered so that it and the thinking budget the picked model reads fit the
- * model's output limit. The agent's `providerOptions` (with `amazonBedrock` folded into
+ * model's output limit. A budget that would leave the reply fewer than 1,024 tokens is lowered
+ * to half the limit, the most FrogBot's own reasoning levels give. The agent's `providerOptions` (with `amazonBedrock` folded into
  * `bedrock`) go over the model's default reasoning and under the step's built options, deep
  * merged so the later layer wins per leaf key.
  */
@@ -128,18 +145,24 @@ export function agentCallSettings({
   const own = withoutAmazonBedrock(toProviderOptions(agent.providerOptions) ?? {});
   const merged = mergeProviderOptions(defaults, own, providerOptions);
 
-  const limit =
-    agent.maxOutputTokens === undefined ? undefined : resolveModelOutputLimit({ config, model });
-
   const namespace = resolveThinkingNamespace({ config, model });
-  const budget =
-    namespace === 'anthropic'
-      ? thinkingBudget(merged.anthropic?.thinking)
-      : namespace === 'bedrock'
-        ? thinkingBudget(merged.bedrock?.reasoningConfig)
-        : 0;
+  const requested =
+    namespace === undefined ? 0 : thinkingBudget(merged[namespace]?.[BUDGET_FIELDS[namespace]]);
 
-  const cap = limit === undefined ? undefined : limit - budget > 0 ? limit - budget : limit;
+  const limit =
+    agent.maxOutputTokens === undefined && requested === 0
+      ? undefined
+      : resolveModelOutputLimit({ config, model });
+
+  const budget =
+    limit !== undefined && requested > 0 && limit - requested < ANSWER_RESERVE_TOKENS
+      ? Math.min(requested, Math.floor(limit / 2))
+      : requested;
+
+  const options =
+    namespace !== undefined && budget < requested ? withBudget(merged, namespace, budget) : merged;
+
+  const cap = limit === undefined ? undefined : limit - budget;
 
   return {
     ...(agent.maxOutputTokens !== undefined && {
@@ -149,6 +172,6 @@ export function agentCallSettings({
     ...(agent.temperature !== undefined && { temperature: agent.temperature }),
     ...(agent.topP !== undefined && { topP: agent.topP }),
     ...(agent.stopSequences !== undefined && { stopSequences: agent.stopSequences }),
-    providerOptions: merged,
+    providerOptions: options,
   };
 }
