@@ -96,8 +96,11 @@ export interface ComposerProps {
   modelInputs?: readonly ComposerModelInput[];
   modelName?: string;
   onBeforeSubmit?: (prompt: ComposerSubmission) => boolean | Promise<boolean>;
-  /** Called when a send, `onBeforeSubmit` or a command fails; `source` is `'message'` for a send. */
-  onError?: (error: Error, source: 'command' | 'message') => void;
+  /**
+   * Called when a send, `onBeforeSubmit`, a command or the microphone fails; `source` is `'message'`
+   * for a send and `'dictation'` for the microphone.
+   */
+  onError?: (error: Error, source: 'command' | 'dictation' | 'message') => void;
   onFilledChange?: (filled: boolean) => void;
   /** Takes sends and `queue` commands while `queueing`; without it they wait as before. */
   onQueue?: (entry: ComposerQueued) => void;
@@ -230,7 +233,7 @@ export function Composer({
     return editor ? registerStrayDictation(editor, dictation.claim) : undefined;
   }, [dictation]);
 
-  const fail = (source: 'command' | 'message') => (error: unknown) =>
+  const fail = (source: 'command' | 'dictation' | 'message') => (error: unknown) =>
     onError?.(toError(error), source);
 
   const runCommand = (command: ComposerCommand, input: string) => {
@@ -466,6 +469,7 @@ export function Composer({
     appendText,
     insertText,
     setRecording,
+    reportError: fail('dictation'),
     submitLabel: submitContent,
     stopLabel: stopContent,
   };

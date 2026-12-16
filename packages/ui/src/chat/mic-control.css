@@ -125,10 +125,4 @@
     white-space: nowrap;
     border: 0;
   }
-
-  .fb-mic-control__error {
-    color: var(--color-text-danger);
-    font-size: 0.75rem;
-    line-height: 1rem;
-  }
 }

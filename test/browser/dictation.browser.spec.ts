@@ -70,6 +70,42 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
+const fail = (page: Page, message: string) =>
+  page.evaluate((message) => window.fail(message), message);
+
+for (const width of [1280, 375]) {
+  test(`a dictation error goes to onError and leaves the composer as it was, at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 320 });
+    await renderGallery(page, { css, js, theme: 'light', admin: false });
+
+    const mic = page.getByRole('button', { name: 'Dictate' });
+    const send = page.getByRole('button', { name: 'Send' });
+    const composer = page.locator('.fb-composer');
+    const [micBefore, sendBefore, composerBefore] = await Promise.all([
+      mic.boundingBox(),
+      send.boundingBox(),
+      composer.boundingBox(),
+    ]);
+
+    await mic.click();
+    await expect(page.locator('.fb-mic-control--recording')).toBeVisible();
+    await fail(page, 'The security token included in the request is invalid');
+    await expect(mic).toBeVisible();
+
+    expect(await page.evaluate(() => window.errors)).toEqual([
+      'dictation: The security token included in the request is invalid',
+    ]);
+    await expect(
+      page.getByText('The security token included in the request is invalid'),
+    ).toHaveCount(0);
+    expect(await mic.boundingBox()).toEqual(micBefore);
+    expect(await send.boundingBox()).toEqual(sendBefore);
+    expect(await composer.boundingBox()).toEqual(composerBefore);
+  });
+}
+
 async function open(page: Page) {
   await page.setViewportSize({ width: 1280, height: 260 });
   await renderGallery(page, { css, js, theme: 'light', admin: false });

@@ -34,12 +34,16 @@ function useElapsed(running: boolean) {
 
 /**
  * The microphone. While it records it grows into a recorder: a live waveform, the time so far and
- * Stop. While the last words arrive, the waveform gives way to "Finishing…".
+ * Stop. While the last words arrive, the waveform gives way to "Finishing…". A failure goes to
+ * `onError`, so the app shows it as a toast and the controls never move.
  */
 export function MicControl({
+  onError,
   onText,
   onRecordingChange,
 }: {
+  /** Called with each failure, such as a refused microphone or a speech service error. */
+  onError: (error: Error) => void;
   /** Each update is the whole dictation so far: show it in place of the last one. */
   onText: (update: TranscriptionUpdate) => void;
   /** Called with `true` when recording starts and `false` once the last words are in. */
@@ -52,6 +56,7 @@ export function MicControl({
   const transcription = useMic({
     dictate,
     onClose: dictation?.close,
+    onError,
     onOpen: dictation?.open,
     onText,
     transcribe,
@@ -86,12 +91,6 @@ export function MicControl({
     </span>
   );
 
-  const error = transcription.error && (
-    <span role="alert" className="fb-mic-control__error">
-      {transcription.error}
-    </span>
-  );
-
   if (!active) {
     return (
       <div className="fb-mic-control">
@@ -110,7 +109,6 @@ export function MicControl({
             <MicIcon className="fb-mic-control__icon" />
           </button>
         </Tooltip>
-        {error}
       </div>
     );
   }
