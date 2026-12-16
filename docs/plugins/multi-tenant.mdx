@@ -43,7 +43,7 @@ Each user gets a `tenants` array that lists the tenants they belong to. `userHas
 | `tenantsSlug` | `CollectionSlug` | `'tenants'` | The collection that holds the tenants. |
 | `userHasAccessToAllTenants` | `(user) => boolean` | — | Returns `true` for users who see every tenant, such as admins. |
 | `tenantSelectorLabel` | `string \| Record<language, string>` | No label | The picker's label. Set it to show one above the picker. |
-| `tenantField` | `TenantFieldOverrides` | — | Changes the `tenant` field on every collection: its `name`, `access`, `admin`, `defaultValue`, `filterOptions`, `hooks`, `label` or `saveToJWT`. |
+| `tenantField` | `TenantFieldOverrides` | — | Changes the `tenant` field on every collection: its `name`, `access`, `admin`, `defaultValue`, `filterOptions`, `hasMany`, `hooks`, `label`, `saveToJWT` or `validate`. With `hasMany: true`, a record can belong to several tenants. |
 | `tenantsArrayField` | `object` | — | The users' `tenants` array: `arrayFieldName`, `arrayTenantFieldName`, `arrayFieldAccess`, `tenantFieldAccess` and extra `rowFields`. Set `includeDefaultField: false` to define the array yourself. |
 | `cleanupAfterTenantDelete` | `boolean` | `true` | Deletes a tenant's records, and removes it from users, when the tenant is deleted. |
 | `usersAccessResultOverride` | `TenantAccessOverride` | — | Changes the users collection's access result. Gets the access arguments, plus `accessKey` and the plugin's `accessResult`. |
@@ -75,3 +75,38 @@ The picker sits in [`admin.components.beforeNav`](/custom-components/root-compon
 - On a list or the dashboard, clearing the picker shows every tenant the user can see.
 
 The picker hides when the user belongs to only one tenant. It has no label unless you set `tenantSelectorLabel`; screen readers still announce it as the tenant filter.
+
+## Define the fields yourself
+
+A users collection with `tenantsArrayField: { includeDefaultField: false }`, or a collection with `customTenantField: true`, adds the plugin's field itself:
+
+```ts
+import { tenantField, tenantsArrayField } from '@frogbotai/plugin-multi-tenant/fields'
+
+const Users = {
+  slug: 'users',
+  auth: true,
+  fields: [tenantsArrayField({ rowFields: [{ name: 'role', type: 'text' }] })],
+}
+
+const Invoices = {
+  slug: 'invoices',
+  fields: [tenantField({ overrides: { hasMany: true } }), { name: 'total', type: 'number' }],
+}
+```
+
+`@frogbotai/plugin-multi-tenant/utilities` has the helpers for your own access rules: `getUserTenantIDs(user)`, `getTenantFromCookie(headers, idType)`, `getTenantAccess()` and `getTenantListFilter()`.
+
+## Read the picked tenant in a component
+
+```tsx
+'use client'
+import { useTenantSelection } from '@frogbotai/plugin-multi-tenant/client'
+
+export function TenantBadge() {
+  const { options, selectedTenantID } = useTenantSelection()
+  const tenant = options.find(({ value }) => value === selectedTenantID)
+
+  return <span>{tenant ? String(tenant.label) : 'All tenants'}</span>
+}
+```

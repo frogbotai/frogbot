@@ -24,10 +24,20 @@
       "types": "./dist/client.d.ts",
       "default": "./dist/client.js"
     },
+    "./fields": {
+      "import": "./dist/fields.js",
+      "types": "./dist/fields.d.ts",
+      "default": "./dist/fields.js"
+    },
     "./rsc": {
       "import": "./dist/rsc.js",
       "types": "./dist/rsc.d.ts",
       "default": "./dist/rsc.js"
+    },
+    "./utilities": {
+      "import": "./dist/utilities.js",
+      "types": "./dist/utilities.d.ts",
+      "default": "./dist/utilities.js"
     }
   },
   "files": [

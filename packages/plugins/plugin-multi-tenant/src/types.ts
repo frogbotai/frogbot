@@ -21,7 +21,15 @@ export type TenantAccessOverride = (
 /** Overrides for the `tenant` relationship field the plugin adds. */
 export type TenantFieldOverrides = Pick<
   SingleRelationshipField,
-  'access' | 'admin' | 'defaultValue' | 'filterOptions' | 'hooks' | 'label' | 'saveToJWT'
+  | 'access'
+  | 'admin'
+  | 'defaultValue'
+  | 'filterOptions'
+  | 'hasMany'
+  | 'hooks'
+  | 'label'
+  | 'saveToJWT'
+  | 'validate'
 > & { name?: string };
 
 type SingleRelationshipField = Extract<RelationshipField, { relationTo: string }>;

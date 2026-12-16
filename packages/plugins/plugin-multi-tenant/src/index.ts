@@ -1,20 +1,15 @@
 import { multiTenantPlugin as payloadMultiTenantPlugin } from '@payloadcms/plugin-multi-tenant';
 import type { MultiTenantPluginConfig as PayloadMultiTenantPluginConfig } from '@payloadcms/plugin-multi-tenant/types';
-import { type ArrayField, type CollectionSlug, definePlugin, type Plugin } from 'frogbot';
+import { type CollectionSlug, definePlugin, type Plugin } from 'frogbot';
 import {
-  attachRegisteredFrogBot,
   fromPayloadConfig,
   mapComponentPaths,
   toPayloadConfig,
-  toPayloadField,
   toPayloadFields,
 } from 'frogbot/internal';
 
-import type {
-  MultiTenantPluginOptions,
-  TenantAccessOverride,
-  TenantFieldOverrides,
-} from './types.js';
+import { toPayloadAccessOverride, toPayloadArrayAccess, toPayloadTenantField } from './convert.js';
+import type { MultiTenantPluginOptions } from './types.js';
 
 export type {
   MultiTenantCollectionOptions,
@@ -30,46 +25,12 @@ declare module 'frogbot' {
   }
 }
 
-type PayloadCollectionOptions = NonNullable<PayloadMultiTenantPluginConfig['collections'][string]>;
-
-type PayloadAccessOverride = NonNullable<PayloadCollectionOptions['accessResultOverride']>;
-
-type PayloadTenantField = NonNullable<PayloadMultiTenantPluginConfig['tenantField']>;
-
 const payloadSpecifier = '@payloadcms/plugin-multi-tenant/';
 
 function toFrogBotPath(path: string): string {
   return path.startsWith(payloadSpecifier)
     ? `@frogbotai/plugin-multi-tenant/${path.slice(payloadSpecifier.length)}`
     : path;
-}
-
-function toPayloadAccessOverride(
-  override: TenantAccessOverride | undefined,
-): PayloadAccessOverride | undefined {
-  return override && ((args) => override({ ...args, req: attachRegisteredFrogBot(args.req) }));
-}
-
-function toPayloadTenantField(
-  overrides: TenantFieldOverrides | undefined,
-): PayloadTenantField | undefined {
-  if (!overrides) return undefined;
-
-  const { admin, name, ...rest } = overrides;
-  const { access, defaultValue, filterOptions, hooks, label, saveToJWT } = toPayloadField({
-    ...rest,
-    name: name ?? 'tenant',
-    type: 'relationship',
-    relationTo: 'tenants',
-  });
-
-  const field = { access, admin, defaultValue, filterOptions, hooks, label, saveToJWT };
-
-  return name ? { ...field, name } : field;
-}
-
-function toPayloadArrayAccess(access: ArrayField['access']) {
-  return access && toPayloadField({ name: 'tenants', type: 'array', fields: [], access }).access;
 }
 
 function toPayloadMultiTenantConfig<S extends CollectionSlug>(

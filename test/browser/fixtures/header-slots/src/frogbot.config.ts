@@ -17,8 +17,10 @@ export default buildConfig({
     components: {
       actions: [slot('RootActions')],
       afterAccountMenu: [slot('AfterAccountMenu')],
+      afterNav: [slot('AfterNavSlot')],
       afterNavLinks: [slot('AfterNav')],
       beforeAccountMenu: [slot('BeforeAccountMenu')],
+      beforeNav: [slot('BeforeNavSlot')],
       beforeNavLinks: [slot('BeforeNav')],
       header: [slot('RootHeader')],
     },
