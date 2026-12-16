@@ -48,6 +48,11 @@ export const supportAgent: AgentConfig = {
 | `inheritTools` | `false` | Inherits root `tools` | Set `false` to skip the root `tools` list. |
 | `chat` | `{ detail?: 'verbose' \| 'normal' \| 'focus' }` | `{ detail: 'normal' }` | How much of a turn's work the agent's chats show until a person picks a level on their account page. See [Detail levels](/chat/overview#detail-levels). |
 | `stopWhen` | `StopCondition<ToolSet> \| StopCondition<ToolSet>[]` | `isStepCount(20)` | When to stop the tool loop. An array must be non-empty. |
+| `maxOutputTokens` | `number` | Not sent | Most tokens each model call may write. Lowered to the picked model's own output limit. See [Call settings](#call-settings). |
+| `temperature` | `number` | Not sent | Sampling temperature, 0 or more, sent on every model call. |
+| `topP` | `number` | Not sent | Nucleus sampling, from 0 to 1, sent on every model call. |
+| `stopSequences` | `string[]` | Not sent | Text that ends the reply when the model writes it. Must be non-empty. |
+| `providerOptions` | `Record<string, object>` | `{}` | [AI SDK provider options](https://ai-sdk.dev/docs/foundations/prompts#provider-options), keyed by provider, JSON values only (no `NaN` or `Infinity`). A reasoning level picked in the chat wins on a clash; the agent wins over the model's default. See [Call settings](#call-settings). |
 | `access` | `({ req, agent }) => boolean \| Promise<boolean>` | `Boolean(req.user)` | Who may run the agent. See [Control access](#control-access). |
 | `triggers` | `(AgentScheduleTrigger \| AgentPieceTrigger)[]` | — | [Schedule triggers](#schedule-runs) and [piece triggers](/pieces/triggers#mount-a-trigger). |
 
@@ -158,6 +163,32 @@ Each model call in a run marks two cache breakpoints: the end of the system prom
 - `'5m'`: every run, for an agent whose chats are quick back-and-forth.
 
 **Check your hits.** Each model call's row in the AI usage collection records `cachedInputTokens` (read from cache) and `cacheWriteTokens` (written). On a working tool loop, steps after the first show most of the prompt under `cachedInputTokens`. If both stay at 0, the prefix before the breakpoint is probably below the model's minimum (1,024 tokens for most Claude models, 4,096 for Haiku 4.5 and Opus 4.5–4.7), and a shorter prompt is never cached. Claude also looks back only about 20 content blocks from a breakpoint, so a step that adds more than 20 tool-result, image or document blocks reads from the system breakpoint instead. `costUSD` prices cache writes at the model's catalog `cache_write` rate, which is the 5-minute rate, so it under-reports 1-hour writes.
+
+### Call settings
+
+`maxOutputTokens`, `temperature`, `topP`, `stopSequences` and `providerOptions` sit beside `model`, with the same names as `frogbot.generateText` and the AI SDK. They go on every model call the agent makes: chat turns, schedule and trigger runs, `ask_agent` consults, and `agent.generate()` and `agent.stream()`. Chat titles and compaction summaries keep their own limits. An agent without them sends what it always has, so the provider's default applies (Claude on Bedrock stops at 4,096 output tokens).
+
+```ts
+export const writer: AgentConfig = {
+  slug: 'writer',
+  model: { default: 'bedrock/us.anthropic.claude-sonnet-5-5', options: '*' },
+  instructions,
+  maxOutputTokens: 32_000,
+  temperature: 0.3,
+  stopSequences: ['</report>'],
+  providerOptions: {
+    bedrock: { additionalModelRequestFields: { top_k: 40 } },
+    openai: { serviceTier: 'flex' },
+  },
+}
+```
+
+- `maxOutputTokens` is lowered to the picked model's output limit (the catalog's, or a custom model's `limit.output`) on each step, so a person who switches to a smaller model mid-chat gets no error. A model with no known limit gets the value as set.
+- Claude on Anthropic, Vertex and Bedrock adds a thinking budget on top of `maxOutputTokens`, so when the call sends one (from the picked reasoning level, or the agent's own `anthropic.thinking` or `bedrock.reasoningConfig`), the limit is lowered by the budget too and the request stays within the model's limit. Only the budget the picked model's provider reads counts.
+- A thinking budget that would leave the reply fewer than 1,024 tokens, such as an agent's own `budgetTokens` at or above the model's limit, is lowered to half the model's limit, the most FrogBot's own reasoning levels give. It is never an error.
+- On a reasoning level with a fixed budget, `maxOutputTokens` doesn't change the budget: the budget comes from the model's output limit. On an adaptive level, Claude's thinking counts against `maxOutputTokens`, so the setting bounds thinking and reply together.
+- `providerOptions` is deep merged with the options FrogBot builds, key by key, so nested objects such as `bedrock.additionalModelRequestFields` keep the keys that don't clash. On a clash, a reasoning level picked in the chat and OpenAI's `promptCacheKey` win over the agent, and the agent wins over the model's default reasoning, so `anthropic: { thinking: { type: 'disabled' } }` holds until a person picks a level. Options for a provider the picked model doesn't use are ignored. Bedrock options go under `bedrock`; `amazonBedrock` is read as `bedrock`.
+- A model that doesn't support a setting gets it dropped by the AI SDK with a warning.
 
 ### In a chat, the system prompt is frozen
 
