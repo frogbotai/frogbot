@@ -2,11 +2,19 @@ import { canonicalizeModelId, DEFAULT_MODEL_CATALOG } from '@frogbotai/gateway';
 import { describe, expect, it } from 'vitest';
 
 import { agentCallSettings } from '../../../../packages/frogbot/src/agents/callSettings.js';
+import {
+  resolveModelOutputLimit,
+  resolveModelReasoning,
+} from '../../../../packages/frogbot/src/ai/reasoning.js';
 import type { SanitizedAIConfig } from '../../../../packages/frogbot/src/ai/types.js';
 
 const config = {
   providers: {
+    anthropic: true,
     bedrock: true,
+    openai: true,
+    vercel: true,
+    vertex: true,
     local: {
       type: 'openai-compatible',
       baseUrl: 'http://localhost:11434/v1',
@@ -86,34 +94,91 @@ describe('agentCallSettings', () => {
     ).toBe(limit);
   });
 
+  const bedrockThinking = {
+    bedrock: { reasoningConfig: { type: 'enabled', budgetTokens: 4_000 } },
+  };
+
+  const anthropicThinking = {
+    anthropic: { thinking: { type: 'enabled', budgetTokens: 4_000 } },
+  };
+
   it.each([
-    ['bedrock', { bedrock: { reasoningConfig: { type: 'enabled', budgetTokens: 4_000 } } }],
-    ['anthropic', { anthropic: { thinking: { type: 'enabled', budgetTokens: 4_000 } } }],
-  ])('leaves room for a %s thinking budget under the model limit', (_, providerOptions) => {
+    ['bedrock/us.anthropic.claude-haiku-5-5', bedrockThinking],
+    ['anthropic/claude-sonnet-5-5', anthropicThinking],
+    ['vertex/claude-fable-5-2', anthropicThinking],
+  ])('leaves room for the thinking budget %s reads under the model limit', (model, built) => {
     expect(
       agentCallSettings({
-        agent: { maxOutputTokens: 32_000 },
+        agent: { maxOutputTokens: 200_000 },
         config,
-        model: 'local/capped',
-        providerOptions,
+        model,
+        providerOptions: built,
       }).maxOutputTokens,
-    ).toBe(12_000);
+    ).toBe(124_000);
   });
 
   it("leaves room for a thinking budget set in the agent's own provider options", () => {
     expect(
       agentCallSettings({
         agent: {
-          maxOutputTokens: 32_000,
+          maxOutputTokens: 200_000,
           providerOptions: {
             bedrock: { reasoningConfig: { type: 'enabled', budgetTokens: 6_000 } },
           },
         },
         config,
-        model: 'local/capped',
+        model: 'bedrock/us.anthropic.claude-haiku-5-5',
         providerOptions: {},
       }).maxOutputTokens,
-    ).toBe(10_000);
+    ).toBe(122_000);
+  });
+
+  it.each([
+    ['openai/gpt-6-sol', anthropicThinking, 128_000],
+    ['bedrock/us.anthropic.claude-haiku-5-5', anthropicThinking, 128_000],
+    ['anthropic/claude-sonnet-5-5', bedrockThinking, 128_000],
+    ['local/capped', anthropicThinking, 16_000],
+  ])('ignores a thinking budget %s does not read', (model, own, expected) => {
+    expect(
+      agentCallSettings({
+        agent: { maxOutputTokens: 200_000, providerOptions: own },
+        config,
+        model,
+        providerOptions: {},
+      }).maxOutputTokens,
+    ).toBe(expected);
+  });
+
+  it('caps at the model limit when the thinking budget alone fills it', () => {
+    expect(
+      agentCallSettings({
+        agent: {
+          maxOutputTokens: 200_000,
+          providerOptions: {
+            anthropic: { thinking: { type: 'enabled', budgetTokens: 128_000 } },
+          },
+        },
+        config,
+        model: 'anthropic/claude-sonnet-5-5',
+        providerOptions: {},
+      }).maxOutputTokens,
+    ).toBe(128_000);
+  });
+
+  it('does not count a budget left behind on disabled thinking', () => {
+    expect(
+      agentCallSettings({
+        agent: {
+          maxOutputTokens: 200_000,
+          providerOptions: {
+            anthropic: { thinking: { type: 'enabled', budgetTokens: 4_000 } },
+          },
+        },
+        config,
+        model: 'anthropic/claude-sonnet-5-5',
+        providerOptions: { anthropic: { thinking: { type: 'disabled' } } },
+      }).maxOutputTokens,
+    ).toBe(128_000);
   });
 
   it('keeps the full setting under a thinking budget on a model with no known limit', () => {
@@ -122,9 +187,79 @@ describe('agentCallSettings', () => {
         agent: { maxOutputTokens: 32_000 },
         config,
         model: 'local/open',
-        providerOptions: { bedrock: { reasoningConfig: { type: 'enabled', budgetTokens: 4_000 } } },
+        providerOptions: bedrockThinking,
       }).maxOutputTokens,
     ).toBe(32_000);
+  });
+
+  it('sends the setting unchanged to a model whose catalog output limit is 0', () => {
+    const model = 'vercel/scaledown/toolcall';
+
+    expect(resolveModelOutputLimit({ config, model })).toBeUndefined();
+    expect(
+      agentCallSettings({ agent: { maxOutputTokens: 8_000 }, config, model, providerOptions: {} })
+        .maxOutputTokens,
+    ).toBe(8_000);
+  });
+
+  it.each([
+    'bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0',
+    'bedrock/us.anthropic.claude-haiku-5-5',
+  ])("keeps the agent's nested Bedrock fields when Off is picked on %s", (model) => {
+    const none = resolveModelReasoning({ config, model }).find((v) => v.key === 'none')!;
+
+    expect(
+      agentCallSettings({
+        agent: { providerOptions: { bedrock: { additionalModelRequestFields: { top_k: 40 } } } },
+        config,
+        model,
+        providerOptions: none.providerOptions,
+      }).providerOptions.bedrock?.additionalModelRequestFields,
+    ).toEqual({ thinking: { type: 'disabled' }, top_k: 40 });
+  });
+
+  it("folds the agent's amazonBedrock options into bedrock, under the built ones", () => {
+    expect(
+      agentCallSettings({
+        agent: {
+          maxOutputTokens: 200_000,
+          providerOptions: {
+            amazonBedrock: {
+              additionalModelRequestFields: { top_k: 40 },
+              reasoningConfig: { type: 'enabled', budgetTokens: 6_000 },
+            },
+          },
+        },
+        config,
+        model: 'bedrock/us.anthropic.claude-haiku-5-5',
+        providerOptions: {
+          bedrock: { additionalModelRequestFields: { thinking: { type: 'disabled' } } },
+        },
+      }),
+    ).toEqual({
+      maxOutputTokens: 122_000,
+      providerOptions: {
+        bedrock: {
+          additionalModelRequestFields: { thinking: { type: 'disabled' }, top_k: 40 },
+          reasoningConfig: { type: 'enabled', budgetTokens: 6_000 },
+        },
+      },
+    });
+  });
+
+  it("lets the agent's own options win over the model's default reasoning", () => {
+    expect(
+      agentCallSettings({
+        agent: { providerOptions: { anthropic: { thinking: { type: 'disabled' } } } },
+        config,
+        model: 'anthropic/claude-sonnet-5-5',
+        defaults: { anthropic: { thinking: { type: 'adaptive', display: 'summarized' } } },
+        providerOptions: { openai: { promptCacheKey: 'chat:chat-1' } },
+      }).providerOptions,
+    ).toEqual({
+      anthropic: { thinking: { type: 'disabled', display: 'summarized' } },
+      openai: { promptCacheKey: 'chat:chat-1' },
+    });
   });
 
   it("merges the agent's provider options under the built ones, the built ones winning", () => {
