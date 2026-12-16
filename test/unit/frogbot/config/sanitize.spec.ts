@@ -5737,6 +5737,14 @@ describe('frogbot sanitize', () => {
         { providerOptions: { openai: 'flex' } },
         'providerOptions.openai must be a plain object of JSON values',
       ],
+      [
+        { providerOptions: { bedrock: { additionalModelRequestFields: { top_k: Number.NaN } } } },
+        'providerOptions.bedrock must be a plain object of JSON values',
+      ],
+      [
+        { providerOptions: { openai: { scores: [1, Number.POSITIVE_INFINITY] } } },
+        'providerOptions.openai must be a plain object of JSON values',
+      ],
     ])('rejects the call setting %j', (setting, rule) => {
       expect(() =>
         sanitize(makeConfig({ ai, agents: [{ ...agent, ...(setting as object) }] })),

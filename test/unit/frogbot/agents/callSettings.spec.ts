@@ -149,20 +149,68 @@ describe('agentCallSettings', () => {
     ).toBe(expected);
   });
 
-  it('caps at the model limit when the thinking budget alone fills it', () => {
-    expect(
-      agentCallSettings({
+  it.each([
+    ['anthropic/claude-sonnet-5-5', 'anthropic', 'thinking', 128_000],
+    ['anthropic/claude-sonnet-5-5', 'anthropic', 'thinking', 127_500],
+    ['bedrock/us.anthropic.claude-haiku-5-5', 'bedrock', 'reasoningConfig', 300_000],
+  ])(
+    "lowers the agent's own budget on %s to half the limit when it leaves the reply under 1,024 tokens (budget %s.%s %d)",
+    (model, key, field, budgetTokens) => {
+      const settings = agentCallSettings({
         agent: {
           maxOutputTokens: 200_000,
-          providerOptions: {
-            anthropic: { thinking: { type: 'enabled', budgetTokens: 128_000 } },
-          },
+          providerOptions: { [key]: { [field]: { type: 'enabled', budgetTokens } } },
         },
         config,
-        model: 'anthropic/claude-sonnet-5-5',
+        model,
         providerOptions: {},
-      }).maxOutputTokens,
-    ).toBe(128_000);
+      });
+
+      expect(settings.maxOutputTokens).toBe(64_000);
+      expect(settings.providerOptions[key]?.[field]).toEqual({
+        type: 'enabled',
+        budgetTokens: 64_000,
+      });
+    },
+  );
+
+  it('lowers an oversized budget when the agent sets no maxOutputTokens', () => {
+    const settings = agentCallSettings({
+      agent: {
+        providerOptions: {
+          anthropic: { thinking: { type: 'enabled', budgetTokens: 128_000 } },
+        },
+      },
+      config,
+      model: 'anthropic/claude-sonnet-5-5',
+      providerOptions: {},
+    });
+
+    expect(settings.maxOutputTokens).toBeUndefined();
+    expect(settings.providerOptions.anthropic?.thinking).toEqual({
+      type: 'enabled',
+      budgetTokens: 64_000,
+    });
+  });
+
+  it('keeps a budget that leaves the reply at least 1,024 tokens', () => {
+    const settings = agentCallSettings({
+      agent: {
+        maxOutputTokens: 200_000,
+        providerOptions: {
+          anthropic: { thinking: { type: 'enabled', budgetTokens: 126_976 } },
+        },
+      },
+      config,
+      model: 'anthropic/claude-sonnet-5-5',
+      providerOptions: {},
+    });
+
+    expect(settings.maxOutputTokens).toBe(1_024);
+    expect(settings.providerOptions.anthropic?.thinking).toEqual({
+      type: 'enabled',
+      budgetTokens: 126_976,
+    });
   });
 
   it('does not count a budget left behind on disabled thinking', () => {
