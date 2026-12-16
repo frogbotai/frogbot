@@ -2,7 +2,7 @@ import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { multiTenantPlugin } from '@frogbotai/plugin-multi-tenant';
 import { buildConfig } from 'frogbot';
 
-import { projectsSlug, tenantsSlug } from '../shared';
+import { adminEmail, projectsSlug, settingsSlug, tasksSlug, tenantsSlug } from '../shared';
 
 export default buildConfig({
   secret: process.env.FROGBOT_SECRET || 'browser-multi-tenant-secret',
@@ -21,12 +21,25 @@ export default buildConfig({
       admin: { useAsTitle: 'title' },
       fields: [{ name: 'title', type: 'text', required: true }],
     },
+    {
+      slug: tasksSlug,
+      admin: { useAsTitle: 'title' },
+      fields: [
+        { name: 'title', type: 'text', required: true },
+        { name: 'project', type: 'relationship', relationTo: projectsSlug },
+      ],
+    },
+    {
+      slug: settingsSlug,
+      admin: { useAsTitle: 'greeting' },
+      fields: [{ name: 'greeting', type: 'text' }],
+    },
   ],
   plugins: [
     multiTenantPlugin({
-      collections: { [projectsSlug]: {} },
+      collections: { [projectsSlug]: {}, [tasksSlug]: {}, [settingsSlug]: { isGlobal: true } },
       tenantsSlug,
-      userHasAccessToAllTenants: () => true,
+      userHasAccessToAllTenants: (user) => user.email === adminEmail,
     }),
   ],
 });
