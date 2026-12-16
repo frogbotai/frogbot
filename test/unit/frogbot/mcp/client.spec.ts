@@ -89,7 +89,7 @@ describe('MCP tools for a run', () => {
     expect(failed).toMatchObject({ isError: true });
     expect(
       await tools.fixture_fail.toModelOutput!({ toolCallId: 'call-1', input: {}, output: failed }),
-    ).toEqual({ type: 'content', value: [{ type: 'text', text: 'Something broke' }] });
+    ).toEqual({ type: 'error-text', value: 'Something broke' });
   });
 
   it('leaves out a tool whose name is taken, with one warning', async () => {

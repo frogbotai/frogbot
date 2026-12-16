@@ -100,12 +100,12 @@ describe('SDK cache contracts', () => {
       id: 'chatcmpl_test',
       object: 'chat.completion',
       created: 0,
-      model: 'gpt-4o-mini',
+      model: 'gpt-5.6',
       choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }],
       usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
     });
 
-    const model = createOpenAI({ apiKey: 'test', fetch: capture.fetch }).chat('gpt-4o-mini');
+    const model = createOpenAI({ apiKey: 'test', fetch: capture.fetch }).chat('gpt-5.6');
 
     await model.doGenerate({
       prompt: [
