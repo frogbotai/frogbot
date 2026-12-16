@@ -2,6 +2,8 @@
 
 import { type RefObject, useEffect } from 'react';
 
+import { rowRecordId } from '../../panel/recordSteps.js';
+
 const BOX = '.cell-_select input[type="checkbox"]';
 
 type Anchor = { checked: boolean; order: string; row: HTMLTableRowElement };
@@ -14,7 +16,7 @@ const rowsIn = (scope: HTMLElement) =>
     (row) => !row.closest('.table--drag-preview') && scopeOf(row) === scope,
   );
 
-const order = (rows: HTMLTableRowElement[]) => rows.map((row) => row.dataset.id ?? '').join('\n');
+const order = (rows: HTMLTableRowElement[]) => rows.map((row) => rowRecordId(row) ?? '').join('\n');
 
 const boxOf = (row: HTMLTableRowElement) => row.querySelector<HTMLInputElement>(BOX);
 

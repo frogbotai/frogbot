@@ -124,6 +124,18 @@ Each column starts at a width that suits its field: 320 px for the title, 96 px 
 
 Empty cells show nothing; screen readers still hear "No amount".
 
+### Selecting rows
+
+Each row's checkbox selects it for the bulk actions. A click or Space toggles one row and sets the anchor; Shift-click, or Shift+Space on a focused checkbox, gives every row from the anchor to that row the anchor's state, in either direction, and leaves rows outside the range as they were.
+
+| Key or click | Result |
+| --- | --- |
+| Click, Cmd-click, Ctrl-click, Space | Toggles that row and makes it the anchor |
+| Shift-click, Shift+Space | Checks or unchecks every row from the anchor to this one, as the anchor is |
+| Up, Down on a checkbox | Moves to the previous or next row's checkbox |
+
+A range follows the rows as shown, on the current page and within one group, and skips rows someone else is editing. The anchor is dropped when its row goes, when the page, sort, filter or grouping changes, or when the selection is cleared or replaced by select all; Shift-click then toggles just that row and makes it the anchor.
+
 ### On phones
 
 Below 768 px each record is a two-line row instead of a table: the title on top (the first visible column when the title is hidden), the next three columns that have a value as a muted line under it, and the row color as a bar at the left. The page never scrolls sideways.
