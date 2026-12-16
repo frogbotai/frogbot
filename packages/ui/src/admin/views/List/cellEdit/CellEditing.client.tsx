@@ -19,7 +19,6 @@ import { cellCopyText, isCellCopy } from './cellCopy.js';
 import { CellEditor, type CellEditorDone, type CellEditorSaved } from './CellEditor.client.js';
 import { resolveFieldAtPath } from './fieldPath.js';
 
-/** Title fields whose pencil reads "Rename"; any other kind reads "Edit". */
 const RENAME_TYPES = new Set(['text', 'textarea', 'email']);
 
 type ActiveCell = {
