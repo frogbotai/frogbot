@@ -263,9 +263,14 @@ export function resolveAutoRowPaths(
       if (field.type === 'tabs') return [];
 
       const admin = field.admin as
-        { disabled?: unknown; hidden?: unknown; readOnly?: unknown } | undefined;
+        | { disabled?: boolean | { field?: boolean }; hidden?: unknown; readOnly?: unknown }
+        | undefined;
 
-      if (admin?.hidden || admin?.disabled === true) return [];
+      const disabled =
+        admin?.disabled === true ||
+        (typeof admin?.disabled === 'object' && admin.disabled.field === true);
+
+      if (admin?.hidden || disabled) return [];
 
       if (!isNamed(field)) {
         const children = childFields(field);
