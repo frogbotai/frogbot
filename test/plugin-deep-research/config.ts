@@ -1,6 +1,7 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import { deepResearchPlugin } from '@frogbotai/plugin-deep-research';
+import { deepResearch, deepResearchPlugin, readResearch } from '@frogbotai/plugin-deep-research';
 import type { CollectionConfig } from 'frogbot';
+import { question } from 'frogbot/tools';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
 import { getCurrentDatabaseAdapter } from '../__helpers/shared/db/dbAdapters.js';
@@ -83,6 +84,14 @@ export default await buildTestConfig({
       },
     },
   },
-  agents: [{ slug: agentSlug, model: 'test/chat', instructions: 'Research.', access: () => true }],
+  agents: [
+    {
+      slug: agentSlug,
+      model: 'test/chat',
+      instructions: 'Research.',
+      access: () => true,
+      tools: [question, deepResearch, readResearch],
+    },
+  ],
   plugins: [deepResearchPlugin({ search, breadth: 1, depth: 1, allowPrivateNetwork: true })],
 });

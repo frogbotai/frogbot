@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { deepResearch, readResearch } from '@frogbotai/plugin-deep-research';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -72,45 +73,33 @@ describe('deep research plugin', () => {
     }
   });
 
-  async function status(as: 'ana' | 'sam', runId: string) {
-    const tool = booted.frogbot.config.agents
-      ?.find((agent) => agent.slug === agentSlug)
-      ?.tools?.find((entry) => 'slug' in entry && entry.slug === 'deep_research_status');
-
-    if (!tool || !('execute' in tool) || !tool.execute) {
-      throw new Error('deep_research_status is missing.');
-    }
-
+  async function read(as: 'ana' | 'sam', runId: string) {
     const req = await booted.frogbot.createRequest({
       user: { ...users[as].user, collection: 'users' },
     });
 
-    return tool.execute(
+    return readResearch.execute(
       { runId },
       { req, agent: { slug: agentSlug, runId: 'run-2' }, overrideAccess: false },
     );
   }
 
-  async function start(input: Record<string, unknown>, chatId = 'chat-1'): Promise<string> {
-    const tool = booted.frogbot.config.agents
-      ?.find((agent) => agent.slug === agentSlug)
-      ?.tools?.find((entry) => 'slug' in entry && entry.slug === 'deep_research');
-
-    if (!tool || !('execute' in tool) || !tool.execute) {
-      throw new Error('deep_research is missing.');
-    }
-
+  async function start(
+    input: { question: string; title: string; folder?: string },
+    chatId = 'chat-1',
+    toolCallId?: string,
+  ): Promise<string> {
     const req = await booted.frogbot.createRequest({
       user: { ...users.ana.user, collection: 'users' },
     });
 
-    const output = await tool.execute(input, {
+    const output = await deepResearch.execute(input, {
       req,
-      agent: { slug: agentSlug, runId: 'run-1', chatId },
+      agent: { slug: agentSlug, runId: 'run-1', chatId, ...(toolCallId ? { toolCallId } : {}) },
       overrideAccess: false,
     });
 
-    return (output as { runId: string }).runId;
+    return output.runId;
   }
 
   function finished(runId: string): Promise<Doc> {
@@ -150,15 +139,15 @@ describe('deep research plugin', () => {
     );
   }
 
-  it('offers the tools and the question tool to the agent', () => {
+  it('leaves the agent with the tools it lists, and nothing more', () => {
     const tools =
       booted.frogbot.config.agents?.find((agent) => agent.slug === agentSlug)?.tools ?? [];
 
-    const slugs = tools.map((tool) => ('slug' in tool ? tool.slug : ''));
-
-    expect(slugs).toEqual(
-      expect.arrayContaining(['deep_research', 'deep_research_status', 'question']),
-    );
+    expect(tools.map((tool) => ('slug' in tool ? tool.slug : ''))).toEqual([
+      'question',
+      'deep_research',
+      'read_research',
+    ]);
   });
 
   it('researches in the background and saves a cited markdown report in the Research folder', async () => {
@@ -273,7 +262,7 @@ describe('deep research plugin', () => {
       Array.from({ length: 3 }, () => files.docs[0].id),
     );
     expect(first.body.file).toBe(`file:${String(files.docs[0].id)}`);
-    await expect(status('ana', runId)).resolves.toMatchObject({ file: first.body.file });
+    await expect(read('ana', runId)).resolves.toMatchObject({ file: first.body.file });
   });
 
   it('saves into the folder the person named, reusing it', async () => {
@@ -359,17 +348,161 @@ describe('deep research plugin', () => {
     expect(run.report).toBeFalsy();
   });
 
-  it('deep_research_status returns the report to its owner and nothing to anyone else', async () => {
+  it('read_research returns the report to its owner and nothing to anyone else', async () => {
     scriptResearch();
     const runId = await start({ question: 'Frogs?', title: 'Status' });
     const run = await finished(runId);
 
-    await expect(status('ana', runId)).resolves.toMatchObject({
-      status: 'done',
+    await expect(read('ana', runId)).resolves.toEqual({
+      runId,
+      title: 'Status',
       file: `file:${String((run.report as Doc).id)}`,
       report: expect.stringContaining('# Status'),
+      cited: [expect.objectContaining({ n: 1 })],
     });
-    await expect(status('sam', runId)).rejects.toThrow(/No deep research run/);
+    await expect(read('sam', runId)).rejects.toThrow(/No deep research run/);
+  });
+
+  it('read_research says a run that is not done yet is not done', async () => {
+    const run = await booted.frogbot.create({
+      collection: 'deep-research-runs',
+      data: { title: 'Waiting', question: 'Frogs?', user: users.ana.id, status: 'queued' },
+      overrideAccess: true,
+    });
+
+    const runId = String(run.id);
+
+    await expect(read('ana', runId)).rejects.toThrow(
+      `Run ${runId} is queued, not done. The card shows its progress.`,
+    );
+  });
+
+  async function chatCall(toolCallId: string) {
+    const chat = await booted.frogbot.create({
+      collection: 'chats',
+      data: { user: users.ana.id, agent: agentSlug },
+      overrideAccess: true,
+    });
+
+    await booted.frogbot.create({
+      collection: 'messages',
+      data: {
+        id: `message-${toolCallId}`,
+        chat: chat.id,
+        role: 'assistant',
+        version: 0,
+        parts: [
+          {
+            type: 'tool-deep_research',
+            toolCallId,
+            state: 'output-available',
+            input: { question: 'Frogs?', title: 'Note' },
+            output: { runId: 'pending', title: 'Note', status: 'queued' },
+          },
+        ],
+      },
+      overrideAccess: true,
+    });
+
+    return String(chat.id);
+  }
+
+  function noteOf(toolCallId: string): Promise<Record<string, unknown>> {
+    return vi.waitFor(
+      async () => {
+        const message = await booted.frogbot.findByID({
+          collection: 'messages',
+          id: `message-${toolCallId}`,
+          depth: 0,
+          overrideAccess: true,
+        });
+
+        const output = (message.parts as Array<{ output: Record<string, unknown> }>)[0].output;
+        if (output.status === 'queued') throw new Error('Still queued.');
+
+        return output;
+      },
+      { timeout: 15_000, interval: 50 },
+    );
+  }
+
+  it("turns the chat call's result into a done note with the summary, never the report", async () => {
+    const chatId = await chatCall('call-done');
+    scriptResearch();
+    const runId = await start({ question: 'Frogs?', title: 'Note' }, chatId, 'call-done');
+    const run = await finished(runId);
+    const note = await noteOf('call-done');
+
+    expect(run).toMatchObject({ toolCallId: 'call-done', summary: expect.any(String) });
+    expect(note).toEqual({
+      runId,
+      title: 'Note',
+      status: 'done',
+      filesCollection: 'files',
+      summary: 'Frogs jump about 20 times their body length [1].',
+      sources: [{ n: 1, title: 'All about frogs', url: `http://127.0.0.1:${pagePort}/frogs` }],
+      file: run.file,
+    });
+    expect(JSON.stringify(note)).not.toContain('# Note');
+  });
+
+  it("turns the chat call's result into a failed note with the error", async () => {
+    const chatId = await chatCall('call-failed');
+
+    model.respondTitle(
+      { text: JSON.stringify({ queries: [{ query: 'nothing', goal: 'None.' }] }) },
+      { text: JSON.stringify({ learnings: [], followUps: [] }) },
+    );
+
+    const runId = await start({ question: 'Nothing?', title: 'Note' }, chatId, 'call-failed');
+    await finished(runId);
+
+    expect(await noteOf('call-failed')).toEqual({
+      runId,
+      title: 'Note',
+      status: 'failed',
+      filesCollection: 'files',
+      error: expect.stringContaining('found nothing to learn from'),
+    });
+  });
+
+  it("turns the chat call's result into a cancelled note when its person stops the run", async () => {
+    const chatId = await chatCall('call-stopped');
+    const run = await booted.frogbot.create({
+      collection: 'deep-research-runs',
+      data: {
+        title: 'Note',
+        question: 'Frogs?',
+        user: users.ana.id,
+        status: 'running',
+        chat: chatId,
+        toolCallId: 'call-stopped',
+      },
+      overrideAccess: true,
+    });
+
+    const stopped = await act(String(run.id), 'cancel');
+
+    expect(stopped.status).toBe(200);
+    expect(await noteOf('call-stopped')).toEqual({
+      runId: String(run.id),
+      title: 'Note',
+      status: 'cancelled',
+      filesCollection: 'files',
+    });
+  });
+
+  it('still finishes a run whose chat result is gone', async () => {
+    const chat = await booted.frogbot.create({
+      collection: 'chats',
+      data: { user: users.ana.id, agent: agentSlug },
+      overrideAccess: true,
+    });
+
+    scriptResearch();
+    const runId = await start({ question: 'Frogs?', title: 'Gone' }, String(chat.id), 'call-gone');
+
+    expect(await finished(runId)).toMatchObject({ status: 'done', toolCallId: 'call-gone' });
   });
 
   function scriptAnyOrder(calls: number) {

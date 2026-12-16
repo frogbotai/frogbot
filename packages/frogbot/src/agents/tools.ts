@@ -51,11 +51,12 @@ export function toAISDKTools(
             description: t.description,
             inputSchema: t.inputSchema,
             contextSchema: z.custom<ToolCtx>(),
-            execute: async (input, { context, messages, abortSignal }) => {
+            execute: async (input, { context, messages, abortSignal, toolCallId }) => {
               if (skip?.(messages)) return SKIPPED_FOR_CLIENT_INPUT;
+              const ctx = { ...context, agent: { ...context.agent, toolCallId } };
 
               try {
-                return await t.execute(input, abortSignal ? { ...context, abortSignal } : context);
+                return await t.execute(input, abortSignal ? { ...ctx, abortSignal } : ctx);
               } catch (error) {
                 throw new ToolFailure(error);
               }

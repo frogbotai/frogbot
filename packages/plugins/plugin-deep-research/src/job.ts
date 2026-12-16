@@ -8,6 +8,7 @@ import {
 } from 'frogbot';
 import { saveChatAsset } from 'frogbot/tools';
 
+import { reportSummary } from './note.js';
 import { fileName, type FileStore, saveReport } from './report.js';
 import {
   MAX_PAGE_CHARACTERS,
@@ -242,6 +243,7 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
           error: null,
           ...saved,
           markdown,
+          summary: reportSummary(markdown),
           topics: [],
           cited: sources,
         });

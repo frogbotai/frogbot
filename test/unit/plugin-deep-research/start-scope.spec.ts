@@ -1,8 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { deepResearchTool } from '../../../packages/plugins/plugin-deep-research/src/tools.js';
+import {
+  deepResearch,
+  readResearch,
+} from '../../../packages/plugins/plugin-deep-research/src/tools.js';
 
-function ctx(user: unknown, active = 0) {
+const installed = {
+  'plugin-deep-research': { folder: 'Research', maxActiveRuns: 2, users: 'users' },
+};
+
+function ctx(user: unknown, active = 0, custom: Record<string, unknown> = installed) {
   const create = vi.fn((_args: { data: Record<string, unknown> }) => Promise.resolve({ id: 7 }));
   const queue = vi.fn(() => Promise.resolve({ id: 1 }));
   const runByID = vi.fn(() => Promise.resolve());
@@ -17,17 +24,29 @@ function ctx(user: unknown, active = 0) {
           count,
           create,
           jobs: { queue, runByID },
-          config: {},
+          config: { custom },
           logger: { error: vi.fn() },
         },
       },
-      agent: { chatId: 3 },
+      agent: { chatId: 3, toolCallId: 'call-1' },
     } as never,
   };
 }
 
 describe('deep_research start scope', () => {
-  const tool = deepResearchTool({ defaultFolder: 'Research', maxActiveRuns: 2, users: 'users' });
+  const tool = deepResearch;
+
+  it.each([
+    { own: deepResearch, input: { question: 'q', title: 't' } },
+    { own: readResearch, input: { runId: '1' } },
+  ])('$own.slug fails at call time when the plugin is not installed', async ({ own, input }) => {
+    const { create, ctx: c } = ctx({ id: 1, collection: 'users' }, 0, {});
+
+    await expect(own.execute(input as never, c)).rejects.toThrow(
+      `${own.slug} needs deepResearchPlugin() in plugins.`,
+    );
+    expect(create).not.toHaveBeenCalled();
+  });
 
   it('refuses a user from another auth collection', async () => {
     const { create, ctx: c } = ctx({ id: 1, collection: 'customers' });
@@ -46,6 +65,7 @@ describe('deep_research start scope', () => {
       question: 'q',
       user: 1,
       chat: '3',
+      toolCallId: 'call-1',
       status: 'queued',
     });
   });

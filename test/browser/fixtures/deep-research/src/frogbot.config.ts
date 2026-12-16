@@ -1,7 +1,8 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import { deepResearchPlugin } from '@frogbotai/plugin-deep-research';
+import { deepResearch, deepResearchPlugin, readResearch } from '@frogbotai/plugin-deep-research';
 import { buildConfig } from 'frogbot';
 import { documentArtifact } from 'frogbot/agents';
+import { question } from 'frogbot/tools';
 
 import {
   agentSlug,
@@ -42,6 +43,7 @@ export default buildConfig({
       model: 'chat/chat',
       instructions: 'Research.',
       artifacts: [documentArtifact],
+      tools: [question, deepResearch, readResearch],
       access: ({ req }) => Boolean(req.user),
     },
   ],

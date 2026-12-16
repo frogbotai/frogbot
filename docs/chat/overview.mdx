@@ -162,6 +162,16 @@ const asset = await saveChatAsset({
 
 The helper requires chat persistence and a current chat on `ctx.agent.chatId`; it records the requesting user as the owner. It doesn't read Word, Excel or PowerPoint files when saving them, so a tool can save any file, including one that can't be read. FrogBot reads such a file the first time a turn sends it to a model.
 
+A tool whose work ends after its call, such as one that starts a background job, can change its stored result later with `updateToolOutput`. Save `ctx.agent.toolCallId` and `ctx.agent.chatId` when the tool runs, then:
+
+```ts
+import { updateToolOutput } from 'frogbot/tools'
+
+const updated = await updateToolOutput({ req, chatId, toolCallId, output: { status: 'done' } })
+```
+
+Only a finished call (`output-available`) changes, and the agent reads the new result on the chat's next turn. It returns `false` when the call is gone or never finished. [Deep research](/plugins/deep-research#the-done-note) uses it for its done note.
+
 ### How attachments reach the agent
 
 Every agent turn sends the chat's attachments to the model again, prepared for the model that turn uses. This covers sending a message, continuing after a question, queued and steered messages, channel conversations, and the agent's Local API `generate`, `stream`, and `streamMessage`. Saved messages never change: the preparation applies only to what the model receives.

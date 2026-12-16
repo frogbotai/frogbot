@@ -8,6 +8,7 @@ import {
   type Where,
 } from 'frogbot';
 
+import { settleNote } from './note.js';
 import { type FileStore, saveReport } from './report.js';
 import { checkActiveRuns, startRun } from './start.js';
 
@@ -251,13 +252,14 @@ export function runsCollection({
     admin: { hidden: true, useAsTitle: 'title' },
     access: { create: () => false, read: own(users), update: () => false, delete: own(users) },
     endpoints: [cancel, finish, retry(maxActiveRuns), saveToFiles({ folder, store })],
-    hooks: { afterRead: [failStale] },
+    hooks: { afterRead: [failStale], afterChange: [settleNote] },
     fields: [
       { name: 'title', type: 'text', required: true },
       { name: 'question', type: 'textarea', required: true },
       { name: 'folder', type: 'text' },
       { name: 'user', type: 'relationship', relationTo: users, required: true, index: true },
       { name: 'chat', type: 'text', index: true },
+      { name: 'toolCallId', type: 'text' },
       {
         name: 'status',
         type: 'select',
@@ -277,6 +279,7 @@ export function runsCollection({
       { name: 'file', type: 'text' },
       { name: 'report', type: 'relationship', relationTo: store.files },
       { name: 'markdown', type: 'textarea' },
+      { name: 'summary', type: 'textarea' },
       { name: 'error', type: 'text' },
     ],
   };

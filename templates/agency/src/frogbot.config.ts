@@ -99,7 +99,6 @@ const config: FrogBotConfig = {
           ? { auth: { apiKey: process.env.BRAVE_API_KEY } }
           : undefined,
       ).searchWeb,
-      agents: process.env.BRAVE_API_KEY ? undefined : [],
     }),
     ...launchKit(launchKeys()),
   ],
