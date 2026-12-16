@@ -100,11 +100,17 @@ export function agentCallSettings({
   providerOptions: ProviderOptions;
 }): StepCallSettings {
   const own = toProviderOptions(agent.providerOptions) ?? {};
+  const merged = Object.fromEntries(
+    [...new Set([...Object.keys(own), ...Object.keys(providerOptions)])].map((provider) => [
+      provider,
+      { ...own[provider], ...providerOptions[provider] },
+    ]),
+  );
+
   const limit =
     agent.maxOutputTokens === undefined ? undefined : resolveModelOutputLimit({ config, model });
 
-  const cap =
-    limit === undefined ? undefined : Math.max(1, limit - thinkingBudget(providerOptions));
+  const cap = limit === undefined ? undefined : Math.max(1, limit - thinkingBudget(merged));
 
   return {
     ...(agent.maxOutputTokens !== undefined && {
@@ -114,11 +120,6 @@ export function agentCallSettings({
     ...(agent.temperature !== undefined && { temperature: agent.temperature }),
     ...(agent.topP !== undefined && { topP: agent.topP }),
     ...(agent.stopSequences !== undefined && { stopSequences: agent.stopSequences }),
-    providerOptions: Object.fromEntries(
-      [...new Set([...Object.keys(own), ...Object.keys(providerOptions)])].map((provider) => [
-        provider,
-        { ...own[provider], ...providerOptions[provider] },
-      ]),
-    ),
+    providerOptions: merged,
   };
 }
