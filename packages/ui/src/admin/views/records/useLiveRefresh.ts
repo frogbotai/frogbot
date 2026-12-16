@@ -52,8 +52,8 @@ function schedule(): void {
 }
 
 /**
- * Holds the page's live refreshes while `active`, and runs a held one once the last hold ends.
- * Unlike `useChangeHold`, pushed row changes still apply.
+ * Holds the page's live refreshes while `active`, and runs a held one once the last hold ends,
+ * unless the view went away with it. Unlike `useChangeHold`, pushed row changes still apply.
  */
 export function useRefreshHold(active: boolean): void {
   useEffect(() => {
@@ -63,10 +63,13 @@ export function useRefreshHold(active: boolean): void {
 
     return () => {
       page.holds -= 1;
-      if (page.holds || !page.held) return;
 
-      page.held = false;
-      fire();
+      queueMicrotask(() => {
+        if (page.holds || !page.held || !page.users) return;
+
+        page.held = false;
+        fire();
+      });
     };
   }, [active]);
 }

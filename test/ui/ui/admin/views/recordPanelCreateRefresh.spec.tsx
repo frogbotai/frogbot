@@ -59,7 +59,7 @@ describe('the record panel’s create form and live refreshes', () => {
     vi.useRealTimers();
   });
 
-  it('refreshes the view only after the saved record’s ?record= is in the URL', () => {
+  it('refreshes the view only after the saved record’s ?record= is in the URL', async () => {
     const seen: (null | string)[] = [];
 
     mocks.refresh.mockImplementation(() => seen.push(recordParam()));
@@ -81,7 +81,10 @@ describe('the record panel’s create form and live refreshes', () => {
 
     expect(mocks.refresh).not.toHaveBeenCalled();
 
-    act(() => panel.switchTo(15));
+    await act(async () => {
+      panel.switchTo(15);
+      await Promise.resolve();
+    });
 
     expect(seen).toEqual(['15']);
 
@@ -106,7 +109,7 @@ describe('the record panel’s create form and live refreshes', () => {
     unmount();
   });
 
-  it('runs the held refresh when the create form closes without a save', () => {
+  it('runs the held refresh when the create form closes without a save', async () => {
     const { unmount } = render(
       <RecordPanelProvider collectionSlug="tasks">
         <View />
@@ -122,11 +125,34 @@ describe('the record panel’s create form and live refreshes', () => {
 
     expect(mocks.refresh).not.toHaveBeenCalled();
 
-    act(() => panel.close());
+    await act(async () => {
+      panel.close();
+      await Promise.resolve();
+    });
 
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
 
     unmount();
+  });
+
+  it('drops the held refresh when the view goes away with the create form open', async () => {
+    const { unmount } = render(
+      <RecordPanelProvider collectionSlug="tasks">
+        <View />
+      </RecordPanelProvider>,
+    );
+
+    act(() => panel.create());
+
+    act(() => {
+      refresh();
+      vi.runAllTimers();
+    });
+
+    unmount();
+    await Promise.resolve();
+
+    expect(mocks.refresh).not.toHaveBeenCalled();
   });
 
   it('refreshes right away when the panel is not creating', () => {
