@@ -51,20 +51,27 @@
   .fb-glow-spinner__ring {
     position: absolute;
     inset: 0;
+    overflow: hidden;
     border-radius: 50%;
-    background: linear-gradient(
-      90deg,
-      var(--fb-glow-spinner-pink),
-      var(--fb-glow-spinner-purple),
-      var(--fb-glow-spinner-blue),
-      var(--fb-glow-spinner-yellow)
-    );
-    animation: fb-glow-spinner-rotate 1s linear infinite;
     mask: radial-gradient(
       closest-side,
       transparent calc(100% - var(--fb-glow-spinner-ring)),
       #000 calc(100% - var(--fb-glow-spinner-ring) + 0.5px)
     );
+  }
+
+  .fb-glow-spinner__ring::before {
+    position: absolute;
+    inset: -25%;
+    background: linear-gradient(
+      90deg,
+      var(--fb-glow-spinner-pink) 16.667%,
+      var(--fb-glow-spinner-purple) 38.889%,
+      var(--fb-glow-spinner-blue) 61.111%,
+      var(--fb-glow-spinner-yellow) 83.333%
+    );
+    animation: fb-glow-spinner-rotate 1s linear infinite;
+    content: "";
   }
 
   @keyframes fb-glow-spinner-rotate {
@@ -81,7 +88,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .fb-glow-spinner,
-    .fb-glow-spinner__ring,
+    .fb-glow-spinner__ring::before,
     .icon--spinner {
       animation: none;
     }
