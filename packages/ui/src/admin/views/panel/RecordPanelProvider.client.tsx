@@ -11,8 +11,8 @@ import {
 } from '@payloadcms/ui';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { useChangeHold } from '../../../hooks/use-change-hold.js';
 import { useNotify } from '../notify.js';
+import { useRefreshHold } from '../records/useLiveRefresh.js';
 import { getPanelSettings } from './config.js';
 import {
   editURL,
@@ -143,7 +143,7 @@ export function RecordPanelProvider({
     onCloseRef.current = onClose;
   });
 
-  useChangeHold(!embedded && state.mode === 'create');
+  useRefreshHold(!embedded && state.mode === 'create');
 
   const jump = useCallback((next: RecordPanelState) => {
     const was = stateRef.current.mode;

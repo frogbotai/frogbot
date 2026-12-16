@@ -12,31 +12,63 @@ type Refresh = () => void;
 
 const page: {
   cancel?: () => void;
+  held: boolean;
+  holds: number;
   last: number;
   refresh?: Refresh;
   timer?: ReturnType<typeof setTimeout>;
   users: number;
-} = { last: 0, users: 0 };
+} = { held: false, holds: 0, last: 0, users: 0 };
+
+function fire(): void {
+  let ran = false;
+  const stop = whenChangesFree(() => {
+    ran = true;
+    page.cancel = undefined;
+
+    if (page.holds) {
+      page.held = true;
+
+      return;
+    }
+
+    page.last = Date.now();
+    page.refresh?.();
+  });
+
+  if (!ran) page.cancel = stop;
+}
 
 function schedule(): void {
-  if (page.timer !== undefined || page.cancel) return;
+  if (page.timer !== undefined || page.cancel || page.held) return;
 
   page.timer = setTimeout(
     () => {
       page.timer = undefined;
-
-      let ran = false;
-      const stop = whenChangesFree(() => {
-        ran = true;
-        page.cancel = undefined;
-        page.last = Date.now();
-        page.refresh?.();
-      });
-
-      if (!ran) page.cancel = stop;
+      fire();
     },
     Math.max(0, page.last + LIVE_REFRESH_INTERVAL - Date.now()),
   );
+}
+
+/**
+ * Holds the page's live refreshes while `active`, and runs a held one once the last hold ends.
+ * Unlike `useChangeHold`, pushed row changes still apply.
+ */
+export function useRefreshHold(active: boolean): void {
+  useEffect(() => {
+    if (!active) return undefined;
+
+    page.holds += 1;
+
+    return () => {
+      page.holds -= 1;
+      if (page.holds || !page.held) return;
+
+      page.held = false;
+      fire();
+    };
+  }, [active]);
 }
 
 /**
@@ -65,6 +97,7 @@ export function useLiveRefresh(): Refresh {
       page.cancel?.();
       page.timer = undefined;
       page.cancel = undefined;
+      page.held = false;
       page.last = 0;
       page.refresh = undefined;
     };

@@ -34,6 +34,8 @@ const { RecordPanelProvider, useRecordPanel } =
 const { useLiveRefresh } =
   await import('../../../../../packages/ui/src/admin/views/records/useLiveRefresh.js');
 
+const { whenChangesFree } = await import('../../../../../packages/ui/src/hooks/use-change-hold.js');
+
 let panel: ReturnType<typeof useRecordPanel>;
 let refresh: () => void;
 
@@ -82,6 +84,47 @@ describe('the record panel’s create form and live refreshes', () => {
     act(() => panel.switchTo(15));
 
     expect(seen).toEqual(['15']);
+
+    unmount();
+  });
+
+  it('still applies pushed row changes while the create form is open', () => {
+    const { unmount } = render(
+      <RecordPanelProvider collectionSlug="tasks">
+        <View />
+      </RecordPanelProvider>,
+    );
+
+    act(() => panel.create());
+
+    const applied = vi.fn();
+
+    whenChangesFree(applied);
+
+    expect(applied).toHaveBeenCalledTimes(1);
+
+    unmount();
+  });
+
+  it('runs the held refresh when the create form closes without a save', () => {
+    const { unmount } = render(
+      <RecordPanelProvider collectionSlug="tasks">
+        <View />
+      </RecordPanelProvider>,
+    );
+
+    act(() => panel.create());
+
+    act(() => {
+      refresh();
+      vi.runAllTimers();
+    });
+
+    expect(mocks.refresh).not.toHaveBeenCalled();
+
+    act(() => panel.close());
+
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
 
     unmount();
   });
