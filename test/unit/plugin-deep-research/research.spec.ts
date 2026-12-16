@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   citeUsed,
   cleanMarkdown,
+  CUT_OFF_LINE,
   research,
   type ResearchProgress,
   RunStopped,
@@ -329,6 +330,32 @@ describe('deep research loop', () => {
     );
 
     expect(report.markdown).toContain('1. [Bad\\](https://evil.example)](<https://e.com/a%20b)>)');
+  });
+
+  it('marks a report the model stopped on length as cut off, before its sources', async () => {
+    const write = (finishReason: string) =>
+      writeReport(
+        {
+          model: 'x' as never,
+          req: {
+            frogbot: {
+              generateText: () =>
+                Promise.resolve({ text: 'Claim [1]. - **Offering:', finishReason }),
+            },
+          } as never,
+        },
+        'q',
+        'Title',
+        { learnings: ['l'], sources: [{ url: 'https://e.com/a', title: 'A', text: '' }] },
+      );
+
+    const cut = await write('length');
+    const whole = await write('stop');
+
+    expect(cut.cutOff).toBe(true);
+    expect(cut.markdown).toContain(`- **Offering:\n\n${CUT_OFF_LINE}\n\n## Sources`);
+    expect(whole.cutOff).toBe(false);
+    expect(whole.markdown).not.toContain(CUT_OFF_LINE);
   });
 
   it('fails a run that stopped updating, such as after a restart, and leaves a fresh one alone', () => {

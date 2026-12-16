@@ -45,6 +45,7 @@ import type { ChatContextPart } from './context-parts.js';
 import { isFlagPart, renderFlagPart } from './flag-parts.js';
 import { Greeting, type GreetingProps } from './greeting.js';
 import { interruptCalls } from './interrupted.js';
+import { LengthStopNotice, stoppedOnLength } from './length-stop-notice.js';
 import { LinkedRecords } from './linked-records.js';
 import { Message } from './message.js';
 import { MessageActions } from './message-actions.js';
@@ -1229,6 +1230,7 @@ function ChatInner({
               dataRenderer={(part) => (isFlagPart(part) ? renderFlagPart : undefined)}
             />
             <SourceList id={message.id} parts={message.parts} />
+            {stoppedOnLength(message) && <LengthStopNotice />}
           </LinkedRecords>
         )}
       </Message>

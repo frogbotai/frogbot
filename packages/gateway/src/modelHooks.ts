@@ -20,7 +20,7 @@ import {
 } from './hooks.js';
 import { type GatewayLogger, resolveLogger } from './observability/logger.js';
 import { otelContextKey } from './observability/tracing.js';
-import { getProviderHooks, mergeHooks } from './providers/middleware.js';
+import { getProviderDefaultHooks, getProviderHooks, mergeHooks } from './providers/middleware.js';
 import type {
   GatewayEmbeddingModel,
   GatewayLanguageModel,
@@ -104,6 +104,7 @@ function createModelHooks(options: ModelHookOptions) {
           presencePenalty: language.params.presencePenalty,
           frequencyPenalty: language.params.frequencyPenalty,
           seed: language.params.seed,
+          reasoning: language.params.reasoning,
         }
       : undefined;
 
@@ -117,29 +118,33 @@ function createModelHooks(options: ModelHookOptions) {
       ? Object.fromEntries(language.params.tools.map((tool) => [tool.name, tool]))
       : undefined;
 
+    const args = {
+      ...base,
+      phase: 'beforeUpstream' as const,
+      messages: language?.params.prompt,
+      system,
+      tools,
+      params,
+      headers,
+      providerOptions,
+      resolvedModel: language?.model,
+    };
+
     try {
-      await runHooks(hooks.beforeUpstream, {
-        ...base,
-        phase: 'beforeUpstream',
-        messages: language?.params.prompt,
-        system,
-        tools,
-        params,
-        headers,
-        providerOptions,
-        resolvedModel: language?.model,
-      });
+      await runHooks(hooks.beforeUpstream, args);
+
+      if (language && params) {
+        forwardMessageProviderOptions(language.params.prompt, options.provider);
+        forwardLanguageParams(providerOptions, options.provider);
+        await runHooks(getProviderDefaultHooks(options.provider), args);
+      }
     } catch (error) {
       await afterError(error, 'beforeUpstream');
       throw error;
     }
 
     callOptions.headers = Object.fromEntries(headers);
-    if (language && params) {
-      Object.assign(language.params, params);
-      forwardMessageProviderOptions(language.params.prompt, options.provider);
-      forwardLanguageParams(providerOptions, options.provider);
-    }
+    if (language && params) Object.assign(language.params, params);
   }
 
   async function afterUpstream(fields: {

@@ -189,6 +189,7 @@ const FRESH = {
   recent: [],
   sources: 0,
   failedSearches: 0,
+  cutOff: false,
   finishNow: false,
   error: null,
 };
@@ -273,6 +274,7 @@ export function runsCollection({
       { name: 'attempt', type: 'number', defaultValue: 0 },
       { name: 'sources', type: 'number', defaultValue: 0 },
       { name: 'failedSearches', type: 'number', defaultValue: 0 },
+      { name: 'cutOff', type: 'checkbox', defaultValue: false },
       { name: 'cited', type: 'json' },
       { name: 'file', type: 'text' },
       { name: 'report', type: 'relationship', relationTo: store.files },

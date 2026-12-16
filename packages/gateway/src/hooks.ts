@@ -1,3 +1,4 @@
+import type { LanguageModelV4CallOptions } from '@ai-sdk/provider';
 import type { Attributes } from '@opentelemetry/api';
 
 import { type GatewayLogger, serializeError } from './observability/logger.js';
@@ -48,6 +49,8 @@ export interface LanguageParams {
   presencePenalty?: number;
   frequencyPenalty?: number;
   seed?: number;
+  /** The AI SDK's own `reasoning` level, on in-process calls that set it. */
+  reasoning?: LanguageModelV4CallOptions['reasoning'];
 }
 
 interface HookBase {

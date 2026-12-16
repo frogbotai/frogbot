@@ -372,17 +372,20 @@ export function citeUsed(
 }
 
 /** Writes the final markdown report from the learnings, with inline [n] citations and a list of the sources it cites. */
+/** The report's last line when the writing call stopped at the model's output limit. */
+export const CUT_OFF_LINE = "This report was cut off at the model's length limit.";
+
 export async function writeReport(
   loop: Pick<ResearchLoop, 'maxOutputTokens' | 'model' | 'req'>,
   question: string,
   title: string,
   found: Learnings,
-): Promise<{ markdown: string; sources: CitedSource[] }> {
+): Promise<{ markdown: string; sources: CitedSource[]; cutOff: boolean }> {
   const sourceList = found.sources
     .map((source, index) => `[${index + 1}] ${source.title} ${source.url}`)
     .join('\n');
 
-  const { text } = await loop.req.frogbot.generateText({
+  const { text, finishReason } = await loop.req.frogbot.generateText({
     model: loop.model,
     instructions: system(),
     prompt: `Write a detailed research report in markdown that answers the question below, using every learning. Aim for three pages or more. Start with a short summary, then organize the rest under ## headings. Cite sources inline as [n], using the numbers in the source list, right after the claim they support. Don't write a sources section; it is added for you. Don't include images. Output only the report body, with no title and no preamble.\n\n<question>${question}</question>\n\n<learnings>\n${found.learnings.join('\n')}\n</learnings>\n\n<sources>\n${sourceList}\n</sources>`,
@@ -391,6 +394,7 @@ export async function writeReport(
     ...(loop.maxOutputTokens === undefined ? {} : { maxOutputTokens: loop.maxOutputTokens }),
   });
 
+  const cutOff = finishReason === 'length';
   const { body, cited } = citeUsed(cleanMarkdown(text.trim()), found.sources);
   const list = cited
     .map(
@@ -399,7 +403,8 @@ export async function writeReport(
     )
     .join('\n');
 
-  const markdown = `# ${title}\n\n${body}${list ? `\n\n## Sources\n\n${list}` : ''}\n`;
+  const end = cutOff ? `\n\n${CUT_OFF_LINE}` : '';
+  const markdown = `# ${title}\n\n${body}${end}${list ? `\n\n## Sources\n\n${list}` : ''}\n`;
 
-  return { markdown, sources: cited };
+  return { markdown, sources: cited, cutOff };
 }
