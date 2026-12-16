@@ -306,7 +306,7 @@ describe('MicControl', () => {
 
     render(
       <ChatProvider adapter={value.adapter}>
-        <Composer onSubmit={vi.fn()} />
+        <Composer onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />
       </ChatProvider>,
     );
 
