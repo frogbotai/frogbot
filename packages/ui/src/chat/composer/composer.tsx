@@ -26,7 +26,6 @@ import {
   type ComposerCommand,
   ComposerDictationContext,
   type ComposerEditorContextValue,
-  ComposerToastContext,
 } from './context.js';
 import {
   type ComposerControls,
@@ -97,8 +96,11 @@ export interface ComposerProps {
   modelInputs?: readonly ComposerModelInput[];
   modelName?: string;
   onBeforeSubmit?: (prompt: ComposerSubmission) => boolean | Promise<boolean>;
-  /** Called when a send, `onBeforeSubmit` or a command fails; `source` is `'message'` for a send. */
-  onError?: (error: Error, source: 'command' | 'message') => void;
+  /**
+   * Called when a send, `onBeforeSubmit`, a command or the microphone fails; `source` is `'message'`
+   * for a send and `'dictation'` for the microphone.
+   */
+  onError?: (error: Error, source: 'command' | 'dictation' | 'message') => void;
   onFilledChange?: (filled: boolean) => void;
   /** Takes sends and `queue` commands while `queueing`; without it they wait as before. */
   onQueue?: (entry: ComposerQueued) => void;
@@ -168,7 +170,6 @@ export function Composer({
   );
 
   const [dragging, setDragging] = useState(false);
-  const [toastHost, setToastHost] = useState<HTMLFormElement | null>(null);
   const [recording, setRecording] = useState(false);
   const [dictationShown, setDictationShown] = useState(false);
   const submitting = useRef(false);
@@ -232,7 +233,7 @@ export function Composer({
     return editor ? registerStrayDictation(editor, dictation.claim) : undefined;
   }, [dictation]);
 
-  const fail = (source: 'command' | 'message') => (error: unknown) =>
+  const fail = (source: 'command' | 'dictation' | 'message') => (error: unknown) =>
     onError?.(toError(error), source);
 
   const runCommand = (command: ComposerCommand, input: string) => {
@@ -468,6 +469,7 @@ export function Composer({
     appendText,
     insertText,
     setRecording,
+    reportError: fail('dictation'),
     submitLabel: submitContent,
     stopLabel: stopContent,
   };
@@ -478,7 +480,6 @@ export function Composer({
         .filter(Boolean)
         .join(' ')}
       hidden={hidden}
-      ref={setToastHost}
       onSubmit={submit}
       onDragEnter={handleDrag}
       onDragOver={handleDrag}
@@ -524,26 +525,24 @@ export function Composer({
             <ComposerControlsProvider value={controls}>
               <PromptFocusProvider value={promptFocus}>
                 <ComposerDictationContext value={dictation}>
-                  <ComposerToastContext value={toastHost}>
-                    <div
-                      className={`fb-composer__controls${recording ? ' fb-composer__controls--recording' : ''}`}
-                    >
-                      <div className="fb-composer__start">
-                        <AddMenu>{menuItems}</AddMenu>
-                        <div className="fb-composer__extras" hidden={recording}>
-                          {afterAddMenu}
-                        </div>
-                      </div>
-                      <div className="fb-composer__end">
-                        <div className="fb-composer__extras" hidden={recording}>
-                          {beforeModelPicker}
-                          {modelPicker}
-                        </div>
-                        <MicButton />
-                        <SendButton />
+                  <div
+                    className={`fb-composer__controls${recording ? ' fb-composer__controls--recording' : ''}`}
+                  >
+                    <div className="fb-composer__start">
+                      <AddMenu>{menuItems}</AddMenu>
+                      <div className="fb-composer__extras" hidden={recording}>
+                        {afterAddMenu}
                       </div>
                     </div>
-                  </ComposerToastContext>
+                    <div className="fb-composer__end">
+                      <div className="fb-composer__extras" hidden={recording}>
+                        {beforeModelPicker}
+                        {modelPicker}
+                      </div>
+                      <MicButton />
+                      <SendButton />
+                    </div>
+                  </div>
                 </ComposerDictationContext>
               </PromptFocusProvider>
             </ComposerControlsProvider>

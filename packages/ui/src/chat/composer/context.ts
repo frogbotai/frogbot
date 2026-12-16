@@ -65,6 +65,3 @@ export interface ComposerDictation {
 }
 
 export const ComposerDictationContext = createContext<ComposerDictation | undefined>(undefined);
-
-/** The composer's root, where a toast goes so the composer's clipped glow ring doesn't hide it. */
-export const ComposerToastContext = createContext<HTMLElement | null>(null);

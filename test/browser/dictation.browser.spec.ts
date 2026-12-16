@@ -73,53 +73,37 @@ for (const theme of ['light', 'dark'] as const) {
 const fail = (page: Page, message: string) =>
   page.evaluate((message) => window.fail(message), message);
 
-for (const theme of ['light', 'dark'] as const) {
-  for (const width of [1280, 375]) {
-    test(`a dictation error shows as a toast above the composer, ${theme} at ${width}px`, async ({
-      page,
-    }, info) => {
-      await page.setViewportSize({ width, height: 320 });
-      await renderGallery(page, { css, js, theme, admin: false });
+for (const width of [1280, 375]) {
+  test(`a dictation error goes to onError and leaves the composer as it was, at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 320 });
+    await renderGallery(page, { css, js, theme: 'light', admin: false });
 
-      await page.locator('#g').evaluate((el) => {
-        el.style.paddingTop = '160px';
-      });
+    const mic = page.getByRole('button', { name: 'Dictate' });
+    const send = page.getByRole('button', { name: 'Send' });
+    const composer = page.locator('.fb-composer');
+    const [micBefore, sendBefore, composerBefore] = await Promise.all([
+      mic.boundingBox(),
+      send.boundingBox(),
+      composer.boundingBox(),
+    ]);
 
-      const mic = page.getByRole('button', { name: 'Dictate' });
-      const send = page.getByRole('button', { name: 'Send' });
-      const [micBefore, sendBefore] = await Promise.all([mic.boundingBox(), send.boundingBox()]);
+    await mic.click();
+    await expect(page.locator('.fb-mic-control--recording')).toBeVisible();
+    await fail(page, 'The security token included in the request is invalid');
+    await expect(mic).toBeVisible();
 
-      await mic.click();
-      await expect(page.locator('.fb-mic-control--recording')).toBeVisible();
-      await fail(page, 'The security token included in the request is invalid');
-
-      const toast = page.getByRole('alert');
-
-      await expect(toast).toHaveText('The security token included in the request is invalid');
-      await expect(mic).toBeVisible();
-      await page.screenshot({ path: info.outputPath(`error-${theme}-${width}.png`) });
-
-      const [micAfter, sendAfter, toastBox, composer] = await Promise.all([
-        mic.boundingBox(),
-        send.boundingBox(),
-        toast.boundingBox(),
-        page.locator('.fb-composer').boundingBox(),
-      ]);
-
-      expect(micAfter).toEqual(micBefore);
-      expect(sendAfter).toEqual(sendBefore);
-      expect(toastBox!.y + toastBox!.height).toBeLessThanOrEqual(composer!.y);
-      expect(toastBox!.x).toBeGreaterThanOrEqual(0);
-      expect(toastBox!.x + toastBox!.width).toBeLessThanOrEqual(width);
-      expect(
-        await toast.evaluate((el) => {
-          const { x, y, width, height } = el.getBoundingClientRect();
-
-          return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
-        }),
-      ).toBe(true);
-    });
-  }
+    expect(await page.evaluate(() => window.errors)).toEqual([
+      'dictation: The security token included in the request is invalid',
+    ]);
+    await expect(
+      page.getByText('The security token included in the request is invalid'),
+    ).toHaveCount(0);
+    expect(await mic.boundingBox()).toEqual(micBefore);
+    expect(await send.boundingBox()).toEqual(sendBefore);
+    expect(await composer.boundingBox()).toEqual(composerBefore);
+  });
 }
 
 async function open(page: Page) {

@@ -11,6 +11,7 @@ type Fail = (message: string) => void;
 
 declare global {
   interface Window {
+    errors: string[];
     fail: Fail;
     say: Say;
   }
@@ -20,6 +21,7 @@ const script: { fail: Fail; say: Say } = { fail: () => undefined, say: () => und
 
 window.say = (text, final) => script.say(text, final);
 window.fail = (message) => script.fail(message);
+window.errors = [];
 
 Object.defineProperty(navigator, 'mediaDevices', {
   configurable: true,
@@ -75,6 +77,7 @@ createRoot(document.getElementById('root')!).render(
         <Composer
           adapter={adapter}
           defaultValue="Draft the launch note."
+          onError={(error, source) => window.errors.push(`${source}: ${error.message}`)}
           onSubmit={noop}
           placeholder="Message"
           submitContent="Send"

@@ -77,7 +77,7 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `stopContent` | `ReactNode` | `'Stop'` | Accessible label for the stop button. |
 | `fallbackTitle` | `string` | `'Untitled'` | Sidebar title for the active chat before it has a title and before its first message has text. |
 | `errorContent` | `((error: Error) => ReactNode) \| false` | An inline alert with `error.message` | Renders errors above the composer, and a manifest failure in place of the chat. `false` hides inline errors. |
-| `onError` | `(error: Error) => void` | — | Called for reply and chat-action failures. Conflicts that `Chat` resolves itself are not reported. |
+| `onError` | `(error: Error) => void` | — | Called for reply, chat-action and microphone failures. Conflicts that `Chat` resolves itself are not reported. |
 | `abortedContent` | `ReactNode` | Nothing | Shown above the composer after the user stops a reply. |
 | `warningContent` | `ReactNode` | — | Shown above the composer whenever it is set. |
 | `renderSidebar` | `(context: ChatSidebarContext) => ReactNode` | No sidebar | Renders a history surface. It receives `chats`, `activeChatId`, `selectChat`, and `actions(chat)`, which returns `rename(title)` and `delete()`, each `undefined` when the adapter lacks `renameChat` or `deleteChat`. |
@@ -182,9 +182,9 @@ With an adapter [`steerMessage`](/chat/ui-provider#adapter-options), a queued me
 
 ## Errors
 
-When a reply or a chat action fails, `Chat` shows the error above the composer. Provider failures read as actionable messages, such as `The AI provider rejected the API key. Check OPENAI_API_KEY in .env.` for a rejected key, and never include the provider's raw response. The full error is still logged on the server.
+When a reply, a chat action or the microphone fails, `Chat` shows the error above the composer. Provider failures read as actionable messages, such as `The AI provider rejected the API key. Check OPENAI_API_KEY in .env.` for a rejected key, and never include the provider's raw response. The full error is still logged on the server.
 
-Pass `onError` to handle failures yourself, and `errorContent` to replace the inline error, or `false` to hide it. The FrogBot admin uses both to show failures as toasts:
+Pass `onError` to handle failures yourself, and `errorContent` to replace the inline error, or `false` to hide it. The FrogBot admin uses both to show failures in its own toasts, and an app with a toaster of its own can do the same:
 
 ```tsx
 <Chat
@@ -562,6 +562,7 @@ The composer row holds the + button, then `afterAddMenu`, then on the right `bef
 | `appendText` | `(text: string) => void` | Adds text at the end of the prompt, wherever the caret is. |
 | `insertText` | `(text: string) => void` | Puts text at the caret, replacing any selection, and focuses the prompt. The text goes where the caret last was, or at the end if the prompt was never focused. |
 | `setRecording` | `(recording: boolean) => void` | Tells the composer the microphone is recording: `afterAddMenu`, `beforeModelPicker` and `modelPicker` hide so the recorder has room. |
+| `reportError` | `(error: Error) => void` | Reports a microphone failure to `Chat`'s [`onError`](#errors). |
 | `submitLabel`, `stopLabel` | `ReactNode` | The `submitContent` and `stopContent` labels. |
 
 ```tsx
@@ -827,7 +828,7 @@ const mic = useTranscription({
 
 While the microphone records, the composer row keeps only the + button and Send, and the microphone grows into a recorder between them: a live waveform of the microphone, the time so far, and **Stop dictation**, with Send still beside it. While the last words arrive, the waveform gives way to "Finishing…" and Stop turns into a busy **Finishing dictation…** button with the rainbow spinner. The composer keeps its height throughout.
 
-Permission, access, network, and empty-audio failures show as a toast above the composer for 6 seconds, without clearing the draft or moving the composer's controls. `useTranscription` returns the failure as `error`, with `dismissError` to clear it, for a microphone of your own.
+Permission, access, network, and empty-audio failures go to `Chat`'s [`onError`](#errors), so the admin shows them as a toast; nothing is added to the composer's row and the draft stays. `MicControl` and `useTranscription` take `onError` too, and `useTranscription` also returns the last failure as `error`.
 
 ## Read aloud
 

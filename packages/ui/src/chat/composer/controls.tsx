@@ -42,6 +42,8 @@ export type ComposerControls = {
   insertText: (text: string) => void;
   /** Tells the composer the microphone is recording, so the row makes room for its recorder. */
   setRecording: (recording: boolean) => void;
+  /** Reports a microphone failure to the chat's `onError`, which the admin shows as a toast. */
+  reportError: (error: Error) => void;
   submitLabel: ReactNode;
   stopLabel: ReactNode;
 };
@@ -89,13 +91,14 @@ export function ComposerMenuItem({ children, disabled, icon, onSelect }: Compose
 
 /** The default `MicButton`: dictates or transcribes into the prompt at the caret when the app can. */
 export function ComposerMicButton() {
-  const { appendText, disabled, setRecording } = useComposer();
+  const { appendText, disabled, reportError, setRecording } = useComposer();
   const dictation = use(ComposerDictationContext);
 
   if (disabled) return null;
 
   return (
     <MicControl
+      onError={reportError}
       onRecordingChange={setRecording}
       onText={dictation?.write ?? (({ partial, text }) => appendText(text + partial))}
     />

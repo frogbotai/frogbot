@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Composer } from '../../../../packages/ui/src/chat/composer/composer';
 import { STOP_WAIT_MS } from '../../../../packages/ui/src/chat/dictation';
-import { MIC_ERROR_MS, MicControl } from '../../../../packages/ui/src/chat/mic-control';
+import { MicControl } from '../../../../packages/ui/src/chat/mic-control';
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
 import { createRestChatAdapter } from '../../../../packages/ui/src/chat/rest/adapter';
 import { composerEditor, composerText, type } from './composerEditor';
@@ -65,7 +65,7 @@ describe('MicControl', () => {
 
     render(
       <ChatProvider adapter={value.adapter}>
-        <MicControl onText={vi.fn()} />
+        <MicControl onError={vi.fn()} onText={vi.fn()} />
       </ChatProvider>,
     );
 
@@ -86,7 +86,7 @@ describe('MicControl', () => {
 
     render(
       <ChatProvider adapter={value.adapter}>
-        <MicControl onText={onText} />
+        <MicControl onError={vi.fn()} onText={onText} />
       </ChatProvider>,
     );
 
@@ -120,7 +120,7 @@ describe('MicControl', () => {
     const onRecordingChange = vi.fn();
     const { container } = render(
       <ChatProvider adapter={value.adapter}>
-        <MicControl onText={onText} onRecordingChange={onRecordingChange} />
+        <MicControl onError={vi.fn()} onText={onText} onRecordingChange={onRecordingChange} />
       </ChatProvider>,
     );
 
@@ -186,7 +186,7 @@ describe('MicControl', () => {
     const value = adapter(Response.json({ text: 'hello' }));
     const { container } = render(
       <ChatProvider adapter={value.adapter}>
-        <MicControl onText={vi.fn()} />
+        <MicControl onError={vi.fn()} onText={vi.fn()} />
       </ChatProvider>,
     );
 
@@ -259,7 +259,7 @@ describe('MicControl', () => {
 
     render(
       <ChatProvider adapter={value.adapter}>
-        <MicControl onText={vi.fn()} />
+        <MicControl onError={vi.fn()} onText={vi.fn()} />
       </ChatProvider>,
     );
 
@@ -268,7 +268,7 @@ describe('MicControl', () => {
     expect(screen.queryByRole('button', { name: 'Dictate' })).toBeNull();
   });
 
-  it('surfaces gateway and empty transcript errors', async () => {
+  it('reports a failure to onError and shows nothing in the control', async () => {
     vi.stubGlobal('MediaRecorder', Recorder);
 
     vi.stubGlobal('navigator', {
@@ -279,21 +279,25 @@ describe('MicControl', () => {
       new Response(JSON.stringify({ error: { message: 'Transcription denied' } }), { status: 403 }),
     );
 
+    const onError = vi.fn();
+
     render(
       <ChatProvider adapter={value.adapter}>
-        <MicControl onText={vi.fn()} />
+        <MicControl onError={onError} onText={vi.fn()} />
       </ChatProvider>,
     );
 
     fireEvent.click(await screen.findByRole('button', { name: 'Dictate' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Stop dictation' }));
 
-    expect(await screen.findByText('Transcription denied')).toBeTruthy();
+    await waitFor(() => expect(onError).toHaveBeenCalledOnce());
+
+    expect(onError.mock.calls[0][0]).toEqual(new Error('Transcription denied'));
+    expect(screen.queryByText('Transcription denied')).toBeNull();
     expect(screen.getByRole('button', { name: 'Dictate' })).toBeTruthy();
   });
 
-  it('shows an error as a toast that closes after MIC_ERROR_MS', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+  it("gives the composer's onError a mic failure as a dictation error", async () => {
     vi.stubGlobal('MediaRecorder', Recorder);
 
     vi.stubGlobal('navigator', {
@@ -304,27 +308,20 @@ describe('MicControl', () => {
       new Response(JSON.stringify({ error: { message: 'Transcription denied' } }), { status: 403 }),
     );
 
+    const onError = vi.fn();
+
     render(
       <ChatProvider adapter={value.adapter}>
-        <Composer onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />
+        <Composer onError={onError} onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />
       </ChatProvider>,
     );
 
     fireEvent.click(await screen.findByRole('button', { name: 'Dictate' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Stop dictation' }));
 
-    const toast = await screen.findByRole('alert');
+    await waitFor(() => expect(onError).toHaveBeenCalledOnce());
 
-    expect(toast.textContent).toBe('Transcription denied');
-    expect(toast.parentElement?.classList.contains('fb-composer')).toBe(true);
-    expect(toast.closest('.fb-composer__controls')).toBeNull();
-
-    await act(() => vi.advanceTimersByTimeAsync(MIC_ERROR_MS - 100));
-
-    expect(screen.queryByRole('alert')).not.toBeNull();
-
-    await act(() => vi.advanceTimersByTimeAsync(100));
-
+    expect(onError).toHaveBeenCalledWith(new Error('Transcription denied'), 'dictation');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -357,10 +354,11 @@ describe('MicControl', () => {
           }),
       );
 
+      const onError = vi.fn();
       const onSubmit = vi.fn();
       const view = render(
         <ChatProvider adapter={{ ...value.adapter, dictate }}>
-          <Composer onSubmit={onSubmit} submitContent="Send" stopContent="Stop" />
+          <Composer onError={onError} onSubmit={onSubmit} submitContent="Send" stopContent="Stop" />
         </ChatProvider>,
       );
 
@@ -375,6 +373,7 @@ describe('MicControl', () => {
         ...view,
         dictate,
         fetch: value.fetch,
+        onError,
         onSubmit,
         partial,
         say,
@@ -571,7 +570,7 @@ describe('MicControl', () => {
       expect(value.partial()).toBeUndefined();
     });
 
-    it('shows a dictate failure and keeps the settled words', async () => {
+    it('reports a dictate failure and keeps the settled words', async () => {
       const value = dictating();
       await value.start();
       value.say('kept', true);
@@ -579,7 +578,13 @@ describe('MicControl', () => {
 
       value.fail(new Error('Speech service unavailable'));
 
-      expect(await screen.findByText('Speech service unavailable')).toBeTruthy();
+      await waitFor(() =>
+        expect(value.onError).toHaveBeenCalledWith(
+          new Error('Speech service unavailable'),
+          'dictation',
+        ),
+      );
+
       expect(composerText()).toBe('kept');
       expect(value.partial()).toBeUndefined();
     });

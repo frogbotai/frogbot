@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   type Dictate,
@@ -30,6 +30,7 @@ type TranscriptionOptions = {
   dictate?: Dictate;
   transcribe?: (file: File) => Promise<string>;
   onText: (update: TranscriptionUpdate) => void;
+  onError?: (error: Error) => void;
 };
 
 /**
@@ -50,6 +51,7 @@ export function useTranscription(options: TranscriptionOptions) {
 export function useMic({
   dictate,
   onClose,
+  onError,
   onOpen,
   onText,
   transcribe,
@@ -59,7 +61,7 @@ export function useMic({
   const [live, setLive] = useState<MediaStream | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const run = useRef<DictationRun | null>(null);
-  const report = useRef({ onClose, onOpen, onText });
+  const report = useRef({ onClose, onError, onOpen, onText });
   const starting = useRef(false);
   const stream = useRef<MediaStream | null>(null);
   const mounted = useRef(true);
@@ -68,9 +70,14 @@ export function useMic({
     typeof navigator !== 'undefined' &&
     !!navigator.mediaDevices?.getUserMedia;
 
-  const dismissError = useCallback(() => setError(undefined), []);
+  report.current = { onClose, onError, onOpen, onText };
 
-  report.current = { onClose, onOpen, onText };
+  const fail = (cause: unknown) => {
+    const message = errorMessage(cause);
+
+    setError(message);
+    report.current.onError?.(new Error(message));
+  };
 
   const cleanup = () => {
     if (mounted.current) setLive(null);
@@ -110,7 +117,7 @@ export function useMic({
             report.current.onClose?.();
             cleanup();
             if (!mounted.current) return;
-            if (cause !== undefined) setError(errorMessage(cause));
+            if (cause !== undefined) fail(cause);
             setStatus('idle');
           },
         });
@@ -145,7 +152,7 @@ export function useMic({
           if (!text) throw new Error('No speech detected');
           report.current.onText({ text, partial: '' });
         } catch (cause) {
-          setError(errorMessage(cause));
+          fail(cause);
         } finally {
           cleanup();
           if (mounted.current) setStatus('idle');
@@ -156,7 +163,7 @@ export function useMic({
       setStatus('recording');
     } catch (cause) {
       cleanup();
-      setError(errorMessage(cause));
+      fail(cause);
       setStatus('idle');
     } finally {
       starting.current = false;
@@ -177,13 +184,5 @@ export function useMic({
     if (status === 'recording') recorder.current?.stop();
   };
 
-  return {
-    canRecord,
-    dismissError,
-    error,
-    start,
-    status,
-    stop,
-    stream: live,
-  };
+  return { canRecord, error, start, status, stop, stream: live };
 }

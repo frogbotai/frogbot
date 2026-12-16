@@ -518,8 +518,9 @@ function ChatInner({
     ]);
   }
 
-  function reportComposerError(error: Error, source: 'command' | 'message') {
+  function reportComposerError(error: Error, source: 'command' | 'dictation' | 'message') {
     if (source === 'message') failAction(error, 'Message failed');
+    else if (source === 'dictation') failAction(error, 'Dictation failed');
     else failAction(new Error(`Command failed: ${error.message}`), 'Command failed');
   }
 

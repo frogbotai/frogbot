@@ -99,6 +99,28 @@ describe('useTranscription', () => {
     expect(result.result.current.error).toBe('Permission denied');
   });
 
+  it('reports each failure to onError as well as in error', async () => {
+    vi.stubGlobal('MediaRecorder', Recorder);
+
+    vi.stubGlobal('navigator', {
+      mediaDevices: {
+        getUserMedia: vi
+          .fn()
+          .mockRejectedValue(new DOMException('Permission denied', 'NotAllowedError')),
+      },
+    });
+
+    const onError = vi.fn();
+    const result = renderHook(() =>
+      useTranscription({ onError, onText: vi.fn(), transcribe: vi.fn() }),
+    );
+
+    await act(() => result.result.current.start());
+
+    expect(result.result.current.error).toBe('Permission denied');
+    expect(onError).toHaveBeenCalledExactlyOnceWith(new Error('Permission denied'));
+  });
+
   it('stops tracks when unmounted while recording', async () => {
     const result = setup();
     await act(() => result.result.current.start());
