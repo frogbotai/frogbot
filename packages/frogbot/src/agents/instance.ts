@@ -343,17 +343,15 @@ export function createAgentInstance(
           run.models[stepNumber] = run.selection.model;
 
           const { model, variant } = run.selection;
-          const reasoning =
-            variant?.providerOptions ?? resolveModelDefaultReasoning({ config, model });
-
           const callSettings = agentCallSettings({
             agent: agentConfig,
             config,
             model,
+            defaults: variant ? undefined : resolveModelDefaultReasoning({ config, model }),
             providerOptions: {
-              ...reasoning,
+              ...variant?.providerOptions,
               openai: {
-                ...reasoning?.openai,
+                ...variant?.providerOptions?.openai,
                 promptCacheKey:
                   chatId === undefined ? `agent:${agentConfig.slug}` : `chat:${chatId}`,
               },

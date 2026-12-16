@@ -159,7 +159,7 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   topP?: number;
   /** Text that ends the model's reply when it is generated. */
   stopSequences?: string[];
-  /** AI SDK provider options, keyed by provider. The chat's reasoning pick and prompt cache key win on a clash. */
+  /** AI SDK provider options, keyed by provider and deep merged. A reasoning level picked in the chat and the prompt cache key win on a clash; these win over the model's default reasoning. */
   providerOptions?: Record<string, unknown>;
   access?: AgentAccess;
   triggers?: readonly (AgentPieceTrigger<TTrigger> | AgentScheduleTrigger)[];
