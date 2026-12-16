@@ -439,7 +439,7 @@ export function CellEditing({
     createPortal(
       <button
         aria-label="Rename"
-        className="fb-cell-pencil fb-slide-none"
+        className="fb-cell-pencil fb-slide-up-1"
         onClick={(event) => {
           event.stopPropagation();
 

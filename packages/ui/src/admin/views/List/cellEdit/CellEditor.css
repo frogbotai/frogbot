@@ -37,15 +37,19 @@
     display: none;
     align-items: center;
     justify-content: center;
-    width: var(--spacer-4);
+    width: 24px;
     margin-block: auto;
-    height: var(--spacer-4);
+    height: 24px;
     padding: 0;
     border: 0;
-    border-radius: var(--fb-radius-md);
+    border-radius: 50%;
     background: var(--fb-list-grid-row-bg, var(--color-bg));
     color: var(--color-text-secondary);
     cursor: pointer;
+  }
+
+  .table td.cell--linked > .fb-cell-pencil {
+    min-height: 0;
   }
 
   .fb-cell-pencil svg {
