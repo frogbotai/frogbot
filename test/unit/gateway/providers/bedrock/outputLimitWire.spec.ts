@@ -74,4 +74,26 @@ describe('Bedrock default output limit on the wire', () => {
 
     expect(config?.maxTokens ?? 0).toBeLessThanOrEqual(64_000);
   });
+
+  it('fits a large text/plain document, which runs a few bytes a token, in the window', async () => {
+    const words = Array.from({ length: 120_000 }, (_, i) => `w${(i * 7919) % 100_003}`).join(' ');
+    const data = Buffer.from(words.slice(0, 600_000)).toString('base64');
+    const upstream = await chat({
+      model: 'bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0',
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Summarize.' },
+            {
+              type: 'file',
+              file: { file_data: `data:text/plain;base64,${data}`, filename: 'notes.txt' },
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(150_000 + (upstream?.inferenceConfig?.maxTokens ?? 0)).toBeLessThanOrEqual(200_000);
+  });
 });

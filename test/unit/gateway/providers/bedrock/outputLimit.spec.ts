@@ -123,7 +123,12 @@ describe('bedrockOutputLimitDefault', () => {
   });
 
   it('gives a document a cost by its size, so a large PDF shrinks the limit', () => {
-    const pdf = { type: 'file', data: 'A'.repeat(4_000_000), mediaType: 'application/pdf' };
+    const pdf = {
+      type: 'file',
+      data: { type: 'data', data: 'A'.repeat(4_000_000) },
+      mediaType: 'application/pdf',
+    };
+
     const args = makeArgs('us.anthropic.claude-haiku-4-5-20251001-v1:0', {
       messages: [{ role: 'user', content: [pdf] }],
     });

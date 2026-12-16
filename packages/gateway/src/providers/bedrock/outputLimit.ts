@@ -6,9 +6,18 @@ const ANSWER_TOKEN_MIN = 4_096;
 
 const IMAGE_TOKENS = 1_600;
 const FILE_BYTES_PER_TOKEN = 32;
+const TEXT_BYTES_PER_TOKEN = 3;
+const TEXT_TYPE =
+  /^text\/|^application\/(?:json|xml|x-yaml|yaml|javascript|x-ndjson)|\+(?:json|xml)$/;
 
-function fileTokens(data: unknown, mediaType: unknown): number {
-  if (typeof mediaType === 'string' && mediaType.startsWith('image/')) return IMAGE_TOKENS;
+function fileTokens(value: unknown, mediaType: unknown): number {
+  const data =
+    value && typeof value === 'object' && !(value instanceof Uint8Array) && 'data' in value
+      ? value.data
+      : value;
+
+  const type = typeof mediaType === 'string' ? mediaType.toLowerCase() : '';
+  if (type.startsWith('image/')) return IMAGE_TOKENS;
 
   const bytes =
     data instanceof Uint8Array
@@ -16,6 +25,8 @@ function fileTokens(data: unknown, mediaType: unknown): number {
       : typeof data === 'string'
         ? Math.floor((data.length * 3) / 4)
         : 0;
+
+  if (TEXT_TYPE.test(type)) return Math.ceil(bytes / TEXT_BYTES_PER_TOKEN);
 
   return Math.max(IMAGE_TOKENS, Math.ceil(bytes / FILE_BYTES_PER_TOKEN));
 }
