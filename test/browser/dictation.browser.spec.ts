@@ -70,6 +70,58 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
+const fail = (page: Page, message: string) =>
+  page.evaluate((message) => window.fail(message), message);
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const width of [1280, 375]) {
+    test(`a dictation error shows as a toast above the composer, ${theme} at ${width}px`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height: 320 });
+      await renderGallery(page, { css, js, theme, admin: false });
+
+      await page.locator('#g').evaluate((el) => {
+        el.style.paddingTop = '160px';
+      });
+
+      const mic = page.getByRole('button', { name: 'Dictate' });
+      const send = page.getByRole('button', { name: 'Send' });
+      const [micBefore, sendBefore] = await Promise.all([mic.boundingBox(), send.boundingBox()]);
+
+      await mic.click();
+      await expect(page.locator('.fb-mic-control--recording')).toBeVisible();
+      await fail(page, 'The security token included in the request is invalid');
+
+      const toast = page.getByRole('alert');
+
+      await expect(toast).toHaveText('The security token included in the request is invalid');
+      await expect(mic).toBeVisible();
+      await page.screenshot({ path: info.outputPath(`error-${theme}-${width}.png`) });
+
+      const [micAfter, sendAfter, toastBox, composer] = await Promise.all([
+        mic.boundingBox(),
+        send.boundingBox(),
+        toast.boundingBox(),
+        page.locator('.fb-composer').boundingBox(),
+      ]);
+
+      expect(micAfter).toEqual(micBefore);
+      expect(sendAfter).toEqual(sendBefore);
+      expect(toastBox!.y + toastBox!.height).toBeLessThanOrEqual(composer!.y);
+      expect(toastBox!.x).toBeGreaterThanOrEqual(0);
+      expect(toastBox!.x + toastBox!.width).toBeLessThanOrEqual(width);
+      expect(
+        await toast.evaluate((el) => {
+          const { x, y, width, height } = el.getBoundingClientRect();
+
+          return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+        }),
+      ).toBe(true);
+    });
+  }
+}
+
 async function open(page: Page) {
   await page.setViewportSize({ width: 1280, height: 260 });
   await renderGallery(page, { css, js, theme: 'light', admin: false });

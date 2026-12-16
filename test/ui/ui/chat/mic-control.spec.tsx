@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Composer } from '../../../../packages/ui/src/chat/composer/composer';
 import { STOP_WAIT_MS } from '../../../../packages/ui/src/chat/dictation';
-import { MicControl } from '../../../../packages/ui/src/chat/mic-control';
+import { MIC_ERROR_MS, MicControl } from '../../../../packages/ui/src/chat/mic-control';
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
 import { createRestChatAdapter } from '../../../../packages/ui/src/chat/rest/adapter';
 import { composerEditor, composerText, type } from './composerEditor';
@@ -290,6 +290,42 @@ describe('MicControl', () => {
 
     expect(await screen.findByText('Transcription denied')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Dictate' })).toBeTruthy();
+  });
+
+  it('shows an error as a toast that closes after MIC_ERROR_MS', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.stubGlobal('MediaRecorder', Recorder);
+
+    vi.stubGlobal('navigator', {
+      mediaDevices: { getUserMedia: vi.fn().mockResolvedValue(stream) },
+    });
+
+    const value = adapter(
+      new Response(JSON.stringify({ error: { message: 'Transcription denied' } }), { status: 403 }),
+    );
+
+    render(
+      <ChatProvider adapter={value.adapter}>
+        <Composer onSubmit={vi.fn()} />
+      </ChatProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Dictate' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop dictation' }));
+
+    const toast = await screen.findByRole('alert');
+
+    expect(toast.textContent).toBe('Transcription denied');
+    expect(toast.parentElement?.classList.contains('fb-composer')).toBe(true);
+    expect(toast.closest('.fb-composer__controls')).toBeNull();
+
+    await act(() => vi.advanceTimersByTimeAsync(MIC_ERROR_MS - 100));
+
+    expect(screen.queryByRole('alert')).not.toBeNull();
+
+    await act(() => vi.advanceTimersByTimeAsync(100));
+
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   describe('with dictate', () => {
