@@ -24,6 +24,22 @@ describe('glow-spinner.css', () => {
     expect(ruleFor('.icon--spinner path')).toContain('display: none');
   });
 
+  it('keeps the ring mask still and turns only the color layer behind it', () => {
+    const ring = ruleFor('.fb-glow-spinner__ring');
+    const colors = ruleFor('.fb-glow-spinner__ring::before');
+
+    expect(ring).toContain('mask:');
+    expect(ring).not.toContain('animation');
+    expect(colors).toContain('var(--fb-glow-spinner-pink)');
+    expect(colors).toContain('animation: fb-glow-spinner-rotate');
+  });
+
+  it('holds the color layer still under reduced motion', () => {
+    const reduced = css.slice(css.indexOf('prefers-reduced-motion: reduce'));
+
+    expect(reduced).toMatch(/\.fb-glow-spinner__ring::before[^{]*\{[^}]*animation: none/);
+  });
+
   it("holds Payload's spinner still under reduced motion", () => {
     const reduced = css.slice(css.indexOf('prefers-reduced-motion: reduce'));
 
