@@ -54,7 +54,7 @@ export function ComposerAddMenu({ children }: ComposerAddMenuProps) {
   );
 
   const trigger = (label: string, onClick?: () => void) => (
-    <Tooltip label={label} {...tip.tooltip}>
+    <Tooltip fallbackSide="right" label={label} {...tip.tooltip}>
       <button
         type="button"
         disabled={disabled}
