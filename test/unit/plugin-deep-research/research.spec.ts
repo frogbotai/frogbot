@@ -275,6 +275,45 @@ describe('deep research loop', () => {
     expect(body).toBe('Para one.\n\n Para two `arr[1]` [\\[1\\]](<https://e.com/1>).');
   });
 
+  it('sends maxOutputTokens on the report call only, and no key when it is unset', async () => {
+    const run = async (maxOutputTokens?: number) => {
+      const script = loop({ breadth: 1, depth: 1 });
+      const req = script.req as { frogbot: { generateText: (args: never) => unknown } };
+      const answer = req.frogbot.generateText;
+      const calls: Array<{ prompt: string; [key: string]: unknown }> = [];
+
+      req.frogbot.generateText = (args: never) => {
+        const call = args as { prompt: string };
+        calls.push(call);
+
+        return call.prompt.startsWith('Write a detailed')
+          ? Promise.resolve({ text: 'Claim [1].' })
+          : answer(args);
+      };
+
+      const found = await research({ ...script, maxOutputTokens }, 'q');
+      await writeReport({ ...script, maxOutputTokens }, 'q', 'Title', found);
+
+      return {
+        report: calls.filter((call) => call.prompt.startsWith('Write a detailed')),
+        others: calls.filter((call) => !call.prompt.startsWith('Write a detailed')),
+      };
+    };
+
+    const set = await run(32_000);
+
+    expect(set.report).toHaveLength(1);
+    expect(set.report[0].maxOutputTokens).toBe(32_000);
+    expect(set.others.length).toBeGreaterThan(1);
+
+    for (const call of set.others) expect(call).not.toHaveProperty('maxOutputTokens');
+
+    const unset = await run();
+
+    expect(unset.report).toHaveLength(1);
+    expect(unset.report[0]).not.toHaveProperty('maxOutputTokens');
+  });
+
   it('escapes source titles and URLs so they cannot rewrite the list', async () => {
     const report = await writeReport(
       {

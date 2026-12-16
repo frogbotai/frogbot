@@ -25,6 +25,7 @@ export type ResearchSettings = {
   breadth: number;
   depth: number;
   folder: string;
+  maxOutputTokens?: number;
   maxSearches: number;
   model: ModelId;
   search: PieceAction | DeepResearchSearch;
@@ -200,6 +201,7 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
         const loop = {
           req: asUser,
           model: settings.model,
+          maxOutputTokens: settings.maxOutputTokens,
           breadth: settings.breadth,
           depth: settings.depth,
           maxSearches: settings.maxSearches,
