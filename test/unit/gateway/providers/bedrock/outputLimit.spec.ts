@@ -138,6 +138,37 @@ describe('bedrockOutputLimitDefault', () => {
     expect(args.params?.maxOutputTokens).toBeLessThan(200_000 - 93_750);
   });
 
+  it('counts an inline text document against the window', () => {
+    const text = 'word '.repeat((150_000 * 4) / 5);
+    const args = makeArgs('us.anthropic.claude-haiku-4-5-20251001-v1:0', {
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Summarize.' },
+            { type: 'file', mediaType: 'text/plain', data: { type: 'text', text } },
+          ],
+        },
+      ],
+    });
+
+    void bedrockOutputLimitDefault(args);
+
+    expect(150_000 + (args.params?.maxOutputTokens ?? 0)).toBeLessThanOrEqual(200_000);
+  });
+
+  it('prices a document typed with the bare media type text as text', () => {
+    const words = Array.from({ length: 120_000 }, (_, i) => `w${(i * 7919) % 100_003}`).join(' ');
+    const data = Buffer.from(words.slice(0, 600_000)).toString('base64');
+    const args = makeArgs('us.anthropic.claude-haiku-4-5-20251001-v1:0', {
+      messages: [{ role: 'user', content: [{ type: 'file', mediaType: 'text', data }] }],
+    });
+
+    void bedrockOutputLimitDefault(args);
+
+    expect(150_000 + (args.params?.maxOutputTokens ?? 0)).toBeLessThanOrEqual(200_000);
+  });
+
   it('leaves the limit unset when the AI SDK reasoning option adds a budget after the hook', () => {
     const manual = makeArgs('us.anthropic.claude-haiku-4-5-20251001-v1:0', {
       params: { reasoning: 'high' },
