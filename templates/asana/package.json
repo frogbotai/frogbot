@@ -1,6 +1,6 @@
 {
   "name": "asana",
-  "version": "0.46.1",
+  "version": "0.46.2",
   "private": true,
   "description": "The FrogBot Asana template: projects and tasks with subtasks, comments and activity, and sample data.",
   "license": "MIT",

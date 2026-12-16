@@ -1,6 +1,6 @@
 {
   "name": "@frogbotai/piece-dropbox",
-  "version": "0.46.1",
+  "version": "0.46.2",
   "description": "Dropbox tools for FrogBot.",
   "license": "MIT",
   "author": "Colby Gilbert",

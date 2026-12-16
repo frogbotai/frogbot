@@ -1,6 +1,6 @@
 {
   "name": "crm",
-  "version": "0.46.1",
+  "version": "0.46.2",
   "private": true,
   "description": "A FrogBot CRM with companies, contacts, a deals pipeline, a calendar of activities and tasks, with sample data.",
   "license": "MIT",
