@@ -65,10 +65,10 @@
     inset: -25%;
     background: linear-gradient(
       90deg,
-      var(--fb-glow-spinner-pink),
-      var(--fb-glow-spinner-purple),
-      var(--fb-glow-spinner-blue),
-      var(--fb-glow-spinner-yellow)
+      var(--fb-glow-spinner-pink) 16.667%,
+      var(--fb-glow-spinner-purple) 38.889%,
+      var(--fb-glow-spinner-blue) 61.111%,
+      var(--fb-glow-spinner-yellow) 83.333%
     );
     animation: fb-glow-spinner-rotate 1s linear infinite;
     content: "";
