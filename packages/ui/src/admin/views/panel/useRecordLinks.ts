@@ -13,10 +13,9 @@ const INTERACTIVE =
  * Opens records in the panel from the view's own markup: a plain click on a link to a record's
  * edit page, or on a list row away from its controls. With the panel off, links keep their own
  * navigation and a row click opens the full edit page; while a cell edit is pending, a record link
- * opens that page through `guard` too, so the cell saves first. Cmd, Ctrl, Shift and middle clicks keep
- * the link's own behavior, so they open the full page in a new tab; a list's title cell, which
- * has no link when it isn't the first column, opens that tab itself. A double click selects the
- * record's title.
+ * opens that page through `guard` too, so the cell saves first. Cmd, Ctrl, Shift, Alt and middle
+ * clicks are left to the browser, so a record link, the list's title included wherever its column
+ * sits, opens the full page in a new tab. A double click selects the record's title.
  */
 export function useRecordLinks({
   collectionSlug,
@@ -68,19 +67,9 @@ export function useRecordLinks({
       const view = viewRef.current;
       const target = event.target as Element | null;
       if (!view || !target || !view.contains(target) || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
       const anchor = target.closest<HTMLAnchorElement>('a[href]');
-
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-        const title = anchor || event.altKey ? null : target.closest('[data-title-cell]');
-        const id = title?.parentElement ? rowRecordId(title.parentElement) : undefined;
-        if (!id) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        panelRef.current.open(id, event);
-
-        return;
-      }
 
       if (anchor) {
         if (!panelRef.current.enabled && !cellEditPending()) return;

@@ -128,13 +128,13 @@ describe('list rows with the record panel off', () => {
     expect(mocks.push).not.toHaveBeenCalled();
   });
 
-  it('opens a new tab, not the page, on a Cmd-click of the title cell', () => {
+  it.each(['title', 'text'])('leaves a Cmd-click on %s to the browser', (id) => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     render(<Tree />);
 
-    click('title', { metaKey: true });
+    click(id, { metaKey: true });
 
-    expect(open).toHaveBeenCalledWith('/admin/collections/tasks/42', '_blank', 'noopener');
+    expect(open).not.toHaveBeenCalled();
     expect(mocks.push).not.toHaveBeenCalled();
   });
 

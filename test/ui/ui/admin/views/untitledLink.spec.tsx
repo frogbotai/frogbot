@@ -44,6 +44,31 @@ describe('markUntitled', () => {
     expect(lead({ children: empty, title: false })).toBe('ID: 42');
   });
 
+  it('names an empty title link in a column that is not first', () => {
+    const { container } = render(
+      <table>
+        <tbody>
+          <tr data-id="42">
+            <td className="cell--linked">
+              <a href="/collections/updates/42">Todo</a>
+            </td>
+            <td data-phone-title="" data-title-cell="">
+              <a className="fb-title-link" href="/collections/updates/42">
+                {empty}
+              </a>
+            </td>
+          </tr>
+        </tbody>
+      </table>,
+    );
+
+    markUntitled(container.querySelector('tr') as HTMLTableRowElement, 'Untitled');
+
+    expect(container.querySelector('.fb-title-link')?.getAttribute('data-untitled')).toBe(
+      'Untitled - ID: 42',
+    );
+  });
+
   it('treats a title of only spaces as empty', () => {
     expect(lead({ children: '   ' })).toBe('Untitled - ID: 42');
   });

@@ -590,6 +590,7 @@ const testProjects = [
       'notifications.browser.spec.ts',
       'readOnlyFields.browser.spec.ts',
       'recordPanel.browser.spec.ts',
+      'titleLink.browser.spec.ts',
       'views.browser.spec.ts',
     ],
   }),
