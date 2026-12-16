@@ -193,6 +193,20 @@ describe('agentCallSettings', () => {
     });
   });
 
+  it('does not raise the cap for a negative budget', () => {
+    expect(
+      agentCallSettings({
+        agent: {
+          maxOutputTokens: 500_000,
+          providerOptions: { anthropic: { thinking: { type: 'enabled', budgetTokens: -5_000 } } },
+        },
+        config,
+        model: 'anthropic/claude-sonnet-5-5',
+        providerOptions: {},
+      }).maxOutputTokens,
+    ).toBe(128_000);
+  });
+
   it('keeps a budget that leaves the reply at least 1,024 tokens', () => {
     const settings = agentCallSettings({
       agent: {

@@ -5751,6 +5751,17 @@ describe('frogbot sanitize', () => {
       ).toThrow(`[frogbot] Agent 'support' ${rule}.`);
     });
 
+    it('ends a providerOptions load error with one period', () => {
+      expect(() =>
+        sanitize(
+          makeConfig({
+            ai,
+            agents: [{ ...agent, providerOptions: { openai: { n: Number.NaN } } }],
+          }),
+        ),
+      ).toThrow(/JSON values\.$/);
+    });
+
     it('rejects an unknown promptCache.ttl', () => {
       expect(() =>
         sanitize(
