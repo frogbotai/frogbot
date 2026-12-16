@@ -12,6 +12,7 @@ import {
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useNotify } from '../notify.js';
+import { useRefreshHold } from '../records/useLiveRefresh.js';
 import { getPanelSettings } from './config.js';
 import {
   editURL,
@@ -141,6 +142,8 @@ export function RecordPanelProvider({
     stateRef.current = state;
     onCloseRef.current = onClose;
   });
+
+  useRefreshHold(!embedded && state.mode === 'create');
 
   const jump = useCallback((next: RecordPanelState) => {
     const was = stateRef.current.mode;
