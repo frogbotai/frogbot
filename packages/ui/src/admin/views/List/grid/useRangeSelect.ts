@@ -22,7 +22,8 @@ const boxOf = (row: HTMLTableRowElement) => row.querySelector<HTMLInputElement>(
  * Shift-click, or Shift+Space on a focused row checkbox, gives every row from the anchor to that row
  * the anchor's checked state, as Gmail and Finder do; rows outside the range keep theirs. A plain
  * click or Space toggles one row and moves the anchor there. The range runs in displayed order
- * within one group, skipping locked rows. The anchor is dropped when its row goes, the rows change
+ * within one group, skipping locked rows; outside Payload's grid, Up and Down move between row
+ * checkboxes so Shift+Space can follow them. The anchor is dropped when its row goes, the rows change
  * (page, sort, filter, grouping), or its box no longer shows the state it set (clear, select all).
  */
 export function useRangeSelect(ref: RefObject<HTMLElement | null>) {
@@ -91,6 +92,25 @@ export function useRangeSelect(ref: RefObject<HTMLElement | null>) {
       }
     };
 
+    const moveFocus = (box: HTMLInputElement, step: 1 | -1, event: KeyboardEvent) => {
+      const row = box.closest<HTMLTableRowElement>('tbody > tr');
+      const scope = row && scopeOf(row);
+
+      if (!row || !scope || row.closest('[role="grid"]')) return;
+
+      const rows = rowsIn(scope);
+      const boxes = rows
+        .map(boxOf)
+        .filter((other): other is HTMLInputElement => Boolean(other && !other.disabled));
+
+      const next = boxes[boxes.indexOf(box) + step];
+
+      if (!next) return;
+
+      event.preventDefault();
+      next.focus();
+    };
+
     const onMouseDown = (event: MouseEvent) => {
       if (event.shiftKey && ownBox(event.target)) event.preventDefault();
     };
@@ -126,8 +146,15 @@ export function useRangeSelect(ref: RefObject<HTMLElement | null>) {
     const onKeyDown = (event: KeyboardEvent) => {
       const box = ownBox(event.target);
 
-      if (!box || event.key !== ' ' || !event.shiftKey || event.altKey) return;
-      if (event.ctrlKey || event.metaKey || event.repeat) return;
+      if (!box || event.altKey || event.ctrlKey || event.metaKey) return;
+
+      if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !event.shiftKey) {
+        moveFocus(box, event.key === 'ArrowDown' ? 1 : -1, event);
+
+        return;
+      }
+
+      if (event.key !== ' ' || !event.shiftKey || event.repeat) return;
 
       event.preventDefault();
       event.stopPropagation();
