@@ -387,7 +387,15 @@ describe('deep research plugin', () => {
     );
   });
 
-  type ChatID = number | string;
+  type ChatID = number;
+
+  type StoredCall = {
+    type: `tool-${string}`;
+    toolCallId: string;
+    state: 'output-available';
+    input: unknown;
+    output: unknown;
+  };
 
   async function newChat(agent = agentSlug): Promise<ChatID> {
     const chat = await booted.frogbot.create({
@@ -399,7 +407,7 @@ describe('deep research plugin', () => {
     return chat.id;
   }
 
-  function queuedCall(toolCallId: string, runId: string) {
+  function queuedCall(toolCallId: string, runId: string): StoredCall {
     return {
       type: 'tool-deep_research',
       toolCallId,
@@ -409,12 +417,7 @@ describe('deep research plugin', () => {
     };
   }
 
-  async function message(
-    id: string,
-    chatId: ChatID,
-    parts: Array<Record<string, unknown>>,
-    createdAt?: string,
-  ) {
+  async function message(id: string, chatId: ChatID, parts: StoredCall[], createdAt?: string) {
     await booted.frogbot.create({
       collection: 'messages',
       data: {
@@ -585,7 +588,10 @@ describe('deep research plugin', () => {
       req,
       chatId,
       prompt: 'Research frogs.',
-    })) as { consumeStream: () => Promise<void>; persistence: Promise<void> };
+    })) as Extract<
+      Awaited<ReturnType<(typeof booted.frogbot.agents)['racer']['streamMessage']>>,
+      { persistence: unknown }
+    >;
 
     await result.consumeStream();
     await result.persistence;
@@ -633,6 +639,7 @@ describe('deep research plugin', () => {
           type: 'tool-slow_lookup',
           toolCallId: 'call_0',
           state: 'output-available',
+          input: {},
           output: { ok: true },
         },
       ],

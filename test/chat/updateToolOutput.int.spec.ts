@@ -20,7 +20,7 @@ type StoredMessage = {
 
 describe('updateToolOutput', () => {
   let booted: BootedFrogBot;
-  let chatId: number | string;
+  let chatId: number;
 
   beforeAll(async () => {
     booted = await bootFrogBot(dirname, 'update-tool-output');
@@ -175,10 +175,10 @@ describe('updateToolOutput', () => {
 
   it("leaves another tool's call with the same ID alone, and picks the call whose output matches", async () => {
     const req = await booted.frogbot.createRequest({});
-    const call = (type: string, output: unknown) => ({
+    const call = (type: `tool-${string}`, output: unknown) => ({
       type,
       toolCallId: 'call_0',
-      state: 'output-available',
+      state: 'output-available' as const,
       input: {},
       output,
     });

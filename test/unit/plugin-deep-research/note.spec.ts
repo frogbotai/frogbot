@@ -88,7 +88,9 @@ describe('the done note', () => {
     const summary = reportSummary(`# T\n\n${'a'.repeat(MAX_SUMMARY - 2)}${'🐸'.repeat(20)}\n`);
 
     expect(summary.length).toBeLessThanOrEqual(MAX_SUMMARY);
-    expect(summary.isWellFormed()).toBe(true);
+    expect(summary).not.toMatch(
+      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/,
+    );
     expect(reportSummary(`# T\n\n${'a'.repeat(MAX_SUMMARY - 3)}${'🐸'.repeat(20)}\n`)).toMatch(
       /a🐸…$/,
     );
