@@ -98,7 +98,7 @@ function withoutAmazonBedrock(options: ProviderOptions): ProviderOptions {
 }
 
 function thinkingBudget(value: unknown): number {
-  return isRecord(value) && value.type !== 'disabled' && typeof value.budgetTokens === 'number'
+  return isRecord(value) && value.type === 'enabled' && typeof value.budgetTokens === 'number'
     ? value.budgetTokens
     : 0;
 }
