@@ -78,3 +78,6 @@ test/e2e/fixtures/*/AGENTS.md
 test/.tmp/
 
 templates/**/**.db
+
+# Uploads written by local test runs
+/files/

@@ -3,6 +3,7 @@ import type { FrogBotRequest } from '../types/request.js';
 import {
   isToolPart,
   messagesConfig,
+  OUTPUT_UPDATED,
   type TurnMessageDocument,
   updateMessageIfVersion,
 } from './turn/messages.js';
@@ -48,7 +49,8 @@ async function findCall({
 
 /**
  * Replaces the stored result of a finished tool call, for a tool whose work ends after its call
- * does, such as a background job. Only a call in state `output-available` changes. Returns
+ * does, such as a background job. Only a call in state `output-available` changes, and a later
+ * save of the turn that made the call keeps the new output. Returns
  * whether it did: `false` when the call is gone, never finished, or changed during both writes.
  */
 export async function updateToolOutput({
@@ -72,7 +74,9 @@ export async function updateToolOutput({
       message,
       data: {
         parts: message.parts.map((candidate) =>
-          candidate === part ? { ...part, output } : candidate,
+          candidate === part
+            ? { ...part, output, toolMetadata: { ...part.toolMetadata, [OUTPUT_UPDATED]: true } }
+            : candidate,
         ),
       },
     });

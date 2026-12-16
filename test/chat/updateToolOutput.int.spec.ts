@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { updateToolOutput } from 'frogbot/tools';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { persistTurnMessage } from '../../packages/frogbot/src/chat/turn/messages.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed';
@@ -122,5 +123,46 @@ describe('updateToolOutput', () => {
     ).resolves.toBe(false);
 
     expect(await stored()).toEqual(before);
+  });
+
+  it('keeps the new output when the turn that made the call saves its next step', async () => {
+    const req = await booted.frogbot.createRequest({});
+    const call = {
+      type: 'tool-lookup',
+      toolCallId: 'call-turn',
+      state: 'output-available',
+      input: { q: 'z' },
+      output: { status: 'queued' },
+    };
+
+    await persistTurnMessage({
+      req,
+      chatId,
+      message: { id: 'assistant-2', role: 'assistant', parts: [call] } as never,
+    });
+
+    await expect(
+      updateToolOutput({ req, chatId, toolCallId: 'call-turn', output: { status: 'cancelled' } }),
+    ).resolves.toBe(true);
+
+    await persistTurnMessage({
+      req,
+      chatId,
+      message: {
+        id: 'assistant-2',
+        role: 'assistant',
+        parts: [call, { type: 'text', text: "It's running." }],
+      } as never,
+    });
+
+    const saved = (await booted.frogbot.findByID({
+      collection: messagesSlug,
+      id: 'assistant-2',
+      depth: 0,
+      overrideAccess: true,
+    })) as unknown as StoredMessage;
+
+    expect(saved.parts[0]).toMatchObject({ output: { status: 'cancelled' } });
+    expect(saved.parts[1]).toMatchObject({ type: 'text', text: "It's running." });
   });
 });
