@@ -442,6 +442,7 @@ const testProjects = [
       'boardFirst.browser.spec.ts',
       'recordSelection.browser.spec.ts',
       'bulkBar.browser.spec.ts',
+      'listRangeSelect.browser.spec.ts',
       'viewsMobile.browser.spec.ts',
       'cellEditKinds.browser.spec.ts',
       'colorField.browser.spec.ts',
