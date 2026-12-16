@@ -123,15 +123,16 @@ When a run started in a chat ends, however it ends (the job, **Stop** on the car
   "status": "done",
   "summary": "Germany, France and Italy ... (5 to 10 lines)",
   "sources": [{ "n": 1, "title": "...", "url": "..." }],
+  "filesCollection": "files",
   "file": "asset:17"
 }
 ```
 
-`summary` is the report's opening summary, before its first `##` heading, up to 1,500 characters; it costs no extra model call. `sources` is up to 5 of the cited sources, first cited first. `file` points at the report: `asset:<id>` for a file of the chat, `file:<id>` once it's in your files. A failed run's note has `runId`, `title`, `status: 'failed'` and `error`; a stopped run's has `status: 'cancelled'`. Every note keeps `filesCollection` when the app has one, for the card's **Save to Files**.
+`summary` is the report's opening summary, before its first `##` heading, up to 1,500 characters; it costs no extra model call. `sources` is up to 5 of the cited sources, first cited first. `file` is the report's pointer when the run ended, `asset:<id>` for a file of the chat; the note doesn't change when the person saves the report to Files, and `read_research` returns the current `file`. `filesCollection` is there when the app has one, for the card's **Save to Files**. A failed run's note has only `runId`, `title`, `status: 'failed'` and `error`; a stopped run's has only `runId`, `title` and `status: 'cancelled'`.
 
-A run tried again keeps its last note until it ends again. A note whose chat message is gone, such as a deleted chat, is skipped and the run still finishes.
+A run that ends before its turn has saved the call, such as one stopped while another tool in the same step is still working, keeps `notePending` set, and the note is written the next time the run is read, which the card does when the chat opens. A run tried again keeps its last note until it ends again. A note whose chat message is gone, such as a deleted chat, is skipped and the run still finishes.
 
-Another tool whose work ends after its call can do the same with `updateToolOutput({ req, chatId, toolCallId, output })` from `frogbot/tools`, with `ctx.agent.toolCallId` saved when the tool ran.
+Another tool whose work ends after its call can do the same with [`updateToolOutput`](/chat/overview) from `frogbot/tools`, with `ctx.agent.toolCallId` saved when the tool ran.
 
 ## Runs and reports
 

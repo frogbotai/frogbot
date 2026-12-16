@@ -1,3 +1,5 @@
+import { getToolName } from 'ai';
+
 import type { DocID } from '../collections/config/types.js';
 import type { FrogBotRequest } from '../types/request.js';
 import {
@@ -13,17 +15,32 @@ export type UpdateToolOutputProps = {
   chatId: DocID;
   /** The call's ID, `ctx.agent.toolCallId` when the tool ran. */
   toolCallId: string;
+  /** The tool's slug. A call with the same ID from another tool is left alone, since some providers reuse IDs such as `call_0`. */
+  toolName: string;
+  /** Picks the call by its current output when the chat has several of this tool's calls with this ID. */
+  matches?: (output: unknown) => boolean;
   /** The result that replaces the stored one. The model reads it on the chat's next turn. */
   output: unknown;
 };
 
 const PAGE = 20;
 
-async function findCall({
-  req,
-  chatId,
-  toolCallId,
-}: Omit<UpdateToolOutputProps, 'output'>): Promise<TurnMessageDocument | undefined> {
+type Find = Omit<UpdateToolOutputProps, 'output'>;
+
+function isCall(
+  part: TurnMessageDocument['parts'][number],
+  { toolCallId, toolName, matches }: Find,
+): boolean {
+  return (
+    isToolPart(part) &&
+    part.toolCallId === toolCallId &&
+    getToolName(part) === toolName &&
+    (!matches || matches(part.output))
+  );
+}
+
+async function findCall(find: Find): Promise<TurnMessageDocument | undefined> {
+  const { req, chatId } = find;
   const chat = messagesConfig(req);
 
   for (let page = 1; ; page++) {
@@ -39,9 +56,7 @@ async function findCall({
     });
 
     const docs = found.docs as TurnMessageDocument[];
-    const match = docs.find((message) =>
-      message.parts.some((part) => isToolPart(part) && part.toolCallId === toolCallId),
-    );
+    const match = docs.find((message) => message.parts.some((part) => isCall(part, find)));
 
     if (match || !found.hasNextPage) return match;
   }
@@ -49,23 +64,22 @@ async function findCall({
 
 /**
  * Replaces the stored result of a finished tool call, for a tool whose work ends after its call
- * does, such as a background job. Only a call in state `output-available` changes, and a later
- * save of the turn that made the call keeps the new output. Returns
- * whether it did: `false` when the call is gone, never finished, or changed during both writes.
+ * does, such as a background job. Only the newest call of `toolName` with that ID, in state
+ * `output-available`, changes, and a later save of the turn that made the call keeps the new
+ * output. Returns whether it did: `false` when the call is gone or not saved yet, never finished,
+ * or changed during both writes.
  */
 export async function updateToolOutput({
-  req,
-  chatId,
-  toolCallId,
   output,
+  ...find
 }: UpdateToolOutputProps): Promise<boolean> {
+  const { req } = find;
+
   for (let attempt = 0; attempt < 2; attempt++) {
-    const message = await findCall({ req, chatId, toolCallId });
+    const message = await findCall(find);
     if (!message) return false;
 
-    const part = message.parts.find(
-      (candidate) => isToolPart(candidate) && candidate.toolCallId === toolCallId,
-    );
+    const part = message.parts.find((candidate) => isCall(candidate, find));
 
     if (!part || !isToolPart(part) || part.state !== 'output-available') return false;
 

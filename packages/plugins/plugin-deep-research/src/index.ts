@@ -3,7 +3,7 @@ import { question } from 'frogbot/tools';
 
 import { researchTask } from './job.js';
 import { runsCollection } from './runs.js';
-import { CARD, CUSTOM_KEY } from './tools.js';
+import { CARD } from './tools.js';
 import type { DeepResearchPluginOptions } from './types.js';
 
 export { type SearchResult, searchResults } from './search.js';
@@ -82,7 +82,6 @@ const plugin = definePlugin<DeepResearchPluginOptions>({
     return {
       ...config,
       admin: withToolComponents(config.admin),
-      custom: { ...config.custom, [CUSTOM_KEY]: { folder, maxActiveRuns, users } },
       collections: [...config.collections, runsCollection({ folder, maxActiveRuns, store, users })],
       jobs: {
         ...config.jobs,

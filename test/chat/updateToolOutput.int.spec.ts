@@ -94,6 +94,7 @@ describe('updateToolOutput', () => {
         req,
         chatId,
         toolCallId: 'call-done',
+        toolName: 'lookup',
         output: { status: 'done', summary: 'Heat pumps' },
       }),
     ).resolves.toBe(true);
@@ -116,10 +117,10 @@ describe('updateToolOutput', () => {
     const before = await stored();
 
     await expect(
-      updateToolOutput({ req, chatId, toolCallId: 'call-missing', output: {} }),
+      updateToolOutput({ req, chatId, toolCallId: 'call-missing', toolName: 'lookup', output: {} }),
     ).resolves.toBe(false);
     await expect(
-      updateToolOutput({ req, chatId, toolCallId: 'call-failed', output: {} }),
+      updateToolOutput({ req, chatId, toolCallId: 'call-failed', toolName: 'lookup', output: {} }),
     ).resolves.toBe(false);
 
     expect(await stored()).toEqual(before);
@@ -142,7 +143,13 @@ describe('updateToolOutput', () => {
     });
 
     await expect(
-      updateToolOutput({ req, chatId, toolCallId: 'call-turn', output: { status: 'cancelled' } }),
+      updateToolOutput({
+        req,
+        chatId,
+        toolCallId: 'call-turn',
+        toolName: 'lookup',
+        output: { status: 'cancelled' },
+      }),
     ).resolves.toBe(true);
 
     await persistTurnMessage({
@@ -164,5 +171,69 @@ describe('updateToolOutput', () => {
 
     expect(saved.parts[0]).toMatchObject({ output: { status: 'cancelled' } });
     expect(saved.parts[1]).toMatchObject({ type: 'text', text: "It's running." });
+  });
+
+  it("leaves another tool's call with the same ID alone, and picks the call whose output matches", async () => {
+    const req = await booted.frogbot.createRequest({});
+    const call = (type: string, output: unknown) => ({
+      type,
+      toolCallId: 'call_0',
+      state: 'output-available',
+      input: {},
+      output,
+    });
+
+    await booted.frogbot.create({
+      collection: messagesSlug,
+      data: {
+        id: 'assistant-older',
+        chat: chatId,
+        role: 'assistant',
+        version: 0,
+        parts: [call('tool-lookup', { runId: 'a' })],
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      overrideAccess: true,
+    });
+
+    await booted.frogbot.create({
+      collection: messagesSlug,
+      data: {
+        id: 'assistant-newer',
+        chat: chatId,
+        role: 'assistant',
+        version: 0,
+        parts: [call('tool-lookup', { runId: 'b' }), call('tool-other', { ok: true })],
+        createdAt: '2026-01-02T00:00:00.000Z',
+      },
+      overrideAccess: true,
+    });
+
+    await expect(
+      updateToolOutput({ req, chatId, toolCallId: 'call_0', toolName: 'missing', output: {} }),
+    ).resolves.toBe(false);
+    await expect(
+      updateToolOutput({
+        req,
+        chatId,
+        toolCallId: 'call_0',
+        toolName: 'lookup',
+        matches: (output) => (output as { runId?: string }).runId === 'a',
+        output: { runId: 'a', status: 'done' },
+      }),
+    ).resolves.toBe(true);
+
+    const parts = async (id: string) =>
+      (
+        (await booted.frogbot.findByID({
+          collection: messagesSlug,
+          id,
+          depth: 0,
+          overrideAccess: true,
+        })) as unknown as StoredMessage
+      ).parts.map((part) => part.output);
+
+    expect(await parts('assistant-older')).toEqual([{ runId: 'a', status: 'done' }]);
+    expect(await parts('assistant-newer')).toEqual([{ runId: 'b' }, { ok: true }]);
   });
 });

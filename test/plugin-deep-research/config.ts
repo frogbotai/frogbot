@@ -1,7 +1,8 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { deepResearch, deepResearchPlugin, readResearch } from '@frogbotai/plugin-deep-research';
-import type { CollectionConfig } from 'frogbot';
+import type { CollectionConfig, Tool } from 'frogbot';
 import { question } from 'frogbot/tools';
+import { z } from 'zod';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
 import { getCurrentDatabaseAdapter } from '../__helpers/shared/db/dbAdapters.js';
@@ -11,8 +12,10 @@ import {
   modelPort,
   noFilesName,
   pagePort,
+  racerSlug,
   searched,
   searchHooks,
+  sibling,
 } from './shared.js';
 
 const Users: CollectionConfig = {
@@ -36,6 +39,17 @@ const Folders: CollectionConfig = {
     read: ({ req }) => (req.user ? { 'createdBy.value': { equals: req.user.id } } : false),
   },
   fields: [{ name: 'name', type: 'text', required: true }],
+};
+
+const slowLookup: Tool<z.ZodObject<Record<string, never>>, { ok: true }> = {
+  slug: 'slow_lookup',
+  description: 'A lookup that takes a while.',
+  inputSchema: z.object({}),
+  execute: async () => {
+    await sibling.during?.();
+
+    return { ok: true };
+  },
 };
 
 const search = async ({ input }: { input: { query: string } }) => {
@@ -91,6 +105,13 @@ export default await buildTestConfig({
       instructions: 'Research.',
       access: () => true,
       tools: [question, deepResearch, readResearch],
+    },
+    {
+      slug: racerSlug,
+      model: 'test/chat',
+      instructions: 'Research while looking things up.',
+      access: () => true,
+      tools: [deepResearch, slowLookup],
     },
   ],
   plugins: [deepResearchPlugin({ search, breadth: 1, depth: 1, allowPrivateNetwork: true })],

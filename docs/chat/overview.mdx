@@ -167,10 +167,17 @@ A tool whose work ends after its call, such as one that starts a background job,
 ```ts
 import { updateToolOutput } from 'frogbot/tools'
 
-const updated = await updateToolOutput({ req, chatId, toolCallId, output: { status: 'done' } })
+const updated = await updateToolOutput({
+  req,
+  chatId,
+  toolCallId,
+  toolName: 'my_tool',
+  matches: (output) => output?.jobId === jobId,
+  output: { status: 'done' },
+})
 ```
 
-Only a finished call (`output-available`) changes, and the agent reads the new result on the chat's next turn. It returns `false` when the call is gone or never finished. [Deep research](/plugins/deep-research#the-done-note) uses it for its done note.
+Only the newest finished call (`output-available`) of `toolName` with that ID changes, and the agent reads the new result on the chat's next turn. Some providers reuse call IDs such as `call_0` from turn to turn, so `toolName` leaves other tools' calls alone, and the optional `matches` picks your call by its current output. It returns `false` when the call is gone, not saved yet, or never finished. A tool's work can end before the turn saves its call, so try again later when it returns `false`. [Deep research](/plugins/deep-research#the-done-note) uses it for its done note.
 
 ### How attachments reach the agent
 

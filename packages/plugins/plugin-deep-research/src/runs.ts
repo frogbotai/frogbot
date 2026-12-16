@@ -8,11 +8,18 @@ import {
   type Where,
 } from 'frogbot';
 
-import { settleNote } from './note.js';
+import { retryNote, settleNote } from './note.js';
 import { type FileStore, saveReport } from './report.js';
 import { checkActiveRuns, startRun } from './start.js';
 
 export const RUNS_SLUG = 'deep-research-runs';
+
+/** The key of the plugin's settings in the runs collection's `custom`, which the tools read at call time. */
+export const CUSTOM_KEY = 'plugin-deep-research';
+
+/** What the plugin keeps in the runs collection's `custom`. */
+export type DeepResearchSettings = { folder: string; maxActiveRuns: number; users: string };
+
 export const TASK_SLUG = 'deep-research';
 
 /** A queued or running run with no update for this long is treated as stopped, such as after a server restart. */
@@ -192,6 +199,7 @@ const FRESH = {
   failedSearches: 0,
   finishNow: false,
   error: null,
+  notePending: false,
 };
 
 function retry(maxActiveRuns: number): Endpoint {
@@ -250,9 +258,10 @@ export function runsCollection({
   return {
     slug: RUNS_SLUG,
     admin: { hidden: true, useAsTitle: 'title' },
+    custom: { [CUSTOM_KEY]: { folder, maxActiveRuns, users } satisfies DeepResearchSettings },
     access: { create: () => false, read: own(users), update: () => false, delete: own(users) },
     endpoints: [cancel, finish, retry(maxActiveRuns), saveToFiles({ folder, store })],
-    hooks: { afterRead: [failStale], afterChange: [settleNote] },
+    hooks: { afterRead: [failStale, retryNote], afterChange: [settleNote] },
     fields: [
       { name: 'title', type: 'text', required: true },
       { name: 'question', type: 'textarea', required: true },
@@ -260,6 +269,7 @@ export function runsCollection({
       { name: 'user', type: 'relationship', relationTo: users, required: true, index: true },
       { name: 'chat', type: 'text', index: true },
       { name: 'toolCallId', type: 'text' },
+      { name: 'notePending', type: 'checkbox', defaultValue: false },
       {
         name: 'status',
         type: 'select',

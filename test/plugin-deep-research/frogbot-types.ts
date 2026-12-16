@@ -930,6 +930,7 @@ declare module 'frogbot' {
   export interface GeneratedTypes extends Config {
     agents: {
       researcher: unknown;
+      racer: unknown;
     };
     models: 'test/chat';
   }

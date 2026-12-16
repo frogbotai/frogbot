@@ -31,7 +31,7 @@ describe('deep research guards', () => {
     expect(config.agents).toBe(agents);
   });
 
-  it("keeps its settings in the config's custom for the tools to read", () => {
+  it("keeps its settings in the runs collection's custom for the tools to read", () => {
     const plugin = deepResearchPlugin({
       search: () => Promise.resolve({}),
       folder: ' Notes ',
@@ -45,10 +45,10 @@ describe('deep research guards', () => {
       ],
       ai: { defaultModel: 'test/chat' },
       custom: { other: true },
-    } as never) as { custom?: unknown };
+    } as never) as { custom?: unknown; collections: Array<{ slug: string; custom?: unknown }> };
 
-    expect(config.custom).toEqual({
-      other: true,
+    expect(config.custom).toEqual({ other: true });
+    expect(config.collections.find(({ slug }) => slug === 'deep-research-runs')?.custom).toEqual({
       'plugin-deep-research': { folder: 'Notes', maxActiveRuns: 4, users: 'members' },
     });
   });

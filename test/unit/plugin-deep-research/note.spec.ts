@@ -67,4 +67,30 @@ describe('the done note', () => {
       status: 'cancelled',
     });
   });
+
+  it('keeps filesCollection on a done note only, so a failed or stopped note is just its fields', () => {
+    const run = { id: 7, title: 'Frogs', cited: [], file: 'asset:3', error: null };
+
+    expect(runNote({ ...run, status: 'cancelled' }, 'files')).toEqual({
+      runId: '7',
+      title: 'Frogs',
+      status: 'cancelled',
+    });
+    expect(runNote({ ...run, status: 'failed', error: 'Boom.' }, 'files')).toEqual({
+      runId: '7',
+      title: 'Frogs',
+      status: 'failed',
+      error: 'Boom.',
+    });
+  });
+
+  it('never cuts a summary inside a character', () => {
+    const summary = reportSummary(`# T\n\n${'a'.repeat(MAX_SUMMARY - 2)}${'🐸'.repeat(20)}\n`);
+
+    expect(summary.length).toBeLessThanOrEqual(MAX_SUMMARY);
+    expect(summary.isWellFormed()).toBe(true);
+    expect(reportSummary(`# T\n\n${'a'.repeat(MAX_SUMMARY - 3)}${'🐸'.repeat(20)}\n`)).toMatch(
+      /a🐸…$/,
+    );
+  });
 });
