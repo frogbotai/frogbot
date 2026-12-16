@@ -353,6 +353,7 @@ export interface DeepResearchRun {
   attempt?: number | null;
   sources?: number | null;
   failedSearches?: number | null;
+  cutOff?: boolean | null;
   cited?:
     | {
         [k: string]: unknown;
@@ -660,6 +661,7 @@ export interface DeepResearchRunsSelect {
   attempt?: boolean;
   sources?: boolean;
   failedSearches?: boolean;
+  cutOff?: boolean;
   cited?: boolean;
   file?: boolean;
   report?: boolean;
