@@ -86,6 +86,31 @@ describe('agentCallSettings', () => {
     ).toBe(limit);
   });
 
+  it.each([
+    ['bedrock', { bedrock: { reasoningConfig: { type: 'enabled', budgetTokens: 4_000 } } }],
+    ['anthropic', { anthropic: { thinking: { type: 'enabled', budgetTokens: 4_000 } } }],
+  ])('leaves room for a %s thinking budget under the model limit', (_, providerOptions) => {
+    expect(
+      agentCallSettings({
+        agent: { maxOutputTokens: 32_000 },
+        config,
+        model: 'local/capped',
+        providerOptions,
+      }).maxOutputTokens,
+    ).toBe(12_000);
+  });
+
+  it('keeps the full setting under a thinking budget on a model with no known limit', () => {
+    expect(
+      agentCallSettings({
+        agent: { maxOutputTokens: 32_000 },
+        config,
+        model: 'local/open',
+        providerOptions: { bedrock: { reasoningConfig: { type: 'enabled', budgetTokens: 4_000 } } },
+      }).maxOutputTokens,
+    ).toBe(32_000);
+  });
+
   it("merges the agent's provider options under the built ones, the built ones winning", () => {
     expect(
       agentCallSettings({

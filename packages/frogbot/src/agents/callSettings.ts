@@ -3,6 +3,7 @@ import type { generateText } from 'ai';
 import { toProviderOptions } from '../ai/operations/options.js';
 import { resolveModelOutputLimit } from '../ai/reasoning.js';
 import type { SanitizedAIConfig } from '../ai/types.js';
+import { isRecord } from '../utilities/isRecord.js';
 import type { AgentConfig } from './types.js';
 
 type ProviderOptions = NonNullable<Parameters<typeof generateText>[0]['providerOptions']>;
@@ -70,9 +71,21 @@ export function assertAgentCallSettings(agent: AgentConfig): void {
   }
 }
 
+function budgetOf(value: unknown): number {
+  return isRecord(value) && typeof value.budgetTokens === 'number' ? value.budgetTokens : 0;
+}
+
+function thinkingBudget(providerOptions: ProviderOptions): number {
+  return Math.max(
+    budgetOf(providerOptions.anthropic?.thinking),
+    budgetOf(providerOptions.bedrock?.reasoningConfig),
+  );
+}
+
 /**
  * The call settings for one step of an agent's run: the agent's own settings, with
- * `maxOutputTokens` lowered to the picked model's output limit, and the agent's
+ * `maxOutputTokens` lowered so that it and any thinking budget fit the picked model's output
+ * limit, and the agent's
  * `providerOptions` under the step's built ones, which win per key.
  */
 export function agentCallSettings({
@@ -90,10 +103,13 @@ export function agentCallSettings({
   const limit =
     agent.maxOutputTokens === undefined ? undefined : resolveModelOutputLimit({ config, model });
 
+  const cap =
+    limit === undefined ? undefined : Math.max(1, limit - thinkingBudget(providerOptions));
+
   return {
     ...(agent.maxOutputTokens !== undefined && {
       maxOutputTokens:
-        limit === undefined ? agent.maxOutputTokens : Math.min(agent.maxOutputTokens, limit),
+        cap === undefined ? agent.maxOutputTokens : Math.min(agent.maxOutputTokens, cap),
     }),
     ...(agent.temperature !== undefined && { temperature: agent.temperature }),
     ...(agent.topP !== undefined && { topP: agent.topP }),

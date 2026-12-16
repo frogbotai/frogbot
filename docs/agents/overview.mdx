@@ -184,7 +184,7 @@ export const writer: AgentConfig = {
 ```
 
 - `maxOutputTokens` is lowered to the picked model's output limit (the catalog's, or a custom model's `limit.output`) on each step, so a person who switches to a smaller model mid-chat gets no error. A model with no known limit gets the value as set.
-- On reasoning effort levels that use a thinking budget, the budget is a share of `maxOutputTokens`, so raising the limit raises the budget too.
+- Claude on Anthropic and Bedrock adds a reasoning level's thinking budget on top of `maxOutputTokens`, so when the picked level has one, the limit is lowered by the budget too and the request stays within the model's limit. The budget comes from the model's output limit, not from `maxOutputTokens`.
 - `providerOptions` is merged per provider under the options FrogBot builds: the reasoning level picked in the chat and OpenAI's `promptCacheKey` win on a clash. Options for a provider the picked model doesn't use are ignored.
 - A model that doesn't support a setting gets it dropped by the AI SDK with a warning.
 
