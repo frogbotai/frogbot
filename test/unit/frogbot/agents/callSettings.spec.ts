@@ -181,6 +181,23 @@ describe('agentCallSettings', () => {
     ).toBe(128_000);
   });
 
+  it.each([
+    ['anthropic/claude-sonnet-5-5', 'anthropic', 'thinking'],
+    ['bedrock/us.anthropic.claude-haiku-5-5', 'bedrock', 'reasoningConfig'],
+  ])('does not count a budget left behind under adaptive thinking on %s', (model, key, field) => {
+    expect(
+      agentCallSettings({
+        agent: {
+          maxOutputTokens: 200_000,
+          providerOptions: { [key]: { [field]: { type: 'enabled', budgetTokens: 16_000 } } },
+        },
+        config,
+        model,
+        providerOptions: { [key]: { [field]: { type: 'adaptive' } } },
+      }).maxOutputTokens,
+    ).toBe(128_000);
+  });
+
   it('keeps the full setting under a thinking budget on a model with no known limit', () => {
     expect(
       agentCallSettings({
