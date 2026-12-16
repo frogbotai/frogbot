@@ -66,7 +66,11 @@ export function assertAgentCallSettings(agent: AgentConfig): void {
     try {
       toProviderOptions(providerOptions);
     } catch (error) {
-      fail(error instanceof Error ? error.message.replace('[frogbot] ', '') : String(error));
+      fail(
+        (error instanceof Error ? error.message : String(error))
+          .replace('[frogbot] ', '')
+          .replace(/\.$/, ''),
+      );
     }
   }
 }
@@ -103,7 +107,7 @@ const BUDGET_FIELDS = { anthropic: 'thinking', bedrock: 'reasoningConfig' } as c
 
 function thinkingBudget(value: unknown): number {
   return isRecord(value) && value.type === 'enabled' && typeof value.budgetTokens === 'number'
-    ? value.budgetTokens
+    ? Math.max(value.budgetTokens, 0)
     : 0;
 }
 
