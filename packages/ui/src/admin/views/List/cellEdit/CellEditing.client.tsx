@@ -6,6 +6,7 @@ import type { ClientField } from 'payload';
 import { type RefObject, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
 
+import { copyText } from '../../../../lib/copy-text.js';
 import { type Translate } from '../../notify.js';
 import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../../panel/recordSteps.js';
@@ -13,6 +14,7 @@ import type { RecordPanelCellEdit } from '../../panel/types.js';
 import { useRecordLabels } from '../../records/recordLabels.js';
 import { useUndoableChange } from '../../undo/useUndoableChange.js';
 import { cellChangeLabel } from './cellChangeLabel.js';
+import { cellCopyText, isCellCopy } from './cellCopy.js';
 import { CellEditor, type CellEditorDone, type CellEditorSaved } from './CellEditor.client.js';
 import { resolveFieldAtPath } from './fieldPath.js';
 
@@ -81,7 +83,7 @@ function focusCell(td: HTMLTableCellElement | undefined) {
  * Turns a list's editable columns into cells that edit in place. Checkbox cells toggle themselves
  * through `CellToggleProvider`, so they are left out here. Rows stay Payload's
  * server-rendered cells; only the cell being edited mounts a `CellEditor`. Click, Enter, F2 or
- * typing on a focused cell starts an edit; Tab saves and moves on, wrapping to the next row. A
+ * typing on a focused cell starts an edit, and Cmd/Ctrl+C copies its whole text; Tab saves and moves on, wrapping to the next row. A
  * saved cell keeps its editor, read-only, until the refreshed rows arrive, so the new value never
  * flashes back to the old one. Each save offers Undo, which puts the cell's old value back.
  */
@@ -259,6 +261,19 @@ export function CellEditing({
       if (activeRef.current?.cell === td) {
         event.preventDefault();
         queueKey(event);
+
+        return;
+      }
+
+      if (!activeRef.current && isCellCopy(event)) {
+        const text = cellCopyText(td);
+
+        if (!text) return;
+        event.preventDefault();
+
+        void copyText(text).then(() => {
+          if (document.activeElement !== td && td.isConnected) focusCell(td);
+        });
 
         return;
       }
