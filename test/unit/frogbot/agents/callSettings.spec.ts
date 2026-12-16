@@ -100,6 +100,22 @@ describe('agentCallSettings', () => {
     ).toBe(12_000);
   });
 
+  it("leaves room for a thinking budget set in the agent's own provider options", () => {
+    expect(
+      agentCallSettings({
+        agent: {
+          maxOutputTokens: 32_000,
+          providerOptions: {
+            bedrock: { reasoningConfig: { type: 'enabled', budgetTokens: 6_000 } },
+          },
+        },
+        config,
+        model: 'local/capped',
+        providerOptions: {},
+      }).maxOutputTokens,
+    ).toBe(10_000);
+  });
+
   it('keeps the full setting under a thinking budget on a model with no known limit', () => {
     expect(
       agentCallSettings({
