@@ -50,7 +50,7 @@ export async function compareAndSet({
     const result = await database.updateOne({
       collection,
       where,
-      data: withoutUndefined(update),
+      data: withoutUndefined(touch ? update : keepUpdatedAt(update)),
       req: req as PayloadRequest,
       returning: true,
     });
@@ -108,7 +108,7 @@ export async function updateColumns({
     await database.updateMany({
       collection,
       where,
-      data: withoutUndefined(data),
+      data: withoutUndefined(keepUpdatedAt(data)),
       req: req as PayloadRequest,
       returning: false,
     });
@@ -217,6 +217,10 @@ export function toColumns({
   }
 
   return columns;
+}
+
+function keepUpdatedAt(data: Record<string, unknown>): Record<string, unknown> {
+  return { updatedAt: null, ...data };
 }
 
 function withoutUndefined<T>(value: T): T {
