@@ -2115,6 +2115,49 @@ describe('+ menu', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add files' })).toBeTruthy());
   });
 
+  it('names what a click on + does in a tooltip, on hover and on focus, and follows typing', async () => {
+    const user = userEvent.setup();
+
+    renderMenu({}, [{ id: 'clear', title: 'Clear chat', execute: vi.fn() }]);
+
+    await user.hover(screen.getByRole('button', { name: 'Add files and more' }));
+
+    expect((await screen.findByRole('tooltip', {}, { timeout: 2000 })).textContent).toBe(
+      'Add files and more',
+    );
+
+    await user.unhover(screen.getByRole('button', { name: 'Add files and more' }));
+    type('hello');
+
+    const direct = await screen.findByRole('button', { name: 'Add files' });
+
+    act(() => direct.focus());
+
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Add files');
+  });
+
+  it('hides the + tooltip while its menu is open and as focus comes back', async () => {
+    const user = userEvent.setup();
+
+    renderMenu({}, [{ id: 'clear', title: 'Clear chat', execute: vi.fn() }]);
+
+    const plus = screen.getByRole('button', { name: 'Add files and more' });
+
+    act(() => plus.focus());
+    await screen.findByRole('tooltip');
+
+    await user.keyboard('{Enter}');
+
+    expect(screen.getAllByRole('menuitem').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(document.activeElement).toBe(plus));
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
   it('offers no Slash commands item when every command is disabled', () => {
     renderMenu({}, [{ id: 'compact', title: 'Compact', disabled: true, execute: vi.fn() }]);
 
