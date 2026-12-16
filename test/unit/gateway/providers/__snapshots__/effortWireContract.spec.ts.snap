@@ -507,9 +507,8 @@ exports[`reasoning effort wire contract > bedrock/eu.amazon.nova-2-lite-v1:0 res
 exports[`reasoning effort wire contract > bedrock/global.amazon.ergo-1.0 chat 1`] = `
 {
   "additionalModelRequestFields": {
-    "reasoningConfig": {
-      "maxReasoningEffort": "high",
-      "type": "enabled",
+    "reasoning": {
+      "effort": "high",
     },
   },
   "inferenceConfig": {
@@ -532,9 +531,8 @@ exports[`reasoning effort wire contract > bedrock/global.amazon.ergo-1.0 chat 1`
 exports[`reasoning effort wire contract > bedrock/global.amazon.ergo-1.0 responses 1`] = `
 {
   "additionalModelRequestFields": {
-    "reasoningConfig": {
-      "maxReasoningEffort": "high",
-      "type": "enabled",
+    "reasoning": {
+      "effort": "high",
     },
   },
   "inferenceConfig": {

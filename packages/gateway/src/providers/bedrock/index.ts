@@ -4,6 +4,7 @@ import {
   createAmazonBedrock,
 } from '@ai-sdk/amazon-bedrock';
 import { type BedrockMantleProvider, createBedrockMantle } from '@ai-sdk/amazon-bedrock/mantle';
+import type { LanguageModelV4 } from '@ai-sdk/provider';
 
 import { readEnv } from '../../shared/runtimeDetection.js';
 import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
@@ -93,7 +94,7 @@ export const bedrockProvider: ProviderDefinition<'bedrock', BedrockConfig, Amazo
 
       const standard = createAmazonBedrock(settings);
       const mantleProviders = new Map<string, BedrockMantleProvider>();
-      const languageModel: AmazonBedrockProvider['languageModel'] = (modelId) => {
+      const languageModel = (modelId: string): LanguageModelV4 => {
         const sdk = DEFAULT_MODEL_CATALOG.get(`bedrock/${modelId}`)?.sdk;
         if (sdk?.npm !== '@ai-sdk/amazon-bedrock/mantle') {
           return standard.languageModel(modelId);

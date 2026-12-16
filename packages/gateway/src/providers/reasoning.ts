@@ -391,8 +391,8 @@ const PROTOCOLS = new Map<string, ReasoningProtocol>([
   [
     'perplexity',
     openaiChat({
-      accepted: ['minimal', ...EFFORTS],
-      settings: (effort) => ({ reasoning_effort: effort }) satisfies PerplexityLanguageModelOptions,
+      accepted: ['minimal', ...EFFORTS, 'xhigh'],
+      settings: (effort) => ({ reasoning: { effort } }) satisfies PerplexityLanguageModelOptions,
     }),
   ],
   ['togetherai', compatibleChat],
