@@ -827,7 +827,7 @@ const mic = useTranscription({
 
 While the microphone records, the composer row keeps only the + button and Send, and the microphone grows into a recorder between them: a live waveform of the microphone, the time so far, and **Stop dictation**, with Send still beside it. While the last words arrive, the waveform gives way to "Finishing…" and Stop turns into a busy **Finishing dictation…** button with the rainbow spinner. The composer keeps its height throughout.
 
-Permission, access, network, and empty-audio failures appear beside the microphone without clearing the draft.
+Permission, access, network, and empty-audio failures show as a toast above the composer for 6 seconds, without clearing the draft or moving the composer's controls. `useTranscription` returns the failure as `error`, with `dismissError` to clear it, for a microphone of your own.
 
 ## Read aloud
 
