@@ -23,6 +23,7 @@ export default buildConfig({
     },
   ],
   plugins: [
+    // @ts-expect-error The upstream plugin's type takes the engine's config, not FrogBotConfig; it runs as is, and the docs tell users the same.
     multiTenantPlugin({
       collections: { [projectsSlug]: {} },
       tenantsSlug,

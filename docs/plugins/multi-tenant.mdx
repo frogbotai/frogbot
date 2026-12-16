@@ -32,6 +32,8 @@ export default buildConfig({
 })
 ```
 
+The plugin runs as is, but its type takes Payload's config rather than FrogBot's, so TypeScript reports it in `plugins` until FrogBot ships a typed wrapper. Mark that line with `// @ts-expect-error` and a reason.
+
 Each user gets a `tenants` array that lists the tenants they belong to. Set `userHasAccessToAllTenants` to let an admin see every tenant. The plugin's other options are in [its docs](https://payloadcms.com/docs/plugins/multi-tenant).
 
 ## The tenant picker
