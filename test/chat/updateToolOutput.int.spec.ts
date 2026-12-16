@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { updateToolOutput } from 'frogbot/tools';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { persistTurnMessage } from '../../packages/frogbot/src/chat/turn/messages.js';
+import { persistTurnMessage } from '../../packages/frogbot/dist/chat/turn/messages.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed';

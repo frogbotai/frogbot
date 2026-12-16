@@ -1014,7 +1014,10 @@ describe('agent client tool gate', () => {
         context: {},
       } as never),
     ).toEqual({ found: true });
-    expect(lookup.execute).toHaveBeenCalledExactlyOnceWith({ query: 'b' }, {});
+    expect(lookup.execute).toHaveBeenCalledExactlyOnceWith(
+      { query: 'b' },
+      { agent: { toolCallId: 'call-2' } },
+    );
   });
 
   const docs = mcpServer({ name: 'docs', type: 'remote', url: 'http://localhost/mcp' });
