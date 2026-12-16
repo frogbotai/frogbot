@@ -6,6 +6,7 @@ import type { ClientField } from 'payload';
 import { type RefObject, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
 
+import { Tooltip } from '../../../../components/tooltip.js';
 import { copyText } from '../../../../lib/copy-text.js';
 import { type Translate } from '../../notify.js';
 import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
@@ -17,6 +18,8 @@ import { cellChangeLabel } from './cellChangeLabel.js';
 import { cellCopyText, isCellCopy } from './cellCopy.js';
 import { CellEditor, type CellEditorDone, type CellEditorSaved } from './CellEditor.client.js';
 import { resolveFieldAtPath } from './fieldPath.js';
+
+const RENAME_TYPES = new Set(['text', 'textarea', 'email']);
 
 type ActiveCell = {
   cell: HTMLTableCellElement;
@@ -435,22 +438,27 @@ export function CellEditing({
     ...(active ? [{ cell: active, settled: false }] : []),
   ];
 
+  const titleType = title ? resolveFieldAtPath<ClientField>(fields, title)?.field.type : undefined;
+  const pencilLabel = !titleType || RENAME_TYPES.has(titleType) ? 'Rename' : 'Edit';
+
   const pencils = titleCells.map((td) =>
     createPortal(
-      <button
-        aria-label="Rename"
-        className="fb-cell-pencil fb-slide-none"
-        onClick={(event) => {
-          event.stopPropagation();
+      <Tooltip label={pencilLabel}>
+        <button
+          aria-label={pencilLabel}
+          className="fb-cell-pencil fb-slide-up-1"
+          onClick={(event) => {
+            event.stopPropagation();
 
-          const next = toActive(td);
+            const next = toActive(td);
 
-          if (next) void start(next);
-        }}
-        type="button"
-      >
-        <EditIcon />
-      </button>,
+            if (next) void start(next);
+          }}
+          type="button"
+        >
+          <EditIcon />
+        </button>
+      </Tooltip>,
       td,
       `pencil:${td.parentElement ? rowRecordId(td.parentElement) : ''}`,
     ),
