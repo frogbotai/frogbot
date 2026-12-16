@@ -85,3 +85,25 @@ export function resolveModelDefaultReasoning({
     options: DEFAULT_MODEL_CATALOG.get(canonical)?.capabilities.reasoningOptions,
   });
 }
+
+export function resolveModelOutputLimit({
+  config,
+  model,
+}: {
+  config: SanitizedAIConfig;
+  model: string;
+}): number | undefined {
+  const id = resolveModel(model, config);
+  const separator = id.indexOf('/');
+
+  if (separator <= 0) return undefined;
+
+  const entry = config.providers[id.slice(0, separator)];
+
+  if (isCustomProvider(entry)) {
+    return entry.models.find((candidate) => candidate.id === id.slice(separator + 1))?.limit
+      ?.output;
+  }
+
+  return DEFAULT_MODEL_CATALOG.get(canonicalizeModelId(id))?.context.output;
+}

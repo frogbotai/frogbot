@@ -16,6 +16,7 @@ import type { AnyTool } from '../../tools/types.js';
 import { isRecord } from '../../utilities/isRecord.js';
 import { toAskTarget } from '../askAgent/targets.js';
 import { ASK_AGENT_SLUG, askAgentTool } from '../askAgent/tool.js';
+import { assertAgentCallSettings } from '../callSettings.js';
 import { resolveScheduleCron } from '../resolveScheduleTasks.js';
 import type { AgentConfig, AgentModelId, SanitizedAgentConfig } from '../types.js';
 
@@ -289,6 +290,8 @@ function sanitizeAgentList({
         `[frogbot] Agent '${agent.slug}' stopWhen must contain at least one condition.`,
       );
     }
+
+    assertAgentCallSettings(agent);
 
     const ttl = agent.promptCache?.ttl;
 

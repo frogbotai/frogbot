@@ -5704,6 +5704,45 @@ describe('frogbot sanitize', () => {
       ).toThrow("[frogbot] Agent 'support' tools must be an array when configured.");
     });
 
+    it('keeps valid call settings on the agent', () => {
+      const settings = {
+        maxOutputTokens: 32_000,
+        temperature: 0,
+        topP: 1,
+        stopSequences: ['</report>'],
+        providerOptions: { bedrock: { additionalModelRequestFields: { top_k: 40 } } },
+      };
+
+      expect(sanitize(makeConfig({ ai, agents: [{ ...agent, ...settings }] })).agents?.[0]).toEqual(
+        expect.objectContaining(settings),
+      );
+    });
+
+    it.each([
+      [{ maxOutputTokens: 0 }, 'maxOutputTokens must be a positive integer'],
+      [{ maxOutputTokens: 1.5 }, 'maxOutputTokens must be a positive integer'],
+      [{ maxOutputTokens: '100' }, 'maxOutputTokens must be a positive integer'],
+      [{ temperature: -0.1 }, 'temperature must be a finite number at or above 0'],
+      [
+        { temperature: Number.POSITIVE_INFINITY },
+        'temperature must be a finite number at or above 0',
+      ],
+      [{ topP: -1 }, 'topP must be a number from 0 to 1'],
+      [{ topP: 1.1 }, 'topP must be a number from 0 to 1'],
+      [{ stopSequences: [] }, 'stopSequences must hold at least one non-empty string'],
+      [{ stopSequences: ['end', ''] }, 'stopSequences must hold at least one non-empty string'],
+      [{ providerOptions: [] }, 'providerOptions must be a plain object'],
+      [{ providerOptions: 'openai' }, 'providerOptions must be a plain object'],
+      [
+        { providerOptions: { openai: 'flex' } },
+        'providerOptions.openai must be a plain object of JSON values',
+      ],
+    ])('rejects the call setting %j', (setting, rule) => {
+      expect(() =>
+        sanitize(makeConfig({ ai, agents: [{ ...agent, ...(setting as object) }] })),
+      ).toThrow(`[frogbot] Agent 'support' ${rule}.`);
+    });
+
     it('rejects an unknown promptCache.ttl', () => {
       expect(() =>
         sanitize(

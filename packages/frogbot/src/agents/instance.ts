@@ -53,6 +53,7 @@ import { toModelInput } from '../uploads/toModelInput.js';
 import { askDepthLimit, consultChain } from './askAgent/chain.js';
 import { usableAskTargets } from './askAgent/targets.js';
 import { ASK_AGENT_SLUG, askAgentTool } from './askAgent/tool.js';
+import { agentCallSettings } from './callSettings.js';
 import type { BuildSections } from './context/chat.js';
 import { rebuildBaseline, startChatContext } from './context/chat.js';
 import { noticeRule, promptSections, renderSections } from './context/sections.js';
@@ -345,13 +346,19 @@ export function createAgentInstance(
           const reasoning =
             variant?.providerOptions ?? resolveModelDefaultReasoning({ config, model });
 
-          const providerOptions = {
-            ...reasoning,
-            openai: {
-              ...reasoning?.openai,
-              promptCacheKey: chatId === undefined ? `agent:${agentConfig.slug}` : `chat:${chatId}`,
+          const callSettings = agentCallSettings({
+            agent: agentConfig,
+            config,
+            model,
+            providerOptions: {
+              ...reasoning,
+              openai: {
+                ...reasoning?.openai,
+                promptCacheKey:
+                  chatId === undefined ? `agent:${agentConfig.slug}` : `chat:${chatId}`,
+              },
             },
-          };
+          });
 
           const steeredMessages =
             steered.length === 0
@@ -424,7 +431,7 @@ export function createAgentInstance(
 
           return {
             model: wrapLanguageModel({ model: run.op.chatModel(model), middleware }),
-            providerOptions,
+            ...callSettings,
             instructions: fit.system
               ? cachedInstructions(
                   run.instructions!,
