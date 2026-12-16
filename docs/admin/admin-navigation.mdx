@@ -51,7 +51,7 @@ navItems: [...(config.admin?.components?.navItems ?? defaultNavItems), driveLink
 | `CollectionsSection` | `@frogbotai/ui/admin/rsc#CollectionsSection` | `navSections` |
 | `RecentsSection` | `@frogbotai/ui/admin/rsc#RecentsSection` | Neither |
 
-`beforeNavLinks` and `afterNavLinks` hold components above and below the items and sections together, such as a workspace switcher.
+`beforeNavLinks` and `afterNavLinks` hold components above and below the items and sections together, such as a workspace switcher. `beforeNav` sits under the logo and `afterNav` below the nav, both outside its scroll, such as the [tenant picker](/plugins/multi-tenant). See [Sidebar slots](/custom-components/root-components#sidebar-slots).
 
 ## Configure sections
 

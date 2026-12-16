@@ -32,6 +32,7 @@ catalog:
   '@payloadcms/next': *payload
   '@payloadcms/plugin-import-export': *payload
   '@payloadcms/plugin-mcp': *payload
+  '@payloadcms/plugin-multi-tenant': *payload
   '@payloadcms/plugin-nested-docs': *payload
   '@payloadcms/plugin-redirects': *payload
   '@payloadcms/plugin-sentry': *payload

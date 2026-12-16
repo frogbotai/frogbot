@@ -73,6 +73,8 @@ export interface RootAdminComponents {
   beforeAccountMenu?: FrogBotComponent[];
   /** Add components before the login form's email and password fields. */
   beforeLogin?: FrogBotComponent[];
+  /** Add components to the sidebar below the nav, outside its scroll, in the expanded sidebar and the rail. */
+  afterNav?: FrogBotComponent[];
   /** Add components to the sidebar below the nav links and nav sections. */
   afterNavLinks?: FrogBotComponent[];
   /** Add components to the bottom sidebar rail, below Account and Settings. */
@@ -81,6 +83,8 @@ export interface RootAdminComponents {
   beforeBottomRail?: FrogBotComponent[];
   /** Add components to the sidebar header, left of the collapse button. */
   beforeSidebarClose?: FrogBotComponent[];
+  /** Add components to the sidebar under the logo, above the nav, such as a tenant picker. */
+  beforeNav?: FrogBotComponent[];
   /** Add components to the sidebar above the nav links. */
   beforeNavLinks?: FrogBotComponent[];
   /** Add components to the dashboard, below its content. */

@@ -127,6 +127,11 @@ const fixtures = {
     cli: 'frogbot',
     env: { FROGBOT_SECRET: 'browser-header-slots-secret' },
   },
+  'multi-tenant': {
+    dir: path.join(dirname, 'fixtures', 'multi-tenant'),
+    cli: 'frogbot',
+    env: { FROGBOT_SECRET: 'browser-multi-tenant-secret' },
+  },
   forms: {
     dir: path.join(dirname, 'fixtures', 'forms'),
     cli: 'frogbot',
@@ -288,6 +293,11 @@ const servers: Record<string, Server> = {
     fixture: 'header-slots',
     port: testPort(3150),
     database: 'frogbot.header-slots.db',
+  },
+  'multi-tenant': {
+    fixture: 'multi-tenant',
+    port: testPort(3159),
+    database: 'frogbot.multi-tenant.db',
   },
   forms: { fixture: 'forms', port: testPort(3143), database: 'frogbot.forms.db' },
   'roles-synced': {
@@ -563,6 +573,7 @@ const testProjects = [
     name: 'header-slots',
     testMatch: ['headerSlots.browser.spec.ts', 'bulkDelete.browser.spec.ts'],
   }),
+  project({ name: 'multi-tenant', testMatch: 'multiTenant.browser.spec.ts' }),
   project({
     name: 'forms',
     testMatch: [

@@ -1475,6 +1475,16 @@
     "type": "import('@frogbotai/plugin-mcp').McpPluginOptions"
   },
   {
+    "page": "plugins/multi-tenant",
+    "heading": "Options",
+    "type": "import('@frogbotai/plugin-multi-tenant').MultiTenantPluginOptions"
+  },
+  {
+    "page": "plugins/multi-tenant",
+    "heading": "Collection options",
+    "type": "import('@frogbotai/plugin-multi-tenant').MultiTenantCollectionOptions"
+  },
+  {
     "page": "plugins/nested-docs",
     "heading": "Options",
     "type": "import('@frogbotai/plugin-nested-docs').NestedDocsPluginOptions"

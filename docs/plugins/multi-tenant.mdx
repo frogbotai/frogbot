@@ -1,0 +1,112 @@
+---
+title: "Multi-tenant"
+description: "Keep each client's records apart, with a tenant picker in the sidebar."
+---
+
+For one level of tenants, such as one tenant per client, add the multi-tenant plugin. It adds a `tenant` field to the collections you name, scopes their lists and access to the picked tenant, and puts a tenant picker in the sidebar, under the logo.
+
+## Install
+
+```bash
+pnpm add @frogbotai/plugin-multi-tenant
+```
+
+## Configure
+
+```ts
+import { multiTenantPlugin } from '@frogbotai/plugin-multi-tenant'
+import { buildConfig } from 'frogbot'
+
+export default buildConfig({
+  collections: [
+    { slug: 'users', auth: true, fields: [] },
+    { slug: 'tenants', admin: { useAsTitle: 'name' }, fields: [{ name: 'name', type: 'text', required: true }] },
+    { slug: 'projects', admin: { useAsTitle: 'title' }, fields: [{ name: 'title', type: 'text', required: true }] },
+  ],
+  plugins: [
+    multiTenantPlugin({
+      tenantsSlug: 'tenants',
+      collections: { projects: {} },
+      userHasAccessToAllTenants: (user) => user.email.endsWith('@agency.com'),
+    }),
+  ],
+})
+```
+
+Each user gets a `tenants` array that lists the tenants they belong to. `userHasAccessToAllTenants` lets a user, such as an admin, see every tenant.
+
+## Options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `collections` | `{ [slug]: MultiTenantCollectionOptions }` | Required | The tenant-scoped collections. Each gets a `tenant` field, and its list and access follow the picked tenant. See [Collection options](#collection-options). |
+| `tenantsSlug` | `CollectionSlug` | `'tenants'` | The collection that holds the tenants. |
+| `userHasAccessToAllTenants` | `(user) => boolean` | — | Returns `true` for users who see every tenant, such as admins. |
+| `tenantSelectorLabel` | `string \| Record<language, string>` | No label | The picker's label. Set it to show one above the picker. |
+| `tenantField` | `TenantFieldOverrides` | — | Changes the `tenant` field on every collection: its `name`, `access`, `admin`, `defaultValue`, `filterOptions`, `hasMany`, `hooks`, `label`, `saveToJWT` or `validate`. With `hasMany: true`, a record can belong to several tenants. |
+| `tenantsArrayField` | `object` | — | The users' `tenants` array: `arrayFieldName`, `arrayTenantFieldName`, `arrayFieldAccess`, `tenantFieldAccess` and extra `rowFields`. Set `includeDefaultField: false` to define the array yourself. |
+| `cleanupAfterTenantDelete` | `boolean` | `true` | Deletes a tenant's records, and removes it from users, when the tenant is deleted. |
+| `usersAccessResultOverride` | `TenantAccessOverride` | — | Changes the users collection's access result. Gets the access arguments, plus `accessKey` and the plugin's `accessResult`. |
+| `useTenantsCollectionAccess` | `boolean` | `true` | Limits the tenants collection to the user's tenants. |
+| `useTenantsListFilter` | `boolean` | `true` | Filters the tenants list by the picked tenant. |
+| `useUsersTenantFilter` | `boolean` | `true` | Filters the users list by the picked tenant. |
+| `i18n` | `object` | — | Translations for the plugin's labels, by language. |
+| `enabled` | `boolean` | `true` | Set `false` to turn the plugin off. |
+| `debug` | `boolean` | `false` | Shows the `tenant` field in the admin panel. |
+
+### Collection options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `isGlobal` | `boolean` | `false` | One record per tenant, edited like a global. |
+| `useTenantAccess` | `boolean` | `true` | Limits access to the user's tenants. |
+| `useBaseListFilter` | `boolean` | `true` | Filters the list by the picked tenant. |
+| `useBaseFilter` | `boolean` | `true` | Filters relationship options by the picked tenant. |
+| `customTenantField` | `boolean` | `false` | The collection defines its own tenant field, so the plugin adds none. |
+| `tenantFieldOverrides` | `TenantFieldOverrides` | — | Changes this collection's `tenant` field, as `tenantField` does for all. |
+| `accessResultOverride` | `TenantAccessOverride` | — | Changes this collection's access result, as `usersAccessResultOverride` does for users. |
+
+## The tenant picker
+
+The picker sits in [`admin.components.beforeNav`](/custom-components/root-components#config-options), under the logo in the expanded sidebar, in FrogBot's select style. The collapsed rail hides it; open the sidebar to switch tenants.
+
+- Picking a tenant narrows every tenant-scoped list to that tenant's records.
+- A new record gets the picked tenant, and the create form locks it.
+- On a list or the dashboard, clearing the picker shows every tenant the user can see.
+
+The picker hides when the user belongs to only one tenant. It has no label unless you set `tenantSelectorLabel`; screen readers still announce it as the tenant filter.
+
+## Define the fields yourself
+
+A users collection with `tenantsArrayField: { includeDefaultField: false }`, or a collection with `customTenantField: true`, adds the plugin's field itself:
+
+```ts
+import { tenantField, tenantsArrayField } from '@frogbotai/plugin-multi-tenant/fields'
+
+const Users = {
+  slug: 'users',
+  auth: true,
+  fields: [tenantsArrayField({ rowFields: [{ name: 'role', type: 'text' }] })],
+}
+
+const Invoices = {
+  slug: 'invoices',
+  fields: [tenantField({ overrides: { hasMany: true } }), { name: 'total', type: 'number' }],
+}
+```
+
+`@frogbotai/plugin-multi-tenant/utilities` has the helpers for your own access rules: `getUserTenantIDs(user)`, `getTenantFromCookie(headers, idType)`, `getTenantAccess()` and `getTenantListFilter()`.
+
+## Read the picked tenant in a component
+
+```tsx
+'use client'
+import { useTenantSelection } from '@frogbotai/plugin-multi-tenant/client'
+
+export function TenantBadge() {
+  const { options, selectedTenantID } = useTenantSelection()
+  const tenant = options.find(({ value }) => value === selectedTenantID)
+
+  return <span>{tenant ? String(tenant.label) : 'All tenants'}</span>
+}
+```

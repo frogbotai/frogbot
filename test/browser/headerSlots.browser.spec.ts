@@ -39,6 +39,8 @@ async function expectShell(page: Page) {
   await expectIn(page, slots.rootActions, '.app-header__actions');
   await expectIn(page, slots.beforeNav, '.fb-nav-shell');
   await expectIn(page, slots.afterNav, '.fb-nav-shell');
+  await expectIn(page, slots.beforeNavSlot, '.fb-app-sidebar__slot--before-nav');
+  await expectIn(page, slots.afterNavSlot, '.fb-app-sidebar__slot--after-nav');
   await expect(page.locator('h1')).toHaveCount(1);
 }
 

@@ -243,6 +243,11 @@
     padding-inline-end: 4px;
   }
 
+  .fb-app-sidebar__slot {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+
   .fb-app-sidebar__group {
     margin-block-start: 12px;
   }
