@@ -1,6 +1,6 @@
-import type { Hooks } from '../hooks.js';
+import type { BeforeUpstreamHook, Hooks } from '../hooks.js';
 import { anthropicBeforeUpstream } from './anthropic/middleware.js';
-import { bedrockBeforeUpstream } from './bedrock/middleware.js';
+import { bedrockBeforeUpstream, bedrockOutputLimitDefault } from './bedrock/middleware.js';
 import { cohereBeforeUpstream } from './cohere/middleware.js';
 import { googleBeforeUpstream } from './google/middleware.js';
 import { openaiBeforeUpstream } from './openai/middleware.js';
@@ -22,6 +22,17 @@ export function getProviderHooks(providerName: string): Hooks {
   if (providerName === 'voyage') return { beforeUpstream: voyageBeforeUpstream };
 
   return {};
+}
+
+/**
+ * Provider hooks that fill in request defaults. They run after every `beforeUpstream` hook,
+ * the developer's included, and after passthrough params move into the provider's options, so
+ * they see the request as it will be sent.
+ */
+export function getProviderDefaultHooks(providerName: string): BeforeUpstreamHook[] {
+  if (providerName === 'bedrock') return [bedrockOutputLimitDefault];
+
+  return [];
 }
 
 /**

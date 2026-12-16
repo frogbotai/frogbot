@@ -6,6 +6,7 @@ import {
   bedrockOutputLimitDefault,
 } from '../../../../../packages/gateway/src/providers/bedrock/middleware.js';
 import { bedrockOutputLimit } from '../../../../../packages/gateway/src/providers/bedrock/outputLimit.js';
+import { getProviderDefaultHooks } from '../../../../../packages/gateway/src/providers/middleware.js';
 
 function makeArgs(
   model: string,
@@ -29,7 +30,9 @@ function makeArgs(
 }
 
 async function runAll(args: BeforeUpstreamHookArgs) {
-  for (const hook of bedrockBeforeUpstream) await hook(args);
+  for (const hook of [...bedrockBeforeUpstream, ...getProviderDefaultHooks('bedrock')]) {
+    await hook(args);
+  }
 }
 
 describe('bedrockOutputLimitDefault', () => {

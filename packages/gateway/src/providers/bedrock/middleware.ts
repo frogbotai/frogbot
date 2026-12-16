@@ -352,8 +352,8 @@ function sdkAddsBudget(args: BeforeUpstreamHookArgs): boolean {
  * Sends the model's own output limit when the caller sets none, because Bedrock otherwise stops
  * at 4,096 tokens. The limit is fitted to the room the prompt leaves in the context window, and
  * leaves room for a thinking budget, which Bedrock adds on top. A set `maxOutputTokens` and a
- * model the catalog has no limit for are left alone. Runs after `bedrockThinkingEffort`, so it
- * sees the budget that hook sets.
+ * model the catalog has no limit for are left alone. Runs after every `beforeUpstream` hook and
+ * after passthrough params are forwarded, so it sees every thinking budget the request will send.
  */
 export const bedrockOutputLimitDefault: BeforeUpstreamHook = (args) => {
   if (!args.params || args.params.maxOutputTokens != null) return;
@@ -376,5 +376,4 @@ export const bedrockBeforeUpstream: BeforeUpstreamHook[] = [
   bedrockReasoningEffort,
   bedrockCachePoint,
   bedrockEmbedDimensions,
-  bedrockOutputLimitDefault,
 ];

@@ -8,7 +8,7 @@ const IMAGE_TOKENS = 1_600;
 const FILE_BYTES_PER_TOKEN = 32;
 const TEXT_BYTES_PER_TOKEN = 3;
 const TEXT_TYPE =
-  /^text\/|^application\/(?:json|xml|x-yaml|yaml|javascript|x-ndjson)|\+(?:json|xml)$/;
+  /^text(?:\/|$)|^application\/(?:json|xml|x-yaml|yaml|javascript|x-ndjson)|\+(?:json|xml)$/;
 
 function fileTokens(value: unknown, mediaType: unknown): number {
   const data =
@@ -18,6 +18,13 @@ function fileTokens(value: unknown, mediaType: unknown): number {
 
   const type = typeof mediaType === 'string' ? mediaType.toLowerCase() : '';
   if (type.startsWith('image/')) return IMAGE_TOKENS;
+
+  const text =
+    data && typeof data === 'object' && 'text' in data && typeof data.text === 'string'
+      ? data.text
+      : undefined;
+
+  if (text !== undefined) return estimatePromptTokens(text);
 
   const bytes =
     data instanceof Uint8Array
