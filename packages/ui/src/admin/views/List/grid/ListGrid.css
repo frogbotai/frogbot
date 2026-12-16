@@ -52,6 +52,11 @@
     pointer-events: none;
   }
 
+  .fb-list-grid .fb-title-link {
+    color: inherit;
+    text-decoration: none;
+  }
+
   .fb-list-grid .empty-cell > [aria-hidden="true"] {
     display: none;
   }

@@ -26,6 +26,7 @@ import {
 import { GroupSection } from './GroupSection.client.js';
 import type { InlineAddSetup } from './inlineAddFields.js';
 import { withRowIds } from './rowIds.js';
+import { titleLinks } from './titleLink.js';
 
 type Row = Record<string, unknown>;
 
@@ -315,7 +316,12 @@ function renderGroup({
       viewType={viewType}
       where={JSON.parse(JSON.stringify(buildGroupWhere(undefined, path, group.value)))}
     >
-      {table ? withRowIds(table, navigationLabel) : null}
+      {table
+        ? withRowIds(table, {
+            navigationLabel,
+            title: titleLinks({ collectionConfig, req, viewType }),
+          })
+        : null}
     </GroupSection>
   );
 }

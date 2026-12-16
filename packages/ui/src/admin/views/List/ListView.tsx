@@ -50,6 +50,7 @@ import { ListFrameClient, type ListFrameSummary } from './ListFrame.client.js';
 import { isCollectionRoot, isDrawer, renderFirstView, renderListRoute } from './rootView.js';
 import { withRowIds } from './rowIds.js';
 import { readSummaryChoices, type SummaryColumn } from './summary/summary.js';
+import { titleLinks } from './titleLink.js';
 
 type Row = Record<string, unknown>;
 
@@ -532,7 +533,12 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       listMenuItems={clientProps.listMenuItems}
       listProps={{
         ...clientProps,
-        Table: grouped?.Table ?? withRowIds(clientProps.Table, navigationLabel),
+        Table:
+          grouped?.Table ??
+          withRowIds(clientProps.Table, {
+            navigationLabel,
+            title: titleLinks({ collectionConfig, req, viewType: clientProps.viewType }),
+          }),
       }}
       pagedGroups={grouped?.pagedGroups}
       adjusted={adjusted}
