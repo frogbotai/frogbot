@@ -940,6 +940,11 @@
     "mode": "chat"
   },
   {
+    "id": "cerebras/inkling-2-small",
+    "provider": "cerebras",
+    "mode": "chat"
+  },
+  {
     "id": "cerebras/qwen-3.8-27b",
     "provider": "cerebras",
     "mode": "chat"
@@ -1106,6 +1111,11 @@
   },
   {
     "id": "deepinfra/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "provider": "deepinfra",
+    "mode": "chat"
+  },
+  {
+    "id": "deepinfra/deepseek-ai/DeepSeek-V4.1-Flash-1214",
     "provider": "deepinfra",
     "mode": "chat"
   },
@@ -1550,12 +1560,22 @@
     "mode": "chat"
   },
   {
+    "id": "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-spot",
+    "provider": "fireworks",
+    "mode": "chat"
+  },
+  {
     "id": "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast",
     "provider": "fireworks",
     "mode": "chat"
   },
   {
     "id": "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-us",
+    "provider": "fireworks",
+    "mode": "chat"
+  },
+  {
+    "id": "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-us-spot",
     "provider": "fireworks",
     "mode": "chat"
   },
@@ -2785,11 +2805,6 @@
     "mode": "chat"
   },
   {
-    "id": "openrouter/meta/muse-ember-1.1:free",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
     "id": "openrouter/meta/muse-glimmer-30b",
     "provider": "openrouter",
     "mode": "chat"
@@ -3475,6 +3490,11 @@
     "mode": "chat"
   },
   {
+    "id": "openrouter/qwen/qwen3.8-flash-next",
+    "provider": "openrouter",
+    "mode": "chat"
+  },
+  {
     "id": "openrouter/qwen/qwen3.8-max-0902",
     "provider": "openrouter",
     "mode": "chat"
@@ -3571,6 +3591,11 @@
   },
   {
     "id": "openrouter/scaledown/summarize",
+    "provider": "openrouter",
+    "mode": "chat"
+  },
+  {
+    "id": "openrouter/scaledown/toolcall-fast:free",
     "provider": "openrouter",
     "mode": "chat"
   },
@@ -3836,6 +3861,11 @@
   },
   {
     "id": "togetherai/deepseek-ai/DeepSeek-V4.1-Flash-1017-spot",
+    "provider": "togetherai",
+    "mode": "chat"
+  },
+  {
+    "id": "togetherai/deepseek-ai/DeepSeek-V4.1-Flash-1214",
     "provider": "togetherai",
     "mode": "chat"
   },
@@ -4956,6 +4986,16 @@
   },
   {
     "id": "vercel/perplexity/sonar",
+    "provider": "vercel",
+    "mode": "chat"
+  },
+  {
+    "id": "vercel/quiverai/arrow-2.5",
+    "provider": "vercel",
+    "mode": "chat"
+  },
+  {
+    "id": "vercel/quiverai/arrow-2.5-telos",
     "provider": "vercel",
     "mode": "chat"
   },
