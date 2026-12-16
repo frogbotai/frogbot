@@ -249,6 +249,9 @@ export interface Journal {
   id: number;
   title?: string | null;
   mood?: string | null;
+  weather?: {
+    sky?: string | null;
+  };
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -290,6 +293,13 @@ export interface Brief {
   title?: string | null;
   done?: boolean | null;
   owner?: string | null;
+  /**
+   * Checked by legal before release.
+   */
+  compliance?: {
+    approved?: boolean | null;
+    reviewer?: string | null;
+  };
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -631,6 +641,11 @@ export interface NotesSelect {
 export interface JournalSelect {
   title?: boolean;
   mood?: boolean;
+  weather?:
+    | boolean
+    | {
+        sky?: boolean;
+      };
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -658,6 +673,12 @@ export interface BriefsSelect {
   title?: boolean;
   done?: boolean;
   owner?: boolean;
+  compliance?:
+    | boolean
+    | {
+        approved?: boolean;
+        reviewer?: boolean;
+      };
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;

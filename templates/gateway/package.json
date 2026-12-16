@@ -1,6 +1,6 @@
 {
   "name": "gateway",
-  "version": "0.46.1",
+  "version": "0.46.2",
   "private": true,
   "description": "The FrogBot gateway template: one OpenAI- and Anthropic-compatible AI API for your team, with per-person API keys, budgets and usage.",
   "license": "MIT",

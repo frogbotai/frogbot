@@ -1,1 +1,1 @@
-export const FROGBOT_VERSION = '0.46.1';
+export const FROGBOT_VERSION = '0.46.2';

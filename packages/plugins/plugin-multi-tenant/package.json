@@ -1,6 +1,6 @@
 {
   "name": "@frogbotai/plugin-multi-tenant",
-  "version": "0.46.1",
+  "version": "0.46.2",
   "description": "Tenants for FrogBot: a tenant field, tenant-scoped lists and access, and a tenant picker in the sidebar.",
   "license": "MIT",
   "author": "Colby Gilbert",

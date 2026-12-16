@@ -884,7 +884,7 @@ exports[`reasoning effort wire contract > cerebras/gpt-oss-120b responses 1`] = 
 }
 `;
 
-exports[`reasoning effort wire contract > cerebras/qwen-3.8-27b chat 1`] = `
+exports[`reasoning effort wire contract > cerebras/inkling-2-small chat 1`] = `
 {
   "max_completion_tokens": 16000,
   "messages": [
@@ -893,13 +893,13 @@ exports[`reasoning effort wire contract > cerebras/qwen-3.8-27b chat 1`] = `
       "role": "user",
     },
   ],
-  "model": "qwen-3.8-27b",
+  "model": "inkling-2-small",
   "reasoning_effort": "high",
   "stream": true,
 }
 `;
 
-exports[`reasoning effort wire contract > cerebras/qwen-3.8-27b responses 1`] = `
+exports[`reasoning effort wire contract > cerebras/inkling-2-small responses 1`] = `
 {
   "max_completion_tokens": 16000,
   "messages": [
@@ -908,7 +908,7 @@ exports[`reasoning effort wire contract > cerebras/qwen-3.8-27b responses 1`] = 
       "role": "user",
     },
   ],
-  "model": "qwen-3.8-27b",
+  "model": "inkling-2-small",
   "reasoning_effort": "high",
   "stream": true,
 }
@@ -982,36 +982,6 @@ exports[`reasoning effort wire contract > cohere/north-mini-code-1-0 responses 1
 }
 `;
 
-exports[`reasoning effort wire contract > deepinfra/Qwen/Qwen4-35B-A3B chat 1`] = `
-{
-  "max_tokens": 16000,
-  "messages": [
-    {
-      "content": "hi",
-      "role": "user",
-    },
-  ],
-  "model": "Qwen/Qwen4-35B-A3B",
-  "reasoning_effort": "high",
-  "stream": true,
-}
-`;
-
-exports[`reasoning effort wire contract > deepinfra/Qwen/Qwen4-35B-A3B responses 1`] = `
-{
-  "max_tokens": 16000,
-  "messages": [
-    {
-      "content": "hi",
-      "role": "user",
-    },
-  ],
-  "model": "Qwen/Qwen4-35B-A3B",
-  "reasoning_effort": "high",
-  "stream": true,
-}
-`;
-
 exports[`reasoning effort wire contract > deepinfra/RadixArk/DaisyRose-27B chat 1`] = `
 {
   "max_tokens": 16000,
@@ -1037,6 +1007,36 @@ exports[`reasoning effort wire contract > deepinfra/RadixArk/DaisyRose-27B respo
     },
   ],
   "model": "RadixArk/DaisyRose-27B",
+  "reasoning_effort": "high",
+  "stream": true,
+}
+`;
+
+exports[`reasoning effort wire contract > deepinfra/deepseek-ai/DeepSeek-V4.1-Flash-1214 chat 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "reasoning_effort": "high",
+  "stream": true,
+}
+`;
+
+exports[`reasoning effort wire contract > deepinfra/deepseek-ai/DeepSeek-V4.1-Flash-1214 responses 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
   "reasoning_effort": "high",
   "stream": true,
 }
@@ -1626,6 +1626,42 @@ exports[`reasoning effort wire contract > openai/gpt-6-luna-healthcare responses
 }
 `;
 
+exports[`reasoning effort wire contract > togetherai/deepseek-ai/DeepSeek-V4.1-Flash-1214 chat 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "reasoning_effort": "high",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true,
+  },
+}
+`;
+
+exports[`reasoning effort wire contract > togetherai/deepseek-ai/DeepSeek-V4.1-Flash-1214 responses 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "reasoning_effort": "high",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true,
+  },
+}
+`;
+
 exports[`reasoning effort wire contract > togetherai/nvidia/NVIDIA-Nemotron-3.5-Super-VL chat 1`] = `
 {
   "max_tokens": 16000,
@@ -1654,42 +1690,6 @@ exports[`reasoning effort wire contract > togetherai/nvidia/NVIDIA-Nemotron-3.5-
     },
   ],
   "model": "nvidia/NVIDIA-Nemotron-3.5-Super-VL",
-  "reasoning_effort": "high",
-  "stream": true,
-  "stream_options": {
-    "include_usage": true,
-  },
-}
-`;
-
-exports[`reasoning effort wire contract > togetherai/stepfun-ai/Step-5 chat 1`] = `
-{
-  "max_tokens": 16000,
-  "messages": [
-    {
-      "content": "hi",
-      "role": "user",
-    },
-  ],
-  "model": "stepfun-ai/Step-5",
-  "reasoning_effort": "high",
-  "stream": true,
-  "stream_options": {
-    "include_usage": true,
-  },
-}
-`;
-
-exports[`reasoning effort wire contract > togetherai/stepfun-ai/Step-5 responses 1`] = `
-{
-  "max_tokens": 16000,
-  "messages": [
-    {
-      "content": "hi",
-      "role": "user",
-    },
-  ],
-  "model": "stepfun-ai/Step-5",
   "reasoning_effort": "high",
   "stream": true,
   "stream_options": {

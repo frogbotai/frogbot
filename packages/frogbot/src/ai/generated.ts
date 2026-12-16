@@ -208,7 +208,8 @@ export type BedrockModelId =
   | 'bedrock/xai.grok-4.3'
   | 'bedrock/xai.grok-4.6';
 
-export type CerebrasModelId = 'cerebras/gpt-oss-120b' | 'cerebras/qwen-3.8-27b';
+export type CerebrasModelId =
+  'cerebras/gpt-oss-120b' | 'cerebras/inkling-2-small' | 'cerebras/qwen-3.8-27b';
 
 export type CohereModelId =
   | 'cohere/c4ai-aya-expanse-32b'
@@ -271,6 +272,7 @@ export type DeepinfraModelId =
   | 'deepinfra/deepseek-ai/DeepSeek-V4-Pro-0813'
   | 'deepinfra/deepseek-ai/DeepSeek-V4.1-Flash'
   | 'deepinfra/deepseek-ai/DeepSeek-V4.1-Flash-1017'
+  | 'deepinfra/deepseek-ai/DeepSeek-V4.1-Flash-1214'
   | 'deepinfra/google/gemma-3-12b-it'
   | 'deepinfra/google/gemma-3-27b-it'
   | 'deepinfra/google/gemma-3-4b-it'
@@ -336,8 +338,10 @@ export type FireworksModelId =
   | 'fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast'
   | 'fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1017-us'
   | 'fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1017-us-spot'
+  | 'fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-spot'
   | 'fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast'
   | 'fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-us'
+  | 'fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-us-spot'
   | 'fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-spot'
   | 'fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-us'
   | 'fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-us-spot'
@@ -569,7 +573,6 @@ export type OpenrouterModelId =
   | 'openrouter/meta-llama/llama-4-scout'
   | 'openrouter/meta-llama/llama-guard-4-12b'
   | 'openrouter/meta/muse-ember'
-  | 'openrouter/meta/muse-ember-1.1:free'
   | 'openrouter/meta/muse-glimmer-30b'
   | 'openrouter/meta/muse-spark-1.1'
   | 'openrouter/meta/muse-spark-1.2'
@@ -707,6 +710,7 @@ export type OpenrouterModelId =
   | 'openrouter/qwen/qwen3.8-27b'
   | 'openrouter/qwen/qwen3.8-27b:tee'
   | 'openrouter/qwen/qwen3.8-flash'
+  | 'openrouter/qwen/qwen3.8-flash-next'
   | 'openrouter/qwen/qwen3.8-max-0902'
   | 'openrouter/qwen/qwen3.8-max-prime'
   | 'openrouter/qwen/qwen3.8-omni-flash'
@@ -727,6 +731,7 @@ export type OpenrouterModelId =
   | 'openrouter/sakana/sakana-namazu'
   | 'openrouter/scaledown/extract'
   | 'openrouter/scaledown/summarize'
+  | 'openrouter/scaledown/toolcall-fast:free'
   | 'openrouter/scaledown/toolcall:free'
   | 'openrouter/stepfun/step-3.7-flash'
   | 'openrouter/stepfun/step-5'
@@ -808,6 +813,7 @@ export type TogetherAIModelId =
   | 'togetherai/deepseek-ai/DeepSeek-V4.1-Flash-1017'
   | 'togetherai/deepseek-ai/DeepSeek-V4.1-Flash-1017-fast'
   | 'togetherai/deepseek-ai/DeepSeek-V4.1-Flash-1017-spot'
+  | 'togetherai/deepseek-ai/DeepSeek-V4.1-Flash-1214'
   | 'togetherai/elorian-labs/glimpse-1.0'
   | 'togetherai/meta-models/Muse-Glimmer-30B'
   | 'togetherai/meta-models/Muse-Spark-Open-816B-A42B'
@@ -1032,6 +1038,8 @@ export type VercelModelId =
   | 'vercel/paperinstruments/ultramarine-1-flash'
   | 'vercel/particle/particle-1'
   | 'vercel/perplexity/sonar'
+  | 'vercel/quiverai/arrow-2.5'
+  | 'vercel/quiverai/arrow-2.5-telos'
   | 'vercel/recursive/flint-v1.1'
   | 'vercel/reflection/beam'
   | 'vercel/reflection/beam-contributor'
