@@ -132,7 +132,7 @@ jobs:
             browsers: chromium
           - group: plugins
             shard: 1/1
-            projects: --project rich-text --project live-preview --project plugin-seo --project plugin-import-export --project header-slots
+            projects: --project rich-text --project live-preview --project plugin-seo --project plugin-import-export --project header-slots --project multi-tenant
             browsers: chromium
           - group: sign-in
             shard: 1/1

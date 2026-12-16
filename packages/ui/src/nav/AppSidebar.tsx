@@ -36,9 +36,13 @@ export type AppSidebarProps = {
   accountIcon?: ReactNode;
   accountName?: string;
   afterAccountMenu?: ReactNode;
+  /** Below the nav, outside its scroll, such as Payload's `admin.components.afterNav`. */
+  afterNav?: ReactNode;
   afterNavLinks?: ReactNode;
   afterBottomRail?: ReactNode;
   beforeAccountMenu?: ReactNode;
+  /** Under the logo, above the nav, such as Payload's `admin.components.beforeNav`. */
+  beforeNav?: ReactNode;
   beforeNavLinks?: ReactNode;
   beforeBottomRail?: ReactNode;
   beforeSidebarClose?: ReactNode;
@@ -146,9 +150,11 @@ export function AppSidebar({
   accountPath,
   afterAccountMenu,
   afterBottomRail,
+  afterNav,
   afterNavLinks,
   beforeAccountMenu,
   beforeBottomRail,
+  beforeNav,
   beforeNavLinks,
   beforeSidebarClose,
   bottom,
@@ -259,12 +265,20 @@ export function AppSidebar({
             )}
           </div>
 
+          {beforeNav != null && (
+            <div className={`${baseClass}__slot ${baseClass}__slot--before-nav`}>{beforeNav}</div>
+          )}
+
           <nav className={`${baseClass}__nav`}>
             {beforeNavLinks}
             {navItems.map(renderItem)}
             {open && sections}
             {afterNavLinks}
           </nav>
+
+          {afterNav != null && (
+            <div className={`${baseClass}__slot ${baseClass}__slot--after-nav`}>{afterNav}</div>
+          )}
 
           <div className={`${baseClass}__spacer`} />
           <div

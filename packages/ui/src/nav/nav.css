@@ -243,6 +243,38 @@
     padding-inline-end: 4px;
   }
 
+  .fb-app-sidebar__slot {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+
+  .fb-app-sidebar .tenant-selector {
+    border: 0;
+    margin: 0 0 8px;
+    padding: 0;
+  }
+
+  .fb-app-sidebar .tenant-selector .tenant-selector__select {
+    margin: 0;
+  }
+
+  .fb-app-sidebar .tenant-selector .field-label {
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    margin-block-end: 4px;
+    padding-inline: 8px;
+  }
+
+  .fb-app-sidebar .tenant-selector .rs__control {
+    border-radius: 8px;
+    min-height: 36px;
+  }
+
+  .fb-app-sidebar--collapsed .tenant-selector {
+    display: none;
+  }
+
   .fb-app-sidebar__group {
     margin-block-start: 12px;
   }

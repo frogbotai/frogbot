@@ -1,0 +1,45 @@
+---
+title: "Multi-tenant"
+description: "Keep each client's records apart, with a tenant picker in the sidebar."
+---
+
+For one level of tenants, such as one tenant per client, install the upstream multi-tenant plugin as it is. It adds a `tenant` field to the collections you name, scopes their lists and access to the picked tenant, and puts a tenant picker in the FrogBot sidebar, under the logo.
+
+## Install the upstream plugin
+
+There is no FrogBot wrapper: install the upstream package at the same version as your engine.
+
+```bash
+pnpm add @payloadcms/plugin-multi-tenant
+```
+
+```ts
+import { multiTenantPlugin } from '@payloadcms/plugin-multi-tenant'
+import { buildConfig } from 'frogbot'
+
+export default buildConfig({
+  collections: [
+    { slug: 'users', auth: true, fields: [] },
+    { slug: 'tenants', admin: { useAsTitle: 'name' }, fields: [{ name: 'name', type: 'text', required: true }] },
+    { slug: 'projects', admin: { useAsTitle: 'title' }, fields: [{ name: 'title', type: 'text', required: true }] },
+  ],
+  plugins: [
+    multiTenantPlugin({
+      tenantsSlug: 'tenants',
+      collections: { projects: {} },
+    }),
+  ],
+})
+```
+
+Each user gets a `tenants` array that lists the tenants they belong to. Set `userHasAccessToAllTenants` to let an admin see every tenant. The plugin's other options are in [its docs](https://payloadcms.com/docs/plugins/multi-tenant).
+
+## The tenant picker
+
+The plugin adds its picker to [`admin.components.beforeNav`](/custom-components/root-components#config-options), which FrogBot draws under the logo in the expanded sidebar, in FrogBot's select style. The collapsed rail hides it; open the sidebar to switch tenants.
+
+- Picking a tenant narrows every tenant-scoped list to that tenant's records.
+- A new record gets the picked tenant, and the create form locks it.
+- On a list or the dashboard, clearing the picker shows every tenant the user can see.
+
+The picker hides when the user belongs to only one tenant. Set `tenantSelectorLabel` to change its label.

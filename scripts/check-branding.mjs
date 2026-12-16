@@ -12,6 +12,11 @@ export const ALLOWLIST = [
     heading: '## Wrapping Payload field factories',
     reason: 'plugin authors wrap upstream field factories',
   },
+  {
+    file: 'docs/plugins/multi-tenant.mdx',
+    heading: '## Install the upstream plugin',
+    reason: 'multi-tenancy uses the upstream plugin as is, with no FrogBot wrapper to install',
+  },
 ];
 
 const SCAFFOLD_ROOTS = ['templates', 'packages/create-frogbot-app/dist/templates', 'examples'];
