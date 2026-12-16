@@ -92,6 +92,64 @@ test('folds each run into a worded line that opens to step lines, each opening i
   await expect(first.locator('.fb-tool-card__body')).toContainText('ci.example.com/deploys/812');
 });
 
+async function shootLine(page: Page, line: Locator, name: string) {
+  if (!shots) return;
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+
+    const box = (await line.boundingBox())!;
+
+    await page.screenshot({
+      path: path.join(shots, `run-line-${name}-${colorScheme}.png`),
+      clip: { x: box.x - 16, y: box.y - 12, width: box.width + 32, height: box.height + 24 },
+    });
+  }
+}
+
+async function firstLineOffsets(line: Locator) {
+  return line.evaluate((toggle) => {
+    const title = toggle.querySelector('.fb-part-run__title')!;
+    const { top } = title.getBoundingClientRect();
+    const lineHeight = Number.parseFloat(getComputedStyle(title).lineHeight);
+    const center = (selector: string) => {
+      const box = toggle.querySelector(selector)!.getBoundingClientRect();
+
+      return box.top + box.height / 2 - (top + lineHeight / 2);
+    };
+
+    return {
+      lines: Math.round(title.getBoundingClientRect().height / lineHeight),
+      icon: center('.fb-part-run__icon'),
+      chevron: center('.fb-part-run__chevron'),
+    };
+  });
+}
+
+test('centers the run line’s icon and chevron on the summary’s first line, wrapped or not, open or shut', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openToolRun(page);
+
+  const line = thread(page).getByRole('button', { name: firstLine });
+  const centered = { lines: 1, icon: 0, chevron: 0 };
+
+  await shootLine(page, line, 'one-line');
+  expect(await firstLineOffsets(line)).toEqual(centered);
+
+  await line.click();
+  await expect(line).toHaveAttribute('aria-expanded', 'true');
+  expect(await firstLineOffsets(line)).toEqual(centered);
+
+  await line.evaluate((toggle) => {
+    toggle.style.width = '12rem';
+  });
+
+  await shootLine(page, line, 'wrapped');
+  expect(await firstLineOffsets(line)).toEqual({ ...centered, lines: 2 });
+});
+
 async function startLiveRun(page: Page) {
   let release = () => {};
 
