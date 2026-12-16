@@ -2099,6 +2099,31 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/plugins/plugin-multi-tenant:
+    dependencies:
+      '@payloadcms/plugin-multi-tenant':
+        specifier: 'catalog:'
+        version: 4.0.0-beta.14(@payloadcms/ui@4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
+    devDependencies:
+      '@types/react':
+        specifier: 19.2.14
+        version: 19.2.14
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      payload:
+        specifier: 'catalog:'
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/plugins/plugin-nested-docs:
     dependencies:
       '@payloadcms/plugin-nested-docs':
@@ -3295,6 +3320,9 @@ importers:
       '@frogbotai/plugin-mcp':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-mcp
+      '@frogbotai/plugin-multi-tenant':
+        specifier: workspace:*
+        version: link:../packages/plugins/plugin-multi-tenant
       '@frogbotai/plugin-nested-docs':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-nested-docs
@@ -3382,9 +3410,6 @@ importers:
       '@payloadcms/live-preview-vue':
         specifier: 'catalog:'
         version: 4.0.0-beta.14(vue@3.5.43(typescript@6.0.3))
-      '@payloadcms/plugin-multi-tenant':
-        specifier: 'catalog:'
-        version: 4.0.0-beta.14(@payloadcms/ui@4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
       '@payloadcms/sdk':
         specifier: 'catalog:'
         version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
@@ -10317,7 +10342,6 @@ packages:
 
   libsql@0.4.7:
     resolution: {integrity: sha512-T9eIRCs6b0J1SHKYIvD8+KCJMcWZ900iZyxdnSCdqxN12Z1ijzT+jY5nrk72Jw4B0HGzms2NgpryArlJqvc3Lw==}
-    cpu: [x64, arm64, wasm32]
     os: [darwin, linux, win32]
 
   lie@3.3.0:

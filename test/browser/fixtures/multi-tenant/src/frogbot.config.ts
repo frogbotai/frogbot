@@ -1,5 +1,5 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import { multiTenantPlugin } from '@payloadcms/plugin-multi-tenant';
+import { multiTenantPlugin } from '@frogbotai/plugin-multi-tenant';
 import { buildConfig } from 'frogbot';
 
 import { projectsSlug, tenantsSlug } from '../shared';
@@ -23,7 +23,6 @@ export default buildConfig({
     },
   ],
   plugins: [
-    // @ts-expect-error The upstream plugin's type takes the engine's config, not FrogBotConfig; it runs as is, and the docs tell users the same.
     multiTenantPlugin({
       collections: { [projectsSlug]: {} },
       tenantsSlug,

@@ -70,7 +70,18 @@ test('the tenant picker sits under the logo and scopes lists and new records', a
   const slot = page.locator('.fb-app-sidebar__slot--before-nav');
 
   await expect(slot.locator('.tenant-selector')).toBeVisible();
-  await expect(picker(page).locator('.field-label')).toContainText('Tenant');
+
+  const look = await picker(page).evaluate((selector) => {
+    const label = selector.querySelector('.field-label')?.getBoundingClientRect();
+
+    return {
+      border: getComputedStyle(selector).borderBottomWidth,
+      label: label && Math.max(label.width, label.height),
+    };
+  });
+
+  expect(look).toEqual({ border: '0px', label: 1 });
+  await expect(picker(page).getByLabel('Filter by Tenant')).toBeAttached();
 
   const order = await page.locator('.fb-app-sidebar').evaluate((sidebar) => {
     const top = (selector: string) =>
