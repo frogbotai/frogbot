@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   citeUsed,
   cleanMarkdown,
+  closeFence,
   CUT_OFF_LINE,
   research,
   type ResearchProgress,
@@ -356,6 +357,47 @@ describe('deep research loop', () => {
     expect(cut.markdown).toContain(`- **Offering:\n\n${CUT_OFF_LINE}\n\n## Sources`);
     expect(whole.cutOff).toBe(false);
     expect(whole.markdown).not.toContain(CUT_OFF_LINE);
+  });
+
+  it.each([
+    ['```ts\nconst a = [1];', '```ts\nconst a = [1];\n```'],
+    ['````md\n```\ninner', '````md\n```\ninner\n````'],
+    ['~~~\nx', '~~~\nx\n~~~'],
+    ['- item\n\n  ```\n  code', '- item\n\n  ```\n  code\n  ```'],
+    ['> ```\n> quoted', '> ```\n> quoted\n> ```'],
+  ])(
+    'closes the code fence a cut-off report ends in, so its sources stay links: %j',
+    async (open, closed) => {
+      const report = await writeReport(
+        {
+          model: 'x' as never,
+          req: {
+            frogbot: {
+              generateText: () =>
+                Promise.resolve({ text: `Claim [1].\n\n${open}`, finishReason: 'length' }),
+            },
+          } as never,
+        },
+        'q',
+        'Title',
+        { learnings: ['l'], sources: [{ url: 'https://e.com/a', title: 'A', text: '' }] },
+      );
+
+      expect(report.markdown).toContain(
+        `${closed}\n\n${CUT_OFF_LINE}\n\n## Sources\n\n1. [A](<https://e.com/a>)\n`,
+      );
+    },
+  );
+
+  it('leaves a report whose fences are all closed as it is', () => {
+    for (const body of [
+      '```\nx\n```\nmore',
+      '````\n```\n````',
+      '```js\nx\n```   ',
+      'Use `` ``` `` inline.',
+    ]) {
+      expect(closeFence(body)).toBe(body);
+    }
   });
 
   it('fails a run that stopped updating, such as after a restart, and leaves a fresh one alone', () => {
