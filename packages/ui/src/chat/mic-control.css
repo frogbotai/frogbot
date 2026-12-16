@@ -126,9 +126,33 @@
     border: 0;
   }
 
-  .fb-mic-control__error {
+  .fb-mic-control__toast {
+    position: absolute;
+    bottom: calc(100% + 0.5rem);
+    inset-inline-end: 0;
+    z-index: 20;
+    max-width: min(24rem, 100%);
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-border-danger);
+    border-radius: var(--fb-radius-lg);
     color: var(--color-text-danger);
-    font-size: 0.75rem;
-    line-height: 1rem;
+    background: var(--color-bg-elevated);
+    box-shadow: var(--elevation-400-menu-panel);
+    font-size: var(--fb-text-sm);
+    line-height: 1.25rem;
+    animation: fb-mic-toast-in 150ms ease-out;
+  }
+
+  @keyframes fb-mic-toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.25rem);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fb-mic-control__toast {
+      animation: none;
+    }
   }
 }

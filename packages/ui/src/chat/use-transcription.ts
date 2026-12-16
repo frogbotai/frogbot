@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   type Dictate,
@@ -67,6 +67,8 @@ export function useMic({
     (!!dictate || typeof MediaRecorder !== 'undefined') &&
     typeof navigator !== 'undefined' &&
     !!navigator.mediaDevices?.getUserMedia;
+
+  const dismissError = useCallback(() => setError(undefined), []);
 
   report.current = { onClose, onOpen, onText };
 
@@ -175,5 +177,13 @@ export function useMic({
     if (status === 'recording') recorder.current?.stop();
   };
 
-  return { canRecord, error, start, status, stop, stream: live };
+  return {
+    canRecord,
+    dismissError,
+    error,
+    start,
+    status,
+    stop,
+    stream: live,
+  };
 }

@@ -26,6 +26,7 @@ import {
   type ComposerCommand,
   ComposerDictationContext,
   type ComposerEditorContextValue,
+  ComposerToastContext,
 } from './context.js';
 import {
   type ComposerControls,
@@ -167,6 +168,7 @@ export function Composer({
   );
 
   const [dragging, setDragging] = useState(false);
+  const [toastHost, setToastHost] = useState<HTMLFormElement | null>(null);
   const [recording, setRecording] = useState(false);
   const [dictationShown, setDictationShown] = useState(false);
   const submitting = useRef(false);
@@ -476,6 +478,7 @@ export function Composer({
         .filter(Boolean)
         .join(' ')}
       hidden={hidden}
+      ref={setToastHost}
       onSubmit={submit}
       onDragEnter={handleDrag}
       onDragOver={handleDrag}
@@ -521,24 +524,26 @@ export function Composer({
             <ComposerControlsProvider value={controls}>
               <PromptFocusProvider value={promptFocus}>
                 <ComposerDictationContext value={dictation}>
-                  <div
-                    className={`fb-composer__controls${recording ? ' fb-composer__controls--recording' : ''}`}
-                  >
-                    <div className="fb-composer__start">
-                      <AddMenu>{menuItems}</AddMenu>
-                      <div className="fb-composer__extras" hidden={recording}>
-                        {afterAddMenu}
+                  <ComposerToastContext value={toastHost}>
+                    <div
+                      className={`fb-composer__controls${recording ? ' fb-composer__controls--recording' : ''}`}
+                    >
+                      <div className="fb-composer__start">
+                        <AddMenu>{menuItems}</AddMenu>
+                        <div className="fb-composer__extras" hidden={recording}>
+                          {afterAddMenu}
+                        </div>
+                      </div>
+                      <div className="fb-composer__end">
+                        <div className="fb-composer__extras" hidden={recording}>
+                          {beforeModelPicker}
+                          {modelPicker}
+                        </div>
+                        <MicButton />
+                        <SendButton />
                       </div>
                     </div>
-                    <div className="fb-composer__end">
-                      <div className="fb-composer__extras" hidden={recording}>
-                        {beforeModelPicker}
-                        {modelPicker}
-                      </div>
-                      <MicButton />
-                      <SendButton />
-                    </div>
-                  </div>
+                  </ComposerToastContext>
                 </ComposerDictationContext>
               </PromptFocusProvider>
             </ComposerControlsProvider>

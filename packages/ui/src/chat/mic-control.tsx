@@ -1,12 +1,13 @@
 'use client';
 
 import { use, useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { GlowSpinner } from '../components/glow-spinner.js';
 import { Tooltip } from '../components/tooltip.js';
 import createLucideIcon from '../icons/createLucideIcon.js';
 import MicIcon from '../icons/icons/MicIcon.js';
-import { ComposerDictationContext } from './composer/context.js';
+import { ComposerDictationContext, ComposerToastContext } from './composer/context.js';
 import { DictationWaveform } from './dictation-waveform.js';
 import { useChatProvider } from './provider.js';
 import { type TranscriptionUpdate, useMic } from './use-transcription.js';
@@ -14,6 +15,9 @@ import { type TranscriptionUpdate, useMic } from './use-transcription.js';
 const StopSquareIcon = createLucideIcon('StopSquare', [
   ['rect', { width: '20', height: '20', x: '2', y: '2', rx: '3' }],
 ]);
+
+/** How long a mic error stays, the same as an error toast in the admin. */
+export const MIC_ERROR_MS = 6000;
 
 function useElapsed(running: boolean) {
   const [seconds, setSeconds] = useState(0);
@@ -34,7 +38,8 @@ function useElapsed(running: boolean) {
 
 /**
  * The microphone. While it records it grows into a recorder: a live waveform, the time so far and
- * Stop. While the last words arrive, the waveform gives way to "Finishing…".
+ * Stop. While the last words arrive, the waveform gives way to "Finishing…". A failure shows as a
+ * toast above the composer for `MIC_ERROR_MS`, so the composer's controls never move.
  */
 export function MicControl({
   onText,
@@ -49,6 +54,7 @@ export function MicControl({
   const dictate = provider?.adapter.dictate;
   const transcribe = provider?.manifest?.transcribe ? provider.adapter.transcribe : undefined;
   const dictation = use(ComposerDictationContext);
+  const toastHost = use(ComposerToastContext);
   const transcription = useMic({
     dictate,
     onClose: dictation?.close,
@@ -78,6 +84,17 @@ export function MicControl({
   }, [onRecordingChange, active]);
 
   useEffect(() => () => onRecordingChange?.(false), [onRecordingChange]);
+
+  const { dismissError, error: errorText } = transcription;
+
+  useEffect(() => {
+    if (!errorText) return;
+
+    const timer = setTimeout(dismissError, MIC_ERROR_MS);
+
+    return () => clearTimeout(timer);
+  }, [dismissError, errorText]);
+
   if ((!dictate && !transcribe) || !transcription.canRecord) return null;
 
   const status = (
@@ -86,11 +103,13 @@ export function MicControl({
     </span>
   );
 
-  const error = transcription.error && (
-    <span role="alert" className="fb-mic-control__error">
-      {transcription.error}
-    </span>
+  const toast = errorText && (
+    <div role="alert" className="fb-mic-control__toast">
+      {errorText}
+    </div>
   );
+
+  const error = toast && toastHost ? createPortal(toast, toastHost) : toast;
 
   if (!active) {
     return (
