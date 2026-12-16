@@ -43,7 +43,7 @@
     padding: 0;
     border: 0;
     border-radius: var(--fb-radius-md);
-    background: var(--color-bg);
+    background: var(--fb-list-grid-row-bg, var(--color-bg));
     color: var(--color-text-secondary);
     cursor: pointer;
   }
@@ -54,8 +54,15 @@
   }
 
   .fb-cell-pencil:hover {
-    background: var(--color-bg-secondary);
+    --fb-cell-pencil-tint: color-mix(in srgb, var(--color-text) 8%, transparent);
+    background:
+      linear-gradient(var(--fb-cell-pencil-tint), var(--fb-cell-pencil-tint)),
+      var(--fb-list-grid-row-bg, var(--color-bg));
     color: var(--color-text);
+  }
+
+  .fb-cell-pencil:focus-visible {
+    outline: var(--accessibility-outline);
   }
 
   .table tr:is(:hover, :focus-within) td:not([data-cell-editing]) > .fb-cell-pencil {
