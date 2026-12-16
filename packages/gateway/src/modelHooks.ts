@@ -104,6 +104,7 @@ function createModelHooks(options: ModelHookOptions) {
           presencePenalty: language.params.presencePenalty,
           frequencyPenalty: language.params.frequencyPenalty,
           seed: language.params.seed,
+          reasoning: language.params.reasoning,
         }
       : undefined;
 

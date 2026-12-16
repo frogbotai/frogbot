@@ -122,6 +122,31 @@ describe('bedrockOutputLimitDefault', () => {
     expect(withTools.params?.maxOutputTokens).toBeLessThan(64_000);
   });
 
+  it('gives a document a cost by its size, so a large PDF shrinks the limit', () => {
+    const pdf = { type: 'file', data: 'A'.repeat(4_000_000), mediaType: 'application/pdf' };
+    const args = makeArgs('us.anthropic.claude-haiku-4-5-20251001-v1:0', {
+      messages: [{ role: 'user', content: [pdf] }],
+    });
+
+    void bedrockOutputLimitDefault(args);
+
+    expect(args.params?.maxOutputTokens).toBeLessThan(200_000 - 93_750);
+  });
+
+  it('leaves the limit unset when the AI SDK reasoning option adds a budget after the hook', () => {
+    const manual = makeArgs('us.anthropic.claude-haiku-4-5-20251001-v1:0', {
+      params: { reasoning: 'high' },
+    });
+
+    const adaptive = makeArgs('us.anthropic.claude-sonnet-5-5', { params: { reasoning: 'high' } });
+
+    void bedrockOutputLimitDefault(manual);
+    void bedrockOutputLimitDefault(adaptive);
+
+    expect(manual.params?.maxOutputTokens).toBeUndefined();
+    expect(adaptive.params?.maxOutputTokens).toBe(128_000);
+  });
+
   it('leaves room for a thinking budget so the request stays within the limit', async () => {
     const args = makeArgs('us.anthropic.claude-haiku-4-5-20251001-v1:0', {
       providerOptions: { unknown: { reasoning_effort: 'high' } },

@@ -3,7 +3,7 @@ import type {
   BedrockProviderOptions,
 } from '@ai-sdk/amazon-bedrock';
 
-import type { BeforeUpstreamHook } from '../../hooks.js';
+import type { BeforeUpstreamHook, BeforeUpstreamHookArgs } from '../../hooks.js';
 import { calculateReasoningBudgetFromEffort } from '../../utils/params.js';
 import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
 import type { ModelContext } from '../catalog.js';
@@ -335,6 +335,19 @@ function thinkingBudget(providerOptions: Record<string, Options>): number {
   return typeof budget === 'number' ? budget : 0;
 }
 
+function sdkAddsBudget(args: BeforeUpstreamHookArgs): boolean {
+  const reasoning = args.params?.reasoning;
+  if (reasoning === undefined || reasoning === 'provider-default' || reasoning === 'none') {
+    return false;
+  }
+
+  if (!args.model.includes('claude') && !args.model.includes('anthropic.')) return false;
+
+  const options = args.providerOptions[converseNamespace(args.providerOptions)];
+
+  return claudeInfo(args.model).manual && !record(options)?.['reasoningConfig'];
+}
+
 /**
  * Sends the model's own output limit when the caller sets none, because Bedrock otherwise stops
  * at 4,096 tokens. The limit is fitted to the room the prompt leaves in the context window, and
@@ -344,6 +357,7 @@ function thinkingBudget(providerOptions: Record<string, Options>): number {
  */
 export const bedrockOutputLimitDefault: BeforeUpstreamHook = (args) => {
   if (!args.params || args.params.maxOutputTokens != null) return;
+  if (sdkAddsBudget(args)) return;
 
   const context = catalogContext(args.model);
   if (!context) return;
