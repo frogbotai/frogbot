@@ -719,6 +719,39 @@ test('the title opens the record, its pencil renames, and Space opens the panel'
   await expect(page.locator('.fb-record-panel')).toBeVisible();
 });
 
+test('the Rename pencil takes the background of its row', async ({ page }) => {
+  const name = `Blend ${stamp()}`;
+  const tasks = [];
+
+  for (const n of [1, 2, 3]) tasks.push(await create(page, 'tasks', { title: `${name} ${n}` }));
+
+  await prepareView(page);
+  await page.goto(`/collections/tasks?search=${encodeURIComponent(name)}&record=${tasks[1].id}`);
+  await expect(page.locator('.fb-record-panel')).toBeVisible();
+
+  const paint = (target: Locator) =>
+    target.evaluate((node) => {
+      const style = getComputedStyle(node);
+
+      return `${style.backgroundColor} ${style.backgroundImage}`;
+    });
+
+  const blends = async (title: Locator) => {
+    await title.hover();
+
+    const pencil = title.locator('.fb-cell-pencil');
+
+    await expect(pencil).toBeVisible();
+    expect(await paint(pencil)).toBe(await paint(title));
+  };
+
+  await cell(page, `${name} 3`, '_select').locator('input').check();
+
+  await blends(cell(page, `${name} 1`, 'title'));
+  await blends(cell(page, `${name} 2`, 'title'));
+  await blends(cell(page, `${name} 3`, 'title'));
+});
+
 test('a select cell menu stays inside the viewport and typing filters it', async ({ page }) => {
   const name = `Menu ${stamp()}`;
 
