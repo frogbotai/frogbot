@@ -295,7 +295,10 @@ For everything after the first deploy (pulling, logs, keys, a custom domain, inv
 ```text
 src/
 ├── agents/
-│   └── assistant.ts
+│   ├── assistant.ts
+│   └── supportAgent/
+│       ├── index.ts
+│       └── system.ts
 ├── app/
 │   └── (frogbot)/
 │       ├── [[...segments]]/
@@ -309,7 +312,9 @@ src/
 │   │   └── index.ts
 │   └── Users.ts
 ├── frogbot-types.ts
-└── frogbot.config.ts
+├── frogbot.config.ts
+└── pieces/
+    └── gmail.ts
 ```
 
 Before you choose a collection's fields, columns and views, or build a dashboard widget, custom view or field, read [ADMIN-DESIGN.md](reference/ADMIN-DESIGN.md). Decide who uses each screen and what for (from the optional follow-up answer, or your own judgement), show read-only data as text rather than grey inputs, open on the view that fits the job (a gallery for videos), and build from the `@frogbotai/ui` components it lists, such as `Stat`, `Value`, `StatusBadge`, `FactList` and `ReportView`, on the theme tokens.
@@ -319,6 +324,8 @@ Before you pick each collection's views, or change the views, columns or dashboa
 Give every collection that shows in the sidebar an `admin.icon` that says what it holds, Users included; without one the sidebar shows a folder. Pick from the names in [COLLECTIONS.md](reference/COLLECTIONS.md#icons).
 
 Each collection is a TitleCase file with a named export, imported by its own path; when it grows hooks, access rules, or endpoints, move it to `<Name>/index.ts` — the config import doesn't change.
+
+Each agent is a camelCase file with a named export. Keep a short prompt inline; when it grows past a few paragraphs, move the agent to `<agent>/index.ts` and the prompt to `<agent>/system.ts`, exported as `instructions` ([AGENTS.md](reference/AGENTS.md#long-instructions)). Create each piece instance once, in `src/pieces/<piece>.ts`, and import it from there into every agent, plugin and job that uses it ([PIECES.md](reference/PIECES.md#use-a-piece)).
 
 Use `frogbot.config.ts` as the configuration entry, `req.frogbot` in request callbacks, and `frogbot-types.ts` for generated application types.
 
