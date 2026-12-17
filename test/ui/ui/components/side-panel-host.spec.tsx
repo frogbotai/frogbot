@@ -253,7 +253,40 @@ describe('SidePanelHost', () => {
 
     act(() => void panel.open(record));
 
-    expect(guard).toHaveBeenLastCalledWith(expect.any(Function), undefined);
+    expect(guard).toHaveBeenLastCalledWith(expect.any(Function), { held: expect.any(Function) });
+  });
+
+  it('keeps the whole back stack when two switches land in one tick', async () => {
+    renderHost();
+    act(() => void panel.open(file));
+
+    const other = { id: 'posts/4', kind: 'record', label: 'Roadmap' };
+
+    await act(async () => {
+      const { open } = panel;
+
+      await Promise.all([
+        open(record, { agent: true, switch: true }),
+        open(other, { agent: true, switch: true }),
+      ]);
+    });
+
+    expect(panel.entry).toBe(other);
+
+    act(() => panel.back());
+
+    expect(panel.entry).toEqual(record);
+    expect(panel.parent).toEqual(file);
+  });
+
+  it('resolves held when the guard holds an ordinary open, as when the person stays', async () => {
+    renderHost();
+    act(() => void panel.open(file));
+    act(() => panel.setGuard((_proceed, options) => options?.held?.()));
+
+    await act(async () => expect(await panel.open(record)).toBe('held'));
+
+    expect(panel.entry).toBe(file);
   });
 
   it('resolves shown and keeps the view when asked for the entry shown now', async () => {

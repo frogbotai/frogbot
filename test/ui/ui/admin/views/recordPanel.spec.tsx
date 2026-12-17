@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   docInfo: {} as Record<string, unknown>,
   fields: [{ name: 'title', type: 'text' }] as Array<Record<string, unknown>>,
-  leave: undefined as undefined | { onConfirm: () => void },
+  leave: undefined as undefined | { onCancel: () => void; onConfirm: () => void },
   mostRecentUpdate: undefined as Record<string, unknown> | undefined,
   openModal: vi.fn(),
   push: vi.fn(),
@@ -16,7 +16,11 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@payloadcms/ui', () => ({
   useAuth: () => ({ permissions: { collections: {} } }),
-  ConfirmationModal: (props: { modalSlug: string; onConfirm: () => void }) => {
+  ConfirmationModal: (props: {
+    modalSlug: string;
+    onCancel: () => void;
+    onConfirm: () => void;
+  }) => {
     if (props.modalSlug === 'fb-record-panel-leave') mocks.leave = props;
 
     return null;
@@ -764,6 +768,40 @@ describe('record panel motion', () => {
       expect(action).not.toHaveBeenCalled();
       expect(mocks.openModal).not.toHaveBeenCalled();
       expect(panel.openId).toBe('1');
+    });
+
+    it('runs held when the person stays in the leave dialog, and the action when they leave', async () => {
+      await dirty({});
+      const action = vi.fn();
+      const held = vi.fn();
+
+      act(() => panel.guard(action, { held }));
+
+      expect(mocks.openModal).toHaveBeenCalledWith('fb-record-panel-leave');
+
+      act(() => mocks.leave!.onCancel());
+
+      expect(held).toHaveBeenCalledOnce();
+      expect(action).not.toHaveBeenCalled();
+
+      act(() => panel.guard(action, { held }));
+      act(() => mocks.leave!.onConfirm());
+
+      expect(action).toHaveBeenCalledOnce();
+      expect(held).toHaveBeenCalledOnce();
+    });
+
+    it('runs held when a cell edit fails to save before an ordinary leave', async () => {
+      render(<Tree />);
+      const action = vi.fn();
+      const held = vi.fn();
+
+      act(() => cells.setCellEdit({ commit: () => Promise.resolve(false), pending: () => true }));
+      act(() => panel.guard(action, { held }));
+      await settle();
+
+      expect(held).toHaveBeenCalledOnce();
+      expect(action).not.toHaveBeenCalled();
     });
 
     it('holds over an open cell edit without saving it', () => {

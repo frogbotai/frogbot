@@ -1,14 +1,6 @@
 'use client';
 
-import {
-  ConfirmationModal,
-  useAuth,
-  useConfig,
-  useModal,
-  useRouter,
-  useSearchParams,
-  useTranslation,
-} from '@payloadcms/ui';
+import { useAuth, useConfig, useRouter, useSearchParams, useTranslation } from '@payloadcms/ui';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useNotify } from '../notify.js';
@@ -45,6 +37,7 @@ import type {
   RecordPanelTitleFocus,
 } from './types.js';
 import { useCellEdit } from './useCellEdit.js';
+import { useLeaveConfirm } from './useLeaveConfirm.client.js';
 import { useLinkedRecord } from './useLinkedRecord.js';
 import { isPhone } from './usePhone.js';
 import { useSidePanelRecord } from './useSidePanelRecord.js';
@@ -72,8 +65,6 @@ export type {
   RecordPanelTitleFocus,
 } from './types.js';
 
-const LEAVE_MODAL = 'fb-record-panel-leave';
-
 export function RecordPanelProvider({
   children,
   collectionSlug,
@@ -99,7 +90,7 @@ export function RecordPanelProvider({
   const searchParams = useSearchParams();
   const { t } = useTranslation();
   const report = useNotify();
-  const { closeModal, openModal } = useModal();
+  const { ask: confirmLeave, modal: leaveModal } = useLeaveConfirm();
   const adminRoute = config.routes.admin;
   const settings = getPanelSettings(getEntityConfig({ collectionSlug }));
   const embedded = onClose !== undefined;
@@ -131,7 +122,6 @@ export function RecordPanelProvider({
   const [titleFocus, setTitleFocus] = useState<RecordPanelTitleFocus>();
   const [lastNav, setLastNav] = useState<RecordPanelNav>('switch');
   const formRef = useRef<RecordPanelForm | undefined>(undefined);
-  const pendingRef = useRef<(() => void) | undefined>(undefined);
   const listenersRef = useRef(new Set<(event: RecordPanelEvent) => void>());
   const createKeyRef = useRef(0);
   const navigationRef = useRef(0);
@@ -205,19 +195,18 @@ export function RecordPanelProvider({
   }, []);
 
   const askToLeave = useCallback(
-    (action: () => void, id: string | undefined, collection: string) => {
-      pendingRef.current =
+    (action: () => void, id: string | undefined, collection: string, held?: () => void) =>
+      confirmLeave(
         id === undefined
           ? action
           : () => {
               formRef.current = undefined;
               rerender(id, collection);
               action();
-            };
-
-      openModal(LEAVE_MODAL);
-    },
-    [openModal, rerender],
+            },
+        held,
+      ),
+    [confirmLeave, rerender],
   );
 
   useLinkedRecord({
@@ -253,14 +242,14 @@ export function RecordPanelProvider({
 
         if (!form?.modified || !isOpen) return void action();
 
-        const stay = noAsk ? held : () => askToLeave(action, id, collection);
+        const stay = noAsk ? held : () => askToLeave(action, id, collection, held);
 
         if (form.autosave && form.flush) {
           void form.flush().then((saved) => (saved ? action() : stay()), stay);
         } else {
           stay();
         }
-      });
+      }, held);
     },
     [afterCellEdit, askToLeave, cellEdit],
   );
@@ -561,23 +550,7 @@ export function RecordPanelProvider({
           <PanelOverlayProvider state={state}>{children}</PanelOverlayProvider>
         </CellEditContext>
       </RecordScopeContext>
-      <ConfirmationModal
-        body={t('general:changesNotSaved')}
-        cancelLabel={t('general:stayOnThisPage')}
-        confirmLabel={t('general:leaveAnyway')}
-        heading={t('general:leaveWithoutSaving')}
-        modalSlug={LEAVE_MODAL}
-        onCancel={() => {
-          pendingRef.current = undefined;
-          closeModal(LEAVE_MODAL);
-        }}
-        onConfirm={() => {
-          const action = pendingRef.current;
-          pendingRef.current = undefined;
-          closeModal(LEAVE_MODAL);
-          action?.();
-        }}
-      />
+      {leaveModal}
     </RecordPanelContext>
   );
 }

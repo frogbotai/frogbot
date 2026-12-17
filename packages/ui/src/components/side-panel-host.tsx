@@ -73,8 +73,8 @@ export type SidePanelContextValue = {
   expanded: boolean;
   /**
    * Shows an entry, resolving `'shown'` once it shows. It resolves `'held'` when a suggestion from
-   * the agent meets an open panel, or a switch meets unsaved edits; while the leave dialog asks,
-   * it waits for the person's answer. Opening the entry shown now keeps its view.
+   * the agent meets an open panel, a switch meets unsaved edits, or the person chooses to stay
+   * when the leave dialog asks. Opening the entry shown now keeps its view.
    */
   open: (entry: SidePanelEntry, options?: SidePanelOpenOptions) => Promise<SidePanelOpenResult>;
   close: () => void;
@@ -98,7 +98,7 @@ export type SidePanelContextValue = {
 export type SidePanelGuardOptions = {
   /** `false` never opens a dialog: edits it can't save at once hold the change, and `held` runs. */
   ask?: boolean;
-  /** Runs when the change was held without asking. */
+  /** Runs when the change won't run: held without asking, or the person chose to stay. */
   held?: () => void;
 };
 
@@ -180,6 +180,7 @@ export function SidePanelProvider({
   const [opened, setOpened] = useState<SidePanelEntry[]>([]);
   const [expanded, setExpanded] = useState(false);
   const entryRef = useRef(entry);
+  const parentsRef = useRef(parents);
   const guardRef = useRef<SidePanelGuard | undefined>(undefined);
   const layersRef = useRef(0);
 
@@ -200,6 +201,7 @@ export function SidePanelProvider({
   const show = useCallback(
     (next: SidePanelEntry | undefined, stack: SidePanelEntry[]) => {
       entryRef.current = next;
+      parentsRef.current = stack;
       setEntry(next);
       setParents(stack);
       if (!next) setExpanded(false);
@@ -222,6 +224,7 @@ export function SidePanelProvider({
   const open = useCallback<SidePanelContextValue['open']>(
     (next, options) => {
       const current = entryRef.current;
+      const parents = parentsRef.current;
 
       if (current && sameEntry(current, next)) {
         if (next.label !== current.label) show({ ...current, ...withoutView(next) }, parents);
@@ -248,19 +251,22 @@ export function SidePanelProvider({
           resolve('shown');
         };
 
-        guarded(change, options?.switch ? { ask: false, held: () => resolve('held') } : undefined);
+        const held = () => resolve('held');
+
+        guarded(change, options?.switch ? { ask: false, held } : { held });
       });
     },
-    [guarded, parents, show],
+    [guarded, show],
   );
 
   const close = useCallback(() => guarded(() => show(undefined, [])), [guarded, show]);
 
   const back = useCallback(() => {
+    const parents = parentsRef.current;
     const parent = parents.at(-1);
 
     if (parent) guarded(() => show(parent, parents.slice(0, -1)));
-  }, [guarded, parents, show]);
+  }, [guarded, show]);
 
   const setGuard = useCallback((guard: SidePanelGuard | undefined) => {
     guardRef.current = guard;
