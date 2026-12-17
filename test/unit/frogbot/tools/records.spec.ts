@@ -626,10 +626,11 @@ describe('recordTools', () => {
   });
 
   it('marks server reads read-only and every server tool as inside the app', () => {
-    const hints = recordTools({ collections: ['tasks'] }).map(({ annotations }) => [
-      annotations?.readOnlyHint,
-      annotations?.openWorldHint,
-    ]);
+    const hints = recordTools({ collections: ['tasks'] }).map((tool) => {
+      const annotations = 'annotations' in tool ? tool.annotations : undefined;
+
+      return [annotations?.readOnlyHint, annotations?.openWorldHint];
+    });
 
     expect(hints).toEqual([
       ...Array.from({ length: 3 }, () => [true, false]),
