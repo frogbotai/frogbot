@@ -216,7 +216,7 @@ export async function writeUser({
 
     if (shouldCommit) await commitTransaction(req);
   } catch (error) {
-    await killTransaction(req);
+    if (shouldCommit) await killTransaction(req);
     throw error;
   }
 }
