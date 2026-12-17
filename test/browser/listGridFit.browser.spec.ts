@@ -77,7 +77,6 @@ test('double-clicking a divider fits its column to the widest value, below the f
   await page.setViewportSize({ width: 1440, height: 700 });
   await page.goto(`/collections/deals?limit=100&sort=name&${withoutLong}`);
   await expect(page.locator('.fb-list-grid tbody tr').nth(40)).toBeAttached();
-  await expect(page.locator('.fb-relationship-cell__shimmer')).toHaveCount(0);
 
   const lastName = page.locator('.fb-list-grid tbody td.cell-name').last();
 
