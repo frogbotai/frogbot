@@ -14,7 +14,7 @@ import type {
 import type { CollectionAccess } from '../collections/config/types.js';
 import type { FrogBotTypes } from '../types/generated.js';
 import type { PayloadCollectionConfig } from '../types/payload.js';
-import type { FrogBotArgs, FrogBotRequest } from '../types/request.js';
+import type { FrogBotRequest } from '../types/request.js';
 import type {
   Foreach,
   Parallel,
@@ -28,7 +28,9 @@ export type JobsCollectionConfig = Omit<PayloadCollectionConfig, 'access'> & {
   access?: CollectionAccess;
 };
 
-type RequestSwapped<F> = F extends (args: infer A) => infer R ? (args: FrogBotArgs<A>) => R : F;
+type SwapRequest<A> = A extends unknown ? Omit<A, 'req'> & { req: FrogBotRequest } : never;
+
+type RequestSwapped<F> = F extends (args: infer A) => infer R ? (args: SwapRequest<A>) => R : F;
 
 type PayloadJobsAccess = NonNullable<PayloadJobsConfig['access']>;
 
@@ -40,9 +42,32 @@ type PayloadScheduleHooks = NonNullable<PayloadSchedule['hooks']>;
 
 type PayloadRetryConfig = Exclude<NonNullable<PayloadTaskConfig['retries']>, number>;
 
+type PayloadBeforeSchedule = NonNullable<PayloadScheduleHooks['beforeSchedule']>;
+
+type PayloadAfterSchedule = NonNullable<PayloadScheduleHooks['afterSchedule']>;
+
+/** Decides whether a schedule queues a job. `defaultBeforeSchedule` is Payload's rule, which takes the same args. */
+export type BeforeScheduleHook = (
+  args: Omit<SwapRequest<Parameters<PayloadBeforeSchedule>[0]>, 'defaultBeforeSchedule'> & {
+    defaultBeforeSchedule: BeforeScheduleHook;
+  },
+) => ReturnType<PayloadBeforeSchedule>;
+
+type AfterScheduleArgs<A> = A extends unknown
+  ? Omit<A, 'defaultAfterSchedule' | 'req'> & {
+      defaultAfterSchedule: AfterScheduleHook;
+      req: FrogBotRequest;
+    }
+  : never;
+
+/** Runs after a schedule queued a job, failed or skipped. `status` narrows `error` and `job`. */
+export type AfterScheduleHook = (
+  args: AfterScheduleArgs<Parameters<PayloadAfterSchedule>[0]>,
+) => ReturnType<PayloadAfterSchedule>;
+
 /** A task's or workflow's schedule entry. Its hooks get `FrogBotRequest`. */
 export type JobSchedule = Omit<PayloadSchedule, 'hooks'> & {
-  hooks?: { [K in keyof PayloadScheduleHooks]?: RequestSwapped<PayloadScheduleHooks[K]> };
+  hooks?: { afterSchedule?: AfterScheduleHook; beforeSchedule?: BeforeScheduleHook };
 };
 
 /** How a task or workflow retries. `shouldRestore` gets `FrogBotRequest`. */
