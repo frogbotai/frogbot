@@ -110,6 +110,7 @@ export async function InboxView(props: AdminViewServerProps) {
       permissions={initPageResult.permissions}
       req={attachRegisteredFrogBot(req)}
       searchParams={searchParams}
+      user={req.user ?? undefined}
       viewActions={payload.config.admin.components?.actions}
       visibleEntities={initPageResult.visibleEntities}
     >

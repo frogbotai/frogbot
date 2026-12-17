@@ -139,6 +139,7 @@ export async function SettingsView(props: SettingsViewProps) {
       permissions={initPageResult.permissions}
       req={frogbotReq}
       searchParams={searchParams}
+      user={initPageResult.req.user ?? undefined}
       visibleEntities={initPageResult.visibleEntities}
     >
       <SetStepNav nav={[{ label: title }]} />
