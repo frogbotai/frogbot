@@ -38,6 +38,8 @@ export const connections: ConnectionEntry[] = [{ piece: figma, oauth: true }]
 | --- | --- | --- | --- |
 | `slug` | `string` | `'figma'` | Instance slug. It prefixes tool slugs, such as `figma_findFrame`. |
 | `auth.accessToken` | `string` | — | A personal access token, sent as `X-Figma-Token`. |
+| `auth.refreshToken` | `string` | — | Set by sign-in; FrogBot renews the token with it. |
+| `auth.tokenType` | `'personal' \| 'oauth'` | `'personal'` | How the token is sent: `'oauth'` as `Authorization: Bearer`. Sign-in sets it. |
 | `oauth` | `OAuthApp` | — | Your [Figma OAuth app](#create-a-figma-oauth-app)'s client ID and secret. Enables `oauth: true` connection entries. |
 | `scopes` | Figma scope names, or `({ defaultScopes }) => names` | `file_content:read` | Scopes for sign-in. Add one only for [`customApiCall`](#actions) requests that need it. See [Choose OAuth scopes](/connections/overview#choose-oauth-scopes). |
 
