@@ -55,11 +55,14 @@ export function pageInputSchema(req: FrogBotRequest) {
 
 export async function readMedia(req: FrogBotRequest, id: number | string): Promise<string> {
   const doc = await req.frogbot.findByID({ collection: 'media', id, req });
+
+  if (typeof doc.filename !== 'string') return '';
+
   const bytes = await readStoredBytes({
     req,
     collection: 'media',
-    doc: { id: doc.id, filename: String(doc.filename), filesize: doc.filesize },
-    label: String(doc.filename),
+    doc: { id: doc.id, filename: doc.filename, filesize: doc.filesize },
+    label: doc.filename,
     maxBytes: 1024,
   });
 
@@ -85,10 +88,22 @@ export async function placeOrders(req: FrogBotRequest, totals: number[]): Promis
   return owns;
 }
 
-export function canUpdatePage(req: FrogBotRequest, id: number | string) {
+export async function canUpdatePage(req: FrogBotRequest, id: number | string): Promise<boolean> {
   const { access } = req.frogbot.collections.pages.config;
+  const result = await executeAccess(
+    { req, id, slug: 'pages', disableErrors: true },
+    access.update,
+  );
 
-  return executeAccess({ req, id, slug: 'pages', disableErrors: true }, access.update);
+  if (typeof result !== 'object') return result;
+
+  const { totalDocs } = await req.frogbot.count({
+    collection: 'pages',
+    where: { and: [{ id: { equals: id } }, result] },
+    req,
+  });
+
+  return totalDocs > 0;
 }
 
 export function signInLinks(req: FrogBotRequest) {
@@ -101,7 +116,7 @@ export function signInLinks(req: FrogBotRequest) {
   };
 }
 
-/** A copy of `req` whose `transactionID` changes don't reach the original. */
+/** A copy of `req` that starts in its transaction; later `transactionID` changes don't reach the original. */
 export function outsideTransaction(req: FrogBotRequest): FrogBotRequest {
   return isolateObjectProperty(req, 'transactionID');
 }

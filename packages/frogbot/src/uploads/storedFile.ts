@@ -152,6 +152,7 @@ function tooLarge(label: string, maxBytes: number): Error {
 
 /** The argument of `readStoredBytes`. */
 export type ReadStoredBytesProps = {
+  /** Gives the storage handlers the user and context. Nothing checks its access. */
   req: FrogBotRequest;
   /** The upload collection's slug. */
   collection: string;
@@ -170,11 +171,14 @@ export type ReadStoredBytesProps = {
 /**
  * Reads a stored upload's bytes through the collection's storage handlers, else from its
  * `staticDir`, with a size cap, a timeout (30 seconds by default) and the caller's signal, so a
- * stopped turn stops the read. Errors name the file by `label`.
+ * stopped turn stops the read. Errors name the file by `label`. It checks no access: fetch the doc
+ * with `findByID` and the user's `req` first.
  *
  * @example
  * const media = await req.frogbot.findByID({ collection: 'media', id, req });
- * const bytes = await readStoredBytes({ req, collection: 'media', doc: media, label: media.filename });
+ * if (typeof media.filename === 'string') {
+ *   const bytes = await readStoredBytes({ req, collection: 'media', doc: media, label: media.filename });
+ * }
  */
 export async function readStoredBytes({
   req,

@@ -18,7 +18,7 @@ Everything an app or plugin needs on the server comes from `frogbot`. Code that 
 | To run a collection's access function | `executeAccess` |
 | A field error with a 400 response that names the field | `ValidationError` |
 | Cookies from a request, or an admin or API link | `parseCookies`, `formatAdminURL` |
-| A request copy whose transaction stays its own | `isolateObjectProperty` |
+| A request copy whose later `transactionID` changes stay its own | `isolateObjectProperty` |
 | Direct database writes that skip hooks | `req.frogbot.db`, typed `Database` |
 | A shared block library | the `Block` and `Field` types |
 
@@ -84,21 +84,24 @@ export function uploadFields(req: FrogBotRequest): string[] {
 }
 ```
 
-`getCollectionInputSchema({ collectionSlug, req })` returns an `EntityInputSchema`: the JSON schema of what a create or update of the collection accepts, for example to hand a model a page's shape. Pass `permissions` to keep only the fields the user may write.
+`getCollectionInputSchema({ collectionSlug, req })` returns an `EntityInputSchema`: the JSON schema of what a create or update of the collection accepts, for example to hand a model a page's shape.
 
 ## Reading stored files
 
-`readStoredBytes` reads an upload through the collection's storage adapter, or from its `staticDir`, with a size cap, a 30-second timeout and an optional abort signal.
+`readStoredBytes` reads an upload through the collection's storage adapter, or from its `staticDir`, with a size cap, a 30-second timeout and an optional abort signal. It checks no access: fetch the doc with `findByID` and the user's `req` first, so the read access decides whether the user gets the file.
 
 ```ts
 import { type FrogBotRequest, readStoredBytes } from 'frogbot'
 
 export async function mediaText(req: FrogBotRequest, id: string): Promise<string> {
   const doc = await req.frogbot.findByID({ collection: 'media', id, req })
+
+  if (typeof doc.filename !== 'string') return ''
+
   const bytes = await readStoredBytes({
     req,
     collection: 'media',
-    doc,
+    doc: { id: doc.id, filename: doc.filename, filesize: doc.filesize },
     label: doc.filename,
     maxBytes: 5_000_000,
   })
@@ -109,7 +112,7 @@ export async function mediaText(req: FrogBotRequest, id: string): Promise<string
 
 | Option | Type | Description |
 | --- | --- | --- |
-| `req` | `FrogBotRequest` | The request to read as. |
+| `req` | `FrogBotRequest` | Gives the storage handlers the user and context. Nothing checks its access. |
 | `collection` | `string` | The upload collection's slug. |
 | `doc` | `{ id, filename, prefix?, filesize? }` | The upload record. |
 | `label` | `string` | How errors name the file. |
@@ -119,17 +122,28 @@ export async function mediaText(req: FrogBotRequest, id: string): Promise<string
 
 ## Transactions and access
 
-`initTransaction(req)`, `commitTransaction(req)` and `killTransaction(req)` manage a transaction on the request. `initTransaction` returns `true` only when it started the transaction. When `req` already carries one, from the operation that called your hook, it returns `false`: your writes join that transaction, and its owner commits or rolls it back. See [Transactions](/database/transactions#direct-transaction-access).
+`initTransaction(req)`, `commitTransaction(req)` and `killTransaction(req)` manage a transaction on the request. `initTransaction` returns `true` only when it started the transaction. When `req` already carries one, from the operation that called your hook, it returns `false`: your writes join that transaction, and its owner commits or rolls it back. See [Your Own Transaction](/database/transactions#your-own-transaction).
 
-`executeAccess({ req, slug, id, data }, access)` runs an access function, such as `req.frogbot.collections.posts.config.access.update`, and throws `Forbidden` when it denies. Pass `disableErrors: true` to get `false` instead. With no function, any signed-in user is allowed.
+`executeAccess({ req, slug, id, data }, access)` runs an access function, such as `req.frogbot.collections.posts.config.access.update`, and throws `Forbidden`, also exported from `frogbot`, when it denies. Pass `disableErrors: true` to get `false` instead. With no function, any signed-in user is allowed.
+
+The result can be a `Where`, which means "only the docs that match it", not "yes". To ask about one doc, count it with the `Where`:
 
 ```ts
 import { executeAccess, type FrogBotRequest } from 'frogbot'
 
 export async function canEdit(req: FrogBotRequest, id: string): Promise<boolean> {
   const { access } = req.frogbot.collections.posts.config
+  const result = await executeAccess({ req, id, slug: 'posts', disableErrors: true }, access.update)
 
-  return Boolean(await executeAccess({ req, id, slug: 'posts', disableErrors: true }, access.update))
+  if (typeof result !== 'object') return result
+
+  const { totalDocs } = await req.frogbot.count({
+    collection: 'posts',
+    where: { and: [{ id: { equals: id } }, result] },
+    req,
+  })
+
+  return totalDocs > 0
 }
 ```
 
@@ -146,7 +160,7 @@ throw new ValidationError({
 })
 ```
 
-`parseCookies(req.headers)` returns a `Map` of the request's cookies. `formatAdminURL({ adminRoute: req.frogbot.config.routes.admin, path: '/account', serverURL })` builds an admin or API link. `isolateObjectProperty(req, 'transactionID')` returns a copy of `req` whose transaction doesn't reach the original, for work that must run outside it.
+`parseCookies(req.headers)` returns a `Map` of the request's cookies. `formatAdminURL({ adminRoute: req.frogbot.config.routes.admin, path: '/account', serverURL })` builds an admin or API link. `isolateObjectProperty(req, 'transactionID')` returns a copy of `req` that starts in the same transaction. Only later changes to the copy's `transactionID` stay off the original.
 
 ## Shared blocks
 
