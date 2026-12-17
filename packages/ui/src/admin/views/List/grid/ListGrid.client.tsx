@@ -19,7 +19,7 @@ import { createPortal } from 'react-dom';
 
 import { rowRecordId } from '../../panel/recordSteps.js';
 import { patchPreference } from '../../preferences.js';
-import { measureColumn } from './fitColumn.js';
+import { loadColumn, measureColumn } from './fitColumn.js';
 import {
   clampWidth,
   COLUMN_WIDTH,
@@ -401,8 +401,12 @@ function ResizeHandle({ accessor, cell }: { accessor: string; cell: HTMLTableCel
 
     if (!grid) return;
 
-    resize(accessor, fitWidth(measureColumn(grid, accessor)));
-    save();
+    void loadColumn(grid, accessor).then(() => {
+      if (!grid.isConnected) return;
+
+      resize(accessor, fitWidth(measureColumn(grid, accessor)));
+      save();
+    });
   };
 
   /* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex -- a focusable separator is ARIA's window splitter widget */
