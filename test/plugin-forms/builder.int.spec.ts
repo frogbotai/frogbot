@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 
 import type { FormDocument, FormMode } from '@frogbotai/plugin-forms';
 import { FormPreviewView } from '@frogbotai/plugin-forms/rsc';
-import { type AdminViewServerProps, getAccessResults, type PayloadRequest } from 'payload';
+import type { AdminViewServerProps } from 'frogbot';
+import { getAccessResults, type PayloadRequest } from 'payload';
 import { isValidElement, type ReactElement } from 'react';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -166,7 +167,6 @@ describe(`form builder field lists [${adapterLabel}]`, () => {
 
       return FormPreviewView({
         initPageResult: { permissions, req },
-        payload: req.payload,
         server: { notFound },
       } as unknown as AdminViewServerProps);
     }

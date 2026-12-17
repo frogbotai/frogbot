@@ -48,6 +48,8 @@ const WRAPPER = ['wrapPayloadPlugin'];
  * request in its callbacks; components Payload renders with its own props, since the import map,
  * preferences and login slots aren't on `req.frogbot`; and two-factor's use of Payload's login, reset
  * and first-register operations. The check fails when an entry stops matching, so the list only shrinks.
+ *
+ * @type {Record<string, string[]>}
  */
 export const KNOWN_GAPS = {
   'packages/plugins/plugin-nested-docs/src/index.ts': WRAPPER,
