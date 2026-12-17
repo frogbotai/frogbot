@@ -2,6 +2,7 @@ import type { PayloadRequest } from 'payload';
 
 import { attachRegisteredFrogBotIfStarted } from '../../config/attachFrogBot.js';
 import type { Block, Field } from './types.js';
+import { rememberOriginal } from './wrappedOriginals.js';
 
 type RequestArgs = { args?: { req?: PayloadRequest }; req?: PayloadRequest } | undefined;
 
@@ -47,6 +48,7 @@ export function wrapRequestFunction(fn: unknown): unknown {
   const wrapped: RequestFunction = (args) => (fn as RequestFunction)(attachRequest(args));
 
   wrappedFunctions.add(wrapped);
+  rememberOriginal(wrapped, fn);
 
   return wrapped;
 }
@@ -58,6 +60,7 @@ function wrapValidate(validate: unknown): unknown {
     (validate as ValidateFunction)(value, attachRequest(options));
 
   wrappedFunctions.add(wrapped);
+  rememberOriginal(wrapped, validate);
 
   return wrapped;
 }
