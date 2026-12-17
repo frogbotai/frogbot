@@ -295,6 +295,21 @@
     white-space: nowrap;
   }
 
+  /* While a column is being fitted, its cells lay their content out on one line at full width. */
+  .fb-list-grid[data-fitting] [data-fit] > * {
+    width: max-content !important;
+  }
+
+  .fb-list-grid[data-fitting] [data-fit] * {
+    max-width: none !important;
+    -webkit-line-clamp: none !important;
+    white-space: nowrap !important;
+  }
+
+  .fb-list-grid[data-fitting] [data-fit] {
+    white-space: nowrap !important;
+  }
+
   .fb-list-grid .table tbody tr:is(:hover, :focus-within) {
     --fb-list-grid-row-bg: var(--color-bg-secondary);
   }

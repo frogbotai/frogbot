@@ -19,6 +19,7 @@ import { createPortal } from 'react-dom';
 
 import { rowRecordId } from '../../panel/recordSteps.js';
 import { patchPreference } from '../../preferences.js';
+import { measureColumn } from './fitColumn.js';
 import {
   clampWidth,
   COLUMN_WIDTH,
@@ -26,6 +27,7 @@ import {
   columnWidthsCss,
   CONTROL_COLUMNS,
   fitTitleWidth,
+  fitWidth,
   type GridSettings,
   headerAccessor,
   type PhoneLayout,
@@ -391,6 +393,18 @@ function ResizeHandle({ accessor, cell }: { accessor: string; cell: HTMLTableCel
     save();
   };
 
+  const fit = (event: { preventDefault: () => void; stopPropagation: () => void }) => {
+    const grid = cell.closest<HTMLElement>(`.${baseClass}`);
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (!grid) return;
+
+    resize(accessor, fitWidth(measureColumn(grid, accessor)));
+    save();
+  };
+
   /* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex -- a focusable separator is ARIA's window splitter widget */
   return (
     <div
@@ -402,8 +416,15 @@ function ResizeHandle({ accessor, cell }: { accessor: string; cell: HTMLTableCel
       className={`${baseClass}__resize`}
       data-active={active ? '' : undefined}
       onClick={(event) => event.stopPropagation()}
+      onDoubleClick={fit}
       onKeyDown={(event) => {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.key === 'Enter') {
+          fit(event);
+
+          return;
+        }
+
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
 
         event.preventDefault();
