@@ -90,7 +90,9 @@ async function signInAs(
   return page;
 }
 
-test('the tenant picker sits under the logo and scopes lists and new records', async ({ page }) => {
+test('the tenant picker sits under the logo, on its left edge, and scopes lists and new records', async ({
+  page,
+}) => {
   const ids = await seed(page);
 
   await page.goto(`/collections/${projectsSlug}`);
@@ -99,16 +101,37 @@ test('the tenant picker sits under the logo and scopes lists and new records', a
 
   await expect(slot.locator('.tenant-selector')).toBeVisible();
 
-  const look = await picker(page).evaluate((selector) => {
-    const label = selector.querySelector('.field-label')?.getBoundingClientRect();
+  const look = await page.locator('.fb-app-sidebar').evaluate((sidebar) => {
+    const left = (selector: string) => {
+      const element = sidebar.querySelector(selector);
+
+      if (!element) return NaN;
+
+      const range = document.createRange();
+
+      range.selectNodeContents(element);
+
+      return Math.round(
+        (element.matches('.field-label') ? range : element).getBoundingClientRect().left,
+      );
+    };
 
     return {
-      border: getComputedStyle(selector).borderBottomWidth,
-      label: label && Math.max(label.width, label.height),
+      border: getComputedStyle(sidebar.querySelector('.tenant-selector')!).borderBottomWidth,
+      box: left('.tenant-selector .rs__control'),
+      label: left('.tenant-selector .field-label'),
+      logo: left('.fb-app-sidebar__logo'),
+      nav: left('.fb-app-sidebar__nav'),
     };
   });
 
-  expect(look).toEqual({ border: '0px', label: 1 });
+  expect(look.border).toBe('0px');
+  await expect(picker(page).locator('.field-label')).toHaveText('Brand');
+  expect({ box: look.box, label: look.label, logo: look.logo }).toEqual({
+    box: look.nav,
+    label: look.nav,
+    logo: look.nav,
+  });
   await expect(picker(page).getByLabel('Filter by Tenant')).toBeAttached();
 
   const order = await page.locator('.fb-app-sidebar').evaluate((sidebar) => {

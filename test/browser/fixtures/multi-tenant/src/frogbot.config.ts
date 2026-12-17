@@ -38,6 +38,7 @@ export default buildConfig({
   plugins: [
     multiTenantPlugin({
       collections: { [projectsSlug]: {}, [tasksSlug]: {}, [settingsSlug]: { isGlobal: true } },
+      tenantSelectorLabel: 'Brand',
       tenantsSlug,
       userHasAccessToAllTenants: (user) => user.email === adminEmail,
     }),

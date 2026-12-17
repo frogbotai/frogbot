@@ -228,7 +228,7 @@ test.describe('nav shell on desktop', () => {
     await expect(composerInput(page)).toBeVisible();
   });
 
-  test('grouped and ungrouped collections share one left edge, lined up with the group label', async ({
+  test('the logo and grouped and ungrouped collections share one left edge, lined up with the group label', async ({
     page,
   }) => {
     await loadWithSidebarOpen(page);
@@ -259,6 +259,11 @@ test.describe('nav shell on desktop', () => {
 
     expect(await edges('Chats')).toEqual(ungrouped);
     expect(await labelText).toBe(ungrouped.icon);
+    expect(
+      await page
+        .locator('.fb-app-sidebar__logo')
+        .evaluate((logo) => Math.round(logo.getBoundingClientRect().left)),
+    ).toBe(ungrouped.link);
   });
 
   test('collapsed sidebar stays visible as an icon rail', async ({ page }) => {
@@ -271,6 +276,18 @@ test.describe('nav shell on desktop', () => {
     await expect.poll(() => contentWidth(page)).toBe(desktop.width - collapsedWidth);
     await expect(page.locator('.fb-app-sidebar__logo')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Account' })).toBeVisible();
+
+    const centres = await page.locator('.fb-app-sidebar').evaluate((sidebar) => {
+      const centre = (selector: string) => {
+        const box = sidebar.querySelector(selector)!.getBoundingClientRect();
+
+        return Math.round(box.left + box.width / 2);
+      };
+
+      return { logo: centre('.fb-app-sidebar__logo'), nav: centre('.fb-app-sidebar__nav') };
+    });
+
+    expect(centres.logo).toBe(centres.nav);
     await expect(page.locator('#frogbot-nav-section-collections')).toHaveCount(0);
     await expect(collectionNavIcon(page, 'chats')).toHaveCount(0);
     await noHorizontalOverflow(page);
