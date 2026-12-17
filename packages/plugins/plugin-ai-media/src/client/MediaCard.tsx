@@ -3,7 +3,7 @@
 import './MediaCard.css';
 
 import { Button, useSidePanel } from '@frogbotai/ui';
-import { useConfig } from '@frogbotai/ui/admin';
+import { toast, useConfig } from '@frogbotai/ui/admin';
 import { fileEntry, recordEntry, useChatProvider } from '@frogbotai/ui/chat';
 import {
   ToolActionsContext,
@@ -28,11 +28,18 @@ type File = {
   height?: number;
 };
 
-type Input = { prompt?: string; n?: number; size?: string; aspectRatio?: string };
+type Input = {
+  prompt?: string;
+  n?: number;
+  size?: string;
+  aspectRatio?: string;
+  references?: unknown[];
+};
 
 const ASSET = /^asset:(.+)$/;
 const MAX_LOAD_RETRIES = 2;
-const percent = new Intl.NumberFormat(undefined, { style: 'percent' });
+const RETRY_DELAY_MS = 500;
+const COPIED_MS = 2000;
 
 function isFile(value: unknown): value is File {
   if (!value || typeof value !== 'object') return false;
@@ -51,12 +58,14 @@ function filesOf(output: unknown): File[] {
   return Array.isArray(files) ? files.filter(isFile) : [];
 }
 
+function ratioOf(input: Input): string | undefined {
+  return input.aspectRatio ?? input.size;
+}
+
 function aspectOf(input: Input, file?: File): number {
   if (file?.width && file.height) return file.width / file.height;
 
-  const [width, height] = (input.aspectRatio ?? input.size?.replace('x', ':') ?? '1:1')
-    .split(':')
-    .map(Number);
+  const [width, height] = (ratioOf(input)?.replace('x', ':') ?? '1:1').split(':').map(Number);
 
   return width > 0 && height > 0 ? width / height : 1;
 }
@@ -67,31 +76,80 @@ function frameStyle(aspect: number): CSSProperties {
   return { aspectRatio: String(aspect), maxWidth };
 }
 
+class LookupError extends Error {
+  constructor(readonly retry: boolean) {
+    super('Image unavailable');
+  }
+}
+
+async function lookupURL(path: string, signal?: AbortSignal): Promise<string> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await fetch(path, { credentials: 'include', signal });
+
+      if (!response.ok) throw new LookupError(response.status >= 500 || response.status === 429);
+
+      const doc = (await response.json()) as { url?: unknown };
+
+      if (typeof doc.url !== 'string') throw new LookupError(false);
+
+      return doc.url;
+    } catch (error) {
+      const retry = error instanceof LookupError ? error.retry : !signal?.aborted;
+
+      if (!retry || attempt >= MAX_LOAD_RETRIES) throw error;
+
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS * (attempt + 1)));
+    }
+  }
+}
+
+type Named = Pick<File, 'collection' | 'id'>;
+
+function useLookup(): (file: Named, signal?: AbortSignal) => Promise<string> {
+  const { config } = useConfig();
+
+  return ({ collection, id }, signal) =>
+    lookupURL(
+      `${config.serverURL}${config.routes.api}/${encodeURIComponent(collection)}/${encodeURIComponent(String(id))}?depth=0`,
+      signal,
+    );
+}
+
 type Loaded = { key: string; url?: string; failed?: boolean };
 
-function useFileURL(file: File): Loaded {
-  const { config } = useConfig();
-  const key = `${file.collection}/${file.id}`;
+function useFileURL({ collection, id }: Named): Loaded {
+  const lookup = useLookup();
+  const key = `${collection}/${id}`;
   const [loaded, setLoaded] = useState<Loaded>({ key });
+  const lookupRef = useRef(lookup);
+
+  useEffect(() => {
+    lookupRef.current = lookup;
+  });
 
   useEffect(() => {
     const controller = new AbortController();
-    const path = `${config.serverURL}${config.routes.api}/${encodeURIComponent(file.collection)}/${encodeURIComponent(String(file.id))}?depth=0`;
 
-    fetch(path, { credentials: 'include', signal: controller.signal })
-      .then(async (response) => {
-        const doc = response.ok ? ((await response.json()) as { url?: unknown }) : undefined;
-
-        setLoaded(typeof doc?.url === 'string' ? { key, url: doc.url } : { key, failed: true });
-      })
-      .catch(() => {
+    lookupRef.current({ collection, id }, controller.signal).then(
+      (url) => setLoaded({ key, url }),
+      () => {
         if (!controller.signal.aborted) setLoaded({ key, failed: true });
-      });
+      },
+    );
 
     return () => controller.abort();
-  }, [config.routes.api, config.serverURL, file.collection, file.id, key]);
+  }, [collection, id, key]);
 
   return loaded.key === key ? loaded : { key };
+}
+
+async function fileBlob(lookup: ReturnType<typeof useLookup>, file: File): Promise<Blob> {
+  const response = await fetch(await lookup(file), { credentials: 'include' });
+
+  if (!response.ok) throw new Error(`The file answered ${response.status}.`);
+
+  return response.blob();
 }
 
 function FileImage({ file, className }: { file: File; className: string }) {
@@ -135,40 +193,121 @@ function useOpen(file: File | undefined): (() => void) | undefined {
     : undefined;
 }
 
-function Shown({ file, input }: { file: File; input: Input }) {
+function useEdit(file: File): (() => void) | undefined {
+  const actions = use(ToolActionsContext);
+  const lookup = useLookup();
+  const attach = actions?.isReadonly ? undefined : actions?.attachFiles;
+
+  if (!attach) return undefined;
+
+  return () => {
+    fileBlob(lookup, file)
+      .then((blob) => {
+        const attached = attach([
+          new globalThis.File([blob], file.filename, { type: blob.type || 'image/png' }),
+        ]);
+
+        if (!attached) throw new Error('This chat takes no files.');
+      })
+      .catch(() => toast.error('Couldn’t attach the image to your message.'));
+  };
+}
+
+function Shown({ file, input, label }: { file: File; input: Input; label: string }) {
   const open = useOpen(file);
-  const style = frameStyle(aspectOf(input, file));
+  const edit = useEdit(file);
   const image = <FileImage className="fb-media-card__image" file={file} />;
 
-  return open ? (
-    <button
-      aria-label={`Open ${file.alt || file.filename} beside the chat`}
-      className="fb-media-card__frame fb-media-card__frame--button fb-slide-none"
-      style={style}
-      type="button"
-      onClick={open}
-    >
-      {image}
-    </button>
-  ) : (
-    <div className="fb-media-card__frame" style={style}>
-      {image}
+  return (
+    <div className="fb-media-card__frame" style={frameStyle(aspectOf(input, file))}>
+      {open ? (
+        <button
+          aria-label={`Open ${label} beside the chat`}
+          className="fb-media-card__open fb-slide-none"
+          type="button"
+          onClick={open}
+        >
+          {image}
+        </button>
+      ) : (
+        image
+      )}
+      {edit ? (
+        <button
+          aria-label={`Edit ${label}`}
+          className="fb-media-card__edit fb-slide-none"
+          type="button"
+          onClick={edit}
+        >
+          Edit
+        </button>
+      ) : null}
     </div>
   );
 }
 
-function Placeholder({ input, startedAt }: { input: Input; startedAt: number }) {
+function Placeholder({
+  input,
+  label,
+  startedAt,
+}: {
+  input: Input;
+  label: string;
+  startedAt: number;
+}) {
   const progress = useProgress(startedAt, true);
 
   return (
     <div
       aria-busy
-      aria-label="Generating image..."
+      aria-label={label}
       className="fb-media-card__frame fb-media-card__frame--pending"
       role="img"
       style={frameStyle(aspectOf(input))}
     >
-      <span className="fb-media-card__pill">{percent.format(progress / 100)}</span>
+      <span aria-hidden className="fb-media-card__status">
+        {label}
+      </span>
+      <span
+        aria-label="Progress"
+        aria-valuemax={100}
+        aria-valuemin={0}
+        aria-valuenow={progress}
+        className="fb-media-card__bar"
+        role="progressbar"
+      >
+        <span className="fb-media-card__bar-fill" style={{ width: `${progress}%` }} />
+      </span>
+    </div>
+  );
+}
+
+function Failure({
+  input,
+  part,
+  stopped,
+}: {
+  input: Input;
+  part: ToolPartValue;
+  stopped: boolean;
+}) {
+  const actions = use(ToolActionsContext);
+  const ask = actions?.isReadonly ? undefined : actions?.ask;
+  const error = part.state === 'output-error' ? part.errorText : undefined;
+
+  return (
+    <div
+      className="fb-media-card__frame fb-media-card__frame--failed"
+      role="alert"
+      style={frameStyle(aspectOf(input))}
+    >
+      <strong className="fb-media-card__failure">{failureTitle(error, stopped)}</strong>
+      {error ? <p className="fb-media-card__error">{error}</p> : null}
+      {ask ? (
+        <Button size="sm" variant="outline" onClick={() => ask('Try generating that image again.')}>
+          Try again
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -180,39 +319,51 @@ const RAIL_KEYS: Record<string, (index: number, count: number) => number> = {
   End: (_, count) => count - 1,
 };
 
-function Gallery({ files, input }: { files: File[]; input: Input }) {
-  const [selected, setSelected] = useState(0);
+function Gallery({
+  files,
+  input,
+  selected,
+  onSelect,
+}: {
+  files: File[];
+  input: Input;
+  selected: number;
+  onSelect: (index: number) => void;
+}) {
   const rail = useRef<HTMLDivElement>(null);
-  const current = files[Math.min(selected, files.length - 1)];
+  const current = files[selected];
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const move = RAIL_KEYS[event.key];
-    if (!move || files.length === 0) return;
+    if (!move) return;
 
     event.preventDefault();
     const next = move(selected, files.length);
 
-    setSelected(next);
+    onSelect(next);
     rail.current?.querySelectorAll<HTMLButtonElement>('button')[next]?.focus();
   };
 
   return (
     <div className="fb-media-card__gallery">
       <div className="fb-media-card__main">
-        {current ? (
-          <Shown key={`${current.collection}/${current.id}`} file={current} input={input} />
-        ) : null}
+        <Shown
+          key={`${current.collection}/${current.id}`}
+          file={current}
+          input={input}
+          label={`generated image ${selected + 1}`}
+        />
       </div>
       <div ref={rail} aria-label="Generated images" className="fb-media-card__rail" role="group">
         {files.map((file, index) => (
           <button
             key={`${file.collection}/${file.id}`}
             aria-label={`Show generated image ${index + 1}`}
-            aria-pressed={file === current}
+            aria-pressed={index === selected}
             className="fb-media-card__thumb fb-slide-none"
-            tabIndex={file === current ? 0 : -1}
+            tabIndex={index === selected ? 0 : -1}
             type="button"
-            onClick={() => setSelected(index)}
+            onClick={() => onSelect(index)}
             onKeyDown={onKeyDown}
           >
             <FileImage className="fb-media-card__thumb-image" file={file} />
@@ -223,14 +374,101 @@ function Gallery({ files, input }: { files: File[]; input: Input }) {
   );
 }
 
+function PendingGallery({
+  input,
+  label,
+  startedAt,
+  wanted,
+}: {
+  input: Input;
+  label: string;
+  startedAt: number;
+  wanted: number;
+}) {
+  return (
+    <div className="fb-media-card__gallery">
+      <div className="fb-media-card__main">
+        <Placeholder input={input} label={label} startedAt={startedAt} />
+      </div>
+      <div aria-hidden className="fb-media-card__rail">
+        {Array.from({ length: wanted }, (_, index) => (
+          <span key={index} className="fb-media-card__thumb fb-media-card__thumb--pending" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Caption({ file, prompt }: { file?: File; prompt?: string }) {
+  const lookup = useLookup();
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), COPIED_MS);
+
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  if (!prompt && !file) return null;
+
+  const copy = () => {
+    if (!prompt) return;
+
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(prompt))
+      .then(
+        () => setCopied(true),
+        () => toast.error('Failed to copy prompt'),
+      );
+  };
+
+  const download = () => {
+    if (!file) return;
+
+    fileBlob(lookup, file).then(
+      (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+
+        link.href = url;
+        link.download = file.filename;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+      },
+      () => toast.error('Could not download image'),
+    );
+  };
+
+  return (
+    <div className="fb-media-card__caption">
+      {prompt ? (
+        <p className="fb-media-card__prompt" dir="auto">
+          {prompt}
+        </p>
+      ) : null}
+      {file ? (
+        <div className="fb-media-card__actions">
+          {prompt ? (
+            <Button size="sm" variant="outline" onClick={copy}>
+              {copied ? 'Copied' : 'Copy prompt'}
+            </Button>
+          ) : null}
+          <Button size="sm" variant="outline" onClick={download}>
+            Download
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function count(n: number, one: string, many: string): string {
   return n === 1 ? one : many.replace('#', String(n));
 }
 
-function failureTitle(part: ToolPartValue, stopped: boolean): string {
+function failureTitle(error: string | undefined, stopped: boolean): string {
   if (stopped) return 'Image generation stopped';
-
-  const error = part.state === 'output-error' ? part.errorText : '';
 
   return /timed?[\s-]?out|timeout/i.test(error ?? '')
     ? 'Image generation timed out'
@@ -238,84 +476,58 @@ function failureTitle(part: ToolPartValue, stopped: boolean): string {
 }
 
 /**
- * The chat card for `generate_image`: a placeholder with progress while the images are made, then
- * the images themselves with the prompt as secondary text. A click opens an image beside the chat.
+ * The chat card for `generate_image`, as in the approved mockups: while the images are made, a
+ * placeholder of the image's shape with a progress bar; then the image itself, which opens beside
+ * the chat on a click and has Edit on it. A failure shows in the image's place with Try again. The
+ * prompt is small text under the image, with Copy prompt and Download.
  */
 export function MediaCard({ part }: ToolRendererProps) {
   const actions = use(ToolActionsContext);
   const approval = useToolApprovalFooter(part);
   const line = use(ToolCardLineContext);
   const [startedAt] = useState(() => Date.now());
+  const [chosen, setChosen] = useState(0);
   const input = (part.input ?? {}) as Input;
   const status = toolCardStatus(part, actions?.aborted);
   const files = part.state === 'output-available' ? filesOf(part.output) : [];
   const wanted = Math.max(1, Math.min(input.n ?? 1, 4));
-  const failed = status === 'error' || status === 'stopped';
+  const editing = (input.references?.length ?? 0) > 0;
+  const selected = Math.min(chosen, Math.max(0, files.length - 1));
 
-  const title =
-    status === 'running'
-      ? count(wanted, 'Creating image…', 'Creating # images…')
-      : failed
-        ? failureTitle(part, status === 'stopped')
-        : status === 'done'
-          ? count(files.length, 'Generated image', 'Generated # images')
-          : 'Generate image';
+  const working = editing
+    ? count(wanted, 'Editing image', 'Editing # images')
+    : count(wanted, 'Creating image', 'Creating # images');
 
   const body =
     status === 'running' ? (
       wanted === 1 ? (
-        <Placeholder input={input} startedAt={startedAt} />
+        <Placeholder input={input} label={`${working}…`} startedAt={startedAt} />
       ) : (
-        <div className="fb-media-card__gallery">
-          <div className="fb-media-card__main">
-            <Placeholder input={input} startedAt={startedAt} />
-          </div>
-          <div aria-hidden className="fb-media-card__rail">
-            {Array.from({ length: wanted }, (_, index) => (
-              <span key={index} className="fb-media-card__thumb fb-media-card__thumb--pending" />
-            ))}
-          </div>
-        </div>
+        <PendingGallery input={input} label={`${working}…`} startedAt={startedAt} wanted={wanted} />
       )
+    ) : status === 'error' || status === 'stopped' ? (
+      <Failure input={input} part={part} stopped={status === 'stopped'} />
     ) : files.length === 1 ? (
-      <Shown file={files[0]} input={input} />
+      <Shown file={files[0]} input={input} label={files[0].alt || 'the generated image'} />
     ) : files.length > 1 ? (
-      <Gallery files={files} input={input} />
+      <Gallery files={files} input={input} selected={selected} onSelect={setChosen} />
     ) : null;
-
-  const error = part.state === 'output-error' ? part.errorText : undefined;
-  const ask = actions?.isReadonly ? undefined : actions?.ask;
-
-  const footer =
-    failed && (error || ask) ? (
-      <div className="fb-media-card__failure">
-        {error ? <p className="fb-media-card__error">{error}</p> : null}
-        {ask ? (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => ask('Try generating that image again.')}
-          >
-            Try again
-          </Button>
-        ) : null}
-      </div>
-    ) : failed ? undefined : (
-      approval
-    );
 
   return (
     <ToolCard
       className="fb-media-card"
       data-part="tool"
       defaultOpen={!line}
-      footer={footer}
+      footer={approval}
       icon="image"
       status={status}
-      subtitle={input.prompt}
-      title={title}
+      subtitle={ratioOf(input)}
+      title={status === 'running' ? working : 'Generate image'}
     >
-      {body}
+      <div className="fb-media-card__body">
+        {body}
+        <Caption file={files[selected]} prompt={input.prompt} />
+      </div>
     </ToolCard>
   );
 }

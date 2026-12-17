@@ -67,6 +67,8 @@ export interface ComposerHandle {
   fill: (text: string) => void;
   /** Moves focus to the prompt, keeping what is typed. */
   focus: () => void;
+  /** Adds files as attachments and focuses the prompt; `false`, doing nothing, without file storage. */
+  attach: (files: File[]) => boolean;
 }
 
 export interface ComposerProps {
@@ -219,6 +221,14 @@ export function Composer({
       editor?.focus();
     },
     focus: () => editorRef.current?.focus(),
+    attach: (files) => {
+      if (!state.current.attachments.storage) return false;
+
+      void state.current.attachments.add(files);
+      editorRef.current?.focus();
+
+      return true;
+    },
   }));
 
   const clearText = () => editorRef.current?.update(() => $writePrompt(emptyPrompt));

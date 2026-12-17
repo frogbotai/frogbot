@@ -363,6 +363,7 @@ Every options type includes these shared options.
 | `seed` | `number` | — | Seed for repeatable results, where the model takes one. |
 | `providerOptions` | `Record<string, unknown>` | — | Provider-specific options keyed by provider name. |
 | `abortSignal` | `AbortSignal` | — | Cancels the call. |
+| `maxRetries` | `number` | `2` | How many times a failed request is sent again. Each attempt can be billed, so pass `0` where a retry would pay twice. |
 | `headers` | `Record<string, string>` | — | Extra HTTP headers sent to the provider. |
 
 ### Speech options

@@ -99,12 +99,14 @@ test('shows the image on the step with the prompt under it, and opens it beside 
 
   const card = page.locator('.fb-media-card');
 
-  await expect(card).toContainText('Creating image…');
+  await expect(card.locator('.fb-tool-card__title')).toHaveText('Creating image');
   await opened(card);
-  const placeholder = card.getByRole('img', { name: 'Generating image...' });
+  const placeholder = card.getByRole('img', { name: 'Creating image…' });
 
   await expect(placeholder).toHaveAttribute('aria-busy', 'true');
-  await expect(placeholder).toContainText(/^\d+%$/);
+  await expect(placeholder).toContainText('Creating image…');
+  await expect(placeholder.getByRole('progressbar')).toHaveAttribute('aria-valuenow', /^\d+$/);
+  await expect(card.locator('.fb-media-card__prompt')).toHaveText(prompt);
   await card.screenshot({ path: test.info().outputPath('creating.png') });
 
   release();
@@ -112,8 +114,9 @@ test('shows the image on the step with the prompt under it, and opens it beside 
   await expect(page.getByText('Here is your photo.')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Generated 1 image' }).click();
   await opened(card);
-  await expect(card.locator('.fb-tool-card__title')).toHaveText('Generated image');
-  await expect(card.locator('.fb-tool-card__subtitle')).toHaveText(prompt);
+  await expect(card.locator('.fb-tool-card__title')).toHaveText('Generate image');
+  await expect(card.locator('.fb-tool-card__subtitle')).toHaveText('2:1');
+  await expect(card.locator('.fb-media-card__prompt')).toHaveText(prompt);
 
   const image = card.getByRole('img', { name: 'A frog on a leaf' });
 
@@ -132,6 +135,15 @@ test('shows the image on the step with the prompt under it, and opens it beside 
   await card.screenshot({ path: test.info().outputPath('generated-375.png') });
   await page.setViewportSize({ width: 1280, height: 720 });
 
+  await card.getByRole('button', { name: 'Copy prompt' }).click();
+  await expect(card.getByRole('button', { name: 'Copied' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(prompt);
+
+  const download = page.waitForEvent('download');
+
+  await card.getByRole('button', { name: 'Download' }).click();
+  expect((await download).suggestedFilename()).toBe('a-frog-on-a-leaf.png');
+
   await card.getByRole('button', { name: 'Open A frog on a leaf beside the chat' }).click();
 
   await expect(page).toHaveURL(/panel=asset/);
@@ -146,6 +158,16 @@ test('shows the image on the step with the prompt under it, and opens it beside 
   expect(
     await page.evaluate(async () => (await navigator.clipboard.read())[0]?.types ?? []),
   ).toContain('image/png');
+
+  await card.getByRole('button', { name: 'Edit A frog on a leaf' }).click();
+
+  await expect(
+    page
+      .getByRole('list', { name: 'Attachments' })
+      .getByRole('img', { name: 'a-frog-on-a-leaf.png', exact: true }),
+  ).toBeVisible();
+  await expect(composerInput(page)).toBeFocused();
+  expect(imageCalls).toBe(1);
 });
 
 test('shows several candidates as one large image and a rail to pick from', async ({ page }) => {
@@ -170,7 +192,7 @@ test('shows several candidates as one large image and a rail to pick from', asyn
   const card = page.locator('.fb-media-card');
 
   await opened(card);
-  await expect(card.locator('.fb-tool-card__title')).toHaveText('Generated 2 images');
+  await expect(card.locator('.fb-tool-card__title')).toHaveText('Generate image');
 
   const rail = card.getByRole('group', { name: 'Generated images' });
   const first = rail.getByRole('button', { name: 'Show generated image 1' });
@@ -207,11 +229,13 @@ test('shows why a generation failed', async ({ page }) => {
 
   const card = page.locator('.fb-media-card');
 
-  await expect(card.locator('.fb-tool-card__title')).toContainText('Image generation failed');
+  await expect(card.locator('.fb-tool-card__title')).toHaveText('Failed: Generate image');
+  await opened(card);
+  await expect(card.getByRole('alert')).toContainText('Image generation failed');
   expect(imageCalls).toBe(0);
 
   chat.respond({ text: 'Trying again.' });
-  await card.getByRole('button', { name: 'Try again' }).click();
+  await card.getByRole('alert').getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('Try generating that image again.')).toBeVisible();
   await expect(page.getByText('Trying again.')).toBeVisible({ timeout: 30_000 });
 });

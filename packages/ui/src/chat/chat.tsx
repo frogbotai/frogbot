@@ -1116,7 +1116,12 @@ function ChatInner({
     dockedToolCallIds,
     aborted,
     ...(busy ? {} : { ask: (text: string) => void submit({ text, mentions: [] }, []) }),
-    ...(isReadonly ? {} : { focusComposer: () => composerHandle.current?.focus() }),
+    ...(isReadonly
+      ? {}
+      : {
+          focusComposer: () => composerHandle.current?.focus(),
+          attachFiles: (files: File[]) => composerHandle.current?.attach(files) ?? false,
+        }),
   };
 
   const todos = todoList(chat.messages);

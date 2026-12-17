@@ -1,6 +1,8 @@
 @layer frogbot {
-  .fb-media-card .fb-tool-card__body > .fb-media-card__frame,
-  .fb-media-card__gallery {
+  .fb-media-card__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
     margin-top: 0.75rem;
   }
 
@@ -11,23 +13,36 @@
     width: 100%;
     align-items: center;
     justify-content: center;
-    padding: 0;
-    border: 0;
     border-radius: 16px;
     background-color: var(--color-bg-secondary);
     color: var(--color-text-secondary);
-    font: inherit;
     font-size: var(--fb-text-sm);
   }
 
-  .fb-media-card__frame--button {
+  .fb-media-card__open {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
     cursor: zoom-in;
+    font: inherit;
   }
 
-  .fb-media-card__frame--button:focus-visible,
+  .fb-media-card__open:focus-visible,
+  .fb-media-card__edit:focus-visible,
   .fb-media-card__thumb:focus-visible {
     outline: 2px solid var(--accessibility-focus-color);
     outline-offset: 2px;
+  }
+
+  .fb-media-card__open:focus-visible {
+    outline-offset: -2px;
+    border-radius: 16px;
   }
 
   .fb-media-card__image {
@@ -37,36 +52,68 @@
     object-fit: contain;
   }
 
-  .fb-media-card__frame--pending {
-    background-image: radial-gradient(
-      circle,
-      color-mix(in srgb, var(--color-text-secondary) 35%, transparent) 1px,
-      transparent 1.5px
-    );
-    background-size: 12px 12px;
-    animation: fb-media-card-dots 2.4s linear infinite;
+  .fb-media-card__edit {
+    position: absolute;
+    inset-block-end: 0.75rem;
+    inset-inline-start: 0.75rem;
+    height: 1.75rem;
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: 9999px;
+    background-color: rgb(0 0 0 / 0.45);
+    backdrop-filter: blur(12px);
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--fb-text-sm);
+    font-weight: 500;
   }
 
-  .fb-media-card__pill {
+  .fb-media-card__edit:hover {
+    background-color: rgb(0 0 0 / 0.6);
+  }
+
+  .fb-media-card__status {
+    padding: 0 1rem;
+    text-align: center;
+  }
+
+  .fb-media-card__bar {
     position: absolute;
-    inset-block-end: 0.875rem;
-    inset-inline-end: 0.875rem;
-    display: flex;
-    min-width: 3.5rem;
-    height: 1.75rem;
-    align-items: center;
-    justify-content: center;
-    padding: 0 0.5rem;
-    border-radius: 9999px;
-    background-color: color-mix(in srgb, var(--color-bg-elevated) 80%, transparent);
-    box-shadow:
-      0 0 0 0.5px var(--color-border),
-      0 10px 15px -3px rgb(0 0 0 / 0.1);
-    backdrop-filter: blur(12px);
+    overflow: hidden;
+    height: 3px;
+    inset-block-end: 0;
+    inset-inline: 0;
+    background-color: color-mix(in srgb, var(--color-text-secondary) 15%, transparent);
+  }
+
+  .fb-media-card__bar-fill {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #f7aab2, #d8b4fe, #93c5fd, #fde047);
+    transition: width 0.5s linear;
+  }
+
+  .fb-media-card__frame--failed {
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem;
+    text-align: center;
+  }
+
+  .fb-media-card__failure {
     color: var(--color-text);
-    font-size: var(--fb-text-sm);
-    font-variant-numeric: tabular-nums;
-    font-weight: 500;
+    font-weight: 600;
+  }
+
+  .fb-media-card__error {
+    display: -webkit-box;
+    overflow: hidden;
+    max-width: 28rem;
+    margin: 0;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow-wrap: anywhere;
   }
 
   .fb-media-card__missing {
@@ -119,29 +166,31 @@
     object-fit: cover;
   }
 
-  .fb-media-card__failure {
+  .fb-media-card__caption {
     display: flex;
-    flex-direction: column;
     align-items: flex-start;
-    gap: 0.5rem;
+    gap: 0.75rem;
   }
 
-  .fb-media-card__error {
-    margin: 0;
+  .fb-media-card__prompt {
+    min-width: 0;
+    flex: 1 1 0;
+    margin: 0.25rem 0 0;
     color: var(--color-text-secondary);
     font-size: var(--fb-text-sm);
     overflow-wrap: anywhere;
   }
 
-  @keyframes fb-media-card-dots {
-    to {
-      background-position: 12px 12px;
-    }
+  .fb-media-card__actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 0.5rem;
+    margin-inline-start: auto;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .fb-media-card__frame--pending {
-      animation: none;
+    .fb-media-card__bar-fill {
+      transition: none;
     }
   }
 }

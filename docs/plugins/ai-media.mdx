@@ -64,18 +64,20 @@ Without `destination`, each image is saved as a file of the chat, which only peo
 | `size` | Width x height in pixels, such as `1536x1024`. |
 | `aspectRatio` | Width to height, such as `16:9`. |
 | `seed` | A seed, where the model takes one. |
-| `references` | Up to 4 images to edit or follow, each `{ collection, id }`. |
+| `references` | Up to 4 images to edit or follow, each `{ collection, id }` from a media tool or `{ pointer }` for a file the person attached, such as `{ pointer: 'asset:12' }`. |
 
 It returns `{ files, warnings? }`. Each file is `{ id, collection, pointer?, filename, alt, width?, height? }`; `pointer` is the file's [pointer](/upload/files), such as `asset:12`, where it has one. `warnings` holds what the model reported, such as an option it doesn't support. The model reads it and can try again.
 
-Before the model is called, the tool checks that the run's user can create a record in `destination`, and reads each reference as that user. A file they can't read fails the same way as one that doesn't exist, and no paid call is made.
+Before the model is called, the tool checks that the run's user can create a record in `destination`, that the collection takes images, and that `data` fills its required fields. It reads each reference as that user, with access checked even in a run that skips it. A file they can't read fails the same way as one that doesn't exist, and no paid call is made.
+
+A provider call is sent once: a failed one is not retried, since each attempt can be billed. An image the destination still refuses after it was made, for example because a field fails validation, is kept as a private file of the chat when there is one, and a warning says why. Outside a chat the call fails and says the image couldn't be saved.
 
 ## In the chat
 
-While the images are made, the card shows "Creating image…" (or "Creating 2 images…") over a placeholder of the requested shape, with an estimated percentage. Then it shows the image itself, with the prompt under the title. Square and tall images are at most 25rem wide, images up to 2:1 at most 30rem, and wider ones fill the column; nothing is cropped. Several images show as one large image and a rail of thumbnails: click one, or use the arrow keys, Home and End, to show it.
+While the images are made, the step reads "Creating image" (or "Creating 2 images", or "Editing image" when the call has references), and the card shows a placeholder of the requested shape with a progress bar along its bottom edge. Then it shows the image itself, with the prompt as small text under it and **Copy prompt** and **Download** beside the prompt. Square and tall images are at most 25rem wide, images up to 2:1 at most 30rem, and wider ones fill the column; nothing is cropped. Several images show as one large image and a rail of thumbnails: click one, or use the arrow keys, Home and End, to show it.
 
-Clicking an image opens it beside the chat, where the panel's menu has **Download image** and **Copy image**. The card loads each image as the person viewing the chat, trying twice more if it fails, so someone who can't read the file sees "Image unavailable".
+Clicking an image opens it beside the chat, where the panel's menu also has **Download image** and **Copy image**. **Edit** on the image attaches it to the next message and focuses the message box, so "make the sky darker" edits it. The card loads each image as the person viewing the chat, trying a failed load twice more, so someone who can't read the file sees "Image unavailable".
 
-A failed call reads "Image generation failed", "Image generation timed out" or "Image generation stopped", with the provider's message and **Try again**, which asks the agent to try again. A retry is a new paid generation, so nothing retries by itself.
+A failed call shows "Image generation failed", "Image generation timed out" or "Image generation stopped" in the image's place, with the provider's message and **Try again**, which asks the agent to try again. A retry is a new paid generation, so nothing retries by itself.
 
 A new image never opens the side panel by itself, as a saved record doesn't.

@@ -23,6 +23,8 @@ export type ToolActions = {
   ask?: (text: string) => void;
   /** Moves focus to the chat's message box, such as a panel's "Ask" on a selection. */
   focusComposer?: () => void;
+  /** Attaches files to the next message and focuses the message box; `false` when the chat can't take files. */
+  attachFiles?: (files: File[]) => boolean;
 };
 
 export const ToolActionsContext = createContext<ToolActions | undefined>(undefined);
