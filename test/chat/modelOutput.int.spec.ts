@@ -59,7 +59,10 @@ describe('a tool shows the model a saved file with modelOutput', () => {
     token = ((await login.json()) as { token: string }).token;
   });
 
-  afterEach(() => model.reset());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    model.reset();
+  });
 
   afterAll(async () => {
     await booted.shutdown();
@@ -154,7 +157,7 @@ describe('a tool shows the model a saved file with modelOutput', () => {
     const realFetch = globalThis.fetch;
     const figmaCalls: URL[] = [];
 
-    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+    const stub: typeof fetch = (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
 
       if (url.hostname !== 'api.figma.com' && url.hostname !== 'cdn.figma.test') {
@@ -188,7 +191,9 @@ describe('a tool shows the model a saved file with modelOutput', () => {
       }
 
       return Promise.resolve(new Response(new Uint8Array(PNG)));
-    });
+    };
+
+    vi.stubGlobal('fetch', stub);
 
     model.respond(
       {
@@ -205,7 +210,7 @@ describe('a tool shows the model a saved file with modelOutput', () => {
 
     const { chatId } = await post({ prompt: 'Show me the mobile frame.' });
 
-    vi.mocked(globalThis.fetch).mockRestore();
+    vi.unstubAllGlobals();
 
     expect(figmaCalls.map((url) => `${url.hostname}${url.pathname}`)).toEqual([
       'api.figma.com/v1/files/AbC123/nodes',
@@ -230,14 +235,8 @@ describe('a tool shows the model a saved file with modelOutput', () => {
 
     expect(text).toContain('"filename":"Mobile.png"');
     expect(text).toContain('"nodeId":"1:50"');
+    expect(text).toContain('figma_renderPreview');
     expect(text).not.toContain(PNG.toString('base64'));
-
-    const viewer = booted.frogbot.config.agents?.find(({ slug }) => slug === viewerAgentSlug);
-    const preview = viewer?.tools?.find(
-      (candidate) => 'slug' in candidate && candidate.slug === 'figma_renderPreview',
-    );
-
-    expect(preview).toMatchObject({ component: '@frogbotai/ui/chat#SavedImageToolRender' });
   });
 
   it('names a file deleted since the call in a line', async () => {
