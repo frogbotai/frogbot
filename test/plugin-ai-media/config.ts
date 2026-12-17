@@ -4,7 +4,7 @@ import type { CollectionConfig } from 'frogbot';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
 import { getCurrentDatabaseAdapter } from '../__helpers/shared/db/dbAdapters.js';
-import { imagePort, mediaSlug, noMediaName } from './shared.js';
+import { creditedSlug, imagePort, mediaSlug, noMediaName, pdfSlug } from './shared.js';
 
 const Users: CollectionConfig = {
   slug: 'users',
@@ -26,6 +26,20 @@ const Media: CollectionConfig = {
   ],
 };
 
+const Credited: CollectionConfig = {
+  slug: creditedSlug,
+  upload: true,
+  access: openAccess,
+  fields: [{ name: 'credit', type: 'text', required: true }],
+};
+
+const PDFs: CollectionConfig = {
+  slug: pdfSlug,
+  upload: { mimeTypes: ['application/pdf'] },
+  access: openAccess,
+  fields: [],
+};
+
 export default await buildTestConfig({
   ...(getCurrentDatabaseAdapter() === 'sqlite'
     ? {
@@ -38,7 +52,7 @@ export default await buildTestConfig({
       }
     : {}),
   admin: { user: 'users' },
-  collections: [Users, Media],
+  collections: [Users, Media, Credited, PDFs],
   ai: {
     providers: {
       test: {
