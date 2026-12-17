@@ -341,7 +341,7 @@ export const exportImageFills = defineAction({
   label: { en: 'Export image fills' },
   summary: ({ calls }) =>
     calls.length === 1 ? 'exported Figma images' : `exported Figma images ${calls.length} times`,
-  description: `Save the original images placed in Figma nodes, such as a hero photo, at their uploaded size and without crops or effects, one file per image. Reads every image fill inside the nodes. At most ${downloadLimits.files} images per call; more are listed in failed. Costs a Tier-1 read and a Tier-2 call. ${COST}`,
+  description: `Save the original images placed in Figma nodes, such as a hero photo, at their uploaded size and without crops or effects, one file per image. Reads every visible image fill inside the nodes, skipping hidden layers and fills. At most ${downloadLimits.files} images per call; more are listed in failed. Costs a Tier-1 read and a Tier-2 call. ${COST}`,
   input: z.object({
     link,
     nodeIds: nodeIds

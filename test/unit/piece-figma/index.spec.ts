@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 describe('Figma piece contract', () => {
-  it('lists six read-only actions and no triggers', () => {
+  it('lists six actions, two of them read-only, and no triggers', () => {
     const definition = pieceFactoryDefinition(createFigma);
     const tools = pieceInstanceTools(createFigma({ auth: { accessToken: 'token' } }))!;
 

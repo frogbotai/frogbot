@@ -65,7 +65,7 @@ Every action takes a `link`: a link copied with **Copy link to selection**, such
 | `inspectNode` | Up to 20 nodes by id in one call: text, size, position relative to the node, auto-layout, spacing, typography, fills, strokes and component. Nodes at the last `depth` level list their `childIds`, and `cut` says so; inspect those to go deeper. |
 | `renderPreview` | Renders one node as a PNG whose longest edge is at most 1568 px, and saves it. The model sees the image itself, and the chat shows it in the call's card. |
 | `exportNodes` | Saves up to 10 nodes as `png`, `jpg`, `svg` or `pdf` files, with `scale` (0.01 to 4) and Figma's SVG and bounds options. A node Figma can't render is listed in `failed`, and the others still save. |
-| `exportImageFills` | Saves the original images placed inside nodes, skipping hidden layers and fills, such as a hero photo, at their uploaded size, up to 10 per call. |
+| `exportImageFills` | Saves the original images placed inside nodes, such as a hero photo, at their uploaded size, up to 10 per call. Hidden layers and fills are skipped. |
 | `customApiCall` | Any `GET` or other request under `https://api.figma.com`, such as `/v1/files/<key>/components`. |
 
 Saved files return `{ id, filename, url, mimeType, size }`. The `url` is the app's, so it keeps working after Figma's own links expire (14 days for image fills, 30 for renders). The defaults come from Figma's API: `depth=2` is the depth Figma's file docs use, and 20 nodes per call is the limit Figma's own MCP server takes for asset downloads.
