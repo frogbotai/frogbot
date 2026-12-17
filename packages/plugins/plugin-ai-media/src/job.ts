@@ -214,29 +214,40 @@ export function videoWorkflow(): WorkflowConfig<VideoJobInput> {
             await keep({ status: 'saving' });
           }
 
-          const result = made ?? (await status(started.operation));
-          const video = result.status === 'completed' ? result.videos[0] : undefined;
-
-          if (!video) throw new Error('The video model returned no video.');
-
-          const file = await saveFile(ctx, input.target, {
-            data: video.uint8Array,
-            mimeType: video.mediaType,
-            filename: mediaFilename(call.alt, video.mediaType, 0, 1),
-            alt: call.alt,
-          });
-
           try {
-            await keep({ status: 'done', file });
+            const result = made ?? (await status(started.operation));
+            const video = result.status === 'completed' ? result.videos[0] : undefined;
+
+            if (!video) throw new Error('The video model returned no video.');
+
+            const file = await saveFile(ctx, input.target, {
+              data: video.uint8Array,
+              mimeType: video.mediaType,
+              filename: mediaFilename(call.alt, video.mediaType, 0, 1),
+              alt: call.alt,
+            });
+
+            try {
+              await keep({ status: 'done', file });
+            } catch (error) {
+              await req.frogbot
+                .delete({ collection: file.collection, id: file.id, overrideAccess: true, req })
+                .catch(() => undefined);
+
+              throw error;
+            }
+
+            return { output: { file } };
           } catch (error) {
-            await req.frogbot
-              .delete({ collection: file.collection, id: file.id, overrideAccess: true, req })
-              .catch(() => undefined);
+            if (isCancelled(await findJob(req, job.id).catch(() => undefined))) {
+              await keep({
+                status: 'failed',
+                error: `The video was made but couldn't be saved: ${error instanceof Error ? error.message : String(error)}`,
+              }).catch(() => undefined);
+            }
 
             throw error;
           }
-
-          return { output: { file } };
         },
       });
     },
@@ -315,12 +326,12 @@ export async function readVideoJob(
   const job = await findJob(req, kept.row);
   const input = job?.input as Partial<VideoJobInput> | undefined;
 
-  const saving = kept.status === 'saving' || kept.status === 'done';
+  const outcome = kept.status !== undefined && kept.status !== 'cancelled';
 
   if (job && job.workflowSlug === VIDEO_WORKFLOW && input?.key === jobId) {
     const read = toVideoJob(job);
 
-    if (!(saving && read.status === 'cancelled')) return { ...read, jobId };
+    if (!(outcome && read.status === 'cancelled')) return { ...read, jobId };
   }
 
   if (!kept.status) return { ...base, status: 'failed', error: 'The video job is gone.' };

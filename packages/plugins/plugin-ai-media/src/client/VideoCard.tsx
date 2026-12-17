@@ -211,7 +211,7 @@ export function VideoCard({ part }: ToolRendererProps) {
       footer={approval}
       icon="video"
       status={status}
-      subtitle={input.aspectRatio}
+      subtitle={shape.aspectRatio}
       title={status === 'running' ? working : 'Generate video'}
     >
       <div className="fb-media-card__body">
