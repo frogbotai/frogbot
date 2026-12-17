@@ -484,7 +484,10 @@ const testProjects = [
     testMatch: [...crossBrowserQuestionSpecs, 'phoneTouch.browser.spec.ts'],
   }),
   project({ name: 'rich-text', testMatch: 'richText.browser.spec.ts' }),
-  project({ name: 'ai-media', testMatch: /aiMedia(Video)?\.browser\.spec\.ts/ }),
+  project({
+    name: 'ai-media',
+    testMatch: ['aiMedia.browser.spec.ts', 'aiMediaVideo.browser.spec.ts'],
+  }),
   project({
     name: 'deep-research',
     testMatch: ['deepResearch.browser.spec.ts', 'documentToolbar.browser.spec.ts'],

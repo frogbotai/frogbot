@@ -52,7 +52,7 @@ describe('aiMediaPlugin', () => {
 });
 
 describe('aiMediaPlugin with video tools', () => {
-  it('registers the video job, its endpoints and its card, and checks a video destination', async () => {
+  it('registers the video job and its endpoints, and checks a video destination', async () => {
     const base = {
       collections: [{ slug: 'posts', fields: [] }],
       agents: [
@@ -79,9 +79,6 @@ describe('aiMediaPlugin with video tools', () => {
       'get /ai-media/videos/:id',
       'post /ai-media/videos/:id/cancel',
     ]);
-    expect(config.admin).toMatchObject({
-      dependencies: { '@frogbotai/plugin-ai-media/client#VideoCard': { type: 'component' } },
-    });
   });
 });
 

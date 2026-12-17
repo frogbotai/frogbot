@@ -137,7 +137,7 @@ describe('ai media plugin: video', () => {
 
     await vi.waitFor(
       async () => {
-        const found = await booted.frogbot.find({
+        const found = await booted.payload.find({
           collection: 'payload-jobs',
           where: { id: { equals: id } },
           depth: 0,
@@ -145,7 +145,8 @@ describe('ai media plugin: video', () => {
         });
 
         const job = found.docs[0];
-        const tried = job?.log?.some((entry) => entry.state === 'failed') || job?.hasError;
+        const tried =
+          job?.log?.some((entry: { state?: unknown }) => entry.state === 'failed') || job?.hasError;
 
         expect(job === undefined || (tried && !job.processingUntil)).toBe(true);
       },
@@ -156,7 +157,7 @@ describe('ai media plugin: video', () => {
   const rerun = async (jobId: string) => {
     const id = await row(jobId);
 
-    await booted.frogbot.update({
+    await booted.payload.update({
       collection: 'payload-jobs',
       id,
       data: { waitUntil: null },
