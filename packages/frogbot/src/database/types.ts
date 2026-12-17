@@ -219,6 +219,8 @@ type RequestMethod =
   | 'deleteMany'
   | 'deleteOne'
   | 'deleteVersions'
+  | 'findDistinct'
+  | 'updateJobs'
   | 'updateMany'
   | 'updateOne'
   | 'upsert';
@@ -234,7 +236,7 @@ type GenericRequestMethod =
  * @example
  * await req.frogbot.db.updateOne({ collection: 'posts', id, data: { views }, req });
  */
-export type Database = Omit<PayloadDatabase, GenericRequestMethod | RequestMethod> & {
+export type Database = Omit<PayloadDatabase, GenericRequestMethod | RequestMethod | 'payload'> & {
   [K in RequestMethod]: WithFrogBotRequestMethod<PayloadDatabase[K]>;
 } & {
   createVersion: <T extends JsonObject = JsonObject>(

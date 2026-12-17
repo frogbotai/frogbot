@@ -16,10 +16,10 @@ Everything an app or plugin needs on the server comes from `frogbot`. Code that 
 | An upload's stored bytes | `readStoredBytes` |
 | A transaction around several writes | `initTransaction`, `commitTransaction`, `killTransaction` |
 | To run a collection's access function | `executeAccess` |
-| A field error with Payload's 400 response | `ValidationError` |
+| A field error with a 400 response that names the field | `ValidationError` |
 | Cookies from a request, or an admin or API link | `parseCookies`, `formatAdminURL` |
 | A request copy whose transaction stays its own | `isolateObjectProperty` |
-| Direct database writes that skip hooks | `req.frogbot.db` |
+| Direct database writes that skip hooks | `req.frogbot.db`, typed `Database` |
 | A shared block library | the `Block` and `Field` types |
 
 Every function FrogBot calls, from hooks and access to admin components and job handlers, gets a `FrogBotRequest`, so `req.frogbot` is always there. There is no request to convert.
@@ -45,11 +45,11 @@ export const summarize: CollectionAfterReadHook = ({ doc, req }) => {
 | `fields` | `Field[]` | The fields as configured, after plugins. |
 | `flattenedFields` | `FlattenedField[]` | The fields as the database stores them: rows, collapsibles, unnamed groups and unnamed tabs unwrapped, `ui` fields left out. A field that holds others carries them in its own `flattenedFields`. A `blocks` entry that's a string names a block in `req.frogbot.config.blocks`. |
 | `versions` | `SanitizedCollectionVersions \| undefined` | Versions and `drafts`, when the collection has them. |
-| `upload` | `SanitizedUploadConfig` | The upload options, such as `staticDir` and `mimeTypes`. |
+| `upload` | `SanitizedUploadConfig \| false` | The upload options, such as `staticDir` and `mimeTypes`; `false` when the collection isn't an upload collection. |
 | `access` | `CollectionAccess` | The access functions, including the defaults FrogBot filled in. |
 | `labels` | `{ singular, plural }` | The collection's labels. |
 | `admin` | `SanitizedCollectionAdminConfig` | `useAsTitle`, `group`, `description`, `hidden`, `custom`, `preview` and `formatDocURL`. |
-| `auth` | `SanitizedAuthConfig` | The auth options, for an auth collection. |
+| `auth` | `SanitizedAuthConfig \| false` | The auth options; `false` when the collection has no auth. |
 | `custom` | `Record<string, unknown>` | The collection's `custom`. |
 
 `req.frogbot.config` holds the root values:
@@ -84,7 +84,7 @@ export function uploadFields(req: FrogBotRequest): string[] {
 }
 ```
 
-`getCollectionInputSchema({ collectionSlug, req })` returns the JSON schema of what a create or update of the collection accepts, for example to hand a model a page's shape. Pass `permissions` to keep only the fields the user may write.
+`getCollectionInputSchema({ collectionSlug, req })` returns an `EntityInputSchema`: the JSON schema of what a create or update of the collection accepts, for example to hand a model a page's shape. Pass `permissions` to keep only the fields the user may write.
 
 ## Reading stored files
 
@@ -119,7 +119,7 @@ export async function mediaText(req: FrogBotRequest, id: string): Promise<string
 
 ## Transactions and access
 
-`initTransaction(req)`, `commitTransaction(req)` and `killTransaction(req)` work as in Payload. `initTransaction` returns `true` only when it started the transaction. When `req` already carries one, from the operation that called your hook, it returns `false`: your writes join that transaction, and its owner commits or rolls it back. See [Transactions](/database/transactions#direct-transaction-access).
+`initTransaction(req)`, `commitTransaction(req)` and `killTransaction(req)` manage a transaction on the request. `initTransaction` returns `true` only when it started the transaction. When `req` already carries one, from the operation that called your hook, it returns `false`: your writes join that transaction, and its owner commits or rolls it back. See [Transactions](/database/transactions#direct-transaction-access).
 
 `executeAccess({ req, slug, id, data }, access)` runs an access function, such as `req.frogbot.collections.posts.config.access.update`, and throws `Forbidden` when it denies. Pass `disableErrors: true` to get `false` instead. With no function, any signed-in user is allowed.
 
@@ -135,7 +135,7 @@ export async function canEdit(req: FrogBotRequest, id: string): Promise<boolean>
 
 ## Errors and helpers
 
-Throw `ValidationError` from a hook or endpoint to fail with Payload's 400 response, naming the field:
+Throw `ValidationError` from a hook or endpoint to fail with a 400 response that names the field:
 
 ```ts
 import { ValidationError } from 'frogbot'

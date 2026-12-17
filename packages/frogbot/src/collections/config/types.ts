@@ -232,7 +232,10 @@ export const COLLECTION_MARKERS = ['chat', 'message', 'file', 'usageLog'] as con
 export type CollectionMarker = (typeof COLLECTION_MARKERS)[number];
 
 /** A collection's `auth` after startup, with FrogBot's email templates. */
-export type SanitizedAuthConfig = Omit<PayloadAuth, 'forgotPassword' | 'strategies' | 'verify'> & {
+export type SanitizedAuthConfig = Omit<
+  PayloadAuth,
+  'forgotPassword' | 'refreshTokens' | 'strategies' | 'useAPIKey' | 'verify'
+> & {
   forgotPassword: Omit<
     PayloadAuth['forgotPassword'],
     'generateEmailHTML' | 'generateEmailSubject'
@@ -282,7 +285,8 @@ export type SanitizedCollectionConfig = Omit<
       >
     >;
   admin: SanitizedCollectionAdminConfig;
-  auth: SanitizedAuthConfig;
+  /** `false` when the collection has no auth. */
+  auth: SanitizedAuthConfig | false;
   endpoints: Endpoint[] | false;
   fields: Field[];
   /**
@@ -292,7 +296,8 @@ export type SanitizedCollectionConfig = Omit<
   flattenedFields: FlattenedField[];
   hooks: Required<Pick<CollectionHooks, Extract<keyof CollectionHooks, PayloadSanitizedHookName>>>;
   select?: CollectionConfig['select'];
-  upload: SanitizedUploadConfig;
+  /** `false` when the collection isn't an upload collection. */
+  upload: SanitizedUploadConfig | false;
 };
 
 /**

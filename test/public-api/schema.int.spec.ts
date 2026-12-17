@@ -42,6 +42,8 @@ describe('req.frogbot.collections[slug].config', () => {
     expect(schema.drafts).toBe(true);
     expect(schema.labels).toEqual({ singular: 'Page', plural: 'Pages' });
     expect(schema.upload).toBe(mediaDir);
+    expect(schema.pageUpload).toBe(false);
+    expect(schema.pageAuth).toBe(false);
     expect(schema.readAccess).toBe('function');
   });
 });

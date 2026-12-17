@@ -50,6 +50,11 @@ export function toFrogBotLocalAPI(payload: Payload): FrogBotLocalAPI {
   return payload as unknown as FrogBotLocalAPI;
 }
 
+/** `frogbot.db` as Payload's adapter, for core code that hands it to Payload or a db adapter. */
+export function toPayloadDatabase(db: Database): Payload['db'] {
+  return db as unknown as Payload['db'];
+}
+
 /** Payload's database adapter as `frogbot.db`, whose methods also take a `FrogBotRequest`. */
 export function toFrogBotDatabase(db: Payload['db']): Database {
   return db as unknown as Database;

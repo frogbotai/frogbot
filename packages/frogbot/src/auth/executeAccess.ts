@@ -3,6 +3,7 @@ import { Forbidden } from 'payload';
 import type { Access, AccessResult } from '../collections/config/types.js';
 import type { FrogBotRequest } from '../types/request.js';
 
+/** The first argument of `executeAccess`. */
 export type ExecuteAccessProps = {
   data?: unknown;
   /** Return `false` instead of throwing `Forbidden` when access is denied. */

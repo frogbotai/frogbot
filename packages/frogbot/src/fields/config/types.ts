@@ -463,12 +463,16 @@ export type FlattenedBlocksField = Omit<BlocksField, 'blocks'> & {
   blocks: (FlattenedBlock | string)[];
 };
 
+/** A named group in `flattenedFields`, with its own fields flattened. */
 export type FlattenedGroupField = NamedGroupField & { flattenedFields: FlattenedField[] };
 
+/** An array in `flattenedFields`, with its row's fields flattened. */
 export type FlattenedArrayField = ArrayField & { flattenedFields: FlattenedField[] };
 
+/** A named tab in `flattenedFields`, as a `tab` field with its fields flattened. */
 export type FlattenedTabAsField = NamedTab & { type: 'tab'; flattenedFields: FlattenedField[] };
 
+/** A join in `flattenedFields`, with the relationship or upload field it joins on. */
 export type FlattenedJoinField = JoinField & { targetField: RelationshipField | UploadField };
 
 /**

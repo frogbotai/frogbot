@@ -9,6 +9,7 @@ import type { FrogBotRequest } from '../types/request.js';
 
 export type { EntityInputSchema };
 
+/** The argument of `getCollectionInputSchema`. */
 export type GetCollectionInputSchemaProps = {
   collectionSlug: string;
   /** Keep only the fields these permissions let the user create or update. */

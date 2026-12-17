@@ -150,6 +150,7 @@ function tooLarge(label: string, maxBytes: number): Error {
   return frogbotError('chat.file-too-large', `File '${label}' is larger than ${maxBytes} bytes.`);
 }
 
+/** The argument of `readStoredBytes`. */
 export type ReadStoredBytesProps = {
   req: FrogBotRequest;
   /** The upload collection's slug. */

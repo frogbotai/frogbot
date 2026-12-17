@@ -21,6 +21,7 @@ export type TraverseFieldsCallback = (args: {
   ref?: unknown;
 }) => boolean | void;
 
+/** The argument of `traverseFields`. */
 export type TraverseFieldsProps = {
   callback: TraverseFieldsCallback;
   /** Where block slugs resolve, usually `req.frogbot.config`. Without it, a blocks field that names a block by slug skips it. */
