@@ -1,6 +1,6 @@
 import type { PayloadRequest } from 'payload';
 
-import { attachRegisteredFrogBot } from '../../config/attachFrogBot.js';
+import { attachRegisteredFrogBotIfStarted } from '../../config/attachFrogBot.js';
 import type { Block, Field } from './types.js';
 
 type RequestArgs = { req?: PayloadRequest } | undefined;
@@ -29,7 +29,7 @@ const accessOperations: AccessOperation[] = ['create', 'read', 'update'];
 const wrappedFunctions = new WeakSet<object>();
 
 function attachRequest(args: RequestArgs): RequestArgs {
-  if (args?.req?.payload) attachRegisteredFrogBot(args.req);
+  if (args?.req?.payload) attachRegisteredFrogBotIfStarted(args.req);
 
   return args;
 }
