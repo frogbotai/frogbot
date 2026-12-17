@@ -106,7 +106,7 @@ A new image never opens the side panel by itself, as a saved record doesn't.
 
 The job is the `ai-media-video` workflow, with three steps: `start` pays for the generation and keeps the provider's reference, `poll` checks it with growing waits up to 15 seconds, and `save` saves the clip. The job keeps each step's output, and a retry skips the steps that finished, so reopening the chat, a failed save or a restart never starts a second generation. A new `generate_video` call is a new generation. A clip that isn't done after 15 minutes fails as timed out.
 
-The job starts in the process that queued it. If that process stops, the job's lease runs out and the next [runner](/jobs-queue/workers) carries on from the last finished step. A job's record is deleted when it completes, so the plugin keeps each job's owner and outcome in [`frogbot.kv`](/configuration/overview#key-value-store) under its `jobId`, for the card and `video_status`.
+The job runs on the `frogbot-ai-media` queue, which [FrogBot's runner](/jobs-queue/schedules#frogbots-runner) covers, and starts in the process that queued it. If a step fails or that process stops, the next runner carries on from the last finished step; a worker you run elsewhere must cover `frogbot-ai-media` too. The job runs as the person who called the tool, with the API key they signed in with, and `generate_video` checks the app's AI access rule for the model before it queues anything, so a key or policy that excludes the model is refused before anything is paid for. A job's record is deleted when it completes, so the plugin keeps each job's owner and outcome in [`frogbot.kv`](/configuration/overview#key-value-store) under its `jobId`, for the card and `video_status`.
 
 ### In the chat
 

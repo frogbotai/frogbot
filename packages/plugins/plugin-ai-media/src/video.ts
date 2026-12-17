@@ -1,9 +1,9 @@
-import type { Tool, ToolSource } from 'frogbot';
+import type { Tool, ToolCtx, ToolSource } from 'frogbot';
 import { z } from 'zod';
 
 import { checkReferences, saveTarget } from './files.js';
 import { referenceSchema } from './image.js';
-import { cancelVideoJob, readVideoJob, startVideoJob } from './job.js';
+import { cancelVideoJob, readVideoJob, startVideoJob, videoCredential } from './job.js';
 import { remember } from './registry.js';
 import type {
   GenerateVideoInput,
@@ -69,6 +69,16 @@ function checkOptions(options: VideoToolsOptions, kit: string): void {
   }
 }
 
+async function checkModelAccess(ctx: ToolCtx, model: string): Promise<void> {
+  const allow = ctx.req.frogbot.config.ai?.access.generate;
+
+  if (ctx.overrideAccess || !allow) return;
+
+  if (!(await allow({ req: ctx.req, model }))) {
+    throw new Error(`You can't use the video model "${model}".`);
+  }
+}
+
 function shared({ access, approval }: VideoToolsOptions) {
   return { ...(access ? { access } : {}), ...(approval === undefined ? {} : { approval }) };
 }
@@ -100,15 +110,19 @@ export function generateVideoTool(options: VideoToolsOptions): GenerateVideoTool
         );
       }
 
+      await checkModelAccess(ctx, model);
+
       const call = input as GenerateVideoInput;
       const target = await saveTarget(ctx, destination, call, 'video');
       await checkReferences(ctx, call.references ?? [], 'media');
 
       const user = ctx.req.user as { id?: number | string; collection?: string } | null;
+      const credential = videoCredential(user);
       const jobId = await startVideoJob(ctx.req, {
         ...(user?.id !== undefined && user.collection
           ? { user: { collection: user.collection, id: user.id } }
           : {}),
+        ...(credential ? { credential } : {}),
         agent: ctx.agent.slug,
         runId: ctx.agent.runId,
         ...(ctx.agent.chatId === undefined ? {} : { chatId: ctx.agent.chatId }),

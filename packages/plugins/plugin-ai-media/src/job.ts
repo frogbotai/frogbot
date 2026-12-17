@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 
-import type { FrogBotRequest, GetVideoStatusOpts, ModelId, ToolCtx, WorkflowConfig } from 'frogbot';
+import {
+  FROGBOT_QUEUE,
+  type FrogBotRequest,
+  type GetVideoStatusOpts,
+  type ModelId,
+  type ToolCtx,
+  type WorkflowConfig,
+} from 'frogbot';
 import { JobCancelledError } from 'payload';
 
 import { mediaFilename, readReferences, saveFile, type SaveTarget } from './files.js';
@@ -8,6 +15,9 @@ import type { GenerateVideoInput, MediaFile, VideoJob } from './types.js';
 
 /** The workflow that makes one video and saves it. */
 export const VIDEO_WORKFLOW = 'ai-media-video';
+
+/** The queue video jobs run on: FrogBot's runner covers it, and long polls don't hold up `frogbot`. */
+export const VIDEO_QUEUE = `${FROGBOT_QUEUE}-ai-media`;
 
 const JOBS = 'payload-jobs';
 const CHECK_MS = 1000;
@@ -20,6 +30,8 @@ export type VideoJobInput = {
   /** The job's public ID, which the tools and the card use. */
   key: string;
   user?: { collection: string; id: number | string };
+  /** How the caller signed in, such as an API key, so the paid start is narrowed as their call was. */
+  credential?: VideoCredential;
   agent: string;
   runId: string;
   chatId?: number | string;
@@ -28,6 +40,28 @@ export type VideoJobInput = {
   model: string;
   call: GenerateVideoInput;
 };
+
+/** The sign-in details an auth strategy adds to `req.user`, which the user's row doesn't hold. */
+export type VideoCredential = {
+  _strategy?: string;
+  apiKeyId?: number | string;
+  apiKey?: Record<string, unknown>;
+};
+
+const CREDENTIAL_FIELDS = ['_strategy', 'apiKeyId', 'apiKey'] as const;
+
+/** Reads the {@link VideoCredential} on `user`, if it has one. */
+export function videoCredential(user: unknown): VideoCredential | undefined {
+  if (!user || typeof user !== 'object') return undefined;
+
+  const entries = CREDENTIAL_FIELDS.flatMap((field) => {
+    const value = (user as Record<string, unknown>)[field];
+
+    return value === undefined || value === null ? [] : [[field, value]];
+  });
+
+  return entries.length ? (Object.fromEntries(entries) as VideoCredential) : undefined;
+}
 
 type StartOutput = { operation: GetVideoStatusOpts['operation']; warnings?: unknown[] };
 
@@ -66,7 +100,9 @@ async function runRequest(req: FrogBotRequest, input: VideoJobInput): Promise<Fr
     req,
   });
 
-  return req.frogbot.createRequest({ user: { ...user, collection: input.user.collection } });
+  return req.frogbot.createRequest({
+    user: { ...user, collection: input.user.collection, ...input.credential },
+  });
 }
 
 async function findJob(req: FrogBotRequest, id: number | string): Promise<JobDoc | undefined> {
@@ -108,6 +144,7 @@ export function videoWorkflow(): WorkflowConfig<VideoJobInput> {
   return {
     slug: VIDEO_WORKFLOW,
     label: 'Generate video',
+    queue: VIDEO_QUEUE,
     retries: 3,
     handler: async ({ job, req, inlineTask }) => {
       const { input } = job;
