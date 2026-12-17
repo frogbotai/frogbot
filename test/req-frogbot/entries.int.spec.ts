@@ -87,7 +87,7 @@ async function invoke(fn: unknown, call: Call): Promise<void> {
     req,
     payload: booted.payload,
     headers: new Headers(),
-    args: {},
+    args: { req: await bareRequest() },
     collection: booted.payload.collections.probes.config,
     context: {},
     data: {},

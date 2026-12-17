@@ -228,7 +228,11 @@ const Probes: CollectionConfig = {
     },
     preview: (_doc, { req }) => (record('Collection.admin.preview', req), '/preview'),
   },
-  hooks: Object.fromEntries(collectionHooks.map((name) => [name, [hookProbe(name)]])),
+  hooks: {
+    ...Object.fromEntries(collectionHooks.map((name) => [name, [hookProbe(name)]])),
+    me: [({ args }) => record('Collection.hooks.me[]', args.req)],
+    refresh: [({ args }) => record('Collection.hooks.refresh[]', args.req)],
+  },
   select: ({ req, select }) => (record('Collection.select', req), select),
   fields: [probeField('Field'), slugField('Field')],
 };

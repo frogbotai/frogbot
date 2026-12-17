@@ -93,6 +93,12 @@
     "Collection.hooks.beforeValidate[]": {
       "call": "args"
     },
+    "Collection.hooks.me[]": {
+      "call": "args"
+    },
+    "Collection.hooks.refresh[]": {
+      "call": "args"
+    },
     "Collection.select": {
       "call": "args"
     },
