@@ -256,7 +256,9 @@ function bioMentioning(id: number | string) {
 function mentionLabel(doc: { bio?: unknown }): unknown {
   const root = (doc.bio as ReturnType<typeof bioMentioning>).root;
 
-  return root.children[0].children.find((node) => node.type === 'mention')?.label;
+  const nodes: { type: string; label?: string }[] = root.children[0].children;
+
+  return nodes.find((node) => node.type === 'mention')?.label;
 }
 
 describe('rich text editor hooks get req.frogbot where no operation attached it', () => {

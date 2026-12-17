@@ -333,10 +333,10 @@ describe('aiPolicyPlugin key limits', () => {
 });
 
 describe('aiPolicyPlugin key descriptions', () => {
-  const props = (req: FrogBotRequest) => ({
+  const props = (req: unknown): Parameters<typeof KeyModelsDescription>[0] => ({
     authCollection: 'users',
     data: { owner: 1 },
-    req,
+    req: req as Parameters<typeof KeyModelsDescription>[0]['req'],
     titleField: 'name',
   });
 

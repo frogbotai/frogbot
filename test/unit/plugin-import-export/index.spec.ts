@@ -273,11 +273,17 @@ describe('importExportPlugin', () => {
         {
           slug: 'posts',
           import: {
-            hooks: { after: record('import.after'), before: record('import.before', []) },
+            hooks: {
+              after: record('import.after') as never,
+              before: record('import.before', []) as never,
+            },
             limit: record('import.limit', 5) as () => number,
           },
           export: {
-            hooks: { after: record('export.after'), before: record('export.before', []) },
+            hooks: {
+              after: record('export.after') as never,
+              before: record('export.before', []) as never,
+            },
             limit: record('export.limit', 5) as () => number,
           },
         },
