@@ -1,0 +1,285 @@
+{
+  "rows": {
+    "Collection.access.admin": {
+      "call": "args"
+    },
+    "Collection.access.create": {
+      "call": "args"
+    },
+    "Collection.access.delete": {
+      "call": "args"
+    },
+    "Collection.access.read": {
+      "call": "args"
+    },
+    "Collection.access.readVersions": {
+      "call": "args"
+    },
+    "Collection.access.unlock": {
+      "call": "args"
+    },
+    "Collection.access.update": {
+      "call": "args"
+    },
+    "Collection.access.validate": {
+      "call": "args"
+    },
+    "Collection.admin.formatDocURL": {
+      "call": "args"
+    },
+    "Collection.admin.livePreview.url": {
+      "call": "args"
+    },
+    "Collection.admin.preview": {
+      "call": "doc"
+    },
+    "Collection.auth.forgotPassword.generateEmailHTML": {
+      "call": "args"
+    },
+    "Collection.auth.forgotPassword.generateEmailSubject": {
+      "call": "args"
+    },
+    "Collection.auth.strategies[].authenticate": {
+      "call": "args"
+    },
+    "Collection.auth.verify.generateEmailHTML": {
+      "call": "args"
+    },
+    "Collection.auth.verify.generateEmailSubject": {
+      "call": "args"
+    },
+    "Collection.hooks.afterChange[]": {
+      "call": "args"
+    },
+    "Collection.hooks.afterDelete[]": {
+      "call": "args"
+    },
+    "Collection.hooks.afterError[]": {
+      "call": "args"
+    },
+    "Collection.hooks.afterLogin[]": {
+      "call": "args"
+    },
+    "Collection.hooks.afterLogout[]": {
+      "call": "args"
+    },
+    "Collection.hooks.afterMe[]": {
+      "call": "args"
+    },
+    "Collection.hooks.afterOperation[]": {
+      "call": "args"
+    },
+    "Collection.hooks.afterRead[]": {
+      "call": "args"
+    },
+    "Collection.hooks.afterRefresh[]": {
+      "call": "args"
+    },
+    "Collection.hooks.beforeChange[]": {
+      "call": "args"
+    },
+    "Collection.hooks.beforeDelete[]": {
+      "call": "args"
+    },
+    "Collection.hooks.beforeLogin[]": {
+      "call": "args"
+    },
+    "Collection.hooks.beforeOperation[]": {
+      "call": "args"
+    },
+    "Collection.hooks.beforeRead[]": {
+      "call": "args"
+    },
+    "Collection.hooks.beforeValidate[]": {
+      "call": "args"
+    },
+    "Collection.select": {
+      "call": "args"
+    },
+    "Collection.upload.handlers[]": {
+      "call": "req"
+    },
+    "Field.access.create": {
+      "call": "args"
+    },
+    "Field.access.read": {
+      "call": "args"
+    },
+    "Field.access.update": {
+      "call": "args"
+    },
+    "Field.defaultValue": {
+      "call": "args"
+    },
+    "Field.filterOptions": {
+      "call": "args"
+    },
+    "Field.hooks.afterChange[]": {
+      "call": "args"
+    },
+    "Field.hooks.afterRead[]": {
+      "call": "args"
+    },
+    "Field.hooks.beforeChange[]": {
+      "call": "args"
+    },
+    "Field.hooks.beforeDuplicate[]": {
+      "call": "args"
+    },
+    "Field.hooks.beforeValidate[]": {
+      "call": "args"
+    },
+    "Field.slugify": {
+      "call": "args"
+    },
+    "Field.validate": {
+      "call": "value"
+    },
+    "Root.admin.dashboard.defaultLayout": {
+      "call": "args"
+    },
+    "Root.admin.dashboard.widgets[].fields[].Field.access.create": {
+      "call": "args"
+    },
+    "Root.admin.dashboard.widgets[].fields[].Field.access.read": {
+      "call": "args"
+    },
+    "Root.admin.dashboard.widgets[].fields[].Field.access.update": {
+      "call": "args"
+    },
+    "Root.admin.dashboard.widgets[].fields[].Field.defaultValue": {
+      "call": "args"
+    },
+    "Root.admin.dashboard.widgets[].fields[].Field.filterOptions": {
+      "call": "args"
+    },
+    "Root.admin.dashboard.widgets[].fields[].Field.hooks.afterChange[]": {
+      "call": "args"
+    },
+    "Root.admin.dashboard.widgets[].fields[].Field.hooks.afterRead[]": {
+      "call": "args"
+    },
+    "Root.admin.dashboard.widgets[].fields[].Field.hooks.beforeChange[]": {
+      "call": "args"
+    },
+    "Root.admin.dashboard.widgets[].fields[].Field.hooks.beforeDuplicate[]": {
+      "call": "args"
+    },
+    "Root.admin.dashboard.widgets[].fields[].Field.hooks.beforeValidate[]": {
+      "call": "args"
+    },
+    "Root.admin.dashboard.widgets[].fields[].Field.slugify": {
+      "call": "args"
+    },
+    "Root.admin.dashboard.widgets[].fields[].Field.validate": {
+      "call": "value"
+    },
+    "Root.admin.livePreview.url": {
+      "call": "args"
+    },
+    "Root.baseAccess.collections.admin": {
+      "call": "args"
+    },
+    "Root.baseAccess.collections.create": {
+      "call": "args"
+    },
+    "Root.baseAccess.collections.delete": {
+      "call": "args"
+    },
+    "Root.baseAccess.collections.read": {
+      "call": "args"
+    },
+    "Root.baseAccess.collections.readVersions": {
+      "call": "args"
+    },
+    "Root.baseAccess.collections.unlock": {
+      "call": "args"
+    },
+    "Root.baseAccess.collections.update": {
+      "call": "args"
+    },
+    "Root.baseAccess.collections.validate": {
+      "call": "args"
+    },
+    "Root.endpoints[].handler": {
+      "call": "req"
+    },
+    "Root.hooks.afterError[]": {
+      "call": "args"
+    },
+    "Root.jobs.access.cancel": {
+      "call": "args"
+    },
+    "Root.jobs.access.queue": {
+      "call": "args"
+    },
+    "Root.jobs.access.run": {
+      "call": "args"
+    },
+    "Root.jobs.processingOrder": {
+      "call": "args"
+    },
+    "Root.jobs.tasks[].handler": {
+      "call": "args"
+    },
+    "Root.jobs.tasks[].onFail": {
+      "call": "args"
+    },
+    "Root.jobs.tasks[].onSuccess": {
+      "call": "args"
+    },
+    "Root.jobs.tasks[].retries.shouldRestore": {
+      "call": "args"
+    },
+    "Root.jobs.tasks[].schedule[].hooks.afterSchedule": {
+      "call": "args"
+    },
+    "Root.jobs.tasks[].schedule[].hooks.beforeSchedule": {
+      "call": "args"
+    },
+    "Root.jobs.workflows[].handler": {
+      "call": "args"
+    },
+    "Root.jobs.workflows[].retries.shouldRestore": {
+      "call": "args"
+    },
+    "Root.jobs.workflows[].schedule[].hooks.afterSchedule": {
+      "call": "args"
+    },
+    "Root.jobs.workflows[].schedule[].hooks.beforeSchedule": {
+      "call": "args"
+    },
+    "Root.llmInstructions.access": {
+      "call": "args"
+    },
+    "Root.localization.filterAvailableLocales": {
+      "call": "args"
+    },
+    "Root.queryPresets.access.create": {
+      "call": "args"
+    },
+    "Root.queryPresets.access.delete": {
+      "call": "args"
+    },
+    "Root.queryPresets.access.read": {
+      "call": "args"
+    },
+    "Root.queryPresets.access.update": {
+      "call": "args"
+    }
+  },
+  "payloadTyped": {
+    "Collection.upload.fileOperations.*": "Storage-adapter file moves Payload passes through untouched; FrogBot's storage adapters don't set them. Retype with req.frogbot in a follow-up.",
+    "Collection.upload.uploadInstructions.*": "Client-upload instructions Payload passes through untouched; FrogBot's storage adapters don't set them. Retype with req.frogbot in a follow-up.",
+    "Root.jobs.autoRun": "Gets Payload's instance; FrogBot's runner (jobs/autoRun.ts) composes it. Moving it to the FrogBot instance is a follow-up.",
+    "Root.jobs.shouldAutoRun": "Gets Payload's instance, like autoRun. Follow-up.",
+    "Root.jobs.tasks[].inputSchema[].*": "Fields of a task's input schema are Payload fields, not wrapped. Follow-up: type them as FrogBot fields and wrap them.",
+    "Root.jobs.tasks[].outputSchema[].*": "Same as inputSchema.",
+    "Root.jobs.workflows[].inputSchema[].*": "Same as the task inputSchema.",
+    "Root.jobs.workflows[].handler[].*": "Steps of a JSON-defined workflow, Payload's shape. Follow-up.",
+    "Root.kv.*": "The KV adapter's own collection, built by FrogBot's KV adapters, not app code.",
+    "Root.queryPresets.constraints.*": "FrogBot views don't support query presets (sanitize warns); only queryPresets.access is retyped. Follow-up.",
+    "Root.queryPresets.filterConstraints": "Same as queryPresets.constraints.",
+    "Root.upload.transformers[].*": "Built by @frogbotai/transformer-sharp, not app code."
+  }
+}
