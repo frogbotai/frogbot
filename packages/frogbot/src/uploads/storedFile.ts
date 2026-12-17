@@ -177,7 +177,12 @@ export type ReadStoredBytesProps = {
  * @example
  * const media = await req.frogbot.findByID({ collection: 'media', id, req });
  * if (typeof media.filename === 'string') {
- *   const bytes = await readStoredBytes({ req, collection: 'media', doc: media, label: media.filename });
+ *   const bytes = await readStoredBytes({
+ *     req,
+ *     collection: 'media',
+ *     doc: { id: media.id, filename: media.filename, filesize: media.filesize },
+ *     label: media.filename,
+ *   });
  * }
  */
 export async function readStoredBytes({
