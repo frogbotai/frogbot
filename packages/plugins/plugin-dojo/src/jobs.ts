@@ -1,16 +1,23 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
-import type { FrogBotConfig } from 'frogbot';
-import type { PayloadRequest } from 'payload';
+import type { FrogBotConfig, FrogBotRequest } from 'frogbot';
 
 import type { DojoEnv } from './env.js';
 
-type RunAccess = (args: { req: PayloadRequest }) => boolean | Promise<boolean>;
+type RunAccess = (args: { req: FrogBotRequest }) => boolean | Promise<boolean>;
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
 
-const defaultRunAccess: RunAccess = ({ req: { payload, user } }) =>
-  Boolean(user) && user!.collection === payload.config.admin.user;
+function defaultRunAccess(config: FrogBotConfig): RunAccess {
+  return ({ req: { frogbot, user } }) => {
+    const adminUser =
+      config.admin?.user ??
+      frogbot.config.collections.find((collection) => collection.auth)?.slug ??
+      'users';
+
+    return Boolean(user) && user!.collection === adminUser;
+  };
+}
 
 /**
  * Lets Dojo run due jobs with `Authorization: Bearer <DOJO_JOBS_SECRET>`. Everyone else gets the
@@ -18,7 +25,7 @@ const defaultRunAccess: RunAccess = ({ req: { payload, user } }) =>
  * (`payload/src/auth/defaultAccess.ts`).
  */
 export function withDojoJobs(config: FrogBotConfig, env: DojoEnv): FrogBotConfig {
-  const run: RunAccess = config.jobs?.access?.run ?? defaultRunAccess;
+  const run: RunAccess = config.jobs?.access?.run ?? defaultRunAccess(config);
   const expected = digest(`Bearer ${env.jobsSecret}`);
 
   return {
