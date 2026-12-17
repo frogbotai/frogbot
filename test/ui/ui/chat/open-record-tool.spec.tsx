@@ -29,14 +29,25 @@ function call(toolCallId: string, id: number): ToolPartValue {
 function setup({
   recordPanel = true,
   streamed = ['call-b', 'call-c'],
-}: { recordPanel?: boolean; streamed?: string[] } = {}) {
+  send,
+  rename = true,
+}: {
+  rename?: boolean;
+  recordPanel?: boolean;
+  streamed?: string[];
+  send?: (output: unknown) => Promise<void>;
+} = {}) {
   const panel: { current?: SidePanelContextValue } = {};
+  const store: { current?: ReturnType<typeof useToolViews> } = {};
   const answers: unknown[] = [];
-  const addToolOutput = vi.fn((output: unknown) => {
-    answers.push(output);
+  const addToolOutput = vi.fn(
+    send ??
+      ((output: unknown) => {
+        answers.push(output);
 
-    return Promise.resolve();
-  });
+        return Promise.resolve();
+      }),
+  );
 
   function Probe() {
     const views = useToolViews();
@@ -44,13 +55,16 @@ function setup({
     const entry = sidePanel?.entry;
 
     panel.current = sidePanel;
+    store.current = views;
 
     for (const id of streamed) views?.markStreamed(id);
 
     useEffect(() => {
       const id = entry?.id.split('/')[1];
 
-      if (entry && entry.label === id) void sidePanel?.open({ ...entry, label: `Page ${id}` });
+      if (rename && entry && entry.label === id) {
+        void sidePanel?.open({ ...entry, label: `Page ${id}` });
+      }
     }, [entry, sidePanel]);
 
     return null;
@@ -77,6 +91,7 @@ function setup({
 
   return {
     panel,
+    store,
     answers,
     addToolOutput,
     show: (calls: ToolPartValue[]) => view.rerender(<Harness calls={calls} />),
@@ -150,6 +165,67 @@ describe('OpenRecordToolRender', () => {
     ]);
     expect(panel.current?.entry).toMatchObject({ id: 'pages/3' });
     expect(panel.current?.parent).toMatchObject({ id: 'pages/2', label: 'Page 2' });
+  });
+
+  it('keeps the title of the record already shown when the agent opens it again', async () => {
+    const { panel, answers, show } = setup();
+
+    await act(async () => void (await panel.current!.open({ ...pageA, label: 'Pricing page' })));
+    show([call('call-b', 1)]);
+
+    await waitFor(() => expect(answers).toEqual([{ collection: 'pages', id: 1, status: 'shown' }]));
+
+    expect(panel.current?.entry).toMatchObject({ id: 'pages/1', label: 'Pricing page' });
+  });
+
+  it('answers unreadable when the panel could not load the record', async () => {
+    const { panel, store, answers, show } = setup({ rename: false });
+
+    await act(async () => void (await panel.current!.open(pageA)));
+    show([call('call-b', 2)]);
+
+    await waitFor(() => expect(panel.current?.entry).toMatchObject({ id: 'pages/2' }));
+    act(() => store.current!.failRecord('pages/2'));
+
+    await waitFor(() =>
+      expect(answers).toEqual([
+        { collection: 'pages', id: 2, status: 'unavailable', reason: 'unreadable' },
+      ]),
+    );
+  });
+
+  it('still answers when opening the record throws', async () => {
+    const { panel, answers, show } = setup();
+
+    await act(async () => void (await panel.current!.open(pageA)));
+
+    act(() =>
+      panel.current!.setGuard(() => {
+        throw new Error('guard broke');
+      }),
+    );
+
+    show([call('call-b', 2)]);
+
+    await waitFor(() =>
+      expect(answers).toEqual([
+        { collection: 'pages', id: 2, status: 'unavailable', reason: 'no-panel' },
+      ]),
+    );
+  });
+
+  it('lets a later render answer again when sending the answer failed', async () => {
+    const send = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+    const { show } = setup({ send });
+
+    show([call('call-b', 2)]);
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    await act(() => Promise.resolve());
+    show([call('call-b', 2)]);
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+
+    expect(send).toHaveBeenLastCalledWith({ collection: 'pages', id: 2, status: 'shown' });
   });
 
   it('opens nothing for a call it found on load, and answers not-live so the turn goes on', async () => {

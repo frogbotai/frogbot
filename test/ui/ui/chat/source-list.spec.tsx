@@ -183,6 +183,28 @@ describe('a source the answer links inline', () => {
     expect(chips(container)).toEqual(['Shipping policy', 'Shipping times']);
   });
 
+  it('keeps the chip of a held open the answer links, so the reason still shows', () => {
+    const { container } = renderAnswer([
+      {
+        type: 'tool-open_record',
+        toolCallId: 'call-open',
+        state: 'output-available',
+        input: { collection: 'articles', id: 12 },
+        output: {
+          collection: 'articles',
+          id: 12,
+          status: 'held',
+          reason: 'unsaved-changes',
+          showing: 'Home',
+        },
+      },
+      text('Open [Refund policy](/admin/collections/articles/12) to see it.'),
+    ]);
+
+    expect(chips(container).join(' ')).toContain('Open Refund policy');
+    expect(screen.getByText('Not opened: you have unsaved changes on Home')).toBeTruthy();
+  });
+
   it('matches a link by collection and id, with the id as text', () => {
     const { container } = renderAnswer([
       text('[Shipping](/admin/collections/articles/14) and [a post](/admin/collections/posts/12).'),
