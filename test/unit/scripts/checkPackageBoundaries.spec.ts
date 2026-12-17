@@ -206,6 +206,28 @@ describe('checkPackageBoundaries', () => {
         'req.payload',
       ],
       ['destructured props', 'export function F({ payload }: ViewProps) {}', 'props.payload'],
+      [
+        'a namespace import',
+        "import * as internal from 'frogbot/internal';\nexport const f = (r: R) => internal.toPayloadRequest(r);",
+        'toPayloadRequest',
+      ],
+      ['a re-export', "export { toPayloadRequest } from 'frogbot/internal';", 'toPayloadRequest'],
+      [
+        'a dynamic import',
+        "export async function f() {\n  const { toPayloadRequest } = await import('frogbot/internal');\n}",
+        'toPayloadRequest',
+      ],
+      ['an element access', "export const f = (req: R) => req['payload'];", 'req.payload'],
+      [
+        'a request destructured in a parameter',
+        'export const hook = ({ req: { payload } }: Args) => payload;',
+        'req.payload',
+      ],
+      [
+        'a request destructured in a body',
+        'export function f(args: A) {\n  const { req: { payload } } = args;\n}',
+        'req.payload',
+      ],
     ])('rejects %s in a plugin', (_name, code, specifier) => {
       const file = 'packages/plugins/plugin-x/src/index.ts';
 
@@ -238,7 +260,7 @@ describe('checkPackageBoundaries', () => {
 
       write(
         'packages/plugins/plugin-x/src/index.ts',
-        "import { cascadeDelete, isInternalCollection } from 'frogbot/internal';\nexport const f = (event: E) => event.payload;\nexport function g({ payload }: Options) {}\n",
+        "import { cascadeDelete, isInternalCollection } from 'frogbot/internal';\nexport const f = (event: E) => event.payload;\nexport function g({ payload }: Options) {}\nexport async function h() {\n  const { formatCliError } = await import('frogbot/internal');\n}\n",
       );
 
       expect(check()).toEqual([]);

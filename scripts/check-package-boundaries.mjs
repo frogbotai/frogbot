@@ -275,24 +275,74 @@ export function converterUses(file, text) {
     found.push({ name, line: line + 1 });
   };
 
+  const namespaces = new Set();
+
+  const addNamed = (elements) => {
+    for (const element of elements) {
+      const imported = (element.propertyName ?? element.name).text;
+
+      if (CONVERTERS.test(imported)) add(element, imported);
+    }
+  };
+
+  const fromInternal = (specifier) =>
+    specifier !== undefined &&
+    ts.isStringLiteralLike(specifier) &&
+    specifier.text === FROGBOT_INTERNAL;
+
+  const importsInternal = (expression) => {
+    const call = ts.isAwaitExpression(expression) ? expression.expression : expression;
+
+    return (
+      ts.isCallExpression(call) &&
+      call.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      fromInternal(call.arguments[0])
+    );
+  };
+
   const visit = (node) => {
-    if (
-      ts.isImportDeclaration(node) &&
-      ts.isStringLiteralLike(node.moduleSpecifier) &&
-      node.moduleSpecifier.text === FROGBOT_INTERNAL
-    ) {
+    if (ts.isImportDeclaration(node) && fromInternal(node.moduleSpecifier)) {
       const bindings = node.importClause?.namedBindings;
 
-      if (bindings && ts.isNamedImports(bindings)) {
-        for (const element of bindings.elements) {
-          const imported = (element.propertyName ?? element.name).text;
+      if (bindings && ts.isNamedImports(bindings)) addNamed(bindings.elements);
+      else if (bindings && ts.isNamespaceImport(bindings)) namespaces.add(bindings.name.text);
+    } else if (ts.isExportDeclaration(node) && fromInternal(node.moduleSpecifier)) {
+      if (node.exportClause && ts.isNamedExports(node.exportClause)) {
+        addNamed(node.exportClause.elements);
+      } else {
+        add(node, 'export * from frogbot/internal');
+      }
+    } else if (
+      ts.isVariableDeclaration(node) &&
+      node.initializer &&
+      importsInternal(node.initializer)
+    ) {
+      if (ts.isObjectBindingPattern(node.name)) {
+        for (const element of node.name.elements) {
+          const imported = (element.propertyName ?? element.name).getText();
 
           if (CONVERTERS.test(imported)) add(element, imported);
         }
+      } else if (ts.isIdentifier(node.name)) {
+        namespaces.add(node.name.text);
       }
     } else if (
       ts.isPropertyAccessExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      namespaces.has(node.expression.text) &&
+      CONVERTERS.test(node.name.text)
+    ) {
+      add(node, node.name.text);
+    } else if (
+      ts.isPropertyAccessExpression(node) &&
       node.name.text === 'payload' &&
+      holdsPayload(node.expression)
+    ) {
+      add(node, `${holderName(node.expression)}.payload`);
+    } else if (
+      ts.isElementAccessExpression(node) &&
+      ts.isStringLiteralLike(node.argumentExpression) &&
+      node.argumentExpression.text === 'payload' &&
       holdsPayload(node.expression)
     ) {
       add(node, `${holderName(node.expression)}.payload`);
@@ -311,6 +361,13 @@ export function converterUses(file, text) {
       bindsPayload(node.name)
     ) {
       add(node, 'props.payload');
+    } else if (
+      ts.isBindingElement(node) &&
+      ts.isObjectBindingPattern(node.name) &&
+      HOLDER.test((node.propertyName ?? node.name).getText()) &&
+      bindsPayload(node.name)
+    ) {
+      add(node, `${(node.propertyName ?? node.name).getText()}.payload`);
     }
 
     ts.forEachChild(node, visit);
