@@ -283,12 +283,21 @@ export class FigmaClient {
     const chunks: Uint8Array[] = [];
     let size = 0;
 
-    for await (const chunk of response.body) {
-      size += chunk.byteLength;
+    try {
+      for await (const chunk of response.body) {
+        size += chunk.byteLength;
 
-      if (size > downloadLimits.bytes) throw tooLarge();
+        if (size > downloadLimits.bytes) throw tooLarge();
 
-      chunks.push(chunk);
+        chunks.push(chunk);
+      }
+    } catch (cause) {
+      signal?.throwIfAborted();
+      if (cause instanceof FigmaError) throw cause;
+      throw new FigmaError({
+        reason: 'download-failed',
+        message: `Downloading an image from Figma stopped partway: ${cause instanceof Error ? cause.message : String(cause)}.`,
+      });
     }
 
     return {
