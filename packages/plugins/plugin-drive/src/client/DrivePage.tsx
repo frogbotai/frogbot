@@ -183,7 +183,7 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
       return;
     }
 
-    panel?.open({ kind: entry.kind, id: String(entry.id), label: entry.name });
+    void panel?.open({ kind: entry.kind, id: String(entry.id), label: entry.name });
 
     if (!inTrash) void adapter.mark(toItem(entry), { opened: true }).catch(() => undefined);
   };
@@ -224,7 +224,7 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
         label: 'Share',
         onSelect: () => {
           setPanelTab({ key: itemKey(entry), tab: 'sharing' });
-          panel?.open({ kind: entry.kind, id: String(entry.id), label: entry.name });
+          void panel?.open({ kind: entry.kind, id: String(entry.id), label: entry.name });
         },
       },
       { label: 'Rename', onSelect: () => setRenaming(itemKey(entry)) },
@@ -251,7 +251,7 @@ function DriveBody({ adapter, fileViewers, initialLocation }: DrivePageProps) {
         parent,
       );
 
-      panel?.open({ kind: 'file', id: String(entry.id), label: entry.name });
+      void panel?.open({ kind: 'file', id: String(entry.id), label: entry.name });
     });
 
   const crumbs = useMemo(
