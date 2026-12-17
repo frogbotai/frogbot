@@ -119,25 +119,25 @@ test('shows the job while it runs, through a reload, then the clip, which opens 
   const card = page.locator('.fb-media-card');
 
   await opened(card);
-  await expect(card.locator('.fb-tool-card__title')).toHaveText('Creating video…');
-  await expect(card.locator('.fb-tool-card__subtitle')).toHaveText(prompt);
+  await expect(card.locator('.fb-tool-card__title')).toHaveText('Creating video');
+  await expect(card.locator('.fb-media-card__prompt')).toHaveText(prompt);
 
-  const placeholder = card.getByRole('img', { name: 'Generating video...' });
+  const placeholder = card.getByRole('img', { name: 'Creating video…' });
 
   await expect(placeholder).toHaveAttribute('aria-busy', 'true');
-  await expect(placeholder).toContainText(/^\d+%$/);
-  await expect(card.getByRole('button', { name: 'Cancel' })).toBeVisible();
+  await expect(placeholder.getByRole('progressbar')).toHaveAttribute('aria-valuenow', /^\d+$/);
+  await expect(placeholder.getByRole('button', { name: 'Cancel' })).toBeVisible();
   await shoot(page, card, 'video-creating');
 
   await page.reload();
   await page.getByRole('button', { name: 'Started a video' }).click();
   await opened(card);
-  await expect(card.locator('.fb-tool-card__title')).toHaveText('Creating video…');
+  await expect(card.locator('.fb-tool-card__title')).toHaveText('Creating video');
   expect(starts).toBe(1);
 
   ready = true;
 
-  await expect(card.locator('.fb-tool-card__title')).toHaveText('Generated video', {
+  await expect(card.locator('.fb-tool-card__title')).toHaveText('Generate video', {
     timeout: 30_000,
   });
 
@@ -148,6 +148,7 @@ test('shows the job while it runs, through a reload, then the clip, which opens 
     .poll(() => video.evaluate((element: HTMLVideoElement) => element.videoWidth))
     .toBe(320);
   await expect(card.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Download' })).toBeVisible();
   await shoot(page, card, 'video-done');
 
   await card
@@ -166,13 +167,14 @@ test('cancels a running job from its card, which then saves nothing', async ({ p
 
   await opened(card);
   await card.getByRole('button', { name: 'Cancel' }).click();
-  await expect(card.locator('.fb-tool-card__title')).toContainText('Video generation cancelled');
+  await expect(card.getByRole('alert')).toContainText('Video generation cancelled');
   await expect(card.getByRole('button', { name: 'Try again' })).toHaveCount(0);
 
   ready = true;
   await page.reload();
   await page.getByRole('button', { name: 'Started a video' }).click();
-  await expect(card.locator('.fb-tool-card__title')).toContainText('Video generation cancelled');
+  await opened(card);
+  await expect(card.getByRole('alert')).toContainText('Video generation cancelled');
   await expect(card.locator('video')).toHaveCount(0);
   await shoot(page, card, 'video-cancelled');
   expect(starts).toBe(1);

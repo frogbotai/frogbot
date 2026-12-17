@@ -98,7 +98,7 @@ A new image never opens the side panel by itself, as a saved record doesn't.
 | `fps` | Frames per second. |
 | `seed` | A seed, where the model takes one. |
 | `generateAudio` | Whether the clip has sound. |
-| `references` | Up to 4 images or clips to start from or follow, each `{ collection, id }`. |
+| `references` | Up to 4 images or clips to start from or follow, each `{ collection, id }` or `{ pointer }`, as for `generate_image`. |
 
 `video_status` takes `{ jobId }` and returns `{ jobId, status, createdAt, file?, error?, warnings? }`. `status` is `queued`, `running`, `saving`, `done`, `cancelled` or `failed`; once it is `done`, `file` is the saved clip, in the same shape as an image's. A failed job's `error` is the provider's message where it gave one. `cancel_video` takes `{ jobId }` and stops a job that is queued or running; a cancelled job saves nothing. Once the clip is made and `saving`, it is already paid for, so the job is left to finish and `cancel_video` returns it as it is. Only the person who started a job can read or cancel it.
 
@@ -110,4 +110,4 @@ The job starts in the process that queued it. If that process stops, the job's l
 
 ### In the chat
 
-While the clip is made, the card reads "Creating video…" over a placeholder of the requested shape (16:9 by default), with an estimated percentage counted from when the job was queued, so reopening the chat picks up where it was. **Cancel** stops the job. Then the card shows the clip's first frame with the prompt under the title; clicking it opens the clip beside the chat, where it plays. A failed job reads "Video generation failed" or "Video generation timed out", with the provider's message and **Try again**; a cancelled one reads "Video generation cancelled". The card reads the job and the file as the person viewing the chat.
+While the clip is made, the step reads "Creating video" and the card shows a placeholder of the requested shape (16:9 by default) with a progress bar counted from when the job was queued, so reopening the chat picks up where it was. **Cancel** in the placeholder stops the job. Then the card shows the clip's first frame, with the prompt under it and **Copy prompt** and **Download** beside the prompt; clicking the clip opens it beside the chat, where it plays. A failed job shows "Video generation failed" or "Video generation timed out" in the clip's place, with the provider's message and **Try again**; a cancelled one shows "Video generation cancelled". Once the save has started the clip is already paid for, so a cancel that lands then leaves it to finish and the card reads "Saving video", then shows the clip. The card reads the job and the file as the person viewing the chat.

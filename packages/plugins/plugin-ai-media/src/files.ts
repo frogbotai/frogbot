@@ -171,7 +171,11 @@ export async function readReferences(
   const files: ReferenceFile[] = [];
 
   for (const reference of references) {
-    const { collection, doc, filename, label, mimeType } = await findReference(ctx, reference, kind);
+    const { collection, doc, filename, label, mimeType } = await findReference(
+      ctx,
+      reference,
+      kind,
+    );
 
     const data = await readStoredBytes({
       req: ctx.req,

@@ -101,7 +101,7 @@ export function generateVideoTool(options: VideoToolsOptions): GenerateVideoTool
       }
 
       const call = input as GenerateVideoInput;
-      const target = await saveTarget(ctx, destination, call);
+      const target = await saveTarget(ctx, destination, call, 'video');
       await checkReferences(ctx, call.references ?? [], 'media');
 
       const user = ctx.req.user as { id?: number | string; collection?: string } | null;

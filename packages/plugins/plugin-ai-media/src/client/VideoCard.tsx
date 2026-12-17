@@ -15,6 +15,7 @@ import {
 } from '@frogbotai/ui/chat/tools';
 import { use, useCallback, useEffect, useState } from 'react';
 
+import { useFileURL } from './lookup.js';
 import {
   aspectOf,
   Caption,
@@ -25,7 +26,6 @@ import {
   type Input,
   isFile,
   Placeholder,
-  useFileURL,
   useOpen,
 } from './MediaCard.js';
 
@@ -175,7 +175,12 @@ export function VideoCard({ part }: ToolRendererProps) {
 
   const body =
     status === 'running' ? (
-      <Placeholder expectedMs={EXPECTED_MS} input={shape} label={`${working}…`} startedAt={startedAt}>
+      <Placeholder
+        expectedMs={EXPECTED_MS}
+        input={shape}
+        label={`${working}…`}
+        startedAt={startedAt}
+      >
         {canCancel ? (
           <Button disabled={cancelling} size="sm" variant="outline" onClick={cancel}>
             Cancel

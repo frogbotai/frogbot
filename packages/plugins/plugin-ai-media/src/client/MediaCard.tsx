@@ -3,7 +3,7 @@
 import './MediaCard.css';
 
 import { Button, useSidePanel } from '@frogbotai/ui';
-import { toast, useConfig } from '@frogbotai/ui/admin';
+import { toast } from '@frogbotai/ui/admin';
 import { fileEntry, recordEntry, useChatProvider } from '@frogbotai/ui/chat';
 import {
   ToolActionsContext,
@@ -13,9 +13,17 @@ import {
   type ToolRendererProps,
   useToolApprovalFooter,
 } from '@frogbotai/ui/chat/tools';
-import { type CSSProperties, type KeyboardEvent,
-  type ReactNode, use, useEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  use,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
+import { fileBlob, MAX_LOAD_RETRIES, useFileURL, useLookup } from './lookup.js';
 import { useProgress } from './progress.js';
 
 export type File = {
@@ -37,8 +45,6 @@ export type Input = {
 };
 
 const ASSET = /^asset:(.+)$/;
-const MAX_LOAD_RETRIES = 2;
-const RETRY_DELAY_MS = 500;
 const COPIED_MS = 2000;
 
 export function isFile(value: unknown): value is File {
@@ -74,82 +80,6 @@ export function frameStyle(aspect: number): CSSProperties {
   const maxWidth = aspect < 1.01 ? '25rem' : aspect <= 2 ? '30rem' : '100%';
 
   return { aspectRatio: String(aspect), maxWidth };
-}
-
-class LookupError extends Error {
-  constructor(readonly retry: boolean) {
-    super('Image unavailable');
-  }
-}
-
-async function lookupURL(path: string, signal?: AbortSignal): Promise<string> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      const response = await fetch(path, { credentials: 'include', signal });
-
-      if (!response.ok) throw new LookupError(response.status >= 500 || response.status === 429);
-
-      const doc = (await response.json()) as { url?: unknown };
-
-      if (typeof doc.url !== 'string') throw new LookupError(false);
-
-      return doc.url;
-    } catch (error) {
-      const retry = error instanceof LookupError ? error.retry : !signal?.aborted;
-
-      if (!retry || attempt >= MAX_LOAD_RETRIES) throw error;
-
-      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS * (attempt + 1)));
-    }
-  }
-}
-
-type Named = Pick<File, 'collection' | 'id'>;
-
-function useLookup(): (file: Named, signal?: AbortSignal) => Promise<string> {
-  const { config } = useConfig();
-
-  return ({ collection, id }, signal) =>
-    lookupURL(
-      `${config.serverURL}${config.routes.api}/${encodeURIComponent(collection)}/${encodeURIComponent(String(id))}?depth=0`,
-      signal,
-    );
-}
-
-type Loaded = { key: string; url?: string; failed?: boolean };
-
-export function useFileURL({ collection, id }: Named): Loaded {
-  const lookup = useLookup();
-  const key = `${collection}/${id}`;
-  const [loaded, setLoaded] = useState<Loaded>({ key });
-  const lookupRef = useRef(lookup);
-
-  useEffect(() => {
-    lookupRef.current = lookup;
-  });
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    lookupRef.current({ collection, id }, controller.signal).then(
-      (url) => setLoaded({ key, url }),
-      () => {
-        if (!controller.signal.aborted) setLoaded({ key, failed: true });
-      },
-    );
-
-    return () => controller.abort();
-  }, [collection, id, key]);
-
-  return loaded.key === key ? loaded : { key };
-}
-
-async function fileBlob(lookup: ReturnType<typeof useLookup>, file: File): Promise<Blob> {
-  const response = await fetch(await lookup(file), { credentials: 'include' });
-
-  if (!response.ok) throw new Error(`The file answered ${response.status}.`);
-
-  return response.blob();
 }
 
 function FileImage({ file, className }: { file: File; className: string }) {
@@ -340,7 +270,11 @@ export function Failure({
       <strong className="fb-media-card__failure">{title}</strong>
       {error ? <p className="fb-media-card__error">{error}</p> : null}
       {ask ? (
-        <Button size="sm" variant="outline" onClick={() => ask(`Try generating that ${kind} again.`)}>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => ask(`Try generating that ${kind} again.`)}
+        >
           Try again
         </Button>
       ) : null}
