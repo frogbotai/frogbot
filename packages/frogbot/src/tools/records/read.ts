@@ -1,3 +1,4 @@
+import type { OpenRecordOutput } from '@frogbotai/protocol';
 import { z } from 'zod';
 
 import type { Where } from '../../types/payload.js';
@@ -130,15 +131,9 @@ const openOutput = z
     reason: z.enum(['unsaved-changes', 'not-live', 'no-panel', 'unreadable']).optional(),
     showing: z.string().max(200).optional(),
   })
-  .strict();
+  .strict() satisfies z.ZodType<OpenRecordOutput>;
 
-/**
- * What the person's browser answers an `open_record` call with: `shown` when the panel shows the
- * record; `held` when unsaved edits kept the record it shows now, named by `showing`; `unavailable`
- * when there's no record panel (`no-panel`), the call wasn't made while the person watched
- * (`not-live`), or the person can't read the record (`unreadable`, set by the server).
- */
-export type OpenRecordOutput = z.output<typeof openOutput>;
+export type { OpenRecordOutput };
 
 /** The options `openRecord` takes. It changes nothing, so it never asks for approval. */
 export type OpenRecordOptions = Pick<RecordToolOptions, 'collections'>;
@@ -153,17 +148,13 @@ const reasons: Record<OpenRecordOutput['status'], readonly (string | undefined)[
  * The `open_record` tool: shows the person one record from the listed collections beside the chat,
  * in Live Preview where its collection has it. The person's browser opens it and answers with what
  * it showed, so the agent learns in the same reply whether the record is in front of them. A
- * `shown` answer for a record the person can't read is saved as `unavailable`. Saving a record
- * never opens it; the agent calls this when the person should see one.
+ * `shown` answer for a record the person can't read is refused. Saving a record never opens it;
+ * the agent calls this when the person should see one.
  */
 export function openRecord(
   options: OpenRecordOptions,
 ): ClientTool<ReturnType<typeof openInputOf>, typeof openOutput> {
-  const { name, listed, collection } = setup('openRecord', options);
-
-  if ('approval' in options) {
-    throw new Error('[frogbot] openRecord: unknown option `approval`; opening changes nothing.');
-  }
+  const { name, listed, collection } = setup('openRecord', options, ['collections']);
 
   type Input = z.output<ReturnType<typeof openInputOf>>;
 
@@ -177,14 +168,22 @@ export function openRecord(
       ...(input.draft !== undefined ? { draft: input.draft } : {}),
     });
 
+  const readable = async (req: ToolCtx['req'], input: Input) => {
+    try {
+      await read({ req, overrideAccess: false }, input);
+
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   return {
     component: '@frogbotai/ui/chat#OpenRecordToolRender',
     slug: 'open_record',
     label: { en: 'Open record' },
     summary: ({ calls }) => {
-      const shown = calls.filter(
-        ({ output }) => output !== undefined && (output.status ?? 'shown') === 'shown',
-      );
+      const shown = calls.filter(({ output }) => output?.status === 'shown');
 
       if (shown.length === calls.length) return named(calls, 'opened');
 
@@ -203,20 +202,7 @@ export function openRecord(
     ownRow: false,
     client: {
       kind: 'record-panel',
-      resolve: async ({ req, input, output }) => {
-        const answer = output as OpenRecordOutput;
-
-        if (answer.status !== 'shown') return answer;
-
-        try {
-          await read({ req, overrideAccess: false }, input as Input);
-
-          return answer;
-        } catch {
-          return { ...answer, status: 'unavailable', reason: 'unreadable' };
-        }
-      },
-      validate: ({ input, output }) => {
+      validate: async ({ req, input, output }) => {
         const call = input as Input;
         const answer = output as OpenRecordOutput;
 
@@ -228,12 +214,17 @@ export function openRecord(
           return `'${answer.status}' doesn't take the reason '${answer.reason ?? 'none'}'.`;
         }
 
+        if (answer.status === 'shown' && !(await readable(req, call))) {
+          return `You can't read ${call.collection} ${call.id}; answer 'unavailable' with the reason 'unreadable'.`;
+        }
+
         return true;
       },
     },
-    sources: async (_output, ctx, input) => [
-      recordSource(ctx, input.collection, await read(ctx, input)),
-    ],
+    sources: async (output, ctx, input) =>
+      output.status === 'unavailable'
+        ? []
+        : [recordSource(ctx, input.collection, await read(ctx, input))],
   };
 }
 

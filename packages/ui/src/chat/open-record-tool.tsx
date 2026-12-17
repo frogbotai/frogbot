@@ -1,5 +1,6 @@
 'use client';
 
+import type { OpenRecordOutput } from '@frogbotai/protocol';
 import { useEffect, useRef } from 'react';
 
 import { useSidePanel } from '../components/side-panel-host.js';
@@ -13,16 +14,6 @@ const NAMED_WAIT_MS = 3_000;
 /** The tool whose calls the browser answers by opening a record in the side panel. */
 export const OPEN_RECORD_TOOL = 'open_record';
 
-/** What the browser answers an `open_record` call with, as the agent reads it. */
-export type OpenRecordAnswer = {
-  status: 'shown' | 'held' | 'unavailable';
-  collection: string;
-  id: number | string;
-  reason?: 'unsaved-changes' | 'not-live' | 'no-panel' | 'unreadable';
-  /** The record the panel kept showing, when the call was held. */
-  showing?: string;
-};
-
 function readCall(input: unknown): { collection: string; id: number | string } | undefined {
   if (!input || typeof input !== 'object') return undefined;
 
@@ -34,18 +25,18 @@ function readCall(input: unknown): { collection: string; id: number | string } |
 }
 
 /** The answer saved on an `open_record` call, once the browser gave one. */
-export function openRecordAnswer(part: ToolPartValue): OpenRecordAnswer | undefined {
+export function openRecordAnswer(part: ToolPartValue): OpenRecordOutput | undefined {
   if (part.state !== 'output-available' || !part.output || typeof part.output !== 'object') {
     return undefined;
   }
 
-  const answer = part.output as Partial<OpenRecordAnswer>;
+  const answer = part.output as Partial<OpenRecordOutput>;
 
   return (answer.status === 'shown' ||
     answer.status === 'held' ||
     answer.status === 'unavailable') &&
     readCall(answer)
-    ? (answer as OpenRecordAnswer)
+    ? (answer as OpenRecordOutput)
     : undefined;
 }
 
@@ -53,7 +44,8 @@ export function openRecordAnswer(part: ToolPartValue): OpenRecordAnswer | undefi
  * Answers the agent's `open_record` call: opens the record in the side panel, taking it from what
  * shows now unless unsaved edits hold it there, and tells the agent what the person sees. Only a
  * call this browser saw stream opens anything; one found on load answers `not-live`, so the turn
- * goes on. It draws nothing: the record's chip under the answer shows the outcome.
+ * goes on. An answer that fails to send is sent again on a later render. It draws nothing: the
+ * record's chip under the answer shows the outcome.
  */
 export function OpenRecordToolRender({ addToolOutput, part }: ToolRendererProps) {
   const panel = useSidePanel();
@@ -61,6 +53,7 @@ export function OpenRecordToolRender({ addToolOutput, part }: ToolRendererProps)
   const provider = useChatProvider();
   const latest = useRef(panel);
   const waiters = useRef(new Set<() => void>());
+  const answered = useRef(false);
   const shown = panel?.entry;
 
   latest.current = panel;
@@ -78,9 +71,13 @@ export function OpenRecordToolRender({ addToolOutput, part }: ToolRendererProps)
 
   useEffect(() => {
     if (collection === undefined || id === undefined || !addToolOutput) return;
-    if (views && !views.claimAutoOpen(`${OPEN_RECORD_TOOL}:${toolCallId}`)) return;
+    if (views ? !views.claimAutoOpen(`${OPEN_RECORD_TOOL}:${toolCallId}`) : answered.current) {
+      return;
+    }
 
-    const reply = (rest: Omit<OpenRecordAnswer, 'collection' | 'id'>) =>
+    answered.current = true;
+
+    const reply = (rest: Omit<OpenRecordOutput, 'collection' | 'id'>) =>
       addToolOutput({ collection, id, ...rest });
 
     if (!views || !hasRecordPanel || !latest.current) {
@@ -95,50 +92,62 @@ export function OpenRecordToolRender({ addToolOutput, part }: ToolRendererProps)
       return;
     }
 
+    const key = recordEntry({ collection, id, label: String(id) }).id;
+    const current = latest.current.entry;
     const entry = recordEntry({
       collection,
       id,
-      label: String(id),
+      label: current?.kind === 'record' && current.id === key ? current.label : String(id),
       ...(preview ? { view: 'preview' as const } : {}),
     });
 
-    const named = () =>
-      new Promise<void>((resolve) => {
-        const done = () => {
+    if (current?.id !== key) views.forgetFailedRecord(key);
+
+    const loaded = () =>
+      new Promise<'failed' | 'named'>((resolve) => {
+        const done = (outcome: 'failed' | 'named') => {
           window.clearTimeout(timer);
           waiters.current.delete(check);
-          resolve();
+          unsubscribe();
+          resolve(outcome);
         };
 
         const check = () => {
-          const current = latest.current?.entry;
+          const shownNow = latest.current?.entry;
 
-          if (current?.id === entry.id && current.label !== entry.label) done();
+          if (views.recordFailed(key)) done('failed');
+          else if (shownNow?.id === key && shownNow.label !== String(id)) done('named');
         };
 
-        const timer = window.setTimeout(done, NAMED_WAIT_MS);
+        const timer = window.setTimeout(() => done('named'), NAMED_WAIT_MS);
+        const unsubscribe = views.subscribe(check);
 
         waiters.current.add(check);
         check();
       });
 
     void views
-      .inOrder(async () => {
+      .inOrder(async (): Promise<Omit<OpenRecordOutput, 'collection' | 'id'>> => {
         const opened = latest.current;
-        const status = opened ? await opened.open(entry, { from: 'agent' }) : 'held';
 
-        if (status === 'shown') await named();
+        if (!opened) return { status: 'unavailable', reason: 'no-panel' };
 
-        return { status, showing: latest.current?.entry?.label.slice(0, 200) };
+        const status = await opened.open(entry, { from: 'agent' });
+
+        if (status === 'shown') {
+          return (await loaded()) === 'failed'
+            ? { status: 'unavailable', reason: 'unreadable' }
+            : { status };
+        }
+
+        const showing = latest.current?.entry?.label.slice(0, 200);
+
+        return { status, reason: 'unsaved-changes', ...(showing ? { showing } : {}) };
       })
-      .then(({ status, showing }) =>
-        reply(
-          status === 'shown'
-            ? { status }
-            : { status, reason: 'unsaved-changes', ...(showing ? { showing } : {}) },
-        ),
-      );
-  }, [addToolOutput, collection, hasRecordPanel, id, preview, toolCallId, views]);
+      .catch(() => ({ status: 'unavailable' as const, reason: 'no-panel' as const }))
+      .then(reply)
+      .catch(() => views.releaseAutoOpen(`${OPEN_RECORD_TOOL}:${toolCallId}`));
+  });
 
   return null;
 }

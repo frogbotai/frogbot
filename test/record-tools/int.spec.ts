@@ -339,15 +339,15 @@ describe('recordTools', () => {
         ),
       ).rejects.toThrow();
 
-      const resolve = async (user: RecordUser) =>
-        openPost.client.resolve?.({
+      const answerShown = async (user: RecordUser) =>
+        openPost.client.validate?.({
           req: (await ctx(user)).req,
           input: { collection: postsSlug, id: unpublished.id, draft: true },
           output: { collection: postsSlug, id: unpublished.id, status: 'shown' },
         });
 
-      expect(await resolve(viewer)).toMatchObject({ status: 'unavailable', reason: 'unreadable' });
-      expect(await resolve(editor)).toMatchObject({ status: 'shown' });
+      expect(await answerShown(viewer)).toContain("You can't read");
+      expect(await answerShown(editor)).toBe(true);
 
       await expect(
         getPost.execute(

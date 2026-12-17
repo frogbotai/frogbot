@@ -70,7 +70,7 @@ function heldRecords(
 
 /**
  * A message's sources as one list, for under its answer, leaving out a record the answer already
- * links to inside the same `LinkedRecords`, and listing a record once when several sources name
+ * links to inside the same `LinkedRecords` unless its open was held, and listing a record once when several sources name
  * it, with the latest title. Renders nothing without sources. A record the agent's `open_record`
  * couldn't show over unsaved edits reads "Open {title}", with the reason beside it.
  */
@@ -82,7 +82,7 @@ export function SourceList({ parts }: { parts: readonly SourceListPart[] }) {
 
   const sources = [...new Map(all.map((part) => [part.sourceId, part])).values()]
     .map((part) => ({ part, key: part.sourceId }))
-    .filter(({ part }) => !isLinked(part, linked));
+    .filter(({ part }) => !isLinked(part, linked) || heldFor(part, held));
 
   if (sources.length === 0) return null;
 

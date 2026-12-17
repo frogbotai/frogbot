@@ -4,7 +4,9 @@ import { useConfig, useModal } from '@payloadcms/ui';
 import { useEffect, useRef } from 'react';
 
 import type { ChatRecordPanelProps } from '../../../chat/panel/entries.js';
+import { recordEntry } from '../../../chat/panel/entries.js';
 import { useChatPanelNav } from '../../../chat/panel/panel-nav.js';
+import { useToolViews } from '../../../chat/panel/tool-views.js';
 import { ViewerNotice } from '../../../chat/panel/viewers/notice.js';
 import { SidePanelBar } from '../../../components/side-panel-bar.js';
 import { useSidePanel, useSidePanelLayer } from '../../../components/side-panel-host.js';
@@ -53,12 +55,14 @@ function SidePanelBinding() {
  * A record in the chat's side panel: the record panel's form and bar for any collection, with no
  * navigation away. Closing it, or opening something else over unsaved edits, asks first (an open
  * from the agent holds instead), and Esc closes a drawer or dialog inside it before the panel. With `view: 'preview'` it starts in Live
- * Preview where the collection has it. A save made elsewhere, such as by the agent, renders the
+ * Preview where the collection has it. A record it can't show answers the agent's `open_record`
+ * with `unreadable`. A save made elsewhere, such as by the agent, renders the
  * record again unless the form has unsaved edits, staying in the preview when it shows.
  */
 export function ChatRecordPanel({ collection, id, view }: ChatRecordPanelProps) {
   const sidePanel = useSidePanel();
   const nav = useChatPanelNav();
+  const views = useToolViews();
   const { getEntityConfig } = useConfig();
   const viewRef = useRef<HTMLElement>(null);
 
@@ -85,7 +89,10 @@ export function ChatRecordPanel({ collection, id, view }: ChatRecordPanelProps) 
     >
       <SidePanelBinding />
       <LiveRecordBinding />
-      <RecordPanel viewRef={viewRef} />
+      <RecordPanel
+        onMissing={() => views?.failRecord(recordEntry({ collection, id, label: id }).id)}
+        viewRef={viewRef}
+      />
     </RecordPanelProvider>
   );
 }

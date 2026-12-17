@@ -297,21 +297,12 @@ async function validateOutput({
     throw frogbotError('turn.invalid-output', `Invalid output for '${tool.slug}'.`);
   }
 
-  const valid = tool.client.validate?.({ input: part.input, output: parsed.data }) ?? true;
+  const valid =
+    (await tool.client.validate?.({ req, input: part.input, output: parsed.data })) ?? true;
 
   if (valid !== true) throw frogbotError('turn.invalid-output', valid);
 
-  if (!tool.client.resolve) return parsed.data;
-
-  const resolved = await tool.outputSchema.safeParseAsync(
-    await tool.client.resolve({ req, input: part.input, output: parsed.data }),
-  );
-
-  if (!resolved.success) {
-    throw frogbotError('turn.invalid-output', `Invalid output for '${tool.slug}'.`);
-  }
-
-  return resolved.data;
+  return parsed.data;
 }
 
 function terminal(part: ToolPart, errorText: string): ToolPart {

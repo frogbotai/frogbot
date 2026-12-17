@@ -123,7 +123,6 @@ export type {
   ModelSelectorReasoning,
 } from '../chat/model-selector.js';
 export { ModelSelector } from '../chat/model-selector.js';
-export type { OpenRecordAnswer } from '../chat/open-record-tool.js';
 export { OpenRecordToolRender } from '../chat/open-record-tool.js';
 export type { PageContextButtonProps, PageContextTab } from '../chat/page-context-button.js';
 export { PageContextButton } from '../chat/page-context-button.js';

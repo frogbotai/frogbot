@@ -197,7 +197,7 @@ describe('recordTools', () => {
       await find_.execute({ collection: 'tasks', draft }, ctx);
       await get_.execute({ collection: 'tasks', id: 1, draft }, ctx);
 
-      await open_.client.resolve?.({
+      await open_.client.validate?.({
         req: ctx.req,
         input: { collection: 'tasks', id: 1, draft },
         output: { collection: 'tasks', id: 1, status: 'shown' },
@@ -504,16 +504,18 @@ describe('recordTools', () => {
     ]);
   });
 
-  it('is answered by the browser, and saves shown for a record the person cannot read as unreadable', async () => {
+  it('is answered by the browser, and refuses shown for a record the person cannot read', async () => {
     const { ctx, findByID } = makeCtx();
     const opens = openRecord({ collections: ['tasks'] });
     const input = { collection: 'tasks', id: 1 };
     const shown = { collection: 'tasks', id: 1, status: 'shown' as const };
     const held = { ...shown, status: 'held' as const, reason: 'unsaved-changes' as const };
+    const unreadable = { ...shown, status: 'unavailable' as const, reason: 'unreadable' as const };
 
     expect(opens).not.toHaveProperty('execute');
+    expect(opens.client).not.toHaveProperty('resolve');
     expect(opens.client.kind).toBe('record-panel');
-    expect(await opens.client.resolve?.({ req: ctx.req, input, output: shown })).toEqual(shown);
+    expect(await opens.client.validate?.({ req: ctx.req, input, output: shown })).toBe(true);
     expect(findByID).toHaveBeenCalledWith({
       collection: 'tasks',
       id: 1,
@@ -524,12 +526,11 @@ describe('recordTools', () => {
 
     findByID.mockRejectedValue(new Error('Not Found'));
 
-    expect(await opens.client.resolve?.({ req: ctx.req, input, output: shown })).toEqual({
-      ...shown,
-      status: 'unavailable',
-      reason: 'unreadable',
-    });
-    expect(await opens.client.resolve?.({ req: ctx.req, input, output: held })).toEqual(held);
+    expect(await opens.client.validate?.({ req: ctx.req, input, output: shown })).toContain(
+      "You can't read tasks 1",
+    );
+    expect(await opens.client.validate?.({ req: ctx.req, input, output: held })).toBe(true);
+    expect(await opens.client.validate?.({ req: ctx.req, input, output: unreadable })).toBe(true);
   });
 
   it.each([
@@ -544,12 +545,13 @@ describe('recordTools', () => {
     [{ status: 'shown', id: 2 }, false],
     [{ status: 'shown', collection: 'clients' }, false],
     [{ status: 'shown', id: '1' }, true],
-  ])('takes the answer %o only when it fits the call: %s', (answer, valid) => {
+  ])('takes the answer %o only when it fits the call: %s', async (answer, valid) => {
+    const { ctx } = makeCtx();
     const opens = openRecord({ collections: ['tasks', 'clients'] });
     const input = { collection: 'tasks', id: 1 };
     const output = opens.outputSchema.parse({ collection: 'tasks', id: 1, ...answer });
 
-    expect(opens.client.validate?.({ input, output }) === true).toBe(valid);
+    expect((await opens.client.validate?.({ req: ctx.req, input, output })) === true).toBe(valid);
   });
 
   it('refuses an answer it never offered and an approval option', () => {
@@ -564,7 +566,12 @@ describe('recordTools', () => {
     ).toBe(false);
     expect(() =>
       openRecord({ collections: ['tasks'], approval: 'ask' } as Parameters<typeof openRecord>[0]),
-    ).toThrow('unknown option `approval`');
+    ).toThrow('[frogbot] openRecord: unknown option `approval`.');
+    expect(() =>
+      openRecord({ collections: ['tasks'], approval: undefined } as Parameters<
+        typeof openRecord
+      >[0]),
+    ).not.toThrow();
   });
 
   it('lists the record it opened as a source, titled from a fresh read', async () => {
@@ -575,6 +582,13 @@ describe('recordTools', () => {
     expect(
       await opens.sources?.({ collection: 'tasks', id: 1, status: 'held' }, ctx, input),
     ).toEqual([{ collection: 'tasks', id: 1, title: 'A' }]);
+    expect(
+      await opens.sources?.(
+        { collection: 'tasks', id: 1, status: 'unavailable', reason: 'unreadable' },
+        ctx,
+        input,
+      ),
+    ).toEqual([]);
     expect(findByID).toHaveBeenCalledWith({
       collection: 'tasks',
       id: 1,
@@ -597,13 +611,6 @@ describe('recordTools', () => {
     expect(summary({ calls: [call('shown')] })).toBe('opened tasks');
     expect(summary({ calls: [call('held')] })).toBe("couldn't open tasks");
     expect(summary({ calls: [call('shown'), call('unavailable')] })).toBe('opened 1 of 2 records');
-    expect(
-      summary({
-        calls: [
-          { input: { collection: 'tasks', id: 1 }, output: { collection: 'tasks' } as never },
-        ],
-      }),
-    ).toBe('opened tasks');
   });
 
   it('lists no sources for a call skipped for client input', async () => {

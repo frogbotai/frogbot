@@ -183,23 +183,21 @@ export type ClientToolAccess = (args: {
   call: PendingCall;
 }) => boolean | Promise<boolean>;
 
-export type ClientToolValidate = (args: { input: unknown; output: unknown }) => true | string;
-
 /**
- * Turns a valid answer into the one saved, with the answering person's `req`, for a fact only the
- * server can check, such as whether that person may read a record the answer says they see.
+ * Checks a parsed answer against the stored call, with the answering person's `req` for what only
+ * the server knows, such as whether they may read the record the answer names. Returns `true` to
+ * accept or a message to refuse it with.
  */
-export type ClientToolResolve = (args: {
+export type ClientToolValidate = (args: {
   req: FrogBotRequest;
   input: unknown;
   output: unknown;
-}) => unknown;
+}) => true | string | Promise<true | string>;
 
 export type ClientToolConfig = {
   kind: string;
   access?: ClientToolAccess;
   validate?: ClientToolValidate;
-  resolve?: ClientToolResolve;
 };
 
 export type ClientTool<

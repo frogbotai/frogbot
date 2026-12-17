@@ -39,6 +39,7 @@ function createToolViewStore() {
   const opened = new Set<string>();
   const streamed = new Set<string>();
   const holders = new Map<string, number>();
+  const failed = new Set<string>();
   const listeners = new Set<Listener>();
   let queue: Promise<unknown> = Promise.resolve();
 
@@ -102,6 +103,19 @@ function createToolViewStore() {
 
       return true;
     },
+    releaseAutoOpen(id: string) {
+      opened.delete(id);
+    },
+    failRecord(entryId: string) {
+      if (failed.has(entryId)) return;
+
+      failed.add(entryId);
+      listeners.forEach((listener) => listener());
+    },
+    forgetFailedRecord(entryId: string) {
+      failed.delete(entryId);
+    },
+    recordFailed: (entryId: string) => failed.has(entryId),
     inOrder<T>(task: () => Promise<T>): Promise<T> {
       const next = queue.then(task);
 
