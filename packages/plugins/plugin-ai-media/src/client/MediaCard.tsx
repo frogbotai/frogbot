@@ -193,6 +193,18 @@ function useOpen(file: File | undefined): (() => void) | undefined {
     : undefined;
 }
 
+const IMAGE_TYPES: Record<string, string> = {
+  gif: 'image/gif',
+  jpeg: 'image/jpeg',
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+};
+
+function imageType(filename: string): string {
+  return IMAGE_TYPES[filename.split('.').pop()?.toLowerCase() ?? ''] ?? 'image/png';
+}
+
 function useEdit(file: File): (() => void) | undefined {
   const actions = use(ToolActionsContext);
   const lookup = useLookup();
@@ -200,16 +212,32 @@ function useEdit(file: File): (() => void) | undefined {
 
   if (!attach) return undefined;
 
-  return () => {
-    fileBlob(lookup, file)
-      .then((blob) => {
-        const attached = attach([
-          new globalThis.File([blob], file.filename, { type: blob.type || 'image/png' }),
-        ]);
+  const stored = file.pointer && ASSET.test(file.pointer);
+  const fail = () => toast.error('Couldn’t attach the image to your message.');
 
-        if (!attached) throw new Error('This chat takes no files.');
-      })
-      .catch(() => toast.error('Couldn’t attach the image to your message.'));
+  return () => {
+    const attached = stored
+      ? lookup(file).then((preview) =>
+          attach([
+            {
+              reference: {
+                id: file.id,
+                filename: file.filename,
+                mediaType: imageType(file.filename),
+              },
+              preview,
+            },
+          ]),
+        )
+      : fileBlob(lookup, file).then((blob) =>
+          attach([
+            new globalThis.File([blob], file.filename, {
+              type: blob.type || imageType(file.filename),
+            }),
+          ]),
+        );
+
+    attached.then((ok) => (ok ? undefined : fail()), fail);
   };
 }
 

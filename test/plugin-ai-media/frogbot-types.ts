@@ -146,7 +146,6 @@ export interface Config {
   collections: {
     users: User;
     media: Media;
-    credited: Credited;
     pdfs: Pdf;
     chats: Chat;
     messages: Message;
@@ -159,7 +158,6 @@ export interface Config {
   collectionsSelect: {
     users: UsersSelect;
     media: MediaSelect;
-    credited: CreditedSelect;
     pdfs: PdfsSelect;
     chats: ChatsSelect;
     messages: MessagesSelect;
@@ -263,46 +261,6 @@ export interface Media {
   id: number;
   owner?: (number | null) | User;
   alt?: string | null;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  _stored?: boolean | null;
-  _transforms?: UploadTransforms;
-  original?: {
-    filename?: string | null;
-    url?: string | null;
-    mimeType?: string | null;
-    filesize?: number | null;
-    width?: number | null;
-    height?: number | null;
-    prefix?: string | null;
-    _objectKey?: string | null;
-    _stored?: boolean | null;
-  };
-  focalX?: number | null;
-  focalY?: number | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "credited".
- */
-export interface Credited {
-  id: number;
-  credit: string;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -628,41 +586,6 @@ export interface MediaSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "credited_select".
- */
-export interface CreditedSelect {
-  credit?: boolean;
-  createdBy?: boolean;
-  updatedBy?: boolean;
-  updatedAt?: boolean;
-  createdAt?: boolean;
-  url?: boolean;
-  thumbnailURL?: boolean;
-  filename?: boolean;
-  mimeType?: boolean;
-  filesize?: boolean;
-  width?: boolean;
-  height?: boolean;
-  _stored?: boolean;
-  _transforms?: boolean;
-  original?:
-    | boolean
-    | {
-        filename?: boolean;
-        url?: boolean;
-        mimeType?: boolean;
-        filesize?: boolean;
-        width?: boolean;
-        height?: boolean;
-        prefix?: boolean;
-        _objectKey?: boolean;
-        _stored?: boolean;
-      };
-  focalX?: boolean;
-  focalY?: boolean;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "pdfs_select".
  */
 export interface PdfsSelect {
@@ -874,8 +797,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection:
-      'users' | 'media' | 'credited' | 'pdfs' | 'chats' | 'usage-logs';
+    relatedCollection: 'users' | 'media' | 'pdfs' | 'chats' | 'usage-logs';
     where?:
       | {
           [k: string]: unknown;
@@ -899,8 +821,7 @@ export interface CollectionQueryWidget {
 export interface ActivityWidget {
   data?: {
     excludedCollections?:
-      | ('users' | 'media' | 'credited' | 'pdfs' | 'chats' | 'usage-logs')[]
-      | null;
+      ('users' | 'media' | 'pdfs' | 'chats' | 'usage-logs')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
@@ -910,7 +831,7 @@ export interface ActivityWidget {
  */
 export interface UploadDropzoneWidget {
   data?: {
-    excludedCollections?: ('media' | 'credited' | 'pdfs')[] | null;
+    excludedCollections?: ('media' | 'pdfs')[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }

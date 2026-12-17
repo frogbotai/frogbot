@@ -142,7 +142,9 @@ test('shows the image on the step with the prompt under it, and opens it beside 
   const download = page.waitForEvent('download');
 
   await card.getByRole('button', { name: 'Download' }).click();
-  expect((await download).suggestedFilename()).toBe('a-frog-on-a-leaf.png');
+  const filename = (await download).suggestedFilename();
+
+  expect(filename).toMatch(/^a-frog-on-a-leaf(-\d+)?\.png$/);
 
   await card.getByRole('button', { name: 'Open A frog on a leaf beside the chat' }).click();
 
@@ -159,14 +161,23 @@ test('shows the image on the step with the prompt under it, and opens it beside 
     await page.evaluate(async () => (await navigator.clipboard.read())[0]?.types ?? []),
   ).toContain('image/png');
 
+  const assets = async () => {
+    const response = await page.request.get('/api/frogbot-chat-assets?limit=0&depth=0');
+
+    return ((await response.json()) as { totalDocs: number }).totalDocs;
+  };
+
+  const stored = await assets();
+
   await card.getByRole('button', { name: 'Edit A frog on a leaf' }).click();
 
   await expect(
     page
       .getByRole('list', { name: 'Attachments' })
-      .getByRole('img', { name: 'a-frog-on-a-leaf.png', exact: true }),
+      .getByRole('img', { name: filename, exact: true }),
   ).toBeVisible();
   await expect(composerInput(page)).toBeFocused();
+  expect(await assets()).toBe(stored);
   expect(imageCalls).toBe(1);
 });
 

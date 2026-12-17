@@ -1,10 +1,5 @@
-import type { ToolCtx } from 'frogbot';
-import {
-  parsePointer,
-  pointerCollection,
-  readStoredBytes,
-  toPayloadRequest,
-} from 'frogbot/internal';
+import { parsePointer, type ToolCtx } from 'frogbot';
+import { pointerCollection, readStoredBytes, toPayloadRequest } from 'frogbot/internal';
 import { saveChatAsset } from 'frogbot/tools';
 import { executeAccess } from 'payload';
 
@@ -32,31 +27,6 @@ export function chatTarget(ctx: ToolCtx): SaveTarget | undefined {
     : undefined;
 }
 
-type Field = {
-  name?: unknown;
-  required?: unknown;
-  defaultValue?: unknown;
-  hooks?: { beforeValidate?: unknown[]; beforeChange?: unknown[] };
-};
-
-function missingFields(
-  config: NonNullable<ReturnType<typeof uploadCollection>>,
-  data: Record<string, unknown>,
-): string[] {
-  if (config.hooks?.beforeValidate?.length || config.hooks?.beforeChange?.length) return [];
-
-  return (config.fields as Field[]).flatMap((field) =>
-    typeof field.name === 'string' &&
-    field.required === true &&
-    field.defaultValue === undefined &&
-    !field.hooks?.beforeValidate?.length &&
-    !field.hooks?.beforeChange?.length &&
-    (data[field.name] === undefined || data[field.name] === null)
-      ? [field.name]
-      : [],
-  );
-}
-
 function acceptsKind(config: NonNullable<ReturnType<typeof uploadCollection>>, kind: string) {
   const upload = typeof config.upload === 'object' ? config.upload : {};
   const types = (upload as { mimeTypes?: unknown }).mimeTypes;
@@ -71,9 +41,8 @@ function acceptsKind(config: NonNullable<ReturnType<typeof uploadCollection>>, k
 }
 
 /**
- * Resolves the destination and checks, as far as it can before anything is paid for, that a file
- * can be saved there: the run may create a record, the collection takes this kind of file, and
- * `data` fills every required field.
+ * Resolves the destination and checks, before anything is paid for, that the run may create a
+ * record there and the collection takes this kind of file.
  */
 export async function saveTarget<TInput>(
   ctx: ToolCtx,
@@ -106,13 +75,6 @@ export async function saveTarget<TInput>(
       : (destination.data ?? {});
 
   const record = { ...(data as Record<string, unknown>) };
-  const missing = missingFields(config, record);
-
-  if (missing.length) {
-    throw new Error(
-      `A file in "${collection}" needs ${missing.join(', ')}; set ${missing.length === 1 ? 'it' : 'them'} in the tool's \`destination.data\`.`,
-    );
-  }
 
   if (!ctx.overrideAccess) {
     const allowed = await executeAccess(

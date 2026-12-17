@@ -41,6 +41,7 @@ export { CompactionPart } from '../chat/compaction-part.js';
 export type { ComposerAddMenuProps } from '../chat/composer/add-menu.js';
 export { ComposerAddMenu } from '../chat/composer/add-menu.js';
 export type {
+  ComposerAttachInput,
   ComposerHandle,
   ComposerProps,
   ComposerQueued,

@@ -11,7 +11,7 @@ import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
 import type { User } from './frogbot-types.js';
-import { creditedSlug, imagePort, mediaSlug, noMediaName, pdfSlug } from './shared.js';
+import { imagePort, mediaSlug, noMediaName, pdfSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -316,19 +316,12 @@ describe('ai media plugin: images', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('refuses before paying when the destination takes no images or misses a required field', async () => {
+  it('refuses before paying when the destination takes no images', async () => {
     const [pdfs] = imageTools({ models: ['test/image'], destination: { collection: pdfSlug } });
-    const [credited] = imageTools({
-      models: ['test/image'],
-      destination: { collection: creditedSlug },
-    });
 
     await expect(
       generate(pdfs as Found, 'ana', { prompt: 'A frog', alt: 'A frog' }),
     ).rejects.toThrow(`"${pdfSlug}" doesn't take image files.`);
-    await expect(
-      generate(credited as Found, 'ana', { prompt: 'A frog', alt: 'A frog' }),
-    ).rejects.toThrow(`A file in "${creditedSlug}" needs credit`);
     expect(calls).toHaveLength(0);
   });
 
