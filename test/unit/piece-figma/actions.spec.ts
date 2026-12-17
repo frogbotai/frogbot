@@ -264,10 +264,8 @@ describe('renderPreview', () => {
       scale: 1.931,
     });
 
-    const tool = pieceInstanceTools(figma)!.find((item) => item.slug === 'figma_renderPreview')!;
-
-    expect(tool.component).toBe('@frogbotai/ui/chat#SavedImageToolRender');
-    expect(tool.modelOutput?.(result)).toEqual({
+    expect(figma.renderPreview.component).toBe('@frogbotai/ui/chat#SavedImageToolRender');
+    expect(figma.renderPreview.modelOutput?.(result)).toEqual({
       text: 'Preview of "Mobile" (node 1:50), 724×1568 px, saved as Mobile.png (id saved1).',
       files: ['file:saved1'],
     });

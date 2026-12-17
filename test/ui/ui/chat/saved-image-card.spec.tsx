@@ -24,13 +24,19 @@ const preview = {
   nodeId: '1:50',
 };
 
+const actions = {
+  toolLabels: { figma_renderPreview: 'Figma: Render preview' },
+  pendingToolCallIds: new Set<string>(),
+  addToolOutput: () => Promise.resolve(),
+};
+
 const images = (container: HTMLElement) =>
   [...container.querySelectorAll('img')].map((image) => image.getAttribute('src'));
 
 describe('SavedImageToolRender', () => {
   it("draws a saved image open, like an attachment, titled with the tool's label", () => {
     const { container } = render(
-      <ToolActionsContext value={{ toolLabels: { figma_renderPreview: 'Figma: Render preview' } }}>
+      <ToolActionsContext value={actions}>
         <SavedImageToolRender part={call('output-available', { output: preview })} />
       </ToolActionsContext>,
     );
