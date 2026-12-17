@@ -5,8 +5,7 @@ import type { FrogBotConfig } from '../../../../../packages/frogbot/src/config/t
 import { sanitizeVectorFields } from '../../../../../packages/frogbot/src/fields/config/sanitizeVector.js';
 import type { Field } from '../../../../../packages/frogbot/src/fields/config/types.js';
 
-const RENAMED =
-  "'typescriptSchema' is now 'jsonSchema'. Rename it. See https://docs.frogbot.ai/typescript/generating-types#custom-generated-types";
+const RENAMED = "'typescriptSchema' is now 'jsonSchema'. Rename it.";
 
 const legacy: Field = {
   name: 'headerMode',
@@ -52,6 +51,24 @@ describe('typescriptSchema', () => {
         },
       ]),
     ).toThrow(`[frogbot] Field 'header.headerMode' in collection 'pages': ${RENAMED}`);
+  });
+
+  it('refuses a named tab', () => {
+    expect(() =>
+      sanitizeAll([
+        {
+          type: 'tabs',
+          tabs: [
+            {
+              name: 'layout',
+              label: 'Layout',
+              fields: [{ name: 'title', type: 'text' }],
+              typescriptSchema: [({ jsonSchema }: { jsonSchema: object }) => jsonSchema],
+            } as never,
+          ],
+        },
+      ]),
+    ).toThrow(`[frogbot] Field 'layout' in collection 'pages': ${RENAMED}`);
   });
 
   it('names the block for a field in a block', () => {

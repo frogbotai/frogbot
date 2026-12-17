@@ -272,15 +272,22 @@ function sanitizeFields(
     if (field.type === 'tabs') {
       return {
         ...field,
-        tabs: field.tabs.map((tab) => ({
-          ...tab,
-          fields: sanitizeFields(
-            { ...args, fields: tab.fields },
-            joinPath(parent, 'name' in tab && tab.name ? tab.name : ''),
-            repeated,
-            isLocked(field, lockedParent),
-          ),
-        })),
+        tabs: field.tabs.map((tab) => {
+          const name = 'name' in tab && tab.name ? tab.name : '';
+          const label = typeof tab.label === 'string' ? tab.label : 'tab';
+
+          assertNoTypescriptSchema({ ...args, field: tab, path: joinPath(parent, name || label) });
+
+          return {
+            ...tab,
+            fields: sanitizeFields(
+              { ...args, fields: tab.fields },
+              joinPath(parent, name),
+              repeated,
+              isLocked(field, lockedParent),
+            ),
+          };
+        }),
       };
     }
 
