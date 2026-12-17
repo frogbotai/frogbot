@@ -8,16 +8,8 @@ type RunAccess = (args: { req: FrogBotRequest }) => boolean | Promise<boolean>;
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
 
-function defaultRunAccess(config: FrogBotConfig): RunAccess {
-  return ({ req: { frogbot, user } }) => {
-    const adminUser =
-      config.admin?.user ??
-      frogbot.config.collections.find((collection) => collection.auth)?.slug ??
-      'users';
-
-    return Boolean(user) && user!.collection === adminUser;
-  };
-}
+const defaultRunAccess: RunAccess = ({ req: { frogbot, user } }) =>
+  Boolean(user) && user!.collection === frogbot.config.admin.user;
 
 /**
  * Lets Dojo run due jobs with `Authorization: Bearer <DOJO_JOBS_SECRET>`. Everyone else gets the
@@ -25,7 +17,7 @@ function defaultRunAccess(config: FrogBotConfig): RunAccess {
  * (`payload/src/auth/defaultAccess.ts`).
  */
 export function withDojoJobs(config: FrogBotConfig, env: DojoEnv): FrogBotConfig {
-  const run: RunAccess = config.jobs?.access?.run ?? defaultRunAccess(config);
+  const run: RunAccess = config.jobs?.access?.run ?? defaultRunAccess;
   const expected = digest(`Bearer ${env.jobsSecret}`);
 
   return {
