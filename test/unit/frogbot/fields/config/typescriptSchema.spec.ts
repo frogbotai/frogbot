@@ -5,7 +5,8 @@ import type { FrogBotConfig } from '../../../../../packages/frogbot/src/config/t
 import { sanitizeVectorFields } from '../../../../../packages/frogbot/src/fields/config/sanitizeVector.js';
 import type { Field } from '../../../../../packages/frogbot/src/fields/config/types.js';
 
-const RENAMED = "'typescriptSchema' was renamed to 'jsonSchema' in Payload 4. Rename it.";
+const RENAMED =
+  "'typescriptSchema' is now 'jsonSchema'. Rename it. See https://docs.frogbot.ai/typescript/generating-types#custom-generated-types";
 
 const legacy: Field = {
   name: 'headerMode',

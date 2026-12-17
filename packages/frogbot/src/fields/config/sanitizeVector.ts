@@ -12,6 +12,7 @@ import {
   type OnAutonumberKey,
   sanitizeSystemKind,
 } from './sanitizeSystemKinds.js';
+import { assertNoTypescriptSchema } from './sanitizeTypescriptSchema.js';
 import type { Field, JSONField, JSONSchemaTransform, UploadField, VectorField } from './types.js';
 
 type VectorOwner =
@@ -219,6 +220,9 @@ function sanitizeFields(
 ): Field[] {
   return args.fields.map((input) => {
     const path = 'name' in input ? joinPath(parent, input.name) : parent;
+
+    assertNoTypescriptSchema({ ...args, field: input, path });
+
     const field = sanitizeDescriptionAppearance({
       ...args,
       field: sanitizeVirtualPath(input),
