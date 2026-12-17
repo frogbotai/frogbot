@@ -207,7 +207,13 @@ export function videoWorkflow(): WorkflowConfig<VideoJobInput> {
       await inlineTask<object, SaveOutput>('save', {
         retries: 3,
         task: async () => {
-          await stopIfCancelled(req, job.id);
+          const marked = (await req.frogbot.kv.get(keptKey(input.key))) as Kept | null;
+
+          if (marked?.status !== 'saving') {
+            await stopIfCancelled(req, job.id);
+            await keep({ status: 'saving' });
+          }
+
           const result = made ?? (await status(started.operation));
           const video = result.status === 'completed' ? result.videos[0] : undefined;
 
@@ -221,7 +227,6 @@ export function videoWorkflow(): WorkflowConfig<VideoJobInput> {
           });
 
           try {
-            await stopIfCancelled(req, job.id);
             await keep({ status: 'done', file });
           } catch (error) {
             await req.frogbot
@@ -310,8 +315,12 @@ export async function readVideoJob(
   const job = await findJob(req, kept.row);
   const input = job?.input as Partial<VideoJobInput> | undefined;
 
+  const saving = kept.status === 'saving' || kept.status === 'done';
+
   if (job && job.workflowSlug === VIDEO_WORKFLOW && input?.key === jobId) {
-    return { ...toVideoJob(job), jobId };
+    const read = toVideoJob(job);
+
+    if (!(saving && read.status === 'cancelled')) return { ...read, jobId };
   }
 
   if (!kept.status) return { ...base, status: 'failed', error: 'The video job is gone.' };
@@ -326,7 +335,8 @@ export async function readVideoJob(
 
 /**
  * Cancels a video job that is queued or still being made; a cancelled job saves nothing. Once the
- * video is made and being saved, it is already paid for, so the job is left to finish.
+ * save has started, the video is already paid for, so the job is left to finish and the answer is
+ * `saving`, then `done`, even when the cancel lands as the save starts.
  */
 export async function cancelVideoJob(
   req: FrogBotRequest,
