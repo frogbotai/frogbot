@@ -683,5 +683,5 @@ export type {
   TransformDataWithSelect,
   Where,
 } from 'payload';
-export { APIError, isolateObjectProperty, ValidationError } from 'payload';
+export { APIError, Forbidden, isolateObjectProperty, ValidationError } from 'payload';
 export { formatAdminURL, parseCookies } from 'payload/shared';

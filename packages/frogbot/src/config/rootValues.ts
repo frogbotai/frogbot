@@ -6,10 +6,9 @@ import type { FrogBotConfig } from './types.js';
 
 type RootValues = Pick<FrogBotSanitizedConfig, 'blocks' | 'cookiePrefix' | 'routes' | 'serverURL'>;
 
-/** The root values before Payload has built the config, from the same defaults it applies. */
-export function configRootValues(config: FrogBotConfig): RootValues {
+/** The root defaults. `buildPayloadConfig` hands them to Payload, so they hold before and after the build. */
+export function rootDefaults(config: FrogBotConfig): Omit<RootValues, 'blocks'> {
   return {
-    blocks: [],
     cookiePrefix: config.cookiePrefix ?? 'frogbot',
     routes: {
       admin: config.routes?.admin ?? '/',
@@ -19,6 +18,11 @@ export function configRootValues(config: FrogBotConfig): RootValues {
     },
     serverURL: config.serverURL ?? '',
   };
+}
+
+/** The root values before Payload has built the config. */
+export function configRootValues(config: FrogBotConfig): RootValues {
+  return { blocks: [], ...rootDefaults(config) };
 }
 
 /** The root values Payload holds once it has built the config. */
