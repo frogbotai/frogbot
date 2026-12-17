@@ -120,6 +120,49 @@ test('double-clicking a divider fits its column to the widest value, below the f
   expect(await clipped(page, 'name')).not.toEqual([]);
 });
 
+test.describe('with a wide company on the last row', () => {
+  const companyName = 'Breakit company with a name wider than the other companies';
+  const created: string[] = [];
+
+  test.afterEach(async ({ page }) => {
+    for (const path of created.splice(0).reverse()) await page.request.delete(path);
+  });
+
+  test('a relationship value below the fold, never scrolled to, still fits after the fit', async ({
+    page,
+  }) => {
+    const company = await page.request.post('/api/companies', { data: { name: companyName } });
+    const companyId = ((await company.json()) as { doc: { id: string } }).doc.id;
+
+    created.push(`/api/companies/${companyId}`);
+
+    const deal = await page.request.post('/api/deals', {
+      data: { name: 'zzzz breakit last deal', company: companyId, stage: 'lead' },
+    });
+
+    created.push(`/api/deals/${((await deal.json()) as { doc: { id: string } }).doc.id}`);
+
+    await page.setViewportSize({ width: 1440, height: 700 });
+    await page.goto(`/collections/deals?limit=100&sort=name&where[company][not_equals]=9`);
+    await expect(page.locator('.fb-list-grid tbody tr').nth(40)).toBeAttached();
+    await expect(
+      page.locator('.fb-list-grid tbody td.cell-company .fb-relationship-cell').first(),
+    ).not.toHaveText('');
+
+    const last = page.locator('.fb-list-grid tbody tr', { hasText: 'zzzz breakit last deal' });
+    const value = last.locator('td.cell-company .fb-relationship-cell');
+
+    await expect(last).not.toBeInViewport();
+    await expect(value.locator('.fb-relationship-cell__shimmer')).toHaveCount(1);
+    await handle(page, 'company').dblclick();
+    await expect.poll(async () => (await storedWidths(page))?.company).toBeDefined();
+
+    await last.scrollIntoViewIfNeeded();
+    await expect(value).toHaveText(companyName);
+    expect(await clipped(page, 'company')).toEqual([]);
+  });
+});
+
 test('a value wider than 800 stops at 800, and fitting again without it shrinks the column', async ({
   page,
 }) => {
