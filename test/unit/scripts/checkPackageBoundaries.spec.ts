@@ -24,7 +24,10 @@ function write(file: string, text: string) {
   writeFileSync(join(dir, file), text);
 }
 
-function check(manifest: Record<string, unknown> = MANIFEST, gaps: Record<string, string[]> = {}) {
+function check(
+  manifest: Record<string, unknown> = MANIFEST,
+  gaps: Record<string, Record<string, number>> = {},
+) {
   write('packages/ui/package.json', JSON.stringify(manifest));
 
   return (checkPackageBoundaries({ root: dir, gaps }) as Problem[]).map(
@@ -228,6 +231,54 @@ describe('checkPackageBoundaries', () => {
         'export function f(args: A) {\n  const { req: { payload } } = args;\n}',
         'req.payload',
       ],
+      [
+        'a require',
+        "const { toPayloadRequest } = require('frogbot/internal');\nexport const f = (r: R) => toPayloadRequest(r);",
+        'toPayloadRequest',
+      ],
+      [
+        'a required namespace',
+        "const internal = require('frogbot/internal');\nexport const f = (r: R) => internal.toPayloadRequest(r);",
+        'toPayloadRequest',
+      ],
+      [
+        'a member of an awaited dynamic import',
+        "export async function f(r: R) {\n  return (await import('frogbot/internal')).toPayloadRequest(r);\n}",
+        'toPayloadRequest',
+      ],
+      [
+        'a dynamic import read in then',
+        "export const f = (r: R) => import('frogbot/internal').then((m) => m.toPayloadRequest(r));",
+        'toPayloadRequest',
+      ],
+      [
+        'a dynamic import destructured in then',
+        "export const f = (r: R) =>\n  import('frogbot/internal').then(({ toPayloadRequest }) => toPayloadRequest(r));",
+        'toPayloadRequest',
+      ],
+      ['req! .payload', 'export const f = (req?: R) => req!.payload.config;', 'req.payload'],
+      ['req as .payload', 'export const f = (req: R) => (req as Q).payload.config;', 'req.payload'],
+      ['(req).payload', 'export const f = (req: R) => (req).payload.config;', 'req.payload'],
+      [
+        'props of an FC-typed component',
+        'export const View: FC<AdminViewServerProps> = ({ payload }) => payload.config;',
+        'props.payload',
+      ],
+      [
+        'props of a React.FC-typed component',
+        'export const View: React.FC<ViewProps> = function ({ payload }) {\n  return payload;\n};',
+        'props.payload',
+      ],
+      [
+        'props picked from a props type',
+        "export function F({ payload }: Pick<ServerProps, 'payload'>) {}",
+        'props.payload',
+      ],
+      [
+        'props in an intersection',
+        'export function F({ payload }: { id: string } & ServerProps) {}',
+        'props.payload',
+      ],
     ])('rejects %s in a plugin', (_name, code, specifier) => {
       const file = 'packages/plugins/plugin-x/src/index.ts';
 
@@ -238,7 +289,10 @@ describe('checkPackageBoundaries', () => {
 
     it.each([
       'templates/blank/src/hooks.ts',
+      'templates/blank/src/hooks/useConverter.js',
+      'templates/blank/src/Page.jsx',
       'examples/slides/src/collections/Slides.ts',
+      'examples/slides/src/seed.mjs',
       'packages/richtext-lexical/src/features/x.ts',
     ])('rejects a converter in %s', (file) => {
       write(file, "import { toPayloadRequest } from 'frogbot/internal';\n");
@@ -271,21 +325,42 @@ describe('checkPackageBoundaries', () => {
 
       write(file, "import { wrapPayloadPlugin } from 'frogbot/internal';\n");
 
-      expect(check(MANIFEST, { [file]: ['wrapPayloadPlugin'] })).toEqual([]);
-      expect(check(MANIFEST, { [file]: ['wrapPayloadPlugin', 'toPayloadConfig'] })).toEqual([
+      expect(check(MANIFEST, { [file]: { wrapPayloadPlugin: 1 } })).toEqual([]);
+      expect(check(MANIFEST, { [file]: { wrapPayloadPlugin: 1, toPayloadConfig: 1 } })).toEqual([
         { file, rule: 'stale-gap', specifier: 'toPayloadConfig' },
       ]);
 
       rmSync(join(dir, file));
 
       expect(
-        check(MANIFEST, { 'packages/plugins/gone/src/index.ts': ['toPayloadRequest'] }),
+        check(MANIFEST, { 'packages/plugins/gone/src/index.ts': { toPayloadRequest: 1 } }),
       ).toEqual([
         {
           file: 'packages/plugins/gone/src/index.ts',
           rule: 'stale-gap',
           specifier: 'toPayloadRequest',
         },
+      ]);
+    });
+
+    it('counts the uses a known gap allows, so the list only shrinks', () => {
+      const file = 'packages/plugins/plugin-x/src/rsc.tsx';
+      const read = 'export const f = (req: R) => req.payload.config;\n';
+
+      write(file, read);
+
+      expect(check(MANIFEST, { [file]: { 'req.payload': 1 } })).toEqual([]);
+
+      write(file, `${read}export const g = (req: R) => req.payload.db;\n`);
+
+      expect(check(MANIFEST, { [file]: { 'req.payload': 1 } })).toEqual([
+        { file, rule: 'payload-converters', specifier: 'req.payload' },
+      ]);
+
+      write(file, read);
+
+      expect(check(MANIFEST, { [file]: { 'req.payload': 2 } })).toEqual([
+        { file, rule: 'stale-gap', specifier: 'req.payload' },
       ]);
     });
   });
