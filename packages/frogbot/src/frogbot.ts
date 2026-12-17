@@ -70,6 +70,7 @@ import type {
 import { resolveConfigDir } from './config/resolveConfigPath.js';
 import type { FrogBotSanitizedConfig } from './config/sanitized.js';
 import { Connections } from './connections/api.js';
+import type { Database } from './database/types.js';
 import { withUnknownRouteProblem } from './errors/afterError.js';
 import { ensureAutonumbers } from './fields/baseFields/autonumber/counter.js';
 import { ensureFrogBotInstance, registerFrogBotInstance } from './instanceRegistry.js';
@@ -81,7 +82,8 @@ import { createFrogBotLocalAPI } from './localAPI.js';
 import { MCPConnections } from './mcp/connections.js';
 import { createMemory } from './memory/index.js';
 import type { FrogBotMemory } from './memory/types.js';
-import { toPayloadRequest } from './seams/request.js';
+import { fromPayloadCollectionConfig } from './seams/config.js';
+import { toFrogBotDatabase, toPayloadRequest } from './seams/request.js';
 import { searchManyOperation, searchOperation } from './search/operation.js';
 import type {
   SearchManyOptions,
@@ -180,8 +182,8 @@ export class FrogBot {
   connections!: Connections;
   triggers!: TriggerSubscriptions;
 
-  get db(): Payload['db'] {
-    return state(this).payload.db;
+  get db(): Database {
+    return toFrogBotDatabase(state(this).payload.db);
   }
 
   get kv(): KV {
@@ -605,6 +607,7 @@ function toCollection(frogbot: FrogBot, c: Payload['config']['collections'][numb
 
   return {
     slug: c.slug,
+    config: fromPayloadCollectionConfig(c),
     auth: fb.auth ?? false,
     useAsTitle: c.admin.useAsTitle ?? 'id',
     ...(search ? { search } : {}),

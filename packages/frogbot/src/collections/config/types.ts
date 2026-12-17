@@ -1,5 +1,6 @@
 import type {
   AccessArgs as PayloadAccessArgs,
+  Auth as PayloadAuth,
   CollectionAfterChangeHook as PayloadCollectionAfterChangeHook,
   CollectionAfterDeleteHook as PayloadCollectionAfterDeleteHook,
   CollectionAfterErrorHook as PayloadCollectionAfterErrorHook,
@@ -21,21 +22,22 @@ import type {
   CollectionSlug as PayloadCollectionSlug,
   Document as PayloadDocument,
   FieldAccessArgs as PayloadFieldAccessArgs,
+  SanitizedCollectionConfig as PayloadSanitizedCollectionConfig,
   TypeWithID,
 } from 'payload';
 
 import type { AdminIcon, FrogBotComponent } from '../../admin/types.js';
 import type { CollectionView, DocumentTabConfig } from '../../admin/views/types.js';
-import type { AuthConfig } from '../../auth/types.js';
+import type { AuthConfig, AuthEmail } from '../../auth/types.js';
 import type { GeneratePreviewURL, LivePreviewConfig } from '../../config/types.js';
 import type { Endpoint } from '../../endpoints/types.js';
-import type { Field } from '../../fields/config/types.js';
+import type { Field, FlattenedField } from '../../fields/config/types.js';
 import type { SignInClaims } from '../../pieces/types.js';
 import type { SearchIndexConfig, SearchIndexDescriptors } from '../../search/types.js';
 import type { CollectionSlug, TypedCollection } from '../../types/generated.js';
 import type { PayloadCollectionConfig, SelectType, Sort, Where } from '../../types/payload.js';
 import type { FrogBotArgs, FrogBotRequest } from '../../types/request.js';
-import type { UploadConfig } from '../../uploads/types.js';
+import type { SanitizedUploadConfig, UploadConfig } from '../../uploads/types.js';
 
 type Overridden =
   'auth' | 'hooks' | 'access' | 'endpoints' | 'fields' | 'admin' | 'select' | 'upload';
@@ -229,18 +231,83 @@ export const COLLECTION_MARKERS = ['chat', 'message', 'file', 'usageLog'] as con
 
 export type CollectionMarker = (typeof COLLECTION_MARKERS)[number];
 
+/** A collection's `auth` after startup, with FrogBot's email templates. */
+export type SanitizedAuthConfig = Omit<PayloadAuth, 'forgotPassword' | 'strategies' | 'verify'> & {
+  forgotPassword: Omit<
+    PayloadAuth['forgotPassword'],
+    'generateEmailHTML' | 'generateEmailSubject'
+  > &
+    AuthEmail;
+  verify: boolean | AuthEmail;
+};
+
+/** The `admin` options a collection keeps after startup. */
+export type SanitizedCollectionAdminConfig = Pick<
+  CollectionAdminConfig,
+  'custom' | 'description' | 'formatDocURL' | 'group' | 'hidden' | 'preview'
+> & {
+  /** The field that names a record; `id` when the config sets none. */
+  useAsTitle: string;
+};
+
+type PayloadSanitizedHookName = keyof PayloadSanitizedCollectionConfig['hooks'];
+
+/**
+ * A collection's config after startup, as `req.frogbot.collections[slug].config`: what the app
+ * and plugins wrote, with defaults filled in and `flattenedFields` added. Every function in it
+ * takes a `FrogBotRequest`. Read it; don't change it.
+ *
+ * @example
+ * const { flattenedFields, versions, upload } = req.frogbot.collections.pages.config;
+ */
+export type SanitizedCollectionConfig = Omit<
+  PayloadSanitizedCollectionConfig,
+  | 'access'
+  | 'admin'
+  | 'auth'
+  | 'endpoints'
+  | 'fields'
+  | 'flattenedFields'
+  | 'hooks'
+  | 'joins'
+  | 'polymorphicJoins'
+  | 'select'
+  | 'upload'
+> & {
+  access: Pick<CollectionAccess, 'admin'> &
+    Required<
+      Pick<
+        CollectionAccess,
+        'create' | 'delete' | 'read' | 'readVersions' | 'unlock' | 'update' | 'validate'
+      >
+    >;
+  admin: SanitizedCollectionAdminConfig;
+  auth: SanitizedAuthConfig;
+  endpoints: Endpoint[] | false;
+  fields: Field[];
+  /**
+   * The fields as the database stores them: `row`, `collapsible`, unnamed groups and unnamed
+   * tabs unwrapped, `ui` fields left out. Nested fields carry their own `flattenedFields`.
+   */
+  flattenedFields: FlattenedField[];
+  hooks: Required<Pick<CollectionHooks, Extract<keyof CollectionHooks, PayloadSanitizedHookName>>>;
+  select?: CollectionConfig['select'];
+  upload: SanitizedUploadConfig;
+};
+
 /**
  * Runtime view of a registered collection. Parallel to `CollectionConfig`
  * (authoring input) vs `Collection` (post-boot reality on the running
  * FrogBot instance). Surfaced via `FrogBotInstance.collections`.
  *
- * Intentionally mirrors Payload's `Collection`/`CollectionConfig` split —
- * same concept, FrogBot vocabulary (simple auth boolean) instead of
- * Payload's sanitized internals.
+ * Mirrors Payload's `Collection`/`CollectionConfig` split: `config` is the
+ * sanitized config, typed with FrogBot's request.
  */
 export type Collection = {
   /** Collection slug. Also the key in `FrogBotInstance.collections`. */
   slug: string;
+  /** The collection's config after startup: fields, flattened fields, versions, upload, access, labels. */
+  config: SanitizedCollectionConfig;
   /** True if this collection was authored with auth enabled. */
   auth: boolean;
   /** The field that names a record, from `admin.useAsTitle`; `id` when unset. */

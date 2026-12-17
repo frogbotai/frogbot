@@ -1,5 +1,6 @@
 import type { RunInlineTaskFunction as PayloadRunInlineTaskFunction } from 'payload';
 
+import type { Database } from '../database/types.js';
 import type { FrogBot } from '../frogbot.js';
 import type { RunInlineTaskFunction } from '../jobs/waitpoints/types.js';
 import type { FrogBotLocalAPI } from '../localAPI.js';
@@ -47,4 +48,9 @@ export function hasFrogBot(req: PayloadRequest): req is PayloadRequest & { frogb
 
 export function toFrogBotLocalAPI(payload: Payload): FrogBotLocalAPI {
   return payload as unknown as FrogBotLocalAPI;
+}
+
+/** Payload's database adapter as `frogbot.db`, whose methods also take a `FrogBotRequest`. */
+export function toFrogBotDatabase(db: Payload['db']): Database {
+  return db as unknown as Database;
 }

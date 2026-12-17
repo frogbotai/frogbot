@@ -451,3 +451,49 @@ export function optionIsValue(option: Option): option is string {
 export function valueIsValueWithRelation(value: unknown): value is ValueWithRelation {
   return payloadValueIsValueWithRelation(value);
 }
+
+/** A block as it is stored after sanitization: its fields, plus `flattenedFields`. */
+export type FlattenedBlock = Block & {
+  /** The block's data fields, with rows, collapsibles and unnamed tabs unwrapped. */
+  flattenedFields: FlattenedField[];
+};
+
+/** A blocks field in `flattenedFields`. A string entry is the slug of a block in `config.blocks`. */
+export type FlattenedBlocksField = Omit<BlocksField, 'blocks'> & {
+  blocks: (FlattenedBlock | string)[];
+};
+
+export type FlattenedGroupField = NamedGroupField & { flattenedFields: FlattenedField[] };
+
+export type FlattenedArrayField = ArrayField & { flattenedFields: FlattenedField[] };
+
+export type FlattenedTabAsField = NamedTab & { type: 'tab'; flattenedFields: FlattenedField[] };
+
+export type FlattenedJoinField = JoinField & { targetField: RelationshipField | UploadField };
+
+/**
+ * A field as a collection stores it: `row`, `collapsible`, unnamed `group` and unnamed tab
+ * fields are unwrapped into their parent, `ui` fields are left out, and fields that hold other
+ * fields carry them, flattened the same way, in `flattenedFields`.
+ */
+export type FlattenedField =
+  | CheckboxField
+  | CodeField
+  | DateField
+  | EmailField
+  | FlattenedArrayField
+  | FlattenedBlocksField
+  | FlattenedGroupField
+  | FlattenedJoinField
+  | FlattenedTabAsField
+  | JSONField
+  | NumberField
+  | PointField
+  | RadioField
+  | RelationshipField
+  | RichTextField
+  | SelectField
+  | SlugField
+  | TextareaField
+  | TextField
+  | UploadField;

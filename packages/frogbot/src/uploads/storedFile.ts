@@ -150,9 +150,30 @@ function tooLarge(label: string, maxBytes: number): Error {
   return frogbotError('chat.file-too-large', `File '${label}' is larger than ${maxBytes} bytes.`);
 }
 
+export type ReadStoredBytesProps = {
+  req: FrogBotRequest;
+  /** The upload collection's slug. */
+  collection: string;
+  /** The upload record, or at least its `id`, `filename`, `prefix` and `filesize`. */
+  doc: StoredDocument & { filesize?: unknown };
+  /** The name errors use for the file, such as its filename. */
+  label: string;
+  /** Stops the read, for example when the person stops a chat turn. */
+  signal?: AbortSignal | null;
+  /** Fails with `chat.file-too-large` above this many bytes. */
+  maxBytes?: number;
+  /** @default 30000 */
+  timeoutMs?: number;
+};
+
 /**
- * Reads a stored document's bytes with a size cap, a timeout (30 seconds by default) and the
- * caller's signal, so a stopped turn stops the read. Errors name the file by `label`.
+ * Reads a stored upload's bytes through the collection's storage handlers, else from its
+ * `staticDir`, with a size cap, a timeout (30 seconds by default) and the caller's signal, so a
+ * stopped turn stops the read. Errors name the file by `label`.
+ *
+ * @example
+ * const media = await req.frogbot.findByID({ collection: 'media', id, req });
+ * const bytes = await readStoredBytes({ req, collection: 'media', doc: media, label: media.filename });
  */
 export async function readStoredBytes({
   req,
@@ -162,15 +183,7 @@ export async function readStoredBytes({
   signal,
   maxBytes,
   timeoutMs = READ_TIMEOUT_MS,
-}: {
-  req: FrogBotRequest;
-  collection: string;
-  doc: StoredDocument & { filesize?: unknown };
-  label: string;
-  signal?: AbortSignal | null;
-  maxBytes?: number;
-  timeoutMs?: number;
-}): Promise<Buffer> {
+}: ReadStoredBytesProps): Promise<Buffer> {
   if (maxBytes !== undefined && typeof doc.filesize === 'number' && doc.filesize > maxBytes) {
     throw tooLarge(label, maxBytes);
   }
