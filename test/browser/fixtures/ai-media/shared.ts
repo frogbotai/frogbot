@@ -1,0 +1,11 @@
+const offset = Number(process.env.FROGBOT_TEST_PORT_OFFSET ?? 0);
+
+export const usersSlug = 'users';
+export const chatsSlug = 'chats';
+export const messagesSlug = 'messages';
+export const assetsSlug = 'frogbot-chat-assets';
+export const agentSlug = 'designer';
+/** The chat model's stub. */
+export const modelPort = offset + 3159;
+/** The image model's stub. */
+export const imagePort = offset + 3160;

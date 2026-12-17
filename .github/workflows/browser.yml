@@ -128,7 +128,7 @@ jobs:
             browsers: chromium
           - group: research-forms
             shard: 1/1
-            projects: --project deep-research --project forms
+            projects: --project ai-media --project deep-research --project forms
             browsers: chromium
           - group: plugins
             shard: 1/1

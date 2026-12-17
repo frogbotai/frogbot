@@ -35,6 +35,7 @@ import { ChatStatus } from './chat-status.js';
 import { todoCards, todoList } from './chat-todos.js';
 import {
   Composer,
+  type ComposerAttachInput,
   type ComposerHandle,
   type ComposerQueued,
   type ComposerSubmission,
@@ -1116,7 +1117,13 @@ function ChatInner({
     dockedToolCallIds,
     aborted,
     ...(busy ? {} : { ask: (text: string) => void submit({ text, mentions: [] }, []) }),
-    ...(isReadonly ? {} : { focusComposer: () => composerHandle.current?.focus() }),
+    ...(isReadonly
+      ? {}
+      : {
+          focusComposer: () => composerHandle.current?.focus(),
+          attachFiles: (items: readonly ComposerAttachInput[]) =>
+            composerHandle.current?.attach(items) ?? false,
+        }),
   };
 
   const todos = todoList(chat.messages);

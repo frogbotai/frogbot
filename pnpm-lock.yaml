@@ -1759,6 +1759,31 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/plugins/plugin-ai-media:
+    dependencies:
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
+    devDependencies:
+      '@frogbotai/ui':
+        specifier: workspace:*
+        version: link:../../ui
+      '@types/react':
+        specifier: 19.2.14
+        version: 19.2.14
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      payload:
+        specifier: 'catalog:'
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/plugins/plugin-ai-policy:
     devDependencies:
       '@frogbotai/gateway':
@@ -3287,6 +3312,9 @@ importers:
       '@frogbotai/plugin-ai-evals':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-ai-evals
+      '@frogbotai/plugin-ai-media':
+        specifier: workspace:*
+        version: link:../packages/plugins/plugin-ai-media
       '@frogbotai/plugin-ai-policy':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-ai-policy

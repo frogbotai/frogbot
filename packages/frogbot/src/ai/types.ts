@@ -342,13 +342,22 @@ export type EmbedManyOpts = BaseAIOpts & {
   headers?: Record<string, string>;
 };
 
+/** An image prompt: text, or text with input images to edit or follow (and an optional mask). */
+export type GenerateImagePrompt =
+  string | { text?: string; images: DataContent[]; mask?: DataContent };
+
 export type GenerateImageOpts = BaseAIOpts & {
-  prompt: string;
+  prompt: GenerateImagePrompt;
   n?: number;
   size?: string;
+  /** Width to height, such as `16:9`. */
+  aspectRatio?: `${number}:${number}`;
+  seed?: number;
   providerOptions?: Record<string, unknown>;
   abortSignal?: AbortSignal;
   headers?: Record<string, string>;
+  /** How many times a failed request is sent again. Each one can be billed. @default 2 */
+  maxRetries?: number;
 };
 
 export type GenerateSpeechOpts = BaseAIOpts & {

@@ -356,11 +356,14 @@ Every options type includes these shared options.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `prompt` | `string` | Required | Description of the image to generate. |
+| `prompt` | `GenerateImagePrompt` | Required | Description of the image to generate, or `{ text, images, mask? }` to edit or follow input images. |
 | `n` | `number` | `1` | Number of images to generate. |
 | `size` | `string` | Provider default | Image size as `'{width}x{height}'`, such as `'1024x1024'`. |
+| `aspectRatio` | `` `${number}:${number}` `` | Provider default | Width to height, such as `'16:9'`. A model that can't take it returns a warning. |
+| `seed` | `number` | — | Seed for repeatable results, where the model takes one. |
 | `providerOptions` | `Record<string, unknown>` | — | Provider-specific options keyed by provider name. |
 | `abortSignal` | `AbortSignal` | — | Cancels the call. |
+| `maxRetries` | `number` | `2` | How many times a failed request is sent again. Each attempt can be billed, so pass `0` where a retry would pay twice. |
 | `headers` | `Record<string, string>` | — | Extra HTTP headers sent to the provider. |
 
 ### Speech options
