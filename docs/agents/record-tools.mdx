@@ -99,9 +99,9 @@ What the model sends looks like this:
 - **Opening:** `open_record` (`openRecord`, input `collection`, `id`) shows the person one record they may read, when they ask to see it or seeing it is the point of the answer. It's a [client tool](/chat/questions#build-a-client-tool) the person's browser answers, so the agent learns in the same reply what they see:
   - `shown`: the chat's side panel shows it, in [Live Preview](/live-preview/overview#options) where its collection has it, else in its fields. A panel showing another record switches to it, and that record becomes the panel's Back link. Opening the record already shown keeps its view.
   - `held`: the panel shows a record with unsaved edits it couldn't save at once, named in `showing`. Nothing asks the person; the record's chip under the reply reads **Open {title}**, with the reason beside it.
-  - `unavailable`: the chat has no record panel (`reason: 'no-panel'`), or the call wasn't streamed to a browser that was watching (`'not-live'`), such as one found after a reload. Nothing opens.
+  - `unavailable`: the chat has no record panel (`reason: 'no-panel'`), the call wasn't streamed to a browser that was watching (`'not-live'`), such as one found after a reload, or the person can't read the record (`'unreadable'`). Nothing opens, except that a record they can't read may show the panel's "no access" notice.
 
-  Only a person who may read the record can answer, and an answer must name the record the call opened. Every call is answered in order, so "open B, then C" ends on C. Saving a record never opens it. `openRecord` takes only `collections`: opening changes nothing, so it never asks for approval. Chats in [Slack](/pieces/slack) and runs with no browser, such as `askAgent`, don't get the tool.
+  An answer must name the record the call opened, and the server checks that the person may read a record the browser says it showed. Every call is answered in order, so "open B, then C" ends on C. Saving a record never opens it. `openRecord` takes only `collections`: opening changes nothing, so it never asks for approval. Chats in [Slack](/pieces/slack) and runs with no browser, such as `askAgent`, don't get the tool.
 
 ## Access
 

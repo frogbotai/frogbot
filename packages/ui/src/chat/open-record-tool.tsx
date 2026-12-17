@@ -8,6 +8,8 @@ import { useToolViews } from './panel/tool-views.js';
 import { useChatProvider } from './provider.js';
 import type { ToolPartValue, ToolRendererProps } from './tool-registry.js';
 
+const NAMED_WAIT_MS = 3_000;
+
 /** The tool whose calls the browser answers by opening a record in the side panel. */
 export const OPEN_RECORD_TOOL = 'open_record';
 
@@ -16,7 +18,7 @@ export type OpenRecordAnswer = {
   status: 'shown' | 'held' | 'unavailable';
   collection: string;
   id: number | string;
-  reason?: 'unsaved-changes' | 'not-live' | 'no-panel';
+  reason?: 'unsaved-changes' | 'not-live' | 'no-panel' | 'unreadable';
   /** The record the panel kept showing, when the call was held. */
   showing?: string;
 };
@@ -58,8 +60,14 @@ export function OpenRecordToolRender({ addToolOutput, part }: ToolRendererProps)
   const views = useToolViews();
   const provider = useChatProvider();
   const latest = useRef(panel);
+  const waiters = useRef(new Set<() => void>());
+  const shown = panel?.entry;
 
   latest.current = panel;
+
+  useEffect(() => {
+    for (const wake of waiters.current) wake();
+  }, [shown]);
 
   const call = part.state === 'input-available' ? readCall(part.input) : undefined;
   const collection = call?.collection;
@@ -94,12 +102,34 @@ export function OpenRecordToolRender({ addToolOutput, part }: ToolRendererProps)
       ...(preview ? { view: 'preview' as const } : {}),
     });
 
+    const named = () =>
+      new Promise<void>((resolve) => {
+        const done = () => {
+          window.clearTimeout(timer);
+          waiters.current.delete(check);
+          resolve();
+        };
+
+        const check = () => {
+          const current = latest.current?.entry;
+
+          if (current?.id === entry.id && current.label !== entry.label) done();
+        };
+
+        const timer = window.setTimeout(done, NAMED_WAIT_MS);
+
+        waiters.current.add(check);
+        check();
+      });
+
     void views
       .inOrder(async () => {
         const opened = latest.current;
-        const status = opened ? await opened.open(entry, { agent: true, switch: true }) : 'held';
+        const status = opened ? await opened.open(entry, { from: 'agent' }) : 'held';
 
-        return { status, showing: latest.current?.entry?.label };
+        if (status === 'shown') await named();
+
+        return { status, showing: latest.current?.entry?.label.slice(0, 200) };
       })
       .then(({ status, showing }) =>
         reply(

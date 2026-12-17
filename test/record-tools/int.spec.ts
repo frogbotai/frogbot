@@ -339,28 +339,15 @@ describe('recordTools', () => {
         ),
       ).rejects.toThrow();
 
-      const call = (id: number | string) => ({
-        toolCallId: 'call-open',
-        toolName: 'open_record',
-        input: { collection: postsSlug, id, draft: true },
-        messageId: 'm-1',
-        chatId: 1,
-        agentSlug,
-        createdAt: new Date().toISOString(),
-      });
+      const resolve = async (user: RecordUser) =>
+        openPost.client.resolve?.({
+          req: (await ctx(user)).req,
+          input: { collection: postsSlug, id: unpublished.id, draft: true },
+          output: { collection: postsSlug, id: unpublished.id, status: 'shown' },
+        });
 
-      expect(
-        await openPost.client.access?.({
-          req: (await ctx(viewer)).req,
-          call: call(unpublished.id),
-        }),
-      ).toBe(false);
-      expect(
-        await openPost.client.access?.({
-          req: (await ctx(editor)).req,
-          call: call(unpublished.id),
-        }),
-      ).toBe(true);
+      expect(await resolve(viewer)).toMatchObject({ status: 'unavailable', reason: 'unreadable' });
+      expect(await resolve(editor)).toMatchObject({ status: 'shown' });
 
       await expect(
         getPost.execute(

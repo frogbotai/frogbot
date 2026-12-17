@@ -185,10 +185,21 @@ export type ClientToolAccess = (args: {
 
 export type ClientToolValidate = (args: { input: unknown; output: unknown }) => true | string;
 
+/**
+ * Turns a valid answer into the one saved, with the answering person's `req`, for a fact only the
+ * server can check, such as whether that person may read a record the answer says they see.
+ */
+export type ClientToolResolve = (args: {
+  req: FrogBotRequest;
+  input: unknown;
+  output: unknown;
+}) => unknown;
+
 export type ClientToolConfig = {
   kind: string;
   access?: ClientToolAccess;
   validate?: ClientToolValidate;
+  resolve?: ClientToolResolve;
 };
 
 export type ClientTool<

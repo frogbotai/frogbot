@@ -1,4 +1,5 @@
 import { act, render, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { OpenRecordToolRender } from '../../../../packages/ui/src/chat/open-record-tool';
@@ -39,10 +40,18 @@ function setup({
 
   function Probe() {
     const views = useToolViews();
+    const sidePanel = useSidePanel();
+    const entry = sidePanel?.entry;
 
-    panel.current = useSidePanel();
+    panel.current = sidePanel;
 
     for (const id of streamed) views?.markStreamed(id);
+
+    useEffect(() => {
+      const id = entry?.id.split('/')[1];
+
+      if (entry && entry.label === id) void sidePanel?.open({ ...entry, label: `Page ${id}` });
+    }, [entry, sidePanel]);
 
     return null;
   }
@@ -114,6 +123,18 @@ describe('OpenRecordToolRender', () => {
     expect(panel.current?.entry).toMatchObject({ id: 'pages/1' });
   });
 
+  it('cuts a long title of the record that stays to what the answer takes', async () => {
+    const { panel, answers, show } = setup();
+
+    await act(async () => void (await panel.current!.open({ ...pageA, label: 'A'.repeat(300) })));
+    act(() => panel.current!.setGuard((_proceed, options) => options?.held?.()));
+    show([call('call-b', 2)]);
+
+    await waitFor(() => expect(answers).toHaveLength(1));
+
+    expect(answers[0]).toMatchObject({ status: 'held', showing: 'A'.repeat(200) });
+  });
+
   it('answers every call once, in order, and ends on the last', async () => {
     const { panel, answers, addToolOutput, show } = setup();
     const calls = [call('call-b', 2), call('call-c', 3)];
@@ -128,7 +149,7 @@ describe('OpenRecordToolRender', () => {
       { collection: 'pages', id: 3, status: 'shown' },
     ]);
     expect(panel.current?.entry).toMatchObject({ id: 'pages/3' });
-    expect(panel.current?.parent).toMatchObject({ id: 'pages/2' });
+    expect(panel.current?.parent).toMatchObject({ id: 'pages/2', label: 'Page 2' });
   });
 
   it('opens nothing for a call it found on load, and answers not-live so the turn goes on', async () => {

@@ -243,15 +243,72 @@ test.describe('asked to open another record beside the chat, at 1280 px', () => 
   });
 });
 
-test.describe('asked to open another record on a phone, at 390 px', () => {
+test.describe('asked to open two records on a phone, at 390 px', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('the sheet shows it, the page fits, and the agent hears it showed', async ({ page }) => {
-    const second = await opensAThenB(page);
+  test('the sheet switches to the second with Back to the first, and the page fits', async ({
+    page,
+  }) => {
+    const first = await savePage(page, 'Page A', `${slug}-a`);
+    const second = await savePage(page, 'Page B', `${slug}-b`);
 
-    await recordPanel(page).getByRole('button', { name: 'Close' }).first().click();
-    await send(page, 'Now open page B');
+    chat.respond(
+      {
+        toolCalls: [
+          { id: `call-${slug}-a`, name: 'open_record', input: { collection: 'pages', id: first } },
+          { id: `call-${slug}-b`, name: 'open_record', input: { collection: 'pages', id: second } },
+        ],
+      },
+      { text: 'Page B is open.' },
+    );
+
+    await send(page, 'Open page A, then page B');
     await showsB(page, second, 390);
     await expect(recordPanel(page)).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Back to Page A' })).toBeVisible();
+    expect(answerTo(`call-${slug}-a`)).toEqual({ collection: 'pages', id: first, status: 'shown' });
+  });
+});
+
+test.describe('when the record asked for can not be shown', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('unsaved edits on A hold the open of B with no dialog, and its chip offers Open', async ({
+    page,
+  }) => {
+    const second = await opensAThenB(page);
+
+    await recordPanel(page).locator('#action-panel-live-preview').click();
+    await recordPanel(page).locator('#field-title').fill('Page A edited');
+    await send(page, 'Now open page B');
+
+    await expect(page.getByText('Page B is open.')).toBeVisible();
+    expect(answerTo(`call-${slug}-b`)).toEqual({
+      collection: 'pages',
+      id: second,
+      status: 'held',
+      reason: 'unsaved-changes',
+      showing: 'Page A',
+    });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(recordPanel(page).locator('#field-title')).toHaveValue('Page A edited');
+    await expect(sourceChip(page, 'Open Page B')).toHaveAccessibleDescription(
+      'Not opened: you have unsaved changes on Page A',
+    );
+  });
+
+  test('a record that does not exist answers unreadable and the turn finishes', async ({
+    page,
+  }) => {
+    respondOpening(987_654_321, `call-${slug}-missing`, 'Told you what happened.');
+    await send(page, 'Open page 987654321');
+
+    await expect(page.getByText('Told you what happened.')).toBeVisible({ timeout: 15_000 });
+    expect(answerTo(`call-${slug}-missing`)).toEqual({
+      collection: 'pages',
+      id: 987_654_321,
+      status: 'unavailable',
+      reason: 'unreadable',
+    });
   });
 });

@@ -127,7 +127,7 @@ const openOutput = z
     status: z.enum(['shown', 'held', 'unavailable']),
     collection: z.string(),
     id: idSchema,
-    reason: z.enum(['unsaved-changes', 'not-live', 'no-panel']).optional(),
+    reason: z.enum(['unsaved-changes', 'not-live', 'no-panel', 'unreadable']).optional(),
     showing: z.string().max(200).optional(),
   })
   .strict();
@@ -135,8 +135,8 @@ const openOutput = z
 /**
  * What the person's browser answers an `open_record` call with: `shown` when the panel shows the
  * record; `held` when unsaved edits kept the record it shows now, named by `showing`; `unavailable`
- * when there's no record panel (`no-panel`) or the call wasn't made while the person watched
- * (`not-live`).
+ * when there's no record panel (`no-panel`), the call wasn't made while the person watched
+ * (`not-live`), or the person can't read the record (`unreadable`, set by the server).
  */
 export type OpenRecordOutput = z.output<typeof openOutput>;
 
@@ -146,15 +146,15 @@ export type OpenRecordOptions = Pick<RecordToolOptions, 'collections'>;
 const reasons: Record<OpenRecordOutput['status'], readonly (string | undefined)[]> = {
   shown: [undefined],
   held: ['unsaved-changes'],
-  unavailable: ['not-live', 'no-panel'],
+  unavailable: ['not-live', 'no-panel', 'unreadable'],
 };
 
 /**
  * The `open_record` tool: shows the person one record from the listed collections beside the chat,
  * in Live Preview where its collection has it. The person's browser opens it and answers with what
- * it showed, so the agent learns in the same reply whether the record is in front of them. Only a
- * person who may read the record can answer. Saving a record never opens it; the agent calls this
- * when the person should see one.
+ * it showed, so the agent learns in the same reply whether the record is in front of them. A
+ * `shown` answer for a record the person can't read is saved as `unavailable`. Saving a record
+ * never opens it; the agent calls this when the person should see one.
  */
 export function openRecord(
   options: OpenRecordOptions,
@@ -182,7 +182,9 @@ export function openRecord(
     slug: 'open_record',
     label: { en: 'Open record' },
     summary: ({ calls }) => {
-      const shown = calls.filter(({ output }) => output?.status === 'shown');
+      const shown = calls.filter(
+        ({ output }) => output !== undefined && (output.status ?? 'shown') === 'shown',
+      );
 
       if (shown.length === calls.length) return named(calls, 'opened');
 
@@ -193,7 +195,7 @@ export function openRecord(
     description: [
       `Show the person one record from one of these collections beside the chat, in Live Preview when its collection has one: ${listed}.`,
       "Use it when they ask to see a record, or when seeing it is the point of the answer, such as a page you just built for them. Saving a record doesn't show it.",
-      'Their browser answers with `status`: `shown` when the panel shows it; `held` when unsaved edits kept the record named by `showing` on screen; `unavailable` when there is no panel to show it.',
+      "Their browser answers with `status`: `shown` when the panel shows it; `held` when unsaved edits kept the record named by `showing` on screen; `unavailable` when there is no panel to show it or they can't read it (`reason`).",
       "Unless it is `shown`, don't say the record is open: tell them its link under your answer opens it.",
     ].join(' '),
     inputSchema: openInputOf(collection),
@@ -201,17 +203,17 @@ export function openRecord(
     ownRow: false,
     client: {
       kind: 'record-panel',
-      access: async ({ req, call }) => {
-        const input = openInputOf(collection).safeParse(call.input);
+      resolve: async ({ req, input, output }) => {
+        const answer = output as OpenRecordOutput;
 
-        if (!input.success) return false;
+        if (answer.status !== 'shown') return answer;
 
         try {
-          await read({ req, overrideAccess: false }, input.data);
+          await read({ req, overrideAccess: false }, input as Input);
 
-          return true;
+          return answer;
         } catch {
-          return false;
+          return { ...answer, status: 'unavailable', reason: 'unreadable' };
         }
       },
       validate: ({ input, output }) => {
