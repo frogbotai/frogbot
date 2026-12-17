@@ -3,9 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { FrogBotRequest } from 'frogbot';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { type BootedFrogBot, bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
+import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
 import { fieldPaths, pageInputSchema, pageSchema, readMedia } from './app/server.js';
 import { mediaDir } from './config.js';
 
@@ -17,6 +18,10 @@ let req: FrogBotRequest;
 beforeAll(async () => {
   booted = await bootFrogBot(dirname, 'public-api-schema');
   req = await booted.frogbot.createRequest();
+});
+
+beforeEach(async () => {
+  await clearAndSeed(booted.frogbot, 'empty');
 });
 
 afterAll(async () => {
