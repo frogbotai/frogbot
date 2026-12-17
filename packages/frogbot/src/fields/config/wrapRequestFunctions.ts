@@ -18,6 +18,7 @@ type FieldSlots = {
   defaultValue?: unknown;
   fields?: Field[];
   filterOptions?: unknown;
+  hooks?: Record<string, unknown>;
   slugify?: unknown;
   tabs?: FieldSlots[];
   type?: string;
@@ -69,6 +70,15 @@ function wrapAccess(access: FieldSlots['access']): FieldSlots['access'] {
   return wrapped;
 }
 
+function wrapHooks(hooks: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(hooks).map(([name, list]) => [
+      name,
+      Array.isArray(list) ? list.map(wrapRequestFunction) : list,
+    ]),
+  );
+}
+
 function wrapBlock<T extends Block>(block: T): T {
   return { ...block, fields: wrapFieldRequestFunctions(block.fields) };
 }
@@ -89,6 +99,8 @@ function wrapField<T extends FieldSlots>(field: T): T {
   if (typeof field.validate === 'function') patch.validate = wrapValidate(field.validate);
 
   if (field.access && typeof field.access === 'object') patch.access = wrapAccess(field.access);
+
+  if (field.hooks && typeof field.hooks === 'object') patch.hooks = wrapHooks(field.hooks);
 
   if (Array.isArray(field.fields)) patch.fields = wrapFieldRequestFunctions(field.fields);
 
