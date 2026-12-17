@@ -39,7 +39,11 @@ export type SidePanelEntry = {
 
 /** How an entry opens. */
 export type SidePanelOpenOptions = {
-  /** The agent opened it: the panel opens only when it's closed, so the agent never takes it from the person. */
+  /**
+   * The agent suggested it, as an artifact card does while it streams: the panel opens only when
+   * it's closed, so a suggestion never takes it from the person, and `open` resolves `'held'`
+   * otherwise. With `switch` too, the agent was asked for it and takes the panel.
+   */
   agent?: boolean;
   /** It opened from inside the panel: the entry shown now becomes the back link's target. */
   from?: 'panel';
@@ -48,7 +52,16 @@ export type SidePanelOpenOptions = {
    * the shown entry's place and keeps the back link, without asking the guard.
    */
   replace?: boolean;
+  /**
+   * Someone asked for it without clicking, as through the agent's `open_record`: it takes an open
+   * panel, and the entry shown now becomes the back link's target. Unsaved edits are never asked
+   * about: the guard saves them or holds the switch, and `open` resolves `'held'`.
+   */
+  switch?: boolean;
 };
+
+/** Whether `open` showed the entry, or something kept the entry shown now. */
+export type SidePanelOpenResult = 'held' | 'shown';
 
 export type SidePanelContextValue = {
   /** The entry shown now, while the panel is open. */
@@ -58,8 +71,12 @@ export type SidePanelContextValue = {
   /** Every entry opened since the provider mounted, the latest first. */
   opened: readonly SidePanelEntry[];
   expanded: boolean;
-  /** Shows an entry. Returns false when `agent` is set and the panel already shows something. */
-  open: (entry: SidePanelEntry, options?: SidePanelOpenOptions) => boolean;
+  /**
+   * Shows an entry, resolving `'shown'` once it shows. It resolves `'held'` when a suggestion from
+   * the agent meets an open panel, or a switch meets unsaved edits; while the leave dialog asks,
+   * it waits for the person's answer. Opening the entry shown now keeps its view.
+   */
+  open: (entry: SidePanelEntry, options?: SidePanelOpenOptions) => Promise<SidePanelOpenResult>;
   close: () => void;
   /** Returns to the parent entry. */
   back: () => void;
@@ -77,8 +94,16 @@ export type SidePanelContextValue = {
   holdEscape: () => () => void;
 };
 
+/** How a guard treats a change that unsaved edits would hold off. */
+export type SidePanelGuardOptions = {
+  /** `false` never opens a dialog: edits it can't save at once hold the change, and `held` runs. */
+  ask?: boolean;
+  /** Runs when the change was held without asking. */
+  held?: () => void;
+};
+
 /** Runs or holds off a change to what the panel shows. */
-export type SidePanelGuard = (proceed: () => void) => void;
+export type SidePanelGuard = (proceed: () => void, options?: SidePanelGuardOptions) => void;
 
 /** Below this width the panel covers the page as a sheet. */
 export const SIDE_PANEL_SHEET_QUERY = '(max-width: 63.99rem)';
@@ -187,10 +212,10 @@ export function SidePanelProvider({
     [param],
   );
 
-  const guarded = useCallback((change: () => void) => {
+  const guarded = useCallback((change: () => void, options?: SidePanelGuardOptions) => {
     const guard = guardRef.current;
 
-    if (guard) guard(change);
+    if (guard) guard(change, options);
     else change();
   }, []);
 
@@ -198,25 +223,33 @@ export function SidePanelProvider({
     (next, options) => {
       const current = entryRef.current;
 
-      if (options?.agent && current) return false;
+      if (current && sameEntry(current, next)) {
+        if (next.label !== current.label) show({ ...current, ...withoutView(next) }, parents);
 
-      if (sameEntry(current, next)) {
-        if (current && next.label !== current.label) show({ ...current, ...next }, parents);
-
-        return true;
+        return Promise.resolve('shown');
       }
 
-      if (options?.replace && current) {
+      if (current && options?.agent && !options.switch) return Promise.resolve('held');
+
+      if (current && options?.replace) {
         show(next, parents);
 
-        return true;
+        return Promise.resolve('shown');
       }
 
-      const stack = options?.from === 'panel' && current ? [...parents, withoutView(current)] : [];
+      const stack =
+        current && (options?.from === 'panel' || options?.switch)
+          ? [...parents, withoutView(current)]
+          : [];
 
-      guarded(() => show(next, stack));
+      return new Promise((resolve) => {
+        const change = () => {
+          show(next, stack);
+          resolve('shown');
+        };
 
-      return true;
+        guarded(change, options?.switch ? { ask: false, held: () => resolve('held') } : undefined);
+      });
     },
     [guarded, parents, show],
   );

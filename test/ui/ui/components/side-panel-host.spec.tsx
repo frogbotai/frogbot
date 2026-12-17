@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type SidePanelContextValue,
+  type SidePanelGuard,
   SidePanelHost,
   SidePanelProvider,
   useSidePanel,
@@ -205,19 +206,68 @@ describe('SidePanelHost', () => {
     expect(panel.entry).toBeUndefined();
   });
 
-  it("doesn't let the agent take an open panel", () => {
+  it("doesn't let an agent suggestion take an open panel", async () => {
     renderHost();
 
-    let opened = false;
+    await act(async () => expect(await panel.open(file, { agent: true })).toBe('shown'));
+    await act(async () => expect(await panel.open(record, { agent: true })).toBe('held'));
 
-    act(() => void (opened = panel.open(file, { agent: true })));
-
-    expect(opened).toBe(true);
-
-    act(() => void (opened = panel.open(record, { agent: true })));
-
-    expect(opened).toBe(false);
     expect(panel.entry).toBe(file);
+  });
+
+  it('switches an open panel to an entry asked for, with the shown one as the back link', async () => {
+    renderHost();
+    act(() => void panel.open(file));
+
+    await act(async () =>
+      expect(await panel.open(record, { agent: true, switch: true })).toBe('shown'),
+    );
+
+    expect(panel.entry).toBe(record);
+    expect(panel.parent).toEqual(file);
+    expect(panel.opened.map((entry) => entry.id)).toEqual([record.id, file.id]);
+
+    act(() => panel.back());
+
+    expect(panel.entry).toEqual(file);
+  });
+
+  it('asks the guard not to ask on a switch, and resolves held when it holds', async () => {
+    renderHost();
+    act(() => void panel.open(file));
+
+    const guard = vi.fn<SidePanelGuard>((_proceed, options) => options?.held?.());
+
+    act(() => panel.setGuard(guard));
+
+    await act(async () =>
+      expect(await panel.open(record, { agent: true, switch: true })).toBe('held'),
+    );
+
+    expect(guard).toHaveBeenCalledWith(expect.any(Function), {
+      ask: false,
+      held: expect.any(Function),
+    });
+    expect(panel.entry).toBe(file);
+    expect(panel.parent).toBeUndefined();
+
+    act(() => void panel.open(record));
+
+    expect(guard).toHaveBeenLastCalledWith(expect.any(Function), undefined);
+  });
+
+  it('resolves shown and keeps the view when asked for the entry shown now', async () => {
+    renderHost();
+    act(() => void panel.open({ ...record, view: 'preview' }));
+
+    await act(async () =>
+      expect(await panel.open({ ...record, label: 'Renamed' }, { agent: true, switch: true })).toBe(
+        'shown',
+      ),
+    );
+
+    expect(panel.entry).toEqual({ ...record, label: 'Renamed', view: 'preview' });
+    expect(panel.parent).toBeUndefined();
   });
 
   it("keeps an entry's view on the entry shown only, out of the back stack and the opened list", () => {

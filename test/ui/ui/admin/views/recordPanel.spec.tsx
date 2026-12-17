@@ -708,6 +708,79 @@ describe('record panel motion', () => {
     });
   });
 
+  describe('guarding without asking', () => {
+    const settle = () =>
+      act(async () => {
+        for (let tick = 0; tick < 5; tick += 1) await Promise.resolve();
+      });
+
+    async function dirty(form: { autosave?: boolean; flush?: () => Promise<boolean> }) {
+      render(<Tree />);
+      act(() => panel.open('1'));
+      await waitFor(() => expect(panel.openId).toBe('1'));
+      act(() => panel.setForm({ modified: true, ...form }));
+    }
+
+    it('runs the action on a clean form', () => {
+      render(<Tree />);
+      const action = vi.fn();
+      const held = vi.fn();
+
+      act(() => panel.guard(action, { ask: false, held }));
+
+      expect(action).toHaveBeenCalledOnce();
+      expect(held).not.toHaveBeenCalled();
+    });
+
+    it('saves an autosaved form, then runs the action', async () => {
+      await dirty({ autosave: true, flush: () => Promise.resolve(true) });
+      const action = vi.fn();
+      const held = vi.fn();
+
+      act(() => panel.guard(action, { ask: false, held }));
+      await settle();
+
+      expect(action).toHaveBeenCalledOnce();
+      expect(held).not.toHaveBeenCalled();
+      expect(mocks.openModal).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['edits it can’t autosave', {}],
+      ['an autosave that fails', { autosave: true, flush: () => Promise.resolve(false) }],
+      [
+        'an autosave that throws',
+        { autosave: true, flush: () => Promise.reject(new Error('network')) },
+      ],
+    ])('holds with no dialog on %s', async (_case, form) => {
+      await dirty(form);
+      const action = vi.fn();
+      const held = vi.fn();
+
+      act(() => panel.guard(action, { ask: false, held }));
+      await settle();
+
+      expect(held).toHaveBeenCalledOnce();
+      expect(action).not.toHaveBeenCalled();
+      expect(mocks.openModal).not.toHaveBeenCalled();
+      expect(panel.openId).toBe('1');
+    });
+
+    it('holds over an open cell edit without saving it', () => {
+      render(<Tree />);
+      const commit = vi.fn(() => Promise.resolve(true));
+      const action = vi.fn();
+      const held = vi.fn();
+
+      act(() => cells.setCellEdit({ commit, pending: () => true }));
+      act(() => panel.guard(action, { ask: false, held }));
+
+      expect(held).toHaveBeenCalledOnce();
+      expect(action).not.toHaveBeenCalled();
+      expect(commit).not.toHaveBeenCalled();
+    });
+  });
+
   describe('leaving with a cell edit open', () => {
     const settle = () =>
       act(async () => {

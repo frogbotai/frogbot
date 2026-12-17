@@ -38,6 +38,7 @@ import type {
   RecordPanelContextValue,
   RecordPanelEvent,
   RecordPanelForm,
+  RecordPanelGuardOptions,
   RecordPanelNav,
   RecordPanelParent,
   RecordPanelState,
@@ -235,9 +236,14 @@ export function RecordPanelProvider({
   });
 
   const guardIn = useCallback(
-    (action: () => void, record: number | string | undefined, collection: string) =>
+    (action: () => void, collection: string, options?: RecordPanelGuardOptions) => {
+      const noAsk = options?.ask === false;
+      const held = () => options?.held?.();
+
+      if (noAsk && cellEdit.cellEditPending()) return void held();
+
       afterCellEdit(() => {
-        const id = record === undefined ? undefined : String(record);
+        const id = options?.record === undefined ? undefined : String(options.record);
         const current = stateRef.current;
         const isOpen =
           id === undefined ||
@@ -245,27 +251,22 @@ export function RecordPanelProvider({
 
         const form = formRef.current;
 
-        if (!form?.modified || !isOpen) {
-          action();
+        if (!form?.modified || !isOpen) return void action();
 
-          return;
-        }
+        const stay = noAsk ? held : () => askToLeave(action, id, collection);
 
         if (form.autosave && form.flush) {
-          const ask = () => askToLeave(action, id, collection);
-
-          void form.flush().then((saved) => (saved ? action() : ask()), ask);
-
-          return;
+          void form.flush().then((saved) => (saved ? action() : stay()), stay);
+        } else {
+          stay();
         }
-
-        askToLeave(action, id, collection);
-      }),
-    [afterCellEdit, askToLeave],
+      });
+    },
+    [afterCellEdit, askToLeave, cellEdit],
   );
 
   const guard = useCallback<RecordPanelContextValue['guard']>(
-    (action, record) => guardIn(action, record, collectionSlug),
+    (action, options) => guardIn(action, collectionSlug, options),
     [collectionSlug, guardIn],
   );
 
