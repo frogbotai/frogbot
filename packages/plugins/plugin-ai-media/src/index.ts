@@ -4,6 +4,13 @@ import { videoEndpoints } from './endpoints.js';
 import { videoWorkflow } from './job.js';
 import { mediaTool } from './registry.js';
 
+export {
+  chooseMedia,
+  type ChooseMediaInput,
+  type ChooseMediaOutput,
+  mediaGallery,
+  type MediaItem,
+} from './gallery.js';
 export { type GenerateImageTool, imageTools } from './image.js';
 export type {
   GenerateImageInput,
@@ -77,7 +84,7 @@ const aiMedia = definePlugin<Record<string, never>>({
 /**
  * Image and video tools for agents. List it in `plugins`, which adds the video job and checks each
  * tool's destination when the config loads, then list `imageTools(...)` or `videoTools(...)` in an
- * agent's `tools`.
+ * agent's `tools`, and `mediaGallery` in its `artifacts` to let a person compare and pick.
  */
 export function aiMediaPlugin(): Plugin {
   return aiMedia({});
