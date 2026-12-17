@@ -141,6 +141,19 @@ export function requestFunctionOptions() {
               reaches = true;
               payloadTyped = true;
             }
+
+            if (property.name === 'args') {
+              const nested = typeChecker.getNonNullableType(typeChecker.getTypeOfSymbol(property));
+
+              for (const inner of members(nested)) {
+                const req = typeChecker.getPropertyOfType(inner, 'req');
+
+                if (req) {
+                  reaches = true;
+                  payloadTyped ||= !hasFrogBot(typeChecker.getTypeOfSymbol(req));
+                }
+              }
+            }
           }
         }
       }

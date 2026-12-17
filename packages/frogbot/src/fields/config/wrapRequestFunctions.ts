@@ -3,7 +3,7 @@ import type { PayloadRequest } from 'payload';
 import { attachRegisteredFrogBotIfStarted } from '../../config/attachFrogBot.js';
 import type { Block, Field } from './types.js';
 
-type RequestArgs = { req?: PayloadRequest } | undefined;
+type RequestArgs = { args?: { req?: PayloadRequest }; req?: PayloadRequest } | undefined;
 
 type RequestFunction = (args: RequestArgs) => unknown;
 
@@ -31,10 +31,15 @@ const wrappedFunctions = new WeakSet<object>();
 function attachRequest(args: RequestArgs): RequestArgs {
   if (args?.req?.payload) attachRegisteredFrogBotIfStarted(args.req);
 
+  if (args?.args?.req?.payload) attachRegisteredFrogBotIfStarted(args.args.req);
+
   return args;
 }
 
-/** Wraps a function Payload calls with `{ req }`, so `req.frogbot` is set before it runs. */
+/**
+ * Wraps a function Payload calls with `{ req }`, or with `{ args: { req } }` as the `me` and `refresh`
+ * hooks are, so `req.frogbot` is set before it runs.
+ */
 export function wrapRequestFunction(fn: unknown): unknown {
   if (typeof fn !== 'function' || wrappedFunctions.has(fn)) return fn;
 
