@@ -407,7 +407,7 @@ describe('dojo() jobs', () => {
     req: {
       headers: new Headers(authorization ? { authorization } : {}),
       user,
-      frogbot: { config: { collections: [{ slug: 'users', auth: true }] } },
+      frogbot: { config: { admin: { user: 'users' } } },
     } as unknown as FrogBotRequest,
   });
 
