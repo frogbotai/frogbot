@@ -1,4 +1,6 @@
+import { once } from 'node:events';
 import fs from 'node:fs/promises';
+import { createServer, type Server } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,14 +11,14 @@ import {
   mediaGallery,
   type VideoJob,
 } from '@frogbotai/plugin-ai-media';
-import type { AnyClientTool, GetVideoStatusResult } from 'frogbot';
+import type { ClientTool, GetVideoStatusResult } from 'frogbot';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
 import type { User } from './frogbot-types.js';
-import { mediaSlug } from './shared.js';
+import { imagePort, mediaSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -36,26 +38,34 @@ type Agent = 'designer' | 'studio';
 describe('ai media plugin: gallery and choice', () => {
   let booted: BootedFrogBot;
   const users: Record<string, User> = {};
-  const images: Parameters<BootedFrogBot['frogbot']['generateImage']>[0][] = [];
+  const images: number[] = [];
+  let provider: Server;
   const starts: Parameters<BootedFrogBot['frogbot']['startVideo']>[0][] = [];
 
   beforeAll(async () => {
-    booted = await bootFrogBot(dirname);
+    provider = createServer((req, res) => {
+      const chunks: Buffer[] = [];
 
-    booted.frogbot.generateImage = (opts) => {
-      images.push(opts);
+      req.on('data', (chunk: Buffer) => chunks.push(chunk));
 
-      return Promise.resolve({
-        images: Array.from({ length: opts.n ?? 1 }, () => ({
-          uint8Array: new Uint8Array(PNG),
-          mediaType: 'image/png',
-          base64: PNG.toString('base64'),
-        })),
-        warnings: [],
-        responses: [],
-        providerMetadata: {},
+      req.on('end', () => {
+        const { n = 1 } = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { n?: number };
+
+        images.push(n);
+        res.writeHead(200, { 'content-type': 'application/json' });
+
+        res.end(
+          JSON.stringify({
+            created: 1,
+            data: Array.from({ length: n }, () => ({ b64_json: PNG.toString('base64') })),
+          }),
+        );
       });
-    };
+    });
+
+    provider.listen(imagePort, '127.0.0.1');
+    await once(provider, 'listening');
+    booted = await bootFrogBot(dirname);
 
     booted.frogbot.startVideo = (opts) => {
       starts.push(opts);
@@ -68,6 +78,7 @@ describe('ai media plugin: gallery and choice', () => {
 
   afterAll(async () => {
     await booted.shutdown();
+    await new Promise<void>((resolve) => provider.close(() => resolve()));
 
     for (const slug of ['frogbot-chat-assets', mediaSlug]) {
       await fs.rm(path.resolve('files', slug), { recursive: true, force: true });
@@ -178,7 +189,7 @@ describe('ai media plugin: gallery and choice', () => {
 
     const second = made.files[1];
     const offered = { items: items(made.files) };
-    const validate = (tool('studio', 'choose_media') as AnyClientTool).client.validate!;
+    const validate = (tool('studio', 'choose_media') as ClientTool).client.validate!;
 
     expect(validate({ input: offered, output: { collection: mediaSlug, id: second.id } })).toBe(
       true,
