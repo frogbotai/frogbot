@@ -1052,6 +1052,19 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/pieces/piece-figma:
+    dependencies:
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
+    devDependencies:
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/pieces/piece-file-helper:
     dependencies:
       '@zip.js/zip.js':
@@ -3201,6 +3214,9 @@ importers:
       '@frogbotai/piece-exa':
         specifier: workspace:*
         version: link:../packages/pieces/piece-exa
+      '@frogbotai/piece-figma':
+        specifier: workspace:*
+        version: link:../packages/pieces/piece-figma
       '@frogbotai/piece-file-helper':
         specifier: workspace:*
         version: link:../packages/pieces/piece-file-helper

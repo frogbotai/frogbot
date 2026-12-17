@@ -150,6 +150,96 @@ describe('a tool shows the model a saved file with modelOutput', () => {
     );
   });
 
+  it("shows the model a Figma frame's preview, and the chat its card", async () => {
+    const realFetch = globalThis.fetch;
+    const figmaCalls: URL[] = [];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+
+      if (url.hostname !== 'api.figma.com' && url.hostname !== 'cdn.figma.test') {
+        return realFetch(input, init);
+      }
+
+      figmaCalls.push(url);
+
+      if (url.pathname.endsWith('/nodes')) {
+        return Promise.resolve(
+          Response.json({
+            name: 'Landing',
+            nodes: {
+              '1:50': {
+                document: {
+                  id: '1:50',
+                  name: 'Mobile',
+                  type: 'FRAME',
+                  absoluteBoundingBox: { x: 0, y: 0, width: 375, height: 812 },
+                },
+              },
+            },
+          }),
+        );
+      }
+
+      if (url.pathname.startsWith('/v1/images/')) {
+        return Promise.resolve(
+          Response.json({ err: null, images: { '1:50': 'https://cdn.figma.test/mobile.png' } }),
+        );
+      }
+
+      return Promise.resolve(new Response(new Uint8Array(PNG)));
+    });
+
+    model.respond(
+      {
+        toolCalls: [
+          {
+            id: 'call-figma',
+            name: 'figma_renderPreview',
+            input: { link: 'https://www.figma.com/design/AbC123/Landing?node-id=1-50' },
+          },
+        ],
+      },
+      { text: 'The mobile frame.' },
+    );
+
+    const { chatId } = await post({ prompt: 'Show me the mobile frame.' });
+
+    vi.mocked(globalThis.fetch).mockRestore();
+
+    expect(figmaCalls.map((url) => `${url.hostname}${url.pathname}`)).toEqual([
+      'api.figma.com/v1/files/AbC123/nodes',
+      'api.figma.com/v1/images/AbC123',
+      'cdn.figma.test/mobile.png',
+    ]);
+
+    const { tool, next } = afterToolResult(model.requests[1]);
+
+    expect(tool.content).toMatch(/Preview of \\"Mobile\\" \(node 1:50\), 724×1568 px/);
+    expect(next).toEqual(expect.objectContaining(imageMessage()));
+
+    const stored = await booted.frogbot.find({
+      collection: messagesSlug,
+      where: { chat: { equals: chatId } },
+      pagination: false,
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    const text = JSON.stringify(stored.docs);
+
+    expect(text).toContain('"filename":"Mobile.png"');
+    expect(text).toContain('"nodeId":"1:50"');
+    expect(text).not.toContain(PNG.toString('base64'));
+
+    const viewer = booted.frogbot.config.agents?.find(({ slug }) => slug === viewerAgentSlug);
+    const preview = viewer?.tools?.find(
+      (candidate) => 'slug' in candidate && candidate.slug === 'figma_renderPreview',
+    );
+
+    expect(preview).toMatchObject({ component: '@frogbotai/ui/chat#SavedImageToolRender' });
+  });
+
   it('names a file deleted since the call in a line', async () => {
     const { pointer, chatId } = await showTurn();
 

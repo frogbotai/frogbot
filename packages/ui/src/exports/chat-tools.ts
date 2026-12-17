@@ -1,6 +1,7 @@
 export type { LinkListItem, LinkListProps } from '../chat/link-list.js';
 export { LinkList } from '../chat/link-list.js';
 export { QuestionToolRender } from '../chat/question-tool-render.js';
+export { SavedImageToolRender } from '../chat/saved-image-card.js';
 export { SkillToolRender } from '../chat/skill-tool-render.js';
 export { TodoToolRender } from '../chat/todo-tool-render.js';
 export type { ToolActions } from '../chat/tool-actions.js';
