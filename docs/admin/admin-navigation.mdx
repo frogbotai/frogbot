@@ -263,8 +263,7 @@ import {
   RecentsSectionClient,
   type RecentsSectionClientProps
 } from '@frogbotai/ui/admin'
-import { getCachedFrogBot } from 'frogbot'
-import { formatAdminURL } from 'payload/shared'
+import { formatAdminURL, getCachedFrogBot } from 'frogbot'
 
 export async function WorkspaceRecents({ payload, req }: RecentsSectionProps) {
   const chat = getCachedFrogBot()?.config.chat
