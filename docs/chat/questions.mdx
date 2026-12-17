@@ -215,6 +215,7 @@ A client tool takes the `slug`, `description`, `inputSchema`, and `component` [t
 | --- | --- | --- | --- |
 | `outputSchema` | `z.ZodType` | Required | Schema the answer must match. FrogBot validates every settled output against it. |
 | `client` | `ClientToolConfig` | Required | How the call is answered. See the next table. |
+| `sources` | `(output, ctx: ToolCtx, input) => ToolSource[] \| Promise<ToolSource[]>` | — | The records an answered call drew on, as a server tool's [`sources`](/agents/overview#tool-options): read from the answer when the turn goes on, and shown under the reply. [`open_record`](/agents/record-tools) lists the record it opened. |
 | `execute` | `never` | — | Not allowed: the client supplies the result. |
 
 | `client` option | Type | Default | Description |

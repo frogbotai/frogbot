@@ -87,7 +87,11 @@ export function setup(name: string, options: unknown): Setup {
   };
 }
 
-export function collectionOf(name: string, slug: string, ctx: ToolCtx): CollectionSlug {
+export function collectionOf(
+  name: string,
+  slug: string,
+  ctx: Pick<ToolCtx, 'req'>,
+): CollectionSlug {
   if (!ctx.req.frogbot.collections[slug]) {
     throw frogbotError('request.rejected', {
       detail: `${name} lists the collection '${slug}', which this app doesn't have.`,

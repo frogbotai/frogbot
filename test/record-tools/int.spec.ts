@@ -303,15 +303,18 @@ describe('recordTools', () => {
         await ctx(editor),
       );
 
+      const shown = { collection: postsSlug, id: live.id, status: 'shown' as const };
+
       expect(
-        await openPost.execute(
-          { collection: postsSlug, id: live.id, draft: true },
-          await ctx(editor),
-        ),
-      ).toEqual({ collection: postsSlug, id: live.id, title: 'Live, edited' });
+        await openPost.sources?.(shown, await ctx(editor), {
+          collection: postsSlug,
+          id: live.id,
+          draft: true,
+        }),
+      ).toEqual([{ collection: postsSlug, id: live.id, title: 'Live, edited' }]);
       expect(
-        await openPost.execute({ collection: postsSlug, id: live.id }, await ctx(editor)),
-      ).toEqual({ collection: postsSlug, id: live.id, title: 'Live' });
+        await openPost.sources?.(shown, await ctx(editor), { collection: postsSlug, id: live.id }),
+      ).toEqual([{ collection: postsSlug, id: live.id, title: 'Live' }]);
     });
 
     it('keeps read access: a published-only reader finds no record whose newest version is a draft, and still may not update', async () => {
@@ -329,14 +332,35 @@ describe('recordTools', () => {
         overrideAccess: true,
       });
 
-      for (const tool of [getPost, openPost]) {
-        await expect(
-          tool.execute(
-            { collection: postsSlug, id: unpublished.id, draft: true },
-            await ctx(viewer),
-          ),
-        ).rejects.toThrow();
-      }
+      await expect(
+        getPost.execute(
+          { collection: postsSlug, id: unpublished.id, draft: true },
+          await ctx(viewer),
+        ),
+      ).rejects.toThrow();
+
+      const call = (id: number | string) => ({
+        toolCallId: 'call-open',
+        toolName: 'open_record',
+        input: { collection: postsSlug, id, draft: true },
+        messageId: 'm-1',
+        chatId: 1,
+        agentSlug,
+        createdAt: new Date().toISOString(),
+      });
+
+      expect(
+        await openPost.client.access?.({
+          req: (await ctx(viewer)).req,
+          call: call(unpublished.id),
+        }),
+      ).toBe(false);
+      expect(
+        await openPost.client.access?.({
+          req: (await ctx(editor)).req,
+          call: call(unpublished.id),
+        }),
+      ).toBe(true);
 
       await expect(
         getPost.execute(

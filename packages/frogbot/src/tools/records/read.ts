@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { Where } from '../../types/payload.js';
-import type { Tool, ToolSource } from '../types.js';
+import type { ClientTool, Tool, ToolCtx } from '../types.js';
 import {
   collectionOf,
   idSchema,
@@ -122,37 +122,116 @@ function openInputOf(collection: Setup['collection']) {
   return z.object({ collection, id: idSchema, draft: draftInput }).strict();
 }
 
+const openOutput = z
+  .object({
+    status: z.enum(['shown', 'held', 'unavailable']),
+    collection: z.string(),
+    id: idSchema,
+    reason: z.enum(['unsaved-changes', 'not-live', 'no-panel']).optional(),
+    showing: z.string().max(200).optional(),
+  })
+  .strict();
+
+/**
+ * What the person's browser answers an `open_record` call with: `shown` when the panel shows the
+ * record; `held` when unsaved edits kept the record it shows now, named by `showing`; `unavailable`
+ * when there's no record panel (`no-panel`) or the call wasn't made while the person watched
+ * (`not-live`).
+ */
+export type OpenRecordOutput = z.output<typeof openOutput>;
+
+/** The options `openRecord` takes. It changes nothing, so it never asks for approval. */
+export type OpenRecordOptions = Pick<RecordToolOptions, 'collections'>;
+
+const reasons: Record<OpenRecordOutput['status'], readonly (string | undefined)[]> = {
+  shown: [undefined],
+  held: ['unsaved-changes'],
+  unavailable: ['not-live', 'no-panel'],
+};
+
 /**
  * The `open_record` tool: shows the person one record from the listed collections beside the chat,
- * in Live Preview where its collection has it, after checking the run's user may read it. Saving a
- * record never opens it; the agent calls this when the person should see one.
+ * in Live Preview where its collection has it. The person's browser opens it and answers with what
+ * it showed, so the agent learns in the same reply whether the record is in front of them. Only a
+ * person who may read the record can answer. Saving a record never opens it; the agent calls this
+ * when the person should see one.
  */
 export function openRecord(
-  options: RecordToolOptions,
-): Tool<ReturnType<typeof openInputOf>, ToolSource> {
+  options: OpenRecordOptions,
+): ClientTool<ReturnType<typeof openInputOf>, typeof openOutput> {
   const { name, listed, collection } = setup('openRecord', options);
 
+  if ('approval' in options) {
+    throw new Error('[frogbot] openRecord: unknown option `approval`; opening changes nothing.');
+  }
+
+  type Input = z.output<ReturnType<typeof openInputOf>>;
+
+  const read = (ctx: Pick<ToolCtx, 'req' | 'overrideAccess'>, input: Input) =>
+    ctx.req.frogbot.findByID({
+      collection: collectionOf(name, input.collection, ctx),
+      id: input.id,
+      depth: 0,
+      req: ctx.req,
+      overrideAccess: ctx.overrideAccess,
+      ...(input.draft !== undefined ? { draft: input.draft } : {}),
+    });
+
   return {
+    component: '@frogbotai/ui/chat#OpenRecordToolRender',
     slug: 'open_record',
     label: { en: 'Open record' },
-    summary: ({ calls }) => named(calls, 'opened'),
-    description: `Show the person one record from one of these collections beside the chat, in Live Preview when its collection has one: ${listed}. Use it when they ask to see a record, or when seeing it is the point of the answer, such as a page you just built for them. Saving a record doesn't show it.`,
-    inputSchema: openInputOf(collection),
-    annotations: { readOnlyHint: true, openWorldHint: false },
-    approval: options.approval ?? false,
-    async execute(input, ctx) {
-      const doc = await ctx.req.frogbot.findByID({
-        collection: collectionOf(name, input.collection, ctx),
-        id: input.id,
-        depth: 0,
-        req: ctx.req,
-        overrideAccess: ctx.overrideAccess,
-        ...(input.draft !== undefined ? { draft: input.draft } : {}),
-      });
+    summary: ({ calls }) => {
+      const shown = calls.filter(({ output }) => output?.status === 'shown');
 
-      return recordSource(ctx, input.collection, doc);
+      if (shown.length === calls.length) return named(calls, 'opened');
+
+      if (shown.length === 0) return named(calls, "couldn't open");
+
+      return `opened ${shown.length} of ${calls.length} records`;
     },
-    sources: (source) => [{ ...source, open: true }],
+    description: [
+      `Show the person one record from one of these collections beside the chat, in Live Preview when its collection has one: ${listed}.`,
+      "Use it when they ask to see a record, or when seeing it is the point of the answer, such as a page you just built for them. Saving a record doesn't show it.",
+      'Their browser answers with `status`: `shown` when the panel shows it; `held` when unsaved edits kept the record named by `showing` on screen; `unavailable` when there is no panel to show it.',
+      "Unless it is `shown`, don't say the record is open: tell them its link under your answer opens it.",
+    ].join(' '),
+    inputSchema: openInputOf(collection),
+    outputSchema: openOutput,
+    ownRow: false,
+    client: {
+      kind: 'record-panel',
+      access: async ({ req, call }) => {
+        const input = openInputOf(collection).safeParse(call.input);
+
+        if (!input.success) return false;
+
+        try {
+          await read({ req, overrideAccess: false }, input.data);
+
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      validate: ({ input, output }) => {
+        const call = input as Input;
+        const answer = output as OpenRecordOutput;
+
+        if (answer.collection !== call.collection || String(answer.id) !== String(call.id)) {
+          return `Answer for ${call.collection} ${call.id}, the record this call opens.`;
+        }
+
+        if (!reasons[answer.status].includes(answer.reason)) {
+          return `'${answer.status}' doesn't take the reason '${answer.reason ?? 'none'}'.`;
+        }
+
+        return true;
+      },
+    },
+    sources: async (_output, ctx, input) => [
+      recordSource(ctx, input.collection, await read(ctx, input)),
+    ],
   };
 }
 

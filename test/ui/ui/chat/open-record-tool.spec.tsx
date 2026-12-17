@@ -1,0 +1,172 @@
+import { act, render, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { OpenRecordToolRender } from '../../../../packages/ui/src/chat/open-record-tool';
+import { useToolViews } from '../../../../packages/ui/src/chat/panel/tool-views';
+import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
+import type { ToolPartValue } from '../../../../packages/ui/src/chat/tool-registry';
+import {
+  type SidePanelContextValue,
+  type SidePanelGuard,
+  SidePanelProvider,
+  useSidePanel,
+} from '../../../../packages/ui/src/components/side-panel-host';
+
+const adapter = { loadManifest: () => new Promise(() => undefined) } as never;
+
+const pageA = { id: 'pages/1', kind: 'record', label: 'Home' };
+
+function call(toolCallId: string, id: number): ToolPartValue {
+  return {
+    type: 'tool-open_record',
+    toolCallId,
+    state: 'input-available',
+    input: { collection: 'pages', id },
+  };
+}
+
+function setup({
+  recordPanel = true,
+  streamed = ['call-b', 'call-c'],
+}: { recordPanel?: boolean; streamed?: string[] } = {}) {
+  const panel: { current?: SidePanelContextValue } = {};
+  const answers: unknown[] = [];
+  const addToolOutput = vi.fn((output: unknown) => {
+    answers.push(output);
+
+    return Promise.resolve();
+  });
+
+  function Probe() {
+    const views = useToolViews();
+
+    panel.current = useSidePanel();
+
+    for (const id of streamed) views?.markStreamed(id);
+
+    return null;
+  }
+
+  function Harness({ calls }: { calls: ToolPartValue[] }) {
+    return (
+      <SidePanelProvider param={false}>
+        <ChatProvider
+          adapter={adapter}
+          recordPreview={({ collection }) => collection === 'pages'}
+          {...(recordPanel ? { recordPanel: () => null } : {})}
+        >
+          <Probe />
+          {calls.map((part) => (
+            <OpenRecordToolRender key={part.toolCallId} addToolOutput={addToolOutput} part={part} />
+          ))}
+        </ChatProvider>
+      </SidePanelProvider>
+    );
+  }
+
+  const view = render(<Harness calls={[]} />);
+
+  return {
+    panel,
+    answers,
+    addToolOutput,
+    show: (calls: ToolPartValue[]) => view.rerender(<Harness calls={calls} />),
+  };
+}
+
+describe('OpenRecordToolRender', () => {
+  it('switches a clean panel to the record, keeps A as Back, and answers shown', async () => {
+    const { panel, answers, show } = setup();
+
+    await act(async () => void (await panel.current!.open(pageA)));
+    show([call('call-b', 2)]);
+
+    await waitFor(() => expect(answers).toEqual([{ collection: 'pages', id: 2, status: 'shown' }]));
+
+    expect(panel.current?.entry).toMatchObject({ id: 'pages/2', view: 'preview' });
+    expect(panel.current?.parent).toMatchObject({ id: 'pages/1' });
+  });
+
+  it('holds over unsaved edits without asking and answers held, naming what stays', async () => {
+    const { panel, answers, show } = setup();
+    const guard = vi.fn<SidePanelGuard>((_proceed, options) => options?.held?.());
+
+    await act(async () => void (await panel.current!.open(pageA)));
+    act(() => panel.current!.setGuard(guard));
+    show([call('call-b', 2)]);
+
+    await waitFor(() =>
+      expect(answers).toEqual([
+        {
+          collection: 'pages',
+          id: 2,
+          status: 'held',
+          reason: 'unsaved-changes',
+          showing: 'Home',
+        },
+      ]),
+    );
+
+    expect(guard).toHaveBeenCalledWith(expect.any(Function), {
+      ask: false,
+      held: expect.any(Function),
+    });
+    expect(panel.current?.entry).toMatchObject({ id: 'pages/1' });
+  });
+
+  it('answers every call once, in order, and ends on the last', async () => {
+    const { panel, answers, addToolOutput, show } = setup();
+    const calls = [call('call-b', 2), call('call-c', 3)];
+
+    show(calls);
+    await waitFor(() => expect(answers).toHaveLength(2));
+    show(calls);
+
+    expect(addToolOutput).toHaveBeenCalledTimes(2);
+    expect(answers).toEqual([
+      { collection: 'pages', id: 2, status: 'shown' },
+      { collection: 'pages', id: 3, status: 'shown' },
+    ]);
+    expect(panel.current?.entry).toMatchObject({ id: 'pages/3' });
+    expect(panel.current?.parent).toMatchObject({ id: 'pages/2' });
+  });
+
+  it('opens nothing for a call it found on load, and answers not-live so the turn goes on', async () => {
+    const { panel, answers, show } = setup({ streamed: [] });
+
+    show([call('call-b', 2)]);
+
+    await waitFor(() =>
+      expect(answers).toEqual([
+        { collection: 'pages', id: 2, status: 'unavailable', reason: 'not-live' },
+      ]),
+    );
+
+    expect(panel.current?.entry).toBeUndefined();
+  });
+
+  it('answers no-panel in a chat without a record panel', async () => {
+    const { answers, show } = setup({ recordPanel: false });
+
+    show([call('call-b', 2)]);
+
+    await waitFor(() =>
+      expect(answers).toEqual([
+        { collection: 'pages', id: 2, status: 'unavailable', reason: 'no-panel' },
+      ]),
+    );
+  });
+
+  it('draws nothing and answers nothing once the call has an answer, or without a way to answer', async () => {
+    const { answers, show } = setup();
+    const done = { ...call('call-b', 2), state: 'output-available', output: {} } as ToolPartValue;
+    const { container } = render(<OpenRecordToolRender part={call('call-c', 3)} />);
+
+    show([done]);
+
+    await act(() => Promise.resolve());
+
+    expect(answers).toEqual([]);
+    expect(container.innerHTML).toBe('');
+  });
+});

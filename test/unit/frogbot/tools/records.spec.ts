@@ -82,6 +82,18 @@ async function approvalOf(tool: { slug: string; approval?: unknown }, ctx: ToolC
   return mode;
 }
 
+function pendingOpen(input: Record<string, unknown>) {
+  return {
+    toolCallId: 'call-1',
+    toolName: 'open_record',
+    input: { collection: 'tasks', ...input },
+    messageId: 'm-1',
+    chatId: 1,
+    agentSlug: 'support',
+    createdAt: '2026-12-17T00:00:00.000Z',
+  };
+}
+
 describe('recordTools', () => {
   it('returns every record tool, which a tool list accepts', () => {
     const tools = recordTools({ collections: ['tasks'] });
@@ -188,7 +200,7 @@ describe('recordTools', () => {
   });
 
   it.each([true, false])(
-    'passes draft: %s to the three reads as sent, and only they accept it',
+    'passes draft: %s to the reads as sent, and only they accept it',
     async (draft) => {
       const { ctx, find, findByID } = makeCtx();
       const [, find_, get_, open_] = recordTools({ collections: ['tasks'] });
@@ -196,7 +208,7 @@ describe('recordTools', () => {
 
       await find_.execute({ collection: 'tasks', draft }, ctx);
       await get_.execute({ collection: 'tasks', id: 1, draft }, ctx);
-      await open_.execute({ collection: 'tasks', id: 1, draft }, ctx);
+      await open_.client.access?.({ req: ctx.req, call: pendingOpen({ id: 1, draft }) });
 
       expect(find).toHaveBeenCalledWith({
         collection: 'tasks',
@@ -499,12 +511,13 @@ describe('recordTools', () => {
     ]);
   });
 
-  it('opens a record the run user may read, as a source marked open', async () => {
+  it('is answered by the browser of a person who may read the record, never on the server', async () => {
     const { ctx, findByID } = makeCtx();
     const opens = openRecord({ collections: ['tasks'] });
-    const input = { collection: 'tasks', id: 1 } as const;
-    const result = await opens.execute(input, ctx);
 
+    expect(opens).not.toHaveProperty('execute');
+    expect(opens.client.kind).toBe('record-panel');
+    expect(await opens.client.access?.({ req: ctx.req, call: pendingOpen({ id: 1 }) })).toBe(true);
     expect(findByID).toHaveBeenCalledWith({
       collection: 'tasks',
       id: 1,
@@ -512,7 +525,79 @@ describe('recordTools', () => {
       overrideAccess: false,
       depth: 0,
     });
-    expect(await opens.sources?.(result, ctx, input)).toEqual([{ ...result, open: true }]);
+
+    findByID.mockRejectedValueOnce(new Error('Forbidden'));
+
+    expect(await opens.client.access?.({ req: ctx.req, call: pendingOpen({ id: 2 }) })).toBe(false);
+    expect(
+      await opens.client.access?.({ req: ctx.req, call: pendingOpen({ collection: 'other' }) }),
+    ).toBe(false);
+  });
+
+  it.each([
+    [{ status: 'shown' }, true],
+    [{ status: 'held', reason: 'unsaved-changes', showing: 'Home' }, true],
+    [{ status: 'unavailable', reason: 'not-live' }, true],
+    [{ status: 'unavailable', reason: 'no-panel' }, true],
+    [{ status: 'shown', reason: 'unsaved-changes' }, false],
+    [{ status: 'held' }, false],
+    [{ status: 'unavailable', reason: 'unsaved-changes' }, false],
+    [{ status: 'shown', id: 2 }, false],
+    [{ status: 'shown', collection: 'clients' }, false],
+    [{ status: 'shown', id: '1' }, true],
+  ])('takes the answer %o only when it fits the call: %s', (answer, valid) => {
+    const opens = openRecord({ collections: ['tasks', 'clients'] });
+    const input = { collection: 'tasks', id: 1 };
+    const output = opens.outputSchema.parse({ collection: 'tasks', id: 1, ...answer });
+
+    expect(opens.client.validate?.({ input, output }) === true).toBe(valid);
+  });
+
+  it('refuses an answer it never offered and an approval option', () => {
+    const opens = openRecord({ collections: ['tasks'] });
+
+    expect(
+      opens.outputSchema.safeParse({ collection: 'tasks', id: 1, status: 'opened' }).success,
+    ).toBe(false);
+    expect(
+      opens.outputSchema.safeParse({ collection: 'tasks', id: 1, status: 'shown', title: 'X' })
+        .success,
+    ).toBe(false);
+    expect(() =>
+      openRecord({ collections: ['tasks'], approval: 'ask' } as Parameters<typeof openRecord>[0]),
+    ).toThrow('unknown option `approval`');
+  });
+
+  it('lists the record it opened as a source, titled from a fresh read', async () => {
+    const { ctx, findByID } = makeCtx();
+    const opens = openRecord({ collections: ['tasks'] });
+    const input = { collection: 'tasks', id: 1 } as const;
+
+    expect(
+      await opens.sources?.({ collection: 'tasks', id: 1, status: 'held' }, ctx, input),
+    ).toEqual([{ collection: 'tasks', id: 1, title: 'A' }]);
+    expect(findByID).toHaveBeenCalledWith({
+      collection: 'tasks',
+      id: 1,
+      req: ctx.req,
+      overrideAccess: false,
+      depth: 0,
+    });
+  });
+
+  it('says it opened only the records the browser showed', () => {
+    const summary = openRecord({ collections: ['tasks'] }).summary as (args: {
+      calls: { input: { collection: 'tasks'; id: number }; output?: { status: string } }[];
+    }) => string;
+
+    const call = (status: string) => ({
+      input: { collection: 'tasks' as const, id: 1 },
+      output: { status },
+    });
+
+    expect(summary({ calls: [call('shown')] })).toBe('opened tasks');
+    expect(summary({ calls: [call('held')] })).toBe("couldn't open tasks");
+    expect(summary({ calls: [call('shown'), call('unavailable')] })).toBe('opened 1 of 2 records');
   });
 
   it('lists no sources for a call skipped for client input', async () => {
@@ -534,14 +619,16 @@ describe('recordTools', () => {
     ).toEqual([]);
   });
 
-  it('marks reads read-only and every tool as inside the app', () => {
+  it('marks server reads read-only and every server tool as inside the app', () => {
     const hints = recordTools({ collections: ['tasks'] }).map(({ annotations }) => [
       annotations?.readOnlyHint,
       annotations?.openWorldHint,
     ]);
 
     expect(hints).toEqual([
-      ...Array.from({ length: 6 }, () => [true, false]),
+      ...Array.from({ length: 3 }, () => [true, false]),
+      [undefined, undefined],
+      ...Array.from({ length: 2 }, () => [true, false]),
       ...Array.from({ length: 3 }, () => [false, false]),
     ]);
   });

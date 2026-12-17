@@ -40,6 +40,7 @@ function createToolViewStore() {
   const streamed = new Set<string>();
   const holders = new Map<string, number>();
   const listeners = new Set<Listener>();
+  let queue: Promise<unknown> = Promise.resolve();
 
   return {
     subscribe(listener: Listener) {
@@ -100,6 +101,13 @@ function createToolViewStore() {
       opened.add(id);
 
       return true;
+    },
+    inOrder<T>(task: () => Promise<T>): Promise<T> {
+      const next = queue.then(task);
+
+      queue = next.catch(() => undefined);
+
+      return next;
     },
   };
 }
