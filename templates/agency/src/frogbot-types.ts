@@ -1246,6 +1246,7 @@ export interface DeepResearchRun {
   user: number | User;
   chat?: string | null;
   toolCallId?: string | null;
+  notePending?: boolean | null;
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   phase?: ('searching' | 'writing') | null;
   topics?:
@@ -2090,6 +2091,7 @@ export interface DeepResearchRunsSelect {
   user?: boolean;
   chat?: boolean;
   toolCallId?: boolean;
+  notePending?: boolean;
   status?: boolean;
   phase?: boolean;
   topics?: boolean;
