@@ -284,10 +284,10 @@ test.describe('nav shell on desktop', () => {
         return Math.round(box.left + box.width / 2);
       };
 
-      return { logo: centre('.fb-app-sidebar__logo'), nav: centre('.fb-app-sidebar__nav') };
+      return { icon: centre('.fb-app-sidebar__icon'), logo: centre('.fb-app-sidebar__logo') };
     });
 
-    expect(centres.logo).toBe(centres.nav);
+    expect(centres.logo).toBe(centres.icon);
     await expect(page.locator('#frogbot-nav-section-collections')).toHaveCount(0);
     await expect(collectionNavIcon(page, 'chats')).toHaveCount(0);
     await noHorizontalOverflow(page);

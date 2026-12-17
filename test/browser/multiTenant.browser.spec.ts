@@ -132,7 +132,7 @@ test('the tenant picker sits under the logo, on its left edge, and scopes lists 
     label: look.nav,
     logo: look.nav,
   });
-  await expect(picker(page).getByLabel('Filter by Tenant')).toBeAttached();
+  await expect(picker(page).getByLabel('Brand')).toBeAttached();
 
   const order = await page.locator('.fb-app-sidebar').evaluate((sidebar) => {
     const top = (selector: string) =>
