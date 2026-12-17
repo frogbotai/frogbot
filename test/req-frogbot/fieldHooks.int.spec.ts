@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createPayloadRequest, type PayloadRequest } from 'payload';
-import { applyUserReadAccess } from 'payload/internal';
+import { applyUserReadAccess, initAdminContext } from 'payload/internal';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { type BootedFrogBot, bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -97,6 +97,40 @@ describe('field hooks get req.frogbot where no operation attached it', () => {
       });
     });
   }
+});
+
+describe('admin server components', () => {
+  it('get a req with req.frogbot from the admin context', async () => {
+    const login = await booted.payload.login({
+      collection: 'members',
+      data: { email, password },
+    });
+
+    clearProbeLog();
+
+    const stop = (): never => {
+      throw new Error('navigation');
+    };
+
+    const context = await initAdminContext({
+      configPromise: booted.payload.config,
+      importMap: {},
+      serverAdapter: {
+        forbidden: stop,
+        getCookies: () => new Map(),
+        getHeaders: () => new Headers({ Authorization: `JWT ${login.token}` }),
+        notFound: stop,
+        permanentRedirect: stop,
+        redirect: stop,
+        setCookie: () => undefined,
+        unauthorized: stop,
+      },
+    });
+
+    expect(typeof Reflect.get(context.req, 'frogbot')?.find).toBe('function');
+    expect(seen('probe.afterRead').length).toBeGreaterThan(0);
+    expect(seen('probe.afterRead').every(Boolean)).toBe(true);
+  });
 });
 
 const fullData = {
