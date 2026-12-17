@@ -430,7 +430,7 @@ export function sanitizeCollection(
   out.hooks = Object.fromEntries(
     Object.entries(out.hooks).map(([name, hooks]) => [
       name,
-      Array.isArray(hooks) ? hooks.map(wrapRequestFunction) : hooks,
+      Array.isArray(hooks) && hooks.length ? hooks.map(wrapRequestFunction) : hooks,
     ]),
   );
 
