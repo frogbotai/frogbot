@@ -1,8 +1,11 @@
 import type { CollectionSlug, FrogBotRequest, ModelId, ToolAccess, TypedCollection } from 'frogbot';
 import type { ToolApprovalOption } from 'frogbot/tools';
 
-/** A file the agent can pass back as a reference: a record of an upload collection. */
-export type MediaReference = { collection: string; id: number | string };
+/**
+ * A file the agent can pass back as a reference: a record of an upload collection, or a file
+ * pointer such as `asset:12` for a file attached in the chat.
+ */
+export type MediaReference = { collection: string; id: number | string } | { pointer: string };
 
 /** A file a media tool saved. `pointer` is set where the file has one, such as `asset:12`. */
 export type MediaFile = {

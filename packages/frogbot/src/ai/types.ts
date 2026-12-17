@@ -356,6 +356,8 @@ export type GenerateImageOpts = BaseAIOpts & {
   providerOptions?: Record<string, unknown>;
   abortSignal?: AbortSignal;
   headers?: Record<string, string>;
+  /** How many times a failed request is sent again. Each one can be billed. @default 2 */
+  maxRetries?: number;
 };
 
 export type GenerateSpeechOpts = BaseAIOpts & {

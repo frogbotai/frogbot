@@ -1,5 +1,10 @@
 import type { ToolCtx } from 'frogbot';
-import { readStoredBytes, toPayloadRequest } from 'frogbot/internal';
+import {
+  parsePointer,
+  pointerCollection,
+  readStoredBytes,
+  toPayloadRequest,
+} from 'frogbot/internal';
 import { saveChatAsset } from 'frogbot/tools';
 import { executeAccess } from 'payload';
 
@@ -18,25 +23,74 @@ function uploadCollection(ctx: ToolCtx, slug: string) {
   return config?.upload ? config : undefined;
 }
 
+/** The chat's private files, when the run is in a chat. */
+export function chatTarget(ctx: ToolCtx): SaveTarget | undefined {
+  const chat = ctx.req.frogbot.config.chat;
+
+  return chat.enabled && ctx.agent.chatId !== undefined
+    ? { kind: 'chat', collection: chat.assetsSlug }
+    : undefined;
+}
+
+type Field = {
+  name?: unknown;
+  required?: unknown;
+  defaultValue?: unknown;
+  hooks?: { beforeValidate?: unknown[]; beforeChange?: unknown[] };
+};
+
+function missingFields(
+  config: NonNullable<ReturnType<typeof uploadCollection>>,
+  data: Record<string, unknown>,
+): string[] {
+  if (config.hooks?.beforeValidate?.length || config.hooks?.beforeChange?.length) return [];
+
+  return (config.fields as Field[]).flatMap((field) =>
+    typeof field.name === 'string' &&
+    field.required === true &&
+    field.defaultValue === undefined &&
+    !field.hooks?.beforeValidate?.length &&
+    !field.hooks?.beforeChange?.length &&
+    (data[field.name] === undefined || data[field.name] === null)
+      ? [field.name]
+      : [],
+  );
+}
+
+function acceptsKind(config: NonNullable<ReturnType<typeof uploadCollection>>, kind: string) {
+  const upload = typeof config.upload === 'object' ? config.upload : {};
+  const types = (upload as { mimeTypes?: unknown }).mimeTypes;
+
+  return (
+    !Array.isArray(types) ||
+    types.length === 0 ||
+    types.some(
+      (type) => typeof type === 'string' && (type === '*/*' || type.startsWith(`${kind}/`)),
+    )
+  );
+}
+
 /**
- * Resolves the destination and checks the run may create a record there, so a call that can't
- * save never pays for a generation.
+ * Resolves the destination and checks, as far as it can before anything is paid for, that a file
+ * can be saved there: the run may create a record, the collection takes this kind of file, and
+ * `data` fills every required field.
  */
 export async function saveTarget<TInput>(
   ctx: ToolCtx,
   destination: MediaDestination<TInput> | undefined,
   input: TInput,
+  kind: 'image' | 'video' = 'image',
 ): Promise<SaveTarget> {
   if (!destination) {
-    const chat = ctx.req.frogbot.config.chat;
+    const chat = chatTarget(ctx);
 
-    if (!chat.enabled || ctx.agent.chatId === undefined) {
+    if (!chat) {
       throw new Error(
         'There is no chat to save the file in. Set `destination` on the tool to save outside a chat.',
       );
     }
 
-    return { kind: 'chat', collection: chat.assetsSlug };
+    return chat;
   }
 
   const { collection } = destination;
@@ -44,12 +98,21 @@ export async function saveTarget<TInput>(
 
   if (!config) throw new Error(`"${collection}" isn't an upload collection.`);
 
+  if (!acceptsKind(config, kind)) throw new Error(`"${collection}" doesn't take ${kind} files.`);
+
   const data =
     typeof destination.data === 'function'
       ? await destination.data({ req: ctx.req, input })
       : (destination.data ?? {});
 
   const record = { ...(data as Record<string, unknown>) };
+  const missing = missingFields(config, record);
+
+  if (missing.length) {
+    throw new Error(
+      `A file in "${collection}" needs ${missing.join(', ')}; set ${missing.length === 1 ? 'it' : 'them'} in the tool's \`destination.data\`.`,
+    );
+  }
 
   if (!ctx.overrideAccess) {
     const allowed = await executeAccess(
@@ -66,9 +129,28 @@ export async function saveTarget<TInput>(
 /** A reference's file, read as the run's user. */
 export type ReferenceFile = { data: Uint8Array; mimeType: string; filename: string };
 
+function referenceLabel(reference: MediaReference): string {
+  return 'collection' in reference ? `${reference.collection}/${reference.id}` : reference.pointer;
+}
+
+function resolveReference(
+  ctx: ToolCtx,
+  reference: MediaReference,
+): { collection: string; id: number | string } | undefined {
+  if ('collection' in reference) return reference;
+
+  try {
+    const pointer = parsePointer(reference.pointer);
+
+    return { collection: pointerCollection(ctx.req, pointer), id: pointer.id };
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * Reads each reference as the run's user, before the provider is called. A file the user can't
- * read fails the same way as one that doesn't exist.
+ * Reads each reference as the run's user, with access checked even in a run that skips it, before
+ * the provider is called. A file the user can't read fails the same way as one that doesn't exist.
  */
 export async function readReferences(
   ctx: ToolCtx,
@@ -77,14 +159,16 @@ export async function readReferences(
 ): Promise<ReferenceFile[]> {
   const files: ReferenceFile[] = [];
 
-  for (const { collection, id } of references) {
-    const label = `${collection}/${id}`;
+  for (const reference of references) {
+    const resolved = resolveReference(ctx, reference);
+    const label = referenceLabel(reference);
     const missing = new Error(`Reference ${label} isn't a file you can read.`);
 
-    if (!uploadCollection(ctx, collection)) throw missing;
+    if (!resolved || !uploadCollection(ctx, resolved.collection)) throw missing;
 
+    const { collection, id } = resolved;
     const doc = await ctx.req.frogbot
-      .findByID({ collection, id, depth: 0, overrideAccess: ctx.overrideAccess, req: ctx.req })
+      .findByID({ collection, id, depth: 0, overrideAccess: false, req: ctx.req })
       .catch(() => undefined);
 
     const filename = doc?.filename;

@@ -1,6 +1,6 @@
 {
   "name": "@frogbotai/plugin-ai-media",
-  "version": "0.46.0",
+  "version": "0.46.2",
   "description": "Image and video tools for FrogBot agents: generate, save, show and reuse media in a chat.",
   "license": "MIT",
   "author": "Colby Gilbert",
