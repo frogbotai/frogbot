@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 type Answer = { body: unknown; status: number };
 
 const mocks = vi.hoisted(() => ({
+  deleteAllowed: true,
   guardBlocks: false,
   panel: {
     guard: undefined as unknown as (action: () => void, record?: number | string) => void,
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
     success: (...args: unknown[]) => void;
   },
   trash: false,
+  trashAllowed: true,
   useAsDone: undefined as string | undefined,
 }));
 
@@ -38,10 +40,21 @@ vi.mock('@payloadcms/ui', () => ({
   Button: ({ children }: { children: unknown }) => (
     <button type="button">{children as never}</button>
   ),
-  ConfirmationModal: ({ onConfirm }: { onConfirm: () => void }) => (
-    <button onClick={onConfirm} type="button">
-      confirm-delete
-    </button>
+  ConfirmationModal: ({
+    body,
+    confirmLabel,
+    onConfirm,
+  }: {
+    body: unknown;
+    confirmLabel: string;
+    onConfirm: () => void;
+  }) => (
+    <div data-confirm-label={confirmLabel} data-testid="confirm-delete">
+      {body as never}
+      <button onClick={onConfirm} type="button">
+        confirm-delete
+      </button>
+    </div>
   ),
   toast: mocks.toast,
   useAuth: () => ({ permissions: { collections: { tasks: { create: true } } } }),
@@ -57,8 +70,9 @@ vi.mock('@payloadcms/ui', () => ({
   }),
   useDocumentInfo: () => ({
     collectionSlug: 'tasks',
-    hasDeletePermission: true,
+    hasDeletePermission: mocks.deleteAllowed,
     hasSavePermission: true,
+    hasTrashPermission: mocks.trashAllowed || undefined,
     id: 9,
   }),
   useDocumentTitle: () => ({ title: 'Budget' }),
@@ -103,8 +117,10 @@ let answer: (url: string, init?: RequestInit) => Answer;
 let calls: { method: string; url: string }[];
 
 beforeEach(() => {
+  mocks.deleteAllowed = true;
   mocks.guardBlocks = false;
   mocks.trash = false;
+  mocks.trashAllowed = true;
   mocks.useAsDone = undefined;
   calls = [];
 
@@ -188,6 +204,65 @@ describe('record panel header undo and errors', () => {
     );
   });
 
+  it('a trash collection the user may not trash deletes permanently, after asking', async () => {
+    mocks.trash = true;
+    mocks.trashAllowed = false;
+
+    const user = userEvent.setup();
+
+    render(<RecordPanelHeader />);
+    await user.click(screen.getByRole('button', { name: 'general:moreOptions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'general:permanentlyDelete' }));
+
+    expect(calls).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'confirm-delete' }));
+
+    await waitFor(() => expect(calls).toEqual([{ method: 'DELETE', url: '/api/tasks/9' }]));
+  });
+
+  it('a collection without trash asks with the permanent wording, like bulk delete', () => {
+    render(<RecordPanelHeader />);
+
+    const modal = screen.getByTestId('confirm-delete');
+
+    expect(modal.textContent).toContain('general:aboutToPermanentlyDelete');
+    expect(modal.dataset.confirmLabel).toBe('general:delete');
+  });
+
+  it('a trash collection the user may not trash names the permanent delete on its button', () => {
+    mocks.trash = true;
+    mocks.trashAllowed = false;
+
+    render(<RecordPanelHeader />);
+
+    const modal = screen.getByTestId('confirm-delete');
+
+    expect(modal.textContent).toContain('general:aboutToPermanentlyDelete');
+    expect(modal.dataset.confirmLabel).toBe('general:permanentlyDelete');
+  });
+
+  it('a duplicate the user may not delete offers no Undo the server would refuse', async () => {
+    mocks.deleteAllowed = false;
+    mocks.trash = true;
+    mocks.trashAllowed = false;
+
+    await choose('general:duplicate');
+    await waitFor(() => expect(mocks.panel.switchTo).toHaveBeenCalledWith(77));
+
+    expect(undoToasts()).toEqual([]);
+  });
+
+  it('a trash collection the user may trash moves the record to the trash without asking', async () => {
+    mocks.trash = true;
+
+    await choose('general:delete');
+
+    expect(screen.queryByRole('button', { name: 'confirm-delete' })).toBeNull();
+
+    await waitFor(() => expect(calls.map(({ method }) => method)).toEqual(['PATCH']));
+  });
+
   it('Undo of a duplicate asks before switching away from unsaved edits', async () => {
     await choose('general:duplicate');
     await waitFor(() => expect(mocks.panel.switchTo).toHaveBeenCalledWith(77));
@@ -200,6 +275,31 @@ describe('record panel header undo and errors', () => {
     );
 
     expect(mocks.panel.switchTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('Undo of a duplicate deletes the copy when the user may not trash it', async () => {
+    mocks.trash = true;
+    mocks.trashAllowed = false;
+
+    await choose('general:duplicate');
+    await waitFor(() => expect(mocks.panel.switchTo).toHaveBeenCalledWith(77));
+
+    calls = [];
+    act(() => lastUndo()());
+
+    await waitFor(() => expect(calls).toEqual([{ method: 'DELETE', url: '/api/tasks/77' }]));
+  });
+
+  it('Undo of a duplicate trashes the copy when the user may', async () => {
+    mocks.trash = true;
+
+    await choose('general:duplicate');
+    await waitFor(() => expect(mocks.panel.switchTo).toHaveBeenCalledWith(77));
+
+    calls = [];
+    act(() => lastUndo()());
+
+    await waitFor(() => expect(calls.map(({ method }) => method)).toEqual(['PATCH']));
   });
 
   it('Undo of a duplicate switches back only while the panel still shows the copy', async () => {

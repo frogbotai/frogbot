@@ -37,6 +37,7 @@ import { toPayloadConfig, toPayloadFields, toPayloadJobs } from '../seams/config
 import { buildSearchQueries } from '../search/graphQL.js';
 import type { SearchCollection } from '../search/types.js';
 import { withLocalizedRowRepair } from '../versions/repairLocalizedRows.js';
+import { defaultLogger } from './logger.js';
 import type { AutonumberEntry, AutonumberKeyDeclaration } from './sanitized.js';
 import { resolveSourceDir } from './sourceDir.js';
 import { frogbotTranslations } from './translations.js';
@@ -51,6 +52,15 @@ import {
   wrapLocalization,
   wrapRootHooks,
 } from './wrapRequest.js';
+
+const permanentDelete =
+  "You are about to permanently delete {{count}} {{label}}. This can't be undone.";
+
+const permanentDeleteCount = {
+  aboutToDeleteCount_many: permanentDelete,
+  aboutToDeleteCount_one: permanentDelete,
+  aboutToDeleteCount_other: permanentDelete,
+};
 
 const noopEmailAdapter: PayloadEmailAdapter<void> = ({ payload }) => ({
   name: 'frogbot-noop',
@@ -203,6 +213,7 @@ export function buildPayloadConfig({
       : {}),
     collections,
     hooks: wrapRootHooks(config.hooks, attachFrogBot),
+    logger: config.logger ?? defaultLogger(),
     loggingLevels,
     ...(config.jobs ? { jobs: wrapJobs(toPayloadJobs(config.jobs), attachFrogBot) } : {}),
     ...(config.localization !== undefined
@@ -482,7 +493,15 @@ export function buildPayloadConfig({
           frogbot: frogbotTranslations(language, own?.frogbot),
           ...(language === 'en'
             ? {
-                general: { payloadSettings: 'FrogBot Settings', ...own?.general },
+                general: {
+                  ...(Object.keys(own?.general ?? {}).some((key) =>
+                    key.startsWith('aboutToDeleteCount'),
+                  )
+                    ? {}
+                    : permanentDeleteCount),
+                  payloadSettings: 'FrogBot Settings',
+                  ...own?.general,
+                },
                 upload: { pasteURL: 'Paste link', ...own?.upload },
               }
             : {}),

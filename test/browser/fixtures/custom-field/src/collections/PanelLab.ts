@@ -10,7 +10,10 @@ export const Notes: CollectionConfig = {
   fields: [{ name: 'title', type: 'text', required: true }],
 };
 
-/** Drafts autosave, with the panel's actions, beforeFields, afterFields and a text-only footer. */
+/**
+ * Drafts autosave, with the panel's actions, beforeFields, afterFields and a text-only footer. A
+ * read-only sidebar group renders before afterFields.
+ */
 export const Journal: CollectionConfig = {
   slug: 'journal',
   admin: {
@@ -28,10 +31,39 @@ export const Journal: CollectionConfig = {
   fields: [
     { name: 'title', type: 'text' },
     { name: 'mood', type: 'text', admin: { position: 'sidebar' } },
+    {
+      name: 'weather',
+      type: 'group',
+      admin: { position: 'sidebar', readOnly: true },
+      fields: [{ name: 'sky', type: 'text' }],
+    },
   ],
 };
 
-/** Drafts without autosave: Save draft and Publish, and Mark complete saving a draft. */
+/** Drafts autosave with its own `edit.PublishButton`: a review flow in Publish's place. */
+export const Reviews: CollectionConfig = {
+  slug: 'reviews',
+  admin: {
+    ...admin,
+    components: { edit: { PublishButton: '/components/ReviewButton#ReviewButton' } },
+  },
+  versions: { drafts: { autosave: { interval: 100 } } },
+  fields: [
+    { name: 'title', type: 'text' },
+    {
+      name: 'review',
+      type: 'select',
+      defaultValue: 'draft',
+      options: ['draft', 'in-review', 'approved'],
+      admin: { position: 'sidebar' },
+    },
+  ],
+};
+
+/**
+ * Drafts without autosave: Save draft and Publish, and Mark complete saving a draft. A read-only
+ * sidebar group renders whole beside the sidebar property.
+ */
 export const Briefs: CollectionConfig = {
   slug: 'briefs',
   admin: { ...admin, useAsDone: 'done' },
@@ -40,6 +72,19 @@ export const Briefs: CollectionConfig = {
     { name: 'title', type: 'text' },
     { name: 'done', type: 'checkbox' },
     { name: 'owner', type: 'text', admin: { position: 'sidebar' } },
+    {
+      name: 'compliance',
+      type: 'group',
+      admin: {
+        description: 'Checked by legal before release.',
+        position: 'sidebar',
+        readOnly: true,
+      },
+      fields: [
+        { name: 'approved', type: 'checkbox' },
+        { name: 'reviewer', type: 'text' },
+      ],
+    },
   ],
 };
 

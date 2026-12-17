@@ -264,6 +264,14 @@ describe('AICell in a list', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('keeps the pending spinner at full strength while the old value dims', () => {
+    render(cell(row({ _summary_status: 'pending' })));
+
+    const spinner = screen.getByRole('img', { name: 'Generating' });
+
+    expect(spinner.matches('.ai-cell--pending > :not(.ai-cell__spinner)')).toBe(false);
+  });
+
   it('shows only the spinner while pending with no old value', () => {
     render(cell(row({ _summary_status: 'pending', summary: null })));
 

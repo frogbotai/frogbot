@@ -22,5 +22,7 @@ export const AfterView = stub(slots.afterView);
 export const NoResults = stub(slots.noResults);
 export const BeforeNav = stub(slots.beforeNav);
 export const AfterNav = stub(slots.afterNav);
+export const BeforeNavSlot = stub(slots.beforeNavSlot);
+export const AfterNavSlot = stub(slots.afterNavSlot);
 export const BeforeAccountMenu = stub(slots.beforeAccountMenu);
 export const AfterAccountMenu = stub(slots.afterAccountMenu);

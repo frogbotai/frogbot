@@ -1,6 +1,6 @@
 {
   "name": "@frogbotai/richtext-lexical",
-  "version": "0.45.0",
+  "version": "0.46.2",
   "description": "FrogBot Lexical rich text adapter.",
   "license": "MIT",
   "author": "Colby Gilbert",

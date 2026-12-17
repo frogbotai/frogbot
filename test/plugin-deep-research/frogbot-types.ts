@@ -329,6 +329,7 @@ export interface DeepResearchRun {
   folder?: string | null;
   user: number | User;
   chat?: string | null;
+  toolCallId?: string | null;
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   phase?: ('searching' | 'writing') | null;
   topics?:
@@ -353,6 +354,7 @@ export interface DeepResearchRun {
   attempt?: number | null;
   sources?: number | null;
   failedSearches?: number | null;
+  cutOff?: boolean | null;
   cited?:
     | {
         [k: string]: unknown;
@@ -365,6 +367,7 @@ export interface DeepResearchRun {
   file?: string | null;
   report?: (number | null) | File;
   markdown?: string | null;
+  summary?: string | null;
   error?: string | null;
   createdBy?: {
     relationTo: 'users';
@@ -652,6 +655,7 @@ export interface DeepResearchRunsSelect {
   folder?: boolean;
   user?: boolean;
   chat?: boolean;
+  toolCallId?: boolean;
   status?: boolean;
   phase?: boolean;
   topics?: boolean;
@@ -660,10 +664,12 @@ export interface DeepResearchRunsSelect {
   attempt?: boolean;
   sources?: boolean;
   failedSearches?: boolean;
+  cutOff?: boolean;
   cited?: boolean;
   file?: boolean;
   report?: boolean;
   markdown?: boolean;
+  summary?: boolean;
   error?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
@@ -926,6 +932,7 @@ declare module 'frogbot' {
   export interface GeneratedTypes extends Config {
     agents: {
       researcher: unknown;
+      racer: unknown;
     };
     models: 'test/chat';
   }

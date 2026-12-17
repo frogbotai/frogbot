@@ -11,6 +11,7 @@ import {
   describeCollection,
   findRecords,
   getRecord,
+  openRecord,
   recordTools,
   updateRecords,
 } from '../../../../packages/frogbot/src/tools/records/index.js';
@@ -89,13 +90,14 @@ describe('recordTools', () => {
       'describe_collection',
       'find_records',
       'get_record',
+      'open_record',
       'count_records',
       'aggregate_records',
       'create_record',
       'update_records',
       'delete_records',
     ]);
-    expect(sanitizeToolList(tools, 'Agent').map(({ slug }) => slug)).toHaveLength(8);
+    expect(sanitizeToolList(tools, 'Agent').map(({ slug }) => slug)).toHaveLength(9);
   });
 
   it('makes each tool on its own, with the same slug as in the set', () => {
@@ -106,6 +108,7 @@ describe('recordTools', () => {
         describeCollection,
         findRecords,
         getRecord,
+        openRecord,
         countRecords,
         aggregateRecords,
         createRecord,
@@ -159,7 +162,9 @@ describe('recordTools', () => {
 
   it('runs each call with the run user and its access, at depth 0', async () => {
     const { ctx, find, findByID, create, update, remove } = makeCtx();
-    const [, find_, get_, , , create_, update_, delete_] = recordTools({ collections: ['tasks'] });
+    const [, find_, get_, , , , create_, update_, delete_] = recordTools({
+      collections: ['tasks'],
+    });
 
     await find_.execute({ collection: 'tasks' }, ctx);
     await get_.execute({ collection: 'tasks', id: 1 }, ctx);
@@ -180,6 +185,77 @@ describe('recordTools', () => {
     });
     expect(update).toHaveBeenCalledWith({ ...one, data: { title: 'C' }, draft: true });
     expect(remove).toHaveBeenCalledWith(one);
+  });
+
+  it.each([true, false])(
+    'passes draft: %s to the three reads as sent, and only they accept it',
+    async (draft) => {
+      const { ctx, find, findByID } = makeCtx();
+      const [, find_, get_, open_] = recordTools({ collections: ['tasks'] });
+      const access = { req: ctx.req, overrideAccess: false, depth: 0 };
+
+      await find_.execute({ collection: 'tasks', draft }, ctx);
+      await get_.execute({ collection: 'tasks', id: 1, draft }, ctx);
+      await open_.execute({ collection: 'tasks', id: 1, draft }, ctx);
+
+      expect(find).toHaveBeenCalledWith({
+        collection: 'tasks',
+        limit: 10,
+        page: 1,
+        draft,
+        ...access,
+      });
+      expect(findByID).toHaveBeenNthCalledWith(1, { collection: 'tasks', id: 1, draft, ...access });
+      expect(findByID).toHaveBeenNthCalledWith(2, { collection: 'tasks', id: 1, draft, ...access });
+    },
+  );
+
+  it('accepts draft only as a boolean, and only on find, get and open', () => {
+    const reads = new Set(['find_records', 'get_record', 'open_record']);
+    const inputs = {
+      describe_collection: { collection: 'tasks' },
+      find_records: { collection: 'tasks' },
+      get_record: { collection: 'tasks', id: 1 },
+      open_record: { collection: 'tasks', id: 1 },
+      count_records: { collection: 'tasks' },
+      aggregate_records: { collection: 'tasks', values: { all: { count: true } } },
+      create_record: { collection: 'tasks', data: {} },
+      update_records: { collection: 'tasks', id: 1, data: {} },
+      delete_records: { collection: 'tasks', id: 1 },
+    };
+
+    for (const tool of recordTools({ collections: ['tasks'] })) {
+      const input = inputs[tool.slug as keyof typeof inputs];
+
+      expect(tool.inputSchema.safeParse(input).success).toBe(true);
+      expect(tool.inputSchema.safeParse({ ...input, draft: true }).success).toBe(
+        reads.has(tool.slug),
+      );
+      expect(tool.inputSchema.safeParse({ ...input, draft: 'true' }).success).toBe(false);
+    }
+  });
+
+  it('describes draft to the model, and tells it after a save how to read the draft back', () => {
+    const tools = recordTools({ collections: ['tasks'] });
+    const [, find_, get_, open_, , , create_, update_] = tools;
+
+    for (const tool of [find_, get_, open_]) {
+      expect(z.toJSONSchema(tool.inputSchema)).toMatchObject({
+        properties: {
+          draft: {
+            type: 'boolean',
+            description:
+              'true: read the latest saved version, draft or published. Leave it out for the published version. Ignored in collections without drafts.',
+          },
+        },
+      });
+    }
+
+    for (const tool of [create_, update_]) {
+      expect(tool.description).toContain(
+        'To read a saved draft later, call get_record or find_records with draft: true.',
+      );
+    }
   });
 
   it('keeps a trusted run trusted', async () => {
@@ -355,7 +431,7 @@ describe('recordTools', () => {
       recordTools({ collections: ['tasks'] }).map((tool) => approvalOf(tool, ctx)),
     );
 
-    expect(modes).toEqual([false, false, false, false, false, 'ask', 'ask', 'ask']);
+    expect(modes).toEqual([false, false, false, false, false, false, 'ask', 'ask', 'ask']);
   });
 
   it('takes the write approval from the approval option', async () => {
@@ -367,10 +443,10 @@ describe('recordTools', () => {
     });
 
     expect(await Promise.all(off.map((tool) => approvalOf(tool, ctx)))).toEqual(
-      Array.from({ length: 8 }, () => false),
+      Array.from({ length: 9 }, () => false),
     );
     expect(await Promise.all(ruled.map((tool) => approvalOf(tool, ctx)))).toEqual([
-      ...Array.from({ length: 7 }, () => false),
+      ...Array.from({ length: 8 }, () => false),
       'required',
     ]);
   });
@@ -423,6 +499,22 @@ describe('recordTools', () => {
     ]);
   });
 
+  it('opens a record the run user may read, as a source marked open', async () => {
+    const { ctx, findByID } = makeCtx();
+    const opens = openRecord({ collections: ['tasks'] });
+    const input = { collection: 'tasks', id: 1 } as const;
+    const result = await opens.execute(input, ctx);
+
+    expect(findByID).toHaveBeenCalledWith({
+      collection: 'tasks',
+      id: 1,
+      req: ctx.req,
+      overrideAccess: false,
+      depth: 0,
+    });
+    expect(await opens.sources?.(result, ctx, input)).toEqual([{ ...result, open: true }]);
+  });
+
   it('lists no sources for a call skipped for client input', async () => {
     const { ctx } = makeCtx();
     const skipped = { skipped: true, reason: 'Not run' } as never;
@@ -449,7 +541,7 @@ describe('recordTools', () => {
     ]);
 
     expect(hints).toEqual([
-      ...Array.from({ length: 5 }, () => [true, false]),
+      ...Array.from({ length: 6 }, () => [true, false]),
       ...Array.from({ length: 3 }, () => [false, false]),
     ]);
   });

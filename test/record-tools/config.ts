@@ -65,11 +65,23 @@ const Notes: CollectionConfig = {
   ],
 };
 
+const isEditor: Access = ({ req }) => userOf(req)?.role === 'editor';
+
+const editorOrPublished: Access = (args) => isEditor(args) || { _status: { equals: 'published' } };
+
 const Posts: CollectionConfig = {
   slug: postsSlug,
+  admin: { useAsTitle: 'title' },
   versions: { drafts: true },
-  access: openAccess,
-  fields: [{ name: 'title', type: 'text', required: true }],
+  access: { read: editorOrPublished, create: isEditor, update: isEditor, delete: isEditor },
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    {
+      name: 'sections',
+      type: 'blocks',
+      blocks: [{ slug: 'text', fields: [{ name: 'body', type: 'text' }] }],
+    },
+  ],
 };
 
 export const taskTools = recordTools({ collections: [tasksSlug] });

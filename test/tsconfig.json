@@ -24,6 +24,7 @@
     "browser/fixtures/forms",
     "browser/fixtures/roles-synced",
     "browser/fixtures/header-slots",
+    "browser/fixtures/multi-tenant",
     "browser/fixtures/live-preview",
     "browser/fixtures/question",
     "browser/fixtures/saml",

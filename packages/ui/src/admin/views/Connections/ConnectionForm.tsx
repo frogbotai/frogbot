@@ -9,10 +9,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../../components/dialog.js';
+import { GlowSpinner } from '../../../components/glow-spinner.js';
 import { Label } from '../../../components/label.js';
 import { RadioGroup, RadioGroupItem } from '../../../components/radio-group.js';
 import ChevronLeftIcon from '../../../icons/icons/ChevronLeftIcon.js';
-import LoadingIcon from '../../../icons/icons/LoadingIcon.js';
 import { ConnectionFields } from './ConnectionFields.js';
 import { linkError } from './linkError.js';
 import { connectionInput, initialConnectionValue } from './schema.js';
@@ -185,7 +185,7 @@ export function ConnectionForm({
           Cancel
         </Button>
         <Button type="submit" disabled={busy || (method === 'secret' && !piece.secretSchema)}>
-          {busy && <LoadingIcon className="frogbot-connections__spinner" size={16} />}
+          {busy && <GlowSpinner size={16} />}
           {busy
             ? method === 'oauth'
               ? 'Redirecting…'

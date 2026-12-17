@@ -51,6 +51,9 @@ catalogs:
     '@payloadcms/plugin-mcp':
       specifier: 4.0.0-beta.14
       version: 4.0.0-beta.14
+    '@payloadcms/plugin-multi-tenant':
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/plugin-nested-docs':
       specifier: 4.0.0-beta.14
       version: 4.0.0-beta.14
@@ -2096,6 +2099,31 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/plugins/plugin-multi-tenant:
+    dependencies:
+      '@payloadcms/plugin-multi-tenant':
+        specifier: 'catalog:'
+        version: 4.0.0-beta.14(@payloadcms/ui@4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
+    devDependencies:
+      '@types/react':
+        specifier: 19.2.14
+        version: 19.2.14
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      payload:
+        specifier: 'catalog:'
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/plugins/plugin-nested-docs:
     dependencies:
       '@payloadcms/plugin-nested-docs':
@@ -3292,6 +3320,9 @@ importers:
       '@frogbotai/plugin-mcp':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-mcp
+      '@frogbotai/plugin-multi-tenant':
+        specifier: workspace:*
+        version: link:../packages/plugins/plugin-multi-tenant
       '@frogbotai/plugin-nested-docs':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-nested-docs
@@ -6732,6 +6763,12 @@ packages:
   '@payloadcms/plugin-mcp@4.0.0-beta.14':
     resolution: {integrity: sha512-t2pywZSj0Iocm6cdQ9oDzw8Lv2cQR8PFiMyLsgsLvm9vld86lPt757XSOfa0snm60yz2enpUXH3CeOFftK5ZUA==}
     hasBin: true
+    peerDependencies:
+      '@payloadcms/ui': 4.0.0-beta.14
+      payload: 4.0.0-beta.14
+
+  '@payloadcms/plugin-multi-tenant@4.0.0-beta.14':
+    resolution: {integrity: sha512-E8j+/+izePP5Tyqsqo14OepXwyLougJlFz00jTd/L2rfa4ptjkUNxLLoxQfi0mfNKRkDagoByw1Z1Hw9yr4rYg==}
     peerDependencies:
       '@payloadcms/ui': 4.0.0-beta.14
       payload: 4.0.0-beta.14
@@ -16124,6 +16161,11 @@ snapshots:
       '@payloadcms/ui': 4.0.0-beta.14(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       tsx: 4.23.15
+
+  '@payloadcms/plugin-multi-tenant@4.0.0-beta.14(@payloadcms/ui@4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
+    dependencies:
+      '@payloadcms/ui': 4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
 
   '@payloadcms/plugin-nested-docs@4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
     dependencies:

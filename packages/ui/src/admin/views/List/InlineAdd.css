@@ -1,8 +1,11 @@
 @layer frogbot {
+  .fb-list-add > tr {
+    border-top: 1px solid var(--color-border);
+  }
+
   .fb-list-add > tr > td {
     height: var(--fb-row-height, calc(var(--spacer-5) + var(--spacer-1)));
     padding-block: 0;
-    border-top: 1px solid var(--color-border);
     vertical-align: middle;
   }
 
@@ -10,7 +13,7 @@
     background: transparent;
   }
 
-  .fb-list-add__row:not([data-open]) > td {
+  .fb-list-add__row:not([data-open]) {
     border-top-color: transparent;
   }
 
@@ -118,23 +121,6 @@
     text-decoration: underline;
   }
 
-  .fb-list-add__spinner {
-    flex: none;
-    width: 12px;
-    height: 12px;
-    box-sizing: border-box;
-    border: 2px solid var(--color-border);
-    border-radius: 50%;
-    border-block-start-color: var(--color-text-secondary);
-    animation: fb-list-add-spin 700ms linear infinite;
-  }
-
-  @keyframes fb-list-add-spin {
-    to {
-      transform: rotate(1turn);
-    }
-  }
-
   .fb-list-add__standalone table {
     width: 100%;
     border-collapse: collapse;
@@ -162,12 +148,6 @@
     .fb-list-add__picker,
     .fb-list-add__input {
       min-height: 44px;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .fb-list-add__spinner {
-      animation: none;
     }
   }
 }

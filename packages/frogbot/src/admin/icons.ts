@@ -206,6 +206,7 @@ export const adminIconExports = [
   'TrendingUpIcon',
   'TrophyIcon',
   'TruckIcon',
+  'UnavailableIcon',
   'UploadIcon',
   'UserAddIcon',
   'UserShieldIcon',

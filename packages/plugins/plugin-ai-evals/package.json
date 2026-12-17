@@ -1,6 +1,6 @@
 {
   "name": "@frogbotai/plugin-ai-evals",
-  "version": "0.45.0",
+  "version": "0.46.2",
   "description": "Datasets, scorers and scored runs for FrogBot agents.",
   "license": "MIT",
   "author": "Colby Gilbert",

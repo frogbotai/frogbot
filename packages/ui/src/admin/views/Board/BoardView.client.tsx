@@ -76,6 +76,10 @@ export type BoardViewClientProps = {
   searchIndex?: string;
   thumbnail: CardThumbnail;
   canCreate: boolean;
+  /** The user may delete records permanently; with neither this nor `canTrash`, an add offers no Undo. */
+  canDelete: boolean;
+  /** The user may move records to the trash, so Undo of an add trashes the card instead of deleting it. */
+  canTrash: boolean;
   canToggleDone: boolean;
   canUpdate: boolean;
   inlineAdd: BoardInlineAdd;
@@ -353,13 +357,15 @@ export function BoardViewClient(props: BoardViewClientProps) {
   });
 
   const offerRemove = (doc: Row) => {
+    if (!props.canTrash && !props.canDelete) return;
+
     undo.offer({
       changes: [
         undo.remove({
           collectionSlug: props.collectionSlug,
           id: doc.id,
           onReverted: () => removeRow(doc.id),
-          trash: Boolean(collectionConfig.trash),
+          trash: props.canTrash,
         }),
       ],
       kind: 'added',

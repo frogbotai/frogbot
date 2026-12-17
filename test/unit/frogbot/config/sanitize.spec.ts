@@ -2966,7 +2966,14 @@ describe('frogbot sanitize', () => {
     const payloadConfig = (await result._internal.payloadConfig) as any;
 
     expect(payloadConfig.i18n.fallbackLanguage).toBe('en');
+
+    const permanentDelete =
+      "You are about to permanently delete {{count}} {{label}}. This can't be undone.";
+
     expect(payloadConfig.i18n.translations.en.general).toEqual({
+      aboutToDeleteCount_many: permanentDelete,
+      aboutToDeleteCount_one: permanentDelete,
+      aboutToDeleteCount_other: permanentDelete,
       dashboard: 'Home',
       payloadSettings: 'FrogBot Settings',
     });
@@ -3615,6 +3622,19 @@ describe('frogbot sanitize', () => {
       );
 
       expect(result.ai?.transcriptionModel).toBe('stt');
+    });
+
+    it('preserves Gemini Transcribe 1 as the only allowed Google model', () => {
+      const result = sanitize(
+        makeConfig({
+          ai: {
+            providers: { google: { apiKey: 'k', models: ['gemini-transcribe-1'] } },
+            transcriptionModel: 'google/gemini-transcribe-1',
+          },
+        }),
+      );
+
+      expect(result.ai?.transcriptionModel).toBe('google/gemini-transcribe-1');
     });
 
     it.each(rejections)('rejects $name', ({ ai, transcriptionModel, message }) => {
@@ -5682,6 +5702,64 @@ describe('frogbot sanitize', () => {
           }),
         ),
       ).toThrow("[frogbot] Agent 'support' tools must be an array when configured.");
+    });
+
+    it('keeps valid call settings on the agent', () => {
+      const settings = {
+        maxOutputTokens: 32_000,
+        temperature: 0,
+        topP: 1,
+        stopSequences: ['</report>'],
+        providerOptions: { bedrock: { additionalModelRequestFields: { top_k: 40 } } },
+      };
+
+      expect(sanitize(makeConfig({ ai, agents: [{ ...agent, ...settings }] })).agents?.[0]).toEqual(
+        expect.objectContaining(settings),
+      );
+    });
+
+    it.each([
+      [{ maxOutputTokens: 0 }, 'maxOutputTokens must be a positive integer'],
+      [{ maxOutputTokens: 1.5 }, 'maxOutputTokens must be a positive integer'],
+      [{ maxOutputTokens: '100' }, 'maxOutputTokens must be a positive integer'],
+      [{ temperature: -0.1 }, 'temperature must be a finite number at or above 0'],
+      [
+        { temperature: Number.POSITIVE_INFINITY },
+        'temperature must be a finite number at or above 0',
+      ],
+      [{ topP: -1 }, 'topP must be a number from 0 to 1'],
+      [{ topP: 1.1 }, 'topP must be a number from 0 to 1'],
+      [{ stopSequences: [] }, 'stopSequences must hold at least one non-empty string'],
+      [{ stopSequences: ['end', ''] }, 'stopSequences must hold at least one non-empty string'],
+      [{ providerOptions: [] }, 'providerOptions must be a plain object'],
+      [{ providerOptions: 'openai' }, 'providerOptions must be a plain object'],
+      [
+        { providerOptions: { openai: 'flex' } },
+        'providerOptions.openai must be a plain object of JSON values',
+      ],
+      [
+        { providerOptions: { bedrock: { additionalModelRequestFields: { top_k: Number.NaN } } } },
+        'providerOptions.bedrock must be a plain object of JSON values',
+      ],
+      [
+        { providerOptions: { openai: { scores: [1, Number.POSITIVE_INFINITY] } } },
+        'providerOptions.openai must be a plain object of JSON values',
+      ],
+    ])('rejects the call setting %j', (setting, rule) => {
+      expect(() =>
+        sanitize(makeConfig({ ai, agents: [{ ...agent, ...(setting as object) }] })),
+      ).toThrow(`[frogbot] Agent 'support' ${rule}.`);
+    });
+
+    it('ends a providerOptions load error with one period', () => {
+      expect(() =>
+        sanitize(
+          makeConfig({
+            ai,
+            agents: [{ ...agent, providerOptions: { openai: { n: Number.NaN } } }],
+          }),
+        ),
+      ).toThrow(/JSON values\.$/);
     });
 
     it('rejects an unknown promptCache.ttl', () => {

@@ -796,4 +796,26 @@ describe('chat persistence: chat context', () => {
       lastStepInputTokens: 7,
     });
   });
+
+  it("stores a reply's finish reason beside its usage, so a length stop survives a reload", async () => {
+    model.respond({ text: 'one, two, thr', length: true });
+
+    const response = await fetch(`${booted.baseUrl}/api/agents/${questionAgentSlug}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ prompt: 'Count to 1500.' }),
+    });
+
+    const { chatId } = (await response.json()) as { chatId: number | string };
+    const { docs } = await booted.frogbot.find({
+      collection: messagesSlug,
+      where: { and: [{ chat: { equals: chatId } }, { role: { equals: 'assistant' } }] },
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    expect(response.status).toBe(200);
+    expect((docs[0] as { metadata?: unknown }).metadata).toMatchObject({ finishReason: 'length' });
+    expect((docs[0] as { usage?: unknown }).usage).toBeTruthy();
+  });
 });

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 
 import { setAdminTheme } from './__helpers/adminTheme';
+import { pressPayloadHotkey } from './__helpers/hotkey';
 import { themes } from './__helpers/viewShots';
 import { la, timezoneId } from './fixtures/crm/shared';
 
@@ -211,7 +212,7 @@ test('on their own record a person edits their fields and reads the one their ac
   await expect(field(member, 'Owner').locator('input, .rs__control')).toHaveCount(0);
 
   await field(member, 'Name').locator('input').fill('Member own deal, renamed');
-  await member.keyboard.press('ControlOrMeta+s');
+  await pressPayloadHotkey(member, 's');
 
   await expect
     .poll(async () => {

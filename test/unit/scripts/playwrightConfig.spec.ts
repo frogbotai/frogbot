@@ -23,6 +23,7 @@ const allProjects = [
   'forms',
   'roles-synced',
   'header-slots',
+  'multi-tenant',
   'crm',
   'dojo',
   'first-user-blank',

@@ -71,6 +71,7 @@ export interface Config {
     posts: Post;
     notes: Note;
     journal: Journal;
+    reviews: Review;
     briefs: Brief;
     memos: Memo;
     cards: Card;
@@ -93,6 +94,7 @@ export interface Config {
     posts: PostsSelect;
     notes: NotesSelect;
     journal: JournalSelect;
+    reviews: ReviewsSelect;
     briefs: BriefsSelect;
     memos: MemosSelect;
     cards: CardsSelect;
@@ -247,6 +249,29 @@ export interface Journal {
   id: number;
   title?: string | null;
   mood?: string | null;
+  weather?: {
+    sky?: string | null;
+  };
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviews".
+ */
+export interface Review {
+  id: number;
+  title?: string | null;
+  review?: ('draft' | 'in-review' | 'approved') | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -268,6 +293,13 @@ export interface Brief {
   title?: string | null;
   done?: boolean | null;
   owner?: string | null;
+  /**
+   * Checked by legal before release.
+   */
+  compliance?: {
+    approved?: boolean | null;
+    reviewer?: string | null;
+  };
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -609,6 +641,24 @@ export interface NotesSelect {
 export interface JournalSelect {
   title?: boolean;
   mood?: boolean;
+  weather?:
+    | boolean
+    | {
+        sky?: boolean;
+      };
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  _status?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviews_select".
+ */
+export interface ReviewsSelect {
+  title?: boolean;
+  review?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -623,6 +673,12 @@ export interface BriefsSelect {
   title?: boolean;
   done?: boolean;
   owner?: boolean;
+  compliance?:
+    | boolean
+    | {
+        approved?: boolean;
+        reviewer?: boolean;
+      };
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -853,6 +909,7 @@ export interface CollectionQueryWidget {
       | 'posts'
       | 'notes'
       | 'journal'
+      | 'reviews'
       | 'briefs'
       | 'memos'
       | 'cards'
@@ -891,6 +948,7 @@ export interface ActivityWidget {
           | 'posts'
           | 'notes'
           | 'journal'
+          | 'reviews'
           | 'briefs'
           | 'memos'
           | 'cards'

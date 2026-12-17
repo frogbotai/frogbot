@@ -23,6 +23,7 @@ const slotScript = path.join(repoRoot, 'scripts', 'lib', 'slot.mjs');
 const dev = process.env.FROGBOT_BROWSER_DEV === '1';
 
 process.env.FROGBOT_TEST_PORT_OFFSET = String(testPortOffset);
+process.env.TZ = 'UTC';
 
 stopServersOnSignal();
 
@@ -125,6 +126,11 @@ const fixtures = {
     dir: path.join(dirname, 'fixtures', 'header-slots'),
     cli: 'frogbot',
     env: { FROGBOT_SECRET: 'browser-header-slots-secret' },
+  },
+  'multi-tenant': {
+    dir: path.join(dirname, 'fixtures', 'multi-tenant'),
+    cli: 'frogbot',
+    env: { FROGBOT_SECRET: 'browser-multi-tenant-secret' },
   },
   forms: {
     dir: path.join(dirname, 'fixtures', 'forms'),
@@ -288,6 +294,11 @@ const servers: Record<string, Server> = {
     port: testPort(3150),
     database: 'frogbot.header-slots.db',
   },
+  'multi-tenant': {
+    fixture: 'multi-tenant',
+    port: testPort(3159),
+    database: 'frogbot.multi-tenant.db',
+  },
   forms: { fixture: 'forms', port: testPort(3143), database: 'frogbot.forms.db' },
   'roles-synced': {
     fixture: 'roles-synced',
@@ -413,6 +424,7 @@ const testProjects = [
       'modelChips.browser.spec.ts',
       'channelChat.browser.spec.ts',
       'chatDetail.browser.spec.ts',
+      'chatTodos.browser.spec.ts',
       'chatErrors.browser.spec.ts',
       'chatPin.browser.spec.ts',
       'messagesOverride.browser.spec.ts',
@@ -439,6 +451,8 @@ const testProjects = [
       'viewStates.browser.spec.ts',
       'boardFirst.browser.spec.ts',
       'recordSelection.browser.spec.ts',
+      'bulkBar.browser.spec.ts',
+      'listRangeSelect.browser.spec.ts',
       'viewsMobile.browser.spec.ts',
       'cellEditKinds.browser.spec.ts',
       'colorField.browser.spec.ts',
@@ -492,10 +506,12 @@ const testProjects = [
       'messageSize.browser.spec.ts',
       'navShell.browser.spec.ts',
       'navStandalone.browser.spec.ts',
+      'recordPanelUpload.browser.spec.ts',
       'chatRowHover.browser.spec.ts',
       'requiredFieldsInfo.browser.spec.ts',
       'settingsShell.browser.spec.ts',
       'slideMotion.browser.spec.ts',
+      'toolLineTitle.browser.spec.ts',
       'uiParity.browser.spec.ts',
       'uploadDropzone.browser.spec.ts',
     ],
@@ -553,7 +569,11 @@ const testProjects = [
     }),
   ),
   project({ name: 'roles-synced', testMatch: 'rolesSynced.browser.spec.ts' }),
-  project({ name: 'header-slots', testMatch: 'headerSlots.browser.spec.ts' }),
+  project({
+    name: 'header-slots',
+    testMatch: ['headerSlots.browser.spec.ts', 'bulkDelete.browser.spec.ts'],
+  }),
+  project({ name: 'multi-tenant', testMatch: 'multiTenant.browser.spec.ts' }),
   project({
     name: 'forms',
     testMatch: [
@@ -565,12 +585,14 @@ const testProjects = [
   project({
     name: 'crm',
     testMatch: [
+      'cellCopy.browser.spec.ts',
       'cellEdit.browser.spec.ts',
       'cellMenus.browser.spec.ts',
       'comments.browser.spec.ts',
       'crm.browser.spec.ts',
       'gallery.browser.spec.ts',
       'listGrid.browser.spec.ts',
+      'listBulkDelete.browser.spec.ts',
       'listGrouping.browser.spec.ts',
       'listInlineAdd.browser.spec.ts',
       'listFilters.browser.spec.ts',
@@ -581,6 +603,7 @@ const testProjects = [
       'notifications.browser.spec.ts',
       'readOnlyFields.browser.spec.ts',
       'recordPanel.browser.spec.ts',
+      'titleLink.browser.spec.ts',
       'views.browser.spec.ts',
     ],
   }),
@@ -680,6 +703,7 @@ const webServer = (name: string) => {
       PORT: String(port),
       DATABASE_URL: `file:./${database}`,
       NEXT_TELEMETRY_DISABLED: '1',
+      TZ: 'UTC',
     },
   };
 };
@@ -735,6 +759,7 @@ export default defineConfig<{ signInOptions: SignInOptions; authFile: string }, 
   timeout: 30_000,
   expect: { timeout: 5_000 },
   use: {
+    timezoneId: 'UTC',
     trace: 'retain-on-failure',
     screenshot: 'off',
     video: 'off',

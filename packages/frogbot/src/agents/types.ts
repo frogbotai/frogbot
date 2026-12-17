@@ -151,6 +151,16 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   /** Kinds of artifacts the agent creates and edits with the person in the chat's side panel. */
   artifacts?: readonly AnyArtifactKind[];
   stopWhen?: StopCondition<ToolSet> | StopCondition<ToolSet>[];
+  /** Most tokens each model call may write. Lowered to the picked model's own output limit. */
+  maxOutputTokens?: number;
+  /** Sampling temperature sent on every model call; not sent when unset. */
+  temperature?: number;
+  /** Nucleus sampling, from 0 to 1, sent on every model call; not sent when unset. */
+  topP?: number;
+  /** Text that ends the model's reply when it is generated. */
+  stopSequences?: string[];
+  /** AI SDK provider options, keyed by provider and deep merged. A reasoning level picked in the chat and the prompt cache key win on a clash; these win over the model's default reasoning. */
+  providerOptions?: Record<string, unknown>;
   access?: AgentAccess;
   triggers?: readonly (AgentPieceTrigger<TTrigger> | AgentScheduleTrigger)[];
 };

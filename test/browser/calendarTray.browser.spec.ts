@@ -40,17 +40,23 @@ const read = async (page: Page, id: string) =>
     endsAt?: string | null;
   };
 
+const settled = (page: Page) =>
+  page
+    .locator('.frog-tray')
+    .evaluate((tray) =>
+      Promise.all(tray.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+    );
+
 async function lift(page: Page, title: string) {
+  await settled(page);
+
   const row = await boxOf(page.locator('.frog-tray__row', { hasText: title }));
 
   await page.mouse.move(row.x + 40, row.y + row.height / 2);
   await page.mouse.down();
   await page.mouse.move(row.x + 20, row.y + row.height / 2, { steps: 3 });
   await expect(page.locator('.frog-tray')).toHaveClass(/frog-tray--collapsed/);
-
-  await page
-    .locator('.frog-tray')
-    .evaluate((tray) => Promise.all(tray.getAnimations().map((animation) => animation.finished)));
+  await settled(page);
 }
 
 test.beforeEach(async ({ page }) => {

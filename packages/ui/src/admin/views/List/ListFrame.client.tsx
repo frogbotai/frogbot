@@ -2,7 +2,6 @@
 
 import { getTranslation } from '@payloadcms/translations';
 import {
-  ListSelection,
   PageControls,
   SelectionProvider,
   TableColumnsProvider,
@@ -14,7 +13,6 @@ import {
   useRouter,
   useRouteTransition,
   useTranslation,
-  useWindowInfo,
 } from '@payloadcms/ui';
 import type { ListViewClientProps } from 'payload';
 import { type ReactNode, useEffect, useRef } from 'react';
@@ -25,6 +23,7 @@ import { AIFieldListMenuItem } from '../../fields/AI/ListMenuItem.client.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { CollectionViewFrame } from '../CollectionViewFrame.client.js';
 import type { ViewDefaults } from '../controls/toolbarState.js';
+import { deleteAccess } from '../deleteAccess.js';
 import { useNotify } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewPreferenceKey } from '../preferences.js';
@@ -34,6 +33,7 @@ import { useDelayedFlag } from '../records/useViewRecords.js';
 import { ResetViewButton, useResetView } from '../ResetViewMenuItem.client.js';
 import { PROGRESS_DELAY, useClearQuery } from '../states/useViewStates.js';
 import { ViewEmpty, ViewError, ViewProgress } from '../states/ViewStates.js';
+import { BulkSelection, SelectionAnnouncer } from './BulkSelection.client.js';
 import { BulkUploadButton } from './BulkUploadButton.client.js';
 import { DefaultListView } from './DefaultListView.client.js';
 import {
@@ -252,9 +252,6 @@ function ListFrameInner({
   const { permissions } = useAuth();
   const { i18n } = useTranslation();
   const { data, isGroupingBy } = useListQuery();
-  const {
-    breakpoints: { s: smallBreak },
-  } = useWindowInfo();
 
   const collectionConfig = getEntityConfig({ collectionSlug });
   const label = getTranslation(collectionConfig.labels.plural, i18n);
@@ -292,7 +289,7 @@ function ListFrameInner({
   });
 
   const selection = (
-    <ListSelection
+    <BulkSelection
       collectionConfig={collectionConfig}
       disableBulkDelete={disableBulkDelete}
       disableBulkEdit={disableBulkEdit}
@@ -308,9 +305,6 @@ function ListFrameInner({
   const footer =
     docs.length > 0 && !isGroupingBy ? (
       <PageControls
-        AfterPageControls={
-          smallBreak ? <div className="collection-list__list-selection">{selection}</div> : null
-        }
         collectionConfig={collectionConfig}
         tableId={`payload-table-${collectionSlug}`}
       />
@@ -363,7 +357,6 @@ function ListFrameInner({
           Footer={footer}
           hasCreatePermission={listProps.hasCreatePermission}
           hasDeletePermission={Boolean(listProps.hasDeletePermission)}
-          HeaderActions={!smallBreak && !isGroupingBy ? [selection] : undefined}
           TitleActions={
             canBulkUpload
               ? [<BulkUploadButton collectionSlug={collectionSlug} key="bulk" />]
@@ -393,11 +386,13 @@ function ListFrameInner({
               : frame.Toolbar
           }
           isEmpty={ownStates ? false : frame.isEmpty}
+          Selection={isGroupingBy ? undefined : selection}
           type="list"
           viewType={viewType}
         >
           <RefreshOnChanges collectionSlug={collectionSlug} live={live} />
           <ViewProgress active={pending} />
+          {isGroupingBy ? null : <SelectionAnnouncer />}
           <RecordRows
             cellValues={cellValues}
             checks={viewType !== 'trash'}
@@ -412,6 +407,13 @@ function ListFrameInner({
                   <InlineAddRows
                     collectionSlug={collectionSlug}
                     containerRef={containerRef}
+                    deleteMode={
+                      deleteAccess({
+                        hasDeletePermission: listProps.hasDeletePermission,
+                        hasTrashPermission: listProps.hasTrashPermission,
+                        trash: collectionConfig.trash,
+                      }).mode
+                    }
                     setup={inlineAdd}
                   />
                 ) : null}

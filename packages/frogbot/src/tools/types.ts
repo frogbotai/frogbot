@@ -10,7 +10,11 @@ import type { ToolApprovalOption } from './approval.js';
 
 export type ToolCtx = {
   req: FrogBotRequest;
-  agent: { slug: string; runId: string; chatId?: number | string };
+  /**
+   * The agent running the call. `toolCallId` is this call's ID inside a model's turn, which
+   * `updateToolOutput` takes to change the call's stored result later.
+   */
+  agent: { slug: string; runId: string; chatId?: number | string; toolCallId?: string };
   /**
    * Whether the run is trusted: `true` on code-started runs such as schedules, `false` when a
    * person is chatting. Forward it to Local API calls so they skip access only on trusted runs.
@@ -80,7 +84,7 @@ export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = Bas
   summary?: ToolSummary<z.infer<TSchema>, Awaited<TResult>>;
   /**
    * Whether the `component` card stays out of folded chat lines, at every detail level. Set it on
-   * an interactive card, such as a to-do list or an artifact; leave it off for a display card, such
+   * an interactive card, such as an artifact or a question; leave it off for a display card, such
    * as search results, which folds with its run and shows when the line opens. A tool with
    * `artifact: true` always keeps its own row.
    * @default `true` with `panel`, otherwise `false`
@@ -183,7 +187,7 @@ export type ClientTool<
   summary?: ToolSummary<z.infer<TSchema>, z.infer<TOutputSchema>>;
   /**
    * Whether the `component` card stays out of folded chat lines, at every detail level. Set it on
-   * an interactive card, such as a to-do list or an artifact; leave it off for a display card, such
+   * an interactive card, such as an artifact or a question; leave it off for a display card, such
    * as search results, which folds with its run and shows when the line opens.
    * @default true
    */

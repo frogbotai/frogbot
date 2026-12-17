@@ -3,11 +3,12 @@ import { question } from 'frogbot/tools';
 
 import { researchTask } from './job.js';
 import { runsCollection } from './runs.js';
-import { CARD, deepResearchStatusTool, deepResearchTool } from './tools.js';
+import { CARD } from './tools.js';
 import type { DeepResearchPluginOptions } from './types.js';
 
 export { type SearchResult, searchResults } from './search.js';
 export type { DeepResearchStarted } from './tools.js';
+export { deepResearch, readResearch } from './tools.js';
 export type { DeepResearchPluginOptions, DeepResearchSearch, DeepResearchStatus } from './types.js';
 
 declare module 'frogbot' {
@@ -45,7 +46,15 @@ function whole(name: string, value: number | undefined, fallback: number, max: n
   return resolved;
 }
 
-const deepResearch = definePlugin<DeepResearchPluginOptions>({
+function atLeastOne(name: string, value: number | undefined): number | undefined {
+  if (value !== undefined && (!Number.isInteger(value) || value < 1)) {
+    fail(`${name} must be a whole number of at least 1.`);
+  }
+
+  return value;
+}
+
+const plugin = definePlugin<DeepResearchPluginOptions>({
   slug: 'plugin-deep-research',
   plugin: ({ config, options }) => {
     if (typeof options.search !== 'function') {
@@ -66,44 +75,14 @@ const deepResearch = definePlugin<DeepResearchPluginOptions>({
 
     const folders = config.collections.find((collection) => collection.folders)?.slug ?? 'folders';
     const folder = options.folder?.trim() || 'Research';
-    const agentSlugs = new Set(options.agents ?? (config.agents ?? []).map((agent) => agent.slug));
-
-    for (const slug of agentSlugs) {
-      if (!config.agents?.some((agent) => agent.slug === slug)) {
-        fail(`agents names "${slug}", which isn't an agent.`);
-      }
-    }
-
     const users = userSlug(config);
     const store = { files, folders, folderField: FOLDER_FIELD };
     const maxActiveRuns = whole('maxActiveRuns', options.maxActiveRuns, 2, 100);
-    const tools = [
-      deepResearchTool({ defaultFolder: folder, maxActiveRuns, users }),
-      deepResearchStatusTool,
-    ];
-
-    for (const agent of config.agents ?? []) {
-      if (!agentSlugs.has(agent.slug)) continue;
-      const taken = (agent.tools ?? []).find(
-        (tool) => 'slug' in tool && tools.some((own) => own.slug === tool.slug),
-      );
-
-      if (taken && 'slug' in taken) {
-        fail(`agent "${agent.slug}" already has a tool named "${taken.slug}".`);
-      }
-    }
 
     return {
       ...config,
       admin: withToolComponents(config.admin),
       collections: [...config.collections, runsCollection({ folder, maxActiveRuns, store, users })],
-      agents: (config.agents ?? []).map((agent) => {
-        if (!agentSlugs.has(agent.slug)) return agent;
-        const own = agent.tools ?? [];
-        const has = (slug: string) => own.some((tool) => 'slug' in tool && tool.slug === slug);
-
-        return { ...agent, tools: [...own, ...tools, ...(has('question') ? [] : [question])] };
-      }),
       jobs: {
         ...config.jobs,
         tasks: [
@@ -113,6 +92,7 @@ const deepResearch = definePlugin<DeepResearchPluginOptions>({
             breadth: whole('breadth', options.breadth, 3, 10),
             depth: whole('depth', options.depth, 3, 10),
             folder,
+            maxOutputTokens: atLeastOne('maxOutputTokens', options.maxOutputTokens),
             maxSearches: whole('maxSearches', options.maxSearches, 40, 500),
             model,
             search: options.search,
@@ -144,10 +124,9 @@ function withToolComponents(admin: FrogBotConfig['admin']): Admin {
 }
 
 /**
- * Deep research for agents. Adds `deep_research`, which researches a question on the web in a background job and writes
- * a cited markdown report, kept as a file of the chat it started from, and `deep_research_status`, which reads a run and
- * its report.
+ * Deep research for agents: the runs collection and the background job that researches a question on the web and writes
+ * a cited markdown report. An agent gets it by listing `deepResearch`, and optionally `readResearch`, in its `tools`.
  */
 export function deepResearchPlugin(options: DeepResearchPluginOptions): Plugin {
-  return deepResearch(options);
+  return plugin(options);
 }

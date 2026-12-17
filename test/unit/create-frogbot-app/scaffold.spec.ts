@@ -555,6 +555,9 @@ describe('agency scaffold output', () => {
     expect(config).toContain('deepResearchPlugin({');
     expect(config).toMatch(/plugins: \[\s*aiPolicyPlugin\(\),\s*dojo\(\),\s*roles,/);
     expect(fs.existsSync(path.join(dest, 'src', 'agents', 'tools', 'draftInvoice.ts'))).toBe(true);
+    expect(fs.readFileSync(path.join(dest, 'src', 'agents', 'assistant.ts'), 'utf8')).toContain(
+      '[question, deepResearch, readResearch]',
+    );
     expect(readPackage(dest).dependencies).toHaveProperty('@frogbotai/plugin-ai-policy');
     expect(readPackage(dest).dependencies).toHaveProperty('@frogbotai/plugin-deep-research');
   });

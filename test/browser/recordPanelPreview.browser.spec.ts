@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
+import { pressPayloadHotkey } from './__helpers/hotkey';
+
 const viewport = { width: 1440, height: 900 };
 
 let id: number | string | undefined;
@@ -273,7 +275,7 @@ test.describe('live preview in the record panel', () => {
     await expect(scope.locator('#field-slug')).toHaveValue(`${slug}-theirs`, { timeout: 15_000 });
     await expect(titleInput(scope)).toHaveValue('Mine');
 
-    await page.keyboard.press('ControlOrMeta+s');
+    await pressPayloadHotkey(page, 's');
 
     await expect
       .poll(
@@ -400,5 +402,91 @@ test.describe('live preview in the record panel', () => {
     await expect(iframe(scope)).toBeVisible();
     await expect(scope.locator('.collection-edit__main')).toBeHidden();
     await expect(pageTitle(page)).toHaveText('Home', { timeout: 30_000 });
+  });
+});
+
+test.describe('a PublishButton in the record panel with Live Preview', () => {
+  test.use({ viewport });
+
+  let reviewId: number | string | undefined;
+
+  const primary = (scope: Locator) => scope.locator('.fb-record-panel-header__primary');
+
+  async function expectUnclipped(scope: Locator) {
+    const header = scope.locator('.fb-record-panel-header');
+    const last = (await header.locator('.fb-side-panel-bar__status > *').last().boundingBox())!;
+    const more = (await header.getByRole('button', { name: 'More options' }).boundingBox())!;
+    const close = (await header.getByRole('button', { name: 'Close' }).boundingBox())!;
+
+    expect(last.x + last.width).toBeLessThanOrEqual(more.x);
+    expect(close.x + close.width).toBeLessThanOrEqual(viewport.width);
+  }
+
+  test.beforeEach(async ({ page }) => {
+    const response = await page.request.post('/api/reviews?draft=true', {
+      data: { title: 'Launch plan', review: 'in-review', _status: 'draft' },
+    });
+
+    expect(response.ok()).toBe(true);
+    reviewId = ((await response.json()) as { doc: { id: number } }).doc.id;
+  });
+
+  test.afterEach(async ({ page }) => {
+    if (reviewId !== undefined) {
+      expect((await page.request.delete(`/api/reviews/${reviewId}`)).ok()).toBe(true);
+      await page.request.delete('/api/payload-preferences/collection-reviews');
+      reviewId = undefined;
+    }
+  });
+
+  test('stays beside the preview button with the preview on, and follows a status change from elsewhere', async ({
+    page,
+  }) => {
+    await page.goto(`/collections/reviews?record=${reviewId}`);
+
+    const scope = panel(page);
+
+    await expect(titleInput(scope)).toHaveValue('Launch plan');
+    await expect(primary(scope)).toHaveText('In review');
+    await expect(scope.locator('.fb-record-panel-header__save--publish')).toHaveCount(0);
+
+    await button(scope).click();
+    await expect(iframe(scope)).toBeVisible();
+    await expect(primary(scope)).toHaveText('In review');
+    await expectUnclipped(scope);
+
+    const theirs = await page.request.patch(`/api/reviews/${reviewId}?draft=true`, {
+      data: { review: 'approved' },
+    });
+
+    expect(theirs.ok()).toBe(true);
+    await expect(primary(scope).getByRole('button', { name: 'Publish' })).toBeVisible({
+      timeout: 15_000,
+    });
+
+    await page.screenshot({ path: test.info().outputPath('primary-preview.png') });
+    await primary(scope).getByRole('button', { name: 'Publish' }).click();
+
+    await expect
+      .poll(async () => {
+        const response = await page.request.get(`/api/reviews/${reviewId}`);
+
+        return ((await response.json()) as { _status?: string })._status;
+      })
+      .toBe('published');
+  });
+
+  test('shows in the chat side panel too', async ({ page }) => {
+    await page.goto(`/collections/chats/create?panel=record:reviews/${reviewId}`);
+
+    const scope = page.locator('.fb-record-panel--embedded');
+
+    await expect(titleInput(scope)).toHaveValue('Launch plan');
+    await expect(primary(scope)).toHaveText('In review');
+    await button(scope).click();
+    await expect(iframe(scope)).toBeVisible();
+    await expect(primary(scope)).toHaveText('In review');
+    await expectUnclipped(scope);
+    await page.screenshot({ path: test.info().outputPath('primary-chat.png') });
   });
 });

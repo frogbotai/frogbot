@@ -779,6 +779,7 @@ describe('frogbot generate:types', () => {
 
       expect(models).toEqual(expected);
       expect(models).toContain('google/gemini-3.5-transcribe');
+      expect(models).toContain('google/gemini-transcribe-1');
       expect(models).toContain('google/gemini-embedding-2');
     });
 
