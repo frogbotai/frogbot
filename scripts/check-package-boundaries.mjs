@@ -16,7 +16,7 @@ const UI_ADMIN = 'packages/ui/src/admin/';
 
 const UI_REST = 'packages/ui/src/chat/rest/';
 
-const SOURCE = /\.(?:[cm]?ts|tsx)$/;
+const SOURCE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 
 const SKIPPED_DIRS = new Set(['node_modules', 'dist', '.next', 'build']);
 
@@ -40,61 +40,67 @@ const APP_CODE = /^(?:packages|templates|examples)\//;
 
 const HOLDER = /(?:^(?:req|request|props|args)|Req|Request|Props)$/;
 
-const WRAPPER = ['wrapPayloadPlugin'];
+const WRAPPER = { wrapPayloadPlugin: 1 };
+
+const PROPS_WRAPPERS = new Set(['FC', 'Omit', 'Partial', 'Pick', 'Readonly', 'Required']);
 
 /**
  * Converter uses `frogbot` has no public piece for yet, each a gap the `frogbot` object should close
  * (DR-192, #1333): wrappers of a Payload plugin, which hand it Payload's config and get Payload's
  * request in its callbacks; components Payload renders with its own props, since the import map,
  * preferences and login slots aren't on `req.frogbot`; and two-factor's use of Payload's login, reset
- * and first-register operations. The check fails when an entry stops matching, so the list only shrinks.
+ * and first-register operations. Each entry counts the uses its file may keep: the check fails on
+ * any use past the count, and on an entry or count that no longer matches, so the list only shrinks.
  *
- * @type {Record<string, string[]>}
+ * @type {Record<string, Record<string, number>>}
  */
 export const KNOWN_GAPS = {
   'packages/plugins/plugin-nested-docs/src/index.ts': WRAPPER,
   'packages/plugins/plugin-redirects/src/index.ts': WRAPPER,
   'packages/plugins/plugin-sentry/src/index.ts': WRAPPER,
   'packages/plugins/plugin-stripe/src/index.ts': WRAPPER,
-  'packages/plugins/plugin-seo/src/index.ts': [
-    'attachRegisteredFrogBot',
-    'fromPayloadConfig',
-    'fromPayloadFields',
-    'toPayloadConfig',
-    'toPayloadFields',
-  ],
-  'packages/plugins/plugin-multi-tenant/src/index.ts': [
-    'fromPayloadConfig',
-    'toPayloadConfig',
-    'toPayloadFields',
-  ],
-  'packages/plugins/plugin-multi-tenant/src/convert.ts': [
-    'attachRegisteredFrogBot',
-    'toPayloadField',
-  ],
-  'packages/plugins/plugin-multi-tenant/src/fields.ts': ['fromPayloadField', 'toPayloadFields'],
-  'packages/plugins/plugin-import-export/src/index.ts': [
-    'attachRegisteredFrogBot',
-    'fromPayloadConfig',
-    'toPayloadCollectionConfig',
-    'wrapPayloadPlugin',
-    'req.payload',
-  ],
-  'packages/plugins/plugin-mcp/src/access.ts': ['attachRegisteredFrogBot'],
-  'packages/plugins/plugin-mcp/src/tools.ts': ['attachRegisteredFrogBot'],
-  'packages/richtext-lexical/src/features/blocks/premade/CodeBlock/index.ts': ['fromPayloadFields'],
-  'packages/plugins/plugin-ai-policy/src/rsc.tsx': ['props.payload'],
-  'packages/plugins/plugin-api-keys/src/rsc.tsx': ['props.payload'],
-  'packages/plugins/plugin-comments/src/rsc/RecordComments.tsx': ['req.payload'],
-  'packages/plugins/plugin-comments/src/rsc/target.ts': ['req.payload'],
-  'packages/plugins/plugin-notifications/src/rsc/InboxView.tsx': [
-    'attachRegisteredFrogBot',
-    'req.payload',
-    'props.payload',
-  ],
-  'packages/plugins/plugin-notifications/src/rsc/NotificationsBell.tsx': ['props.payload'],
-  'packages/plugins/plugin-two-factor/src/rsc.tsx': ['req.payload'],
-  'packages/plugins/plugin-two-factor/src/context.ts': ['toPayloadRequest', 'payloadReq.payload'],
+  'packages/plugins/plugin-seo/src/index.ts': {
+    attachRegisteredFrogBot: 1,
+    fromPayloadConfig: 1,
+    fromPayloadFields: 1,
+    toPayloadConfig: 1,
+    toPayloadFields: 1,
+  },
+  'packages/plugins/plugin-multi-tenant/src/index.ts': {
+    fromPayloadConfig: 1,
+    toPayloadConfig: 1,
+    toPayloadFields: 1,
+  },
+  'packages/plugins/plugin-multi-tenant/src/convert.ts': {
+    attachRegisteredFrogBot: 1,
+    toPayloadField: 1,
+  },
+  'packages/plugins/plugin-multi-tenant/src/fields.ts': { fromPayloadField: 1, toPayloadFields: 1 },
+  'packages/plugins/plugin-import-export/src/index.ts': {
+    attachRegisteredFrogBot: 1,
+    fromPayloadConfig: 1,
+    toPayloadCollectionConfig: 1,
+    wrapPayloadPlugin: 1,
+    'req.payload': 1,
+  },
+  'packages/plugins/plugin-mcp/src/access.ts': { attachRegisteredFrogBot: 1 },
+  'packages/plugins/plugin-mcp/src/tools.ts': { attachRegisteredFrogBot: 1 },
+  'packages/richtext-lexical/src/features/blocks/premade/CodeBlock/index.ts': {
+    fromPayloadFields: 1,
+  },
+  'packages/plugins/plugin-api-keys/src/rsc.tsx': { 'props.payload': 1 },
+  'packages/plugins/plugin-comments/src/rsc/RecordComments.tsx': { 'req.payload': 1 },
+  'packages/plugins/plugin-notifications/src/rsc/InboxView.tsx': {
+    attachRegisteredFrogBot: 1,
+    'req.payload': 1,
+    'props.payload': 1,
+  },
+  'packages/plugins/plugin-saml/src/rsc.tsx': { 'props.payload': 1 },
+  'packages/plugins/plugin-two-factor/src/rsc.tsx': { 'req.payload': 1 },
+  'packages/plugins/plugin-two-factor/src/context.ts': {
+    toPayloadRequest: 1,
+    'payloadReq.payload': 1,
+  },
 };
 
 export const RULES = {
@@ -107,7 +113,7 @@ export const RULES = {
   'payload-converters':
     "code outside FrogBot's Payload layer uses req.frogbot and the frogbot API, not frogbot/internal converters or req.payload",
   'stale-gap':
-    'a KNOWN_GAPS entry in scripts/check-package-boundaries.mjs no longer matches; remove it',
+    'a KNOWN_GAPS entry or count in scripts/check-package-boundaries.mjs no longer matches; lower or remove it',
   manifest:
     'packages/ui lists @payloadcms/ui, @payloadcms/translations, payload and frogbot only as optional peers and dev dependencies, and never names next',
 };
@@ -243,10 +249,29 @@ function payloadUIProblems(file, imports) {
     .map(({ specifier, line }) => ({ file, line, specifier, rule: 'payload-ui' }));
 }
 
-function holderName(node) {
-  if (ts.isIdentifier(node)) return node.text;
+function unwrap(node) {
+  let current = node;
 
-  if (ts.isPropertyAccessExpression(node)) return node.name.text;
+  while (
+    ts.isParenthesizedExpression(current) ||
+    ts.isNonNullExpression(current) ||
+    ts.isAsExpression(current) ||
+    ts.isSatisfiesExpression(current) ||
+    ts.isTypeAssertionExpression(current) ||
+    ts.isAwaitExpression(current)
+  ) {
+    current = current.expression;
+  }
+
+  return current;
+}
+
+function holderName(node) {
+  const inner = unwrap(node);
+
+  if (ts.isIdentifier(inner)) return inner.text;
+
+  if (ts.isPropertyAccessExpression(inner)) return inner.name.text;
 
   return undefined;
 }
@@ -263,8 +288,34 @@ function bindsPayload(pattern) {
   );
 }
 
-function typeName(type) {
-  return type && ts.isTypeReferenceNode(type) ? type.typeName.getText() : undefined;
+function propsType(type) {
+  if (!type) return false;
+
+  if (ts.isParenthesizedTypeNode(type)) return propsType(type.type);
+
+  if (ts.isIntersectionTypeNode(type) || ts.isUnionTypeNode(type)) {
+    return type.types.some(propsType);
+  }
+
+  if (!ts.isTypeReferenceNode(type)) return false;
+
+  const name = ts.isQualifiedName(type.typeName) ? type.typeName.right.text : type.typeName.text;
+
+  if (/Props$/.test(name)) return true;
+
+  return PROPS_WRAPPERS.has(name) && propsType(type.typeArguments?.[0]);
+}
+
+function componentType(parameter) {
+  if (parameter.type) return parameter.type;
+
+  const fn = parameter.parent;
+
+  if (fn.parameters[0] !== parameter) return undefined;
+
+  const holder = ts.isParenthesizedExpression(fn.parent) ? fn.parent.parent : fn.parent;
+
+  return ts.isVariableDeclaration(holder) && holder.initializer ? holder.type : undefined;
 }
 
 export function converterUses(file, text) {
@@ -293,13 +344,28 @@ export function converterUses(file, text) {
     specifier.text === FROGBOT_INTERNAL;
 
   const importsInternal = (expression) => {
-    const call = ts.isAwaitExpression(expression) ? expression.expression : expression;
+    const call = unwrap(expression);
 
     return (
       ts.isCallExpression(call) &&
-      call.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      (call.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(call.expression) && call.expression.text === 'require')) &&
       fromInternal(call.arguments[0])
     );
+  };
+
+  const bindModule = (name, at) => {
+    if (ts.isObjectBindingPattern(name)) {
+      for (const element of name.elements) {
+        const imported = (element.propertyName ?? element.name).getText();
+
+        if (CONVERTERS.test(imported)) add(element, imported);
+      }
+    } else if (ts.isIdentifier(name)) {
+      namespaces.add(name.text);
+    } else {
+      add(at, 'frogbot/internal module');
+    }
   };
 
   const visit = (node) => {
@@ -319,20 +385,27 @@ export function converterUses(file, text) {
       node.initializer &&
       importsInternal(node.initializer)
     ) {
-      if (ts.isObjectBindingPattern(node.name)) {
-        for (const element of node.name.elements) {
-          const imported = (element.propertyName ?? element.name).getText();
+      bindModule(node.name, node);
+    } else if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === 'then' &&
+      importsInternal(node.expression.expression)
+    ) {
+      const callback = node.arguments[0];
 
-          if (CONVERTERS.test(imported)) add(element, imported);
-        }
-      } else if (ts.isIdentifier(node.name)) {
-        namespaces.add(node.name.text);
+      if (callback && (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))) {
+        const parameter = callback.parameters[0];
+
+        if (parameter) bindModule(parameter.name, parameter);
+      } else {
+        add(node, 'frogbot/internal module');
       }
     } else if (
       ts.isPropertyAccessExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      namespaces.has(node.expression.text) &&
-      CONVERTERS.test(node.name.text)
+      CONVERTERS.test(node.name.text) &&
+      (importsInternal(node.expression) ||
+        (ts.isIdentifier(unwrap(node.expression)) && namespaces.has(unwrap(node.expression).text)))
     ) {
       add(node, node.name.text);
     } else if (
@@ -359,7 +432,7 @@ export function converterUses(file, text) {
     } else if (
       ts.isParameter(node) &&
       ts.isObjectBindingPattern(node.name) &&
-      /Props$/.test(typeName(node.type) ?? '') &&
+      propsType(componentType(node)) &&
       bindsPayload(node.name)
     ) {
       add(node, 'props.payload');
@@ -381,20 +454,24 @@ export function converterUses(file, text) {
 }
 
 function converterProblems(file, text, gaps) {
-  const allowed = new Set(gaps[file] ?? []);
+  const allowed = gaps[file] ?? {};
   const problems = [];
-  const used = new Set();
+  const used = new Map();
 
   for (const { name, line } of converterUses(file, text)) {
-    used.add(name);
+    const count = (used.get(name) ?? 0) + 1;
 
-    if (!allowed.has(name)) {
+    used.set(name, count);
+
+    if (count > (allowed[name] ?? 0)) {
       problems.push({ file, line, specifier: name, rule: 'payload-converters' });
     }
   }
 
-  for (const name of allowed) {
-    if (!used.has(name)) problems.push({ file, line: 0, specifier: name, rule: 'stale-gap' });
+  for (const [name, count] of Object.entries(allowed)) {
+    if ((used.get(name) ?? 0) < count) {
+      problems.push({ file, line: 0, specifier: name, rule: 'stale-gap' });
+    }
   }
 
   return problems;
@@ -439,7 +516,12 @@ export function checkPackageBoundaries({ root = ROOT, gaps = KNOWN_GAPS } = {}) 
   for (const file of Object.keys(gaps)) {
     if (!appFiles.includes(file)) {
       problems.push(
-        ...gaps[file].map((name) => ({ file, line: 0, specifier: name, rule: 'stale-gap' })),
+        ...Object.keys(gaps[file]).map((name) => ({
+          file,
+          line: 0,
+          specifier: name,
+          rule: 'stale-gap',
+        })),
       );
     }
   }
