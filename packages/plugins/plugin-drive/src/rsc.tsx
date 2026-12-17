@@ -15,7 +15,7 @@ function query(searchParams: AdminViewServerProps['searchParams']): string {
 }
 
 /** The admin's Drive page at `/drive`, inside the admin's sidebar and header. */
-export function DriveView({ initPageResult, params, searchParams }: AdminViewServerProps) {
+export function DriveView({ initPageResult, params, searchParams, user }: AdminViewServerProps) {
   const { req } = initPageResult;
 
   return (
@@ -26,6 +26,7 @@ export function DriveView({ initPageResult, params, searchParams }: AdminViewSer
       permissions={initPageResult.permissions}
       req={req}
       searchParams={searchParams}
+      user={user}
       visibleEntities={initPageResult.visibleEntities}
     >
       <SetStepNav nav={[{ label: 'Drive' }]} />
