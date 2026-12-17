@@ -137,7 +137,7 @@ describe('ai media plugin: saving a video', () => {
 
     await vi.waitFor(
       async () => {
-        const found = await booted.frogbot.find({
+        const found = await booted.payload.find({
           collection: 'payload-jobs',
           where: { id: { equals: id } },
           depth: 0,
@@ -145,7 +145,8 @@ describe('ai media plugin: saving a video', () => {
         });
 
         const job = found.docs[0];
-        const tried = job?.log?.some((entry) => entry.state === 'failed') || job?.hasError;
+        const tried =
+          job?.log?.some((entry: { state?: unknown }) => entry.state === 'failed') || job?.hasError;
 
         expect(job === undefined || (tried && !job.processingUntil)).toBe(true);
       },
@@ -156,7 +157,7 @@ describe('ai media plugin: saving a video', () => {
   const rerun = async (jobId: string) => {
     const id = await row(jobId);
 
-    await booted.frogbot.update({
+    await booted.payload.update({
       collection: 'payload-jobs',
       id,
       data: { waitUntil: null },
@@ -233,6 +234,50 @@ describe('ai media plugin: saving a video', () => {
       }
 
       return kvSet(key, value, opts);
+    };
+
+    const started = await call<GenerateVideoResult>(
+      'director',
+      'generate_video',
+      'ana',
+      { prompt: 'A frog', alt: 'A frog' },
+      chatId,
+    );
+
+    jobId = started.jobId;
+
+    await expect(settled(started.jobId, ['done', 'failed', 'cancelled'])).resolves.toMatchObject({
+      status: 'done',
+    });
+
+    const assets = await booted.frogbot.count({
+      collection: 'frogbot-chat-assets',
+      overrideAccess: true,
+    });
+
+    expect(answer?.status).toBe('saving');
+    expect(assets.totalDocs).toBe(1);
+  });
+
+  it('reports a cancel that lands as the save starts as saving, then done, and keeps the clip', async () => {
+    const chatId = await createChat('ana');
+    const kvSet = booted.frogbot.kv.set.bind(booted.frogbot.kv);
+    let answer: VideoJob | undefined;
+    let jobId = '';
+
+    restore = () => {
+      booted.frogbot.kv.set = kvSet;
+    };
+
+    booted.frogbot.kv.set = async (key, value, opts) => {
+      const result = await kvSet(key, value, opts);
+
+      if (!answer && (value as { status?: string }).status === 'saving') {
+        await booted.frogbot.jobs.cancelByID({ id: await row(jobId), overrideAccess: true });
+        answer = await call<VideoJob>('director', 'video_status', 'ana', { jobId });
+      }
+
+      return result;
     };
 
     const started = await call<GenerateVideoResult>(
