@@ -212,7 +212,20 @@ type WithFrogBotRequestMethod<F> = F extends (args: infer A) => infer R
   ? (args: WithFrogBotRequest<A>) => R
   : F;
 
+type RefusedMethod =
+  | 'countGlobalVersions'
+  | 'createGlobal'
+  | 'createGlobalVersion'
+  | 'createMigration'
+  | 'findGlobal'
+  | 'findGlobalVersions'
+  | 'payload'
+  | 'updateGlobal'
+  | 'updateGlobalVersion';
+
 type RequestMethod =
+  | 'batchProcessing'
+  | 'copy'
   | 'count'
   | 'countVersions'
   | 'create'
@@ -226,23 +239,36 @@ type RequestMethod =
   | 'upsert';
 
 type GenericRequestMethod =
-  'createVersion' | 'find' | 'findOne' | 'findVersions' | 'queryDrafts' | 'updateVersion';
+  | 'createVersion'
+  | 'find'
+  | 'findDocumentLocks'
+  | 'findOne'
+  | 'findVersions'
+  | 'queryDrafts'
+  | 'updateVersion';
 
 /**
  * The database adapter as `frogbot.db`: direct reads and writes that skip hooks, access and
  * validation. The collection methods take a `FrogBotRequest` as `req`, so a write joins the
- * request's transaction.
+ * request's transaction. Globals and migrations aren't on it: FrogBot has no globals, and
+ * `frogbot migrate` creates migrations.
  *
  * @example
  * await req.frogbot.db.updateOne({ collection: 'posts', id, data: { views }, req });
  */
-export type Database = Omit<PayloadDatabase, GenericRequestMethod | RequestMethod | 'payload'> & {
+export type Database = Omit<
+  PayloadDatabase,
+  GenericRequestMethod | RefusedMethod | RequestMethod
+> & {
   [K in RequestMethod]: WithFrogBotRequestMethod<PayloadDatabase[K]>;
 } & {
   createVersion: <T extends JsonObject = JsonObject>(
     args: WithFrogBotRequest<CreateVersionArgs<T>>,
   ) => Promise<TypeWithVersion<T>>;
   find: <T = TypeWithID>(args: WithFrogBotRequest<FindArgs>) => Promise<PaginatedDocs<T>>;
+  findDocumentLocks?: <T = TypeWithID>(
+    args: WithFrogBotRequest<FindArgs>,
+  ) => Promise<PaginatedDocs<T>>;
   findOne: <T extends TypeWithID>(args: WithFrogBotRequest<FindOneArgs>) => Promise<T | null>;
   findVersions: <T = JsonObject>(
     args: WithFrogBotRequest<FindVersionsArgs>,
