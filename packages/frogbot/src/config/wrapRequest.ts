@@ -20,6 +20,7 @@ import type { AuthEmail, AuthStrategy } from '../auth/types.js';
 import type { CollectionAdminConfig } from '../collections/config/types.js';
 import type { Endpoint, Handler } from '../endpoints/types.js';
 import { problemAfterError } from '../errors/afterError.js';
+import { wrapRequestFunction } from '../fields/config/wrapRequestFunctions.js';
 import type { FrogBot } from '../frogbot.js';
 import { seedFrogBotCache } from '../getFrogBot.js';
 import { assertNotStopping, isStopping } from '../jobs/stop.js';
@@ -218,6 +219,36 @@ type PayloadTaskCallback = NonNullable<
   NonNullable<PayloadJobsConfig['tasks']>[number]['onSuccess']
 >;
 
+type JobEntry = { retries?: unknown; schedule?: { hooks?: Record<string, unknown> }[] };
+
+function wrapJobEntry<T extends JobEntry>(entry: T): T {
+  const { retries, schedule } = entry;
+
+  return {
+    ...entry,
+    ...(retries && typeof retries === 'object' && 'shouldRestore' in retries
+      ? { retries: { ...retries, shouldRestore: wrapRequestFunction(retries.shouldRestore) } }
+      : {}),
+    ...(schedule
+      ? {
+          schedule: schedule.map((item) =>
+            item.hooks
+              ? {
+                  ...item,
+                  hooks: Object.fromEntries(
+                    Object.entries(item.hooks).map(([name, hook]) => [
+                      name,
+                      wrapRequestFunction(hook),
+                    ]),
+                  ),
+                }
+              : item,
+          ),
+        }
+      : {}),
+  };
+}
+
 export function wrapJobs(jobs: PayloadJobsConfig, attachFrogBot: AttachFrogBot): PayloadJobsConfig {
   const withFrogBot = async (req: PayloadRequest) => {
     await attachFrogBot(req);
@@ -233,13 +264,25 @@ export function wrapJobs(jobs: PayloadJobsConfig, attachFrogBot: AttachFrogBot):
     };
   };
 
+  const { access, processingOrder } = jobs;
+
   return {
     ...jobs,
+    ...(access
+      ? {
+          access: Object.fromEntries(
+            Object.entries(access).map(([name, fn]) => [name, wrapRequestFunction(fn)]),
+          ),
+        }
+      : {}),
+    ...(typeof processingOrder === 'function'
+      ? { processingOrder: wrapRequestFunction(processingOrder) as typeof processingOrder }
+      : {}),
     tasks: jobs.tasks?.map((task) => {
-      const { handler, onFail, onSuccess } = task;
+      const { handler, onFail, onSuccess } = wrapJobEntry(task);
 
       return {
-        ...task,
+        ...wrapJobEntry(task),
         ...(typeof handler === 'function'
           ? {
               handler: async (args: Parameters<typeof handler>[0]) => {
@@ -253,7 +296,8 @@ export function wrapJobs(jobs: PayloadJobsConfig, attachFrogBot: AttachFrogBot):
         ...(onSuccess ? { onSuccess: wrapCallback(onSuccess) } : {}),
       };
     }),
-    workflows: jobs.workflows?.map((workflow) => {
+    workflows: jobs.workflows?.map((source) => {
+      const workflow = wrapJobEntry(source);
       const { handler } = workflow;
 
       return typeof handler === 'function'
@@ -268,4 +312,38 @@ export function wrapJobs(jobs: PayloadJobsConfig, attachFrogBot: AttachFrogBot):
         : workflow;
     }),
   };
+}
+
+function wrapEach<T extends object>(functions: T | undefined): T | undefined {
+  if (!functions) return functions;
+
+  return Object.fromEntries(
+    Object.entries(functions).map(([name, fn]) => [name, wrapRequestFunction(fn)]),
+  ) as T;
+}
+
+/** Wraps the root `baseAccess`, `llmInstructions.access` and `queryPresets.access` functions. */
+export function wrapRootAccess(config: PayloadConfig): void {
+  if (config.baseAccess?.collections) {
+    config.baseAccess = {
+      ...config.baseAccess,
+      collections: wrapEach(config.baseAccess.collections),
+    };
+  }
+
+  if (config.llmInstructions && config.llmInstructions.access) {
+    config.llmInstructions = {
+      ...config.llmInstructions,
+      access: wrapRequestFunction(
+        config.llmInstructions.access,
+      ) as typeof config.llmInstructions.access,
+    };
+  }
+
+  if (config.queryPresets) {
+    config.queryPresets = {
+      ...config.queryPresets,
+      access: wrapEach(config.queryPresets.access) ?? {},
+    };
+  }
 }

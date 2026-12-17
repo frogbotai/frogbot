@@ -50,6 +50,7 @@ import {
   wrapJobs,
   wrapLivePreview,
   wrapLocalization,
+  wrapRootAccess,
   wrapRootHooks,
 } from './wrapRequest.js';
 
@@ -225,6 +226,8 @@ export function buildPayloadConfig({
     },
     telemetry: false,
   };
+
+  wrapRootAccess(out);
 
   if (out.localization) {
     const blocks = out.blocks ?? [];

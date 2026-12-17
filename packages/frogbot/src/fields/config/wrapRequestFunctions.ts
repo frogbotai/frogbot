@@ -1,7 +1,6 @@
 import type { PayloadRequest } from 'payload';
 
 import { attachRegisteredFrogBot } from '../../config/attachFrogBot.js';
-import { toPayloadRequest } from '../../seams/request.js';
 import type { Block, Field } from './types.js';
 
 type RequestArgs = { req?: PayloadRequest } | undefined;
@@ -30,12 +29,13 @@ const accessOperations: AccessOperation[] = ['create', 'read', 'update'];
 const wrappedFunctions = new WeakSet<object>();
 
 function attachRequest(args: RequestArgs): RequestArgs {
-  if (!args?.req?.payload) return args;
+  if (args?.req?.payload) attachRegisteredFrogBot(args.req);
 
-  return { ...args, req: toPayloadRequest(attachRegisteredFrogBot(args.req)) };
+  return args;
 }
 
-function wrapRequestFunction(fn: unknown): unknown {
+/** Wraps a function Payload calls with `{ req }`, so `req.frogbot` is set before it runs. */
+export function wrapRequestFunction(fn: unknown): unknown {
   if (typeof fn !== 'function' || wrappedFunctions.has(fn)) return fn;
 
   const wrapped: RequestFunction = (args) => (fn as RequestFunction)(attachRequest(args));
