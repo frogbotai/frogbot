@@ -42,22 +42,21 @@ export type SidePanelOpenOptions = {
   /**
    * The agent suggested it, as an artifact card does while it streams: the panel opens only when
    * it's closed, so a suggestion never takes it from the person, and `open` resolves `'held'`
-   * otherwise. With `switch` too, the agent was asked for it and takes the panel.
+   * otherwise.
    */
   agent?: boolean;
-  /** It opened from inside the panel: the entry shown now becomes the back link's target. */
-  from?: 'panel';
+  /**
+   * Who asked for it, making the entry shown now the back link's target: `panel` for a link inside
+   * the panel, `agent` for an open someone asked the agent for, as through `open_record`. An
+   * `agent` open takes an open panel and never asks about unsaved edits: the guard saves them or
+   * holds the open, and `open` resolves `'held'`.
+   */
+  from?: 'agent' | 'panel';
   /**
    * The content shown now moved to it on its own, as a record panel does after Duplicate: it takes
    * the shown entry's place and keeps the back link, without asking the guard.
    */
   replace?: boolean;
-  /**
-   * Someone asked for it without clicking, as through the agent's `open_record`: it takes an open
-   * panel, and the entry shown now becomes the back link's target. Unsaved edits are never asked
-   * about: the guard saves them or holds the switch, and `open` resolves `'held'`.
-   */
-  switch?: boolean;
 };
 
 /** Whether `open` showed the entry, or something kept the entry shown now. */
@@ -73,7 +72,7 @@ export type SidePanelContextValue = {
   expanded: boolean;
   /**
    * Shows an entry, resolving `'shown'` once it shows. It resolves `'held'` when a suggestion from
-   * the agent meets an open panel, a switch meets unsaved edits, or the person chooses to stay
+   * the agent meets an open panel, an `agent` open meets unsaved edits, or the person chooses to stay
    * when the leave dialog asks. Opening the entry shown now keeps its view.
    */
   open: (entry: SidePanelEntry, options?: SidePanelOpenOptions) => Promise<SidePanelOpenResult>;
@@ -232,7 +231,7 @@ export function SidePanelProvider({
         return Promise.resolve('shown');
       }
 
-      if (current && options?.agent && !options.switch) return Promise.resolve('held');
+      if (current && options?.agent) return Promise.resolve('held');
 
       if (current && options?.replace) {
         show(next, parents);
@@ -240,20 +239,17 @@ export function SidePanelProvider({
         return Promise.resolve('shown');
       }
 
-      const stack =
-        current && (options?.from === 'panel' || options?.switch)
-          ? [...parents, withoutView(current)]
-          : [];
-
       return new Promise((resolve) => {
         const change = () => {
-          show(next, stack);
+          const shown = entryRef.current;
+
+          show(next, shown && options?.from ? [...parentsRef.current, withoutView(shown)] : []);
           resolve('shown');
         };
 
         const held = () => resolve('held');
 
-        guarded(change, options?.switch ? { ask: false, held } : { held });
+        guarded(change, options?.from === 'agent' ? { ask: false, held } : { held });
       });
     },
     [guarded, show],

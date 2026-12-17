@@ -10,7 +10,7 @@ type Pending = { action: () => void; held?: () => void };
 /**
  * The record panel's leave-without-saving confirm: `ask` opens it for `action`, which runs when the
  * person leaves anyway. `held` runs when they stay or close the dialog any other way, or when a
- * later `ask` replaces this one.
+ * later `ask` replaces this one, or the dialog's owner unmounts.
  * Render `modal` once.
  */
 export function useLeaveConfirm(): {
@@ -30,6 +30,16 @@ export function useLeaveConfirm(): {
     pendingRef.current = undefined;
     pending.held?.();
   }, [shown]);
+
+  useEffect(
+    () => () => {
+      const pending = pendingRef.current;
+
+      pendingRef.current = undefined;
+      pending?.held?.();
+    },
+    [],
+  );
 
   const ask = useCallback(
     (action: () => void, held?: () => void) => {

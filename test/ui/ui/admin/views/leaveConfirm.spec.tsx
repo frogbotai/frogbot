@@ -23,18 +23,18 @@ beforeEach(() => {
   globalThis.CSS.escape ??= (s: string) => s.replace(/[^\w-]/g, (c) => '\\' + c);
 });
 
-function tree() {
-  return render(
+function tree({ host = true }: { host?: boolean } = {}) {
+  return (
     <ModalProvider transTime={0}>
-      <Host />
+      {host ? <Host /> : null}
       <ModalContainer />
-    </ModalProvider>,
+    </ModalProvider>
   );
 }
 
 describe('useLeaveConfirm', () => {
   it('runs held when the person closes the dialog with its close button', async () => {
-    tree();
+    render(tree());
     const action = vi.fn();
     const held = vi.fn();
 
@@ -49,13 +49,27 @@ describe('useLeaveConfirm', () => {
   });
 
   it('runs held on Stay', async () => {
-    tree();
+    render(tree());
     const held = vi.fn();
 
     act(() => ask(vi.fn(), held));
     await screen.findByRole('button', { name: 'Close' });
     await userEvent.click(document.querySelector<HTMLElement>('[data-dialog-action="cancel"]')!);
 
+    expect(held).toHaveBeenCalledOnce();
+  });
+
+  it('runs held when its owner unmounts while the dialog waits', async () => {
+    const { rerender } = render(tree());
+    const action = vi.fn();
+    const held = vi.fn();
+
+    act(() => ask(action, held));
+    await screen.findByRole('button', { name: 'Close' });
+    rerender(tree({ host: false }));
+    await act(async () => {});
+
+    expect(action).not.toHaveBeenCalled();
     expect(held).toHaveBeenCalledOnce();
   });
 });

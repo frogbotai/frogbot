@@ -749,6 +749,38 @@ describe('record panel motion', () => {
       expect(mocks.openModal).not.toHaveBeenCalled();
     });
 
+    it('holds when the form reports edits made while the autosave was saving', async () => {
+      let finish!: (saved: boolean) => void;
+      const flush = () => new Promise<boolean>((resolve) => (finish = resolve));
+
+      await dirty({ autosave: true, flush });
+      const action = vi.fn();
+      const held = vi.fn();
+
+      act(() => panel.guard(action, { ask: false, held }));
+      act(() => panel.setForm({ autosave: true, flush, modified: true }));
+      finish(true);
+      await settle();
+
+      expect(action).not.toHaveBeenCalled();
+      expect(held).toHaveBeenCalledOnce();
+    });
+
+    it('runs the action when the form reports clean after the autosave', async () => {
+      let finish!: (saved: boolean) => void;
+      const flush = () => new Promise<boolean>((resolve) => (finish = resolve));
+
+      await dirty({ autosave: true, flush });
+      const action = vi.fn();
+
+      act(() => panel.guard(action, { ask: false, held: vi.fn() }));
+      act(() => panel.setForm({ autosave: true, flush, modified: false }));
+      finish(true);
+      await settle();
+
+      expect(action).toHaveBeenCalledOnce();
+    });
+
     it.each([
       ['edits it can’t autosave', {}],
       ['an autosave that fails', { autosave: true, flush: () => Promise.resolve(false) }],

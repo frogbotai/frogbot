@@ -219,9 +219,7 @@ describe('SidePanelHost', () => {
     renderHost();
     act(() => void panel.open(file));
 
-    await act(async () =>
-      expect(await panel.open(record, { agent: true, switch: true })).toBe('shown'),
-    );
+    await act(async () => expect(await panel.open(record, { from: 'agent' })).toBe('shown'));
 
     expect(panel.entry).toBe(record);
     expect(panel.parent).toEqual(file);
@@ -240,9 +238,7 @@ describe('SidePanelHost', () => {
 
     act(() => panel.setGuard(guard));
 
-    await act(async () =>
-      expect(await panel.open(record, { agent: true, switch: true })).toBe('held'),
-    );
+    await act(async () => expect(await panel.open(record, { from: 'agent' })).toBe('held'));
 
     expect(guard).toHaveBeenCalledWith(expect.any(Function), {
       ask: false,
@@ -265,10 +261,7 @@ describe('SidePanelHost', () => {
     await act(async () => {
       const { open } = panel;
 
-      await Promise.all([
-        open(record, { agent: true, switch: true }),
-        open(other, { agent: true, switch: true }),
-      ]);
+      await Promise.all([open(record, { from: 'agent' }), open(other, { from: 'agent' })]);
     });
 
     expect(panel.entry).toBe(other);
@@ -277,6 +270,45 @@ describe('SidePanelHost', () => {
 
     expect(panel.entry).toEqual(record);
     expect(panel.parent).toEqual(file);
+  });
+
+  it('keeps each switch on the back stack when two wait on an autosaving guard', async () => {
+    renderHost();
+    act(() => void panel.open(file));
+
+    act(() =>
+      panel.setGuard((proceed, options) => {
+        void Promise.resolve(true).then((saved) => (saved ? proceed() : options?.held?.()));
+      }),
+    );
+
+    const other = { id: 'posts/4', kind: 'record', label: 'Roadmap' };
+
+    let results: string[] = [];
+
+    await act(async () => {
+      const { open } = panel;
+
+      results = await Promise.all([
+        open(record, { from: 'agent' }),
+        open(other, { from: 'agent' }),
+      ]);
+    });
+
+    expect(results).toEqual(['shown', 'shown']);
+    expect(panel.entry).toBe(other);
+    expect(panel.parent).toEqual(record);
+  });
+
+  it("treats an agent suggestion as one even with from: 'agent'", async () => {
+    renderHost();
+    act(() => void panel.open(file));
+
+    await act(async () =>
+      expect(await panel.open(record, { agent: true, from: 'agent' })).toBe('held'),
+    );
+
+    expect(panel.entry).toBe(file);
   });
 
   it('resolves held when the guard holds an ordinary open, as when the person stays', async () => {
@@ -294,9 +326,7 @@ describe('SidePanelHost', () => {
     act(() => void panel.open({ ...record, view: 'preview' }));
 
     await act(async () =>
-      expect(await panel.open({ ...record, label: 'Renamed' }, { agent: true, switch: true })).toBe(
-        'shown',
-      ),
+      expect(await panel.open({ ...record, label: 'Renamed' }, { from: 'agent' })).toBe('shown'),
     );
 
     expect(panel.entry).toEqual({ ...record, label: 'Renamed', view: 'preview' });
