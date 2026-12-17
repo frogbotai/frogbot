@@ -2,8 +2,12 @@ import { readFileSync } from 'node:fs';
 
 import { importExportPlugin as payloadImportExportPlugin } from '@payloadcms/plugin-import-export';
 import type {
+  ExportAfterHook,
+  ExportBeforeHook,
+  ImportAfterHook,
   ImportBeforeHook,
   ImportExportPluginConfig,
+  Limit,
 } from '@payloadcms/plugin-import-export/types';
 import {
   type CollectionConfig,
@@ -31,7 +35,7 @@ import type {
 } from 'payload';
 
 import { columnMapFields } from './columns/columnMap.js';
-import { createColumnRewrite, importErrorKey } from './columns/rewrite.js';
+import { createColumnRewrite, importErrorKey, type ImportRowsHook } from './columns/rewrite.js';
 import { importColumnsEndpoint } from './endpoints/importColumns.js';
 import { suggestColumnsEndpoint } from './endpoints/suggestColumns.js';
 import { withExportFixes, withExportTaskDrafts } from './export.js';
@@ -50,23 +54,48 @@ export type ImportExportCollectionOverride = (args: {
   collection: CollectionConfig;
 }) => CollectionConfig | Promise<CollectionConfig>;
 
+/** A cap on the documents one import or export handles: a number, or a function of the request. */
+export type ImportExportLimit =
+  number | ((args: { req: FrogBotRequest }) => number | Promise<number>);
+
+/** One of the plugin's batch hooks, getting FrogBot's request. */
+export type ImportExportHook<Hook> = Hook extends (args: infer Args) => infer Result
+  ? (args: Omit<Args, 'req'> & { req: FrogBotRequest }) => Result
+  : never;
+
 type PayloadPluginCollection = NonNullable<ImportExportPluginConfig['collections']>[number];
 
-type WithOverride<T> = T extends object
-  ? Omit<T, 'overrideCollection'> & { overrideCollection?: ImportExportCollectionOverride }
+type WithFrogBot<T, Hooks> = T extends object
+  ? Omit<T, 'hooks' | 'limit' | 'overrideCollection'> & {
+      hooks?: Hooks;
+      limit?: ImportExportLimit;
+      overrideCollection?: ImportExportCollectionOverride;
+    }
   : T;
 
 /** A collection the plugin imports into or exports from. */
 export type ImportExportCollection = Omit<PayloadPluginCollection, 'export' | 'import'> & {
-  export?: WithOverride<PayloadPluginCollection['export']>;
-  import?: WithOverride<PayloadPluginCollection['import']>;
+  export?: WithFrogBot<
+    PayloadPluginCollection['export'],
+    { after?: ImportExportHook<ExportAfterHook>; before?: ImportExportHook<ExportBeforeHook> }
+  >;
+  import?: WithFrogBot<
+    PayloadPluginCollection['import'],
+    { after?: ImportExportHook<ImportAfterHook>; before?: ImportRowsHook }
+  >;
 };
 
 export type ImportExportPluginOptions = Omit<
   ImportExportPluginConfig,
-  'collections' | 'overrideExportCollection' | 'overrideImportCollection'
+  | 'collections'
+  | 'exportLimit'
+  | 'importLimit'
+  | 'overrideExportCollection'
+  | 'overrideImportCollection'
 > & {
   collections: ImportExportCollection[];
+  exportLimit?: ImportExportLimit;
+  importLimit?: ImportExportLimit;
   overrideExportCollection?: ImportExportCollectionOverride;
   overrideImportCollection?: ImportExportCollectionOverride;
 };
@@ -91,10 +120,12 @@ export const importExportPlugin = definePlugin<ImportExportPluginOptions>({
   plugin: async ({ config, options }) => {
     const imports = importExtras(config, (options.collections?.length ?? 0) > 0);
 
-    const { collections, ...shared } = options;
+    const { collections, exportLimit, importLimit, ...shared } = options;
 
     const pluginOptions: ImportExportPluginConfig = {
       ...shared,
+      ...(exportLimit === undefined ? {} : { exportLimit: payloadLimit(exportLimit) }),
+      ...(importLimit === undefined ? {} : { importLimit: payloadLimit(importLimit) }),
       overrideExportCollection: queueWithRequest({
         kind: 'export',
         path: 'overrideExportCollection',
@@ -174,7 +205,7 @@ function withRowRewrite(collection: PayloadCollectionConfig): PayloadCollectionC
   const appBefore = custom.importHooks?.before;
 
   const before: ImportBeforeHook = async (args) => {
-    const data = await rewrite({ ...args, req: attachRegisteredFrogBot(args.req) });
+    const data = await withFrogBotRequest<ImportBeforeHook>(rewrite)(args);
 
     return appBefore ? appBefore({ ...args, data }) : data;
   };
@@ -254,6 +285,15 @@ function withCollectionQueues(
       typeof exportConfig === 'object'
         ? {
             ...exportConfig,
+            hooks: exportConfig.hooks && {
+              after:
+                exportConfig.hooks.after &&
+                withFrogBotRequest<ExportAfterHook>(exportConfig.hooks.after),
+              before:
+                exportConfig.hooks.before &&
+                withFrogBotRequest<ExportBeforeHook>(exportConfig.hooks.before),
+            },
+            limit: exportConfig.limit === undefined ? undefined : payloadLimit(exportConfig.limit),
             overrideCollection:
               exportConfig.overrideCollection &&
               queueWithRequest({
@@ -267,6 +307,15 @@ function withCollectionQueues(
       typeof importConfig === 'object'
         ? {
             ...importConfig,
+            hooks: importConfig.hooks && {
+              after:
+                importConfig.hooks.after &&
+                withFrogBotRequest<ImportAfterHook>(importConfig.hooks.after),
+              before:
+                importConfig.hooks.before &&
+                withFrogBotRequest<ImportBeforeHook>(importConfig.hooks.before),
+            },
+            limit: importConfig.limit === undefined ? undefined : payloadLimit(importConfig.limit),
             overrideCollection:
               importConfig.overrideCollection &&
               queueWithRequest({
@@ -278,6 +327,17 @@ function withCollectionQueues(
           }
         : importConfig,
   };
+}
+
+function withFrogBotRequest<Hook extends (args: never) => unknown>(
+  fn: ImportExportHook<Hook>,
+): Hook;
+function withFrogBotRequest(fn: (args: { req: FrogBotRequest }) => unknown): unknown {
+  return (args: { req: PayloadRequest }) => fn({ ...args, req: attachRegisteredFrogBot(args.req) });
+}
+
+function payloadLimit(limit: ImportExportLimit): Limit {
+  return typeof limit === 'number' ? limit : withFrogBotRequest<Exclude<Limit, number>>(limit);
 }
 
 type ImportExtras = { ai: boolean; endpoints: Endpoint[] };

@@ -1,8 +1,17 @@
-import type { CollectionConfig, FrogBotConfig } from 'frogbot';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CollectionConfig, FrogBotConfig, FrogBotRequest } from 'frogbot';
+import type * as internalModule from 'frogbot/internal';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import type { ImportExportPluginOptions } from '../../../packages/plugins/plugin-import-export/src/index.js';
 import { importExportPlugin } from '../../../packages/plugins/plugin-import-export/src/index.js';
+
+const attached = vi.hoisted(() => ({ frogbot: { marker: 'frogbot' } }));
+
+vi.mock('frogbot/internal', async (original) => ({
+  ...(await original<typeof internalModule>()),
+  attachRegisteredFrogBot: (req: { frogbot?: unknown }) =>
+    req.frogbot ? req : Object.assign(req, { frogbot: attached.frogbot }),
+}));
 
 type Hook = (args: Record<string, unknown>) => unknown;
 
@@ -248,4 +257,81 @@ describe('importExportPlugin', () => {
       });
     },
   );
+
+  it("gives the app's batch hooks and limits FrogBot's request", async () => {
+    const seen: Record<string, unknown> = {};
+    const record =
+      (name: string, result?: unknown) =>
+      ({ req }: { req: FrogBotRequest }) => {
+        seen[name] = req.frogbot;
+
+        return result;
+      };
+
+    const collections = await buildCollections({
+      collections: [
+        {
+          slug: 'posts',
+          import: {
+            hooks: { after: record('import.after'), before: record('import.before', []) },
+            limit: record('import.limit', 5) as () => number,
+          },
+          export: {
+            hooks: { after: record('export.after'), before: record('export.before', []) },
+            limit: record('export.limit', 5) as () => number,
+          },
+        },
+      ],
+      importLimit: record('importLimit', 9) as () => number,
+      exportLimit: record('exportLimit', 9) as () => number,
+    });
+
+    const custom = collections.find(({ slug }) => slug === 'posts')?.custom?.[
+      'plugin-import-export'
+    ] as Record<string, Record<string, (args: object) => unknown>>;
+
+    const payloadRequest = () => ({ payload: {} });
+
+    await custom.importHooks.after({ req: payloadRequest() });
+    await custom.exportHooks.before({ req: payloadRequest() });
+    await custom.exportHooks.after({ req: payloadRequest() });
+    await (custom.importLimit as unknown as (args: object) => unknown)({ req: payloadRequest() });
+    await (custom.exportLimit as unknown as (args: object) => unknown)({ req: payloadRequest() });
+
+    expect(seen).toEqual({
+      'import.after': attached.frogbot,
+      'export.before': attached.frogbot,
+      'export.after': attached.frogbot,
+      'import.limit': attached.frogbot,
+      'export.limit': attached.frogbot,
+    });
+
+    type Options = ImportExportPluginOptions;
+    type ImportSide = Extract<NonNullable<Options['collections'][number]['import']>, object>;
+    type ExportSide = Extract<NonNullable<Options['collections'][number]['export']>, object>;
+    type RequestOf<F> = F extends (args: infer A) => unknown
+      ? A extends { req: infer R }
+        ? R
+        : never
+      : never;
+
+    expectTypeOf<
+      RequestOf<NonNullable<ImportSide['hooks']>['before']>
+    >().toEqualTypeOf<FrogBotRequest>();
+    expectTypeOf<
+      RequestOf<NonNullable<ImportSide['hooks']>['after']>
+    >().toEqualTypeOf<FrogBotRequest>();
+    expectTypeOf<
+      RequestOf<NonNullable<ExportSide['hooks']>['before']>
+    >().toEqualTypeOf<FrogBotRequest>();
+    expectTypeOf<
+      RequestOf<NonNullable<ExportSide['hooks']>['after']>
+    >().toEqualTypeOf<FrogBotRequest>();
+    expectTypeOf<
+      RequestOf<Extract<Options['importLimit'], (...args: never[]) => unknown>>
+    >().toEqualTypeOf<FrogBotRequest>();
+    expectTypeOf<
+      RequestOf<Extract<ImportSide['limit'], (...args: never[]) => unknown>>
+    >().toEqualTypeOf<FrogBotRequest>();
+  });
 });
