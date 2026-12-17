@@ -63,7 +63,7 @@ Every action takes a `link`: a link copied with **Copy link to selection**, such
 | `inspectNode` | Up to 20 nodes by id in one call: text, size, position relative to the node, auto-layout, spacing, typography, fills, strokes and component. Nodes at the last `depth` level list their `childIds`, and `cut` says so; inspect those to go deeper. |
 | `renderPreview` | Renders one node as a PNG whose longest edge is at most 1568 px, and saves it. The model sees the image itself, and the chat shows it in the call's card. |
 | `exportNodes` | Saves up to 10 nodes as `png`, `jpg`, `svg` or `pdf` files, with `scale` (0.01 to 4) and Figma's SVG and bounds options. A node Figma can't render is listed in `failed`, and the others still save. |
-| `exportImageFills` | Saves the original images placed inside nodes, such as a hero photo, at their uploaded size, up to 10 per call. |
+| `exportImageFills` | Saves the original images placed inside nodes, skipping hidden layers and fills, such as a hero photo, at their uploaded size, up to 10 per call. |
 | `customApiCall` | Any `GET` or other request under `https://api.figma.com`, such as `/v1/files/<key>/components`. |
 
 Saved files return `{ id, filename, url, mimeType, size }`. The `url` is the app's, so it keeps working after Figma's own links expire (14 days for image fills, 30 for renders). The defaults come from Figma's API: `depth=2` is the depth Figma's file docs use, and 20 nodes per call is the limit Figma's own MCP server takes for asset downloads.
@@ -90,15 +90,15 @@ The file or the node isn't there (404), or a node the link names isn't in the fi
 
 ### Render failed
 
-Figma couldn't render a node, so its render link is empty, or rendering timed out (5xx). A hidden or empty node renders nothing. Render a smaller node or a lower `scale`.
+Figma couldn't render a node, so its render link is empty, or rendering timed out (5xx). A hidden or empty node renders nothing, and a node too long to preview at 1568 px even at Figma's smallest scale is refused. Render a smaller node or a lower `scale`.
 
 ### Rate limited
 
-Figma's per-minute limit for the endpoint is used up (429). The error gives Figma's `Retry-After` wait, plan tier and limit type. Wait, and read several nodes per call.
+Figma's per-minute limit for the endpoint is used up (429). The error gives Figma's `Retry-After` wait, plan tier and limit type, and Figma's upgrade link when it sends one. Wait, and read several nodes per call.
 
 ### Monthly limit
 
-The account's monthly limit is used up (429 with a `Retry-After` of a day or more). View and Collab seats get about 20 Tier-1 calls a month. Reading files regularly needs a Full or Dev seat; the error links Figma's upgrade page when Figma sends one.
+The account's monthly limit is used up: a 429 with a `Retry-After` of a day or more, or of an hour or more on a View or Collab seat (limit type `low`). View and Collab seats get about 20 Tier-1 calls a month. Reading files regularly needs a Full or Dev seat; the error links Figma's upgrade page when Figma sends one.
 
 ### Download failed
 

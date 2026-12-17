@@ -97,7 +97,9 @@ function rateLimitError(headers: Headers, tier: FigmaTier): FigmaError {
     .filter(Boolean)
     .join(', ');
 
-  if (wait !== undefined && wait >= DAY) {
+  const monthly = wait !== undefined && (wait >= DAY || (limitType === 'low' && wait >= 3600));
+
+  if (monthly) {
     return new FigmaError({
       reason: 'seat-limit',
       status: 429,
@@ -108,7 +110,7 @@ function rateLimitError(headers: Headers, tier: FigmaTier): FigmaError {
   return new FigmaError({
     reason: 'rate-limited',
     status: 429,
-    message: `Figma rate-limited the call${plan ? ` (${plan})` : ''}. Retry in ${wait === undefined ? 'about a minute' : waitText(wait)}. This is a Tier ${tier} endpoint.`,
+    message: `Figma rate-limited the call${plan ? ` (${plan})` : ''}. Retry in ${wait === undefined ? 'about a minute' : waitText(wait)}. This is a Tier ${tier} endpoint.${upgrade ? ` A Full or Dev seat has higher limits: ${upgrade}` : ''}`,
   });
 }
 

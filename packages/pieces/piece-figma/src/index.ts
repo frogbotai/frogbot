@@ -6,9 +6,8 @@ import { exportImageFills, exportNodes, renderPreview } from './actions/export.j
 import { findFrame, inspectNode } from './actions/read.js';
 import { createFigmaClient, type FigmaAuth, figmaAuth, type FigmaClient } from './client.js';
 
-export type { FigmaAuth, FigmaClient, FigmaErrorReason } from './client.js';
-export { figmaAuth, FigmaError } from './client.js';
-export { normalizeNodeId, parseFigmaLink } from './links.js';
+export type { FigmaAuth, FigmaClient } from './client.js';
+export { figmaAuth } from './client.js';
 export type { InspectedNode } from './nodes.js';
 
 export const figmaActions = [
@@ -44,8 +43,7 @@ const refreshed = z.object({
   refresh_token: z.string().optional(),
 });
 
-/** Where Figma renews an OAuth token. Core's default `refresh_token` grant to `tokenUrl` fails. */
-export const FIGMA_REFRESH_URL = 'https://api.figma.com/v1/oauth/refresh';
+const FIGMA_REFRESH_URL = 'https://api.figma.com/v1/oauth/refresh';
 
 export const figmaOAuth = {
   authorizationUrl: 'https://www.figma.com/oauth',

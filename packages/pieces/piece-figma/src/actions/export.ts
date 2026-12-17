@@ -123,8 +123,6 @@ export const renderPreview = defineAction({
     version,
   }),
   output: preview,
-  idempotent: true,
-  annotations: { readOnlyHint: true },
   component: SAVED_IMAGE_CARD,
   modelOutput: (output) => ({
     text: `Preview of "${output.name}" (node ${output.nodeId}), ${output.width}×${output.height} px, saved as ${output.filename} (id ${output.id}).`,
@@ -163,7 +161,15 @@ export const renderPreview = defineAction({
       });
     }
 
-    const chosen = Math.max(0.01, Math.min(input.scale ?? 4, PREVIEW_EDGE / edge));
+    const chosen = Math.min(input.scale ?? 4, PREVIEW_EDGE / edge);
+
+    if (chosen < 0.01) {
+      throw new FigmaError({
+        reason: 'render-failed',
+        message: `Node ${node.id} ("${node.name}") is ${Math.round(edge)} px long, too large to preview at ${PREVIEW_EDGE} px. Pick a smaller frame inside it.`,
+      });
+    }
+
     const rounded = Math.floor(chosen * 1000) / 1000;
     const images = await render({
       client,
@@ -244,8 +250,6 @@ export const exportNodes = defineAction({
     files: z.array(savedFile.extend({ nodeId: z.string() })),
     failed: z.array(failedFile),
   }),
-  idempotent: true,
-  annotations: { readOnlyHint: true },
   component: SAVED_IMAGE_CARD,
   async run({ client, input, req, overrideAccess }) {
     filesCollectionSlug(req, 'Figma');
@@ -316,8 +320,10 @@ export const exportNodes = defineAction({
 function imageFills(node: RawNode): { imageRef: string; nodeId: string; name: string }[] {
   const found: { imageRef: string; nodeId: string; name: string }[] = [];
   const walk = (current: RawNode) => {
+    if (current.visible === false) return;
+
     for (const fill of current.fills ?? []) {
-      if (fill.type === 'IMAGE' && fill.imageRef) {
+      if (fill.type === 'IMAGE' && fill.imageRef && fill.visible !== false) {
         found.push({ imageRef: fill.imageRef, nodeId: current.id, name: current.name });
       }
     }
@@ -347,8 +353,6 @@ export const exportImageFills = defineAction({
     files: z.array(savedFile.extend({ imageRef: z.string(), nodeId: z.string() })),
     failed: z.array(failedFile),
   }),
-  idempotent: true,
-  annotations: { readOnlyHint: true },
   component: SAVED_IMAGE_CARD,
   async run({ client, input, req, overrideAccess }) {
     filesCollectionSlug(req, 'Figma');

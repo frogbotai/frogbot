@@ -23,7 +23,6 @@ import {
 } from '../../../packages/pieces/piece-figma/src/client.js';
 import {
   createFigma,
-  FIGMA_REFRESH_URL,
   figmaActions,
   figmaOAuth,
   figmaScopes,
@@ -49,9 +48,11 @@ describe('Figma piece contract', () => {
     expect(tools.map((tool) => tool.slug)).toEqual(figmaActions.map((slug) => `figma_${slug}`));
 
     for (const action of definition.actions.filter((item) => item.slug !== 'customApiCall')) {
+      const reads = action.slug === 'findFrame' || action.slug === 'inspectNode';
+
       expect(action.label).toBeDefined();
       expect(action.summary).toBeDefined();
-      expect(action.annotations?.readOnlyHint).toBe(true);
+      expect(action.annotations?.readOnlyHint === true).toBe(reads);
       expect(action.description).toContain('about 20 Tier-1 calls a month');
     }
   });
@@ -227,7 +228,7 @@ describe('OAuth refresh', () => {
     const [url, init] = fetch.mock.calls[0];
     const headers = new Headers(init?.headers);
 
-    expect(String(url)).toBe(FIGMA_REFRESH_URL);
+    expect(String(url)).toBe('https://api.figma.com/v1/oauth/refresh');
     expect(init?.method).toBe('POST');
     expect(init?.redirect).toBe('error');
     expect(headers.get('authorization')).toBe(
@@ -363,6 +364,19 @@ describe('errors', () => {
       /monthly limit.*Full or Dev seat: https:\/\/www\.figma\.com\/upgrade.*20 days/,
     );
     expect(error.message).toContain(figmaDocsLink('seat-limit'));
+  });
+
+  it('a View or Collab seat out of its monthly calls near the reset still hears about seats', async () => {
+    const error = await failWith(
+      json({ status: 429 }, 429, {
+        'retry-after': '43200',
+        'x-figma-rate-limit-type': 'low',
+        'x-figma-upgrade-link': 'https://www.figma.com/upgrade',
+      }),
+    );
+
+    expect(error.reason).toBe('seat-limit');
+    expect(error.message).toMatch(/Full or Dev seat: https:\/\/www\.figma\.com\/upgrade.*12 hours/);
   });
 
   it('every error links a heading that exists in the Figma docs page', () => {

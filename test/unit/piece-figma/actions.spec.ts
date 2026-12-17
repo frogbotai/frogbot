@@ -286,6 +286,36 @@ describe('renderPreview', () => {
     ).toBe('1');
   });
 
+  it('refuses a node too large to preview at 1568 px instead of returning a bigger picture', async () => {
+    const requests = figmaServer(({ url }) =>
+      url.pathname.endsWith('/nodes')
+        ? json({
+            name: 'Board',
+            nodes: {
+              '1:50': {
+                document: {
+                  id: '1:50',
+                  name: 'Board',
+                  type: 'SECTION',
+                  absoluteBoundingBox: { x: 0, y: 0, width: 400_000, height: 100 },
+                },
+              },
+            },
+          })
+        : undefined,
+    );
+
+    const { req, create } = filesRequest();
+
+    await expect(figma.renderPreview({ req, input: { link: mobileLink } })).rejects.toThrow(
+      /too large to preview.*Pick a smaller frame.*#render-failed/,
+    );
+    expect(requests.map((request) => request.url.pathname)).toEqual([
+      `/v1/files/${FILE_KEY}/nodes`,
+    ]);
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('checks for a files collection before calling Figma', async () => {
     const requests = figmaServer();
     const { req } = filesRequest({ files: false });
@@ -431,6 +461,54 @@ describe('exportImageFills', () => {
       ],
       failed: [],
     });
+  });
+
+  it('skips images on hidden layers and hidden fills', async () => {
+    figmaServer(({ url }) =>
+      url.pathname.endsWith('/nodes')
+        ? json({
+            name: 'Landing',
+            nodes: {
+              '8:1': {
+                document: {
+                  id: '8:1',
+                  name: 'Frame',
+                  type: 'FRAME',
+                  children: [
+                    {
+                      id: '8:2',
+                      name: 'Old hero',
+                      type: 'RECTANGLE',
+                      visible: false,
+                      fills: [{ type: 'IMAGE', imageRef: 'heroDesktop0ref' }],
+                    },
+                    {
+                      id: '8:3',
+                      name: 'Photo',
+                      type: 'RECTANGLE',
+                      fills: [
+                        { type: 'IMAGE', imageRef: 'heroDesktop0ref', visible: false },
+                        { type: 'IMAGE', imageRef: 'heroMobile00ref' },
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+          })
+        : undefined,
+    );
+
+    const { req } = filesRequest();
+
+    const result = await figma.exportImageFills({
+      req,
+      input: { link: `${fileLink}?node-id=8-1` },
+    });
+
+    expect(result.files.map((file) => [file.nodeId, file.imageRef])).toEqual([
+      ['8:3', 'heroMobile00ref'],
+    ]);
   });
 
   it('lists images past the per-call limit and ones Figma has no file for', async () => {
