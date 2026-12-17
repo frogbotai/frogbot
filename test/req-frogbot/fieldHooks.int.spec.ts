@@ -6,6 +6,7 @@ import { applyUserReadAccess, initAdminContext } from 'payload/internal';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { type BootedFrogBot, bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
+import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
 import { fieldHookNames, nestedPaths } from './config.js';
 import { clearProbeLog, probeLog, seen } from './probe.js';
 
@@ -30,19 +31,21 @@ async function bareRequest(): Promise<PayloadRequest> {
 
 beforeAll(async () => {
   booted = await bootFrogBot(dirname);
-
-  member = (await booted.frogbot.create({
-    collection: 'members',
-    data: { email, password },
-    overrideAccess: true,
-  })) as typeof member;
 });
 
 afterAll(async () => {
   await booted?.shutdown();
 });
 
-beforeEach(() => {
+beforeEach(async () => {
+  await clearAndSeed(booted.frogbot, 'empty');
+
+  member = (await booted.frogbot.create({
+    collection: 'members',
+    data: { email, password },
+    overrideAccess: true,
+  })) as typeof member;
+
   clearProbeLog();
 });
 
