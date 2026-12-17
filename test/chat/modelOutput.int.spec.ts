@@ -187,7 +187,7 @@ describe('a tool shows the model a saved file with modelOutput', () => {
       await result.persistence;
     }
 
-    async function ownerlessChat(): Promise<string | number> {
+    async function ownerlessChat() {
       const chat = await booted.frogbot.create({
         collection: 'chats',
         data: { agent: viewerAgentSlug },
