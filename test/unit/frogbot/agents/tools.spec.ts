@@ -210,7 +210,7 @@ describe('toAISDKTools output cap', () => {
 });
 
 describe('toAISDKTools context', () => {
-  it("passes the run's abort signal to execute", async () => {
+  it("passes the run's abort signal and the call's ID to execute", async () => {
     const controller = new AbortController();
     let seen: ToolCtx | undefined;
     const tool = lookup(() => 'ok');
@@ -241,6 +241,7 @@ describe('toAISDKTools context', () => {
     });
 
     expect(seen?.overrideAccess).toBe(false);
+    expect(seen?.agent.toolCallId).toBe('call-1');
     expect(seen?.abortSignal).toBeInstanceOf(AbortSignal);
 
     controller.abort();

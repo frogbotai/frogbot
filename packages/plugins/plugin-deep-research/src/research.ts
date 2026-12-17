@@ -410,7 +410,7 @@ export async function writeReport(
   const { text, finishReason } = await loop.req.frogbot.generateText({
     model: loop.model,
     instructions: system(),
-    prompt: `Write a detailed research report in markdown that answers the question below, using every learning. Aim for three pages or more. Start with a short summary, then organize the rest under ## headings. Cite sources inline as [n], using the numbers in the source list, right after the claim they support. Don't write a sources section; it is added for you. Don't include images. Output only the report body, with no title and no preamble.\n\n<question>${question}</question>\n\n<learnings>\n${found.learnings.join('\n')}\n</learnings>\n\n<sources>\n${sourceList}\n</sources>`,
+    prompt: `Write a detailed research report in markdown that answers the question below, using every learning. Aim for three pages or more. Start with a summary of 5 to 10 lines that answers the question on its own, with no heading, then organize the rest under ## headings. Cite sources inline as [n], using the numbers in the source list, right after the claim they support. Don't write a sources section; it is added for you. Don't include images. Output only the report body, with no title and no preamble.\n\n<question>${question}</question>\n\n<learnings>\n${found.learnings.join('\n')}\n</learnings>\n\n<sources>\n${sourceList}\n</sources>`,
     abortSignal: AbortSignal.timeout(REPORT_MS),
     req: loop.req,
     ...(loop.maxOutputTokens === undefined ? {} : { maxOutputTokens: loop.maxOutputTokens }),

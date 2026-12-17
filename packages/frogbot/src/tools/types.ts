@@ -10,7 +10,11 @@ import type { ToolApprovalOption } from './approval.js';
 
 export type ToolCtx = {
   req: FrogBotRequest;
-  agent: { slug: string; runId: string; chatId?: number | string };
+  /**
+   * The agent running the call. `toolCallId` is this call's ID inside a model's turn, which
+   * `updateToolOutput` takes to change the call's stored result later.
+   */
+  agent: { slug: string; runId: string; chatId?: number | string; toolCallId?: string };
   /**
    * Whether the run is trusted: `true` on code-started runs such as schedules, `false` when a
    * person is chatting. Forward it to Local API calls so they skip access only on trusted runs.

@@ -16,18 +16,41 @@ const settings = {
 };
 
 describe('deep research guards', () => {
-  it('fails the config when an agent already has a deep_research tool', () => {
+  it("leaves every agent's tools as the agent lists them", () => {
     const plugin = deepResearchPlugin({ search: () => Promise.resolve({}) });
-    const config = {
+    const agents = [{ slug: 'helper', tools: [] }, { slug: 'writer' }];
+    const config = plugin({
       collections: [
         { slug: 'users', auth: true, fields: [] },
         { slug: 'files', file: true, fields: [] },
       ],
       ai: { defaultModel: 'test/chat' },
-      agents: [{ slug: 'helper', tools: [{ slug: 'deep_research' }] }],
-    } as never;
+      agents,
+    } as never) as { agents?: unknown };
 
-    expect(() => plugin(config)).toThrow(/already has a tool named "deep_research"/);
+    expect(config.agents).toBe(agents);
+  });
+
+  it("keeps its settings in the runs collection's custom for the tools to read", () => {
+    const plugin = deepResearchPlugin({
+      search: () => Promise.resolve({}),
+      folder: ' Notes ',
+      maxActiveRuns: 4,
+    });
+
+    const config = plugin({
+      collections: [
+        { slug: 'members', auth: true, fields: [] },
+        { slug: 'files', file: true, fields: [] },
+      ],
+      ai: { defaultModel: 'test/chat' },
+      custom: { other: true },
+    } as never) as { custom?: unknown; collections: Array<{ slug: string; custom?: unknown }> };
+
+    expect(config.custom).toEqual({ other: true });
+    expect(config.collections.find(({ slug }) => slug === 'deep-research-runs')?.custom).toEqual({
+      'plugin-deep-research': { folder: 'Notes', maxActiveRuns: 4, users: 'members' },
+    });
   });
 
   it.each([0, -1, 1.5, Number.NaN, 'big'])(
@@ -121,8 +144,8 @@ describe('deep research guards', () => {
     expect(reportCalls[0].maxOutputTokens).toBe(32_000);
   });
 
-  it('keeps its cards in the import map when no agent gets the tools', () => {
-    const plugin = deepResearchPlugin({ search: () => Promise.resolve({}), agents: [] });
+  it('keeps its cards in the import map when no agent lists the tools', () => {
+    const plugin = deepResearchPlugin({ search: () => Promise.resolve({}) });
     const config = plugin({
       collections: [
         { slug: 'users', auth: true, fields: [] },
