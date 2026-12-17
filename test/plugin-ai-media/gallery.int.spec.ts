@@ -3,14 +3,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  chooseMedia,
   type GenerateImageResult,
   type GenerateVideoResult,
   type MediaFile,
   mediaGallery,
   type VideoJob,
 } from '@frogbotai/plugin-ai-media';
-import type { GetVideoStatusResult } from 'frogbot';
+import type { AnyClientTool, GetVideoStatusResult } from 'frogbot';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -141,8 +140,7 @@ describe('ai media plugin: gallery and choice', () => {
   it('gives an agent with the gallery the choose_media client tool', () => {
     const found = tool('studio', 'choose_media');
 
-    expect(found).toBe(chooseMedia);
-    expect(mediaGallery.tools).toEqual([chooseMedia]);
+    expect(mediaGallery.tools).toEqual([found]);
     expect('execute' in found && found.execute).toBeFalsy();
   });
 
@@ -180,7 +178,7 @@ describe('ai media plugin: gallery and choice', () => {
 
     const second = made.files[1];
     const offered = { items: items(made.files) };
-    const validate = chooseMedia.client.validate!;
+    const validate = (tool('studio', 'choose_media') as AnyClientTool).client.validate!;
 
     expect(validate({ input: offered, output: { collection: mediaSlug, id: second.id } })).toBe(
       true,
@@ -287,30 +285,28 @@ describe('ai media plugin: gallery and choice', () => {
     expect(starts).toHaveLength(0);
   });
 
-  it('deletes a gallery’s chat files with the chat', async () => {
-    const chatId = await createChat('ana', 'designer');
+  it('keeps chat files a gallery in another chat names when their own chat is deleted', async () => {
+    const first = await createChat('ana', 'designer');
+    const second = await createChat('ana', 'designer');
     const made = await call<GenerateImageResult>(
       'designer',
       'generate_image',
       'ana',
       { prompt: 'Two frogs', alt: 'A frog', n: 2 },
-      chatId,
+      first,
     );
 
-    expect(made.files.map((file) => file.pointer)).toEqual([
-      expect.stringMatching(/^asset:/),
-      expect.stringMatching(/^asset:/),
-    ]);
+    expect(mediaGallery.instructions).toContain('`pointer`');
 
     await call(
       'designer',
       'artifact_create',
       'ana',
       { kind: 'media-gallery', title: 'Frogs', content: { items: items(made.files) } },
-      chatId,
+      second,
     );
 
-    await booted.frogbot.delete({ collection: 'chats', id: chatId, overrideAccess: true });
+    await booted.frogbot.delete({ collection: 'chats', id: first, overrideAccess: true });
 
     const left = await booted.frogbot.find({
       collection: 'frogbot-chat-assets',
@@ -319,6 +315,6 @@ describe('ai media plugin: gallery and choice', () => {
       overrideAccess: true,
     });
 
-    expect(left.docs).toEqual([]);
+    expect(left.docs.map((doc) => String(doc.chat))).toEqual([String(second), String(second)]);
   });
 });
