@@ -27,6 +27,7 @@ import {
   unavailableTopic,
   usersSlug,
   vaultAgentSlug,
+  viewerAgentSlug,
 } from './shared.js';
 
 const Users: CollectionConfig = {
@@ -157,6 +158,16 @@ const readNotesApproved: Tool<typeof notesInput, string> = {
   approval: 'ask',
 };
 
+const showFileInput = z.object({ pointer: z.string() });
+
+const showFile: Tool<typeof showFileInput, { pointer: string; shown: true }> = {
+  slug: 'show_file',
+  description: 'Show a saved file.',
+  inputSchema: showFileInput,
+  execute: ({ pointer }) => ({ pointer, shown: true }),
+  modelOutput: ({ pointer }) => ({ text: `Showing ${pointer}.`, files: [pointer] }),
+};
+
 const generalAgent = general({ tools: [...todoTools] });
 
 export const generalAgentSlug = generalAgent.slug;
@@ -283,6 +294,14 @@ export default await buildTestConfig({
       instructions: 'Guard the vault.',
       mode: 'subagent',
       access: () => false,
+    },
+    {
+      slug: viewerAgentSlug,
+      model: 'test/media',
+      instructions: 'Look at files.',
+      hidden: true,
+      access: () => true,
+      tools: [showFile],
     },
     generalAgent,
   ],

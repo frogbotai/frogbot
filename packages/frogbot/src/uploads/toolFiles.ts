@@ -1,0 +1,171 @@
+import type { ModelMessage, ToolContent, ToolResultPart, UserContent } from 'ai';
+
+import type { FrogBotRequest } from '../types/request.js';
+import { unavailableMarker } from './attachmentParts.js';
+import { readPointer } from './readPointer.js';
+
+type ContentItem = Extract<ToolResultPart['output'], { type: 'content' }>['value'][number];
+
+type LoadedItem = Extract<ContentItem, { type: 'file-data' | 'text' }>;
+
+const MAX_TOOL_FILE_BYTES = 20 * 1024 * 1024;
+
+/** Per run: each pointer is read once, however many steps send it. */
+export type ToolFileCache = Map<string, Promise<LoadedItem>>;
+
+/** The part a tool's `modelOutput` file becomes: the pointer only, until `loadToolFiles` reads it. */
+export function toolFilePart(pointer: string): ContentItem {
+  return { type: 'custom', providerOptions: { frogbot: { file: pointer } } };
+}
+
+function filePointer(item: ContentItem): string | undefined {
+  if (item.type !== 'custom') return undefined;
+
+  const file = item.providerOptions?.frogbot?.file;
+
+  return typeof file === 'string' ? file : undefined;
+}
+
+async function loadFile({
+  req,
+  pointer,
+  overrideAccess,
+}: {
+  req: FrogBotRequest;
+  pointer: string;
+  overrideAccess: boolean;
+}): Promise<LoadedItem> {
+  try {
+    const file = await readPointer({ req, pointer, overrideAccess, maxBytes: MAX_TOOL_FILE_BYTES });
+
+    return {
+      type: 'file-data',
+      data: file.data.toString('base64'),
+      mediaType: file.mimeType,
+      filename: file.filename,
+    };
+  } catch (error) {
+    req.frogbot.logger.debug({ err: error, pointer }, '[frogbot] A tool result file did not load');
+
+    return { type: 'text', text: unavailableMarker({ filename: pointer }) };
+  }
+}
+
+/**
+ * Reads the files a tool's `modelOutput` named, with the run's `req`, and puts each in the tool
+ * result as a file part, or as a line naming it when it no longer loads. Messages without such a
+ * file come back unchanged.
+ */
+export async function loadToolFiles({
+  req,
+  messages,
+  overrideAccess = false,
+  cache = new Map(),
+}: {
+  req: FrogBotRequest;
+  messages: ModelMessage[];
+  overrideAccess?: boolean;
+  cache?: ToolFileCache;
+}): Promise<ModelMessage[]> {
+  const load = (pointer: string) => {
+    if (!cache.has(pointer)) cache.set(pointer, loadFile({ req, pointer, overrideAccess }));
+
+    return cache.get(pointer)!;
+  };
+
+  const results = messages.map(async (message): Promise<ModelMessage> => {
+    if (message.role !== 'tool' || !message.content.some(hasToolFile)) return message;
+
+    const content = await Promise.all(
+      message.content.map(async (part) => {
+        if (!hasToolFile(part)) return part;
+
+        const output = part.output as Extract<ToolResultPart['output'], { type: 'content' }>;
+        const value = await Promise.all(
+          output.value.map(async (item): Promise<ContentItem> => {
+            const pointer = filePointer(item);
+
+            return pointer === undefined ? item : load(pointer);
+          }),
+        );
+
+        return { ...part, output: { ...output, value } };
+      }),
+    );
+
+    return { ...message, content };
+  });
+
+  return Promise.all(results);
+}
+
+function hasToolFile(part: ToolContent[number]): part is ToolResultPart {
+  return (
+    part.type === 'tool-result' &&
+    part.output.type === 'content' &&
+    part.output.value.some((item) => filePointer(item) !== undefined)
+  );
+}
+
+/**
+ * Moves the files out of each tool message into a user message right after it, as OpenCode v1
+ * does, when the model's API can't carry them in a tool result. Chat Completions APIs send a tool
+ * result as text, so AI SDK would write the file there as JSON (`convert-to-openai-chat-messages.ts`);
+ * their models' `provider` ends in `.chat`. The tool result keeps its text.
+ */
+export function toolFilesToUser({
+  messages,
+  provider,
+}: {
+  messages: ModelMessage[];
+  provider: string;
+}): ModelMessage[] {
+  if (!messages.some(hasFileInToolResult) || !provider.endsWith('.chat')) return messages;
+
+  return messages.flatMap((message): ModelMessage[] => {
+    if (!hasFileInToolResult(message)) return [message];
+
+    const files: Exclude<UserContent, string> = [];
+
+    const content = message.content.map((part) => {
+      if (part.type !== 'tool-result' || part.output.type !== 'content') return part;
+
+      const kept = part.output.value.filter((item) => {
+        if (item.type !== 'file-data') return true;
+
+        files.push({
+          type: 'file',
+          data: item.data,
+          mediaType: item.mediaType,
+          ...(item.filename ? { filename: item.filename } : {}),
+        });
+
+        return false;
+      });
+
+      return { ...part, output: { ...part.output, value: kept } };
+    });
+
+    return [
+      { ...message, content },
+      {
+        role: 'user',
+        content: [{ type: 'text', text: 'The files from the tool results above:' }, ...files],
+      },
+    ];
+  });
+}
+
+function hasFileInToolResult(
+  message: ModelMessage,
+): message is Extract<ModelMessage, { role: 'tool' }> {
+  return (
+    message.role === 'tool' &&
+    message.content.some(
+      (part) =>
+        part.type === 'tool-result' &&
+        part.output.type === 'content' &&
+        part.output.value.some((item) => item.type === 'file-data'),
+    )
+  );
+}

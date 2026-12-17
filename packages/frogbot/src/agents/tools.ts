@@ -3,8 +3,9 @@ import { tool as aiTool } from 'ai';
 import { z } from 'zod';
 
 import { ToolFailure } from '../chat/toolErrorText.js';
-import type { AnyTool, ToolCtx, ToolOutputLimits } from '../tools/types.js';
+import type { AnyTool, Tool as FrogBotTool, ToolCtx, ToolOutputLimits } from '../tools/types.js';
 import { isClientTool } from '../tools/types.js';
+import { toolFilePart } from '../uploads/toolFiles.js';
 
 export const MAX_TOOL_OUTPUT_LINES = 2000;
 
@@ -61,9 +62,11 @@ export function toAISDKTools(
                 throw new ToolFailure(error);
               }
             },
-            ...(t.maxOutput !== false && {
-              toModelOutput: ({ output }) => capToolOutput(output, t.maxOutput || {}),
-            }),
+            ...(t.modelOutput
+              ? { toModelOutput: ({ output }) => modelOutputOf(t, output) }
+              : t.maxOutput !== false && {
+                  toModelOutput: ({ output }) => capToolOutput(output, t.maxOutput || {}),
+                }),
           }),
     ]),
   );
@@ -78,23 +81,67 @@ export function toAISDKToolsContext(
   );
 }
 
-function capToolOutput(
+function isSkipped(output: unknown): boolean {
+  return (
+    typeof output === 'object' &&
+    output !== null &&
+    'skipped' in output &&
+    'reason' in output &&
+    output.reason === SKIPPED_FOR_CLIENT_INPUT.reason
+  );
+}
+
+function modelOutputOf(
+  { modelOutput, maxOutput }: Pick<FrogBotTool, 'modelOutput' | 'maxOutput'>,
   output: unknown,
+) {
+  const limits = maxOutput || {};
+
+  if (isSkipped(output)) return capToolOutput(output, limits);
+
+  let shown: ReturnType<NonNullable<typeof modelOutput>>;
+
+  try {
+    shown = modelOutput!(output);
+  } catch {
+    return capToolOutput(output, limits);
+  }
+
+  return {
+    type: 'content' as const,
+    value: [
+      {
+        type: 'text' as const,
+        text: maxOutput === false ? shown.text : capText(shown.text, limits),
+      },
+      ...(shown.files ?? []).map(toolFilePart),
+    ],
+  };
+}
+
+function capToolOutput(output: unknown, limits: ToolOutputLimits) {
+  const text = typeof output === 'string' ? output : (JSON.stringify(output, null, 2) ?? 'null');
+  const capped = capText(text, limits);
+
+  if (capped !== text || typeof output === 'string') {
+    return { type: 'text' as const, value: capped };
+  }
+
+  return { type: 'json' as const, value: JSON.parse(text) as JSONValue };
+}
+
+function capText(
+  text: string,
   {
     lines: maxLines = MAX_TOOL_OUTPUT_LINES,
     bytes: maxBytes = MAX_TOOL_OUTPUT_BYTES,
   }: ToolOutputLimits,
-) {
-  const text = typeof output === 'string' ? output : (JSON.stringify(output, null, 2) ?? 'null');
+): string {
   const lines = text.split('\n');
 
   if (text.endsWith('\n')) lines.pop();
 
-  if (lines.length <= maxLines && Buffer.byteLength(text, 'utf8') <= maxBytes) {
-    return typeof output === 'string'
-      ? { type: 'text' as const, value: output }
-      : { type: 'json' as const, value: JSON.parse(text) as JSONValue };
-  }
+  if (lines.length <= maxLines && Buffer.byteLength(text, 'utf8') <= maxBytes) return text;
 
   const kept: string[] = [];
   let bytes = 0;
@@ -123,10 +170,7 @@ function capToolOutput(
   const cutNote = cut ? `, line ${kept.length} cut` : '';
   const marker = `[showing ${shown} of ${lines.length}${cutNote}; output truncated]`;
 
-  return {
-    type: 'text' as const,
-    value: kept.length > 0 ? `${kept.join('\n')}\n${marker}` : marker,
-  };
+  return kept.length > 0 ? `${kept.join('\n')}\n${marker}` : marker;
 }
 
 function utf8Start(line: string, maxBytes: number): string {

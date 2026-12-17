@@ -578,6 +578,8 @@ export type {
   ToolAnnotations,
   ToolCtx,
   ToolLabel,
+  ToolModelOutput,
+  ToolModelOutputOf,
   ToolOutputLimits,
   ToolSource,
   ToolSummary,

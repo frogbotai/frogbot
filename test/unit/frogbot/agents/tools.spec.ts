@@ -209,6 +209,59 @@ describe('toAISDKTools output cap', () => {
   });
 });
 
+describe('toAISDKTools modelOutput', () => {
+  function render(modelOutput: Tool['modelOutput'], maxOutput?: Tool['maxOutput']): AnyTool {
+    return {
+      ...lookup(() => ({ id: 'file:7', filename: 'frame.png', width: 1568 }), maxOutput),
+      modelOutput,
+    };
+  }
+
+  it('sends its text and a pointer part per file in place of the result', async () => {
+    const seen = await modelSees(
+      render((output: { id: string; filename: string }) => ({
+        text: `Rendered ${output.filename}.`,
+        files: [output.id],
+      })),
+    );
+
+    expect(seen).toEqual({
+      type: 'content',
+      value: [
+        { type: 'text', text: 'Rendered frame.png.' },
+        { type: 'custom', providerOptions: { frogbot: { file: 'file:7' } } },
+      ],
+    });
+  });
+
+  it("cuts its text with the tool's maxOutput, and not when the cap is off", async () => {
+    const text = numbered(5);
+    const shown = () => ({ text });
+
+    await expect(modelSees(render(shown, { lines: 2 }))).resolves.toEqual({
+      type: 'content',
+      value: [{ type: 'text', text: `${numbered(2)}\n[showing lines 1-2 of 5; output truncated]` }],
+    });
+    await expect(modelSees(render(shown, false))).resolves.toEqual({
+      type: 'content',
+      value: [{ type: 'text', text }],
+    });
+  });
+
+  it('sends the capped result when modelOutput throws, as on a result saved in an older shape', async () => {
+    const seen = await modelSees(
+      render(() => {
+        throw new Error('No such field.');
+      }),
+    );
+
+    expect(seen).toEqual({
+      type: 'json',
+      value: { id: 'file:7', filename: 'frame.png', width: 1568 },
+    });
+  });
+});
+
 describe('toAISDKTools context', () => {
   it("passes the run's abort signal and the call's ID to execute", async () => {
     const controller = new AbortController();

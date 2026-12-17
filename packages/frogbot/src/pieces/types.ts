@@ -7,7 +7,14 @@ import type { AdminIcon } from '../admin/types.js';
 import type { ProviderName } from '../ai/providerNames.js';
 import type { PieceChannelQuestions } from '../channels/questions/types.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
-import type { Tool, ToolAnnotations, ToolCtx, ToolLabel, ToolSummary } from '../tools/types.js';
+import type {
+  Tool,
+  ToolAnnotations,
+  ToolCtx,
+  ToolLabel,
+  ToolModelOutputOf,
+  ToolSummary,
+} from '../tools/types.js';
 import type { TriggerEvent } from '../triggers/types.js';
 import type { TypedUser } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -89,6 +96,8 @@ export type PieceActionDefinition<
    * An app's own tool with the same slug, and its `component`, replaces it.
    */
   component?: Tool['component'];
+  /** What the model sees of a call, copied onto the action's tool. See the tool's `modelOutput`. */
+  modelOutput?: ToolModelOutputOf<Awaited<TResult>>;
   options?: Partial<{
     [TKey in keyof z.output<TInput>]: (args: {
       input: Partial<z.output<TInput>>;
