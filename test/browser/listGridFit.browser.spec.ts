@@ -169,6 +169,25 @@ test('a narrow column fits its whole header, controls included', async ({ page }
   expect(await clipped(page, 'stage')).toEqual([]);
 });
 
+test('fitting a column fits its summary total too', async ({ page }) => {
+  await page.goto('/collections/deals?limit=10');
+
+  const total = page.locator('tfoot.fb-list-summary [data-column="amount"]');
+
+  await expect(total.locator('.fb-list-summary__value')).toHaveText(/\$/);
+  await expect(page.locator('.fb-list-grid tbody tr')).toHaveCount(10);
+
+  await fit(page, 'amount');
+  await expect.poll(async () => (await storedWidths(page))?.amount).toBeDefined();
+
+  const clippedTotal = await total
+    .locator('.fb-list-summary__value')
+    .evaluate((value) => value.scrollWidth > value.clientWidth);
+
+  expect(clippedTotal).toBe(false);
+  expect(await clipped(page, 'amount')).toEqual([]);
+});
+
 test('one double-click fits the column in every group table alike', async ({ page }) => {
   await page.goto('/collections/deals?groupBy=stage');
   await expect(page.locator('.fb-list-group').first()).toBeVisible();

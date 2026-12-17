@@ -33,20 +33,22 @@ function cellWidth(cell: HTMLTableCellElement): number {
 }
 
 /**
- * The one-line width of a column's header and loaded cells in every table of the grid, in
- * pixels. Cells still loading or being edited are skipped. `data-fitting` lifts the column's caps
+ * The one-line width of a column's header, loaded cells and summary total in every table of the
+ * grid, in pixels. Cells still loading or being edited, and a summary with no total, are skipped. `data-fitting` lifts the column's caps
  * while it reads and is removed before returning, so nothing paints in between.
  */
 export function measureColumn(grid: HTMLElement, accessor: string): number[] {
   const match = `:is(${columnSelector(accessor)})`;
   const cells = Array.from(
     grid.querySelectorAll<HTMLTableCellElement>(
-      `${tables} thead th${match}, ${tables} tbody td${match}`,
+      ['thead th', 'tbody td', 'tfoot.fb-list-summary td']
+        .map((cell) => `${tables} ${cell}${match}`)
+        .join(','),
     ),
   ).filter(
     (cell) =>
       !cell.hasAttribute('data-cell-editing') &&
-      !cell.querySelector('.fb-relationship-cell__shimmer'),
+      !cell.querySelector('.fb-relationship-cell__shimmer, .fb-list-summary__button--empty'),
   );
 
   grid.setAttribute('data-fitting', '');
