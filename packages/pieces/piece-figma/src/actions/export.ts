@@ -174,7 +174,13 @@ export const renderPreview = defineAction({
     const images = await render({
       client,
       fileKey: target.fileKey,
-      query: { ids: node.id, format: 'png', scale: rounded, version: input.version },
+      query: {
+        ids: node.id,
+        format: 'png',
+        scale: rounded,
+        use_absolute_bounds: true,
+        version: input.version,
+      },
       signal,
     });
 
