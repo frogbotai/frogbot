@@ -90,7 +90,7 @@ function importBefore(collection: CollectionConfig | undefined) {
       ...args,
       batchNumber: 1,
       format: 'csv',
-      req: { payload: { collections: { posts: { config: { flattenedFields: postFields } } } } },
+      req: { frogbot: { collections: { posts: { config: { flattenedFields: postFields } } } } },
       totalBatches: 1,
     });
 }

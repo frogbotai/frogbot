@@ -1,6 +1,4 @@
-import type { Access, DocID, FrogBotRequest } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
-import type { Where } from 'payload';
+import { type Access, type DocID, executeAccess, type FrogBotRequest } from 'frogbot';
 
 import { driveError } from './errors.js';
 import type {
@@ -30,8 +28,6 @@ export type DriveRuntime = {
 };
 
 export type DriveOperation = 'create' | 'read' | 'update' | 'delete';
-
-type AccessResult = boolean | Where;
 
 export const ADOPT_TASK = 'drive-adopt';
 
@@ -169,7 +165,7 @@ export async function writeEach(
       collection,
       id,
       data,
-      req: toPayloadRequest(req),
+      req,
       returning: false,
     });
   }
@@ -208,11 +204,8 @@ export async function assertAllowed(
   if (ids.length === 0) return;
 
   const slug = collectionOf(runtime, kind);
-  const payloadReq = toPayloadRequest(req);
-  const rule = payloadReq.payload.collections[slug]?.config.access[operation] as
-    ((args: { req: typeof payloadReq }) => AccessResult | Promise<AccessResult>) | undefined;
-
-  const allowed = rule ? await rule({ req: payloadReq }) : false;
+  const rule = req.frogbot.collections[slug]?.config.access[operation];
+  const allowed = rule ? await executeAccess({ disableErrors: true, req, slug }, rule) : false;
 
   if (allowed === true) return;
 

@@ -28,6 +28,73 @@ const PAYLOAD_UI = /^@payloadcms\/ui(?:\/|$)/;
 
 const FROGBOT = /^frogbot(?:\/|$)/;
 
+const FROGBOT_INTERNAL = 'frogbot/internal';
+
+const CONVERTERS =
+  /^(?:toPayloadRequest|toFrogBotRequest|attachRegisteredFrogBot|getPayloadConfig|wrapPayloadPlugin|fromPayload\w*|toPayload\w*)$/;
+
+const PAYLOAD_LAYER =
+  /^packages\/(?:frogbot\/|ui\/src\/admin\/|next\/|db-[^/]+\/|storage-[^/]+\/|graphql\/)/;
+
+const APP_CODE = /^(?:packages|templates|examples)\//;
+
+const HOLDER = /(?:^(?:req|request|props|args)|Req|Request|Props)$/;
+
+const WRAPPER = ['wrapPayloadPlugin'];
+
+/**
+ * Converter uses `frogbot` has no public piece for yet, each a gap the `frogbot` object should close
+ * (DR-192, #1333): wrappers of a Payload plugin, which hand it Payload's config and get Payload's
+ * request in its callbacks; components Payload renders with its own props, since the import map,
+ * preferences and login slots aren't on `req.frogbot`; and two-factor's use of Payload's login, reset
+ * and first-register operations. The check fails when an entry stops matching, so the list only shrinks.
+ */
+export const KNOWN_GAPS = {
+  'packages/plugins/plugin-nested-docs/src/index.ts': WRAPPER,
+  'packages/plugins/plugin-redirects/src/index.ts': WRAPPER,
+  'packages/plugins/plugin-sentry/src/index.ts': WRAPPER,
+  'packages/plugins/plugin-stripe/src/index.ts': WRAPPER,
+  'packages/plugins/plugin-seo/src/index.ts': [
+    'attachRegisteredFrogBot',
+    'fromPayloadConfig',
+    'fromPayloadFields',
+    'toPayloadConfig',
+    'toPayloadFields',
+  ],
+  'packages/plugins/plugin-multi-tenant/src/index.ts': [
+    'fromPayloadConfig',
+    'toPayloadConfig',
+    'toPayloadFields',
+  ],
+  'packages/plugins/plugin-multi-tenant/src/convert.ts': [
+    'attachRegisteredFrogBot',
+    'toPayloadField',
+  ],
+  'packages/plugins/plugin-multi-tenant/src/fields.ts': ['fromPayloadField', 'toPayloadFields'],
+  'packages/plugins/plugin-import-export/src/index.ts': [
+    'attachRegisteredFrogBot',
+    'fromPayloadConfig',
+    'toPayloadCollectionConfig',
+    'wrapPayloadPlugin',
+    'req.payload',
+  ],
+  'packages/plugins/plugin-mcp/src/access.ts': ['attachRegisteredFrogBot'],
+  'packages/plugins/plugin-mcp/src/tools.ts': ['attachRegisteredFrogBot'],
+  'packages/richtext-lexical/src/features/blocks/premade/CodeBlock/index.ts': ['fromPayloadFields'],
+  'packages/plugins/plugin-ai-policy/src/rsc.tsx': ['props.payload'],
+  'packages/plugins/plugin-api-keys/src/rsc.tsx': ['props.payload'],
+  'packages/plugins/plugin-comments/src/rsc/RecordComments.tsx': ['req.payload'],
+  'packages/plugins/plugin-comments/src/rsc/target.ts': ['req.payload'],
+  'packages/plugins/plugin-notifications/src/rsc/InboxView.tsx': [
+    'attachRegisteredFrogBot',
+    'req.payload',
+    'props.payload',
+  ],
+  'packages/plugins/plugin-notifications/src/rsc/NotificationsBell.tsx': ['props.payload'],
+  'packages/plugins/plugin-two-factor/src/rsc.tsx': ['req.payload'],
+  'packages/plugins/plugin-two-factor/src/context.ts': ['toPayloadRequest', 'payloadReq.payload'],
+};
+
 export const RULES = {
   'ui-shared':
     'packages/ui outside src/admin imports no @payloadcms/*, payload, next, @frogbotai/next or admin code',
@@ -35,6 +102,10 @@ export const RULES = {
   'ui-admin-next':
     'packages/ui/src/admin imports no next, @payloadcms/next or @frogbotai/next; it uses its adapters',
   'payload-ui': 'only packages/ui/src/admin imports @payloadcms/ui',
+  'payload-converters':
+    "code outside FrogBot's Payload layer uses req.frogbot and the frogbot API, not frogbot/internal converters or req.payload",
+  'stale-gap':
+    'a KNOWN_GAPS entry in scripts/check-package-boundaries.mjs no longer matches; remove it',
   manifest:
     'packages/ui lists @payloadcms/ui, @payloadcms/translations, payload and frogbot only as optional peers and dev dependencies, and never names next',
 };
@@ -170,7 +241,107 @@ function payloadUIProblems(file, imports) {
     .map(({ specifier, line }) => ({ file, line, specifier, rule: 'payload-ui' }));
 }
 
-export function checkPackageBoundaries({ root = ROOT } = {}) {
+function holderName(node) {
+  if (ts.isIdentifier(node)) return node.text;
+
+  if (ts.isPropertyAccessExpression(node)) return node.name.text;
+
+  return undefined;
+}
+
+function holdsPayload(node) {
+  const name = holderName(node);
+
+  return name !== undefined && HOLDER.test(name);
+}
+
+function bindsPayload(pattern) {
+  return pattern.elements.some(
+    (element) => (element.propertyName ?? element.name).getText() === 'payload',
+  );
+}
+
+function typeName(type) {
+  return type && ts.isTypeReferenceNode(type) ? type.typeName.getText() : undefined;
+}
+
+export function converterUses(file, text) {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const found = [];
+
+  const add = (node, name) => {
+    const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
+
+    found.push({ name, line: line + 1 });
+  };
+
+  const visit = (node) => {
+    if (
+      ts.isImportDeclaration(node) &&
+      ts.isStringLiteralLike(node.moduleSpecifier) &&
+      node.moduleSpecifier.text === FROGBOT_INTERNAL
+    ) {
+      const bindings = node.importClause?.namedBindings;
+
+      if (bindings && ts.isNamedImports(bindings)) {
+        for (const element of bindings.elements) {
+          const imported = (element.propertyName ?? element.name).text;
+
+          if (CONVERTERS.test(imported)) add(element, imported);
+        }
+      }
+    } else if (
+      ts.isPropertyAccessExpression(node) &&
+      node.name.text === 'payload' &&
+      holdsPayload(node.expression)
+    ) {
+      add(node, `${holderName(node.expression)}.payload`);
+    } else if (
+      ts.isVariableDeclaration(node) &&
+      ts.isObjectBindingPattern(node.name) &&
+      node.initializer &&
+      holdsPayload(node.initializer) &&
+      bindsPayload(node.name)
+    ) {
+      add(node, `${holderName(node.initializer)}.payload`);
+    } else if (
+      ts.isParameter(node) &&
+      ts.isObjectBindingPattern(node.name) &&
+      /Props$/.test(typeName(node.type) ?? '') &&
+      bindsPayload(node.name)
+    ) {
+      add(node, 'props.payload');
+    }
+
+    ts.forEachChild(node, visit);
+  };
+
+  visit(source);
+
+  return found;
+}
+
+function converterProblems(file, text, gaps) {
+  const allowed = new Set(gaps[file] ?? []);
+  const problems = [];
+  const used = new Set();
+
+  for (const { name, line } of converterUses(file, text)) {
+    used.add(name);
+
+    if (!allowed.has(name)) {
+      problems.push({ file, line, specifier: name, rule: 'payload-converters' });
+    }
+  }
+
+  for (const name of allowed) {
+    if (!used.has(name)) problems.push({ file, line: 0, specifier: name, rule: 'stale-gap' });
+  }
+
+  return problems;
+}
+
+export function checkPackageBoundaries({ root = ROOT, gaps = KNOWN_GAPS } = {}) {
   const manifest = JSON.parse(readFileSync(path.join(root, UI_MANIFEST), 'utf8'));
   const problems = uiManifestProblems(manifest).map((field) => ({
     file: UI_MANIFEST,
@@ -194,6 +365,26 @@ export function checkPackageBoundaries({ root = ROOT } = {}) {
     problems.push(...payloadUIProblems(file, imports));
   }
 
+  const appFiles = ['packages', 'templates', 'examples'].flatMap((dir) => sourceFiles(root, dir));
+
+  for (const file of appFiles) {
+    if (!APP_CODE.test(file) || PAYLOAD_LAYER.test(file)) continue;
+
+    const text = readFileSync(path.join(root, file), 'utf8');
+
+    if (!text.includes(FROGBOT_INTERNAL) && !text.includes('payload')) continue;
+
+    problems.push(...converterProblems(file, text, gaps));
+  }
+
+  for (const file of Object.keys(gaps)) {
+    if (!appFiles.includes(file)) {
+      problems.push(
+        ...gaps[file].map((name) => ({ file, line: 0, specifier: name, rule: 'stale-gap' })),
+      );
+    }
+  }
+
   return problems;
 }
 
@@ -201,15 +392,21 @@ function main() {
   const problems = checkPackageBoundaries();
 
   if (problems.length === 0) {
-    console.log('✔ @frogbotai/ui keeps Payload and admin code in src/admin, and Next out.');
+    console.log(
+      '✔ @frogbotai/ui keeps Payload and admin code in src/admin, and Next out; app code uses no Payload converters.',
+    );
 
     return;
   }
 
-  console.error('✖ These break the UI package boundaries:\n');
+  console.error('✖ These break the package boundaries:\n');
 
   for (const { file, line, specifier, field, rule } of problems) {
-    const where = field ? `${file} → ${field}` : `${file}:${line} imports ${specifier}`;
+    const where = field
+      ? `${file} → ${field}`
+      : rule === 'payload-converters' || rule === 'stale-gap'
+        ? `${file}:${line} uses ${specifier}`
+        : `${file}:${line} imports ${specifier}`;
 
     console.error(`  ${where}\n    ${RULES[rule]}`);
   }

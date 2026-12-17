@@ -41,7 +41,7 @@ describe(`form builder field lists [${adapterLabel}]`, () => {
   });
 
   async function fieldsOf(slug: string): Promise<FormFieldInfo[]> {
-    const runtime = await loadRuntime(booted.frogbot);
+    const runtime = loadRuntime(booted.frogbot);
     const target = runtime?.targets.get(slug);
     if (!runtime || !target) throw new Error(`No forms target ${slug}`);
 

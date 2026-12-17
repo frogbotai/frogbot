@@ -7,8 +7,9 @@ import { toPayloadRequest } from 'frogbot/internal';
 
 export type DefaultTemplateProps = Omit<
   PayloadDefaultTemplateProps,
-  'globalSlug' | 'payload' | 'req'
+  'globalSlug' | 'payload' | 'req' | 'user'
 > & {
+  /** The admin page's request. The template's user menu and nav show its `user`. */
   req: FrogBotRequest;
 };
 
@@ -30,11 +31,14 @@ function getIssuedRuntime(req: FrogBotRequest): PayloadDefaultTemplateProps['pay
 }
 
 export function DefaultTemplate({ req, ...props }: DefaultTemplateProps) {
+  const payloadReq = toPayloadRequest(req);
+
   return (
     <PayloadDefaultTemplate
       {...props}
       payload={getIssuedRuntime(req)}
-      req={toPayloadRequest(req)}
+      req={payloadReq}
+      user={payloadReq.user ?? undefined}
     />
   );
 }
