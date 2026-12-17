@@ -10,6 +10,9 @@ vi.mock('../../../../packages/frogbot/src/uploads/readPointer.js', () => ({ read
 const { loadToolFiles, toolFilePart, toolFilesToUser } =
   await import('../../../../packages/frogbot/src/uploads/toolFiles.js');
 
+const { estimateModelMessages } =
+  await import('../../../../packages/frogbot/src/chat/compaction/estimate.js');
+
 const req = { frogbot: { logger: { debug: vi.fn() } } } as unknown as FrogBotRequest;
 
 const PNG = Buffer.from('png bytes');
@@ -136,18 +139,63 @@ describe('toolFilesToUser', () => {
     ]);
   });
 
-  it.each(['openai.responses', 'anthropic.messages', 'amazon-bedrock', 'google.generative-ai'])(
-    'keeps the files in the tool result for %s, which carries them',
-    async (provider) => {
-      const messages = await loadToolFiles({ req, messages: [toolMessage('file:7')] });
+  it('answers every tool call of a step before the user message, as after an approval', async () => {
+    const calls: ModelMessage = {
+      role: 'assistant',
+      content: [
+        { type: 'tool-call', toolCallId: 'call-1', toolName: 'figma_renderPreview', input: {} },
+        { type: 'tool-call', toolCallId: 'call-2', toolName: 'gated', input: {} },
+      ],
+    };
 
-      expect(toolFilesToUser({ messages, provider })).toBe(messages);
-    },
-  );
+    const gated: ModelMessage = {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'call-2',
+          toolName: 'gated',
+          output: { type: 'text', value: 'ok' },
+        },
+      ],
+    };
+
+    const loaded = await loadToolFiles({ req, messages: [calls, toolMessage('file:7'), gated] });
+
+    expect(
+      toolFilesToUser({ messages: loaded, provider: 'openai.chat' }).map(({ role }) => role),
+    ).toEqual(['assistant', 'tool', 'tool', 'user']);
+  });
+
+  it.each([
+    'openai.responses',
+    'anthropic.messages',
+    'amazon-bedrock',
+    'google.generative-ai',
+    'google.vertex.chat',
+  ])('keeps the files in the tool result for %s, which carries them', async (provider) => {
+    const messages = await loadToolFiles({ req, messages: [toolMessage('file:7')] });
+
+    expect(toolFilesToUser({ messages, provider })).toBe(messages);
+  });
 
   it('leaves messages without a file alone', () => {
     const messages: ModelMessage[] = [toolMessage()];
 
     expect(toolFilesToUser({ messages, provider: 'openai.chat' })).toBe(messages);
+  });
+});
+
+describe('the compaction estimate of a loaded tool file', () => {
+  it('counts a picture as an image, not as its base64', async () => {
+    readPointer.mockResolvedValueOnce({
+      data: Buffer.alloc(1024 * 1024, 1),
+      mimeType: 'image/png',
+      filename: 'frame.png',
+    });
+
+    const loaded = await loadToolFiles({ req, messages: [toolMessage('file:big')] });
+
+    expect(estimateModelMessages(loaded)).toBeLessThan(10_000);
   });
 });

@@ -593,13 +593,14 @@ export function createAgentInstance(
         : false);
 
     const cacheTtl = runCacheTtl(agentConfig.promptCache?.ttl, options.humanPaced === true);
+    const toolFiles: ToolFileCache = new Map();
     const run: AgentRun = {
       op,
       selection,
       promptModel: selection.model,
       models: [],
       hashes: new Map(),
-      toolFiles: new Map(),
+      toolFiles,
       mcpTools: mcp.tools,
       mcpApprovals: mcp.approvals,
       ...(askTool ? { askTool } : {}),
@@ -615,6 +616,8 @@ export function createAgentInstance(
               tools,
               options: options.compaction,
               abortSignal: call.abortSignal,
+              overrideAccess,
+              toolFiles,
               ...(agentConfig.memory
                 ? {
                     beforeCompaction: (input: CompactionInput) =>

@@ -212,8 +212,12 @@ describe('toAISDKTools output cap', () => {
 describe('toAISDKTools modelOutput', () => {
   function render(modelOutput: Tool['modelOutput'], maxOutput?: Tool['maxOutput']): AnyTool {
     return {
-      ...lookup(() => ({ id: 'file:7', filename: 'frame.png', width: 1568 }), maxOutput),
+      slug: 'lookup',
+      description: 'Look something up',
+      inputSchema: z.object({}),
+      execute: () => ({ id: 'file:7', filename: 'frame.png', width: 1568 }),
       modelOutput,
+      ...(maxOutput !== undefined && { maxOutput }),
     };
   }
 

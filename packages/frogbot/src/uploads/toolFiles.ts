@@ -108,10 +108,9 @@ function hasToolFile(part: ToolContent[number]): part is ToolResultPart {
 }
 
 /**
- * Moves the files out of each tool message into a user message right after it, as OpenCode v1
- * does, when the model's API can't carry them in a tool result. Chat Completions APIs send a tool
- * result as text, so AI SDK would write the file there as JSON (`convert-to-openai-chat-messages.ts`);
- * their models' `provider` ends in `.chat`. The tool result keeps its text.
+ * Moves the files out of the tool results into a user message after the step's tool messages, as
+ * OpenCode v1 does, when the model's API can't carry them in a tool result. The results keep their
+ * text, and every tool call is still answered before the user message.
  */
 export function toolFilesToUser({
   messages,
@@ -120,40 +119,62 @@ export function toolFilesToUser({
   messages: ModelMessage[];
   provider: string;
 }): ModelMessage[] {
-  if (!messages.some(hasFileInToolResult) || !provider.endsWith('.chat')) return messages;
+  if (!messages.some(hasFileInToolResult) || !stringifiesToolFiles(provider)) return messages;
 
-  return messages.flatMap((message): ModelMessage[] => {
-    if (!hasFileInToolResult(message)) return [message];
+  const files: Exclude<UserContent, string> = [];
+  const result: ModelMessage[] = [];
 
-    const files: Exclude<UserContent, string> = [];
+  const flush = () => {
+    if (files.length === 0) return;
 
-    const content = message.content.map((part) => {
-      if (part.type !== 'tool-result' || part.output.type !== 'content') return part;
+    result.push({
+      role: 'user',
+      content: [
+        { type: 'text', text: 'The files from the tool results above:' },
+        ...files.splice(0),
+      ],
+    });
+  };
 
-      const kept = part.output.value.filter((item) => {
-        if (item.type !== 'file-data') return true;
+  for (const message of messages) {
+    if (message.role !== 'tool') flush();
 
-        files.push({
-          type: 'file',
-          data: item.data,
-          mediaType: item.mediaType,
-          ...(item.filename ? { filename: item.filename } : {}),
-        });
+    result.push(hasFileInToolResult(message) ? withoutFiles(message, files) : message);
+  }
 
-        return false;
+  flush();
+
+  return result;
+}
+
+function withoutFiles(
+  message: Extract<ModelMessage, { role: 'tool' }>,
+  files: Exclude<UserContent, string>,
+): ModelMessage {
+  const content = message.content.map((part) => {
+    if (part.type !== 'tool-result' || part.output.type !== 'content') return part;
+
+    const kept = part.output.value.filter((item) => {
+      if (item.type !== 'file-data') return true;
+
+      files.push({
+        type: 'file',
+        data: item.data,
+        mediaType: item.mediaType,
+        ...(item.filename ? { filename: item.filename } : {}),
       });
 
-      return { ...part, output: { ...part.output, value: kept } };
+      return false;
     });
 
-    return [
-      { ...message, content },
-      {
-        role: 'user',
-        content: [{ type: 'text', text: 'The files from the tool results above:' }, ...files],
-      },
-    ];
+    return { ...part, output: { ...part.output, value: kept } };
   });
+
+  return { ...message, content };
+}
+
+function stringifiesToolFiles(provider: string): boolean {
+  return provider.endsWith('.chat') && !provider.startsWith('google.');
 }
 
 function hasFileInToolResult(
