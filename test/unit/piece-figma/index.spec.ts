@@ -246,6 +246,25 @@ describe('OAuth refresh', () => {
     });
   });
 
+  it('form-encodes the client id and secret for basic auth, as the token exchange does', async () => {
+    const app = { clientId: 'client id', clientSecret: "s3cr*t!(x)'~" };
+    const fetch = vi.fn<typeof globalThis.fetch>(() =>
+      Promise.resolve(json({ access_token: 'fresh', expires_in: 60 })),
+    );
+
+    vi.stubGlobal('fetch', fetch);
+
+    await figmaOAuth.refresh({
+      tokens: { access_token: 'old', refresh_token: 'r' },
+      req: { headers: new Headers() } as never,
+      app,
+    });
+
+    expect(new Headers(fetch.mock.calls[0][1]?.headers).get('authorization')).toBe(
+      `Basic ${Buffer.from('client+id:s3cr*t%21%28x%29%27%7E').toString('base64')}`,
+    );
+  });
+
   it('fails without a refresh token or with a refused refresh', async () => {
     const app = { clientId: 'client', clientSecret: 'secret' };
     const req = { headers: new Headers() } as never;

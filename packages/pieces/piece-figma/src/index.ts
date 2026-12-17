@@ -45,6 +45,10 @@ const refreshed = z.object({
 
 const FIGMA_REFRESH_URL = 'https://api.figma.com/v1/oauth/refresh';
 
+function formEncode(value: string): string {
+  return new URLSearchParams({ value }).toString().slice('value='.length);
+}
+
 export const figmaOAuth = {
   authorizationUrl: 'https://www.figma.com/oauth',
   tokenUrl: 'https://api.figma.com/v1/oauth/token',
@@ -64,9 +68,7 @@ export const figmaOAuth = {
       method: 'POST',
       headers: {
         accept: 'application/json',
-        authorization: `Basic ${Buffer.from(
-          `${encodeURIComponent(app.clientId)}:${encodeURIComponent(app.clientSecret)}`,
-        ).toString('base64')}`,
+        authorization: `Basic ${Buffer.from(`${formEncode(app.clientId)}:${formEncode(app.clientSecret)}`).toString('base64')}`,
         'content-type': 'application/x-www-form-urlencoded',
       },
       body: new URLSearchParams({ refresh_token: tokens.refresh_token }),
