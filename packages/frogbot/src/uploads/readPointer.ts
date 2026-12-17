@@ -11,8 +11,6 @@ export type ReadPointerProps = {
   maxBytes?: number;
   /** Give up on the stored read after this long. Defaults to 30 seconds. */
   timeoutMs?: number;
-  /** Skip the user's access, as a trusted run does. @default false */
-  overrideAccess?: boolean;
 };
 
 /** A file read through its pointer: its document, name, type and bytes. */
@@ -46,13 +44,12 @@ export function pointerCollection(req: FrogBotRequest, { role }: FilePointer): s
   return slug;
 }
 
-/** Loads a pointer's document and bytes with the request user's access, unless `overrideAccess`. */
+/** Loads a pointer's document and bytes with the request user's access, never skipping it. */
 export async function readPointer({
   req,
   pointer,
   maxBytes,
   timeoutMs,
-  overrideAccess = false,
 }: ReadPointerProps): Promise<PointerFile> {
   const parsed = typeof pointer === 'string' ? parsePointer(pointer) : pointer;
   const collection = pointerCollection(req, parsed);
@@ -66,7 +63,7 @@ export async function readPointer({
       id: parsed.id,
       depth: 0,
       req,
-      overrideAccess,
+      overrideAccess: false,
     });
   } catch (error) {
     throw fileReadError(error, label);
