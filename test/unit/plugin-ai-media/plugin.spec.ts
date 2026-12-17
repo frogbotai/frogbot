@@ -35,19 +35,12 @@ describe('aiMediaPlugin', () => {
     );
   });
 
-  it('registers the chat card for an upload destination', async () => {
-    const config = await aiMediaPlugin()(
-      configWith([{ slug: 'media', upload: true, fields: [] }], 'media'),
-    );
+  it('accepts an upload destination and leaves the config as it was', async () => {
+    const input = configWith([{ slug: 'media', upload: true, fields: [] }], 'media');
+    const config = await aiMediaPlugin()(input);
 
-    expect(config.admin).toMatchObject({
-      dependencies: {
-        '@frogbotai/plugin-ai-media/client#MediaCard': {
-          path: '@frogbotai/plugin-ai-media/client#MediaCard',
-          type: 'component',
-        },
-      },
-    });
+    expect(config.admin).toEqual(input.admin);
+    expect(config.collections).toEqual(input.collections);
   });
 });
 

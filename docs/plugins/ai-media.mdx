@@ -14,7 +14,7 @@ pnpm add @frogbotai/plugin-ai-media
 
 ## Configuration
 
-List `aiMediaPlugin()` in `plugins`, which registers the chat card, and the tools in an agent's `tools`. Nothing is added to an agent you don't list it on.
+List `aiMediaPlugin()` in `plugins`, which checks each tool's `destination` when the config loads, and the tools in an agent's `tools`. Nothing is added to an agent you don't list it on.
 
 ```ts
 import { aiMediaPlugin, imageTools } from '@frogbotai/plugin-ai-media'

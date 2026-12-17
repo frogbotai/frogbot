@@ -1,6 +1,5 @@
 import { definePlugin, type FrogBotConfig, type Plugin } from 'frogbot';
 
-import { MEDIA_CARD } from './image.js';
 import { mediaTool } from './registry.js';
 
 export { type GenerateImageTool, imageTools } from './image.js';
@@ -24,10 +23,6 @@ declare module 'frogbot' {
 function fail(message: string): never {
   throw new Error(`[plugin-ai-media] ${message}`);
 }
-
-type Admin = NonNullable<FrogBotConfig['admin']> & {
-  dependencies?: Record<string, { path: string; type: 'component' }>;
-};
 
 function checkDestinations(config: FrogBotConfig): void {
   for (const agent of config.agents ?? []) {
@@ -53,24 +48,13 @@ const aiMedia = definePlugin<Record<string, never>>({
   plugin: ({ config }) => {
     checkDestinations(config);
 
-    const admin: Admin | undefined = config.admin;
-
-    return {
-      ...config,
-      admin: {
-        ...admin,
-        dependencies: {
-          ...admin?.dependencies,
-          [MEDIA_CARD]: { path: MEDIA_CARD, type: 'component' as const },
-        },
-      },
-    };
+    return config;
   },
 });
 
 /**
- * Image and video tools for agents. List it in `plugins` to register the tools' chat cards, then
- * list `imageTools(...)` in an agent's `tools`.
+ * Image and video tools for agents. List it in `plugins`, which checks each tool's destination when
+ * the config loads, then list `imageTools(...)` in an agent's `tools`.
  */
 export function aiMediaPlugin(): Plugin {
   return aiMedia({});
