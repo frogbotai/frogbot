@@ -397,6 +397,7 @@ export function createAgentInstance(
             req,
             messages,
             overrideAccess: ctx.overrideAccess,
+            chatId,
             cache: run.toolFiles,
           });
 
@@ -407,6 +408,7 @@ export function createAgentInstance(
                   req,
                   messages: initialMessages,
                   overrideAccess: ctx.overrideAccess,
+                  chatId,
                   cache: run.toolFiles,
                 });
 

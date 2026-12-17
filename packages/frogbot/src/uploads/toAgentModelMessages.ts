@@ -113,9 +113,15 @@ export async function toAgentModelMessages({
     convertDataPart,
   });
 
-  return (await loadToolFiles({ req, messages: converted, overrideAccess, cache: toolFiles })).map(
-    escapeNoticeTags,
-  );
+  return (
+    await loadToolFiles({
+      req,
+      messages: converted,
+      overrideAccess,
+      chatId,
+      cache: toolFiles,
+    })
+  ).map(escapeNoticeTags);
 }
 
 const NOTICE_TAG = /<(\/?instructions-updated)/gi;

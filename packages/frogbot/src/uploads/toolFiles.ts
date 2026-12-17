@@ -2,7 +2,8 @@ import type { ModelMessage, ToolContent, ToolResultPart, UserContent } from 'ai'
 
 import type { FrogBotRequest } from '../types/request.js';
 import { unavailableMarker } from './attachmentParts.js';
-import { readPointer } from './readPointer.js';
+import { parsePointer } from './pointer.js';
+import { readRunFile } from './runFile.js';
 
 type ContentItem = Extract<ToolResultPart['output'], { type: 'content' }>['value'][number];
 
@@ -30,13 +31,21 @@ async function loadFile({
   req,
   pointer,
   overrideAccess,
+  chatId,
 }: {
   req: FrogBotRequest;
   pointer: string;
   overrideAccess: boolean;
+  chatId: string | number | undefined;
 }): Promise<LoadedItem> {
   try {
-    const file = await readPointer({ req, pointer, overrideAccess, maxBytes: MAX_TOOL_FILE_BYTES });
+    const file = await readRunFile({
+      req,
+      pointer: parsePointer(pointer),
+      overrideAccess,
+      chatId,
+      maxBytes: MAX_TOOL_FILE_BYTES,
+    });
 
     return {
       type: 'file-data',
@@ -52,7 +61,8 @@ async function loadFile({
 }
 
 /**
- * Reads the files a tool's `modelOutput` named, with the run's `req`, and puts each in the tool
+ * Reads the files a tool's `modelOutput` named, with the run's access (a trusted run reads `asset:`
+ * pointers only from its own chat, as `readPieceFile` does), and puts each in the tool
  * result as a file part, or as a line naming it when it no longer loads. Messages without such a
  * file come back unchanged.
  */
@@ -60,15 +70,18 @@ export async function loadToolFiles({
   req,
   messages,
   overrideAccess = false,
+  chatId,
   cache = new Map(),
 }: {
   req: FrogBotRequest;
   messages: ModelMessage[];
   overrideAccess?: boolean;
+  /** The chat the run is in, if any. */
+  chatId?: string | number;
   cache?: ToolFileCache;
 }): Promise<ModelMessage[]> {
   const load = (pointer: string) => {
-    if (!cache.has(pointer)) cache.set(pointer, loadFile({ req, pointer, overrideAccess }));
+    if (!cache.has(pointer)) cache.set(pointer, loadFile({ req, pointer, overrideAccess, chatId }));
 
     return cache.get(pointer)!;
   };

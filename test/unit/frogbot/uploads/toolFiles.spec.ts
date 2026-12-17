@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { FrogBotRequest } from '../../../../packages/frogbot/src/types/request.js';
 
-const readPointer = vi.hoisted(() => vi.fn());
+const readRunFile = vi.hoisted(() => vi.fn());
 
-vi.mock('../../../../packages/frogbot/src/uploads/readPointer.js', () => ({ readPointer }));
+vi.mock('../../../../packages/frogbot/src/uploads/runFile.js', () => ({ readRunFile }));
 
 const { loadToolFiles, toolFilePart, toolFilesToUser } =
   await import('../../../../packages/frogbot/src/uploads/toolFiles.js');
@@ -42,14 +42,14 @@ function outputOf(message: ModelMessage): unknown {
 
 describe('loadToolFiles', () => {
   beforeEach(() => {
-    readPointer.mockReset();
+    readRunFile.mockReset();
 
-    readPointer.mockImplementation(({ pointer }: { pointer: string }) => {
-      if (pointer === 'file:7') {
+    readRunFile.mockImplementation(({ pointer }: { pointer: { role: string; id: string } }) => {
+      if (pointer.role === 'file' && pointer.id === '7') {
         return Promise.resolve({ data: PNG, mimeType: 'image/png', filename: 'frame.png' });
       }
 
-      return Promise.reject(new Error(`File '${pointer}' not found.`));
+      return Promise.reject(new Error(`File '${pointer.role}:${pointer.id}' not found.`));
     });
   });
 
@@ -58,6 +58,7 @@ describe('loadToolFiles', () => {
       req,
       messages: [toolMessage('file:7')],
       overrideAccess: true,
+      chatId: 'chat-1',
     });
 
     expect(outputOf(loaded)).toEqual({
@@ -72,8 +73,13 @@ describe('loadToolFiles', () => {
         },
       ],
     });
-    expect(readPointer).toHaveBeenCalledWith(
-      expect.objectContaining({ req, pointer: 'file:7', overrideAccess: true }),
+    expect(readRunFile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        req,
+        pointer: { role: 'file', id: '7' },
+        overrideAccess: true,
+        chatId: 'chat-1',
+      }),
     );
   });
 
@@ -87,7 +93,7 @@ describe('loadToolFiles', () => {
         { type: 'text', text: "[Can't read file:404: the file couldn't be loaded]" },
       ],
     });
-    expect(readPointer).toHaveBeenCalledWith(expect.objectContaining({ overrideAccess: false }));
+    expect(readRunFile).toHaveBeenCalledWith(expect.objectContaining({ overrideAccess: false }));
   });
 
   it('reads each pointer once per cache, however many steps send it', async () => {
@@ -96,7 +102,7 @@ describe('loadToolFiles', () => {
     await loadToolFiles({ req, messages: [toolMessage('file:7')], cache });
     await loadToolFiles({ req, messages: [toolMessage('file:7'), toolMessage('file:7')], cache });
 
-    expect(readPointer).toHaveBeenCalledTimes(1);
+    expect(readRunFile).toHaveBeenCalledTimes(1);
   });
 
   it('returns messages without a tool file as they are', async () => {
@@ -105,7 +111,7 @@ describe('loadToolFiles', () => {
 
     expect(loaded[0]).toBe(messages[0]);
     expect(loaded[1]).toBe(messages[1]);
-    expect(readPointer).not.toHaveBeenCalled();
+    expect(readRunFile).not.toHaveBeenCalled();
   });
 });
 
@@ -188,7 +194,7 @@ describe('toolFilesToUser', () => {
 
 describe('the compaction estimate of a loaded tool file', () => {
   it('counts a picture as an image, not as its base64', async () => {
-    readPointer.mockResolvedValueOnce({
+    readRunFile.mockResolvedValueOnce({
       data: Buffer.alloc(1024 * 1024, 1),
       mimeType: 'image/png',
       filename: 'frame.png',

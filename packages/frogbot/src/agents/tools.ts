@@ -99,24 +99,32 @@ function modelOutputOf(
 
   if (isSkipped(output)) return capToolOutput(output, limits);
 
-  let shown: ReturnType<NonNullable<typeof modelOutput>>;
-
   try {
-    shown = modelOutput!(output);
+    const shown: unknown = modelOutput!(output);
+
+    if (!isModelOutput(shown)) return capToolOutput(output, limits);
+
+    return {
+      type: 'content' as const,
+      value: [
+        {
+          type: 'text' as const,
+          text: maxOutput === false ? shown.text : capText(shown.text, limits),
+        },
+        ...(shown.files ?? []).map(toolFilePart),
+      ],
+    };
   } catch {
     return capToolOutput(output, limits);
   }
+}
 
-  return {
-    type: 'content' as const,
-    value: [
-      {
-        type: 'text' as const,
-        text: maxOutput === false ? shown.text : capText(shown.text, limits),
-      },
-      ...(shown.files ?? []).map(toolFilePart),
-    ],
-  };
+function isModelOutput(value: unknown): value is { text: string; files?: string[] } {
+  if (!value || typeof value !== 'object' || !('text' in value)) return false;
+  if (typeof value.text !== 'string') return false;
+  if (!('files' in value) || value.files === undefined) return true;
+
+  return Array.isArray(value.files) && value.files.every((file) => typeof file === 'string');
 }
 
 function capToolOutput(output: unknown, limits: ToolOutputLimits) {

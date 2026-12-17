@@ -264,6 +264,20 @@ describe('toAISDKTools modelOutput', () => {
       value: { id: 'file:7', filename: 'frame.png', width: 1568 },
     });
   });
+
+  it.each([
+    ['text missing', () => ({ text: undefined })],
+    ['files not an array', () => ({ text: 'ok', files: 'file:7' })],
+    ['a file not a string', () => ({ text: 'ok', files: [7] })],
+    ['no object', () => undefined],
+  ])('sends the capped result when modelOutput returns another shape: %s', async (_, shape) => {
+    const seen = await modelSees(render(shape as unknown as Tool['modelOutput']));
+
+    expect(seen).toEqual({
+      type: 'json',
+      value: { id: 'file:7', filename: 'frame.png', width: 1568 },
+    });
+  });
 });
 
 describe('toAISDKTools context', () => {

@@ -171,4 +171,75 @@ describe('a tool shows the model a saved file with modelOutput', () => {
       next: expect.objectContaining({ role: 'assistant' }),
     });
   });
+
+  describe('a trusted run', () => {
+    async function trustedTurn(chatId: string | number, prompt: string) {
+      const result = await booted.frogbot.agents[viewerAgentSlug].streamMessage({
+        req: await booted.frogbot.createRequest({}),
+        chatId,
+        prompt,
+        overrideAccess: true,
+      });
+
+      if (!('persistence' in result)) throw new Error('Expected the turn to start.');
+
+      await result.consumeStream();
+      await result.persistence;
+    }
+
+    async function ownerlessChat(): Promise<string | number> {
+      const chat = await booted.frogbot.create({
+        collection: 'chats',
+        data: { agent: viewerAgentSlug },
+        overrideAccess: true,
+      });
+
+      return chat.id;
+    }
+
+    it("reads no asset from outside its own chat, as readPieceFile doesn't", async () => {
+      const pointer = await upload();
+      const chatId = await ownerlessChat();
+
+      model.respond(
+        { toolCalls: [{ id: 'call-show', name: 'show_file', input: { pointer } }] },
+        { text: 'Nothing.' },
+      );
+
+      await trustedTurn(chatId, 'Show the frame.');
+
+      expect(JSON.stringify(model.requests[1])).not.toContain(PNG.toString('base64'));
+      expect(JSON.stringify(model.requests[1])).toContain(`[Can't read ${pointer}`);
+    });
+
+    it("reads its own chat's asset with the run's access, also on replay", async () => {
+      const pointer = await upload();
+      const chatId = await ownerlessChat();
+
+      await booted.frogbot.update({
+        collection: CHAT_ASSETS_SLUG,
+        id: pointer.slice('asset:'.length),
+        data: { chat: chatId },
+        overrideAccess: true,
+      });
+
+      model.respond(
+        { toolCalls: [{ id: 'call-show', name: 'show_file', input: { pointer } }] },
+        { text: 'A pixel.' },
+      );
+
+      await trustedTurn(chatId, 'Show the frame.');
+
+      expect(afterToolResult(model.requests[1]).next).toEqual(
+        expect.objectContaining(imageMessage()),
+      );
+
+      model.respond({ text: 'Still a pixel.' });
+      await trustedTurn(chatId, 'And again?');
+
+      expect(afterToolResult(model.requests[2]).next).toEqual(
+        expect.objectContaining(imageMessage()),
+      );
+    });
+  });
 });
