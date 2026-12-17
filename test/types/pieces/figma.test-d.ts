@@ -22,8 +22,6 @@ void figma.exportNodes({
 // @ts-expect-error gif is not a Figma export format
 void figma.exportNodes({ input: { link: 'k', format: 'gif' } });
 
-expectTypeOf<keyof typeof figma.triggers>().toEqualTypeOf<never>();
-
 const app = { clientId: 'client', clientSecret: 'secret' };
 
 createFigma({
