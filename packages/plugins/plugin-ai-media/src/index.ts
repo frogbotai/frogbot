@@ -5,7 +5,6 @@ import { videoWorkflow } from './job.js';
 import { mediaTool } from './registry.js';
 
 export {
-  chooseMedia,
   type ChooseMediaInput,
   type ChooseMediaOutput,
   mediaGallery,

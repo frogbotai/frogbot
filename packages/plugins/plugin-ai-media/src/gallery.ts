@@ -82,7 +82,7 @@ export const chooseMedia: ClientTool<typeof ChooseMediaInput, typeof ChooseMedia
 
 const instructions = [
   'A gallery of generated images or videos the person can preview and compare beside the chat.',
-  'After a media tool returns two or more files, create one with their `collection`, `id` and `alt`, in order.',
+  'After a media tool returns two or more files, create one with each file’s `collection`, `id`, `alt` and `pointer` (when it has one) exactly as the tool returned them, in order: the `pointer` keeps a chat file while the gallery names it.',
   'To let the person pick one, call `choose_media` with the same items: they press **Use this** in the gallery or on its card, and you get the chosen file.',
   'Never put file contents or URLs in the gallery.',
 ].join(' ');
