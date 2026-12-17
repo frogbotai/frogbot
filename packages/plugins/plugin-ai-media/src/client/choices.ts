@@ -2,8 +2,10 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 
+import type { MediaFile } from '../types.js';
+
 /** A file offered by `choose_media`, as the call's input names it. */
-export type Item = { collection: string; id: number | string; alt: string; pointer?: string };
+export type Item = Pick<MediaFile, 'collection' | 'id' | 'alt' | 'pointer'>;
 
 /** A `choose_media` call waiting for the person: what it offers, and how to answer it. */
 export type Choice = { items: readonly Item[]; choose: (item: Item) => Promise<void> };

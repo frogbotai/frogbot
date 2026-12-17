@@ -4,12 +4,7 @@ import { videoEndpoints } from './endpoints.js';
 import { videoWorkflow } from './job.js';
 import { mediaTool } from './registry.js';
 
-export {
-  type ChooseMediaInput,
-  type ChooseMediaOutput,
-  mediaGallery,
-  type MediaItem,
-} from './gallery.js';
+export { type ChooseMediaInput, type ChooseMediaOutput, mediaGallery } from './gallery.js';
 export { type GenerateImageTool, imageTools } from './image.js';
 export type {
   GenerateImageInput,

@@ -1,10 +1,11 @@
 import type { ArtifactKind, ClientTool } from 'frogbot';
 import { z } from 'zod';
 
-/** The most candidates one gallery or one choice holds. */
-export const MAX_CHOICES = 8;
+import type { MediaFile } from './types.js';
 
-const MediaItem = z.object({
+type GalleryFile = Pick<MediaFile, 'collection' | 'id' | 'alt' | 'pointer'>;
+
+const GalleryFile = z.object({
   collection: z
     .string()
     .trim()
@@ -16,13 +17,13 @@ const MediaItem = z.object({
   alt: z.string().max(300).describe('What the file shows, for people who can’t see it.'),
   pointer: z
     .string()
-    .regex(/^asset:[^\s]+$/)
+    .regex(/^(asset|file):\S+$/)
     .optional()
-    .describe('The file’s `asset:<id>` pointer, when the media tool returned one.'),
-});
+    .describe('The file’s pointer, such as `asset:12`, when the media tool returned one.'),
+}) satisfies z.ZodType<GalleryFile>;
 
 const GalleryContent = z.object({
-  items: z.array(MediaItem).min(1).max(MAX_CHOICES).describe('The files to show, in order.'),
+  items: z.array(GalleryFile).min(1).describe('The files to show, in order.'),
 });
 
 const ChooseMediaInput = z.object({
@@ -30,10 +31,9 @@ const ChooseMediaInput = z.object({
     .string()
     .trim()
     .min(1)
-    .max(200)
     .optional()
     .describe('What the person is choosing for, such as "Which photo goes on the launch post?"'),
-  items: z.array(MediaItem).min(2).max(MAX_CHOICES).describe('The candidates, as in the gallery.'),
+  items: z.array(GalleryFile).min(2).describe('The candidates, as in the gallery.'),
 });
 
 const ChooseMediaOutput = z.object({
@@ -41,16 +41,13 @@ const ChooseMediaOutput = z.object({
   id: z.union([z.string(), z.number()]),
 });
 
-/** A file shown in a gallery or offered by `choose_media`: a saved file's collection, ID and alt text. */
-export type MediaItem = z.output<typeof MediaItem>;
-
 /** What `choose_media` takes: the candidates, and what the choice is for. */
 export type ChooseMediaInput = z.output<typeof ChooseMediaInput>;
 
 /** What `choose_media` returns: the file the person pressed **Use this** on. */
 export type ChooseMediaOutput = z.output<typeof ChooseMediaOutput>;
 
-const same = (item: MediaItem, chosen: ChooseMediaOutput) =>
+const same = (item: GalleryFile, chosen: ChooseMediaOutput) =>
   item.collection === chosen.collection && String(item.id) === String(chosen.id);
 
 /**
