@@ -178,8 +178,9 @@ describe('ai media plugin: video', () => {
 
   async function asKey(models: string[]) {
     const apiKey = { id: 'key-1', name: 'Scoped key', models };
+    const user = { ...users.ana, collection: 'users' as const };
     const req = await booted.frogbot.createRequest({
-      user: { ...users.ana, collection: 'users', _strategy: 'api-key', apiKeyId: 'key-1', apiKey },
+      user: Object.assign(user, { _strategy: 'api-key', apiKeyId: 'key-1', apiKey }),
     });
 
     return { apiKey, req };

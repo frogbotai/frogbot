@@ -49,7 +49,7 @@ export default await buildTestConfig({
   ai: {
     access: {
       generate: ({ req, model }) => {
-        const key = (req.user as { apiKey?: { models?: string[] } } | null).apiKey;
+        const key = (req.user as { apiKey?: { models?: string[] } } | null)?.apiKey;
 
         return !key?.models || key.models.includes(model);
       },
