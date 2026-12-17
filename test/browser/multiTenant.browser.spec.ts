@@ -127,6 +127,19 @@ test('the tenant picker sits under the logo and scopes lists and new records', a
 
   await picker(page).locator('.rs__control').click();
   await expect(page.locator('.rs__option')).toHaveText([tenants.acme, tenants.northwind]);
+
+  const edges = await page.evaluate(() => {
+    const edge = (selector: string) => {
+      const rect = document.querySelector(selector)?.getBoundingClientRect();
+
+      return rect && { left: Math.round(rect.left), width: Math.round(rect.width) };
+    };
+
+    return { box: edge('.fb-app-sidebar .tenant-selector .rs__control'), menu: edge('.rs__menu') };
+  });
+
+  expect(edges.box?.left).toBeLessThan(16);
+  expect(edges.menu).toEqual(edges.box);
   await page.keyboard.press('Escape');
 
   await expectList(page, [...projects[tenants.acme], ...projects[tenants.northwind]], []);
