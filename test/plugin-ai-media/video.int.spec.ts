@@ -154,6 +154,13 @@ describe('ai media plugin: video', () => {
     );
   }
 
+  async function runnerQueues(): Promise<string[]> {
+    const autoRun = booted.payload.config.jobs.autoRun;
+    const entries = typeof autoRun === 'function' ? await autoRun(booted.payload) : (autoRun ?? []);
+
+    return entries.map((entry) => entry.queue ?? 'default');
+  }
+
   const rerun = async (jobId: string) => {
     const id = await row(jobId);
 
@@ -164,8 +171,19 @@ describe('ai media plugin: video', () => {
       overrideAccess: true,
     });
 
-    await booted.frogbot.jobs.runByID({ id, overrideAccess: true });
+    for (const queue of await runnerQueues()) {
+      await booted.frogbot.jobs.run({ queue, overrideAccess: true });
+    }
   };
+
+  async function asKey(models: string[]) {
+    const apiKey = { id: 'key-1', name: 'Scoped key', models };
+    const req = await booted.frogbot.createRequest({
+      user: { ...users.ana, collection: 'users', _strategy: 'api-key', apiKeyId: 'key-1', apiKey },
+    });
+
+    return { apiKey, req };
+  }
 
   it('refuses a model outside the list before anything is paid for', async () => {
     const chatId = await createChat('ana');
@@ -271,6 +289,62 @@ describe('ai media plugin: video', () => {
     expect(job.status).toBe('done');
     expect(starts).toHaveLength(1);
     expect(assets.totalDocs).toBe(1);
+  });
+
+  it("queues the job on a queue FrogBot's runner covers", async () => {
+    const chatId = await createChat('ana');
+    statuses = [new Error('socket hang up')];
+
+    const started = await call<GenerateVideoResult>(
+      'director',
+      'generate_video',
+      'ana',
+      { prompt: 'A frog', alt: 'A frog' },
+      chatId,
+    );
+
+    await idle(started.jobId);
+
+    const job = await booted.payload.findByID({
+      collection: 'payload-jobs',
+      id: await row(started.jobId),
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    expect(await runnerQueues()).toContain(job.queue);
+  });
+
+  it("starts the paid generation with the caller's API key", async () => {
+    const chatId = await createChat('ana');
+    const { apiKey, req } = await asKey(['test/video']);
+
+    const started = (await tool('director', 'generate_video').execute(
+      { prompt: 'A frog', alt: 'A frog' },
+      { req, agent: { slug: 'director', runId: 'run-1', chatId }, overrideAccess: false },
+    )) as GenerateVideoResult;
+
+    await settled(started.jobId, ['done', 'failed']);
+
+    expect(starts.map((opts) => (opts.req?.user as { apiKey?: unknown }).apiKey)).toEqual([apiKey]);
+  });
+
+  it("refuses a model the caller's API key excludes before anything is queued", async () => {
+    const chatId = await createChat('ana');
+    const { req } = await asKey(['test/chat']);
+    const before = await booted.payload.count({ collection: 'payload-jobs', overrideAccess: true });
+
+    await expect(
+      tool('director', 'generate_video').execute(
+        { prompt: 'A frog', alt: 'A frog' },
+        { req, agent: { slug: 'director', runId: 'run-1', chatId }, overrideAccess: false },
+      ),
+    ).rejects.toThrow();
+
+    const after = await booted.payload.count({ collection: 'payload-jobs', overrideAccess: true });
+
+    expect(starts).toHaveLength(0);
+    expect(after.totalDocs).toBe(before.totalDocs);
   });
 
   it('retries a failed save without starting a second generation', async () => {

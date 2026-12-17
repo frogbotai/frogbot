@@ -47,6 +47,13 @@ export default await buildTestConfig({
   admin: { user: 'users' },
   collections: [Users, Media, PDFs],
   ai: {
+    access: {
+      generate: ({ req, model }) => {
+        const key = (req.user as { apiKey?: { models?: string[] } } | null).apiKey;
+
+        return !key?.models || key.models.includes(model);
+      },
+    },
     providers: {
       test: {
         type: 'openai-compatible',
