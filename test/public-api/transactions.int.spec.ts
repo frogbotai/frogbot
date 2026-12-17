@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   executeAccess,
+  Forbidden,
   type FrogBotRequest,
   initTransaction,
   killTransaction,
@@ -77,6 +78,19 @@ describe('isolateObjectProperty', () => {
     expect(req.transactionID).toBeUndefined();
     expect(outside.frogbot).toBe(req.frogbot);
   });
+
+  it('starts in the request’s transaction, so a rollback undoes writes made through the copy', async () => {
+    const req = await booted.frogbot.createRequest();
+
+    expect(await initTransaction(req)).toBe(true);
+
+    const outside = outsideTransaction(req);
+
+    await req.frogbot.create({ collection: 'orders', data: { total: 1 }, req: outside });
+    await killTransaction(req);
+
+    expect(await orderCount()).toBe(0);
+  });
 });
 
 describe('executeAccess', () => {
@@ -91,12 +105,31 @@ describe('executeAccess', () => {
     await expect(canUpdatePage(await requestAs('reader@frogbot.local'), 1)).resolves.toBe(false);
   });
 
+  it('checks a Where result against the doc', async () => {
+    const mine = await booted.frogbot.create({
+      collection: 'pages',
+      data: { title: 'mine' },
+      overrideAccess: true,
+    });
+
+    const theirs = await booted.frogbot.create({
+      collection: 'pages',
+      data: { title: 'theirs' },
+      overrideAccess: true,
+    });
+
+    const author = await requestAs('author@frogbot.local');
+
+    await expect(canUpdatePage(author, mine.id)).resolves.toBe(true);
+    await expect(canUpdatePage(author, theirs.id)).resolves.toBe(false);
+  });
+
   it('throws Forbidden when denied, unless errors are disabled', async () => {
     const anonymous = await requestAs(null);
 
-    await expect(executeAccess({ req: anonymous, slug: 'pages' })).rejects.toMatchObject({
-      status: 403,
-    });
+    await expect(executeAccess({ req: anonymous, slug: 'pages' })).rejects.toBeInstanceOf(
+      Forbidden,
+    );
     await expect(
       executeAccess({ req: anonymous, slug: 'pages', disableErrors: true }),
     ).resolves.toBe(false);

@@ -9,7 +9,10 @@ export const Pages: CollectionConfig = {
     create: () => true,
     delete: () => true,
     read: () => true,
-    update: ({ req }) => req.user?.email === 'editor@frogbot.local',
+    update: ({ req }) =>
+      req.user?.email === 'author@frogbot.local'
+        ? { title: { equals: 'mine' } }
+        : req.user?.email === 'editor@frogbot.local',
   },
   versions: { drafts: true },
   fields: [
