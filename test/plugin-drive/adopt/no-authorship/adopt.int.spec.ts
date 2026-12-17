@@ -28,7 +28,7 @@ describe('Drive adopts old files when authorship is off', () => {
     ana = await signUp(booted, 'ana');
   });
 
-  it('opens every ownerless old file to everyone signed in', async () => {
+  it('gives every ownerless old file to the first user', async () => {
     const old = await file(booted, ana, { name: 'old.txt' });
 
     await booted.frogbot.db.updateOne({
@@ -52,8 +52,8 @@ describe('Drive adopts old files when authorship is off', () => {
       where: { id: { equals: old.id } },
     })) as Doc;
 
-    expect(after.owner ?? null).toBeNull();
-    expect(after.everyone).toBe('view');
+    expect(after.owner).toEqual(ana.id);
+    expect(after.everyone ?? null).toBeNull();
     expect(after.name).toBe('old.txt');
   });
 });

@@ -26,8 +26,8 @@ describe('Drive adopts old files whose createdBy points at another collection', 
     await clearAndSeed(booted.frogbot, 'empty');
   });
 
-  it('opens a file a member uploaded instead of giving it the user with the same id', async () => {
-    await signUp(booted, 'ana');
+  it('gives a file a member uploaded to the first user, not the user with the same id', async () => {
+    const ana = await signUp(booted, 'ana');
 
     const member = await booted.frogbot.create({
       collection: 'members',
@@ -60,8 +60,8 @@ describe('Drive adopts old files whose createdBy points at another collection', 
     })) as Doc;
 
     expect({ owner: after.owner ?? null, everyone: after.everyone ?? null }).toEqual({
-      owner: null,
-      everyone: 'view',
+      owner: ana.id,
+      everyone: null,
     });
   });
 });

@@ -163,7 +163,7 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
         inputSchema: [
           { name: 'collection', type: 'text', required: true },
           { name: 'owned', type: 'number' },
-          { name: 'opened', type: 'number' },
+          { name: 'toFirstUser', type: 'number' },
           { name: 'named', type: 'number' },
         ],
         concurrency: {
@@ -250,6 +250,6 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
  * with the collections' own `access`. It adds a Drive page to the admin, Save to Drive and `@`
  * Drive files to the admin chat, the `drive_search`, `drive_read` and `drive_save` tools, a daily
  * job that empties the trash of items trashed over 30 days ago, and a job on its first start that
- * gives items saved before Drive an owner, or view access for everyone signed in, and a name.
+ * gives items saved before Drive an owner and a name.
  */
 export const drivePlugin = drive;

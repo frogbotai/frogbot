@@ -202,7 +202,7 @@ describe('Drive adopts the items saved before it', () => {
     expect(await listedVersions(ana, old.id)).toBe(versions);
   });
 
-  it('opens an old item with no usable uploader to everyone signed in', async () => {
+  it('gives an old item with no usable author to the first user, and opens it to nobody else', async () => {
     const anonymous = await scriptFile('anonymous.txt');
     const member = await booted.frogbot.create({
       collection: 'members',
@@ -216,6 +216,7 @@ describe('Drive adopts the items saved before it', () => {
 
     await preDrive('files', byMember.id, {
       createdBy: { relationTo: 'members', value: member.id },
+      updatedBy: { relationTo: 'members', value: member.id },
     });
 
     await boot();
@@ -223,11 +224,48 @@ describe('Drive adopts the items saved before it', () => {
     for (const id of [anonymous.id, byMember.id]) {
       const after = await stored('files', id);
 
-      expect(after.owner ?? null).toBeNull();
-      expect(after.everyone).toBe('view');
-      expect(await canRead(booted, bea, 'files', id)).toBe(true);
-      expect(await listedVersions(bea, id)).toBeGreaterThan(0);
+      expect(after.owner).toEqual(ana.id);
+      expect(after.everyone ?? null).toBeNull();
+      expect(await canRead(booted, ana, 'files', id)).toBe(true);
+      expect(await listedVersions(ana, id)).toBeGreaterThan(0);
+      expect(await canRead(booted, bea, 'files', id)).toBe(false);
     }
+  });
+
+  it('gives an old item with no createdBy its updatedBy as owner', async () => {
+    const old = await file(booted, ana, { name: 'edited.txt' });
+
+    await preDrive('files', old.id, {
+      createdBy: null,
+      updatedBy: { relationTo: 'users', value: bea.id },
+    });
+
+    await boot();
+
+    expect((await stored('files', old.id)).owner).toEqual(bea.id);
+    expect(await canRead(booted, bea, 'files', old.id)).toBe(true);
+    expect(await canRead(booted, ana, 'files', old.id)).toBe(false);
+  });
+
+  it('changes nothing while the app has no user, and fixes the items once one signs up', async () => {
+    const old = await scriptFile('before-users.txt');
+
+    await preDrive('files', old.id);
+
+    for (const user of [ana, bea, cara]) {
+      await booted.frogbot.delete({ collection: 'users', id: user.id, overrideAccess: true });
+    }
+
+    await boot();
+
+    expect((await stored('files', old.id)).driveStamped ?? null).toBeNull();
+
+    const dan = await signUp(booted, 'dan');
+
+    await boot();
+
+    expect((await stored('files', old.id)).owner).toEqual(dan.id);
+    expect((await stored('files', old.id)).driveStamped).toBe(true);
   });
 
   it('fixes an old folder, and an old file inside it by its own fields', async () => {
@@ -311,7 +349,7 @@ describe('Drive adopts the items saved before it', () => {
 
     const page = await adoptPage(runtime, await systemReq(), 'files');
 
-    expect(page).toEqual({ more: false, counts: { owned: 1, opened: 0, named: 1 } });
+    expect(page).toEqual({ more: false, counts: { owned: 1, toFirstUser: 0, named: 1 } });
   });
 
   it('leaves the same result when two runs fix the same items at once', async () => {
@@ -336,8 +374,8 @@ describe('Drive adopts the items saved before it', () => {
       expect((await stored('files', id)).owner).toEqual(ana.id);
     }
 
-    expect((await stored('files', anonymous.id)).everyone).toBe('view');
-    expect((await stored('files', anonymous.id)).owner ?? null).toBeNull();
+    expect((await stored('files', anonymous.id)).owner).toEqual(ana.id);
+    expect((await stored('files', anonymous.id)).everyone ?? null).toBeNull();
   });
 
   it.runIf(process.env.FROGBOT_DATABASE === 'mongodb')(
@@ -373,7 +411,7 @@ describe('Drive adopts the items saved before it', () => {
     },
   );
 
-  it('keeps an ownerless old file or folder shared with viewers or editors closed to everyone else', async () => {
+  it('gives an ownerless old file or folder shared with viewers or editors to the first user, closed to everyone else', async () => {
     const shared = await booted.frogbot.create({
       collection: 'files',
       data: { viewers: [bea.id] },
@@ -393,6 +431,8 @@ describe('Drive adopts the items saved before it', () => {
     await preDrive('folders', box.id);
     await boot();
 
+    expect((await stored('files', shared.id)).owner).toEqual(ana.id);
+    expect((await stored('folders', box.id)).owner).toEqual(ana.id);
     expect((await stored('files', shared.id)).everyone ?? null).toBeNull();
     expect((await stored('folders', box.id)).everyone ?? null).toBeNull();
     expect((await stored('files', shared.id)).driveStamped).toBe(true);
@@ -443,7 +483,7 @@ describe('Drive adopts the items saved before it', () => {
     expect(await versionDates(old.id)).toEqual(before);
   });
 
-  it('opens an old file whose uploader was deleted instead of giving it a dead owner', async () => {
+  it('gives an old file whose uploader was deleted to the first user instead of a dead owner', async () => {
     const gone = await signUp(booted, 'gone');
     const old = await file(booted, gone, { name: 'orphan.txt' });
 
@@ -453,8 +493,8 @@ describe('Drive adopts the items saved before it', () => {
 
     const after = await stored('files', old.id);
 
-    expect(after.owner ?? null).toBeNull();
-    expect(after.everyone).toBe('view');
+    expect(after.owner).toEqual(ana.id);
+    expect(after.everyone ?? null).toBeNull();
   });
 
   it('counts every page in its one log line when a server boots between pages', async () => {
@@ -483,6 +523,6 @@ describe('Drive adopts the items saved before it', () => {
     const lines = adoptLines(info);
 
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('501 got their uploader as owner');
+    expect(lines[0]).toContain('501 got their author as owner');
   }, 240_000);
 });
