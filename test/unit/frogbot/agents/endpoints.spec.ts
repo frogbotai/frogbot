@@ -257,7 +257,7 @@ describe('agent endpoints', () => {
 
   it("sends each piece tool's built-in icon by tool slug, and nothing for other tools", async () => {
     const agent = makeAgent();
-    const action = (slug: string) => ({
+    const action = <TSlug extends string>(slug: TSlug) => ({
       slug,
       label: slug,
       summary: slug,
