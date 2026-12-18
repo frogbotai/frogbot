@@ -132,14 +132,14 @@
     "typecheck": "node scripts/typecheck.mjs"
   },
   "dependencies": {
-    "@ai-sdk/mcp": "2.0.104",
+    "@ai-sdk/mcp": "2.0.116",
     "@clack/prompts": "1.8.1",
     "@frogbotai/gateway": "workspace:*",
     "@frogbotai/protocol": "workspace:*",
     "@next/env": "catalog:",
     "@payloadcms/drizzle": "catalog:",
     "@payloadcms/translations": "catalog:",
-    "ai": "7.0.181",
+    "ai": "7.1.7",
     "chat": "^4.45.0",
     "croner": "10.0.1",
     "drizzle-orm": "0.45.2",
@@ -155,7 +155,7 @@
     "zod": "^4.3.6"
   },
   "peerDependencies": {
-    "@ai-sdk/otel": "^1.0.181"
+    "@ai-sdk/otel": "^1.0.198"
   },
   "peerDependenciesMeta": {
     "@ai-sdk/otel": {
@@ -163,7 +163,7 @@
     }
   },
   "devDependencies": {
-    "@ai-sdk/otel": "1.0.181",
+    "@ai-sdk/otel": "1.0.198",
     "@types/node": "catalog:",
     "@types/to-snake-case": "1.0.0",
     "@types/yauzl": "3.4.0",

@@ -129,7 +129,7 @@ Some providers accept more options. Each row is written as `<key>.<option>` and 
 | `black-forest-labs.pollIntervalMillis` | `number` | `500` for images, `2000` for video | Milliseconds between job status checks. |
 | `black-forest-labs.pollTimeoutMillis` | `number` | `60000` for images, `600000` for video | How long to wait for a job before failing. |
 | `cohere.generateId`, `google.generateId`, `huggingface.generateId`, `mistral.generateId` | `() => string` | AI SDK default | Generates IDs for the AI SDK's response items. |
-| `azure.webSocket`, `deepgram.webSocket`, `elevenlabs.webSocket`, `google.webSocket`, `mistral.webSocket`, `openai.webSocket`, `vercel.webSocket`, `vertex.webSocket`, `xai.webSocket` | `WebSocketConstructor` | The runtime's `WebSocket` | WebSocket class for streaming connections, for runtimes whose built-in `WebSocket` can't send headers. |
+| `assemblyai.webSocket`, `azure.webSocket`, `deepgram.webSocket`, `elevenlabs.webSocket`, `google.webSocket`, `mistral.webSocket`, `openai.webSocket`, `vercel.webSocket`, `vertex.webSocket`, `xai.webSocket` | `WebSocketConstructor` | The runtime's `WebSocket` | WebSocket class for streaming connections, for runtimes whose built-in `WebSocket` can't send headers. |
 | `google.name` | `string` | `'google.generative-ai'` | Provider name the AI SDK models report. |
 | `gladia.pollIntervalMs` | `number` | `1000` | Milliseconds between transcription job status checks. |
 | `gladia.pollTimeoutMs` | `number` | `600000` | How long to wait for a transcription job before failing. Raise it for long audio or audio intelligence add-ons. |

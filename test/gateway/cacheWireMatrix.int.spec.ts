@@ -4,6 +4,7 @@ import { createAnthropicAws } from '@ai-sdk/anthropic-aws';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { createVertex } from '@ai-sdk/google-vertex';
 import { createOpenAI } from '@ai-sdk/openai';
+import type { LanguageModelV4 } from '@ai-sdk/provider';
 import { describe, expect, it } from 'vitest';
 
 import { createApp } from '../../packages/gateway/src/app.js';
@@ -155,7 +156,9 @@ const providers = [
     factory: (fetch: typeof globalThis.fetch) => {
       const provider = createOpenAI({ apiKey: 'test', fetch });
 
-      return { ...provider, languageModel: provider.chat };
+      const chat = (modelId: string): LanguageModelV4 => provider.chat(modelId);
+
+      return Object.assign(chat, provider, { languageModel: chat });
     },
   },
   {
