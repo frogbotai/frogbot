@@ -1,7 +1,6 @@
 import { SetStepNav } from '@frogbotai/ui/admin';
 import { DefaultTemplate } from '@frogbotai/ui/admin/rsc';
-import { attachRegisteredFrogBot } from 'frogbot/internal';
-import type { AdminViewServerProps } from 'payload';
+import type { AdminViewServerProps } from 'frogbot';
 
 import { DriveAdmin } from './client/DriveAdmin.js';
 
@@ -16,22 +15,22 @@ function query(searchParams: AdminViewServerProps['searchParams']): string {
 }
 
 /** The admin's Drive page at `/drive`, inside the admin's sidebar and header. */
-export function DriveView({ initPageResult, params, payload, searchParams }: AdminViewServerProps) {
-  const req = attachRegisteredFrogBot(initPageResult.req);
+export function DriveView({ initPageResult, params, searchParams, user }: AdminViewServerProps) {
+  const { req } = initPageResult;
 
   return (
     <DefaultTemplate
-      i18n={initPageResult.req.i18n}
+      i18n={req.i18n}
       locale={initPageResult.locale}
       params={params}
       permissions={initPageResult.permissions}
       req={req}
       searchParams={searchParams}
-      user={initPageResult.req.user ?? undefined}
+      user={user}
       visibleEntities={initPageResult.visibleEntities}
     >
       <SetStepNav nav={[{ label: 'Drive' }]} />
-      <DriveAdmin apiRoute={payload.config.routes.api} query={query(searchParams)} />
+      <DriveAdmin apiRoute={req.frogbot.config.routes.api} query={query(searchParams)} />
     </DefaultTemplate>
   );
 }
