@@ -171,6 +171,21 @@ Pass `true` to use bearer tokens or the AWS default credential chain, or an obje
 | `sessionToken` | `string` | — | Temporary session token for the explicit keys. |
 | `credentialProvider` | `() => Promise<{ accessKeyId: string; secretAccessKey: string; sessionToken?: string }>` | — | Returns AWS credentials for each request. Use it for edge runtimes or custom credential sources; can't be combined with explicit keys. |
 | `models` | `string[]` | Every Bedrock catalog model | Allowlist of Bedrock catalog model names, as for [built-in providers](#built-in-provider-options). |
+| `vocabularyName` | `string` | — | Amazon Transcribe [custom vocabulary](https://docs.aws.amazon.com/transcribe/latest/dg/custom-vocabulary.html) for `bedrock/transcribe`, already created in this account and region. Amazon applies it only when its language matches the dictation's. |
+
+#### Amazon Transcribe
+
+`bedrock/transcribe` is Amazon Transcribe's live transcription, set up by the Bedrock entry you already have: its region and credentials, with nothing else to install. It streams only, so it serves the chat microphone and `streamTranscribe`, and `transcribe` rejects a recorded clip.
+
+```ts
+ai: {
+  providers: { bedrock: { region: 'us-east-1', vocabularyName: 'acme-terms' } },
+  transcriptionModel: 'bedrock/transcribe',
+  transcriptionLanguage: 'es-US', // Amazon needs one; unset, it gets 'en-US'
+},
+```
+
+Amazon takes one language per dictation: the call's `language`, else `transcriptionLanguage`, else `en-US`. It signs with AWS keys, so an entry that has only a Bedrock API key (`AWS_BEARER_TOKEN_BEDROCK`) also needs `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` or a `credentialProvider`; otherwise the microphone shows "Transcription is unavailable". The keys need `transcribe:StartStreamTranscriptionWebSocket`.
 
 ### Vertex provider options
 
@@ -406,7 +421,7 @@ for await (const part of result.fullStream) {
 }
 ```
 
-Only a model whose catalog entry says it streams can: today `openai/gpt-realtime-whisper`. Any other model rejects, and the [live route](#call-over-http) answers `422` with code `model_cannot_stream`. The chat microphone uses this path on its own when `transcriptionModel` can stream, and records a clip for `transcribe` otherwise.
+Only a model whose catalog entry says it streams can: today `openai/gpt-realtime-whisper` and [`bedrock/transcribe`](#amazon-transcribe). Any other model rejects, and the [live route](#call-over-http) answers `422` with code `model_cannot_stream`. The chat microphone uses this path on its own when `transcriptionModel` can stream, and records a clip for `transcribe` otherwise.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |

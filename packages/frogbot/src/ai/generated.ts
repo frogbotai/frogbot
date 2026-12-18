@@ -162,6 +162,7 @@ export type BedrockModelId =
   | 'bedrock/qwen.qwen3-coder-next'
   | 'bedrock/qwen.qwen3-next-80b-a3b'
   | 'bedrock/qwen.qwen3-vl-235b-a22b'
+  | 'bedrock/transcribe'
   | 'bedrock/us-gov.openai.gpt-oss-120b-1:0'
   | 'bedrock/us-gov.openai.gpt-oss-20b-1:0'
   | 'bedrock/us.amazon.ergo-1.0'

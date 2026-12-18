@@ -43,6 +43,16 @@
         "context": { "input": 128000, "output": 4096 },
         "cost": { "input": 0.72, "output": 0.72 },
         "providers": ["bedrock"]
+      },
+      {
+        "id": "bedrock/transcribe",
+        "name": "Amazon Transcribe",
+        "modalities": { "input": ["audio"], "output": ["text"] },
+        "operations": ["audio.transcriptions"],
+        "capabilities": { "streaming": true },
+        "context": { "input": 0, "output": 0 },
+        "cost": { "input": 0, "output": 0, "audio_minute": 0.024 },
+        "providers": ["bedrock"]
       }
     ],
     "exclude": [

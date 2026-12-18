@@ -4969,6 +4969,27 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['bedrock'],
   }),
+  model('bedrock/transcribe', {
+    name: 'Amazon Transcribe',
+    modalities: {
+      input: ['audio'],
+      output: ['text'],
+    },
+    operations: ['audio.transcriptions'],
+    capabilities: {
+      streaming: true,
+    },
+    context: {
+      input: 0,
+      output: 0,
+    },
+    cost: {
+      input: 0,
+      output: 0,
+      audio_minute: 0.024,
+    },
+    providers: ['bedrock'],
+  }),
   model('bedrock/us-gov.openai.gpt-oss-120b-1:0', {
     name: 'gpt-oss-120b (GovCloud)',
     created: '2025-08-05',
