@@ -42,9 +42,9 @@ export function useOpenItem(): ((item: Item) => void) | undefined {
   return (item) => {
     const asset = item.pointer && ASSET.exec(item.pointer)?.[1];
 
-    if (asset) panel.open(fileEntry({ id: asset, name: item.alt || `File ${item.id}` }));
+    if (asset) void panel.open(fileEntry({ id: asset, name: item.alt || `File ${item.id}` }));
     else if (provider?.recordPanel) {
-      panel.open(recordEntry({ collection: item.collection, id: item.id, label: item.alt }));
+      void panel.open(recordEntry({ collection: item.collection, id: item.id, label: item.alt }));
     }
   };
 }
