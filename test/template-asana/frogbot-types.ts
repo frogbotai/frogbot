@@ -1362,7 +1362,7 @@ export interface TaskDriveAdopt {
   input: {
     collection: string;
     owned?: number | null;
-    opened?: number | null;
+    toFirstUser?: number | null;
     named?: number | null;
   };
   output?: unknown;
