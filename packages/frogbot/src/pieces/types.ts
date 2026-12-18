@@ -330,7 +330,15 @@ export type PieceOAuthRecipe<
       nonce?: string;
       req: FrogBotRequest;
     }): Promise<TAccount>;
-    refresh?: (args: { tokens: OAuthTokens; req: FrogBotRequest }) => Promise<OAuthTokens>;
+    /**
+     * Replaces core's `refresh_token` grant to `tokenUrl`, for a provider that refreshes elsewhere.
+     * `app` is the instance's client ID and secret.
+     */
+    refresh?: (args: {
+      tokens: OAuthTokens;
+      req: FrogBotRequest;
+      app?: OAuthApp;
+    }) => Promise<OAuthTokens>;
     authorize?: never;
   };
 
@@ -350,7 +358,7 @@ export type PieceOAuthSignIn<TAuth, TScope extends string = string> = PieceOAuth
 > & {
   /** Starts a sign-in and returns the URL to send the browser to. `returnTo` is absolute. */
   authorize(args: { req: FrogBotRequest; returnTo: string; save: PieceOAuthSave }): Promise<string>;
-  refresh(args: { tokens: OAuthTokens; req: FrogBotRequest }): Promise<OAuthTokens>;
+  refresh(args: { tokens: OAuthTokens; req: FrogBotRequest; app?: OAuthApp }): Promise<OAuthTokens>;
   authorizationUrl?: never;
   tokenUrl?: never;
   issuer?: never;
