@@ -13,7 +13,6 @@ export type { ToolCardDescription, ToolCardProps, ToolCardStatus } from '../chat
 export {
   ToolCard,
   toolCard,
-  ToolCardIconContext,
   ToolCardLineContext,
   toolCardStatus,
   useToolApprovalFooter,

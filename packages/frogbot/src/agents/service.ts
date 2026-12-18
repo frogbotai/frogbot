@@ -2,6 +2,7 @@ import type { ReasoningVariant } from '@frogbotai/gateway';
 import type { AgentModelNotice } from '@frogbotai/protocol';
 import { getTranslation } from '@payloadcms/translations';
 
+import { type IconName, iconNames } from '../admin/icons.js';
 import { canUseAIModel } from '../ai/access.js';
 import { resolveModelInputs } from '../ai/modelInputs.js';
 import { resolveModelName } from '../ai/modelName.js';
@@ -272,7 +273,9 @@ function agentToolIcons(agent: AgentInstance): AgentManifestEntry['toolIcons'] {
     const piece = pieceToolInstance(tool);
     const icon = piece ? pieceInstanceDefinition(piece).icon : undefined;
 
-    return typeof icon === 'string' ? [[tool.slug, icon] as const] : [];
+    return typeof icon === 'string' && iconNames.includes(icon as IconName)
+      ? [[tool.slug, icon] as const]
+      : [];
   });
 
   return icons.length > 0 ? Object.fromEntries(icons) : undefined;

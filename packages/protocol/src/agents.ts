@@ -55,7 +55,7 @@ export type AgentManifestEntry<TModel extends string = string> = {
   approval?: true;
   /** The names people see for the agent's tools that set a `label`, by tool slug. */
   toolLabels?: Record<string, string>;
-  /** The icon names of the agent's piece tools, from the piece's `icon`, by tool slug. */
+  /** The built-in icon names of the agent's piece tools, from the piece's `icon`, by tool slug. */
   toolIcons?: Record<string, string>;
   /** The agent's default detail level, from its `chat.detail`. */
   detail?: ChatDetail;

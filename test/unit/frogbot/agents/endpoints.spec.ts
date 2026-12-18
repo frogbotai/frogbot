@@ -255,7 +255,7 @@ describe('agent endpoints', () => {
     expect(agents[0]?.toolLabels).toEqual({ fetch_url: 'Read web page' });
   });
 
-  it("sends each piece tool's icon by tool slug, and nothing for other tools", async () => {
+  it("sends each piece tool's built-in icon by tool slug, and nothing for other tools", async () => {
     const agent = makeAgent();
     const action = (slug: string) => ({
       slug,
@@ -275,9 +275,17 @@ describe('agent endpoints', () => {
 
     const bare = definePiece({ slug: 'bare', label: 'Bare', actions: [action('run')] })();
 
+    const custom = definePiece({
+      slug: 'custom',
+      label: 'Custom',
+      icon: './src/Logo#Logo',
+      actions: [action('go')],
+    })();
+
     agent.config.tools = [
       notion.search,
       bare.run,
+      custom.go,
       { slug: 'plain', description: 'Plain', inputSchema: z.object({}), execute: () => 'ok' },
     ];
 
