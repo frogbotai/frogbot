@@ -84,7 +84,7 @@ export const findFrame = defineAction({
       signal,
     });
 
-    const [{ node, components }] = read.nodes;
+    const [{ node, components, styles }] = read.nodes;
 
     if (node.type === 'CANVAS') {
       return {
@@ -96,7 +96,7 @@ export const findFrame = defineAction({
       };
     }
 
-    const inspection = inspect({ node, depth: input.depth, components });
+    const inspection = inspect({ node, depth: input.depth, components, styles });
 
     return {
       kind: 'frame' as const,
@@ -166,8 +166,8 @@ export const inspectNode = defineAction({
     });
 
     let cut = false;
-    const nodes = read.nodes.map(({ node, components }) => {
-      const result = inspect({ node, depth: input.depth, components });
+    const nodes = read.nodes.map(({ node, components, styles }) => {
+      const result = inspect({ node, depth: input.depth, components, styles });
       cut ||= result.cut;
 
       return result.node;
