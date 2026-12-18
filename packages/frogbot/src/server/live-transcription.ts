@@ -135,7 +135,7 @@ export async function openLiveTranscription({
 
   const result = await frogbot
     .streamTranscribe({
-      model: model as ModelId,
+      model: resolved as ModelId,
       req,
       audio: new ReadableStream<Uint8Array>({
         start: (controller) => {
