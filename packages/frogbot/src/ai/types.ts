@@ -250,6 +250,8 @@ export type AIConfig = {
   /** How long chats are summarized to fit the model's context window. */
   compaction?: AICompactionConfig;
   transcriptionModel?: ModelId;
+  /** Language the chat mic sends with `transcriptionModel`, as the vendor writes it (`en`, `es-US`). Unset: the vendor detects it. */
+  transcriptionLanguage?: string;
   /** Text-to-speech model for reading AI replies aloud. Unset: no read aloud. */
   speechModel?: ModelId;
   /** Voice for `speechModel`. Unset: the provider's default voice. */
@@ -277,6 +279,7 @@ export type SanitizedAIConfig = {
   smallModel?: ModelId;
   compaction: SanitizedAICompactionConfig;
   transcriptionModel?: ModelId;
+  transcriptionLanguage?: string;
   speechModel?: ModelId;
   speechVoice?: string;
   hooks: SanitizedAIHooks;
@@ -372,6 +375,16 @@ export type TranscribeAudio = DataContent | URL | Blob | ReadableStream<Uint8Arr
 
 export type TranscribeOpts = BaseAIOpts & {
   audio: TranscribeAudio;
+  language?: string;
+  providerOptions?: Record<string, unknown>;
+  abortSignal?: AbortSignal;
+};
+
+export type StreamTranscribeOpts = BaseAIOpts & {
+  /** Raw audio chunks as they are recorded: bytes, or base64 strings. */
+  audio: ReadableStream<Uint8Array | string>;
+  /** The chunks' format, such as `{ type: 'audio/pcm', rate: 16000 }` for 16-bit mono PCM. */
+  inputAudioFormat: { type: string; rate?: number };
   language?: string;
   providerOptions?: Record<string, unknown>;
   abortSignal?: AbortSignal;

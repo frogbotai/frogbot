@@ -1,0 +1,40 @@
+import type { CollectionConfig } from 'frogbot';
+
+import { buildTestConfig, openAccess } from '../../__helpers/shared/buildTestConfig.js';
+
+export const usersSlug = 'users';
+export const usageSlug = 'usage-logs';
+export const model = 'openai/gpt-realtime-whisper';
+
+/** What the fake OpenAI realtime socket does: answer, fail with a vendor message, or stay silent. */
+export const realtime = {
+  mode: 'answer' as 'answer' | 'fail' | 'silent',
+  audioBytes: 0,
+  sessions: [] as unknown[],
+  closed: 0,
+};
+
+export let transcribeAllowed = true;
+
+export function setTranscribeAllowed(value: boolean) {
+  transcribeAllowed = value;
+}
+
+const Users: CollectionConfig = {
+  slug: usersSlug,
+  auth: true,
+  access: openAccess,
+  fields: [],
+};
+
+export default await buildTestConfig({
+  collections: [Users],
+  ai: {
+    providers: {
+      openai: { apiKey: 'test-openai-key' },
+    },
+    transcriptionModel: model,
+    transcriptionLanguage: 'en',
+    access: { transcribe: ({ req }) => Boolean(req.user) && transcribeAllowed },
+  },
+});
