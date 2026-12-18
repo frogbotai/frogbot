@@ -16,6 +16,10 @@ import {
 } from '../../../../../packages/gateway/src/providers/bedrock/transcribe/index.js';
 import { presignTranscribeUrl } from '../../../../../packages/gateway/src/providers/bedrock/transcribe/sign.js';
 import { DEFAULT_MODEL_CATALOG } from '../../../../../packages/gateway/src/providers/catalog.data.js';
+import {
+  type AIProvider,
+  requireTranscriptionModel,
+} from '../../../../../packages/gateway/src/providers/registry.js';
 
 const codec = new EventStreamCodec(
   (bytes) => new TextDecoder().decode(bytes),
@@ -127,6 +131,13 @@ function decodeSent(socket: FakeSocket) {
 }
 
 const PCM = { type: 'audio/pcm', rate: 16000 };
+
+function transcription(provider: AIProvider, modelName: string) {
+  const resolved = requireTranscriptionModel({ provider, providerName: 'bedrock', modelName });
+  if (!resolved.doStream) throw new Error('bedrock/transcribe must stream.');
+
+  return { doStream: resolved.doStream.bind(resolved), model: resolved };
+}
 
 afterEach(() => {
   FakeSocket.last = undefined;
@@ -422,8 +433,8 @@ describe('bedrock provider transcription', () => {
       vocabularyName: 'acme-terms',
     });
 
-    expect(provider.transcriptionModel('transcribe')).toBeInstanceOf(BedrockTranscribeModel);
-    expect(() => provider.transcriptionModel('whisper')).toThrow(NoSuchModelError);
+    expect(transcription(provider, 'transcribe').model).toBeInstanceOf(BedrockTranscribeModel);
+    expect(() => transcription(provider, 'whisper')).toThrow(NoSuchModelError);
   });
 
   it('signs with the entry region, keys and vocabulary', async () => {
@@ -439,9 +450,10 @@ describe('bedrock provider transcription', () => {
       vocabularyName: 'acme-terms',
     });
 
-    await provider
-      .transcriptionModel('transcribe')
-      .doStream({ audio: audio([]), inputAudioFormat: PCM });
+    await transcription(provider, 'transcribe').doStream({
+      audio: audio([]),
+      inputAudioFormat: PCM,
+    });
 
     const url = new URL(String(WebSocketSpy.mock.calls[0]?.[0]));
 
@@ -458,9 +470,7 @@ describe('bedrock provider transcription', () => {
     const provider = bedrockProvider.build({ region: 'us-east-1', apiKey: 'bedrock-api-key' });
 
     await expect(
-      provider
-        .transcriptionModel('transcribe')
-        .doStream({ audio: audio([]), inputAudioFormat: PCM }),
+      transcription(provider, 'transcribe').doStream({ audio: audio([]), inputAudioFormat: PCM }),
     ).rejects.toSatisfy(LoadAPIKeyError.isInstance);
   });
 
