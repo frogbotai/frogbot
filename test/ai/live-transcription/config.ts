@@ -20,6 +20,12 @@ export function setTranscribeAllowed(value: boolean) {
   transcribeAllowed = value;
 }
 
+export let blockedModel: string | undefined;
+
+export function setBlockedModel(value: string | undefined) {
+  blockedModel = value;
+}
+
 const Users: CollectionConfig = {
   slug: usersSlug,
   auth: true,
@@ -35,6 +41,10 @@ export default await buildTestConfig({
     },
     transcriptionModel: model,
     transcriptionLanguage: 'en',
-    access: { transcribe: ({ req }) => Boolean(req.user) && transcribeAllowed },
+    routers: { dictation: { model } },
+    access: {
+      transcribe: ({ req, model: target }) =>
+        Boolean(req.user) && transcribeAllowed && target !== blockedModel,
+    },
   },
 });
