@@ -33,10 +33,13 @@ async function transcribeCredentials(
 ): Promise<TranscribeCredentials> {
   if (settings.credentialProvider) return settings.credentialProvider();
 
+  const explicitKeys = settings.accessKeyId != null && settings.secretAccessKey != null;
   const accessKeyId = settings.accessKeyId ?? readEnv('AWS_ACCESS_KEY_ID');
   const secretAccessKey = settings.secretAccessKey ?? readEnv('AWS_SECRET_ACCESS_KEY');
   if (accessKeyId && secretAccessKey) {
-    const sessionToken = settings.sessionToken ?? readEnv('AWS_SESSION_TOKEN');
+    const sessionToken = explicitKeys
+      ? settings.sessionToken
+      : (settings.sessionToken ?? readEnv('AWS_SESSION_TOKEN'));
 
     return { accessKeyId, secretAccessKey, ...(sessionToken && { sessionToken }) };
   }

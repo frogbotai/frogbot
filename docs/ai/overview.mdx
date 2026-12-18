@@ -185,7 +185,7 @@ ai: {
 },
 ```
 
-Amazon takes one language per dictation: the call's `language` (the chat microphone sends `transcriptionLanguage`), else `en-US`. Usage is billed on the seconds of audio sent, silence included, as Amazon bills it. It signs with AWS keys, so an entry that has only a Bedrock API key (`AWS_BEARER_TOKEN_BEDROCK`) also needs `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` or a `credentialProvider`; otherwise the microphone shows "Transcription is unavailable". The keys need `transcribe:StartStreamTranscriptionWebSocket`.
+Amazon takes one language per dictation: the call's `language` (the chat microphone sends `transcriptionLanguage`), else `en-US`. The usage row counts the seconds of audio sent, silence included. It doesn't count Amazon's 15-second minimum per stream, so a short dictation costs more on the AWS bill than in usage. It signs with AWS keys, so an entry that has only a Bedrock API key (`AWS_BEARER_TOKEN_BEDROCK`) also needs `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` or a `credentialProvider`; otherwise the microphone shows "Transcription is unavailable". The keys need `transcribe:StartStreamTranscriptionWebSocket`.
 
 ### Vertex provider options
 
