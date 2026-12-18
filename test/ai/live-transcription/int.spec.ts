@@ -21,6 +21,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const password = 'frogbot-int-password';
 const sampleRate = 24_000;
 const chunk = new Uint8Array(4800);
+const chunkSeconds = chunk.byteLength / (2 * sampleRate);
 
 async function* audio(chunks = 3) {
   for (let index = 0; index < chunks; index++) yield await Promise.resolve(chunk);
@@ -63,6 +64,45 @@ describe('live transcription', () => {
       },
       body: JSON.stringify(body),
     });
+  }
+
+  function post(id: string, body?: Uint8Array, end = false) {
+    return fetch(`${booted.baseUrl}/api/v1/audio/transcriptions/live/${id}${end ? '/end' : ''}`, {
+      method: 'POST',
+      headers: { Authorization: tokens['owner@frogbot.local'] },
+      ...(body && { body }),
+    });
+  }
+
+  async function openSession() {
+    const response = await open({ model, sampleRate });
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let text = '';
+
+    while (!/"id":"([^"]+)"/.test(text)) {
+      const { done, value } = await reader.read();
+      if (done) throw new Error(`The reply ended before a session: ${text}`);
+      text += value;
+    }
+
+    const readAll = async () => {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) return text;
+        text += value;
+      }
+    };
+
+    return { id: /"id":"([^"]+)"/.exec(text)![1], reader, readAll };
+  }
+
+  async function billedRow() {
+    await vi.waitFor(async () => expect(await usageRows()).toHaveLength(1), { timeout: 5_000 });
+
+    const [row] = await usageRows();
+
+    expect(row?.audioSeconds).toBeCloseTo(chunkSeconds, 6);
+    expect(row?.costUSD).toBeGreaterThan(0);
   }
 
   async function usageRows() {
@@ -229,6 +269,7 @@ describe('live transcription', () => {
     expect(stolen.status).toBe(404);
 
     await reader.cancel();
+    await vi.waitFor(async () => expect(await usageRows()).toHaveLength(1), { timeout: 5_000 });
   });
 
   it('closes the vendor connection when the reply is dropped', async () => {
@@ -245,5 +286,72 @@ describe('live transcription', () => {
 
   it('rejects AILiveTranscriptionError for the SDK', () => {
     expect(new AILiveTranscriptionError('failed').code).toBe('failed');
+  });
+
+  it('bills the audio sent when the reply is dropped mid-dictation', async () => {
+    const { id, reader } = await openSession();
+
+    expect((await post(id, chunk)).status).toBe(204);
+
+    await vi.waitFor(() => expect(realtime.audioBytes).toBe(chunk.byteLength));
+    await reader.cancel();
+
+    await billedRow();
+  });
+
+  it('bills the audio sent when the vendor fails mid-dictation', async () => {
+    realtime.mode = 'fail';
+    const { id, readAll } = await openSession();
+
+    await post(id, chunk);
+
+    expect(await readAll()).toContain('event: error');
+
+    await billedRow();
+  });
+
+  it('ends a dictation idle for 10 s with an error code, and bills the audio sent', async () => {
+    const closed = realtime.closed;
+    const { id, readAll } = await openSession();
+
+    await post(id, chunk);
+
+    expect(await readAll()).toContain('event: error\ndata: {"code":"failed"}');
+    expect(realtime.closed).toBeGreaterThan(closed);
+
+    await billedRow();
+  }, 20_000);
+
+  it('rejects the Local API call for a model that can only transcribe a clip', async () => {
+    await expect(
+      booted.frogbot.streamTranscribe({
+        model: 'openai/gpt-4o-mini-transcribe',
+        audio: new ReadableStream({ start: (controller) => controller.close() }),
+        inputAudioFormat: { type: 'audio/pcm', rate: sampleRate },
+      }),
+    ).rejects.toMatchObject({ code: 'model_cannot_stream' });
+  });
+
+  it('answers 403, not 422, to a refused caller asking for a clip-only model', async () => {
+    setTranscribeAllowed(false);
+
+    const response = await open({ model: 'openai/gpt-4o-mini-transcribe', sampleRate });
+
+    expect(response.status).toBe(403);
+  });
+
+  it('splits audio that piled up past the route limit into bodies it accepts', async () => {
+    const updates = [];
+
+    for await (const update of sdk().ai.streamTranscribe({
+      model,
+      audio: audio(120),
+      sampleRate,
+    })) {
+      updates.push(update);
+    }
+
+    expect(updates.at(-1)).toEqual({ text: 'Hello there', final: true });
+    expect(realtime.audioBytes).toBe(120 * chunk.byteLength);
   });
 });

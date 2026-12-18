@@ -94,24 +94,68 @@ describe('streamed transcription hooks', () => {
     expect(events[1]?.usage?.audioSeconds).toBe(3);
   });
 
-  it('write one afterError for an error part', async () => {
+  it('report the audio sent, then one afterError, for an error part', async () => {
     const failure = new Error('vendor');
     const { events, wrapped } = hooked(model(() => streamOf([{ type: 'error', error: failure }])));
 
-    const result = await wrapped.doStream!({ audio: audio(2), inputAudioFormat: format });
+    const result = await wrapped.doStream!({ audio: audio(16_000), inputAudioFormat: format });
+    await drain(result.stream);
+
+    expect(events.map(({ phase }) => phase)).toEqual([
+      'beforeUpstream',
+      'afterUpstream',
+      'afterError',
+    ]);
+    expect(events[1]?.usage?.audioSeconds).toBe(0.5);
+    expect(events[2]?.error).toBe(failure);
+  });
+
+  it('report the audio sent, then one afterError, when the stream is cancelled', async () => {
+    const { events, wrapped } = hooked(model(() => new ReadableStream<StreamPart>()));
+
+    const result = await wrapped.doStream!({ audio: audio(16_000), inputAudioFormat: format });
+    await result.stream.cancel(new Error('stopped'));
+
+    expect(events.map(({ phase }) => phase)).toEqual([
+      'beforeUpstream',
+      'afterUpstream',
+      'afterError',
+    ]);
+    expect(events[1]?.usage?.audioSeconds).toBe(0.5);
+  });
+
+  it('write only afterError when a stream fails before any audio was sent', async () => {
+    const { events, wrapped } = hooked(
+      model(() => streamOf([{ type: 'error', error: new Error('vendor') }])),
+    );
+
+    const result = await wrapped.doStream!({ audio: audio(0), inputAudioFormat: format });
     await drain(result.stream);
 
     expect(events.map(({ phase }) => phase)).toEqual(['beforeUpstream', 'afterError']);
-    expect(events[1]?.error).toBe(failure);
   });
 
-  it('write one afterError when the stream is cancelled', async () => {
-    const { events, wrapped } = hooked(model(() => new ReadableStream<StreamPart>()));
+  it('count base64 chunks by their decoded bytes, padding left out', async () => {
+    const { events, wrapped } = hooked(
+      model(() => streamOf([{ type: 'finish', text: 'hi', segments: [] }])),
+    );
 
-    const result = await wrapped.doStream!({ audio: audio(2), inputAudioFormat: format });
-    await result.stream.cancel(new Error('stopped'));
+    const pcm = Buffer.from([0x01, 0x02]).toString('base64');
 
-    expect(events.map(({ phase }) => phase)).toEqual(['beforeUpstream', 'afterError']);
+    const result = await wrapped.doStream!({
+      audio: new ReadableStream<string>({
+        start(controller) {
+          for (let index = 0; index < 1000; index++) controller.enqueue(pcm);
+
+          controller.close();
+        },
+      }),
+      inputAudioFormat: format,
+    });
+
+    await drain(result.stream);
+
+    expect(events[1]?.usage?.audioSeconds).toBeCloseTo(2000 / (2 * 16_000), 6);
   });
 
   it('leave doStream unset on a model without one', () => {
