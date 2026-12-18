@@ -21,6 +21,14 @@ function audioSeconds(
   return size && format.rate ? bytes / (size * format.rate) : undefined;
 }
 
+function decodedBytes(chunk: Uint8Array | string): number {
+  if (typeof chunk !== 'string') return chunk.byteLength;
+
+  const padding = chunk.endsWith('==') ? 2 : chunk.endsWith('=') ? 1 : 0;
+
+  return Math.floor((chunk.length * 3) / 4) - padding;
+}
+
 function countBytes(
   audio: ReadableStream<Uint8Array | string>,
   onChunk: (bytes: number) => void,
@@ -28,7 +36,7 @@ function countBytes(
   return audio.pipeThrough(
     new TransformStream({
       transform(chunk, controller) {
-        onChunk(typeof chunk === 'string' ? Math.floor((chunk.length * 3) / 4) : chunk.byteLength);
+        onChunk(decodedBytes(chunk));
         controller.enqueue(chunk);
       },
     }),
@@ -45,11 +53,8 @@ function wrapTranscriptionStream(args: {
   let finished = false;
   let warnings: unknown[] | undefined;
 
-  const succeed = async (reported?: number) => {
-    finished = true;
-    const seconds = args.seconds(reported);
-
-    await args.hooks.afterUpstream({
+  const report = (seconds: number | undefined) =>
+    args.hooks.afterUpstream({
       response: args.response,
       usage: {
         inputTokens: 0,
@@ -59,10 +64,16 @@ function wrapTranscriptionStream(args: {
       },
       warnings,
     });
+
+  const succeed = async (reported?: number) => {
+    finished = true;
+    await report(args.seconds(reported));
   };
 
   const fail = async (error: unknown) => {
     finished = true;
+    const seconds = args.seconds();
+    if (seconds) await report(seconds);
     await args.hooks.afterError(error);
   };
 
@@ -97,7 +108,8 @@ function wrapTranscriptionStream(args: {
 
 /**
  * Hooks a streamed transcription: `beforeUpstream` at the call, then one `afterUpstream` with the
- * seconds of audio sent when the stream finishes, or one `afterError` when it fails or is cancelled.
+ * seconds of audio sent when the stream finishes. When it fails or is cancelled after audio was
+ * sent, the `afterUpstream` comes first, so the audio is billed, then one `afterError`.
  */
 export async function streamTranscription(args: {
   doStream: (

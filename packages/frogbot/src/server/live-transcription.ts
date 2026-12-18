@@ -12,7 +12,6 @@ import {
   UnsupportedFunctionalityError,
 } from 'ai';
 
-import { canStreamTranscription } from '../ai/catalog.js';
 import { routerAliases } from '../ai/resolve.js';
 import type { ModelId } from '../ai/types.js';
 import type { FrogBot } from '../frogbot.js';
@@ -113,17 +112,20 @@ export async function openLiveTranscription({
     registry: frogbot.gateway!.registry,
   });
 
-  if (!canStreamTranscription(resolved)) throw new ModelCannotStreamError(resolved);
-
   const id = crypto.randomUUID();
   const abort = new AbortController();
   let audio!: ReadableStreamDefaultController<Uint8Array>;
   let idle: ReturnType<typeof setTimeout> | undefined;
   let audioOpen = true;
+  let idledOut = false;
 
   const touch = () => {
     clearTimeout(idle);
-    idle = setTimeout(() => abort.abort(new Error('No audio for 10 seconds')), IDLE_MS);
+
+    idle = setTimeout(() => {
+      idledOut = true;
+      abort.abort(new Error('No audio for 10 seconds'));
+    }, IDLE_MS);
   };
 
   const endAudio = () => {
@@ -197,9 +199,12 @@ export async function openLiveTranscription({
           }
         }
 
+        if (idledOut) throw abort.signal.reason;
         send('done', {});
       } catch (error) {
-        if (!abort.signal.aborted) {
+        if (idledOut) {
+          send('error', { code: 'failed' });
+        } else if (!abort.signal.aborted) {
           frogbot.logger.warn(
             { err: error, model: resolved },
             '[frogbot] Live transcription failed',
