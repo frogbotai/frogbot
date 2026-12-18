@@ -7,7 +7,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../../__helpers/shared/bootFrogBot';
 import { clearAndSeed } from '../../__helpers/shared/clearAndSeed';
-import { model, realtime, setTranscribeAllowed, usageSlug, usersSlug } from './config.js';
+import {
+  model,
+  realtime,
+  setBlockedModel,
+  setTranscribeAllowed,
+  usageSlug,
+  usersSlug,
+} from './config.js';
 import { FakeRealtimeSocket } from './fakeRealtime.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -77,6 +84,7 @@ describe('live transcription', () => {
     realtime.audioBytes = 0;
     realtime.sessions = [];
     setTranscribeAllowed(true);
+    setBlockedModel(undefined);
     await booted.frogbot.delete({ collection: usageSlug, where: {}, overrideAccess: true });
   });
 
@@ -181,6 +189,14 @@ describe('live transcription', () => {
     await expect(async () => {
       for await (const _ of updates) void _;
     }).rejects.toEqual(expect.objectContaining({ code: 'not-allowed' }));
+  });
+
+  it('checks access against the model behind a router alias, as the file route does', async () => {
+    setBlockedModel(model);
+
+    const response = await open({ model: 'dictation', sampleRate });
+
+    expect(response.status).toBe(403);
   });
 
   it('refuses a model that can only transcribe a clip, with a code that links its docs', async () => {
