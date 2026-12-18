@@ -347,6 +347,72 @@ describe('BedrockTranscribeModel.doStream', () => {
   });
 });
 
+describe('BedrockTranscribeModel usage and vendor errors', () => {
+  function seconds(count: number) {
+    return audio(Array.from({ length: count * 4 }, () => new Uint8Array(8000)));
+  }
+
+  it('reports the seconds of audio sent, which Amazon bills, not the end of the last word', async () => {
+    const result = await model().doStream({ audio: seconds(10), inputAudioFormat: PCM });
+    const parts = collect(result.stream);
+    const socket = FakeSocket.last!;
+
+    socket.open();
+    await vi.waitFor(() => expect(socket.sent).toHaveLength(41));
+
+    socket.transcript([
+      {
+        ResultId: 'r',
+        StartTime: 0.1,
+        EndTime: 2,
+        IsPartial: false,
+        Alternatives: [{ Transcript: 'hello' }],
+      },
+    ]);
+
+    socket.serverClose();
+
+    expect((await parts).at(-1)).toMatchObject({ type: 'finish', durationInSeconds: 10 });
+  });
+
+  it('reports streamed silence as the seconds sent', async () => {
+    const result = await model().doStream({ audio: seconds(3), inputAudioFormat: PCM });
+    const parts = collect(result.stream);
+    const socket = FakeSocket.last!;
+
+    socket.open();
+    await vi.waitFor(() => expect(socket.sent).toHaveLength(13));
+    socket.serverClose();
+
+    expect((await parts).at(-1)).toMatchObject({ type: 'finish', durationInSeconds: 3 });
+  });
+
+  it('keeps the exception name and status when the exception body is not JSON', async () => {
+    const result = await model().doStream({ audio: audio([]), inputAudioFormat: PCM });
+    const parts = collect(result.stream);
+    const socket = FakeSocket.last!;
+
+    socket.open();
+
+    socket.receive(
+      {
+        ':message-type': { type: 'string', value: 'exception' },
+        ':exception-type': { type: 'string', value: 'LimitExceededException' },
+      },
+      'Rate exceeded',
+    );
+
+    const error = await parts.catch((caught: unknown) => caught);
+
+    expect(APICallError.isInstance(error)).toBe(true);
+    expect(error).toMatchObject({
+      statusCode: 429,
+      isRetryable: true,
+      message: 'Amazon Transcribe LimitExceededException: Rate exceeded',
+    });
+  });
+});
+
 describe('bedrock provider transcription', () => {
   it('serves bedrock/transcribe from the Bedrock entry and refuses other ids', () => {
     const provider = bedrockProvider.build({
