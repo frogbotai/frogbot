@@ -6,6 +6,7 @@ import { useToolActions } from './tool-actions.js';
 import { ToolCard, toolCardStatus, useToolApprovalFooter } from './tool-card.js';
 import type { ToolPartValue, ToolRenderer } from './tool-registry.js';
 import { resolveToolRenderer } from './tool-registry.js';
+import { useWaitingDecisions } from './waiting-decisions.js';
 
 const SUMMARY_KEYS = ['description', 'query', 'url', 'path', 'pattern', 'name'];
 const SUMMARY_FIELDS = 3;
@@ -135,11 +136,26 @@ export function ToolPart({
   part: DynamicToolUIPart | ToolUIPart<UITools>;
   renderers?: readonly ToolRenderer[];
 }) {
+  const card = <ToolPartCard part={part} renderers={renderers} />;
+
+  if (!useWaitingDecisions().has(part.toolCallId)) return card;
+
+  return (
+    <div className="fb-tool-part__waiting" data-waiting-tool-call={part.toolCallId} tabIndex={-1}>
+      {card}
+    </div>
+  );
+}
+
+function ToolPartCard({
+  part,
+  renderers,
+}: {
+  part: DynamicToolUIPart | ToolUIPart<UITools>;
+  renderers?: readonly ToolRenderer[];
+}) {
   const provider = useChatProvider();
   const actions = useToolActions();
-
-  if (actions?.dockedToolCallIds?.has(part.toolCallId)) return null;
-
   const name = getToolName(part);
   const renderer = resolveToolRenderer(renderers ?? provider?.toolRenderers ?? [], name);
 

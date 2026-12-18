@@ -19,7 +19,7 @@ export const closeTicket: Tool<typeof ticketInput, string> = {
 
 ## In the chat
 
-The admin chat docks the waiting call above the composer, which stays hidden until every waiting call is answered. The card shows the tool, its input, the rule's `reason` when there is one, and **Approve** and **Deny**. Deny opens an optional reason for the agent.
+The admin chat shows the waiting call as a card in the conversation, where the agent asked. The composer stays usable: a message sent meanwhile is queued and runs after the turn resumes, and never approves or denies the call. Esc never denies. The card shows the tool, its input, the rule's `reason` when there is one, and **Approve** and **Deny**. Deny opens an optional reason for the agent.
 
 | Answer | Result |
 | --- | --- |

@@ -227,7 +227,10 @@ export function Composer({
       editor?.update(() => $writePrompt({ text, mentions: [] }));
       editor?.focus();
     },
-    focus: () => editorRef.current?.focus(),
+    focus: () => {
+      editorRef.current?.getRootElement()?.focus();
+      editorRef.current?.focus();
+    },
     attach: (items) => {
       const { attachments: current } = state.current;
 
