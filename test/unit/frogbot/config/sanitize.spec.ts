@@ -3434,7 +3434,7 @@ describe('frogbot sanitize', () => {
           providers: {
             bedrock: {
               region: 'us-east-1',
-              models: ['zai.glm-5', 'mistral.ministral-3-8b-instruct', 'zai.glm-5.1'],
+              models: ['zai.glm-5', 'mistral.ministral-3-8b-instruct', 'us.zai.glm-5.4'],
             },
           },
           defaultModel: 'bedrock/zai.glm-5',
@@ -3459,7 +3459,7 @@ describe('frogbot sanitize', () => {
         agents: [
           {
             slug: 'support',
-            model: { default: 'bedrock/zai.glm-5.1', options: ['bedrock/zai.glm-5', 'cheap'] },
+            model: { default: 'bedrock/us.zai.glm-5.4', options: ['bedrock/zai.glm-5', 'cheap'] },
             instructions: 'Help',
           },
         ],
@@ -3507,7 +3507,7 @@ describe('frogbot sanitize', () => {
       sanitize(
         makeConfig({
           ai: { providers: { bedrock: { region: 'us-east-1' } } },
-          agents: [{ slug: 'support', model: 'bedrock/zai.glm-5.1', instructions: 'Help' }],
+          agents: [{ slug: 'support', model: 'bedrock/us.zai.glm-5.4', instructions: 'Help' }],
         } as never),
       );
 

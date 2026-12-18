@@ -398,6 +398,7 @@ describe('catalog sync corrections and modes', () => {
         id: entry.id,
         provider: entry.id.slice(0, entry.id.indexOf('/')),
         mode: 'chat',
+        ...(entry.status === undefined ? {} : { status: entry.status }),
       });
     }
   });
