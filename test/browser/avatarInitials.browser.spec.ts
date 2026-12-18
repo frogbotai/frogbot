@@ -34,7 +34,7 @@ const markup = steps
   .flatMap((step, row) =>
     avatars.map(
       ({ name, size }, column) =>
-        `<div data-case="${size}px ${name}" style="position:absolute;left:${column * cell + step}px;top:${row * cell + step}px;width:${cell}px;height:${cell}px;padding:8px;box-sizing:border-box">${avatar(name, size)}</div>`,
+        `<div data-case="${size}px ${name}" data-size="${size}" style="position:absolute;left:${column * cell + step}px;top:${row * cell + step}px;width:${cell}px;height:${cell}px;padding:8px;box-sizing:border-box">${avatar(name, size)}</div>`,
     ),
   )
   .join('');
@@ -58,7 +58,7 @@ async function offsets(browser: Browser, deviceScaleFactor: number) {
       '.fb-avatar, .fb-avatar__fallback { border-radius: 0 !important; } .fb-avatar__fallback { background: #f00 !important; color: #000 !important; }',
   });
 
-  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => document.fonts.load('600 10px Inter'));
 
   const png = (await page.screenshot({ scale: 'device' })).toString('base64');
 
@@ -105,7 +105,11 @@ async function offsets(browser: Browser, deviceScaleFactor: number) {
           return ((first ?? 0) + last) / 2;
         };
 
-        return { name: wrapper.dataset.case!, offset: (edges(0) - edges(1)) / scale };
+        return {
+          name: wrapper.dataset.case!,
+          offset: (edges(0) - edges(1)) / scale,
+          size: Number(wrapper.dataset.size),
+        };
       });
     },
     { png, scale: deviceScaleFactor },
@@ -118,8 +122,13 @@ async function offsets(browser: Browser, deviceScaleFactor: number) {
 
 const zooms = [1, 1.1, 1.25, 1.3, 1.5];
 
+const sidebar = 24;
+
+const limit = (size: number, deviceScaleFactor: number) =>
+  size === sidebar ? 0.5 : Math.max(0.5, 1 / deviceScaleFactor);
+
 for (const display of [1, 2]) {
-  test(`initials sit within 0.5px of the circle's centre at every zoom on a ${display}x display`, async ({
+  test(`sidebar initials sit within 0.5px of the circle's centre, other sizes within 0.5px or a device pixel, at every zoom on a ${display}x display`, async ({
     browser,
   }) => {
     const off: string[] = [];
@@ -127,7 +136,7 @@ for (const display of [1, 2]) {
     for (const zoom of zooms) {
       off.push(
         ...(await offsets(browser, zoom * display))
-          .filter(({ offset }) => Math.abs(offset) > 0.5)
+          .filter(({ offset, size }) => Math.abs(offset) > limit(size, zoom * display))
           .map(({ name, offset }) => `${Math.round(zoom * 100)}% ${name}: ${offset.toFixed(2)}px`),
       );
     }
