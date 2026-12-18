@@ -16,10 +16,27 @@ export type TranscribeStreamQuery = {
 
 const EXPIRES_SECONDS = 300;
 
-/** The stream's endpoint, unsigned. */
+const PARTITION_DNS_SUFFIXES: [prefix: string, suffix: string][] = [
+  ['cn-', 'amazonaws.com.cn'],
+  ['us-iso-', 'c2s.ic.gov'],
+  ['us-isob-', 'sc2s.sgov.gov'],
+  ['eu-isoe-', 'cloud.adc-e.uk'],
+  ['us-isof-', 'csp.hci.ic.gov'],
+  ['eusc-', 'amazonaws.eu'],
+];
+
+/** Whether `region` is one DNS label, as the Bedrock SDK requires before it builds a host. */
+export function isTranscribeRegion(region: string): boolean {
+  return /^[a-z0-9-]+$/i.test(region);
+}
+
+/** The stream's endpoint, unsigned, on the region's partition domain as the Bedrock SDK picks it. */
 export function transcribeEndpoint(region: string): URL {
+  const suffix =
+    PARTITION_DNS_SUFFIXES.find(([prefix]) => region.startsWith(prefix))?.[1] ?? 'amazonaws.com';
+
   return new URL(
-    `https://transcribestreaming.${region}.amazonaws.com:8443/stream-transcription-websocket`,
+    `https://transcribestreaming.${region}.${suffix}:8443/stream-transcription-websocket`,
   );
 }
 
