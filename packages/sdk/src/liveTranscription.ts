@@ -28,6 +28,7 @@ type Send = (path: string, init: RequestInit & { json?: unknown }) => Promise<Re
 
 const LIVE_PATH = '/v1/audio/transcriptions/live';
 const SEND_EVERY_MS = 250;
+const MAX_BODY_BYTES = 256 * 1024;
 
 function concat(chunks: Uint8Array[]): Uint8Array {
   const out = new Uint8Array(chunks.reduce((size, chunk) => size + chunk.byteLength, 0));
@@ -118,12 +119,16 @@ async function sendAudio({
     if (wait > 0 && !ended) await new Promise((resolve) => setTimeout(resolve, wait));
     last = Date.now();
 
-    await send(path, {
-      method: 'POST',
-      body: concat(queue.splice(0)) as BodyInit,
-      headers: { 'Content-Type': 'application/octet-stream' },
-      signal,
-    });
+    const batch = concat(queue.splice(0));
+
+    for (let offset = 0; offset < batch.byteLength && !signal.aborted; offset += MAX_BODY_BYTES) {
+      await send(path, {
+        method: 'POST',
+        body: batch.subarray(offset, offset + MAX_BODY_BYTES) as BodyInit,
+        headers: { 'Content-Type': 'application/octet-stream' },
+        signal,
+      });
+    }
   }
 
   await reading;

@@ -1,8 +1,10 @@
 import type { GatewayOperation } from '@frogbotai/gateway';
+import { ModelCannotStreamError } from '@frogbotai/gateway/errors';
 import { experimental_streamTranscribe as aiStreamTranscribe, type TranscriptionModel } from 'ai';
 
 import type { FrogBotRequest } from '../../types/request.js';
 import { enforceAIAccess } from '../access.js';
+import { canStreamTranscription } from '../catalog.js';
 import { resolveModel } from '../resolve.js';
 import type { StreamTranscribeOpts } from '../types.js';
 import { toProviderOptions } from './options.js';
@@ -70,7 +72,8 @@ function withFinish(
 
 /**
  * Streams live audio to `model` and returns the AI SDK's `streamTranscribe` result. Access and the
- * language work as `transcribe`'s; the usage row is written when the stream ends.
+ * language work as `transcribe`'s; the usage row is written when the stream ends. Rejects with
+ * `ModelCannotStreamError`, after the access check, for a model whose catalog entry doesn't stream.
  */
 export async function streamTranscribeOperation(
   deps: TranscribeDeps,
@@ -90,6 +93,8 @@ export async function streamTranscribeOperation(
       config,
     });
   }
+
+  if (!canStreamTranscription(modelId)) throw new ModelCannotStreamError(modelId);
 
   const op = gateway.operation({
     operation: 'transcriptions',
