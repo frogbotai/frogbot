@@ -21,7 +21,9 @@ function streamOf(parts: StreamPart[]) {
 }
 
 async function drain(stream: ReadableStream<unknown>) {
-  await Array.fromAsync(stream);
+  const reader = stream.getReader();
+
+  while (!(await reader.read()).done) continue;
 }
 
 function model(parts: () => ReadableStream<StreamPart>): TranscriptionModelV4 {
