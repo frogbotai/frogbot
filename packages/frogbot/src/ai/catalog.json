@@ -710,6 +710,11 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/transcribe",
+    "provider": "bedrock",
+    "mode": "audio_transcription"
+  },
+  {
     "id": "bedrock/us-gov.openai.gpt-oss-120b-1:0",
     "provider": "bedrock",
     "mode": "chat"

@@ -33,7 +33,10 @@ export type BuiltInProviderEntry<P extends ProviderName = ProviderName> = {
   models?: ProviderModelName<P>[];
 };
 
-type BedrockModels = { models?: ProviderModelName<'bedrock'>[] };
+type BedrockModels = {
+  models?: ProviderModelName<'bedrock'>[];
+  vocabularyName?: string;
+};
 
 export type BedrockProviderEntry = (
   | {
