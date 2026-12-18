@@ -25,11 +25,6 @@ const PARTITION_DNS_SUFFIXES: [prefix: string, suffix: string][] = [
   ['eusc-', 'amazonaws.eu'],
 ];
 
-/** Whether `region` is one DNS label, as the Bedrock SDK requires before it builds a host. */
-export function isTranscribeRegion(region: string): boolean {
-  return /^[a-z0-9-]+$/i.test(region);
-}
-
 /** The stream's endpoint, unsigned, on the region's partition domain as the Bedrock SDK picks it. */
 export function transcribeEndpoint(region: string): URL {
   const suffix =
