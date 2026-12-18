@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import type { ClientField } from 'payload';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   documents: {} as Record<string, Record<string, false | null | Record<string, unknown>>>,
@@ -121,6 +121,10 @@ beforeEach(() => {
   mocks.requests = [];
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('ReadOnlyField', () => {
   it("renders Payload's input when the field is editable", () => {
     show({ name: 'title', type: 'text' }, 'Acme', false);
@@ -178,6 +182,9 @@ describe('ReadOnlyField', () => {
   });
 
   it('writes a time-zone date in the zone it was saved in, as the list cell does', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-01T12:00:00.000Z'));
+
     mocks.formValues = { startsAt_tz: 'America/New_York' };
 
     const { container } = show(
@@ -195,6 +202,9 @@ describe('ReadOnlyField', () => {
   });
 
   it('writes a day-only date as FrogBot views do', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-01T12:00:00.000Z'));
+
     const { container } = show(
       { name: 'closeDate', type: 'date', admin: { date: { pickerAppearance: 'dayOnly' } } },
       '2026-12-20T12:00:00.000Z',
