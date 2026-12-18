@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MessageList } from '../../../../packages/ui/src/chat/message-list';
 import { speechText } from '../../../../packages/ui/src/chat/speech-text';
+import { WaitingDecisionsContext } from '../../../../packages/ui/src/chat/waiting-decisions';
 
 vi.mock('../../../../packages/ui/src/chat/speech-text', async (importOriginal) => {
   const actual = await importOriginal<{ speechText: typeof speechText }>();
@@ -552,5 +553,100 @@ describe('MessageList', () => {
 
     expect(card()?.textContent).toContain('First answer');
     expect(document.activeElement).toBe(first);
+  });
+});
+
+describe('MessageList waiting pill', () => {
+  const allow = vi.fn();
+
+  function renderWaiting(ids: string[]) {
+    const view = (waiting: string[]) => (
+      <WaitingDecisionsContext value={new Set(waiting)}>
+        <MessageList
+          messages={thread}
+          renderMessage={(message) =>
+            message.id === 'a3' && waiting.length > 0 ? (
+              <div data-waiting-tool-call="call-1" tabIndex={-1}>
+                <button type="button" onClick={allow}>
+                  Allow
+                </button>
+              </div>
+            ) : (
+              <p>{message.id}</p>
+            )
+          }
+        />
+      </WaitingDecisionsContext>
+    );
+
+    const result = render(view(ids));
+    const scroller = stubLayout(result.container);
+    const waitingCard = () =>
+      result.container.querySelector<HTMLElement>('[data-waiting-tool-call]');
+
+    const place = (top: number) => {
+      const element = waitingCard();
+
+      if (element) element.getBoundingClientRect = () => ({ top, bottom: top + 120 }) as DOMRect;
+
+      fireEvent.scroll(scroller);
+    };
+
+    return {
+      ...result,
+      scroller,
+      waitingCard,
+      place,
+      rerenderWith: (next: string[]) => result.rerender(view(next)),
+    };
+  }
+
+  it('turns the jump button into a pill while the waiting card is off screen', () => {
+    const { place, scroller, waitingCard } = renderWaiting(['call-1']);
+
+    place(2600);
+
+    const pill = screen.getByRole('button', { name: 'Waiting for your answer' });
+
+    expect(pill.textContent).toBe('Waiting for your answer');
+    expect(pill.hasAttribute('data-waiting')).toBe(true);
+    expect(pill.hasAttribute('inert')).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Jump to latest' })).toBeNull();
+
+    fireEvent.click(pill);
+
+    expect(scroller.scrollTo).toHaveBeenCalledWith({ top: 2600, behavior: 'smooth' });
+    expect(document.activeElement).toBe(waitingCard());
+
+    fireEvent.keyDown(waitingCard()!, { key: 'Enter' });
+    fireEvent.keyDown(waitingCard()!, { key: ' ' });
+
+    expect(allow).not.toHaveBeenCalled();
+  });
+
+  it('counts more than one waiting call', () => {
+    const { place } = renderWaiting(['call-1', 'call-2']);
+
+    place(2600);
+
+    expect(screen.getByRole('button', { name: '2 waiting for your answer' })).toBeTruthy();
+  });
+
+  it('falls back to jump-to-latest when the card is in view or settled', () => {
+    const { place, rerenderWith } = renderWaiting(['call-1']);
+
+    place(100);
+
+    expect(screen.queryByRole('button', { name: 'Waiting for your answer' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Jump to latest' })).toBeTruthy();
+
+    place(-400);
+
+    expect(screen.getByRole('button', { name: 'Waiting for your answer' })).toBeTruthy();
+
+    rerenderWith([]);
+
+    expect(screen.queryByRole('button', { name: 'Waiting for your answer' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Jump to latest' })).toBeTruthy();
   });
 });
