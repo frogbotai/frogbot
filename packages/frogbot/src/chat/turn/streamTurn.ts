@@ -108,6 +108,7 @@ export async function streamTurn({
       model: mainModel,
       tools: agent.aiAgent.tools,
       onUnavailable: strictAttachments ? 'throw' : 'marker',
+      overrideAccess,
     });
 
     result = await agent.aiAgent.stream({

@@ -77,6 +77,18 @@ export type ToolOutputLimits = {
   bytes?: number;
 };
 
+/** What the model sees of a tool call: its text, and saved files as `file:<id>` or `asset:<id>`. */
+export type ToolModelOutput = {
+  text: string;
+  /** Pointers to saved files, such as the `id` that `createPieceFile` returns. */
+  files?: string[];
+};
+
+/** A tool's `modelOutput`: what the model sees of one finished call's result. */
+export type ToolModelOutputOf<TOutput = unknown> = {
+  modelOutput(output: TOutput): ToolModelOutput;
+}['modelOutput'];
+
 export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = BaseTool<TSchema> & {
   /** The name people see, such as `Exa: Search`. Defaults to `slug`. */
   label?: ToolLabel;
@@ -103,6 +115,14 @@ export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = Bas
    * @default { lines: 2000, bytes: 51200 }
    */
   maxOutput?: ToolOutputLimits | false;
+  /**
+   * What the model sees of a finished call, in place of the result: `text`, cut by `maxOutput`,
+   * and the saved files in `files`, which the model gets as images or documents. The chat keeps
+   * the full result and never the files' bytes: core reads each file again, with the run's access,
+   * whenever the call is sent to a model. A file that no longer loads becomes a line naming it.
+   * Keep it pure: it runs on every replay of the chat.
+   */
+  modelOutput?: ToolModelOutputOf<Awaited<TResult>>;
   /**
    * Whether a person approves each call before `execute` runs: `'ask'` pauses unless the chat
    * auto-approves, `'required'` always pauses, and a function decides per call.
