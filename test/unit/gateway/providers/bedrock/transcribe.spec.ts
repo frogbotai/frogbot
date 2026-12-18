@@ -1,148 +1,26 @@
 import {
   APICallError,
-  type Experimental_TranscriptionModelV4StreamPart as StreamPart,
   InvalidArgumentError,
   LoadAPIKeyError,
   NoSuchModelError,
   UnsupportedFunctionalityError,
 } from '@ai-sdk/provider';
-import { EventStreamCodec, type MessageHeaders } from '@smithy/eventstream-codec';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { bedrockProvider } from '../../../../../packages/gateway/src/providers/bedrock/index.js';
-import {
-  BedrockTranscribeModel,
-  type BedrockTranscribeSettings,
-} from '../../../../../packages/gateway/src/providers/bedrock/transcribe/index.js';
+import { BedrockTranscribeModel } from '../../../../../packages/gateway/src/providers/bedrock/transcribe/index.js';
 import { presignTranscribeUrl } from '../../../../../packages/gateway/src/providers/bedrock/transcribe/sign.js';
 import { DEFAULT_MODEL_CATALOG } from '../../../../../packages/gateway/src/providers/catalog.data.js';
 import {
-  type AIProvider,
-  requireTranscriptionModel,
-} from '../../../../../packages/gateway/src/providers/registry.js';
-
-const codec = new EventStreamCodec(
-  (bytes: Uint8Array) => new TextDecoder().decode(bytes),
-  (text: string) => new TextEncoder().encode(text),
-);
-
-const CREDENTIALS = {
-  accessKeyId: 'AKIDEXAMPLE',
-  secretAccessKey: 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY',
-  sessionToken: 'session-token',
-};
-
-class FakeSocket {
-  static last: FakeSocket | undefined;
-  readyState = 0;
-  binaryType = 'blob';
-  sent: Uint8Array[] = [];
-  closedWith: number | undefined;
-  onopen: ((event: unknown) => void) | null = null;
-  onmessage: ((event: { data: unknown }) => void) | null = null;
-  onerror: ((event: unknown) => void) | null = null;
-  onclose: ((event: unknown) => void) | null = null;
-
-  readonly url: string;
-
-  constructor(url: string | URL) {
-    this.url = String(url);
-    FakeSocket.last = this;
-  }
-
-  send(data: string | Uint8Array | ArrayBuffer) {
-    if (data instanceof Uint8Array) this.sent.push(data);
-  }
-
-  close(code?: number) {
-    this.closedWith = code;
-    this.readyState = 3;
-  }
-
-  open() {
-    this.readyState = 1;
-    this.onopen?.({});
-  }
-
-  receive(headers: MessageHeaders, body: unknown) {
-    const bytes = codec.encode({
-      headers,
-      body: new TextEncoder().encode(typeof body === 'string' ? body : JSON.stringify(body)),
-    });
-
-    this.onmessage?.({
-      data: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-    });
-  }
-
-  transcript(results: unknown[]) {
-    this.receive(
-      {
-        ':message-type': { type: 'string', value: 'event' },
-        ':event-type': { type: 'string', value: 'TranscriptEvent' },
-        ':content-type': { type: 'string', value: 'application/json' },
-      },
-      { Transcript: { Results: results } },
-    );
-  }
-
-  serverClose(code = 1000) {
-    this.readyState = 3;
-    this.onclose?.({ code, reason: '' });
-  }
-}
-
-function model(settings: Partial<BedrockTranscribeSettings> = {}) {
-  return new BedrockTranscribeModel({
-    region: 'us-west-2',
-    credentials: () => Promise.resolve(CREDENTIALS),
-    webSocket: FakeSocket,
-    ...settings,
-  });
-}
-
-function audio(chunks: Uint8Array[]) {
-  return new ReadableStream<Uint8Array>({
-    start(controller) {
-      for (const chunk of chunks) controller.enqueue(chunk);
-
-      controller.close();
-    },
-  });
-}
-
-async function collect(stream: ReadableStream<StreamPart>) {
-  const parts: StreamPart[] = [];
-
-  for await (const part of stream) parts.push(part);
-
-  return parts;
-}
-
-function decodeSent(socket: FakeSocket) {
-  return socket.sent.map((bytes) => {
-    const message = codec.decode(bytes);
-    const header = (name: string) => message.headers[name]?.value;
-
-    return {
-      eventType: header(':event-type'),
-      messageType: header(':message-type'),
-      contentType: header(':content-type'),
-      body: Array.from(message.body),
-    };
-  });
-}
-
-const PCM = { type: 'audio/pcm', rate: 16000 };
-
-function transcription(provider: AIProvider, modelName: string) {
-  const resolved = requireTranscriptionModel({ provider, providerName: 'bedrock', modelName });
-  if (resolved.specificationVersion !== 'v4' || !resolved.doStream) {
-    throw new Error('bedrock/transcribe must stream.');
-  }
-
-  return { doStream: resolved.doStream.bind(resolved), model: resolved };
-}
+  audio,
+  collect,
+  CREDENTIALS,
+  decodeSent,
+  FakeSocket,
+  model,
+  PCM,
+  transcription,
+} from './transcribeFakes.js';
 
 afterEach(() => {
   FakeSocket.last = undefined;
@@ -358,6 +236,29 @@ describe('BedrockTranscribeModel.doStream', () => {
     ).rejects.toSatisfy(LoadAPIKeyError.isInstance);
   });
 
+  it.each([
+    ['us-west-2', 'transcribestreaming.us-west-2.amazonaws.com:8443'],
+    ['cn-north-1', 'transcribestreaming.cn-north-1.amazonaws.com.cn:8443'],
+    ['eusc-de-east-1', 'transcribestreaming.eusc-de-east-1.amazonaws.eu:8443'],
+    ['us-isob-east-1', 'transcribestreaming.us-isob-east-1.sc2s.sgov.gov:8443'],
+  ])('signs %s against its partition endpoint', async (region, host) => {
+    await model({ region }).doStream({ audio: audio([]), inputAudioFormat: PCM });
+
+    const url = new URL(FakeSocket.last!.url);
+
+    expect(url.host).toBe(host);
+    expect(url.searchParams.get('X-Amz-Credential')).toContain(`/${region}/transcribe/`);
+  });
+
+  it('refuses a region that is not one DNS label before signing', async () => {
+    await expect(
+      model({ region: 'evil.example/x?' }).doStream({ audio: audio([]), inputAudioFormat: PCM }),
+    ).rejects.toSatisfy(
+      (error) => InvalidArgumentError.isInstance(error) && error.argument === 'region',
+    );
+    expect(FakeSocket.last).toBeUndefined();
+  });
+
   it('does not transcribe recorded clips', async () => {
     await expect(model().doGenerate()).rejects.toSatisfy(UnsupportedFunctionalityError.isInstance);
   });
@@ -467,6 +368,50 @@ describe('bedrock provider transcription', () => {
       /^AKID\/\d{8}\/eu-west-1\/transcribe\//,
     );
     expect(url.searchParams.get('vocabulary-name')).toBe('acme-terms');
+  });
+
+  it('leaves an ambient AWS_SESSION_TOKEN off explicit long-term keys, as Bedrock chat does', async () => {
+    vi.stubEnv('AWS_SESSION_TOKEN', 'ambient-token-from-the-instance-role');
+    const WebSocketSpy = vi.fn(function (this: unknown, url: string) {
+      return new FakeSocket(url);
+    });
+
+    vi.stubGlobal('WebSocket', WebSocketSpy);
+    const provider = bedrockProvider.build({
+      region: 'us-east-1',
+      accessKeyId: 'AKIDLONGTERM',
+      secretAccessKey: 'long-term-secret',
+    });
+
+    await transcription(provider, 'transcribe').doStream({
+      audio: audio([]),
+      inputAudioFormat: PCM,
+    });
+
+    const url = new URL(String(WebSocketSpy.mock.calls[0]?.[0]));
+
+    expect(url.searchParams.has('X-Amz-Security-Token')).toBe(false);
+  });
+
+  it('keeps AWS_SESSION_TOKEN with keys that also come from the environment', async () => {
+    vi.stubEnv('AWS_ACCESS_KEY_ID', 'ASIAENV');
+    vi.stubEnv('AWS_SECRET_ACCESS_KEY', 'env-secret');
+    vi.stubEnv('AWS_SESSION_TOKEN', 'env-session-token');
+    const WebSocketSpy = vi.fn(function (this: unknown, url: string) {
+      return new FakeSocket(url);
+    });
+
+    vi.stubGlobal('WebSocket', WebSocketSpy);
+    const provider = bedrockProvider.build({ region: 'us-east-1' });
+
+    await transcription(provider, 'transcribe').doStream({
+      audio: audio([]),
+      inputAudioFormat: PCM,
+    });
+
+    const url = new URL(String(WebSocketSpy.mock.calls[0]?.[0]));
+
+    expect(url.searchParams.get('X-Amz-Security-Token')).toBe('env-session-token');
   });
 
   it('refuses a Bedrock API key alone, which cannot sign Transcribe', async () => {
