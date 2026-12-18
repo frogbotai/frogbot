@@ -350,9 +350,26 @@ describe('Chat for a channel conversation', () => {
           : undefined,
     );
 
+    server.messages = {
+      [chatId]: [
+        conversation[0],
+        {
+          ...conversation[1],
+          parts: [
+            { type: 'step-start' },
+            {
+              ...conversation[1].parts[1],
+              state: 'output-available',
+              output: { answers: [{ header: 'Target', selected: ['Staging'] }] },
+            },
+          ],
+        },
+      ],
+    };
+
     const { container } = renderChat();
 
-    await screen.findByRole('button', { name: /Staging/ });
+    await screen.findByText('Answered');
     await waitFor(() => expect(lookups).toBe(1));
 
     const composer = container.querySelector<HTMLElement>('.fb-composer__input')!;
