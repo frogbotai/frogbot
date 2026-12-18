@@ -20,7 +20,7 @@ import { EventStreamCodec, type MessageHeaders } from '@smithy/eventstream-codec
 
 import { presignTranscribeUrl, type TranscribeCredentials, transcribeEndpoint } from './sign.js';
 
-/** The language Amazon gets when neither the call nor `ai.transcriptionLanguage` names one. */
+/** The language Amazon gets when the call names none. */
 export const DEFAULT_TRANSCRIBE_LANGUAGE = 'en-US';
 
 const MIN_SAMPLE_RATE = 8000;
