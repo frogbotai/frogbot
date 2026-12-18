@@ -34,7 +34,7 @@ vi.mock('payload', () => ({
     }
   },
   getPayload: vi.fn(() => mocked.payload),
-  createPayloadRequest: vi.fn(({ req }) => ({ ...req, payload: mocked.payload })),
+  createPayloadRequest: vi.fn(({ req }) => ({ context: {}, ...req, payload: mocked.payload })),
   handleEndpoints: vi.fn(),
 }));
 

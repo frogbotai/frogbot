@@ -51,4 +51,6 @@ export type PanelContextPartData = {
   label: string;
   /** Text the person selected in it, if any. */
   selection?: string;
+  /** An artifact's mode in the panel, such as `suggesting`. The artifact tools follow it. */
+  mode?: string;
 };

@@ -190,14 +190,20 @@ export type {
   TranscribeAudio,
   TranscribeOpts,
 } from './ai/types.js';
-export type { ArtifactToolResult } from './artifacts/tools.js';
+export type { ArtifactReviewAction } from './artifacts/review.js';
+export { reviewArtifactSuggestion } from './artifacts/review.js';
+export type { ArtifactProposedResult, ArtifactToolResult } from './artifacts/tools.js';
 export type {
   AnyArtifactKind,
   ArtifactAuthor,
   ArtifactConflict,
   ArtifactDocument,
+  ArtifactEdits,
   ArtifactKind,
   ArtifactKindInstructions,
+  ArtifactMode,
+  ArtifactSuggestion,
+  ArtifactSuggestionAnchor,
 } from './artifacts/types.js';
 export type { FirstUser, FirstUserArgs } from './auth/firstUser.js';
 export { firstUser } from './auth/firstUser.js';

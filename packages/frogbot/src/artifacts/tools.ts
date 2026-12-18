@@ -7,8 +7,17 @@ import { FrogBotError } from '../errors/FrogBotError.js';
 import { asAttachedRequest, toPayloadRequest } from '../seams/request.js';
 import type { AnyTool, ToolCtx } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
-import { ARTIFACT_AGENT_CONTEXT_KEY, CHAT_ARTIFACTS_SLUG } from './collection.js';
+import { ARTIFACT_AGENT_CONTEXT_KEY, CHAT_ARTIFACTS_SLUG, suggestionsOf } from './collection.js';
+import { editsOf, editsText, resolveArtifactMode } from './mode.js';
 import { artifactIdOf } from './pointer.js';
+import {
+  anchorAt,
+  assertUntouched,
+  diffText,
+  matchRanges,
+  type TextChange,
+  toModelSuggestion,
+} from './suggestions.js';
 import type { AnyArtifactKind, ArtifactConflict, ArtifactDocument } from './types.js';
 
 const ARTIFACT_CARD = '@frogbotai/ui/chat/artifacts#ArtifactToolCard';
@@ -27,6 +36,12 @@ export type ArtifactToolResult = {
   kind: string;
   title: string | null;
   revision: number;
+};
+
+/** What a write in a `'suggest'` mode returns: the changes it proposed, none of them saved yet. */
+export type ArtifactProposedResult = ArtifactToolResult & {
+  /** The ids of the suggestions the write added. The content is unchanged until a person accepts them. */
+  suggestions: string[];
 };
 
 /** Whether a kind's content is a string, so `artifact_edit` can find and replace in it. */
@@ -95,20 +110,52 @@ async function saveArtifact(
     baseRevision,
     content,
     title,
-  }: { id: DocID; baseRevision: number; content: unknown; title?: string },
+    suggestions,
+  }: {
+    id: DocID;
+    baseRevision: number;
+    content: unknown;
+    title?: string;
+    suggestions?: unknown[];
+  },
 ): Promise<ArtifactToolResult | ArtifactConflict> {
+  const saved = await saveDocument(ctx, kind, { id, baseRevision, content, title, suggestions });
+
+  return 'code' in saved ? saved : toResult(saved);
+}
+
+async function saveDocument(
+  ctx: ToolCtx,
+  kind: AnyArtifactKind,
+  {
+    id,
+    baseRevision,
+    content,
+    title,
+    suggestions,
+  }: {
+    id: DocID;
+    baseRevision: number;
+    content: unknown;
+    title?: string;
+    suggestions?: unknown[];
+  },
+): Promise<ArtifactDocument | ArtifactConflict> {
   try {
-    const doc = (await ctx.req.frogbot.update({
+    return (await ctx.req.frogbot.update({
       collection: CHAT_ARTIFACTS_SLUG,
       id,
-      data: { content, revision: baseRevision, ...(title === undefined ? {} : { title }) },
+      data: {
+        content,
+        revision: baseRevision,
+        ...(title === undefined ? {} : { title }),
+        ...(suggestions === undefined ? {} : { suggestions }),
+      },
       depth: 0,
       req: outsideRunTransaction(ctx.req),
       overrideAccess: ctx.overrideAccess,
       context: { [ARTIFACT_AGENT_CONTEXT_KEY]: chatOf(ctx) },
     })) as ArtifactDocument;
-
-    return toResult(doc);
   } catch (error) {
     if (error instanceof FrogBotError && error.code === 'artifact.version-conflict') {
       return toModelConflict(kind, error.data as ArtifactConflict);
@@ -116,6 +163,55 @@ async function saveArtifact(
 
     throw error;
   }
+}
+
+function staleRead(
+  kind: AnyArtifactKind,
+  doc: ArtifactDocument,
+  baseRevision: number,
+): ArtifactConflict | undefined {
+  if (doc.revision === baseRevision) return undefined;
+
+  return toModelConflict(kind, {
+    code: 'version_conflict',
+    currentRevision: doc.revision,
+    updatedBy: doc.updatedBy,
+    latestContent: doc.content,
+  });
+}
+
+async function propose(
+  ctx: ToolCtx,
+  kind: AnyArtifactKind,
+  doc: ArtifactDocument & { content: string },
+  baseRevision: number,
+  changes: TextChange[],
+): Promise<ArtifactProposedResult | ArtifactConflict> {
+  if (changes.length === 0) return { ...toResult(doc), suggestions: [] };
+
+  assertUntouched(doc.content, changes, suggestionsOf(doc));
+
+  const existing = suggestionsOf(doc);
+  const added = changes.map((change) => ({
+    anchor: anchorAt(doc.content, change),
+    change: change.change,
+  }));
+
+  const saved = await saveDocument(ctx, kind, {
+    id: doc.id,
+    baseRevision,
+    content: doc.content,
+    suggestions: [...existing, ...added],
+  });
+
+  if ('code' in saved) return saved;
+
+  const before = new Set(existing.map(({ id }) => id));
+  const ids = suggestionsOf(saved)
+    .filter(({ id }) => !before.has(id))
+    .map(({ id }) => id);
+
+  return { ...toResult(saved), suggestions: ids };
 }
 
 function kindOf(kinds: readonly AnyArtifactKind[], slug: string): AnyArtifactKind {
@@ -227,17 +323,27 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
       component: ARTIFACT_CARD,
       ownRow: true,
       description:
-        "Read an artifact's latest content and revision. Read before writing when the person may have edited it.",
+        "Read an artifact's latest content and revision, the person's mode and what your writes do in it, and its open suggestions. The content never has a suggestion applied. Read before writing when the person may have edited it.",
       inputSchema: z.object({ id: idInput }),
       annotations: { readOnlyHint: true, openWorldHint: false },
       execute: async ({ id }: { id: DocID }, ctx) => {
         const doc = await findArtifact(ctx, id);
         const kind = kinds.find((candidate) => candidate.slug === doc.kind);
+        const mode = kind && (await resolveArtifactMode({ req: ctx.req, kind, id: doc.id }));
+        const suggestions = suggestionsOf(doc);
 
         return {
           ...toResult(doc),
           updatedBy: doc.updatedBy,
           content: kind?.toModel ? kind.toModel(doc.content) : doc.content,
+          ...(mode ? { mode: mode.slug, edits: editsText(mode) } : {}),
+          ...(suggestions.length > 0
+            ? {
+                suggestions: suggestions.map((suggestion) =>
+                  toModelSuggestion(doc.content, suggestion),
+                ),
+              }
+            : {}),
         };
       },
     },
@@ -246,7 +352,8 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
       label: 'Artifact: Write',
       component: ARTIFACT_CARD,
       ownRow: true,
-      description: "Replace an artifact's whole content. Pass the revision you last read or wrote.",
+      description:
+        "Replace an artifact's whole content. Pass the revision you last read or wrote. In a mode where edits suggest, the differences become suggestions and the title stays as it is.",
       inputSchema: z.object({
         id: idInput,
         baseRevision: baseRevisionInput,
@@ -265,13 +372,29 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
       ) => {
         const doc = await findArtifact(ctx, id);
         const kind = kindOf(kinds, doc.kind);
+        const next = checkContent(kind, value);
 
-        return saveArtifact(ctx, kind, {
-          id: doc.id,
-          baseRevision,
-          content: checkContent(kind, value),
-          title,
-        });
+        if (typeof doc.content !== 'string' || typeof next !== 'string') {
+          return saveArtifact(ctx, kind, { id: doc.id, baseRevision, content: next, title });
+        }
+
+        const conflict = staleRead(kind, doc, baseRevision);
+
+        if (conflict) return conflict;
+
+        const mode = await resolveArtifactMode({ req: ctx.req, kind, id: doc.id });
+
+        if (editsOf(mode) === 'suggest') {
+          const changes = diffText(doc.content, next);
+
+          return propose(ctx, kind, { ...doc, content: doc.content }, baseRevision, changes);
+        }
+
+        const changes = diffText(doc.content, next, { exact: true });
+
+        assertUntouched(doc.content, changes, suggestionsOf(doc));
+
+        return saveArtifact(ctx, kind, { id: doc.id, baseRevision, content: next, title });
       },
     },
   ];
@@ -283,7 +406,7 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
     label: 'Artifact: Edit',
     component: ARTIFACT_CARD,
     ownRow: true,
-    description: `Find and replace text in a ${textKinds.map(({ slug }) => slug).join(' or ')} artifact. \`find\` must match exactly once unless \`all\` is true.`,
+    description: `Find and replace text in a ${textKinds.map(({ slug }) => slug).join(' or ')} artifact. \`find\` must match exactly once unless \`all\` is true. In a mode where edits suggest, each match becomes a suggestion.`,
     inputSchema: z.object({
       id: idInput,
       baseRevision: baseRevisionInput,
@@ -309,24 +432,30 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
         throw new Error(`A ${kind.slug} artifact isn't text. Use artifact_write.`);
       }
 
-      if (doc.revision !== baseRevision) {
-        return toModelConflict(kind, {
-          code: 'version_conflict',
-          currentRevision: doc.revision,
-          updatedBy: doc.updatedBy,
-          latestContent: doc.content,
-        });
-      }
+      const conflict = staleRead(kind, doc, baseRevision);
 
-      const matches = doc.content.split(find).length - 1;
+      if (conflict) return conflict;
 
-      if (matches === 0) {
+      const matches = matchRanges(doc.content, find);
+
+      if (matches.length === 0) {
         throw new Error('`find` matched nothing. Read the artifact and copy the text exactly.');
       }
 
-      if (matches > 1 && !all) {
-        throw new Error(`\`find\` matched ${matches} times. Add surrounding text, or set \`all\`.`);
+      if (matches.length > 1 && !all) {
+        throw new Error(
+          `\`find\` matched ${matches.length} times. Add surrounding text, or set \`all\`.`,
+        );
       }
+
+      const changes = matches.map((range) => ({ ...range, change: replace }));
+      const mode = await resolveArtifactMode({ req: ctx.req, kind, id: doc.id });
+
+      if (editsOf(mode) === 'suggest') {
+        return propose(ctx, kind, { ...doc, content: doc.content }, baseRevision, changes);
+      }
+
+      assertUntouched(doc.content, changes, suggestionsOf(doc));
 
       const next = all
         ? doc.content.split(find).join(replace)
