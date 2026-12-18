@@ -55,7 +55,7 @@ function useOpenRecord(sources: readonly SourceUIPart[], id: string | undefined)
     if (!claim || !id || !collection || recordId === undefined || !open || !hasRecordPanel) return;
     if (!views?.streamed(id) || !views.claimAutoOpen(claim)) return;
 
-    open(
+    void open(
       recordEntry({
         collection,
         id: recordId,

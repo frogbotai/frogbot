@@ -78,7 +78,7 @@ export function SourcePart({ part }: { part: SourceDocumentUIPart | SourceUrlUIP
           if (!openInPanel || !isPlainClick(event)) return;
 
           event.preventDefault();
-          openInPanel();
+          void openInPanel();
         }}
       >
         {label}

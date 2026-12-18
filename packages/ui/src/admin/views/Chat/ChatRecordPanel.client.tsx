@@ -41,7 +41,7 @@ function SidePanelBinding() {
   useSidePanelLayer(Object.values(modalState).some((modal) => modal?.isOpen));
 
   useEffect(() => {
-    setGuard?.((proceed) => guard(proceed));
+    setGuard?.((proceed, options) => guard(proceed, options));
 
     return () => setGuard?.(undefined);
   }, [guard, setGuard]);
@@ -51,8 +51,8 @@ function SidePanelBinding() {
 
 /**
  * A record in the chat's side panel: the record panel's form and bar for any collection, with no
- * navigation away. Closing it, or opening something else over unsaved edits, asks first, and Esc
- * closes a drawer or dialog inside it before the panel. With `view: 'preview'` it starts in Live
+ * navigation away. Closing it, or opening something else over unsaved edits, asks first (an open
+ * from the agent holds instead), and Esc closes a drawer or dialog inside it before the panel. With `view: 'preview'` it starts in Live
  * Preview where the collection has it. A save made elsewhere, such as by the agent, renders the
  * record again unless the form has unsaved edits, staying in the preview when it shows.
  */

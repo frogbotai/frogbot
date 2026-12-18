@@ -9,7 +9,10 @@ const mocks = vi.hoisted(() => ({
   deleteAllowed: true,
   guardBlocks: false,
   panel: {
-    guard: undefined as unknown as (action: () => void, record?: number | string) => void,
+    guard: undefined as unknown as (
+      action: () => void,
+      options?: { record?: number | string },
+    ) => void,
     notify: undefined as unknown as (...args: unknown[]) => void,
     switchTo: undefined as unknown as (...args: unknown[]) => void,
   },
@@ -271,7 +274,7 @@ describe('record panel header undo and errors', () => {
     act(() => lastUndo()());
 
     await waitFor(() =>
-      expect(mocks.panel.guard).toHaveBeenLastCalledWith(expect.any(Function), 77),
+      expect(mocks.panel.guard).toHaveBeenLastCalledWith(expect.any(Function), { record: 77 }),
     );
 
     expect(mocks.panel.switchTo).toHaveBeenCalledTimes(1);
