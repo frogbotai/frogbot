@@ -43,7 +43,10 @@ class FakeSocket {
   onerror: ((event: unknown) => void) | null = null;
   onclose: ((event: unknown) => void) | null = null;
 
-  constructor(readonly url: string) {
+  readonly url: string;
+
+  constructor(url: string | URL) {
+    this.url = String(url);
     FakeSocket.last = this;
   }
 
