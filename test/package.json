@@ -98,6 +98,7 @@
     "@frogbotai/plugin-saml": "workspace:*",
     "@frogbotai/plugin-sentry": "workspace:*",
     "@frogbotai/plugin-seo": "workspace:*",
+    "@frogbotai/plugin-slides": "workspace:*",
     "@frogbotai/plugin-stripe": "workspace:*",
     "@frogbotai/plugin-two-factor": "workspace:*",
     "@frogbotai/protocol": "workspace:*",
