@@ -22,8 +22,8 @@ const password = 'frogbot-int-password';
 const sampleRate = 24_000;
 const chunk = new Uint8Array(4800);
 
-function audio(chunks = 3) {
-  return Array.from({ length: chunks }, () => chunk);
+async function* audio(chunks = 3) {
+  for (let index = 0; index < chunks; index++) yield await Promise.resolve(chunk);
 }
 
 describe('live transcription', () => {
