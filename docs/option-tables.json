@@ -206,6 +206,11 @@
   },
   {
     "page": "ai/overview",
+    "heading": "Live dictation",
+    "type": "Omit<import('frogbot').StreamTranscribeOpts, keyof import('frogbot').BaseAIOpts>"
+  },
+  {
+    "page": "ai/overview",
     "heading": "Video options",
     "type": "Omit<import('frogbot').GenerateVideoOpts, keyof import('frogbot').BaseAIOpts>"
   },

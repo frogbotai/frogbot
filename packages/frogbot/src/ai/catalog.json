@@ -2170,6 +2170,11 @@
     "mode": "chat"
   },
   {
+    "id": "openai/gpt-realtime-whisper",
+    "provider": "openai",
+    "mode": "audio_transcription"
+  },
+  {
     "id": "openai/text-embedding-3-large",
     "provider": "openai",
     "mode": "embedding"

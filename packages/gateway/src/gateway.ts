@@ -63,6 +63,7 @@ function addUsage(acc: HookUsage | undefined, next: HookUsage): HookUsage {
     cachedInputTokens: addOptionalTokens(acc.cachedInputTokens, next.cachedInputTokens),
     cacheWriteTokens: addOptionalTokens(acc.cacheWriteTokens, next.cacheWriteTokens),
     reasoningTokens: addOptionalTokens(acc.reasoningTokens, next.reasoningTokens),
+    audioSeconds: addOptionalTokens(acc.audioSeconds, next.audioSeconds),
   };
 }
 

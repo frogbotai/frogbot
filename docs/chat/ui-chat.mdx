@@ -781,18 +781,19 @@ A `data-paste` part holds pasted text inline. The composer sends one only when i
 
 ## Voice input
 
-The composer shows a microphone when the `ChatProvider` adapter has [`dictate`](/chat/ui-provider#live-dictation), or has `transcribe` and its manifest sets `transcribe`. With the REST adapter, which has no `dictate`, that needs all of these:
+The composer shows a microphone when the `ChatProvider` adapter has [`dictate`](/chat/ui-provider#live-dictation) and its manifest sets `dictate`, or has `transcribe` and its manifest sets `transcribe`. With the REST adapter, that needs all of these:
 
 - [`ai.transcriptionModel`](/ai/overview#ai-options) is set.
 - The signed-in user may transcribe with it.
-- The browser supports `MediaRecorder` and microphone access.
+- The browser supports microphone access, and `MediaRecorder` for a model that doesn't stream.
 
-Tap once to record and again to transcribe. The text goes in at the caret, after a space when the word before it doesn't end in one.
+A model that [streams](/ai/overview#live-dictation), such as `openai/gpt-realtime-whisper`, shows words as they are spoken (see [Live dictation](#live-dictation)). Any other model records a clip: tap once to record and again to transcribe. The text goes in at the caret, after a space when the word before it doesn't end in one.
 
 ```ts
 ai: {
   providers: { openai: true },
-  transcriptionModel: 'openai/gpt-4o-mini-transcribe',
+  transcriptionModel: 'openai/gpt-realtime-whisper', // live words; 'openai/gpt-4o-mini-transcribe' records a clip
+  transcriptionLanguage: 'en', // optional; unset, the vendor detects it
 }
 ```
 
@@ -802,7 +803,7 @@ Recording uses the browser's supported audio container: Opus in WebM where avail
 
 ### Live dictation
 
-When the adapter has `dictate`, words show in the prompt as the person speaks. Unsettled words are faded and change as the speech service firms them up; they are not part of the prompt, its draft or its undo history until the service settles them. Settled words are ordinary text you can edit while the microphone is on, and the next words go after them and anything typed right after them. Press **Stop dictation** to stop: the prompt keeps the words shown, including any still faded, once the service has reported its last words or after 8 seconds. Sending while dictating stops dictation and sends the words shown. One undo removes a whole dictation. The REST adapter has no `dictate`; see [Live dictation](/chat/ui-provider#live-dictation) to add one, including `pcmChunks` for a speech service that takes raw audio.
+When the manifest sets `dictate`, words show in the prompt as the person speaks. Unsettled words are faded and change as the speech service firms them up; they are not part of the prompt, its draft or its undo history until the service settles them. Settled words are ordinary text you can edit while the microphone is on, and the next words go after them and anything typed right after them. Press **Stop dictation** to stop: the prompt keeps the words shown, including any still faded, once the service has reported its last words or after 8 seconds. Sending while dictating stops dictation and sends the words shown. One undo removes a whole dictation. The REST adapter dictates live when `ai.transcriptionModel` streams: the audio goes to the FrogBot server in small pieces, and the server holds the vendor's key and connection. To use a speech service of your own, see [Live dictation](/chat/ui-provider#live-dictation), including `pcmChunks` for a service that takes raw audio.
 
 `MicControl` and `useTranscription` can drive a text box of your own. Their `onText` gets `{ text, partial }`, the whole dictation so far: `text` is the settled words and `partial` the unsettled tail. Show each update in place of the last one; the last update of a dictation has an empty `partial`, and so does the single update `transcribe` gives.
 
