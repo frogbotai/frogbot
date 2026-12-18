@@ -3235,7 +3235,22 @@ describe('frogbot sanitize', () => {
       } as never);
 
       expect(() => sanitize(config)).toThrow(
-        "Provider 'bedrock' models contains unknown model: not-a-real-model",
+        '[frogbot] Unknown models in ai.providers: bedrock/not-a-real-model. See https://docs.frogbot.ai/ai/overview#built-in-provider-options.',
+      );
+    });
+
+    it('names every unknown model across providers in one error', () => {
+      const config = makeConfig({
+        ai: {
+          providers: {
+            bedrock: { region: 'us-east-1', models: ['zai.glm-6', 'mistral.ministral-3-9b'] },
+            openai: { apiKey: 'sk-test', models: ['gpt-5.4-mini', 'gpt-0'] },
+          },
+        },
+      } as never);
+
+      expect(() => sanitize(config)).toThrow(
+        '[frogbot] Unknown models in ai.providers: bedrock/zai.glm-6, bedrock/mistral.ministral-3-9b, openai/gpt-0. See https://docs.frogbot.ai/ai/overview#built-in-provider-options.',
       );
     });
 
@@ -3318,11 +3333,11 @@ describe('frogbot sanitize', () => {
       ],
       [
         { project: 'p', location: 'global', models: ['gpt-6-sol'] },
-        "Provider 'vertex' models contains unknown model: gpt-6-sol",
+        'Unknown models in ai.providers: vertex/gpt-6-sol.',
       ],
       [
         { project: 'p', location: 'global', models: ['claude-sonnet-4-6@default'] },
-        "Provider 'vertex' models contains unknown model: claude-sonnet-4-6@default",
+        'Unknown models in ai.providers: vertex/claude-sonnet-4-6@default.',
       ],
     ])('rejects the Vertex entry %j', (vertex, message) => {
       const config = makeConfig({ ai: { providers: { vertex } } } as never);
@@ -3390,6 +3405,113 @@ describe('frogbot sanitize', () => {
       });
 
       expect(() => sanitize(config)).not.toThrow();
+    });
+  });
+
+  describe('deprecated models', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const DEPRECATED_WARNING =
+      '[frogbot] These models are marked deprecated by their provider and may stop working: bedrock/zai.glm-5, bedrock/mistral.ministral-3-8b-instruct. See https://docs.frogbot.ai/ai/overview#built-in-provider-options.';
+
+    it.each([
+      'mistral.ministral-3-3b-instruct',
+      'mistral.ministral-3-8b-instruct',
+      'mistral.ministral-3-14b-instruct',
+      'zai.glm-5',
+    ])('keeps the deprecated Bedrock model %s in the catalog', (model) => {
+      expect(catalog).toContainEqual(
+        expect.objectContaining({ id: `bedrock/${model}`, status: 'deprecated' }),
+      );
+    });
+
+    it('accepts listed deprecated models and warns once, naming each once', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const config = makeConfig({
+        ai: {
+          providers: {
+            bedrock: {
+              region: 'us-east-1',
+              models: ['zai.glm-5', 'mistral.ministral-3-8b-instruct', 'us.zai.glm-5.4'],
+            },
+          },
+          defaultModel: 'bedrock/zai.glm-5',
+          smallModel: 'bedrock/mistral.ministral-3-8b-instruct',
+        },
+        agents: [{ slug: 'support', model: 'bedrock/zai.glm-5', instructions: 'Help' }],
+      } as never);
+
+      const result = sanitize(config);
+
+      expect(result.agents?.[0]?.model.default).toBe('bedrock/zai.glm-5');
+      expect(warn.mock.calls).toEqual([[DEPRECATED_WARNING]]);
+    });
+
+    it('warns for an agent, router or model option naming a deprecated model with no models list', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const config = makeConfig({
+        ai: {
+          providers: { bedrock: { region: 'us-east-1' } },
+          routers: { cheap: { model: 'bedrock/mistral.ministral-3-8b-instruct' } },
+        },
+        agents: [
+          {
+            slug: 'support',
+            model: { default: 'bedrock/us.zai.glm-5.4', options: ['bedrock/zai.glm-5', 'cheap'] },
+            instructions: 'Help',
+          },
+        ],
+      } as never);
+
+      sanitize(config, { mode: 'codegen' });
+
+      expect(warn.mock.calls).toEqual([
+        [
+          '[frogbot] These models are marked deprecated by their provider and may stop working: bedrock/mistral.ministral-3-8b-instruct, bedrock/zai.glm-5. See https://docs.frogbot.ai/ai/overview#built-in-provider-options.',
+        ],
+      ]);
+    });
+
+    it('warns for a custom provider model marked deprecated', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const config = makeConfig({
+        ai: {
+          providers: {
+            internal: {
+              type: 'openai-compatible',
+              baseUrl: 'https://models.test',
+              models: [
+                { id: 'old', mode: 'chat', status: 'deprecated' },
+                { id: 'new', mode: 'chat' },
+              ],
+            },
+          },
+          defaultModel: 'internal/new',
+        },
+      } as never);
+
+      sanitize(config);
+
+      expect(warn.mock.calls).toEqual([
+        [
+          '[frogbot] These models are marked deprecated by their provider and may stop working: internal/old. See https://docs.frogbot.ai/ai/overview#built-in-provider-options.',
+        ],
+      ]);
+    });
+
+    it('logs nothing when no named model is deprecated', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+      sanitize(
+        makeConfig({
+          ai: { providers: { bedrock: { region: 'us-east-1' } } },
+          agents: [{ slug: 'support', model: 'bedrock/us.zai.glm-5.4', instructions: 'Help' }],
+        } as never),
+      );
+
+      expect(warn).not.toHaveBeenCalled();
     });
   });
 

@@ -222,6 +222,28 @@ describe('parseGatewayConfig — model allowlists', () => {
     ).toThrow('providers.openai.models contains unknown model: not-a-real-model');
   });
 
+  it('accepts deprecated built-in models listed by name', () => {
+    expect(
+      parseGatewayConfig({
+        providers: providerMap({
+          bedrock: { models: ['zai.glm-5', 'mistral.ministral-3-8b-instruct'] },
+        }),
+      }).providers.bedrock,
+    ).toEqual({ models: ['zai.glm-5', 'mistral.ministral-3-8b-instruct'] });
+  });
+
+  it('reports every unknown built-in model', () => {
+    const parse = () =>
+      parseGatewayConfig({
+        providers: providerMap({ bedrock: { models: ['zai.glm-6', 'mistral.ministral-3-9b'] } }),
+      });
+
+    expect(parse).toThrow('providers.bedrock.models contains unknown model: zai.glm-6');
+    expect(parse).toThrow(
+      'providers.bedrock.models contains unknown model: mistral.ministral-3-9b',
+    );
+  });
+
   it('does not reinterpret custom provider config as a built-in allowlist', () => {
     expect(
       parseGatewayConfig({

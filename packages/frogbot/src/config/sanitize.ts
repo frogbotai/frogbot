@@ -7,6 +7,7 @@ import { sanitizeAgents } from '../agents/config/sanitize.js';
 import { AGENT_SCHEDULE_TASK_SLUG, resolveScheduleTasks } from '../agents/resolveScheduleTasks.js';
 import { withAggregateRuntime } from '../aggregate/runtime.js';
 import { linkAIProviders, sanitizeAI } from '../ai/config/sanitize.js';
+import { warnDeprecatedModels } from '../ai/config/warnDeprecatedModels.js';
 import { resolveUsageCollection } from '../ai/usage/collection.js';
 import { unwrapSessionPayload } from '../auth/operation.js';
 import { validateSignIn } from '../auth/signIn/validate.js';
@@ -276,6 +277,8 @@ export function sanitize(
   const rootTools = sanitizeToolList(config.tools ?? [], 'Root');
   const rootMCP = sanitizeMCPServers(config.tools ?? [], 'Root');
   const agents = sanitizeAgents({ ...config, ai: sanitizedAI, mode, rootTools, rootMCP });
+
+  warnDeprecatedModels({ ai: sanitizedAI, agents: config.agents });
 
   const triggers = buildIngressRegistry({ agents });
   const hasChannelAdapters = Object.values(triggers).some(

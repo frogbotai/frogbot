@@ -156,7 +156,7 @@ Pass `true` to use the provider's standard environment credentials, or an object
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `apiKey` | `string \| undefined` | The provider's environment variable, such as `ANTHROPIC_API_KEY` | Credential for the provider. A string must be non-empty. Left out or `undefined`, the provider's environment variable is used, as with `true`: the app boots without it, and only AI calls fail, naming that variable. For a provider a [connections piece links](/connections/overview#run-ai-on-users-keys), it is the app key for users who haven't linked an account. Replicate receives it as its `apiToken`. |
-| `models` | `string[]` | Every catalog model for the provider | Allowlist of the provider's catalog model names, without the provider prefix. Unknown names fail startup, and calls to other models of this provider are rejected. Also limits what an agent's `model.options: '*'` includes. |
+| `models` | `string[]` | Every catalog model for the provider | Allowlist of the provider's catalog model names, without the provider prefix. A name missing from the catalog stops startup, and one error names every such model. A model its source marks deprecated works like any other and logs a warning at startup. Calls to other models of this provider are rejected. Also limits what an agent's `model.options: '*'` includes. |
 
 ### Bedrock provider options
 
@@ -169,7 +169,7 @@ Pass `true` to use bearer tokens or the AWS default credential chain, or an obje
 | `secretAccessKey` | `string` | — | AWS secret access key. Requires `accessKeyId`. |
 | `sessionToken` | `string` | — | Temporary session token for the explicit keys. |
 | `credentialProvider` | `() => Promise<{ accessKeyId: string; secretAccessKey: string; sessionToken?: string }>` | — | Returns AWS credentials for each request. Use it for edge runtimes or custom credential sources; can't be combined with explicit keys. |
-| `models` | `string[]` | Every Bedrock catalog model | Allowlist of Bedrock catalog model names, as for [built-in providers](#built-in-provider-options). |
+| `models` | `string[]` | Every Bedrock catalog model | Allowlist of Bedrock catalog model names, as for [built-in providers](#built-in-provider-options): an unknown name stops startup, and a deprecated one works and logs a warning. |
 
 ### Vertex provider options
 
@@ -181,7 +181,7 @@ Pass `true` to read the project and location from the environment, or an object 
 | `location` | `string` | Required | Vertex AI location, such as `global` or `us-central1`. Must be non-empty. |
 | `googleAuthOptions` | `GoogleAuthOptions` | Application Default Credentials | Passed unchanged to `google-auth-library`, such as `{ keyFilename }` or `{ credentials }`. |
 | `anthropic` | `{ location: string }` | `location` | Location for Claude models, which share the project and credentials. Set it when a Claude model isn't served from the shared location. |
-| `models` | `string[]` | Every Vertex catalog model | Allowlist of Vertex catalog model names, such as `gemini-3.5-flash` or `claude-sonnet-4-6`, as for [built-in providers](#built-in-provider-options). |
+| `models` | `string[]` | Every Vertex catalog model | Allowlist of Vertex catalog model names, such as `gemini-3.5-flash` or `claude-sonnet-4-6`, as for [built-in providers](#built-in-provider-options): an unknown name stops startup, and a deprecated one works and logs a warning. |
 
 An `apiKey` or any other key fails startup: Vertex API keys (express mode) don't work for Claude, and the `google` provider already takes a Gemini API key.
 
@@ -210,7 +210,7 @@ An `apiKey` or any other key fails startup: Vertex API keys (express mode) don't
 | `tool_call` | `boolean` | No | Whether the model supports tool calls. Descriptive only: FrogBot sends tools regardless. |
 | `structured_output` | `boolean` | No | Whether the model supports structured output. Descriptive only: FrogBot does not check it before sending an `output` request. |
 | `temperature` | `boolean` | No | Whether the model accepts a `temperature` setting. Descriptive only: FrogBot passes `temperature` through regardless. |
-| `status` | `'alpha' \| 'beta' \| 'deprecated'` | No | Release status of the model. Descriptive only: FrogBot does not hide or reject models by status. |
+| `status` | `'alpha' \| 'beta' \| 'deprecated'` | No | Release status of the model. FrogBot does not hide or reject models by status; a `deprecated` model logs a warning at startup, as a deprecated catalog model does. |
 
 ---
 

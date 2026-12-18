@@ -531,12 +531,21 @@ export interface User {
    */
   models?:
     | (
+        | 'openai/gpt-4.1'
+        | 'openai/gpt-4.1-mini'
+        | 'openai/gpt-4o'
+        | 'openai/gpt-4o-2024-08-06'
+        | 'openai/gpt-4o-2024-11-20'
+        | 'openai/gpt-4o-mini'
         | 'openai/gpt-4o-mini-transcribe'
         | 'openai/gpt-4o-transcribe'
+        | 'openai/gpt-5.1'
         | 'openai/gpt-5.2'
         | 'openai/gpt-5.2-pro'
+        | 'openai/gpt-5.3-codex'
         | 'openai/gpt-5.4'
         | 'openai/gpt-5.4-mini'
+        | 'openai/gpt-5.4-nano'
         | 'openai/gpt-5.4-pro'
         | 'openai/gpt-5.5'
         | 'openai/gpt-5.5-pro'
@@ -559,6 +568,9 @@ export interface User {
         | 'openai/gpt-6.2-sol-healthcare'
         | 'openai/gpt-6.3-astra'
         | 'openai/gpt-6.3-astra-healthcare'
+        | 'openai/gpt-daybreak-blue-latest'
+        | 'openai/gpt-daybreak-red-latest'
+        | 'openai/gpt-image-2'
         | 'openai/text-embedding-3-large'
         | 'openai/text-embedding-3-small'
         | 'openai/text-embedding-ada-002'
@@ -2428,7 +2440,7 @@ export interface TaskDriveAdopt {
   input: {
     collection: string;
     owned?: number | null;
-    opened?: number | null;
+    toFirstUser?: number | null;
     named?: number | null;
   };
   output?: unknown;
@@ -2637,12 +2649,21 @@ declare module 'frogbot' {
       general: unknown;
     };
     models:
+      | 'openai/gpt-4.1'
+      | 'openai/gpt-4.1-mini'
+      | 'openai/gpt-4o'
+      | 'openai/gpt-4o-2024-08-06'
+      | 'openai/gpt-4o-2024-11-20'
+      | 'openai/gpt-4o-mini'
       | 'openai/gpt-4o-mini-transcribe'
       | 'openai/gpt-4o-transcribe'
+      | 'openai/gpt-5.1'
       | 'openai/gpt-5.2'
       | 'openai/gpt-5.2-pro'
+      | 'openai/gpt-5.3-codex'
       | 'openai/gpt-5.4'
       | 'openai/gpt-5.4-mini'
+      | 'openai/gpt-5.4-nano'
       | 'openai/gpt-5.4-pro'
       | 'openai/gpt-5.5'
       | 'openai/gpt-5.5-pro'
@@ -2665,6 +2686,9 @@ declare module 'frogbot' {
       | 'openai/gpt-6.2-sol-healthcare'
       | 'openai/gpt-6.3-astra'
       | 'openai/gpt-6.3-astra-healthcare'
+      | 'openai/gpt-daybreak-blue-latest'
+      | 'openai/gpt-daybreak-red-latest'
+      | 'openai/gpt-image-2'
       | 'openai/text-embedding-3-large'
       | 'openai/text-embedding-3-small'
       | 'openai/text-embedding-ada-002'
