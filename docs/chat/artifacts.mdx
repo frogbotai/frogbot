@@ -120,6 +120,7 @@ export const chartArtifact: ArtifactKind = {
 | `icon` | `string` | — | An icon name from `@frogbotai/ui`. |
 | `component` | `FrogBotComponent` | Required | The client component that shows and edits the content. It gets [view props](#view-props). |
 | `content` | `z.ZodType` | Required | The content's shape. A `z.string()` kind also gets `artifact_edit`. |
+| `defaultContent` | `() => unknown` | — | Starter content used when creating a new artifact of this kind outside chat, such as from Drive. |
 | `instructions` | `string \| ({ req }) => string \| Promise<string>` | Required | When and how the agent uses the kind, added to its instructions. |
 | `toModel` | `(content) => string` | — | What `artifact_read` and a conflict return to the model, when the stored content isn't the best text for it. |
 | `tools` | `Tool[]` | — | More tools the agent gets while it has the kind. Mark a tool that changes an artifact with [`artifact: true`](#kind-tools). |

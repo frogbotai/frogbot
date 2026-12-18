@@ -38,25 +38,34 @@ Drive adopts the collection marked `file: true` and the collection with `folders
 
 ## Options
 
-| Option               | Description                                                                                                                                                                      |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `canShare`           | Decides whether the request's user may change an item's sharing, from `{ req, item }`. Defaults to anyone who can edit the item.                                                 |
-| `userHasAccessToAll` | Decides whether the request's user skips Drive's rule on every file and folder, from `{ req }`, and may be async. The collections' own `access` still applies. Unset, nobody does. |
-| `admin`              | `false` leaves out the Drive page, its sidebar link, and Save to Drive and `@` files in the admin chat.                                                                          |
-| `tools`              | `false` leaves out the `drive_search`, `drive_read` and `drive_save` agent tools.                                                                                                |
-| `purgeCron`          | When the `drive-purge` job empties the trash, as a cron expression. Defaults to `'17 3 * * *'`, daily at 03:17.                                                                  |
+| Option                | Description                                                                                                                                                                      |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `canShare`            | Decides whether the request's user may change an item's sharing, from `{ req, item }`. Defaults to anyone who can edit the item.                                                 |
+| `userHasAccessToAll`  | Decides whether the request's user skips Drive's rule on every file, folder and artifact, from `{ req }`, and may be async. The collections' own `access` still applies. Unset, nobody does. |
+| `admin`               | `false` leaves out the Drive page, its sidebar link, and Save to Drive and `@` files in the admin chat.                                                                          |
+| `hideFilesCollection` | Hides the raw `file: true` collection from the admin sidebar when Drive's admin page is enabled, so **Drive** is the single front door. Defaults to `true`.                      |
+| `tools`               | `false` leaves out the `drive_search`, `drive_read` and `drive_save` agent tools.                                                                                                |
+| `purgeCron`           | When the `drive-purge` job empties the trash, as a cron expression. Defaults to `'17 3 * * *'`, daily at 03:17.                                                                  |
 
 ## The Drive page
 
-Drive adds a page at `/drive` in the admin, with a **Drive** link in the sidebar.
+Drive adds a page at `/drive` in the admin, with a **Drive** link in the sidebar. By default it hides the raw `file: true` collection from **Collections** so Drive is the single front door for files, folders and artifacts.
 
-- **New** uploads files or a whole folder (its subfolders are created first), creates a folder, or creates an empty markdown document and opens it.
-- **My Drive** lists what you own, folder by folder. **Shared with me** lists files and folders someone shared with you or with everyone signed in. What's inside a shared folder stays in that folder. **Recent** lists what you opened last, **Starred** what you starred, and **Trash** what you own that's in the trash.
+- **New** creates a new artifact for any registered artifact kind (such as Document, Page or Slides), creates a folder, or uploads files or a whole folder (its subfolders are created first).
+- Top tabs switch between **All** (everything at the root you can open), **Yours**, **Shared with me**, **Recent**, **Starred** and **Trash**. Type chips filter by registered artifact kinds, **Images**, **PDFs** or **Files**.
 - The breadcrumb shows the folders above the one you're in, and collapses the middle ones into a ••• menu.
-- Switch between a list and a grid, sort by name or date, and search names across Drive.
-- Click a file to open it in the side panel, with a preview from the [chat's file viewers](/chat/overview), its details, and who it's shared with. Click a folder to open it; its ••• menu shares it.
+- Opens in a **Grid** by default—with folders above visual thumbnail cards for images and artifacts—and toggles to a list, with sort and search across Drive.
+- Click a file to open it in the side panel with its preview, details and sharing. Click an artifact (such as a Document, Page or Slide deck) to open its live editor right in the side panel alongside Details and Sharing. Click a folder to open it; its ••• menu shares it.
 - Select several with the checkboxes, Ctrl or Cmd, or Shift. **Enter** opens, **Delete** or Cmd+Backspace moves to the trash, with Undo on the notice, **F2** renames, Ctrl or Cmd+A selects all.
-- Drag files in from your computer to upload them into the folder you're in, with progress. Drag rows onto a folder to move them, or use **Move to…**.
+- Drag files in from your computer to upload them into the folder you're in, with progress. Drag rows or cards onto a folder to move them (with Undo on the notice), or use **Move to…**.
+
+### Artifacts in Drive
+
+When chat agents register artifact kinds (such as `document`, `page` or `slides`), Drive adopts `frogbot-chat-artifacts` into the same `folders` tree with Drive sharing and trash:
+
+- Artifacts created in chat or directly from Drive's **New** menu live inside Drive folders in place and inherit folder sharing.
+- Deleting a chat detaches any Drive-owned, filed or shared artifact (`chat: null`) instead of deleting it.
+- `POST /api/drive/artifacts` creates a standalone artifact directly in Drive, and `POST /api/drive/artifacts/file` files an existing chat artifact into a folder in place.
 
 Starred and last opened are kept per person in the hidden `drive-marks` collection. The list or grid layout and the panel tab last picked are kept in each person's preferences, so Drive opens the way they left it on any device.
 

@@ -43,9 +43,22 @@ export function formatDate(value: string | null | undefined, now = new Date()): 
       });
 }
 
-/** What kind of file a media type is, in a word, for the list's type column and the icon. */
-export function fileKind(entry: Pick<DriveEntry, 'kind' | 'mimeType' | 'name'>): string {
+/** What kind of item a Drive entry is, in a word, for badges, columns and icons. */
+export function fileKind(
+  entry: Pick<DriveEntry, 'kind' | 'mimeType' | 'name' | 'artifactKind'>,
+): string {
   if (entry.kind === 'folder') return 'Folder';
+
+  if (entry.kind === 'artifact') {
+    const slug = entry.artifactKind?.toLowerCase() ?? '';
+
+    if (slug === 'slides') return 'Slides';
+    if (slug === 'document') return 'Document';
+    if (slug === 'page') return 'Page';
+    if (slug) return slug.charAt(0).toUpperCase() + slug.slice(1);
+
+    return 'Artifact';
+  }
 
   const type = entry.mimeType ?? '';
   const name = entry.name.toLowerCase();

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Button,
   Fact,
   FactList,
   SidePanelBar,
@@ -12,7 +13,13 @@ import {
   useSidePanel,
 } from '@frogbotai/ui';
 import { coreFileViewers, fileMediaType, FileView, type FileViewer } from '@frogbotai/ui/chat';
-import { useEffect, useMemo, useState } from 'react';
+import type {
+  ArtifactAction,
+  ArtifactKinds,
+  ArtifactSaveStatus,
+  ArtifactViewProps,
+} from '@frogbotai/ui/chat/artifacts';
+import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { DriveItem } from '../types.js';
 import type { DriveAdapter, DriveDetails } from './adapter.js';
@@ -22,9 +29,17 @@ import { SharingEditor } from './SharingEditor.js';
 
 type PanelFile = { blob: Blob; mediaType: string; name: string; url: string };
 
-/** The Drive item a panel entry names, from `file:12` or `folder:7` in `?panel=`. */
+const ARTIFACT_AUTOSAVE_MS = 800;
+
+/** The Drive item a panel entry names, from `file:12`, `folder:7` or `artifact:4` in `?panel=`. */
 export function panelItem(entry: { kind: string; id: string } | undefined): DriveItem | undefined {
-  if (!entry || (entry.kind !== 'file' && entry.kind !== 'folder') || !entry.id) return undefined;
+  if (
+    !entry ||
+    (entry.kind !== 'file' && entry.kind !== 'folder' && entry.kind !== 'artifact') ||
+    !entry.id
+  ) {
+    return undefined;
+  }
 
   return { kind: entry.kind, id: entry.id };
 }
@@ -84,8 +99,17 @@ export type DrivePanelTabName = 'preview' | 'details' | 'sharing';
 
 const TAB_NAMES: readonly DrivePanelTabName[] = ['preview', 'details', 'sharing'];
 
+const SAVE_LABELS: Partial<Record<ArtifactSaveStatus, string>> = {
+  unsaved: 'Unsaved',
+  saving: 'Saving…',
+  saved: 'Saved',
+  error: 'Not saved',
+};
+
 export type DrivePanelProps = {
   adapter: DriveAdapter;
+  /** Registered artifact kind components (e.g. Document, Page, Slides) for live editing in Drive. */
+  artifactKinds?: ArtifactKinds;
   /**
    * The tab to show for the item `key` names, as `file:12`. A new object asks again, so Share on
    * the item already open still turns to its Sharing tab.
@@ -106,11 +130,14 @@ export type DrivePanelProps = {
 };
 
 /**
- * What Drive's side panel shows for the open file or folder: a preview with the chat's file
- * viewers, its details, and who it's shared with.
+ * What Drive's side panel shows for the open file, folder or artifact:
+ * - Files: preview with the chat's file viewers
+ * - Artifacts: live interactive editor/viewer for its registered `ArtifactKind` (Document, Page, Slides…)
+ * - All items: Details and Sharing tabs
  */
 export function DrivePanel({
   adapter,
+  artifactKinds,
   fileViewers = [],
   lastTab,
   onChanged,
@@ -132,6 +159,16 @@ export function DrivePanel({
   const loaded = details?.key === key ? details : undefined;
   const preview = usePreview(adapter, item, loaded?.value?.name, loaded?.value?.mimeType);
   const [tab, setTab] = useState<DrivePanelTabName>(lastTab ?? 'preview');
+  const [artifactState, setArtifactState] = useState<{
+    key: string;
+    content: unknown;
+    revision: number;
+    status: ArtifactSaveStatus;
+  }>();
+
+  const [artifactActions, setArtifactActions] = useState<readonly ArtifactAction[]>([]);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const latestRevision = useRef(1);
 
   useEffect(() => {
     if (lastTab) setTab(lastTab);
@@ -142,12 +179,28 @@ export function DrivePanel({
   }, [key, requestedTab]);
 
   useEffect(() => {
+    setArtifactActions([]);
+    clearTimeout(saveTimer.current);
+
     if (!item || !key) return;
 
     const controller = new AbortController();
 
     adapter.details(item, controller.signal).then(
-      (value) => setDetails({ key, value }),
+      (value) => {
+        setDetails({ key, value });
+
+        if (value.kind === 'artifact' && value.artifact) {
+          latestRevision.current = value.artifact.revision;
+
+          setArtifactState({
+            key,
+            content: value.artifact.content,
+            revision: value.artifact.revision,
+            status: 'idle',
+          });
+        }
+      },
       (failed: unknown) => {
         if (!controller.signal.aborted) {
           setDetails({
@@ -158,46 +211,154 @@ export function DrivePanel({
       },
     );
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      clearTimeout(saveTimer.current);
+    };
   }, [adapter, item, key]);
+
+  const setArtifactContent = useCallback(
+    (nextContent: unknown) => {
+      if (!item || item.kind !== 'artifact' || !key) return;
+
+      setArtifactState((current) => ({
+        key,
+        content: nextContent,
+        revision: current?.key === key ? current.revision : latestRevision.current,
+        status: adapter.saveArtifact ? 'unsaved' : 'idle',
+      }));
+
+      if (!adapter.saveArtifact) return;
+
+      clearTimeout(saveTimer.current);
+
+      saveTimer.current = setTimeout(() => {
+        setArtifactState((current) =>
+          current?.key === key ? { ...current, status: 'saving' } : current,
+        );
+
+        void adapter
+          .saveArtifact?.(item.id, { content: nextContent, revision: latestRevision.current })
+          .then(
+            (saved) => {
+              latestRevision.current = saved.revision;
+
+              setArtifactState((current) =>
+                current?.key === key
+                  ? { ...current, revision: saved.revision, status: 'saved' }
+                  : current,
+              );
+
+              onChanged?.();
+            },
+            () => {
+              setArtifactState((current) =>
+                current?.key === key ? { ...current, status: 'error' } : current,
+              );
+            },
+          );
+      }, ARTIFACT_AUTOSAVE_MS);
+    },
+    [adapter, item, key, onChanged],
+  );
+
+  const noopPanelContext = useCallback(() => undefined, []);
 
   if (!panel || !item) return null;
 
   const value = loaded?.value;
   const file = preview?.file;
   const owned = value?.owner !== undefined && String(value.owner) === String(user);
-  const shownTab = item.kind === 'folder' && tab === 'preview' ? 'details' : tab;
+  const hasPreview = item.kind === 'file' || item.kind === 'artifact';
+  const shownTab = !hasPreview && tab === 'preview' ? 'details' : tab;
 
-  const menu = (
-    <>
-      {file ? (
-        <SidePanelMenuItem
-          onSelect={() => {
-            const link = document.createElement('a');
+  const currentArtifact = artifactState?.key === key ? artifactState : undefined;
+  const artifactMeta = value?.artifact;
+  const ArtifactComponent: ComponentType<ArtifactViewProps> | undefined =
+    item.kind === 'artifact' && artifactMeta
+      ? (artifactKinds?.[artifactMeta.kind] as ComponentType<ArtifactViewProps> | undefined)
+      : undefined;
 
-            link.href = file.url;
-            link.download = file.name;
-            link.click();
-          }}
-        >
-          Download
-        </SidePanelMenuItem>
-      ) : null}
-      {item.kind === 'folder' && onOpenFolder ? (
-        <SidePanelMenuItem onSelect={() => onOpenFolder(String(item.id))}>
-          Open folder
-        </SidePanelMenuItem>
-      ) : null}
-    </>
-  );
+  const actionContext = {
+    content: currentArtifact?.content ?? artifactMeta?.content,
+    title: value?.name ?? null,
+  };
+
+  const primaryActions =
+    item.kind === 'artifact' ? artifactActions.filter((action) => action.primary) : [];
+
+  const listedActions =
+    item.kind === 'artifact' ? artifactActions.filter((action) => !action.primary) : [];
+
+  const saveLabel =
+    item.kind === 'artifact' && currentArtifact ? SAVE_LABELS[currentArtifact.status] : undefined;
+
+  const menu =
+    file || item.kind === 'folder' || listedActions.length > 0 ? (
+      <>
+        {listedActions.map((action, index) => (
+          <SidePanelMenuItem
+            disabled={action.disabled}
+            key={`${index}:${action.label}`}
+            onSelect={() => void action.onSelect(actionContext)}
+          >
+            {action.label}
+          </SidePanelMenuItem>
+        ))}
+        {file ? (
+          <SidePanelMenuItem
+            onSelect={() => {
+              const link = document.createElement('a');
+
+              link.href = file.url;
+              link.download = file.name;
+              link.click();
+            }}
+          >
+            Download
+          </SidePanelMenuItem>
+        ) : null}
+        {item.kind === 'folder' && onOpenFolder ? (
+          <SidePanelMenuItem onSelect={() => onOpenFolder(String(item.id))}>
+            Open folder
+          </SidePanelMenuItem>
+        ) : null}
+      </>
+    ) : undefined;
+
+  const barStatus =
+    saveLabel || primaryActions.length > 0 ? (
+      <>
+        {saveLabel ? (
+          <span aria-live="polite" className="fb-drive-panel__save">
+            {saveLabel}
+          </span>
+        ) : null}
+        {primaryActions.map((action) => (
+          <Button
+            aria-label={action.label}
+            disabled={action.disabled}
+            key={action.label}
+            onClick={() => void action.onSelect(actionContext)}
+            size="sm"
+            title={action.label}
+            type="button"
+            variant="ghost"
+          >
+            {action.label}
+          </Button>
+        ))}
+      </>
+    ) : undefined;
 
   return (
     <div className="fb-drive-panel">
       <SidePanelBar
         labels={{ expand: panel.expanded ? 'Collapse' : 'Expand' }}
-        menu={file || item.kind === 'folder' ? menu : undefined}
+        menu={menu}
         onClose={panel.close}
         onExpand={() => panel.setExpanded(!panel.expanded)}
+        status={barStatus}
         title={value?.name ?? panel.entry?.label ?? ''}
       />
       {loaded?.failed ? (
@@ -205,8 +366,8 @@ export function DrivePanel({
       ) : (
         <Tabs
           className="fb-drive-panel__tabs"
-          onValueChange={(value) => {
-            const picked = TAB_NAMES.find((name) => name === value);
+          onValueChange={(nextTab) => {
+            const picked = TAB_NAMES.find((name) => name === nextTab);
 
             if (!picked) return;
 
@@ -216,7 +377,11 @@ export function DrivePanel({
           value={shownTab}
         >
           <TabsList>
-            {item.kind === 'file' ? <TabsTrigger value="preview">Preview</TabsTrigger> : null}
+            {hasPreview ? (
+              <TabsTrigger value="preview">
+                {item.kind === 'artifact' && ArtifactComponent ? 'Open' : 'Preview'}
+              </TabsTrigger>
+            ) : null}
             <TabsTrigger value="details">Details</TabsTrigger>
             <TabsTrigger value="sharing">Sharing</TabsTrigger>
           </TabsList>
@@ -228,6 +393,39 @@ export function DrivePanel({
                 <FileView file={file} viewers={[...fileViewers, ...coreFileViewers]} />
               ) : (
                 <DriveLoading className="fb-drive-panel__notice" label="Loading preview…" />
+              )}
+            </TabsContent>
+          ) : null}
+          {item.kind === 'artifact' ? (
+            <TabsContent
+              className="fb-drive-panel__preview fb-drive-panel__artifact"
+              value="preview"
+            >
+              {!value || !artifactMeta ? (
+                <DriveLoading className="fb-drive-panel__notice" label="Loading artifact…" />
+              ) : ArtifactComponent ? (
+                <ArtifactComponent
+                  artifact={{
+                    id: String(value.id),
+                    kind: artifactMeta.kind,
+                    title: value.name,
+                    revision: currentArtifact?.revision ?? artifactMeta.revision,
+                    updatedBy: artifactMeta.updatedBy,
+                  }}
+                  content={currentArtifact ? currentArtifact.content : artifactMeta.content}
+                  setActions={setArtifactActions}
+                  setContent={setArtifactContent}
+                  setPanelContext={noopPanelContext}
+                  status={currentArtifact?.status ?? 'idle'}
+                  streaming={false}
+                />
+              ) : (
+                <div className="fb-drive-panel__artifact-fallback">
+                  <p className="fb-drive-panel__notice">
+                    {fileKind(value)} artifact loaded. Register its artifact viewer component to
+                    edit it live here.
+                  </p>
+                </div>
               )}
             </TabsContent>
           ) : null}

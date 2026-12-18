@@ -44,7 +44,9 @@ function chatOf(ctx: ToolCtx): DocID {
   return chatId;
 }
 
-function relationId(value: ArtifactDocument['chat']): DocID {
+function relationId(value: ArtifactDocument['chat']): DocID | undefined {
+  if (value === null || value === undefined) return undefined;
+
   return typeof value === 'object' ? value.id : value;
 }
 
@@ -66,7 +68,9 @@ async function findArtifact(ctx: ToolCtx, pointer: DocID): Promise<ArtifactDocum
     })
     .catch(() => undefined)) as ArtifactDocument | undefined;
 
-  if (!doc || String(relationId(doc.chat)) !== String(chatId)) {
+  const docChat = doc ? relationId(doc.chat) : undefined;
+
+  if (!doc || docChat === undefined || String(docChat) !== String(chatId)) {
     throw frogbotError('artifact.not-found');
   }
 
