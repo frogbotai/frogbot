@@ -12,18 +12,14 @@ import {
 import {
   convertBase64ToUint8Array,
   getWebSocketConstructor,
+  isValidHostnamePart,
   waitForWebSocketBufferDrain,
   type WebSocketConstructor,
   type WebSocketLike,
 } from '@ai-sdk/provider-utils';
 import { EventStreamCodec, type MessageHeaders } from '@smithy/eventstream-codec';
 
-import {
-  isTranscribeRegion,
-  presignTranscribeUrl,
-  type TranscribeCredentials,
-  transcribeEndpoint,
-} from './sign.js';
+import { presignTranscribeUrl, type TranscribeCredentials, transcribeEndpoint } from './sign.js';
 
 /** The language Amazon gets when the call names none. */
 export const DEFAULT_TRANSCRIBE_LANGUAGE = 'en-US';
@@ -144,7 +140,7 @@ export class BedrockTranscribeModel implements TranscriptionModelV4 {
 
   async doStream(options: StreamOptions): Promise<StreamResult> {
     const { region, vocabularyName } = this.settings;
-    if (!isTranscribeRegion(region)) {
+    if (!isValidHostnamePart(region)) {
       throw new InvalidArgumentError({
         argument: 'region',
         message: 'Invalid AWS region. Expected a single DNS label (letters, digits and hyphens).',
