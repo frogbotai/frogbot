@@ -70,7 +70,7 @@ import { speechText } from './speech-text.js';
 import { PinnedTodos, TodoViewContext, useTodoViews } from './todo-list.js';
 import { TodoCardsContext } from './todo-tool-render.js';
 import { type ToolActions, ToolActionsContext } from './tool-actions.js';
-import type { ToolPartValue } from './tool-registry.js';
+import { resolveToolRenderer, type ToolPartValue, type ToolRenderer } from './tool-registry.js';
 import { toChatError, turnErrorCode } from './turn-error.js';
 import { useChatMessages } from './use-chat.js';
 import { useChatDetail } from './use-chat-detail.js';
@@ -246,6 +246,7 @@ export function Chat(props: ChatProps) {
       speak={provider.manifest.speak ? provider.adapter.speak : undefined}
       providerDetail={provider.detail}
       savedDetail={provider.manifest.detail}
+      toolRenderers={provider.toolRenderers}
       commands={provider.commands}
     />
   );
@@ -261,6 +262,7 @@ type ChatInnerProps = ChatProps & {
   providerDetail?: ChatDetail;
   savedDetail?: ChatDetail;
   speak?: ChatPlatformAdapter['speak'];
+  toolRenderers: readonly ToolRenderer[];
 };
 
 function ChatInner({
@@ -312,6 +314,7 @@ function ChatInner({
   savedDetail,
   speak,
   throttle,
+  toolRenderers,
   userName,
   warningContent,
   userMessageActions: UserMessageActions,
@@ -984,9 +987,21 @@ function ChatInner({
   const waitingToolCallIds = useMemo(
     () =>
       new Set(
-        aborted || chat.status === 'error' ? [] : [...pendingToolCallIds, ...approvalToolCallIds],
+        aborted || chat.status === 'error'
+          ? []
+          : [
+              ...approvalToolCallIds,
+              ...(lastMessage?.parts ?? [])
+                .filter(isToolUIPart)
+                .filter(
+                  (part) =>
+                    pendingToolCallIds.has(part.toolCallId) &&
+                    resolveToolRenderer(toolRenderers, getToolName(part)) !== undefined,
+                )
+                .map(({ toolCallId }) => toolCallId),
+            ],
       ),
-    [aborted, approvalToolCallIds, chat.status, pendingToolCallIds],
+    [aborted, approvalToolCallIds, chat.status, lastMessage, pendingToolCallIds, toolRenderers],
   );
 
   const waiting = waitingToolCallIds.size > 0;
@@ -1000,7 +1015,7 @@ function ChatInner({
           id: 'compact',
           title: 'Compact',
           description: 'Summarize older messages to make room',
-          disabled: pending || running || isReadonly,
+          disabled: pending || running || isReadonly || waiting,
           execute: compactChat,
         }
       : undefined;

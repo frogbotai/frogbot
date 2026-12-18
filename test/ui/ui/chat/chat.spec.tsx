@@ -1203,6 +1203,15 @@ describe('Chat /compact', () => {
       },
     ],
     [
+      'while a decision waits',
+      () => {
+        state.toolRenderers = [{ kind: 'question', render: Question }];
+        state.messages = [message, questionMessage('input-available')];
+
+        return render(<Chat agent="support" defaultChatId="one" />);
+      },
+    ],
+    [
       'when the adapter cannot compact',
       () => {
         setAdapter(undefined, ['uploadAttachment', 'compactChat']);
@@ -1421,14 +1430,16 @@ describe('Chat dock', () => {
     expect(composer(container)?.hidden).toBe(false);
   });
 
-  it('keeps a waiting tool call without a renderer inline', () => {
+  it('treats a client tool call with no renderer as running, not as a decision', () => {
     state.messages = [message, questionMessage('input-available')];
 
-    const { container } = render(<Chat agent="support" />);
+    const { container } = render(<Chat agent="support" placeholder="Ask anything" />);
 
     expect(container.querySelector('.fb-chat__dock')).toBeNull();
     expect(container.querySelector('.fb-message-list [data-part="tool"]')).toBeTruthy();
+    expect(container.querySelector('[data-waiting-tool-call]')).toBeNull();
     expect(composer(container)?.hidden).toBe(false);
+    expect(composerInput().getAttribute('aria-placeholder')).toBe('Ask anything');
   });
 
   it('keeps a call left waiting by a stopped turn inline', () => {
