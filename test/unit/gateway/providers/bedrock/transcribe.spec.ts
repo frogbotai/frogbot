@@ -239,7 +239,7 @@ describe('BedrockTranscribeModel.doStream', () => {
         type: 'finish',
         text: 'Hello world.',
         segments: [{ text: 'Hello world.', startSecond: 0, endSecond: 1.2 }],
-        durationInSeconds: 1.2,
+        durationInSeconds: 6 / 2 / 16000,
       },
     ]);
     expect(result.request?.body).toEqual({

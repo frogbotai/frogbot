@@ -24,6 +24,7 @@ import { presignTranscribeUrl, type TranscribeCredentials, transcribeEndpoint } 
 export const DEFAULT_TRANSCRIBE_LANGUAGE = 'en-US';
 
 const MIN_SAMPLE_RATE = 8000;
+const BYTES_PER_SAMPLE = 2;
 const MAX_SAMPLE_RATE = 48000;
 
 const STATUS_BY_EXCEPTION: Record<string, number> = {
@@ -63,6 +64,21 @@ function headerString(headers: MessageHeaders, name: string): string | undefined
   const header = headers[name];
 
   return header?.type === 'string' ? header.value : undefined;
+}
+
+function exceptionMessage(body: string): string | undefined {
+  if (!body) return undefined;
+
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (parsed && typeof parsed === 'object' && 'Message' in parsed) {
+      return typeof parsed.Message === 'string' && parsed.Message ? parsed.Message : undefined;
+    }
+  } catch {
+    return body;
+  }
+
+  return undefined;
 }
 
 /** One `AudioEvent` message. An empty body tells Amazon the audio has ended. */
@@ -148,7 +164,7 @@ export class BedrockTranscribeModel implements TranscriptionModelV4 {
     return {
       request: { body: query },
       response: { timestamp, modelId: this.modelId },
-      stream: openStream({ url, endpoint, query, options, WebSocketImpl }),
+      stream: openStream({ url, endpoint, query, options, sampleRate, WebSocketImpl }),
     };
   }
 }
@@ -158,9 +174,10 @@ function openStream(args: {
   endpoint: string;
   query: object;
   options: StreamOptions;
+  sampleRate: number;
   WebSocketImpl: WebSocketConstructor;
 }): ReadableStream<StreamPart> {
-  const { url, endpoint, query, options, WebSocketImpl } = args;
+  const { url, endpoint, query, options, sampleRate, WebSocketImpl } = args;
   let finished = false;
   let cleanup = () => {};
 
@@ -169,7 +186,7 @@ function openStream(args: {
       let socket: WebSocketLike | undefined;
       let reader: ReadableStreamDefaultReader<Uint8Array | string> | undefined;
       let inputEnded = false;
-      let endSecond = 0;
+      let bytesSent = 0;
       const finals: { text: string; startSecond: number; endSecond: number }[] = [];
 
       const onAbort = () => fail(options.abortSignal?.reason ?? new Error('Aborted.'));
@@ -195,7 +212,7 @@ function openStream(args: {
           type: 'finish',
           text: finals.map((segment) => segment.text).join(' '),
           segments: finals,
-          durationInSeconds: endSecond,
+          durationInSeconds: bytesSent / BYTES_PER_SAMPLE / sampleRate,
         });
 
         controller.close();
@@ -206,7 +223,6 @@ function openStream(args: {
         const text = result.Alternatives?.[0]?.Transcript ?? '';
         const startSecond = result.StartTime ?? 0;
         const resultEnd = result.EndTime ?? startSecond;
-        endSecond = Math.max(endSecond, resultEnd);
 
         if (result.IsPartial) {
           controller.enqueue({
@@ -261,8 +277,7 @@ function openStream(args: {
           'UnknownError';
 
         const detail =
-          headerString(message.headers, ':error-message') ??
-          ((body ? (JSON.parse(body) as { Message?: string }).Message : undefined) || name);
+          headerString(message.headers, ':error-message') ?? exceptionMessage(body) ?? name;
 
         fail(
           new APICallError({
@@ -288,6 +303,7 @@ function openStream(args: {
 
             if (bytes.byteLength === 0) continue;
             open.send(encodeAudioEvent(bytes));
+            bytesSent += bytes.byteLength;
             await waitForWebSocketBufferDrain(open, { abortSignal: options.abortSignal });
           }
         } finally {
