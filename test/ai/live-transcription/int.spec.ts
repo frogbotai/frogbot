@@ -66,11 +66,11 @@ describe('live transcription', () => {
     });
   }
 
-  function post(id: string, body?: Uint8Array, end = false) {
-    return fetch(`${booted.baseUrl}/api/v1/audio/transcriptions/live/${id}${end ? '/end' : ''}`, {
+  function post(id: string, body: BodyInit) {
+    return fetch(`${booted.baseUrl}/api/v1/audio/transcriptions/live/${id}`, {
       method: 'POST',
       headers: { Authorization: tokens['owner@frogbot.local'] },
-      ...(body && { body }),
+      body,
     });
   }
 
