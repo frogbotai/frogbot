@@ -250,14 +250,17 @@ describe('BedrockTranscribeModel.doStream', () => {
     expect(url.searchParams.get('X-Amz-Credential')).toContain(`/${region}/transcribe/`);
   });
 
-  it('refuses a region that is not one DNS label before signing', async () => {
-    await expect(
-      model({ region: 'evil.example/x?' }).doStream({ audio: audio([]), inputAudioFormat: PCM }),
-    ).rejects.toSatisfy(
-      (error) => InvalidArgumentError.isInstance(error) && error.argument === 'region',
-    );
-    expect(FakeSocket.last).toBeUndefined();
-  });
+  it.each(['evil.example/x?', '-', 'us-', '-us', 'a'.repeat(64)])(
+    'refuses %s, which is not one DNS label, before signing',
+    async (region) => {
+      await expect(
+        model({ region }).doStream({ audio: audio([]), inputAudioFormat: PCM }),
+      ).rejects.toSatisfy(
+        (error) => InvalidArgumentError.isInstance(error) && error.argument === 'region',
+      );
+      expect(FakeSocket.last).toBeUndefined();
+    },
+  );
 
   it('does not transcribe recorded clips', async () => {
     await expect(model().doGenerate()).rejects.toSatisfy(UnsupportedFunctionalityError.isInstance);
