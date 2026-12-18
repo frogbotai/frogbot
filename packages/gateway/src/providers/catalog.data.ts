@@ -12075,9 +12075,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: ['text'],
     },
     operations: ['audio.transcriptions'],
-    capabilities: {
-      streaming: true,
-    },
+    capabilities: {},
     context: {
       input: 0,
       output: 0,
@@ -12389,9 +12387,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: ['text'],
     },
     operations: ['audio.transcriptions'],
-    capabilities: {
-      streaming: true,
-    },
+    capabilities: {},
     context: {
       input: 0,
       output: 0,
@@ -12744,9 +12740,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: ['text'],
     },
     operations: ['chat.completions', 'audio.transcriptions'],
-    capabilities: {
-      streaming: true,
-    },
+    capabilities: {},
     context: {
       input: 448,
       output: 448,
@@ -12761,9 +12755,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: ['text'],
     },
     operations: ['chat.completions', 'audio.transcriptions'],
-    capabilities: {
-      streaming: true,
-    },
+    capabilities: {},
     context: {
       input: 448,
       output: 448,
@@ -14194,6 +14186,27 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 40,
       cache_read: 0.4,
       cache_write: 10,
+    },
+    providers: ['openai'],
+  }),
+  model('openai/gpt-realtime-whisper', {
+    name: 'GPT-Realtime-Whisper',
+    modalities: {
+      input: ['audio'],
+      output: ['text'],
+    },
+    operations: ['audio.transcriptions'],
+    capabilities: {
+      streaming: true,
+    },
+    context: {
+      input: 0,
+      output: 0,
+    },
+    cost: {
+      input: 0,
+      output: 0,
+      audio_minute: 0.017,
     },
     providers: ['openai'],
   }),
