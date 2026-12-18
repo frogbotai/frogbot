@@ -74,6 +74,8 @@
     "saml",
     "sdk",
     "search/tool",
+    "req-frogbot",
+    "req-frogbot-migrate",
     "select",
     "storage",
     "storage-azure",

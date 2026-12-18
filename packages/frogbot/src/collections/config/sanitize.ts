@@ -39,7 +39,10 @@ import {
 } from '../../fields/baseFields/autonumber/scope.js';
 import type { OnAutonumber, OnAutonumberKey } from '../../fields/config/sanitizeSystemKinds.js';
 import { sanitizeVectorFields } from '../../fields/config/sanitizeVector.js';
-import { wrapFieldRequestFunctions } from '../../fields/config/wrapRequestFunctions.js';
+import {
+  wrapFieldRequestFunctions,
+  wrapRequestFunction,
+} from '../../fields/config/wrapRequestFunctions.js';
 import { pieceInstanceDefinition } from '../../pieces/definePiece.js';
 import { toPayloadCollectionConfig, toPayloadFields } from '../../seams/config.js';
 import { buildSearchEndpoints } from '../../search/endpoints.js';
@@ -235,7 +238,11 @@ export function sanitizeCollection(
     onAutonumber?.(path, scope);
   };
 
-  const select = withAIFieldSelect(c.fields, base.select);
+  const select = withAIFieldSelect(
+    c.fields,
+    base.select && (wrapRequestFunction(base.select) as typeof base.select),
+  );
+
   const {
     beforeSignIn: _beforeSignIn,
     ...existingHooks
@@ -419,6 +426,13 @@ export function sanitizeCollection(
         }
       : {}),
   };
+
+  out.hooks = Object.fromEntries(
+    Object.entries(out.hooks).map(([name, hooks]) => [
+      name,
+      Array.isArray(hooks) && hooks.length ? hooks.map(wrapRequestFunction) : hooks,
+    ]),
+  );
 
   out.endpoints = wrapEndpointList(
     [

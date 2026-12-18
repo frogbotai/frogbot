@@ -8,6 +8,7 @@ import type { CollectionConfig } from '../../../packages/frogbot/src/collections
 import type { FrogBotConfig } from '../../../packages/frogbot/src/config/types.js';
 import type { FrogBot } from '../../../packages/frogbot/src/frogbot.js';
 import type { Plugin } from '../../../packages/frogbot/src/plugin.js';
+import type { FrogBotRequest } from '../../../packages/frogbot/src/types/request.js';
 import { dojoTarget } from '../../../packages/plugins/plugin-dojo/src/deploy.js';
 import { gcsStorage } from '../../../packages/storage-gcs/src/index.js';
 
@@ -406,8 +407,8 @@ describe('dojo() jobs', () => {
     req: {
       headers: new Headers(authorization ? { authorization } : {}),
       user,
-      payload: { config: { admin: { user: 'users' } } },
-    } as unknown as PayloadModule.PayloadRequest,
+      frogbot: { config: { admin: { user: 'users' } } },
+    } as unknown as FrogBotRequest,
   });
 
   const run = async (config: FrogBotConfig, args: ReturnType<typeof request>) =>
@@ -415,10 +416,7 @@ describe('dojo() jobs', () => {
 
   describe.each([
     ['without its own rule', undefined],
-    [
-      'with its own rule',
-      ({ req }: { req: PayloadModule.PayloadRequest }) => req.user?.collection === 'users',
-    ],
+    ['with its own rule', ({ req }: { req: FrogBotRequest }) => req.user?.collection === 'users'],
   ])('an app %s', (_, own) => {
     const config = template(own ? { jobs: { access: { run: own } } } : {});
 

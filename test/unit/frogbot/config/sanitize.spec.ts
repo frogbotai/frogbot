@@ -1649,14 +1649,15 @@ describe('frogbot sanitize', () => {
       expect(req).not.toHaveProperty('frogbot');
     });
 
-    it('throws a [frogbot] error when no instance is registered and none is attached', async () => {
+    it('leaves req as it is when no instance is registered, as before FrogBot starts', async () => {
       const sanitized = await sanitizeFields([
         { name: 'status', type: 'text', defaultValue: (() => 'draft') as never },
       ]);
 
-      const status = findField(sanitized.fields, 'status');
+      const req = { payload: {} };
 
-      expect(() => status.defaultValue({ req: { payload: {} } })).toThrow('[frogbot]');
+      expect(await findField(sanitized.fields, 'status').defaultValue({ req })).toBe('draft');
+      expect(req).not.toHaveProperty('frogbot');
     });
 
     it('keeps an attached req.frogbot when no instance is registered', async () => {
@@ -1922,7 +1923,7 @@ describe('frogbot sanitize', () => {
   });
 
   it('prepends the bootstrap beforeOperation hook in the payload config', async () => {
-    const existingHook = () => {};
+    const existingHook = vi.fn();
 
     const config = makeConfig({
       collections: [
@@ -1941,7 +1942,10 @@ describe('frogbot sanitize', () => {
     const hooks = users.hooks?.beforeOperation ?? [];
 
     expect(hooks.length).toBe(2);
-    expect(hooks[1]).toBe(existingHook);
+
+    await hooks[1]({ req: {} });
+
+    expect(existingHook).toHaveBeenCalledOnce();
   });
 
   it('prepends the FrogBot setup hook to afterMe, afterLogout, and afterError when declared', async () => {
@@ -1978,11 +1982,6 @@ describe('frogbot sanitize', () => {
       const setupResult = await hooks[0]({ req } as never);
 
       expect(hooks).toHaveLength(3);
-
-      if (phase !== 'afterError') {
-        expect(hooks[1]).toBe(first);
-        expect(hooks[2]).toBe(second);
-      }
 
       expect(req).toHaveProperty('frogbot', frogbot);
       expect(setupResult).toBeUndefined();
@@ -2055,12 +2054,11 @@ describe('frogbot sanitize', () => {
     } as never);
 
     expect(users.hooks.afterMe).toHaveLength(2);
-    expect(users.hooks.afterMe[1]).toBe(afterMe);
     expect(afterMe).toHaveBeenCalledOnce();
     expect(response).toEqual({ user: null });
   });
 
-  it('reproduces missing FrogBot in anonymous afterMe when only the setup hook is removed', async () => {
+  it('gives an anonymous afterMe req.frogbot even without the setup hook', async () => {
     const observed: unknown[] = [];
     const result = sanitize(
       makeConfig({
@@ -2101,7 +2099,7 @@ describe('frogbot sanitize', () => {
 
     expect(before).toEqual({ user: null });
     expect(after).toEqual(before);
-    expect(observed).toEqual([undefined, frogbot]);
+    expect(observed).toEqual([frogbot, frogbot]);
   });
 
   it('leaves empty afterMe, afterLogout, and afterError arrays unchanged', async () => {
