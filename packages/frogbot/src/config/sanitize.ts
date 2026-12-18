@@ -64,6 +64,7 @@ import { buildIngressRegistry, requiresAdapterVerification } from '../triggers/r
 import { AGENT_TRIGGER_TASK_SLUG, resolveTriggerTasks } from '../triggers/task.js';
 import { resolveFilesCollection } from '../uploads/resolveCollections.js';
 import { resolveStorageAdapters } from '../uploads/storage.js';
+import { sanitizeVM } from '../vm/sanitize.js';
 import { assertUploadOptions } from './assertUploadOptions.js';
 import { attachFrogBotInstance } from './attachFrogBot.js';
 import { toBuildError } from './buildError.js';
@@ -374,6 +375,8 @@ export function sanitize(
     ? sanitizeMemory({ ...config, memory: config.memory, settings })
     : undefined;
 
+  const vmCollection = config.vm ? sanitizeVM({ ...config, vm: config.vm }) : undefined;
+
   const chatResult = resolveChatCollections({ ...config, agents });
   const { collections: usageCollections, slug: usageSlug } = resolveUsageCollection(
     { ...config, agents, collections: chatResult.collections },
@@ -401,6 +404,7 @@ export function sanitize(
       ...(Object.keys(triggers).length ? [defaultTriggerSubscriptionsCollection()] : []),
       defaultWaitpointsCollection(),
       ...(memoryCollection ? [memoryCollection] : []),
+      ...(vmCollection ? [vmCollection] : []),
     ],
   });
 
@@ -552,6 +556,7 @@ export function sanitize(
     connections,
     files,
     ...(config.memory ? { memory: config.memory } : {}),
+    ...(config.vm ? { vm: config.vm } : {}),
     pieces,
     settings,
     typescript: {

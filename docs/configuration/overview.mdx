@@ -83,6 +83,7 @@ export default buildConfig({
 | `tools` | `readonly (AnyTool \| MCPServer)[]` | — | Tools and [MCP servers](/mcp/overview) attached to every agent. See [Share tools across agents](/agents/overview#share-tools-across-agents). |
 | `typescript` | `TypeScriptConfig` | See [Type generation options](/typescript/generating-types#type-generation-options) | Type generation options. |
 | `upload` | `FetchAPIFileUploadOptions` | `{}` | Options for parsing uploaded files on every upload collection, and the `transformers` that process them, such as `sharpTransformer()`. See [Uploads](/upload/overview#frogbot-wide-upload-options). |
+| `vm` | `VMAdapter` | — | VMs behind `frogbot.vm`: a shell, files and dev servers for agents. Unset adds no `vms` collection. See [VMs](/vm/overview). |
 
 ### Routes
 

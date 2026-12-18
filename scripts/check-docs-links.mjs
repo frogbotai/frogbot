@@ -46,6 +46,7 @@ const generalRoots = new Set([
   'typescript',
   'upload',
   'versions',
+  'vm',
 ]);
 
 const generalPages = new Set(['index', 'agents/overview', 'agents/record-tools', 'errors']);
