@@ -11,6 +11,7 @@ import {
   columnWidthsCss,
   defaultColumnWidth,
   fitTitleWidth,
+  fitWidth,
   readGridSettings,
   type WidthField,
 } from '../../../../../packages/ui/src/admin/views/List/grid/grid.js';
@@ -27,6 +28,14 @@ describe('list grid settings', () => {
     expect(clampWidth(240.6)).toBe(241);
     expect(clampWidth(800)).toBe(800);
     expect(clampWidth(5000)).toBe(800);
+  });
+
+  it('fits a column to its widest header or cell, rounded up and clamped to 60 to 800', () => {
+    expect(fitWidth([120.2, 96, 180.4])).toBe(181);
+    expect(fitWidth([140])).toBe(140);
+    expect(fitWidth([30, 12])).toBe(60);
+    expect(fitWidth([90, 2400])).toBe(800);
+    expect(fitWidth([])).toBe(60);
   });
 
   it('reads saved widths, dropping values that are not finite numbers and clamping the rest', () => {
