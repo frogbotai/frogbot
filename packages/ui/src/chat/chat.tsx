@@ -1115,6 +1115,7 @@ function ChatInner({
     isReadonly,
     channelLabel,
     toolLabels: agentEntry?.toolLabels,
+    toolIcons: agentEntry?.toolIcons,
   };
 
   const toolActions: ToolActions = {
