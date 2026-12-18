@@ -49,6 +49,16 @@ describe('catalog sync corrections and modes', () => {
     expect(gateway[0]).not.toHaveProperty('mode');
   });
 
+  it('keeps a deprecated model with its status in both catalogs', () => {
+    const { catalog, gateway } = buildCatalogs({
+      overlays: {},
+      source: { openai: { models: { [model.id]: { ...model, status: 'deprecated' } } } },
+    });
+
+    expect(catalog).toEqual([{ id, provider: 'openai', mode: 'chat', status: 'deprecated' }]);
+    expect(gateway[0]).toMatchObject({ id, status: 'deprecated' });
+  });
+
   it('defaults all overlay lists to empty', () => {
     const { catalog } = buildCatalogs({ overlays: { openai: {} }, source });
 
@@ -58,7 +68,6 @@ describe('catalog sync corrections and modes', () => {
   it.each([
     ['removed', {}],
     ['renamed', { renamed: { ...model, id: 'renamed' } }],
-    ['deprecated', { [model.id]: { ...model, status: 'deprecated' } }],
   ])('rejects a correction for a %s model', (_reason, models) => {
     const sync = () =>
       buildCatalogs({
