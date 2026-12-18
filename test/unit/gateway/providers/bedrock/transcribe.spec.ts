@@ -22,8 +22,8 @@ import {
 } from '../../../../../packages/gateway/src/providers/registry.js';
 
 const codec = new EventStreamCodec(
-  (bytes) => new TextDecoder().decode(bytes),
-  (text) => new TextEncoder().encode(text),
+  (bytes: Uint8Array) => new TextDecoder().decode(bytes),
+  (text: string) => new TextEncoder().encode(text),
 );
 
 const CREDENTIALS = {
@@ -47,8 +47,8 @@ class FakeSocket {
     FakeSocket.last = this;
   }
 
-  send(data: Uint8Array) {
-    this.sent.push(data);
+  send(data: string | Uint8Array | ArrayBuffer) {
+    if (data instanceof Uint8Array) this.sent.push(data);
   }
 
   close(code?: number) {
@@ -134,7 +134,9 @@ const PCM = { type: 'audio/pcm', rate: 16000 };
 
 function transcription(provider: AIProvider, modelName: string) {
   const resolved = requireTranscriptionModel({ provider, providerName: 'bedrock', modelName });
-  if (!resolved.doStream) throw new Error('bedrock/transcribe must stream.');
+  if (resolved.specificationVersion !== 'v4' || !resolved.doStream) {
+    throw new Error('bedrock/transcribe must stream.');
+  }
 
   return { doStream: resolved.doStream.bind(resolved), model: resolved };
 }
