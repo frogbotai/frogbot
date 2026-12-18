@@ -82,7 +82,7 @@ export function frameStyle(aspect: number): CSSProperties {
   return { aspectRatio: String(aspect), maxWidth };
 }
 
-function FileImage({ file, className }: { file: File; className: string }) {
+export function FileImage({ file, className }: { file: File; className: string }) {
   const loaded = useFileURL(file);
   const [attempt, setAttempt] = useState(0);
 

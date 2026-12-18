@@ -1,5 +1,5 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import { aiMediaPlugin, imageTools, videoTools } from '@frogbotai/plugin-ai-media';
+import { aiMediaPlugin, imageTools, mediaGallery, videoTools } from '@frogbotai/plugin-ai-media';
 import type { CollectionConfig } from 'frogbot';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
@@ -75,6 +75,7 @@ export default await buildTestConfig({
       instructions: 'Make images.',
       access: () => true,
       tools: [...imageTools({ models: ['test/image'] })],
+      artifacts: [mediaGallery],
     },
     {
       slug: 'filer',
@@ -112,6 +113,29 @@ export default await buildTestConfig({
           },
         }),
       ],
+    },
+    {
+      slug: 'studio',
+      model: 'test/chat',
+      instructions: 'Make images, let the person pick one, then make a clip from it.',
+      access: () => true,
+      tools: [
+        ...imageTools({
+          models: ['test/image'],
+          destination: {
+            collection: mediaSlug,
+            data: ({ req, input }) => ({ owner: req.user?.id, alt: input.alt }),
+          },
+        }),
+        ...videoTools({
+          models: ['test/video'],
+          destination: {
+            collection: mediaSlug,
+            data: ({ req, input }) => ({ owner: req.user?.id, alt: input.alt }),
+          },
+        }),
+      ],
+      artifacts: [mediaGallery],
     },
   ],
   plugins: [aiMediaPlugin()],
