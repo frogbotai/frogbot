@@ -486,7 +486,11 @@ const testProjects = [
   project({ name: 'rich-text', testMatch: 'richText.browser.spec.ts' }),
   project({
     name: 'ai-media',
-    testMatch: ['aiMedia.browser.spec.ts', 'aiMediaVideo.browser.spec.ts'],
+    testMatch: [
+      'aiMedia.browser.spec.ts',
+      'aiMediaGallery.browser.spec.ts',
+      'aiMediaVideo.browser.spec.ts',
+    ],
   }),
   project({
     name: 'deep-research',

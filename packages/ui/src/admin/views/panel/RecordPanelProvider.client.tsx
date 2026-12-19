@@ -219,6 +219,7 @@ export function RecordPanelProvider({
     formRef,
     jump,
     linked,
+    livePreview: embedded && livePreview,
     record,
     recordParam,
     stateRef,
