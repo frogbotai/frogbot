@@ -1,10 +1,18 @@
 import { render } from '@testing-library/react';
 import type { WidgetServerProps } from 'payload';
 import type { ReactNode } from 'react';
-import { expect, it, vi } from 'vitest';
+import { afterAll, expect, it, vi } from 'vitest';
 
 import { ViewerTimeClient } from '../../../../../packages/ui/src/admin/fields/ViewerTime/index.client.js';
 import { CollectionQueryWidget } from '../../../../../packages/ui/src/admin/widgets/CollectionQuery/index.js';
+
+vi.hoisted(() => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-08T15:00:00.000Z'));
+});
+
+afterAll(() => {
+  vi.restoreAllMocks();
+});
 
 vi.mock('@payloadcms/ui', () => ({
   toast: { error: vi.fn() },
