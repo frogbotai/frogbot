@@ -166,9 +166,19 @@ A file a job or script creates with no signed-in user is owned by the `owner` in
 
 Moving into a folder needs edit access to that folder, and a folder can't move into itself or a folder inside it. An item keeps its own sharing when it moves. A plain `DELETE` of a folder that isn't empty is refused: use `POST /api/drive/purge`.
 
-Docs saved before Drive was added have no owner, so nobody sees them until they're shared: set `everyone`, `viewers` or `editors` on them.
-
 When a restore brings back an older version of a file, the file keeps its current sharing and folder, so restoring never brings back access someone removed.
+
+### Collections that already hold files
+
+When Drive is added to an app whose files or folders already exist, the first start fixes them once, in the background, with nothing to run. Each item saved before Drive:
+
+1. With no owner, gets the user in its `createdBy` as owner, so it shows in that person's My Drive. When `createdBy` is empty, isn't one of Drive's users, or that user was deleted, the user in `updatedBy` is used the same way.
+2. With neither, goes to the app's first user, the oldest account in the users collection. That covers items a script saved with nobody signed in, items saved before FrogBot recorded authors, items whose author was deleted, and every ownerless item in a collection with [`authorship: false`](/fields/default-fields). Their access is never widened: they keep any sharing they had, and nobody else gains access.
+3. A file with no `name` gets its `filename`.
+
+An owner, sharing and a name the item already has are kept. The fix runs no hooks, adds no version and leaves `updatedAt` alone, on the item and on each of its versions. Drive marks every item it creates, so the fix touches only items from before Drive: a file a job or script saves later with no owner stays hidden until it is shared. While the app has no user, the fix changes nothing and the next start tries again. When it changes anything it logs one line with how many items got their author, the first user or a name; later starts find nothing and log nothing.
+
+The fix is a job on the `frogbot` queue, run a page at a time, and only one runs at a time across servers. On a serverless host, or when `shouldAutoRun` returns `false`, FrogBot's job runner doesn't run: call the [run URL](/jobs-queue/queues#run-jobs-over-http) for the `frogbot` queue from a cron, or run `frogbot jobs:run --queue frogbot`. Until then, items from before Drive stay hidden.
 
 ## Versions
 

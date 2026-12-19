@@ -18,6 +18,7 @@ import {
   AttachmentList,
   type ComposerAttachment,
   type ComposerModelInput,
+  type FileReference,
   useAttachments,
 } from '../attachments.js';
 import { useChatProvider } from '../provider.js';
@@ -41,6 +42,9 @@ import { defaultComposerFeatures } from './features.js';
 import { createComposerHistory, localStorageHistory } from './history.js';
 import { $readPrompt, $writePrompt, type ComposerPrompt, emptyPrompt } from './prompt.js';
 import { matchCommand } from './slash-menu.js';
+
+/** What `ComposerHandle.attach` takes: a file to upload, or a stored file with its preview URL. */
+export type ComposerAttachInput = File | { reference: FileReference; preview?: string };
 
 /** A prompt about to be sent, with the attachments that go with it. */
 export type ComposerSubmission = ComposerPrompt & { attachments: readonly ComposerAttachment[] };
@@ -67,6 +71,11 @@ export interface ComposerHandle {
   fill: (text: string) => void;
   /** Moves focus to the prompt, keeping what is typed. */
   focus: () => void;
+  /**
+   * Adds attachments and focuses the prompt: a `File` is uploaded, a `FileReference` names a file
+   * already stored, shown with `preview`. `false`, doing nothing, without file storage.
+   */
+  attach: (items: readonly ComposerAttachInput[]) => boolean;
 }
 
 export interface ComposerProps {
@@ -219,6 +228,22 @@ export function Composer({
       editor?.focus();
     },
     focus: () => editorRef.current?.focus(),
+    attach: (items) => {
+      const { attachments: current } = state.current;
+
+      if (!current.storage) return false;
+
+      const files = items.filter((item): item is File => item instanceof File);
+
+      for (const item of items) {
+        if (!(item instanceof File)) current.addReference(item.reference, item.preview);
+      }
+
+      if (files.length) void current.add(files);
+      editorRef.current?.focus();
+
+      return true;
+    },
   }));
 
   const clearText = () => editorRef.current?.update(() => $writePrompt(emptyPrompt));

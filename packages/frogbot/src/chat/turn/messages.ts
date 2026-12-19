@@ -316,7 +316,10 @@ function preserveSettledParts({
 
   const settled = new Map(
     stored.parts
-      .filter((part): part is ToolPart => isToolPart(part) && !!settlements[part.toolCallId])
+      .filter(
+        (part): part is ToolPart =>
+          isToolPart(part) && (!!settlements[part.toolCallId] || isOutputUpdated(part)),
+      )
       .map((part) => [part.toolCallId, part]),
   );
 
@@ -329,6 +332,13 @@ function preserveSettledParts({
 
     return stored && !(stored.state === 'approval-responded' && isFinished(part)) ? stored : part;
   });
+}
+
+/** Marks a part whose output `updateToolOutput` replaced, so a later save of the turn keeps it. */
+export const OUTPUT_UPDATED = 'outputUpdated';
+
+function isOutputUpdated(part: ToolPart): boolean {
+  return part.toolMetadata?.[OUTPUT_UPDATED] === true;
 }
 
 function isFinished(part: ToolPart): boolean {

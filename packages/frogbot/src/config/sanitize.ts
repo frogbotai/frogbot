@@ -539,6 +539,7 @@ export function sanitize(
       importMap: {
         autoGenerate: config.admin?.importMap?.autoGenerate !== false,
       },
+      user: config.admin?.user ?? collectionsMeta.find(({ auth }) => auth)?.slug ?? 'users',
     },
     collections: collectionsMeta,
     secret: config.secret,

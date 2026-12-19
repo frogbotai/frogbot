@@ -1280,6 +1280,11 @@
     "type": "Parameters<typeof import('@frogbotai/piece-github').createGithub>[0]"
   },
   {
+    "page": "pieces/figma",
+    "heading": "Connect Figma",
+    "type": "Parameters<typeof import('@frogbotai/piece-figma').createFigma>[0]"
+  },
+  {
     "page": "pieces/gitlab",
     "heading": "Connect GitLab",
     "type": "Parameters<typeof import('@frogbotai/piece-gitlab').createGitlab>[0]"
@@ -1398,6 +1403,11 @@
     "page": "plugins/audit-log",
     "heading": "Options",
     "type": "import('@frogbotai/plugin-audit-log').AuditLogPluginOptions"
+  },
+  {
+    "page": "plugins/ai-media",
+    "heading": "Options",
+    "type": "import('@frogbotai/plugin-ai-media').ImageToolsOptions"
   },
   {
     "page": "plugins/deep-research",

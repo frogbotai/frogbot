@@ -109,7 +109,10 @@ export function DocumentArtifact({
     if (!chip || !collection || !id || !panel) return;
 
     event.preventDefault();
-    panel.open(recordEntry({ collection, id, label: chip.textContent || id }), { from: 'panel' });
+
+    void panel.open(recordEntry({ collection, id, label: chip.textContent || id }), {
+      from: 'panel',
+    });
   };
 
   return (

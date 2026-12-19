@@ -6,6 +6,9 @@ settings:
 
 catalogs:
   default:
+    '@floating-ui/dom':
+      specifier: 1.7.6
+      version: 1.7.6
     '@next/env':
       specifier: 16.4.6
       version: 16.4.6
@@ -1049,6 +1052,19 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/pieces/piece-figma:
+    dependencies:
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
+    devDependencies:
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/pieces/piece-file-helper:
     dependencies:
       '@zip.js/zip.js':
@@ -1759,6 +1775,31 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/plugins/plugin-ai-media:
+    dependencies:
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
+    devDependencies:
+      '@frogbotai/ui':
+        specifier: workspace:*
+        version: link:../../ui
+      '@types/react':
+        specifier: 19.2.14
+        version: 19.2.14
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      payload:
+        specifier: 'catalog:'
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/plugins/plugin-ai-policy:
     devDependencies:
       '@frogbotai/gateway':
@@ -2101,13 +2142,25 @@ importers:
 
   packages/plugins/plugin-multi-tenant:
     dependencies:
+      '@floating-ui/dom':
+        specifier: 'catalog:'
+        version: 1.7.6
       '@payloadcms/plugin-multi-tenant':
         specifier: 'catalog:'
         version: 4.0.0-beta.14(@payloadcms/ui@4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
     devDependencies:
+      '@frogbotai/ui':
+        specifier: workspace:*
+        version: link:../../ui
+      '@payloadcms/translations':
+        specifier: 'catalog:'
+        version: 4.0.0-beta.14
       '@types/react':
         specifier: 19.2.14
         version: 19.2.14
+      '@types/react-dom':
+        specifier: 19.2.3
+        version: 19.2.3(@types/react@19.2.14)
       frogbot:
         specifier: workspace:*
         version: link:../../frogbot
@@ -3161,6 +3214,9 @@ importers:
       '@frogbotai/piece-exa':
         specifier: workspace:*
         version: link:../packages/pieces/piece-exa
+      '@frogbotai/piece-figma':
+        specifier: workspace:*
+        version: link:../packages/pieces/piece-figma
       '@frogbotai/piece-file-helper':
         specifier: workspace:*
         version: link:../packages/pieces/piece-file-helper
@@ -3287,6 +3343,9 @@ importers:
       '@frogbotai/plugin-ai-evals':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-ai-evals
+      '@frogbotai/plugin-ai-media':
+        specifier: workspace:*
+        version: link:../packages/plugins/plugin-ai-media
       '@frogbotai/plugin-ai-policy':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-ai-policy

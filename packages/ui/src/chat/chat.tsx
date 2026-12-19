@@ -35,6 +35,7 @@ import { ChatStatus } from './chat-status.js';
 import { todoCards, todoList } from './chat-todos.js';
 import {
   Composer,
+  type ComposerAttachInput,
   type ComposerHandle,
   type ComposerQueued,
   type ComposerSubmission,
@@ -54,6 +55,7 @@ import { MessageList, type MessageListProps } from './message-list.js';
 import { ChatDetailContext, MessageParts } from './message-parts.js';
 import { ChatPanel } from './panel/chat-panel.js';
 import { usePanelContextParts } from './panel/entries.js';
+import { useToolViews } from './panel/tool-views.js';
 import { hasOwnRow } from './part-runs.js';
 import { useChatProvider } from './provider.js';
 import { SourceList } from './source-list.js';
@@ -382,6 +384,8 @@ function ChatInner({
     [adapter, agent],
   );
 
+  const toolViews = useToolViews();
+
   const chat = useChat({
     id: runtimeChatId,
     messages: initialMessages,
@@ -402,17 +406,19 @@ function ChatInner({
 
       return true;
     },
-    onToolCall: adapter.executeClientTool
-      ? async ({ toolCall }) => {
-          const output = await adapter.executeClientTool?.(toolCall.toolName, toolCall.input);
+    onToolCall: async ({ toolCall }) => {
+      toolViews?.markStreamed(toolCall.toolCallId);
 
-          await addToolOutput({
-            tool: toolCall.toolName,
-            toolCallId: toolCall.toolCallId,
-            output,
-          });
-        }
-      : undefined,
+      if (!adapter.executeClientTool) return;
+
+      const output = await adapter.executeClientTool(toolCall.toolName, toolCall.input);
+
+      await addToolOutput({
+        tool: toolCall.toolName,
+        toolCallId: toolCall.toolCallId,
+        output,
+      });
+    },
     onData: (part) => {
       detail.receive(part);
 
@@ -1116,7 +1122,13 @@ function ChatInner({
     dockedToolCallIds,
     aborted,
     ...(busy ? {} : { ask: (text: string) => void submit({ text, mentions: [] }, []) }),
-    ...(isReadonly ? {} : { focusComposer: () => composerHandle.current?.focus() }),
+    ...(isReadonly
+      ? {}
+      : {
+          focusComposer: () => composerHandle.current?.focus(),
+          attachFiles: (items: readonly ComposerAttachInput[]) =>
+            composerHandle.current?.attach(items) ?? false,
+        }),
   };
 
   const todos = todoList(chat.messages);
@@ -1229,7 +1241,7 @@ function ChatInner({
               role={message.role}
               dataRenderer={(part) => (isFlagPart(part) ? renderFlagPart : undefined)}
             />
-            <SourceList id={message.id} parts={message.parts} />
+            <SourceList parts={message.parts} />
             {stoppedOnLength(message) && <LengthStopNotice />}
           </LinkedRecords>
         )}

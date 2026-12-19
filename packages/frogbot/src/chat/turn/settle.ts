@@ -156,7 +156,7 @@ export async function settleCall({
       }
     }
 
-    const settledPart = await settledPartFor({ tool, part, outcome });
+    const settledPart = await settledPartFor({ req, tool, part, outcome });
     const closes = settledPart.state === 'output-error' || settledPart.state === 'output-denied';
 
     const at = new Date().toISOString();
@@ -221,10 +221,12 @@ async function findSettlementMessage({
 }
 
 async function settledPartFor({
+  req,
   tool,
   part,
   outcome,
 }: {
+  req: FrogBotRequest;
   tool?: ClientTool;
   part: ToolPart;
   outcome: SettleOutcome;
@@ -260,7 +262,7 @@ async function settledPartFor({
   return {
     ...part,
     state: 'output-available',
-    output: await validateOutput({ tool, part, output: outcome.output }),
+    output: await validateOutput({ req, tool, part, output: outcome.output }),
   } as ToolPart;
 }
 
@@ -275,10 +277,12 @@ function settlementOutcome(part: ToolPart): ClientToolSettlement['outcome'] {
 }
 
 async function validateOutput({
+  req,
   tool,
   part,
   output,
 }: {
+  req: FrogBotRequest;
   tool?: ClientTool;
   part: ToolPart;
   output: unknown;
@@ -293,7 +297,8 @@ async function validateOutput({
     throw frogbotError('turn.invalid-output', `Invalid output for '${tool.slug}'.`);
   }
 
-  const valid = tool.client.validate?.({ input: part.input, output: parsed.data }) ?? true;
+  const valid =
+    (await tool.client.validate?.({ req, input: part.input, output: parsed.data })) ?? true;
 
   if (valid !== true) throw frogbotError('turn.invalid-output', valid);
 

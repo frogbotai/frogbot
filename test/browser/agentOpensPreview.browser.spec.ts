@@ -56,25 +56,33 @@ function createsPage(title: string) {
   );
 }
 
-async function opensPage(page: Page, title: string) {
-  const response = await page.request.post('/api/pages?draft=true', { data: { title, slug } });
+async function savePage(page: Page, title: string, pageSlug = slug) {
+  const response = await page.request.post('/api/pages?draft=true', {
+    data: { title, slug: pageSlug },
+  });
 
   expect(response.ok()).toBe(true);
 
-  const { doc } = (await response.json()) as { doc: { id: number | string } };
+  return ((await response.json()) as { doc: { id: number | string } }).doc.id;
+}
 
+function respondOpening(id: number | string, callId: string, text: string) {
   chat.respond(
-    {
-      toolCalls: [
-        {
-          id: `call-${slug}`,
-          name: 'open_record',
-          input: { collection: 'pages', id: doc.id },
-        },
-      ],
-    },
-    { text: 'I drafted the page.' },
+    { toolCalls: [{ id: callId, name: 'open_record', input: { collection: 'pages', id } }] },
+    { text },
   );
+}
+
+async function opensPage(page: Page, title: string) {
+  respondOpening(await savePage(page, title), `call-${slug}`, 'I drafted the page.');
+}
+
+function answerTo(callId: string): unknown {
+  const message = chat.requests
+    .flatMap(({ messages }) => messages)
+    .find(({ role, tool_call_id }) => role === 'tool' && tool_call_id === callId);
+
+  return typeof message?.content === 'string' ? JSON.parse(message.content) : message?.content;
 }
 
 test.beforeAll(async () => {
@@ -91,7 +99,7 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async ({ page }) => {
   await setEditViewType(page, 'default');
-  await page.request.delete(`/api/pages?where[slug][equals]=${slug}`);
+  await page.request.delete(`/api/pages?where[slug][like]=${slug}`);
 });
 
 test.afterAll(async () => {
@@ -191,5 +199,116 @@ test.describe('the agent opens a saved record beside the chat', () => {
     await sourceChip(page, 'Second post').click();
     await expect(recordPanel(page).locator('.collection-edit__main')).toBeVisible();
     await expect(iframe(page)).toHaveCount(0);
+  });
+});
+
+async function opensAThenB(page: Page) {
+  const first = await savePage(page, 'Page A', `${slug}-a`);
+  const second = await savePage(page, 'Page B', `${slug}-b`);
+
+  respondOpening(first, `call-${slug}-a`, 'Page A is open.');
+  await send(page, 'Open page A');
+  await expect(pageTitle(page)).toHaveText('Page A', { timeout: 30_000 });
+  respondOpening(second, `call-${slug}-b`, 'Page B is open.');
+
+  return second;
+}
+
+async function showsB(page: Page, second: number | string, width: number) {
+  await expect(page.getByText('Page B is open.')).toBeAttached();
+  await expect(pageTitle(page)).toHaveText('Page B', { timeout: 30_000 });
+  expect(answerTo(`call-${slug}-b`)).toEqual({ collection: 'pages', id: second, status: 'shown' });
+  expect(new URL(page.url()).searchParams.get('panel')).toBe(`record:pages/${second}`);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    width,
+  );
+}
+
+test.describe('asked to open another record beside the chat, at 1280 px', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('the panel switches to it with Back to the first, and the agent and the next message see it', async ({
+    page,
+  }) => {
+    const second = await opensAThenB(page);
+
+    await send(page, 'Now open page B');
+    await showsB(page, second, 1280);
+    await expect(page.getByRole('button', { name: 'Back to Page A' })).toBeVisible();
+
+    chat.respond({ text: 'Noted.' });
+    await send(page, 'What am I looking at?');
+    await expect(page.getByText('Noted.')).toBeVisible();
+    expect(JSON.stringify(chat.requests.at(-1)?.messages.at(-1))).toContain(`pages/${second}`);
+  });
+});
+
+test.describe('asked to open two records on a phone, at 390 px', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('the sheet switches to the second with Back to the first, and the page fits', async ({
+    page,
+  }) => {
+    const first = await savePage(page, 'Page A', `${slug}-a`);
+    const second = await savePage(page, 'Page B', `${slug}-b`);
+
+    chat.respond(
+      {
+        toolCalls: [
+          { id: `call-${slug}-a`, name: 'open_record', input: { collection: 'pages', id: first } },
+          { id: `call-${slug}-b`, name: 'open_record', input: { collection: 'pages', id: second } },
+        ],
+      },
+      { text: 'Page B is open.' },
+    );
+
+    await send(page, 'Open page A, then page B');
+    await showsB(page, second, 390);
+    await expect(recordPanel(page)).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Back to Page A' })).toBeVisible();
+    expect(answerTo(`call-${slug}-a`)).toEqual({ collection: 'pages', id: first, status: 'shown' });
+  });
+});
+
+test.describe('when the record asked for can not be shown', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('unsaved edits on A hold the open of B with no dialog, and its chip offers Open', async ({
+    page,
+  }) => {
+    const second = await opensAThenB(page);
+
+    await recordPanel(page).locator('#action-panel-live-preview').click();
+    await recordPanel(page).locator('#field-title').fill('Page A edited');
+    await send(page, 'Now open page B');
+
+    await expect(page.getByText('Page B is open.')).toBeVisible();
+    expect(answerTo(`call-${slug}-b`)).toEqual({
+      collection: 'pages',
+      id: second,
+      status: 'held',
+      reason: 'unsaved-changes',
+      showing: 'Page A',
+    });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(recordPanel(page).locator('#field-title')).toHaveValue('Page A edited');
+    await expect(sourceChip(page, 'Open Page B')).toHaveAccessibleDescription(
+      'Not opened: you have unsaved changes on Page A',
+    );
+  });
+
+  test('a record that does not exist answers unreadable and the turn finishes', async ({
+    page,
+  }) => {
+    respondOpening(987_654_321, `call-${slug}-missing`, 'Told you what happened.');
+    await send(page, 'Open page 987654321');
+
+    await expect(page.getByText('Told you what happened.')).toBeVisible({ timeout: 15_000 });
+    expect(answerTo(`call-${slug}-missing`)).toEqual({
+      collection: 'pages',
+      id: 987_654_321,
+      status: 'unavailable',
+      reason: 'unreadable',
+    });
   });
 });

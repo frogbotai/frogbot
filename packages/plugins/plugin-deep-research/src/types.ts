@@ -24,8 +24,6 @@ export type DeepResearchPluginOptions = {
   depth?: number;
   /** The folder reports are saved in when the person names none. @default 'Research' */
   folder?: string;
-  /** The agents that get the tools, by slug. Defaults to every agent. */
-  agents?: string[];
   /** The most runs one person can have queued or running at once. @default 2 */
   maxActiveRuns?: number;
   /** The most searches one run can make, whatever `breadth` and `depth` allow. @default 40 */
@@ -36,5 +34,5 @@ export type DeepResearchPluginOptions = {
   allowPrivateNetwork?: boolean;
 };
 
-/** A run's status, read by its chat card and by `deep_research_status`. */
+/** A run's status, read by its chat card and by `read_research`. */
 export type DeepResearchStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';

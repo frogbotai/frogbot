@@ -64,6 +64,11 @@ export const CHECK_INPUTS = {
   'package-boundaries': ['packages/**/src/**', 'packages/ui/package.json'],
   packages: ['pnpm-workspace.yaml', ...MANIFESTS],
   'peer-variants': ['pnpm-lock.yaml'],
+  'request-functions': [
+    'packages/frogbot/src/**/types.ts',
+    'test/req-frogbot/rows.json',
+    'pnpm-lock.yaml',
+  ],
   scripts: ['CONTRIBUTING.md', ...MANIFESTS],
   'single-frogbot': MANIFESTS,
   'skill-design': [

@@ -39,6 +39,8 @@ export type DriveOperation = 'create' | 'read' | 'update' | 'delete';
 
 type AccessResult = boolean | Where;
 
+export const ADOPT_TASK = 'drive-adopt';
+
 export const MARKS_SLUG = 'drive-marks';
 
 export const PURGE_TASK = 'drive-purge';
