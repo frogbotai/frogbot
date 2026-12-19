@@ -8,19 +8,24 @@ import {
   PageControlsComponent,
   useConfig,
   useListQuery,
-  useRouter,
   useTableColumns,
   useTranslation,
 } from '@payloadcms/ui';
 import type { PopulateType } from 'payload';
-import { type ComponentType, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { CardProvider } from '../cards/blocks/CardContext.client.js';
 import type { CardRow } from '../cards/RecordCard.js';
 import type { CardThumbnail } from '../cards/thumbnail.js';
+import { useOverlaidRows } from '../panel/panelOverlay.client.js';
 import { useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
+import { findRecords } from '../records/findRecords.js';
+import { useSavedDoc } from '../records/savedDoc.js';
+import { useLiveRecords } from '../records/useLiveRecords.js';
+import { useLiveRefresh } from '../records/useLiveRefresh.js';
+import { buildViewSearchWhere } from '../records/viewSearch.js';
 import { GalleryDocumentCard } from './GalleryDocumentCard.js';
 
 export type GalleryViewClientProps = {
@@ -28,6 +33,8 @@ export type GalleryViewClientProps = {
   canToggleDone: boolean;
   collectionSlug: string;
   docs: CardRow[];
+  /** The gallery's own fixed filter, ANDed into every fetch. */
+  filter?: Record<string, unknown>;
   /** The collection's icon, drawn on cards without an image. */
   placeholderIcon?: ReactNode;
   /** Payload's `populate` for the card image's upload. */
@@ -41,13 +48,15 @@ export function GalleryViewClient({
   canToggleDone,
   collectionSlug,
   docs,
+  filter,
   placeholderIcon,
   populate,
   thumbnail,
 }: GalleryViewClientProps) {
-  const router = useRouter();
   const { i18n } = useTranslation();
-  const { getEntityConfig } = useConfig();
+  const { config, getEntityConfig } = useConfig();
+  const { query } = useListQuery();
+  const refresh = useLiveRefresh();
   const { columns: columnState } = useTableColumns();
   const collectionConfig = getEntityConfig({ collectionSlug });
   const useAsTitle = collectionConfig.admin?.useAsTitle;
@@ -60,12 +69,93 @@ export function GalleryViewClient({
 
   useEffect(() => setRows(docs), [docs]);
 
-  useRecordPanelEvents((event) => {
-    if (event.type !== 'closed') router.refresh();
-  });
+  const savedDoc = useSavedDoc({ collectionSlug, populate });
+  const shownRows = useOverlaidRows(collectionSlug, rows);
 
   const replace = (doc: CardRow) =>
     setRows((current) => current.map((row) => (row.id === doc.id ? doc : row)));
+
+  const remove = (ids: string[]) =>
+    setRows((current) => current.filter((row) => !ids.includes(String(row.id))));
+
+  const fetchShown = async (ids: string[], signal?: AbortSignal) => {
+    const search = await buildViewSearchWhere({
+      apiRoute: config.routes.api,
+      collectionConfig,
+      search: query.search,
+      signal,
+    });
+
+    const result = await findRecords<{ docs: CardRow[] }>({
+      api: config.routes.api,
+      collectionSlug,
+      query: {
+        depth: 1,
+        limit: ids.length,
+        pagination: false,
+        populate,
+        where: { and: [filter, query.where, search, { id: { in: ids } }].filter(Boolean) },
+      },
+      signal,
+    });
+
+    return result.docs;
+  };
+
+  const checks = useRef(new Map<string, number>());
+
+  useRecordPanelEvents((event) => {
+    if (event.type === 'closed') return;
+
+    const previous =
+      event.type === 'saved' && event.operation === 'update'
+        ? rows.find(({ id }) => String(id) === String(event.doc.id))
+        : undefined;
+
+    if (event.type !== 'saved' || !previous) {
+      refresh();
+
+      return;
+    }
+
+    const id = String(event.doc.id);
+    const check = (checks.current.get(id) ?? 0) + 1;
+
+    checks.current.set(id, check);
+    void savedDoc(event.doc, previous, replace);
+
+    if (!filter && !query.where && !query.search) return;
+
+    void fetchShown([id]).then(
+      (shown) => {
+        if (shown.length || checks.current.get(id) !== check) return;
+
+        remove([id]);
+        refresh();
+      },
+      () => undefined,
+    );
+  });
+
+  useLiveRecords<CardRow>({
+    apply: ({ docs, missing, removed }) => {
+      const shown = new Set(rows.map(({ id }) => String(id)));
+
+      docs.forEach(replace);
+      remove([...missing, ...removed]);
+
+      if (
+        docs.some(({ id }) => !shown.has(String(id))) ||
+        [...missing, ...removed].some((id) => shown.has(id))
+      ) {
+        refresh();
+      }
+    },
+    collectionSlug,
+    fetch: fetchShown,
+    resync: refresh,
+    rows,
+  });
 
   return (
     <RelationshipProvider>
@@ -80,7 +170,7 @@ export function GalleryViewClient({
           ariaLabel={getTranslation(collectionConfig.labels.plural, i18n)}
           className="collection-gallery"
           getKey={(row) => String(row.id)}
-          items={rows}
+          items={shownRows}
           renderItem={(row) => (
             <GalleryDocumentCard
               Card={Card}

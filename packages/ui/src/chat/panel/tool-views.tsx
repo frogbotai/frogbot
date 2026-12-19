@@ -37,8 +37,11 @@ function createToolViewStore() {
   const views = new Map<string, ToolView>();
   const latest = new Map<string, ToolView['props']>();
   const opened = new Set<string>();
+  const streamed = new Set<string>();
   const holders = new Map<string, number>();
+  const failed = new Set<string>();
   const listeners = new Set<Listener>();
+  let queue: Promise<unknown> = Promise.resolve();
 
   return {
     subscribe(listener: Listener) {
@@ -89,12 +92,36 @@ function createToolViewStore() {
         if (views.delete(id)) listeners.forEach((listener) => listener());
       };
     },
+    markStreamed(id: string) {
+      streamed.add(id);
+    },
+    streamed: (id: string) => streamed.has(id),
     claimAutoOpen(id: string): boolean {
       if (opened.has(id)) return false;
 
       opened.add(id);
 
       return true;
+    },
+    releaseAutoOpen(id: string) {
+      opened.delete(id);
+    },
+    failRecord(entryId: string) {
+      if (failed.has(entryId)) return;
+
+      failed.add(entryId);
+      listeners.forEach((listener) => listener());
+    },
+    forgetFailedRecord(entryId: string) {
+      failed.delete(entryId);
+    },
+    recordFailed: (entryId: string) => failed.has(entryId),
+    inOrder<T>(task: () => Promise<T>): Promise<T> {
+      const next = queue.then(task);
+
+      queue = next.catch(() => undefined);
+
+      return next;
     },
   };
 }

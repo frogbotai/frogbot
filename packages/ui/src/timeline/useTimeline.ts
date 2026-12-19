@@ -3,6 +3,7 @@
 import { type RefObject, useMemo, useRef, useState } from 'react';
 
 import { useEdgeAutoScroll } from '../calendar/useEdgeAutoScroll.js';
+import { useChangeHold } from '../hooks/use-change-hold.js';
 import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
 import {
   moveTimelineItem,
@@ -59,6 +60,8 @@ export function useTimeline<T extends TimelineItem>({
   });
 
   const [drag, setDrag] = useState<TimelineDrag | null>(null);
+
+  useChangeHold(drag !== null);
   const dragged = useRef(false);
   const update = useRef<(clientX: number) => void>(() => {});
   const edge = useEdgeAutoScroll({

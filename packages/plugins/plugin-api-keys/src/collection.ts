@@ -274,7 +274,6 @@ export function createApiKeysCollection(options: CollectionOptions): CollectionC
       admin: {
         readOnly: true,
         position: 'sidebar',
-        description: 'The key stops working at this time. Empty when it never expires.',
       },
     },
     {
@@ -286,7 +285,6 @@ export function createApiKeysCollection(options: CollectionOptions): CollectionC
       admin: {
         readOnly: true,
         position: 'sidebar',
-        description: 'Requests made with this key can mint and rotate keys no broader than it.',
       },
     },
     {
@@ -298,7 +296,6 @@ export function createApiKeysCollection(options: CollectionOptions): CollectionC
       admin: {
         readOnly: true,
         position: 'sidebar',
-        description: 'The key that minted this one. Empty when a signed-in session did.',
       },
     },
     ...(usageCollection
@@ -335,7 +332,7 @@ export function createApiKeysCollection(options: CollectionOptions): CollectionC
     {
       name: 'actions',
       type: 'ui',
-      admin: { components: { Cell: '@frogbotai/plugin-api-keys/client#RevokeApiKey' } },
+      admin: { components: { Cell: '@frogbotai/plugin-api-keys/client#ApiKeyActions' } },
     },
   ];
 

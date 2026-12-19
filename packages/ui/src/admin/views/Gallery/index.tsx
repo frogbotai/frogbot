@@ -185,6 +185,7 @@ export async function GalleryView(input: AdminViewServerProps) {
         )}
         collectionSlug={collectionSlug}
         docs={data.docs}
+        filter={gallery.filter}
         placeholderIcon={renderNavIcon({
           icon: (collectionConfig.admin as { icon?: CustomComponent | string }).icon,
           importMap,

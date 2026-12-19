@@ -85,3 +85,54 @@ export function resolveModelDefaultReasoning({
     options: DEFAULT_MODEL_CATALOG.get(canonical)?.capabilities.reasoningOptions,
   });
 }
+
+export function resolveModelOutputLimit({
+  config,
+  model,
+}: {
+  config: SanitizedAIConfig;
+  model: string;
+}): number | undefined {
+  const id = resolveModel(model, config);
+  const separator = id.indexOf('/');
+
+  if (separator <= 0) return undefined;
+
+  const entry = config.providers[id.slice(0, separator)];
+  const limit = isCustomProvider(entry)
+    ? entry.models.find((candidate) => candidate.id === id.slice(separator + 1))?.limit?.output
+    : DEFAULT_MODEL_CATALOG.get(canonicalizeModelId(id))?.context.output;
+
+  return limit !== undefined && limit > 0 ? limit : undefined;
+}
+
+/**
+ * The `providerOptions` key whose Claude thinking budget the picked model's SDK adds on top of
+ * `maxOutputTokens`: `anthropic` on Anthropic and on Claude through Vertex, `bedrock` on Bedrock.
+ */
+export function resolveThinkingNamespace({
+  config,
+  model,
+}: {
+  config: SanitizedAIConfig;
+  model: string;
+}): 'anthropic' | 'bedrock' | undefined {
+  const id = resolveModel(model, config);
+  const provider = id.slice(0, Math.max(id.indexOf('/'), 0));
+
+  if (provider === '' || isCustomProvider(config.providers[provider])) return undefined;
+
+  if (provider === 'anthropic') return 'anthropic';
+
+  if (provider === 'bedrock') return 'bedrock';
+
+  if (
+    provider === 'vertex' &&
+    DEFAULT_MODEL_CATALOG.get(canonicalizeModelId(id))?.sdk?.npm ===
+      '@ai-sdk/google-vertex/anthropic'
+  ) {
+    return 'anthropic';
+  }
+
+  return undefined;
+}

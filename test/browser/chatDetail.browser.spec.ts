@@ -53,7 +53,7 @@ test.afterAll(async () => {
   await model.close();
 });
 
-test('folds each run into a worded line that opens to step lines, each opening its card, keeping the error and the to-do card out', async ({
+test('folds each run into a worded line that opens to step lines, each opening its card, keeping the error and the Task List card out', async ({
   page,
 }) => {
   await openToolRun(page);
@@ -67,14 +67,16 @@ test('folds each run into a worded line that opens to step lines, each opening i
   await expect(thread(page).locator('[data-part="tool"][data-state="output-error"]')).toHaveCount(
     1,
   );
-  await expect(thread(page).locator('.fb-todo-tool')).toBeVisible();
-  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(1);
+  await expect(
+    thread(page).locator('[data-part="tool"]:visible', { hasText: 'Task List' }),
+  ).toHaveText(/Task List\s*3 steps/);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(2);
   await expect(page.locator('.fb-chat__dock [data-part="tool"]')).toHaveCount(1);
 
   await line.click();
 
   await expect(line).toHaveAttribute('aria-expanded', 'true');
-  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(7);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(8);
   await expect(line.locator('.fb-part-run__icon')).toBeVisible();
 
   const steps = line.locator('xpath=..').locator('.fb-tool-card--line');
@@ -88,6 +90,64 @@ test('folds each run into a worded line that opens to step lines, each opening i
   await first.locator('.fb-tool-card__header').click();
   await expect(first.locator('.fb-tool-card__body')).toBeVisible();
   await expect(first.locator('.fb-tool-card__body')).toContainText('ci.example.com/deploys/812');
+});
+
+async function shootLine(page: Page, line: Locator, name: string) {
+  if (!shots) return;
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+
+    const box = (await line.boundingBox())!;
+
+    await page.screenshot({
+      path: path.join(shots, `run-line-${name}-${colorScheme}.png`),
+      clip: { x: box.x - 16, y: box.y - 12, width: box.width + 32, height: box.height + 24 },
+    });
+  }
+}
+
+async function firstLineOffsets(line: Locator) {
+  return line.evaluate((toggle) => {
+    const title = toggle.querySelector('.fb-part-run__title')!;
+    const { top } = title.getBoundingClientRect();
+    const lineHeight = Number.parseFloat(getComputedStyle(title).lineHeight);
+    const center = (selector: string) => {
+      const box = toggle.querySelector(selector)!.getBoundingClientRect();
+
+      return box.top + box.height / 2 - (top + lineHeight / 2);
+    };
+
+    return {
+      lines: Math.round(title.getBoundingClientRect().height / lineHeight),
+      icon: center('.fb-part-run__icon'),
+      chevron: center('.fb-part-run__chevron'),
+    };
+  });
+}
+
+test('centers the run line’s icon and chevron on the summary’s first line, wrapped or not, open or shut', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openToolRun(page);
+
+  const line = thread(page).getByRole('button', { name: firstLine });
+  const centered = { lines: 1, icon: 0, chevron: 0 };
+
+  await shootLine(page, line, 'one-line');
+  expect(await firstLineOffsets(line)).toEqual(centered);
+
+  await line.click();
+  await expect(line).toHaveAttribute('aria-expanded', 'true');
+  expect(await firstLineOffsets(line)).toEqual(centered);
+
+  await line.evaluate((toggle) => {
+    toggle.style.width = '12rem';
+  });
+
+  await shootLine(page, line, 'wrapped');
+  expect(await firstLineOffsets(line)).toEqual({ ...centered, lines: 2 });
 });
 
 async function startLiveRun(page: Page) {
@@ -187,7 +247,7 @@ test('a level picked on the account page, next to Theme, wins over the agent’s
   await expect(page.getByText('Redeploying staging now.')).toBeVisible();
 
   await expect(thread(page).locator('[data-part="run"]:visible')).toHaveCount(0);
-  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(1);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(2);
   await expect(thread(page).locator('[data-part="reasoning"]:visible')).toHaveCount(0);
 
   await pickOnAccount(page, 'Normal');
@@ -198,7 +258,7 @@ test('a level picked on the account page, next to Theme, wins over the agent’s
   await pickOnAccount(page, 'Agent default');
   await page.goto(chat);
 
-  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(8);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(9);
 });
 
 type Box = { x: number; y: number; width: number; height: number };

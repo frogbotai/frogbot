@@ -102,7 +102,7 @@ Every builder returns an immutable builder, so each modifier returns a new one. 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | `nodeEnv` | `'development' \| 'production' \| 'test'` | `'production'` | Read from `NODE_ENV`. |
-| `logLevel` | `'trace' \| 'debug' \| 'info' \| 'warn' \| 'error' \| 'fatal' \| 'silent'` | `'info'` | Read from `LOG_LEVEL`. |
+| `logLevel` | `'trace' \| 'debug' \| 'info' \| 'warn' \| 'error' \| 'fatal' \| 'silent'` | `'info'` | Read from `LOG_LEVEL`, in any case. FrogBot's default logger uses it too, whether or not you spread `frogbotEnv`. A `logger` in the config replaces it. |
 | `port` | `number` | `3000` | Read from `PORT`. |
 | `frogbotSecret` | `string` | Required | Read from `FROGBOT_SECRET`. |
 | `databaseUrl` | `string` | Required | Read from `DATABASE_URL`. |

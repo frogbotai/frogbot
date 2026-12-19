@@ -1,10 +1,11 @@
 'use client';
 
 import { useConfig, useListQuery } from '@payloadcms/ui';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import { getPath, setPath } from '../cells.js';
 import { findRecords } from './findRecords.js';
+import { useLiveRecords } from './useLiveRecords.js';
 import { useViewRecords, type ViewRecords } from './useViewRecords.js';
 import { buildViewSearchWhere } from './viewSearch.js';
 
@@ -31,7 +32,9 @@ export type RangeRecords<T> = {
   truncated: boolean;
 };
 
-type Dated = { end?: string; start?: string };
+type Dates = { end?: string; start?: string };
+
+type Dated = Dates & { id: string };
 
 export type UseRangeRecordsProps<T extends Dated> = {
   collectionSlug: string;
@@ -59,7 +62,7 @@ export type RangeRecordsResult<T extends Dated> = ViewRecords<RangeRecords<T>> &
 };
 
 /** Whether a row's dates touch a range, so a range change keeps only what still belongs. */
-export function overlaps({ end, start }: Dated, range: { end: string; start: string }): boolean {
+export function overlaps({ end, start }: Dates, range: { end: string; start: string }): boolean {
   const first = start ? Date.parse(start) : Number.NaN;
   const last = end ? Date.parse(end) : first;
 
@@ -131,18 +134,25 @@ export function useRangeRecords<T extends Dated>({
       .then((found) => found.totalDocs)
       .catch(() => undefined);
 
+  const rangeQuery = async (target: RecordRange, signal: AbortSignal) => {
+    const searchWhere = await buildViewSearchWhere({
+      apiRoute: api,
+      collectionConfig,
+      index: searchIndex,
+      search: query.search,
+      signal,
+    });
+
+    return {
+      searchWhere,
+      where: { and: [filter, query.where, rangeWhere(target), searchWhere].filter(Boolean) },
+    };
+  };
+
   const loadRange =
     (target: RecordRange, prefetching = false) =>
     async (signal: AbortSignal): Promise<RangeRecords<T>> => {
-      const searchWhere = await buildViewSearchWhere({
-        apiRoute: api,
-        collectionConfig,
-        index: searchIndex,
-        search: query.search,
-        signal,
-      });
-
-      const where = { and: [filter, query.where, rangeWhere(target), searchWhere].filter(Boolean) };
+      const { searchWhere, where } = await rangeQuery(target, signal);
       const result = await fetchDocs(
         {
           depth: 1,
@@ -174,9 +184,10 @@ export function useRangeRecords<T extends Dated>({
       };
     };
 
+  const viewKey = `${range?.key ?? ''}|${queryKey}`;
   const records = useViewRecords<RangeRecords<T>>({
     enabled: Boolean(range),
-    key: `${range?.key ?? ''}|${queryKey}`,
+    key: viewKey,
     load: (signal) =>
       range ? loadRange(range)(signal) : Promise.resolve({ rows: [], truncated: false }),
     placeholder: ({ rows }) => {
@@ -190,12 +201,87 @@ export function useRangeRecords<T extends Dated>({
     })),
   });
 
-  const { setData } = records;
+  const { refresh, setData, status } = records;
   const setRows = useCallback(
     (update: (rows: T[]) => T[]) =>
       setData((current) => ({ ...current, rows: update(current.rows) })),
     [setData],
   );
+
+  const shownKey = useRef({ key: viewKey, ready: status === 'ready' });
+  const fetchedFor = useRef<string | undefined>(undefined);
+  const missed = useRef(false);
+
+  shownKey.current = { key: viewKey, ready: status === 'ready' };
+
+  const stale = () => {
+    const fetched = fetchedFor.current;
+
+    fetchedFor.current = undefined;
+
+    if (shownKey.current.ready && (fetched ?? shownKey.current.key) === shownKey.current.key) {
+      return false;
+    }
+
+    missed.current = true;
+
+    return true;
+  };
+
+  const caughtUpKey = status === 'ready' ? viewKey : undefined;
+
+  useEffect(() => {
+    if (caughtUpKey === undefined || !missed.current) return;
+
+    missed.current = false;
+    refresh();
+  }, [caughtUpKey, refresh]);
+
+  useLiveRecords<T>({
+    apply: ({ docs, missing, removed }) => {
+      if (stale()) {
+        if (shownKey.current.ready) {
+          missed.current = false;
+          refresh();
+        }
+
+        return;
+      }
+
+      setRows((current) => {
+        const gone = new Set([...missing, ...removed]);
+        const fresh = new Map(docs.map((doc) => [doc.id, doc]));
+        const kept = current
+          .filter((row) => !gone.has(row.id))
+          .map((row) => fresh.get(row.id) ?? row);
+
+        return [...kept, ...docs.filter((doc) => !current.some((row) => row.id === doc.id))];
+      });
+    },
+    collectionSlug,
+    fetch: async (ids, signal) => {
+      fetchedFor.current = viewKey;
+
+      if (!range) return [];
+
+      const { where } = await rangeQuery(range, signal);
+      const result = await fetchDocs(
+        {
+          depth: 1,
+          limit: ids.length,
+          pagination: false,
+          where: { and: [where, { id: { in: ids } }] },
+        },
+        signal,
+      );
+
+      return result.docs.map(normalize);
+    },
+    resync: () => {
+      if (!stale()) refresh();
+    },
+    rows: records.data?.rows ?? [],
+  });
 
   const shown = range ? (range.visible ?? range) : undefined;
   const isEmpty = !shown || !(records.data?.rows ?? []).some((row) => overlaps(row, shown));

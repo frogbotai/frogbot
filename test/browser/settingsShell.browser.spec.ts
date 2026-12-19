@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import { pressPayloadHotkey } from './__helpers/hotkey';
 import { setNavPreference } from './__helpers/sidebar';
 
 const mobile = { width: 390, height: 844 };
@@ -135,7 +136,7 @@ test.describe('Settings shell on a phone', () => {
 
       await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-closed');
 
-      await page.keyboard.press('ControlOrMeta+k');
+      await pressPayloadHotkey(page, 'k');
 
       await expect(page.getByRole('dialog')).toHaveCount(1);
 

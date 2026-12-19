@@ -193,7 +193,7 @@ function MarkdownLink({
 
         event.preventDefault();
 
-        panel.open(
+        void panel.open(
           recordEntry({ ...record, label: event.currentTarget.textContent || String(record.id) }),
         );
       }}

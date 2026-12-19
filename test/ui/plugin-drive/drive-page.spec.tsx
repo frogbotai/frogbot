@@ -1,3 +1,4 @@
+import type { ArtifactViewProps } from '@frogbotai/ui/chat/artifacts';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,77 +9,8 @@ import {
 } from '../../../packages/plugins/plugin-drive/src/client/adapter.js';
 import { DrivePage } from '../../../packages/plugins/plugin-drive/src/client/DrivePage.js';
 import { DRAG_TYPE } from '../../../packages/plugins/plugin-drive/src/client/format.js';
-import type {
-  DriveBrowseResult,
-  DriveEntry,
-} from '../../../packages/plugins/plugin-drive/src/types.js';
-
-if (!('PointerEvent' in window)) {
-  Object.defineProperty(window, 'PointerEvent', { value: MouseEvent });
-}
-
-if (!window.matchMedia) {
-  Object.defineProperty(window, 'matchMedia', {
-    value: () => ({
-      matches: false,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }),
-  });
-}
-
-const now = '2026-12-04T10:00:00.000Z';
-
-function entry(
-  kind: DriveEntry['kind'],
-  id: number,
-  name: string,
-  extra: Partial<DriveEntry> = {},
-): DriveEntry {
-  return { kind, id, name, updatedAt: now, owner: 1, parent: null, starred: false, ...extra };
-}
-
-function fakeAdapter(listings: Record<string, DriveBrowseResult>) {
-  const listing = (key: string): DriveBrowseResult =>
-    listings[key] ?? { breadcrumb: [], items: [], nextCursor: null };
-
-  const done = () => Promise.resolve();
-
-  return {
-    config: vi.fn(() =>
-      Promise.resolve({
-        filesSlug: 'files',
-        foldersSlug: 'folders',
-        folderField: '_h_folders',
-        usersSlug: 'users',
-        user: 1,
-      }),
-    ),
-    browse: vi.fn(({ folder, view, q }: { folder?: string; view?: string; q?: string }) =>
-      Promise.resolve(listing(q ? `q:${q}` : view ? `view:${view}` : `folder:${folder ?? ''}`)),
-    ),
-    details: vi.fn((item: { kind: 'file' | 'folder'; id: string | number }) =>
-      Promise.resolve({
-        ...entry(item.kind, Number(item.id), 'report.txt', { mimeType: 'text/plain', filesize: 5 }),
-        sharing: { viewers: [], editors: [], everyone: null },
-      }),
-    ),
-    download: vi.fn(() => Promise.resolve(new Blob(['hello'], { type: 'text/plain' }))),
-    createFolder: vi.fn((name: string) => Promise.resolve(entry('folder', 99, name))),
-    upload: vi.fn((file: File) => Promise.resolve({ entry: entry('file', 100, file.name) })),
-    rename: vi.fn(done),
-    move: vi.fn(done),
-    movePreview: vi.fn(() =>
-      Promise.resolve({ gains: [], loses: [], everyone: { before: null, after: null } }),
-    ),
-    trash: vi.fn(done),
-    remove: vi.fn(done),
-    restore: vi.fn(done),
-    share: vi.fn(() => Promise.resolve({ viewers: [], editors: [], everyone: null })),
-    mark: vi.fn(done),
-    people: vi.fn(() => Promise.resolve([])),
-  } satisfies DriveAdapter;
-}
+import type { DriveBrowseResult } from '../../../packages/plugins/plugin-drive/src/types.js';
+import { entry, fakeAdapter, now } from './drive-fixture.js';
 
 const root: DriveBrowseResult = {
   breadcrumb: [],
@@ -292,7 +224,7 @@ describe('DrivePage', () => {
     await act(() => Promise.resolve());
   });
 
-  it('adds one history entry per search, and clearing it returns to the folder searched from', async () => {
+  it('keeps the folder and search scope while typing, including in the URL', async () => {
     const user = userEvent.setup();
     const adapter = fakeAdapter({
       'folder:7': {
@@ -300,7 +232,11 @@ describe('DrivePage', () => {
         items: [entry('file', 13, 'inside.txt')],
         nextCursor: null,
       },
-      'q:road': { breadcrumb: [], items: [entry('file', 14, 'roadmap.md')], nextCursor: null },
+      'q:road': {
+        breadcrumb: [{ id: 7, name: 'Plans' }],
+        items: [entry('file', 14, 'roadmap.md')],
+        nextCursor: null,
+      },
     });
 
     window.history.replaceState(null, '', '/admin/drive?folder=7');
@@ -308,11 +244,17 @@ describe('DrivePage', () => {
     await screen.findByText('inside.txt');
 
     const pushes = vi.spyOn(window.history, 'pushState');
-    const search = screen.getByLabelText('Search Drive');
+    const search = screen.getByLabelText('Search Plans');
 
     await user.type(search, 'road');
 
     expect(await screen.findByText('roadmap.md')).toBeTruthy();
+    expect(adapter.browse).toHaveBeenLastCalledWith(
+      expect.objectContaining({ folder: '7', q: 'road' }),
+      expect.anything(),
+    );
+    expect(new URL(window.location.href).searchParams.get('folder')).toBe('7');
+    expect(screen.getByLabelText('Search Plans')).toBe(search);
     expect(pushes).toHaveBeenCalledTimes(1);
     expect(new URL(window.location.href).searchParams.get('q')).toBe('road');
 
@@ -504,7 +446,7 @@ describe('DrivePage', () => {
 
     expect(adapter.preferences.get).toHaveBeenCalledWith('frogbot:drive');
     expect(await screen.findByRole('button', { name: 'Show as list' })).toBeTruthy();
-    expect(document.querySelector('.fb-drive__grid')).toBeTruthy();
+    expect(await screen.findByRole('grid', { name: 'Files' })).toBeTruthy();
 
     fireEvent.click(await screen.findByText('report.txt'));
 
@@ -540,17 +482,154 @@ describe('DrivePage', () => {
     } satisfies DriveAdapter;
 
     render(<DrivePage adapter={adapter} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Show as grid' }));
-    load({ layout: 'list', panelTab: 'details' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Show as list' }));
+    load({ layout: 'grid', panelTab: 'details' });
 
     await waitFor(() =>
       expect(set).toHaveBeenLastCalledWith('frogbot:drive', {
-        layout: 'grid',
+        layout: 'list',
         panelTab: 'details',
       }),
     );
 
-    expect(screen.getByRole('button', { name: 'Show as list' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show as grid' })).toBeTruthy();
+  });
+
+  it('uses top tabs with no nested Drive sidebar, filters by artifact kind, and renders Slide deck thumbnails', async () => {
+    const user = userEvent.setup();
+    const slideDeck = entry('artifact', 41, 'Series B Pitch', {
+      artifactKind: 'slides',
+      preview: {
+        kind: 'slides',
+        headline: 'Agents that ship inside your workspace',
+        slideCount: 12,
+        background: '#0f172a',
+      },
+    });
+
+    const adapter = fakeAdapter({
+      'folder:': {
+        breadcrumb: [],
+        items: [entry('folder', 7, 'Plans'), slideDeck],
+        nextCursor: null,
+      },
+      'type:artifact:slides': {
+        breadcrumb: [],
+        items: [slideDeck],
+        nextCursor: null,
+      },
+    });
+
+    adapter.config.mockResolvedValue({
+      filesSlug: 'files',
+      foldersSlug: 'folders',
+      folderField: '_h_folders',
+      usersSlug: 'users',
+      user: 1,
+      artifactsSlug: 'frogbot-chat-artifacts',
+      artifactKinds: [
+        { slug: 'document', label: 'Document', icon: 'note', canCreate: true },
+        { slug: 'slides', label: 'Slides', icon: 'dashboard', canCreate: true },
+      ],
+    });
+
+    const { container } = render(<DrivePage adapter={adapter} />);
+
+    expect(container.querySelector('.fb-drive__nav')).toBeNull();
+    expect(await screen.findByText('Series B Pitch')).toBeTruthy();
+    expect(screen.getByText('Agents that ship inside your workspace')).toBeTruthy();
+    expect(screen.getByText('12 slides')).toBeTruthy();
+    expect(screen.getByText('Folders')).toBeTruthy();
+
+    await user.click(await screen.findByRole('button', { name: 'Slides' }));
+
+    await waitFor(() =>
+      expect(adapter.browse).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'artifact:slides' }),
+        expect.anything(),
+      ),
+    );
+  });
+
+  it('creates a standalone slide deck from + New and opens its registered editor component in the panel', async () => {
+    const user = userEvent.setup();
+    const adapter = fakeAdapter({ 'folder:': root });
+
+    adapter.config.mockResolvedValue({
+      filesSlug: 'files',
+      foldersSlug: 'folders',
+      folderField: '_h_folders',
+      usersSlug: 'users',
+      user: 1,
+      artifactsSlug: 'frogbot-chat-artifacts',
+      artifactKinds: [{ slug: 'slides', label: 'Slides', canCreate: true }],
+    });
+
+    adapter.details.mockResolvedValue({
+      ...entry('artifact', 201, 'Untitled slides', { artifactKind: 'slides' }),
+      sharing: { viewers: [], editors: [], everyone: null },
+      artifact: {
+        kind: 'slides',
+        content: { v: 5, slides: [{ id: 'cover', html: '<section><h1>Hi</h1></section>' }] },
+        revision: 1,
+        updatedBy: 'person',
+        chat: null,
+      },
+    });
+
+    const FakeSlidesEditor = ({ artifact, setContent }: ArtifactViewProps<unknown>) => (
+      <div>
+        <span>{`Editing ${artifact.title}`}</span>
+        <button onClick={() => setContent({ v: 5, slides: [] })} type="button">
+          Save deck
+        </button>
+      </div>
+    );
+
+    render(<DrivePage adapter={adapter} artifactKinds={{ slides: FakeSlidesEditor }} />);
+    await screen.findByText('report.txt');
+
+    await user.click(screen.getByRole('button', { name: 'New' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'New slides' }));
+
+    await waitFor(() =>
+      expect(adapter.createArtifact).toHaveBeenCalledWith({ kind: 'slides', folder: null }),
+    );
+
+    const panel = await screen.findByRole('complementary', { name: 'Drive panel' });
+
+    expect(await within(panel).findByText('Editing Untitled slides')).toBeTruthy();
+  });
+
+  it('offers Undo after dragging an item onto a folder', async () => {
+    const user = userEvent.setup();
+    const adapter = fakeAdapter({ 'folder:': root });
+
+    render(<DrivePage adapter={adapter} />);
+
+    const file = (await screen.findByText('report.txt')).closest('[role="row"]') as HTMLElement;
+    const folder = screen.getByText('Plans').closest('[role="row"]') as HTMLElement;
+
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      types: [DRAG_TYPE],
+      setData: (type: string, value: string) => data.set(type, value),
+      getData: (type: string) => data.get(type) ?? '',
+      effectAllowed: 'move',
+      dropEffect: 'move',
+    };
+
+    fireEvent.dragStart(file, { dataTransfer });
+    fireEvent.dragOver(folder, { dataTransfer });
+    fireEvent.drop(folder, { dataTransfer });
+
+    await waitFor(() => expect(adapter.move).toHaveBeenCalledWith([{ kind: 'file', id: 12 }], '7'));
+
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+
+    await waitFor(() =>
+      expect(adapter.move).toHaveBeenLastCalledWith([{ kind: 'file', id: 12 }], null),
+    );
   });
 
   it("keeps the REST adapter's preferences in the app's preferences API", async () => {

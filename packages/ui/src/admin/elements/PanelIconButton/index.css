@@ -20,6 +20,12 @@
     color: var(--color-icon-primary);
   }
 
+  .fb-panel-icon-button.btn[aria-pressed="true"] {
+    background: var(--color-bg-transparent-hover);
+    border-color: var(--color-border);
+    color: var(--color-icon-primary);
+  }
+
   .fb-panel-icon-button.btn .btn__icon,
   .fb-panel-icon-button.btn .btn__content {
     align-items: center;

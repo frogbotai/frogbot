@@ -201,6 +201,8 @@ function renderBoard() {
   return render(
     <BoardViewClient
       canCreate={false}
+      canDelete
+      canTrash={false}
       canToggleDone={false}
       canUpdate
       collectionSlug="tasks"

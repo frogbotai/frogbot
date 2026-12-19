@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import { installClock } from './__helpers/clock';
 import { timelineStart } from './__helpers/timelineDate';
 import { tasksSlug } from './fixtures/question/shared';
 
@@ -41,7 +42,7 @@ let id: string;
 test.use({ timezoneId: 'America/Los_Angeles' });
 
 test.beforeEach(async ({ page }) => {
-  await page.clock.setFixedTime(now);
+  await installClock(page, now);
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 
   for (const data of [

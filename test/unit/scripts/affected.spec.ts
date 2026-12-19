@@ -195,6 +195,25 @@ describe('affectedSet', () => {
     ]);
   });
 
+  it('in a cloud session runs only Chromium projects the diff touches and defers the rest', () => {
+    const remote = (files: string[]) =>
+      affectedSet({ files, packages, vitest, related: [], browser, checks, remote: true });
+
+    expect(remote(['packages/ui/src/Button.tsx'])).toMatchObject({
+      browser: [],
+      browserDeferred: ['question', 'question-webkit', 'blank'],
+    });
+    expect(remote(['test/browser/fixtures/question/shared.ts'])).toMatchObject({
+      browser: ['question'],
+      browserDeferred: ['question-webkit'],
+    });
+    expect(remote(['test/browser/__helpers/nav.ts'])).toMatchObject({
+      browser: ['blank'],
+      browserDeferred: [],
+    });
+    expect(map(['packages/ui/src/Button.tsx']).browserDeferred).toEqual([]);
+  });
+
   it('runs no int spec or browser project that land would not run', () => {
     const related = [
       { project: 'int', spec: 'test/fields/int.spec.ts', sources: ['scripts/lib/workspace.mjs'] },

@@ -38,16 +38,18 @@ import {
 } from 'react';
 
 import { Button } from '../../../components/button.js';
+import { GlowSpinner } from '../../../components/glow-spinner.js';
 import { Input } from '../../../components/input.js';
 import { Tooltip } from '../../../components/tooltip.js';
 import InvalidStepIcon from '../../../icons/icons/InvalidStepIcon.js';
-import LoadingIcon from '../../../icons/icons/LoadingIcon.js';
 import RefreshIcon from '../../../icons/icons/RefreshIcon.js';
 import SparkleIcon from '../../../icons/icons/SparkleIcon.js';
 import { getFieldKind, isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
 import { hasOptionColors } from '../optionColor.js';
 import { OptionPills } from '../OptionPills/index.client.js';
+import { OptionsText } from '../ReadOnly/OptionsText.client.js';
+import { ReadOnlyValue } from '../ReadOnly/ReadOnlyValue.client.js';
 import { type AIFieldDoc, watchAIFieldRecord } from './poller.js';
 import { requestRegenerate } from './requests.js';
 
@@ -269,7 +271,7 @@ export function AICell(props: DefaultCellComponentProps) {
     return (
       <span className="ai-cell ai-cell--pending">
         {drawn}
-        <LoadingIcon aria-label="Generating" className="ai-cell__spinner" role="img" size={14} />
+        <GlowSpinner className="ai-cell__spinner" label="Generating" size={14} />
       </span>
     );
   }
@@ -546,16 +548,22 @@ function AIFieldComponent(props: AIFieldProps) {
       readOnly={readOnly || disabled}
       showError={showError}
     >
-      {isSelectField(field) ? (
+      {readOnly ? (
+        <ReadOnlyValue>
+          {isSelectField(field) ? (
+            <OptionsText field={field as ClientField} value={value} />
+          ) : (
+            value
+          )}
+        </ReadOnlyValue>
+      ) : isSelectField(field) ? (
         <AISelectInput {...inputProps} field={field} />
       ) : (
         <AITextInput {...inputProps} field={field} />
       )}
       {showStatus && (
         <div className="ai-field__status">
-          {status === 'pending' && (
-            <LoadingIcon aria-hidden className="ai-field__spinner" size={14} />
-          )}
+          {status === 'pending' && <GlowSpinner size={14} />}
           {line.text && <span>{line.text}</span>}
           {line.text && action && <span aria-hidden> · </span>}
           {action && (

@@ -24,10 +24,6 @@
     color: var(--color-icon-secondary);
   }
 
-  .fb-question-tool__icon--loading {
-    animation: fb-question-tool-spin 1s linear infinite;
-  }
-
   .fb-question-tool--answered .fb-question-tool__icon {
     color: var(--color-icon-success);
   }
@@ -219,11 +215,5 @@
     margin: 0;
     padding-left: 1.25rem;
     color: var(--color-text-secondary);
-  }
-
-  @keyframes fb-question-tool-spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
 }

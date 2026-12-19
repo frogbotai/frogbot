@@ -708,6 +708,36 @@ describe('Chat', () => {
     await waitFor(() => expect(emitChatMutation).toHaveBeenCalledTimes(3));
   });
 
+  it('notes a reply that stopped on length, and keeps its copy and branch actions', () => {
+    state.messages = [
+      {
+        id: 'cut',
+        role: 'assistant',
+        parts: [{ type: 'text', text: 'four hundred twenty-three\nfour hund' }],
+        metadata: { finishReason: 'length' },
+      },
+      {
+        id: 'done',
+        role: 'assistant',
+        parts: [{ type: 'text', text: 'FINISHED' }],
+        metadata: { finishReason: 'stop' },
+      },
+    ];
+
+    render(<Chat agent="support" defaultChatId="one" />);
+
+    const notices = screen.getAllByText("This reply stopped at the model's length limit.");
+
+    expect(notices).toHaveLength(1);
+
+    const cut = notices[0].closest('.fb-message')!;
+
+    expect(cut.textContent).toContain('four hund');
+    expect(within(cut as HTMLElement).getByRole('button', { name: 'Copy' })).toBeTruthy();
+    expect(within(cut as HTMLElement).getByRole('button', { name: 'Branch' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(2);
+  });
+
   it('hides branch, attach and row actions the adapter does not provide', () => {
     const actions = vi.fn();
 

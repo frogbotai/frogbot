@@ -69,6 +69,7 @@ Startup fails on an `editable` entry that names no field, or one that never edit
 | Esc | | Cancels and restores the value |
 | Tab, Shift+Tab | | Saves and edits the next or previous editable cell, wrapping to the next row |
 | Arrows | Move between cells | Move within the input |
+| Cmd+C, Ctrl+C | Copies the cell's whole text, even when it is cut off; with text selected, copies the selection | Copies the selection |
 
 Clicking anywhere else saves a valid change. After an edit, focus returns to the cell.
 
@@ -123,6 +124,18 @@ Each column starts at a width that suits its field: 320 px for the title, 96 px 
 ```
 
 Empty cells show nothing; screen readers still hear "No amount".
+
+### Selecting rows
+
+Each row's checkbox selects it for the bulk actions. A click or Space toggles one row and sets the anchor; Shift-click, or Shift+Space on a focused checkbox, gives every row from the anchor to that row the anchor's state, in either direction, and leaves rows outside the range as they were.
+
+| Key or click | Result |
+| --- | --- |
+| Click, Cmd-click, Ctrl-click, Space | Toggles that row and makes it the anchor |
+| Shift-click, Shift+Space | Checks or unchecks every row from the anchor to this one, as the anchor is |
+| Up, Down on a checkbox | Moves to the previous or next row's checkbox |
+
+A range follows the rows as shown, on the current page and within one group, and skips rows someone else is editing. The anchor is dropped when its row goes, when the page, sort, filter or grouping changes, or when the selection is cleared or replaced by select all; Shift-click then toggles just that row and makes it the anchor.
 
 ### On phones
 

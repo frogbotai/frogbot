@@ -33,7 +33,7 @@ const TARGETS: Target[] = [
   onBedrock('gpt-oss', 'openai.gpt-oss-120b-1:0'),
   onBedrock('Grok', 'us.xai.grok-4.7'),
   onBedrock('Kimi', 'us.moonshotai.kimi-k3'),
-  onBedrock('GLM', 'zai.glm-5'),
+  onBedrock('GLM', 'us.zai.glm-5.4'),
   onBedrock('DeepSeek', 'deepseek.v3.2'),
   onBedrock('Nova', 'amazon.nova-lite-v1:0'),
   ...(selectedEntries().some(({ label }) => label === 'google')

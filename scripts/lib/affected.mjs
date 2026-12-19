@@ -64,6 +64,11 @@ export const CHECK_INPUTS = {
   'package-boundaries': ['packages/**/src/**', 'packages/ui/package.json'],
   packages: ['pnpm-workspace.yaml', ...MANIFESTS],
   'peer-variants': ['pnpm-lock.yaml'],
+  'request-functions': [
+    'packages/frogbot/src/**/types.ts',
+    'test/req-frogbot/rows.json',
+    'pnpm-lock.yaml',
+  ],
   scripts: ['CONTRIBUTING.md', ...MANIFESTS],
   'single-frogbot': MANIFESTS,
   'skill-design': [
@@ -287,21 +292,28 @@ function specSet({ files, packages, vitest, related, runs, cover }) {
   );
 }
 
-function browserSet({ files, packages, browser, runs, cover }) {
-  if (!browser || !runs.includes('test:browser')) return [];
+const CHROMIUM_ONLY = /-(firefox|webkit)$/;
+
+function browserSet({ files, packages, browser, runs, cover, remote }) {
+  if (!browser || !runs.includes('test:browser')) return { run: [], deferred: [] };
 
   const selected = new Set();
+  const direct = new Set();
 
   for (const file of files) {
     const owner = ownerOf(file, packages);
     const everything = browser.infrastructure.includes(file);
 
     for (const project of browser.projects) {
-      const hit =
+      const near =
         everything ||
         project.specs.some((spec) => spec === file || browser.imports[spec]?.includes(file)) ||
-        inside(file, project.fixture) ||
-        Boolean(owner && browser.fixturePackages[project.fixture]?.includes(owner.name));
+        inside(file, project.fixture);
+
+      const hit =
+        near || Boolean(owner && browser.fixturePackages[project.fixture]?.includes(owner.name));
+
+      if (near) direct.add(project.name);
 
       if (hit) {
         selected.add(project.name);
@@ -310,7 +322,13 @@ function browserSet({ files, packages, browser, runs, cover }) {
     }
   }
 
-  return browser.projects.map(({ name }) => name).filter((name) => selected.has(name));
+  const names = browser.projects.map(({ name }) => name).filter((name) => selected.has(name));
+
+  if (!remote) return { run: names, deferred: [] };
+
+  const run = names.filter((name) => direct.has(name) && !CHROMIUM_ONLY.test(name));
+
+  return { run, deferred: names.filter((name) => !run.includes(name)) };
 }
 
 function checkSet({ files, checks, cover }) {
@@ -337,18 +355,30 @@ function checkSet({ files, checks, cover }) {
  * @param {Array<{ project: string, spec: string, sources: string[] }>} [options.related]
  * @param {*} [options.browser]
  * @param {string[]} [options.checks]
+ * @param {boolean} [options.remote] In a cloud session, run only the Chromium browser projects whose
+ *   specs or fixture the diff touches; the rest are listed in `browserDeferred` for CI.
  */
-export function affectedSet({ files, packages, vitest = [], related = [], browser, checks = [] }) {
+export function affectedSet({
+  files,
+  packages,
+  vitest = [],
+  related = [],
+  browser,
+  checks = [],
+  remote = false,
+}) {
   const runs = affectedRuns(files);
   const covered = new Set();
   const cover = (file) => covered.add(file);
   const specs = specSet({ files, packages, vitest, related, runs, cover });
+  const browserProjects = browserSet({ files, packages, browser, runs, cover, remote });
 
   return {
     typecheck: typecheckSet({ files, packages, cover }),
     checks: checkSet({ files, checks, cover }),
     specs,
-    browser: browserSet({ files, packages, browser, runs, cover }),
+    browser: browserProjects.run,
+    browserDeferred: browserProjects.deferred,
     databases: databaseSet({ files, cover }),
     uncovered: files.filter((file) => !covered.has(file)),
   };

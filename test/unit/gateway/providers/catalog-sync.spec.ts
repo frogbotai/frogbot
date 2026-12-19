@@ -341,6 +341,21 @@ describe('catalog sync corrections and modes', () => {
     expect(transcribe?.operations).toEqual(['audio.transcriptions']);
   });
 
+  it('publishes Gemini Transcribe 1 as a transcription entry beside 3.5 Transcribe', () => {
+    const entry = DEFAULT_MODEL_CATALOG.get('google/gemini-transcribe-1');
+
+    expect(catalog).toContainEqual({
+      id: 'google/gemini-transcribe-1',
+      provider: 'google',
+      mode: 'audio_transcription',
+    });
+    expect(entry?.modalities).toEqual({ input: ['audio'], output: ['text'] });
+    expect(entry?.operations).toEqual(['audio.transcriptions']);
+    expect(entry?.cost).toEqual({ input: 1.25, output: 7.5 });
+    expect(DEFAULT_MODEL_CATALOG.get('google/gemini-3.5-transcribe')).toBeDefined();
+    expect(catalog.some(({ id }) => id.includes('transcribe-live'))).toBe(false);
+  });
+
   it.each([
     ['openai/whisper-1', undefined],
     ['openai/gpt-4o-transcribe', { input: 2.5, output: 10 }],

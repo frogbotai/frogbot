@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test, type TestInfo } from '@playwright/test';
 
 import { readBackground, setAdminTheme } from './__helpers/adminTheme';
+import { installClock } from './__helpers/clock';
 import { contrast, flatten, shownBackground } from './__helpers/color';
 import { timelineStart } from './__helpers/timelineDate';
 import { tasksSlug } from './fixtures/question/shared';
@@ -180,7 +181,7 @@ test.beforeEach(async ({ page }) => {
     if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
   });
 
-  await page.clock.setFixedTime(now);
+  await installClock(page, now);
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 
   for (const [key, data] of Object.entries(tasks)) {
