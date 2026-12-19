@@ -197,13 +197,14 @@ describe('document kind component', () => {
     updatedBy: 'agent' as const,
   };
 
-  function renderDocument(props: { content: string; streaming: boolean }) {
+  function renderDocument(props: { content: string; streaming: boolean; readOnly?: boolean }) {
     let actions: readonly ArtifactAction<string>[] = [];
     const setContent = vi.fn();
 
     const view = render(
       <DocumentArtifact
         artifact={artifact}
+        readOnly={props.readOnly}
         setActions={(next) => {
           actions = next;
         }}
@@ -323,6 +324,19 @@ describe('document kind component', () => {
     expect(screen.queryByText('Saved to Files.')).toBeNull();
 
     vi.useRealTimers();
+  });
+
+  it('shows a shared document and its source without editing controls for a viewer', () => {
+    const { actions } = renderDocument({ content: '# Plan', streaming: false, readOnly: true });
+
+    expect(screen.getByRole('heading', { name: 'Plan' })).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+
+    act(() => void actions()[0]?.onSelect({ content: '# Plan', title: 'Plan' }));
+
+    expect(
+      screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Markdown source' }).readOnly,
+    ).toBe(true);
   });
 
   it('edits the markdown in the Source view from the ••• menu', () => {

@@ -47,7 +47,7 @@ export function PanelToolCard({
 
     if (renderer.panel !== 'auto' || !live || !current.panel || !views?.claimAutoOpen(id)) return;
 
-    current.panel.open(toolEntry({ id, label: current.label }), { agent: true });
+    void current.panel.open(toolEntry({ id, label: current.label }), { agent: true });
   }, [id, live, renderer.panel, views]);
 
   const isOpen = panel?.entry?.kind === 'tool' && panel.entry.id === id;

@@ -1,10 +1,10 @@
 ---
 title: AI media
-description: Let agents generate images, save them as files, and show them in the chat.
-keywords: ["image generation", "generate image", "media", "agents", "uploads", "chat"]
+description: Let agents generate images and videos, save them as files, and show them in the chat.
+keywords: ["image generation", "generate image", "video generation", "generate video", "media", "agents", "uploads", "chat"]
 ---
 
-The AI media plugin gives agents a `generate_image` tool. It makes images with a model you choose, saves each one through the ordinary upload path, and shows them on the call's card in the chat. The agent gets back each file's collection and ID, never the image bytes, so it can pass a file on as a reference without paying to make it again.
+The AI media plugin gives agents `generate_image` and `generate_video` tools. They make images and video clips with a model you choose, save each one through the ordinary upload path, and show them on the call's card in the chat. The agent gets back each file's collection and ID, never the bytes, so it can pass a file on as a reference without paying to make it again. Videos take minutes, so each one runs as a [job](/jobs-queue/overview) that survives a reload or a restart.
 
 ## Installation
 
@@ -14,10 +14,10 @@ pnpm add @frogbotai/plugin-ai-media
 
 ## Configuration
 
-List `aiMediaPlugin()` in `plugins`, which checks each tool's `destination` when the config loads, and the tools in an agent's `tools`. Nothing is added to an agent you don't list it on.
+List `aiMediaPlugin()` in `plugins`, which adds the video job and checks each tool's `destination` when the config loads, and the tools in an agent's `tools`. Nothing is added to an agent you don't list it on.
 
 ```ts
-import { aiMediaPlugin, imageTools } from '@frogbotai/plugin-ai-media'
+import { aiMediaPlugin, imageTools, mediaGallery, videoTools } from '@frogbotai/plugin-ai-media'
 import { buildConfig } from 'frogbot'
 
 export default buildConfig({
@@ -34,13 +34,15 @@ export default buildConfig({
             data: ({ req, input }) => ({ owner: req.user?.id, alt: input.alt }),
           },
         }),
+        ...videoTools({ models: ['xai/grok-imagine-video'] }),
       ],
+      artifacts: [mediaGallery],
     },
   ],
 })
 ```
 
-The model must be configured under [`ai.providers`](/ai/overview).
+`imageTools()` returns `[generate_image]`. `videoTools()` returns `[generate_video, video_status, cancel_video]`, and each is also exported on its own as `generateVideoTool()`, `videoStatusTool()` and `cancelVideoTool()`, with the same options. The model must be configured under [`ai.providers`](/ai/overview).
 
 ### Options
 
@@ -51,7 +53,7 @@ The model must be configured under [`ai.providers`](/ai/overview).
 | `access` | `ToolAccess` | — | Whether a run's user is offered the tool. See [tool options](/agents/overview#tool-options). |
 | `approval` | `ToolApprovalOption` | `false` | Whether a person approves each call first. Set `'ask'` to show the approval card before generating. |
 
-Without `destination`, each image is saved as a file of the chat, which only people who can read the chat can open, and is deleted with the chat. A call outside a chat, such as a schedule, needs a `destination`.
+Both kits take the same options. Without `destination`, each image or video is saved as a file of the chat, which only people who can read the chat can open, and is deleted with the chat. A call outside a chat, such as a schedule, needs a `destination`.
 
 ## The generate_image tool
 
@@ -81,3 +83,46 @@ Clicking an image opens it beside the chat, where the panel's menu also has **Do
 A failed call shows "Image generation failed", "Image generation timed out" or "Image generation stopped" in the image's place, with the provider's message and **Try again**, which asks the agent to try again. A retry is a new paid generation, so nothing retries by itself.
 
 A new image never opens the side panel by itself, as a saved record doesn't.
+
+## The video tools
+
+`generate_video` checks the model, the destination and each reference as `generate_image` does, then queues a job and returns `{ jobId, status: 'queued' }` at once.
+
+| Input | Description |
+| --- | --- |
+| `prompt` | What happens in the clip. |
+| `alt` | A short description of the clip, used as its alt text and filename. |
+| `model` | One of `models`. Defaults to the first. |
+| `aspectRatio` | Width to height, such as `16:9`. |
+| `resolution` | Width x height in pixels, such as `1280x720`. |
+| `duration` | Length in seconds. |
+| `fps` | Frames per second. |
+| `seed` | A seed, where the model takes one. |
+| `generateAudio` | Whether the clip has sound. |
+| `references` | Up to 4 images or clips to start from or follow, each `{ collection, id }` or `{ pointer }`, as for `generate_image`. |
+
+`video_status` takes `{ jobId }` and returns `{ jobId, status, createdAt, file?, error?, warnings? }`. `status` is `queued`, `running`, `saving`, `done`, `cancelled` or `failed`; once it is `done`, `file` is the saved clip, in the same shape as an image's. A failed job's `error` is the provider's message where it gave one. `cancel_video` takes `{ jobId }` and stops a job that is queued or running; a cancelled job saves nothing. Once the clip is made and `saving`, it is already paid for, so the job is left to finish and `cancel_video` returns it as it is. Only the person who started a job can read or cancel it.
+
+### How the job runs
+
+The job is the `ai-media-video` workflow, with three steps: `start` pays for the generation and keeps the provider's reference, `poll` checks it with growing waits up to 15 seconds, and `save` saves the clip. The job keeps each step's output, and a retry skips the steps that finished, so reopening the chat, a failed save or a restart never starts a second generation. A new `generate_video` call is a new generation. A clip that isn't done after 15 minutes fails as timed out.
+
+The job runs on the `frogbot-ai-media` queue, which [FrogBot's runner](/jobs-queue/schedules#frogbots-runner) covers, and starts in the process that queued it. If a step fails or that process stops, the next runner carries on from the last finished step; a worker you run elsewhere must cover `frogbot-ai-media` too. The job runs as the person who called the tool, with the API key they signed in with, and `generate_video` checks the app's AI access rule for the model before it queues anything, so a key or policy that excludes the model is refused before anything is paid for. A job's record is deleted when it completes, so the plugin keeps each job's owner and outcome in [`frogbot.kv`](/configuration/overview#key-value-store) under its `jobId`, for the card and `video_status`.
+
+### In the chat
+
+While the clip is made, the step reads "Creating video" and the card shows a placeholder of the requested shape (16:9 by default) with a progress bar counted from when the job was queued, so reopening the chat picks up where it was. **Cancel** in the placeholder stops the job. Then the card shows the clip's first frame, with the prompt under it and **Copy prompt** and **Download** beside the prompt; clicking the clip opens it beside the chat, where it plays. A failed job shows "Video generation failed" or "Video generation timed out" in the clip's place, with the provider's message and **Try again**; a cancelled one shows "Video generation cancelled". Once the save has started the clip is already paid for, so a cancel that lands then leaves it to finish and the card reads "Saving video", then shows the clip. The card reads the job and the file as the person viewing the chat.
+
+## Comparing and choosing
+
+List `mediaGallery` in an agent's [`artifacts`](/chat/artifacts) to let a person compare candidates and pick one. It is an artifact kind with the slug `media-gallery`, whose content is `{ items }`, each `{ collection, id, alt, pointer? }` as a media tool returned it. The agent creates one after a call returns two or more files. It opens beside the chat as any new artifact does, and never takes a panel that already shows something, so an open record editor keeps its unsaved changes. The gallery shows one file large with a rail of the others, or, under **Compare**, every file side by side. It loads each file as the person viewing it.
+
+The gallery brings the `choose_media` tool. The agent calls it with `{ items, question? }` and waits, as it does for [`question`](/chat/questions): the call's card sits above the message box with the candidates side by side and **Use this** under each, and an open gallery of the same files shows **Use this** too. The call survives a reload. Pressing **Use this** answers it with the chosen file's `{ collection, id }`, which is one of the items offered; after that the card shows the pick and its buttons are gone. To change the pick, the person tells the agent. The plugin never applies the choice: the agent decides what to do with it, for example pass it to `generate_video` as a reference, which costs nothing more for the image.
+
+```text
+"Make two wide photos. Let me pick one. Now turn that one into a short clip."
+generate_image { n: 2, aspectRatio: '16:9' }      → files 1 and 2
+artifact_create { kind: 'media-gallery', ... }    → the gallery opens beside the chat
+choose_media { items: [1, 2] }                    → the person presses Use this on 2
+generate_video { references: [2] }                → one new paid call, for the clip
+```

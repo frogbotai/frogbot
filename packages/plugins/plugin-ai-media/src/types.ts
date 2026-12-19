@@ -64,3 +64,39 @@ export type ImageToolsOptions = MediaToolsOptions<GenerateImageInput>;
 
 /** What `generate_image` returns: the saved files, and any warnings the model gave. */
 export type GenerateImageResult = { files: MediaFile[]; warnings?: unknown[] };
+
+/** What the agent passes to `generate_video`. */
+export type GenerateVideoInput = {
+  prompt: string;
+  alt: string;
+  model?: string;
+  aspectRatio?: `${number}:${number}`;
+  resolution?: `${number}x${number}`;
+  duration?: number;
+  fps?: number;
+  seed?: number;
+  generateAudio?: boolean;
+  references?: MediaReference[];
+};
+
+/** Options for `videoTools` and each video tool. */
+export type VideoToolsOptions = MediaToolsOptions<GenerateVideoInput>;
+
+/** Where a video job is. `saving` means the video is made and is being saved. */
+export type VideoJobStatus = 'queued' | 'running' | 'saving' | 'done' | 'cancelled' | 'failed';
+
+/** What `generate_video` returns at once: the job that makes and saves the video. */
+export type GenerateVideoResult = { jobId: string; status: 'queued' };
+
+/** A video job's state, as `video_status` and the card read it. */
+export type VideoJob = {
+  jobId: string;
+  status: VideoJobStatus;
+  /** When the job was queued, as an ISO date. */
+  createdAt: string;
+  /** The saved video, once `status` is `done`. */
+  file?: MediaFile;
+  /** Why it failed, once `status` is `failed`: the provider's message where it gave one. */
+  error?: string;
+  warnings?: unknown[];
+};

@@ -145,20 +145,24 @@ export interface Config {
   blocks: {};
   collections: {
     users: User;
+    notes: Note;
     chats: Chat;
     messages: Message;
     'frogbot-chat-assets': FrogBotChatAsset;
     'frogbot-chat-turns': FrogBotChatTurn;
+    'frogbot-chat-artifacts': FrogBotChatArtifact;
     'usage-logs': UsageLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
   };
   collectionsJoins: {};
   collectionsSelect: {
     users: UsersSelect;
+    notes: NotesSelect;
     chats: ChatsSelect;
     messages: MessagesSelect;
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
     'frogbot-chat-turns': FrogBotChatTurnsSelect;
+    'frogbot-chat-artifacts': FrogBotChatArtifactsSelect;
     'usage-logs': UsageLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
   };
@@ -185,7 +189,9 @@ export interface Config {
         output: unknown;
       };
     };
-    workflows: unknown;
+    workflows: {
+      'ai-media-video': WorkflowAiMediaVideo;
+    };
   };
 }
 export interface UserAuthOperations {
@@ -246,6 +252,24 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notes".
+ */
+export interface Note {
+  id: number;
+  title?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -362,6 +386,30 @@ export interface FrogBotChatTurn {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-artifacts".
+ */
+export interface FrogBotChatArtifact {
+  id: number;
+  kind: string;
+  title?: string | null;
+  content?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  chat: number | Chat;
+  revision?: number | null;
+  updatedBy?: ('agent' | 'person') | null;
+  assets?: (number | FrogBotChatAsset)[] | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "usage-logs".
  */
 export interface UsageLog {
@@ -460,6 +508,17 @@ export interface UsersSelect {
         type?: boolean;
         metadata?: boolean;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notes_select".
+ */
+export interface NotesSelect {
+  title?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -570,6 +629,21 @@ export interface FrogBotChatTurnsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-artifacts_select".
+ */
+export interface FrogBotChatArtifactsSelect {
+  kind?: boolean;
+  title?: boolean;
+  content?: boolean;
+  chat?: boolean;
+  revision?: boolean;
+  updatedBy?: boolean;
+  assets?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "usage-logs_select".
  */
 export interface UsageLogsSelect {
@@ -640,7 +714,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'users' | 'chats' | 'usage-logs';
+    relatedCollection: 'users' | 'notes' | 'chats' | 'usage-logs';
     where?:
       | {
           [k: string]: unknown;
@@ -663,7 +737,7 @@ export interface CollectionQueryWidget {
  */
 export interface ActivityWidget {
   data?: {
-    excludedCollections?: ('users' | 'chats' | 'usage-logs')[] | null;
+    excludedCollections?: ('users' | 'notes' | 'chats' | 'usage-logs')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
@@ -685,6 +759,13 @@ export interface TaskFrogBotCleanupKv {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "WorkflowAi-media-video".
+ */
+export interface WorkflowAiMediaVideo {
+  input?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "auth".
  */
 export interface Auth {
@@ -696,6 +777,6 @@ declare module 'frogbot' {
     agents: {
       designer: unknown;
     };
-    models: 'chat/chat' | 'images/image';
+    models: 'chat/chat' | 'images/image' | 'xai/grok-imagine-video';
   }
 }

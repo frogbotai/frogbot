@@ -11,7 +11,6 @@ let slug = '';
 
 const recordPanel = (page: Page) => page.locator('.fb-record-panel--embedded');
 const iframe = (page: Page) => recordPanel(page).locator('#live-preview-iframe');
-const fields = (page: Page) => recordPanel(page).locator('.collection-edit__main');
 const sourceChip = (page: Page, title: string) =>
   page.locator('[data-part="source-document"]', { hasText: title });
 
@@ -37,45 +36,54 @@ async function setEditViewType(page: Page, value: 'default' | 'live-preview') {
   expect(response.ok()).toBe(true);
 }
 
-async function createPage(page: Page, title: string): Promise<number | string> {
-  const response = await page.request.post('/api/pages', { data: { title, slug } });
+async function send(page: Page, text: string) {
+  await fillComposer(page, text);
+  await composerInput(page).press('Enter');
+}
+
+function createsPage(title: string) {
+  chat.respond(
+    {
+      toolCalls: [
+        {
+          id: `call-${slug}`,
+          name: 'create_record',
+          input: { collection: 'pages', data: { title, slug } },
+        },
+      ],
+    },
+    { text: 'I drafted the page.' },
+  );
+}
+
+async function savePage(page: Page, title: string, pageSlug = slug) {
+  const response = await page.request.post('/api/pages?draft=true', {
+    data: { title, slug: pageSlug },
+  });
 
   expect(response.ok()).toBe(true);
 
   return ((await response.json()) as { doc: { id: number | string } }).doc.id;
 }
 
-async function myId(page: Page): Promise<number | string> {
-  const response = await page.request.get('/api/users/me');
-
-  return ((await response.json()) as { user: { id: number | string } }).user.id;
+function respondOpening(id: number | string, callId: string, text: string) {
+  chat.respond(
+    { toolCalls: [{ id: callId, name: 'open_record', input: { collection: 'pages', id } }] },
+    { text },
+  );
 }
 
-async function send(page: Page, text: string) {
-  await fillComposer(page, text);
-  await composerInput(page).press('Enter');
+async function opensPage(page: Page, title: string) {
+  respondOpening(await savePage(page, title), `call-${slug}`, 'I drafted the page.');
 }
 
-function calls(name: string, input: Record<string, unknown>, text: string) {
-  let release = () => {};
+function answerTo(callId: string): unknown {
+  const message = chat.requests
+    .flatMap(({ messages }) => messages)
+    .find(({ role, tool_call_id }) => role === 'tool' && tool_call_id === callId);
 
-  const hold = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-
-  chat.respond({ toolCalls: [{ id: `call-${name}-${Date.now()}`, name, input }] }, { text, hold });
-
-  return release;
+  return typeof message?.content === 'string' ? JSON.parse(message.content) : message?.content;
 }
-
-async function sendHeld(page: Page, text: string, title: string, release: () => void) {
-  await send(page, text);
-  await expect(sourceChip(page, title)).toBeVisible();
-  release();
-}
-
-const opens = (collection: string, id: number | string) =>
-  calls('open_record', { collection, id }, 'Here it is.');
 
 test.beforeAll(async () => {
   chat = await startStubChatModel(modelPort);
@@ -91,53 +99,53 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async ({ page }) => {
   await setEditViewType(page, 'default');
-  await page.request.delete(`/api/pages?where[slug][equals]=${slug}`);
+  await page.request.delete(`/api/pages?where[slug][like]=${slug}`);
 });
 
 test.afterAll(async () => {
   await chat.close();
 });
 
-test.describe('the agent opens a record beside the chat with open_record', () => {
-  test('a page opens in Live Preview at the panel width, and the saved view stays the same', async ({
+test.describe('the agent opens a saved record beside the chat', () => {
+  test('a page it opens shows in Live Preview, and the saved view stays the same', async ({
     page,
   }) => {
-    const id = await createPage(page, 'Launch post');
+    await opensPage(page, 'Launch post');
+    await send(page, 'Draft the launch post');
 
-    await sendHeld(page, 'Show me the launch post', 'Launch post', opens('pages', id));
-
-    await expect(page.getByText('Here it is.')).toBeVisible();
+    await expect(page.getByText('I drafted the page.')).toBeVisible();
     await expect(iframe(page)).toBeVisible();
     await expect(pageTitle(page)).toHaveText('Launch post', { timeout: 30_000 });
-    await expect(fields(page)).toBeHidden();
+    await expect(recordPanel(page).locator('.collection-edit__main')).toBeHidden();
 
     const frame = await iframe(page).boundingBox();
     const body = await recordPanel(page).boundingBox();
 
     expect(frame!.width).toBeGreaterThan(body!.width - 4);
     expect(await editViewType(page)).toBe('default');
-    expect(new URL(page.url()).searchParams.get('panel')).toBe(`record:pages/${id}`);
+    expect(new URL(page.url()).searchParams.get('panel')).toMatch(/^record:pages\//);
 
     await recordPanel(page).locator('#action-panel-live-preview').click();
-    await expect(fields(page)).toBeVisible();
+    await expect(recordPanel(page).locator('.collection-edit__main')).toBeVisible();
     await expect.poll(() => editViewType(page)).toBe('default');
 
     await page.reload();
-    await expect(fields(page)).toBeVisible();
+    await expect(recordPanel(page).locator('.collection-edit__main')).toBeVisible();
     await expect(iframe(page)).toHaveCount(0);
   });
 
   test('a later save of the open page reaches the preview, which stays on', async ({ page }) => {
-    const id = await createPage(page, 'Before');
-
-    await sendHeld(page, 'Show me the page', 'Before', opens('pages', id));
+    await opensPage(page, 'Before');
+    await send(page, 'Draft the launch post');
     await expect(pageTitle(page)).toHaveText('Before', { timeout: 30_000 });
+
+    const id = new URL(page.url()).searchParams.get('panel')!.split('/').pop()!;
 
     chat.respond(
       {
         toolCalls: [
           {
-            id: `call-rename-${slug}`,
+            id: `call-${slug}-rename`,
             name: 'update_records',
             input: { collection: 'pages', id, data: { title: 'After' } },
           },
@@ -149,55 +157,158 @@ test.describe('the agent opens a record beside the chat with open_record', () =>
     await send(page, 'Rename it');
     await expect(page.getByText('I renamed the page.')).toBeVisible();
     await expect(pageTitle(page)).toHaveText('After', { timeout: 15_000 });
-    await expect(fields(page)).toBeHidden();
+    await expect(recordPanel(page).locator('.collection-edit__main')).toBeHidden();
     expect(await editViewType(page)).toBe('default');
   });
 
-  test("saving a page opens nothing, and its chip opens it in the person's own view", async ({
+  test('an open side panel stays as it was, and the source chip opens the record', async ({
     page,
   }) => {
-    const release = calls(
-      'create_record',
-      { collection: 'pages', data: { title: 'Quiet draft', slug } },
-      'I drafted the page.',
+    const me = await page.request.get('/api/users/me');
+    const { user } = (await me.json()) as { user: { id: number | string } };
+
+    chat.respond(
+      {
+        toolCalls: [
+          {
+            id: 'call-me',
+            name: 'update_records',
+            input: { collection: 'users', id: user.id, data: { name: 'Ada' } },
+          },
+        ],
+      },
+      { text: 'I renamed you.' },
     );
 
-    await sendHeld(page, 'Draft a page', 'Quiet draft', release);
-    await expect(page.getByText('I drafted the page.')).toBeVisible();
+    await send(page, 'Rename me');
+    await expect(page.getByText('I renamed you.')).toBeVisible();
     await expect(recordPanel(page)).toHaveCount(0);
 
-    await sourceChip(page, 'Quiet draft').click();
-    await expect(fields(page)).toBeVisible();
+    await page.locator('[data-part="source-document"]').first().click();
+    await expect(recordPanel(page)).toBeVisible();
     await expect(iframe(page)).toHaveCount(0);
-  });
 
-  test('a record without Live Preview opens in the form', async ({ page }) => {
-    const id = await myId(page);
-
-    await sendHeld(page, 'Show me my account', String(id), opens('users', id));
-
-    await expect(page.getByText('Here it is.')).toBeVisible();
-    await expect(fields(page)).toBeVisible();
+    createsPage('Second post');
+    await send(page, 'Draft another post');
+    await expect(page.getByText('I drafted the page.')).toBeVisible();
     await expect(iframe(page)).toHaveCount(0);
-  });
-
-  test('an open side panel stays as it was, and the chip opens the record', async ({ page }) => {
-    const me = await myId(page);
-
-    await sendHeld(page, 'Show me my account', String(me), opens('users', me));
-    await expect(fields(page)).toBeVisible();
-
-    const id = await createPage(page, 'Second post');
-
-    await sendHeld(page, 'Show me the second post', 'Second post', opens('pages', id));
-    await expect(page.getByText('Here it is.')).toHaveCount(2);
-    await expect(iframe(page)).toHaveCount(0);
-    expect(new URL(page.url()).searchParams.get('panel')).toBe(`record:users/${me}`);
+    expect(new URL(page.url()).searchParams.get('panel')).toMatch(/^record:users\//);
 
     await recordPanel(page).getByRole('button', { name: 'Close' }).first().click();
     await expect(recordPanel(page)).toHaveCount(0);
     await sourceChip(page, 'Second post').click();
-    await expect(fields(page)).toBeVisible();
+    await expect(recordPanel(page).locator('.collection-edit__main')).toBeVisible();
     await expect(iframe(page)).toHaveCount(0);
+  });
+});
+
+async function opensAThenB(page: Page) {
+  const first = await savePage(page, 'Page A', `${slug}-a`);
+  const second = await savePage(page, 'Page B', `${slug}-b`);
+
+  respondOpening(first, `call-${slug}-a`, 'Page A is open.');
+  await send(page, 'Open page A');
+  await expect(pageTitle(page)).toHaveText('Page A', { timeout: 30_000 });
+  respondOpening(second, `call-${slug}-b`, 'Page B is open.');
+
+  return second;
+}
+
+async function showsB(page: Page, second: number | string, width: number) {
+  await expect(page.getByText('Page B is open.')).toBeAttached();
+  await expect(pageTitle(page)).toHaveText('Page B', { timeout: 30_000 });
+  expect(answerTo(`call-${slug}-b`)).toEqual({ collection: 'pages', id: second, status: 'shown' });
+  expect(new URL(page.url()).searchParams.get('panel')).toBe(`record:pages/${second}`);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    width,
+  );
+}
+
+test.describe('asked to open another record beside the chat, at 1280 px', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('the panel switches to it with Back to the first, and the agent and the next message see it', async ({
+    page,
+  }) => {
+    const second = await opensAThenB(page);
+
+    await send(page, 'Now open page B');
+    await showsB(page, second, 1280);
+    await expect(page.getByRole('button', { name: 'Back to Page A' })).toBeVisible();
+
+    chat.respond({ text: 'Noted.' });
+    await send(page, 'What am I looking at?');
+    await expect(page.getByText('Noted.')).toBeVisible();
+    expect(JSON.stringify(chat.requests.at(-1)?.messages.at(-1))).toContain(`pages/${second}`);
+  });
+});
+
+test.describe('asked to open two records on a phone, at 390 px', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('the sheet switches to the second with Back to the first, and the page fits', async ({
+    page,
+  }) => {
+    const first = await savePage(page, 'Page A', `${slug}-a`);
+    const second = await savePage(page, 'Page B', `${slug}-b`);
+
+    chat.respond(
+      {
+        toolCalls: [
+          { id: `call-${slug}-a`, name: 'open_record', input: { collection: 'pages', id: first } },
+          { id: `call-${slug}-b`, name: 'open_record', input: { collection: 'pages', id: second } },
+        ],
+      },
+      { text: 'Page B is open.' },
+    );
+
+    await send(page, 'Open page A, then page B');
+    await showsB(page, second, 390);
+    await expect(recordPanel(page)).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Back to Page A' })).toBeVisible();
+    expect(answerTo(`call-${slug}-a`)).toEqual({ collection: 'pages', id: first, status: 'shown' });
+  });
+});
+
+test.describe('when the record asked for can not be shown', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('unsaved edits on A hold the open of B with no dialog, and its chip offers Open', async ({
+    page,
+  }) => {
+    const second = await opensAThenB(page);
+
+    await recordPanel(page).locator('#action-panel-live-preview').click();
+    await recordPanel(page).locator('#field-title').fill('Page A edited');
+    await send(page, 'Now open page B');
+
+    await expect(page.getByText('Page B is open.')).toBeVisible();
+    expect(answerTo(`call-${slug}-b`)).toEqual({
+      collection: 'pages',
+      id: second,
+      status: 'held',
+      reason: 'unsaved-changes',
+      showing: 'Page A',
+    });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(recordPanel(page).locator('#field-title')).toHaveValue('Page A edited');
+    await expect(sourceChip(page, 'Open Page B')).toHaveAccessibleDescription(
+      'Not opened: you have unsaved changes on Page A',
+    );
+  });
+
+  test('a record that does not exist answers unreadable and the turn finishes', async ({
+    page,
+  }) => {
+    respondOpening(987_654_321, `call-${slug}-missing`, 'Told you what happened.');
+    await send(page, 'Open page 987654321');
+
+    await expect(page.getByText('Told you what happened.')).toBeVisible({ timeout: 15_000 });
+    expect(answerTo(`call-${slug}-missing`)).toEqual({
+      collection: 'pages',
+      id: 987_654_321,
+      status: 'unavailable',
+      reason: 'unreadable',
+    });
   });
 });

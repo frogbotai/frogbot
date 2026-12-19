@@ -3,6 +3,8 @@ import { defaultNavItems, definePlugin, FROGBOT_QUEUE } from 'frogbot';
 
 import { adoptKey, queueAdopt, runAdopt } from './adopt.js';
 import { withDrive } from './collections.js';
+import { withDriveArtifacts } from './driveArtifacts.js';
+import { createArtifactEndpoint, fileArtifactEndpoint } from './endpoints/artifacts.js';
 import { browseEndpoint } from './endpoints/browse.js';
 import { configEndpoint } from './endpoints/config.js';
 import { renameEndpoint, restoreVersionEndpoint, shareEndpoint } from './endpoints/manage.js';
@@ -19,6 +21,8 @@ export { extractText } from './text.js';
 export { READ_CHARS } from './tools.js';
 export { TRASH_DAYS } from './trash.js';
 export type {
+  DriveArtifactKindInfo,
+  DriveArtifactPreview,
   DriveBrowseResult,
   DriveCanShare,
   DriveClientConfig,
@@ -29,6 +33,7 @@ export type {
   DriveMovePreview,
   DrivePluginOptions,
   DriveSharing,
+  DriveTypeFilter,
   DriveUserHasAccessToAll,
   DriveView,
 } from './types.js';
@@ -116,6 +121,8 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
     const runtime: DriveRuntime = {
       filesSlug,
       foldersSlug,
+      artifactKinds: [],
+      hideFilesCollection: options.hideFilesCollection ?? options.admin !== false,
       folderField: `_h_${foldersSlug}`,
       usersSlug,
       userTitle: config.collections.find((collection) => collection.slug === usersSlug)?.admin
@@ -189,7 +196,7 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
     const adminRoute = config.routes?.admin ?? '/';
     const admin = options.admin === false ? undefined : (config.admin ?? {});
 
-    return {
+    const nextConfig: FrogBotConfig = {
       ...config,
       collections,
       onInit: [...onInitList(config), (frogbot) => queueAdopt(runtime, frogbot)],
@@ -226,6 +233,8 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
         ...(config.endpoints ?? []),
         configEndpoint(runtime),
         browseEndpoint(runtime),
+        createArtifactEndpoint(runtime),
+        fileArtifactEndpoint(runtime),
         markEndpoint(runtime),
         moveEndpoint(runtime),
         movePreviewEndpoint(runtime),
@@ -240,6 +249,8 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
         tasks: [...(config.jobs?.tasks ?? []), ...tasks],
       },
     };
+
+    return withDriveArtifacts(nextConfig, runtime);
   },
 });
 

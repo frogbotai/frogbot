@@ -22,6 +22,8 @@ export { question, QuestionInput, QuestionOutput } from '../tools/question.js';
 export type {
   DescribedCollection,
   DescribedField,
+  OpenRecordOptions,
+  OpenRecordOutput,
   RecordAggregate,
   RecordDoc,
   RecordPermission,

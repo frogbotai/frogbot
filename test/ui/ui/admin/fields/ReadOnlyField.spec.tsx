@@ -116,18 +116,19 @@ function expectNoFormElement(container: HTMLElement) {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date('2026-06-01T12:00:00.000Z'));
   mocks.documents = {};
   mocks.formValues = {};
   mocks.requests = [];
 });
 
-afterEach(() => {
-  vi.useRealTimers();
-});
+const farFromTheDate = () =>
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-01T12:00:00.000Z') });
 
 describe('ReadOnlyField', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("renders Payload's input when the field is editable", () => {
     show({ name: 'title', type: 'text' }, 'Acme', false);
 
@@ -184,6 +185,7 @@ describe('ReadOnlyField', () => {
   });
 
   it('writes a time-zone date in the zone it was saved in, as the list cell does', () => {
+    farFromTheDate();
     mocks.formValues = { startsAt_tz: 'America/New_York' };
 
     const { container } = show(
@@ -201,6 +203,7 @@ describe('ReadOnlyField', () => {
   });
 
   it('writes a day-only date as FrogBot views do', () => {
+    farFromTheDate();
     const { container } = show(
       { name: 'closeDate', type: 'date', admin: { date: { pickerAppearance: 'dayOnly' } } },
       '2026-12-20T12:00:00.000Z',

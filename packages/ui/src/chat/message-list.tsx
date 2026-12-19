@@ -250,7 +250,7 @@ export function MessageList({
                   <Message role={message.role}>
                     <LinkedRecords>
                       <MessageParts id={message.id} parts={message.parts} role={message.role} />
-                      <SourceList id={message.id} parts={message.parts} />
+                      <SourceList parts={message.parts} />
                     </LinkedRecords>
                   </Message>
                 )}
