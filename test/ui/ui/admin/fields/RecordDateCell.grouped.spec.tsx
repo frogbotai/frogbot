@@ -21,7 +21,7 @@ const { ViewerTimeClient } =
 
 it("uses a grouped timezone field's saved zone, as Payload's DateCell does", () => {
   process.env.TZ = 'UTC';
-  const value = '2026-12-20T20:00:00.000Z';
+  const value = '2099-12-20T20:00:00.000Z';
   const field = {
     accessor: 'schedule.startsAt',
     name: 'startsAt',
@@ -42,5 +42,5 @@ it("uses a grouped timezone field's saved zone, as Payload's DateCell does", () 
     </ViewerTimeClient>,
   );
 
-  expect(container.querySelector('time')?.textContent).toBe('Dec 21');
+  expect(container.querySelector('time')?.textContent).toBe('Dec 21, 2099');
 });
