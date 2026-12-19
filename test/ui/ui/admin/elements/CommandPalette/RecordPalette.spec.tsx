@@ -43,7 +43,10 @@ vi.mock('@payloadcms/ui', async () => {
       },
       modalState: useSyncExternalStore(modal.subscribe, modal.get),
     }),
-    useTranslation: () => ({ t: (key: string) => key }),
+    useTranslation: () => ({
+      t: (key: string, vars?: { label?: string }) =>
+        key === 'frogbot:commandPaletteResultsIn' ? `Results in ${vars?.label}` : key,
+    }),
   };
 });
 
@@ -60,10 +63,9 @@ const model: PaletteModel = {
     { label: 'People', searchFields: ['name'], slug: 'people', titleField: 'name' },
   ],
   rows: [
-    { group: null, label: 'Home', path: '/admin/home' },
+    { icon: <svg data-testid="home-icon" />, label: 'Home', path: '/admin/home' },
     {
       createPath: '/admin/collections/tasks/create',
-      group: 'Collections',
       label: 'Tasks',
       path: '/admin/collections/tasks',
     },
@@ -157,7 +159,7 @@ describe('RecordPalette', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('lists the sidebar rows with their groups and filters them as you type', () => {
+  it('lists the sidebar rows as one unnamed group, with icons, and filters them as you type', () => {
     renderPalette();
     openPayload();
 
@@ -165,7 +167,11 @@ describe('RecordPalette', () => {
       'Home',
       'Tasks',
     ]);
-    expect(groupLabels()).toEqual([null, 'Collections']);
+    expect(groupLabels()).toEqual([null]);
+    expect(document.querySelector('.fb-command-menu__group-label')).toBeNull();
+    expect(
+      within(screen.getByRole('option', { name: 'Home' })).getByTestId('home-icon'),
+    ).not.toBeNull();
 
     type('tas');
 
@@ -199,16 +205,22 @@ describe('RecordPalette', () => {
     type('acme');
     await settle();
 
-    expect(groupLabels()).toEqual(['Tasks', 'Projects']);
+    expect(groupLabels()).toEqual(['Results in Tasks', 'Results in Projects']);
     expect(
-      within(screen.getByRole('group', { name: 'Tasks' }))
+      [...document.querySelectorAll('.fb-command-menu__group-label')].map(
+        (label) => label.textContent,
+      ),
+    ).toEqual(['Results in Tasks', 'Results in Projects']);
+    expect(
+      within(screen.getByRole('group', { name: 'Results in Tasks' }))
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toEqual(['Acme launch', 'Body match']);
     expect(
-      within(screen.getByRole('group', { name: 'Projects' })).getByRole('option').textContent,
+      within(screen.getByRole('group', { name: 'Results in Projects' })).getByRole('option')
+        .textContent,
     ).toBe('p1');
-    expect(screen.queryByRole('group', { name: 'People' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Results in People' })).toBeNull();
   });
 
   it('shows a loading group while a collection is still searching', async () => {
@@ -224,12 +236,16 @@ describe('RecordPalette', () => {
     type('acme');
     await settle();
 
-    expect(screen.getByRole('group', { name: 'Projects' }).getAttribute('aria-busy')).toBe('true');
+    expect(
+      screen.getByRole('group', { name: 'Results in Projects' }).getAttribute('aria-busy'),
+    ).toBe('true');
 
     release({ body: { docs: [{ id: 'p1', name: 'Acme' }] } });
     await settle(0);
 
-    expect(screen.getByRole('group', { name: 'Projects' }).hasAttribute('aria-busy')).toBe(false);
+    expect(
+      screen.getByRole('group', { name: 'Results in Projects' }).hasAttribute('aria-busy'),
+    ).toBe(false);
     expect(screen.getByRole('option', { name: 'Acme' })).not.toBeNull();
   });
 

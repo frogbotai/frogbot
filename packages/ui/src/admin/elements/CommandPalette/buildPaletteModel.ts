@@ -1,7 +1,8 @@
 import { getTranslation } from '@payloadcms/translations';
 import type { SearchIndexDescriptors } from 'frogbot';
-import type { Field, SanitizedCollectionConfig } from 'payload';
+import type { CustomComponent, Field, SanitizedCollectionConfig } from 'payload';
 import { formatAdminURL } from 'payload/shared';
+import type { ReactNode } from 'react';
 
 import { getSettingsCollections, type SettingsEntry } from '../../views/Settings/resolveSection.js';
 import {
@@ -12,10 +13,18 @@ import {
 
 export type PaletteRow = {
   createPath?: string;
-  group: string | null;
+  icon?: ReactNode;
   label: string;
   path: string;
 };
+
+/** The sidebar's fallback when a row's source sets no icon: a collection or link, or a settings page. */
+export type PaletteIconFallback = 'collection' | 'entry';
+
+export type PaletteIconRenderer = (
+  icon: CustomComponent | string | undefined,
+  fallback: PaletteIconFallback,
+) => ReactNode;
 
 export type PaletteCollection = {
   index?: string;
@@ -26,6 +35,8 @@ export type PaletteCollection = {
 };
 
 export type BuildPaletteModelProps = BuildNavModelProps & {
+  /** Draws each row's sidebar icon. Without it, rows have none. */
+  renderIcon?: PaletteIconRenderer;
   /** The root `settings` pages the user can open, already filtered by their `access`. */
   settingsEntries?: readonly SettingsEntry[];
 };
@@ -98,36 +109,48 @@ export function pickLexicalIndex(collection: SanitizedCollectionConfig): string 
 
 /** Builds the command palette's "go to" rows and searchable collections, in sidebar order, then Settings collections and pages. */
 export function buildPaletteModel({
+  renderIcon,
   settingsEntries = [],
   ...props
 }: BuildPaletteModelProps): PaletteModel {
   const { config, i18n, permissions, visibleEntities } = props;
   const adminRoute = config.routes.admin;
-  const collectionGroup = i18n.t('general:collections');
-  const settingsGroup = i18n.t('general:settings');
   const { groups, items } = buildCollectionGroups(props);
+  const page = (
+    { icon, label, path }: { icon?: CustomComponent | string; label: string; path: string },
+    fallback: PaletteIconFallback = 'collection',
+  ): PaletteRow => {
+    const rendered = renderIcon?.(icon, fallback);
+
+    return rendered === undefined ? { label, path } : { icon: rendered, label, path };
+  };
 
   const entries = [
-    ...buildNavModel(props).items.map(({ label, path }) => ({ group: null, label, path })),
-    ...items.map(({ label, path }) => ({ group: collectionGroup, label, path })),
-    ...groups.flatMap(({ items: groupItems, label: group }) =>
-      groupItems.map(({ label, path }) => ({ group, label, path })),
-    ),
+    ...buildNavModel(props).items.map((item) => page(item)),
+    ...items.map((item) => page(item)),
+    ...groups.flatMap(({ items: groupItems }) => groupItems.map((item) => page(item))),
     ...getSettingsCollections(config)
       .filter(
         ({ slug }) =>
           visibleEntities.collections.includes(slug) && permissions.collections?.[slug]?.read,
       )
-      .map(({ labels, slug }) => ({
-        group: settingsGroup,
-        label: getTranslation(labels.plural, i18n),
-        path: formatAdminURL({ adminRoute, path: `/collections/${slug}` }),
-      })),
-    ...settingsEntries.map((entry) => ({
-      group: settingsGroup,
-      label: getTranslation(entry.label, i18n),
-      path: formatAdminURL({ adminRoute, path: `/settings/${entry.path}` }),
-    })),
+      .map(({ admin, labels, slug }) =>
+        page({
+          icon: (admin as { icon?: CustomComponent | string }).icon,
+          label: getTranslation(labels.plural, i18n),
+          path: formatAdminURL({ adminRoute, path: `/collections/${slug}` }),
+        }),
+      ),
+    ...settingsEntries.map((entry) =>
+      page(
+        {
+          icon: entry.icon as CustomComponent | string | undefined,
+          label: getTranslation(entry.label, i18n),
+          path: formatAdminURL({ adminRoute, path: `/settings/${entry.path}` }),
+        },
+        'entry',
+      ),
+    ),
   ];
 
   const collectionByPath = new Map(

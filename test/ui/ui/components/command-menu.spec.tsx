@@ -62,6 +62,31 @@ describe('CommandMenu', () => {
     );
   });
 
+  it('draws an item icon before its label, hidden from screen readers, and none when unset', () => {
+    render(
+      <Harness
+        groups={[
+          {
+            id: 'go',
+            items: [
+              { icon: <svg data-testid="icon" />, id: 'home', label: 'Home' },
+              { id: 'plain', label: 'Plain' },
+            ],
+          },
+        ]}
+      />,
+    );
+
+    const home = screen.getByRole('option', { name: 'Home' });
+    const icon = home.querySelector('.fb-command-menu__icon');
+
+    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(icon?.nextElementSibling?.className).toBe('fb-command-menu__label');
+    expect(
+      screen.getByRole('option', { name: 'Plain' }).querySelector('.fb-command-menu__icon'),
+    ).toBeNull();
+  });
+
   it('keeps a label made of several nodes as one flex item, so it is not split by the gap', () => {
     render(
       <Harness

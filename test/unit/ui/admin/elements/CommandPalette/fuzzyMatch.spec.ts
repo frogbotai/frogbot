@@ -34,29 +34,20 @@ describe('fuzzyMatch', () => {
 
 describe('filterRows', () => {
   const rows = [
-    { group: null, label: 'Home', path: '/admin' },
-    { group: 'Collections', label: 'Media Packs', path: '/admin/collections/packs' },
-    { group: 'Collections', label: 'Pages', path: '/admin/collections/pages' },
-    { group: 'Accounts', label: 'Users', path: '/admin/collections/users' },
+    { label: 'Home', path: '/admin' },
+    { label: 'Media Packs', path: '/admin/collections/packs' },
+    { label: 'Pages', path: '/admin/collections/pages' },
+    { label: 'Users', path: '/admin/collections/users' },
   ];
 
-  it('groups rows in order when the query is empty', () => {
-    expect(filterRows(rows, ' ').map(({ group, rows: items }) => [group, items.length])).toEqual([
-      [null, 1],
-      ['Collections', 2],
-      ['Accounts', 1],
-    ]);
+  it('keeps every row in order when the query is empty', () => {
+    expect(filterRows(rows, ' ')).toEqual(rows);
   });
 
-  it('ranks matches within each group and drops empty groups', () => {
+  it('returns one flat list of matches, best first', () => {
     expect(filterRows(rows, 'pa')).toEqual([
-      {
-        group: 'Collections',
-        rows: [
-          { ...rows[2], matchIndices: [0, 1] },
-          { ...rows[1], matchIndices: [6, 7] },
-        ],
-      },
+      { ...rows[2], matchIndices: [0, 1] },
+      { ...rows[1], matchIndices: [6, 7] },
     ]);
   });
 });
