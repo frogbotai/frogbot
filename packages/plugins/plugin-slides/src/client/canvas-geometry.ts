@@ -49,7 +49,7 @@ export type SnapGuide = {
 
 export type CanvasRect = { x: number; y: number; w: number; h: number };
 
-export const TEXT_TAGS = new Set([
+const TEXT_TAGS = new Set([
   'h1',
   'h2',
   'h3',
@@ -63,6 +63,30 @@ export const TEXT_TAGS = new Set([
   'th',
   'span',
 ]);
+
+/** Generated slides often put captions and numbers directly in a div. */
+export function isTextElement(el: HTMLElement): boolean {
+  if (TEXT_TAGS.has(el.localName) || el.hasAttribute('data-text')) return true;
+
+  return (
+    el.localName === 'div' &&
+    !el.hasAttribute('data-group') &&
+    Boolean(el.textContent?.trim()) &&
+    !el.querySelector(':not(b,strong,em,i,br,span,u,s,small,mark,sub,sup,a)')
+  );
+}
+
+/** Name the selection in the editor without exposing markup to the person editing. */
+export function selectionName(info: SelectedElementInfo): string {
+  if (/^h[1-6]$/.test(info.tag)) return 'heading';
+  if (info.isImage) return 'image';
+  if (info.isTable) return 'table';
+  if (info.isShape) return 'shape';
+  if (info.isIcon) return 'icon';
+  if (info.isConnector) return 'connector';
+
+  return info.isText ? 'text' : 'selection';
+}
 
 export const SAFE_MARGIN = 128;
 
@@ -102,6 +126,12 @@ export function formatTransform(tx: number, ty: number, rot: number): string | n
   return parts.length > 0 ? parts.join(' ') : null;
 }
 
+function solidColor(value: string): string | null {
+  if (!value || value === 'transparent' || /^rgba\([^)]*,\s*0\)$/.test(value)) return null;
+
+  return parseCssColorToHex(value);
+}
+
 function isSelectableElement(el: HTMLElement, section: HTMLElement): boolean {
   if (el === section) return false;
 
@@ -111,12 +141,15 @@ function isSelectableElement(el: HTMLElement, section: HTMLElement): boolean {
 
   if (tag === 'div') {
     const cs = window.getComputedStyle(el);
-    const hasBg = cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent';
+    const hasBg =
+      Boolean(solidColor(cs.backgroundColor)) ||
+      (cs.backgroundImage && cs.backgroundImage !== 'none');
+
     const hasBorder = Number.parseFloat(cs.borderTopWidth) > 0;
     const isGroup = el.hasAttribute('data-group');
     const isEmpty = el.children.length === 0;
 
-    return hasBg || hasBorder || isGroup || isEmpty;
+    return hasBg || hasBorder || isGroup || isEmpty || isTextElement(el);
   }
 
   return true;
@@ -136,6 +169,11 @@ export function findSelectableTarget(
         const custom = cur.closest('x-icon, x-connector, x-shape') as HTMLElement | null;
 
         return custom ?? cur;
+      }
+
+      if (cur.matches('b,strong,em,i,br,u,s,small,mark,sub,sup,a')) {
+        cur = cur.parentElement;
+        continue;
       }
 
       if (tag === 'tr' || tag === 'tbody' || tag === 'thead') {
@@ -183,7 +221,7 @@ export function measureSelectedElement(
     tag,
     text: (el.textContent ?? '').trim().slice(0, 140),
     locked: Boolean(el.closest('[data-locked]')),
-    isText: TEXT_TAGS.has(tag) || el.hasAttribute('data-text'),
+    isText: isTextElement(el),
     isTable: tag === 'table',
     isImage: tag === 'img',
     isShape: tag === 'x-shape',
@@ -213,12 +251,16 @@ export function measureSelectedElement(
     lineHeight: cs.lineHeight || '1.4',
     letterSpacing: cs.letterSpacing || 'normal',
     color: parseCssColorToHex(cs.color) ?? '#141821',
-    backgroundColor: parseCssColorToHex(cs.backgroundColor) ?? 'transparent',
-    sectionBackgroundColor: parseCssColorToHex(secCs.backgroundColor) ?? '#f8f7f4',
+    backgroundColor: solidColor(cs.backgroundColor) ?? 'transparent',
+    sectionBackgroundColor:
+      solidColor(cs.backgroundColor) ??
+      solidColor(secCs.backgroundImage?.match(/rgba?\([^)]+\)/i)?.[0] ?? '') ??
+      solidColor(secCs.backgroundColor) ??
+      '#f8f7f4',
     borderColor: parseCssColorToHex(cs.borderTopColor) ?? '#e2e5ec',
     borderWidth: Math.round(Number.parseFloat(cs.borderTopWidth) || 0),
     borderRadius: Math.round(Number.parseFloat(cs.borderTopLeftRadius) || 0),
-    opacity: Math.round((Number.parseFloat(cs.opacity) || 1) * 100),
+    opacity: Math.round(Number.parseFloat(cs.opacity || '1') * 100),
     padding: Math.round(Number.parseFloat(cs.paddingTop) || 0),
   };
 }

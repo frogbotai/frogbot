@@ -36,6 +36,7 @@ export type UseSlideShortcutsOptions = {
   selectedPath: ElementPath | null;
   selectedInfo: SelectedElementInfo | null;
   onStartPresenting: (fromBeginning: boolean) => void;
+  onAsk?: () => void;
   onOpenFind: () => void;
   onTogglePanels: () => void;
   onUndo: () => void;
@@ -63,6 +64,7 @@ export function useSlideShortcuts({
   selectedPath,
   selectedInfo,
   onStartPresenting,
+  onAsk,
   onOpenFind,
   onTogglePanels,
   onUndo,
@@ -92,6 +94,13 @@ export function useSlideShortcuts({
       if (!inPanel) return;
 
       const meta = event.metaKey || event.ctrlKey;
+
+      if (onAsk && meta && event.key === "'" && !event.altKey && !event.isComposing) {
+        event.preventDefault();
+        onAsk();
+
+        return;
+      }
 
       if ((meta && event.key === 'Enter') || event.key === 'F5') {
         event.preventDefault();
@@ -278,6 +287,7 @@ export function useSlideShortcuts({
     onDuplicateSlide,
     onInsertElement,
     onNavigateSlide,
+    onAsk,
     onOpenFind,
     onRedo,
     onSelectPath,
