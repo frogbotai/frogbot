@@ -16,6 +16,7 @@ import {
   type SlideRecord,
   type SlidesDeck,
   uniqueSlideId,
+  unskipSlide,
   withSpeakerNotes,
 } from '../schema.js';
 
@@ -109,6 +110,8 @@ export function useDeckHistory({
 
       let updated: SlideRecord = { ...target, ...patch };
 
+      if (patch.skipped === false) updated = unskipSlide(updated);
+
       if (patch.transition !== undefined) {
         updated = { ...updated, html: patchSlideTransition(updated.html, patch.transition) };
       }
@@ -187,7 +190,9 @@ export function useDeckHistory({
 
       const nextSlides = deck.slides.filter((_, at) => at !== idx);
 
-      commitDeck({ ...deck, slides: nextSlides });
+      const cover = deck.cover === deck.slides[idx]?.id ? nextSlides[0]?.id : deck.cover;
+
+      commitDeck({ ...deck, cover, slides: nextSlides });
       onSelectIndex(Math.max(0, Math.min(idx, nextSlides.length - 1)));
     },
     [commitDeck, deck, onSelectIndex, readOnly],
@@ -197,7 +202,14 @@ export function useDeckHistory({
     (fromIdx: number, toIdx: number) => {
       if (readOnly || fromIdx === toIdx) return;
 
-      if (toIdx < 0 || toIdx >= deck.slides.length) return;
+      if (
+        fromIdx < 0 ||
+        fromIdx >= deck.slides.length ||
+        toIdx < 0 ||
+        toIdx >= deck.slides.length
+      ) {
+        return;
+      }
 
       const nextSlides = [...deck.slides];
       const [moved] = nextSlides.splice(fromIdx, 1);

@@ -7,7 +7,8 @@ import {
 } from 'frogbot';
 
 import { SLIDES_ARTIFACT_INSTRUCTIONS, slidesSkill } from './instructions.js';
-import { deckToModel, slidesContentSchema } from './schema.js';
+import { createStarterDeck } from './layouts.js';
+import { deckToModel, slidesContentSchema, type SlidesDeck } from './schema.js';
 import { createSlidesTools } from './tools.js';
 
 export {
@@ -138,12 +139,15 @@ declare module 'frogbot' {
  * create and edit incrementally (`slides_upsert`, `slides_edit`, `slides_reorder`) and people
  * view, edit visually, theme, present, and export in the chat side panel.
  */
-export const slidesArtifact: ArtifactKind<typeof slidesContentSchema> = {
+export const slidesArtifact: ArtifactKind<typeof slidesContentSchema> & {
+  defaultContent: () => SlidesDeck;
+} = {
   slug: 'slides',
   label: 'Slides',
   icon: 'tile',
   component: SLIDES_ARTIFACT_COMPONENT,
   content: slidesContentSchema,
+  defaultContent: () => createStarterDeck(),
   instructions: SLIDES_ARTIFACT_INSTRUCTIONS,
   toModel: deckToModel,
   tools: [],

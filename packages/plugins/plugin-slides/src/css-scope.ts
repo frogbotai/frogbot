@@ -127,14 +127,13 @@ function scopeRulesInternal(css: string, scopeSelector: string): string {
 
 /**
  * Sanitizes and scopes deck CSS to a specific slide container selector so rules never leak into
- * FrogBot's host chrome. Maps `:root` / `body` to the slide container and `section` to the slide root.
+ * FrogBot's host chrome. Start with neutral typography and block containers so app classes
+ * such as Payload's `.card` cannot impose a layout on the deck.
  */
 export function scopeDeckCss(rawCss: string | undefined, scopeSelector: string): string {
-  const clean = sanitizeDeckCss(rawCss);
-
-  if (!clean.trim()) return '';
-
-  return scopeRulesInternal(clean, scopeSelector);
+  return `${scopeSelector} { font: 16px/normal system-ui, sans-serif; letter-spacing: normal; white-space: normal; text-align: left; }
+${scopeSelector} :where(div[class], header[class], footer[class], section[class]) { all: revert; box-sizing: border-box; display: block; }
+${scopeRulesInternal(sanitizeDeckCss(rawCss), scopeSelector)}`;
 }
 
 /** Strips unsafe constructs from an inline `style` attribute value. */

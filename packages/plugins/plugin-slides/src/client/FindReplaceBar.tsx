@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { sanitizeSlideHtml } from '../sanitizer.js';
 import type { SlidesDeck } from '../schema.js';
 
 export type FindMatch = {
@@ -23,63 +24,40 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function replaceInSlideText(
-  html: string,
-  find: string,
-  replace: string,
-  matchCase: boolean,
-  all: boolean,
-): { html: string; count: number } {
-  if (!find || typeof DOMParser === 'undefined') return { html, count: 0 };
+function editableText(html: string) {
+  if (typeof document === 'undefined') return null;
 
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(html, 'text/html');
-  const section = doc.body.querySelector('section');
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const section = template.content.querySelector('section');
+  if (!section) return null;
 
-  if (!section) return { html, count: 0 };
+  const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
 
-  const flags = `${all ? 'g' : ''}${matchCase ? '' : 'i'}`;
-  const regex = new RegExp(escapeRegExp(find), flags);
-  const walker = doc.createTreeWalker(section, NodeFilter.SHOW_TEXT);
-  let count = 0;
-
-  let node = walker.nextNode();
-
-  while (node) {
-    const parentTag = node.parentElement?.tagName.toLowerCase();
-
-    if (parentTag !== 'style' && parentTag !== 'script' && node.nodeValue) {
-      const value = node.nodeValue;
-
-      if (regex.test(value)) {
-        regex.lastIndex = 0;
-
-        if (all) {
-          const matches = value.match(new RegExp(escapeRegExp(find), matchCase ? 'g' : 'gi'));
-
-          count += matches?.length ?? 0;
-          node.nodeValue = value.replace(regex, () => replace);
-        } else if (count === 0) {
-          count = 1;
-          node.nodeValue = value.replace(regex, () => replace);
-          break;
-        }
-      }
-    }
-
-    node = walker.nextNode();
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.parentElement?.closest('aside, style, script, x-embed, [data-locked]')) continue;
+    if (node.nodeValue?.trim()) nodes.push(node as Text);
   }
 
-  return { html: section.outerHTML, count };
+  return { section, nodes };
 }
 
-function countInSlideText(html: string, find: string, matchCase: boolean): number {
-  if (!find) return 0;
+function replaceInSlideText(html: string, pattern: RegExp, replacement: string): string {
+  const parsed = editableText(html);
+  if (!parsed) return html;
 
-  const textOnly = html.replace(/<aside\b[^>]*>[\s\S]*?<\/aside>/gi, ' ').replace(/<[^>]+>/g, ' ');
-  const re = new RegExp(escapeRegExp(find), matchCase ? 'g' : 'gi');
+  let changed = false;
 
-  return textOnly.match(re)?.length ?? 0;
+  for (const node of parsed.nodes) {
+    const next = node.data.replace(pattern, () => replacement);
+    if (next === node.data) continue;
+    node.data = next;
+    changed = true;
+    if (!pattern.global) break;
+  }
+
+  return changed ? parsed.section.outerHTML : html;
 }
 
 /** Find and replace toolbar across the current slide or every slide in the deck. */
@@ -95,7 +73,6 @@ export function FindReplaceBar({
   const [replacement, setReplacement] = useState('');
   const [scope, setScope] = useState<'all' | 'current'>('all');
   const [matchCase, setMatchCase] = useState(false);
-  const [cursor, setCursor] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -104,7 +81,10 @@ export function FindReplaceBar({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (
+        event.key === 'Escape' &&
+        !(event.target instanceof Element && event.target.closest('[role="dialog"]'))
+      ) {
         event.preventDefault();
         event.stopPropagation();
         onClose();
@@ -116,75 +96,67 @@ export function FindReplaceBar({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose]);
 
+  const slideText = useMemo(
+    () =>
+      deck.slides.map((slide) => {
+        if (sanitizeSlideHtml(slide.html, slide.id).held) return [];
+
+        return editableText(slide.html)?.nodes.map((node) => node.data) ?? [];
+      }),
+    [deck.slides],
+  );
+
   const matches = useMemo<FindMatch[]>(() => {
     if (!query) return [];
 
+    const pattern = new RegExp(escapeRegExp(query), matchCase ? 'g' : 'gi');
     const results: FindMatch[] = [];
 
-    deck.slides.forEach((slide, idx) => {
-      if (scope === 'current' && idx !== currentSlideIndex) return;
-
-      const occurrences = countInSlideText(slide.html, query, matchCase);
+    slideText.forEach((nodes, slideIndex) => {
+      if (scope === 'current' && slideIndex !== currentSlideIndex) return;
+      const occurrences = nodes.reduce(
+        (sum, value) => sum + (value.match(pattern)?.length ?? 0),
+        0,
+      );
 
       if (occurrences > 0) {
-        results.push({ slideIndex: idx, slideId: slide.id, occurrences });
+        results.push({ slideIndex, slideId: deck.slides[slideIndex].id, occurrences });
       }
     });
 
     return results;
-  }, [currentSlideIndex, deck.slides, matchCase, query, scope]);
+  }, [currentSlideIndex, deck.slides, matchCase, query, scope, slideText]);
 
-  const totalOccurrences = useMemo(
-    () => matches.reduce((sum, item) => sum + item.occurrences, 0),
-    [matches],
-  );
+  const totalOccurrences = matches.reduce((sum, item) => sum + item.occurrences, 0);
+
+  const canNavigate = matches.some((item) => item.slideIndex !== currentSlideIndex);
 
   const navigateMatch = (delta: number) => {
     if (matches.length === 0) return;
+    const next =
+      delta > 0
+        ? (matches.find((item) => item.slideIndex > currentSlideIndex) ?? matches[0])
+        : ([...matches].reverse().find((item) => item.slideIndex < currentSlideIndex) ??
+          matches[matches.length - 1]);
 
-    const next = (cursor + delta + matches.length) % matches.length;
-
-    setCursor(next);
-    onJumpToSlide(matches[next].slideIndex);
+    onJumpToSlide(next.slideIndex);
   };
 
-  const replaceOne = () => {
+  const replaceMatches = (all: boolean) => {
     if (readOnly || !query || matches.length === 0) return;
 
-    const target = matches[cursor % matches.length];
-    const slide = deck.slides[target.slideIndex];
-
-    if (!slide) return;
-
-    const { html, count } = replaceInSlideText(slide.html, query, replacement, matchCase, false);
-
-    if (count > 0) {
-      onUpdateDeck({
-        ...deck,
-        slides: deck.slides.map((s, idx) => (idx === target.slideIndex ? { ...s, html } : s)),
-      });
-    }
-  };
-
-  const replaceAll = () => {
-    if (readOnly || !query || matches.length === 0) return;
-
-    let changed = false;
+    const target = matches.find((item) => item.slideIndex >= currentSlideIndex) ?? matches[0];
+    const indices = new Set((all ? matches : [target]).map((item) => item.slideIndex));
+    const pattern = new RegExp(escapeRegExp(query), (all ? 'g' : '') + (matchCase ? '' : 'i'));
     const slides = deck.slides.map((slide, idx) => {
-      if (scope === 'current' && idx !== currentSlideIndex) return slide;
+      if (!indices.has(idx)) return slide;
+      const html = replaceInSlideText(slide.html, pattern, replacement);
 
-      const { html, count } = replaceInSlideText(slide.html, query, replacement, matchCase, true);
-
-      if (count > 0) {
-        changed = true;
-
-        return { ...slide, html };
-      }
-
-      return slide;
+      return html === slide.html ? slide : { ...slide, html };
     });
 
-    if (changed) onUpdateDeck({ ...deck, slides });
+    if (!all && target.slideIndex !== currentSlideIndex) onJumpToSlide(target.slideIndex);
+    if (slides.some((slide, idx) => slide !== deck.slides[idx])) onUpdateDeck({ ...deck, slides });
   };
 
   return (
@@ -192,10 +164,8 @@ export function FindReplaceBar({
       <div className="fb-slides-findbar__row">
         <input
           aria-label="Find text"
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setCursor(0);
-          }}
+          onChange={(e) => setQuery(e.target.value)}
+          title="Search slide text, excluding locked elements and speaker notes"
           onKeyDown={(e) => {
             if (e.key === 'Enter') navigateMatch(e.shiftKey ? -1 : 1);
           }}
@@ -204,13 +174,13 @@ export function FindReplaceBar({
           type="text"
           value={query}
         />
-        <span className="fb-slides-findbar__count">
+        <span className="fb-slides-findbar__count" role="status">
           {query ? `${totalOccurrences} match${totalOccurrences === 1 ? '' : 'es'}` : ''}
         </span>
         <button
           className="fb-slide-up-1"
-          aria-label="Previous match"
-          disabled={matches.length === 0}
+          aria-label="Previous matching slide"
+          disabled={!canNavigate}
           onClick={() => navigateMatch(-1)}
           type="button"
         >
@@ -218,8 +188,8 @@ export function FindReplaceBar({
         </button>
         <button
           className="fb-slide-up-1"
-          aria-label="Next match"
-          disabled={matches.length === 0}
+          aria-label="Next matching slide"
+          disabled={!canNavigate}
           onClick={() => navigateMatch(1)}
           type="button"
         >
@@ -227,6 +197,7 @@ export function FindReplaceBar({
         </button>
         <label className="fb-slides-findbar__toggle">
           <input
+            aria-label="Match case"
             checked={matchCase}
             onChange={(e) => setMatchCase(e.target.checked)}
             type="checkbox"
@@ -263,7 +234,7 @@ export function FindReplaceBar({
           <button
             className="fb-slide-up-1"
             disabled={!query || matches.length === 0}
-            onClick={replaceOne}
+            onClick={() => replaceMatches(false)}
             type="button"
           >
             Replace
@@ -271,7 +242,7 @@ export function FindReplaceBar({
           <button
             className="fb-slide-up-1"
             disabled={!query || matches.length === 0}
-            onClick={replaceAll}
+            onClick={() => replaceMatches(true)}
             type="button"
           >
             Replace all

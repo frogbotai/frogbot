@@ -1,16 +1,23 @@
 'use client';
 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@frogbotai/ui';
+import { MoreHorizontalIcon, PlusSignIcon } from '@frogbotai/ui/icons';
 import type { DragEvent } from 'react';
 
 import type { SlideLayoutId } from '../layouts.js';
-import { extractSlideTitle, type SlideRecord, type SlidesDeck } from '../schema.js';
+import { extractSlideTitle, isSlideSkipped, type SlideRecord, type SlidesDeck } from '../schema.js';
 import { SlideCanvas } from './SlideCanvas.js';
 
 export type SlideGridProps = {
   deck: SlidesDeck;
   activeIndex: number;
   readOnly: boolean;
-  onSelectSlide: (idx: number) => void;
   onOpenSlide: (idx: number) => void;
   onAddSlide: (layoutId: SlideLayoutId, insertAfterIdx: number) => void;
   onDuplicateSlide: (idx: number) => void;
@@ -25,7 +32,6 @@ export function SlideGrid({
   deck,
   activeIndex,
   readOnly,
-  onSelectSlide,
   onOpenSlide,
   onAddSlide,
   onDuplicateSlide,
@@ -40,7 +46,7 @@ export function SlideGrid({
     <div aria-label="Slide grid" className="fb-slides-grid" role="region">
       {deck.slides.map((slide, idx) => (
         <div
-          className={`fb-slides-grid__card ${idx === activeIndex ? 'is-active' : ''} ${slide.skipped ? 'is-skipped' : ''}`}
+          className={`fb-slides-grid__card ${idx === activeIndex ? 'is-active' : ''} ${isSlideSkipped(slide) ? 'is-skipped' : ''}`}
           draggable={!readOnly}
           key={slide.id}
           onDragOver={(e) => e.preventDefault()}
@@ -49,11 +55,12 @@ export function SlideGrid({
         >
           <button
             className="fb-slides-grid__thumb-btn fb-slide-none"
-            onClick={() => onSelectSlide(idx)}
-            onDoubleClick={() => onOpenSlide(idx)}
+            aria-label={`Open slide ${idx + 1}, ${extractSlideTitle(slide, idx)}`}
+            aria-current={idx === activeIndex ? 'true' : undefined}
+            onClick={() => onOpenSlide(idx)}
             type="button"
           >
-            <span className="fb-slides-grid__thumb">
+            <span className="fb-slides-grid__thumb" inert>
               <SlideCanvas
                 css={deck.css}
                 faces={deck.faces}
@@ -61,7 +68,7 @@ export function SlideGrid({
                 size={deck.size}
                 slide={slide}
               />
-              {slide.skipped ? <span className="fb-slides-badge">Skipped</span> : null}
+              {isSlideSkipped(slide) ? <span className="fb-slides-badge">Skipped</span> : null}
               {deck.cover === slide.id ? (
                 <span className="fb-slides-badge is-cover">Cover</span>
               ) : null}
@@ -71,34 +78,35 @@ export function SlideGrid({
             <span className="fb-slides-grid__num">{idx + 1}</span>
             <span className="fb-slides-grid__title">{extractSlideTitle(slide, idx)}</span>
             {!readOnly ? (
-              <div className="fb-slides-grid__actions">
-                <button
-                  className="fb-slide-up-1"
-                  onClick={() => onDuplicateSlide(idx)}
-                  title="Duplicate slide"
-                  type="button"
-                >
-                  Dup
-                </button>
-                <button
-                  className="fb-slide-up-1"
-                  onClick={() => onToggleSkip(idx, { skipped: !slide.skipped })}
-                  title={slide.skipped ? 'Unskip slide' : 'Skip slide'}
-                  type="button"
-                >
-                  {slide.skipped ? 'Show' : 'Skip'}
-                </button>
-                {slideCount > 1 ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
                   <button
-                    className="fb-slide-up-1"
-                    onClick={() => onDeleteSlide(idx)}
-                    title="Delete slide"
+                    aria-label={`Actions for slide ${idx + 1}`}
+                    className="fb-slides-grid__actions fb-slide-up-1"
                     type="button"
                   >
-                    ×
+                    <MoreHorizontalIcon aria-hidden size={16} />
                   </button>
-                ) : null}
-              </div>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => onDuplicateSlide(idx)}>
+                    Duplicate slide
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => onToggleSkip(idx, { skipped: !isSlideSkipped(slide) })}
+                  >
+                    {isSlideSkipped(slide) ? 'Show slide' : 'Skip slide'}
+                  </DropdownMenuItem>
+                  {slideCount > 1 ? (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onSelect={() => onDeleteSlide(idx)}>
+                        Delete slide
+                      </DropdownMenuItem>
+                    </>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : null}
           </div>
         </div>
@@ -110,7 +118,7 @@ export function SlideGrid({
           onClick={() => onAddSlide('title-body', slideCount - 1)}
           type="button"
         >
-          + New slide
+          <PlusSignIcon aria-hidden size={16} /> New slide
         </button>
       ) : null}
     </div>

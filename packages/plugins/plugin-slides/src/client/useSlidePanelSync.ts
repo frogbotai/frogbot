@@ -8,6 +8,7 @@ import type { SelectedElementInfo } from './canvas-geometry.js';
 
 export type UseSlidePanelSyncOptions = {
   slideCount: number;
+  hasVisibleSlides: boolean;
   activeIndex: number;
   currentSlide: SlideRecord | undefined;
   selectedInfo: SelectedElementInfo | null;
@@ -31,6 +32,7 @@ export type UseSlidePanelSyncOptions = {
 /** Keeps FrogBot's side-panel action bar, ••• menu, and composer context chip synced with the active slide. */
 export function useSlidePanelSync({
   slideCount,
+  hasVisibleSlides,
   activeIndex,
   currentSlide,
   selectedInfo,
@@ -80,19 +82,18 @@ export function useSlidePanelSync({
     setActions([
       {
         label: 'Present',
-        icon: 'maximize',
         primary: true,
-        disabled: slideCount === 0,
+        disabled: !hasVisibleSlides,
         onSelect: () => handlersRef.current.onStartPresenting(false),
       },
       {
         label: 'Present from beginning',
-        disabled: slideCount === 0,
+        disabled: !hasVisibleSlides,
         onSelect: () => handlersRef.current.onStartPresenting(true),
       },
       {
         label: 'Export…',
-        disabled: slideCount === 0,
+        disabled: !hasVisibleSlides,
         onSelect: () => handlersRef.current.onOpenExport(),
       },
       {
@@ -127,7 +128,7 @@ export function useSlidePanelSync({
         onSelect: () => handlersRef.current.onToggleSource(),
       },
     ]);
-  }, [setActions, showInspector, showNotes, showRail, slideCount, viewMode]);
+  }, [hasVisibleSlides, setActions, showInspector, showNotes, showRail, slideCount, viewMode]);
 
   useEffect(() => {
     if (!currentSlide) {

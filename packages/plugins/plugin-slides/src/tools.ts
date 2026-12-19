@@ -17,6 +17,7 @@ import {
   slideSizeSchema,
   slideTransitionSchema,
   uniqueSlideId,
+  unskipSlide,
   withSpeakerNotes,
 } from './schema.js';
 
@@ -150,9 +151,12 @@ export function createSlidesTools(getKind: () => AnyArtifactKind): SlideTool[] {
               const nextNotes =
                 incoming.notes !== undefined
                   ? incoming.notes
-                  : sanitized?.notes || extractSpeakerNotes(baseRecord);
+                  : sanitized?.notes || extractSpeakerNotes(existing);
 
-              slides[existingIndex] = withSpeakerNotes(baseRecord, nextNotes);
+              slides[existingIndex] = withSpeakerNotes(
+                incoming.skipped === false ? unskipSlide(baseRecord) : baseRecord,
+                nextNotes,
+              );
             } else {
               const id = uniqueSlideId(
                 slides.map((s) => s.id),
@@ -161,7 +165,7 @@ export function createSlidesTools(getKind: () => AnyArtifactKind): SlideTool[] {
 
               const sanitized = sanitizeSlideHtml(normalizedSingle.html, id);
               const notes = incoming.notes ?? sanitized.notes;
-              const record = withSpeakerNotes(
+              const withNotes = withSpeakerNotes(
                 {
                   id,
                   html: sanitized.html,
@@ -171,6 +175,8 @@ export function createSlidesTools(getKind: () => AnyArtifactKind): SlideTool[] {
                 },
                 notes,
               );
+
+              const record = incoming.skipped === false ? unskipSlide(withNotes) : withNotes;
 
               if (incoming.insertAfter) {
                 const afterIdx = slides.findIndex((s) => s.id === incoming.insertAfter);
@@ -301,7 +307,10 @@ export function createSlidesTools(getKind: () => AnyArtifactKind): SlideTool[] {
           const slide = deck.slides[idx];
           const replaced = applyReplace(slide.html, `slide "${slide.id}"`);
           const sanitized = sanitizeSlideHtml(replaced, slide.id);
-          const nextNotes = sanitized.notes || extractSpeakerNotes(slide);
+          const nextNotes = /<aside\b/i.test(slide.html)
+            ? sanitized.notes
+            : sanitized.notes || slide.notes || '';
+
           const updatedSlide = withSpeakerNotes({ ...slide, html: sanitized.html }, nextNotes);
 
           const slides = deck.slides.map((item, at) => (at === idx ? updatedSlide : item));
@@ -428,13 +437,11 @@ export function createSlidesTools(getKind: () => AnyArtifactKind): SlideTool[] {
 
             if (skipSet.has(slide.id)) next.skipped = true;
 
-            if (unskipSet.has(slide.id)) delete next.skipped;
-
             if (input.transitions && slide.id in input.transitions) {
               next.transition = input.transitions[slide.id];
             }
 
-            return next;
+            return unskipSet.has(slide.id) ? unskipSlide(next) : next;
           });
         }
 

@@ -29,7 +29,7 @@ export function beginDragMove(
 ): void {
   const el = resolveElementByPath(ctx.section, ctx.selectedPath);
 
-  if (!el || el.hasAttribute('data-locked')) return;
+  if (!el || el.closest('[data-locked]')) return;
 
   const initialRect = rectInCanvas(el, ctx.section, ctx.scale);
   const isAbsolute = window.getComputedStyle(el).position === 'absolute';
@@ -103,7 +103,7 @@ export function beginResize(
 ): void {
   const el = resolveElementByPath(ctx.section, ctx.selectedPath);
 
-  if (!el || el.hasAttribute('data-locked')) return;
+  if (!el || el.closest('[data-locked]')) return;
 
   const orig = rectInCanvas(el, ctx.section, ctx.scale);
   const isAbsolute = window.getComputedStyle(el).position === 'absolute';
@@ -178,7 +178,7 @@ export function beginRotate(
 ): void {
   const el = resolveElementByPath(ctx.section, ctx.selectedPath);
 
-  if (!el || el.hasAttribute('data-locked')) return;
+  if (!el || el.closest('[data-locked]')) return;
 
   const r = el.getBoundingClientRect();
   const cx = r.left + r.width / 2;

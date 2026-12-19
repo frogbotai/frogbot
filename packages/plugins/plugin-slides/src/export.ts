@@ -44,31 +44,16 @@ export function parseSlideRange(range: string | undefined, total: number): numbe
   }
 
   const picked = new Set<number>();
-  const parts = range.split(',');
 
-  for (const rawPart of parts) {
-    const part = rawPart.trim();
+  for (const part of range.split(',')) {
+    const match = /^(\d+)(?:\s*[-–]\s*(\d+))?$/.exec(part.trim());
+    if (!match) return [];
 
-    if (!part) continue;
+    const start = Number(match[1]);
+    const end = Number(match[2] ?? match[1]);
+    if (start < 1 || end < start || end > total) return [];
 
-    const dash = /^(\d+)\s*-\s*(\d+)$/.exec(part);
-
-    if (dash) {
-      const start = Math.max(1, Number.parseInt(dash[1], 10));
-      const end = Math.min(total, Number.parseInt(dash[2], 10));
-
-      for (let i = start; i <= end; i += 1) picked.add(i - 1);
-
-      continue;
-    }
-
-    const single = /^(\d+)$/.exec(part);
-
-    if (single) {
-      const idx = Number.parseInt(single[1], 10);
-
-      if (idx >= 1 && idx <= total) picked.add(idx - 1);
-    }
+    for (let i = start; i <= end; i += 1) picked.add(i - 1);
   }
 
   return [...picked].sort((a, b) => a - b);
@@ -140,7 +125,7 @@ export function buildStandaloneHtml(
     })
     .join('\n');
 
-  const scopedCss = deck.css ? scopeDeckCss(deck.css, '.deck-slide') : '';
+  const scopedCss = scopeDeckCss(deck.css, '.deck-slide');
 
   const html = `<!doctype html>
 <html lang="en">
@@ -328,13 +313,11 @@ export function exportDeckToPdf(deck: SlidesDeck, options: ExportOptions = {}): 
     })
     .join('\n');
 
-  const scopedCss = deck.css ? scopeDeckCss(deck.css, '.pdf-slide') : '';
+  const scopedCss = scopeDeckCss(deck.css, '.pdf-slide');
   const win = window.open('', '_blank', 'width=1024,height=720');
 
   if (!win) {
-    warnings.push('Pop-up blocked — allow pop-ups or download as Web page (.html) and print.');
-
-    return { filename: safeFileName(title, 'pdf'), slideCount: slides.length, warnings };
+    throw new Error('Allow pop-ups for this site, then try printing again.');
   }
 
   win.document.write(`<!doctype html>
@@ -372,38 +355,42 @@ export function exportDeckToPdf(deck: SlidesDeck, options: ExportOptions = {}): 
   return { filename: safeFileName(title, 'pdf'), slideCount: slides.length, warnings };
 }
 
+/** Serializes slide content as well-formed SVG with an XHTML canvas for image export. */
+export function buildSlideSvg(deck: SlidesDeck, slideIndex: number): string {
+  const slide = deck.slides[slideIndex];
+  const { width, height } = slideDimensions(deck.size);
+
+  if (!slide || isSlideSkipped(slide)) {
+    throw new Error('Select a visible slide to save as an image.');
+  }
+
+  const sanitized = sanitizeSlideHtml(slide.html, slide.id);
+  const hydrated = hydrateSlideHtmlString(sanitized.html, `png-${slideIndex}`);
+  const scopedCss = scopeDeckCss(deck.css, '.png-root');
+  const doc = document.implementation.createHTMLDocument();
+  const frame = doc.createElement('div');
+  const style = doc.createElement('style');
+
+  frame.className = 'png-root';
+  frame.style.cssText = `width:${width}px;height:${height}px;overflow:hidden;position:relative`;
+  frame.innerHTML = hydrated;
+  style.textContent = `*,*::before,*::after{box-sizing:border-box}.png-root>section{position:relative;width:${width}px;height:${height}px;overflow:hidden}.png-root>section>aside{display:none}${scopedCss}`;
+  frame.prepend(style);
+
+  const xhtml = new XMLSerializer().serializeToString(frame);
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject width="100%" height="100%">${xhtml}</foreignObject></svg>`;
+}
+
 /** Renders a single slide at full 1920×1080 / 1440×1080 into a PNG via SVG foreignObject -> Canvas. */
 export async function exportSlideToPng(
   deck: SlidesDeck,
   slideIndex: number,
   title?: string | null,
 ): Promise<ExportResult> {
-  const slide = deck.slides[slideIndex];
   const { width, height } = slideDimensions(deck.size);
   const warnings: string[] = [];
-
-  if (!slide) {
-    return {
-      filename: safeFileName(title ?? deck.title, 'png'),
-      slideCount: 0,
-      warnings: ['No slide selected.'],
-    };
-  }
-
-  const sanitized = sanitizeSlideHtml(slide.html, slide.id);
-  const hydrated = hydrateSlideHtmlString(sanitized.html, `png-${slideIndex}`);
-  const scopedCss = deck.css ? scopeDeckCss(deck.css, '.png-root') : '';
-  const svgMarkup = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-    <foreignObject width="100%" height="100%">
-      <div xmlns="http://www.w3.org/1999/xhtml" class="png-root" style="width:${width}px;height:${height}px;overflow:hidden;position:relative">
-        <style>*,*::before,*::after{box-sizing:border-box}.png-root>section{position:relative;width:${width}px;height:${height}px;overflow:hidden}.png-root>section>aside{display:none}${scopedCss}</style>
-        ${hydrated}
-      </div>
-    </foreignObject>
-  </svg>`;
-
-  const svgBlob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
-  const svgUrl = URL.createObjectURL(svgBlob);
+  const svgMarkup = buildSlideSvg(deck, slideIndex);
 
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -411,7 +398,7 @@ export async function exportSlideToPng(
 
       el.onload = () => resolve(el);
       el.onerror = () => reject(new Error('Could not rasterize slide SVG.'));
-      el.src = svgUrl;
+      el.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`;
     });
 
     const canvas = document.createElement('canvas');
@@ -441,18 +428,16 @@ export async function exportSlideToPng(
 
     return { filename, slideCount: 1, warnings };
   } catch {
-    warnings.push('Cross-origin image prevented PNG rasterization; exported SVG instead.');
+    warnings.push('This browser could not create a PNG. Saved an SVG instead.');
 
     const filename = safeFileName(
       `${title ?? deck.title ?? 'slide'}-slide-${slideIndex + 1}`,
       'svg',
     );
 
-    triggerDownload(svgBlob, filename);
+    triggerDownload(new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' }), filename);
 
     return { filename, slideCount: 1, warnings };
-  } finally {
-    URL.revokeObjectURL(svgUrl);
   }
 }
 

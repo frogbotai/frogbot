@@ -1,4 +1,4 @@
-import type { FrogBotConfig } from 'frogbot';
+import type { FrogBotConfig, ToolCtx } from 'frogbot';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -25,6 +25,7 @@ import {
   SLIDE_THEMES,
   slideDimensions,
   slidesArtifact,
+  type SlidesDeck,
   slidesPlugin,
   slidesSkill,
   suggestReadableShade,
@@ -81,6 +82,70 @@ describe('@frogbotai/plugin-slides schema & normalization', () => {
   it('returns exact canvas dimensions for 16:9 and 4:3', () => {
     expect(slideDimensions('16:9')).toEqual({ width: 1920, height: 1080, margin: 128 });
     expect(slideDimensions('4:3')).toEqual({ width: 1440, height: 1080, margin: 128 });
+  });
+});
+
+describe('@frogbotai/plugin-slides agent edits', () => {
+  async function editSlide(html: string, find: string, replace: string) {
+    const doc = {
+      id: 7,
+      kind: 'slides',
+      revision: 2,
+      chat: 8,
+      content: normalizeDeck({ slides: [{ id: 's1', html, notes: 'Internal price' }] }),
+    };
+
+    const ctx = {
+      agent: { chatId: doc.chat },
+      req: {
+        frogbot: {
+          findByID: () => Promise.resolve(doc),
+          update: ({ data }: { data: { content: SlidesDeck } }) => {
+            doc.content = data.content;
+            doc.revision += 1;
+
+            return Promise.resolve(doc);
+          },
+        },
+      },
+    } as unknown as ToolCtx;
+
+    const tool = slidesArtifact.tools!.find(({ slug }) => slug === 'slides_edit')!;
+
+    await tool.execute(
+      { id: 7, baseRevision: 2, target: 'slide', slideId: 's1', find, replace },
+      ctx,
+    );
+
+    expect(doc.revision).toBe(3);
+
+    return normalizeDeck(doc.content).slides[0];
+  }
+
+  it.each(['<aside>Internal price</aside>', 'Internal price'])(
+    'clears both stored copies when the agent removes %s',
+    async (find) => {
+      const slide = await editSlide(
+        '<section id="s1"><h1>Proposal</h1><aside>Internal price</aside></section>',
+        find,
+        '',
+      );
+
+      expect(slide.notes).toBeUndefined();
+      expect(slide.html).not.toContain('<aside');
+      expect(extractSpeakerNotes(slide)).toBe('');
+    },
+  );
+
+  it('preserves notes stored only in metadata during an unrelated edit', async () => {
+    const slide = await editSlide(
+      '<section id="s1"><h1>Proposal</h1></section>',
+      'Proposal',
+      'Plan',
+    );
+
+    expect(slide.html).toContain('<h1>Plan</h1>');
+    expect(extractSpeakerNotes(slide)).toBe('Internal price');
   });
 });
 
@@ -180,6 +245,21 @@ describe('@frogbotai/plugin-slides themes & contrast', () => {
 });
 
 describe('@frogbotai/plugin-slides export helpers', () => {
+  it('omits speaker notes from the entire web file when excluded', () => {
+    const deck = createStarterDeck('title', 'Export Test');
+    deck.slides[0] = withSpeakerNotes(deck.slides[0], 'Internal price');
+
+    expect(buildStandaloneHtml(deck, { includeNotes: false }).html).not.toContain('Internal price');
+    expect(buildStandaloneHtml(deck, { includeNotes: true }).html).toContain('Internal price');
+  });
+
+  it.each(['2-1', '0-2', '1, 4', '1, two', '1-4', '1,,2'])(
+    'rejects the whole range if any part is invalid (%s)',
+    (range) => {
+      expect(parseSlideRange(range, 3)).toEqual([]);
+    },
+  );
+
   it('parses slide ranges and excludes skipped slides', () => {
     expect(parseSlideRange('1-2, 4', 5)).toEqual([0, 1, 3]);
     expect(parseSlideRange('', 3)).toEqual([0, 1, 2]);

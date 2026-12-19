@@ -44,7 +44,7 @@ export type UseSlideShortcutsOptions = {
   onDuplicateSlide: (idx: number) => void;
   onDeleteElement: () => void;
   onClearSelection: () => void;
-  onZoomChange: (updater: (z: number | undefined) => number | undefined) => void;
+  onZoomChange: (step: -1 | 0 | 1) => void;
   onNavigateSlide: (updater: (idx: number) => number) => void;
   onInsertElement: (spec: InsertElementSpec) => void;
   onUpdateSlideHtml: (nextHtml: string) => void;
@@ -136,21 +136,21 @@ export function useSlideShortcuts({
 
       if ((meta && event.key === '0') || (event.shiftKey && event.key === '!')) {
         event.preventDefault();
-        onZoomChange(() => undefined);
+        onZoomChange(0);
 
         return;
       }
 
       if (meta && (event.key === '=' || event.key === '+')) {
         event.preventDefault();
-        onZoomChange((z) => Math.min(1.5, (z ?? 0.5) + 0.1));
+        onZoomChange(1);
 
         return;
       }
 
       if (meta && event.key === '-') {
         event.preventDefault();
-        onZoomChange((z) => Math.max(0.2, (z ?? 0.5) - 0.1));
+        onZoomChange(-1);
 
         return;
       }

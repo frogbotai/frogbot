@@ -11,13 +11,7 @@ import {
   useState,
 } from 'react';
 
-import {
-  type ElementPath,
-  elementPathFrom,
-  patchElementInnerHtml,
-  patchElementStyles,
-  resolveElementByPath,
-} from '../html-patch.js';
+import { type ElementPath, elementPathFrom, resolveElementByPath } from '../html-patch.js';
 import { hydrateSlideCustomElements } from '../hydrate.js';
 import { sanitizeSlideHtml, scopeDeckCss } from '../sanitizer.js';
 import { slideDimensions, type SlideFace, type SlideRecord, type SlideSize } from '../schema.js';
@@ -28,10 +22,10 @@ import {
   rectInCanvas,
   type SelectedElementInfo,
   type SnapGuide,
-  TEXT_TAGS,
 } from './canvas-geometry.js';
 import { beginDragMove, beginResize, beginRotate } from './canvas-interactions.js';
 import { TextFormatToolbar } from './TextFormatToolbar.js';
+import { useInlineEdit } from './useInlineEdit.js';
 
 export type { SelectedElementInfo } from './canvas-geometry.js';
 
@@ -106,7 +100,12 @@ export function SlideCanvas({
   const [fitScale, setFitScale] = useState(0.5);
   const [selectedRect, setSelectedRect] = useState<CanvasRect | null>(null);
   const [hoverRect, setHoverRect] = useState<CanvasRect | null>(null);
-  const [editingPath, setEditingPath] = useState<ElementPath | null>(null);
+  const { editingPath, startInlineEdit, commitInlineEdit, bumpInlineFontSize } = useInlineEdit(
+    contentRef,
+    slide,
+    mode === 'edit' ? onChangeHtml : undefined,
+  );
+
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
 
   const { width, height } = slideDimensions(size);
@@ -143,10 +142,7 @@ export function SlideCanvas({
   }, [width, height]);
 
   const sanitized = useMemo(() => sanitizeSlideHtml(slide.html, slide.id), [slide.html, slide.id]);
-  const scopedCss = useMemo(
-    () => (css ? scopeDeckCss(css, `.${scopeClass}`) : ''),
-    [css, scopeClass],
-  );
+  const scopedCss = useMemo(() => scopeDeckCss(css, `.${scopeClass}`), [css, scopeClass]);
 
   useLayoutEffect(() => {
     const root = contentRef.current;
@@ -243,58 +239,6 @@ export function SlideCanvas({
   useLayoutEffect(() => {
     refreshSelection();
   }, [refreshSelection, sanitized.html]);
-
-  useEffect(() => {
-    setEditingPath(null);
-  }, [slide.id]);
-
-  const commitInlineEdit = useCallback(() => {
-    if (!editingPath || !onChangeHtml) return;
-
-    const section = contentRef.current?.querySelector('section');
-    const el = section ? resolveElementByPath(section, editingPath) : null;
-
-    if (el) {
-      el.removeAttribute('contenteditable');
-
-      const nextHtml = patchElementInnerHtml(slide.html, editingPath, el.innerHTML);
-
-      if (nextHtml !== slide.html) onChangeHtml(nextHtml);
-    }
-
-    setEditingPath(null);
-  }, [editingPath, onChangeHtml, slide.html]);
-
-  const startInlineEdit = useCallback(
-    (el: HTMLElement, path: ElementPath) => {
-      if (mode !== 'edit' || el.hasAttribute('data-locked')) return;
-
-      const tag = el.tagName.toLowerCase();
-
-      if (!TEXT_TAGS.has(tag) && !el.hasAttribute('data-text')) return;
-
-      el.setAttribute('contenteditable', 'true');
-      el.focus();
-      setEditingPath(path);
-    },
-    [mode],
-  );
-
-  useEffect(() => {
-    if (!editingPath) return;
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        commitInlineEdit();
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown, true);
-
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [commitInlineEdit, editingPath]);
 
   const handleStageMouseMove = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (mode !== 'edit' || editingPath) {
@@ -395,6 +339,10 @@ export function SlideCanvas({
 
     if (mode !== 'edit' || !selectedPath || editingPath || !onChangeHtml || !section) return;
 
+    const hit = findSelectableTarget(event.target, section);
+
+    if (!hit || elementPathFrom(section, hit) !== selectedPath || event.button !== 0) return;
+
     event.preventDefault();
     event.stopPropagation();
 
@@ -445,29 +393,17 @@ export function SlideCanvas({
     });
   };
 
-  const bumpInlineFontSize = (delta: number) => {
-    if (!editingPath || !onChangeHtml) return;
-
-    const section = contentRef.current?.querySelector('section');
-    const el = section ? resolveElementByPath(section, editingPath) : null;
-
-    if (!el) return;
-
-    const cur = Number.parseFloat(window.getComputedStyle(el).fontSize) || 32;
-    const next = Math.max(12, Math.min(240, Math.round(cur + delta)));
-
-    el.style.fontSize = `${next}px`;
-    onChangeHtml(patchElementStyles(slide.html, editingPath, { fontSize: `${next}px` }));
-  };
-
   return (
     <div
       className={`fb-slides-canvas-host ${className ?? ''}`}
       data-mode={mode}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) commitInlineEdit();
+      }}
       ref={containerRef}
       style={{ aspectRatio: `${width} / ${height}` }}
     >
-      {scopedCss ? <style>{scopedCss}</style> : null}
+      <style>{scopedCss}</style>
       <div
         className="fb-slides-canvas-scaler"
         style={{
@@ -490,6 +426,7 @@ export function SlideCanvas({
                 }
               : undefined
           }
+          onMouseDown={handleMouseDownMove}
           onMouseLeave={() => setHoverRect(null)}
           onMouseMove={handleStageMouseMove}
           ref={contentRef}
@@ -513,7 +450,6 @@ export function SlideCanvas({
         {mode === 'edit' && selectedRect ? (
           <div
             className={`fb-slides-selection-box ${editingPath ? 'is-editing' : ''}`}
-            onMouseDown={editingPath ? undefined : handleMouseDownMove}
             role="presentation"
             style={{
               left: `${selectedRect.x}px`,
@@ -543,9 +479,7 @@ export function SlideCanvas({
                   type="button"
                 />
               </>
-            ) : (
-              <TextFormatToolbar onBumpFontSize={bumpInlineFontSize} onCommit={commitInlineEdit} />
-            )}
+            ) : null}
           </div>
         ) : null}
 
@@ -573,6 +507,13 @@ export function SlideCanvas({
           </div>
         ) : null}
       </div>
+      {mode === 'edit' && editingPath && selectedRect ? (
+        <TextFormatToolbar
+          below={selectedRect.y * scale < 52}
+          onBumpFontSize={bumpInlineFontSize}
+          onCommit={commitInlineEdit}
+        />
+      ) : null}
     </div>
   );
 }

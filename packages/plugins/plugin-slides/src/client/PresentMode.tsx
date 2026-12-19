@@ -1,5 +1,15 @@
 'use client';
 
+import { Dialog, DialogContent, DialogTitle } from '@frogbotai/ui';
+import {
+  BookOpenIcon,
+  ChangeScreenModeIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  MaximizeIcon,
+  MessageSquareTextIcon,
+  XIcon,
+} from '@frogbotai/ui/icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -7,7 +17,6 @@ import {
   extractSpeakerNotes,
   isSlideSkipped,
   resolveSlideTransition,
-  type SlideRecord,
   type SlidesDeck,
 } from '../schema.js';
 import { SlideCanvas } from './SlideCanvas.js';
@@ -36,21 +45,24 @@ export type PresentModeProps = {
 
 /** Fullscreen presentation player with fragments, transitions, Wake Lock, blank screens, and Speaker Notes popup. */
 export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) {
-  const activeSlides = useMemo<SlideRecord[]>(() => {
-    const visible = deck.slides.filter((s) => !isSlideSkipped(s));
+  const activeSlides = useMemo(
+    () => deck.slides.filter((slide) => !isSlideSkipped(slide)),
+    [deck.slides],
+  );
 
-    return visible.length > 0 ? visible : deck.slides;
-  }, [deck.slides]);
+  const hasNotes = useMemo(
+    () => activeSlides.some((slide) => extractSpeakerNotes(slide).trim()),
+    [activeSlides],
+  );
 
-  const initialIdx = useMemo(() => {
-    if (!initialSlideId) return 0;
+  const [position, setIndex] = useState(() =>
+    Math.max(
+      0,
+      activeSlides.findIndex((slide) => slide.id === initialSlideId),
+    ),
+  );
 
-    const found = activeSlides.findIndex((s) => s.id === initialSlideId);
-
-    return found === -1 ? 0 : found;
-  }, [activeSlides, initialSlideId]);
-
-  const [index, setIndex] = useState(initialIdx);
+  const index = Math.max(0, Math.min(position, activeSlides.length - 1));
   const [step, setStep] = useState(0);
   const [ended, setEnded] = useState(false);
   const [blank, setBlank] = useState<'none' | 'black' | 'white'>('none');
@@ -61,11 +73,9 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [timerPaused, setTimerPaused] = useState(false);
 
-  const rootRef = useRef<HTMLDivElement>(null);
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const notesWinRef = useRef<Window | null>(null);
-  const digitBufferRef = useRef<{ value: string; timer?: ReturnType<typeof setTimeout> }>({
-    value: '',
-  });
+  const digitBufferRef = useRef({ value: '', time: 0 });
 
   const currentSlide = activeSlides[index];
   const nextSlide = activeSlides[index + 1];
@@ -90,60 +100,42 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
   }, [timerPaused]);
 
   useEffect(() => {
-    let sentinel: { release?: () => Promise<void> } | null = null;
-    const nav = navigator as Navigator & {
-      wakeLock?: { request: (type: 'screen') => Promise<{ release?: () => Promise<void> }> };
-    };
-
-    nav.wakeLock
-      ?.request('screen')
-      .then((lock) => {
-        sentinel = lock;
-      })
-      .catch(() => undefined);
+    const lock = navigator.wakeLock?.request('screen').catch(() => undefined);
 
     return () => {
-      void sentinel?.release?.();
+      void lock?.then((sentinel) => sentinel?.release()).catch(() => undefined);
     };
   }, []);
 
   useEffect(() => {
-    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
-
+    if (!root) return;
+    const onFs = () => setIsFullscreen(document.fullscreenElement === root);
     document.addEventListener('fullscreenchange', onFs);
+    let timer: ReturnType<typeof setTimeout>;
+    const reveal = () => {
+      clearTimeout(timer);
+      delete root.dataset.idle;
 
-    return () => document.removeEventListener('fullscreenchange', onFs);
-  }, []);
+      timer = setTimeout(() => {
+        root.dataset.idle = '';
+      }, 2500);
+    };
 
-  useEffect(
-    () => () => {
-      if (notesWinRef.current && !notesWinRef.current.closed) {
-        notesWinRef.current.close();
-      }
+    reveal();
+    root.addEventListener('pointermove', reveal);
+    root.addEventListener('pointerdown', reveal);
 
-      if (document.fullscreenElement) {
+    return () => {
+      clearTimeout(timer);
+      root.removeEventListener('pointermove', reveal);
+      root.removeEventListener('pointerdown', reveal);
+      document.removeEventListener('fullscreenchange', onFs);
+      notesWinRef.current?.close();
+      if (document.fullscreenElement === root) {
         void document.exitFullscreen().catch(() => undefined);
       }
-    },
-    [],
-  );
-
-  useEffect(() => {
-    rootRef.current?.focus();
-  }, []);
-
-  const triggerTransition = useCallback((leaving: SlideRecord | undefined) => {
-    const kind = leaving ? resolveSlideTransition(leaving) : 'none';
-
-    if (kind === 'none') {
-      setTransitionClass('');
-
-      return;
-    }
-
-    setTransitionClass(`is-transition-${kind}`);
-    setTimeout(() => setTransitionClass(''), kind === 'magic' ? 480 : kind === 'push' ? 420 : 320);
-  }, []);
+    };
+  }, [root]);
 
   const stepForward = useCallback(() => {
     if (blank !== 'none') {
@@ -152,7 +144,7 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
       return;
     }
 
-    if (ended) {
+    if (ended || !currentSlide) {
       onExit();
 
       return;
@@ -165,13 +157,14 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
     }
 
     if (index < activeSlides.length - 1) {
-      triggerTransition(activeSlides[index]);
-      setIndex((i) => i + 1);
+      const transition = resolveSlideTransition(currentSlide);
+      setTransitionClass(transition === 'none' ? '' : `is-transition-${transition}`);
+      setIndex(index + 1);
       setStep(0);
     } else {
       setEnded(true);
     }
-  }, [activeSlides, blank, ended, index, onExit, step, totalSteps, triggerTransition]);
+  }, [activeSlides.length, blank, currentSlide, ended, index, onExit, step, totalSteps]);
 
   const stepBackward = useCallback(() => {
     if (blank !== 'none') {
@@ -195,7 +188,7 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
     if (index > 0) {
       const prev = activeSlides[index - 1];
 
-      setIndex((i) => i - 1);
+      setIndex(index - 1);
       setStep(prev ? countSlideSteps(prev.html) : 0);
     }
   }, [activeSlides, blank, ended, index, step]);
@@ -213,16 +206,13 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
   );
 
   const toggleFullscreen = useCallback(() => {
-    const el = rootRef.current;
-
-    if (!el) return;
-
-    if (document.fullscreenElement) {
+    if (!root || !document.fullscreenEnabled) return;
+    if (document.fullscreenElement === root) {
       void document.exitFullscreen().catch(() => undefined);
     } else {
-      void el.requestFullscreen?.().catch(() => undefined);
+      void root.requestFullscreen().catch(() => undefined);
     }
-  }, []);
+  }, [root]);
 
   const syncNotesPopup = useCallback(() => {
     updateSpeakerNotesPopup(notesWinRef.current, {
@@ -264,7 +254,6 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
 
     if (!win) {
       setPopupBlockedNotice(true);
-      setInlineNotesOpen(true);
 
       return;
     }
@@ -290,6 +279,16 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+      const key = event.key.toLowerCase();
+      if (
+        (key === 'enter' || key === ' ') &&
+        event.target instanceof Element &&
+        event.target.closest('button, a, [role="button"]')
+      ) {
+        return;
+      }
+
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
@@ -305,100 +304,36 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
         return;
       }
 
-      if (event.key === 'b' || event.key === 'B' || event.key === '.') {
+      if (key === 'b' || key === '.' || key === 'w' || key === ',') {
         event.preventDefault();
-        setBlank((cur) => (cur === 'black' ? 'none' : 'black'));
-
-        return;
-      }
-
-      if (event.key === 'w' || event.key === 'W' || event.key === ',') {
+        if (event.repeat) return;
+        const color = key === 'b' || key === '.' ? 'black' : 'white';
+        setBlank((current) => (current === color ? 'none' : color));
+      } else if (key === 'f' || (key === 's' && hasNotes)) {
         event.preventDefault();
-        setBlank((cur) => (cur === 'white' ? 'none' : 'white'));
-
-        return;
-      }
-
-      if (event.key === 'f' || event.key === 'F') {
+        if (event.repeat) return;
+        if (key === 'f') toggleFullscreen();
+        else openNotesWindow();
+      } else if (key === 'home' || key === 'end') {
         event.preventDefault();
-        toggleFullscreen();
-
-        return;
-      }
-
-      if (event.key === 's' || event.key === 'S') {
+        jumpTo(key === 'home' ? 0 : activeSlides.length - 1);
+      } else if (/^[0-9]$/.test(key)) {
         event.preventDefault();
-        openNotesWindow();
-
-        return;
-      }
-
-      if (event.key === 'Home') {
-        event.preventDefault();
-        jumpTo(0);
-
-        return;
-      }
-
-      if (event.key === 'End') {
-        event.preventDefault();
-        jumpTo(activeSlides.length - 1);
-
-        return;
-      }
-
-      if (/^[0-9]$/.test(event.key) && !event.metaKey && !event.ctrlKey && !event.altKey) {
-        event.preventDefault();
-
-        const buf = digitBufferRef.current;
-
-        if (buf.timer) clearTimeout(buf.timer);
-
-        buf.value += event.key;
-
-        const parsed = Number.parseInt(buf.value, 10);
-
+        const digits = digitBufferRef.current;
+        const now = Date.now();
+        digits.value = (now - digits.time < 700 ? digits.value : '') + key;
+        digits.time = now;
+        const parsed = Number(digits.value);
         if (parsed >= 1 && parsed <= activeSlides.length) jumpTo(parsed - 1);
-
-        buf.timer = setTimeout(() => {
-          buf.value = '';
-        }, 700);
-
-        return;
-      }
-
-      if (event.key === ' ' && event.shiftKey) {
+      } else if (
+        (key === ' ' && event.shiftKey) ||
+        ['arrowleft', 'arrowup', 'backspace', 'pageup', 'p'].includes(key)
+      ) {
         event.preventDefault();
         stepBackward();
-
-        return;
-      }
-
-      if (
-        event.key === 'ArrowRight' ||
-        event.key === 'ArrowDown' ||
-        event.key === ' ' ||
-        event.key === 'PageDown' ||
-        event.key === 'Enter' ||
-        event.key === 'n' ||
-        event.key === 'N'
-      ) {
+      } else if (['arrowright', 'arrowdown', ' ', 'pagedown', 'enter', 'n'].includes(key)) {
         event.preventDefault();
         stepForward();
-
-        return;
-      }
-
-      if (
-        event.key === 'ArrowLeft' ||
-        event.key === 'ArrowUp' ||
-        event.key === 'Backspace' ||
-        event.key === 'PageUp' ||
-        event.key === 'p' ||
-        event.key === 'P'
-      ) {
-        event.preventDefault();
-        stepBackward();
       }
     };
 
@@ -408,6 +343,7 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
   }, [
     activeSlides.length,
     blank,
+    hasNotes,
     jumpTo,
     onExit,
     openNotesWindow,
@@ -416,152 +352,199 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
     toggleFullscreen,
   ]);
 
-  const progressPct =
-    activeSlides.length > 0
-      ? ((ended ? activeSlides.length : index + 1) / activeSlides.length) * 100
-      : 0;
+  const fullScreenLabel = isFullscreen ? 'Exit full screen' : 'Full screen';
+  const notesLabel = inlineNotesOpen ? 'Hide notes below slide' : 'Show notes below slide';
 
   return (
-    <div
-      aria-label="Presenting"
-      aria-modal="true"
-      className="fb-slides-present"
-      ref={rootRef}
-      role="dialog"
-      tabIndex={-1}
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onExit();
+      }}
     >
-      <div className="fb-slides-present__stage-wrap">
-        {ended ? (
-          <button className="fb-slides-present__end fb-slide-up-1" onClick={onExit} type="button">
-            <span>End of presentation.</span>
-            <small>Click or press Esc to exit.</small>
-          </button>
-        ) : currentSlide ? (
-          <div className={`fb-slides-present__slide-frame ${transitionClass}`}>
-            <SlideCanvas
-              css={deck.css}
-              faces={deck.faces}
-              mode="present"
-              onStageClick={stepForward}
-              revealedSteps={step}
-              size={deck.size}
-              slide={currentSlide}
+      <DialogContent
+        aria-describedby={undefined}
+        className="fb-slides-present"
+        data-size={deck.size}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
+        }}
+        ref={setRoot}
+        showOverlay={false}
+        tabIndex={-1}
+        withCloseButton={false}
+      >
+        <DialogTitle className="fb-slides-sr-only">Presenting</DialogTitle>
+        <div className="fb-slides-present__stage-wrap">
+          {ended || !currentSlide ? (
+            <button className="fb-slides-present__end fb-slide-up-1" onClick={onExit} type="button">
+              <span>{currentSlide ? 'End of presentation.' : 'Every slide is skipped.'}</span>
+              <small>Click or press Esc to exit.</small>
+            </button>
+          ) : (
+            <div
+              className={`fb-slides-present__slide-frame ${transitionClass}`}
+              key={currentSlide.id}
+              onAnimationEnd={(event) => {
+                if (event.target === event.currentTarget) setTransitionClass('');
+              }}
+            >
+              <SlideCanvas
+                css={deck.css}
+                faces={deck.faces}
+                mode="present"
+                onStageClick={stepForward}
+                revealedSteps={step}
+                size={deck.size}
+                slide={currentSlide}
+              />
+            </div>
+          )}
+          {blank !== 'none' && (
+            <button
+              aria-label={blank === 'black' ? 'Black screen' : 'White screen'}
+              className={`fb-slides-present__blank fb-slide-none is-${blank}`}
+              onClick={() => setBlank('none')}
+              type="button"
             />
+          )}
+          {currentSlide && (
+            <div
+              aria-label="Presentation controls"
+              className="fb-slides-present__hud"
+              role="toolbar"
+            >
+              <button
+                className="fb-slide-left-1"
+                aria-label="Previous slide"
+                disabled={index === 0 && step === 0 && !ended && blank === 'none'}
+                onClick={stepBackward}
+                title="Previous slide"
+                type="button"
+              >
+                <ChevronLeftIcon size={17} />
+              </button>
+              <span className="fb-slides-present__counter" aria-live="polite">
+                {ended ? 'End' : `${index + 1} / ${activeSlides.length}`}
+              </span>
+              <button
+                className="fb-slide-right-1"
+                aria-label="Next slide"
+                onClick={stepForward}
+                title="Next slide"
+                type="button"
+              >
+                <ChevronRightIcon size={17} />
+              </button>
+              <span className="fb-slides-present__sep" />
+              {(['black', 'white'] as const).map((color) => {
+                const label = color === 'black' ? 'Black screen (B)' : 'White screen (W)';
+
+                return (
+                  <button
+                    className="fb-slide-up-1"
+                    key={color}
+                    aria-label={label}
+                    aria-pressed={blank === color}
+                    onClick={() => setBlank(blank === color ? 'none' : color)}
+                    title={label}
+                    type="button"
+                  >
+                    <span className={`fb-slides-present__swatch is-${color}`} />
+                  </button>
+                );
+              })}
+              {hasNotes && (
+                <>
+                  <button
+                    className="fb-slide-up-1"
+                    aria-label="Speaker notes"
+                    onClick={openNotesWindow}
+                    title="Open speaker notes in a separate window (S)"
+                    type="button"
+                  >
+                    <BookOpenIcon size={17} />
+                  </button>
+                  <button
+                    className="fb-slide-up-1"
+                    aria-label={notesLabel}
+                    aria-pressed={inlineNotesOpen}
+                    onClick={() => {
+                      setPopupBlockedNotice(false);
+                      setInlineNotesOpen(!inlineNotesOpen);
+                    }}
+                    title={notesLabel}
+                    type="button"
+                  >
+                    <MessageSquareTextIcon size={17} />
+                  </button>
+                </>
+              )}
+              {root?.ownerDocument.fullscreenEnabled && (
+                <button
+                  className="fb-slide-up-1"
+                  aria-label={fullScreenLabel}
+                  aria-pressed={isFullscreen}
+                  onClick={toggleFullscreen}
+                  title={`${fullScreenLabel} (F)`}
+                  type="button"
+                >
+                  {isFullscreen ? <ChangeScreenModeIcon size={17} /> : <MaximizeIcon size={17} />}
+                </button>
+              )}
+              <button
+                className="fb-slide-up-1"
+                aria-label="Exit presentation"
+                onClick={onExit}
+                title="Exit presentation (Esc)"
+                type="button"
+              >
+                <XIcon size={17} />
+              </button>
+            </div>
+          )}
+        </div>
+        {popupBlockedNotice && !inlineNotesOpen && hasNotes && blank === 'none' && (
+          <div className="fb-slides-present__notes-banner" role="status">
+            Allow pop-ups to open speaker notes in another window.
+            <button
+              className="fb-slide-up-1"
+              type="button"
+              onClick={() => setPopupBlockedNotice(false)}
+            >
+              Dismiss
+            </button>
           </div>
-        ) : null}
-
-        {blank !== 'none' ? (
-          <button
-            aria-label={blank === 'black' ? 'Black screen' : 'White screen'}
-            className={`fb-slides-present__blank fb-slide-none is-${blank}`}
-            onClick={() => setBlank('none')}
-            type="button"
-          />
-        ) : null}
-      </div>
-
-      {inlineNotesOpen ? (
-        <div className="fb-slides-present__inline-notes">
-          {popupBlockedNotice ? (
-            <p className="fb-slides-present__notes-banner">
-              Couldn&apos;t open a notes window here (no pop-ups, or one was blocked), so the notes
-              are below the slide.
-            </p>
-          ) : null}
-          <div className="fb-slides-present__notes-row">
-            <div>
+        )}
+        {inlineNotesOpen && hasNotes && blank === 'none' && (
+          <div className="fb-slides-present__inline-notes">
+            <div className="fb-slides-present__notes-row">
               <strong>
                 Speaker notes · {index + 1} / {activeSlides.length}
               </strong>
-              <p>{currentNotes || 'No speaker notes on this slide.'}</p>
+              <div className="fb-slides-present__notes-timer">
+                <span>{formatElapsed(elapsedSeconds)}</span>
+                <button
+                  className="fb-slide-up-1"
+                  type="button"
+                  onClick={() => setTimerPaused(!timerPaused)}
+                >
+                  {timerPaused ? 'Resume' : 'Pause'}
+                </button>
+                <button
+                  className="fb-slide-up-1"
+                  type="button"
+                  onClick={() => setElapsedSeconds(0)}
+                >
+                  Reset
+                </button>
+              </div>
             </div>
-            <div className="fb-slides-present__notes-timer">
-              <span>{formatElapsed(elapsedSeconds)}</span>
-              <button
-                className="fb-slide-up-1"
-                onClick={() => setTimerPaused((p) => !p)}
-                type="button"
-              >
-                {timerPaused ? 'Resume' : 'Pause'}
-              </button>
-              <button className="fb-slide-up-1" onClick={() => setElapsedSeconds(0)} type="button">
-                Reset
-              </button>
-            </div>
+            <p>{currentNotes || 'No speaker notes on this slide.'}</p>
           </div>
-        </div>
-      ) : null}
-
-      <div aria-hidden="true" className="fb-slides-present__progress">
-        <div style={{ width: `${progressPct}%` }} />
-      </div>
-
-      <div aria-label="Presentation controls" className="fb-slides-present__hud" role="toolbar">
-        <button
-          aria-label="Previous slide"
-          className="fb-slide-left-1"
-          disabled={index === 0 && step === 0 && !ended}
-          onClick={stepBackward}
-          type="button"
-        >
-          ←
-        </button>
-        <span className="fb-slides-present__counter">
-          {ended ? 'End' : `${index + 1} / ${activeSlides.length}`}
-        </span>
-        <button
-          aria-label="Next slide"
-          className="fb-slide-right-1"
-          onClick={stepForward}
-          type="button"
-        >
-          →
-        </button>
-        <span className="fb-slides-present__sep" />
-        <button
-          className="fb-slide-up-1"
-          onClick={() => setBlank((cur) => (cur === 'black' ? 'none' : 'black'))}
-          title="Black screen (B)"
-          type="button"
-        >
-          B
-        </button>
-        <button
-          className="fb-slide-up-1"
-          onClick={() => setBlank((cur) => (cur === 'white' ? 'none' : 'white'))}
-          title="White screen (W)"
-          type="button"
-        >
-          W
-        </button>
-        <button
-          className="fb-slide-up-1"
-          onClick={openNotesWindow}
-          title="Speaker notes window (S)"
-          type="button"
-        >
-          Speaker notes
-        </button>
-        <button
-          className="fb-slide-up-1"
-          onClick={() => setInlineNotesOpen((v) => !v)}
-          title="Toggle notes bar below slide"
-          type="button"
-        >
-          {inlineNotesOpen ? 'Hide notes' : 'Notes bar'}
-        </button>
-        <button
-          className="fb-slide-up-1"
-          onClick={toggleFullscreen}
-          title="Fullscreen (F)"
-          type="button"
-        >
-          {isFullscreen ? 'Windowed' : 'Fullscreen'}
-        </button>
-        <button className="is-exit fb-slide-up-1" onClick={onExit} title="Exit (Esc)" type="button">
-          Exit
-        </button>
-      </div>
-    </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

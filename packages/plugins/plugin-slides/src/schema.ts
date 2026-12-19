@@ -147,6 +147,10 @@ const ASIDE_REGEX = /<aside\b[^>]*>([\s\S]*?)<\/aside>\s*(?=<\/section>\s*$)/i;
 
 function decodeBasicEntities(value: string): string {
   return value
+    .replace(/&ldquo;/g, '“')
+    .replace(/&rdquo;/g, '”')
+    .replace(/&lsquo;/g, '‘')
+    .replace(/&rsquo;/g, '’')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
@@ -206,11 +210,20 @@ export function resolveSlideTransition(
   return 'none';
 }
 
-/** Checks whether a slide is marked skipped either via `slide.skipped` or `<section hidden>`. */
-export function isSlideSkipped(slide: Pick<SlideRecord, 'html' | 'skipped'>): boolean {
-  if (slide.skipped) return true;
+const HIDDEN_SECTION =
+  /(<section\b(?:[^>"']|"[^"]*"|'[^']*')*?)\shidden(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?(?=[\s>])/i;
 
-  return /<section\b[^>]*\bhidden(?:\s*=\s*["'][^"']*["'])?(?=[\s>])/i.test(slide.html);
+/** Both the record and imported HTML can mark a slide as skipped. */
+export function isSlideSkipped(slide: Pick<SlideRecord, 'html' | 'skipped'>): boolean {
+  return Boolean(slide.skipped) || HIDDEN_SECTION.test(slide.html);
+}
+
+/** An explicit request to show a slide clears both representations. */
+export function unskipSlide(slide: SlideRecord): SlideRecord {
+  const next = { ...slide, html: slide.html.replace(HIDDEN_SECTION, '$1') };
+  delete next.skipped;
+
+  return next;
 }
 
 /** Extracts a short readable title from a slide's HTML (first h1/h2/h3 or first paragraph). */

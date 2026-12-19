@@ -2,7 +2,13 @@
 
 import { patchElementStyles } from '../html-patch.js';
 import { SLIDE_LAYOUTS, type SlideLayoutId } from '../layouts.js';
-import type { SlideRecord, SlidesDeck, SlideSize, SlideTransition } from '../schema.js';
+import {
+  isSlideSkipped,
+  type SlideRecord,
+  type SlidesDeck,
+  type SlideSize,
+  type SlideTransition,
+} from '../schema.js';
 import type { SelectedElementInfo } from './canvas-geometry.js';
 import { ElementInspector } from './ElementInspector.js';
 import { ThemeTab } from './ThemeTab.js';
@@ -144,7 +150,7 @@ export function Inspector({
 
               <label className="fb-slides-checkbox">
                 <input
-                  checked={Boolean(slide.skipped)}
+                  checked={isSlideSkipped(slide)}
                   disabled={readOnly}
                   onChange={(e) => onUpdateSlideMeta({ skipped: e.target.checked })}
                   type="checkbox"

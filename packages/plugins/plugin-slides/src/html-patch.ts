@@ -100,7 +100,7 @@ export function patchElementInnerHtml(
   if (!parsed) return slideHtml;
 
   const target = resolveElementByPath(parsed.section, path);
-  if (!target || target.hasAttribute('data-locked')) return slideHtml;
+  if (!target || target.closest('[data-locked]')) return slideHtml;
 
   target.innerHTML = innerHtml;
 
@@ -118,7 +118,7 @@ export function patchElementStyles(
 
   const target = resolveElementByPath(parsed.section, path);
   if (!target) return slideHtml;
-  if (path && target.hasAttribute('data-locked')) return slideHtml;
+  if (path && target.closest('[data-locked]')) return slideHtml;
 
   for (const [prop, value] of Object.entries(styles)) {
     const kebab = prop.includes('-') ? prop : prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
@@ -182,7 +182,7 @@ export function deleteElementAtPath(slideHtml: string, path: ElementPath): strin
   if (!parsed) return slideHtml;
 
   const target = resolveElementByPath(parsed.section, path);
-  if (!target || target === parsed.section || target.hasAttribute('data-locked')) return slideHtml;
+  if (!target || target === parsed.section || target.closest('[data-locked]')) return slideHtml;
 
   target.remove();
 
@@ -200,7 +200,12 @@ export function duplicateElementAtPath(
   if (!parsed) return { html: slideHtml, newPath: null };
 
   const target = resolveElementByPath(parsed.section, path);
-  if (!target || target === parsed.section || !target.parentElement) {
+  if (
+    !target ||
+    target === parsed.section ||
+    !target.parentElement ||
+    target.parentElement.closest('[data-locked]')
+  ) {
     return { html: slideHtml, newPath: null };
   }
 
@@ -242,7 +247,7 @@ export function reorderElementZOrder(
     !target ||
     target === parsed.section ||
     !target.parentElement ||
-    target.hasAttribute('data-locked')
+    target.closest('[data-locked]')
   ) {
     return { html: slideHtml, newPath: path };
   }
@@ -453,7 +458,7 @@ export function mutateTableElement(
 
   const target = resolveElementByPath(parsed.section, path);
 
-  if (!target || target.tagName.toLowerCase() !== 'table' || target.hasAttribute('data-locked')) {
+  if (!target || target.tagName.toLowerCase() !== 'table' || target.closest('[data-locked]')) {
     return slideHtml;
   }
 

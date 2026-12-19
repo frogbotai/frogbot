@@ -1,256 +1,297 @@
 'use client';
 
-import type { InsertElementSpec } from '../html-patch.js';
-import { SLIDE_ICON_NAMES } from '../icons.js';
-import { ALLOWED_SHAPE_KINDS, type SlideShapeKind } from '../sanitizer.js';
-import type { InspectorTab } from './Inspector.js';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuItemIndicator,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@frogbotai/ui';
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  DashboardIcon,
+  DownloadIcon,
+  MinusIcon,
+  NoteIcon,
+  PaletteIcon,
+  PlusSignIcon,
+  RedoIcon,
+  SearchIcon,
+  SettingIcon,
+  SidebarLeftIcon,
+  SquareIcon,
+} from '@frogbotai/ui/icons';
+import { useState } from 'react';
 
-export type SlideToolbarProps = {
+import {
+  createSlideFromLayout,
+  DEFAULT_DECK_CSS,
+  SLIDE_LAYOUTS,
+  type SlideLayoutId,
+} from '../layouts.js';
+import type { SlidesDeck } from '../schema.js';
+import type { InspectorTab } from './Inspector.js';
+import { SlideCanvas } from './SlideCanvas.js';
+
+type ViewProps = {
   viewMode: 'slide' | 'grid' | 'source';
   onViewModeChange: (mode: 'slide' | 'grid' | 'source') => void;
-  canUndo: boolean;
-  canRedo: boolean;
-  onUndo: () => void;
-  onRedo: () => void;
-  readOnly: boolean;
-  insertMenuOpen: boolean;
-  onToggleInsertMenu: () => void;
-  onInsertElement: (spec: InsertElementSpec) => void;
-  onTriggerImageUpload: () => void;
-  showInspector: boolean;
-  inspectorTab: InspectorTab;
-  onToggleInspectorTab: (tab: InspectorTab) => void;
   showNotes: boolean;
+  showRail: boolean;
   onToggleNotes: () => void;
-  findOpen: boolean;
+  onToggleRail: () => void;
   onToggleFind: () => void;
-  zoom: number | undefined;
-  onZoomChange: (next: number | undefined) => void;
-  onOpenExport: () => void;
+  onZoomChange: (step: -1 | 0 | 1) => void;
 };
 
-/** Top editing toolbar for SlidesArtifact: view switcher, undo/redo, Insert menu, Theme, Inspect, Notes, Find, Zoom, Export. */
-export function SlideToolbar({
+function ViewMenu({
   viewMode,
   onViewModeChange,
+  showNotes,
+  showRail,
+  onToggleNotes,
+  onToggleRail,
+  onToggleFind,
+  onZoomChange,
+}: ViewProps) {
+  const editing = viewMode === 'slide';
+  const [find, setFind] = useState(false);
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button className="fb-slide-up-1" type="button">
+          View <ChevronDownIcon aria-hidden size={13} />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="fb-slides-view"
+        onCloseAutoFocus={(event) => {
+          if (find) {
+            event.preventDefault();
+            setFind(false);
+            onToggleFind();
+          }
+        }}
+      >
+        <DropdownMenuRadioGroup
+          value={viewMode}
+          onValueChange={(value) => onViewModeChange(value === 'grid' ? 'grid' : 'slide')}
+        >
+          <DropdownMenuRadioItem className="fb-dropdown-menu__item fb-slide-right-1" value="slide">
+            <SquareIcon aria-hidden />
+            Slide{' '}
+            <DropdownMenuItemIndicator>
+              <CheckIcon aria-hidden />
+            </DropdownMenuItemIndicator>
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem className="fb-dropdown-menu__item fb-slide-right-1" value="grid">
+            <DashboardIcon aria-hidden />
+            Grid{' '}
+            <DropdownMenuItemIndicator>
+              <CheckIcon aria-hidden />
+            </DropdownMenuItemIndicator>
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuCheckboxItem
+          className="fb-dropdown-menu__item fb-slide-right-1"
+          checked={showRail}
+          disabled={!editing}
+          onCheckedChange={onToggleRail}
+        >
+          <SidebarLeftIcon aria-hidden />
+          Thumbnails{' '}
+          <DropdownMenuItemIndicator>
+            <CheckIcon aria-hidden />
+          </DropdownMenuItemIndicator>
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem
+          className="fb-dropdown-menu__item fb-slide-right-1"
+          checked={showNotes}
+          disabled={!editing}
+          onCheckedChange={onToggleNotes}
+        >
+          <NoteIcon aria-hidden />
+          Speaker notes{' '}
+          <DropdownMenuItemIndicator>
+            <CheckIcon aria-hidden />
+          </DropdownMenuItemIndicator>
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuItem onSelect={() => setFind(true)}>
+          <SearchIcon aria-hidden />
+          Find
+        </DropdownMenuItem>
+        {editing ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => onZoomChange(1)}>
+              <PlusSignIcon aria-hidden />
+              Zoom in
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onZoomChange(-1)}>
+              <MinusIcon aria-hidden />
+              Zoom out
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onZoomChange(0)}>Fit slide</DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+type AddSlideProps = {
+  deck: SlidesDeck;
+  onAddSlide: (layout: SlideLayoutId) => void;
+};
+
+function AddSlide({ deck, onAddSlide }: AddSlideProps) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button aria-label="Add slide" className="fb-slide-up-1" type="button" title="Add slide">
+          <PlusSignIcon aria-hidden size={17} />
+          <span>Add slide</span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        aria-label="Choose layout"
+        className="fb-slides-popover fb-slides-layout-popover"
+      >
+        {SLIDE_LAYOUTS.map((layout) => (
+          <button
+            className="fb-slide-up-1"
+            key={layout.id}
+            onClick={() => {
+              setOpen(false);
+              onAddSlide(layout.id);
+            }}
+            title={layout.description}
+            type="button"
+          >
+            <span aria-hidden className="fb-slides-layout-preview" inert>
+              <SlideCanvas
+                css={deck.css ?? DEFAULT_DECK_CSS}
+                mode="thumbnail"
+                size={deck.size}
+                slide={createSlideFromLayout(layout.id, [])}
+              />
+            </span>
+            {layout.label}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export type SlideToolbarProps = ViewProps &
+  AddSlideProps & {
+    canUndo: boolean;
+    canRedo: boolean;
+    canExport: boolean;
+    onUndo: () => void;
+    onRedo: () => void;
+    readOnly: boolean;
+    showInspector: boolean;
+    inspectorTab: InspectorTab;
+    onToggleInspectorTab: (tab: InspectorTab) => void;
+    onOpenExport: () => void;
+  };
+
+/** Deck-level actions stay available while the canvas tools follow the selected slide. */
+export function SlideToolbar({
+  deck,
+  onAddSlide,
   canUndo,
   canRedo,
+  canExport,
   onUndo,
   onRedo,
   readOnly,
-  insertMenuOpen,
-  onToggleInsertMenu,
-  onInsertElement,
-  onTriggerImageUpload,
   showInspector,
   inspectorTab,
   onToggleInspectorTab,
-  showNotes,
-  onToggleNotes,
-  findOpen,
-  onToggleFind,
-  zoom,
-  onZoomChange,
   onOpenExport,
+  ...view
 }: SlideToolbarProps) {
   return (
     <div aria-label="Slide tools" className="fb-slides-toolbar" role="toolbar">
+      <ViewMenu {...view} />
+      {!readOnly && view.viewMode !== 'source' ? (
+        <AddSlide deck={deck} onAddSlide={onAddSlide} />
+      ) : null}
       <div className="fb-slides-toolbar__group">
-        <div aria-label="View mode" className="fb-slides-segmented" role="group">
-          <button
-            aria-pressed={viewMode === 'slide'}
-            className={`fb-slide-up-1 ${viewMode === 'slide' ? 'is-active' : ''}`}
-            onClick={() => onViewModeChange('slide')}
-            type="button"
-          >
-            Slide
-          </button>
-          <button
-            aria-pressed={viewMode === 'grid'}
-            className={`fb-slide-up-1 ${viewMode === 'grid' ? 'is-active' : ''}`}
-            onClick={() => onViewModeChange('grid')}
-            type="button"
-          >
-            Grid
-          </button>
-        </div>
-
-        <button
-          className="fb-slide-up-1"
-          aria-label="Undo"
-          disabled={!canUndo}
-          onClick={onUndo}
-          title="Undo (⌘Z)"
-          type="button"
-        >
-          ↶
-        </button>
-        <button
-          className="fb-slide-up-1"
-          aria-label="Redo"
-          disabled={!canRedo}
-          onClick={onRedo}
-          title="Redo (⇧⌘Z)"
-          type="button"
-        >
-          ↷
-        </button>
-      </div>
-
-      <div className="fb-slides-toolbar__group">
-        <div className="fb-slides-popover-wrap">
-          <button
-            className="fb-slide-up-1"
-            aria-expanded={insertMenuOpen}
-            disabled={readOnly || viewMode !== 'slide'}
-            onClick={onToggleInsertMenu}
-            title="Insert element"
-            type="button"
-          >
-            + Insert
-          </button>
-          {insertMenuOpen ? (
-            <div className="fb-slides-popover fb-slides-insert-menu" role="menu">
-              <button
-                className="fb-slide-right-1"
-                onClick={() => onInsertElement({ kind: 'text' })}
-                role="menuitem"
-                type="button"
-              >
-                <span>Text box</span>
-                <kbd>T</kbd>
-              </button>
-              <button
-                className="fb-slide-right-1"
-                onClick={() => onInsertElement({ kind: 'table', rows: 4, cols: 3 })}
-                role="menuitem"
-                type="button"
-              >
-                <span>Table</span>
-                <kbd>⇧T</kbd>
-              </button>
-              <button
-                className="fb-slide-right-1"
-                onClick={() => onInsertElement({ kind: 'connector', route: 'straight' })}
-                role="menuitem"
-                type="button"
-              >
-                <span>Connector arrow</span>
-              </button>
-              <button
-                className="fb-slide-right-1"
-                onClick={onTriggerImageUpload}
-                role="menuitem"
-                type="button"
-              >
-                <span>Image from device…</span>
-              </button>
-
-              <div className="fb-slides-popover__section">Shapes</div>
-              <div className="fb-slides-popover__chips">
-                {ALLOWED_SHAPE_KINDS.map((shape: SlideShapeKind) => (
-                  <button
-                    className="fb-slide-up-1"
-                    key={shape}
-                    onClick={() => onInsertElement({ kind: 'shape', shape })}
-                    type="button"
-                  >
-                    {shape}
-                  </button>
-                ))}
-              </div>
-
-              <div className="fb-slides-popover__section">Icons</div>
-              <div className="fb-slides-popover__chips fb-slides-popover__chips--scroll">
-                {SLIDE_ICON_NAMES.map((iconName) => (
-                  <button
-                    className="fb-slide-up-1"
-                    key={iconName}
-                    onClick={() => onInsertElement({ kind: 'icon', iconName })}
-                    type="button"
-                  >
-                    {iconName}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
-        </div>
-
-        <button
-          className={`fb-slide-up-1 ${showInspector && inspectorTab === 'theme' ? 'is-active' : ''}`}
-          onClick={() => onToggleInspectorTab('theme')}
-          title="Theme & colors"
-          type="button"
-        >
-          Theme
-        </button>
-
-        <button
-          className={`fb-slide-up-1 ${showInspector && inspectorTab === 'properties' ? 'is-active' : ''}`}
-          onClick={() => onToggleInspectorTab('properties')}
-          title="Properties panel (⌘\)"
-          type="button"
-        >
-          Inspect
-        </button>
-
-        <button
-          className={`fb-slide-up-1 ${showNotes ? 'is-active' : ''}`}
-          onClick={onToggleNotes}
-          title="Toggle speaker notes"
-          type="button"
-        >
-          Notes
-        </button>
-
-        <button
-          className={`fb-slide-up-1 ${findOpen ? 'is-active' : ''}`}
-          onClick={onToggleFind}
-          title="Find & replace (⌘F)"
-          type="button"
-        >
-          Find
-        </button>
-      </div>
-
-      <div className="fb-slides-toolbar__group">
-        {viewMode === 'slide' ? (
-          <div className="fb-slides-zoom" title="Zoom: ⌘0 or ⇧1 fit, ⌘+ / ⌘− step">
+        {!readOnly ? (
+          <>
             <button
               className="fb-slide-up-1"
-              aria-label="Zoom out"
-              onClick={() => onZoomChange(Math.max(0.2, (zoom ?? 0.5) - 0.1))}
+              aria-label="Undo"
+              disabled={!canUndo}
+              onClick={onUndo}
+              title="Undo"
               type="button"
             >
-              −
+              <RedoIcon aria-hidden className="fb-slides-undo" size={17} />
             </button>
             <button
               className="fb-slide-up-1"
-              aria-label="Zoom to fit"
-              onClick={() => onZoomChange(undefined)}
+              aria-label="Redo"
+              disabled={!canRedo}
+              onClick={onRedo}
+              title="Redo"
               type="button"
             >
-              {zoom === undefined ? 'Fit' : `${Math.round(zoom * 100)}%`}
+              <RedoIcon aria-hidden size={17} />
             </button>
-            <button
-              className="fb-slide-up-1"
-              aria-label="Zoom in"
-              onClick={() => onZoomChange(Math.min(1.5, (zoom ?? 0.5) + 0.1))}
-              type="button"
-            >
-              +
-            </button>
-          </div>
+          </>
         ) : null}
-
+        {!readOnly && view.viewMode === 'slide' ? (
+          <>
+            <button
+              aria-label="Theme"
+              aria-pressed={showInspector && inspectorTab === 'theme'}
+              className="fb-slide-up-1"
+              onClick={() => onToggleInspectorTab('theme')}
+              title="Theme and colors"
+              type="button"
+            >
+              <PaletteIcon aria-hidden size={18} />
+            </button>
+            <button
+              aria-label="Inspect"
+              aria-pressed={showInspector && inspectorTab === 'properties'}
+              className="fb-slide-up-1"
+              onClick={() => onToggleInspectorTab('properties')}
+              title="Slide properties"
+              type="button"
+            >
+              <SettingIcon aria-hidden size={18} />
+            </button>
+          </>
+        ) : null}
         <button
+          aria-label="Export"
           className="fb-slide-up-1"
+          disabled={!canExport}
           onClick={onOpenExport}
-          title="Export PPTX, PDF, HTML, PNG"
+          title={canExport ? 'Export presentation' : 'Show a slide to export this deck'}
           type="button"
         >
-          Export
+          <DownloadIcon aria-hidden size={18} />
         </button>
       </div>
     </div>

@@ -182,7 +182,7 @@ export function measureSelectedElement(
     path,
     tag,
     text: (el.textContent ?? '').trim().slice(0, 140),
-    locked: el.hasAttribute('data-locked'),
+    locked: Boolean(el.closest('[data-locked]')),
     isText: TEXT_TAGS.has(tag) || el.hasAttribute('data-text'),
     isTable: tag === 'table',
     isImage: tag === 'img',

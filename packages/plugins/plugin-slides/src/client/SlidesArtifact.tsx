@@ -22,28 +22,28 @@ import {
   type InsertElementSpec,
 } from '../html-patch.js';
 import { sanitizeSlideHtml } from '../sanitizer.js';
-import { extractSpeakerNotes, normalizeDeck, type SlidesDeck } from '../schema.js';
+import {
+  extractSpeakerNotes,
+  isSlideSkipped,
+  normalizeDeck,
+  slideDimensions,
+  type SlidesDeck,
+} from '../schema.js';
 import type { SelectedElementInfo } from './canvas-geometry.js';
 import { EmptyDeckState } from './EmptyDeckState.js';
 import { ExportDialog } from './ExportDialog.js';
 import { FindReplaceBar } from './FindReplaceBar.js';
+import { InsertToolbar } from './InsertToolbar.js';
 import { Inspector, type InspectorTab } from './Inspector.js';
 import { PresentMode } from './PresentMode.js';
 import { SlideCanvas } from './SlideCanvas.js';
 import { SlideGrid } from './SlideGrid.js';
 import { SlideRail } from './SlideRail.js';
 import { SlideToolbar } from './SlideToolbar.js';
-import { SpeakerNotesPane, StageFooter } from './SpeakerNotesPane.js';
+import { SpeakerNotesPane } from './SpeakerNotesPane.js';
 import { useDeckHistory } from './useDeckHistory.js';
 import { useSlidePanelSync } from './useSlidePanelSync.js';
 import { useSlideShortcuts } from './useSlideShortcuts.js';
-
-const ROTATING_TIPS = [
-  'Double-click any text to edit it.',
-  'Every edit saves automatically.',
-  'Drag a slide thumbnail to change the order.',
-  'Press ⌘Enter to present fullscreen.',
-] as const;
 
 /**
  * Main FrogBot artifact view for `@frogbotai/plugin-slides`:
@@ -56,14 +56,16 @@ export function SlidesArtifact({
   askAgent,
   content,
   focusComposer,
+  readOnly: viewOnly,
   setActions,
   setContent,
   setPanelContext,
   streaming,
-}: ArtifactViewProps<SlidesDeck>) {
+}: ArtifactViewProps<SlidesDeck> & { readOnly?: boolean }) {
   const deck = useMemo(() => normalizeDeck(content), [content]);
   const slideCount = deck.slides.length;
-  const readOnly = streaming;
+  const hasVisibleSlides = deck.slides.some((slide) => !isSlideSkipped(slide));
+  const readOnly = streaming || Boolean(viewOnly);
 
   const [pickedIndex, setPickedIndex] = useState(0);
   const [viewMode, setViewMode] = useState<'slide' | 'grid' | 'source'>('slide');
@@ -72,36 +74,53 @@ export function SlidesArtifact({
   const [exportOpen, setExportOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [showRail, setShowRail] = useState(true);
-  const [showNotes, setShowNotes] = useState(true);
+  const [showNotes, setShowNotes] = useState(false);
   const [showInspector, setShowInspector] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('properties');
-  const [insertMenuOpen, setInsertMenuOpen] = useState(false);
-  const [addSlideMenuOpen, setAddSlideMenuOpen] = useState(false);
   const [selectedPath, setSelectedPath] = useState<ElementPath | null>(null);
   const [selectedInfo, setSelectedInfo] = useState<SelectedElementInfo | null>(null);
   const [zoom, setZoom] = useState<number | undefined>(undefined);
   const [followStream, setFollowStream] = useState(true);
   const [dragSlideIndex, setDragSlideIndex] = useState<number | null>(null);
-  const [tipIndex, setTipIndex] = useState(0);
+  const frameRef = useRef<HTMLDivElement>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { revision, updatedBy } = artifact;
+  const previous = useRef({ count: revision === 0 ? 0 : slideCount, revision });
 
   useEffect(() => {
-    if (streaming && followStream && slideCount > 0) setPickedIndex(slideCount - 1);
-  }, [followStream, slideCount, streaming]);
+    const { count, revision: lastRevision } = previous.current;
+    const agentRefresh = updatedBy === 'agent' && revision > lastRevision;
 
-  useEffect(() => {
-    if (streaming) setFollowStream(true);
-  }, [streaming]);
+    previous.current = { count: streaming ? Math.max(count, slideCount) : slideCount, revision };
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setTipIndex((i) => (i + 1) % ROTATING_TIPS.length);
-    }, 12_000);
+    if (followStream && slideCount > count && (streaming || agentRefresh)) {
+      setPickedIndex(slideCount - 1);
+    }
+  }, [followStream, revision, slideCount, streaming, updatedBy]);
 
-    return () => clearInterval(timer);
-  }, []);
+  const resumeFollow = () => {
+    setFollowStream(true);
+    setPickedIndex(slideCount - 1);
+  };
+
+  const openSlide = (index: number) => {
+    setFollowStream(false);
+    setPickedIndex(index);
+    setViewMode('slide');
+  };
+
+  const { width, height } = slideDimensions(deck.size);
+  const changeZoom = (step: -1 | 0 | 1) => {
+    const fit = (frameRef.current?.clientWidth || width) / width;
+
+    setZoom((current) =>
+      step === 0
+        ? undefined
+        : Math.max(0.05, Math.min(2, (current ?? fit) * (step > 0 ? 1.25 : 0.8))),
+    );
+  };
 
   const activeIndex = Math.min(pickedIndex, Math.max(0, slideCount - 1));
   const currentSlide = deck.slides[activeIndex];
@@ -129,10 +148,7 @@ export function SlidesArtifact({
     readOnly,
     title: artifact.title,
     setContent,
-    onSelectIndex: (idx) => {
-      setPickedIndex(idx);
-      setAddSlideMenuOpen(false);
-    },
+    onSelectIndex: setPickedIndex,
     onClearSelection: clearSelection,
   });
 
@@ -144,7 +160,6 @@ export function SlidesArtifact({
 
       history.updateCurrentSlideHtml(html);
       setSelectedPath(newPath);
-      setInsertMenuOpen(false);
     },
     [currentSlide, history, slideReadOnly],
   );
@@ -191,16 +206,22 @@ export function SlidesArtifact({
 
   const startPresenting = useCallback(
     (fromBeginning = false) => {
-      if (slideCount === 0) return;
+      if (!hasVisibleSlides) return;
 
       setPresentStartId(fromBeginning ? deck.slides[0]?.id : currentSlide?.id);
       setPresenting(true);
     },
-    [currentSlide?.id, deck.slides, slideCount],
+    [currentSlide?.id, deck.slides, hasVisibleSlides],
   );
+
+  const toggleInspector = () => {
+    setViewMode('slide');
+    setShowInspector((v) => !v);
+  };
 
   useSlidePanelSync({
     slideCount,
+    hasVisibleSlides,
     activeIndex,
     currentSlide,
     selectedInfo,
@@ -214,13 +235,14 @@ export function SlidesArtifact({
     onOpenExport: () => setExportOpen(true),
     onToggleGrid: () => setViewMode((m) => (m === 'grid' ? 'slide' : 'grid')),
     onOpenTheme: () => {
+      setViewMode('slide');
       setInspectorTab('theme');
       setShowInspector(true);
     },
     onOpenFind: () => setFindOpen(true),
     onToggleNotes: () => setShowNotes((v) => !v),
     onToggleRail: () => setShowRail((v) => !v),
-    onToggleInspector: () => setShowInspector((v) => !v),
+    onToggleInspector: toggleInspector,
     onToggleSource: () => setViewMode((m) => (m === 'source' ? 'slide' : 'source')),
   });
 
@@ -236,17 +258,14 @@ export function SlidesArtifact({
     selectedInfo,
     onStartPresenting: startPresenting,
     onOpenFind: () => setFindOpen(true),
-    onTogglePanels: () => {
-      setShowRail((v) => !v);
-      setShowInspector((v) => !v);
-    },
+    onTogglePanels: toggleInspector,
     onUndo: history.handleUndo,
     onRedo: history.handleRedo,
     onDuplicateElement: handleDuplicateSelectedElement,
     onDuplicateSlide: history.handleDuplicateSlide,
     onDeleteElement: handleDeleteSelectedElement,
     onClearSelection: clearSelection,
-    onZoomChange: (updater) => setZoom(updater),
+    onZoomChange: changeZoom,
     onNavigateSlide: (updater) => {
       setFollowStream(false);
       setPickedIndex(updater);
@@ -291,6 +310,10 @@ export function SlidesArtifact({
     );
   }
 
+  if (viewOnly && !streaming && slideCount === 0) {
+    return <div className="fb-slides fb-slides--empty">This deck is empty.</div>;
+  }
+
   if (slideCount === 0) {
     return (
       <EmptyDeckState
@@ -323,12 +346,28 @@ export function SlidesArtifact({
       {streaming ? (
         <div className="fb-slides-stream-banner" role="status">
           <span>
-            Agent is adding {slideCount} {slideCount === 1 ? 'slide' : 'slides'}
-            {followStream ? ' · Your view follows the agent.' : ''}
+            {followStream
+              ? 'Following new slides'
+              : `Viewing slide ${activeIndex + 1} of ${slideCount}`}
           </span>
           {!followStream ? (
-            <button className="fb-slide-up-1" onClick={() => setFollowStream(true)} type="button">
+            <button className="fb-slide-up-1" onClick={resumeFollow} type="button">
               Follow agent
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {!streaming && !hasVisibleSlides ? (
+        <div className="fb-slides-held-banner" role="status">
+          <span>All slides are skipped. Show a slide to present or export.</span>
+          {!readOnly ? (
+            <button
+              className="fb-slide-up-1"
+              type="button"
+              onClick={() => history.updateSlideMeta(activeIndex, { skipped: false })}
+            >
+              Show slide {activeIndex + 1}
             </button>
           ) : null}
         </div>
@@ -358,17 +397,18 @@ export function SlidesArtifact({
       <SlideToolbar
         canRedo={history.canRedo}
         canUndo={history.canUndo}
-        findOpen={findOpen}
-        insertMenuOpen={insertMenuOpen}
+        deck={deck}
+        showNotes={showNotes}
+        showRail={showRail}
+        onAddSlide={history.handleAddSlide}
+        onToggleNotes={() => setShowNotes((v) => !v)}
+        onToggleRail={() => setShowRail((v) => !v)}
+        onZoomChange={changeZoom}
+        canExport={hasVisibleSlides}
         inspectorTab={inspectorTab}
-        onInsertElement={handleInsertElement}
         onOpenExport={() => setExportOpen(true)}
         onRedo={history.handleRedo}
         onToggleFind={() => setFindOpen((v) => !v)}
-        onToggleInsertMenu={() => {
-          setInsertMenuOpen((v) => !v);
-          setAddSlideMenuOpen(false);
-        }}
         onToggleInspectorTab={(targetTab) => {
           if (showInspector && inspectorTab === targetTab) {
             setShowInspector(false);
@@ -377,19 +417,11 @@ export function SlidesArtifact({
             setShowInspector(true);
           }
         }}
-        onToggleNotes={() => setShowNotes((v) => !v)}
-        onTriggerImageUpload={() => {
-          setInsertMenuOpen(false);
-          fileInputRef.current?.click();
-        }}
         onUndo={history.handleUndo}
         onViewModeChange={setViewMode}
-        onZoomChange={setZoom}
-        readOnly={slideReadOnly}
+        readOnly={readOnly}
         showInspector={showInspector}
-        showNotes={showNotes}
         viewMode={viewMode}
-        zoom={zoom}
       />
 
       {findOpen ? (
@@ -397,10 +429,7 @@ export function SlidesArtifact({
           currentSlideIndex={activeIndex}
           deck={deck}
           onClose={() => setFindOpen(false)}
-          onJumpToSlide={(idx) => {
-            setPickedIndex(idx);
-            setViewMode('slide');
-          }}
+          onJumpToSlide={openSlide}
           onUpdateDeck={(next) => history.commitDeck(next)}
           readOnly={readOnly}
         />
@@ -419,11 +448,7 @@ export function SlidesArtifact({
           onDragStart={onSlideDragStart}
           onDrop={onSlideDrop}
           onDuplicateSlide={history.handleDuplicateSlide}
-          onOpenSlide={(idx) => {
-            setPickedIndex(idx);
-            setViewMode('slide');
-          }}
-          onSelectSlide={setPickedIndex}
+          onOpenSlide={openSlide}
           onToggleSkip={history.updateSlideMeta}
           readOnly={readOnly}
         />
@@ -432,21 +457,12 @@ export function SlidesArtifact({
           {showRail ? (
             <SlideRail
               activeIndex={activeIndex}
-              addSlideMenuOpen={addSlideMenuOpen}
               deck={deck}
-              onAddSlide={history.handleAddSlide}
               onDeleteSlide={history.handleDeleteSlide}
               onDragStart={onSlideDragStart}
               onDrop={onSlideDrop}
               onDuplicateSlide={history.handleDuplicateSlide}
-              onSelectSlide={(idx) => {
-                setFollowStream(false);
-                setPickedIndex(idx);
-              }}
-              onToggleAddSlideMenu={() => {
-                setAddSlideMenuOpen((v) => !v);
-                setInsertMenuOpen(false);
-              }}
+              onSelectSlide={openSlide}
               readOnly={readOnly}
             />
           ) : null}
@@ -454,7 +470,16 @@ export function SlidesArtifact({
           <div className="fb-slides-center">
             <div className="fb-slides-stage-area">
               {currentSlide ? (
-                <div className="fb-slides-stage-frame">
+                <div
+                  className="fb-slides-stage-frame"
+                  ref={frameRef}
+                  style={{
+                    width:
+                      zoom === undefined
+                        ? `min(100cqw, calc(100cqh * ${width / height}))`
+                        : width * zoom,
+                  }}
+                >
                   <SlideCanvas
                     css={deck.css}
                     faces={deck.faces}
@@ -467,25 +492,18 @@ export function SlidesArtifact({
                     selectedPath={selectedPath}
                     size={deck.size}
                     slide={currentSlide}
-                    zoom={zoom}
                   />
                 </div>
               ) : null}
             </div>
 
-            <StageFooter
-              activeIndex={activeIndex}
-              onNext={() => {
-                setFollowStream(false);
-                setPickedIndex((i) => Math.min(slideCount - 1, i + 1));
-              }}
-              onPrev={() => {
-                setFollowStream(false);
-                setPickedIndex((i) => Math.max(0, i - 1));
-              }}
-              slideCount={slideCount}
-              tip={ROTATING_TIPS[tipIndex]}
-            />
+            {!slideReadOnly ? (
+              <InsertToolbar
+                onInsert={handleInsertElement}
+                onUpload={() => fileInputRef.current?.click()}
+                onAsk={focusComposer}
+              />
+            ) : null}
 
             {showNotes && currentSlide ? (
               <SpeakerNotesPane

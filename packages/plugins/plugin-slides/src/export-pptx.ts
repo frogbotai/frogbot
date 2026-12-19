@@ -65,12 +65,27 @@ function pxToPt(px: number, slideWidthPx: number, slideWidthInches: number): num
   return Math.max(6, Math.round((px / slideWidthPx) * slideWidthInches * 72 * 10) / 10);
 }
 
+function transparency(cssColor: string): number {
+  if (!cssColor || cssColor === 'transparent') return 100;
+
+  const alpha = /^rgba\([^)]*,\s*([\d.]+)\s*\)$/i.exec(cssColor)?.[1];
+
+  return alpha ? Math.round((1 - Number(alpha)) * 100) : 0;
+}
+
 function isTransparent(cssColor: string): boolean {
-  if (!cssColor || cssColor === 'transparent') return true;
+  return transparency(cssColor) >= 99;
+}
 
-  const rgba = /rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([0-9.]+)\s*\)/i.exec(cssColor);
+function backgroundColor(style: CSSStyleDeclaration): string {
+  const image = style.backgroundImage;
+  const stop = /gradient\(/i.test(image)
+    ? image.match(/rgba?\([^)]+\)/gi)?.find((value) => !isTransparent(value))
+    : undefined;
 
-  return rgba ? Number.parseFloat(rgba[1]) <= 0.01 : false;
+  const solid = isTransparent(style.backgroundColor) ? '' : style.backgroundColor;
+
+  return stripHash(parseCssColorToHex(stop ?? solid), 'F8F7F4');
 }
 
 function mapTextAlign(align: string): 'left' | 'center' | 'right' | 'justify' {
@@ -167,7 +182,7 @@ function exportElementToPptx(
         const isHeader = cell.tagName.toLowerCase() === 'th';
 
         return {
-          text: cell.textContent?.trim() ?? '',
+          text: (cell.innerText ?? cell.textContent)?.trim() ?? '',
           options: {
             fontFace: mapFontFamily(cellStyle.fontFamily, fontMode, warnings),
             fontSize: pxToPt(Number.parseFloat(cellStyle.fontSize) || 24, dims.width, dims.slideW),
@@ -278,7 +293,7 @@ function exportElementToPptx(
     return;
   }
 
-  if (tag === 'div' || tag === 'article' || tag === 'header' || tag === 'footer') {
+  if (['div', 'article', 'header', 'footer', 'span'].includes(tag)) {
     const bgHex = parseCssColorToHex(cs.backgroundColor);
     const borderW = Number.parseFloat(cs.borderTopWidth) || 0;
     const borderHex = parseCssColorToHex(cs.borderTopColor);
@@ -294,10 +309,16 @@ function exportElementToPptx(
           ? { rectRadius: Math.min(0.4, radius / Math.min(rect.width, rect.height)) }
           : {}),
         ...(bgHex && !isTransparent(cs.backgroundColor)
-          ? { fill: { color: stripHash(bgHex) } }
+          ? { fill: { color: stripHash(bgHex), transparency: transparency(cs.backgroundColor) } }
           : {}),
         ...(borderW > 0 && borderHex
-          ? { line: { color: stripHash(borderHex), pt: Math.max(0.5, borderW * 0.5) } }
+          ? {
+              line: {
+                color: stripHash(borderHex),
+                transparency: transparency(cs.borderTopColor),
+                width: Math.max(0.25, pxToInches(borderW, dims.width, dims.slideW) * 72),
+              },
+            }
           : { line: { type: 'none' } }),
       });
     }
@@ -305,22 +326,16 @@ function exportElementToPptx(
     if (cs.boxShadow && cs.boxShadow.includes('inset')) {
       warnings.add('Inset box-shadow has no PowerPoint equivalent and was skipped.');
     }
-
-    Array.from(el.children).forEach((child) =>
-      exportElementToPptx(child as HTMLElement, sectionRect, pptSlide, dims, fontMode, warnings),
-    );
-
-    return;
   }
 
   if (tag === 'ul' || tag === 'ol') {
-    const items = Array.from(el.querySelectorAll(':scope > li'));
+    const items = Array.from(el.querySelectorAll<HTMLLIElement>(':scope > li'));
     const runs = items.map((li) => {
       const liStyle = window.getComputedStyle(li);
       const liColor = parseCssColorToHex(liStyle.color);
 
       return {
-        text: li.textContent?.trim() ?? '',
+        text: (li.innerText ?? li.textContent)?.trim() ?? '',
         options: {
           bullet: tag === 'ol' ? ({ type: 'number' } as const) : true,
           fontFace: mapFontFamily(liStyle.fontFamily, fontMode, warnings),
@@ -347,12 +362,19 @@ function exportElementToPptx(
     return;
   }
 
-  const text = el.textContent?.trim();
   const isTextLeaf =
-    (Boolean(text) && el.children.length === 0) ||
-    ['h1', 'h2', 'h3', 'h4', 'p', 'blockquote'].includes(tag);
+    el.children.length === 0 ||
+    ['h1', 'h2', 'h3', 'h4', 'p', 'blockquote'].includes(tag) ||
+    (Array.from(el.childNodes).some(
+      (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+    ) &&
+      Array.from(el.children).every((child) =>
+        child.matches('span, b, strong, i, em, a, br, u, s, small, code, mark, sub, sup'),
+      ));
 
   if (isTextLeaf) {
+    const text = (el.innerText ?? el.textContent)?.trim();
+
     if (!text) return;
 
     const colorHex = parseCssColorToHex(cs.color);
@@ -361,14 +383,32 @@ function exportElementToPptx(
     const italic = cs.fontStyle === 'italic';
     const underline = cs.textDecorationLine.includes('underline');
     const strike = cs.textDecorationLine.includes('line-through');
-    const anchor = el.querySelector('a[href]');
+    const anchor = tag === 'a' ? el : el.querySelector('a[href]');
     const linkUrl = anchor?.getAttribute('href') ?? undefined;
 
+    const left = Number.parseFloat(cs.paddingLeft) || 0;
+    const right = Number.parseFloat(cs.paddingRight) || 0;
+    const top = Number.parseFloat(cs.paddingTop) || 0;
+    const bottom = Number.parseFloat(cs.paddingBottom) || 0;
+    const spacing = Number.parseFloat(cs.letterSpacing) || 0;
+    const lineHeight = Number.parseFloat(cs.lineHeight) || Number.parseFloat(cs.fontSize) * 1.2;
+    const singleLine = rect.height - top - bottom <= lineHeight + 2 && !text.includes('\n');
+    const align = mapTextAlign(cs.textAlign);
+    const textX = x + pxToInches(left, dims.width, dims.slideW);
+    const textWidth = Math.max(w - pxToInches(left + right, dims.width, dims.slideW), 0.05);
+    const room = align === 'right' ? textX : dims.slideW - textX - textWidth;
+    const extra =
+      singleLine && (align === 'left' || align === 'right')
+        ? Math.max(0, Math.min(room, textWidth * 0.08, 0.25))
+        : 0;
+
     pptSlide.addText(text, {
-      x,
-      y,
-      w: Math.max(w, 0.5),
-      h: Math.max(h, 0.3),
+      x: align === 'right' ? textX - extra : textX,
+      y: y + pxToInches(top, dims.height, dims.slideH),
+      w: textWidth + extra,
+      h: Math.max(h - pxToInches(top + bottom, dims.height, dims.slideH), 0.05),
+      wrap: !singleLine,
+      charSpacing: pxToInches(spacing, dims.width, dims.slideW) * 72,
       fontFace: mapFontFamily(cs.fontFamily, fontMode, warnings),
       fontSize: fontSizePt,
       bold,
@@ -377,8 +417,8 @@ function exportElementToPptx(
       ...(strike ? { strike: 'sngStrike' } : {}),
       ...(linkUrl && /^https?:\/\//i.test(linkUrl) ? { hyperlink: { url: linkUrl } } : {}),
       color: stripHash(colorHex),
-      align: mapTextAlign(cs.textAlign),
-      valign: 'top',
+      align,
+      valign: singleLine ? 'middle' : 'top',
       margin: 0,
     });
 
@@ -416,8 +456,9 @@ export async function exportDeckToPptx(
 
   const host = document.createElement('div');
 
+  host.inert = true;
   host.setAttribute('aria-hidden', 'true');
-  host.style.cssText = `position:fixed; left:-99999px; top:0; width:${width}px; height:${height}px; overflow:hidden; pointer-events:none; visibility:hidden;`;
+  host.style.cssText = `position:fixed; left:-99999px; top:0; width:${width}px; height:${height}px; overflow:hidden; pointer-events:none; opacity:0;`;
   host.className = 'pptx-measure-host';
 
   const styleEl = document.createElement('style');
@@ -426,7 +467,7 @@ export async function exportDeckToPptx(
     .pptx-measure-host, .pptx-measure-host * { box-sizing: border-box; }
     .pptx-measure-host > section { position: relative; width: ${width}px; height: ${height}px; overflow: hidden; }
     .pptx-measure-host > section > aside { display: none; }
-    ${deck.css ? scopeDeckCss(deck.css, '.pptx-measure-host') : ''}
+    ${scopeDeckCss(deck.css, '.pptx-measure-host')}
   `;
 
   document.head.appendChild(styleEl);
@@ -454,13 +495,7 @@ export async function exportDeckToPptx(
       const pptSlide = pptx.addSlide();
       const secRect = section.getBoundingClientRect();
       const secStyle = window.getComputedStyle(section);
-      const secBg = parseCssColorToHex(secStyle.backgroundColor);
-
-      if (secBg && !isTransparent(secStyle.backgroundColor)) {
-        pptSlide.background = { color: stripHash(secBg) };
-      } else {
-        pptSlide.background = { color: 'F8F7F4' };
-      }
+      pptSlide.background = { color: backgroundColor(secStyle) };
 
       if (secStyle.backgroundImage && secStyle.backgroundImage !== 'none') {
         warnings.add('Slide background gradient/image simplified to solid background color.');
