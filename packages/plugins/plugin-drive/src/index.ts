@@ -1,9 +1,8 @@
 import type { CollectionConfig, FrogBotConfig } from 'frogbot';
 import { defaultNavItems, definePlugin, FROGBOT_QUEUE } from 'frogbot';
-import { withChatArtifactsHook } from 'frogbot/internal';
 
-import { detachDriveArtifacts, withDriveArtifacts } from './artifacts.js';
 import { withDrive } from './collections.js';
+import { withDriveArtifacts } from './driveArtifacts.js';
 import { createArtifactEndpoint, fileArtifactEndpoint } from './endpoints/artifacts.js';
 import { browseEndpoint } from './endpoints/browse.js';
 import { configEndpoint } from './endpoints/config.js';
@@ -226,10 +225,7 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
       },
     };
 
-    return withChatArtifactsHook(nextConfig, {
-      transform: (collection, { kinds }) => withDriveArtifacts(runtime, collection, kinds),
-      beforeChatDelete: detachDriveArtifacts(runtime),
-    });
+    return withDriveArtifacts(nextConfig, runtime);
   },
 });
 

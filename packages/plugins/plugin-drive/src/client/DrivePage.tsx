@@ -27,7 +27,7 @@ import type {
 } from '../types.js';
 import type { DriveAdapter, DriveLocation } from './adapter.js';
 import { DRIVE_VIEWS, DriveHeader } from './DriveHeader.js';
-import { type DriveItemAction, DriveItems } from './DriveItems.js';
+import { type DriveItemAction, DriveItems, DriveSelection } from './DriveItems.js';
 import { DriveLoading } from './DriveLoading.js';
 import { DrivePanel, type DrivePanelTab, type DrivePanelTabName } from './DrivePanel.js';
 import { FolderPicker } from './FolderPicker.js';
@@ -94,7 +94,6 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
   const [user, setUser] = useState<string | number>();
   const [configuredKinds, setConfiguredKinds] = useState<DriveArtifactKindInfo[]>([]);
   const [naming, setNaming] = useState(false);
-  const searchedFrom = useRef<string | undefined>(undefined);
   const picked = useRef<DrivePreference>({});
 
   const activeView: DriveView = location.folder ? 'all' : (location.view ?? 'all');
@@ -139,7 +138,10 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
       () => undefined,
     );
 
-    const pop = () => setLocation(readLocation());
+    const pop = () => {
+      setLocation(readLocation());
+      setSelected(new Set());
+    };
 
     window.addEventListener('popstate', pop);
 
@@ -187,9 +189,9 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
       return;
     }
 
-    panel?.open({ kind: entry.kind, id: String(entry.id), label: entry.name });
+    void panel?.open({ kind: entry.kind, id: String(entry.id), label: entry.name });
 
-    if (!inTrash) void adapter.mark(toItem(entry), { opened: true }).catch(() => undefined);
+    setPanelTab(undefined);
   };
 
   const trash = (entries: DriveEntry[]) => {
@@ -234,6 +236,13 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
 
   const actions = (entry: DriveEntry): DriveItemAction[] => {
     const item = toItem(entry);
+    const openItem = { label: 'Open', onSelect: () => open(entry) };
+    const star = {
+      label: entry.starred ? 'Remove from Starred' : 'Add to Starred',
+      onSelect: () => void run(() => adapter.mark(item, { starred: !entry.starred })),
+    };
+
+    if (entry.canEdit === false) return inTrash ? [openItem] : [openItem, star];
 
     if (inTrash) {
       return [
@@ -251,20 +260,17 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
     }
 
     return [
-      { label: 'Open', onSelect: () => open(entry) },
+      openItem,
       {
         label: 'Share',
         onSelect: () => {
           setPanelTab({ key: itemKey(entry), tab: 'sharing' });
-          panel?.open({ kind: entry.kind, id: String(entry.id), label: entry.name });
+          void panel?.open({ kind: entry.kind, id: String(entry.id), label: entry.name });
         },
       },
       { label: 'Rename', onSelect: () => setRenaming(itemKey(entry)) },
       { label: 'Move to…', onSelect: () => setMoving([item]) },
-      {
-        label: entry.starred ? 'Remove from Starred' : 'Add to Starred',
-        onSelect: () => void run(() => adapter.mark(item, { starred: !entry.starred })),
-      },
+      star,
       {
         label: 'Move to trash',
         destructive: true,
@@ -290,7 +296,8 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
         folder: parent ?? null,
       });
 
-      panel?.open({ kind: 'artifact', id: String(entry.id), label: entry.name });
+      setPanelTab({ key: itemKey(entry), tab: 'preview' });
+      void panel?.open({ kind: 'artifact', id: String(entry.id), label: entry.name });
     });
   };
 
@@ -301,7 +308,7 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
         parent,
       );
 
-      panel?.open({ kind: 'file', id: String(entry.id), label: entry.name });
+      void panel?.open({ kind: 'file', id: String(entry.id), label: entry.name });
     });
 
   const typeChips = useMemo<{ value: DriveTypeFilter; label: string }[]>(() => {
@@ -345,13 +352,7 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
   );
 
   const onSearch = (q: string) => {
-    if (q && !location.q) searchedFrom.current = location.folder;
-
-    const folder = q ? undefined : (location.folder ?? searchedFrom.current);
-
-    if (!q) searchedFrom.current = undefined;
-
-    go({ ...location, q: q || undefined, folder }, { replace: Boolean(location.q) && Boolean(q) });
+    go({ ...location, q: q || undefined }, { replace: Boolean(location.q) && Boolean(q) });
   };
 
   return (
@@ -374,49 +375,39 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
           onSearch={onSearch}
           onToggleLayout={() => remember({ layout: layout === 'list' ? 'grid' : 'list' })}
           onUpload={(folder) => uploads.pick(parent, folder)}
-          searchPlaceholder={
-            location.folder && list.breadcrumb.at(-1)?.name
-              ? `Search ${list.breadcrumb.at(-1)?.name}`
-              : 'Search Drive'
-          }
+          searchPlaceholder={`Search ${location.folder ? (list.breadcrumb.at(-1)?.name ?? 'this folder') : viewTitle(activeView)}`}
           typeChips={typeChips}
         />
 
-        {chosen.length > 0 ? (
-          <div aria-label="Selection" className="fb-drive__selection" role="toolbar">
-            <span>{chosen.length} selected</span>
-            {inTrash ? (
-              <>
-                <Button
-                  onClick={() => void run(() => adapter.restore(chosen.map(toItem)), 'Restored.')}
-                  size="sm"
-                  variant="outline"
-                >
-                  Restore
-                </Button>
-                <Button
-                  onClick={() => setDeleting(chosen.map(toItem))}
-                  size="sm"
-                  variant="destructive"
-                >
-                  Delete forever
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button onClick={() => setMoving(chosen.map(toItem))} size="sm" variant="outline">
-                  Move to…
-                </Button>
-                <Button onClick={() => trash(chosen)} size="sm" variant="outline">
-                  Move to trash
-                </Button>
-              </>
-            )}
-            <Button onClick={() => setSelected(new Set())} size="sm" variant="ghost">
-              Clear
-            </Button>
-          </div>
-        ) : null}
+        <DriveSelection entries={chosen} onClear={() => setSelected(new Set())}>
+          {inTrash ? (
+            <>
+              <Button
+                onClick={() => void run(() => adapter.restore(chosen.map(toItem)), 'Restored.')}
+                size="sm"
+                variant="outline"
+              >
+                Restore
+              </Button>
+              <Button
+                onClick={() => setDeleting(chosen.map(toItem))}
+                size="sm"
+                variant="destructive"
+              >
+                Delete forever
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button onClick={() => setMoving(chosen.map(toItem))} size="sm" variant="outline">
+                Move to…
+              </Button>
+              <Button onClick={() => trash(chosen)} size="sm" variant="outline">
+                Move to trash
+              </Button>
+            </>
+          )}
+        </DriveSelection>
 
         {notice ? (
           <Alert className="fb-drive__notice" variant={notice.tone}>
@@ -449,7 +440,15 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
           onFiles={(files) => uploads.start(files, parent)}
         >
           {list.error ? (
-            <EmptyState description={list.error} title="Drive couldn't load" />
+            <EmptyState
+              action={
+                <Button onClick={list.reload} variant="outline">
+                  Try again
+                </Button>
+              }
+              description={list.error}
+              title="Drive couldn't load"
+            />
           ) : !list.loaded ? (
             <DriveLoading className="fb-drive__loading" />
           ) : list.loaded && list.items.length === 0 ? (
@@ -506,6 +505,7 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
           onTabChange={(tab) => remember({ panelTab: tab })}
           tab={panelTab}
           fileViewers={fileViewers}
+          onAccess={list.onAccess}
           onChanged={list.reload}
           onOpenFolder={(folder) => go({ folder })}
           user={user}

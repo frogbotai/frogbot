@@ -1,10 +1,18 @@
 import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
+import { ownerFilter } from '../access.js';
 import { extractArtifactPreview } from '../artifacts.js';
 import { driveError } from '../errors.js';
 import { markedItems, marksFor } from '../marks.js';
-import { activeKinds, collectionOf, type DriveRuntime, parentOf, relationId } from '../runtime.js';
+import {
+  activeKinds,
+  collectionOf,
+  type DriveRuntime,
+  editableItems,
+  parentOf,
+  relationId,
+} from '../runtime.js';
 import type { DriveBrowseResult, DriveEntry, DriveItemKind, DriveView } from '../types.js';
 import { failure, isDocID, isRecord, requireUser } from './shared.js';
 
@@ -135,16 +143,19 @@ async function entries(
   req: FrogBotRequest,
   rows: readonly Row[],
 ): Promise<DriveEntry[]> {
-  const marks = await marksFor(
-    req,
-    rows.map(({ kind, doc }) => ({ kind, id: doc.id as DocID })),
-  );
+  const items = rows.map(({ kind, doc }) => ({ kind, id: doc.id as DocID }));
+  const [marks, editable] = await Promise.all([
+    marksFor(req, items),
+    editableItems(runtime, req, items),
+  ]);
 
   return rows.map(({ kind, doc }) => {
-    const mark = marks.get(`${kind}:${String(doc.id)}`);
+    const key = `${kind}:${String(doc.id)}`;
+    const mark = marks.get(key);
 
     return {
       ...toDriveEntry(runtime, kind, doc),
+      canEdit: editable.has(key),
       starred: mark?.starred === true,
       openedAt: mark?.openedAt ?? null,
     };
@@ -399,12 +410,12 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
             ...(typeWhere ? [typeWhere] : []),
           ];
 
-          if (trash) return [...extra, { deletedAt: { exists: true } }, { owner: { equals: me } }];
+          if (trash) return [...extra, { deletedAt: { exists: true } }, ownerFilter(me, kind)];
 
           if (view === 'shared') return [...extra, ...sharedWithMe];
 
           if ((q || filteringByType) && folder === undefined) {
-            return view === 'yours' ? [...extra, { owner: { equals: me } }] : extra;
+            return view === 'yours' ? [...extra, ownerFilter(me, kind)] : extra;
           }
 
           if (folder !== undefined) {
@@ -415,10 +426,7 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
             return [...extra, { [runtime.folderField]: { exists: false } }];
           }
 
-          return [
-            ...extra,
-            { and: [{ [runtime.folderField]: { exists: false } }, { owner: { equals: me } }] },
-          ];
+          return [...extra, { [runtime.folderField]: { exists: false } }, ownerFilter(me, kind)];
         };
 
         const kindsToQuery = activeKinds(runtime).filter((kind) => !only || only === kind);

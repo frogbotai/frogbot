@@ -2,6 +2,7 @@ import { ValidationError } from 'payload';
 
 import { canWriteChat } from '../chat/access/canWriteChat.js';
 import { CHAT_ASSETS_SLUG, readableChats, scopeWhere } from '../chat/collections/assets.js';
+import { keepDetachedAssets } from '../chat/deleteChatAssets.js';
 import type { ChatDocument } from '../chat/findChat.js';
 import type {
   Access,
@@ -242,9 +243,11 @@ export function defaultChatArtifactsCollection({
   const read: Access = async ({ req }) => {
     const chats = await readableChats({ req, chatsSlug });
 
-    if (chats === true) return true;
+    if (!chats) return false;
 
-    return chats ? scopeWhere(chats, 'chat') : false;
+    const attached = { chat: { exists: true } };
+
+    return chats === true ? attached : { and: [attached, scopeWhere(chats, 'chat')] };
   };
 
   const create: Access = ({ req, data }) =>
@@ -308,9 +311,10 @@ export function defaultChatArtifactsCollection({
             req.context[ARTIFACT_DETACH_CHAT_CONTEXT_KEY] === true && data.chat === null;
 
           const metadataOnly =
-            data.content === undefined && data.title === undefined && base === undefined;
+            detachingChat ||
+            (data.content === undefined && data.title === undefined && base === undefined);
 
-          if (typeof base === 'number' && original) {
+          if (!metadataOnly && typeof base === 'number' && original) {
             if (base !== original.revision) throw versionConflict(original);
 
             const claims = (req.context[ARTIFACT_CLAIM_CONTEXT_KEY] ??= []) as ArtifactClaim[];
@@ -337,8 +341,14 @@ export function defaultChatArtifactsCollection({
         },
       ],
       afterChange: [
-        async ({ doc, operation, req }) => {
+        async ({ doc, operation, previousDoc, req }) => {
           if (operation === 'update') {
+            const chat = relationId(previousDoc?.chat);
+
+            if (chat !== undefined && doc.chat == null) {
+              keepDetachedAssets(req, chat, doc);
+            }
+
             await mergePersonVersion({ req, id: (doc as ArtifactDocument).id });
           }
 

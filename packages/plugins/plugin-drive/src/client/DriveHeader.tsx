@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@frogbotai/ui';
-import { DashboardIcon, ListIcon, PlusSignIcon } from '@frogbotai/ui/icons';
+import { DashboardIcon, FilterIcon, ListIcon, PlusSignIcon } from '@frogbotai/ui/icons';
 
 import type { DriveArtifactKindInfo, DriveTypeFilter, DriveView } from '../types.js';
 import type { DriveLocation } from './adapter.js';
@@ -78,13 +78,27 @@ export function DriveHeader({
   searchPlaceholder,
   typeChips,
 }: DriveHeaderProps) {
+  const filter = (type: DriveTypeFilter) =>
+    onGo({ ...location, type: type === 'all' ? undefined : type });
+
   return (
     <>
       <header className="fb-drive__top">
         <div className="fb-drive__title-row">
-          <Breadcrumb
-            className="fb-drive__crumbs"
-            items={location.q ? [{ key: 'q', label: `Results for “${location.q}”` }] : crumbs}
+          <Breadcrumb className="fb-drive__crumbs" items={crumbs} />
+          <SearchInput
+            aria-label={searchPlaceholder}
+            autoComplete="off"
+            className="fb-input fb-drive__search"
+            onChange={onSearch}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && location.q) {
+                event.preventDefault();
+                onSearch('');
+              }
+            }}
+            placeholder={searchPlaceholder}
+            value={location.q ?? ''}
           />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -117,11 +131,12 @@ export function DriveHeader({
         </div>
         <nav aria-label="Drive views" className="fb-drive__tabs">
           {DRIVE_VIEWS.map(({ label, view: target }) => {
-            const current = !location.folder && !location.q && activeView === target;
+            const current = activeView === target;
 
             return (
               <button
                 aria-current={current ? 'page' : undefined}
+                aria-label={label}
                 className="fb-drive__tab fb-slide-up-1"
                 key={target}
                 onClick={() =>
@@ -132,7 +147,13 @@ export function DriveHeader({
                 }
                 type="button"
               >
-                {label}
+                {target === 'shared' ? (
+                  <>
+                    Shared<span> with me</span>
+                  </>
+                ) : (
+                  label
+                )}
               </button>
             );
           })}
@@ -147,12 +168,7 @@ export function DriveHeader({
                 aria-pressed={activeType === chip.value}
                 className="fb-drive__chip fb-slide-up-1"
                 key={chip.value}
-                onClick={() =>
-                  onGo({
-                    ...location,
-                    type: chip.value === 'all' ? undefined : chip.value,
-                  })
-                }
+                onClick={() => filter(chip.value)}
                 type="button"
               >
                 {chip.label}
@@ -161,29 +177,44 @@ export function DriveHeader({
           </div>
         ) : null}
         <div className="fb-drive__tools">
-          <SearchInput
-            aria-label="Search Drive"
-            className="fb-drive__search"
-            onChange={onSearch}
-            placeholder={searchPlaceholder}
-            value={location.q ?? ''}
-          />
-          <Select
-            onValueChange={(sort) => onGo({ ...location, sort: sort as DriveLocation['sort'] })}
-            value={location.sort ?? 'name'}
-          >
-            <SelectTrigger aria-label="Sort" className="fb-drive__sort">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="name">Name A–Z</SelectItem>
-              <SelectItem value="-name">Name Z–A</SelectItem>
-              <SelectItem value="-updatedAt">Newest</SelectItem>
-              <SelectItem value="updatedAt">Oldest</SelectItem>
-            </SelectContent>
-          </Select>
+          {!inTrash ? (
+            <Select value={activeType} onValueChange={(value) => filter(value as DriveTypeFilter)}>
+              <SelectTrigger
+                aria-label="Filter by type"
+                className="fb-drive__type-select"
+                data-filtered={activeType !== 'all'}
+              >
+                <FilterIcon aria-hidden className="fb-drive__filter-icon" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {typeChips.map((chip) => (
+                  <SelectItem key={chip.value} value={chip.value}>
+                    {chip.value === 'all' ? 'All types' : chip.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
+          {activeView !== 'recent' && activeView !== 'starred' ? (
+            <Select
+              onValueChange={(sort) => onGo({ ...location, sort: sort as DriveLocation['sort'] })}
+              value={location.sort ?? 'name'}
+            >
+              <SelectTrigger aria-label="Sort" className="fb-drive__sort">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="name">Name A–Z</SelectItem>
+                <SelectItem value="-name">Name Z–A</SelectItem>
+                <SelectItem value="-updatedAt">Newest</SelectItem>
+                <SelectItem value="updatedAt">Oldest</SelectItem>
+              </SelectContent>
+            </Select>
+          ) : null}
           <Button
             aria-label={layout === 'list' ? 'Show as grid' : 'Show as list'}
+            title={layout === 'list' ? 'Show as grid' : 'Show as list'}
             onClick={onToggleLayout}
             size="icon"
             variant="ghost"

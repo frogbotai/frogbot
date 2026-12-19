@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Button,
   Checkbox,
   DropdownMenu,
   DropdownMenuContent,
@@ -21,6 +22,7 @@ import {
 } from 'react';
 
 import type { DriveEntry, DriveItem } from '../types.js';
+import { TileMeta, TilePreview } from './DriveTile.js';
 import { DRAG_TYPE, fileKind, formatDate, formatSize, itemKey, toItem } from './format.js';
 import { EntryIcon } from './icons.js';
 
@@ -31,6 +33,37 @@ export type DriveItemAction = {
   destructive?: boolean;
   separated?: boolean;
 };
+
+/** Drive's bulk operations apply to every selected item or none of them. */
+export function DriveSelection({
+  entries,
+  onClear,
+  children,
+}: {
+  entries: readonly DriveEntry[];
+  onClear: () => void;
+  children: ReactNode;
+}) {
+  if (!entries.length) return null;
+  const restricted = entries.filter((entry) => entry.canEdit === false).length;
+
+  return (
+    <div aria-label="Selection" className="fb-drive__selection" role="toolbar">
+      <span>
+        {entries.length} selected
+        {restricted
+          ? restricted === entries.length
+            ? ' · View only'
+            : ` · ${restricted} view only`
+          : null}
+      </span>
+      {restricted ? null : children}
+      <Button onClick={onClear} size="sm" variant="ghost">
+        Clear
+      </Button>
+    </div>
+  );
+}
 
 export type DriveItemsProps = {
   items: readonly DriveEntry[];
@@ -132,76 +165,6 @@ function ItemMenu({ entry, actions }: { entry: DriveEntry; actions: DriveItemAct
   );
 }
 
-function TilePreview({ entry }: { entry: DriveEntry }) {
-  const kindLabel = fileKind(entry);
-  const badgeTone = kindLabel.toLowerCase();
-
-  if (entry.kind === 'file' && entry.mimeType?.startsWith('image/') && entry.url) {
-    return (
-      <div className="fb-drive__thumb fb-drive__thumb--image">
-        <img alt="" className="fb-drive__thumb-img" loading="lazy" src={entry.url} />
-        <span className={`fb-drive__badge fb-drive__badge--${badgeTone}`}>{kindLabel}</span>
-      </div>
-    );
-  }
-
-  if (entry.kind === 'artifact' && entry.preview?.kind === 'slides') {
-    const { background, headline, slideCount } = entry.preview;
-
-    return (
-      <div
-        className="fb-drive__thumb fb-drive__thumb--slides"
-        style={background ? { background } : undefined}
-      >
-        <div className="fb-drive__slide-card">
-          <span className="fb-drive__slide-headline">{headline || entry.name}</span>
-        </div>
-        <span className="fb-drive__badge fb-drive__badge--slides">
-          {slideCount === 1 ? 'Slides · 1 slide' : `Slides · ${slideCount} slides`}
-        </span>
-      </div>
-    );
-  }
-
-  if (entry.kind === 'artifact' && entry.preview?.kind === 'document') {
-    return (
-      <div className="fb-drive__thumb fb-drive__thumb--doc">
-        <div className="fb-drive__doc-sheet">
-          <span className="fb-drive__doc-title">{entry.name}</span>
-          {entry.preview.snippet ? (
-            <p className="fb-drive__doc-snippet">{entry.preview.snippet}</p>
-          ) : (
-            <div aria-hidden className="fb-drive__doc-lines">
-              <span />
-              <span />
-              <span />
-            </div>
-          )}
-        </div>
-        <span className="fb-drive__badge fb-drive__badge--document">{kindLabel}</span>
-      </div>
-    );
-  }
-
-  if (entry.kind === 'artifact' && entry.preview?.kind === 'page') {
-    return (
-      <div className="fb-drive__thumb fb-drive__thumb--page">
-        <div className="fb-drive__page-frame">
-          <span className="fb-drive__page-title">{entry.preview.title || entry.name}</span>
-        </div>
-        <span className="fb-drive__badge fb-drive__badge--page">{kindLabel}</span>
-      </div>
-    );
-  }
-
-  return (
-    <div className="fb-drive__thumb fb-drive__thumb--icon">
-      <EntryIcon entry={entry} />
-      <span className={`fb-drive__badge fb-drive__badge--${badgeTone}`}>{kindLabel}</span>
-    </div>
-  );
-}
-
 /**
  * Drive's folders, files and artifacts as a grid or a list. In grid view, folders sit as compact
  * drop-target cards above visual file & artifact thumbnail cards. A click selects a row and opens
@@ -225,22 +188,38 @@ export function DriveItems({
 }: DriveItemsProps) {
   const anchor = useRef<string | undefined>(undefined);
   const [dropTarget, setDropTarget] = useState<string>();
-  const keys = items.map(itemKey);
+  const folders = items.filter((entry) => entry.kind === 'folder');
+  const rest = items.filter((entry) => entry.kind !== 'folder');
+  const keys = (layout === 'grid' ? [...folders, ...rest] : items).map(itemKey);
+  const chosen = items.filter((entry) => selected.has(itemKey(entry)));
+  const canChangeSelection = chosen.every((entry) => entry.canEdit !== false);
+  const canDrag = (entry: DriveEntry) =>
+    Boolean(onMove) &&
+    entry.canEdit !== false &&
+    renaming !== itemKey(entry) &&
+    (!selected.has(itemKey(entry)) || canChangeSelection);
+
+  const range = (key: string) => {
+    const start = anchor.current;
+
+    if (!start || !selected.has(start) || !keys.includes(start)) return false;
+
+    const from = keys.indexOf(start);
+    const to = keys.indexOf(key);
+
+    onSelect(new Set(keys.slice(Math.min(from, to), Math.max(from, to) + 1)));
+
+    return true;
+  };
 
   const click = (event: MouseEvent, entry: DriveEntry) => {
     const key = itemKey(entry);
 
-    if (event.shiftKey && anchor.current && keys.includes(anchor.current)) {
-      const [from, to] = [keys.indexOf(anchor.current), keys.indexOf(key)].sort((a, b) => a - b);
-
-      onSelect(new Set(keys.slice(from, (to ?? 0) + 1)));
-
-      return;
-    }
+    if (event.shiftKey && range(key)) return;
 
     anchor.current = key;
 
-    if (event.metaKey || event.ctrlKey) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) {
       const next = new Set(selected);
 
       if (next.has(key)) next.delete(key);
@@ -273,40 +252,52 @@ export function DriveItems({
   const keyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (renaming) return;
 
-    const chosen = items.filter((entry) => selected.has(itemKey(entry)));
+    const focused = (event.target as HTMLElement).closest<HTMLElement>('[data-key]')?.dataset.key;
+    const target =
+      items.find((entry) => itemKey(entry) === focused) ??
+      (chosen.length === 1 ? chosen[0] : undefined);
 
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
       event.preventDefault();
+      anchor.current = undefined;
       onSelect(new Set(keys));
-    } else if (event.key === 'Enter' && chosen.length === 1 && chosen[0]) {
+    } else if (event.key === 'Enter' && target) {
       event.preventDefault();
-      onOpen(chosen[0]);
+      onOpen(target);
+    } else if (event.key === ' ' && target) {
+      event.preventDefault();
+      if (!event.shiftKey || !range(itemKey(target))) {
+        toggle(target, !selected.has(itemKey(target)));
+      }
     } else if (
       (event.key === 'Delete' || (event.key === 'Backspace' && (event.metaKey || event.ctrlKey))) &&
       chosen.length > 0
     ) {
       event.preventDefault();
-      onTrash(chosen);
-    } else if (event.key === 'F2' && chosen.length === 1 && chosen[0]) {
+      if (canChangeSelection) onTrash(chosen);
+    } else if (event.key === 'F2' && target && target.canEdit !== false && onMove) {
       event.preventDefault();
-      onRenaming(itemKey(chosen[0]));
+      onRenaming(itemKey(target));
     } else if (event.key === 'Escape' && selected.size > 0) {
       onSelect(new Set());
     }
   };
 
   const dragStart = (event: DragEvent, entry: DriveEntry) => {
-    const key = itemKey(entry);
-    const moving = selected.has(key)
-      ? items.filter((item) => selected.has(itemKey(item))).map(toItem)
-      : [toItem(entry)];
+    if (!canDrag(entry)) {
+      event.preventDefault();
+
+      return;
+    }
+
+    const moving = selected.has(itemKey(entry)) ? chosen.map(toItem) : [toItem(entry)];
 
     event.dataTransfer.setData(DRAG_TYPE, JSON.stringify(moving));
     event.dataTransfer.effectAllowed = 'move';
   };
 
   const dropProps = (entry: DriveEntry) => {
-    if (!onMove || entry.kind !== 'folder') return {};
+    if (!onMove || entry.kind !== 'folder' || entry.canEdit === false) return {};
 
     const key = itemKey(entry);
 
@@ -330,13 +321,17 @@ export function DriveItems({
 
         const moving = (JSON.parse(raw) as DriveItem[]).filter((item) => itemKey(item) !== key);
 
+        const restricted = new Set(items.filter((row) => row.canEdit === false).map(itemKey));
+
+        if (moving.some((item) => restricted.has(itemKey(item)))) return;
+
         if (moving.length > 0) onMove(moving, entry);
       },
     };
   };
 
   const name = (entry: DriveEntry): ReactNode =>
-    renaming === itemKey(entry) ? (
+    renaming === itemKey(entry) && entry.canEdit !== false ? (
       <RenameInput
         entry={entry}
         onDone={(next) => {
@@ -362,14 +357,11 @@ export function DriveItems({
         isSelected ? ' fb-drive__item--selected' : ''
       }${dropTarget === key ? ' fb-drive__item--drop' : ''}`,
       'data-key': key,
-      draggable: Boolean(onMove) && renaming !== key,
+      draggable: canDrag(entry),
       onClick: (event: MouseEvent) => click(event, entry),
       onDragStart: (event: DragEvent) => dragStart(event, entry),
       role: 'row',
       tabIndex: 0,
-      onFocus: () => {
-        anchor.current = key;
-      },
       ...dropProps(entry),
     };
   };
@@ -377,6 +369,12 @@ export function DriveItems({
   const check = (entry: DriveEntry) => (
     <span
       className="fb-drive__check"
+      onClickCapture={(event) => {
+        if (!event.shiftKey || !range(itemKey(entry))) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+      }}
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
       role="presentation"
@@ -390,9 +388,6 @@ export function DriveItems({
   );
 
   if (layout === 'grid') {
-    const folders = items.filter((entry) => entry.kind === 'folder');
-    const rest = items.filter((entry) => entry.kind !== 'folder');
-
     return (
       <div
         aria-label="Files"
@@ -412,8 +407,10 @@ export function DriveItems({
 
                 return (
                   <div key={key} {...props}>
-                    {check(entry)}
-                    <EntryIcon entry={entry} />
+                    <span className="fb-drive__folder-icon">
+                      <EntryIcon entry={entry} />
+                      {check(entry)}
+                    </span>
                     <div className="fb-drive__folder-body">{name(entry)}</div>
                     {entry.starred ? (
                       <StarIcon aria-label="Starred" className="fb-drive__star" />
@@ -436,24 +433,18 @@ export function DriveItems({
                   <div key={key} {...props}>
                     <div className="fb-drive__card-preview">
                       <TilePreview entry={entry} />
-                      <div className="fb-drive__card-overlay">
-                        {check(entry)}
-                        <div className="fb-drive__card-overlay-end">
-                          {entry.starred ? (
-                            <StarIcon aria-label="Starred" className="fb-drive__star" />
-                          ) : null}
-                          <ItemMenu actions={actions(entry)} entry={entry} />
-                        </div>
-                      </div>
+                      {check(entry)}
                     </div>
                     <div className="fb-drive__card-footer">
-                      <div className="fb-drive__tile-name">{name(entry)}</div>
-                      <div className="fb-drive__tile-meta">
-                        <span>{formatDate(entry.deletedAt ?? entry.updatedAt)}</span>
-                        {entry.kind === 'file' && entry.filesize ? (
-                          <span>{formatSize(entry.filesize)}</span>
-                        ) : null}
+                      <EntryIcon entry={entry} />
+                      <div className="fb-drive__tile-body">
+                        <div className="fb-drive__tile-name">{name(entry)}</div>
+                        <TileMeta entry={entry} />
                       </div>
+                      {entry.starred ? (
+                        <StarIcon aria-label="Starred" className="fb-drive__star" />
+                      ) : null}
+                      <ItemMenu actions={actions(entry)} entry={entry} />
                     </div>
                   </div>
                 );

@@ -204,8 +204,8 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
                   hooks: {
                     ...collection.hooks,
                     beforeDelete: [
-                      ...(collection.hooks?.beforeDelete ?? []),
                       ...beforeChatDeleteHooks,
+                      ...(collection.hooks?.beforeDelete ?? []),
                     ],
                   },
                 }

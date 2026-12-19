@@ -3,8 +3,15 @@
 import type { UploadProgressItem } from '@frogbotai/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { DriveBrowseResult, DriveEntry, DriveTypeFilter, DriveView } from '../types.js';
+import type {
+  DriveBrowseResult,
+  DriveEntry,
+  DriveItem,
+  DriveTypeFilter,
+  DriveView,
+} from '../types.js';
 import type { DriveAdapter, DriveLocation } from './adapter.js';
+import { itemKey } from './format.js';
 
 const VIEWS = new Set<string>(['all', 'yours', 'shared', 'recent', 'starred', 'trash']);
 
@@ -49,12 +56,14 @@ export function readLocation(
 export function writeLocation(location: DriveLocation, { replace = false } = {}): void {
   const url = new URL(window.location.href);
 
-  for (const key of ['folder', 'view', 'type', 'q', 'sort', 'panel'] as const) {
+  for (const key of ['folder', 'view', 'type', 'q', 'sort'] as const) {
     url.searchParams.delete(key);
   }
 
   for (const [key, value] of Object.entries(location)) {
-    if (value && value !== 'all') url.searchParams.set(key, String(value));
+    if (!value || (value === 'all' && (key === 'type' || key === 'view'))) continue;
+
+    url.searchParams.set(key, String(value));
   }
 
   const next = `${url.pathname}${url.search}${url.hash}`;
@@ -81,7 +90,9 @@ export function useDriveList(adapter: DriveAdapter, location: DriveLocation) {
     const timer = setTimeout(
       () => {
         adapter.browse({ folder, q, sort, type, view }, controller.signal).then(
-          (result) => setState({ key, result, items: result.items }),
+          (result) => {
+            if (!controller.signal.aborted) setState({ key, result, items: result.items });
+          },
           (failed: unknown) => {
             if (!controller.signal.aborted) {
               setState({
@@ -123,14 +134,31 @@ export function useDriveList(adapter: DriveAdapter, location: DriveLocation) {
   }, [adapter, current?.result?.nextCursor, key]);
 
   const reload = useCallback(() => setVersion((value) => value + 1), []);
+  const onAccess = useCallback((item: DriveItem, canEdit: boolean) => {
+    setState((previous) => {
+      const match = previous.items.find((row) => itemKey(row) === itemKey(item));
+
+      if (!match || match.canEdit !== undefined) return previous;
+
+      return {
+        ...previous,
+        items: previous.items.map((row) => (row === match ? { ...row, canEdit } : row)),
+      };
+    });
+  }, []);
 
   return {
     loaded: current !== undefined,
     items: current?.items ?? [],
-    breadcrumb: current?.result?.breadcrumb ?? [],
+    breadcrumb:
+      state.result?.breadcrumb.at(-1)?.id != null &&
+      String(state.result.breadcrumb.at(-1)?.id) === location.folder
+        ? state.result.breadcrumb
+        : [],
     nextCursor: current?.result?.nextCursor ?? null,
     error: current?.error,
     more,
+    onAccess,
     reload,
   };
 }

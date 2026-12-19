@@ -23,6 +23,21 @@ const Files: CollectionConfig = {
   fields: [],
 };
 
+const Chats: CollectionConfig = {
+  slug: 'chats',
+  chat: true,
+  fields: [],
+  access: {
+    read: ({ req }) => {
+      if (!req.user) return false;
+
+      if (req.user.email === 'reviewer@frogbot.local') return true;
+
+      return { user: { equals: req.user.id } };
+    },
+  },
+};
+
 const slidesSchema = z.object({
   v: z.literal(5).default(5),
   size: z.enum(['16:9', '4:3']).default('16:9'),
@@ -40,7 +55,32 @@ const testSlidesArtifact: ArtifactKind<typeof slidesSchema> = {
   icon: 'dashboard',
   component: '@frogbotai/ui/chat/artifacts#DocumentArtifact',
   content: slidesSchema,
+  defaultContent: () => ({
+    slides: [
+      {
+        id: 'cover',
+        html: '<section style="background:#0f172a"><h1>Untitled presentation</h1></section>',
+      },
+    ],
+  }),
   instructions: 'Slide deck.',
+};
+
+const chartSchema = z.object({ points: z.array(z.number()) });
+
+const chart: ArtifactKind<typeof chartSchema> = {
+  slug: 'chart',
+  label: 'Chart',
+  component: '@frogbotai/ui/chat/artifacts#DocumentArtifact',
+  content: chartSchema,
+  instructions: 'Plot the data.',
+};
+
+const starterChart: ArtifactKind<typeof chartSchema> = {
+  ...chart,
+  slug: 'starter-chart',
+  label: 'Starter chart',
+  defaultContent: () => ({ points: [1, 2] }),
 };
 
 export default await buildTestConfig({
@@ -61,10 +101,10 @@ export default await buildTestConfig({
       slug: 'general',
       model: 'openai/gpt-5.4-mini',
       instructions: 'Help.',
-      artifacts: [documentArtifact, pageArtifact, testSlidesArtifact],
+      artifacts: [documentArtifact, pageArtifact, testSlidesArtifact, chart, starterChart],
       access: () => true,
     },
   ],
-  collections: [Users, Files],
+  collections: [Users, Files, Chats],
   plugins: [drivePlugin()],
 });

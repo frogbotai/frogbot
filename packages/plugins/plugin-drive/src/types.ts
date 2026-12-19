@@ -103,6 +103,8 @@ export type DriveEntry = {
   kind: DriveItemKind;
   id: DocID;
   name: string;
+  /** Whether the signed-in person can change the item. Omitted by adapters without access information. */
+  canEdit?: boolean;
   mimeType?: string | null;
   filesize?: number | null;
   /** Direct file URL for image thumbnails in grid view. */

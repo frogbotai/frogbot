@@ -81,14 +81,16 @@ Artifacts live in a hidden collection beside chats and messages, `frogbot-chat-a
 - Restoring an older version saves it as a new revision. A restore that races another save is refused with the same conflict.
 - Branching a chat copies its artifacts into the branch at their latest content and revision, not their content at the branch point. The branch's tool calls, and the panel context its messages carried, name the copies. Edits in either chat leave the other alone.
 
-Reading an artifact follows its chat: whoever can read the chat can read its artifacts. Creating, updating and deleting need a chat the caller may write to, one artifact at a time: bulk updates and deletes by `where` are refused. A caller who isn't signed in may write to no chat's artifacts, except the agent's own tools in the chat they run in. Deleting a chat deletes its artifacts.
+By default, anyone who can read a chat can read its artifacts. Creating, updating and deleting require permission to write to the chat. Callers change one artifact at a time. Bulk updates and deletes by `where` are refused. A caller who isn't signed in may write to no chat's artifacts, except the agent's own tools in the chat they run in. Deleting a chat deletes its artifacts.
+
+The optional [Drive plugin](/plugins/drive#artifacts-in-drive) also lets people create, file and share artifacts independently of chat. Chat access applies only while the artifact is linked to the chat. After detachment, Drive ownership and sharing determine who can open it.
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `kind` | `string` | The kind's `slug`. Fixed after create. |
 | `title` | `string` | A short title. |
 | `content` | `json` | The kind's content. |
-| `chat` | relationship | The chat it belongs to. Fixed after create. |
+| `chat` | relationship | The chat it belongs to. Standalone and detached Drive artifacts have no chat. |
 | `revision` | `number` | Raised by one on each save. |
 | `updatedBy` | `'agent' \| 'person'` | Who saved last. |
 | `assets` | relationship, many | [Chat assets](/chat/overview#chat-assets) it uses, such as images and fonts. |
@@ -107,6 +109,7 @@ export const chartArtifact: ArtifactKind = {
   icon: 'chart-bar',
   component: './components/ChartArtifact#ChartArtifact',
   content: z.object({ title: z.string(), points: z.array(z.number()) }),
+  defaultContent: () => ({ title: 'Untitled chart', points: [] }),
   instructions: 'A line chart. Use it when the user asks to plot numbers.',
 }
 ```
@@ -120,7 +123,7 @@ export const chartArtifact: ArtifactKind = {
 | `icon` | `string` | — | An icon name from `@frogbotai/ui`. |
 | `component` | `FrogBotComponent` | Required | The client component that shows and edits the content. It gets [view props](#view-props). |
 | `content` | `z.ZodType` | Required | The content's shape. A `z.string()` kind also gets `artifact_edit`. |
-| `defaultContent` | `() => unknown` | — | Starter content used when creating a new artifact of this kind outside chat, such as from Drive. |
+| `defaultContent` | `() => unknown` | — | Returns fresh input for `content` when a person creates an artifact in Drive. Without it, Drive offers the kind under **New** only if its schema accepts an empty string. |
 | `instructions` | `string \| ({ req }) => string \| Promise<string>` | Required | When and how the agent uses the kind, added to its instructions. |
 | `toModel` | `(content) => string` | — | What `artifact_read` and a conflict return to the model, when the stored content isn't the best text for it. |
 | `tools` | `Tool[]` | — | More tools the agent gets while it has the kind. Mark a tool that changes an artifact with [`artifact: true`](#kind-tools). |

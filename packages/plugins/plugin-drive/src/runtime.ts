@@ -217,6 +217,54 @@ export async function loadItem(
     .catch(() => undefined);
 }
 
+async function operationAccess(
+  req: FrogBotRequest,
+  slug: string,
+  operation: DriveOperation,
+): Promise<AccessResult> {
+  const payloadReq = toPayloadRequest(req);
+  const rule = payloadReq.payload.collections[slug]?.config.access[operation] as
+    ((args: { req: typeof payloadReq }) => AccessResult | Promise<AccessResult>) | undefined;
+
+  return rule ? await rule({ req: payloadReq }) : false;
+}
+
+/** Checks a browse page with the same collection rule as bulk writes, once per item kind. */
+export async function editableItems(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  items: readonly DriveItem[],
+): Promise<Set<string>> {
+  const editable = new Set<string>();
+
+  for (const kind of new Set(items.map((item) => item.kind))) {
+    const collection = collectionOf(runtime, kind);
+    const allowed = await operationAccess(req, collection, 'update');
+
+    if (!allowed) continue;
+    const rows = items.filter((item) => item.kind === kind);
+    const matches =
+      allowed === true
+        ? rows
+        : (
+            await req.frogbot.find({
+              collection,
+              where: { and: [allowed, { id: { in: rows.map(({ id }) => id) } }] },
+              select: { id: true },
+              depth: 0,
+              trash: true,
+              pagination: false,
+              overrideAccess: true,
+              req,
+            })
+          ).docs;
+
+    for (const { id } of matches) editable.add(`${kind}:${String(id)}`);
+  }
+
+  return editable;
+}
+
 /**
  * Refuses unless the collection's own access, Drive's joined with the app's, allows `operation` on
  * every one of `ids`, so a bulk write never quietly skips or overrides a single item.
@@ -231,11 +279,7 @@ export async function assertAllowed(
   if (ids.length === 0) return;
 
   const slug = collectionOf(runtime, kind);
-  const payloadReq = toPayloadRequest(req);
-  const rule = payloadReq.payload.collections[slug]?.config.access[operation] as
-    ((args: { req: typeof payloadReq }) => AccessResult | Promise<AccessResult>) | undefined;
-
-  const allowed = rule ? await rule({ req: payloadReq }) : false;
+  const allowed = await operationAccess(req, slug, operation);
 
   if (allowed === true) return;
 
