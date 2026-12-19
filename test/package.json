@@ -36,6 +36,7 @@
     "@frogbotai/piece-discord": "workspace:*",
     "@frogbotai/piece-dropbox": "workspace:*",
     "@frogbotai/piece-exa": "workspace:*",
+    "@frogbotai/piece-figma": "workspace:*",
     "@frogbotai/piece-file-helper": "workspace:*",
     "@frogbotai/piece-front": "workspace:*",
     "@frogbotai/piece-github": "workspace:*",

@@ -88,6 +88,18 @@ describe('resolveFrogBotAutoRun', () => {
     ]);
   });
 
+  it('runs the FrogBot queue a workflow queues its jobs on', () => {
+    expect(
+      resolve({ workflows: [{ slug: 'video', handler: [], queue: 'frogbot-ai-media' }] }).autoRun,
+    ).toEqual([frogbotAutoRun(FROGBOT_QUEUE), frogbotAutoRun('frogbot-ai-media')]);
+  });
+
+  it("adds no runner for a workflow on the app's own queue", () => {
+    expect(
+      resolve({ workflows: [{ slug: 'video', handler: [], queue: 'default' }] }),
+    ).not.toHaveProperty('autoRun');
+  });
+
   it('runs each FrogBot queue once, and frogbot with them', () => {
     const jobs = resolve(
       {

@@ -350,7 +350,7 @@ export function RecordPanelHeader({ actions, publish }: RecordPanelHeaderProps) 
           id: copyId,
           onReverted: () => {
             panel.notify({ id: copyId, type: 'deleted' });
-            panel.guard(() => panel.switchTo(original, { from: copyId }), copyId);
+            panel.guard(() => panel.switchTo(original, { from: copyId }), { record: copyId });
           },
           trash: deleteMode === 'trash',
         }),

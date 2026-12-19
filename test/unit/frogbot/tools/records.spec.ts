@@ -188,7 +188,7 @@ describe('recordTools', () => {
   });
 
   it.each([true, false])(
-    'passes draft: %s to the three reads as sent, and only they accept it',
+    'passes draft: %s to the reads as sent, and only they accept it',
     async (draft) => {
       const { ctx, find, findByID } = makeCtx();
       const [, find_, get_, open_] = recordTools({ collections: ['tasks'] });
@@ -196,7 +196,12 @@ describe('recordTools', () => {
 
       await find_.execute({ collection: 'tasks', draft }, ctx);
       await get_.execute({ collection: 'tasks', id: 1, draft }, ctx);
-      await open_.execute({ collection: 'tasks', id: 1, draft }, ctx);
+
+      await open_.client.validate?.({
+        req: ctx.req,
+        input: { collection: 'tasks', id: 1, draft },
+        output: { collection: 'tasks', id: 1, status: 'shown' },
+      });
 
       expect(find).toHaveBeenCalledWith({
         collection: 'tasks',
@@ -499,12 +504,18 @@ describe('recordTools', () => {
     ]);
   });
 
-  it('opens a record the run user may read, as a source marked open', async () => {
+  it('is answered by the browser, and refuses shown for a record the person cannot read', async () => {
     const { ctx, findByID } = makeCtx();
     const opens = openRecord({ collections: ['tasks'] });
-    const input = { collection: 'tasks', id: 1 } as const;
-    const result = await opens.execute(input, ctx);
+    const input = { collection: 'tasks', id: 1 };
+    const shown = { collection: 'tasks', id: 1, status: 'shown' as const };
+    const held = { ...shown, status: 'held' as const, reason: 'unsaved-changes' as const };
+    const unreadable = { ...shown, status: 'unavailable' as const, reason: 'unreadable' as const };
 
+    expect(opens).not.toHaveProperty('execute');
+    expect(opens.client).not.toHaveProperty('resolve');
+    expect(opens.client.kind).toBe('record-panel');
+    expect(await opens.client.validate?.({ req: ctx.req, input, output: shown })).toBe(true);
     expect(findByID).toHaveBeenCalledWith({
       collection: 'tasks',
       id: 1,
@@ -512,7 +523,94 @@ describe('recordTools', () => {
       overrideAccess: false,
       depth: 0,
     });
-    expect(await opens.sources?.(result, ctx, input)).toEqual([{ ...result, open: true }]);
+
+    findByID.mockRejectedValue(new Error('Not Found'));
+
+    expect(await opens.client.validate?.({ req: ctx.req, input, output: shown })).toContain(
+      "You can't read tasks 1",
+    );
+    expect(await opens.client.validate?.({ req: ctx.req, input, output: held })).toBe(true);
+    expect(await opens.client.validate?.({ req: ctx.req, input, output: unreadable })).toBe(true);
+  });
+
+  it.each([
+    [{ status: 'shown' }, true],
+    [{ status: 'held', reason: 'unsaved-changes', showing: 'Home' }, true],
+    [{ status: 'unavailable', reason: 'not-live' }, true],
+    [{ status: 'unavailable', reason: 'no-panel' }, true],
+    [{ status: 'unavailable', reason: 'unreadable' }, true],
+    [{ status: 'shown', reason: 'unsaved-changes' }, false],
+    [{ status: 'held' }, false],
+    [{ status: 'unavailable', reason: 'unsaved-changes' }, false],
+    [{ status: 'shown', id: 2 }, false],
+    [{ status: 'shown', collection: 'clients' }, false],
+    [{ status: 'shown', id: '1' }, true],
+  ])('takes the answer %o only when it fits the call: %s', async (answer, valid) => {
+    const { ctx } = makeCtx();
+    const opens = openRecord({ collections: ['tasks', 'clients'] });
+    const input = { collection: 'tasks', id: 1 };
+    const output = opens.outputSchema.parse({ collection: 'tasks', id: 1, ...answer });
+
+    expect((await opens.client.validate?.({ req: ctx.req, input, output })) === true).toBe(valid);
+  });
+
+  it('refuses an answer it never offered and an approval option', () => {
+    const opens = openRecord({ collections: ['tasks'] });
+
+    expect(
+      opens.outputSchema.safeParse({ collection: 'tasks', id: 1, status: 'opened' }).success,
+    ).toBe(false);
+    expect(
+      opens.outputSchema.safeParse({ collection: 'tasks', id: 1, status: 'shown', title: 'X' })
+        .success,
+    ).toBe(false);
+    expect(() =>
+      openRecord({ collections: ['tasks'], approval: 'ask' } as Parameters<typeof openRecord>[0]),
+    ).toThrow('[frogbot] openRecord: unknown option `approval`.');
+    expect(() =>
+      openRecord({ collections: ['tasks'], approval: undefined } as Parameters<
+        typeof openRecord
+      >[0]),
+    ).not.toThrow();
+  });
+
+  it('lists the record it opened as a source, titled from a fresh read', async () => {
+    const { ctx, findByID } = makeCtx();
+    const opens = openRecord({ collections: ['tasks'] });
+    const input = { collection: 'tasks', id: 1 } as const;
+
+    expect(
+      await opens.sources?.({ collection: 'tasks', id: 1, status: 'held' }, ctx, input),
+    ).toEqual([{ collection: 'tasks', id: 1, title: 'A' }]);
+    expect(
+      await opens.sources?.(
+        { collection: 'tasks', id: 1, status: 'unavailable', reason: 'unreadable' },
+        ctx,
+        input,
+      ),
+    ).toEqual([]);
+    expect(findByID).toHaveBeenCalledWith({
+      collection: 'tasks',
+      id: 1,
+      req: ctx.req,
+      overrideAccess: false,
+      depth: 0,
+    });
+  });
+
+  it('says it opened only the records the browser showed', () => {
+    const summary = openRecord({ collections: ['tasks'] }).summary as (args: {
+      calls: { input: { collection: 'tasks'; id: number }; output?: { status: string } }[];
+    }) => string;
+
+    const call = (status: string) => ({
+      input: { collection: 'tasks' as const, id: 1 },
+      output: { status },
+    });
+
+    expect(summary({ calls: [call('shown')] })).toBe('opened tasks');
+    expect(summary({ calls: [call('held')] })).toBe("couldn't open tasks");
+    expect(summary({ calls: [call('shown'), call('unavailable')] })).toBe('opened 1 of 2 records');
   });
 
   it('lists no sources for a call skipped for client input', async () => {
@@ -534,14 +632,17 @@ describe('recordTools', () => {
     ).toEqual([]);
   });
 
-  it('marks reads read-only and every tool as inside the app', () => {
-    const hints = recordTools({ collections: ['tasks'] }).map(({ annotations }) => [
-      annotations?.readOnlyHint,
-      annotations?.openWorldHint,
-    ]);
+  it('marks server reads read-only and every server tool as inside the app', () => {
+    const hints = recordTools({ collections: ['tasks'] }).map((tool) => {
+      const annotations = 'annotations' in tool ? tool.annotations : undefined;
+
+      return [annotations?.readOnlyHint, annotations?.openWorldHint];
+    });
 
     expect(hints).toEqual([
-      ...Array.from({ length: 6 }, () => [true, false]),
+      ...Array.from({ length: 3 }, () => [true, false]),
+      [undefined, undefined],
+      ...Array.from({ length: 2 }, () => [true, false]),
       ...Array.from({ length: 3 }, () => [false, false]),
     ]);
   });

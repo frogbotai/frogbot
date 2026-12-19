@@ -123,6 +123,7 @@ export type {
   ModelSelectorReasoning,
 } from '../chat/model-selector.js';
 export { ModelSelector } from '../chat/model-selector.js';
+export { OpenRecordToolRender } from '../chat/open-record-tool.js';
 export type { PageContextButtonProps, PageContextTab } from '../chat/page-context-button.js';
 export { PageContextButton } from '../chat/page-context-button.js';
 export { ChatPanel } from '../chat/panel/chat-panel.js';
@@ -154,9 +155,11 @@ export { QuestionToolRender } from '../chat/question-tool-render.js';
 export { ReasoningPart } from '../chat/reasoning-part.js';
 export type { RenameChatDialogProps } from '../chat/rename-chat-dialog.js';
 export { RenameChatDialog } from '../chat/rename-chat-dialog.js';
+export { SavedImageToolRender } from '../chat/saved-image-card.js';
 export { SkillToolRender } from '../chat/skill-tool-render.js';
 export { SourceList } from '../chat/source-list.js';
 export type { SourceRecord } from '../chat/source-part.js';
+export type { SourceHeld } from '../chat/source-part.js';
 export { SourcePart, sourceRecord } from '../chat/source-part.js';
 export type { SteeredPartData } from '../chat/steered-part.js';
 export { SteeredPart } from '../chat/steered-part.js';

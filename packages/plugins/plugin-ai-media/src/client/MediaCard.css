@@ -73,6 +73,11 @@
     background-color: rgb(0 0 0 / 0.6);
   }
 
+  .fb-media-card__frame--pending {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
   .fb-media-card__status {
     padding: 0 1rem;
     text-align: center;

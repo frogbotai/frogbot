@@ -6,7 +6,12 @@ import {
   messageSourceIds,
   toolSources,
 } from '../../../../../packages/frogbot/src/chat/turn/sources.js';
-import type { AnyTool, Tool, ToolCtx } from '../../../../../packages/frogbot/src/tools/types.js';
+import type {
+  AnyTool,
+  Tool,
+  ToolCtx,
+  ToolSource,
+} from '../../../../../packages/frogbot/src/tools/types.js';
 
 type Part = TextStreamPart<ToolSet>;
 
@@ -60,6 +65,48 @@ async function run(parts: Part[], props: Parameters<typeof toolSources>[0]): Pro
   return out;
 }
 
+function clientTool(slug: string, sources: (output: { id: number }) => ToolSource[]): AnyTool {
+  return {
+    slug,
+    description: slug,
+    inputSchema: z.object({}),
+    outputSchema: z.object({ id: z.number() }),
+    client: { kind: slug },
+    sources,
+  };
+}
+
+function sourcePart(sourceId: string) {
+  const [collection, id] = sourceId.split(':');
+
+  return {
+    type: 'source-document',
+    sourceId,
+    mediaType: 'application/json',
+    title: sourceId,
+    providerMetadata: { frogbot: { collection, id: Number(id) } },
+  };
+}
+
+function answered(
+  toolName: string,
+  input: unknown,
+  output: unknown,
+  state: 'output-available' | 'output-error' = 'output-available',
+) {
+  return {
+    type: `tool-${toolName}`,
+    toolCallId: `c-${JSON.stringify(input)}`,
+    state,
+    input,
+    ...(state === 'output-available' ? { output } : { errorText: 'no' }),
+  };
+}
+
+function replyWith(parts: unknown[]): UIMessage {
+  return { id: 'reply', role: 'assistant', parts } as UIMessage;
+}
+
 const search = tool('search', (output) =>
   (output as { ids: number[] }).ids.map((id) => ({ collection: 'posts', id, title: `Post ${id}` })),
 );
@@ -92,54 +139,44 @@ describe('toolSources', () => {
     expect(sources).toHaveBeenCalledWith({ raw: true }, ctx, { collection: 'posts' });
   });
 
-  it('marks a record the call opens', async () => {
-    const { ctx } = makeCtx();
-    const save = tool('save', () => [{ collection: 'posts', id: 7, open: true }]);
-    const parts = await run([result('save', {})], { tools: [save], ctx });
-
-    expect(parts[1]).toMatchObject({
-      providerMetadata: { frogbot: { collection: 'posts', id: 7, open: true } },
-    });
-  });
-
-  it('writes an opened record again when an earlier source or the message already listed it', async () => {
-    const { ctx } = makeCtx();
-    const save = tool('save', () => [{ collection: 'posts', id: 1, open: true }]);
-    const parts = await run([result('search', { ids: [1] }), result('save', {})], {
-      tools: [search, save],
-      ctx,
-    });
-
-    const resumed = await run([result('save', {}), result('save', {})], {
-      tools: [save],
-      ctx,
-      seen: ['posts:1'],
-    });
-
-    expect(parts.filter((part) => part.type === 'source')).toMatchObject([
-      { id: 'posts:1', providerMetadata: { frogbot: { id: 1 } } },
-      { id: 'posts:1', providerMetadata: { frogbot: { id: 1, open: true } } },
-    ]);
-    expect(resumed.filter((part) => part.type === 'source')).toMatchObject([
-      { id: 'posts:1', providerMetadata: { frogbot: { id: 1, open: true } } },
-    ]);
-  });
-
-  it('writes a record once per message, counting sources already on it', async () => {
+  it('writes a record once per message, counting sources already on the resumed reply', async () => {
     const { ctx } = makeCtx();
     const parts = await run(
       [result('search', { ids: [1, 2] }), result('search', { ids: [2, 3] })],
-      {
-        tools: [search],
-        ctx,
-        seen: ['posts:3'],
-      },
+      { tools: [search], ctx, resumed: replyWith([sourcePart('posts:3')]) },
     );
 
     expect(parts.filter((part) => part.type === 'source').map((part) => part.id)).toEqual([
       'posts:1',
       'posts:2',
     ]);
+  });
+
+  it("adds an answered client call's sources right after start on a resumed reply", async () => {
+    const { ctx } = makeCtx();
+    const sources = vi.fn((output: { id: number }) => [
+      { collection: 'posts', id: output.id, title: `Post ${output.id}` },
+    ]);
+
+    const open = clientTool('open', sources);
+    const resumed = replyWith([
+      answered('open', { id: 1 }, { id: 1, status: 'held' }),
+      { type: 'tool-open', toolCallId: 'c-2', state: 'input-available', input: { id: 2 } },
+      answered('open', { id: 3 }, { id: 3 }, 'output-error'),
+      answered('open', { id: 4 }, { id: 4 }),
+      sourcePart('posts:4'),
+    ]);
+
+    const parts = await run([{ type: 'start' }, result('open', { id: 9 })], {
+      tools: [open],
+      ctx,
+      resumed,
+    });
+
+    expect(parts.map((part) => part.type)).toEqual(['start', 'source', 'tool-result']);
+    expect(parts[1]).toMatchObject({ id: 'posts:1', title: 'Post 1' });
+    expect(sources).toHaveBeenCalledWith({ id: 1, status: 'held' }, ctx, { id: 1 });
+    expect(sources).toHaveBeenCalledTimes(2);
   });
 
   it('titles a source by its id when the tool gives no title', async () => {

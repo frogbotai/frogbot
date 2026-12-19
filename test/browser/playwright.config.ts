@@ -9,7 +9,10 @@ import { freeStalePorts } from './__helpers/freeStalePorts';
 import type { QuestionOptions } from './__helpers/questionTest';
 import { signedOut as signedOutState, type SignInOptions } from './__helpers/signIn';
 import { stopServersOnSignal } from './__helpers/stopServersOnSignal';
-import { imagePort as aiMediaImagePort } from './fixtures/ai-media/shared';
+import {
+  imagePort as aiMediaImagePort,
+  videoPort as aiMediaVideoPort,
+} from './fixtures/ai-media/shared';
 import { researchPort as deepResearchModelPort } from './fixtures/deep-research/shared';
 import { dojoBuildEnv, dojoEnv } from './fixtures/dojo/shared';
 import { firstUserFields, signInOnly } from './fixtures/sign-in/shared';
@@ -343,6 +346,7 @@ if (!dev && process.env.TEST_WORKER_INDEX === undefined) {
       chatProviderPort,
       deepResearchModelPort,
       aiMediaImagePort,
+      aiMediaVideoPort,
       ...Object.values(servers).flatMap(({ port, modelPort }) =>
         modelPort ? [port, modelPort] : [port],
       ),
@@ -480,7 +484,14 @@ const testProjects = [
     testMatch: [...crossBrowserQuestionSpecs, 'phoneTouch.browser.spec.ts'],
   }),
   project({ name: 'rich-text', testMatch: 'richText.browser.spec.ts' }),
-  project({ name: 'ai-media', testMatch: 'aiMedia.browser.spec.ts' }),
+  project({
+    name: 'ai-media',
+    testMatch: [
+      'aiMedia.browser.spec.ts',
+      'aiMediaGallery.browser.spec.ts',
+      'aiMediaVideo.browser.spec.ts',
+    ],
+  }),
   project({
     name: 'deep-research',
     testMatch: ['deepResearch.browser.spec.ts', 'documentToolbar.browser.spec.ts'],
@@ -606,6 +617,7 @@ const testProjects = [
       'crm.browser.spec.ts',
       'gallery.browser.spec.ts',
       'listGrid.browser.spec.ts',
+      'listGridFit.browser.spec.ts',
       'listBulkDelete.browser.spec.ts',
       'listGrouping.browser.spec.ts',
       'listInlineAdd.browser.spec.ts',
