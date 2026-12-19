@@ -56,6 +56,11 @@ exports[`defaultMessagesCollection > produces the base config shape 1`] = `
       "type": "select",
     },
     {
+      "hooks": {
+        "afterRead": [
+          [Function],
+        ],
+      },
       "jsonSchema": [
         [Function],
       ],

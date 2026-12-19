@@ -24,13 +24,25 @@ function makeCtx({ overrideAccess = false } = {}) {
 
   const findByID = vi.fn().mockResolvedValue({ id: 1, title: 'A' });
   const create = vi.fn().mockResolvedValue({ id: 2, title: 'B' });
-  const update = vi.fn(({ id }: { id?: number }) =>
-    Promise.resolve(
+  const context: Record<string, unknown> = {};
+  const update = vi.fn(({ id }: { id?: number }) => {
+    const written = context.frogbotChanges;
+
+    if (Array.isArray(written)) {
+      written.push({
+        collection: 'tasks',
+        id: 1,
+        previousDoc: { id: 1, title: 'A' },
+        doc: { id: 1, title: 'C' },
+      });
+    }
+
+    return Promise.resolve(
       id === undefined
         ? { docs: [{ id: 1, title: 'C' }], errors: [{ id: 3, message: 'Forbidden', extra: 1 }] }
         : { id: 1, title: 'C' },
-    ),
-  );
+    );
+  });
 
   const remove = vi.fn(({ id }: { id?: number }) =>
     Promise.resolve(id === undefined ? { docs: [{ id: 4 }, { id: 5 }], errors: [] } : { id: 1 }),
@@ -59,7 +71,21 @@ function makeCtx({ overrideAccess = false } = {}) {
   };
 
   const ctx = {
-    req: { frogbot, payload: { collections: { tasks: { config: {} }, clients: { config: {} } } } },
+    req: {
+      frogbot,
+      context,
+      payload: {
+        collections: {
+          tasks: {
+            config: {
+              admin: { useAsTitle: 'title' },
+              flattenedFields: [{ name: 'title', type: 'text', label: 'Title' }],
+            },
+          },
+          clients: { config: {} },
+        },
+      },
+    },
     agent: { slug: 'assistant', runId: 'run-1' },
     overrideAccess,
   } as unknown as ToolCtx;
@@ -366,10 +392,13 @@ describe('recordTools', () => {
 
     expect(
       await updates.execute({ collection: 'tasks', id: 1, data: { title: 'C' } }, ctx),
-    ).toEqual({ docs: [{ id: 1, title: 'C' }], errors: [] });
+    ).toEqual({ docs: [{ id: 1, status: 'saved', changed: { title: 'C' } }], errors: [] });
     expect(
       await updates.execute({ collection: 'tasks', where, data: { title: 'C' } }, ctx),
-    ).toEqual({ docs: [{ id: 1, title: 'C' }], errors: [{ id: 3, message: 'Forbidden' }] });
+    ).toEqual({
+      docs: [{ id: 1, status: 'saved', changed: { title: 'C' } }],
+      errors: [{ id: 3, message: 'Forbidden' }],
+    });
     expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ where }));
 
     expect(await deletes.execute({ collection: 'tasks', id: 1 }, ctx)).toEqual({
@@ -480,28 +509,13 @@ describe('recordTools', () => {
       { collection: 'clients', id: 2 },
     ]);
 
-    const one = { docs: [{ id: 1, title: 'Home' }], errors: [] };
-    const two = {
-      docs: [
-        { id: 1, title: 'Home' },
-        { id: 3, title: '' },
-      ],
-      errors: [],
-    };
+    const input = { collection: 'tasks' as const, id: 1, data: { title: 'C' } };
+    const saved = await updates.execute(input, ctx);
 
-    expect(await updates.sources?.(one, ctx, { collection: 'tasks', id: 1, data: {} })).toEqual([
-      { collection: 'tasks', id: 1, title: 'Home' },
+    expect(await updates.sources?.(saved, ctx, input)).toEqual([
+      { collection: 'tasks', id: 1, title: 'C' },
     ]);
-    expect(
-      await updates.sources?.(two, ctx, {
-        collection: 'tasks',
-        where: { title: { exists: true } },
-        data: {},
-      }),
-    ).toEqual([
-      { collection: 'tasks', id: 1, title: 'Home' },
-      { collection: 'tasks', id: 3 },
-    ]);
+    expect(await updates.sources?.({ docs: [], errors: [] }, ctx, input)).toEqual([]);
   });
 
   it('is answered by the browser, and refuses shown for a record the person cannot read', async () => {

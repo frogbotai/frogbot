@@ -87,8 +87,10 @@ async function run(
   return out;
 }
 
-function changeParts(chunks: UIMessageChunk[]) {
-  return chunks.filter((chunk) => chunk.type === 'data-record-change');
+function changeParts(chunks: UIMessageChunk[]): unknown[] {
+  return chunks.flatMap((chunk) =>
+    chunk.type === 'data-record-change' && 'data' in chunk ? [chunk.data] : [],
+  );
 }
 
 describe('toolChanges', () => {
@@ -172,7 +174,7 @@ describe('toolChanges', () => {
       ctx,
     });
 
-    expect(changeParts(out).map((chunk) => chunk.data)).toEqual([
+    expect(changeParts(out)).toEqual([
       expect.objectContaining({ id: 1, status: 'unchanged', fields: [] }),
       expect.objectContaining({
         id: 2,

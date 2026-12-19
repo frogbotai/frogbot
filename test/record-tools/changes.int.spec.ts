@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 import type { ToolChange, ToolCtx } from 'frogbot';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { viewableParts } from '../../packages/frogbot/src/chat/turn/changeAccess.js';
-import { toolChangeData } from '../../packages/frogbot/src/chat/turn/changes.js';
-import { toPayloadRequest } from '../../packages/frogbot/src/seams/request.js';
+import { viewableParts } from '../../packages/frogbot/dist/chat/turn/changeAccess.js';
+import { toolChangeData } from '../../packages/frogbot/dist/chat/turn/changes.js';
+import { toPayloadRequest } from '../../packages/frogbot/dist/seams/request.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
@@ -297,7 +297,11 @@ describe('update_records changes', () => {
           id: `message-${deal.id}`,
           chat: chat.id,
           role: 'assistant',
-          parts: parts.map((data) => ({ type: 'data-record-change', id: 'change-1', data })),
+          parts: parts.map((data) => ({
+            type: 'data-record-change' as const,
+            id: 'change-1',
+            data,
+          })),
         },
         overrideAccess: true,
       });

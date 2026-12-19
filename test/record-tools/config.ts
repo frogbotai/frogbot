@@ -119,7 +119,7 @@ const Deals: CollectionConfig = {
     afterChange: [
       async ({ doc, operation, req }) => {
         if (operation === 'update' && doc.mirror) {
-          await req.payload.update({
+          await req.frogbot.update({
             collection: dealsSlug,
             id: doc.mirror as number,
             data: { note: `Mirrored from ${doc.title}` },
