@@ -57,9 +57,15 @@ export function useDeckHistory({
   const stable = useRef<{ id: typeof id; revision: number; deck: SlidesDeck } | null>(null);
 
   useLayoutEffect(() => {
-    if (readOnly) return;
-
     const previous = stable.current;
+
+    if (readOnly) {
+      if (previous?.id === id && updatedBy === 'person' && revision === previous.revision + 1) {
+        stable.current = { ...previous, revision };
+      }
+
+      return;
+    }
 
     stable.current = { id, revision, deck };
     if (!previous) return;
@@ -76,7 +82,13 @@ export function useDeckHistory({
 
     onClearSelection();
     if (updatedBy === 'agent') {
-      setHistory((current) => remember(current, { deck: previous.deck, slideId, agent: true }));
+      const changed = previous.deck.slides.find(
+        (slide, at) => slide.html !== deck.slides[at]?.html,
+      );
+
+      setHistory((current) =>
+        remember(current, { deck: previous.deck, slideId: changed?.id ?? slideId, agent: true }),
+      );
     } else {
       setHistory({ undo: [], redo: [] });
     }

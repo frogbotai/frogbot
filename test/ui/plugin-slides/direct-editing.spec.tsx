@@ -56,6 +56,7 @@ function editor(initial = deck('42%'), start = 1) {
     setPanelContext,
     stage,
     button,
+    container,
     update: (...args: Parameters<typeof view>) => rerender(view(...args)),
   };
 }
@@ -235,5 +236,59 @@ describe('Direct slide edits', () => {
     update(deck('47%'), 8, 'person');
 
     expect(button('Undo').disabled).toBe(true);
+  });
+
+  it('selects a link placed directly on the slide', () => {
+    const linked = {
+      ...deck('42%'),
+      slides: [
+        {
+          id: 's1',
+          html: '<section id="s1"><h2>Title</h2><a href="https://example.com" style="position:absolute;left:40px;top:400px">Book a demo</a></section>',
+        },
+      ],
+    };
+
+    const { stage, setPanelContext } = editor(linked);
+
+    fireEvent.click(stage.getByText('Title'));
+    fireEvent.click(stage.getByText('Book a demo'));
+
+    expect(setPanelContext.mock.lastCall?.[0].selection).toContain('Book a demo');
+  });
+
+  it('finishes the text edit on Escape from the formatting toolbar', () => {
+    const { stage, setContent } = editor();
+    const heading = stage.getByText('Bookings');
+
+    fireEvent.doubleClick(heading);
+    heading.textContent = 'New title';
+
+    const bold = screen.getByTitle(/^Bold/);
+
+    bold.focus();
+    fireEvent.keyDown(bold, { key: 'Escape' });
+
+    expect(heading.hasAttribute('contenteditable')).toBe(false);
+    expect(setContent).toHaveBeenCalledOnce();
+  });
+
+  it('returns to the slide the agent changed when undoing its edit', () => {
+    const { button, container, setContent, update } = editor();
+    const changed = {
+      ...deck('42%'),
+      slides: [
+        deck('42%').slides[0],
+        { id: 'close', html: '<section id="close"><h2>Approved</h2></section>' },
+      ],
+    };
+
+    update(changed, 2);
+    fireEvent.click(button('Undo'));
+
+    expect(setContent.mock.lastCall?.[0].slides).toEqual(deck('42%').slides);
+    expect(container.querySelector('[aria-current="true"]')?.getAttribute('aria-label')).toMatch(
+      /^Slide 2/,
+    );
   });
 });

@@ -101,7 +101,7 @@ export function SlideCanvas({
   const [selectedRect, setSelectedRect] = useState<CanvasRect | null>(null);
   const [hoverRect, setHoverRect] = useState<CanvasRect | null>(null);
   const { editingPath, startInlineEdit, commitInlineEdit, bumpInlineFontSize, alignText } =
-    useInlineEdit(contentRef, slide, mode === 'edit' ? onChangeHtml : undefined);
+    useInlineEdit(contentRef, containerRef, slide, mode === 'edit' ? onChangeHtml : undefined);
 
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
 

@@ -171,7 +171,10 @@ export function findSelectableTarget(
         return custom ?? cur;
       }
 
-      if (cur.matches('b,strong,em,i,br,u,s,small,mark,sub,sup,a')) {
+      if (
+        cur.parentElement !== section &&
+        cur.matches('b,strong,em,i,br,u,s,small,mark,sub,sup,a')
+      ) {
         cur = cur.parentElement;
         continue;
       }

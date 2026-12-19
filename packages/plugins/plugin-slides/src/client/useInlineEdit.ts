@@ -14,6 +14,7 @@ import { isTextElement } from './canvas-geometry.js';
 /** Keep live text in the DOM until focus leaves the editing surface, then commit one undoable change. */
 export function useInlineEdit(
   root: RefObject<HTMLDivElement | null>,
+  host: RefObject<HTMLDivElement | null>,
   slide: SlideRecord,
   onChangeHtml?: (html: string) => void,
 ) {
@@ -64,8 +65,9 @@ export function useInlineEdit(
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         event.isComposing ||
-        !(event.target instanceof Node) ||
-        !root.current?.contains(event.target)
+        !(event.target instanceof Element) ||
+        !host.current?.contains(event.target) ||
+        event.target.closest('input')
       ) {
         return;
       }
@@ -85,7 +87,7 @@ export function useInlineEdit(
     window.addEventListener('keydown', onKeyDown, true);
 
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [commitInlineEdit, editingPath, root]);
+  }, [commitInlineEdit, editingPath, host]);
 
   const bumpInlineFontSize = (delta: number) => {
     const section = root.current?.querySelector('section');
