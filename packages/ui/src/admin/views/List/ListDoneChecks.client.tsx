@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth, useConfig, useRouter } from '@payloadcms/ui';
+import { useAuth, useConfig } from '@payloadcms/ui';
 import { type RefObject, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -8,6 +8,7 @@ import { canUpdateField } from '../fieldPermissions.js';
 import { rowRecordId } from '../panel/recordSteps.js';
 import { DoneCheck } from '../records/DoneCheck.client.js';
 import { getUseAsDone } from '../records/state.js';
+import { useLiveRefresh } from '../records/useLiveRefresh.js';
 import { useToggleDone } from '../records/useRecordState.js';
 
 type Host = { element: HTMLElement; id: string };
@@ -62,7 +63,7 @@ export function ListDoneChecks({
 }) {
   const { getEntityConfig } = useConfig();
   const { permissions } = useAuth();
-  const router = useRouter();
+  const refresh = useLiveRefresh();
   const collectionConfig = getEntityConfig({ collectionSlug });
   const useAsDone = getUseAsDone(collectionConfig);
   const titleCell = `cell-${(collectionConfig.admin.useAsTitle || 'id').replace(/\./g, '__')}`;
@@ -75,7 +76,7 @@ export function ListDoneChecks({
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const { toggle } = useToggleDone({
     collectionSlug,
-    onSaved: () => router.refresh(),
+    onSaved: refresh,
     useAsDone,
   });
 

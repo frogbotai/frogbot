@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { DriveItemKind } from '../types.js';
 import { createRestDriveAdapter, type DriveDetails } from './adapter.js';
+import { mayUpdate } from './drive-access.js';
 import { DriveLoading } from './DriveLoading.js';
 import { SharingEditor } from './SharingEditor.js';
 
@@ -14,20 +15,6 @@ export type ShareFieldProps = {
   /** Whether the edit view shows a file or a folder. */
   kind: DriveItemKind;
 };
-
-type Permissions = ReturnType<typeof useDocumentInfo>['docPermissions'];
-
-function maySave(permissions: Permissions): boolean {
-  if (!permissions?.update) return false;
-
-  const fields = permissions.fields;
-
-  if (fields === true) return true;
-
-  const viewers = fields?.viewers;
-
-  return viewers === true || viewers?.update === true;
-}
 
 /**
  * The Share box in a Drive file's or folder's edit view: the owner, the people it's shared with as
@@ -56,7 +43,9 @@ export function ShareField({ kind }: ShareFieldProps) {
     const controller = new AbortController();
 
     adapter.details(item, controller.signal).then(
-      (value) => setDetails({ key, value }),
+      (value) => {
+        if (!controller.signal.aborted) setDetails({ key, value });
+      },
       (failed: unknown) => {
         if (!controller.signal.aborted) {
           setDetails({
@@ -85,9 +74,11 @@ export function ShareField({ kind }: ShareFieldProps) {
       ) : value ? (
         <SharingEditor
           adapter={adapter}
-          editable={!value.deletedAt && maySave(docPermissions)}
+          editable={!value.deletedAt && mayUpdate(docPermissions, 'viewers')}
           inherited={value.inherited}
           item={item}
+          key={key}
+          ownerId={value.owner}
           onSaved={(sharing) => setDetails({ key, value: { ...value, sharing } })}
           owner={owned ? 'You' : value.ownerLabel}
           sharing={value.sharing}

@@ -4,7 +4,7 @@ import { signedOut } from './__helpers/signIn';
 
 const rolesField = (page: Page) =>
   page.locator('.field-type.select').filter({
-    has: page.locator('label', { hasText: /^Roles/ }),
+    has: page.locator('.field-label', { hasText: /^Roles/ }),
   });
 
 test('roles synced from Okta are read-only and say so; a hand-made account stays editable', async ({
@@ -16,12 +16,13 @@ test('roles synced from Okta are read-only and say so; a hand-made account stays
 
   await page.goto(`/collections/users/${synced}`);
   await expect(rolesField(page).first()).toHaveClass(/read-only/);
+  await expect(rolesField(page).first().locator('.rs__control')).toHaveCount(0);
   const managedBy = page.locator('.field-type').filter({
-    has: page.locator('label', { hasText: 'Roles managed by' }),
+    has: page.locator('.field-label', { hasText: 'Roles managed by' }),
   });
 
-  await expect(managedBy.locator('input')).toHaveValue('Okta');
-  await expect(managedBy.locator('input')).not.toBeEditable();
+  await expect(managedBy.locator('.fb-read-only__value')).toHaveText('Okta');
+  await expect(managedBy.locator('input')).toHaveCount(0);
 
   await page.goto(`/collections/users/${handMade}`);
   await expect(rolesField(page).first()).toBeVisible();

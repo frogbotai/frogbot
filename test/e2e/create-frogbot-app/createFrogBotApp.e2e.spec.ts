@@ -916,7 +916,7 @@ describe.skipIf(!RUN_E2E)('create-frogbot-app CLI', () => {
   it.each([
     [
       ['invalid-template', '--yes', '--no-git', '--no-install', '--template', 'missing'],
-      'Valid templates: blank, asana, crm',
+      'Valid templates: blank, agency, asana, crm, gateway',
     ],
     [
       ['renamed-template', '--yes', '--no-git', '--no-install', '--template', 'projects'],

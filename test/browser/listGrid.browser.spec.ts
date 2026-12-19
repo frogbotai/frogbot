@@ -302,6 +302,111 @@ test('lines up every group table and the summary without any resize', async ({ p
   expect(await width(sum)).toBe(await width(amount));
 });
 
+async function topLine(row: Locator, xs: number[]): Promise<boolean[]> {
+  const box = await row.boundingBox();
+
+  if (!box) throw new Error('no row to read');
+
+  const page = row.page();
+  const y = Math.round(box.y) - 2;
+  const image = await page.screenshot({
+    animations: 'disabled',
+    clip: { height: 5, width: page.viewportSize()!.width, x: 0, y },
+    scale: 'css',
+  });
+
+  return page.evaluate(
+    async ({ png, points }) => {
+      const bitmap = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${png}`)).blob(),
+      );
+
+      const canvas = document.createElement('canvas');
+
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+
+      const context = canvas.getContext('2d')!;
+
+      context.drawImage(bitmap, 0, 0);
+
+      return points.map((x) => {
+        const strip = [0, 1, 2, 3, 4].map((dy) => [
+          ...context.getImageData(Math.round(x), dy, 1, 1).data.slice(0, 3),
+        ]);
+
+        const [top, , , , bottom] = strip;
+
+        return strip.some((pixel) =>
+          pixel.some(
+            (channel, i) => Math.abs(channel - top[i]) > 8 && Math.abs(channel - bottom[i]) > 8,
+          ),
+        );
+      });
+    },
+    { png: image.toString('base64'), points: xs },
+  );
+}
+
+async function linesReachTheEdge(page: Page) {
+  const table = page.locator('.fb-list-grid .table table').first();
+  const lastCell = page.locator('.fb-list-grid .table tbody tr').first().locator('> td').last();
+  const tableBox = (await table.boundingBox())!;
+  const cellBox = (await lastCell.boundingBox())!;
+  const viewRight = Math.min(tableBox.x + tableBox.width, page.viewportSize()!.width);
+  const xs = [cellBox.x + cellBox.width / 2, viewRight - 12];
+  const rows = page.locator(
+    '.fb-list-grid .table :is(tbody > tr:not(:first-child), tfoot.fb-list-summary > tr)',
+  );
+
+  const lines: Record<string, boolean[]> = {};
+
+  for (let index = 0; index < (await rows.count()); index++) {
+    lines[`row ${index}`] = await topLine(rows.nth(index), xs);
+  }
+
+  return lines;
+}
+
+test('the line above the summary spans the list like the dividers between records', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 2400, height: 900 });
+
+  for (const limit of [1, 3]) {
+    await page.goto(`/collections/deals?limit=${limit}`);
+    await expect(page.locator('.fb-list-grid .table tbody tr')).toHaveCount(limit);
+    await expect(page.locator('tfoot.fb-list-summary')).toBeVisible();
+    expect(Object.values(await linesReachTheEdge(page)), `limit ${limit}`).toEqual(
+      Array(limit).fill([true, true]),
+    );
+  }
+
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.goto('/collections/deals?limit=3');
+  await expect(page.locator('tfoot.fb-list-summary')).toBeVisible();
+
+  await page
+    .locator('.fb-list-grid .table')
+    .first()
+    .evaluate((table) => {
+      table.scrollLeft = table.scrollWidth;
+    });
+
+  expect(Object.values(await linesReachTheEdge(page))).toEqual(Array(3).fill([true, true]));
+});
+
+test('the line under the last record spans the list when no add row sits between', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1520, height: 860 });
+  await page.goto('/collections/audit-logs?limit=3');
+  await expect(page.locator('.fb-list-grid .table tbody tr')).toHaveCount(3);
+  await expect(page.locator('tfoot.fb-list-add')).toHaveCount(0);
+  await expect(page.locator('tfoot.fb-list-summary')).toBeVisible();
+  expect(Object.values(await linesReachTheEdge(page))).toEqual(Array(3).fill([true, true]));
+});
+
 test('freezes the selection and title columns while the grid scrolls sideways', async ({
   page,
 }) => {
@@ -862,7 +967,9 @@ test.describe('tasks columns', () => {
   });
 });
 
-test('a date near midnight reads the viewer’s day, with no hydration error', async ({ page }) => {
+test('a day-only date near midnight keeps its stored day in every zone, with no hydration error', async ({
+  page,
+}) => {
   const name = 'Late-evening renewal';
   const created = await page.request.post('/api/deals', {
     data: { closeDate: '2027-03-10T02:30:00.000Z', name },
@@ -890,7 +997,7 @@ test('a date near midnight reads the viewer’s day, with no hydration error', a
   await page.goto(path);
 
   await expect(page.locator('td.cell-closeDate time').first()).toHaveText(
-    new Date().getFullYear() === 2027 ? 'Mar 9' : 'Mar 9, 2027',
+    new Date().getFullYear() === 2027 ? 'Mar 10' : 'Mar 10, 2027',
   );
 
   await expect

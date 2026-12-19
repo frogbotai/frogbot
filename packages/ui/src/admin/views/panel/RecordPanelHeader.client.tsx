@@ -1,8 +1,6 @@
 'use client';
 
-import { getTranslation } from '@payloadcms/translations';
 import {
-  ConfirmationModal,
   useAuth,
   useConfig,
   useDocumentInfo,
@@ -26,14 +24,19 @@ import {
 } from '../../../components/side-panel-bar.js';
 import CheckIcon from '../../../icons/icons/CheckIcon.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
+import EyeIcon from '../../../icons/icons/EyeIcon.js';
+import { PanelIconButton } from '../../elements/PanelIconButton/index.client.js';
 import { setPath } from '../cells.js';
+import { deleteAccess } from '../deleteAccess.js';
 import { sentence, type Translate, useNotify } from '../notify.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { SaveRecordError } from '../records/saveRecordError.js';
 import { getUseAsDone } from '../records/state.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
+import { deleteModalSlug, DeleteRecord } from './DeleteRecord.client.js';
 import { usePanelLayout } from './PanelConfig.client.js';
+import { usePanelLivePreview } from './PanelLivePreview.client.js';
 import { PanelSaveStatus } from './PanelSaveStatus.client.js';
 import { useRecordPanel } from './RecordPanelProvider.client.js';
 import { useSaveDraft } from './saveDraft.js';
@@ -43,6 +46,8 @@ import { useOnline } from './useOnline.js';
 import { usePhone } from './usePhone.js';
 
 const baseClass = 'fb-record-panel-header';
+
+type RecordPanelHeaderProps = { actions?: ReactNode; publish?: ReactNode };
 
 function useTitleScrolledOut(ref: React.RefObject<HTMLElement | null>): boolean {
   const [scrolledOut, setScrolledOut] = useState(false);
@@ -112,92 +117,27 @@ function MarkComplete({
   );
 }
 
-function Emphasized({ text }: { text: string }) {
-  const [before, rest = ''] = text.split('<1>');
-  const [strong, after = ''] = rest.split('</1>');
-
-  return (
-    <p>
-      {before}
-      <strong>{strong}</strong>
-      {after}
-    </p>
-  );
-}
-
-function deleteModalSlug(collectionSlug: string | undefined): string {
-  return `fb-record-panel-delete-${collectionSlug}`;
-}
-
-function DeleteRecord({ onDeleted }: { onDeleted: () => void }) {
-  const { i18n, t } = useTranslation();
-  const { config, getEntityConfig } = useConfig();
-  const { closeModal } = useModal();
-  const notify = useNotify();
-  const labels = useRecordLabels();
-  const { collectionSlug = '', id } = useDocumentInfo();
-  const { title } = useDocumentTitle();
-  const collectionConfig = getEntityConfig({ collectionSlug });
-  const modalSlug = deleteModalSlug(collectionSlug);
-  const label = getTranslation(collectionConfig.labels.singular, i18n);
-
-  const confirm = async () => {
-    const response = await fetch(
-      formatAdminURL({
-        apiRoute: config.routes.api,
-        path: `/${collectionSlug}/${encodeURIComponent(String(id))}`,
-      }),
-      { credentials: 'include', method: 'DELETE' },
-    );
-
-    closeModal(modalSlug);
-
-    if (!response.ok) {
-      notify.error(
-        new SaveRecordError(
-          response.statusText,
-          response.status,
-          await response.json().catch(() => undefined),
-        ),
-        { fallback: t('error:deletingTitle', { title }), object: labels(collectionSlug).singular },
-      );
-
-      return;
-    }
-
-    notify.success('frogbot:toastDeleted', { object: labels(collectionSlug).singular });
-    onDeleted();
-  };
-
-  return (
-    <ConfirmationModal
-      body={<Emphasized text={t('general:aboutToDelete', { label, title: title || String(id) })} />}
-      confirmLabel={t('general:delete')}
-      heading={t('general:confirmDeletion')}
-      modalSlug={modalSlug}
-      onConfirm={confirm}
-    />
-  );
-}
-
 /**
  * The panel's default header: the shared side panel bar, pinned to the top. A saved record of a
  * `useAsDone` collection leads with Mark complete, hidden while unsaved edits wait for Save
  * so it never saves them silently. It shrinks to a check circle once the
  * body's title scrolls under the bar; marking it complete offers Undo. The status slot shows Unsaved
- * and Save while a form without autosave has edits, else Saved for autosave. The ••• menu holds copy link, duplicate,
+ * and Save while a form without autosave has edits, else Saved for autosave, then the live preview
+ * button when the collection has one and the record is saved (on a phone, an item in the ••• menu,
+ * so the bar keeps its menu in view); while the preview is on, the bar shows the title. The ••• menu holds copy link, duplicate,
  * create new, the plugin `actions`, the saved time and delete, then, inside the chat's panel, the
  * other items opened in the chat. On the left, a back link when the record was opened from inside
  * the panel, sits under another through the collection's join to itself, or was drilled into in
  * the chat's panel, and the title once the body's title scrolls under the
  * bar. The view behind the panel already names the collection, so the bar never does. Where the
- * collection has trash, delete closes the panel at once and offers Undo, which restores the
- * record and reopens it; without trash, delete asks first and can't be undone. Duplicate offers Undo too, which
- * removes the copy and returns to the original.
+ * user may move the record to the trash, delete closes the panel at once and offers Undo, which
+ * restores the record and reopens it; otherwise delete asks first and can't be undone. Duplicate
+ * offers Undo too, which removes the copy the same way and returns to the original.
  */
-export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
+export function RecordPanelHeader({ actions, publish }: RecordPanelHeaderProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const titleScrolledOut = useTitleScrolledOut(ref);
+  const preview = usePanelLivePreview();
+  const titleScrolledOut = useTitleScrolledOut(ref) || preview.on;
   const { i18n, t } = useTranslation();
   const { config, getEntityConfig } = useConfig();
   const { permissions } = useAuth();
@@ -215,12 +155,14 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
   const [completing, setCompleting] = useState<'idle' | 'pending' | 'saving'>('idle');
   const completed = useRef(false);
   const [hasActions, setHasActions] = useState(false);
-  const phone = usePhone() && !panel.embedded;
+  const narrow = usePhone();
+  const phone = narrow && !panel.embedded;
   const {
     collectionSlug = panel.collectionSlug,
     data,
     hasDeletePermission,
     hasSavePermission,
+    hasTrashPermission,
     id,
     lastUpdateTime,
   } = useDocumentInfo();
@@ -399,6 +341,8 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
     panel.notify({ doc: copy, operation: 'create', type: 'saved' });
     panel.switchTo(copyId);
 
+    if (!deleteMode) return;
+
     undo.offer({
       changes: [
         undo.remove({
@@ -406,9 +350,9 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
           id: copyId,
           onReverted: () => {
             panel.notify({ id: copyId, type: 'deleted' });
-            panel.guard(() => panel.switchTo(original, { from: copyId }), copyId);
+            panel.guard(() => panel.switchTo(original, { from: copyId }), { record: copyId });
           },
-          trash,
+          trash: deleteMode === 'trash',
         }),
       ],
       kind: 'duplicated',
@@ -429,7 +373,8 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
       : undefined;
 
   const canDuplicate = isEditing && canCreate && !collectionConfig.disableDuplicate;
-  const canDelete = isEditing && Boolean(hasDeletePermission);
+  const { mode: deleteMode } = deleteAccess({ hasDeletePermission, hasTrashPermission, trash });
+  const canDelete = isEditing && deleteMode !== undefined;
   const hasMenu = phone || isEditing || canCreate || hasActions || Boolean(opened);
 
   const menu = hasMenu ? (
@@ -446,6 +391,11 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
           onSelect={() => panel.guard(() => void duplicate())}
         >
           {t('general:duplicate')}
+        </SidePanelMenuItem>
+      ) : null}
+      {narrow && preview.available ? (
+        <SidePanelMenuItem id="action-panel-live-preview" onSelect={preview.toggle}>
+          {preview.on ? 'Show fields' : t('general:livePreview')}
         </SidePanelMenuItem>
       ) : null}
       {phone ? (
@@ -473,10 +423,14 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
             disabled={!online}
             id="action-panel-delete"
             onSelect={() =>
-              trash ? void trashRecord() : openModal(deleteModalSlug(collectionSlug))
+              deleteMode === 'trash'
+                ? void trashRecord()
+                : openModal(deleteModalSlug(collectionSlug))
             }
           >
-            {t('general:delete')}
+            {t(
+              trash && deleteMode === 'permanent' ? 'general:permanentlyDelete' : 'general:delete',
+            )}
           </SidePanelMenuItem>
         </>
       ) : null}
@@ -522,21 +476,34 @@ export function RecordPanelHeader({ actions }: { actions?: ReactNode }) {
         onClose={panel.close}
         onExpand={phone ? undefined : panel.expand}
         status={
-          completing === 'idle' ? (
-            <PanelSaveStatus
-              canSave={Boolean(hasSavePermission)}
-              collectionConfig={collectionConfig}
-              rootRef={ref}
-            />
-          ) : undefined
+          <>
+            {completing === 'idle' ? (
+              <PanelSaveStatus
+                canSave={Boolean(hasSavePermission)}
+                collectionConfig={collectionConfig}
+                publish={publish}
+                rootRef={ref}
+              />
+            ) : null}
+            {preview.available && !narrow ? (
+              <PanelIconButton
+                icon={<EyeIcon aria-hidden size={16} />}
+                id="action-panel-live-preview"
+                label={t('general:livePreview')}
+                onClick={preview.toggle}
+                pressed={preview.on}
+              />
+            ) : null}
+          </>
         }
         title={title}
         titleInBody={Boolean(titlePath)}
         titleScrolledOut={titleScrolledOut}
       />
       {actions ? <SidePanelMenuProbe onRender={setHasActions}>{actions}</SidePanelMenuProbe> : null}
-      {canDelete && !trash ? (
+      {canDelete && deleteMode === 'permanent' ? (
         <DeleteRecord
+          permanent={trash}
           onDeleted={() => {
             panel.notify({ id, type: 'deleted' });
             panel.reset();

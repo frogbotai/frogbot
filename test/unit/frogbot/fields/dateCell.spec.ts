@@ -5,6 +5,8 @@ import type { Field } from '../../../../packages/frogbot/src/fields/config/types
 
 const FIELD_CELL = '@frogbotai/ui/admin#FieldCell';
 
+const READ_ONLY_FIELD = '@frogbotai/ui/admin#ReadOnlyField';
+
 function sanitizeOne(field: Field): Field & { admin?: Record<string, any> } {
   return sanitizeVectorFields({ collection: 'tasks', fields: [field] })[0];
 }
@@ -18,7 +20,8 @@ describe('date field cells', () => {
     });
 
     expect(field.admin).toEqual({
-      components: { Cell: FIELD_CELL },
+      components: { Cell: FIELD_CELL, Field: READ_ONLY_FIELD },
+      custom: { frogbot: { readOnlyField: true } },
       date: { pickerAppearance: 'dayAndTime' },
       placeholder: 'No due date',
     });
@@ -31,7 +34,10 @@ describe('date field cells', () => {
       admin: { components: { Cell: './src/components/QuarterCell#QuarterCell' } },
     });
 
-    expect(field.admin?.components).toEqual({ Cell: './src/components/QuarterCell#QuarterCell' });
+    expect(field.admin?.components).toEqual({
+      Cell: './src/components/QuarterCell#QuarterCell',
+      Field: READ_ONLY_FIELD,
+    });
   });
 
   it('reaches date fields inside groups', () => {

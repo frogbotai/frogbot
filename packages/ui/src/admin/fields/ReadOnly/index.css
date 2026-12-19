@@ -1,0 +1,29 @@
+@layer frogbot {
+  .fb-read-only__value {
+    min-width: 0;
+    color: var(--field-color-text-disabled);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .fb-read-only__value .option-pills {
+    vertical-align: baseline;
+  }
+
+  .fb-read-only__link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .fb-read-only__link:hover {
+    color: var(--field-color-text);
+  }
+
+  .fb-read-only__shimmer {
+    display: inline-block;
+    width: 6em;
+    height: 1lh;
+    vertical-align: top;
+    border-radius: var(--fb-radius-sm);
+  }
+}

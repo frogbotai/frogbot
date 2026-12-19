@@ -9,7 +9,6 @@ import {
   useServerFunctions,
   useTranslation,
 } from '@payloadcms/ui';
-import { formatAdminURL } from 'payload/shared';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -24,6 +23,7 @@ import { usePanelWidth, useTitleFocusRequests } from './panelHooks.js';
 import { isInsideOpenModal, isPlainKey, isTyping } from './panelKeys.js';
 import { type PanelError, PanelMessage } from './PanelMessage.client.js';
 import { copyLayer, playCopy, usePanelPhase, usePinnedTop } from './panelMotion.js';
+import { savedElsewhere } from './PanelRecordChanges.client.js';
 import { PanelSkeleton } from './PanelSkeleton.client.js';
 import { PanelTargets } from './PanelSlots.client.js';
 import { RecordPanelRecordScope, useRecordPanel } from './RecordPanelProvider.client.js';
@@ -53,12 +53,18 @@ const baseClass = 'fb-record-panel';
  * records and keep the open one in sight. A related record of another collection renders with
  * its own collection's panel, at the width saved for the view's collection.
  */
-export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement | null> }) {
+export function RecordPanel({
+  onMissing,
+  viewRef,
+}: {
+  /** Runs when the record turns out missing, trashed or unreadable to the person. */
+  onMissing?: () => void;
+  viewRef: React.RefObject<HTMLElement | null>;
+}) {
   const panel = useRecordPanel();
   const { collectionSlug, embedded, settings, state } = panel;
-  const { config, getEntityConfig } = useConfig();
+  const { getEntityConfig } = useConfig();
   const recordCollection = state.mode === 'closed' ? collectionSlug : state.collection;
-  const drafts = Boolean(getEntityConfig({ collectionSlug: recordCollection })?.versions?.drafts);
   const { t } = useTranslation();
   const online = useOnline();
   const { modalState } = useModal();
@@ -163,7 +169,12 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     const controller = new AbortController();
     const args: RenderRecordPanelArgs =
       current.mode === 'edit'
-        ? { collectionSlug: current.collection, embedded, id: current.id }
+        ? {
+            collectionSlug: current.collection,
+            embedded,
+            id: current.id,
+            ...(current.preview ? { livePreview: true } : {}),
+          }
         : { collectionSlug: current.collection, embedded, initialData: current.initialData };
 
     setLoading(true);
@@ -230,12 +241,23 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
     return () => controller.abort();
   }, [embedded, recordKey, requestKey, retries]);
 
+  const onMissingRef = useRef(onMissing);
+
+  useEffect(() => {
+    onMissingRef.current = onMissing;
+  });
+
+  useEffect(() => {
+    if (error && error.record === recordKey && error.kind !== 'load') onMissingRef.current?.();
+  }, [error, recordKey]);
+
   useEffect(() => {
     if (!mostRecentUpdate || handledUpdate.current === mostRecentUpdate) return;
     handledUpdate.current = mostRecentUpdate;
     if (mostRecentUpdate.entitySlug !== recordCollection) return;
     const current = panelRef.current;
     const doc = mostRecentUpdate.doc as { id?: number | string } | undefined;
+    if (doc && savedElsewhere.has(doc)) return;
     const id = doc?.id ?? mostRecentUpdate.id;
     if (id === undefined || id === null) return;
 
@@ -261,33 +283,14 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
       current.switchTo(id);
     }
 
-    if (recordCollection !== collectionSlug) return;
+    if (recordCollection !== collectionSlug || doc?.id === undefined) return;
 
-    void fetch(
-      formatAdminURL({
-        apiRoute: config.routes.api,
-        path: `/${collectionSlug}/${encodeURIComponent(String(id))}?depth=1${drafts ? '&draft=true' : ''}`,
-      }),
-      { credentials: 'include' },
-    )
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((saved: ({ id: number | string } & Record<string, unknown>) | undefined) => {
-        if (saved) {
-          panelRef.current.notify({
-            doc: saved,
-            operation: isCreate ? 'create' : 'update',
-            type: 'saved',
-          });
-        }
-      });
-  }, [
-    collectionSlug,
-    config.routes.api,
-    drafts,
-    mostRecentUpdate,
-    recordCollection,
-    titleFocus.pending,
-  ]);
+    current.notify({
+      doc: doc as { id: number | string } & Record<string, unknown>,
+      operation: isCreate ? 'create' : 'update',
+      type: 'saved',
+    });
+  }, [collectionSlug, mostRecentUpdate, recordCollection, titleFocus.pending]);
 
   const open = state.mode !== 'closed';
   const { phase, settle } = usePanelPhase(open, !panel.embedded);

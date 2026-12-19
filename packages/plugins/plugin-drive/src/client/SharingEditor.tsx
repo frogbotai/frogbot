@@ -2,7 +2,6 @@
 
 import {
   Button,
-  Input,
   Select,
   SelectContent,
   SelectItem,
@@ -10,7 +9,7 @@ import {
   SelectValue,
 } from '@frogbotai/ui';
 import { CloseIcon } from '@frogbotai/ui/icons';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import type { DriveItem, DriveLevel } from '../types.js';
 import type {
@@ -19,6 +18,7 @@ import type {
   DrivePerson,
   DriveSharedWith,
 } from './adapter.js';
+import { PersonLabel, SharePeople } from './SharePeople.js';
 
 type General = 'restricted' | DriveLevel;
 
@@ -55,6 +55,7 @@ export type SharingEditorProps = {
   editable: boolean;
   /** The owner's name, shown first. */
   owner?: string;
+  ownerId?: string | number | null;
   /** The sharing it takes from the folders above it, listed read-only under its own. */
   inherited?: readonly DriveInheritedSharing[];
   onSaved: (sharing: DriveSharedWith) => void;
@@ -72,30 +73,20 @@ export function SharingEditor({
   item,
   onSaved,
   owner,
+  ownerId,
   sharing,
 }: SharingEditorProps) {
-  const [level, setLevel] = useState<DriveLevel>('view');
-  const [query, setQuery] = useState('');
-  const [matches, setMatches] = useState<DrivePerson[]>([]);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const shared = rows(sharing);
 
-  useEffect(() => {
-    if (!query.trim()) return;
+  const current = new Set(shared.map(({ person }) => String(person.id)));
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      adapter.people(query.trim(), controller.signal).then(setMatches, () => setMatches([]));
-    }, 200);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [adapter, query]);
+  if (ownerId != null) current.add(String(ownerId));
 
   const save = async (next: DriveSharedWith) => {
+    if (busy || !editable) return false;
+
     setBusy(true);
     setError(undefined);
 
@@ -116,19 +107,15 @@ export function SharingEditor({
         editors: saved.editors.map(label),
         everyone: saved.everyone,
       });
+
+      return true;
     } catch (failed) {
       setError(failed instanceof Error ? failed.message : 'Sharing could not be saved.');
+
+      return false;
     } finally {
       setBusy(false);
     }
-  };
-
-  const add = (person: DrivePerson) => {
-    const rest = shared.filter((row) => String(row.person.id) !== String(person.id));
-
-    setQuery('');
-    setMatches([]);
-    void save(fromRows([...rest, { person, level }], sharing.everyone));
   };
 
   const general: General = sharing.everyone ?? 'restricted';
@@ -136,117 +123,90 @@ export function SharingEditor({
   return (
     <div className="fb-drive-share">
       {item.kind === 'folder' ? (
-        <p className="fb-drive-share__note">Everything in this folder is shared the same way.</p>
+        <p className="fb-drive-share__note">Access to this folder applies to everything inside.</p>
       ) : null}
-      <ul aria-label="Shared with" className="fb-drive-share__list">
-        <li className="fb-drive-share__row">
-          <span className="fb-drive-share__who">{owner ?? 'Owner'}</span>
-          <span className="fb-drive-share__level">Owner</span>
-        </li>
-        {shared.map(({ person, level: current }, index) => (
-          <li className="fb-drive-share__row" key={String(person.id)}>
-            <span className="fb-drive-share__who">{person.label}</span>
-            {editable ? (
-              <>
-                <Select
-                  disabled={busy}
-                  onValueChange={(value) =>
-                    void save(
-                      fromRows(
-                        shared.map((row, at) =>
-                          at === index ? { ...row, level: value as DriveLevel } : row,
-                        ),
-                        sharing.everyone,
-                      ),
-                    )
-                  }
-                  value={current}
-                >
-                  <SelectTrigger
-                    aria-label={`Access for ${person.label}`}
-                    className="fb-drive-share__select"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="view">Viewer</SelectItem>
-                    <SelectItem value="edit">Editor</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button
-                  aria-label={`Stop sharing with ${person.label}`}
-                  disabled={busy}
-                  onClick={() =>
-                    void save(
-                      fromRows(
-                        shared.filter((_, at) => at !== index),
-                        sharing.everyone,
-                      ),
-                    )
-                  }
-                  size="icon"
-                  variant="ghost"
-                >
-                  <CloseIcon aria-hidden />
-                </Button>
-              </>
-            ) : (
-              <span className="fb-drive-share__level">{LEVEL_LABELS[current]}</span>
-            )}
-          </li>
-        ))}
-      </ul>
       {editable ? (
-        <div className="fb-drive-share__add">
-          <form
-            className="fb-drive-share__form"
-            onSubmit={(event) => {
-              event.preventDefault();
-
-              if (matches[0]) add(matches[0]);
-            }}
-          >
-            <Input
-              aria-label="Find a person by email"
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Email"
-              value={query}
-            />
-            <Select onValueChange={(value) => setLevel(value as DriveLevel)} value={level}>
-              <SelectTrigger
-                aria-label="Access for the new person"
-                className="fb-drive-share__select"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="view">Viewer</SelectItem>
-                <SelectItem value="edit">Editor</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button disabled={busy || !matches[0]} type="submit">
-              Share
-            </Button>
-          </form>
-          {query.trim() && matches.length > 0 ? (
-            <ul aria-label="People" className="fb-drive-share__matches">
-              {matches.map((person) => (
-                <li key={String(person.id)}>
-                  <button
-                    className="fb-drive-share__match fb-slide-right-1"
-                    onClick={() => add(person)}
-                    type="button"
-                  >
-                    {person.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
+        <SharePeople
+          adapter={adapter}
+          busy={busy}
+          current={current}
+          onShare={(person, level) =>
+            save(fromRows([...shared, { person, level }], sharing.everyone))
+          }
+        />
       ) : null}
+      {error ? (
+        <p className="fb-drive-share__error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <section className="fb-drive-share__people">
+        <h3 className="fb-drive-share__title">People with access</h3>
+        <ul aria-label="Shared with" className="fb-drive-share__list">
+          {owner || ownerId != null ? (
+            <li className="fb-drive-share__row">
+              <PersonLabel person={{ id: ownerId ?? 'owner', label: owner ?? 'Unknown' }} />
+              <span className="fb-drive-share__level">Owner</span>
+            </li>
+          ) : null}
+          {shared.map(({ person, level: current }, index) => (
+            <li className="fb-drive-share__row" key={String(person.id)}>
+              <PersonLabel person={person} />
+              {editable ? (
+                <>
+                  <Select
+                    disabled={busy}
+                    onValueChange={(value) =>
+                      void save(
+                        fromRows(
+                          shared.map((row, at) =>
+                            at === index ? { ...row, level: value as DriveLevel } : row,
+                          ),
+                          sharing.everyone,
+                        ),
+                      )
+                    }
+                    value={current}
+                  >
+                    <SelectTrigger
+                      aria-label={`Access for ${person.label}`}
+                      className="fb-drive-share__select"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="view">Viewer</SelectItem>
+                      <SelectItem value="edit">Editor</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    aria-label={`Stop sharing with ${person.label}`}
+                    title={`Stop sharing with ${person.label}`}
+                    disabled={busy}
+                    onClick={() =>
+                      void save(
+                        fromRows(
+                          shared.filter((_, at) => at !== index),
+                          sharing.everyone,
+                        ),
+                      )
+                    }
+                    size="icon"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <CloseIcon aria-hidden />
+                  </Button>
+                </>
+              ) : (
+                <span className="fb-drive-share__level">{LEVEL_LABELS[current]}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
       <section aria-label="General access" className="fb-drive-share__general">
-        <p className="fb-drive-share__note">General access</p>
+        <h3 className="fb-drive-share__title">General access</h3>
         {editable ? (
           <Select
             disabled={busy}
@@ -270,6 +230,11 @@ export function SharingEditor({
         ) : (
           <span className="fb-drive-share__level">{GENERAL_LABELS[general]}</span>
         )}
+        {inherited.length > 0 ? (
+          <p className="fb-drive-share__note">
+            This setting doesn’t change access inherited from folders.
+          </p>
+        ) : null}
       </section>
       {inherited.map(({ folder, sharing: passed }) => (
         <section
@@ -277,11 +242,11 @@ export function SharingEditor({
           className="fb-drive-share__inherited"
           key={String(folder.id)}
         >
-          <p className="fb-drive-share__note">Inherited from {folder.name}</p>
+          <h3 className="fb-drive-share__title">Inherited from {folder.name}</h3>
           <ul className="fb-drive-share__list">
             {rows(passed).map(({ person, level: passedLevel }) => (
               <li className="fb-drive-share__row" key={String(person.id)}>
-                <span className="fb-drive-share__who">{person.label}</span>
+                <PersonLabel person={person} />
                 <span className="fb-drive-share__level">{LEVEL_LABELS[passedLevel]}</span>
               </li>
             ))}
@@ -294,11 +259,6 @@ export function SharingEditor({
           </ul>
         </section>
       ))}
-      {error ? (
-        <p className="fb-drive-share__error" role="alert">
-          {error}
-        </p>
-      ) : null}
     </div>
   );
 }

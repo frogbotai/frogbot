@@ -88,7 +88,7 @@ A card with no `links` or `body` has no chevron and doesn't open. The card's sta
 
 To draw the card yourself, for example inside your own renderer, use `ToolCard`. It takes `icon`, `status` (`'running' | 'done' | 'error' | 'denied'`), `title`, `subtitle` and the body as children, plus Radix Collapsible's `open`, `defaultOpen` and `onOpenChange`.
 
-Some built-in tools ship their own card, so you register nothing for them: `write_todos` and `read_todos` draw a task list with `TodoToolRender`, and the [skill tools](/agents/overview#add-skills) `load_skill` and `load_skill_resource` draw a book card with `SkillToolRender`, titled **Loaded skill** or **Read** and the file, with the skill's name after it and its text as collapsed markdown.
+Some built-in tools ship their own card, so you register nothing for them: `write_todos` and `read_todos` draw the Task List card with `TodoToolRender`, and the [skill tools](/agents/overview#add-skills) `load_skill` and `load_skill_resource` draw a book card with `SkillToolRender`, titled **Loaded skill** or **Read** and the file, with the skill's name after it and its text as collapsed markdown.
 
 ### Cards that come with pieces
 
@@ -98,8 +98,9 @@ A piece action can name its card with `component`, an [import-map](/custom-compo
 | --- | --- | --- |
 | Brave Search `searchWeb`, Exa `search` | `@frogbotai/ui/chat#WebSearchToolRender` | **Searched the web**, the query and the result count, then each result as a [link row](#link-lists) with its title, snippet and the icon the provider returns |
 | HTTP `fetchPage` | `@frogbotai/ui/chat#FetchPageToolRender` | The page's title and host, then a link to the page with its icon and first 300 characters |
+| Figma `renderPreview`, `exportNodes`, `exportImageFills` | `@frogbotai/ui/chat#SavedImageToolRender` | The tool's label and the file name or count, then each saved file drawn as an attached image is. It reads a result's `{ url, filename, mimeType }`, or each entry of its `files`, so any tool that saves images can use it |
 
-Each card is closed until opened, shows a spinner while the call runs, the error or denial reason when it fails, and **No results.** for an empty search. A call waiting for [approval](/chat/tool-approval) keeps its approve and deny buttons.
+Each card but the saved-image one is closed until opened, shows a spinner while the call runs, the error or denial reason when it fails, and **No results.** for an empty search. A call waiting for [approval](/chat/tool-approval) keeps its approve and deny buttons.
 
 To replace a card, list your own tool with the same slug, such as `{ ...braveSearch.searchWeb, component: '@/components/Search#Search' }`; set `component: undefined` to get the generic card back. Outside the admin, register the cards on `ChatProvider` yourself, by tool name:
 

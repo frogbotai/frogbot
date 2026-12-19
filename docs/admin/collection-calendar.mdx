@@ -45,7 +45,7 @@ Each visible range loads at most 1000 events, so a calendar takes no `pagination
 | `afterCalendar` | `FrogBotComponent[]` | No; `[]` | Renders after the calendar. |
 | `Event` | `FrogBotComponent` | No; built-in event | Replaces each event body. It receives `CalendarEventProps` from `@frogbotai/ui/admin`: the document as `row`, its `timeLabel` (such as `9 – 9:30a`, or `11p ↦` on a piece that goes on past midnight) and the chip's `layout`: `variant: 'grid'` on timed events in week and day, with `density` (`compact` or `regular`), `lines`, `fieldRows` and `narrow` from the chip's drawn size; `bar` or `line` in the all-day row and month. The chip keeps its position, color, drag, resize and click. |
 | `Loading` | `FrogBotComponent` | No; skeleton events | Replaces the skeleton events while the range's first records load. |
-| `NoResults` | `FrogBotComponent` | No; built-in empty state | Replaces the built-in note shown over the grid when the range, search or filters leave nothing to show. The grid stays usable around it. |
+| `NoResults` | `FrogBotComponent` | No; built-in empty state | Shows over the grid when the collection has no records, or the range, search or filters leave nothing to show, in place of the built-in note. The grid stays usable around it. |
 
 ```ts
 export const Pipelines: CollectionConfig = {
@@ -119,7 +119,7 @@ Records with no start date and no end date can't be placed on the grid. When any
 
 ## Loading, empty and error states
 
-While events load, the grid shows placeholder blocks. Paging to another range keeps the events that still belong on screen, runs a thin bar along the top, and shows a cached range at once; the next and previous ranges load ahead at idle time. A range with nothing in it shows a small note in the middle of the grid, which stays usable around it: **Nothing scheduled this week** with a **Next** button to the next event's date, **No tasks match** (in the collection's own label) with **Clear search** or **Clear filters**, or **New** when the collection has no records yet. A failed load shows over the grid with **Retry**; a failed refresh keeps the events and shows **Couldn't refresh** above the grid.
+While events load, the grid shows placeholder blocks. Paging to another range keeps the events that still belong on screen, runs a thin bar along the top, and shows a cached range at once; the next and previous ranges load ahead at idle time. A range with nothing in it shows a small note in the middle of the grid, which stays usable around it: **Nothing scheduled this week** with a **Next** button to the next event's date, **No tasks match** (in the collection's own label) with **Clear search** or **Clear filters**. A collection with no records yet shows the empty grid with no note: **New**, or a click on the grid, creates one. A failed load shows over the grid with **Retry**; a failed refresh keeps the events and shows **Couldn't refresh** above the grid.
 
 ## Time zones and all-day dates
 

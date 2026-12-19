@@ -74,6 +74,8 @@ export function describeError(
 }
 
 export type NotifyErrorOptions = {
+  /** A second line under the message, such as the reason each record failed. */
+  description?: string;
   /** What to say when the error carries no message of its own. */
   fallback?: string;
   /** The record's singular label, lowercase, such as `task`. */
@@ -98,7 +100,10 @@ export type Notify = {
 /** Builds `Notify` over a translation function. */
 export function createNotify(t: Translate): Notify {
   return {
-    error: (error, { fallback, object = t('frogbot:toastRecord'), retry: offered } = {}) => {
+    error: (
+      error,
+      { description, fallback, object = t('frogbot:toastRecord'), retry: offered } = {},
+    ) => {
       const online = typeof navigator === 'undefined' || navigator.onLine;
 
       const final = error instanceof SaveRecordError && [401, 403, 409].includes(error.status ?? 0);
@@ -106,6 +111,7 @@ export function createNotify(t: Translate): Notify {
       const retry = final ? undefined : offered;
 
       toast.error(sentence(describeError(error, { fallback, object, online, t })), {
+        description,
         duration: retry ? TOAST_DURATION.errorWithRetry : TOAST_DURATION.error,
         ...(retry ? { action: { label: t('frogbot:toastRetry'), onClick: retry } } : {}),
       });

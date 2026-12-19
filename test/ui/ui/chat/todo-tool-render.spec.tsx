@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { TodoToolRender } from '../../../../packages/ui/src/exports/chat-tools';
@@ -9,11 +9,20 @@ const todos = [
   { content: 'Review work', status: 'pending' as const },
 ];
 
+const write = (list: { content: string; status: string }[]) => ({
+  type: 'dynamic-tool' as const,
+  toolName: 'write_todos',
+  toolCallId: '1',
+  state: 'output-available' as const,
+  input: { todos: list },
+  output: undefined,
+});
+
 describe('TodoToolRender', () => {
   it.each([
     ['write_todos', { input: { todos }, output: undefined }],
     ['read_todos', { input: {}, output: todos }],
-  ])('renders %s todo data', (toolName, values) => {
+  ])('draws %s as a closed Task List card that opens to its snapshot', (toolName, values) => {
     render(
       <TodoToolRender
         part={{
@@ -26,78 +35,56 @@ describe('TodoToolRender', () => {
       />,
     );
 
-    expect(screen.getByText('2 pending')).toBeTruthy();
-    expect(screen.getByText('1 completed')).toBeTruthy();
-    expect(screen.getByText('Plan work').className).toContain('completed');
-    expect(screen.getByLabelText('in progress')).toBeTruthy();
-  });
+    expect(screen.getByText('Task List')).toBeTruthy();
+    expect(screen.getByText('3 steps')).toBeTruthy();
+    expect(screen.queryByText('Plan work')).toBeNull();
 
-  it('renders the list as a tool card with a check on done tasks and the glowing spinner on the current task', () => {
-    const { container } = render(
-      <TodoToolRender
-        part={{
-          type: 'dynamic-tool',
-          toolName: 'write_todos',
-          toolCallId: '1',
-          state: 'output-available',
-          input: { todos },
-          output: undefined,
-        }}
-      />,
+    fireEvent.click(document.querySelector('.fb-tool-card__header')!);
+
+    expect(screen.getByLabelText('Plan work, completed').getAttribute('data-status')).toBe(
+      'completed',
     );
-
-    expect(container.querySelector('section')?.className).toBe('fb-tool-card fb-todo-tool');
-    expect(screen.getByText('Plan work').className).toBe(
-      'fb-todo-tool__content fb-todo-tool__content--completed',
-    );
-    expect(container.querySelectorAll('.fb-glow-spinner')).toHaveLength(1);
-    expect(
-      screen.getByLabelText('in progress').querySelector('.fb-glow-spinner__ring'),
-    ).toBeTruthy();
-    expect(screen.getByLabelText('pending').childElementCount).toBe(0);
-
-    const check = screen.getByLabelText('completed').querySelector('svg');
-
-    expect(check?.getAttribute('class')).toContain('fb-todo-tool__check');
-    expect(check?.getAttribute('stroke-width')).toBe('2');
-    expect(container.querySelectorAll('.fb-todo-tool__check')).toHaveLength(1);
+    expect(screen.getByLabelText('Ship work, in progress').hasAttribute('data-active')).toBe(true);
+    expect(document.querySelectorAll('.fb-todo-tool__items .fb-glow-spinner')).toHaveLength(1);
   });
 
   it('keeps each task row when the list reorders', () => {
-    const part = (list: typeof todos) => ({
-      type: 'dynamic-tool' as const,
-      toolName: 'write_todos',
-      toolCallId: '1',
-      state: 'output-available' as const,
-      input: { todos: list },
-      output: undefined,
-    });
-
-    const { rerender } = render(<TodoToolRender part={part(todos)} />);
+    const { rerender } = render(<TodoToolRender part={write(todos)} />);
+    fireEvent.click(document.querySelector('.fb-tool-card__header')!);
     const row = screen.getByText('Ship work').parentElement;
 
-    rerender(<TodoToolRender part={part([todos[1], todos[0], todos[2]])} />);
+    rerender(<TodoToolRender part={write([todos[1], todos[0], todos[2]])} />);
 
     expect(screen.getByText('Ship work').parentElement).toBe(row);
   });
 
   it('renders duplicate task names', () => {
-    const duplicate = { content: 'Ship work', status: 'pending' as const };
+    render(
+      <TodoToolRender part={write([...todos, { content: 'Ship work', status: 'pending' }])} />,
+    );
 
+    fireEvent.click(document.querySelector('.fb-tool-card__header')!);
+
+    expect(screen.getAllByText('Ship work')).toHaveLength(2);
+  });
+
+  it('folds a long list without a chat, on its own', () => {
     render(
       <TodoToolRender
-        part={{
-          type: 'dynamic-tool',
-          toolName: 'write_todos',
-          toolCallId: '1',
-          state: 'output-available',
-          input: { todos: [...todos, duplicate] },
-          output: undefined,
-        }}
+        part={write(
+          Array.from({ length: 5 }, (_, index) => ({
+            content: `Step ${index + 1}`,
+            status: index < 4 ? 'completed' : 'in_progress',
+          })),
+        )}
       />,
     );
 
-    expect(screen.getAllByText('Ship work')).toHaveLength(2);
+    fireEvent.click(document.querySelector('.fb-tool-card__header')!);
+    fireEvent.click(screen.getByRole('button', { name: '2 earlier steps' }));
+
+    expect(screen.getByRole('button', { name: 'Hide earlier steps' })).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
   });
 
   it('renders an empty task list', () => {
@@ -114,7 +101,7 @@ describe('TodoToolRender', () => {
       />,
     );
 
-    expect(screen.getByText('0 pending')).toBeTruthy();
-    expect(screen.getByText('0 completed')).toBeTruthy();
+    expect(screen.getByText('Task List')).toBeTruthy();
+    expect(document.querySelector('.fb-tool-card__chevron')).toBeNull();
   });
 });

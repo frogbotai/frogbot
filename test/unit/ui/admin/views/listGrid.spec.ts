@@ -11,6 +11,7 @@ import {
   columnWidthsCss,
   defaultColumnWidth,
   fitTitleWidth,
+  fitWidth,
   readGridSettings,
   type WidthField,
 } from '../../../../../packages/ui/src/admin/views/List/grid/grid.js';
@@ -27,6 +28,14 @@ describe('list grid settings', () => {
     expect(clampWidth(240.6)).toBe(241);
     expect(clampWidth(800)).toBe(800);
     expect(clampWidth(5000)).toBe(800);
+  });
+
+  it('fits a column to its widest header or cell, rounded up and clamped to 60 to 800', () => {
+    expect(fitWidth([120.2, 96, 180.4])).toBe(181);
+    expect(fitWidth([140])).toBe(140);
+    expect(fitWidth([30, 12])).toBe(60);
+    expect(fitWidth([90, 2400])).toBe(800);
+    expect(fitWidth([])).toBe(60);
   });
 
   it('reads saved widths, dropping values that are not finite numbers and clamping the rest', () => {
@@ -129,6 +138,7 @@ describe('column widths by field type', () => {
     expect(defaultColumnWidth({ maxLength: 12, type: 'text' })).toBe(96);
     expect(defaultColumnWidth({ name: 'id', type: 'number' })).toBe(96);
     expect(defaultColumnWidth({ type: 'textarea' })).toBe(240);
+    expect(defaultColumnWidth({ type: 'ui' })).toBe(224);
     expect(defaultColumnWidth({ type: 'select' })).toBe(140);
     expect(defaultColumnWidth({ type: 'radio' })).toBe(140);
     expect(defaultColumnWidth({ relationTo: 'deals', type: 'relationship' })).toBe(180);

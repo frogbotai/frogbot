@@ -3,11 +3,13 @@ import type {
   BedrockProviderOptions,
 } from '@ai-sdk/amazon-bedrock';
 
-import type { BeforeUpstreamHook } from '../../hooks.js';
+import type { BeforeUpstreamHook, BeforeUpstreamHookArgs } from '../../hooks.js';
 import { calculateReasoningBudgetFromEffort } from '../../utils/params.js';
 import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
+import type { ModelContext } from '../catalog.js';
 import { claudeAdaptiveEffort, claudeInfo, reasoningForEffort } from '../reasoning.js';
 import type { OptionKeys } from '../types.js';
+import { bedrockOutputLimit, estimatePromptTokens } from './outputLimit.js';
 
 type BedrockReasoningConfig = NonNullable<BedrockProviderOptions['reasoningConfig']>;
 
@@ -312,6 +314,61 @@ export const bedrockReasoningEffort: BeforeUpstreamHook = (args) => {
   if (reasoningConfig?.['maxReasoningEffort'] === 'high' && args.params) {
     Object.assign(args.params, { temperature: undefined, topP: undefined, topK: undefined });
   }
+};
+
+function catalogContext(model: string): ModelContext | undefined {
+  const id = model.startsWith('bedrock/') ? model : `bedrock/${model}`;
+  const base = id.slice('bedrock/'.length).replace(REGION_PREFIX, '');
+
+  for (const candidate of [id, `bedrock/${base}`, ...REGIONS.map((r) => `bedrock/${r}.${base}`)]) {
+    const context = DEFAULT_MODEL_CATALOG.get(candidate)?.context;
+    if (context && context.output > 0) return context;
+  }
+
+  return undefined;
+}
+
+function thinkingBudget(providerOptions: Record<string, Options>): number {
+  const config = record(providerOptions[converseNamespace(providerOptions)]?.['reasoningConfig']);
+  const budget = config?.['type'] === 'enabled' ? config['budgetTokens'] : undefined;
+
+  return typeof budget === 'number' ? budget : 0;
+}
+
+function sdkAddsBudget(args: BeforeUpstreamHookArgs): boolean {
+  const reasoning = args.params?.reasoning;
+  if (reasoning === undefined || reasoning === 'provider-default' || reasoning === 'none') {
+    return false;
+  }
+
+  if (!args.model.includes('claude') && !args.model.includes('anthropic.')) return false;
+
+  const options = args.providerOptions[converseNamespace(args.providerOptions)];
+
+  return claudeInfo(args.model).manual && !record(options)?.['reasoningConfig'];
+}
+
+/**
+ * Sends the model's own output limit when the caller sets none, because Bedrock otherwise stops
+ * at 4,096 tokens. The limit is fitted to the room the prompt leaves in the context window, and
+ * leaves room for a thinking budget, which Bedrock adds on top. A set `maxOutputTokens` and a
+ * model the catalog has no limit for are left alone. Runs after every `beforeUpstream` hook and
+ * after passthrough params are forwarded, so it sees every thinking budget the request will send.
+ */
+export const bedrockOutputLimitDefault: BeforeUpstreamHook = (args) => {
+  if (!args.params || args.params.maxOutputTokens != null) return;
+  if (sdkAddsBudget(args)) return;
+
+  const context = catalogContext(args.model);
+  if (!context) return;
+
+  const limit = bedrockOutputLimit({
+    context,
+    promptTokens: estimatePromptTokens({ messages: args.messages, tools: args.tools }),
+    thinkingBudget: thinkingBudget(args.providerOptions),
+  });
+
+  if (limit !== undefined) args.params.maxOutputTokens = limit;
 };
 
 export const bedrockBeforeUpstream: BeforeUpstreamHook[] = [

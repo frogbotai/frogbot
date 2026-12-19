@@ -31,7 +31,7 @@
     height: 1rem;
     flex-shrink: 0;
     align-self: flex-start;
-    margin-block-start: 0.125rem;
+    margin-block-start: calc((var(--fb-text-sm--line-height) - 1rem) / 2);
     color: var(--color-icon-secondary);
   }
 
@@ -52,7 +52,7 @@
     transform: rotate(-90deg);
     transition: transform 150ms ease;
     align-self: flex-start;
-    margin-block-start: 0.125rem;
+    margin-block-start: calc((var(--fb-text-sm--line-height) - 1rem) / 2);
   }
 
   .fb-part-run__chevron:dir(rtl) {

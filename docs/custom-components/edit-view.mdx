@@ -70,7 +70,11 @@ import { useForm } from '@frogbotai/ui/admin'
 export function Save(_props: SaveButtonClientProps) {
   const { submit } = useForm()
 
-  return <Button onClick={() => void submit()}>Save</Button>
+  return (
+    <Button onClick={() => void submit()} type="button">
+      Save
+    </Button>
+  )
 }
 ```
 
@@ -88,13 +92,19 @@ import { useForm } from '@frogbotai/ui/admin'
 export function SaveDraft(_props: SaveDraftButtonClientProps) {
   const { submit } = useForm()
 
-  return <Button onClick={() => void submit({ overrides: { _status: 'draft' } })}>Save draft</Button>
+  return (
+    <Button onClick={() => void submit({ overrides: { _status: 'draft' } })} type="button">
+      Save draft
+    </Button>
+  )
 }
 ```
 
 ### PublishButton
 
 `PublishButton` is available when drafts are enabled. Submit with the published status.
+
+The [record panel](/admin/record-panel#primary-action) shows it in its header too, in place of its own Publish. There it mounts a second time, beside the hidden edit form's copy, so keep it free of one-time side effects, and register shortcuts with `useHotkey` from `@frogbotai/ui/admin`, which stays quiet in the header's copy.
 
 ```tsx
 'use client'
@@ -106,7 +116,11 @@ import { useForm } from '@frogbotai/ui/admin'
 export function Publish(_props: PublishButtonClientProps) {
   const { submit } = useForm()
 
-  return <Button onClick={() => void submit({ overrides: { _status: 'published' } })}>Publish</Button>
+  return (
+    <Button onClick={() => void submit({ overrides: { _status: 'published' } })} type="button">
+      Publish
+    </Button>
+  )
 }
 ```
 
@@ -124,7 +138,11 @@ import { useForm } from '@frogbotai/ui/admin'
 export function Unpublish(_props: UnpublishButtonClientProps) {
   const { submit } = useForm()
 
-  return <Button onClick={() => void submit({ overrides: { _status: 'draft' } })}>Unpublish</Button>
+  return (
+    <Button onClick={() => void submit({ overrides: { _status: 'draft' } })} type="button">
+      Unpublish
+    </Button>
+  )
 }
 ```
 
@@ -148,7 +166,11 @@ export function Preview(_props: PreviewButtonClientProps) {
     window.open(`/preview?${search}`, '_blank', 'noopener,noreferrer')
   }
 
-  return <Button onClick={openPreview}>Preview</Button>
+  return (
+    <Button onClick={openPreview} type="button">
+      Preview
+    </Button>
+  )
 }
 ```
 

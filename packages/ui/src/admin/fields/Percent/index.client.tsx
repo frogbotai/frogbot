@@ -12,6 +12,7 @@ import { Input } from '../../../components/input.js';
 import { getFieldKind, isEmptyKindValue, isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
 import { parsedInputValidate, useParsedInput } from '../KindFieldLayout/useParsedInput.js';
+import { ReadOnlyValue } from '../ReadOnly/ReadOnlyValue.client.js';
 import { parsePercentInput, percentToInput } from './percentInput.js';
 
 const percentMessage = 'Enter a percentage such as 42.5.';
@@ -82,13 +83,13 @@ function PercentFieldComponent(props: NumberFieldClientProps) {
       showError={showError || heldError}
     >
       {readOnly ? (
-        <div className="percent-field__value">
+        <ReadOnlyValue className="percent-field__value">
           {formatPercent({
             value,
             precision: getPercentPrecision(field as ClientField),
             locale: i18n.language,
           })}
-        </div>
+        </ReadOnlyValue>
       ) : (
         <div className="percent-field__control">
           <Input

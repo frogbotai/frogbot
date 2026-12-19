@@ -23,10 +23,12 @@ export type SanitizedCollectionMeta = {
 };
 
 export type FrogBotSanitizedConfig = {
-  admin?: {
+  admin: {
     importMap?: {
       autoGenerate?: boolean;
     };
+    /** The auth collection that signs in to the admin panel: `admin.user`, or the first auth collection. */
+    user: string;
   };
   collections: SanitizedCollectionMeta[];
   secret: string;

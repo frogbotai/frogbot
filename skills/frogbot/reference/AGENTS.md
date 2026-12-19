@@ -32,6 +32,35 @@ The surrounding config must also provide the required database, collections, sec
 
 Use `model: { default, options: [...] }` for curated choices or `model: { options: '*' }` for every configured chat model; omitted `default` uses `ai.defaultModel`, and the default is included automatically. `general()` uses `'*'`; a string `model` narrows it to one choice, and `ai.access.generate` still hides models a user may not use.
 
+## Long instructions
+
+Keep a short prompt inline, as above. When `instructions` grows past a few paragraphs, turn the agent's file into a folder: the config goes in `src/agents/<agent>/index.ts` and the prompt in `src/agents/<agent>/system.ts`, exported as `instructions`. The config's import, `./agents/<agent>`, doesn't change.
+
+```ts
+// src/agents/supportAgent/system.ts
+export const instructions = `You answer support questions for Acme's customers.
+
+Search the help center before you answer. Quote the article you used and link it. When no article covers the question, say so and offer to open a ticket; never guess at prices, refunds or delivery dates.
+
+Write short, plain replies. Use the customer's name when you have it, and match their language.
+
+Open a ticket only when the customer agrees. Put their question, what you already tried and their order number in it.`;
+```
+
+```ts
+// src/agents/supportAgent/index.ts
+import type { AgentConfig } from 'frogbot';
+
+import { instructions } from './system';
+
+export const supportAgent: AgentConfig = {
+  slug: 'support-agent',
+  instructions,
+};
+```
+
+An `instructions` function, below, goes in `system.ts` the same way.
+
 ## Agent knowledge that changes
 
 A string `instructions` is fixed until the app restarts. Pick the place for knowledge by how it changes:

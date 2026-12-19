@@ -12,6 +12,7 @@ import { useRecordDateContext } from '../../fields/ViewerTime/index.client.js';
 import { DateMenu, isDateMenuField } from '../List/cellEdit/DateMenu.client.js';
 import { OptionMenu } from '../List/cellEdit/OptionMenu.client.js';
 import { emptyText } from './emptyText.js';
+import { PanelFieldLabel } from './PanelFieldLabel.client.js';
 
 type MenuField = ClientField & {
   admin?: { placeholder?: unknown };
@@ -79,9 +80,15 @@ function PanelMenuPropertyComponent({
   return (
     <div className="fb-record-panel-properties__row">
       <div className="field-type fb-panel-menu-property">
-        <label className="field-label" htmlFor={id}>
-          {label}
-        </label>
+        <PanelFieldLabel
+          fallback={
+            <label className="field-label" htmlFor={id}>
+              {label}
+            </label>
+          }
+          htmlFor={id}
+          path={path}
+        />
         <button
           aria-expanded={open}
           aria-haspopup={field.type === 'date' ? 'dialog' : 'listbox'}

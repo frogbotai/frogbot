@@ -90,6 +90,7 @@ describe.skipIf(skipSearch)('MongoDB search indexes', () => {
       'meta.summary',
       'publishedAt',
       'rank',
+      'tags',
       'title',
       'updatedAt',
       'visibility',
@@ -127,7 +128,7 @@ describe.skipIf(skipSearch)('MongoDB search indexes', () => {
     ]);
 
     expect(lexical.latestDefinition.mappings!.fields.author).toEqual({ type: 'objectId' });
-    expect(lexical.latestDefinition.mappings!.fields.tags).toBeUndefined();
+    expect(lexical.latestDefinition.mappings!.fields.tags).toEqual({ type: 'token' });
   });
 
   it('maps localized paths for every locale and the draft versions collection', async () => {

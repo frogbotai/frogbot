@@ -6,10 +6,13 @@ Pieces package reusable actions, triggers, authentication, and service clients. 
 
 ## Use a piece
 
-```ts
-import { createGoogle } from '@frogbotai/piece-google';
+Create each piece instance once, in its own file under `src/pieces/<piece>.ts`, and import it from there into every agent, plugin, job and config that uses it. Never create one inside the agent or job that first needs it: the next user then imports it from that agent's file or creates a second instance.
 
-export const google = createGoogle({
+```ts
+// src/pieces/gmail.ts
+import { createGmail } from '@frogbotai/piece-gmail';
+
+export const gmail = createGmail({
   oauth: {
     clientId: process.env.GOOGLE_CLIENT_ID!,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
@@ -30,19 +33,13 @@ Pass a request when credentials may come from the signed-in user's connection. S
 
 ## Give an agent piece tools
 
-Each action of a piece instance is a tool, and so is the whole instance: put either straight into an agent's `tools`. The tool's slug is the instance slug and the action joined by `_`, so `gmail.send` is `gmail_send`. Spread an action to change it for one agent. This whole file is an agent that searches Gmail and asks before each send:
+Each action of a piece instance is a tool, and so is the whole instance: put either straight into an agent's `tools`. The tool's slug is the instance slug and the action joined by `_`, so `gmail.send` is `gmail_send`. Spread an action to change it for one agent. This whole file is an agent that searches Gmail with the instance from `src/pieces/gmail.ts` and asks before each send:
 
 ```ts
 // src/agents/inboxAssistant.ts
-import { createGmail } from '@frogbotai/piece-gmail';
 import type { AgentConfig } from 'frogbot';
 
-export const gmail = createGmail({
-  oauth: {
-    clientId: process.env.GOOGLE_CLIENT_ID!,
-    clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-  },
-});
+import { gmail } from '../pieces/gmail';
 
 export const inboxAssistant: AgentConfig = {
   slug: 'inbox-assistant',

@@ -150,8 +150,13 @@ describe.skipIf(skipSearch)('MongoDB lexical search', () => {
     expect([...result.ids].sort()).toEqual(expected.map((key) => ids[key]).sort());
   });
 
-  it('rejects filters on fields the index cannot map', async () => {
-    await expect(search({ where: { tags: { equals: 'a' } } })).rejects.toMatchObject({
+  it('matches a hasMany filter when any of its values does', async () => {
+    expect((await search({ where: { tags: { equals: 'a' } } })).ids).toEqual([ids.fox]);
+    expect((await search({ where: { tags: { in: ['a', 'b'] } } })).ids).toEqual([ids.fox]);
+  });
+
+  it('rejects hasMany operators other than equals and in', async () => {
+    await expect(search({ where: { tags: { not_equals: 'a' } } })).rejects.toMatchObject({
       code: 'search.filter-unsupported',
       status: 400,
     });

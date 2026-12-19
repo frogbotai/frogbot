@@ -728,6 +728,27 @@ describe('collection views', () => {
     });
   });
 
+  it('does not count the read-only default as a field’s own Field component', () => {
+    const admin = compileCollectionViews({
+      collection: {
+        slug: 'deals',
+        fields: [
+          {
+            name: 'summary',
+            type: 'textarea',
+            admin: {
+              components: { Field: '@frogbotai/ui/admin#ReadOnlyField' },
+              custom: { frogbot: { readOnlyField: true } },
+            },
+          },
+          { name: 'stage', type: 'text', admin: { components: { Field: './Stage' } } },
+        ],
+      },
+    } as never);
+
+    expect(admin?.custom?.frogbot.panel).toEqual({ ownFields: ['stage'], width: 560 });
+  });
+
   it('names a container with its own Field component instead of walking into it', () => {
     const admin = compileCollectionViews({
       collection: {
