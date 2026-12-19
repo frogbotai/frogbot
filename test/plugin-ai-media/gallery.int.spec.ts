@@ -189,19 +189,20 @@ describe('ai media plugin: gallery and choice', () => {
 
     const second = made.files[1];
     const offered = { items: items(made.files) };
-    const validate = (tool('studio', 'choose_media') as ClientTool).client.validate!;
+    const check = (tool('studio', 'choose_media') as ClientTool).client.validate!;
     const req = await booted.frogbot.createRequest({ user: { ...users.ana, collection: 'users' } });
+    const validate = (args: { input: unknown; output: unknown }) => check({ req, ...args });
 
+    expect(validate({ input: offered, output: { collection: mediaSlug, id: second.id } })).toBe(
+      true,
+    );
     expect(
-      validate({ req, input: offered, output: { collection: mediaSlug, id: second.id } }),
+      validate({ input: offered, output: { collection: mediaSlug, id: String(second.id) } }),
     ).toBe(true);
-    expect(
-      validate({ req, input: offered, output: { collection: mediaSlug, id: String(second.id) } }),
-    ).toBe(true);
-    expect(validate({ req, input: offered, output: { collection: mediaSlug, id: 'other' } })).toBe(
+    expect(validate({ input: offered, output: { collection: mediaSlug, id: 'other' } })).toBe(
       'Choose one of the files offered.',
     );
-    expect(validate({ req, input: offered, output: { collection: 'users', id: second.id } })).toBe(
+    expect(validate({ input: offered, output: { collection: 'users', id: second.id } })).toBe(
       'Choose one of the files offered.',
     );
 

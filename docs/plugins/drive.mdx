@@ -38,25 +38,34 @@ Drive adopts the collection marked `file: true` and the collection with `folders
 
 ## Options
 
-| Option               | Description                                                                                                                                                                      |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `canShare`           | Decides whether the request's user may change an item's sharing, from `{ req, item }`. Defaults to anyone who can edit the item.                                                 |
-| `userHasAccessToAll` | Decides whether the request's user skips Drive's rule on every file and folder, from `{ req }`, and may be async. The collections' own `access` still applies. Unset, nobody does. |
-| `admin`              | `false` leaves out the Drive page, its sidebar link, and Save to Drive and `@` files in the admin chat.                                                                          |
-| `tools`              | `false` leaves out the `drive_search`, `drive_read` and `drive_save` agent tools.                                                                                                |
-| `purgeCron`          | When the `drive-purge` job empties the trash, as a cron expression. Defaults to `'17 3 * * *'`, daily at 03:17.                                                                  |
+| Option                | Description                                                                                                                                                                      |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `canShare`            | Decides whether the request's user may change an item's sharing, from `{ req, item }`. Defaults to anyone who can edit the item.                                                 |
+| `userHasAccessToAll`  | Decides whether the request's user skips Drive's rule on every file, folder and artifact, from `{ req }`, and may be async. The collections' own `access` still applies. Unset, nobody does. |
+| `admin`               | `false` leaves out the Drive page, its sidebar link, and Save to Drive and `@` files in the admin chat.                                                                          |
+| `hideFilesCollection` | Hides the raw `file: true` collection from the admin sidebar when Drive's admin page is enabled, so **Drive** is the single front door. Defaults to `true`.                      |
+| `tools`               | `false` leaves out the `drive_search`, `drive_read` and `drive_save` agent tools.                                                                                                |
+| `purgeCron`           | When the `drive-purge` job empties the trash, as a cron expression. Defaults to `'17 3 * * *'`, daily at 03:17.                                                                  |
 
 ## The Drive page
 
-Drive adds a page at `/drive` in the admin, with a **Drive** link in the sidebar.
+Drive adds a page at `/drive` in the admin, with a **Drive** link in the sidebar. By default it hides the raw `file: true` collection from **Collections** so Drive is the single front door for files, folders and artifacts.
 
-- **New** uploads files or a whole folder (its subfolders are created first), creates a folder, or creates an empty markdown document and opens it.
-- **My Drive** lists what you own, folder by folder. **Shared with me** lists files and folders someone shared with you or with everyone signed in. What's inside a shared folder stays in that folder. **Recent** lists what you opened last, **Starred** what you starred, and **Trash** what you own that's in the trash.
+- **New** creates a folder or an artifact with starter content, or uploads files or a whole folder. Subfolders are created first.
+- Top tabs switch between **All** (everything at the root you can open), **Yours**, **Shared with me**, **Recent**, **Starred** and **Trash**. Type chips filter by registered artifact kinds, **Images**, **PDFs** or **Files**.
 - The breadcrumb shows the folders above the one you're in, and collapses the middle ones into a ••• menu.
-- Switch between a list and a grid, sort by name or date, and search names across Drive.
-- Click a file to open it in the side panel, with a preview from the [chat's file viewers](/chat/overview), its details, and who it's shared with. Click a folder to open it; its ••• menu shares it.
+- Opens in a **Grid** by default—with folders above visual thumbnail cards for images and artifacts—and toggles to a list, with sort and search across Drive.
+- Click a file to open it in the side panel with its preview, details and sharing. Click an artifact (such as a Document, Page or Slide deck) to open its live editor right in the side panel alongside Details and Sharing. Click a folder to open it; its ••• menu shares it.
 - Select several with the checkboxes, Ctrl or Cmd, or Shift. **Enter** opens, **Delete** or Cmd+Backspace moves to the trash, with Undo on the notice, **F2** renames, Ctrl or Cmd+A selects all.
-- Drag files in from your computer to upload them into the folder you're in, with progress. Drag rows onto a folder to move them, or use **Move to…**.
+- Drag files in from your computer to upload them into the folder you're in, with progress. Drag rows or cards onto a folder to move them (with Undo on the notice), or use **Move to…**.
+
+### Artifacts in Drive
+
+Register [artifact kinds](/chat/artifacts#kind-options) on an agent to make them available in Drive. For a structured kind such as a chart or slide deck, set `defaultContent` to a function that returns the starting content. Drive also offers kinds that accept an empty string under **New**. Other kinds can still be opened and filed.
+
+A chat artifact and its Drive entry are the same item. Moving it keeps its ID and direct sharing. The destination folder passes its access down to the item. An older artifact without a Drive owner belongs to its chat's user when one exists.
+
+While the artifact belongs to a chat, people can open it through that chat or through Drive. Deleting the chat for good detaches owned, filed and shared artifacts, including those already in Trash. They retain their content revision and sharing. Only Drive access applies to standalone and detached artifacts. Referenced chat uploads keep their own permissions.
 
 Starred and last opened are kept per person in the hidden `drive-marks` collection. The list or grid layout and the panel tab last picked are kept in each person's preferences, so Drive opens the way they left it on any device.
 
@@ -109,7 +118,7 @@ Trash and restore write straight to the database, so collection hooks, such as a
 
 ## Sharing
 
-Each file and folder has four fields:
+Files, folders and artifacts store their sharing in four fields.
 
 | Field      | Type                                  | Means                                                         |
 | ---------- | ------------------------------------- | ------------------------------------------------------------- |
@@ -195,14 +204,16 @@ Every endpoint needs a signed-in user, and acts with that user's access.
 
 | Endpoint                          | Body or query                                      | Does                                                                                                                                                                                    |
 | --------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/drive/browse`           | `folder`, `view`, `kind`, `sort`, `q`, `cursor`, `limit` | A folder's child folders, then its files, in one page of up to 50, with the `breadcrumb` of folders above it the person can open. At the root it lists what the person owns. `view` is `shared`, `recent` (up to 50, newest first), `starred` or `trash`. `sort` is `name`, `-name`, `updatedAt` or `-updatedAt`. `q` matches names across Drive, and within Recent, Starred and Trash. `kind=file` or `kind=folder` lists only that kind. Each row has `starred` and `openedAt` for the person. Pass `nextCursor` back as `cursor` for the next page. |
-| `GET /api/drive/config`           |                                                    | The files and folders slugs, the parent folder field, the users slug, and the signed-in person's `user` id.                                                                              |
+| `GET /api/drive/browse` | `folder`, `view`, `kind`, `type`, `sort`, `q`, `cursor`, `limit` | Returns up to 50 items with a `breadcrumb` and `nextCursor`. Use `view=all` for readable root items, `yours` for owned items (the API default), or `shared`, `recent`, `starred` or `trash`. At the root, `q` and `type` search across folders. In a folder, they filter its direct children. Use `type=image`, `pdf`, `file`, `artifact` or `artifact:<slug>`. Sort by `name`, `-name`, `updatedAt` or `-updatedAt`. |
+| `GET /api/drive/config` | | Returns collection slugs, the parent folder field, the signed-in person's `user` id and registered artifact kinds with their `canCreate` status. |
+| `POST /api/drive/artifacts` | `{ kind, title?, folder? }` | Creates a standalone artifact from a registered kind's starter content. Here `kind` is the registered slug, such as `document`. |
+| `POST /api/drive/artifacts/file` | `{ id, folder }` | Files an existing artifact in place. Use `null` for the root. |
 | `POST /api/drive/mark`            | `{ item, starred }` or `{ item, opened: true }`    | Stars or unstars an item for the person, or records that they opened it.                                                                                                                |
-| `POST /api/drive/move`            | `{ items: [{ kind, id }], to }`                    | Moves up to 500 files and folders into the folder `to`, or the root when `to` is `null`, in one transaction.                                                                            |
+| `POST /api/drive/move`            | `{ items: [{ kind, id }], to }`                    | Moves up to 500 items into folder `to`, or the root when `to` is `null`, in one transaction. |
 | `POST /api/drive/move-preview`    | `{ items, to }`                                    | Lists the people who would gain and lose access, as `{ gains, loses, everyone: { before, after } }`, from each item's sharing and the folders above it now and above `to`. Needs edit access to `to`, like the move. |
 | `POST /api/drive/share`           | `{ item: { kind, id }, viewers, editors, everyone }` | Replaces the item's sharing: up to 100 ids each in `viewers` and `editors`, and `everyone` as `view`, `edit` or `null`. A person in both is an editor, and one who no longer exists is dropped.                                  |
 | `POST /api/drive/purge`           | `{ items, mode }` or `{ folder, mode }`            | `mode: 'trash'` moves the items to the trash, each folder with everything inside it. `mode: 'delete'` deletes items already in the trash for good, stored files included, and answers `drive.invalid` for one that isn't. If your access refuses any item inside, nothing changes.                                      |
 | `POST /api/drive/restore`         | `{ items }`                                        | Restores items from the trash, as [Trash](#trash) describes.                                                                                                                             |
 | `POST /api/drive/restore-version` | `{ id, version, expectedVersion }`                 | Restores file version `version` while `expectedVersion` is the file's latest version. Otherwise it answers `409` with `drive.version-conflict` and the `latestVersion`.                    |
 
-`kind` is `file` or `folder`. Failures are [Problems](/rest-api/overview#errors) with a `drive.*` code; Drive answers `drive.not-found` for an item the person can't read, so it never reveals that the item exists.
+An item's `kind` is `file`, `folder` or `artifact`. Failures are [Problems](/rest-api/overview#errors) with a `drive.*` code. Drive answers `drive.not-found` for an item the person can't read.
