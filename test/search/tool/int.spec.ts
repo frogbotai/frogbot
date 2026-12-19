@@ -156,7 +156,7 @@ describe('searchTool', () => {
     const result = await articleBodies.execute({ query: 'frogs' }, runCtx);
 
     expect(Object.keys(result.hits[0]).sort()).toEqual(['body', 'id', 'score']);
-    expect(await articleBodies.sources!(result, runCtx)).toEqual([
+    expect(await articleBodies.sources!(result, runCtx, { query: 'q' })).toEqual([
       { collection: articlesSlug, id: article.id, title: 'Frog care' },
     ]);
   });
@@ -165,17 +165,17 @@ describe('searchTool', () => {
     const other = await createArticle({ title: 'Frog care', body: 'Ponds', tenant: 'b' });
     const hits = [{ id: other.id, score: 1, body: 'Ponds' }];
 
-    expect(await articleBodies.sources!({ hits }, await ctx(tenantA))).toEqual([]);
-    expect(await articleBodies.sources!({ hits }, await ctx(tenantA, true))).toEqual([
-      { collection: articlesSlug, id: other.id, title: 'Frog care' },
-    ]);
+    expect(await articleBodies.sources!({ hits }, await ctx(tenantA), { query: 'q' })).toEqual([]);
+    expect(
+      await articleBodies.sources!({ hits }, await ctx(tenantA, true), { query: 'q' }),
+    ).toEqual([{ collection: articlesSlug, id: other.id, title: 'Frog care' }]);
   });
 
   it("gives no source for a hit that carries its title but the run's user can't read", async () => {
     const other = await createArticle({ title: 'Frog care', body: 'Ponds', tenant: 'b' });
     const hits = [{ id: other.id, score: 1, title: 'Frog care' }];
 
-    expect(await articleWords.sources!({ hits }, await ctx(tenantA))).toEqual([]);
+    expect(await articleWords.sources!({ hits }, await ctx(tenantA), { query: 'q' })).toEqual([]);
   });
 
   it("follows the run's overrideAccess when there is no user", async () => {

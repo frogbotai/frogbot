@@ -4,6 +4,7 @@ import type { DragEndEvent, DragMoveEvent, DragStartEvent } from '@dnd-kit/core'
 import type { OptionColor } from '@frogbotai/protocol';
 import { useEffect, useRef, useState } from 'react';
 
+import { useChangeHold } from '../hooks/use-change-hold.js';
 import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
 import type { BoardColumnInfo } from './ColumnHeader.js';
 
@@ -221,6 +222,8 @@ export function useBoard<T>({
 }: UseBoardProps<T>) {
   const [orderOverrides, setOrderOverrides] = useState<Record<string, string[]>>({});
   const [activeId, setActiveId] = useState<string | null>(null);
+
+  useChangeHold(activeId !== null);
   const [activeHeight, setActiveHeight] = useState(0);
   const [placement, setPlacement] = useState<BoardPlacement | null>(null);
   const placementRef = useRef<BoardPlacement | null>(null);

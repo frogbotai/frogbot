@@ -19,6 +19,8 @@ export type CardContextValue = {
   groupBy?: string;
   /** Whether a record is done, counting a done toggle still saving. */
   isDone: (row: CardRow) => boolean;
+  /** The collection's icon, drawn in place of a missing card image. */
+  placeholderIcon?: ReactNode;
   toggleDone: (row: CardRow, done: boolean) => Promise<ToggleResult>;
   useAsDone?: string;
   userSlug: string;
@@ -46,6 +48,7 @@ export function CardProvider({
   dates = {},
   groupBy,
   onSave,
+  placeholderIcon,
   populate,
 }: {
   canToggleDone: boolean;
@@ -55,6 +58,8 @@ export function CardProvider({
   groupBy?: string;
   /** Called with the record a done toggle saved. */
   onSave: (row: CardRow) => void;
+  /** The collection's icon, drawn in place of a missing card image. */
+  placeholderIcon?: ReactNode;
   /** Payload's `populate` for the card image's upload, sent with the done toggle. */
   populate?: PopulateType;
 }) {
@@ -77,6 +82,7 @@ export function CardProvider({
         dates,
         groupBy,
         isDone,
+        placeholderIcon,
         toggleDone: toggle,
         useAsDone,
         userSlug: config.admin.user,

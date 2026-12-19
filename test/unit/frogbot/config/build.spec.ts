@@ -79,6 +79,14 @@ describe('frogbot buildConfig', () => {
       );
     });
 
+    it("rejects Payload's `localAPI` and points to `onInit`", async () => {
+      const config = { ...makeConfig(), localAPI: [() => {}] } as unknown as FrogBotConfig;
+
+      await expect(buildConfig(config)).rejects.toThrowError(
+        "[frogbot] `localAPI` isn't a FrogBot option: FrogBot builds its own Local API. Run startup code in `onInit`, which gets the FrogBot instance.",
+      );
+    });
+
     it('rejects an empty `globals` list in the app config', async () => {
       const config = { ...makeConfig(), globals: [] } as unknown as FrogBotConfig;
 
@@ -447,6 +455,22 @@ describe('frogbot buildConfig', () => {
   describe('sanitization passthrough', () => {
     it('defaults custom to {} like the docs and Payload', async () => {
       expect((await buildConfig(makeConfig())).custom).toEqual({});
+    });
+
+    it.each([
+      [{}, 'members'],
+      [{ admin: { user: 'staff' } }, 'staff'],
+    ] as const)('resolves the admin user collection like Payload (%o)', async (admin, expected) => {
+      const config = makeConfig({
+        ...admin,
+        collections: [
+          { slug: 'posts', fields: [] },
+          { slug: 'members', auth: true, fields: [] },
+          { slug: 'staff', auth: true, fields: [] },
+        ],
+      });
+
+      expect((await buildConfig(config)).admin.user).toBe(expected);
     });
 
     it('moves admin.settings collections out of Payload groups only with the FrogBot Settings view', async () => {

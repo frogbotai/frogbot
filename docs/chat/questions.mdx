@@ -153,7 +153,7 @@ The first valid answer wins. Answers from two tabs or two participants settle on
 
 Anyone who can continue the chat can answer its questions. Over HTTP, that is the chat's owner; for a chat without an owner, it is any anonymous caller who knows the chat ID. FrogBot records who answered or dismissed each call, and when, in the message's `settlements` field.
 
-A question in a channel conversation is answered only in its channel. Any participant who passes the agent's `access` check can answer, not only the person whose message started the turn. See [Slack](/pieces/slack#who-can-answer), [Discord](/pieces/discord#who-can-answer), [Microsoft Teams](/pieces/teams#who-can-answer), [Telegram](/pieces/telegram#who-can-answer), [GitHub](/pieces/github#who-can-answer), and [Linear](/pieces/linear#who-can-answer).
+A question in a channel conversation is answered only in its channel. Any participant who passes the agent's `access` check can answer, not only the person whose message started the turn. See [Slack](/pieces/slack#who-can-answer), [Discord](/pieces/discord#who-can-answer), [Microsoft Teams](/pieces/teams#who-can-answer), [Telegram](/pieces/telegram#who-can-answer), [GitHub](/pieces/github#who-can-answer), [GitLab](/pieces/gitlab#who-can-answer), and [Linear](/pieces/linear#who-can-answer).
 
 ## Channel conversations
 
@@ -174,7 +174,7 @@ FrogBot only offers the tool to the model when the caller can answer it.
 | Entry point | Question tool |
 | --- | --- |
 | Admin chat, `@frogbotai/ui`, and HTTP requests | Offered |
-| Channels whose piece supports questions, such as [Slack](/pieces/slack), [Discord](/pieces/discord), [Microsoft Teams](/pieces/teams), [Telegram](/pieces/telegram), [GitHub](/pieces/github), and [Linear](/pieces/linear) | Offered |
+| Channels whose piece supports questions, such as [Slack](/pieces/slack), [Discord](/pieces/discord), [Microsoft Teams](/pieces/teams), [Telegram](/pieces/telegram), [GitHub](/pieces/github), [GitLab](/pieces/gitlab), and [Linear](/pieces/linear) | Offered |
 | `agent.generate()`, workflows, jobs, and other channels | Withheld |
 
 If a model calls a withheld tool anyway, the call becomes a tool error and the turn keeps running, so nothing is left waiting.
@@ -209,7 +209,7 @@ export const pickFile: ClientTool<typeof pickFileInput, typeof pickFileOutput> =
 }
 ```
 
-A client tool takes the `slug`, `description`, `inputSchema`, and `component` [tool options](/agents/overview#tool-options), plus:
+A client tool takes the `slug`, `description`, `inputSchema`, `component` and `sources` [tool options](/agents/overview#tool-options), plus the options below. Its `sources` gets the answer in place of a result, and runs when the turn goes on, so [`open_record`](/agents/record-tools) lists the record it opened:
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -221,7 +221,7 @@ A client tool takes the `slug`, `description`, `inputSchema`, and `component` [t
 | --- | --- | --- | --- |
 | `kind` | `string` | Required | Groups client tools by the kind of answer they need. Must be non-empty. Interactive chat entry points offer every kind; other entry points withhold the tool. |
 | `access` | `({ req, call }) => boolean \| Promise<boolean>` | Anyone who can continue the chat | Extra check for who may settle a call. Return `false` to reject with `403`. `call` is the pending call, with `toolCallId`, `toolName`, `input`, `messageId`, `chatId`, `agentSlug`, and `createdAt`. |
-| `validate` | `({ input, output }) => true \| string` | — | Check of the parsed output against the stored input. Return `true` to accept or an error message to reject with `400` `turn.invalid-output`. |
+| `validate` | `({ req, input, output }) => true \| string \| Promise<true \| string>` | — | Check of the parsed output against the stored input, with the answering person's `req` for what only the server can check. Return `true` to accept or an error message to reject with `400` `turn.invalid-output`; the call stays pending. [`open_record`](/agents/record-tools) refuses a `shown` answer for a record the person can't read. |
 
 Render the call with a [tool renderer](/chat/ui-registries#answer-client-tools). The renderer receives `addToolOutput` and `dismiss` while the call is waiting.
 

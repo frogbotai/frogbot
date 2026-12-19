@@ -1,5 +1,10 @@
-import { allow, rolesPlugin } from '@frogbotai/plugin-roles';
-import type { CollectionBeforeChangeHook, CollectionConfig } from 'frogbot';
+import { allow, getRoles, ownRows, rolesPlugin } from '@frogbotai/plugin-roles';
+import type {
+  AccessArgs,
+  CollectionBeforeChangeHook,
+  CollectionConfig,
+  Where,
+} from 'frogbot';
 
 /**
  * Who can do what. Everyone signed in reads everything.
@@ -21,8 +26,27 @@ export function recordAccess(own: string): CollectionConfig['access'] {
   return {
     read: allow('admin', 'manager', 'member'),
     create: allow('admin', 'manager', { role: 'member', own }),
-    update: allow('admin', 'manager', { role: 'member', own }),
+    update: allow('admin', 'manager', ownLive(own)),
     delete: allow('admin', 'manager'),
+  };
+}
+
+/**
+ * A member's own records, for update. When the data has a `deletedAt` key, as a restore, a form
+ * save or a trashed record's own permissions do, only their records outside the trash match, so
+ * restoring needs the delete roles and a trashed record is read-only to them.
+ */
+function ownLive(own: string) {
+  return async ({ data, req }: AccessArgs): Promise<boolean | Where> => {
+    if (!(await getRoles(req)).includes('member')) return false;
+
+    const rows = ownRows(req, own);
+    const trash =
+      typeof data === 'object' && data !== null && 'deletedAt' in data;
+
+    return rows && trash
+      ? { and: [rows, { deletedAt: { exists: false } }] }
+      : rows;
   };
 }
 

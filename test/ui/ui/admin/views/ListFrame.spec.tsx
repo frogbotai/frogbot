@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -10,7 +10,8 @@ const state = vi.hoisted(() => ({
   refineListData: vi.fn(),
 }));
 
-const { reset, setPreference, toast } = vi.hoisted(() => ({
+const { panelEvents, reset, setPreference, toast } = vi.hoisted(() => ({
+  panelEvents: { handlers: [] as ((event: unknown) => void)[], refresh: vi.fn() },
   reset: vi.fn(),
   setPreference: vi.fn(),
   toast: { info: vi.fn() },
@@ -42,15 +43,21 @@ vi.mock('@payloadcms/ui', () => {
     }),
     useListDrawerContext: () => ({ isInDrawer: false }),
     useListQuery: () => state,
+    useModal: () => ({ oneModalIsOpen: false }),
     usePathname: () => '/admin/collections/tasks',
     toast,
     usePreferences: () => ({ setPreference, syncPreference: () => undefined }),
-    useRouter: () => ({ refresh: () => undefined }),
+    useRouter: () => ({ refresh: panelEvents.refresh }),
     useRouteTransition: () => ({ isTransitioning: false }),
+    useSelection: () => ({ count: 0, toggleAll: () => undefined }),
     useTranslation: () => ({ i18n: { language: 'en', t: (k: string) => k } }),
     useWindowInfo: () => ({ breakpoints: { s: false } }),
   };
 });
+
+vi.mock('../../../../../packages/ui/src/admin/fields/RelationshipCell/provider.client.js', () => ({
+  RelationshipProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
 
 vi.mock('../../../../../packages/ui/src/admin/views/CollectionViewFrame.client.js', () => ({
   CollectionViewFrame: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -58,7 +65,9 @@ vi.mock('../../../../../packages/ui/src/admin/views/CollectionViewFrame.client.j
 
 vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
   useRecordPanel: () => ({ openId: '7' }),
-  useRecordPanelEvents: () => undefined,
+  useRecordPanelEvents: (handler: (event: unknown) => void) => {
+    panelEvents.handlers.push(handler);
+  },
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/ResetViewMenuItem.client.js', () => ({
@@ -267,5 +276,22 @@ describe('ListFrameClient states', () => {
     rerender(<ListFrameClient {...frame(<Rows />, [])} viewSlug="list" />);
 
     expect(screen.queryByTestId('rows')).not.toBeNull();
+  });
+});
+
+describe('ListFrameClient panel saves', () => {
+  it.each([true, false])('refreshes the list after a panel save when live is %s', async (live) => {
+    panelEvents.handlers.length = 0;
+    panelEvents.refresh.mockClear();
+
+    render(<ListFrameClient {...frame(table(['1']), [])} live={live} />);
+
+    act(() => {
+      for (const handler of panelEvents.handlers) {
+        handler({ doc: { id: 1 }, operation: 'update', type: 'saved' });
+      }
+    });
+
+    await waitFor(() => expect(panelEvents.refresh).toHaveBeenCalledTimes(1));
   });
 });

@@ -11,15 +11,17 @@ const Users: CollectionConfig = {
   admin: { useAsTitle: 'email' },
   auth: true,
   access: openAccess,
-  fields: [{ name: 'roles', type: 'select', hasMany: true, options: ['sales', 'support'] }],
+  fields: [],
 };
+
+const emailOf = (user: unknown) => String((user as { email?: unknown } | null)?.email ?? '');
 
 const Files: CollectionConfig = {
   slug: 'files',
   file: true,
   upload: { staticDir },
   access: {
-    read: ({ req }) => Boolean(req.user && req.user.email !== 'blocked@frogbot.local'),
+    read: ({ req }) => Boolean(req.user && !emailOf(req.user).includes('blocked')),
   },
   fields: [],
   search: { content: { lexical: { fields: ['text'] } } },
@@ -42,5 +44,10 @@ export default await buildTestConfig({
     { slug: 'general', model: 'openai/gpt-5.4-mini', instructions: 'Help.', access: () => true },
   ],
   collections: [Users, Files],
-  plugins: [drivePlugin()],
+  plugins: [
+    drivePlugin({
+      canShare: ({ req }) => !emailOf(req.user).startsWith('noshare'),
+      userHasAccessToAll: ({ req }) => Promise.resolve(emailOf(req.user).startsWith('admin')),
+    }),
+  ],
 });

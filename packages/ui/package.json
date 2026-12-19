@@ -1,6 +1,6 @@
 {
   "name": "@frogbotai/ui",
-  "version": "0.44.0",
+  "version": "0.46.2",
   "description": "React components for FrogBot chat interfaces.",
   "license": "MIT",
   "author": "Colby Gilbert",
@@ -119,13 +119,14 @@
     "dist",
     "src",
     "src/admin/styles.css",
-    "src/styles.css"
+    "src/styles.css",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "sideEffects": [
     "*.css"
   ],
   "scripts": {
-    "build": "node ../../scripts/build-package.mjs --assets css",
+    "build": "node ../../scripts/build-package.mjs --assets css,js",
     "clean": "rm -rf dist",
     "typecheck": "tsc --noEmit && tsc --noEmit -p ../../test/types/ui/tsconfig.json"
   },
@@ -289,6 +290,7 @@
     "@lexical/markdown": "0.53.0",
     "@lexical/react": "0.53.0",
     "@lexical/rich-text": "0.53.0",
+    "@lexical/selection": "0.53.0",
     "@lexical/table": "0.53.0",
     "@lexical/utils": "0.53.0",
     "@radix-ui/react-accordion": "^1.2.20",

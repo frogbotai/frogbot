@@ -11,6 +11,8 @@ import { getOptionColor } from '../../fields/optionColor.js';
 import { useRecordDateContext } from '../../fields/ViewerTime/index.client.js';
 import { DateMenu, isDateMenuField } from '../List/cellEdit/DateMenu.client.js';
 import { OptionMenu } from '../List/cellEdit/OptionMenu.client.js';
+import { emptyText } from './emptyText.js';
+import { PanelFieldLabel } from './PanelFieldLabel.client.js';
 
 type MenuField = ClientField & {
   admin?: { placeholder?: unknown };
@@ -69,9 +71,7 @@ function PanelMenuPropertyComponent({
     i18n,
   );
 
-  const placeholder = menuField.admin?.placeholder
-    ? getTranslation(menuField.admin.placeholder as Record<string, string> | string, i18n)
-    : `No ${label.toLowerCase()}`;
+  const placeholder = emptyText(menuField, i18n);
 
   const id = `field-${path.replace(/\./g, '__')}`;
   const empty = value === undefined || value === null || value === '';
@@ -80,9 +80,15 @@ function PanelMenuPropertyComponent({
   return (
     <div className="fb-record-panel-properties__row">
       <div className="field-type fb-panel-menu-property">
-        <label className="field-label" htmlFor={id}>
-          {label}
-        </label>
+        <PanelFieldLabel
+          fallback={
+            <label className="field-label" htmlFor={id}>
+              {label}
+            </label>
+          }
+          htmlFor={id}
+          path={path}
+        />
         <button
           aria-expanded={open}
           aria-haspopup={field.type === 'date' ? 'dialog' : 'listbox'}

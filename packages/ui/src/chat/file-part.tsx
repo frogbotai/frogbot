@@ -1,15 +1,19 @@
 import type { FileUIPart, ReasoningFileUIPart } from 'ai';
 
 import FileIcon from '../icons/icons/FileIcon.js';
-import { extensionLabel } from './attachment-kind.js';
+import { AttachmentCard } from './attachment-card.js';
+import { extensionLabel, officeKind } from './attachment-kind.js';
 
 export function FilePart({
   onOpen,
   part,
+  variant = 'inline',
 }: {
   /** Opens the file, as in the chat's side panel; without it, images show inline and other files download. */
   onOpen?: () => void;
   part: FileUIPart | ReasoningFileUIPart;
+  /** How non-image files render: `'tile'` matches sent attachment cards, `'inline'` keeps a compact pill/link. */
+  variant?: 'inline' | 'tile';
 }) {
   const filename = part.type === 'file' ? part.filename : undefined;
   const label =
@@ -34,6 +38,23 @@ export function FilePart({
       >
         {figure}
       </button>
+    );
+  }
+
+  if (variant === 'tile') {
+    const tag =
+      officeKind({ mediaType: part.mediaType, filename })?.toUpperCase() ??
+      extensionLabel(filename);
+
+    return (
+      <AttachmentCard
+        name={label}
+        state="ready"
+        typeLabel={tag}
+        onOpen={onOpen}
+        href={onOpen ? undefined : part.url}
+        download={onOpen ? undefined : filename}
+      />
     );
   }
 

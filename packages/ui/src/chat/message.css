@@ -33,12 +33,87 @@
     background-color: var(--color-bg-tertiary);
   }
 
+  .fb-message__content--user:has(> .fb-message__attachments) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.5rem;
+    padding: 0;
+    border-radius: 0;
+    color: inherit;
+    background-color: transparent;
+  }
+
+  .fb-message__content--user:has(> .fb-message__attachments) > :not(:last-child) {
+    margin-bottom: 0;
+  }
+
+  .fb-message__attachments {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.5rem;
+    max-width: 100%;
+  }
+
+  .fb-message__body--user > .fb-message__attachments:not(:last-child) {
+    margin-bottom: 0.5rem;
+  }
+
+  .fb-message__images {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.5rem;
+    max-width: 100%;
+  }
+
+  .fb-message__images .fb-file-part__open,
+  .fb-message__images .fb-file-part--image,
+  .fb-message__images .fb-file-reference {
+    max-width: min(100%, 24rem);
+  }
+
+  .fb-message__images .fb-file-part__image {
+    max-width: 100%;
+  }
+
+  .fb-message__files {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    max-width: 100%;
+  }
+
+  .fb-message__bubble {
+    max-width: 100%;
+    min-width: 0;
+    padding: 0.75rem 1.25rem 1rem;
+    border-radius: calc(var(--fb-radius-xl) + 0.25rem);
+    border-top-right-radius: 0;
+    color: var(--color-text);
+    background-color: var(--color-bg-tertiary);
+  }
+
+  .fb-message__bubble > :not(:last-child) {
+    margin-bottom: 0.75rem;
+  }
+
   /* A long line in a person's code block wraps inside the bubble, never past the chat. */
-  .fb-message__content--user pre {
+  .fb-message__content--user pre,
+  .fb-message__bubble pre {
     max-width: 100%;
     overflow-wrap: anywhere;
     overflow-x: auto;
     white-space: pre-wrap;
+  }
+
+  @media (max-width: 31.25rem) {
+    .fb-message__files .fb-attachment-card {
+      width: 6.75rem;
+      height: 6.75rem;
+    }
   }
 
   .fb-message--editing .fb-message__body--user {

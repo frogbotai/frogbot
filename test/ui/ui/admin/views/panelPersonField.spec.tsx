@@ -2,9 +2,11 @@ import { act, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { useFieldLabelFor } from '../../../../../packages/ui/src/admin/fields/FieldDescriptionLabel/labelFor.client.js';
 import { PanelPersonField } from '../../../../../packages/ui/src/admin/views/panel/PanelPersonField.client.js';
 
 const state = {
+  Label: undefined as ReactNode,
   filterOptions: undefined as Record<string, unknown> | undefined,
   title: 'name',
   value: undefined as unknown,
@@ -14,18 +16,29 @@ const select: { onInputChange?: (term: string) => void; onMenuOpen?: () => void 
 
 vi.mock('@payloadcms/ui', () => ({
   FieldError: () => null,
+  RenderCustomComponent: ({
+    CustomComponent,
+    Fallback,
+  }: {
+    CustomComponent?: ReactNode;
+    Fallback: ReactNode;
+  }) => CustomComponent || Fallback,
+  useFormFields: (selector: (fields: [Record<string, unknown>]) => unknown) =>
+    selector([{ owner: { customComponents: { Label: state.Label } } }]),
   FieldLabel: ({ label }: { label: ReactNode }) => <label>{label}</label>,
   ReactSelect: ({
     formatOptionLabel,
     onInputChange,
     onMenuOpen,
     options,
+    placeholder,
     value,
   }: {
     formatOptionLabel: (option: unknown, meta: { context: string }) => ReactNode;
     onInputChange: (term: string) => void;
     onMenuOpen: () => void;
     options: Array<{ value: unknown }>;
+    placeholder?: string;
     value: Array<{ label: string; value: unknown }>;
   }) => {
     Object.assign(select, { onInputChange, onMenuOpen });
@@ -40,6 +53,7 @@ vi.mock('@payloadcms/ui', () => ({
           ))}
         </div>
         <div data-testid="options">{options.map((option) => String(option.value)).join(',')}</div>
+        <div data-testid="placeholder">{placeholder ?? 'Select a value'}</div>
       </>
     );
   },
@@ -82,7 +96,12 @@ async function settle() {
 afterEach(() => {
   vi.unstubAllGlobals();
   state.filterOptions = undefined;
+  state.Label = undefined;
 });
+
+function LabelProbe() {
+  return <span data-testid="label-for">{useFieldLabelFor()}</span>;
+}
 
 const everyone = [
   { email: 'me@example.com', id: 'me', name: 'Me Myself', role: 'staff' },
@@ -96,6 +115,44 @@ const searchesFor = (fetchMock: ReturnType<typeof serve>) =>
     .filter((url) => url.includes('limit=10'));
 
 describe('PanelPersonField', () => {
+  it("draws the field's Label component, such as a description button, pointed at its input", async () => {
+    state.value = null;
+    state.Label = <LabelProbe />;
+    serve(() => []);
+    render(<PanelPersonField field={field} path="owner" />);
+    await settle();
+
+    expect(screen.getByTestId('label-for').textContent).toBe('field-owner-input');
+    expect(screen.queryByText('Owner')).toBeNull();
+  });
+
+  it('reads "No <label>" when empty, and the field\'s own placeholder wins', async () => {
+    state.value = null;
+    serve(() => []);
+    const { unmount } = render(<PanelPersonField field={field} path="owner" />);
+    await settle();
+
+    expect(screen.getByTestId('placeholder').textContent).toBe('No owner');
+
+    unmount();
+
+    const placed = { ...(field as object), admin: { placeholder: 'Unassigned' } } as never;
+    render(<PanelPersonField field={placed} path="owner" />);
+    await settle();
+
+    expect(screen.getByTestId('placeholder').textContent).toBe('Unassigned');
+  });
+
+  it('never reads "No false" for a person field whose label is false', async () => {
+    state.value = null;
+    serve(() => []);
+    const unlabelled = { ...(field as object), label: false, name: 'accountOwner' } as never;
+    render(<PanelPersonField field={unlabelled} path="accountOwner" />);
+    await settle();
+
+    expect(screen.getByTestId('placeholder').textContent).toBe('No account owner');
+  });
+
   it('asks once for a person the API does not return, such as a deleted or unreadable user', async () => {
     state.value = 'gone';
     const fetchMock = serve(() => []);

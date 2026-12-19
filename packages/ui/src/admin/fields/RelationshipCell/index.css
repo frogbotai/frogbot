@@ -1,0 +1,18 @@
+@layer frogbot {
+  .fb-shimmer.fb-relationship-cell__shimmer {
+    display: inline-block;
+    width: 6em;
+    max-width: 100%;
+    height: 1lh;
+    vertical-align: top;
+    border-radius: var(--fb-radius-sm);
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+  .fb-relationship-cell__empty {
+    color: var(--color-text-tertiary);
+  }
+  .fb-relationship-cell__action {
+    all: unset;
+    cursor: pointer;
+  }
+}

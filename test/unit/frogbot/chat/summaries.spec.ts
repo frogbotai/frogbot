@@ -190,12 +190,13 @@ describe('summarizeRuns', () => {
     );
   });
 
-  it('ignores step starts and sources inside a run', () => {
+  it('ignores step starts, sources and provider custom parts inside a run', () => {
     const runs = partRuns({
       parts: [
         call('bash', 'a'),
         { type: 'source-document' },
         { type: 'step-start' },
+        { type: 'custom' },
         call('bash', 'b'),
       ],
       ownRow: () => false,

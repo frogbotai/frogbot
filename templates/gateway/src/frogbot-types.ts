@@ -243,7 +243,7 @@ export interface User {
         | 'bedrock/us.amazon.nova-lite-v1:0'
         | 'bedrock/us.anthropic.claude-haiku-5-5'
         | 'bedrock/us.anthropic.claude-sonnet-5-5'
-        | 'bedrock/zai.glm-5'
+        | 'bedrock/us.zai.glm-5.4'
         | 'openai/gpt-5.4-mini'
         | 'openai/gpt-5.5'
       )[]
@@ -285,15 +285,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -325,17 +319,8 @@ export interface ApiKey {
   tokenHash: string;
   lastUsedAt?: string | null;
   revokedAt?: string | null;
-  /**
-   * The key stops working at this time. Empty when it never expires.
-   */
   expiresAt?: string | null;
-  /**
-   * Requests made with this key can mint and rotate keys no broader than it.
-   */
   canMint?: boolean | null;
-  /**
-   * The key that minted this one. Empty when a signed-in session did.
-   */
   mintedBy?: (number | null) | ApiKey;
   /**
    * Decimal amount in USD, in whole units, not minor units such as cents
@@ -350,7 +335,7 @@ export interface ApiKey {
         | 'bedrock/us.amazon.nova-lite-v1:0'
         | 'bedrock/us.anthropic.claude-haiku-5-5'
         | 'bedrock/us.anthropic.claude-sonnet-5-5'
-        | 'bedrock/zai.glm-5'
+        | 'bedrock/us.zai.glm-5.4'
         | 'openai/gpt-5.4-mini'
         | 'openai/gpt-5.5'
       )[]
@@ -401,6 +386,10 @@ export interface UsageLog {
    */
   costUSD: number;
   finishReason?: string | null;
+  /**
+   * The end-user ID the client sent, such as Claude Code’s metadata.user_id.
+   */
+  clientUserId?: string | null;
   requestedAt: string;
   updatedAt: string;
   createdAt: string;
@@ -607,6 +596,7 @@ export interface UsageLogsSelect {
   totalTokens?: boolean;
   costUSD?: boolean;
   finishReason?: boolean;
+  clientUserId?: boolean;
   requestedAt?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
@@ -971,7 +961,7 @@ declare module 'frogbot' {
       | 'bedrock/us.amazon.nova-lite-v1:0'
       | 'bedrock/us.anthropic.claude-haiku-5-5'
       | 'bedrock/us.anthropic.claude-sonnet-5-5'
-      | 'bedrock/zai.glm-5'
+      | 'bedrock/us.zai.glm-5.4'
       | 'openai/gpt-5.4-mini'
       | 'openai/gpt-5.5';
   }

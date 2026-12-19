@@ -84,6 +84,7 @@ describe('buildNavModel', () => {
         { label: 'Home', path: '/admin' },
         { icon: 'robot', label: 'Projects', path: '/control/collections/projects' },
       ],
+      topLevelItems: [{ icon: 'robot', label: 'Projects', path: '/control/collections/projects' }],
     });
   });
 

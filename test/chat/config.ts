@@ -1,3 +1,4 @@
+import { createFigma } from '@frogbotai/piece-figma';
 import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
 import type { CollectionConfig, Tool, Where } from 'frogbot';
 import { general } from 'frogbot/agents';
@@ -31,6 +32,7 @@ import {
   unavailableTopic,
   usersSlug,
   vaultAgentSlug,
+  viewerAgentSlug,
   waiterAgentSlug,
 } from './shared.js';
 
@@ -215,6 +217,18 @@ const readNotesApproved: Tool<typeof notesInput, string> = {
   approval: 'ask',
 };
 
+const showFileInput = z.object({ pointer: z.string() });
+
+const showFile: Tool<typeof showFileInput, { pointer: string; shown: true }> = {
+  slug: 'show_file',
+  description: 'Show a saved file.',
+  inputSchema: showFileInput,
+  execute: ({ pointer }) => ({ pointer, shown: true }),
+  modelOutput: ({ pointer }) => ({ text: `Showing ${pointer}.`, files: [pointer] }),
+};
+
+const figma = createFigma({ auth: { accessToken: 'figma-int' } });
+
 const generalAgent = general({ tools: [...todoTools] });
 
 export const generalAgentSlug = generalAgent.slug;
@@ -364,6 +378,14 @@ export default await buildTestConfig({
       access: () => true,
       turn: { idleTimeoutMs: 1_000, toolIdleTimeoutMs: 1_000 },
       tools: [wait, approvedWait],
+    },
+    {
+      slug: viewerAgentSlug,
+      model: 'test/media',
+      instructions: 'Look at files.',
+      hidden: true,
+      access: () => true,
+      tools: [showFile, figma.renderPreview],
     },
     generalAgent,
   ],

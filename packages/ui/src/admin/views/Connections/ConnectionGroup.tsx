@@ -8,8 +8,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../../../components/dropdown-menu.js';
+import { GlowSpinner } from '../../../components/glow-spinner.js';
 import DeleteIcon from '../../../icons/icons/DeleteIcon.js';
-import LoadingIcon from '../../../icons/icons/LoadingIcon.js';
 import MoreHorizontalIcon from '../../../icons/icons/MoreHorizontalIcon.js';
 import RefreshIcon from '../../../icons/icons/RefreshIcon.js';
 import StarIcon from '../../../icons/icons/StarIcon.js';
@@ -67,11 +67,7 @@ function ConnectionRow({
               disabled={busy}
               aria-label={`Options for ${name}`}
             >
-              {busy ? (
-                <LoadingIcon className="frogbot-connections__spinner" size={16} />
-              ) : (
-                <MoreHorizontalIcon size={16} />
-              )}
+              {busy ? <GlowSpinner delay={200} size={16} /> : <MoreHorizontalIcon size={16} />}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">

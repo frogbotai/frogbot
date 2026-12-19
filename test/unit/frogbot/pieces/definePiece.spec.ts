@@ -361,6 +361,27 @@ describe('definePiece', () => {
     expect(pieceActionTool(piece.plain)).not.toHaveProperty('component');
   });
 
+  it("copies an action's modelOutput onto its tool, and leaves it off when unset", () => {
+    const modelOutput = (output: { id: string }) => ({ text: 'Rendered.', files: [output.id] });
+    const piece = definePiece({
+      slug: 'renders',
+      label: 'Renders',
+      actions: [
+        {
+          slug: 'render',
+          description: 'Render',
+          input: z.object({}),
+          modelOutput,
+          run: () => Promise.resolve({ id: 'file:7' }),
+        },
+        { slug: 'plain', description: 'Plain', input: z.object({}), async run() {} },
+      ],
+    })();
+
+    expect(pieceActionTool(piece.render)).toHaveProperty('modelOutput', modelOutput);
+    expect(pieceActionTool(piece.plain)).not.toHaveProperty('modelOutput');
+  });
+
   it('isolates and reuses clients by runtime and credential', async () => {
     const client = vi.fn(({ auth }) => ({ auth }));
     const createCached = definePiece({

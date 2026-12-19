@@ -27,7 +27,6 @@ function chat(ctx: ToolCtx): { id: number | string; slug: string } {
 
 export const write_todos: Tool<typeof writeTodosInput, void> = {
   component: '@frogbotai/ui/chat#TodoToolRender',
-  ownRow: true,
   slug: 'write_todos',
   label: { en: 'Update to-dos' },
   summary: { en: 'updated the to-dos' },

@@ -1,0 +1,25 @@
+@layer frogbot {
+  .fb-list-selection {
+    align-items: center;
+    display: flex;
+    gap: var(--spacer-1);
+    margin-left: auto;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    padding-block: var(--spacer-1);
+    padding-inline-end: var(--spacer-1);
+  }
+
+  .fb-list-selection > .list-selection {
+    flex-shrink: 0;
+    margin-left: 0;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .fb-list-selection > .list-selection__button {
+    flex-shrink: 0;
+    margin: 0;
+  }
+}

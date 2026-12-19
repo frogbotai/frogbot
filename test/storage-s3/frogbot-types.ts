@@ -247,15 +247,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -516,6 +510,10 @@ export interface UsageLog {
    */
   costUSD: number;
   finishReason?: string | null;
+  /**
+   * The end-user ID the client sent, such as Claude Code’s metadata.user_id.
+   */
+  clientUserId?: string | null;
   requestedAt: string;
   updatedAt: string;
   createdAt: string;
@@ -785,6 +783,7 @@ export interface UsageLogsSelect {
   totalTokens?: boolean;
   costUSD?: boolean;
   finishReason?: boolean;
+  clientUserId?: boolean;
   requestedAt?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;

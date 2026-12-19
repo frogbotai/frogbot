@@ -24,8 +24,11 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { GlowSpinner } from '../../../components/glow-spinner.js';
+import { useChangeHold } from '../../../hooks/use-change-hold.js';
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
 import { getPath, setPath } from '../cells.js';
+import type { DeleteAccess } from '../deleteAccess.js';
 import { sentence, type Translate } from '../notify.js';
 import { useRecordPanel } from '../panel/RecordPanelProvider.client.js';
 import { useRecordLabels } from '../records/recordLabels.js';
@@ -89,32 +92,6 @@ function useTable(containerRef: RefObject<HTMLElement | null>, titlePath: string
   }, [containerRef, titlePath]);
 
   return target;
-}
-
-function useGhostRows(table: HTMLTableElement | null, enabled: boolean) {
-  const [count, setCount] = useState(0);
-
-  useEffect(() => {
-    if (!table || !enabled) {
-      setCount(0);
-
-      return;
-    }
-
-    const measure = () => {
-      const row = table.tBodies[0]?.rows[0]?.getBoundingClientRect().height || 36;
-      const room = window.innerHeight - table.getBoundingClientRect().bottom - row;
-
-      setCount(Math.max(0, Math.min(3, Math.floor(room / row))));
-    };
-
-    measure();
-    window.addEventListener('resize', measure);
-
-    return () => window.removeEventListener('resize', measure);
-  }, [enabled, table]);
-
-  return count;
 }
 
 function pickerState(setup: InlineAddSetup): FormState {
@@ -247,8 +224,8 @@ export function InlineAddRows({
   autoOpen = false,
   collectionSlug,
   containerRef,
-  ghost = false,
   openSignal = 0,
+  deleteMode,
   setup,
 }: {
   /** An empty, expanded group: the row starts open and stays. */
@@ -256,8 +233,11 @@ export function InlineAddRows({
   collectionSlug: string;
   /** Holds the table the row follows. */
   containerRef: RefObject<HTMLElement | null>;
-  /** Draws up to three empty rows below a short list that start the add on click. */
-  ghost?: boolean;
+  /**
+   * How Undo removes a new record: `trash` moves it to the trash, `permanent` deletes it. Absent
+   * when the user may do neither, so an add offers no Undo.
+   */
+  deleteMode: DeleteAccess['mode'];
   /** Bumped by the group header's "+ Add" to open the row and focus it. */
   openSignal?: number;
   setup: InlineAddSetup;
@@ -271,9 +251,10 @@ export function InlineAddRows({
   const undo = useUndoableChange();
   const labels = useRecordLabels();
   const target = useTable(containerRef, setup.titlePath);
-  const ghosts = useGhostRows(target?.table ?? null, ghost);
   const [open, setOpen] = useState(autoOpen);
   const [title, setTitle] = useState('');
+
+  useChangeHold(title !== '');
   const focus = useRef(!autoOpen);
   const [invalid, setInvalid] = useState(false);
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -347,13 +328,15 @@ export function InlineAddRows({
         patch(draft.id, { saved: true });
         startRefresh(() => router.refresh());
 
+        if (!deleteMode) return;
+
         undo.offer({
           changes: [
             undo.remove({
               collectionSlug,
               id,
               onReverted: () => startRefresh(() => router.refresh()),
-              trash: Boolean(collection?.trash),
+              trash: deleteMode === 'trash',
             }),
           ],
           kind: 'added',
@@ -420,7 +403,7 @@ export function InlineAddRows({
           <td colSpan={columns.rest}>
             <div className={`${baseClass}__cell`}>
               {draft.error ? null : (
-                <span aria-label="Saving" className={`${baseClass}__spinner`} role="status" />
+                <GlowSpinner delay={200} label="Saving" role="status" size={12} />
               )}
               <span className={`${baseClass}__title`}>
                 {String(getPath(draft.data, setup.titlePath) ?? '')}
@@ -491,20 +474,6 @@ export function InlineAddRows({
           )}
         </td>
       </tr>
-      {Array.from({ length: open ? 0 : ghosts }, (_, index) => (
-        <tr
-          aria-hidden
-          className={`${baseClass}__ghost`}
-          key={`ghost-${index}`}
-          onClick={() => {
-            focus.current = true;
-            setOpen(true);
-          }}
-        >
-          {lead ?? <td />}
-          <td colSpan={columns.rest} />
-        </tr>
-      ))}
     </>
   );
 

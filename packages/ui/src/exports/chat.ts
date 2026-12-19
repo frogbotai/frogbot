@@ -12,8 +12,9 @@ export type {
   UploadedAttachment,
 } from '../chat/adapter.js';
 export { ChatAdapterError } from '../chat/adapter.js';
-export type { AgentSelectorProps } from '../chat/agent-selector.js';
-export { AgentSelector } from '../chat/agent-selector.js';
+export { AgentHome } from '../chat/agent-home.js';
+export type { AgentLabelProps, AgentSelectorProps } from '../chat/agent-selector.js';
+export { AgentLabel, AgentSelector } from '../chat/agent-selector.js';
 export type { ComposerAttachment, FileReference, PasteAttachment } from '../chat/attachments.js';
 export type { ChannelConversationNoticeProps } from '../chat/channel-conversation-notice.js';
 export { ChannelConversationNotice } from '../chat/channel-conversation-notice.js';
@@ -31,11 +32,16 @@ export type { ChatShellProps } from '../chat/chat-shell.js';
 export { ChatShell } from '../chat/chat-shell.js';
 export type { ChatStatusProps } from '../chat/chat-status.js';
 export { ChatStatus } from '../chat/chat-status.js';
+export type { ChatTitleProps } from '../chat/chat-title.js';
+export { ChatTitle } from '../chat/chat-title.js';
 export type { CodeBlockProps } from '../chat/code-block.js';
 export { CodeBlock } from '../chat/code-block.js';
 export type { CompactionPartData } from '../chat/compaction-part.js';
 export { CompactionPart } from '../chat/compaction-part.js';
+export type { ComposerAddMenuProps } from '../chat/composer/add-menu.js';
+export { ComposerAddMenu } from '../chat/composer/add-menu.js';
 export type {
+  ComposerAttachInput,
   ComposerHandle,
   ComposerProps,
   ComposerQueued,
@@ -43,6 +49,13 @@ export type {
 } from '../chat/composer/composer.js';
 export { Composer } from '../chat/composer/composer.js';
 export type { ComposerCommand, MentionItem, MentionSource } from '../chat/composer/context.js';
+export type { ComposerControls, ComposerMenuItemProps } from '../chat/composer/controls.js';
+export {
+  ComposerMenuItem,
+  ComposerMicButton,
+  ComposerSendButton,
+  useComposer,
+} from '../chat/composer/controls.js';
 export type { ComposerFeature } from '../chat/composer/features.js';
 export { defaultComposerFeatures } from '../chat/composer/features.js';
 export type { ComposerHistoryStorage } from '../chat/composer/history.js';
@@ -50,7 +63,7 @@ export type { ComposerMention, ComposerPrompt } from '../chat/composer/prompt.js
 export { composerParts } from '../chat/composer/prompt.js';
 export type { ComposerSelectOption, ComposerSelectProps } from '../chat/composer-select.js';
 export { ComposerSelect } from '../chat/composer-select.js';
-export type { ChatContextPart } from '../chat/context-chips.js';
+export type { ChatContextPart } from '../chat/context-parts.js';
 export { copyMarkdown } from '../chat/copy-markdown.js';
 export type { DataPartValue, DataRenderer } from '../chat/data-part.js';
 export { DataPart } from '../chat/data-part.js';
@@ -66,6 +79,7 @@ export type { PageContextPartData, PastePartData, PromptPartData } from '../chat
 export { formatMessageTimestamp } from '../chat/format-timestamp.js';
 export type { GreetingProps } from '../chat/greeting.js';
 export { Greeting, greetingForHour } from '../chat/greeting.js';
+export { LinkedRecords } from '../chat/linked-records.js';
 export type { MarkdownProps } from '../chat/markdown.js';
 export { Markdown } from '../chat/markdown.js';
 export type { MessageProps } from '../chat/message.js';
@@ -109,6 +123,7 @@ export type {
   ModelSelectorReasoning,
 } from '../chat/model-selector.js';
 export { ModelSelector } from '../chat/model-selector.js';
+export { OpenRecordToolRender } from '../chat/open-record-tool.js';
 export type { PageContextButtonProps, PageContextTab } from '../chat/page-context-button.js';
 export { PageContextButton } from '../chat/page-context-button.js';
 export { ChatPanel } from '../chat/panel/chat-panel.js';
@@ -130,6 +145,7 @@ export type {
 export { fileMediaType, matchFileViewer } from '../chat/panel/file-viewers.js';
 export { type ChatPanelNav, useChatPanelNav } from '../chat/panel/panel-nav.js';
 export { toolEntry } from '../chat/panel/tool-views.js';
+export { pcmChunks, preparePcmChunks } from '../chat/pcm-chunks.js';
 export type { ChatProviderValue } from '../chat/provider.js';
 export { ChatProvider, useChatProvider } from '../chat/provider.js';
 export type { ProviderLogoProps } from '../chat/provider-logo.js';
@@ -139,9 +155,11 @@ export { QuestionToolRender } from '../chat/question-tool-render.js';
 export { ReasoningPart } from '../chat/reasoning-part.js';
 export type { RenameChatDialogProps } from '../chat/rename-chat-dialog.js';
 export { RenameChatDialog } from '../chat/rename-chat-dialog.js';
+export { SavedImageToolRender } from '../chat/saved-image-card.js';
 export { SkillToolRender } from '../chat/skill-tool-render.js';
 export { SourceList } from '../chat/source-list.js';
 export type { SourceRecord } from '../chat/source-part.js';
+export type { SourceHeld } from '../chat/source-part.js';
 export { SourcePart, sourceRecord } from '../chat/source-part.js';
 export type { SteeredPartData } from '../chat/steered-part.js';
 export { SteeredPart } from '../chat/steered-part.js';
@@ -162,7 +180,7 @@ export {
   useChatDocument,
   useChats,
 } from '../chat/use-chats.js';
-export type { TranscriptionStatus } from '../chat/use-transcription.js';
+export type { TranscriptionStatus, TranscriptionUpdate } from '../chat/use-transcription.js';
 export { useTranscription } from '../chat/use-transcription.js';
 export type { TurnClock } from '../chat/use-turn-clock.js';
 export { useTurnClock } from '../chat/use-turn-clock.js';

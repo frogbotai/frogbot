@@ -8,7 +8,6 @@ import { Hono } from 'hono';
 
 import { isClientAbort } from '../../errors/clientAbort.js';
 import { toAnthropicErrorResponse, toContentfulStatus } from '../../errors/envelope.js';
-import { RequestValidationError } from '../../errors/gatewayError.js';
 import { maybeMaskMessage } from '../../errors/maskMessage.js';
 import { headersForError } from '../../errors/normalizeAiSdkError.js';
 import { statusForAnthropicErrorType } from '../../errors/statusMaps.js';
@@ -23,7 +22,12 @@ import {
 import type { AiSdkTelemetry } from '../../observability/aiSdkTelemetry.js';
 import { type GatewayLogger, resolveLogger } from '../../observability/logger.js';
 import { otelContextKey } from '../../observability/tracing.js';
-import { getProviderHooks, mergeHooks } from '../../providers/middleware.js';
+import {
+  getProviderDefaultHooks,
+  getProviderHooks,
+  mergeHooks,
+} from '../../providers/middleware.js';
+import { resolveModelAlias } from '../../providers/modelAlias.js';
 import {
   type ProviderModelPolicy,
   type ProviderRegistry,
@@ -101,8 +105,14 @@ export function messagesRoute(ctx: MessagesRouteContext) {
       });
 
       const body = parseMessagesRequest(await parseJsonBody(c, ctx.maxBodyBytes));
+      const modelId = resolveModelAlias({
+        model: body.model,
+        aliases: ctx.aliases,
+        registry: ctx.registry,
+      });
+
       const resolved = resolveProvider({
-        modelId: body.model,
+        modelId,
         operation: 'chat.completions',
         providers: ctx.registry,
         models: ctx.models,
@@ -119,13 +129,13 @@ export function messagesRoute(ctx: MessagesRouteContext) {
         startedAt,
         context,
         otel,
-        model: body.model,
+        model: modelId,
         provider: resolved.providerName,
+        ...(body.metadata?.user_id ? { clientUserId: body.metadata.user_id } : {}),
       };
 
       phase = 'beforeUpstream';
 
-      rejectUnsupportedMessagesParams(body);
       const messages = toModelMessages({
         messages: body.messages as AnthropicMessage[],
         system: body.system as AnthropicSystemParam | undefined,
@@ -193,7 +203,7 @@ export function messagesRoute(ctx: MessagesRouteContext) {
           ? Output.object({ schema: jsonSchema(outputFormat.schema) })
           : undefined;
 
-      await runHooks(hooks.beforeUpstream, {
+      const upstreamArgs = {
         ...base,
         phase,
         messages,
@@ -203,10 +213,13 @@ export function messagesRoute(ctx: MessagesRouteContext) {
         headers,
         providerOptions,
         resolvedModel: model,
-      });
+      };
+
+      await runHooks(hooks.beforeUpstream, upstreamArgs);
 
       forwardMessageProviderOptions(messages, resolved.providerName);
       forwardLanguageParams(providerOptions, resolved.providerName);
+      await runHooks(getProviderDefaultHooks(resolved.providerName), upstreamArgs);
 
       const upstream = createUpstreamSignal(c.req.raw.signal, ctx.upstreamTimeoutMs);
       const aiOptions = {
@@ -445,21 +458,6 @@ export function messagesRoute(ctx: MessagesRouteContext) {
   });
 
   return app;
-}
-
-function rejectUnsupportedMessagesParams(body: Record<string, unknown>) {
-  const metadata = body.metadata;
-  if (
-    metadata &&
-    typeof metadata === 'object' &&
-    (metadata as { user_id?: unknown }).user_id !== undefined &&
-    (metadata as { user_id?: unknown }).user_id !== null
-  ) {
-    throw new RequestValidationError({
-      message: '`metadata.user_id` is not supported by this gateway.',
-      param: 'metadata.user_id',
-    });
-  }
 }
 
 function applyThinking(

@@ -28,6 +28,8 @@ export const readerHandlerRuns: Array<number | string> = [];
 export const coordinatorAgentSlug = 'coordinator';
 /** A `subagent` no person may use. */
 export const vaultAgentSlug = 'vault';
+/** Has `show_file`, whose `modelOutput` shows the model the file a pointer names. */
+export const viewerAgentSlug = 'viewer';
 export const turnsSlug = 'frogbot-chat-turns';
 export const modelPort = testPort(3988);
 /** Runs `run_build`, which streams two lines of output and then waits on `buildGate.hold`. */

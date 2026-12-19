@@ -123,6 +123,67 @@
     align-items: center;
   }
 
+  /* While rows are selected, the count and bulk actions take the toolbar row's place. */
+  .view-controls :is(.list-controls__search-row, .fb-phone-tools) {
+    position: relative;
+  }
+
+  .view-controls__selection {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    background: var(--color-bg);
+  }
+
+  .view-controls__selection:empty {
+    display: none;
+  }
+
+  .view-controls
+    :is(.list-controls__search-row, .fb-phone-tools):has(> .view-controls__selection:not(:empty))
+    > :not(.view-controls__selection) {
+    visibility: hidden;
+  }
+
+  /* The collection menu stays, because its actions can apply to the selection. */
+  .view-controls
+    :is(.list-controls__search-row, .fb-phone-tools):has(> .view-controls__selection:not(:empty))
+    :is(.list-controls__popup, #view-options) {
+    position: relative;
+    z-index: 1;
+    order: 99;
+    visibility: visible;
+  }
+
+  .view-controls .fb-phone-tools:has(> .view-controls__selection:not(:empty)) #view-options > span {
+    display: none;
+  }
+
+  .list-controls__search-row:has(.list-controls__popup) > .view-controls__selection {
+    inset-inline-end: calc(2rem + var(--spacer-2));
+  }
+
+  .fb-phone-tools > .view-controls__selection {
+    inset-inline-end: calc(2.25rem + var(--spacer-2) + var(--gutter-h));
+    padding-inline-start: var(--gutter-h);
+  }
+
+  .view-controls__selection > * {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+
+  .view-controls__selection .list-selection {
+    margin-inline-start: 0;
+  }
+
+  .view-controls__selection .list-selection__count {
+    color: var(--color-text);
+    font-weight: 500;
+  }
+
   .view-controls .list-controls__left {
     flex: 0 1 15rem;
     min-width: 0;
@@ -261,10 +322,13 @@
     border-end-end-radius: 0;
   }
 
+  /* A column row: the grip, then the check item. Dragging the grip never selects the labels. */
   .fb-display__column {
     display: flex;
     align-items: center;
     gap: var(--spacer-1);
+    border-radius: var(--radius-medium);
+    user-select: none;
   }
 
   .fb-display__column > .popup-button-list__button {
@@ -275,16 +339,45 @@
   .fb-display__drag {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    align-self: stretch;
     padding-inline-start: var(--spacer-1);
-    color: var(--color-text-secondary);
+    border-radius: var(--radius-small);
+    color: var(--color-icon-secondary);
     cursor: grab;
     touch-action: none;
   }
 
-  .fb-display__column--dragging {
-    position: relative;
-    z-index: 1;
-    opacity: 0.6;
+  .fb-display__drag:hover {
+    color: var(--color-icon);
+  }
+
+  .fb-display__drag:focus-visible {
+    outline: var(--stroke-width-small) solid var(--accessibility-focus-color);
+    outline-offset: calc(-1 * var(--accessibility-outline-offset));
+  }
+
+  /* The dragged row's own slot: an empty outline where the row will land, with no second label. */
+  .fb-display__column--placeholder {
+    outline: var(--stroke-width-small) dashed var(--color-border);
+    outline-offset: calc(-1 * var(--stroke-width-small));
+    background: var(--color-bg-secondary);
+  }
+
+  .fb-display__column--placeholder > * {
+    visibility: hidden;
+  }
+
+  /* The copy that follows the pointer: opaque and raised above the list. */
+  .fb-display__column--overlay {
+    background: var(--popup-bg, var(--color-bg-menu));
+    box-shadow: var(--elevation-400-menu-panel);
+    cursor: grabbing;
+  }
+
+  .fb-display__column--overlay .fb-display__drag {
+    color: var(--color-icon);
+    cursor: grabbing;
   }
 
   .fb-tool-clear {

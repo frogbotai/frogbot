@@ -20,8 +20,6 @@ export const PROGRESS_DELAY = 150;
 
 export type UseViewStatesProps = {
   collectionConfig: ClientCollectionConfig;
-  /** Opens a new record, for the "nothing yet" state; left out when the person can't create. */
-  onCreate?: () => void;
   /** For an empty range: the next record's date and how to go there. */
   next?: { date: string; go: () => void };
   /** For an empty range with no next record: whether the collection has any record at all. */
@@ -32,7 +30,11 @@ export type UseViewStatesProps = {
   /** Whether the loaded records are none. */
   isEmpty: boolean;
   timeZone?: string;
-  /** `pill` keeps a grid usable around the empty state; `block` takes its place. */
+  /**
+   * How a failed first load and the view's own `Loading` and `NoResults` sit: `block` takes the
+   * records' place, `pill` keeps the grid usable around them. A search, filter or empty range is
+   * always the pill, laid over the view's own canvas.
+   */
   variant: 'block' | 'pill';
 };
 
@@ -54,6 +56,11 @@ export function useClearQuery(): () => void {
 
 /** What a view draws for its records' state, from one place for every view. */
 export type ViewStates = {
+  /**
+   * The collection has no records at all, and nothing of the app's own shows for it. The view
+   * draws its empty canvas with no note, or, like the timeline, its own light prompt.
+   */
+  blank: boolean;
   /** The overlay takes the records' place: a failed first load, or the view's own `Loading`. */
   covering: boolean;
   /**
@@ -74,7 +81,6 @@ export function useViewStates({
   collectionConfig,
   isEmpty,
   next,
-  onCreate,
   rangeLabel,
   ranged,
   records,
@@ -87,7 +93,6 @@ export function useViewStates({
   const loading = useDelayedFlag(records.status === 'loading', SKELETON_DELAY, SKELETON_HOLD);
   const progress = useDelayedFlag(records.status === 'refreshing', PROGRESS_DELAY);
   const plural = getTranslation(collectionConfig.labels.plural, i18n).toLowerCase();
-  const singular = getTranslation(collectionConfig.labels.singular, i18n).toLowerCase();
   const search = typeof query.search === 'string' ? query.search : undefined;
   const hasData = records.data !== undefined;
   const reason = getEmptyReason({ hasFilters: hasActiveFilters, ranged, search });
@@ -107,32 +112,29 @@ export function useViewStates({
       };
     }
 
-    if (reason === 'range') {
-      return next
-        ? {
-            label: `Next: ${new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short', timeZone }).format(new Date(next.date))} →`,
-            onClick: next.go,
-          }
-        : undefined;
-    }
-
-    return onCreate ? { label: `New ${singular}`, onClick: onCreate } : undefined;
+    return next
+      ? {
+          label: `Next: ${new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short', timeZone }).format(new Date(next.date))} →`,
+          onClick: next.go,
+        }
+      : undefined;
   })();
 
   const failed = records.status === 'error';
+  const blank = records.status === 'ready' && isEmpty && reason === 'none' && !custom;
 
   const empty =
     records.status === 'ready' && isEmpty ? (
       custom ? (
         <div className={`fb-view-state__custom fb-view-state__custom--${variant}`}>{custom}</div>
-      ) : (
+      ) : reason === 'none' ? undefined : (
         <ViewEmpty
           action={action}
           plural={plural}
           rangeLabel={rangeLabel}
           reason={reason}
           search={search}
-          variant={variant}
+          variant="pill"
         />
       )
     ) : undefined;
@@ -150,6 +152,7 @@ export function useViewStates({
     ) : undefined;
 
   return {
+    blank,
     covering: Boolean(error) || Boolean(customLoading && records.status === 'loading'),
     loading: loading && !customLoading,
     overlay: error ?? empty ?? ownLoading,

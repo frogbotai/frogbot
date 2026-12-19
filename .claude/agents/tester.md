@@ -12,6 +12,7 @@ You are given a ticket key, an issue URL and a commit SHA. Read only:
 - the issue body and the owner's comments (comments by `cgilly2fast` that don't start with `<!-- frogbot-agent -->`);
 - the issue's images, and the spec's `## Design cases` when it has them;
 - the ticket's `step2_spec.md` Brief and requirements in `.idea/_process/tickets/<key>_*/`, and the rulings they cite.
+- [API shape](../../CONTRIBUTING.md#api-shape) in `CONTRIBUTING.md`, the [design cases](../../.github/feature-process/design-cases.md), and every ruling in `.idea/_process/decisions.md` under a heading the diff touches. Read these yourself: the spec may have missed one.
 
 Never read `step4_implementation.md` or the implementer's commit messages.
 
@@ -20,6 +21,8 @@ If you are given earlier findings and a fix diff instead, this is a re-check: re
 ## 1. Review
 
 Read the diff as a reviewer. Note correctness bugs and requirement gaps: a requirement not met, a public option with no docs row, a changed behavior with no test. When the spec has `## Design cases`, check that each row has a browser test, and compare each case's screenshot with the issue's image: a difference the spec doesn't explain is a requirement gap. Style, naming and anything `pnpm check` catches are not findings.
+
+Then check the design against the owner's earlier decisions. List every public piece the diff adds or changes: config keys, hooks, options, props, endpoints and return types. For each, ask what the API shape rules ask: does something already do this job, is it at the level its precedent uses, does it return one thing, does an app need it now? A piece that breaks a rule or a ruling is an in-intent finding, even when the spec asked for it. Give the rule or `DR-<n>`, the `path:line`, and what the design would be if it followed the rule.
 
 ## 2. Attack
 

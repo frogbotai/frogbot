@@ -11,8 +11,8 @@ import {
 } from 'react';
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/collapsible.js';
+import { GlowSpinner } from '../components/glow-spinner.js';
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
-import LoadingIcon from '../icons/icons/LoadingIcon.js';
 import { type IconName, iconRegistry } from '../icons/registry.js';
 import { isInterruptedCall } from './interrupted.js';
 import { LinkList, type LinkListItem } from './link-list.js';
@@ -69,7 +69,7 @@ export function ToolCard({
     <>
       <span className={`fb-tool-card__icon fb-tool-card__icon--${status}`}>
         {status === 'running' ? (
-          <LoadingIcon className="fb-tool-card__spinner" aria-label="Running" />
+          <GlowSpinner className="fb-tool-card__spinner" label="Running" />
         ) : (
           <Icon aria-hidden />
         )}
@@ -80,7 +80,9 @@ export function ToolCard({
           {title}
         </span>
         {subtitle !== undefined && subtitle !== null && subtitle !== '' && (
-          <span className="fb-tool-card__subtitle">{subtitle}</span>
+          <span className="fb-tool-card__subtitle" dir="auto">
+            {subtitle}
+          </span>
         )}
       </span>
       {body && <ChevronDownIcon className="fb-tool-card__chevron" aria-hidden />}

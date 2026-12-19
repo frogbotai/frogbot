@@ -1,0 +1,5 @@
+@layer frogbot {
+  .fb-composer-add__content {
+    min-width: 13rem;
+  }
+}

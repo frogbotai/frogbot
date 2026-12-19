@@ -1,0 +1,107 @@
+---
+title: Figma
+description: Let agents find a frame from a pasted Figma link, read its text and layout, see a preview, and save its logos and photos as files.
+keywords: [pieces, figma, design, frames, export, images, svg, png, assets]
+---
+
+`@frogbotai/piece-figma` reads Figma designs through Figma's REST API. A person pastes a link to a frame, and the agent reads that exact frame's text, layout and styles, sees a preview of it, and saves its logos and photos as files in the app. It is read-only: it never changes a Figma file.
+
+## Connect Figma
+
+```bash
+pnpm add @frogbotai/piece-figma
+```
+
+A developer connects with a personal access token:
+
+```ts
+import { createFigma } from '@frogbotai/piece-figma'
+
+export const figma = createFigma({
+  auth: { accessToken: process.env.FIGMA_TOKEN! },
+})
+```
+
+Create the token in Figma under **Settings › Security › Personal access tokens**, with **File content** set to read-only. To let each person connect their own account with **Sign in with Figma**, add an OAuth app:
+
+```ts
+import type { ConnectionEntry } from 'frogbot'
+
+export const figma = createFigma({
+  oauth: { clientId: process.env.FIGMA_CLIENT_ID!, clientSecret: process.env.FIGMA_CLIENT_SECRET! },
+})
+
+export const connections: ConnectionEntry[] = [{ piece: figma, oauth: true }]
+```
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `slug` | `string` | `'figma'` | Instance slug. It prefixes tool slugs, such as `figma_findFrame`. |
+| `auth.accessToken` | `string` | — | A personal access token, sent as `X-Figma-Token`. |
+| `auth.refreshToken` | `string` | — | Set by sign-in; FrogBot renews the token with it. |
+| `auth.tokenType` | `'personal' \| 'oauth'` | `'personal'` | How the token is sent: `'oauth'` as `Authorization: Bearer`. Sign-in sets it. |
+| `oauth` | `OAuthApp` | — | Your [Figma OAuth app](#create-a-figma-oauth-app)'s client ID and secret. Enables `oauth: true` connection entries. |
+| `scopes` | Figma scope names, or `({ defaultScopes }) => names` | `file_content:read` | Scopes for sign-in. Add one only for [`customApiCall`](#actions) requests that need it. See [Choose OAuth scopes](/connections/overview#choose-oauth-scopes). |
+
+See [factory options](/pieces/overview#factory-options) for the shared options.
+
+Add the piece to an agent with `tools: [figma]`, or list only the actions it needs, such as `tools: [figma.findFrame, figma.renderPreview]`. Saving files needs an upload collection with `file: true`, or a chat: inside a chat with no files collection, files are saved to the chat.
+
+### Create a Figma OAuth app
+
+1. In Figma, open the [developer apps page](https://www.figma.com/developers/apps) and create an app.
+2. Add the instance's callback URL as a redirect URL: `https://your-app.example.com/api/connections/figma/callback` (use your instance slug).
+3. Choose the `file_content:read` scope, then copy the **Client ID** and **Client secret** into `oauth`.
+
+Sign-in uses PKCE. Figma's tokens expire, and FrogBot renews them at `https://api.figma.com/v1/oauth/refresh`, once at a time per connection.
+
+## Actions
+
+Every action takes a `link`: a link copied with **Copy link to selection**, such as `https://www.figma.com/design/<file key>/<name>?node-id=1-2`, or a bare file key. Links to `design`, `file`, `board`, `proto`, `slides`, `deck`, `make` and `site` files and to branches work. Each read takes an optional `version` to read the file as it was.
+
+| Action | Description |
+| --- | --- |
+| `findFrame` | The node a link points at, with its inspection at `depth` 2, in one call. A link to a whole file or a page lists its pages and top-level frames with their ids and sizes. A node that isn't in the file fails: no other node stands in for it, and a `nodeId` that disagrees with the link's is refused. |
+| `inspectNode` | Up to 20 nodes by id in one call: text, size, position relative to the node, auto-layout, spacing, typography, fills (gradients with their stops), strokes, shadows and blurs, corner radii, style names such as `Primary/500`, constraints, min and max sizes, and component. Nodes at the last `depth` level list their `childIds`, and `cut` says so; inspect those to go deeper. |
+| `renderPreview` | Renders one node's box as a PNG whose longest edge is at most 1568 px, and saves it. A shadow or stroke outside the box is cut off. The model sees the image itself, and the chat shows it in the call's card. |
+| `exportNodes` | Saves up to 10 nodes as `png`, `jpg`, `svg` or `pdf` files, with `scale` (0.01 to 4) and Figma's SVG and bounds options. A node Figma can't render is listed in `failed`, and the others still save. |
+| `exportImageFills` | Saves the original images placed inside nodes, such as a hero photo, at their uploaded size, up to 10 per call. Hidden layers and fills are skipped. |
+| `customApiCall` | Any `GET` or other request under `https://api.figma.com`, such as `/v1/files/<key>/components`. |
+
+Saved files return `{ id, filename, url, mimeType, size }`. The `url` is the app's, so it keeps working after Figma's own links expire (14 days for image fills, 30 for renders). The defaults come from Figma's API: `depth=2` is the depth Figma's file docs use, and 20 nodes per call is the limit Figma's own MCP server takes for asset downloads.
+
+## Call limits
+
+Figma counts reads against tight limits by seat. File, node and render reads are Tier 1: a View or Collab seat gets about 20 of them a month, and Dev and Full seats 10 to 20 a minute. Reading one frame takes about 3 calls: find it, render a preview, export its assets. `exportImageFills` adds a Tier 2 call. So ask for several node ids in one call, and connect an account with a Full or Dev seat for regular use.
+
+## Errors
+
+Each error says what to do and links the heading below that explains it.
+
+### Bad request
+
+Figma refused a parameter (400), and its message names it, or the link isn't to a Figma design file. Copy the link again with **Copy link to selection** in Figma. A link to a team, project or community page isn't a file.
+
+### No access
+
+Figma refused the token (401 or 403). The connected account can't open the file: share the file with it. A personal token needs **File content** read access, and a sign-in needs the `file_content:read` scope; reconnect Figma if it was created without it.
+
+### Not found
+
+The file or the node isn't there (404), or a node the link names isn't in the file. A frame may have been deleted or moved to another file, or the link is to a different version. Copy a fresh link to the frame.
+
+### Render failed
+
+Figma couldn't render a node, so its render link is empty, or rendering timed out (5xx). A hidden or empty node renders nothing, and a node too long to preview at 1568 px even at Figma's smallest scale is refused. Render a smaller node or a lower `scale`.
+
+### Rate limited
+
+Figma's per-minute limit for the endpoint is used up (429). The error gives Figma's `Retry-After` wait, plan tier and limit type, and Figma's upgrade link when it sends one. Wait, and read several nodes per call.
+
+### Monthly limit
+
+The account's monthly limit is used up: a 429 with a `Retry-After` of a day or more, or of an hour or more on a View or Collab seat (limit type `low`). View and Collab seats get about 20 Tier-1 calls a month. Reading files regularly needs a Full or Dev seat; the error links Figma's upgrade page when Figma sends one.
+
+### Download failed
+
+An image couldn't be saved: Figma's link wasn't plain `https`, it redirected, the download failed or stopped partway, or the file was larger than 50 MB. Export a smaller node or a lower `scale`.

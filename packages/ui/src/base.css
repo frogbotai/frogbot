@@ -4,4 +4,37 @@
   :where([class^="fb-"], [class*=" fb-"])::after {
     box-sizing: border-box;
   }
+
+  @media (forced-colors: none) {
+    :where(
+      [data-fb-ui-page],
+      [data-fb-ui-page] *,
+      [data-fb-ui],
+      [data-fb-ui] *,
+      [class^="fb-"],
+      [class*=" fb-"],
+      [class^="frog-"],
+      [class*=" frog-"]
+    ) {
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-icon-tertiary) transparent;
+
+      @supports not (scrollbar-color: auto) {
+        &::-webkit-scrollbar {
+          width: 8px;
+          height: 8px;
+        }
+
+        &::-webkit-scrollbar-track,
+        &::-webkit-scrollbar-corner {
+          background: transparent;
+        }
+
+        &::-webkit-scrollbar-thumb {
+          background: var(--color-icon-tertiary);
+          border-radius: 9999px;
+        }
+      }
+    }
+  }
 }

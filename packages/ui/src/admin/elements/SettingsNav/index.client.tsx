@@ -10,7 +10,11 @@ import { useNavAdapter } from '../../../nav/adapter.js';
 export type SettingsNavItem = { href: string; icon: ReactNode; label: string };
 
 export type SettingsNavProps = Pick<AccountMenuProps, 'logout' | 'logoutPath'> & {
+  /** The signed-in person's email, shown in the account menu. */
+  accountEmail?: string;
   accountHref: string;
+  /** The signed-in person's name, shown on the account button; `Account` when absent. */
+  accountName?: string;
   afterAccountMenu?: ReactNode;
   backHref: string;
   beforeAccountMenu?: ReactNode;
@@ -26,7 +30,9 @@ export function getActiveSettingsHref(pathname: string, hrefs: readonly string[]
 
 /** The Settings sidebar: a way back to the app, the Settings pages and the account menu. */
 export function SettingsNav({
+  accountEmail,
   accountHref,
+  accountName,
   afterAccountMenu,
   backHref,
   beforeAccountMenu,
@@ -68,8 +74,10 @@ export function SettingsNav({
           accountPath={accountHref}
           afterMenuItems={afterAccountMenu}
           beforeMenuItems={beforeAccountMenu}
+          email={accountEmail}
           logout={logout}
           logoutPath={logoutPath}
+          name={accountName}
           onNavigate={navigate}
         >
           <button
@@ -80,7 +88,7 @@ export function SettingsNav({
             <span className="frogbot-settings-nav__icon">
               <ProfileIcon size={18} />
             </span>
-            Account
+            <span className="frogbot-settings-nav__label">{accountName || 'Account'}</span>
           </button>
         </AccountMenu>
       </div>

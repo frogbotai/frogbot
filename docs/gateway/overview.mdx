@@ -65,6 +65,7 @@ See [Embedding](/gateway/embedding) for framework-specific examples.
 | `POST /v1/chat/completions` | OpenAI Chat Completions | Yes |
 | `POST /v1/responses` | OpenAI Responses API | Yes |
 | `POST /v1/messages` | Anthropic Messages API | Yes |
+| `POST /v1/messages/count_tokens` | Anthropic token counting | — |
 | `POST /v1/embeddings` | OpenAI Embeddings | — |
 | `POST /v1/images/generations` | OpenAI Images | — |
 | `POST /v1/audio/speech` | OpenAI Speech | — |
@@ -116,9 +117,9 @@ type EvaluationResponse = {
 - When available, `providerMetadata.typesafe.confidence` holds per-question confidence separately from answer probabilities.
 - The response excludes raw upstream headers and body.
 
-Send provider-prefixed model IDs. `typesafe-ai/jev` resolves to TypeSafe's `jev-latest` upstream. This endpoint uses the AI SDK's experimental evaluation API.
+Send a provider-prefixed model ID or a name from the gateway's [`aliases`](/gateway/configuration#config-options). `typesafe-ai/jev` resolves to TypeSafe's `jev-latest` upstream. This endpoint uses the AI SDK's experimental evaluation API.
 
-Secure standalone mounts with your own authentication, such as a `beforeOperation` hook; the gateway does not authenticate callers on its own. [FrogBot's `/api/v1/evaluate` mount](/ai/overview#call-over-http) authenticates callers and runs its `ai.access.evaluate` rule with the requested model before forwarding requests. Keep the TypeSafe API key on the server, never in the request body or client code. The gateway does not forward a caller's `Authorization` header to TypeSafe.
+Secure standalone mounts with your own authentication, such as a `beforeOperation` hook; the gateway does not authenticate callers on its own. [FrogBot's `/api/v1/evaluate` mount](/ai/overview#call-over-http) authenticates callers and runs its `ai.access.evaluate` rule with the resolved model ID before forwarding requests. Keep the TypeSafe API key on the server, never in the request body or client code. The gateway does not forward a caller's `Authorization` header to TypeSafe.
 
 ---
 

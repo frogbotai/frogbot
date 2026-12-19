@@ -1,5 +1,6 @@
 import type { Config, PayloadComponent, SanitizedConfig } from 'payload';
 
+import { isNavLink } from '../admin/navItems.js';
 import { uiComponentExports } from './uiComponentExports.js';
 
 type BottomRailComponents = {
@@ -11,6 +12,13 @@ type BottomRailComponents = {
 type SettingsComponents = {
   Component: PayloadComponent;
   icon?: PayloadComponent;
+};
+
+/** The admin metadata of a collection's sign-in methods, whose `icon` may be a component path. */
+export const signInMethods = (collection: { custom?: Record<string, unknown> }) => {
+  const methods = (collection.custom?.frogbot as { signIn?: unknown } | undefined)?.signIn;
+
+  return Array.isArray(methods) ? (methods as { icon?: PayloadComponent }[]) : [];
 };
 
 export type ComponentPathMap = (path: string, exportName?: string) => string;
@@ -206,7 +214,7 @@ export function mapComponentPaths<T extends Config | SanitizedConfig>(
 
   if (Array.isArray(navItems)) {
     for (const item of navItems) {
-      if (item.icon) item.icon = mapComponent(item.icon, map);
+      if (isNavLink(item) && item.icon) item.icon = mapComponent(item.icon, map);
     }
   }
 
@@ -248,6 +256,11 @@ export function mapComponentPaths<T extends Config | SanitizedConfig>(
     };
 
     if (collectionAdmin?.icon) collectionAdmin.icon = mapComponent(collectionAdmin.icon, map);
+
+    for (const method of signInMethods(collection)) {
+      if (method.icon) method.icon = mapComponent(method.icon, map);
+    }
+
     if (collection.admin?.components) {
       collection.admin.components = mapComponents(
         collection.admin.components,

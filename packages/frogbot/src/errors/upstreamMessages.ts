@@ -6,6 +6,7 @@ const DOCS = 'https://docs.frogbot.ai';
  */
 export const UPSTREAM_DOCS: Record<string, string> = {
   'email/overview': 'email/overview',
+  'migration-guide/v4': 'database/migrations#sql-array-and-block-row-ids-045',
   'typescript/generating-types#block-interface-name-collisions':
     'typescript/generating-types#block-interface-name-collisions',
   'upload/overview#skip-safe-fetch': 'upload/overview#uploading-files-from-remote-urls',
@@ -20,10 +21,14 @@ const DOCS_LINK = /https:\/\/payloadcms\.com\/docs\/([\w/-]+(?:#[\w-]+)?)/g;
 
 const UPSTREAM_PACKAGE = /@payloadcms\/(transformer-sharp|storage-[\w-]+|richtext-lexical)\b/g;
 
+const ROW_ID_STEPS =
+  /needs the v4 SQL array\/block row ID migration\. Back up the database, .*? then payload migrate\./;
+
 /**
  * Rewrites a message from Payload so it points at FrogBot: its docs links go to the FrogBot page
  * that answers the same question (or the FrogBot docs home when there isn't one), its codemod
- * hint goes, and the packages it names become their `@frogbotai/` equivalents.
+ * hint goes, the packages it names become their `@frogbotai/` equivalents, and its row ID migration
+ * steps become FrogBot's upgrade migration.
  */
 export function toFrogBotMessage(message: string): string {
   return message
@@ -33,5 +38,9 @@ export function toFrogBotMessage(message: string): string {
 
       return frogbotPage ? `${DOCS}/${frogbotPage}` : DOCS;
     })
+    .replace(
+      ROW_ID_STEPS,
+      'needs the FrogBot 0.45 array and block row ID conversion. Back up the database, run `frogbot migrate:create row_ids --file frogbot/migrations/upgrade-0.45`, then `frogbot migrate`.',
+    )
     .replace(UPSTREAM_PACKAGE, '@frogbotai/$1');
 }

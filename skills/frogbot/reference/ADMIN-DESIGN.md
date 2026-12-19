@@ -2,7 +2,7 @@
 
 Docs: https://docs.frogbot.ai/custom-components/dashboard and https://docs.frogbot.ai/chat/ui-theming
 
-Read this before you choose a collection's fields, columns and views, or build a dashboard widget, custom view or custom field. The aim is an app that looks like a calm, finished product in light and dark, closer to Asana than to a database browser.
+Read this before you choose a collection's fields, columns and views, or build a dashboard widget, custom view or custom field. The aim is an app that looks like a calm, finished product in light and dark, built for its own work: a crew's job list, a photo library and a stock register should not look alike. [DESIGN-JUDGMENT.md](DESIGN-JUDGMENT.md) says which views each collection needs, and what to leave alone in an app people already use.
 
 ## Start from the person
 
@@ -29,33 +29,18 @@ Work these out from the request, the data, the collection names and the optional
 | A thumbnail that is only a URL, such as a YouTube image      | `text` hidden from the form, shown with `Media` in a custom field                         |
 | One saved settings record                                    | a global, not a collection with one row                                                   |
 
-## Read-only is display, not a grey input
+## Read-only fields already show as text
 
-A number, date or text the system saves and people only read (subscriber counts, scores, last synced, AI summaries) never shows as a disabled input: a `readOnly` field alone still renders its greyed-out input. Give the field a custom `admin.components.Field` that renders `FactList`, `Fact` and `Value`, and keep it in the sidebar with the other facts the system writes:
-
-```tsx
-// src/components/SubscribersField.tsx
-'use client';
-
-import { Fact, FactList, Value } from '@frogbotai/ui';
-import { useField } from '@frogbotai/ui/admin';
-import type { NumberFieldClientProps } from 'frogbot';
-
-export const SubscribersField = ({ field, path }: NumberFieldClientProps) => {
-  const { value } = useField<number>({ path });
-
-  return (
-    <FactList layout="stacked">
-      <Fact label={typeof field.label === 'string' ? field.label : 'Subscribers'}>
-        <Value format="compact" value={value} />
-      </Fact>
-    </FactList>
-  );
-};
-```
+A field the person can't edit, because the config says `admin.readOnly: true` or their access denies `update`, shows its label over its value as plain, dimmer text: option labels (coloured pills for coloured options), dates as lists write them, related records as linked titles, Yes or No for a checkbox, a dash when empty. This covers text, textarea, number, date, select, radio, checkbox, email and relationship fields, and the field kinds. Write no custom component for it; mark values the system writes `readOnly` and keep them in the sidebar with the other facts:
 
 ```ts
-{ name: 'subscribers', type: 'number', admin: { readOnly: true, position: 'sidebar', components: { Field: '/components/SubscribersField#SubscribersField' } } }
+{ name: 'subscribers', type: 'number', admin: { readOnly: true, position: 'sidebar' } }
+```
+
+To keep the greyed-out input on one field, set the plain input as its field component:
+
+```ts
+{ name: 'subscribers', type: 'number', admin: { readOnly: true, components: { Field: '@frogbotai/ui/admin#NumberField' } } }
 ```
 
 ## Pictures
@@ -70,14 +55,14 @@ A report shows images the app serves (`/api/media/file/...`) inline; an image on
 
 ## Default view fits the job
 
-The first entry in `admin.views` is what people see first, so pick it from what they look at:
+The first entry in `admin.views` is what people see first, so pick it from what they do most:
 
-- Videos, images, products or anything with a picture: `gallery` first.
+- Pictures people come to look at (videos, photos, products): `gallery` first. A logo that only helps people recognise a row doesn't count: `list` first, a gallery second.
 - Work moving through stages: `board` first, grouped by the stage.
-- Things with dates people plan around: `calendar` or `timeline` first.
-- Records people scan and compare: `list` first, with 4 to 6 `defaultFields`.
+- Things that happen at a time: `calendar` first. Work that spans weeks: `timeline` first.
+- Records people scan, compare and total: `list` first, with 4 to 6 `defaultFields`.
 
-Any view can be first. Add a list view (at most one, anywhere in the order) when people also need to scan, sort or edit cells.
+Any view can be first. Add a list view (at most one, anywhere in the order) when people also need to scan, sort or edit cells. For each shape of work and the view keys that tune it, see [DESIGN-JUDGMENT.md](DESIGN-JUDGMENT.md#1-name-the-shape-of-each-collections-work).
 
 ## Views and screens
 
@@ -148,6 +133,7 @@ Don't copy FrogBot's `fb-*` class names into your markup: they are internal and 
 - Numbers and dates go through `Value`: "1.2M", "$4,120", "yesterday", not `1203344` or an ISO timestamp.
 - An empty value is blank in a list and a dash in a record, never "<No title>" or "null".
 - Labels are sentence case and short: "Due", not "Due Date Timestamp".
+- A field's `admin.description` shows under its input. When most fields of a form carry help a person reads once, set `admin.descriptionAppearance: 'tooltip'` on them to move it behind an info button after the label. Keep warnings and rules inline, the default. To do every field of a collection, map over `fields` and add the key where `admin.description` is set. Docs: https://docs.frogbot.ai/fields/overview#description-as-a-tooltip
 
 ## Don't
 
@@ -156,6 +142,7 @@ Don't copy FrogBot's `fb-*` class names into your markup: they are internal and 
 - Long text in a one-line `text` field.
 - More than one filter bar, or a second toolbar above the view's own.
 - A separate page and link for another way to see a collection's records: make it a view.
+- The same list, board and calendar on every collection.
 - A collection that only ever has one record.
 - Raw markdown in a textarea for people to read.
 

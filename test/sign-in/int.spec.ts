@@ -43,7 +43,7 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
   const domainAccess = ({ data, req }: { data?: { email?: string }; req: { user?: unknown } }) => {
     domainAccessCalls.push({ email: data?.email, user: req.user });
 
-    return data?.email?.endsWith('@trend.com') === true;
+    return data?.email?.endsWith('@acme.test') === true;
   };
 
   const request = (path: string | URL, init: RequestInit = {}) =>
@@ -1004,16 +1004,16 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
     });
 
     it('applies a create rule that reads the email, with no signed-in user', async () => {
-      await reset('domain-members', ['admin@trend.com']);
+      await reset('domain-members', ['admin@acme.test']);
       domainAccessCalls.length = 0;
 
       const allowed = await callback(
-        await authorize({ collection: 'domain-members', code: 'New@Trend.com' }),
+        await authorize({ collection: 'domain-members', code: 'New@Acme.test' }),
       );
 
       expect(allowed.status).toBe(200);
-      expect(await count('domain-members', 'new@trend.com')).toBe(1);
-      expect(domainAccessCalls).toEqual([{ email: 'new@trend.com', user: null }]);
+      expect(await count('domain-members', 'new@acme.test')).toBe(1);
+      expect(domainAccessCalls).toEqual([{ email: 'new@acme.test', user: null }]);
 
       const refused = await callback(
         await authorize({ collection: 'domain-members', code: 'outsider@example.com' }),

@@ -8,6 +8,7 @@ import { getUseAsDone } from '../records/state.js';
 import {
   findPanelField,
   getPanelSettings,
+  inlineSidebarFields,
   omitPanelFields,
   resolveAutoRowPaths,
   resolvePropertyPaths,
@@ -37,9 +38,9 @@ export function usePanelLayout(): PanelLayout | undefined {
 
 /**
  * Gives the panel's edit form a client config without the title, row, hidden and `useAsDone`
- * fields, so Payload's form renders the long fields in config order and none twice. The title and
- * the property rows render theirs from the original configs, and the header's Mark complete edits
- * the done field.
+ * fields, and with sidebar fields moved into the main column, so Payload's form renders the long
+ * fields in config order, before `afterFields`, and none twice. The title and the property rows
+ * render theirs from the original configs, and the header's Mark complete edits the done field.
  */
 export function PanelConfig({
   children,
@@ -83,7 +84,10 @@ export function PanelConfig({
       ...config,
       collections: config.collections.map((collection) =>
         collection.slug === collectionSlug
-          ? { ...collection, fields: omitPanelFields(collection.fields, omitted) }
+          ? {
+              ...collection,
+              fields: inlineSidebarFields(omitPanelFields(collection.fields, omitted)),
+            }
           : collection,
       ),
     };

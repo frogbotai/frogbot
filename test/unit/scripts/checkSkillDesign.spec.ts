@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   checkDesign,
   DESIGN,
+  DESIGNS,
   readDesign,
   uiExports,
   uiTokens,
@@ -62,7 +63,7 @@ describe('checkDesign', () => {
     ).toEqual([`${DESIGN}:1 names KPICard, which @frogbotai/ui doesn't export`]);
   });
 
-  it('passes the real skill file', () => {
-    expect(checkDesign(readDesign())).toEqual([]);
+  it.each(DESIGNS)('passes the real skill file %s', (file) => {
+    expect(checkDesign(readDesign({ file }))).toEqual([]);
   });
 });

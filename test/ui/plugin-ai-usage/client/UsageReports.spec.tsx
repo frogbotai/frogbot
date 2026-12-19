@@ -3,10 +3,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { UsageReports } from '../../../../packages/plugins/plugin-ai-usage/src/client/UsageReports.js';
 
+const preferences = vi.hoisted(() => ({
+  getPreference: vi.fn<(key: string) => Promise<unknown>>(() => Promise.resolve(undefined)),
+  setPreference: vi.fn(() => Promise.resolve()),
+}));
+
 vi.mock('@frogbotai/ui/admin', () => ({
   useConfig: () => ({
     config: { routes: { admin: '/admin', api: '/api' } },
   }),
+  usePreferences: () => preferences,
   useTranslation: () => ({ i18n: { language: 'en' } }),
 }));
 
@@ -38,7 +44,65 @@ const modelRows = [
 ];
 
 describe('UsageReports', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    preferences.getPreference.mockReset().mockResolvedValue(undefined);
+    preferences.setPreference.mockClear();
+  });
+
+  it('opens on the group, range and sort the person last picked, and saves each new pick', async () => {
+    preferences.getPreference.mockResolvedValue({
+      ascending: true,
+      days: 7,
+      groupBy: 'user',
+      sortField: 'requestCount',
+    });
+
+    const fetch = vi.fn(() =>
+      Promise.resolve(
+        Response.json({
+          groupBy: 'user',
+          from: '2026-01-01T00:00:00.000Z',
+          to: '2026-02-01T00:00:00.000Z',
+          rows: modelRows,
+          totals: { ...modelRows[1], requestCount: 3, totalTokens: 12, costUSD: 0.6 },
+        }),
+      ),
+    );
+
+    vi.stubGlobal('fetch', fetch);
+    render(<UsageReports />);
+
+    await waitFor(() => expect(screen.getByText('Large')).toBeTruthy());
+
+    expect(preferences.getPreference).toHaveBeenCalledWith('frogbot:usage-reports');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('groupBy=user'), expect.any(Object));
+    expect(screen.getByText('Last 7 days', { selector: 'p' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Requests ▲' })).toBeTruthy();
+    expect(screen.getAllByRole('row')[1]?.textContent).toContain('Small');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Last 90 days' }));
+
+    expect(preferences.setPreference).toHaveBeenLastCalledWith('frogbot:usage-reports', {
+      ascending: true,
+      days: 90,
+      groupBy: 'user',
+      sortField: 'requestCount',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-03-01' } });
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-03-31' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+    expect(preferences.setPreference).toHaveBeenLastCalledWith('frogbot:usage-reports', {
+      ascending: true,
+      custom: { from: '2026-03-01', to: '2026-03-31' },
+      groupBy: 'user',
+      sortField: 'requestCount',
+    });
+  });
 
   it('loads the Firmware models/users and date range slice', async () => {
     const fetch = vi.fn().mockResolvedValue(
