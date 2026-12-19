@@ -62,9 +62,7 @@ describe('resolveNavItems', () => {
     const versions = { label: 'Versions', path: '/admin/collections/posts/7/versions' };
 
     expect(buildNavModel(modelProps).items).toEqual([versions]);
-    expect(buildPaletteModel(modelProps).rows).toContainEqual(
-      expect.objectContaining({ group: null, ...versions }),
-    );
+    expect(buildPaletteModel(modelProps).rows).toContainEqual(expect.objectContaining(versions));
     expect(navItems).toHaveBeenCalledOnce();
   });
 
@@ -79,9 +77,9 @@ describe('resolveNavItems', () => {
     const modelProps = { config: built, i18n, navItems: links, permissions, visibleEntities };
 
     expect(buildNavModel(modelProps).items).toEqual([link]);
-    expect(buildPaletteModel(modelProps).rows.filter(({ group }) => group === null)).toEqual([
-      expect.objectContaining(link),
-    ]);
+    expect(
+      buildPaletteModel(modelProps).rows.filter(({ path }) => !path.includes('/collections/')),
+    ).toEqual([expect.objectContaining(link)]);
   });
 
   it('awaits an async navItems function', async () => {

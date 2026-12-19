@@ -76,7 +76,7 @@ function Harness({
       items={[{ label: 'Users', path: '/admin/collections/users' }]}
       palette={{
         collections: [],
-        rows: [{ group: null, label: 'Users', path: '/admin/collections/users' }],
+        rows: [{ label: 'Users', path: '/admin/collections/users' }],
       }}
       settingsPath="/admin/settings"
     />
