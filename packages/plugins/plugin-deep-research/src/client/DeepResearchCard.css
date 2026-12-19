@@ -12,8 +12,15 @@
 }
 
 .fb-deep-research__status {
+  display: flex;
+  align-items: center;
+  gap: var(--fb-space-2, 8px);
   margin: 0;
   color: var(--fb-muted-foreground, inherit);
+}
+
+.fb-deep-research__spinner {
+  flex-shrink: 0;
 }
 
 .fb-deep-research__report h2 {

@@ -78,7 +78,7 @@ test('opens the finished report beside the chat, with linked citations', async (
   const card = await startResearch(page);
 
   await expect(card).toContainText('1 source', { timeout: 30_000 });
-  await card.getByRole('button', { name: 'Open report' }).click();
+  await card.getByRole('button', { name: 'Open Frog report' }).click();
 
   const panel = page.locator('.fb-deep-research__panel');
 
@@ -92,7 +92,7 @@ test('opens the finished report beside the chat, with linked citations', async (
   await expect(page).toHaveURL(/panel=tool/);
 });
 
-test('shows the queries and the latest sources in the panel while the run works', async ({
+test('opens a running card by keyboard, and shows the queries and the latest sources in the panel', async ({
   page,
 }) => {
   const { hold, release } = held();
@@ -100,11 +100,21 @@ test('shows the queries and the latest sources in the panel while the run works'
   research.respondTitle({ text: queries }, { text: learnings, hold }, { text: report });
 
   const card = await startResearch(page);
+  const open = card.getByRole('button', { name: 'Open Frog report' });
 
   await expect(card).toContainText('2 sources', { timeout: 30_000 });
-  await card.getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(open).toHaveAccessibleDescription('Running 2 sources');
+  await expect(card.locator('.fb-glow-spinner')).toHaveCount(1);
+  await expect(card.getByRole('button')).toHaveCount(1);
+  await expect(card.getByText(/Notify me/)).toHaveCount(0);
+
+  await open.focus();
+  await page.keyboard.press('Enter');
 
   const panel = page.locator('.fb-deep-research__panel');
+
+  await expect(panel.locator('.fb-deep-research__status .fb-glow-spinner')).toBeVisible();
+  await expect(open).toHaveCount(0);
 
   await expect(panel.getByText('how far frogs jump', { exact: true })).toBeVisible();
   await expect(panel.getByRole('link', { name: sources[1].title })).toBeVisible();
@@ -117,16 +127,23 @@ test('shows the queries and the latest sources in the panel while the run works'
   });
 });
 
-test('asks before stopping, then shows the run as stopped with Try again', async ({ page }) => {
+test('asks before stopping from the panel, then shows the run as stopped with Try again', async ({
+  page,
+}) => {
   const { hold } = held();
 
   research.respondTitle({ text: queries, hold });
 
   const card = await startResearch(page);
 
-  await card.getByRole('button', { name: 'Stop', exact: true }).click();
-  await expect(card.getByText('Stop this research?')).toBeVisible();
-  await card.getByRole('button', { name: 'Stop and discard' }).click();
+  await expect(card.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Open Frog report' }).click();
+
+  const panel = page.locator('.fb-deep-research__panel');
+
+  await panel.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(panel.getByText('Stop this research?')).toBeVisible();
+  await panel.getByRole('button', { name: 'Stop and discard' }).click();
 
   await expect(card).toHaveAttribute('data-status', 'stopped');
   await expect(card).toContainText('Stopped:');

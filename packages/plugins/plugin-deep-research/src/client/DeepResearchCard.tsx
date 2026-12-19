@@ -2,7 +2,7 @@
 
 import './DeepResearchCard.css';
 
-import { Button } from '@frogbotai/ui';
+import { Button, GlowSpinner } from '@frogbotai/ui';
 import { useConfig } from '@frogbotai/ui/admin';
 import { copyMarkdown, Markdown } from '@frogbotai/ui/chat';
 import { ToolCard, type ToolCardStatus, type ToolRendererProps } from '@frogbotai/ui/chat/tools';
@@ -10,7 +10,6 @@ import { Fragment, type ReactNode, useState } from 'react';
 
 import { adminDocumentPath } from './adminPath.js';
 import { type Run, useRun } from './runStore.js';
-import { useStopConfirm } from './stopConfirm.js';
 
 type Started = { runId: string; title: string; filesCollection?: string };
 
@@ -81,9 +80,8 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
   const input = part.input as { title?: string } | undefined;
   const base = `${config.serverURL}${config.routes.api}/deep-research-runs/${encodeURIComponent(output?.runId ?? '')}`;
   const view = useRun(output?.runId, base);
-  const [confirming, setConfirming] = useStopConfirm(output?.runId);
+  const [confirming, setConfirming] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [, rerender] = useState(0);
   const { run } = view;
   const title = run?.title ?? output?.title ?? input?.title ?? 'Deep research';
 
@@ -165,20 +163,6 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
       </Button>
     );
 
-  const notify =
-    going &&
-    !confirming &&
-    typeof Notification !== 'undefined' &&
-    Notification.permission === 'default' ? (
-      <Button
-        size="sm"
-        variant="ghost"
-        onClick={() => void Notification.requestPermission().then(() => rerender((n) => n + 1))}
-      >
-        Notify me when it's done
-      </Button>
-    ) : null;
-
   const confirm = (action: () => Promise<void>) => () => {
     setConfirming(false);
     void action();
@@ -256,7 +240,7 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
 
     return (
       <div className="fb-deep-research__panel">
-        {actions(exports, files, again, notify, stopping)}
+        {actions(exports, files, again, stopping)}
         {markdown ? (
           <>
             {view.notice ? <p className="fb-deep-research__detail">{view.notice}</p> : null}
@@ -267,6 +251,7 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
         ) : (
           <Progress
             run={run}
+            running={status === 'running'}
             status={
               detail &&
               (run?.status !== 'running' || run.finishNow || view.notice || view.reconnecting)
@@ -287,18 +272,7 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
     );
   }
 
-  const open =
-    openPanel && done ? (
-      <Button size="sm" onClick={openPanel}>
-        Open report
-      </Button>
-    ) : openPanel && going && output && !confirming ? (
-      <Button size="sm" variant="outline" onClick={openPanel}>
-        Open
-      </Button>
-    ) : null;
-
-  const buttons = actions(open, files, again, notify, stopping);
+  const buttons = actions(files, again);
 
   return (
     <ToolCard
@@ -308,6 +282,7 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
       status={status}
       title={title}
       subtitle={subtitle}
+      onOpen={output ? openPanel : undefined}
       footer={
         detail || buttons ? (
           <>
@@ -320,7 +295,15 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
   );
 }
 
-function Progress({ run, status }: { run: Run | undefined; status: string }) {
+function Progress({
+  run,
+  running,
+  status,
+}: {
+  run: Run | undefined;
+  running: boolean;
+  status: string;
+}) {
   const going = run?.status === 'queued' || run?.status === 'running';
   const topics = going ? strings(run.topics) : [];
   const recent = going ? sourceList(run.recent) : [];
@@ -328,6 +311,7 @@ function Progress({ run, status }: { run: Run | undefined; status: string }) {
   return (
     <>
       <p className="fb-deep-research__status" role="status">
+        {running ? <GlowSpinner className="fb-deep-research__spinner" /> : null}
         {going && run.phase === 'writing'
           ? `Writing the report from ${plural(run.sources ?? 0, 'source')}`
           : status}

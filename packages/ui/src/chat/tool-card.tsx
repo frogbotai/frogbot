@@ -1,6 +1,6 @@
 'use client';
 
-import { Children, type ComponentProps, createContext, type ReactNode, use } from 'react';
+import { Children, type ComponentProps, createContext, type ReactNode, use, useId } from 'react';
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/collapsible.js';
 import { GlowSpinner } from '../components/glow-spinner.js';
@@ -21,10 +21,15 @@ export type ToolCardProps = Omit<ComponentProps<typeof Collapsible>, 'title' | '
   status: ToolCardStatus;
   title: ReactNode;
   subtitle?: ReactNode;
-  /** The collapsible body; without it the card has no chevron. */
+  /** The collapsible body; without it the card has no chevron. With `onOpen` it is always shown. */
   children?: ReactNode;
   /** Always shown below the header and body, such as the actions a person must take. */
   footer?: ReactNode;
+  /**
+   * Opens what the card is about, such as beside the chat. The header becomes one "Open {title}"
+   * button that reads the status and subtitle as its description, and the body no longer folds.
+   */
+  onOpen?: () => void;
 };
 
 const PREFIX: Partial<Record<ToolCardStatus, string>> = {
@@ -48,6 +53,7 @@ export function ToolCard({
   className,
   footer,
   icon,
+  onOpen,
   status,
   subtitle,
   title,
@@ -57,32 +63,50 @@ export function ToolCard({
   const Icon = iconRegistry[logo ?? icon];
   const body = Children.toArray(children).length > 0;
   const line = use(ToolCardLineContext);
+  const id = useId();
+  const hasSubtitle = subtitle !== undefined && subtitle !== null && subtitle !== '';
+  const running = status === 'running';
+  const folds = body && !onOpen;
 
   const header = (
     <>
       <span
         className={`fb-tool-card__icon fb-tool-card__icon--${status}${logo ? ' fb-tool-card__icon--logo' : ''}`}
       >
-        {status === 'running' ? (
-          <GlowSpinner className="fb-tool-card__spinner" label="Running" />
+        {running ? (
+          <GlowSpinner className="fb-tool-card__spinner" label={onOpen ? undefined : 'Running'} />
         ) : (
           <Icon aria-hidden />
         )}
       </span>
       <span className="fb-tool-card__text">
-        <span className="fb-tool-card__title">
+        {onOpen && (
+          <span className="fb-tool-card__sr-only" id={`${id}open`}>
+            Open
+          </span>
+        )}
+        {onOpen && running && (
+          <span className="fb-tool-card__sr-only" id={`${id}status`}>
+            Running
+          </span>
+        )}
+        <span className="fb-tool-card__title" id={`${id}title`}>
           {PREFIX[status]}
           {title}
         </span>
-        {subtitle !== undefined && subtitle !== null && subtitle !== '' && (
-          <span className="fb-tool-card__subtitle" dir="auto">
+        {hasSubtitle && (
+          <span className="fb-tool-card__subtitle" dir="auto" id={`${id}subtitle`}>
             {subtitle}
           </span>
         )}
       </span>
-      {body && <ChevronDownIcon className="fb-tool-card__chevron" aria-hidden />}
+      {folds && <ChevronDownIcon className="fb-tool-card__chevron" aria-hidden />}
     </>
   );
+
+  const described = [running && `${id}status`, hasSubtitle && `${id}subtitle`]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <Collapsible
@@ -90,12 +114,23 @@ export function ToolCard({
       className={`fb-tool-card${line ? ' fb-tool-card--line' : ''}${className ? ` ${className}` : ''}`}
       {...props}
     >
-      {body ? (
+      {onOpen ? (
+        <button
+          type="button"
+          className="fb-tool-card__header fb-tool-card__open fb-slide-none"
+          aria-labelledby={`${id}open ${id}title`}
+          aria-describedby={described || undefined}
+          onClick={onOpen}
+        >
+          {header}
+        </button>
+      ) : folds ? (
         <CollapsibleTrigger className="fb-tool-card__header">{header}</CollapsibleTrigger>
       ) : (
         <div className="fb-tool-card__header">{header}</div>
       )}
-      {body && <CollapsibleContent className="fb-tool-card__body">{children}</CollapsibleContent>}
+      {folds && <CollapsibleContent className="fb-tool-card__body">{children}</CollapsibleContent>}
+      {onOpen && body && <div className="fb-tool-card__body">{children}</div>}
       {footer !== undefined && footer !== null && (
         <div className="fb-tool-card__footer">{footer}</div>
       )}

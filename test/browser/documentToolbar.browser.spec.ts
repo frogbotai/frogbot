@@ -49,7 +49,7 @@ async function openDocument(page: Page, markdown = content) {
   await expect(page.getByText('I wrote the document.')).toBeVisible();
 
   const editor = page.getByRole('textbox', { name: 'Document' });
-  const open = page.getByRole('button', { name: 'Open', exact: true });
+  const open = page.getByRole('button', { name: 'Open Created Passion project' });
 
   await expect(editor.or(open)).toBeVisible();
   if (await open.isVisible()) await open.click();

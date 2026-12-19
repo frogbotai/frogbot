@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
 import { ToolCard, toolCard, toolCardStatus } from '../../../../packages/ui/src/chat/tool-card';
@@ -169,6 +170,58 @@ describe('ToolCard', () => {
     fireEvent.click(screen.getByRole('button', { name: /Clicked Submit/ }));
 
     expect(screen.getByText('Details')).toBeTruthy();
+  });
+
+  it('opens from one header button named Open and the title, with the status as its description', async () => {
+    const onOpen = vi.fn();
+    const user = userEvent.setup();
+    const { container } = render(
+      <ToolCard
+        icon="web"
+        status="running"
+        title="Frog report"
+        subtitle="2 sources"
+        footer={<button type="button">Try again</button>}
+        onOpen={onOpen}
+      />,
+    );
+
+    const open = screen.getByRole('button', {
+      name: 'Open Frog report',
+      description: 'Running 2 sources',
+    });
+
+    expect(container.querySelectorAll('.fb-glow-spinner')).toHaveLength(1);
+    expect(open.contains(screen.getByRole('button', { name: 'Try again' }))).toBe(false);
+
+    await user.tab();
+
+    expect(document.activeElement).toBe(open);
+
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    await user.click(open);
+
+    expect(onOpen).toHaveBeenCalledTimes(3);
+  });
+
+  it('shows its body unfolded with no chevron when it opens elsewhere', () => {
+    const { container } = render(
+      <ToolCard icon="pencil" status="done" title="Edited Notes" onOpen={() => undefined}>
+        <p>Details</p>
+      </ToolCard>,
+    );
+
+    expect(screen.getByText('Details')).toBeTruthy();
+    expect(container.querySelector('.fb-tool-card__chevron')).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Open Edited Notes' })).toBeTruthy();
+  });
+
+  it('prefixes a failed title inside the open name', () => {
+    render(<ToolCard icon="web" status="error" title="Frog report" onOpen={() => undefined} />);
+
+    expect(screen.getByRole('button', { name: 'Open Failed: Frog report' })).toBeTruthy();
   });
 
   it('gives the summary its own text direction', () => {

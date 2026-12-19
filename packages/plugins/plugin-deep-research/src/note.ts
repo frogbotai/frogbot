@@ -132,7 +132,7 @@ async function markPending(
 }
 
 /**
- * Rewrites the chat call's result when its run ends, however it ends: the job, Stop on the card, or going stale. When the
+ * Rewrites the chat call's result when its run ends, however it ends: the job, Stop in the side panel, or going stale. When the
  * turn hasn't saved the call yet, the run keeps `notePending` and `retryNote` writes the note on a later read.
  */
 export const settleNote: CollectionAfterChangeHook = async ({

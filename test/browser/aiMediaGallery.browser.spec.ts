@@ -175,7 +175,9 @@ async function openGallery(page: Page) {
 
   await expect(async () => {
     if (!(await gallery.isVisible())) {
-      await page.getByRole('button', { name: 'Open', exact: true }).click({ timeout: 1000 });
+      await page
+        .getByRole('button', { name: 'Open Created Headline photos' })
+        .click({ timeout: 1000 });
     }
 
     await expect(gallery).toBeVisible({ timeout: 1000 });

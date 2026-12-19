@@ -52,10 +52,9 @@ it('keeps one poll going after Try again while a poll is in flight', async () =>
 
   vi.stubGlobal('fetch', fetchMock);
 
-  render(<DeepResearchCard part={started} />);
-  await screen.findByText('Searching: frogs');
+  render(<DeepResearchCard part={started} placement="panel" />);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
   fireEvent.click(screen.getByRole('button', { name: 'Stop and discard' }));
   await screen.findByRole('button', { name: 'Try again' });
 
@@ -81,7 +80,7 @@ it('offers Write report now only once the run has found sources', async () => {
     vi.fn(() => json({ title: 'T', status: 'queued', sources: 0 })),
   );
 
-  render(<DeepResearchCard part={started} />);
+  render(<DeepResearchCard part={started} placement="panel" />);
   fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
 
   expect(screen.queryByRole('button', { name: 'Write report now' })).toBeNull();
@@ -95,8 +94,15 @@ it('renders its actions without a React key warning', async () => {
     vi.fn(() => json({ title: 'T', status: 'running', topics: ['frogs'], sources: 1 })),
   );
 
-  render(<DeepResearchCard openPanel={() => undefined} part={started} />);
-  await screen.findByRole('button', { name: 'Open' });
+  render(
+    <>
+      <DeepResearchCard openPanel={() => undefined} part={started} />
+      <DeepResearchCard part={started} placement="panel" />
+    </>,
+  );
+
+  await screen.findByRole('button', { name: 'Open T' });
+  await screen.findByRole('button', { name: 'Stop' });
   const keyWarnings = errors.mock.calls.filter((call) => String(call[0]).includes('unique "key"'));
   errors.mockRestore();
 
