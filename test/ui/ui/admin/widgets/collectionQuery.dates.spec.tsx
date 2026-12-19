@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import type { WidgetServerProps } from 'payload';
 import type { ReactNode } from 'react';
-import { expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { ViewerTimeClient } from '../../../../../packages/ui/src/admin/fields/ViewerTime/index.client.js';
 import { CollectionQueryWidget } from '../../../../../packages/ui/src/admin/widgets/CollectionQuery/index.js';
@@ -40,6 +40,15 @@ const base = {
   custom: { frogbot: { collectionViews: [{ slug: 'list', type: 'list' }] } },
   labels: { plural: 'Things', singular: 'Thing' },
 };
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(Date.parse('2026-12-08T15:00:00.000Z'));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 it("writes a timezone field in its saved zone, not the viewer's", async () => {
   process.env.TZ = 'UTC';
