@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import type { ClientField, DefaultCellComponentProps } from 'payload';
 import type { ReactNode } from 'react';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 vi.mock('@payloadcms/ui', () => ({
   DefaultCell: ({ cellData }: { cellData?: ReactNode }) => <span>{cellData}</span>,
@@ -19,8 +19,14 @@ const { RecordDateCell } =
 const { ViewerTimeClient } =
   await import('../../../../../packages/ui/src/admin/fields/ViewerTime/index.client.js');
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 it("uses a grouped timezone field's saved zone, as Payload's DateCell does", () => {
   process.env.TZ = 'UTC';
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(Date.parse('2026-12-08T15:00:00.000Z'));
   const value = '2026-12-20T20:00:00.000Z';
   const field = {
     accessor: 'schedule.startsAt',
