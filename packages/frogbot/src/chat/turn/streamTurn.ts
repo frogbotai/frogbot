@@ -19,7 +19,7 @@ import {
 } from './messages.js';
 import { promoteQueuedMessage } from './queue.js';
 import { assertStoredSelection } from './selection.js';
-import { messageSourceIds, toolSources } from './sources.js';
+import { toolSources } from './sources.js';
 import { holdTurn, releaseTurn } from './state.js';
 import { runSummaries } from './summaries.js';
 import { liveToolOutput } from './toolOutput.js';
@@ -110,6 +110,7 @@ export async function streamTurn({
       model: mainModel,
       tools: agent.aiAgent.tools,
       onUnavailable: strictAttachments ? 'throw' : 'marker',
+      overrideAccess,
     });
 
     result = await agent.aiAgent.stream({
@@ -166,7 +167,7 @@ export async function streamTurn({
           agent: { slug: agent.slug, runId, chatId },
           overrideAccess,
         },
-        seen: messageSourceIds(last?.role === 'assistant' ? last : undefined),
+        ...(last?.role === 'assistant' ? { resumed: last } : {}),
       }),
     );
 
@@ -197,7 +198,10 @@ export async function streamTurn({
               sendSources: true,
               messageMetadata: ({ part }) =>
                 part.type === 'finish'
-                  ? { usage: createMessageUsage(part.totalUsage, mainModel, lastStepInputTokens) }
+                  ? {
+                      usage: createMessageUsage(part.totalUsage, mainModel, lastStepInputTokens),
+                      finishReason: part.finishReason,
+                    }
                   : undefined,
             }),
           )

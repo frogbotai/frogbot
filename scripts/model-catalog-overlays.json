@@ -70,6 +70,17 @@
         "context": { "input": 0, "output": 0 },
         "cost": { "input": 2, "output": 12 },
         "providers": ["google"]
+      },
+      {
+        "id": "google/gemini-transcribe-1",
+        "name": "Gemini Transcribe 1",
+        "created": "2026-12-10",
+        "modalities": { "input": ["audio"], "output": ["text"] },
+        "operations": ["audio.transcriptions"],
+        "capabilities": { "streaming": true },
+        "context": { "input": 0, "output": 0 },
+        "cost": { "input": 1.25, "output": 7.5 },
+        "providers": ["google"]
       }
     ]
   },

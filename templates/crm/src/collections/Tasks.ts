@@ -5,6 +5,7 @@ import { reassignAccess, recordAccess } from '../roles';
 export const Tasks: CollectionConfig = {
   slug: 'tasks',
   access: recordAccess('assignee'),
+  trash: true,
   admin: {
     icon: 'check-list',
     useAsTitle: 'title',
@@ -81,7 +82,7 @@ export const Tasks: CollectionConfig = {
       name: 'dueDate',
       type: 'date',
       admin: {
-        date: { pickerAppearance: 'dayOnly', displayFormat: 'MMM d, yyyy' },
+        date: { pickerAppearance: 'dayOnly' },
       },
     },
     {

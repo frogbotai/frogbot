@@ -124,7 +124,12 @@ describe('file references', () => {
       </ChatProvider>,
     );
 
-    expect(screen.getByRole('status').textContent).toBe('Loading attachment: chart.png');
+    const loading = screen.getByRole('group', { name: 'chart.png, loading' });
+
+    expect(loading.dataset.state).toBe('loading');
+    expect(loading.getAttribute('aria-busy')).toBe('true');
+    expect(loading.querySelector('.fb-attachment-card__skeleton')).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByRole('img')).toBeNull();
 
     await settle(() => {
@@ -139,7 +144,7 @@ describe('file references', () => {
     expect(image.className).toBe('fb-file-part__image');
     expect(container.querySelector('figure')?.className).toBe('fb-file-part fb-file-part--image');
     expect(container.querySelector('figcaption')?.textContent).toBe('chart.png');
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'chart.png, loading' })).toBeNull();
 
     expect(adapter.fetch.mock.calls.map(([url]) => String(url))).toEqual([
       `${apiBase}/frogbot`,
@@ -415,9 +420,12 @@ describe('file references', () => {
       </ChatProvider>,
     );
 
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'Attachment unavailable: claimed.txt',
-    );
+    const card = await screen.findByRole('group', { name: 'claimed.txt, unavailable' });
+
+    expect(card.dataset.state).toBe('unavailable');
+    expect(within(card).getByText('claimed.txt')).toBeTruthy();
+    expect(within(card).getByText('Unavailable')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('img')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
     expect(screen.queryByText('Private server details')).toBeNull();
@@ -428,7 +436,11 @@ describe('file references', () => {
   it('does not request an attachment without a chat provider', () => {
     render(<MessagePart part={reference} />);
 
-    expect(screen.getByRole('alert').textContent).toBe('Attachment unavailable: claimed.txt');
+    const card = screen.getByRole('group', { name: 'claimed.txt, unavailable' });
+
+    expect(card.dataset.state).toBe('unavailable');
+    expect(within(card).getByText('Unavailable')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(createObjectURL).not.toHaveBeenCalled();
   });
 
@@ -441,14 +453,76 @@ describe('file references', () => {
       </ChatProvider>,
     );
 
-    await waitFor(() =>
-      expect(screen.getByRole('alert').textContent).toBe('Attachment unavailable: claimed.txt'),
-    );
+    const card = await screen.findByRole('group', { name: 'claimed.txt, unavailable' });
+
+    expect(card.dataset.state).toBe('unavailable');
+    expect(screen.queryByRole('alert')).toBeNull();
 
     expect(adapter.fetch.mock.calls.map(([url]) => String(url)).sort()).toEqual([
       `${apiBase}/agents`,
       `${apiBase}/frogbot`,
     ]);
+  });
+
+  it('renders a user PDF file-reference as an AttachmentCard tile that opens in the panel', async () => {
+    const user = userEvent.setup();
+    const adapter = createAdapter({
+      [metadataPath]: () =>
+        Response.json({
+          id: 'asset-1',
+          filename: 'report.pdf',
+          mimeType: 'application/pdf',
+        }),
+      [`/${assetsSlug}/file/report.pdf`]: () =>
+        new Response('%PDF-1.7', { headers: { 'content-type': 'application/pdf' } }),
+    });
+
+    window.history.replaceState(null, '', '/admin/chats/1');
+
+    render(
+      <ChatProvider adapter={adapter}>
+        <ChatShell panel={<ChatPanel />}>
+          <MessagePart
+            role="user"
+            part={{ ...reference, filename: 'report.pdf', mediaType: 'application/pdf' }}
+          />
+        </ChatShell>
+      </ChatProvider>,
+    );
+
+    const card = await screen.findByRole('group', { name: 'report.pdf, PDF, ready' });
+
+    expect(card.dataset.state).toBe('ready');
+
+    await user.click(screen.getByRole('button', { name: 'Open report.pdf' }));
+
+    expect(
+      within(screen.getByRole('complementary', { name: 'Chat panel' })).getByText('report.pdf'),
+    ).toBeTruthy();
+  });
+
+  it('falls back to a clickable file tile when a stored Office file has empty text', async () => {
+    const adapter = createAdapter({
+      [metadataPath]: () =>
+        Response.json({ id: 'asset-1', filename: 'blank.docx', mimeType: docxType, text: '' }),
+    });
+
+    render(
+      <ChatProvider adapter={adapter}>
+        <ChatShell panel={<ChatPanel />}>
+          <MessagePart
+            role="user"
+            part={{ ...reference, filename: 'blank.docx', mediaType: docxType }}
+          />
+        </ChatShell>
+      </ChatProvider>,
+    );
+
+    const card = await screen.findByRole('group', { name: 'blank.docx, DOCX, ready' });
+
+    expect(card.dataset.state).toBe('ready');
+    expect(within(card).getByText('blank.docx')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open blank.docx' })).toBeTruthy();
   });
 
   it('aborts an old reference and ignores its late metadata when the message changes', async () => {

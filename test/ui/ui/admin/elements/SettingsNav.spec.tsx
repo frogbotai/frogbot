@@ -63,4 +63,25 @@ describe('SettingsNav', () => {
     expect(screen.getByRole('menuitem', { name: 'Sign out' })).not.toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Log out' })).toBeNull();
   });
+
+  it("shows the person's name on the account button and their name and email in its menu", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <NavAdapterProvider pathname="/admin/settings/collections">
+        <SettingsNav
+          {...base}
+          accountEmail="ada@example.com"
+          accountName="Ada"
+          logoutPath="/admin/logout"
+        />
+      </NavAdapterProvider>,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Account' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Ada' }));
+
+    expect(screen.getByText('ada@example.com')).not.toBeNull();
+  });
 });

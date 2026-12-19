@@ -8,7 +8,7 @@ import { type CalendarCreate, createCalendarRange } from '../../../calendar/useC
 import { pickOptionColor } from '../../fields/optionColor.js';
 
 const eventBorderColors: Record<OptionColor, string> = {
-  blue: 'var(--color-border-selected-strong)',
+  blue: 'var(--special-multiplayer-blue)',
   gray: 'var(--color-border-strong)',
   green: 'var(--color-border-success-strong)',
   pink: 'var(--color-border-assistive-strong)',

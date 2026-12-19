@@ -62,6 +62,13 @@ describe('resolveUsageCollection', () => {
     }
   });
 
+  it('caps clientUserId at the 256 characters /v1/messages accepts', () => {
+    const base = resolveUsageCollection(makeConfig()).collections.at(-1);
+    const field = base?.fields.find((f) => 'name' in f && f.name === 'clientUserId');
+
+    expect(field).toMatchObject({ type: 'text', maxLength: 256 });
+  });
+
   it('injects usage logs only when AI is configured', () => {
     expect(resolveUsageCollection(makeConfig()).collections.at(-1)?.slug).toBe(USAGE_LOGS_SLUG);
     expect(resolveUsageCollection(makeConfig({ ai: undefined })).collections).toEqual([]);

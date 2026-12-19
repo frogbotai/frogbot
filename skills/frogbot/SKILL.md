@@ -10,7 +10,7 @@ description: >-
 license: MIT
 metadata:
   author: 'frogbotai'
-  version: '0.44.0'
+  version: '0.46.2'
 ---
 
 # FrogBot Application Development
@@ -41,6 +41,7 @@ Read the smallest relevant reference before editing:
 | Configure database, storage, or email services                                     | [ADAPTERS.md](reference/ADAPTERS.md)                               |
 | Configure auth, admin UI, dashboard, navigation, preview, or localization          | [ADVANCED.md](reference/ADVANCED.md)                               |
 | Choose fields and views, or build a widget, view or field from UI components       | [ADMIN-DESIGN.md](reference/ADMIN-DESIGN.md)                       |
+| Decide each collection's views, or change views in an app people use               | [DESIGN-JUDGMENT.md](reference/DESIGN-JUDGMENT.md)                 |
 | Author a config-transforming plugin                                                | [PLUGIN-DEVELOPMENT.md](reference/PLUGIN-DEVELOPMENT.md)           |
 | Configure and run agents or runtime skills                                         | [AGENTS.md](reference/AGENTS.md)                                   |
 | Define and register agent tools                                                    | [TOOLS.md](reference/TOOLS.md)                                     |
@@ -72,6 +73,7 @@ Before you build a feature from scratch, check this table. If a package covers i
 | An audit log of every create, update and delete                     | `@frogbotai/plugin-audit-log`                                            | [Audit log](https://docs.frogbot.ai/plugins/audit-log)                                             |
 | Public forms that create records                                    | `@frogbotai/plugin-forms`                                                | [Forms](https://docs.frogbot.ai/plugins/forms)                                                     |
 | CSV and JSON import and export                                      | `@frogbotai/plugin-import-export`                                        | [Import and export](https://docs.frogbot.ai/plugins/import-export)                                 |
+| One tenant per client, with a tenant picker                         | `@frogbotai/plugin-multi-tenant`                                         | [Multi-tenant](https://docs.frogbot.ai/plugins/multi-tenant)                                       |
 | Parent and child records with breadcrumbs                           | `@frogbotai/plugin-nested-docs`                                          | [Nested docs](https://docs.frogbot.ai/plugins/nested-docs)                                         |
 | Stripe billing and webhooks                                         | `@frogbotai/plugin-stripe`                                               | [Stripe](https://docs.frogbot.ai/plugins/stripe)                                                   |
 | SEO fields and URL redirects                                        | `@frogbotai/plugin-seo`, `@frogbotai/plugin-redirects`                   | [SEO](https://docs.frogbot.ai/plugins/seo), [Redirects](https://docs.frogbot.ai/plugins/redirects) |
@@ -112,7 +114,7 @@ const config: FrogBotConfig = {
     defaultModel: 'openai/gpt-5.4-mini',
     providers: { openai: true }, // reads OPENAI_API_KEY from .env
   },
-  admin: {},
+  admin: { autoLogin: {} }, // signs you in on this computer under `frogbot dev`/`up`
   agents: [general(), assistant],
 };
 
@@ -294,7 +296,10 @@ For everything after the first deploy (pulling, logs, keys, a custom domain, inv
 ```text
 src/
 ├── agents/
-│   └── assistant.ts
+│   ├── assistant.ts
+│   └── supportAgent/
+│       ├── index.ts
+│       └── system.ts
 ├── app/
 │   └── (frogbot)/
 │       ├── [[...segments]]/
@@ -308,21 +313,27 @@ src/
 │   │   └── index.ts
 │   └── Users.ts
 ├── frogbot-types.ts
-└── frogbot.config.ts
+├── frogbot.config.ts
+└── pieces/
+    └── gmail.ts
 ```
 
 Before you choose a collection's fields, columns and views, or build a dashboard widget, custom view or field, read [ADMIN-DESIGN.md](reference/ADMIN-DESIGN.md). Decide who uses each screen and what for (from the optional follow-up answer, or your own judgement), show read-only data as text rather than grey inputs, open on the view that fits the job (a gallery for videos), and build from the `@frogbotai/ui` components it lists, such as `Stat`, `Value`, `StatusBadge`, `FactList` and `ReportView`, on the theme tokens.
 
+Before you pick each collection's views, or change the views, columns or dashboard of an app people already use, read [DESIGN-JUDGMENT.md](reference/DESIGN-JUDGMENT.md): the shape of each collection's work decides its first view, and changing a view's defaults can reset what each person set up for themselves.
+
 Give every collection that shows in the sidebar an `admin.icon` that says what it holds, Users included; without one the sidebar shows a folder. Pick from the names in [COLLECTIONS.md](reference/COLLECTIONS.md#icons).
 
 Each collection is a TitleCase file with a named export, imported by its own path; when it grows hooks, access rules, or endpoints, move it to `<Name>/index.ts` — the config import doesn't change.
+
+Each agent is a camelCase file with a named export. Keep a short prompt inline; when it grows past a few paragraphs, move the agent to `<agent>/index.ts` and the prompt to `<agent>/system.ts`, exported as `instructions` ([AGENTS.md](reference/AGENTS.md#long-instructions)). Create each piece instance once, in `src/pieces/<piece>.ts`, and import it from there into every agent, plugin and job that uses it ([PIECES.md](reference/PIECES.md#use-a-piece)).
 
 Use `frogbot.config.ts` as the configuration entry, `req.frogbot` in request callbacks, and `frogbot-types.ts` for generated application types.
 
 ## Working Rules
 
 - Verify imports against installed public exports; do not invent package subpaths.
-- Make the first login with `npx frogbot users create <email>` (add `--set <field>=<value>` for required fields): it prints a random password once; `npx frogbot users reset-password <email>` prints a new one for an existing user. Never write a password into a script, seed, template or config. After making a local login, ask the person before `frogbot deploy --data`, which copies users with their passwords.
+- Make the first login with `npx frogbot users create <email>` (add `--set <field>=<value>` for required fields): it prints a random password once; `npx frogbot users reset-password <email>` prints a new one for an existing user. Auto sign-in is on only where the config sets `admin.autoLogin`: for a brand-new app or a first build, set `admin: { autoLogin: {} }` (the templates do), so the app that `frogbot up` or `frogbot dev` runs opens signed in as the first user on this computer and you can just hand the person the link. That user is their dev login: with auto sign-in off, the same email and password sign in on the login page, and `frogbot users reset-password <email>` prints a new password if it's lost. It never runs in production (`frogbot start`, deploys). After the first build, remove the line unless the person wants to keep it. Never write a password into a script, seed, template or config. After making a local login, ask the person before `frogbot deploy --data`, which copies users with their passwords.
 - Keep server credentials, database adapters, pieces, and gateway construction out of client components.
 - Pass `req` through nested operations and decide explicitly whether access should be overridden.
 - Prefer indexed query constraints over per-record or network checks in access functions.
@@ -363,6 +374,7 @@ Prefer each bundled local file. If only this hosted entry is available, use its 
 | Adapters                | [ADAPTERS.md](reference/ADAPTERS.md)                               | [raw](https://raw.githubusercontent.com/frogbotai/frogbot/main/skills/frogbot/reference/ADAPTERS.md)                |
 | Advanced features       | [ADVANCED.md](reference/ADVANCED.md)                               | [raw](https://raw.githubusercontent.com/frogbotai/frogbot/main/skills/frogbot/reference/ADVANCED.md)                |
 | Admin design            | [ADMIN-DESIGN.md](reference/ADMIN-DESIGN.md)                       | [raw](https://raw.githubusercontent.com/frogbotai/frogbot/main/skills/frogbot/reference/ADMIN-DESIGN.md)            |
+| Design judgment         | [DESIGN-JUDGMENT.md](reference/DESIGN-JUDGMENT.md)                 | [raw](https://raw.githubusercontent.com/frogbotai/frogbot/main/skills/frogbot/reference/DESIGN-JUDGMENT.md)         |
 | Plugin development      | [PLUGIN-DEVELOPMENT.md](reference/PLUGIN-DEVELOPMENT.md)           | [raw](https://raw.githubusercontent.com/frogbotai/frogbot/main/skills/frogbot/reference/PLUGIN-DEVELOPMENT.md)      |
 | Agents                  | [AGENTS.md](reference/AGENTS.md)                                   | [raw](https://raw.githubusercontent.com/frogbotai/frogbot/main/skills/frogbot/reference/AGENTS.md)                  |
 | Tools                   | [TOOLS.md](reference/TOOLS.md)                                     | [raw](https://raw.githubusercontent.com/frogbotai/frogbot/main/skills/frogbot/reference/TOOLS.md)                   |

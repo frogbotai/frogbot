@@ -1,3 +1,5 @@
+import type { PayloadComponent } from 'payload';
+
 export const adminIconExports = [
   'ActivityIcon',
   'AirplaneIcon',
@@ -22,18 +24,24 @@ export const adminIconExports = [
   'BrainIcon',
   'BranchIcon',
   'BrandAmexIcon',
+  'BrandAsanaIcon',
   'BrandChatGptIcon',
   'BrandChromeIcon',
   'BrandClaudeAiIcon',
   'BrandDiscoverIcon',
   'BrandDropboxIcon',
   'BrandFacebookIcon',
+  'BrandFigmaIcon',
   'BrandFrogBotHeadIcon',
   'BrandFrogBotIcon',
   'BrandGitHubIcon',
+  'BrandGitLabIcon',
   'BrandGoogleGeminiIcon',
   'BrandGoogleIcon',
+  'BrandHubSpotIcon',
   'BrandInstagramIcon',
+  'BrandJiraIcon',
+  'BrandLinearIcon',
   'BrandLinkedInIcon',
   'BrandMastercardIcon',
   'BrandMcpIcon',
@@ -41,6 +49,7 @@ export const adminIconExports = [
   'BrandNotionIcon',
   'BrandOktaIcon',
   'BrandRedditIcon',
+  'BrandSalesforceIcon',
   'BrandSlackIcon',
   'BrandStripeIcon',
   'BrandTwitterIcon',
@@ -96,6 +105,7 @@ export const adminIconExports = [
   'GoBackwardIcon',
   'GoForwardIcon',
   'GraduationCapIcon',
+  'GripVerticalIcon',
   'HandCoinsIcon',
   'HeadsetIcon',
   'HeartIcon',
@@ -116,6 +126,7 @@ export const adminIconExports = [
   'LinkIcon',
   'LinkSquareIcon',
   'ListIcon',
+  'ListNumberedIcon',
   'LoadingIcon',
   'LockCheckIcon',
   'LockIcon',
@@ -161,6 +172,7 @@ export const adminIconExports = [
   'RobotIcon',
   'RocketIcon',
   'RookIcon',
+  'RotateIcon',
   'ScaleIcon',
   'ScrollIcon',
   'SearchIcon',
@@ -195,6 +207,7 @@ export const adminIconExports = [
   'TrendingUpIcon',
   'TrophyIcon',
   'TruckIcon',
+  'UnavailableIcon',
   'UploadIcon',
   'UserAddIcon',
   'UserShieldIcon',
@@ -245,3 +258,11 @@ export const collectionsWithoutIcon = (collections: readonly IconCollection[]): 
   collections
     .filter(({ admin }) => !admin?.icon && !admin?.hidden && admin?.group !== false)
     .map(({ slug }) => slug);
+
+/** The collection icon component for `admin.icon`: a component as is, a built-in name drawn by `CollectionIcon`. */
+export function collectionIconComponent(icon: unknown): PayloadComponent | undefined {
+  if (!icon) return undefined;
+  if (isIconComponent(icon)) return icon as PayloadComponent;
+
+  return { path: '@frogbotai/ui/admin/rsc#CollectionIcon', clientProps: { icon } };
+}

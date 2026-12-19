@@ -4,6 +4,7 @@ import type {
   PayloadRequest,
 } from 'payload';
 
+import { collectionIconComponent, validateAdminIcon } from '../../admin/icons.js';
 import type { CollectionView } from '../../admin/views/types.js';
 import { buildAggregateEndpoints } from '../../aggregate/endpoints.js';
 import { sessionAgeHooks, validateMaxSessionAge } from '../../auth/sessionAge.js';
@@ -38,11 +39,15 @@ import {
 } from '../../fields/baseFields/autonumber/scope.js';
 import type { OnAutonumber, OnAutonumberKey } from '../../fields/config/sanitizeSystemKinds.js';
 import { sanitizeVectorFields } from '../../fields/config/sanitizeVector.js';
-import { wrapFieldRequestFunctions } from '../../fields/config/wrapRequestFunctions.js';
+import {
+  wrapFieldRequestFunctions,
+  wrapRequestFunction,
+} from '../../fields/config/wrapRequestFunctions.js';
 import { pieceInstanceDefinition } from '../../pieces/definePiece.js';
 import { toPayloadCollectionConfig, toPayloadFields } from '../../seams/config.js';
 import { buildSearchEndpoints } from '../../search/endpoints.js';
 import type { SearchIndexDescriptors } from '../../search/types.js';
+import { missingFileHandler } from '../../uploads/missingFile.js';
 import { isRecord } from '../../utilities/isRecord.js';
 import type { CollectionAdminComponents, CollectionConfig } from './types.js';
 
@@ -149,7 +154,7 @@ function sanitizeUpload(
   return {
     ...config,
     staticDir: config.staticDir || `files/${slug}`,
-    ...(handlers ? { handlers: wrapUploadHandlers(handlers, attachFrogBot) } : {}),
+    handlers: [...wrapUploadHandlers(handlers ?? [], attachFrogBot), missingFileHandler(slug)],
   };
 }
 
@@ -233,7 +238,11 @@ export function sanitizeCollection(
     onAutonumber?.(path, scope);
   };
 
-  const select = withAIFieldSelect(c.fields, base.select);
+  const select = withAIFieldSelect(
+    c.fields,
+    base.select && (wrapRequestFunction(base.select) as typeof base.select),
+  );
+
   const {
     beforeSignIn: _beforeSignIn,
     ...existingHooks
@@ -276,6 +285,9 @@ export function sanitizeCollection(
       : {}),
   };
 
+  const Icon = collectionIconComponent(c.admin?.icon);
+  if (Icon) out.admin = { ...out.admin, components: { ...out.admin?.components, Icon } };
+
   const scopedIndexes = scopedAutonumberIndexes({ collection: out, entries: scopedAutonumbers });
 
   if (scopedIndexes.length) out.indexes = [...(out.indexes ?? []), ...scopedIndexes];
@@ -283,6 +295,18 @@ export function sanitizeCollection(
   const auth = c.auth !== undefined && c.auth !== false;
 
   if (auth && c.versions === undefined) out.versions = false;
+
+  if (c.admin && Object.hasOwn(c.admin, 'defaultDocumentLayout')) {
+    throw new Error(
+      `[frogbot] Collection '${c.slug}' admin.defaultDocumentLayout isn't a FrogBot option: the first entry in admin.views is the default view, so list a gallery view first for a grid. See https://docs.frogbot.ai/admin/collection-gallery.`,
+    );
+  }
+
+  if (c.admin?.components && Object.hasOwn(c.admin.components, 'Icon')) {
+    throw new Error(
+      `[frogbot] Collection '${c.slug}' admin.components.Icon isn't a FrogBot option: set admin.icon to a built-in icon name or a component path. See https://docs.frogbot.ai/admin/admin-navigation#collection-icons-and-placement.`,
+    );
+  }
 
   if (typeof c.auth === 'object') {
     if (Object.hasOwn(c.auth, 'useAPIKey')) {
@@ -354,11 +378,12 @@ export function sanitizeCollection(
       ...(takesSignIn ? { signInCollection: true } : {}),
       ...(signIn.length
         ? {
-            signIn: signIn.map((method) => ({
-              slug: method.slug,
-              piece: method.piece,
-              label: pieceInstanceDefinition(method).label,
-            })),
+            signIn: signIn.map((method) => {
+              const { label, icon } = pieceInstanceDefinition(method);
+              validateAdminIcon(icon);
+
+              return { slug: method.slug, piece: method.piece, label, ...(icon ? { icon } : {}) };
+            }),
           }
         : {}),
     },
@@ -401,6 +426,13 @@ export function sanitizeCollection(
         }
       : {}),
   };
+
+  out.hooks = Object.fromEntries(
+    Object.entries(out.hooks).map(([name, hooks]) => [
+      name,
+      Array.isArray(hooks) && hooks.length ? hooks.map(wrapRequestFunction) : hooks,
+    ]),
+  );
 
   out.endpoints = wrapEndpointList(
     [

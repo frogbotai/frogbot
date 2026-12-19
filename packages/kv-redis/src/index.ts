@@ -7,6 +7,9 @@ import {
   kvAtomic,
   type KVAtomicAdapter,
   type KVLock,
+  type KVMessageHandler,
+  kvPubSub,
+  type KVPubSubAdapter,
   type KVSetOptions,
   validateKVTTL,
 } from 'frogbot/kv';
@@ -43,8 +46,17 @@ if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
 return redis.call('DEL', KEYS[1])
 `;
 
-export class RedisKVAdapter extends PayloadRedisKVAdapter implements KVAtomicAdapter {
+type RedisChannel = { handlers: Set<KVMessageHandler>; ready: Promise<unknown> };
+
+export class RedisKVAdapter
+  extends PayloadRedisKVAdapter
+  implements KVAtomicAdapter, KVPubSubAdapter
+{
   readonly [kvAtomic] = true as const;
+  readonly [kvPubSub] = true as const;
+
+  private channels = new Map<string, RedisChannel>();
+  private subscriber?: ReturnType<PayloadRedisKVAdapter['redisClient']['duplicate']>;
 
   override async set(key: string, value: KVStoreValue, options?: KVSetOptions): Promise<void> {
     if (options?.ttl === undefined) {
@@ -78,6 +90,57 @@ export class RedisKVAdapter extends PayloadRedisKVAdapter implements KVAtomicAda
         JSON.stringify(lock.token),
       )) === 1
     );
+  }
+
+  async publish(channel: string, message: string): Promise<void> {
+    await this.redisClient.publish(`${this.keyPrefix}${channel}`, message);
+  }
+
+  async subscribe(channel: string, handler: KVMessageHandler): Promise<() => Promise<void>> {
+    const key = `${this.keyPrefix}${channel}`;
+    const subscriber = (this.subscriber ??= this.createSubscriber());
+    const existing = this.channels.get(key);
+    const entry = existing ?? { handlers: new Set(), ready: subscriber.subscribe(key) };
+
+    entry.handlers.add(handler);
+    this.channels.set(key, entry);
+
+    try {
+      await entry.ready;
+    } catch (error) {
+      entry.handlers.delete(handler);
+
+      if (this.channels.get(key) === entry) this.channels.delete(key);
+
+      throw error;
+    }
+
+    return async () => {
+      entry.handlers.delete(handler);
+
+      if (entry.handlers.size || this.channels.get(key) !== entry) return;
+
+      this.channels.delete(key);
+
+      if (this.channels.size) {
+        await subscriber.unsubscribe(key);
+
+        return;
+      }
+
+      this.subscriber = undefined;
+      await subscriber.quit();
+    };
+  }
+
+  private createSubscriber() {
+    const subscriber = this.redisClient.duplicate();
+
+    subscriber.on('message', (channel: string, message: string) => {
+      for (const handler of this.channels.get(channel)?.handlers ?? []) handler(message);
+    });
+
+    return subscriber;
   }
 
   private async evalTTL({

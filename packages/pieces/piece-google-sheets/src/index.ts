@@ -66,6 +66,7 @@ export const googleSheetsActions = [
 export const createGoogleSheets = definePiece({
   slug: 'google-sheets',
   label: 'Google Sheets',
+  icon: 'brand-google',
   admin: {
     description: 'Read, edit, and manage spreadsheets and worksheets',
     group: 'Productivity',

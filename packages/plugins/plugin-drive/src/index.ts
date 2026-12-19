@@ -1,22 +1,16 @@
-import type { CollectionConfig, FrogBotConfig, FrogBotRequest } from 'frogbot';
-import { definePlugin, FROGBOT_QUEUE } from 'frogbot';
+import type { CollectionConfig, FrogBotConfig, OnInit } from 'frogbot';
+import { defaultNavItems, definePlugin, FROGBOT_QUEUE } from 'frogbot';
 
-import { pendingCollection, withDrive } from './collections.js';
+import { adoptKey, queueAdopt, runAdopt } from './adopt.js';
+import { withDrive } from './collections.js';
+import { withDriveArtifacts } from './driveArtifacts.js';
+import { createArtifactEndpoint, fileArtifactEndpoint } from './endpoints/artifacts.js';
 import { browseEndpoint } from './endpoints/browse.js';
 import { configEndpoint } from './endpoints/config.js';
 import { renameEndpoint, restoreVersionEndpoint, shareEndpoint } from './endpoints/manage.js';
 import { moveEndpoint, movePreviewEndpoint } from './endpoints/move.js';
 import { markEndpoint, marksCollection } from './marks.js';
-import { runBackfill, runRecompute } from './recompute.js';
-import {
-  BACKFILL_TASK,
-  type DriveRuntime,
-  MARKS_SLUG,
-  PENDING_SLUG,
-  PURGE_TASK,
-  RECOMPUTE_TASK,
-  TEXT_TASK,
-} from './runtime.js';
+import { ADOPT_TASK, type DriveRuntime, MARKS_SLUG, PURGE_TASK, TEXT_TASK } from './runtime.js';
 import { runText } from './text.js';
 import { driveTools } from './tools.js';
 import { purgeEndpoint, purgeExpired, restoreEndpoint } from './trash.js';
@@ -27,17 +21,20 @@ export { extractText } from './text.js';
 export { READ_CHARS } from './tools.js';
 export { TRASH_DAYS } from './trash.js';
 export type {
+  DriveArtifactKindInfo,
+  DriveArtifactPreview,
   DriveBrowseResult,
   DriveCanShare,
   DriveClientConfig,
   DriveEntry,
-  DriveGrant,
-  DriveGrantTarget,
   DriveItem,
   DriveItemKind,
   DriveLevel,
   DriveMovePreview,
   DrivePluginOptions,
+  DriveSharing,
+  DriveTypeFilter,
+  DriveUserHasAccessToAll,
   DriveView,
 } from './types.js';
 
@@ -46,8 +43,6 @@ declare module 'frogbot' {
     'plugin-drive': DrivePluginOptions;
   }
 }
-
-const DEFAULT_RECOMPUTE_LIMIT = 200;
 
 const DRIVE_PATH = '/drive';
 
@@ -68,19 +63,17 @@ function withDriveLink(navItems: NavItems | undefined, path: string, label: stri
     return async (args) => [...(await navItems(args)), link];
   }
 
-  return [...(navItems ?? []), link];
+  return [...(navItems ?? defaultNavItems), link];
+}
+
+function onInitList(config: FrogBotConfig): OnInit[] {
+  if (config.onInit === undefined) return [];
+
+  return Array.isArray(config.onInit) ? config.onInit : [config.onInit];
 }
 
 function adminPath(adminRoute: string, path: string): string {
   return `${adminRoute.replace(/\/$/, '')}${path}`;
-}
-
-function defaultRoles(req: FrogBotRequest): string[] {
-  const roles = (req.user as { roles?: unknown } | null | undefined)?.roles;
-
-  return Array.isArray(roles)
-    ? roles.filter((role): role is string => typeof role === 'string')
-    : [];
 }
 
 function foldersCollection(slug: string): CollectionConfig {
@@ -96,11 +89,7 @@ function foldersCollection(slug: string): CollectionConfig {
 const drive = definePlugin<DrivePluginOptions | undefined>({
   slug: 'plugin-drive',
   order: 300,
-  plugin: ({ config, options = {}, plugins }) => {
-    if (config.collections.some(({ slug }) => slug === PENDING_SLUG)) {
-      throw new Error(`[plugin-drive] Collection slug '${PENDING_SLUG}' already exists.`);
-    }
-
+  plugin: ({ config, options = {} }) => {
     const marked = config.collections.filter((collection) => collection.file === true);
 
     if (marked.length > 1) {
@@ -127,21 +116,19 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
       }
     }
 
-    const rolesOptions = plugins['plugin-roles']?.options as
-      { resolveRoles?: (req: FrogBotRequest) => string[] } | undefined;
-
     const usersSlug = typeof config.admin?.user === 'string' ? config.admin.user : 'users';
 
     const runtime: DriveRuntime = {
       filesSlug,
       foldersSlug,
+      artifactKinds: [],
+      hideFilesCollection: options.hideFilesCollection ?? options.admin !== false,
       folderField: `_h_${foldersSlug}`,
       usersSlug,
       userTitle: config.collections.find((collection) => collection.slug === usersSlug)?.admin
         ?.useAsTitle,
-      resolveRoles: rolesOptions?.resolveRoles ?? defaultRoles,
       canShare: options.canShare,
-      recomputeLimit: options.recomputeLimit ?? DEFAULT_RECOMPUTE_LIMIT,
+      userHasAccessToAll: options.userHasAccessToAll,
       access: {},
       searchIndex: Object.keys(existingFiles?.search ?? {})[0],
     };
@@ -165,37 +152,32 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
       }),
       ...(existingFolders ? [] : [withDrive(runtime, folders, 'folder')]),
       ...(existingFiles ? [] : [withDrive(runtime, files, 'file')]),
-      pendingCollection(),
       marksCollection(runtime),
     ];
 
     const tasks: JobTask[] = [
       {
-        slug: RECOMPUTE_TASK,
-        retries: 3,
-        inputSchema: [{ name: 'folder', type: 'text', required: true }],
-        handler: async ({ input, req }) => {
-          await runRecompute(runtime, req, String((input as { folder: unknown }).folder));
-
-          return { output: {} };
-        },
-      },
-      {
-        slug: BACKFILL_TASK,
-        inputSchema: [{ name: 'owner', type: 'text' }],
-        handler: async ({ input, req }) => {
-          const owner = (input as { owner?: unknown } | undefined)?.owner;
-
-          await runBackfill(runtime, req, typeof owner === 'string' && owner ? owner : undefined);
-
-          return { output: {} };
-        },
-      },
-      {
         slug: TEXT_TASK,
         inputSchema: [{ name: 'id', type: 'json', required: true }],
         handler: async ({ input, req }) => {
           await runText(runtime, req, (input as { id: string | number }).id);
+
+          return { output: {} };
+        },
+      },
+      {
+        slug: ADOPT_TASK,
+        inputSchema: [
+          { name: 'collection', type: 'text', required: true },
+          { name: 'owned', type: 'number' },
+          { name: 'toFirstUser', type: 'number' },
+          { name: 'named', type: 'number' },
+        ],
+        concurrency: {
+          key: ({ input }) => adoptKey((input as { collection: string }).collection),
+        },
+        handler: async ({ input, req }) => {
+          await runAdopt(runtime, req, input as { collection: string });
 
           return { output: {} };
         },
@@ -214,9 +196,10 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
     const adminRoute = config.routes?.admin ?? '/';
     const admin = options.admin === false ? undefined : (config.admin ?? {});
 
-    return {
+    const nextConfig: FrogBotConfig = {
       ...config,
       collections,
+      onInit: [...onInitList(config), (frogbot) => queueAdopt(runtime, frogbot)],
       ...(admin
         ? {
             admin: {
@@ -250,6 +233,8 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
         ...(config.endpoints ?? []),
         configEndpoint(runtime),
         browseEndpoint(runtime),
+        createArtifactEndpoint(runtime),
+        fileArtifactEndpoint(runtime),
         markEndpoint(runtime),
         moveEndpoint(runtime),
         movePreviewEndpoint(runtime),
@@ -264,15 +249,18 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
         tasks: [...(config.jobs?.tasks ?? []), ...tasks],
       },
     };
+
+    return withDriveArtifacts(nextConfig, runtime);
   },
 });
 
 /**
  * Drive for the app's files: adopts the `file: true` collection (or adds `files`) and its folders,
- * and adds owners, sharing that flows down from folders, file versions, a sha256 per upload and
- * extracted text for search. Its rules are ANDed with the collections' own `access`. It adds a
- * Drive page to the admin, Save to Drive and `@` Drive files to the admin chat, the
- * `drive_search`, `drive_read` and `drive_save` tools, and a daily job that empties the trash of
- * items trashed over 30 days ago.
+ * and adds owners, sharing with viewers, editors and everyone signed in that flows down from
+ * folders, file versions, a sha256 per upload and extracted text for search. Its rules are ANDed
+ * with the collections' own `access`. It adds a Drive page to the admin, Save to Drive and `@`
+ * Drive files to the admin chat, the `drive_search`, `drive_read` and `drive_save` tools, a daily
+ * job that empties the trash of items trashed over 30 days ago, and a job on its first start that
+ * gives items saved before Drive an owner and a name.
  */
 export const drivePlugin = drive;

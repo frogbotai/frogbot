@@ -5,7 +5,7 @@ description: "Create and authenticate multiple named API keys with the API keys 
 keywords: ["API keys", "authentication", "plugins", "security"]
 ---
 
-The API keys plugin adds an `api-keys` collection, API-key authentication, and admin controls for creating and revoking keys. Each user can own multiple named keys, and each key can be revoked independently.
+The API keys plugin adds an `api-keys` collection, API-key authentication, and admin controls for creating, rotating and revoking keys. Each user can own multiple named keys, and each key can be revoked independently.
 
 ## Install
 
@@ -223,3 +223,5 @@ await revokeApiKey({ req, collectionSlug: 'api-keys', id, cascade: false }); // 
 When a cascading revoke would take working keys, including ones below a key revoked on its own, the admin's revoke dialog shows **Also revoke the keys it made**, checked by default. `frogbot dojo logout` revokes only the CLI's own key, so the keys it made keep working.
 
 Rotating mints the new key first and revokes the old one only once the new one exists, so a refused rotation (a cap above the parent's, say) leaves the old key working. The new key keeps the old key's `mintedBy`, including when a key rotates itself, and the keys the old one minted move to the new one.
+
+In the admin, **Rotate** sits beside **Revoke** on each live key you own. It asks first, then shows the new key once, like **Create API key**. Admins who can revoke other people's keys don't see it on those keys.

@@ -90,7 +90,9 @@ describe('docs fences gate', () => {
   it('uses bash for migrations commands', () => {
     const migrations = readFileSync(join(repoRoot, 'docs', 'database', 'migrations.mdx'), 'utf8');
 
-    expect(migrations).not.toContain('```text\nnpx frogbot migrate');
-    expect(migrations.match(/^```bash\nnpx frogbot migrate/gm)).toHaveLength(9);
+    const fences = migrations.match(/^```\w*\nnpx frogbot migrate/gm) ?? [];
+
+    expect(fences.length).toBeGreaterThan(0);
+    expect(fences.filter((fence) => !fence.startsWith('```bash\n'))).toEqual([]);
   });
 });

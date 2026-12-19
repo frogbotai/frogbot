@@ -1,8 +1,8 @@
 'use client';
 
 import {
-  Account,
   Link,
+  useAuth,
   useNav,
   usePathname,
   usePreferences,
@@ -12,8 +12,10 @@ import {
 import { PREFERENCE_KEYS } from 'payload/shared';
 import type { MouseEvent, ReactNode } from 'react';
 
+import { UserAvatar } from '../../../components/user-avatar.js';
 import { NavAdapterProvider, type NavLinkProps } from '../../../nav/adapter.js';
 import { NavShell, type NavShellProps } from '../../../nav/NavShell.js';
+import { useUserAvatar } from '../../utilities/useUserAvatar.js';
 import { pendingSaves, settleSaves } from '../../views/records/saveRecord.js';
 import { ChatDetailSetting } from '../ChatDetailSetting/index.client.js';
 import type { PaletteModel } from '../CommandPalette/buildPaletteModel.js';
@@ -29,6 +31,8 @@ export type FrogBotNavClientProps = Omit<
   /** Chat is on, so the account page offers the chat detail level. */
   chatDetail?: boolean;
   CustomAvatar?: ReactNode;
+  /** Saved nav section states read on the server, by preference key. */
+  initialPreferences?: Readonly<Record<string, unknown>>;
   items: NonNullable<NavShellProps['navItems']>;
   palette: PaletteModel;
   settingsPath: string;
@@ -38,6 +42,7 @@ export type FrogBotSettingsNavClientProps = SettingsNavProps & {
   /** Chat is on, so the account page offers the chat detail level. */
   chatDetail?: boolean;
   initialOpen?: boolean;
+  initialWidth?: number;
   palette: PaletteModel;
 };
 
@@ -73,9 +78,11 @@ function PayloadLink({ onClick, ...props }: NavLinkProps) {
 function PayloadNavAdapter({
   chatDetail = false,
   children,
+  initialPreferences,
 }: {
   chatDetail?: boolean;
   children: ReactNode;
+  initialPreferences?: Readonly<Record<string, unknown>>;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -102,6 +109,7 @@ function PayloadNavAdapter({
       pathname={pathname}
       preferences={{
         get: (key) => getPreference(key),
+        initial: initialPreferences,
         set: (key, value) => setPreference(key, value, key === PREFERENCE_KEYS.NAV),
       }}
     >
@@ -112,19 +120,29 @@ function PayloadNavAdapter({
   );
 }
 
+function AccountAvatar({ name }: { name?: string }) {
+  const { user } = useAuth();
+  const picture = useUserAvatar();
+
+  return <UserAvatar {...picture(user ?? {})} name={name} size={24} />;
+}
+
 /** FrogBot's sidebar on Payload's router, preferences and nav state. */
 export function FrogBotNavClient({
   CustomAvatar,
   chatDetail,
+  initialPreferences,
   items,
   palette,
   ...props
 }: FrogBotNavClientProps) {
   return (
-    <PayloadNavAdapter chatDetail={chatDetail}>
+    <PayloadNavAdapter chatDetail={chatDetail} initialPreferences={initialPreferences}>
       <NavShell
         {...props}
-        accountIcon={CustomAvatar !== undefined ? CustomAvatar : <Account />}
+        accountIcon={
+          CustomAvatar !== undefined ? CustomAvatar : <AccountAvatar name={props.accountName} />
+        }
         navItems={items}
         scrollClassName="nav__scroll"
       />
@@ -137,6 +155,7 @@ export function FrogBotNavClient({
 export function FrogBotSettingsNavClient({
   chatDetail,
   initialOpen,
+  initialWidth,
   palette,
   ...settings
 }: FrogBotSettingsNavClientProps) {
@@ -145,6 +164,7 @@ export function FrogBotSettingsNavClient({
       <NavShell
         homePath={settings.backHref}
         initialOpen={initialOpen}
+        initialWidth={initialWidth}
         scrollClassName="nav__scroll"
       >
         <SettingsNav {...settings} />

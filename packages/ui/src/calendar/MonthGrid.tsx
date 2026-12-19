@@ -46,6 +46,7 @@ import { useGridEdges } from './useGridEdges.js';
 import { useNow } from './useNow.js';
 
 const DEFAULT_ROW_PX = 96;
+const BAR: CalendarEventLayout = { variant: 'bar' };
 const LINE: CalendarEventLayout = { variant: 'line' };
 
 function dayLabel(date: Date, locale: string, timeZone: string) {
@@ -138,11 +139,15 @@ export type MonthGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
   compact?: boolean;
   /** The compact day list's count, such as `11 tasks`. */
   countLabel?: (count: number) => string;
+  /** The last load failed: the compact day list shows no count for an empty day. */
+  failed?: boolean;
   isAllDay?: (event: T) => boolean;
   /** Draws skeleton bars in every day while the first events load. */
   loading?: boolean;
   /** Whether a panel or popover is open: a click on an empty cell then only closes it. */
   overlayOpen?: boolean;
+  /** Events are loading over the shown ones: the compact day list shows no count for an empty day. */
+  refreshing?: boolean;
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
   selectedId?: string | null;
 };
@@ -254,6 +259,8 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
           countLabel={props.countLabel}
           dayLabel={(day) => dayLabel(day, props.locale ?? 'en-US', calendar.range.timeZone)}
           days={days}
+          failed={props.failed}
+          fetching={Boolean(props.loading || props.refreshing)}
           isBar={isBar}
           locale={props.locale ?? 'en-US'}
           month={month}
@@ -331,7 +338,7 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
                         )}
                         heading={dayLabel(day, props.locale ?? 'en-US', calendar.range.timeZone)}
                         key={key}
-                        layout={LINE}
+                        layout={(event) => (isBar(event) ? BAR : LINE)}
                         onOpenDay={() => calendar.openDay(key)}
                         renderEvent={props.renderEvent}
                         style={{

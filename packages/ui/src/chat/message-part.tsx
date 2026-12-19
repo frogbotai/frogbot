@@ -35,7 +35,9 @@ export function MessagePart({ fallback, part, renderData, role }: MessagePartPro
   if (isToolUIPart(known)) return <ToolPart part={known} />;
   if (part.type === 'data-mention' || part.type === 'data-panel-context') return null;
   if (isDataUIPart(known)) return <DataPart part={known} render={renderData} />;
-  if (isFileUIPart(known) || isReasoningFileUIPart(known)) return <FilePart part={known} />;
+  if (isFileUIPart(known) || isReasoningFileUIPart(known)) {
+    return <FilePart part={known} variant={role === 'user' ? 'tile' : 'inline'} />;
+  }
 
   if (
     part.type === 'file-reference' &&
@@ -46,13 +48,14 @@ export function MessagePart({ fallback, part, renderData, role }: MessagePartPro
         id={part.id}
         filename={typeof part.filename === 'string' ? part.filename : undefined}
         origin={part.origin === 'paste' ? 'paste' : undefined}
+        role={role}
       />
     );
   }
 
   if (known.type === 'source-url' || known.type === 'source-document') return null;
 
-  if (part.type === 'step-start') return null;
+  if (part.type === 'step-start' || part.type === 'custom') return null;
 
   return fallback ? (
     fallback(part)

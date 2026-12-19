@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test, type TestInfo } from '@playwright/test';
 
 import { readBackground, setAdminTheme } from './__helpers/adminTheme';
+import { installClock } from './__helpers/clock';
 import { contrast, flatten, shownBackground } from './__helpers/color';
 import { timelineStart } from './__helpers/timelineDate';
 import { tasksSlug } from './fixtures/question/shared';
@@ -180,7 +181,7 @@ test.beforeEach(async ({ page }) => {
     if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
   });
 
-  await page.clock.setFixedTime(now);
+  await installClock(page, now);
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 
   for (const [key, data] of Object.entries(tasks)) {
@@ -654,20 +655,14 @@ test.describe('bands', () => {
     await page.goto(timeline());
     await expect(bar(page, tasks.plan.title)).toBeVisible();
 
-    await page
-      .getByRole('navigation', { name: 'Collection views' })
-      .getByRole('button', { name: 'View menu' })
-      .click();
+    await page.locator('.list-controls').getByRole('button', { name: 'More options' }).click();
 
     await page.getByRole('menuitem', { name: 'Collapse all' }).click();
 
     await expect(page.locator('.frog-timeline__bar')).toHaveCount(0);
     await expect(page.locator('.frog-timeline__band-label--collapsed')).toHaveCount(3);
 
-    await page
-      .getByRole('navigation', { name: 'Collection views' })
-      .getByRole('button', { name: 'View menu' })
-      .click();
+    await page.locator('.list-controls').getByRole('button', { name: 'More options' }).click();
 
     await page.getByRole('menuitem', { name: 'Expand all' }).click();
 

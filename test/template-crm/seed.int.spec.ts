@@ -199,6 +199,19 @@ describe('crm template seed', () => {
     expect((await counts()).companies).toBe(0);
   });
 
+  it('refuses when the only record is a deal in the trash', async () => {
+    const { headers } = await signUp();
+
+    await booted.frogbot.create({
+      collection: 'deals',
+      data: { deletedAt: new Date().toISOString(), name: 'Trashed deal', stage: 'lead' },
+      overrideAccess: true,
+    });
+
+    expect((await post(headers)).status).toBe(409);
+    expect((await counts()).companies).toBe(0);
+  });
+
   it('answers 404 in production and changes nothing', async () => {
     const { headers } = await signUp();
 

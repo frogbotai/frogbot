@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { sanitizeCollection } from '../../../../../packages/frogbot/src/collections/config/sanitize.js';
 import type { CollectionConfig } from '../../../../../packages/frogbot/src/collections/config/types.js';
+import { isMissingFileHandler } from '../../../../../packages/frogbot/src/uploads/missingFile.js';
 
 const sanitize = (auth: unknown, hooks?: CollectionConfig['hooks']) =>
   sanitizeCollection({ slug: 'users', auth, fields: [], hooks } as CollectionConfig, vi.fn(), {
@@ -21,7 +22,7 @@ describe('sanitizeCollection auth', () => {
     expect(collection.auth).toEqual({ tokenExpiration: 60 });
   });
 
-  it('keeps maxSessionAge in FrogBot and wraps the collection refresh hooks with the cap', () => {
+  it('keeps maxSessionAge in FrogBot and wraps the collection refresh hooks with the cap', async () => {
     const existingRefresh = vi.fn();
     const existingAfterRefresh = vi.fn();
     const collection = sanitize(
@@ -34,14 +35,20 @@ describe('sanitizeCollection auth', () => {
     const [check, existing, sign] = collection.hooks?.refresh ?? [];
 
     expect(collection.hooks?.refresh).toHaveLength(3);
-    expect(existing).toBe(existingRefresh);
     expect(check).not.toBe(sign);
+
+    await existing({ req: {} } as never);
+
+    expect(existingRefresh).toHaveBeenCalledOnce();
 
     const [guard, afterRefresh] = collection.hooks?.afterRefresh ?? [];
 
     expect(collection.hooks?.afterRefresh).toHaveLength(2);
-    expect(guard).not.toBe(existingAfterRefresh);
-    expect(afterRefresh).toBe(existingAfterRefresh);
+
+    await afterRefresh({ req: {} } as never);
+
+    expect(existingAfterRefresh).toHaveBeenCalledOnce();
+    expect(guard).not.toBe(afterRefresh);
   });
 });
 
@@ -59,11 +66,23 @@ describe('sanitizeCollection upload', () => {
   );
 
   it('keeps a staticDir the collection sets', () => {
-    expect(upload({ staticDir: 'media', mimeTypes: ['image/*'] })).toEqual({
+    expect(upload({ staticDir: 'media', mimeTypes: ['image/*'] })).toMatchObject({
       staticDir: 'media',
       mimeTypes: ['image/*'],
     });
   });
+
+  it.each([true, { handlers: [vi.fn()] }])(
+    'ends the handlers with the missing-file handler, for upload: %j',
+    (value) => {
+      const { handlers } = upload(value) as {
+        handlers: Parameters<typeof isMissingFileHandler>[0][];
+      };
+
+      expect(handlers).toHaveLength(value === true ? 1 : 2);
+      expect(handlers.map(isMissingFileHandler)).toEqual(value === true ? [true] : [false, true]);
+    },
+  );
 
   it('leaves collections without uploads alone', () => {
     expect(upload(undefined)).toBeUndefined();
@@ -89,5 +108,33 @@ describe('sanitizeCollection query presets', () => {
     );
 
     warn.mockRestore();
+  });
+});
+
+describe('sanitizeCollection admin', () => {
+  it("rejects Payload's defaultDocumentLayout and points to admin.views", () => {
+    const collection = {
+      slug: 'posts',
+      admin: { defaultDocumentLayout: 'grid' },
+      fields: [],
+    } as unknown as CollectionConfig;
+
+    expect(() => sanitizeCollection(collection, vi.fn(), { resolveFrogBot: vi.fn() })).toThrow(
+      "[frogbot] Collection 'posts' admin.defaultDocumentLayout isn't a FrogBot option: the first entry in admin.views is the default view, so list a gallery view first for a grid. See https://docs.frogbot.ai/admin/collection-gallery.",
+    );
+  });
+});
+
+describe('sanitizeCollection admin icon', () => {
+  it("rejects Payload's admin.components.Icon and points to admin.icon", () => {
+    const collection = {
+      slug: 'posts',
+      admin: { components: { Icon: './Icon#Icon' } },
+      fields: [],
+    } as unknown as CollectionConfig;
+
+    expect(() => sanitizeCollection(collection, vi.fn(), { resolveFrogBot: vi.fn() })).toThrow(
+      "[frogbot] Collection 'posts' admin.components.Icon isn't a FrogBot option: set admin.icon to a built-in icon name or a component path. See https://docs.frogbot.ai/admin/admin-navigation#collection-icons-and-placement.",
+    );
   });
 });

@@ -119,6 +119,20 @@ Paragraph with **strong**, *emphasis*, ~~removed~~, [link](https://example.com),
     expect(table?.parentElement?.className).toBe('fb-markdown__table-container');
   });
 
+  it('shows <br> in a table cell as a line break, and as text in code or outside a table', () => {
+    const { container } = render(
+      <Markdown>{'| A | B |\n| - | - |\n| one<br>two | `x<br>y` |\n\nplain <br> text'}</Markdown>,
+    );
+
+    const [first, second] = container.querySelectorAll('td');
+
+    expect(first?.querySelector('br')).not.toBeNull();
+    expect(first?.textContent).not.toContain('<br>');
+    expect(second?.querySelector('br')).toBeNull();
+    expect(second?.textContent).toBe('x<br>y');
+    expect(screen.getByText(/plain <br> text/)).toBeTruthy();
+  });
+
   it('renders horizontal rules', () => {
     const { container } = render(<Markdown>---</Markdown>);
 
@@ -231,5 +245,17 @@ Paragraph with **strong**, *emphasis*, ~~removed~~, [link](https://example.com),
 
     expect(dark).toBeDefined();
     expect((luminance(dark!) + 0.05) / (luminance('#090e1b') + 0.05)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('marks short and long table cells so short values stay on one line', () => {
+    const long = 'Beta outreach to ten design partners before the pilot';
+    const { container } = render(
+      <Markdown>{`| Task | Due |\n| --- | ---: |\n| ${long} | Jan 14 |`}</Markdown>,
+    );
+
+    expect(screen.getByText(long).hasAttribute('data-long')).toBe(true);
+    expect(screen.getByText('Jan 14').hasAttribute('data-short')).toBe(true);
+    expect(screen.getByText('Due').hasAttribute('data-short')).toBe(true);
+    expect(container.querySelector('.fb-markdown__table-container[data-more-end]')).toBeNull();
   });
 });

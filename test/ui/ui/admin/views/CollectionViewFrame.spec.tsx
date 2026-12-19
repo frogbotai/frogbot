@@ -26,9 +26,12 @@ const mocks = vi.hoisted(() => {
     useRecordLinks: vi.fn((_args: { disabled?: boolean }) => undefined),
     smallBreak: false,
     ViewControls: vi.fn(
-      (_props: { beforeActions?: ReactNode[]; hasCreatePermission?: boolean }) => (
-        <div data-testid="view-controls" />
-      ),
+      (_props: {
+        beforeActions?: ReactNode[];
+        hasCreatePermission?: boolean;
+        listMenuItems?: ReactNode[];
+        selection?: ReactNode;
+      }) => <div data-testid="view-controls" />,
     ),
   };
 });
@@ -57,6 +60,7 @@ vi.mock('@payloadcms/ui', () => ({
       </button>
     ),
     ButtonGroup: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+    Divider: () => <hr />,
   },
   useConfig: () => ({
     getEntityConfig: ({ collectionSlug }: { collectionSlug: string }) => ({
@@ -191,12 +195,10 @@ describe('CollectionViewFrame', () => {
     );
   });
 
-  it('puts Bulk upload and the selection at the end of the tabs row', () => {
+  it('puts Bulk upload at the end of the tabs row, and hands the selection to the toolbar', () => {
+    const select = <button key="s">Select</button>;
     const { container } = render(
-      frame({
-        HeaderActions: [<button key="s">Select</button>],
-        TitleActions: [<button key="u">Bulk upload</button>],
-      }),
+      frame({ Selection: select, TitleActions: [<button key="u">Bulk upload</button>] }),
     );
 
     const row = container.querySelector(
@@ -207,9 +209,8 @@ describe('CollectionViewFrame', () => {
       'fb-view-tabs',
       'collection-view__tabs-actions',
     ]);
-    expect(row?.querySelector('.collection-view__tabs-actions')?.textContent).toBe(
-      'Bulk uploadSelect',
-    );
+    expect(row?.querySelector('.collection-view__tabs-actions')?.textContent).toBe('Bulk upload');
+    expect(mocks.ViewControls.mock.lastCall?.[0].selection).toBe(select);
   });
 
   it('renders the tabs row for actions alone, with no tabs', () => {
@@ -226,7 +227,7 @@ describe('CollectionViewFrame', () => {
   it("keeps Trash's title row, with its actions beside the title", () => {
     const { container } = render(
       frame({
-        HeaderActions: [<button key="s">Select</button>],
+        Selection: <button key="s">Select</button>,
         TitleActions: [<button key="u">Bulk upload</button>],
         type: 'trash',
         viewType: 'trash',
@@ -237,9 +238,7 @@ describe('CollectionViewFrame', () => {
       'Tasks',
     );
     expect(container.querySelector('.list-header__title-actions')?.textContent).toBe('Bulk upload');
-    expect(
-      container.querySelector('.list-header__content > .list-header__actions')?.textContent,
-    ).toBe('Select');
+    expect(container.querySelector('.list-header')?.textContent).not.toContain('Select');
     expect(container.querySelector('.collection-view__tabs-actions')).toBeNull();
   });
 
@@ -269,10 +268,39 @@ describe('CollectionViewFrame', () => {
     expect(mocks.setPreference).not.toHaveBeenCalled();
   });
 
-  it('turns the tabs into one menu below the small breakpoint', () => {
+  it("puts the view's actions at the end of the toolbar's menu, not on its tab", () => {
+    const { container, queryByRole } = render(
+      frame({
+        listMenuItems: [<button key="export">Export</button>],
+        viewMenuItems: [<button key="reset">Reset to default</button>],
+      }),
+    );
+
+    const menu = render(<>{mocks.ViewControls.mock.lastCall?.[0].listMenuItems}</>).container;
+
+    expect([...menu.children].map((item) => item.tagName + ':' + item.textContent)).toEqual([
+      'BUTTON:Export',
+      'HR:',
+      'BUTTON:Reset to default',
+    ]);
+    expect(queryByRole('button', { name: 'View menu' })).toBeNull();
+    expect(container.querySelector('nav')?.textContent).not.toContain('Reset to default');
+  });
+
+  it('gives the toolbar no divider when the view has only its own actions', () => {
+    render(frame({ viewMenuItems: [<button key="reset">Reset to default</button>] }));
+
+    const menu = render(<>{mocks.ViewControls.mock.lastCall?.[0].listMenuItems}</>).container;
+
+    expect(menu.innerHTML).toBe('<button>Reset to default</button>');
+  });
+
+  it('turns the tabs into one menu of views alone below the small breakpoint', () => {
     mocks.smallBreak = true;
 
-    const { getAllByRole, queryByRole } = render(frame());
+    const { getAllByRole, queryByRole } = render(
+      frame({ viewMenuItems: [<button key="reset">Reset to default</button>] }),
+    );
 
     expect(queryByRole('link', { name: 'Board' })).toBeNull();
     expect(getAllByRole('menuitem').map((item) => item.textContent)).toEqual([

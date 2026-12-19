@@ -45,6 +45,7 @@ import { setCommitStatus } from './actions/setCommitStatus.js';
 import { unapproveMergeRequest } from './actions/unapproveMergeRequest.js';
 import { updateIssue } from './actions/updateIssue.js';
 import { updateMergeRequest } from './actions/updateMergeRequest.js';
+import { gitlabChannel } from './channel.js';
 import { createGitlabClient, type GitlabClient } from './client.js';
 import {
   type GitlabAuth,
@@ -113,6 +114,7 @@ export function defineGitlab({ baseUrl, slug = 'gitlab' }: GitlabSettings = {}) 
   return definePiece({
     slug,
     label: 'GitLab',
+    icon: 'brand-git-lab',
     admin: {
       description: 'Review merge requests, manage issues, run pipelines and commit code on GitLab',
       group: 'Developer Tools',
@@ -122,6 +124,7 @@ export function defineGitlab({ baseUrl, slug = 'gitlab' }: GitlabSettings = {}) 
     oauth,
     client: ({ auth }) => createGitlabClient({ auth, root }),
     webhook: gitlabWebhook,
+    channel: gitlabChannel({ root, slug }),
     actions: [
       getProject,
       searchProjects,

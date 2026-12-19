@@ -1,17 +1,28 @@
+export { CollectionIcon, type CollectionIconProps } from '../elements/CollectionIcon.js';
+export { LocalSignIn } from '../elements/LocalSignIn.js';
+export { AgentsSection, type AgentsSectionProps } from '../elements/Nav/AgentsSection.js';
 export {
   CollectionsSection,
   type CollectionsSectionProps,
 } from '../elements/Nav/CollectionsSection.js';
 export { FrogBotNav, type FrogBotNavProps } from '../elements/Nav/index.js';
+export { NewChatNavItem, type NewChatNavItemProps } from '../elements/Nav/NewChatNavItem.js';
 export { RecentsSection, type RecentsSectionProps } from '../elements/Nav/RecentsSection.js';
 export { RenderServerComponent } from '../elements/RenderServerComponent.js';
 export { SignInButtons } from '../elements/SignInButtons/index.js';
+export {
+  FieldDescriptionLabel,
+  type FieldDescriptionLabelProps,
+  NoFieldDescription,
+} from '../fields/FieldDescriptionLabel/index.js';
 export { ViewerTimeProvider, type ViewerTimeProviderProps } from '../fields/ViewerTime/index.js';
 export { FrogBotIcon } from '../graphics/FrogBotIcon.js';
 export { FrogBotLogo } from '../graphics/FrogBotLogo.js';
 export { DefaultTemplate, type DefaultTemplateProps } from '../templates/Default/index.js';
+export { AgentView } from '../views/Agent/index.js';
 export { BoardView } from '../views/Board/index.js';
 export { CalendarView } from '../views/Calendar/index.js';
+export { AgentChatView, type AgentChatViewProps } from '../views/Chat/AgentChatView.js';
 export { ChatView } from '../views/Chat/index.js';
 export { CollectionViewActions } from '../views/CollectionViewActions.js';
 export { CollectionViewShell } from '../views/CollectionViewShell.js';
@@ -43,6 +54,7 @@ export { getColumns } from '@payloadcms/ui/rsc';
 export { renderFilters } from '@payloadcms/ui/rsc';
 export { renderTable } from '@payloadcms/ui/rsc';
 export { resolveFilterOptions } from '@payloadcms/ui/rsc';
+export { getPreferences } from '@payloadcms/ui/rsc';
 export { upsertPreferences } from '@payloadcms/ui/rsc';
 export { handlePreview } from '@payloadcms/ui/rsc';
 export { handleLivePreview } from '@payloadcms/ui/rsc';

@@ -2,7 +2,15 @@
 
 import './Notifications.css';
 
-import { Button, PayloadLink, SetStepNav, toast, useConfig, useRouter } from '@frogbotai/ui/admin';
+import {
+  Button,
+  PayloadLink,
+  SetStepNav,
+  toast,
+  useConfig,
+  useRouter,
+  ViewTabs,
+} from '@frogbotai/ui/admin';
 import { useState } from 'react';
 
 /** A notification as the inbox shows it. */
@@ -47,8 +55,8 @@ const time = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle
 
 /**
  * Notifications, newest first, with an All and Unread switch and Mark all read. Opening one marks
- * it read, then follows its link. Each control is a URL (`?filter=unread`, `?limit=`), so a custom
- * view can render `Inbox` with its own query.
+ * it read, then follows its link. Each control is a URL (`?filter=all`, `?filter=unread`, `?limit=`),
+ * so a custom view can render `Inbox` with its own query.
  */
 export function Inbox({ filter = 'all', items, more, slug, unread = 0 }: InboxProps) {
   const { config } = useConfig();
@@ -58,7 +66,7 @@ export function Inbox({ filter = 'all', items, more, slug, unread = 0 }: InboxPr
   const query = (next: { filter?: string; limit?: number }) => {
     const params = new URLSearchParams();
 
-    if (next.filter === 'unread') params.set('filter', 'unread');
+    if (next.filter) params.set('filter', next.filter);
     if (next.limit) params.set('limit', String(next.limit));
 
     return params.size ? `?${params.toString()}` : '?';
@@ -108,24 +116,16 @@ export function Inbox({ filter = 'all', items, more, slug, unread = 0 }: InboxPr
     router.refresh();
   };
 
-  const tab = (value: 'all' | 'unread', label: string) => (
-    <PayloadLink
-      aria-current={filter === value ? 'page' : undefined}
-      className={`fb-inbox__tab${filter === value ? ' fb-inbox__tab--active' : ''}`}
-      href={query({ filter: value })}
-    >
-      {label}
-    </PayloadLink>
-  );
+  const tabs = [
+    { label: 'All', slug: 'all' },
+    { label: unread ? `Unread (${unread})` : 'Unread', slug: 'unread' },
+  ].map((tab) => ({ ...tab, active: filter === tab.slug, href: query({ filter: tab.slug }) }));
 
   return (
     <>
-      <SetStepNav nav={[{ label: 'Notifications' }]} />
+      <SetStepNav nav={[{ label: <h1 className="fb-view-title">Notifications</h1> }]} />
       <div className="fb-inbox__toolbar">
-        <nav aria-label="Show" className="fb-inbox__tabs">
-          {tab('all', 'All')}
-          {tab('unread', unread ? `Unread (${unread})` : 'Unread')}
-        </nav>
+        <ViewTabs collectionSlug={slug} tabs={tabs} />
         {unread && markedAll !== items ? (
           <Button
             buttonStyle="secondary"
@@ -169,7 +169,7 @@ export function Inbox({ filter = 'all', items, more, slug, unread = 0 }: InboxPr
           </p>
           <p>
             {filter === 'unread' ? (
-              <PayloadLink href={query({})}>Show all</PayloadLink>
+              <PayloadLink href={query({ filter: 'all' })}>Show all</PayloadLink>
             ) : (
               'Mentions and updates for you show up here.'
             )}
@@ -177,15 +177,17 @@ export function Inbox({ filter = 'all', items, more, slug, unread = 0 }: InboxPr
         </div>
       )}
       {more ? (
-        <Button
-          buttonStyle="secondary"
-          el="link"
-          margin={false}
-          size="medium"
-          url={query({ filter, limit: more })}
-        >
-          Load more
-        </Button>
+        <div className="fb-inbox__more">
+          <Button
+            buttonStyle="secondary"
+            el="link"
+            margin={false}
+            size="medium"
+            url={query({ filter, limit: more })}
+          >
+            Load more
+          </Button>
+        </div>
       ) : null}
     </>
   );

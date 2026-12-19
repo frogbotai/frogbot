@@ -6,4 +6,4 @@ Import primitives and composites from `@frogbotai/ui`, and load `@frogbotai/ui/s
 
 Inside a FrogBot admin, import admin hooks, fields and components (`useField`, `FieldLabel`, `MoneyField`) from `@frogbotai/ui/admin` and server components from `@frogbotai/ui/admin/rsc`; `@frogbotai/next/css` loads their styles. Only these entries need the admin's optional peers, including `frogbot`; the rest of the package needs none of them.
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for component organization, styling, dependency, and Firmware-port conventions.
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for component organization, styling, and dependency conventions.

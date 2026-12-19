@@ -1,6 +1,6 @@
 'use client';
 
-import { UserAvatar } from '@frogbotai/ui';
+import { type AvatarUser, resolveUserAvatar, UserAvatar } from '@frogbotai/ui';
 import { $createTextNode, type TextNode } from '@payloadcms/richtext-lexical/lexical';
 import { useLexicalComposerContext } from '@payloadcms/richtext-lexical/lexical/react/LexicalComposerContext';
 import {
@@ -22,6 +22,7 @@ class PersonOption extends MenuOption {
   id: number | string;
   label: string;
   name?: string;
+  person: AvatarUser;
 
   constructor(person: Person, titleField: string) {
     super(String(person.id));
@@ -29,6 +30,7 @@ class PersonOption extends MenuOption {
     const title = person[titleField];
 
     this.id = person.id;
+    this.person = person;
     this.email = typeof person.email === 'string' ? person.email : undefined;
     this.name = typeof title === 'string' && title && titleField !== 'email' ? title : undefined;
     this.label = personName(person, titleField);
@@ -40,13 +42,13 @@ type Person = Record<string, unknown> & { id: number | string };
 type People = { options: PersonOption[]; query: string | null };
 
 function searchURL(
-  { api, relationTo, titleField }: Omit<MentionFeatureClientProps, 'avatar'>,
+  { api, avatarFields, relationTo, titleField }: Omit<MentionFeatureClientProps, 'avatar'>,
   query: string,
 ) {
   const params = new URLSearchParams({ depth: '0', limit: String(LIMIT), sort: titleField });
   const fields = [...new Set([titleField, 'email'])];
 
-  fields.forEach((field) => params.set(`select[${field}]`, 'true'));
+  [...fields, ...avatarFields].forEach((field) => params.set(`select[${field}]`, 'true'));
 
   if (query) {
     fields.forEach((field, index) => params.set(`where[or][${index}][${field}][like]`, query));
@@ -56,9 +58,11 @@ function searchURL(
 }
 
 function usePeople(
-  { api, relationTo, titleField }: MentionFeatureClientProps,
+  { api, avatarFields, relationTo, titleField }: MentionFeatureClientProps,
   query: string | null,
 ): People {
+  const picture = avatarFields.join(',');
+
   const [people, setPeople] = useState<People>({ options: [], query: null });
 
   useEffect(() => {
@@ -66,7 +70,9 @@ function usePeople(
 
     const controller = new AbortController();
 
-    fetch(searchURL({ api, relationTo, titleField }, query), {
+    const fields = picture ? picture.split(',') : [];
+
+    fetch(searchURL({ api, avatarFields: fields, relationTo, titleField }, query), {
       credentials: 'include',
       signal: controller.signal,
     })
@@ -77,7 +83,7 @@ function usePeople(
       .catch(() => undefined);
 
     return () => controller.abort();
-  }, [api, query, relationTo, titleField]);
+  }, [api, picture, query, relationTo, titleField]);
 
   return people;
 }
@@ -102,7 +108,6 @@ export function MentionPlugin({ clientProps }: { clientProps: MentionFeatureClie
   const [query, setQuery] = useState<string | null>(null);
   const people = usePeople(clientProps, query);
   const trigger = useBasicTypeaheadTriggerMatch('@', { minLength: 0 });
-  const gravatar = clientProps.avatar === 'gravatar';
 
   const select = useCallback(
     (option: PersonOption, queryNode: TextNode | null, close: () => void) => {
@@ -154,8 +159,7 @@ export function MentionPlugin({ clientProps }: { clientProps: MentionFeatureClie
                       type="button"
                     >
                       <UserAvatar
-                        email={option.email}
-                        gravatar={gravatar}
+                        {...resolveUserAvatar({ avatar: clientProps.avatar, user: option.person })}
                         name={option.name}
                         size={20}
                       />

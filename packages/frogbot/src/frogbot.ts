@@ -14,7 +14,7 @@ import { evaluateOperation } from './ai/operations/evaluate.js';
 import { generateImageOperation } from './ai/operations/generateImage.js';
 import { generateSpeechOperation } from './ai/operations/generateSpeech.js';
 import { generateTextOperation } from './ai/operations/generateText.js';
-import { generateVideoOperation } from './ai/operations/generateVideo.js';
+import * as video from './ai/operations/generateVideo.js';
 import { rerankOperation } from './ai/operations/rerank.js';
 import { streamTextOperation } from './ai/operations/streamText.js';
 import { transcribeOperation } from './ai/operations/transcribe.js';
@@ -30,6 +30,7 @@ import type {
   GenerateSpeechOpts,
   GenerateTextOpts,
   GenerateVideoOpts,
+  GetVideoStatusOpts,
   RerankOpts,
   StreamTextOpts,
   TranscribeOpts,
@@ -92,6 +93,7 @@ import { TriggerSubscriptions } from './triggers/subscriptions.js';
 import { writeGeneratedTypes } from './typegen/index.js';
 import type { CollectionSlug, TypedCollection } from './types/generated.js';
 import type { FrogBotRequest } from './types/request.js';
+import { warnMovedStaticDirs } from './uploads/missingFile.js';
 import type {
   CountVersionsArgs,
   FindVersionByIDArgs,
@@ -424,7 +426,11 @@ export class FrogBot {
 
   transcribe = (opts: TranscribeOpts) => transcribeOperation(aiDeps(this), opts);
 
-  generateVideo = (opts: GenerateVideoOpts) => generateVideoOperation(aiDeps(this), opts);
+  generateVideo = (opts: GenerateVideoOpts) => video.generateVideoOperation(aiDeps(this), opts);
+
+  startVideo = (opts: GenerateVideoOpts) => video.startVideoOperation(aiDeps(this), opts);
+
+  getVideoStatus = (opts: GetVideoStatusOpts) => video.getVideoStatusOperation(aiDeps(this), opts);
 
   rerank = (opts: RerankOpts) => rerankOperation(aiDeps(this), opts);
 
@@ -473,6 +479,10 @@ async function initialize(
       '[frogbot] No email adapter provided. Emails will be logged but not sent. ' +
         'Pass an `email` adapter to enable delivery.',
     );
+  }
+
+  if (process.env.NEXT_PHASE !== 'phase-production-build') {
+    await warnMovedStaticDirs({ collections: payload.config.collections, logger: frogbot.logger });
   }
 
   refresh(frogbot, config);

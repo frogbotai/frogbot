@@ -40,6 +40,7 @@ export async function generateMessage({
               model,
               result.steps.at(-1)?.usage?.inputTokens,
             ),
+            finishReason: part.finishReason,
           }
         : undefined,
   });

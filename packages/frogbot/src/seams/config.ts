@@ -1,10 +1,13 @@
-import type { JobsConfig as PayloadJobsConfig } from 'payload';
+import type {
+  JobsConfig as PayloadJobsConfig,
+  WorkflowConfig as PayloadWorkflowConfig,
+} from 'payload';
 import { flattenTopLevelFields as flattenPayloadFields } from 'payload/shared';
 
 import type { COLLECTION_MARKERS, CollectionConfig } from '../collections/config/types.js';
 import type { FrogBotConfig } from '../config/types.js';
 import type { Field, TabAsField } from '../fields/config/types.js';
-import type { JobsCollectionConfig, JobsConfig } from '../jobs/types.js';
+import type { JobsCollectionConfig, JobsConfig, WorkflowConfig } from '../jobs/types.js';
 import type { Plugin } from '../plugin.js';
 import type { PayloadCollectionConfig, PayloadConfig, PayloadField } from '../types/payload.js';
 import type { Check, Extends, Mutual } from './check.js';
@@ -13,6 +16,7 @@ type PayloadPlugin = NonNullable<PayloadConfig['plugins']>[number];
 
 type ReshapedConfigKeys =
   | 'admin'
+  | 'baseAccess'
   | 'blocks'
   | 'cli'
   | 'collections'
@@ -21,15 +25,18 @@ type ReshapedConfigKeys =
   | 'endpoints'
   | 'hooks'
   | 'jobs'
+  | 'llmInstructions'
   | 'localization'
   | 'onInit'
   | 'plugins'
+  | 'queryPresets'
   | 'storage';
 
 type ReshapedCollectionKeys =
-  'access' | 'admin' | 'auth' | 'endpoints' | 'fields' | 'hooks' | 'upload';
+  'access' | 'admin' | 'auth' | 'endpoints' | 'fields' | 'hooks' | 'select' | 'upload';
 
-type ReshapedJobsKeys = 'jobsCollectionOverrides' | 'tasks' | 'workflows';
+type ReshapedJobsKeys =
+  'access' | 'jobsCollectionOverrides' | 'processingOrder' | 'tasks' | 'workflows';
 
 type ReshapedFieldKeys =
   | 'access'
@@ -72,6 +79,11 @@ export function toPayloadConfig(config: FrogBotConfig): PayloadConfig {
 
 export function toPayloadJobs(jobs: JobsConfig): PayloadJobsConfig {
   return jobs as unknown as PayloadJobsConfig;
+}
+
+/** A FrogBot workflow as Payload's. `wrapJobs` wraps its request-taking functions. */
+export function toPayloadWorkflow(workflow: WorkflowConfig): PayloadWorkflowConfig {
+  return workflow as unknown as PayloadWorkflowConfig;
 }
 
 export function fromPayloadJobsCollection(

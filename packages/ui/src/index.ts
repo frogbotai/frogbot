@@ -192,6 +192,7 @@ export {
   type RecordChipProps,
 } from './components/entity-chip.js';
 export { Fact, FactList, type FactListProps, type FactProps } from './components/fact-list.js';
+export { GlowSpinner, type GlowSpinnerProps } from './components/glow-spinner.js';
 export { Input } from './components/input.js';
 export { Label } from './components/label.js';
 export { List, ListItem, type ListItemProps, type ListProps } from './components/list.js';
@@ -203,6 +204,11 @@ export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from './compon
 export { RadioGroup, RadioGroupItem } from './components/radio-group.js';
 export { ReadMore, type ReadMoreProps } from './components/read-more.js';
 export { ReportView, type ReportViewProps } from './components/report-view.js';
+export {
+  type AvatarUser,
+  type ResolvedUserAvatar,
+  resolveUserAvatar,
+} from './components/resolve-user-avatar.js';
 export { ScrollArea, type ScrollAreaProps, ScrollBar } from './components/scroll-area.js';
 export { SearchInput, type SearchInputProps } from './components/search-input.js';
 export {
@@ -247,8 +253,10 @@ export {
   type SidePanelContextValue,
   type SidePanelEntry,
   type SidePanelGuard,
+  type SidePanelGuardOptions,
   SidePanelHost,
   type SidePanelOpenOptions,
+  type SidePanelOpenResult,
   SidePanelProvider,
   useSidePanel,
   useSidePanelLayer,
@@ -314,7 +322,13 @@ export {
   type NavPreferences,
   useNavAdapter,
 } from './nav/adapter.js';
-export { AppSidebar, type AppSidebarNavItem, type AppSidebarProps } from './nav/AppSidebar.js';
+export {
+  AppSidebar,
+  type AppSidebarNavItem,
+  type AppSidebarProps,
+  SidebarNavLink,
+  type SidebarNavLinkProps,
+} from './nav/AppSidebar.js';
 export { NavItem, type NavItemIcon, type NavItemProps } from './nav/NavItem.js';
 export { NavSection, type NavSectionProps } from './nav/NavSection.js';
 export { NAV_PREFERENCE_KEY, NavShell, type NavShellProps } from './nav/NavShell.js';

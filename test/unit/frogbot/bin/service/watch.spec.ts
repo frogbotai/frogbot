@@ -265,6 +265,26 @@ describe('the watcher and the build queue', () => {
     expect(onChange).toHaveBeenCalledTimes(2);
   });
 
+  it('asks skip as each change happens, not when the debounce ends', async () => {
+    const onChange = vi.fn();
+    const fs = fakeWatch();
+    let dev = true;
+
+    fs.setRoot(dir);
+    watchApp({ dir, onChange, skip: () => dev, watch: fs.watch });
+
+    fs.emit('src', 'app/page.tsx');
+    dev = false;
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(onChange).not.toHaveBeenCalled();
+
+    fs.emit('src', 'collections/Notes.ts');
+    await vi.advanceTimersByTimeAsync(1500);
+
+    expect(onChange).toHaveBeenCalledWith(['src/collections/Notes.ts']);
+  });
+
   it('forgets a types file write seen before prepare named its new path', async () => {
     const onChange = vi.fn();
     const fs = fakeWatch();

@@ -12,9 +12,12 @@ import remarkGfm from 'remark-gfm';
 
 import { useSidePanel } from '../components/side-panel-host.js';
 import { CodeBlock } from './code-block.js';
+import { useLinkedRecord } from './linked-records.js';
 import { markdownBlocks } from './markdown-blocks.js';
+import { MarkdownTable } from './markdown-table.js';
 import { recordEntry } from './panel/entries.js';
 import { useChatProvider } from './provider.js';
+import { cellSize } from './table-layout.js';
 
 type MessageRole = 'user' | 'assistant' | 'system';
 
@@ -94,19 +97,27 @@ const createComponents = (role: MessageRole): Components => ({
       {children}
     </h6>
   ),
-  table: ({ children, node: _, ...props }) => (
-    <div className="fb-markdown__table-container">
-      <table className="fb-markdown__table" {...props}>
-        {children}
-      </table>
-    </div>
-  ),
+  table: ({ children, node: _, ...props }) => <MarkdownTable {...props}>{children}</MarkdownTable>,
   thead: ({ node: _, ...props }) => <thead className="fb-markdown__table-head" {...props} />,
   tbody: ({ node: _, ...props }) => <tbody {...props} />,
   tr: ({ node: _, ...props }) => <tr className="fb-markdown__table-row" {...props} />,
-  th: ({ node: _, ...props }) => <th className="fb-markdown__table-header" {...props} />,
-  td: ({ node: _, ...props }) => <td className="fb-markdown__table-cell" {...props} />,
+  th: ({ node, ...props }) => (
+    <th className="fb-markdown__table-header" {...sizeProps(node)} {...props} />
+  ),
+  td: ({ node, ...props }) => (
+    <td className="fb-markdown__table-cell" {...sizeProps(node)} {...props} />
+  ),
 });
+
+function textOf(node: MarkdownNode | undefined): string {
+  return node?.value ?? node?.children?.map(textOf).join('') ?? '';
+}
+
+function sizeProps(node: MarkdownNode | undefined) {
+  const size = cellSize(textOf(node));
+
+  return size ? { [`data-${size}`]: '' } : {};
+}
 
 const components: Record<MessageRole, Components> = {
   assistant: createComponents('assistant'),
@@ -114,7 +125,25 @@ const components: Record<MessageRole, Components> = {
   user: createComponents('user'),
 };
 
-const remarkPlugins = [remarkGfm, remarkBreaks];
+type MarkdownNode = { type: string; value?: string; children?: MarkdownNode[] };
+
+const CELL_BREAK = /^<br\s*\/?>$/i;
+
+function remarkCellBreaks() {
+  const walk = (node: MarkdownNode, inCell: boolean) => {
+    node.children?.forEach((child, index, children) => {
+      if (inCell && child.type === 'html' && CELL_BREAK.test(child.value ?? '')) {
+        children[index] = { type: 'break' };
+      } else {
+        walk(child, inCell || child.type === 'tableCell');
+      }
+    });
+  };
+
+  return (tree: MarkdownNode) => walk(tree, false);
+}
+
+const remarkPlugins = [remarkGfm, remarkBreaks, remarkCellBreaks];
 
 const keepUrl = (url: string) => url;
 
@@ -147,7 +176,10 @@ function MarkdownLink({
 }: AnchorHTMLAttributes<HTMLAnchorElement> & { children?: ReactNode; href: string }) {
   const provider = useChatProvider();
   const panel = useSidePanel();
-  const record = panel && provider?.recordPanel ? provider.recordFromHref?.(href) : undefined;
+  const linked = provider?.recordFromHref?.(href);
+  const record = panel && provider?.recordPanel ? linked : undefined;
+
+  useLinkedRecord(linked);
 
   return (
     <a
@@ -161,7 +193,7 @@ function MarkdownLink({
 
         event.preventDefault();
 
-        panel.open(
+        void panel.open(
           recordEntry({ ...record, label: event.currentTarget.textContent || String(record.id) }),
         );
       }}

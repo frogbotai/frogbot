@@ -33,6 +33,15 @@ export const TEMPLATES: TemplateRegistryEntry[] = [
     aiPaths: ['src/agents'],
     defaultDatabase: 'sqlite',
     description:
+      "A client-services studio's app: projects, tasks, meetings, clients, deals, time, invoices and playbooks, on every kind of view, with sample records.",
+    dir: 'agency',
+    name: 'agency',
+    supportedDatabases: ['sqlite', 'postgres', 'mongodb'],
+  },
+  {
+    aiPaths: ['src/agents'],
+    defaultDatabase: 'sqlite',
+    description:
       'The Asana template: projects and tasks with subtasks, comments and activity, on a list, board and timeline, with sample data.',
     dir: 'asana',
     name: 'asana',
@@ -51,7 +60,7 @@ export const TEMPLATES: TemplateRegistryEntry[] = [
     ai: {
       default: 'bedrock',
       defaultModels: {
-        bedrock: 'bedrock/zai.glm-5',
+        bedrock: 'bedrock/us.zai.glm-5.4',
         openai: 'openai/gpt-5.4-mini',
         anthropic: 'anthropic/claude-haiku-5-5',
       },

@@ -309,7 +309,6 @@
     gap: 0.125rem;
     overflow-x: auto;
     padding: 0 0.5rem;
-    scrollbar-width: thin;
   }
 
   .fb-file-view__tab {
@@ -518,7 +517,6 @@
     margin: 0;
     overflow-x: auto;
     padding: 0.625rem 0.75rem;
-    scrollbar-width: thin;
   }
 
   .fb-slide-thumb {

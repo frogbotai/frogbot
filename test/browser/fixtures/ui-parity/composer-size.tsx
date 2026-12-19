@@ -11,18 +11,30 @@ const noop = () => {};
 
 const adapter = {
   loadManifest: () => Promise.resolve({ defaultAgent: 'build', agents: [], transcribe: true }),
-  transcribe: () => Promise.resolve(''),
+  transcribe: () => new Promise(() => undefined),
   uploadAttachment: () => new Promise(() => undefined),
 } as never;
 
-if (!navigator.mediaDevices?.getUserMedia) {
-  Object.defineProperty(navigator, 'mediaDevices', {
-    configurable: true,
-    value: { getUserMedia: () => new Promise(() => undefined) },
-  });
+class Recorder {
+  static isTypeSupported = () => true;
+  ondataavailable: ((event: { data: Blob }) => void) | null = null;
+  onstop: (() => void) | null = null;
+  mimeType = 'audio/webm';
+  start() {}
+  stop() {
+    this.ondataavailable?.({ data: new Blob(['voice'], { type: this.mimeType }) });
+    this.onstop?.();
+  }
 }
 
-const startSlot = (
+Object.defineProperty(window, 'MediaRecorder', { configurable: true, value: Recorder });
+
+Object.defineProperty(navigator, 'mediaDevices', {
+  configurable: true,
+  value: { getUserMedia: () => Promise.resolve(new MediaStream()) },
+});
+
+const afterAddMenu = (
   <>
     <ModelSelector
       models={[{ id: 'gpt', name: 'GPT' }]}
@@ -59,7 +71,7 @@ createRoot(document.getElementById('root')!).render(
         submitContent="Send"
         stopContent="Stop"
         defaultValue="Hello"
-        startSlot={startSlot}
+        afterAddMenu={afterAddMenu}
       />
       <Composer
         adapter={adapter}
@@ -68,7 +80,16 @@ createRoot(document.getElementById('root')!).render(
         stopContent="Stop"
         pending
         onStop={noop}
-        startSlot={startSlot}
+        afterAddMenu={afterAddMenu}
+        beforeModelPicker={
+          <PageContextButton
+            addPageContext={() => Promise.resolve()}
+            getOpenTabs={() => Promise.resolve({ success: true, tabs: [] })}
+            isLoading={false}
+            removePageContext={noop}
+            selectedTabIds={new Set()}
+          />
+        }
       />
     </div>
   </ChatProvider>,

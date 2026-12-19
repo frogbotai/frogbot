@@ -23,7 +23,7 @@ export function defaultFoldersCollection(): CollectionConfig {
   return {
     slug: FOLDERS_SLUG,
     folders: true,
-    admin: { useAsTitle: 'name' },
+    admin: { icon: 'folder', useAsTitle: 'name' },
     access,
     fields: [{ name: 'name', type: 'text', required: true }],
   };

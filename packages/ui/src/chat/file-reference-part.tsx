@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useSidePanel } from '../components/side-panel-host.js';
 import type { ChatPlatformAdapter } from './adapter.js';
 import { AttachmentCard, isLargeFile, LargeFileHint } from './attachment-card.js';
-import { HEAD_BYTES, kindFrom, typeLabel } from './attachment-kind.js';
+import { extensionLabel, HEAD_BYTES, kindFrom, officeKind, typeLabel } from './attachment-kind.js';
 import { FilePart } from './file-part.js';
 import { fileEntry } from './panel/entries.js';
 import { useChatProvider } from './provider.js';
@@ -15,6 +15,7 @@ type FileReferencePartProps = {
   id: string | number;
   filename?: string;
   origin?: 'paste';
+  role?: 'user' | 'assistant' | 'system';
 };
 
 type LoadedAttachment = { size?: number } & (
@@ -24,14 +25,7 @@ type LoadedAttachment = { size?: number } & (
 
 function AttachmentStatus({ filename, loading }: { filename?: string; loading: boolean }) {
   return (
-    <div
-      className="fb-file-part"
-      data-part="file-reference"
-      role={loading ? 'status' : 'alert'}
-      aria-busy={loading}
-    >
-      {loading ? 'Loading attachment' : 'Attachment unavailable'}: {filename || 'Attachment'}
-    </div>
+    <AttachmentCard name={filename || 'Attachment'} state={loading ? 'loading' : 'unavailable'} />
   );
 }
 
@@ -54,6 +48,7 @@ function FileReferencePartInner({
   id,
   filename,
   origin,
+  role,
   adapter,
 }: FileReferencePartProps & { adapter: ChatPlatformAdapter }) {
   const [state, setState] = useState<{
@@ -134,13 +129,14 @@ function FileReferencePartInner({
 
   if (attachment?.kind === 'text') {
     const name = filename || attachment.filename;
+    const hasText = Boolean(attachment.text.trim());
 
     return (
       <AttachmentCard
         name={name}
-        state="text"
+        state={hasText ? 'text' : 'ready'}
         typeLabel={typeLabel({ filename: name, mediaType: attachment.mediaType, origin })}
-        text={attachment.text}
+        text={hasText ? attachment.text : undefined}
         size={attachment.size}
         onOpen={open(name)}
       />
@@ -149,7 +145,26 @@ function FileReferencePartInner({
 
   if (attachment?.kind === 'file') {
     const part = { ...attachment.part, filename: filename || attachment.part.filename };
-    const onOpen = open(part.filename ?? 'Attachment');
+    const name = part.filename ?? 'Attachment';
+    const onOpen = open(name);
+
+    if (!part.mediaType.startsWith('image/') && role === 'user') {
+      const tag =
+        officeKind({ mediaType: part.mediaType, filename: name })?.toUpperCase() ??
+        extensionLabel(name);
+
+      return (
+        <AttachmentCard
+          name={name}
+          state="ready"
+          typeLabel={tag}
+          size={attachment.size}
+          onOpen={onOpen}
+          href={onOpen ? undefined : part.url}
+          download={onOpen ? undefined : name}
+        />
+      );
+    }
 
     if (!isLargeFile(attachment.size)) return <FilePart onOpen={onOpen} part={part} />;
 

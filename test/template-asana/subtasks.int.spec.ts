@@ -46,8 +46,11 @@ describe('asana template subtasks', () => {
   const task = async (data: Record<string, unknown>) =>
     (await frogbot.create({ collection: 'tasks', data, ...system } as never)) as Task;
 
-  const update = async (id: Task['id'], data: Record<string, unknown>) =>
-    (await frogbot.update({ collection: 'tasks', id, data, ...system } as never)) as Task;
+  const update = async (
+    id: Task['id'],
+    data: Record<string, unknown>,
+    { trash = false }: { trash?: boolean } = {},
+  ) => (await frogbot.update({ collection: 'tasks', id, data, ...system, trash } as never)) as Task;
 
   const read = (id: Task['id']) => frogbot.findByID({ collection: 'tasks', id, ...system });
 
@@ -66,6 +69,83 @@ describe('asana template subtasks', () => {
 
     expect(after.project).toBe(web.id);
     expect(after.parent ?? null).toBeNull();
+  });
+
+  const trash = (id: Task['id']) => update(id, { deletedAt: new Date().toISOString() });
+
+  const restore = (id: Task['id']) => update(id, { deletedAt: null }, { trash: true });
+
+  it('keeps a subtask under its parent when the parent is trashed, the subtask edited, and the parent restored', async () => {
+    const web = await project('WEB');
+    const parent = await task({ title: 'Pricing page', project: web.id });
+    const subtask = await task({ title: 'FAQ', parent: parent.id });
+
+    await trash(parent.id);
+    await update(subtask.id, { completed: true });
+    await restore(parent.id);
+
+    const after = await read(subtask.id);
+
+    expect(after).toMatchObject({ completed: true, parent: parent.id, project: web.id });
+  });
+
+  it('drops a trashed subtask from its parent’s subtasks join and brings it back on restore', async () => {
+    const web = await project('WEB');
+    const parent = await task({ title: 'Pricing page', project: web.id });
+    const kept = await task({ title: 'Copy', parent: parent.id });
+    const gone = await task({ title: 'FAQ', parent: parent.id });
+    const ids = async () => {
+      const doc = await read(parent.id);
+
+      return (doc.subtasks?.docs ?? []).map((entry) =>
+        typeof entry === 'object' && entry !== null && 'id' in entry ? entry.id : entry,
+      );
+    };
+
+    await trash(gone.id);
+
+    expect(await ids()).toEqual([kept.id]);
+
+    await restore(gone.id);
+
+    expect(await ids()).toEqual([kept.id, gone.id]);
+  });
+
+  it('refuses a trashed task as a new parent', async () => {
+    const web = await project('WEB');
+    const trashed = await task({ title: 'Pricing page', project: web.id });
+    const other = await task({ title: 'FAQ', project: web.id });
+
+    await trash(trashed.id);
+
+    await expect(update(other.id, { parent: trashed.id })).rejects.toThrow('Parent');
+    expect((await read(other.id)).parent ?? null).toBeNull();
+  });
+
+  it('refuses a cycle through a trashed ancestor', async () => {
+    const web = await project('WEB');
+    const top = await task({ title: 'Pricing page', project: web.id });
+    const middle = await task({ title: 'FAQ', parent: top.id });
+    const bottom = await task({ title: 'Answers', parent: middle.id });
+
+    await trash(middle.id);
+
+    await expect(update(top.id, { parent: bottom.id })).rejects.toThrow(
+      "A task can't be a subtask of itself or of its own subtask.",
+    );
+  });
+
+  it('gives a trashed subtask its parent’s new project when it is restored', async () => {
+    const web = await project('WEB');
+    const app = await project('APP');
+    const parent = await task({ title: 'Pricing page', project: web.id });
+    const subtask = await task({ title: 'FAQ', parent: parent.id });
+
+    await trash(subtask.id);
+    await update(parent.id, { project: app.id });
+    await restore(subtask.id);
+
+    expect(await read(subtask.id)).toMatchObject({ parent: parent.id, project: app.id });
   });
 
   it('moves a task’s subtasks with it when the task changes project', async () => {

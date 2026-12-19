@@ -1016,7 +1016,11 @@ describe('agent client tool gate', () => {
     ).toEqual({ found: true });
     expect(lookup.execute).toHaveBeenCalledExactlyOnceWith(
       { query: 'b' },
-      { output: expect.any(Function), heartbeat: expect.any(Function) },
+      {
+        agent: { toolCallId: 'call-2' },
+        output: expect.any(Function),
+        heartbeat: expect.any(Function),
+      },
     );
   });
 
@@ -1481,6 +1485,65 @@ describe('agent default reasoning', () => {
   );
 });
 
+describe('agent call settings', () => {
+  const MODEL = 'openai/gpt-6-sol' as AgentModelId;
+  const settings = {
+    maxOutputTokens: 8_000,
+    temperature: 0.2,
+    providerOptions: { openai: { serviceTier: 'flex', promptCacheKey: 'mine' } },
+  };
+
+  type PrepareStep = (args: {
+    messages: ModelMessage[];
+    stepNumber: number;
+  }) => Promise<Record<string, unknown>>;
+
+  function makeAgent(req: FrogBotRequest) {
+    return createAgentInstance(
+      {
+        slug: 'support',
+        model: { default: MODEL, options: [MODEL] },
+        instructions: 'Help',
+        ...settings,
+      },
+      makeDeps(makeConfig(emptyHooks()), req),
+    );
+  }
+
+  async function everyStep() {
+    const prepareStep = agentState.prepared?.prepareStep as PrepareStep;
+    const messages: ModelMessage[] = [{ role: 'user', content: 'Hello' }];
+
+    return [
+      await prepareStep({ messages, stepNumber: 0 }),
+      await prepareStep({ messages, stepNumber: 1 }),
+    ];
+  }
+
+  const sent = (promptCacheKey: string) =>
+    expect.objectContaining({
+      maxOutputTokens: 8_000,
+      temperature: 0.2,
+      providerOptions: { openai: { serviceTier: 'flex', promptCacheKey } },
+    });
+
+  it('sends them on every step of a chat turn', async () => {
+    const req = makeReq();
+
+    await makeAgent(req).generate({ prompt: 'Hello', req });
+
+    expect(await everyStep()).toEqual([sent('chat:chat-1'), sent('chat:chat-1')]);
+  });
+
+  it('sends them on every step of a run without a chat', async () => {
+    const req = makeReq();
+
+    await makeAgent(req).aiAgent.stream({ prompt: 'Hello', options: { req } });
+
+    expect(await everyStep()).toEqual([sent('agent:support'), sent('agent:support')]);
+  });
+});
+
 describe('agent steer messages', () => {
   it('promotes steer messages from the same author at each step boundary', async () => {
     const steer: UIMessage = {
@@ -1613,7 +1676,7 @@ describe('agent compaction', () => {
     };
   }
 
-  function setup() {
+  function setup(settings: { maxOutputTokens?: number; temperature?: number } = {}) {
     turn.resolveChatContext.mockResolvedValue({
       status: 'ready',
       chatId: 'chat-1',
@@ -1633,7 +1696,12 @@ describe('agent compaction', () => {
     });
 
     const agent = createAgentInstance(
-      { slug: 'support', model: { default: SMALL, options: [SMALL] }, instructions: 'Help' },
+      {
+        slug: 'support',
+        model: { default: SMALL, options: [SMALL] },
+        instructions: 'Help',
+        ...settings,
+      },
       deps as never,
     );
 
@@ -1657,6 +1725,29 @@ describe('agent compaction', () => {
   const checkpoint = expect.objectContaining({
     role: 'user',
     content: [{ type: 'text', text: expect.stringContaining(`<summary>\n${summary}\n</summary>`) }],
+  });
+
+  it("summarizes with its own token limit, not the agent's call settings", async () => {
+    const { agent, req, generateText } = setup({ maxOutputTokens: 2_000, temperature: 0.5 });
+
+    await agent.generate({ prompt: 'Next', req });
+
+    const initialMessages = agentState.generateCall!.messages as ModelMessage[];
+    const prepareStep = agentState.prepared!.prepareStep as Step;
+
+    const step = await prepareStep({
+      messages: initialMessages,
+      initialMessages,
+      stepNumber: 0,
+      steps: [],
+    });
+
+    expect(step).toEqual(expect.objectContaining({ maxOutputTokens: 2_000, temperature: 0.5 }));
+    expect(generateText).toHaveBeenCalledTimes(1);
+    expect(generateText.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ maxOutputTokens: 32_000 }),
+    );
+    expect(generateText.mock.calls[0][0]).not.toHaveProperty('temperature');
   });
 
   it('sends the whole history when the chat is under the ceiling', async () => {

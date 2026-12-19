@@ -18,6 +18,7 @@ import { useCallback } from 'react';
 import { Input } from '../../../components/input.js';
 import { getFieldKind, isEmptyKindValue, isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
+import { ReadOnlyValue } from '../ReadOnly/ReadOnlyValue.client.js';
 
 const pickerValueWithoutColor = '#010101';
 
@@ -96,9 +97,9 @@ function ColorFieldComponent(props: TextFieldClientProps) {
       showError={showError}
     >
       {readOnly ? (
-        <div className="color-field__value">
+        <ReadOnlyValue className="color-field__value">
           <ColorValue value={value} />
-        </div>
+        </ReadOnlyValue>
       ) : (
         <>
           <div className="color-field__control">

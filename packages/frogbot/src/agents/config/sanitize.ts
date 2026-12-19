@@ -16,6 +16,7 @@ import type { AnyTool } from '../../tools/types.js';
 import { isRecord } from '../../utilities/isRecord.js';
 import { toAskTarget } from '../askAgent/targets.js';
 import { ASK_AGENT_SLUG, askAgentTool } from '../askAgent/tool.js';
+import { assertAgentCallSettings } from '../callSettings.js';
 import { resolveScheduleCron } from '../resolveScheduleTasks.js';
 import type { AgentConfig, AgentModelId, SanitizedAgentConfig } from '../types.js';
 
@@ -199,6 +200,27 @@ function sanitizeAgentList({
           );
         }
       }
+
+      const { starters } = agent.profile;
+
+      if (
+        starters !== undefined &&
+        (!Array.isArray(starters) ||
+          starters.some((starter) => typeof starter !== 'string' || !starter.trim()) ||
+          new Set(starters).size !== starters.length)
+      ) {
+        throw new Error(
+          `[frogbot] Agent '${agent.slug}' profile starters must be an array of distinct, non-empty strings.`,
+        );
+      }
+    }
+
+    if (
+      agent.admin !== undefined &&
+      (!isRecord(agent.admin) ||
+        (agent.admin.page !== undefined && typeof agent.admin.page !== 'boolean'))
+    ) {
+      throw new Error(`[frogbot] Agent '${agent.slug}' admin.page must be a boolean.`);
     }
 
     if (agent.mode !== undefined && !AGENT_MODES.has(agent.mode)) {
@@ -268,6 +290,8 @@ function sanitizeAgentList({
         `[frogbot] Agent '${agent.slug}' stopWhen must contain at least one condition.`,
       );
     }
+
+    assertAgentCallSettings(agent);
 
     const ttl = agent.promptCache?.ttl;
 

@@ -1,9 +1,9 @@
-import type { ClientField } from 'payload';
-
 export type FieldKind = { type: string } & Record<string, unknown>;
 
-export function getFieldKind(field: ClientField): FieldKind | undefined {
-  const kind: unknown = field.admin?.custom?.frogbot?.kind;
+export function getFieldKind(field: {
+  admin?: { [key: string]: unknown; custom?: { frogbot?: { kind?: unknown } } };
+}): FieldKind | undefined {
+  const kind = field.admin?.custom?.frogbot?.kind;
 
   if (!kind || typeof kind !== 'object') return undefined;
 

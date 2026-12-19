@@ -345,6 +345,38 @@ describe('agent service', () => {
     });
   });
 
+  it('lists an agent page for each agent people can chat with, and none for the rest', async () => {
+    const withConfig = (agent: AgentInstance, extra: Partial<AgentInstance['config']>) => ({
+      ...agent,
+      config: { ...agent.config, ...extra },
+    });
+
+    const req = makeRequest({
+      agents: {
+        support: withConfig(makeAgent(), {
+          profile: { name: 'Support', description: 'Answers.', starters: ['Hi'] },
+        }),
+        primary: withConfig(makeAgent({ slug: 'primary' }), { mode: 'primary' }),
+        helper: withConfig(makeAgent({ slug: 'helper' }), { mode: 'subagent' }),
+        hidden: withConfig(makeAgent({ slug: 'hidden' }), { hidden: true }),
+        off: withConfig(makeAgent({ slug: 'off' }), { admin: { page: false } }),
+        denied: makeAgent({ slug: 'denied', access: () => false }),
+        modelless: makeAgent({ slug: 'modelless', model: OPENAI_OTHER }),
+      },
+      allowed: [OPENAI_TEST],
+    });
+
+    await expect(listAgents({ req, pages: true })).resolves.toEqual([
+      { slug: 'support', profile: { name: 'Support', description: 'Answers.', starters: ['Hi'] } },
+      { slug: 'primary' },
+    ]);
+    expect((await listAgents({ req })).map(({ slug }) => slug)).toEqual([
+      'support',
+      'primary',
+      'off',
+    ]);
+  });
+
   it.each([
     ['a null-prototype object', Object.create(null) as unknown],
     [

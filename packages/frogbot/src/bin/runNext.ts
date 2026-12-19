@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
+import { LOCAL_SIGN_IN_ENV } from '../auth/localSignInEnv.js';
+
 const NEXT_CONFIG_FILES = [
   'next.config.ts',
   'next.config.mjs',
@@ -34,6 +36,36 @@ export function resolveNextBin(cwd: string): string {
   const require = createRequire(path.join(cwd, 'package.json'));
 
   return require.resolve('next/dist/bin/next');
+}
+
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
+
+function devHosts(args: string[]): string[] {
+  return args.flatMap((arg, index) => {
+    if (arg === '-H' || arg === '--hostname') return [args[index + 1] ?? ''];
+    if (arg.startsWith('--hostname=')) return [arg.slice('--hostname='.length)];
+    if (arg.startsWith('-H') && arg.length > 2) return [arg.slice(2)];
+
+    return [];
+  });
+}
+
+/**
+ * The arguments and local sign-in flag for a `next` child. `next dev` listens on 127.0.0.1 unless
+ * the command names a host; local sign-in stays on only while every host it names is loopback, since
+ * request headers can't prove a request came from this computer.
+ */
+export function nextLaunch(
+  command: 'dev' | 'start',
+  args: string[],
+): { args: string[]; localSignIn: boolean } {
+  if (command !== 'dev') return { args, localSignIn: false };
+
+  const hosts = devHosts(args);
+
+  if (hosts.length === 0) return { args: [...args, '-H', '127.0.0.1'], localSignIn: true };
+
+  return { args, localSignIn: hosts.every((host) => LOOPBACK_HOSTS.has(host)) };
 }
 
 export function runNext(command: 'dev' | 'start', args: string[] = []): void {
@@ -69,10 +101,11 @@ export function runNext(command: 'dev' | 'start', args: string[] = []): void {
     process.exit(1);
   }
 
-  const child = spawn(process.execPath, [nextBin, command, ...args], {
+  const launch = nextLaunch(command, args);
+  const child = spawn(process.execPath, [nextBin, command, ...launch.args], {
     cwd,
     stdio: 'inherit',
-    env: process.env,
+    env: { ...process.env, [LOCAL_SIGN_IN_ENV]: launch.localSignIn ? '1' : '0' },
   });
 
   process.on('SIGINT', () => child.kill('SIGINT'));
