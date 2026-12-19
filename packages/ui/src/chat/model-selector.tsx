@@ -5,6 +5,7 @@ import { type KeyboardEvent, memo, useCallback, useId, useMemo, useRef, useState
 import { Popover, PopoverContent, PopoverTrigger } from '../components/popover.js';
 import { SearchInput } from '../components/search-input.js';
 import { Slider } from '../components/slider.js';
+import { Tooltip } from '../components/tooltip.js';
 import { useControlledState } from '../hooks/use-controlled-state.js';
 import CheckIcon from '../icons/icons/CheckIcon.js';
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
@@ -13,6 +14,7 @@ import ChevronRightIcon from '../icons/icons/ChevronRightIcon.js';
 import { compactModelSearch, matchesModelSearch, normalizeModelSearch } from './model-search.js';
 import { ProviderLogo } from './provider-logo.js';
 import { providers } from './providers.js';
+import { useTriggerTooltip } from './use-trigger-tooltip.js';
 
 export type ModelSelectorReasoning = {
   key: string;
@@ -80,6 +82,7 @@ export const ModelSelector = memo(function ModelSelector({
   const [view, setView] = useState<ModelSelectorView>('controls');
   const [query, setQuery] = useState('');
   const [shownOpen, setShownOpen] = useState(false);
+  const tip = useTriggerTooltip(open);
 
   if (open !== shownOpen) {
     setShownOpen(open);
@@ -129,21 +132,24 @@ export const ModelSelector = memo(function ModelSelector({
       }}
     >
       <PopoverTrigger asChild>
-        <button type="button" className="fb-model-selector__trigger fb-slide-none">
-          <span className="fb-model-selector__name">{name}</span>
-          {hasReasoning ? (
-            <>
-              {' '}
-              <span className="fb-model-selector__level">{stops[level]}</span>
-            </>
-          ) : null}
-          <ChevronDownIcon className="fb-model-selector__chevron" aria-hidden="true" />
-        </button>
+        <Tooltip label="Select effort" disabled={!hasReasoning} {...tip.tooltip}>
+          <button type="button" className="fb-model-selector__trigger fb-slide-none">
+            <span className="fb-model-selector__name">{name}</span>
+            {hasReasoning ? (
+              <>
+                {' '}
+                <span className="fb-model-selector__level">{stops[level]}</span>
+              </>
+            ) : null}
+            <ChevronDownIcon className="fb-model-selector__chevron" aria-hidden="true" />
+          </button>
+        </Tooltip>
       </PopoverTrigger>
       <PopoverContent
         align="end"
         side="top"
         className="fb-model-selector__content"
+        onCloseAutoFocus={tip.onCloseAutoFocus}
         onEscapeKeyDown={(event) => {
           if (!query) return;
 

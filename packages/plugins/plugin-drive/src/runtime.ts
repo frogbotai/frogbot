@@ -1,4 +1,4 @@
-import type { Access, DocID, FrogBotRequest } from 'frogbot';
+import type { Access, AnyArtifactKind, DocID, FrogBotRequest } from 'frogbot';
 import { toPayloadRequest } from 'frogbot/internal';
 import type { Where } from 'payload';
 
@@ -16,7 +16,13 @@ import type {
 export type DriveRuntime = {
   filesSlug: string;
   foldersSlug: string;
-  /** The relationship field that files a file or folder into its parent folder. */
+  /** Present when chat artifacts are enabled and adopted into Drive. */
+  artifactsSlug?: string;
+  /** Registered artifact kinds discovered when `frogbot-chat-artifacts` is adopted. */
+  artifactKinds: readonly AnyArtifactKind[];
+  /** Whether the raw `file: true` collection should be hidden from the admin sidebar. */
+  hideFilesCollection: boolean;
+  /** The relationship field that files an item into its parent folder. */
   folderField: string;
   usersSlug: string;
   /** The users collection's title field, kept with the name and email when Drive trims a person it returns. */
@@ -32,6 +38,8 @@ export type DriveRuntime = {
 export type DriveOperation = 'create' | 'read' | 'update' | 'delete';
 
 type AccessResult = boolean | Where;
+
+export const ADOPT_TASK = 'drive-adopt';
 
 export const MARKS_SLUG = 'drive-marks';
 
@@ -58,7 +66,22 @@ export function relationId(value: unknown): DocID | undefined {
 }
 
 export function collectionOf(runtime: DriveRuntime, kind: DriveItemKind): string {
-  return kind === 'folder' ? runtime.foldersSlug : runtime.filesSlug;
+  if (kind === 'folder') return runtime.foldersSlug;
+
+  if (kind === 'artifact') {
+    if (!runtime.artifactsSlug) {
+      throw driveError('drive.invalid', 'Artifacts are not enabled in this app.');
+    }
+
+    return runtime.artifactsSlug;
+  }
+
+  return runtime.filesSlug;
+}
+
+/** The Drive item kinds active in this app (`folder`, `file`, and `artifact` when chat artifacts exist). */
+export function activeKinds(runtime: DriveRuntime): DriveItemKind[] {
+  return runtime.artifactsSlug ? ['folder', 'file', 'artifact'] : ['folder', 'file'];
 }
 
 export function parentOf(runtime: DriveRuntime, doc: Record<string, unknown>): DocID | undefined {
@@ -139,12 +162,16 @@ export async function subtree(
     );
 
     const files = await childIds(runtime, req, runtime.filesSlug, parents);
+    const artifacts = runtime.artifactsSlug
+      ? await childIds(runtime, req, runtime.artifactsSlug, parents)
+      : [];
 
     for (const id of folders) seen.add(String(id));
 
     const level: DriveItem[] = [
       ...folders.map((id) => ({ kind: 'folder' as const, id })),
       ...files.map((id) => ({ kind: 'file' as const, id })),
+      ...artifacts.map((id) => ({ kind: 'artifact' as const, id })),
     ];
 
     if (level.length > 0) levels.push(level);
@@ -192,6 +219,54 @@ export async function loadItem(
     .catch(() => undefined);
 }
 
+async function operationAccess(
+  req: FrogBotRequest,
+  slug: string,
+  operation: DriveOperation,
+): Promise<AccessResult> {
+  const payloadReq = toPayloadRequest(req);
+  const rule = payloadReq.payload.collections[slug]?.config.access[operation] as
+    ((args: { req: typeof payloadReq }) => AccessResult | Promise<AccessResult>) | undefined;
+
+  return rule ? await rule({ req: payloadReq }) : false;
+}
+
+/** Checks a browse page with the same collection rule as bulk writes, once per item kind. */
+export async function editableItems(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  items: readonly DriveItem[],
+): Promise<Set<string>> {
+  const editable = new Set<string>();
+
+  for (const kind of new Set(items.map((item) => item.kind))) {
+    const collection = collectionOf(runtime, kind);
+    const allowed = await operationAccess(req, collection, 'update');
+
+    if (!allowed) continue;
+    const rows = items.filter((item) => item.kind === kind);
+    const matches =
+      allowed === true
+        ? rows
+        : (
+            await req.frogbot.find({
+              collection,
+              where: { and: [allowed, { id: { in: rows.map(({ id }) => id) } }] },
+              select: { id: true },
+              depth: 0,
+              trash: true,
+              pagination: false,
+              overrideAccess: true,
+              req,
+            })
+          ).docs;
+
+    for (const { id } of matches) editable.add(`${kind}:${String(id)}`);
+  }
+
+  return editable;
+}
+
 /**
  * Refuses unless the collection's own access, Drive's joined with the app's, allows `operation` on
  * every one of `ids`, so a bulk write never quietly skips or overrides a single item.
@@ -206,11 +281,7 @@ export async function assertAllowed(
   if (ids.length === 0) return;
 
   const slug = collectionOf(runtime, kind);
-  const payloadReq = toPayloadRequest(req);
-  const rule = payloadReq.payload.collections[slug]?.config.access[operation] as
-    ((args: { req: typeof payloadReq }) => AccessResult | Promise<AccessResult>) | undefined;
-
-  const allowed = rule ? await rule({ req: payloadReq }) : false;
+  const allowed = await operationAccess(req, slug, operation);
 
   if (allowed === true) return;
 

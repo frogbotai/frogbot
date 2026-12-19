@@ -11,6 +11,7 @@ export type { ChannelThreadReference } from './channels.js';
 export type {
   ChatDetail,
   ChatManifest,
+  OpenRecordOutput,
   PanelContextPartData,
   TurnErrorCode,
   TurnState,

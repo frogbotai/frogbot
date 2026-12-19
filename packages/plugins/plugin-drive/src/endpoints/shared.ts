@@ -16,7 +16,12 @@ export function isDocID(value: unknown): value is DocID {
 }
 
 export function asItem(value: unknown): DriveItem | undefined {
-  if (!isRecord(value) || (value.kind !== 'file' && value.kind !== 'folder')) return undefined;
+  if (
+    !isRecord(value) ||
+    (value.kind !== 'file' && value.kind !== 'folder' && value.kind !== 'artifact')
+  ) {
+    return undefined;
+  }
 
   return isDocID(value.id) ? { kind: value.kind, id: value.id } : undefined;
 }

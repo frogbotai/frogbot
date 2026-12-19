@@ -3,7 +3,7 @@
 import { useConfig, usePathname, useRouter, useRouteTransition } from '@payloadcms/ui';
 import type { AgentReasoningOption, UIMessage } from 'frogbot';
 import { formatAdminURL } from 'payload/shared';
-import { type ComponentType, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ChatDocument } from '../../../chat/adapter.js';
 import { AgentHome } from '../../../chat/agent-home.js';
@@ -134,6 +134,7 @@ export function ChatViewClient({
   const [threadPath, setThreadPath] = useState<string>();
   const [viewedPathname, setViewedPathname] = useState(pathname);
   const [session, setSession] = useState(0);
+  const createdPath = useRef<string | undefined>(undefined);
   const faviconUrl = useMemo(() => templateFaviconUrl(faviconTemplate), [faviconTemplate]);
 
   if (routeChatId !== chatId) {
@@ -161,8 +162,14 @@ export function ChatViewClient({
     pathname.startsWith(`${documentPath}/`);
 
   useEffect(() => {
-    if (staleThread) void startRouteTransition(() => router.refresh());
-  }, [router, staleThread, startRouteTransition]);
+    if (threadPath !== undefined) createdPath.current = undefined;
+  }, [threadPath]);
+
+  useEffect(() => {
+    if (staleThread && pathname !== createdPath.current) {
+      void startRouteTransition(() => router.refresh());
+    }
+  }, [pathname, router, staleThread, startRouteTransition]);
 
   const onChatIdChange = (nextChatId: string | number | undefined) => {
     setLabelChatId(nextChatId);
@@ -174,6 +181,7 @@ export function ChatViewClient({
     if (path === routedPath) return;
 
     if (routedPath === undefined) {
+      createdPath.current = path;
       setThreadPath(path);
 
       window.history.replaceState(
@@ -208,6 +216,12 @@ export function ChatViewClient({
           })
         }
         recordPanel={ChatRecordPanel}
+        recordPreview={({ collection }) =>
+          Boolean(
+            getEntityConfig({ collectionSlug: collection })?.admin.livePreview ||
+            config.admin.livePreview?.collections?.includes(collection),
+          )
+        }
         sourceHref={({ collection, id }) =>
           formatAdminURL({
             adminRoute: config.routes.admin,

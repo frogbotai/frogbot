@@ -124,7 +124,7 @@ describe('hosted skill protocol with prepared real clients', () => {
   });
 
   it('serves the canonical skill with its references through the docs link', () => {
-    expect(references).toHaveLength(27);
+    expect(references).toHaveLength(28);
     expect(readdirSync(canonical).sort()).toEqual(['SKILL.md', 'reference']);
     expect(readlinkSync(join(repoRoot, 'docs/.mintlify/skills'))).toBe('../../skills');
     expect(realpathSync(join(repoRoot, 'docs/.mintlify/skills/frogbot'))).toBe(

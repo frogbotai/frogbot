@@ -175,6 +175,7 @@ You need Node.js 24.22.3 or newer. Open [http://localhost:3000](http://localhost
 | [`@frogbotai/plugin-api-keys`](./packages/plugins/plugin-api-keys)           | Multiple named, independently revocable API keys                            |
 | [`@frogbotai/plugin-import-export`](./packages/plugins/plugin-import-export) | CSV and JSON collection import and export                                   |
 | [`@frogbotai/plugin-stripe`](./packages/plugins/plugin-stripe)               | Stripe webhooks and billing sync                                            |
+| [`@frogbotai/plugin-multi-tenant`](./packages/plugins/plugin-multi-tenant)   | Tenant-scoped collections and a tenant picker in the sidebar                |
 | [`@frogbotai/plugin-nested-docs`](./packages/plugins/plugin-nested-docs)     | Hierarchical parent/child document trees and breadcrumbs                    |
 | [`@frogbotai/plugin-redirects`](./packages/plugins/plugin-redirects)         | URL redirect management collection                                          |
 | [`@frogbotai/plugin-seo`](./packages/plugins/plugin-seo)                     | SEO metadata fields and preview helpers                                     |

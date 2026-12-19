@@ -51,6 +51,7 @@ function download(file: File) {
 export function DocumentArtifact({
   content,
   focusComposer,
+  readOnly,
   setActions,
   setContent,
   setPanelContext,
@@ -108,7 +109,10 @@ export function DocumentArtifact({
     if (!chip || !collection || !id || !panel) return;
 
     event.preventDefault();
-    panel.open(recordEntry({ collection, id, label: chip.textContent || id }), { from: 'panel' });
+
+    void panel.open(recordEntry({ collection, id, label: chip.textContent || id }), {
+      from: 'panel',
+    });
   };
 
   return (
@@ -134,9 +138,12 @@ export function DocumentArtifact({
           aria-label="Markdown source"
           className="fb-document__source"
           onChange={(event) => setContent(event.target.value)}
+          readOnly={readOnly}
           spellCheck={false}
           value={markdown}
         />
+      ) : readOnly ? (
+        <Markdown>{markdown}</Markdown>
       ) : (
         <DocumentEditor
           markdown={markdown}

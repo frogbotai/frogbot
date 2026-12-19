@@ -26,7 +26,7 @@ describe(`local sign-in [${DB}]`, () => {
   let payload: Payload;
 
   beforeAll(async () => {
-    frogbot = await boot('default');
+    frogbot = await boot('default', {});
     payload = getFrogBotPayload(frogbot);
   });
 
@@ -105,6 +105,17 @@ describe(`local sign-in [${DB}]`, () => {
 
     expect(response.status).toBe(404);
     expect(tokenCookie(response)).toBeUndefined();
+  });
+
+  it('is off when `admin.autoLogin` is unset', async () => {
+    const built = await getPayloadConfig(await config('unset'));
+
+    expect(built.admin.components?.beforeLogin ?? []).not.toContain(
+      '@frogbotai/ui/admin/rsc#LocalSignIn',
+    );
+    expect(
+      await localSignInPath({ payload: { config: built } as Payload, headers: new Headers(LOCAL) }),
+    ).toBeUndefined();
   });
 
   it('`admin.autoLogin: false` turns it off and leaves the login view alone', async () => {

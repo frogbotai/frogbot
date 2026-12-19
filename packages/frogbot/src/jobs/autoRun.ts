@@ -36,9 +36,10 @@ export function withFrogBotAutoRun(
 
 /**
  * Adds FrogBot's runner when FrogBot or a plugin has work on a FrogBot queue: `queues` FrogBot
- * queues jobs on at runtime, or a task or workflow scheduled on one. The runner covers those
- * queues and `frogbot`, never the app's own queues. Tasks in `housekeeping` don't turn it on; they
- * stay on the app's queues without it and move to `frogbot` with it.
+ * queues jobs on at runtime, a workflow whose jobs go on one, or a task or workflow scheduled on
+ * one. The runner covers those queues and `frogbot`, never the app's own queues. Tasks in
+ * `housekeeping` don't turn it on; they stay on the app's queues without it and move to `frogbot`
+ * with it.
  */
 export function resolveFrogBotAutoRun<T extends JobsConfig>({
   housekeeping,
@@ -49,10 +50,12 @@ export function resolveFrogBotAutoRun<T extends JobsConfig>({
   jobs: T;
   queues: readonly string[];
 }): T {
-  const scheduled = [...(jobs.tasks ?? []), ...(jobs.workflows ?? [])]
-    .filter(({ slug }) => !housekeeping.includes(slug))
-    .flatMap(({ schedule }) => (schedule ?? []).map(({ queue }) => queue))
-    .filter(isFrogBotQueue);
+  const scheduled = [
+    ...(jobs.workflows ?? []).flatMap(({ queue }) => (queue ? [queue] : [])),
+    ...[...(jobs.tasks ?? []), ...(jobs.workflows ?? [])]
+      .filter(({ slug }) => !housekeeping.includes(slug))
+      .flatMap(({ schedule }) => (schedule ?? []).map(({ queue }) => queue)),
+  ].filter(isFrogBotQueue);
 
   if (!queues.length && !scheduled.length) return jobs;
 

@@ -46,10 +46,13 @@
     margin: 0;
   }
 
+  .fb-list-more > tr {
+    border-top: 1px solid var(--color-border);
+  }
+
   .fb-list-more > tr > td {
     height: var(--spacer-6);
     padding-block: 0;
-    border-top: 1px solid var(--color-border);
     vertical-align: middle;
   }
 

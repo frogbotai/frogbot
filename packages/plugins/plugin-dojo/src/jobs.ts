@@ -1,16 +1,15 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
-import type { FrogBotConfig } from 'frogbot';
-import type { PayloadRequest } from 'payload';
+import type { FrogBotConfig, FrogBotRequest } from 'frogbot';
 
 import type { DojoEnv } from './env.js';
 
-type RunAccess = (args: { req: PayloadRequest }) => boolean | Promise<boolean>;
+type RunAccess = (args: { req: FrogBotRequest }) => boolean | Promise<boolean>;
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
 
-const defaultRunAccess: RunAccess = ({ req: { payload, user } }) =>
-  Boolean(user) && user!.collection === payload.config.admin.user;
+const defaultRunAccess: RunAccess = ({ req: { frogbot, user } }) =>
+  Boolean(user) && user!.collection === frogbot.config.admin.user;
 
 /**
  * Lets Dojo run due jobs with `Authorization: Bearer <DOJO_JOBS_SECRET>`. Everyone else gets the

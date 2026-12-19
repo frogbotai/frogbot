@@ -109,7 +109,6 @@ export function createFormsCollection({
         type: 'select',
         required: true,
         options: [...targets.keys()],
-        admin: { description: 'Each response creates or edits a record here.' },
       },
       {
         name: 'mode',
@@ -123,7 +122,6 @@ export function createFormsCollection({
         ],
         admin: {
           position: 'sidebar',
-          description: 'Edit links open one record in this form, prefilled, for someone to change.',
         },
       },
       {
@@ -150,7 +148,6 @@ export function createFormsCollection({
                         name: 'field',
                         type: 'text',
                         required: true,
-                        admin: { description: 'The name of a field in the collection.' },
                       },
                       { name: 'label', type: 'text' },
                       { name: 'description', type: 'textarea' },
@@ -169,9 +166,6 @@ export function createFormsCollection({
                         type: 'number',
                         min: 1,
                         max: 5,
-                        admin: {
-                          description: 'File questions: how many files, up to 5. Defaults to 1.',
-                        },
                       },
                       {
                         name: 'mimeTypes',
@@ -194,7 +188,6 @@ export function createFormsCollection({
                             name: 'question',
                             type: 'text',
                             required: true,
-                            admin: { description: 'The field of an earlier question.' },
                           },
                           {
                             name: 'operator',
@@ -212,7 +205,6 @@ export function createFormsCollection({
                             type: 'text',
                             admin: {
                               condition: (_, sibling) => sibling?.operator !== 'hasValue',
-                              description: 'A checkbox answer is true or false.',
                             },
                           },
                         ],

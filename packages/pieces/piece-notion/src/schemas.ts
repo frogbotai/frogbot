@@ -10,7 +10,7 @@ export const notionObject = z
 export const notionPage = notionObject.extend({
   created_time: z.string().optional(),
   last_edited_time: z.string().optional(),
-  archived: z.boolean().optional(),
+  in_trash: z.boolean().optional(),
   url: z.string().optional(),
   properties: z.record(z.string(), z.unknown()).optional(),
 });
@@ -37,3 +37,17 @@ export const pagination = z.object({
   nextCursor: z.string().nullable(),
   limit: z.number(),
 });
+
+const titleProperty = z
+  .object({ type: z.literal('title'), title: z.array(z.object({ plain_text: z.string() })) })
+  .passthrough();
+
+/** The plain text of a page's title property, or `''` when it has none. */
+export function pageTitle(page: z.output<typeof notionObject>) {
+  const values = z.record(z.string(), z.unknown()).safeParse(page.properties);
+  const title = Object.values(values.data ?? {})
+    .map((value) => titleProperty.safeParse(value))
+    .find((result) => result.success);
+
+  return title?.data?.title.map(({ plain_text }) => plain_text).join('') ?? '';
+}

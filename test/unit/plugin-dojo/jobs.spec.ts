@@ -55,6 +55,7 @@ describe('dojo() jobs endpoint', () => {
         headers: new Headers(authorization ? { authorization } : {}),
         user: null,
         query: { disableScheduling: 'true' },
+        frogbot: { config: { collections: [{ slug: 'users', auth: true }] } },
         i18n: { t: (key: string) => key },
         payload: {
           config: payloadConfig,

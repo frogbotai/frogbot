@@ -1,13 +1,16 @@
-import type { CollectionConfig, FrogBotConfig } from 'frogbot';
+import type { CollectionConfig, FrogBotConfig, OnInit } from 'frogbot';
 import { defaultNavItems, definePlugin, FROGBOT_QUEUE } from 'frogbot';
 
+import { adoptKey, queueAdopt, runAdopt } from './adopt.js';
 import { withDrive } from './collections.js';
+import { withDriveArtifacts } from './driveArtifacts.js';
+import { createArtifactEndpoint, fileArtifactEndpoint } from './endpoints/artifacts.js';
 import { browseEndpoint } from './endpoints/browse.js';
 import { configEndpoint } from './endpoints/config.js';
 import { renameEndpoint, restoreVersionEndpoint, shareEndpoint } from './endpoints/manage.js';
 import { moveEndpoint, movePreviewEndpoint } from './endpoints/move.js';
 import { markEndpoint, marksCollection } from './marks.js';
-import { type DriveRuntime, MARKS_SLUG, PURGE_TASK, TEXT_TASK } from './runtime.js';
+import { ADOPT_TASK, type DriveRuntime, MARKS_SLUG, PURGE_TASK, TEXT_TASK } from './runtime.js';
 import { runText } from './text.js';
 import { driveTools } from './tools.js';
 import { purgeEndpoint, purgeExpired, restoreEndpoint } from './trash.js';
@@ -18,6 +21,8 @@ export { extractText } from './text.js';
 export { READ_CHARS } from './tools.js';
 export { TRASH_DAYS } from './trash.js';
 export type {
+  DriveArtifactKindInfo,
+  DriveArtifactPreview,
   DriveBrowseResult,
   DriveCanShare,
   DriveClientConfig,
@@ -28,6 +33,7 @@ export type {
   DriveMovePreview,
   DrivePluginOptions,
   DriveSharing,
+  DriveTypeFilter,
   DriveUserHasAccessToAll,
   DriveView,
 } from './types.js';
@@ -58,6 +64,12 @@ function withDriveLink(navItems: NavItems | undefined, path: string, label: stri
   }
 
   return [...(navItems ?? defaultNavItems), link];
+}
+
+function onInitList(config: FrogBotConfig): OnInit[] {
+  if (config.onInit === undefined) return [];
+
+  return Array.isArray(config.onInit) ? config.onInit : [config.onInit];
 }
 
 function adminPath(adminRoute: string, path: string): string {
@@ -109,6 +121,8 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
     const runtime: DriveRuntime = {
       filesSlug,
       foldersSlug,
+      artifactKinds: [],
+      hideFilesCollection: options.hideFilesCollection ?? options.admin !== false,
       folderField: `_h_${foldersSlug}`,
       usersSlug,
       userTitle: config.collections.find((collection) => collection.slug === usersSlug)?.admin
@@ -152,6 +166,23 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
         },
       },
       {
+        slug: ADOPT_TASK,
+        inputSchema: [
+          { name: 'collection', type: 'text', required: true },
+          { name: 'owned', type: 'number' },
+          { name: 'toFirstUser', type: 'number' },
+          { name: 'named', type: 'number' },
+        ],
+        concurrency: {
+          key: ({ input }) => adoptKey((input as { collection: string }).collection),
+        },
+        handler: async ({ input, req }) => {
+          await runAdopt(runtime, req, input as { collection: string });
+
+          return { output: {} };
+        },
+      },
+      {
         slug: PURGE_TASK,
         schedule: [{ cron: options.purgeCron ?? '17 3 * * *', queue: FROGBOT_QUEUE }],
         handler: async ({ req }) => {
@@ -165,9 +196,10 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
     const adminRoute = config.routes?.admin ?? '/';
     const admin = options.admin === false ? undefined : (config.admin ?? {});
 
-    return {
+    const nextConfig: FrogBotConfig = {
       ...config,
       collections,
+      onInit: [...onInitList(config), (frogbot) => queueAdopt(runtime, frogbot)],
       ...(admin
         ? {
             admin: {
@@ -201,6 +233,8 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
         ...(config.endpoints ?? []),
         configEndpoint(runtime),
         browseEndpoint(runtime),
+        createArtifactEndpoint(runtime),
+        fileArtifactEndpoint(runtime),
         markEndpoint(runtime),
         moveEndpoint(runtime),
         movePreviewEndpoint(runtime),
@@ -215,6 +249,8 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
         tasks: [...(config.jobs?.tasks ?? []), ...tasks],
       },
     };
+
+    return withDriveArtifacts(nextConfig, runtime);
   },
 });
 
@@ -223,7 +259,8 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
  * and adds owners, sharing with viewers, editors and everyone signed in that flows down from
  * folders, file versions, a sha256 per upload and extracted text for search. Its rules are ANDed
  * with the collections' own `access`. It adds a Drive page to the admin, Save to Drive and `@`
- * Drive files to the admin chat, the `drive_search`, `drive_read` and `drive_save` tools, and a
- * daily job that empties the trash of items trashed over 30 days ago.
+ * Drive files to the admin chat, the `drive_search`, `drive_read` and `drive_save` tools, a daily
+ * job that empties the trash of items trashed over 30 days ago, and a job on its first start that
+ * gives items saved before Drive an owner and a name.
  */
 export const drivePlugin = drive;

@@ -35,6 +35,8 @@ export default buildConfig({
 | `header` | `FrogBotComponent[]` | `[]` | Components above the admin panel's top bar, on every signed-in page. |
 | `beforeDashboard` | `FrogBotComponent[]` | `[]` | Components on the dashboard, above its content. Renders only on the default dashboard, not one replaced with `views.dashboard`. |
 | `afterDashboard` | `FrogBotComponent[]` | `[]` | Components on the dashboard, below its content. Renders only on the default dashboard, not one replaced with `views.dashboard`. |
+| `beforeNav` | `FrogBotComponent[]` | `[]` | Components in the sidebar under the logo, above the nav and outside its scroll, such as the [multi-tenant](/plugins/multi-tenant) tenant picker. They render in the collapsed rail too, so read [`useSidebarState()`](/admin/admin-navigation#add-a-navigation-item) to draw a rail version. |
+| `afterNav` | `FrogBotComponent[]` | `[]` | Components in the sidebar below the nav and outside its scroll, above the bottom rail. They render in the collapsed rail too. |
 | `beforeNavLinks` | `FrogBotComponent[]` | `[]` | Components in the sidebar above the top items and sections. Search is one of the default [`navItems`](/admin/admin-navigation#sidebar-defaults). |
 | `afterNavLinks` | `FrogBotComponent[]` | `[]` | Components in the sidebar below the nav links and sections. |
 | `beforeBottomRail` | `FrogBotComponent[]` | `[]` | Components in the bottom sidebar rail, above Account and Settings. |
@@ -105,12 +107,16 @@ Use the sidebar slots without replacing its built-in behavior:
 ```ts
 components: {
   beforeSidebarClose: ['/components/WorkspaceName#WorkspaceName'],
+  beforeNav: ['/components/TeamPicker#TeamPicker'],
   beforeNavLinks: ['/components/NavHeader#NavHeader'],
   afterNavLinks: ['/components/NavFooter#NavFooter'],
+  afterNav: ['/components/UsageMeter#UsageMeter'],
   beforeBottomRail: ['/components/SupportLink#SupportLink'],
   afterBottomRail: ['/components/Version#Version'],
 }
 ```
+
+`beforeNav` and `afterNav` sit outside the nav's scroll, so they stay put while a long nav scrolls. A plugin that adds to them, such as the [multi-tenant plugin](/plugins/multi-tenant), draws there with no extra setup.
 
 ### Account menu
 

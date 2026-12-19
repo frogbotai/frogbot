@@ -141,8 +141,7 @@
         > .list-header__content,
         .collection-list__sub-header,
         .fb-view-tabs,
-        .list-header__title-actions > *,
-        .list-header__actions > *
+        .list-header__title-actions > *
       )
     ) {
     display: none;

@@ -6,6 +6,7 @@ import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
 import type { RootAdminConfig } from '../../packages/frogbot/src/admin/types.js';
+import type { CollectionConfig } from '../../packages/frogbot/src/collections/config/types.js';
 import { buildConfig } from '../../packages/frogbot/src/config/build.js';
 import { FrogBot } from '../../packages/frogbot/src/frogbot.js';
 import { getTestDatabaseAdapter } from '../__helpers/shared/db/getTestDatabaseAdapter.js';
@@ -23,7 +24,11 @@ export const DB = process.env.FROGBOT_DATABASE || 'sqlite';
 
 let databaseDir: string;
 
-export const config = async (name: string, autoLogin?: RootAdminConfig['autoLogin']) =>
+export const config = async (
+  name: string,
+  autoLogin?: RootAdminConfig['autoLogin'],
+  auth: CollectionConfig['auth'] = true,
+) =>
   buildConfig({
     secret: 'auto-login-test-secret',
     db: await getTestDatabaseAdapter({
@@ -36,12 +41,16 @@ export const config = async (name: string, autoLogin?: RootAdminConfig['autoLogi
       user: 'editors',
     },
     typescript: { autoGenerate: false },
-    collections: [{ slug: 'editors', auth: true, fields: [] }],
+    collections: [{ slug: 'editors', auth, fields: [] }],
   });
 
-export const boot = async (name: string, autoLogin?: RootAdminConfig['autoLogin']) => {
+export const boot = async (
+  name: string,
+  autoLogin?: RootAdminConfig['autoLogin'],
+  auth?: CollectionConfig['auth'],
+) => {
   const instance = await new FrogBot().init({
-    config: await config(name, autoLogin),
+    config: await config(name, autoLogin, auth),
     disableOnInit: true,
   });
 

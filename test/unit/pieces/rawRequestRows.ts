@@ -7,6 +7,7 @@ import { createAttio } from '../../../packages/pieces/piece-attio/src/index.js';
 import { createBraveSearch } from '../../../packages/pieces/piece-brave-search/src/index.js';
 import { createDiscord } from '../../../packages/pieces/piece-discord/src/index.js';
 import { createDropbox } from '../../../packages/pieces/piece-dropbox/src/index.js';
+import { createFigma } from '../../../packages/pieces/piece-figma/src/index.js';
 import { createGithub } from '../../../packages/pieces/piece-github/src/index.js';
 import { createGitlab } from '../../../packages/pieces/piece-gitlab/src/index.js';
 import { createGmail } from '../../../packages/pieces/piece-gmail/src/index.js';
@@ -83,6 +84,12 @@ export const rawRequestRows: RawRequestRow[] = [
     input: { method: 'POST' },
     safe: '/users/get_current_account',
     origins: ['https://api.dropboxapi.com', 'https://content.dropboxapi.com'],
+  },
+  {
+    factory: createFigma,
+    auth: { accessToken: 'figma-token' },
+    safe: '/v1/me',
+    origins: ['https://api.figma.com'],
   },
   {
     factory: createGithub,

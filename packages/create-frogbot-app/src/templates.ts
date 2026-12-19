@@ -60,7 +60,7 @@ export const TEMPLATES: TemplateRegistryEntry[] = [
     ai: {
       default: 'bedrock',
       defaultModels: {
-        bedrock: 'bedrock/zai.glm-5',
+        bedrock: 'bedrock/us.zai.glm-5.4',
         openai: 'openai/gpt-5.4-mini',
         anthropic: 'anthropic/claude-haiku-5-5',
       },

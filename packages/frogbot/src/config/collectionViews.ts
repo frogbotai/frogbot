@@ -331,9 +331,11 @@ const VIEW_COMPONENTS: Record<CollectionView['type'], string> = {
 };
 
 function hasOwnField(field: Field): boolean {
-  return Boolean(
-    (field.admin as { components?: { Field?: unknown } } | undefined)?.components?.Field,
-  );
+  const admin = field.admin as
+    | { components?: { Field?: unknown }; custom?: { frogbot?: { readOnlyField?: unknown } } }
+    | undefined;
+
+  return Boolean(admin?.components?.Field) && admin?.custom?.frogbot?.readOnlyField !== true;
 }
 
 function getNamedPaths(fields: Field[], prefix: string): string[] {

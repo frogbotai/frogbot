@@ -311,6 +311,7 @@ export interface Config {
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
       'send-email': TaskSendEmail;
       'drive-text': TaskDriveText;
+      'drive-adopt': TaskDriveAdopt;
       'drive-purge': TaskDrivePurge;
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
       'frogbot-cleanup-kv': TaskFrogBotCleanupKv;
@@ -546,14 +547,18 @@ export interface User {
         | 'openai/gpt-6-astra'
         | 'openai/gpt-6-astra-healthcare'
         | 'openai/gpt-6-luna'
+        | 'openai/gpt-6-luna-healthcare'
         | 'openai/gpt-6-sol'
         | 'openai/gpt-6.1-sol'
         | 'openai/gpt-6.1-sol-healthcare'
         | 'openai/gpt-6.1-terra'
+        | 'openai/gpt-6.1-terra-healthcare'
         | 'openai/gpt-6.2-astra'
         | 'openai/gpt-6.2-astra-healthcare'
         | 'openai/gpt-6.2-sol'
         | 'openai/gpt-6.2-sol-healthcare'
+        | 'openai/gpt-6.3-astra'
+        | 'openai/gpt-6.3-astra-healthcare'
         | 'openai/text-embedding-3-large'
         | 'openai/text-embedding-3-small'
         | 'openai/text-embedding-ada-002'
@@ -707,7 +712,7 @@ export interface Invoice {
       }[]
     | null;
   /**
-   * The sum of the lines, hours times rate. (decimal amount in USD, in whole units, not minor units such as cents)
+   * Decimal amount in USD, in whole units, not minor units such as cents
    */
   total?: number | null;
   /**
@@ -771,11 +776,17 @@ export interface Task {
   completed?: boolean | null;
   project?: (number | null) | Project;
   status?: ('backlog' | 'todo' | 'in-progress' | 'in-review' | 'done') | null;
+  /**
+   * How soon this needs doing compared with the rest of the project.
+   */
   priority?: ('low' | 'medium' | 'high' | 'urgent') | null;
   assignee?: (number | null) | User;
+  /**
+   * The day the client expects it. Leave empty when there is no deadline.
+   */
   dueDate?: string | null;
   /**
-   * Duration in whole seconds, for example 5400 for 1 hour 30 minutes
+   * Hours you expect it to take, such as 1:30. (duration in whole seconds, for example 5400 for 1 hour 30 minutes)
    */
   estimate?: number | null;
   description?: string | null;
@@ -820,6 +831,7 @@ export interface File {
   viewers?: (number | User)[] | null;
   editors?: (number | User)[] | null;
   everyone?: ('view' | 'edit') | null;
+  driveStamped?: boolean | null;
   _h_folders?: (number | null) | Folder;
   createdBy?: {
     relationTo: 'users';
@@ -867,6 +879,7 @@ export interface Folder {
   viewers?: (number | User)[] | null;
   editors?: (number | User)[] | null;
   everyone?: ('view' | 'edit') | null;
+  driveStamped?: boolean | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -1722,6 +1735,7 @@ export interface FilesSelect {
   viewers?: boolean;
   editors?: boolean;
   everyone?: boolean;
+  driveStamped?: boolean;
   _h_folders?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
@@ -1957,6 +1971,7 @@ export interface FoldersSelect {
   viewers?: boolean;
   editors?: boolean;
   everyone?: boolean;
+  driveStamped?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -2407,6 +2422,19 @@ export interface TaskDriveText {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskDrive-adopt".
+ */
+export interface TaskDriveAdopt {
+  input: {
+    collection: string;
+    owned?: number | null;
+    opened?: number | null;
+    named?: number | null;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "TaskDrive-purge".
  */
 export interface TaskDrivePurge {
@@ -2625,14 +2653,18 @@ declare module 'frogbot' {
       | 'openai/gpt-6-astra'
       | 'openai/gpt-6-astra-healthcare'
       | 'openai/gpt-6-luna'
+      | 'openai/gpt-6-luna-healthcare'
       | 'openai/gpt-6-sol'
       | 'openai/gpt-6.1-sol'
       | 'openai/gpt-6.1-sol-healthcare'
       | 'openai/gpt-6.1-terra'
+      | 'openai/gpt-6.1-terra-healthcare'
       | 'openai/gpt-6.2-astra'
       | 'openai/gpt-6.2-astra-healthcare'
       | 'openai/gpt-6.2-sol'
       | 'openai/gpt-6.2-sol-healthcare'
+      | 'openai/gpt-6.3-astra'
+      | 'openai/gpt-6.3-astra-healthcare'
       | 'openai/text-embedding-3-large'
       | 'openai/text-embedding-3-small'
       | 'openai/text-embedding-ada-002'

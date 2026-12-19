@@ -348,13 +348,16 @@ export default buildConfig({
     const dest = copyTemplate();
     const source = fs
       .readFileSync(path.join(dest, 'src', 'frogbot.config.ts'), 'utf8')
-      .replace('  admin: {},', "  admin: { user: 'users', meta: { titleSuffix: ' - Frog' } },");
+      .replace(
+        '  admin: { autoLogin: {} },',
+        "  admin: { autoLogin: {}, user: 'users', meta: { titleSuffix: ' - Frog' } },",
+      );
 
     writeConfig(dest, source);
     applyTemplate(dest, templateOptions);
 
     expect(readConfig(dest)).toMatch(
-      /admin: \{ user: 'users', meta: \{ titleSuffix: ' - Frog',\s+applicationName: 'my-app'\s+\} \}/,
+      /admin: \{ autoLogin: \{\}, user: 'users', meta: \{ titleSuffix: ' - Frog',\s+applicationName: 'my-app'\s+\} \}/,
     );
   });
 
@@ -502,7 +505,7 @@ export default buildConfig({
     const dest = copyTemplate();
     const source = fs
       .readFileSync(path.join(dest, 'src', 'frogbot.config.ts'), 'utf8')
-      .replace('  admin: {},', '  admin: adminSettings,');
+      .replace('  admin: { autoLogin: {} },', '  admin: adminSettings,');
 
     writeConfig(dest, source);
 
@@ -552,6 +555,9 @@ describe('agency scaffold output', () => {
     expect(config).toContain('deepResearchPlugin({');
     expect(config).toMatch(/plugins: \[\s*aiPolicyPlugin\(\),\s*dojo\(\),\s*roles,/);
     expect(fs.existsSync(path.join(dest, 'src', 'agents', 'tools', 'draftInvoice.ts'))).toBe(true);
+    expect(fs.readFileSync(path.join(dest, 'src', 'agents', 'assistant.ts'), 'utf8')).toContain(
+      '[question, deepResearch, readResearch]',
+    );
     expect(readPackage(dest).dependencies).toHaveProperty('@frogbotai/plugin-ai-policy');
     expect(readPackage(dest).dependencies).toHaveProperty('@frogbotai/plugin-deep-research');
   });

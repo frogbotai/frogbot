@@ -360,16 +360,25 @@ test('saving a new record from the panel’s create form keeps its scroll positi
 
   const before = await scrollTop();
 
+  await page.evaluate(() => Object.assign(window, { beforeSave: true }));
   await page.locator('.fb-record-panel-header__save').click();
 
   await expect
     .poll(() => new URL(page.url()).searchParams.get('record'), { timeout: 10_000 })
     .not.toBeNull();
 
-  tasks.push((await findTask(page, name)).id);
+  tasks.push(Number(new URL(page.url()).searchParams.get('record')));
   await expect(panel(page).getByRole('button', { name: 'Mark complete' })).toBeVisible();
   await expect(title(page)).toHaveValue(name);
+  await expect(
+    page.locator('.collection-view--list tbody > tr', { hasText: name }),
+    'the list refreshes to show the new task',
+  ).toBeAttached();
 
+  expect(
+    await page.evaluate(() => 'beforeSave' in window),
+    'saving updates the page in place, with no full reload',
+  ).toBe(true);
   expect(Math.abs((await scrollTop()) - before)).toBeLessThanOrEqual(4);
 });
 

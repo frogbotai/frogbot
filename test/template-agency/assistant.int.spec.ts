@@ -11,7 +11,7 @@ import { draftInvoice } from '../../templates/agency/src/agents/tools/draftInvoi
 import { logTime } from '../../templates/agency/src/agents/tools/logTime.js';
 import { myWeek } from '../../templates/agency/src/agents/tools/myWeek.js';
 import { projectSummary } from '../../templates/agency/src/agents/tools/projectSummary.js';
-import { dayOf, weekOf } from '../../templates/agency/src/agents/tools/time.js';
+import { dayOf, storedDay, weekOf } from '../../templates/agency/src/agents/tools/time.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
@@ -137,7 +137,7 @@ describe('agency template assistant', () => {
 
     await create('time-entries', {
       description: 'Map fixes',
-      date: today,
+      date: storedDay(today),
       person: member,
       project: freight,
       duration: 7200,
@@ -145,7 +145,7 @@ describe('agency template assistant', () => {
 
     await create('time-entries', {
       description: 'Review',
-      date: today,
+      date: storedDay(today),
       person: people.manager.id,
       project: freight,
       duration: 5400,
@@ -153,7 +153,7 @@ describe('agency template assistant', () => {
 
     await create('time-entries', {
       description: 'Internal sync',
-      date: today,
+      date: storedDay(today),
       person: member,
       project: freight,
       duration: 1800,
@@ -564,7 +564,7 @@ describe('agency template assistant', () => {
         collection: 'time-entries',
         data: {
           description: 'Logo',
-          date: dayOf(new Date()),
+          date: storedDay(dayOf(new Date())),
           person: people.member.id,
           project: rebrand.id,
           duration: 3600,

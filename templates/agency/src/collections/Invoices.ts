@@ -115,7 +115,6 @@ export const Invoices: CollectionConfig = {
       currency: 'USD',
       admin: {
         readOnly: true,
-        description: 'The sum of the lines, hours times rate.',
       },
       hooks: { beforeChange: [invoiceTotal] },
     }),

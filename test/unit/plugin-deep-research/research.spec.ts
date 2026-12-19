@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   citeUsed,
   cleanMarkdown,
+  closeFence,
+  CUT_OFF_LINE,
   research,
   type ResearchProgress,
   RunStopped,
@@ -275,6 +277,45 @@ describe('deep research loop', () => {
     expect(body).toBe('Para one.\n\n Para two `arr[1]` [\\[1\\]](<https://e.com/1>).');
   });
 
+  it('sends maxOutputTokens on the report call only, and no key when it is unset', async () => {
+    const run = async (maxOutputTokens?: number) => {
+      const script = loop({ breadth: 1, depth: 1 });
+      const req = script.req as { frogbot: { generateText: (args: never) => unknown } };
+      const answer = req.frogbot.generateText;
+      const calls: Array<{ prompt: string; [key: string]: unknown }> = [];
+
+      req.frogbot.generateText = (args: never) => {
+        const call = args as { prompt: string };
+        calls.push(call);
+
+        return call.prompt.startsWith('Write a detailed')
+          ? Promise.resolve({ text: 'Claim [1].' })
+          : answer(args);
+      };
+
+      const found = await research({ ...script, maxOutputTokens }, 'q');
+      await writeReport({ ...script, maxOutputTokens }, 'q', 'Title', found);
+
+      return {
+        report: calls.filter((call) => call.prompt.startsWith('Write a detailed')),
+        others: calls.filter((call) => !call.prompt.startsWith('Write a detailed')),
+      };
+    };
+
+    const set = await run(32_000);
+
+    expect(set.report).toHaveLength(1);
+    expect(set.report[0].maxOutputTokens).toBe(32_000);
+    expect(set.others.length).toBeGreaterThan(1);
+
+    for (const call of set.others) expect(call).not.toHaveProperty('maxOutputTokens');
+
+    const unset = await run();
+
+    expect(unset.report).toHaveLength(1);
+    expect(unset.report[0]).not.toHaveProperty('maxOutputTokens');
+  });
+
   it('escapes source titles and URLs so they cannot rewrite the list', async () => {
     const report = await writeReport(
       {
@@ -290,6 +331,73 @@ describe('deep research loop', () => {
     );
 
     expect(report.markdown).toContain('1. [Bad\\](https://evil.example)](<https://e.com/a%20b)>)');
+  });
+
+  it('marks a report the model stopped on length as cut off, before its sources', async () => {
+    const write = (finishReason: string) =>
+      writeReport(
+        {
+          model: 'x' as never,
+          req: {
+            frogbot: {
+              generateText: () =>
+                Promise.resolve({ text: 'Claim [1]. - **Offering:', finishReason }),
+            },
+          } as never,
+        },
+        'q',
+        'Title',
+        { learnings: ['l'], sources: [{ url: 'https://e.com/a', title: 'A', text: '' }] },
+      );
+
+    const cut = await write('length');
+    const whole = await write('stop');
+
+    expect(cut.cutOff).toBe(true);
+    expect(cut.markdown).toContain(`- **Offering:\n\n${CUT_OFF_LINE}\n\n## Sources`);
+    expect(whole.cutOff).toBe(false);
+    expect(whole.markdown).not.toContain(CUT_OFF_LINE);
+  });
+
+  it.each([
+    ['```ts\nconst a = [1];', '```ts\nconst a = [1];\n```'],
+    ['````md\n```\ninner', '````md\n```\ninner\n````'],
+    ['~~~\nx', '~~~\nx\n~~~'],
+    ['- item\n\n  ```\n  code', '- item\n\n  ```\n  code\n  ```'],
+    ['> ```\n> quoted', '> ```\n> quoted\n> ```'],
+  ])(
+    'closes the code fence a cut-off report ends in, so its sources stay links: %j',
+    async (open, closed) => {
+      const report = await writeReport(
+        {
+          model: 'x' as never,
+          req: {
+            frogbot: {
+              generateText: () =>
+                Promise.resolve({ text: `Claim [1].\n\n${open}`, finishReason: 'length' }),
+            },
+          } as never,
+        },
+        'q',
+        'Title',
+        { learnings: ['l'], sources: [{ url: 'https://e.com/a', title: 'A', text: '' }] },
+      );
+
+      expect(report.markdown).toContain(
+        `${closed}\n\n${CUT_OFF_LINE}\n\n## Sources\n\n1. [A](<https://e.com/a>)\n`,
+      );
+    },
+  );
+
+  it('leaves a report whose fences are all closed as it is', () => {
+    for (const body of [
+      '```\nx\n```\nmore',
+      '````\n```\n````',
+      '```js\nx\n```   ',
+      'Use `` ``` `` inline.',
+    ]) {
+      expect(closeFence(body)).toBe(body);
+    }
   });
 
   it('fails a run that stopped updating, such as after a restart, and leaves a fresh one alone', () => {

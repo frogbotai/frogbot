@@ -140,9 +140,15 @@ function emptiedPaths(data: Record<string, unknown>, prefix = ''): string[] {
   });
 }
 
+function hasOwnField({ admin }: PickerField): boolean {
+  if (!admin?.components || !('Field' in admin.components)) return false;
+
+  return admin.custom?.frogbot?.readOnlyField !== true;
+}
+
 function isRowPicker(field: PickerField): boolean {
   if (fieldIsVirtual(field) || field.hasMany === true) return false;
-  if (field.admin?.components && 'Field' in field.admin.components) return false;
+  if (hasOwnField(field)) return false;
   if (field.type === 'relationship') return typeof field.relationTo === 'string';
 
   return INPUT_TYPES.has(field.type);

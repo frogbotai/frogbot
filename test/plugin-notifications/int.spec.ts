@@ -296,6 +296,31 @@ describe('notifications plugin', () => {
     expect(forged.status).toBe(403);
   });
 
+  it("the bell's count request returns only the user's own unread notifications", async () => {
+    const req = await booted.frogbot.createRequest({});
+
+    await notify(req, { title: 'One', user: users.sam.id });
+    const two = await notify(req, { title: 'Two', user: users.sam.id });
+    await notify(req, { title: 'For Kim', user: users.kim.id });
+
+    await booted.restClient.patch(
+      `/api/notifications/${two.id}`,
+      { readAt: new Date().toISOString() },
+      { headers: users.sam.headers },
+    );
+
+    const count = (headers?: Record<string, string>) =>
+      booted.restClient.get<{ totalDocs: number }>(
+        '/api/notifications/count?where[readAt][exists]=false',
+        headers ? { headers } : undefined,
+      );
+
+    expect((await count(users.sam.headers)).body.totalDocs).toBe(1);
+    expect((await count(users.kim.headers)).body.totalDocs).toBe(1);
+    expect((await count(users.ana.headers)).body.totalDocs).toBe(0);
+    expect((await count()).status).toBe(403);
+  });
+
   it('notify() joins the caller’s transaction', async () => {
     const req = await booted.frogbot.createRequest({});
 

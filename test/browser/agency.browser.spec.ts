@@ -112,6 +112,39 @@ for (const view of views) {
   });
 }
 
+test.describe('drafts without a title', () => {
+  const ids: string[] = [];
+
+  test.afterEach(async ({ page }) => {
+    for (const id of ids.splice(0)) await page.request.delete(`/api/updates/${id}`);
+  });
+
+  test('labels each by its id, and the label opens the draft', async ({ page }) => {
+    for (let index = 0; index < 2; index++) {
+      const response = await page.request.post('/api/updates?draft=true', { data: {} });
+      const { doc } = (await response.json()) as { doc: { id: number | string } };
+
+      ids.push(String(doc.id));
+    }
+
+    const link = (id: string) =>
+      page
+        .locator('.fb-list-grid tbody tr', { has: page.locator(`[data-row-id="${id}"]`) })
+        .locator('td.cell-title a');
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, '/collections/updates?limit=100');
+
+    for (const id of ids) {
+      await expect(link(id)).toHaveAccessibleName(`Untitled - ID: ${id}`);
+      expect((await link(id).boundingBox())?.width ?? 0).toBeGreaterThan(60);
+    }
+
+    await link(ids[1]).click();
+    await expect(page).toHaveURL(new RegExp(ids[1]));
+  });
+});
+
 test('hides Load sample records once the sample is in', async ({ page }) => {
   await prepareView(page);
   await open(page, '/');

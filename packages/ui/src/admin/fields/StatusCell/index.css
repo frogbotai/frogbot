@@ -1,0 +1,24 @@
+@layer frogbot {
+  .fb-status-cell {
+    position: relative;
+    justify-content: flex-start;
+    max-width: 100%;
+    vertical-align: middle;
+  }
+
+  .fb-status-cell__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fb-status-cell__meaning {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

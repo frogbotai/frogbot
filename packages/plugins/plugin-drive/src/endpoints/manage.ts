@@ -251,7 +251,7 @@ export function renameEndpoint(runtime: DriveRuntime): Endpoint {
         await req.frogbot.update({
           collection: collectionOf(runtime, item.kind),
           id: item.id,
-          data: { name },
+          data: item.kind === 'artifact' ? { title: name } : { name },
           depth: 0,
           overrideAccess: false,
           req,

@@ -26,6 +26,7 @@ export const labelOptions = (
 ).map((color) => ({ label: color[0].toUpperCase() + color.slice(1), value: color, color }));
 export const reportsPath = '/reports';
 export const toolRunPath = '/browser/tool-run-chat';
+export const todoChatPath = '/browser/todo-chat';
 export const insightsPath = '/insights';
 export const robotSettings = { label: 'Robot', path: 'robot' };
 export const hiddenSettings = { label: 'Vault', path: 'vault' };
