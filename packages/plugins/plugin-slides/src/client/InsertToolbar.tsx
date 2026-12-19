@@ -14,15 +14,17 @@ import type { InsertElementSpec } from '../html-patch.js';
 import { renderShapeSvg } from '../hydrate.js';
 import { SLIDE_ICON_NAMES, slideIconSvgMarkup } from '../icons.js';
 import { ALLOWED_SHAPE_KINDS } from '../sanitizer.js';
+import { type SelectedElementInfo, selectionName } from './canvas-geometry.js';
 
 type InsertToolbarProps = {
   onInsert: (spec: InsertElementSpec) => void;
   onUpload: () => void;
   onAsk?: () => void;
+  selected: SelectedElementInfo | null;
 };
 
 /** Keep insertion tools near the stage, with the same artwork used in the deck. */
-export function InsertToolbar({ onInsert, onUpload, onAsk }: InsertToolbarProps) {
+export function InsertToolbar({ onInsert, onUpload, onAsk, selected }: InsertToolbarProps) {
   const [open, setOpen] = useState(false);
   const insert = (spec: InsertElementSpec) => {
     setOpen(false);
@@ -132,12 +134,16 @@ export function InsertToolbar({ onInsert, onUpload, onAsk }: InsertToolbarProps)
       {onAsk ? (
         <button
           className="fb-slides-ask fb-slide-up-1"
-          aria-label="Ask agent"
+          aria-label={selected ? `Ask agent about this ${selectionName(selected)}` : 'Ask agent'}
+          title={
+            selected ? `Ask agent about this ${selectionName(selected)} (⌘')` : "Ask agent (⌘')"
+          }
+          data-selection={Boolean(selected)}
           onClick={onAsk}
           type="button"
         >
           <SparklesIcon aria-hidden size={17} />
-          <span>Ask agent</span>
+          <span>{selected ? `Ask about ${selectionName(selected)}` : 'Ask agent'}</span>
         </button>
       ) : null}
     </div>
