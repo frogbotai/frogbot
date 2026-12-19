@@ -19,6 +19,9 @@ import {
 } from 'lexical';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
+import { DocumentTableTools } from './document-table.js';
+import { DocumentToolbar } from './document-toolbar.js';
+import { isLinkAddress } from './link-address.js';
 import {
   $exportDocument,
   $importDocument,
@@ -120,10 +123,13 @@ function MarkdownSync({
 /** The document kind's rich editor: GitHub-flavored markdown in, markdown out on a person's edits. */
 export function DocumentEditor({
   markdown,
+  onAsk,
   onChange,
   onSelection,
 }: {
   markdown: string;
+  /** Shows Ask on the selection toolbar, such as to move focus to the chat. */
+  onAsk?: () => void;
   onChange: (markdown: string) => void;
   onSelection: (selection: string | undefined) => void;
 }) {
@@ -146,10 +152,12 @@ export function DocumentEditor({
       <HistoryPlugin />
       <ListPlugin />
       <CheckListPlugin />
-      <LinkPlugin />
+      <LinkPlugin validateUrl={isLinkAddress} />
       <TablePlugin />
       <MarkdownShortcutPlugin transformers={[...documentShortcutTransformers]} />
       <MarkdownSync markdown={markdown} onChange={onChange} onSelection={onSelection} />
+      <DocumentToolbar {...(onAsk ? { onAsk } : {})} />
+      <DocumentTableTools />
     </LexicalComposer>
   );
 }

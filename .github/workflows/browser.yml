@@ -2,7 +2,8 @@ name: browser
 
 # Playwright tests build a production Next.js app per fixture first (about 2 minutes
 # each, about 7 GB at peak), so they run nightly on main and on PRs labeled `browser`,
-# not on every push. Each group builds only its own fixtures.
+# not on every push. Each job builds only its own fixtures and runs one slice of the tests,
+# so no machine runs more than a few minutes of them.
 on:
   schedule:
     - cron: '0 8 * * *'
@@ -18,53 +19,194 @@ permissions:
   contents: read
 
 jobs:
-  browser:
+  build:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'browser')
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/build-packages
+
+  browser:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        # Shards split by file, so a shard is never shorter than its biggest file. A project
+        # that depends on another (chat-assets-webkit after chat-assets) runs the whole chain in
+        # every shard, so chains stay in one job. Shard only lone projects.
         include:
           - group: question
+            shard: 1/8
             projects: --project question
             browsers: chromium
-          - group: admin
-            projects: --project custom-field --project blank --project chat-assets --project header-slots
+          - group: question
+            shard: 2/8
+            projects: --project question
             browsers: chromium
-          - group: apps
-            projects: --project crm --project dojo --project asana --project forms --project deep-research
+          - group: question
+            shard: 3/8
+            projects: --project question
+            browsers: chromium
+          - group: question
+            shard: 4/8
+            projects: --project question
+            browsers: chromium
+          - group: question
+            shard: 5/8
+            projects: --project question
+            browsers: chromium
+          - group: question
+            shard: 6/8
+            projects: --project question
+            browsers: chromium
+          - group: question
+            shard: 7/8
+            projects: --project question
+            browsers: chromium
+          - group: question
+            shard: 8/8
+            projects: --project question
+            browsers: chromium
+          - group: crm
+            shard: 1/4
+            projects: --project crm
+            browsers: chromium
+          - group: crm
+            shard: 2/4
+            projects: --project crm
+            browsers: chromium
+          - group: crm
+            shard: 3/4
+            projects: --project crm
+            browsers: chromium
+          - group: crm
+            shard: 4/4
+            projects: --project crm
+            browsers: chromium
+          - group: custom-field
+            shard: 1/3
+            projects: --project custom-field
+            browsers: chromium
+          - group: custom-field
+            shard: 2/3
+            projects: --project custom-field
+            browsers: chromium
+          - group: custom-field
+            shard: 3/3
+            projects: --project custom-field
+            browsers: chromium
+          - group: blank
+            shard: 1/3
+            projects: --project blank
+            browsers: chromium
+          - group: blank
+            shard: 2/3
+            projects: --project blank
+            browsers: chromium
+          - group: blank
+            shard: 3/3
+            projects: --project blank
+            browsers: chromium
+          - group: asana
+            shard: 1/2
+            projects: --project asana
+            browsers: chromium
+          - group: asana
+            shard: 2/2
+            projects: --project asana
+            browsers: chromium
+          - group: dojo
+            shard: 1/1
+            projects: --project dojo
+            browsers: chromium
+          - group: agency
+            shard: 1/1
+            projects: --project agency
+            browsers: chromium
+          - group: research-forms
+            shard: 1/1
+            projects: --project ai-media --project deep-research --project forms
+            browsers: chromium
+          - group: plugins
+            shard: 1/1
+            projects: --project rich-text --project live-preview --project plugin-seo --project plugin-import-export --project header-slots --project multi-tenant
             browsers: chromium
           - group: sign-in
-            projects: >-
-              --project rich-text --project live-preview --project plugin-seo
-              --project plugin-import-export --project sign-in-two-factor --project linked-accounts
-              --project sign-in-passwords --project sign-in-only --project first-user-blank
-              --project first-user-fields --project roles-synced
+            shard: 1/1
+            projects: --project sign-in-two-factor --project linked-accounts --project sign-in-passwords --project sign-in-only --project first-user-blank --project first-user-fields --project roles-synced
             browsers: chromium
-          # Sign-in setup projects run in Chromium. chat-assets-webkit runs after chat-assets and
-          # chat-assets-firefox on the same server, so its group needs all three browsers.
-          - group: firefox
-            projects: --project question-firefox --project custom-field-firefox
-            browsers: chromium firefox
-          - group: webkit
-            projects: --project question-webkit --project custom-field-webkit --project chat-assets-webkit
+          - group: saml
+            shard: 1/1
+            projects: --project saml --project saml-firefox --project saml-webkit
             browsers: chromium firefox webkit
-    name: browser (${{ matrix.group }})
+          - group: question-firefox
+            shard: 1/2
+            projects: --project question-firefox
+            browsers: chromium firefox
+          - group: question-firefox
+            shard: 2/2
+            projects: --project question-firefox
+            browsers: chromium firefox
+          - group: question-webkit
+            shard: 1/4
+            projects: --project question-webkit
+            browsers: chromium webkit
+          - group: question-webkit
+            shard: 2/4
+            projects: --project question-webkit
+            browsers: chromium webkit
+          - group: question-webkit
+            shard: 3/4
+            projects: --project question-webkit
+            browsers: chromium webkit
+          - group: question-webkit
+            shard: 4/4
+            projects: --project question-webkit
+            browsers: chromium webkit
+          - group: custom-field-cross
+            shard: 1/1
+            projects: --project custom-field-firefox --project custom-field-webkit
+            browsers: chromium firefox webkit
+          - group: chat-assets
+            shard: 1/1
+            projects: --project chat-assets --project chat-assets-firefox --project chat-assets-webkit
+            browsers: chromium firefox webkit
+    name: browser (${{ matrix.group }} ${{ matrix.shard }})
     steps:
       - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: .tool-versions
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm -r --filter './packages/**' build
+      - uses: ./.github/actions/setup
       - run: pnpm exec playwright install --with-deps ${{ matrix.browsers }}
-      - run: pnpm test:browser ${{ matrix.projects }}
+      # buildFixtures.mjs skips a fixture whose stamp matches its inputs (its files, the
+      # lockfile and the built packages), so a restored older build is safe: only stale
+      # fixtures rebuild. Next's own cache is left out: it is about 1 GB a fixture.
+      - id: fixtures
+        uses: actions/cache/restore@v4
+        with:
+          path: &fixtures |
+            templates/*/.next
+            test/browser/fixtures/*/.next
+            test/e2e/fixtures/*/.next
+            !templates/*/.next/cache
+            !test/browser/fixtures/*/.next/cache
+            !test/e2e/fixtures/*/.next/cache
+          key: browser-fixtures-${{ runner.os }}-${{ matrix.group }}-${{ github.sha }}
+          restore-keys: browser-fixtures-${{ runner.os }}-${{ matrix.group }}-
+      - run: pnpm test:browser ${{ matrix.projects }} --shard=${{ matrix.shard }}
+      - id: stamps
+        if: ${{ !cancelled() }}
+        run: echo "hash=${{ hashFiles('templates/*/.next/frogbot-browser/stamp.json', 'test/browser/fixtures/*/.next/frogbot-browser/stamp.json', 'test/e2e/fixtures/*/.next/frogbot-browser/stamp.json') }}" >> "$GITHUB_OUTPUT"
+      # Saved under the stamps' hash, so a run that rebuilt nothing saves nothing.
+      - if: ${{ !cancelled() && steps.stamps.outputs.hash != '' && !endsWith(steps.fixtures.outputs.cache-matched-key, steps.stamps.outputs.hash) }}
+        uses: actions/cache/save@v4
+        with:
+          path: *fixtures
+          key: browser-fixtures-${{ runner.os }}-${{ matrix.group }}-${{ steps.stamps.outputs.hash }}
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-${{ matrix.group }}-results
+          name: browser-${{ matrix.group }}-${{ strategy.job-index }}-results
           path: test/browser/test-results
           retention-days: 7

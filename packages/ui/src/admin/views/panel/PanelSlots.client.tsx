@@ -1,6 +1,12 @@
 'use client';
 
-import { useConfig, useDocumentInfo, useDocumentTitle, useFormModified } from '@payloadcms/ui';
+import {
+  useConfig,
+  useDocumentInfo,
+  useDocumentTitle,
+  useFormModified,
+  useLivePreviewContext,
+} from '@payloadcms/ui';
 import {
   cloneElement,
   createContext,
@@ -27,17 +33,20 @@ export function PanelClientSlot({ children }: { children: ReactNode }) {
 }
 
 /**
- * Tells the panel whether its form has unsaved edits, so switching and closing can ask first, and
- * the record's title, for the back link of a record opened from it. On an autosave collection it
- * hands over `flush` instead, so leaving saves the pending edit rather than asking, and it saves
- * a pending edit again when the browser comes back online. It loads the record's preferences up
- * front: Payload reads them after every save, and a read that fails offline never settles, which
- * would stall every later save of the form.
+ * Tells the panel whether its form has unsaved edits, so switching and closing can ask first, the
+ * record's title, for the back link of a record opened from it, and whether the form shows Live
+ * Preview and the saved record's `updatedAt`, so a re-render keeps the preview and skips the
+ * panel's own saves. On an autosave collection it hands over `flush` instead of asking, so leaving
+ * saves the pending edit, and it saves a pending edit again when the browser comes back online. It
+ * loads the record's preferences up front: Payload reads them after every save, and a read that
+ * fails offline never settles, which would stall every later save of the form.
  */
 export function PanelBridge() {
   const { setForm } = useRecordPanel();
   const { getEntityConfig } = useConfig();
-  const { collectionSlug, getDocPreferences, id } = useDocumentInfo();
+  const { collectionSlug, data, getDocPreferences, id } = useDocumentInfo();
+  const { isLivePreviewing } = useLivePreviewContext();
+  const updatedAt = typeof data?.updatedAt === 'string' ? data.updatedAt : undefined;
   const modified = useFormModified();
   const { title } = useDocumentTitle();
   const flush = useFlushDraft();
@@ -48,11 +57,13 @@ export function PanelBridge() {
     setForm({
       ...(autosave && editing ? { autosave: true, flush } : {}),
       modified,
+      previewing: isLivePreviewing,
       title,
+      updatedAt,
     });
-  }, [autosave, editing, flush, modified, setForm, title]);
+  }, [autosave, editing, flush, isLivePreviewing, modified, setForm, title, updatedAt]);
 
-  useEffect(() => () => setForm(undefined), [setForm]);
+  useLayoutEffect(() => () => setForm(undefined), [setForm]);
 
   useEffect(() => {
     if (editing) void getDocPreferences();

@@ -3,9 +3,28 @@
 import { createContext, type ReactNode, use, useEffect, useMemo, useRef } from 'react';
 
 import { CLOSED } from './panelNavigation.js';
-import type { RecordPanelContextValue, RecordPanelEvent } from './types.js';
+import type {
+  RecordPanelCellEditSlot,
+  RecordPanelContextValue,
+  RecordPanelEvent,
+} from './types.js';
 
 export const RecordPanelContext = createContext<RecordPanelContextValue | undefined>(undefined);
+
+export const CellEditContext = createContext<RecordPanelCellEditSlot | undefined>(undefined);
+
+const NO_CELL_EDIT: RecordPanelCellEditSlot = {
+  cellEditPending: () => false,
+  setCellEdit: () => undefined,
+};
+
+/**
+ * The record panel's slot for the view's open cell edit, so the panel's `guard` saves it before
+ * leaving. Outside a collection view it holds nothing.
+ */
+export function useCellEditSlot(): RecordPanelCellEditSlot {
+  return use(CellEditContext) ?? NO_CELL_EDIT;
+}
 
 export type RecordScope = {
   collection: string;

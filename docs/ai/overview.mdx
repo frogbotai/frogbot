@@ -240,7 +240,7 @@ An alias has no fallback chain or access rule. `hidden` exists on `RouterConfig`
 | `model` | `string` | Required | Provider-prefixed model ID the alias resolves to. Must be non-empty. |
 | `hidden` | `boolean` | — | Reserved; FrogBot does not read it yet. |
 
-Local operations, agents, `defaultModel`, and `smallModel` resolve aliases, and the chat manifest advertises the model behind a `transcriptionModel` alias; the mounted gateway HTTP routes expect provider-prefixed model IDs.
+Local operations, agents, `defaultModel`, and `smallModel` resolve aliases, and the chat manifest advertises the model behind a `transcriptionModel` alias. The mounted gateway HTTP routes resolve aliases too, before access checks, usage and cost.
 
 ---
 
@@ -289,6 +289,8 @@ generateImage(opts: GenerateImageOpts)
 generateSpeech(opts: GenerateSpeechOpts)
 transcribe(opts: TranscribeOpts)
 generateVideo(opts: GenerateVideoOpts)
+startVideo(opts: StartVideoOpts)
+getVideoStatus(opts: GetVideoStatusOpts)
 rerank(opts: RerankOpts)
 evaluate(opts: EvaluateOpts)
 ```
@@ -356,11 +358,14 @@ Every options type includes these shared options.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `prompt` | `string` | Required | Description of the image to generate. |
+| `prompt` | `GenerateImagePrompt` | Required | Description of the image to generate, or `{ text, images, mask? }` to edit or follow input images. |
 | `n` | `number` | `1` | Number of images to generate. |
 | `size` | `string` | Provider default | Image size as `'{width}x{height}'`, such as `'1024x1024'`. |
+| `aspectRatio` | `` `${number}:${number}` `` | Provider default | Width to height, such as `'16:9'`. A model that can't take it returns a warning. |
+| `seed` | `number` | — | Seed for repeatable results, where the model takes one. |
 | `providerOptions` | `Record<string, unknown>` | — | Provider-specific options keyed by provider name. |
 | `abortSignal` | `AbortSignal` | — | Cancels the call. |
+| `maxRetries` | `number` | `2` | How many times a failed request is sent again. Each attempt can be billed, so pass `0` where a retry would pay twice. |
 | `headers` | `Record<string, string>` | — | Extra HTTP headers sent to the provider. |
 
 ### Speech options
@@ -384,11 +389,43 @@ Every options type includes these shared options.
 
 ### Video options
 
+`generateVideo` and `startVideo` take the same options.
+
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `prompt` | `string` | Required | Description of the video to generate. |
-| `providerOptions` | `Record<string, unknown>` | — | Provider-specific options keyed by provider name. Use it for settings such as duration or resolution. |
+| `prompt` | `string \| { image, text? }` | Required | Description of the video to generate, or an image to animate with an optional description. |
+| `n` | `number` | `1` | Number of videos to generate. |
+| `aspectRatio` | `` `${number}:${number}` `` \| `'adaptive'` | Provider default | Width to height, such as `'16:9'`. `'adaptive'` follows the input media. |
+| `resolution` | `` `${number}x${number}` `` | Provider default | Size in pixels, such as `'1280x720'`. |
+| `duration` | `number` | Provider default | Length in seconds. |
+| `fps` | `number` | Provider default | Frames per second. |
+| `seed` | `number` | — | Seed for repeatable results, where the model takes one. |
+| `generateAudio` | `boolean` | Provider default | Whether the video has sound. |
+| `frameImages` | `{ image, frameType }[]` | — | Images for the first or last frame. |
+| `inputReferences` | `(DataContent \| { data, mediaType? })[]` | — | Images or videos the video follows. |
+| `providerOptions` | `Record<string, unknown>` | — | Provider-specific options keyed by provider name. |
 | `abortSignal` | `AbortSignal` | — | Cancels the call. |
+| `headers` | `Record<string, string>` | — | Extra HTTP headers sent to the provider. |
+
+A model that can't take an option returns a warning instead of failing.
+
+### Long videos
+
+`generateVideo` holds the call until the video is done, which can take minutes. `startVideo` starts the video and returns at once with `{ operation, warnings }`, where `operation` is the provider's reference to it. It is JSON, so you can store it, for example on a job, and check it later from any process with `getVideoStatus({ model, operation })`.
+
+```ts
+const { operation } = await req.frogbot.startVideo({
+  model: 'xai/grok-imagine-video',
+  prompt: 'A frog jumps into a pond',
+  duration: 6,
+  req,
+})
+
+const status = await req.frogbot.getVideoStatus({ model: 'xai/grok-imagine-video', operation, req })
+// { status: 'pending' } | { status: 'error', error } | { status: 'completed', videos, warnings }
+```
+
+Each check is one call: poll on your own schedule. A completed check returns each video as `{ uint8Array, mediaType }`, downloaded from the provider. Both run the `generate` [access rule](#control-access); `startVideo` is the paid call and runs the gateway's operation hooks, as `generateVideo` does, and a status check doesn't. The model must implement the start and status calls, as the gateway's video providers do. The [AI media plugin](/plugins/ai-media) runs long videos as jobs on these.
 
 ### Rerank options
 
@@ -442,7 +479,7 @@ const severityScore = result.answers.severity.score
 - When provided, a score question's label for each score value is at `result.providerMetadata?.typesafe?.legend`, keyed by question name.
 - Evaluation uses the AI SDK's experimental API, which may change in patch releases.
 
-`typesafe-ai/jev` is FrogBot's shorthand for upstream `jev-latest`; `typesafe-ai/jev-latest` also works. Local router slugs can target either model, while HTTP requests use provider-prefixed IDs.
+`typesafe-ai/jev` is FrogBot's shorthand for upstream `jev-latest`; `typesafe-ai/jev-latest` also works. Router slugs can target either model, in local calls and over HTTP.
 
 ### Evaluate options
 
@@ -505,7 +542,7 @@ FrogBot also re-exports `Output.text`, `Output.array`, `Output.choice`, and `Out
 
 ## Control access
 
-Configure access by operation category. Each rule receives `{ req, model }`, where `model` is the model ID or [alias](#add-aliases) slug the caller asked for. Every category defaults to `Boolean(req.user)`.
+Configure access by operation category. Each rule receives `{ req, model }`, where `model` is the model ID or [alias](#add-aliases) slug a local operation was given, or the resolved provider-prefixed ID on an HTTP route. Every category defaults to `Boolean(req.user)`.
 
 ```ts
 ai: {
@@ -524,7 +561,7 @@ ai: {
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `generate` | `({ req, model }) => boolean \| Promise<boolean>` | `Boolean(req.user)` | Checked for `generateText`, `streamText`, `generateImage`, `generateSpeech`, and `generateVideo`, and for each agent model offered in chat and the [speech model](/chat/ui-chat#read-aloud) when chat decides whether to offer read aloud. |
+| `generate` | `({ req, model }) => boolean \| Promise<boolean>` | `Boolean(req.user)` | Checked for `generateText`, `streamText`, `generateImage`, `generateSpeech`, `generateVideo`, `startVideo` and `getVideoStatus`, and for each agent model offered in chat and the [speech model](/chat/ui-chat#read-aloud) when chat decides whether to offer read aloud. |
 | `embed` | `({ req, model }) => boolean \| Promise<boolean>` | `Boolean(req.user)` | Checked for `embed` and `embedMany`. |
 | `transcribe` | `({ req, model }) => boolean \| Promise<boolean>` | `Boolean(req.user)` | Checked for `transcribe`, and for the [transcription model](/chat/ui-chat#voice-input) when chat decides whether to show a microphone. |
 | `rerank` | `({ req, model }) => boolean \| Promise<boolean>` | `Boolean(req.user)` | Checked for `rerank`. |
@@ -673,6 +710,7 @@ Each accepted request gets one FrogBot lifecycle around the gateway handler. Fro
 | `GET` | `/api/v1/health` |
 | `POST` | `/api/v1/chat/completions` |
 | `POST` | `/api/v1/messages` |
+| `POST` | `/api/v1/messages/count_tokens` |
 | `POST` | `/api/v1/responses` |
 | `POST` | `/api/v1/embeddings` |
 | `POST` | `/api/v1/images/generations` |
@@ -682,9 +720,9 @@ Each accepted request gets one FrogBot lifecycle around the gateway handler. Fro
 | `POST` | `/api/v1/rerank` |
 | `POST` | `/api/v1/evaluate` |
 
-Pass credentials accepted by your configured auth collection. HTTP bodies use provider-prefixed model IDs, because router aliases are resolved by FrogBot's local operation layer, not by the gateway handler.
+Pass credentials accepted by your configured auth collection. HTTP bodies take a provider-prefixed model ID or a [router](#add-aliases) slug. A bare `claude-*` name with no router goes to `anthropic/<name>` when the `anthropic` provider is configured.
 
-After authentication, mounted operation routes run the matching [`ai.access`](#control-access) rule with the body's `model`. A denied request receives `403` with the body below. If the rule throws an error, the response uses that error's status and code in the same four-field body.
+After authentication, mounted operation routes run the matching [`ai.access`](#control-access) rule with the body's `model`, resolved to its provider-prefixed ID. A denied request receives `403` with the body below. If the rule throws an error, the response uses that error's status and code in the same four-field body.
 
 ```json
 { "error": { "message": "...", "type": "permission_error", "code": "ai.access-denied", "param": null } }

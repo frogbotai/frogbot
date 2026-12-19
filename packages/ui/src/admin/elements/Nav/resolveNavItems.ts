@@ -1,9 +1,12 @@
 import type { IconName, NavItemsArgs, RootAdminComponents } from 'frogbot';
-import { adminIconNames, rewritePayloadComponent } from 'frogbot/internal';
+import { adminIconNames, isNavLink, rewritePayloadComponent } from 'frogbot/internal';
 import type { ImportMap, PayloadComponent, SanitizedConfig } from 'payload';
 import { parsePayloadComponent } from 'payload/shared';
 
 import type { NavConfigItem } from './buildNavModel.js';
+
+/** One top item: a link, or a component the sidebar renders in its place. */
+export type NavResolvedItem = NavConfigItem | PayloadComponent;
 
 export type ResolveNavItemsArgs = {
   config: SanitizedConfig;
@@ -18,11 +21,22 @@ function isMapped(icon: unknown, importMap: ImportMap): boolean {
   return Boolean(parsed && importMap[`${parsed.path}#${parsed.exportName}`]);
 }
 
-function validateItem(item: unknown, index: number, importMap: ImportMap): NavConfigItem {
+function validateItem(item: unknown, index: number, importMap: ImportMap): NavResolvedItem {
   const at = `[frogbot] admin.components.navItems returned an invalid item at index ${index}`;
-  const value = item as { icon?: unknown; label?: unknown; path?: unknown } | null;
 
-  if (!value || typeof value.label !== 'string' || !value.label) {
+  if (!isNavLink(item)) {
+    if (!isMapped(item, importMap)) {
+      throw new Error(
+        `${at}: ${JSON.stringify(item)} is neither a { label, path } link nor a component path in the import map.`,
+      );
+    }
+
+    return item as PayloadComponent;
+  }
+
+  const value = item as { icon?: unknown; label?: unknown; path?: unknown };
+
+  if (typeof value.label !== 'string' || !value.label) {
     throw new Error(`${at}: it needs a label.`);
   }
 
@@ -42,15 +56,15 @@ function validateItem(item: unknown, index: number, importMap: ImportMap): NavCo
   return (icon ? { ...value, icon } : value) as NavConfigItem;
 }
 
-/** The sidebar links for this render: the static `navItems`, or the function's validated result. */
+/** The sidebar's top items for this render: the static `navItems`, or the function's validated result. */
 export async function resolveNavItems({
   config,
   importMap,
   ...args
-}: ResolveNavItemsArgs): Promise<NavConfigItem[]> {
+}: ResolveNavItemsArgs): Promise<NavResolvedItem[]> {
   const navItems = (config.admin.components as RootAdminComponents | undefined)?.navItems;
 
-  if (typeof navItems !== 'function') return navItems ?? [];
+  if (typeof navItems !== 'function') return (navItems ?? []) as NavResolvedItem[];
 
   const items: unknown = await navItems(args);
 

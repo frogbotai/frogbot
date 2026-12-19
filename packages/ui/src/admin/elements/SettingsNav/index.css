@@ -74,6 +74,13 @@
     width: 1.125rem;
   }
 
+  .frogbot-settings-nav__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .frogbot-settings-nav__footer {
     border-top: 1px solid var(--color-border);
     margin-top: auto;
@@ -85,6 +92,7 @@
     border: 0;
     cursor: pointer;
     font-family: inherit;
+    min-width: 0;
     width: 100%;
   }
 }

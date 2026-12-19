@@ -6,7 +6,7 @@ type QueryValue = boolean | number | string | readonly string[] | undefined;
 
 type RequestOptions = {
   body?: unknown;
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method?: string;
   query?: Record<string, QueryValue>;
   signal?: AbortSignal | null;
 };
@@ -85,7 +85,7 @@ export function createGitlabClient({ auth, root }: { auth: unknown; root: URL })
     return url;
   }
 
-  async function send(path: string, options: RequestOptions) {
+  async function raw(path: string, options: RequestOptions = {}) {
     const url = apiUrl(path);
 
     for (const [key, value] of Object.entries(options.query ?? {})) {
@@ -100,12 +100,16 @@ export function createGitlabClient({ auth, root }: { auth: unknown; root: URL })
       authorization: `Bearer ${accessToken}`,
     });
 
-    if (options.body !== undefined) headers.set('content-type', 'application/json');
+    const { body } = options;
+
+    if (body !== undefined && !(body instanceof FormData)) {
+      headers.set('content-type', 'application/json');
+    }
 
     const response = await fetch(url, {
       method: options.method ?? 'GET',
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: body instanceof FormData || body === undefined ? body : JSON.stringify(body),
       redirect: 'manual',
       signal: options.signal ?? undefined,
     });
@@ -113,6 +117,12 @@ export function createGitlabClient({ auth, root }: { auth: unknown; root: URL })
     if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
       throw new GitlabError(response.status, 'GitLab API redirects are not allowed.');
     }
+
+    return response;
+  }
+
+  async function send(path: string, options: RequestOptions) {
+    const response = await raw(path, options);
 
     if (!response.ok) {
       const text = await response.text();
@@ -157,6 +167,7 @@ export function createGitlabClient({ auth, root }: { auth: unknown; root: URL })
 
   return {
     api,
+    raw,
     request,
     page,
     text,

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   docInfo: {} as Record<string, unknown>,
   fields: [{ name: 'title', type: 'text' }] as Array<Record<string, unknown>>,
-  leave: undefined as undefined | { onConfirm: () => void },
+  leave: undefined as undefined | { onCancel: () => void; onConfirm: () => void },
   mostRecentUpdate: undefined as Record<string, unknown> | undefined,
   openModal: vi.fn(),
   push: vi.fn(),
@@ -16,7 +16,11 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@payloadcms/ui', () => ({
   useAuth: () => ({ permissions: { collections: {} } }),
-  ConfirmationModal: (props: { modalSlug: string; onConfirm: () => void }) => {
+  ConfirmationModal: (props: {
+    modalSlug: string;
+    onCancel: () => void;
+    onConfirm: () => void;
+  }) => {
     if (props.modalSlug === 'fb-record-panel-leave') mocks.leave = props;
 
     return null;
@@ -64,7 +68,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/PanelConfig.client.js'
   }),
 }));
 
-const { RecordPanelProvider, useRecordPanel } =
+const { RecordPanelProvider, useCellEditSlot, useRecordPanel } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js');
 
 const { RecordPanel } =
@@ -77,6 +81,7 @@ const { RecordPanelTitle } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanelTitle.client.js');
 
 let panel: ReturnType<typeof useRecordPanel>;
+let cells: ReturnType<typeof useCellEditSlot>;
 const found = () => Promise.resolve({ json: () => Promise.resolve({ id: 5 }), ok: true });
 const fetchMock = vi.fn(found);
 
@@ -85,6 +90,7 @@ function Tree({ children, trash = false }: { children?: ReactNode; trash?: boole
 
   function Capture() {
     panel = useRecordPanel();
+    cells = useCellEditSlot();
     useRecordLinks({ collectionSlug: 'tasks', disabled: trash, viewRef: ref });
 
     return null;
@@ -165,10 +171,16 @@ describe('record panel', () => {
     expect(panel.openId).toBe('7');
   });
 
-  it('reads the draft when it refreshes cards after a save on a drafts collection', async () => {
+  it('hands views the doc from the save event, with no request for it', async () => {
     mocks.search = new URLSearchParams('record=5');
     const { rerender } = render(<Tree />);
     await waitFor(() => expect(document.getElementById('form')).not.toBeNull());
+
+    const events: unknown[] = [];
+
+    act(() => {
+      panel.subscribe((event) => events.push(event));
+    });
 
     mocks.mostRecentUpdate = {
       doc: { _status: 'draft', id: 5, title: 'draft title' },
@@ -181,9 +193,14 @@ describe('record panel', () => {
 
     rerender(<Tree />);
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-
-    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toMatch(/[?&]draft=true/);
+    expect(events).toEqual([
+      {
+        doc: { _status: 'draft', id: 5, title: 'draft title' },
+        operation: 'update',
+        type: 'saved',
+      },
+    ]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('keeps the open record when the page hands down a new server function', async () => {
@@ -689,6 +706,264 @@ describe('record panel motion', () => {
 
         return Promise.resolve();
       });
+
+      expect(mocks.openModal).toHaveBeenCalledWith('fb-record-panel-leave');
+      expect(panel.openId).toBe('1');
+    });
+  });
+
+  describe('guarding without asking', () => {
+    const settle = () =>
+      act(async () => {
+        for (let tick = 0; tick < 5; tick += 1) await Promise.resolve();
+      });
+
+    async function dirty(form: { autosave?: boolean; flush?: () => Promise<boolean> }) {
+      render(<Tree />);
+      act(() => panel.open('1'));
+      await waitFor(() => expect(panel.openId).toBe('1'));
+      act(() => panel.setForm({ modified: true, ...form }));
+    }
+
+    it('runs the action on a clean form', () => {
+      render(<Tree />);
+      const action = vi.fn();
+      const held = vi.fn();
+
+      act(() => panel.guard(action, { ask: false, held }));
+
+      expect(action).toHaveBeenCalledOnce();
+      expect(held).not.toHaveBeenCalled();
+    });
+
+    it('saves an autosaved form, then runs the action', async () => {
+      await dirty({ autosave: true, flush: () => Promise.resolve(true) });
+      const action = vi.fn();
+      const held = vi.fn();
+
+      act(() => panel.guard(action, { ask: false, held }));
+      await settle();
+
+      expect(action).toHaveBeenCalledOnce();
+      expect(held).not.toHaveBeenCalled();
+      expect(mocks.openModal).not.toHaveBeenCalled();
+    });
+
+    it('holds when the form reports edits made while the autosave was saving', async () => {
+      let finish!: (saved: boolean) => void;
+      const flush = () => new Promise<boolean>((resolve) => (finish = resolve));
+
+      await dirty({ autosave: true, flush });
+      const action = vi.fn();
+      const held = vi.fn();
+
+      act(() => panel.guard(action, { ask: false, held }));
+      act(() => panel.setForm({ autosave: true, flush, modified: true }));
+      finish(true);
+      await settle();
+
+      expect(action).not.toHaveBeenCalled();
+      expect(held).toHaveBeenCalledOnce();
+    });
+
+    it('runs the action when the form reports clean after the autosave', async () => {
+      let finish!: (saved: boolean) => void;
+      const flush = () => new Promise<boolean>((resolve) => (finish = resolve));
+
+      await dirty({ autosave: true, flush });
+      const action = vi.fn();
+
+      act(() => panel.guard(action, { ask: false, held: vi.fn() }));
+      act(() => panel.setForm({ autosave: true, flush, modified: false }));
+      finish(true);
+      await settle();
+
+      expect(action).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ['edits it can’t autosave', {}],
+      ['an autosave that fails', { autosave: true, flush: () => Promise.resolve(false) }],
+      [
+        'an autosave that throws',
+        { autosave: true, flush: () => Promise.reject(new Error('network')) },
+      ],
+    ])('holds with no dialog on %s', async (_case, form) => {
+      await dirty(form);
+      const action = vi.fn();
+      const held = vi.fn();
+
+      act(() => panel.guard(action, { ask: false, held }));
+      await settle();
+
+      expect(held).toHaveBeenCalledOnce();
+      expect(action).not.toHaveBeenCalled();
+      expect(mocks.openModal).not.toHaveBeenCalled();
+      expect(panel.openId).toBe('1');
+    });
+
+    it('runs held when the person stays in the leave dialog, and the action when they leave', async () => {
+      await dirty({});
+      const action = vi.fn();
+      const held = vi.fn();
+
+      act(() => panel.guard(action, { held }));
+
+      expect(mocks.openModal).toHaveBeenCalledWith('fb-record-panel-leave');
+
+      act(() => mocks.leave!.onCancel());
+
+      expect(held).toHaveBeenCalledOnce();
+      expect(action).not.toHaveBeenCalled();
+
+      act(() => panel.guard(action, { held }));
+      act(() => mocks.leave!.onConfirm());
+
+      expect(action).toHaveBeenCalledOnce();
+      expect(held).toHaveBeenCalledOnce();
+    });
+
+    it('runs held when a cell edit fails to save before an ordinary leave', async () => {
+      render(<Tree />);
+      const action = vi.fn();
+      const held = vi.fn();
+
+      act(() => cells.setCellEdit({ commit: () => Promise.resolve(false), pending: () => true }));
+      act(() => panel.guard(action, { held }));
+      await settle();
+
+      expect(held).toHaveBeenCalledOnce();
+      expect(action).not.toHaveBeenCalled();
+    });
+
+    it('holds over an open cell edit without saving it', () => {
+      render(<Tree />);
+      const commit = vi.fn(() => Promise.resolve(true));
+      const action = vi.fn();
+      const held = vi.fn();
+
+      act(() => cells.setCellEdit({ commit, pending: () => true }));
+      act(() => panel.guard(action, { ask: false, held }));
+
+      expect(held).toHaveBeenCalledOnce();
+      expect(action).not.toHaveBeenCalled();
+      expect(commit).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('leaving with a cell edit open', () => {
+    const settle = () =>
+      act(async () => {
+        for (let tick = 0; tick < 5; tick += 1) await Promise.resolve();
+      });
+
+    it('saves the cell first, then runs the action once', async () => {
+      render(<Tree />);
+      const order: string[] = [];
+      const commit = vi.fn(() => {
+        order.push('commit');
+
+        return Promise.resolve(true);
+      });
+
+      const action = vi.fn(() => order.push('action'));
+
+      act(() => cells.setCellEdit({ commit, pending: () => true }));
+      act(() => panel.guard(action));
+
+      expect(action).not.toHaveBeenCalled();
+
+      await settle();
+
+      expect(order).toEqual(['commit', 'action']);
+    });
+
+    it.each([
+      ['fails to save', () => Promise.resolve(false)],
+      ['throws', () => Promise.reject(new Error('network'))],
+    ])('never runs the action when the cell %s', async (_case, saves) => {
+      render(<Tree />);
+      const action = vi.fn();
+
+      act(() => cells.setCellEdit({ commit: saves, pending: () => true }));
+      act(() => panel.guard(action));
+      await settle();
+
+      expect(action).not.toHaveBeenCalled();
+      expect(mocks.openModal).not.toHaveBeenCalled();
+    });
+
+    it('runs the action at once when the open cell is unmodified', () => {
+      render(<Tree />);
+      const commit = vi.fn(() => Promise.resolve(true));
+      const action = vi.fn();
+
+      act(() => cells.setCellEdit({ commit, pending: () => false }));
+      act(() => panel.guard(action));
+
+      expect(action).toHaveBeenCalledOnce();
+      expect(commit).not.toHaveBeenCalled();
+    });
+
+    it('forgets a cell edit once it closes', () => {
+      render(<Tree />);
+      const commit = vi.fn(() => Promise.resolve(true));
+      const action = vi.fn();
+
+      act(() => cells.setCellEdit({ commit, pending: () => true }));
+      act(() => cells.setCellEdit(undefined));
+      act(() => panel.guard(action));
+
+      expect(action).toHaveBeenCalledOnce();
+      expect(commit).not.toHaveBeenCalled();
+    });
+
+    it('saves the cell, then the autosaved panel form, then moves on', async () => {
+      render(<Tree />);
+      act(() => panel.open('1'));
+      await waitFor(() => expect(panel.openId).toBe('1'));
+      const order: string[] = [];
+      const commit = vi.fn(() => {
+        order.push('cell');
+
+        return Promise.resolve(true);
+      });
+
+      const flush = vi.fn(() => {
+        order.push('form');
+
+        return Promise.resolve(true);
+      });
+
+      act(() => panel.setForm({ autosave: true, flush, modified: true }));
+      act(() => cells.setCellEdit({ commit, pending: () => true }));
+      act(() => panel.open('2'));
+      await settle();
+
+      expect(order).toEqual(['cell', 'form']);
+      expect(panel.openId).toBe('2');
+    });
+
+    it('asks about the panel form only after the cell saves', async () => {
+      render(<Tree />);
+      act(() => panel.open('1'));
+      await waitFor(() => expect(panel.openId).toBe('1'));
+      let saved: (value: boolean) => void = () => undefined;
+      const commit = vi.fn(
+        () =>
+          new Promise<boolean>((resolve) => {
+            saved = resolve;
+          }),
+      );
+
+      act(() => panel.setForm({ modified: true }));
+      act(() => cells.setCellEdit({ commit, pending: () => true }));
+      act(() => panel.open('2'));
+
+      expect(mocks.openModal).not.toHaveBeenCalled();
+
+      saved(true);
+      await settle();
 
       expect(mocks.openModal).toHaveBeenCalledWith('fb-record-panel-leave');
       expect(panel.openId).toBe('1');

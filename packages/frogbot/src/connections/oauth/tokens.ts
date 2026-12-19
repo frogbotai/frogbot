@@ -329,7 +329,8 @@ export async function refreshOAuthTokens({
   if (recipe.refresh) {
     next = parseOAuthTokens(
       await timed(
-        (signal) => recipe.refresh!({ tokens, req: callbackRequest({ req, signal }) }),
+        (signal) =>
+          recipe.refresh!({ tokens, req: callbackRequest({ req, signal }), app: piece.oauth }),
         signal,
         req.signal,
       ),

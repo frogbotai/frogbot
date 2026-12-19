@@ -1,0 +1,17 @@
+@layer frogbot {
+  .avatar-field__control {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  .avatar-field__actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .avatar-field__input {
+    display: none;
+  }
+}

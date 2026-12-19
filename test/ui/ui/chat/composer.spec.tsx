@@ -14,11 +14,15 @@ import type {
   ComposerCommand,
   MentionSource,
 } from '../../../../packages/ui/src/chat/composer/context';
+import { ComposerMenuItem, useComposer } from '../../../../packages/ui/src/chat/composer/controls';
 import {
   type ComposerHistoryStorage,
   HISTORY_LIMIT,
 } from '../../../../packages/ui/src/chat/composer/history';
-import type { ComposerPrompt } from '../../../../packages/ui/src/chat/composer/prompt';
+import {
+  $writePrompt,
+  type ComposerPrompt,
+} from '../../../../packages/ui/src/chat/composer/prompt';
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
 import { createRestChatAdapter } from '../../../../packages/ui/src/chat/rest/adapter';
 import {
@@ -27,6 +31,13 @@ import {
   useSidePanel,
 } from '../../../../packages/ui/src/components/side-panel-host';
 import {
+  $getRoot,
+  $getSelection,
+  $isRangeSelection,
+  $isTextNode,
+} from '../../../../packages/ui/src/exports/lexical';
+import {
+  composerEditor,
   composerInput,
   composerPrompt,
   composerText,
@@ -199,8 +210,8 @@ describe('Composer', () => {
     render(
       <Composer
         onSubmit={onSubmit}
-        startSlot={<span>start</span>}
-        endSlot={<span>end</span>}
+        afterAddMenu={<span>start</span>}
+        beforeModelPicker={<span>end</span>}
         submitContent="Send"
         stopContent="Stop"
       />,
@@ -228,11 +239,209 @@ describe('Composer', () => {
   });
 
   it('renders no tab-context control without an end slot', () => {
-    render(
-      <Composer endSlot={undefined} onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />,
-    );
+    render(<Composer onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />);
 
     expect(screen.queryByRole('button', { name: 'Add tab context' })).toBeNull();
+  });
+
+  it('always shows Send, greyed out until there is something to send', () => {
+    const onSubmit = vi.fn();
+
+    render(<Composer onSubmit={onSubmit} submitContent="Send" stopContent="Stop" />);
+
+    const send = screen.getByRole('button', { name: 'Send' });
+
+    expect(send.hasAttribute('disabled')).toBe(true);
+
+    fireEvent.click(send);
+
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    type('Hello');
+
+    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false);
+  });
+
+  it('lets an app replace Send and the microphone with components that read the composer', () => {
+    const onSubmit = vi.fn();
+
+    function OwnSend() {
+      const { sendable, submit } = useComposer();
+
+      return (
+        <button type="button" disabled={!sendable} onClick={submit}>
+          Go
+        </button>
+      );
+    }
+
+    render(
+      <Composer
+        MicButton={() => <span>Own mic</span>}
+        SendButton={OwnSend}
+        onSubmit={onSubmit}
+        submitContent="Send"
+        stopContent="Stop"
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(screen.getByText('Own mic')).toBeTruthy();
+
+    type('Hello');
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+
+    expect(onSubmit).toHaveBeenCalledWith({ text: 'Hello', mentions: [] }, []);
+  });
+
+  function Snippet({ text = 'x\ty' }: { text?: string }) {
+    const { insertText } = useComposer();
+
+    return (
+      <button type="button" onClick={() => insertText(text)}>
+        Snippet
+      </button>
+    );
+  }
+
+  function caretAt(offset: number) {
+    const editor = composerEditor();
+
+    act(() => {
+      editor.update(
+        () => {
+          const text = $getRoot().getFirstDescendant();
+
+          if (!$isTextNode(text)) throw new Error('No text to put the caret in');
+
+          text.select(offset, offset);
+        },
+        { discrete: true },
+      );
+    });
+  }
+
+  it('inserts text from a control at the caret, with the caret after it', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <Composer
+        afterAddMenu={<Snippet text="abc" />}
+        onSubmit={vi.fn()}
+        submitContent="Send"
+        stopContent="Stop"
+      />,
+    );
+
+    type('Hello world');
+    caretAt(5);
+
+    await user.click(screen.getByRole('button', { name: 'Snippet' }));
+
+    expect(composerText()).toBe('Helloabc world');
+    expect(
+      composerEditor()
+        .getEditorState()
+        .read(() => {
+          const selection = $getSelection();
+
+          return $isRangeSelection(selection) && selection.isCollapsed()
+            ? selection.anchor.offset
+            : undefined;
+        }),
+    ).toBe(8);
+  });
+
+  it('replaces the selected text with inserted text', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <Composer
+        afterAddMenu={<Snippet />}
+        onSubmit={vi.fn()}
+        submitContent="Send"
+        stopContent="Stop"
+      />,
+    );
+
+    type('Hello world');
+
+    act(() => {
+      composerEditor().update(
+        () => {
+          const text = $getRoot().getFirstDescendant();
+
+          if ($isTextNode(text)) text.select(0, 5);
+        },
+        { discrete: true },
+      );
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Snippet' }));
+
+    expect(composerText()).toBe('x\ty world');
+  });
+
+  it('inserts at the end of a prompt that never had a caret', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <Composer
+        afterAddMenu={<Snippet />}
+        onSubmit={vi.fn()}
+        submitContent="Send"
+        stopContent="Stop"
+      />,
+    );
+
+    act(() => {
+      composerEditor().update(() => $writePrompt(prompt('Hello '), false), { discrete: true });
+    });
+
+    expect(composerEditor().getEditorState().read($getSelection)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Snippet' }));
+
+    expect(composerText()).toBe('Hello x\ty');
+  });
+
+  it('ignores insertText and appendText while disabled', () => {
+    let controls: ReturnType<typeof useComposer> | undefined;
+
+    function Grab() {
+      controls = useComposer();
+
+      return null;
+    }
+
+    const { rerender } = render(
+      <Composer
+        afterAddMenu={<Grab />}
+        onSubmit={vi.fn()}
+        submitContent="Send"
+        stopContent="Stop"
+      />,
+    );
+
+    type('Hello');
+
+    rerender(
+      <Composer
+        disabled
+        afterAddMenu={<Grab />}
+        onSubmit={vi.fn()}
+        submitContent="Send"
+        stopContent="Stop"
+      />,
+    );
+
+    act(() => {
+      controls?.insertText('x');
+      controls?.appendText('y');
+    });
+
+    expect(controls?.disabled).toBe(true);
+    expect(composerText()).toBe('Hello');
   });
 
   it('stops while pending', () => {
@@ -282,27 +491,51 @@ describe('Composer', () => {
     expect(composerInput().getAttribute('aria-placeholder')).toBe('Ask anything');
   });
 
-  it('shows drag and disabled states without accepting files', () => {
+  it('activates drag state only when uploads are enabled and files are dragged', () => {
     const { container, rerender } = render(
       <Composer onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />,
     );
 
     const form = container.querySelector('form') as HTMLFormElement;
-    fireEvent.dragEnter(form);
+
+    fireEvent.dragEnter(form, { dataTransfer: { types: ['Files'], files: [] } });
+
+    expect(container.querySelector('.fb-composer__gradient')?.classList).not.toContain(
+      'fb-composer__gradient--dragging',
+    );
+
+    fireEvent.drop(form, { dataTransfer: { types: ['Files'], files: [new File(['x'], 'x.txt')] } });
+
+    expect(screen.queryByTestId('attachment-card')).toBeNull();
+
+    const server = uploadServer();
+    const adapter = createRestChatAdapter({ fetch: server.fetch, assetsSlug: 'assets' });
+
+    rerender(
+      <Composer adapter={adapter} onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />,
+    );
+
+    fireEvent.dragEnter(form, { dataTransfer: { types: ['text/plain'], files: [] } });
+
+    expect(container.querySelector('.fb-composer__gradient')?.classList).not.toContain(
+      'fb-composer__gradient--dragging',
+    );
+
+    fireEvent.dragEnter(form, { dataTransfer: { types: ['Files'], files: [] } });
 
     expect(container.querySelector('.fb-composer__gradient')?.classList).toContain(
       'fb-composer__gradient--dragging',
     );
 
-    fireEvent.drop(form, { dataTransfer: { files: [new File(['x'], 'x.txt')] } });
+    fireEvent.dragLeave(form, { relatedTarget: document.body });
 
     expect(container.querySelector('.fb-composer__gradient')?.classList).not.toContain(
       'fb-composer__gradient--dragging',
     );
-    expect(screen.queryByTestId('attachment-card')).toBeNull();
 
     rerender(
       <Composer
+        adapter={adapter}
         disabled
         defaultValue="Hello"
         onSubmit={vi.fn()}
@@ -691,7 +924,7 @@ describe('Composer', () => {
     expect(status()).toBe('Too large to upload: big.mov');
   });
 
-  it('sends only the good files while red cards show, then clears every card', async () => {
+  it('sends only the good files while keeping refused and failed cards in the composer', async () => {
     const { drop, onSubmit, server } = renderComposer({ modelInputs: ['text'] });
 
     drop(new File(['# Notes'], 'notes.md', { type: 'text/markdown' }), binary('report.zip', ''));
@@ -705,19 +938,98 @@ describe('Composer', () => {
       { id: 'asset-1', filename: 'notes.md', mediaType: 'text/markdown' },
     ]);
 
-    await waitFor(() => expect(screen.queryByTestId('attachment-card')).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole('group', { name: 'notes.md, MD, ready' })).toBeNull(),
+    );
 
+    expect(screen.getByRole('group', { name: "report.zip, ZIP, won't be sent" })).toBeTruthy();
     expect(server.fetch).toHaveBeenCalledOnce();
   });
 
-  it('hides Send when only red cards remain and there is no text', async () => {
+  it('keeps a failed upload card visible after sending a text message so it can be retried', async () => {
+    const { drop, onSubmit, server } = renderComposer();
+
+    server.fetch.mockImplementationOnce(() =>
+      Promise.resolve(
+        Response.json({ errors: [{ message: 'Storage is unavailable.' }] }, { status: 500 }),
+      ),
+    );
+
+    drop(new File(['retry'], 'retry.txt', { type: 'text/plain' }));
+
+    await screen.findByRole('group', { name: 'retry.txt, TXT, upload failed' });
+
+    type('Sending text anyway');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(onSubmit).toHaveBeenCalledWith(prompt('Sending text anyway'), []);
+
+    await waitFor(() => expect(composerText()).toBe(''));
+
+    expect(screen.getByRole('group', { name: 'retry.txt, TXT, upload failed' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry uploading retry.txt' }));
+
+    expect(await screen.findByRole('group', { name: 'retry.txt, TXT, ready' })).toBeTruthy();
+  });
+
+  it('falls back to a clickable file tile when an Office upload returns no text preview', async () => {
+    const user = userEvent.setup();
+    const { drop } = renderComposer();
+    const file = binary('blank.docx', DOCX_TYPE);
+
+    drop(file);
+
+    const card = await screen.findByRole('group', { name: 'blank.docx, DOCX, ready' });
+
+    expect(card.dataset.state).toBe('ready');
+    expect(card.querySelector('.fb-attachment-card__snippet')).toBeNull();
+    expect(within(card).getByText('blank.docx')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Open blank.docx' }));
+
+    expect(sidePanel?.entry?.label).toBe('blank.docx');
+  });
+
+  it('moves focus to the next tile, previous tile, or composer when removing attachments', async () => {
+    const user = userEvent.setup();
+    const { drop } = renderComposer();
+
+    drop(pdf('one.pdf'), pdf('two.pdf'), pdf('three.pdf'));
+
+    await screen.findByRole('group', { name: 'three.pdf, PDF, ready' });
+
+    const input = composerInput();
+
+    input.focus();
+
+    expect(document.activeElement).toBe(input);
+
+    await user.click(screen.getByRole('button', { name: 'Remove two.pdf' }));
+
+    expect(document.activeElement).toBe(input);
+
+    const firstRemove = screen.getByRole('button', { name: 'Remove one.pdf' });
+
+    firstRemove.focus();
+    await user.keyboard('{Enter}');
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove three.pdf' }));
+
+    await user.keyboard('{Enter}');
+
+    expect(screen.queryByTestId('attachment-card')).toBeNull();
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('greys out Send when only red cards remain and there is no text', async () => {
     const { drop } = renderComposer();
 
     drop(binary('report.zip', 'application/zip'));
 
     await screen.findByRole('group', { name: "report.zip, ZIP, won't be sent" });
 
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
   });
 
   it('leaves every card as it was when the model changes', async () => {
@@ -763,7 +1075,12 @@ describe('Composer', () => {
 
     await screen.findByRole('group', { name: 'notes.txt, TXT, uploading' });
 
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    const sendButton = screen.getByRole('button', { name: 'Send' });
+
+    expect(sendButton.hasAttribute('disabled')).toBe(true);
+    expect(sendButton.getAttribute('aria-busy')).toBe('true');
+    expect(sendButton.getAttribute('title')).toBe('Waiting for attachments to finish uploading');
+    expect(description(sendButton)).toBe('Waiting for attachments to finish uploading');
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove notes.txt' }));
 
@@ -1704,5 +2021,146 @@ describe('Composer queue', () => {
 
       expect(onQueue).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('+ menu', () => {
+  function renderMenu(props: Partial<ComposerProps> = {}, commands: ComposerCommand[] = []) {
+    const adapter = createRestChatAdapter({
+      fetch: vi.fn(() => new Promise<Response>(() => {})),
+      assetsSlug: 'assets',
+    });
+
+    render(
+      <ChatProvider
+        adapter={adapter}
+        commands={commands}
+        composerHistory={{ load: () => [], save: vi.fn() }}
+      >
+        <Composer
+          adapter={adapter}
+          onSubmit={vi.fn()}
+          submitContent="Send"
+          stopContent="Stop"
+          {...props}
+        />
+      </ChatProvider>,
+    );
+  }
+
+  const items = () => screen.queryAllByRole('menuitem').map((item) => item.textContent ?? '');
+
+  it('opens the file picker straight away when files are all it offers', () => {
+    renderMenu();
+
+    expect(screen.getByRole('button', { name: 'Add files' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add files and more' })).toBeNull();
+  });
+
+  it('lists files, then app items after a separator, and runs a picked item', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+
+    renderMenu({
+      menuItems: <ComposerMenuItem onSelect={onSelect}>Export chat</ComposerMenuItem>,
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Add files and more' }));
+
+    expect(items()).toEqual(['Add files or photos', 'Export chat']);
+    expect(screen.getAllByRole('separator')).toHaveLength(1);
+
+    await user.click(screen.getByRole('menuitem', { name: 'Export chat' }));
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets an app replace the whole + with its own AddMenu, which reads the composer', async () => {
+    const user = userEvent.setup();
+
+    function OwnAddMenu() {
+      const { addFiles } = useComposer();
+
+      return (
+        <button type="button" onClick={() => addFiles?.([])}>
+          {addFiles ? 'Own add' : 'No files'}
+        </button>
+      );
+    }
+
+    renderMenu({ AddMenu: OwnAddMenu });
+
+    expect(screen.queryByRole('button', { name: 'Add files' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Own add' }));
+  });
+
+  it('offers Slash commands while the composer is empty and types / to open the list', async () => {
+    const user = userEvent.setup();
+
+    renderMenu({}, [
+      { id: 'clear', title: 'Clear chat', execute: vi.fn() },
+      { id: 'compact', title: 'Compact', disabled: true, execute: vi.fn() },
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Add files and more' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Slash commands' }));
+
+    await waitFor(() => expect(composerText()).toBe('/'));
+    await waitFor(() => expect(screen.getByRole('listbox', { name: 'Commands' })).toBeTruthy());
+
+    press('Escape');
+    type('hello');
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add files' })).toBeTruthy());
+  });
+
+  it('names what a click on + does in a tooltip, on hover and on focus, and follows typing', async () => {
+    const user = userEvent.setup();
+
+    renderMenu({}, [{ id: 'clear', title: 'Clear chat', execute: vi.fn() }]);
+
+    await user.hover(screen.getByRole('button', { name: 'Add files and more' }));
+
+    expect((await screen.findByRole('tooltip', {}, { timeout: 2000 })).textContent).toBe(
+      'Add files and more',
+    );
+
+    await user.unhover(screen.getByRole('button', { name: 'Add files and more' }));
+    type('hello');
+
+    const direct = await screen.findByRole('button', { name: 'Add files' });
+
+    act(() => direct.focus());
+
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Add files');
+  });
+
+  it('hides the + tooltip while its menu is open and as focus comes back', async () => {
+    const user = userEvent.setup();
+
+    renderMenu({}, [{ id: 'clear', title: 'Clear chat', execute: vi.fn() }]);
+
+    const plus = screen.getByRole('button', { name: 'Add files and more' });
+
+    act(() => plus.focus());
+    await screen.findByRole('tooltip');
+
+    await user.keyboard('{Enter}');
+
+    expect(screen.getAllByRole('menuitem').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(document.activeElement).toBe(plus));
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('offers no Slash commands item when every command is disabled', () => {
+    renderMenu({}, [{ id: 'compact', title: 'Compact', disabled: true, execute: vi.fn() }]);
+
+    expect(screen.getByRole('button', { name: 'Add files' })).toBeTruthy();
   });
 });

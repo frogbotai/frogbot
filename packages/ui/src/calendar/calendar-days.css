@@ -27,6 +27,12 @@
     padding-top: 5px;
     text-transform: uppercase;
   }
+  /* "All day" in mixed case fits the 44 px phone gutter at 12 px; uppercase wraps (714 rule 4). */
+  .frog-calendar--narrow .frog-calendar__all-day-label > span {
+    font-size: 12px;
+    text-transform: none;
+    white-space: nowrap;
+  }
   .frog-calendar__all-day-less {
     background: transparent;
     border: 0;

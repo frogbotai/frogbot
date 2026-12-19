@@ -239,6 +239,36 @@ export function getItemDays(
   return last < first ? { first, last: first } : { first, last };
 }
 
+type ItemEnd = { date: Date; timed: boolean; timeZone: string };
+
+/**
+ * What a bar's hover card and its undo toast name: the first end, the last end when the item has
+ * two dates, and how many days it is drawn on. A date-only end is its day from `getItemDays`, at
+ * noon UTC; a timed end is its stored moment, read in `timeZone`.
+ */
+export function getItemEnds(
+  item: Pick<TimelineItem, 'end' | 'start'>,
+  timeZone: string,
+  dateOnly: TimelineDateOnly = {},
+): { days: number; first: ItemEnd; last?: ItemEnd } | undefined {
+  const span = getItemDays({ ...item, id: '' }, timeZone, dateOnly);
+
+  if (!span) return undefined;
+
+  const end = (value: string | undefined, only: boolean | undefined, key: string): ItemEnd =>
+    value && !only
+      ? { date: new Date(value), timed: true, timeZone }
+      : { date: new Date(`${key}T12:00:00Z`), timed: false, timeZone: 'UTC' };
+
+  return {
+    days: daysBetween(span.first, span.last) + 1,
+    first: item.start
+      ? end(item.start, dateOnly.start, span.first)
+      : end(item.end, dateOnly.end, span.first),
+    last: item.start && item.end ? end(item.end, dateOnly.end, span.last) : undefined,
+  };
+}
+
 /** An item's days as offsets from the range's first day, which can run past either end. */
 export function getItemSpan(
   item: TimelineItem,

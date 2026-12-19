@@ -645,18 +645,21 @@ describe('gateway integration — provider sprawl (MockLanguageModelV4)', () => 
     expect(body).toHaveProperty('error.param', 'logit_bias');
   });
 
-  it('rejects metadata.user_id on messages with typed 400', async () => {
-    const app = makeAppWithMockProvider('anthropic');
-    const { status, body } = await postJson(app, '/v1/messages', {
+  it('accepts metadata.user_id on messages and records it as clientUserId', async () => {
+    let clientUserId: string | undefined;
+    const app = makeAppWithMockProvider('anthropic', undefined, {
+      afterOperation: [(args) => void (clientUserId = args.clientUserId)],
+    });
+
+    const { status } = await postJson(app, '/v1/messages', {
       model: 'anthropic/test-model',
       messages: [{ role: 'user', content: 'hi' }],
       max_tokens: 100,
       metadata: { user_id: 'user-123' },
     });
 
-    expect(status).toBe(400);
-    expect(body).toHaveProperty('error.type', 'invalid_request_error');
-    expect(body).toHaveProperty('error.param', 'metadata.user_id');
+    expect(status).toBe(200);
+    expect(clientUserId).toBe('user-123');
   });
 
   it('plumbs cached and reasoning usage into OpenAI responses', async () => {

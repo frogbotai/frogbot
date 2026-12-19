@@ -31,6 +31,8 @@ export default buildConfig({
 
 Upgrading an app from FrogBot 0.33 or earlier: run `npx frogbot migrate:create upgrade --file frogbot/migrations/upgrade-0.34` before any other migration. It changes the schema, keeps rows in rebuilt SQLite tables, and copies authors from `createdByField()`/`lastModifiedByField()` columns into `createdBy`/`updatedBy`. Docs: https://docs.frogbot.ai/database/migrations#upgrading-from-earlier-frogbot-versions
 
+Upgrading a SQL app with migrations from FrogBot 0.44 or earlier: run `npx frogbot migrate:create row_ids --file frogbot/migrations/upgrade-0.45` before any other migration, then `npx frogbot migrate:create schema --skip-empty` and `npx frogbot migrate`. It moves each array and block row ID to `_uuid` and keeps every row. Apps without migrations convert on their next start or sync. Docs: https://docs.frogbot.ai/database/migrations#sql-array-and-block-row-ids-045
+
 Use the adapter package's exported option types instead of recreating its configuration shape. Do not combine database adapters or pass a connection client where `db` expects an adapter.
 
 ## Storage

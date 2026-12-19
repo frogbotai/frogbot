@@ -2,6 +2,7 @@
 
 import { createContext, type ReactNode, type RefObject, use } from 'react';
 
+import type { TranscriptionUpdate } from '../dictation.js';
 import type { ComposerHistory } from './history.js';
 
 /** A `/` command. Picking one without `arguments` runs it; with `arguments`, `/id rest` runs it on send. */
@@ -55,3 +56,12 @@ export const ComposerEditorContext = createContext<RefObject<ComposerEditorConte
 export function useComposerEditor() {
   return use(ComposerEditorContext);
 }
+
+/** Links the mic to the composer: open while the mic is on, so a send can end the dictation first. */
+export interface ComposerDictation {
+  open: (finish: () => void) => void;
+  close: () => void;
+  write: (update: TranscriptionUpdate) => void;
+}
+
+export const ComposerDictationContext = createContext<ComposerDictation | undefined>(undefined);

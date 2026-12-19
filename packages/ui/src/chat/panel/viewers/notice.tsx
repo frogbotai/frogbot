@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { Button } from '../../../components/button.js';
+import { GlowSpinner } from '../../../components/glow-spinner.js';
 import DownloadIcon from '../../../icons/icons/DownloadIcon.js';
 import type { PanelFile } from '../file-viewers.js';
 
@@ -91,7 +92,7 @@ export function ViewerLoading({ label = 'Loading…' }: { label?: string }) {
     >
       {shown ? (
         <>
-          <span aria-hidden className="fb-file-view__spinner" />
+          <GlowSpinner size={16} />
           <span>{label}</span>
         </>
       ) : null}

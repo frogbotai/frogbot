@@ -14,6 +14,8 @@ export type PanelIconButtonProps = {
   /** The accessible name. Also the tooltip unless `tooltip` is set. */
   label: string;
   onClick?: (event: MouseEvent) => void;
+  /** A toggle's state: `true` shows it pressed and sets `aria-pressed`. */
+  pressed?: boolean;
   /** `false` hides the tooltip. */
   tooltip?: false | string;
 };
@@ -29,11 +31,13 @@ export function PanelIconButton({
   id,
   label,
   onClick,
+  pressed,
   tooltip,
 }: PanelIconButtonProps) {
   return (
     <Button
       aria-label={label}
+      aria-pressed={pressed}
       buttonStyle="ghost"
       className={['fb-panel-icon-button', className].filter(Boolean).join(' ')}
       disabled={disabled}

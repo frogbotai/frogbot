@@ -1,0 +1,149 @@
+@layer frogbot {
+  /* ✕, the count, Select all, a divider, the actions that fit, then More actions and the Esc hint. */
+  .fb-bulk-selection {
+    display: flex;
+    align-items: center;
+    gap: var(--spacer-1);
+    min-width: 0;
+  }
+
+  .fb-bulk-selection > .fb-list-selection {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-left: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .fb-bulk-selection [data-fb-bulk-hidden] {
+    display: none;
+  }
+
+  /* Payload's em dashes: the first goes, the one before the actions becomes a thin divider. */
+  .fb-bulk-selection .list-selection > span:not([class]) {
+    display: none;
+  }
+
+  .fb-bulk-selection
+    .list-selection
+    > .list-selection__actions:not([data-fb-bulk-hidden])
+    ~ span:not([class]):not([data-fb-bulk-hidden]) {
+    display: block;
+    flex: none;
+    width: 1px;
+    height: 1.25rem;
+    margin-inline: var(--spacer-1);
+    overflow: hidden;
+    background: var(--color-border);
+    color: transparent;
+  }
+
+  .fb-bulk-selection .list-selection__button[style*="--fb-tool-icon"] .btn__label::before {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    margin-inline-end: 0.375rem;
+    background-color: currentColor;
+    content: "";
+    mask: var(--fb-tool-icon) center / 1rem no-repeat;
+    vertical-align: -0.1875rem;
+  }
+
+  .fb-bulk-selection .list-selection__button[data-fb-action="delete"] {
+    color: var(--color-text-danger);
+  }
+
+  .fb-bulk-selection .list-selection__button#select-all-across-pages {
+    color: var(--color-text-secondary);
+  }
+
+  .fb-bulk-selection .list-selection__button[data-fb-action="select-all"] .btn__label::before {
+    display: none;
+  }
+
+  .fb-bulk-selection__clear {
+    flex: none;
+    justify-content: center;
+    min-width: 2rem;
+    min-height: 2rem;
+    padding-inline: 0.5rem;
+  }
+
+  .fb-bulk-selection__end {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--spacer-1);
+    margin-inline-start: auto;
+  }
+
+  .fb-bulk-selection__hint {
+    padding: 0 0.3125rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.25rem;
+    color: var(--color-text-secondary);
+    font-family: inherit;
+    font-size: 0.6875rem;
+    line-height: 1.125rem;
+  }
+
+  .fb-bulk-selection__more-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .fb-bulk-selection__more-label {
+    display: none;
+  }
+
+  .fb-bulk-selection__menu-heading {
+    padding: 0.375rem 0.625rem 0.125rem;
+    color: var(--color-text-secondary);
+    font-size: 0.6875rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .fb-bulk-selection__menu-icon {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    background-color: currentColor;
+    margin-inline-end: 0.5rem;
+    mask: var(--fb-tool-icon) center / 1rem no-repeat;
+    vertical-align: -0.1875rem;
+  }
+
+  /* Phones: Edit and Delete as icons, named for screen readers; More actions keeps its word. */
+  .fb-bulk-selection[data-phone],
+  .fb-bulk-selection[data-phone] :is(.list-selection, .list-selection__actions) {
+    column-gap: 0.125rem;
+  }
+
+  .fb-bulk-selection[data-phone] .list-selection__button[data-fb-action] {
+    justify-content: center;
+    min-width: 2rem;
+    min-height: 2rem;
+    padding-inline: 0.5rem;
+  }
+
+  .fb-bulk-selection[data-phone] .list-selection__button[data-fb-action] .btn__label {
+    font-size: 0;
+  }
+
+  .fb-bulk-selection[data-phone]
+    .list-selection__button[style*="--fb-tool-icon"]
+    .btn__label::before {
+    margin-inline-end: 0;
+    vertical-align: middle;
+  }
+
+  .fb-bulk-selection[data-phone] .fb-bulk-selection__hint {
+    display: none;
+  }
+
+  .fb-bulk-selection[data-phone] .fb-bulk-selection__more-label {
+    display: inline;
+  }
+}

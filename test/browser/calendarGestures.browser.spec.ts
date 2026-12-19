@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test, type TestInfo } from '@playwright/test';
 
+import { installClock } from './__helpers/clock';
 import { tasksSlug } from './fixtures/question/shared';
 
 const now = '2026-09-08T15:00:00.000Z';
@@ -57,7 +58,7 @@ test.beforeEach(async ({ page }) => {
   });
 
   await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
-  await page.clock.setFixedTime(now);
+  await installClock(page, now);
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 
   const response = await page.request.post(`/api/${tasksSlug}`, { data: review });
@@ -279,8 +280,14 @@ test('holding a moved chip at the right edge pages to next week, and the drop sa
   await page.mouse.down();
   await page.mouse.move(days.x + days.width - 8, y, { steps: 16 });
 
-  await expect(page.locator('.frog-calendar__header strong')).toHaveText('Sep 13 – 19, 2026');
-  await page.mouse.move(days.x + days.width - days.width / 14, y, { steps: 4 });
+  await page.waitForFunction(
+    () =>
+      document.querySelector('.frog-calendar__header strong')?.textContent === 'Sep 13 – 19, 2026',
+    undefined,
+    { polling: 'raf' },
+  );
+
+  await page.mouse.move(days.x + days.width - days.width / 14, y);
   await attach(page, testInfo, 'edge-page');
   await page.mouse.up();
 

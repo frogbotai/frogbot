@@ -21,7 +21,7 @@ import {
 } from './messages.js';
 import { promoteQueuedMessage } from './queue.js';
 import { assertStoredSelection } from './selection.js';
-import { messageSourceIds, toolSources } from './sources.js';
+import { toolSources } from './sources.js';
 import { holdTurn, releaseTurn } from './state.js';
 import { runSummaries } from './summaries.js';
 import type { TurnHookArgs, TurnOutcome } from './turnHooks.js';
@@ -145,6 +145,7 @@ export async function streamTurn({
       model: mainModel,
       tools: agent.aiAgent.tools,
       onUnavailable: strictAttachments ? 'throw' : 'marker',
+      overrideAccess,
     });
 
     const hookContext =
@@ -208,7 +209,7 @@ export async function streamTurn({
           overrideAccess,
           chat: { id: chatId },
         },
-        seen: messageSourceIds(last?.role === 'assistant' ? last : undefined),
+        ...(last?.role === 'assistant' ? { resumed: last } : {}),
       }),
     );
 
@@ -243,7 +244,10 @@ export async function streamTurn({
               sendSources: true,
               messageMetadata: ({ part }) =>
                 part.type === 'finish'
-                  ? { usage: createMessageUsage(part.totalUsage, mainModel, lastStepInputTokens) }
+                  ? {
+                      usage: createMessageUsage(part.totalUsage, mainModel, lastStepInputTokens),
+                      finishReason: part.finishReason,
+                    }
                   : undefined,
             }),
           )

@@ -8,6 +8,7 @@ import {
 } from 'frogbot';
 import { saveChatAsset } from 'frogbot/tools';
 
+import { reportSummary } from './note.js';
 import { fileName, type FileStore, saveReport } from './report.js';
 import {
   MAX_PAGE_CHARACTERS,
@@ -25,6 +26,7 @@ export type ResearchSettings = {
   breadth: number;
   depth: number;
   folder: string;
+  maxOutputTokens?: number;
   maxSearches: number;
   model: ModelId;
   search: PieceAction | DeepResearchSearch;
@@ -195,11 +197,19 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
           user: { ...user, collection: settings.users },
         });
 
-        await update({ status: 'running', phase: 'searching', error: null, failedSearches: 0 });
+        await update({
+          status: 'running',
+          phase: 'searching',
+          error: null,
+          failedSearches: 0,
+          cutOff: false,
+        });
+
         const search = searcher(settings, asUser);
         const loop = {
           req: asUser,
           model: settings.model,
+          maxOutputTokens: settings.maxOutputTokens,
           breadth: settings.breadth,
           depth: settings.depth,
           maxSearches: settings.maxSearches,
@@ -231,7 +241,7 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
 
         await stillWanted();
         await update({ phase: 'writing', topics: [], sources: found.sources.length });
-        const { markdown, sources } = await writeReport(loop, question, title, found);
+        const { markdown, sources, cutOff } = await writeReport(loop, question, title, found);
         await stillWanted();
         const saved = await saveRun({ run, markdown, req: asUser, settings, title });
 
@@ -240,8 +250,10 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
           error: null,
           ...saved,
           markdown,
+          summary: reportSummary(markdown),
           topics: [],
           cited: sources,
+          cutOff,
         });
       } catch (error) {
         if (error instanceof RunStopped) return { output: {} };

@@ -51,4 +51,24 @@ describe('extractReasoningMetadata', () => {
 
     expect(result).toEqual({});
   });
+
+  it('extracts the signature from OpenRouter reasoning_details', () => {
+    const result = extractReasoningMetadata({
+      openrouter: {
+        reasoning_details: [
+          { type: 'reasoning.text', text: 'thinking', signature: 'sig_openrouter', index: 0 },
+        ],
+      },
+    });
+
+    expect(result).toEqual({ signature: 'sig_openrouter' });
+  });
+
+  it('extracts redacted data from OpenRouter encrypted reasoning_details', () => {
+    const result = extractReasoningMetadata({
+      openrouter: { reasoning_details: [{ type: 'reasoning.encrypted', data: 'blob_or' }] },
+    });
+
+    expect(result).toEqual({ redactedData: 'blob_or' });
+  });
 });

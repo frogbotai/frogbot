@@ -12,6 +12,8 @@ export type Run = {
   recent?: unknown;
   sources?: number | null;
   failedSearches?: number | null;
+  /** The report stopped at the model's output limit; it was kept, marked as cut off. */
+  cutOff?: boolean | null;
   error?: string | null;
   markdown?: string | null;
   cited?: unknown;
@@ -202,6 +204,7 @@ export function useRun(runId: string | undefined, base: string) {
           recent: [],
           sources: 0,
           failedSearches: 0,
+          cutOff: false,
         }),
         ended: undefined,
       }));

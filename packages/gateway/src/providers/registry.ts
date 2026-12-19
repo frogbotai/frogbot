@@ -43,6 +43,7 @@ import {
 import { type ModelCatalog, type Operation, supportsOperation } from './catalog.js';
 import { cerebrasProvider } from './cerebras/index.js';
 import { cohereProvider } from './cohere/index.js';
+import type { TokenCounter } from './countTokens.js';
 import { deepgramProvider } from './deepgram/index.js';
 import { deepinfraProvider } from './deepinfra/index.js';
 import { deepseekProvider } from './deepseek/index.js';
@@ -58,6 +59,7 @@ import { klingaiProvider } from './klingai/index.js';
 import { lmntProvider } from './lmnt/index.js';
 import { lumaProvider } from './luma/index.js';
 import { mistralProvider } from './mistral/index.js';
+import type { ModelAliases } from './modelAlias.js';
 import { moonshotaiProvider } from './moonshotai/index.js';
 import { openaiProvider } from './openai/index.js';
 import {
@@ -178,6 +180,8 @@ export type AIProvider = {
   transcriptionModel?: (modelId: string) => GatewayTranscriptionModel;
   rerankingModel?: (modelId: string) => GatewayRerankingModel;
   evaluationModel?: (modelId: string) => Experimental_EvaluationModelV4;
+  /** The provider's own input-token counter for Messages requests, when it has one. */
+  countTokens?: TokenCounter;
 };
 
 /**
@@ -297,6 +301,8 @@ export function canonicalizeModelId(modelId: string): string {
 export type ProviderModelAllowlists = ReadonlyMap<string, ReadonlySet<string>>;
 
 export type ProviderModelPolicy = {
+  /** Client model names mapped to `provider/model` IDs before resolution. */
+  aliases?: ModelAliases;
   models?: ModelCatalog;
   allowlists?: ProviderModelAllowlists;
 };

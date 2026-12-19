@@ -101,7 +101,7 @@ The example's full component, about 200 lines, adds a slide rail, add and delete
 
 - `setActions` fills the panel bar's ••• menu, here with **Present**.
 - `useSidePanelLayer(open)` from `@frogbotai/ui` marks a layer inside the panel, such as Present mode, so Esc closes that layer and not the whole panel. Give the layer `role="dialog"` and move focus into it when it opens.
-- `setPanelContext` names the composer chip, so "make this one shorter" reaches the agent with the slide the person is on.
+- `setPanelContext` sets the label each message sends for the panel, so "make this one shorter" reaches the agent with the slide the person is on.
 - `askAgent(text)` sends a message as the person, for a button like **Ask agent to fix**.
 
 Style the component with the theme's CSS variables, such as `var(--card)`, `var(--border)` and `var(--muted-foreground)`, and it follows light and dark. The panel body is a size container, so `cqi` units size text to the panel's width.

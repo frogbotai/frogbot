@@ -292,10 +292,10 @@ describe('PercentField', () => {
     expect(container.querySelector('input')).toBeNull();
   });
 
-  it('shows nothing for an empty read-only value', () => {
+  it('shows a dash for an empty read-only value', () => {
     const { container } = render(<PercentField {...percentProps} readOnly />);
 
-    expect(container.querySelector('.percent-field__value')?.textContent).toBe('');
+    expect(container.querySelector('.percent-field__value')?.textContent).toBe('—');
   });
 });
 
@@ -382,7 +382,7 @@ describe('DurationField', () => {
   it.each([
     [5400, '1:30:00'],
     [1.5, '1.5'],
-    [undefined, ''],
+    [undefined, '—'],
   ])('shows read-only %s as %j', (value, text) => {
     form.value = value;
 
@@ -455,7 +455,7 @@ describe('PhoneField', () => {
   it.each([
     ['5551234567', '(555) 123-4567'],
     ['+44 20 7946 0958', '+44 20 7946 0958'],
-    [null, ''],
+    [null, '—'],
   ])('shows read-only %j as %j', (value, text) => {
     form.value = value;
 

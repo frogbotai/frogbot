@@ -40,29 +40,28 @@ describe("Drive with the app's own sharing, read and later-plugin rules", () => 
   beforeEach(async () => {
     await clearAndSeed(booted.frogbot, 'empty');
     ana = await signUp(booted, 'ana');
-    sam = await signUp(booted, 'sam', ['sales']);
+    sam = await signUp(booted, 'sam');
   });
 
-  it("doesn't let someone canShare forbids share by creating or duplicating with grants", async () => {
+  it("doesn't let someone canShare forbids share by creating or duplicating with sharing", async () => {
     const box = await folder(booted, ana, 'Box');
 
-    await share(booted, ana, { kind: 'folder', id: box.id }, [
-      { to: 'user', user: sam.id, level: 'edit' },
-    ]);
+    await share(booted, ana, { kind: 'folder', id: box.id }, { editors: [sam.id] });
 
     const created = await booted.frogbot.create({
       collection: 'folders',
-      data: { name: 'Open', _h_folders: box.id, grants: [{ to: 'everyone', level: 'edit' }] },
+      data: { name: 'Open', _h_folders: box.id, everyone: 'edit', viewers: [ana.id] },
       depth: 0,
       user: sam.doc,
       overrideAccess: false,
     });
 
-    expect((await stored('folders', created.id))?.grants ?? []).toEqual([]);
+    expect((await stored('folders', created.id))?.everyone ?? null).toBeNull();
+    expect((await stored('folders', created.id))?.viewers).toEqual([]);
 
     const anas = await file(booted, ana, { name: 'a.txt', parent: box.id });
 
-    await share(booted, ana, { kind: 'file', id: anas.id }, [{ to: 'everyone', level: 'view' }]);
+    await share(booted, ana, { kind: 'file', id: anas.id }, { everyone: 'view' });
 
     const copy = await booted.restClient.post<{ doc?: { id: DocID } }>(
       `/api/files/${anas.id}/duplicate`,
@@ -71,7 +70,7 @@ describe("Drive with the app's own sharing, read and later-plugin rules", () => 
     );
 
     expect(copy.status).toBe(200);
-    expect((await stored('files', copy.body.doc?.id as DocID))?.readers).not.toContain('everyone');
+    expect((await stored('files', copy.body.doc?.id as DocID))?.everyone ?? null).toBeNull();
   });
 
   it("leaves a folder the app's read rule hides out of the breadcrumb", async () => {
@@ -81,7 +80,7 @@ describe("Drive with the app's own sharing, read and later-plugin rules", () => 
     await booted.frogbot.update({
       collection: 'folders',
       id: parent.id,
-      data: { grants: [{ to: 'user', user: sam.id, level: 'view' }] },
+      data: { viewers: [sam.id] },
       overrideAccess: true,
     });
 

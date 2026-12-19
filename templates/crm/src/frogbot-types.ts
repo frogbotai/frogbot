@@ -139,19 +139,19 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_46170F9D".
+ * via the `definition` "LexicalNodes_A61051A9".
  */
-export type LexicalNodes_46170F9D =
+export type LexicalNodes_A61051A9 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_46170F9D>
+  | SerializedParagraphNode<LexicalNodes_A61051A9>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
   | SerializedUploadNode<'exports'>
   | SerializedUploadNode<'imports'>
   | SerializedUploadNode<'frogbot-chat-assets'>
-  | SerializedQuoteNode<LexicalNodes_46170F9D>
+  | SerializedQuoteNode<LexicalNodes_A61051A9>
   | SerializedRelationshipNode<
       | 'companies'
       | 'contacts'
@@ -171,11 +171,11 @@ export type LexicalNodes_46170F9D =
       | 'frogbot-waitpoints'
       | 'folders'
     >
-  | SerializedAutoLinkNode<LexicalNodes_46170F9D, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_46170F9D, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_46170F9D>
-  | SerializedListItemNode<LexicalNodes_46170F9D>
-  | SerializedHeadingNode<LexicalNodes_46170F9D>;
+  | SerializedAutoLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_A61051A9, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_A61051A9>
+  | SerializedListItemNode<LexicalNodes_A61051A9>
+  | SerializedHeadingNode<LexicalNodes_A61051A9>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -316,7 +316,7 @@ export interface Company {
   website?: string | null;
   employees?: number | null;
   owner?: (number | null) | User;
-  notes?: LexicalRichText<LexicalNodes_46170F9D> | null;
+  notes?: LexicalRichText<LexicalNodes_A61051A9> | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -399,6 +399,10 @@ export interface User {
   id: number;
   name: string;
   /**
+   * The user's profile photo: the ID of an image in the files collection
+   */
+  avatar?: (number | null) | Media;
+  /**
    * Leave empty to allow all models.
    */
   models?:
@@ -419,14 +423,18 @@ export interface User {
         | 'openai/gpt-6-astra'
         | 'openai/gpt-6-astra-healthcare'
         | 'openai/gpt-6-luna'
+        | 'openai/gpt-6-luna-healthcare'
         | 'openai/gpt-6-sol'
         | 'openai/gpt-6.1-sol'
         | 'openai/gpt-6.1-sol-healthcare'
         | 'openai/gpt-6.1-terra'
+        | 'openai/gpt-6.1-terra-healthcare'
         | 'openai/gpt-6.2-astra'
         | 'openai/gpt-6.2-astra-healthcare'
         | 'openai/gpt-6.2-sol'
         | 'openai/gpt-6.2-sol-healthcare'
+        | 'openai/gpt-6.3-astra'
+        | 'openai/gpt-6.3-astra-healthcare'
         | 'openai/text-embedding-3-large'
         | 'openai/text-embedding-3-small'
         | 'openai/text-embedding-ada-002'
@@ -443,6 +451,7 @@ export interface User {
    */
   spendThisPeriodUSD?: number | null;
   roles?: ('admin' | 'manager' | 'member')[] | null;
+  avatarURL?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -470,15 +479,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -542,7 +545,7 @@ export interface Deal {
   amount?: number | null;
   closeDate?: string | null;
   owner?: (number | null) | User;
-  notes?: LexicalRichText<LexicalNodes_46170F9D> | null;
+  notes?: LexicalRichText<LexicalNodes_A61051A9> | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -553,6 +556,7 @@ export interface Deal {
   } | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -568,7 +572,7 @@ export interface Activity {
   deal?: (number | null) | Deal;
   contacts?: (number | Contact)[] | null;
   owner?: (number | null) | User;
-  notes?: LexicalRichText<LexicalNodes_46170F9D> | null;
+  notes?: LexicalRichText<LexicalNodes_A61051A9> | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -606,6 +610,7 @@ export interface Task {
   } | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -803,7 +808,7 @@ export interface Comment {
   mentions?: (number | User)[] | null;
   bodyField?: string | null;
   notified?: (number | User)[] | null;
-  body_0?: LexicalRichText<LexicalNodes_46170F9D> | null;
+  body_0?: LexicalRichText<LexicalNodes_A61051A9> | null;
   body?:
     | {
         [k: string]: unknown;
@@ -994,6 +999,10 @@ export interface UsageLog {
    */
   costUSD: number;
   finishReason?: string | null;
+  /**
+   * The end-user ID the client sent, such as Claude Code’s metadata.user_id.
+   */
+  clientUserId?: string | null;
   requestedAt: string;
   updatedAt: string;
   createdAt: string;
@@ -1082,6 +1091,7 @@ export interface DealsSelect {
   updatedBy?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
+  deletedAt?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1121,6 +1131,7 @@ export interface TasksSelect {
   updatedBy?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
+  deletedAt?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1128,11 +1139,13 @@ export interface TasksSelect {
  */
 export interface UsersSelect {
   name?: boolean;
+  avatar?: boolean;
   models?: boolean;
   monthlyBudget?: boolean;
   spendCounter?: boolean;
   spendThisPeriodUSD?: boolean;
   roles?: boolean;
+  avatarURL?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -1494,6 +1507,7 @@ export interface UsageLogsSelect {
   totalTokens?: boolean;
   costUSD?: boolean;
   finishReason?: boolean;
+  clientUserId?: boolean;
   requestedAt?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
@@ -1907,14 +1921,18 @@ declare module 'frogbot' {
       | 'openai/gpt-6-astra'
       | 'openai/gpt-6-astra-healthcare'
       | 'openai/gpt-6-luna'
+      | 'openai/gpt-6-luna-healthcare'
       | 'openai/gpt-6-sol'
       | 'openai/gpt-6.1-sol'
       | 'openai/gpt-6.1-sol-healthcare'
       | 'openai/gpt-6.1-terra'
+      | 'openai/gpt-6.1-terra-healthcare'
       | 'openai/gpt-6.2-astra'
       | 'openai/gpt-6.2-astra-healthcare'
       | 'openai/gpt-6.2-sol'
       | 'openai/gpt-6.2-sol-healthcare'
+      | 'openai/gpt-6.3-astra'
+      | 'openai/gpt-6.3-astra-healthcare'
       | 'openai/text-embedding-3-large'
       | 'openai/text-embedding-3-small'
       | 'openai/text-embedding-ada-002'

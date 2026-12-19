@@ -2,9 +2,10 @@ import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { notionId } from '../config.js';
+import { notionDataSource, propertyIds, resolveDataSource } from '../dataSources.js';
 import { defineAction } from '../define.js';
 import { buildFilters } from '../filtering.js';
-import { notionComment, notionList, notionObject } from '../schemas.js';
+import { notionComment, notionList, notionObject, pageTitle } from '../schemas.js';
 
 const findDatabaseItemOutput = z.object({
   success: z.boolean(),
@@ -27,18 +28,19 @@ export const findDatabaseItem = defineAction({
   output: findDatabaseItemOutput,
   idempotent: true,
   async run({ client, input, req }) {
-    const filters = await buildFilters({
+    const source = await resolveDataSource({
       client,
-      databaseId: input.databaseId,
-      fields: input.fields,
-      match: 'equals',
+      id: input.databaseId,
       signal: req.signal ?? undefined,
     });
+
+    const filters = buildFilters({ source, fields: input.fields, match: 'equals' });
 
     const result = notionList.parse(
       await client.request({
         method: 'POST',
-        path: `/databases/${input.databaseId}/query`,
+        path: `/data_sources/${source.id}/query`,
+        query: propertyIds(source),
         body: { filter: { and: filters } },
         signal: req.signal ?? undefined,
       }),
@@ -92,17 +94,12 @@ export const retrieveDatabase = defineAction({
   label: { en: 'Retrieve database' },
   summary: ({ calls }) =>
     calls.length === 1 ? 'got a Notion database' : `got ${calls.length} Notion databases`,
-  description: 'Retrieve a database structure.',
+  description: "Retrieve a database's data source, with its properties.",
   input: z.object({ databaseId: notionId }),
-  output: notionObject,
+  output: notionDataSource,
   idempotent: true,
   async run({ client, input, req }) {
-    const result = await client.request({
-      path: `/databases/${input.databaseId}`,
-      signal: req.signal ?? undefined,
-    });
-
-    return notionObject.parse(result);
+    return resolveDataSource({ client, id: input.databaseId, signal: req.signal ?? undefined });
   },
 });
 
@@ -157,24 +154,9 @@ export const findPage = defineAction({
 
     const query = input.title.toLowerCase();
     const matches = pages.filter((page) => {
-      const properties = z.record(z.string(), z.unknown()).safeParse(page.properties);
+      const value = pageTitle(page).toLowerCase();
 
-      if (!properties.success) return false;
-
-      const titleProperty = Object.values(properties.data).find((property) => {
-        return (
-          z.object({ type: z.string() }).passthrough().safeParse(property).data?.type === 'title'
-        );
-      });
-
-      const title = z
-        .object({ title: z.array(z.object({ plain_text: z.string() }).passthrough()) })
-        .passthrough()
-        .safeParse(titleProperty);
-
-      const value = title.success ? title.data.title[0]?.plain_text.toLowerCase() : undefined;
-
-      return input.exactMatch ? value === query : value?.includes(query) === true;
+      return input.exactMatch ? value === query : value.includes(query);
     });
 
     return findPageOutput.parse(matches.slice(0, input.limit));

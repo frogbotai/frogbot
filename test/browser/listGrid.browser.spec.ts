@@ -66,6 +66,41 @@ const background = (locator: Locator) =>
 const opaque = (color: string) =>
   !/rgba\(.*,\s*0(\.\d+)?\)$/.test(color) && color !== 'transparent';
 
+async function cornerPixels(row: Locator, selectors: string[]): Promise<number[][]> {
+  const image = (await row.screenshot({ animations: 'disabled', scale: 'css' })).toString('base64');
+
+  return row.evaluate(
+    async (element, { png, cells }) => {
+      const bitmap = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${png}`)).blob(),
+      );
+
+      const canvas = document.createElement('canvas');
+
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+
+      const context = canvas.getContext('2d')!;
+
+      context.drawImage(bitmap, 0, 0);
+
+      const origin = element.getBoundingClientRect();
+
+      return cells.map((selector) => {
+        const box = element.querySelector(selector)!.getBoundingClientRect();
+        const x = Math.round(box.right - origin.left - 4);
+        const y = Math.round(box.bottom - origin.top - 4);
+
+        return [...context.getImageData(x, y, 1, 1).data.slice(0, 3)];
+      });
+    },
+    { cells: selectors, png: image },
+  );
+}
+
+const near = (a: number[], b: number[]) =>
+  a.every((channel, index) => Math.abs(channel - b[index]) <= 2);
+
 async function swipeLeft(page: Page, on: Locator) {
   const box = await on.boundingBox();
 
@@ -267,6 +302,111 @@ test('lines up every group table and the summary without any resize', async ({ p
   expect(await width(sum)).toBe(await width(amount));
 });
 
+async function topLine(row: Locator, xs: number[]): Promise<boolean[]> {
+  const box = await row.boundingBox();
+
+  if (!box) throw new Error('no row to read');
+
+  const page = row.page();
+  const y = Math.round(box.y) - 2;
+  const image = await page.screenshot({
+    animations: 'disabled',
+    clip: { height: 5, width: page.viewportSize()!.width, x: 0, y },
+    scale: 'css',
+  });
+
+  return page.evaluate(
+    async ({ png, points }) => {
+      const bitmap = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${png}`)).blob(),
+      );
+
+      const canvas = document.createElement('canvas');
+
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+
+      const context = canvas.getContext('2d')!;
+
+      context.drawImage(bitmap, 0, 0);
+
+      return points.map((x) => {
+        const strip = [0, 1, 2, 3, 4].map((dy) => [
+          ...context.getImageData(Math.round(x), dy, 1, 1).data.slice(0, 3),
+        ]);
+
+        const [top, , , , bottom] = strip;
+
+        return strip.some((pixel) =>
+          pixel.some(
+            (channel, i) => Math.abs(channel - top[i]) > 8 && Math.abs(channel - bottom[i]) > 8,
+          ),
+        );
+      });
+    },
+    { png: image.toString('base64'), points: xs },
+  );
+}
+
+async function linesReachTheEdge(page: Page) {
+  const table = page.locator('.fb-list-grid .table table').first();
+  const lastCell = page.locator('.fb-list-grid .table tbody tr').first().locator('> td').last();
+  const tableBox = (await table.boundingBox())!;
+  const cellBox = (await lastCell.boundingBox())!;
+  const viewRight = Math.min(tableBox.x + tableBox.width, page.viewportSize()!.width);
+  const xs = [cellBox.x + cellBox.width / 2, viewRight - 12];
+  const rows = page.locator(
+    '.fb-list-grid .table :is(tbody > tr:not(:first-child), tfoot.fb-list-summary > tr)',
+  );
+
+  const lines: Record<string, boolean[]> = {};
+
+  for (let index = 0; index < (await rows.count()); index++) {
+    lines[`row ${index}`] = await topLine(rows.nth(index), xs);
+  }
+
+  return lines;
+}
+
+test('the line above the summary spans the list like the dividers between records', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 2400, height: 900 });
+
+  for (const limit of [1, 3]) {
+    await page.goto(`/collections/deals?limit=${limit}`);
+    await expect(page.locator('.fb-list-grid .table tbody tr')).toHaveCount(limit);
+    await expect(page.locator('tfoot.fb-list-summary')).toBeVisible();
+    expect(Object.values(await linesReachTheEdge(page)), `limit ${limit}`).toEqual(
+      Array(limit).fill([true, true]),
+    );
+  }
+
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.goto('/collections/deals?limit=3');
+  await expect(page.locator('tfoot.fb-list-summary')).toBeVisible();
+
+  await page
+    .locator('.fb-list-grid .table')
+    .first()
+    .evaluate((table) => {
+      table.scrollLeft = table.scrollWidth;
+    });
+
+  expect(Object.values(await linesReachTheEdge(page))).toEqual(Array(3).fill([true, true]));
+});
+
+test('the line under the last record spans the list when no add row sits between', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1520, height: 860 });
+  await page.goto('/collections/audit-logs?limit=3');
+  await expect(page.locator('.fb-list-grid .table tbody tr')).toHaveCount(3);
+  await expect(page.locator('tfoot.fb-list-add')).toHaveCount(0);
+  await expect(page.locator('tfoot.fb-list-summary')).toBeVisible();
+  expect(Object.values(await linesReachTheEdge(page))).toEqual(Array(3).fill([true, true]));
+});
+
 test('freezes the selection and title columns while the grid scrolls sideways', async ({
   page,
 }) => {
@@ -413,10 +553,7 @@ test('switches row height, keeps it after reload, and Reset to default clears it
   expect(await rowHeight(page)).toBe(56);
   expect(await width(header(page, 'company'))).toBe(resized);
 
-  await page
-    .getByRole('navigation', { name: 'Collection views' })
-    .getByRole('button', { name: 'View menu' })
-    .click();
+  await page.locator('.list-controls').getByRole('button', { name: 'More options' }).click();
 
   await page.getByRole('menuitem', { name: 'Reset to default' }).click();
   await expect(page.locator('.fb-list-grid')).toHaveAttribute('data-row-height', 'default');
@@ -581,6 +718,10 @@ test.describe('tasks columns', () => {
     cleanups.push(() => page.request.delete(`/api/tasks/${doc.id}`));
   });
 
+  test.afterEach(async ({ page }) => {
+    for (const key of tasksKeys) await page.request.delete(`/api/payload-preferences/${key}`);
+  });
+
   test('fits the default columns at 1600, fades the edge when they overflow', async ({ page }) => {
     await page.request.post('/api/payload-preferences/collection-tasks-view-list', {
       data: { value: { phoneLayout: 'table' } },
@@ -625,6 +766,173 @@ test.describe('tasks columns', () => {
     ).toBeLessThanOrEqual(480);
   });
 
+  test('draws a blue row strip in the blue the option pill uses, not the brand green', async ({
+    page,
+  }) => {
+    await page.goto('/collections/tasks');
+
+    const row = page.locator('.fb-list-grid tbody tr[data-row-color="blue"]').first();
+
+    await expect(row).toBeVisible();
+
+    const colors = await row.evaluate((element) => {
+      const resolve = (token: string) => {
+        const probe = document.createElement('span');
+
+        probe.style.backgroundColor = `var(${token})`;
+        element.closest('.fb-list-grid')!.append(probe);
+
+        const color = getComputedStyle(probe).backgroundColor;
+
+        probe.remove();
+
+        return color;
+      };
+
+      return {
+        blue: resolve('--special-multiplayer-blue'),
+        brand: resolve('--color-border-selected-strong'),
+        strip: getComputedStyle(element.firstElementChild!, '::before').backgroundColor,
+      };
+    });
+
+    expect(colors.blue).not.toBe(colors.brand);
+    expect(colors.strip).toBe(colors.blue);
+  });
+
+  test('a deal name wider than its column ends in an ellipsis', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/collections/tasks');
+
+    const deals = page.locator('.fb-list-grid tbody td.cell-deal .relationship-cell');
+
+    await expect(deals.filter({ hasText: 'Harbor & Pine wholesale portal' }).first()).toBeVisible();
+
+    const overflowing = await deals.evaluateAll((elements) =>
+      elements
+        .filter((element) => element.scrollWidth > element.clientWidth + 1)
+        .map((element) => getComputedStyle(element).textOverflow),
+    );
+
+    expect(overflowing.length).toBeGreaterThan(0);
+    expect(new Set(overflowing)).toEqual(new Set(['ellipsis']));
+  });
+
+  test('Tall keeps the done check beside the title and every header label inside its column', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/collections/tasks');
+
+    await expect(
+      page.locator('.fb-list-grid tbody .fb-list-done:not(:empty)').first(),
+    ).toBeVisible();
+
+    await page.locator('#toggle-display').click();
+    await page.getByRole('menuitemradio', { name: 'Tall' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.fb-list-grid')).toHaveAttribute('data-row-height', 'tall');
+
+    const rows = await page.locator('.fb-list-grid tbody tr').evaluateAll((elements) =>
+      elements.map((row) => {
+        const done = row.querySelector('.fb-list-done:not(:empty)');
+        const title = done?.parentElement?.querySelector(
+          ':scope > :is(a, span, button):not(.fb-list-done, .fb-cell-pencil)',
+        );
+
+        const range = document.createRange();
+
+        if (title) range.selectNodeContents(title);
+
+        const line = title ? range.getClientRects()[0] : undefined;
+        const check = done?.getBoundingClientRect();
+
+        return {
+          beside: check && line ? Math.round(check.right) <= Math.round(line.left) : undefined,
+          height: Math.round(row.getBoundingClientRect().height),
+          offset:
+            check && line
+              ? Math.round(Math.abs(check.top + check.height / 2 - (line.top + line.height / 2)))
+              : undefined,
+        };
+      }),
+    );
+
+    const checked = rows.filter((row) => row.beside !== undefined);
+
+    expect(checked.length).toBeGreaterThan(5);
+
+    for (const row of rows) expect(row.height).toBeLessThanOrEqual(57);
+
+    for (const row of checked) {
+      expect(row.beside).toBe(true);
+      expect(row.offset).toBeLessThanOrEqual(3);
+    }
+
+    const spills = await page
+      .locator('.fb-list-grid thead tr')
+      .first()
+      .locator('th:has(.sort-column__label)')
+      .evaluateAll((headers) =>
+        headers
+          .filter((th) => {
+            const label = th.querySelector('.sort-column__label')!.getBoundingClientRect();
+            const edge =
+              th.getBoundingClientRect().right - parseFloat(getComputedStyle(th).paddingRight);
+
+            return label.right > edge + 1;
+          })
+          .map((th) => th.textContent?.trim()),
+      );
+
+    expect(spills).toEqual([]);
+  });
+
+  test('a row open in the panel draws one tint across its frozen and plain cells', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto(`/collections/tasks?search=${encodeURIComponent(long.slice(0, 40))}`);
+
+    const row = page.locator('.fb-list-grid tbody tr', { hasText: long.slice(0, 40) });
+
+    await row.locator('td.cell-title').getByRole('link').first().click();
+    await expect(row).toHaveAttribute('data-selected', '');
+    await expect(page.locator('.fb-record-panel')).toBeVisible();
+    await page.mouse.move(5, 890);
+
+    const [frozen, plain] = await cornerPixels(row, ['td.cell-_select', 'td.cell-status']);
+
+    expect(near(frozen, plain), `frozen ${frozen} vs plain ${plain}`).toBe(true);
+  });
+
+  test('a checked row open in the panel keeps the checked background', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto('/collections/tasks?limit=10');
+
+    const rows = page.locator('.fb-list-grid tbody tr');
+
+    await expect(rows.nth(3)).toBeVisible();
+
+    const [open, other] = [rows.nth(0), rows.nth(2)];
+
+    await open.locator('td.cell-title').getByRole('link').first().click();
+    await expect(open).toHaveAttribute('data-selected', '');
+    await open.locator('.select-row input').check();
+    await other.locator('.select-row input').check();
+    await page.mouse.move(5, 890);
+
+    const cellsOf = ['td.cell-_select', 'td.cell-status'];
+    const [checkedFrozen, checkedPlain] = await cornerPixels(other, cellsOf);
+    const [openFrozen, openPlain] = await cornerPixels(open, cellsOf);
+
+    expect(near(checkedFrozen, checkedPlain)).toBe(true);
+    expect(near(openFrozen, openPlain), `frozen ${openFrozen} vs plain ${openPlain}`).toBe(true);
+    expect(near(openFrozen, checkedFrozen), `open ${openFrozen} vs checked ${checkedFrozen}`).toBe(
+      true,
+    );
+  });
+
   test('marks rows with the priority color, and grouping keeps the column widths', async ({
     page,
   }) => {
@@ -659,7 +967,9 @@ test.describe('tasks columns', () => {
   });
 });
 
-test('a date near midnight reads the viewer’s day, with no hydration error', async ({ page }) => {
+test('a day-only date near midnight keeps its stored day in every zone, with no hydration error', async ({
+  page,
+}) => {
   const name = 'Late-evening renewal';
   const created = await page.request.post('/api/deals', {
     data: { closeDate: '2027-03-10T02:30:00.000Z', name },
@@ -685,7 +995,10 @@ test('a date near midnight reads the viewer’s day, with no hydration error', a
   const path = `/collections/deals?where[name][equals]=${encodeURIComponent(name)}`;
 
   await page.goto(path);
-  await expect(page.locator('td.cell-closeDate time').first()).toHaveText('Mar 9, 2027');
+
+  await expect(page.locator('td.cell-closeDate time').first()).toHaveText(
+    new Date().getFullYear() === 2027 ? 'Mar 10' : 'Mar 10, 2027',
+  );
 
   await expect
     .poll(async () => (await page.context().cookies()).find((c) => c.name === 'frogbot-tz')?.value)

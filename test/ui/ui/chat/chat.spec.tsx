@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ChatInit, UIMessage } from 'ai';
 import { APICallError } from 'ai';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -74,6 +75,7 @@ import { Chat, type ChatSidebarContext } from '../../../../packages/ui/src/chat/
 import { ChatDock } from '../../../../packages/ui/src/chat/chat-dock';
 import { ChatHistory } from '../../../../packages/ui/src/chat/chat-history';
 import type { ComposerCommand } from '../../../../packages/ui/src/chat/composer/context';
+import { ComposerMenuItem } from '../../../../packages/ui/src/chat/composer/controls';
 import type { DataRenderer } from '../../../../packages/ui/src/chat/data-part';
 import { createRestChatAdapter } from '../../../../packages/ui/src/chat/rest/adapter';
 import { SteeredPart } from '../../../../packages/ui/src/chat/steered-part';
@@ -216,7 +218,7 @@ describe('Chat', () => {
       { id: 'assistant', role: 'assistant', parts: [{ type: 'text', text: 'Hello' }] },
     ];
 
-    render(<Chat agent="support" headerSlot={<div>Agent controls</div>} />);
+    render(<Chat agent="support" chatTitle={<div>Agent controls</div>} />);
     const header = screen.getByText('Agent controls');
     const message = screen.getByText('Hello');
 
@@ -262,15 +264,16 @@ describe('Chat', () => {
     );
   });
 
-  it('sends context parts with each message until their chip is removed', async () => {
+  it('sends a custom context part with every message and shows no chip for it', async () => {
     const context = {
-      type: 'data-panel-context' as const,
-      data: { kind: 'asset', id: '12', label: 'report.pdf' },
+      type: 'data-ticket' as const,
+      data: { id: 'T-4', label: 'Ticket T-4' },
     };
 
     render(<Chat agent="support" contextParts={[context]} />);
 
-    expect(screen.getByRole('list', { name: 'Context' }).textContent).toBe('report.pdf');
+    expect(screen.queryByRole('list', { name: 'Context' })).toBeNull();
+    expect(screen.queryByText('Ticket T-4')).toBeNull();
 
     type('Summarise');
     press('Enter');
@@ -282,57 +285,67 @@ describe('Chat', () => {
       }),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove report.pdf' }));
+    type('Again');
+    press('Enter');
+
+    await waitFor(() =>
+      expect(state.sendMessage).toHaveBeenLastCalledWith({
+        parts: [{ type: 'text', text: 'Again' }, context],
+        metadata: { source: 'ui' },
+      }),
+    );
+  });
+
+  it('sends what the panel shows with each message without a chip in the composer', async () => {
+    const context = {
+      type: 'data-panel-context' as const,
+      data: { kind: 'artifact', id: '7', label: 'Project Planning Draft' },
+    };
+
+    render(<Chat agent="support" contextParts={[context]} />);
 
     expect(screen.queryByRole('list', { name: 'Context' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove Project Planning Draft' })).toBeNull();
+
+    type('Summarise');
+    press('Enter');
+
+    await waitFor(() =>
+      expect(state.sendMessage).toHaveBeenCalledWith({
+        parts: [{ type: 'text', text: 'Summarise' }, context],
+        metadata: { source: 'ui' },
+      }),
+    );
 
     type('Again');
     press('Enter');
 
     await waitFor(() =>
       expect(state.sendMessage).toHaveBeenLastCalledWith({
-        parts: [{ type: 'text', text: 'Again' }],
+        parts: [{ type: 'text', text: 'Again' }, context],
         metadata: { source: 'ui' },
       }),
     );
   });
 
-  it('sends a selection once, then drops its chip until the person selects again', async () => {
+  it('shows no chip for a panel pointer with a selection and sends it with the selection', async () => {
     const selected = {
       type: 'data-panel-context' as const,
       data: { kind: 'artifact', id: '2', label: 'Plan', selection: 'Risks paragraph' },
     };
 
-    const { rerender } = render(<Chat agent="support" contextParts={[selected]} />);
+    render(<Chat agent="support" contextParts={[selected]} />);
 
-    type('Shorten this');
+    expect(screen.queryByRole('list', { name: 'Context' })).toBeNull();
+
+    type('Shorten it');
     press('Enter');
 
     await waitFor(() =>
       expect(state.sendMessage).toHaveBeenLastCalledWith({
-        parts: [{ type: 'text', text: 'Shorten this' }, selected],
+        parts: [{ type: 'text', text: 'Shorten it' }, selected],
         metadata: { source: 'ui' },
       }),
-    );
-
-    await waitFor(() => expect(screen.queryByRole('list', { name: 'Context' })).toBeNull());
-
-    type('Unrelated question');
-    press('Enter');
-
-    await waitFor(() =>
-      expect(state.sendMessage).toHaveBeenLastCalledWith({
-        parts: [{ type: 'text', text: 'Unrelated question' }],
-        metadata: { source: 'ui' },
-      }),
-    );
-
-    const next = { ...selected, data: { ...selected.data, selection: 'Another paragraph' } };
-
-    rerender(<Chat agent="support" contextParts={[next]} />);
-
-    expect(screen.getByRole('list', { name: 'Context' }).textContent).toContain(
-      'Another paragraph',
     );
   });
 
@@ -553,7 +566,7 @@ describe('Chat', () => {
         .getByRole('button', { name: 'Derived conversation title' })
         .getAttribute('aria-current'),
     ).toBe('page');
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true);
   });
 
   it('executes client tools and records their output', async () => {
@@ -693,6 +706,36 @@ describe('Chat', () => {
     await waitFor(() => expect(emitChatMutation).toHaveBeenCalledTimes(2));
     fireEvent.click(screen.getByText('Delete'));
     await waitFor(() => expect(emitChatMutation).toHaveBeenCalledTimes(3));
+  });
+
+  it('notes a reply that stopped on length, and keeps its copy and branch actions', () => {
+    state.messages = [
+      {
+        id: 'cut',
+        role: 'assistant',
+        parts: [{ type: 'text', text: 'four hundred twenty-three\nfour hund' }],
+        metadata: { finishReason: 'length' },
+      },
+      {
+        id: 'done',
+        role: 'assistant',
+        parts: [{ type: 'text', text: 'FINISHED' }],
+        metadata: { finishReason: 'stop' },
+      },
+    ];
+
+    render(<Chat agent="support" defaultChatId="one" />);
+
+    const notices = screen.getAllByText("This reply stopped at the model's length limit.");
+
+    expect(notices).toHaveLength(1);
+
+    const cut = notices[0].closest('.fb-message')!;
+
+    expect(cut.textContent).toContain('four hund');
+    expect(within(cut as HTMLElement).getByRole('button', { name: 'Copy' })).toBeTruthy();
+    expect(within(cut as HTMLElement).getByRole('button', { name: 'Branch' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(2);
   });
 
   it('hides branch, attach and row actions the adapter does not provide', () => {
@@ -1517,44 +1560,44 @@ describe('Chat tool approval', () => {
     expect(state.addToolApprovalResponse).not.toHaveBeenCalled();
   });
 
-  it('shows the Auto-approve switch only for an agent with approval tools', () => {
-    const { unmount } = render(<Chat agent="support" />);
+  it('shows no Auto-approve control, even for an agent with approval tools', async () => {
+    const user = userEvent.setup();
+
+    state.agents = [{ ...supportAgent, approval: true }];
+
+    render(<Chat agent="support" />);
 
     expect(screen.queryByRole('switch', { name: 'Auto-approve' })).toBeNull();
+    expect(screen.queryByText('Auto-approve')).toBeNull();
 
-    unmount();
+    await user.click(screen.getByRole('button', { name: /^Add files/ }));
+
+    expect(screen.queryByText('Auto-approve')).toBeNull();
+  });
+
+  it('puts composerMenuItems in the + menu', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+
+    render(
+      <Chat
+        agent="support"
+        composerMenuItems={<ComposerMenuItem onSelect={onSelect}>Export chat</ComposerMenuItem>}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add files and more' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Export chat' }));
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends no autoApprove with a new chat', async () => {
     state.agents = [{ ...supportAgent, approval: true }];
 
     render(<Chat agent="support" />);
 
-    expect(screen.getByRole('switch', { name: 'Auto-approve' })).toBeTruthy();
-  });
-
-  it('sends autoApprove when a new chat starts with the switch on', async () => {
-    state.agents = [{ ...supportAgent, approval: true }];
-
-    render(<Chat agent="support" />);
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Auto-approve' }));
-
-    expect(await sendTransportMessage()).toEqual({ messages: [message], autoApprove: true });
-  });
-
-  it('saves the switch on an existing chat', async () => {
-    state.agents = [{ ...supportAgent, approval: true }];
-    state.fetch.mockResolvedValue(Response.json({ id: 'chat-1', agent: 'support' }));
-
-    render(<Chat agent="support" defaultChatId="chat-1" />);
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Auto-approve' }));
-
-    await waitFor(() => expect(state.fetch).toHaveBeenCalled());
-
-    const [url, init] = state.fetch.mock.calls[0];
-
-    expect(String(url)).toContain('/chats/chat-1');
-    expect(init.method).toBe('PATCH');
-    expect(JSON.parse(init.body as string)).toEqual({ autoApprove: true });
+    expect(await sendTransportMessage()).toEqual({ messages: [message] });
   });
 
   it('titles a tool card with the label from the manifest, else its slug', () => {

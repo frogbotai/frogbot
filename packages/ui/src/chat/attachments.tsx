@@ -1,9 +1,8 @@
 'use client';
 
-import { type ChangeEvent, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { useSidePanel } from '../components/side-panel-host.js';
-import PlusSignIcon from '../icons/icons/PlusSignIcon.js';
 import { ChatAdapterError, type ChatPlatformAdapter } from './adapter.js';
 import { AttachmentCard, type AttachmentCardState } from './attachment-card.js';
 import {
@@ -136,9 +135,12 @@ export function useAttachments({
         ...(item.origin ? { origin: item.origin } : {}),
       };
 
+      const text = uploaded.text ?? item.text;
+      const hasText = Boolean(text?.trim());
+
       update(item.key, {
-        state: item.kind === 'text' ? 'text' : 'ready',
-        text: uploaded.text ?? item.text,
+        state: item.kind === 'text' && hasText ? 'text' : 'ready',
+        text: hasText ? text : undefined,
         attachment: reference,
       });
 
@@ -243,6 +245,19 @@ export function useAttachments({
     insert(drafts);
   };
 
+  const addReference = (reference: FileReference, preview?: string) => {
+    const draft: AttachmentDraft = {
+      name: reference.filename,
+      kind: reference.mediaType.startsWith('image/') ? 'image' : 'binary',
+      state: 'ready',
+      attachment: reference,
+      ...(preview ? { preview } : {}),
+    };
+
+    insert([draft]);
+    setStatus(attachedMessage(draft));
+  };
+
   const addPaste = (text: string) => {
     const filename = `pasted-${Date.now()}.txt`;
     const source = new File([text], filename, { type: 'text/plain' });
@@ -269,7 +284,9 @@ export function useAttachments({
     for (const key of keys) removed.current.add(key);
 
     for (const item of all) {
-      if (gone.has(item.key) && item.preview) URL.revokeObjectURL(item.preview);
+      if (gone.has(item.key) && item.preview?.startsWith('blob:')) {
+        URL.revokeObjectURL(item.preview);
+      }
     }
 
     setItems((current) => current.filter((item) => !gone.has(item.key)));
@@ -298,12 +315,14 @@ export function useAttachments({
   return {
     add,
     addPaste,
+    addReference,
     clear: discard,
     hold: (keys: number[]) => setHeld(keys, true),
     items,
     release: (keys: number[]) => setHeld(keys, false),
     remove,
     retry,
+    sendableKeys: items.flatMap((item) => (item.attachment ? [item.key] : [])),
     status,
     storage,
     toSend: items.flatMap((item) => (item.attachment ? [item.attachment] : [])),
@@ -311,55 +330,58 @@ export function useAttachments({
   };
 }
 
-export function AttachmentControl({
-  add,
-  disabled,
-}: {
-  add: (files: File[]) => void;
-  disabled?: boolean;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-
-  const select = (event: ChangeEvent<HTMLInputElement>) => {
-    add(Array.from(event.target.files ?? []));
-    event.target.value = '';
-  };
-
-  return (
-    <>
-      <input
-        ref={input}
-        type="file"
-        multiple
-        tabIndex={-1}
-        className="fb-attachments__input"
-        onChange={select}
-      />
-      <button
-        type="button"
-        disabled={disabled}
-        aria-label="Add files"
-        onClick={() => input.current?.click()}
-        className="fb-attachments__add fb-slide-up-1"
-      >
-        <PlusSignIcon className="fb-attachments__add-icon" />
-      </button>
-    </>
-  );
-}
-
 export function AttachmentList({
   items,
+  onFocusComposer,
   remove,
   retry,
   status,
 }: {
   items: AttachmentItem[];
+  onFocusComposer?: () => void;
   remove: (key: number) => void;
   retry: (key: number) => void;
   status: string;
 }) {
   const panel = useSidePanel();
+  const listRef = useRef<HTMLDivElement>(null);
+  const focusNext = useRef<{ key: number | null } | null>(null);
+
+  useLayoutEffect(() => {
+    const pending = focusNext.current;
+
+    if (!pending) return;
+
+    focusNext.current = null;
+
+    if (pending.key !== null) {
+      const target = listRef.current?.querySelector<HTMLButtonElement>(
+        `[data-attachment-key="${pending.key}"] .fb-attachment-card__remove`,
+      );
+
+      if (target) {
+        target.focus();
+
+        return;
+      }
+    }
+
+    onFocusComposer?.();
+  }, [items, onFocusComposer]);
+
+  const handleRemove = (key: number, index: number) => {
+    const card = listRef.current?.querySelector(`[data-attachment-key="${key}"]`);
+    const active = document.activeElement;
+    const shouldMoveFocus = Boolean(
+      (card && active && card.contains(active)) || !active || active === document.body,
+    );
+
+    if (shouldMoveFocus) {
+      focusNext.current = { key: items[index + 1]?.key ?? items[index - 1]?.key ?? null };
+    }
+
+    remove(key);
+  };
 
   const opener = (item: AttachmentItem) => {
     const blob =
@@ -378,9 +400,19 @@ export function AttachmentList({
       </div>
       {items.length > 0 && (
         <div className="fb-attachments__previews">
-          <div role="list" aria-label="Attachments" className="fb-attachments__scroll">
-            {items.map((item) => (
-              <div key={item.key} role="listitem" className="fb-attachments__card">
+          <div
+            ref={listRef}
+            role="list"
+            aria-label="Attachments"
+            className="fb-attachments__scroll"
+          >
+            {items.map((item, index) => (
+              <div
+                key={item.key}
+                role="listitem"
+                data-attachment-key={item.key}
+                className="fb-attachments__card"
+              >
                 <AttachmentCard
                   name={item.name}
                   state={item.state}
@@ -390,7 +422,7 @@ export function AttachmentList({
                   size={item.size}
                   reason={item.reason}
                   onOpen={opener(item)}
-                  onRemove={() => remove(item.key)}
+                  onRemove={() => handleRemove(item.key, index)}
                   onRetry={
                     item.state === 'failed' && item.source ? () => retry(item.key) : undefined
                   }

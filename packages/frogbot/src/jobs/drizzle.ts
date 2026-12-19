@@ -297,7 +297,7 @@ export function installSQLJobOperations({
       const db = await getJobDatabase(adapter, req);
       const where = and(
         eq(table._parentID, id),
-        keep.length ? notInArray(table.id, keep) : undefined,
+        keep.length ? notInArray(table._uuid, keep) : undefined,
         live,
       );
 

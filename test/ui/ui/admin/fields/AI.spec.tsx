@@ -264,6 +264,14 @@ describe('AICell in a list', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('keeps the pending spinner at full strength while the old value dims', () => {
+    render(cell(row({ _summary_status: 'pending' })));
+
+    const spinner = screen.getByRole('img', { name: 'Generating' });
+
+    expect(spinner.matches('.ai-cell--pending > :not(.ai-cell__spinner)')).toBe(false);
+  });
+
   it('shows only the spinner while pending with no old value', () => {
     render(cell(row({ _summary_status: 'pending', summary: null })));
 
@@ -670,22 +678,26 @@ describe('AIField', () => {
   });
 
   it('keeps the actions on a read-only field with update permission', () => {
+    form.value = 'Short summary';
+
     savedDoc();
 
     const { container } = renderField({ readOnly: true });
 
-    expect(container.querySelector('input')?.disabled).toBe(true);
+    expect(container.querySelector('input')).toBeNull();
+    expect(container.querySelector('.fb-read-only__value')?.textContent).toBe('Short summary');
     expect(screen.getByRole('button', { name: 'Regenerate' })).toBeTruthy();
   });
 
-  it('disables the input when the field config is read-only', () => {
+  it('shows text instead of an input when the field config is read-only', () => {
     savedDoc();
 
     const { container } = renderField({
       field: { ...summaryField, admin: { ...summaryField.admin, readOnly: true } },
     });
 
-    expect(container.querySelector('input')?.disabled).toBe(true);
+    expect(container.querySelector('input')).toBeNull();
+    expect(container.querySelector('.fb-read-only__value')?.textContent).toBe('—');
     expect(container.firstElementChild?.classList.contains('read-only')).toBe(true);
     expect(screen.getByRole('button', { name: 'Regenerate' })).toBeTruthy();
   });
@@ -906,20 +918,28 @@ describe('AIField for a select', () => {
     expect(setValue.mock.calls).toEqual([[['bug']], [[]]]);
   });
 
-  it('disables the select on a read-only field', () => {
+  it('shows the option label instead of a select on a read-only field', () => {
+    form.value = 'bug';
+
     savedIssue();
 
-    renderSelect(typeField, { readOnly: true });
+    const { container } = renderSelect(typeField, { readOnly: true });
 
-    expect(selectProps().disabled).toBe(true);
+    expect(ReactSelect).not.toHaveBeenCalled();
+    expect(container.querySelector('.fb-read-only__value')?.textContent).toBe('Bug');
   });
 
-  it('disables the select when the field config is read-only', () => {
+  it('shows the option label when the field config is read-only', () => {
+    form.value = 'feature';
+
     savedIssue();
 
-    renderSelect(selectField({ ...typeField, admin: { ...typeField.admin, readOnly: true } }));
+    const { container } = renderSelect(
+      selectField({ ...typeField, admin: { ...typeField.admin, readOnly: true } }),
+    );
 
-    expect(selectProps().disabled).toBe(true);
+    expect(ReactSelect).not.toHaveBeenCalled();
+    expect(container.querySelector('.fb-read-only__value')?.textContent).toBe('Feature');
   });
 
   it('keeps the select enabled when the field config sets readOnly false', () => {

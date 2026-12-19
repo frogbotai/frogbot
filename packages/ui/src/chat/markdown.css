@@ -147,6 +147,44 @@
   .fb-markdown__table {
     min-width: 100%;
     border-collapse: collapse;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  /*
+   * A table that doesn't fit, in chat or in a document: a thin scrollbar with no track, and a 3rem
+   * fade on each edge with columns hidden past it. The fade stops above the scrollbar so the bar
+   * stays sharp, and a table that fits gets neither.
+   */
+  :is(.fb-markdown__table-container, .fb-document__table) {
+    scrollbar-color: color-mix(in srgb, var(--color-text) 28%, transparent) transparent;
+    scrollbar-width: thin;
+  }
+
+  :is(.fb-markdown__table-container, .fb-document__table):is([data-more-start], [data-more-end]) {
+    --fb-table-fade-start: #000;
+    --fb-table-fade-end: #000;
+    mask-image:
+      linear-gradient(
+        to right,
+        var(--fb-table-fade-start),
+        #000 3rem,
+        #000 calc(100% - 3rem),
+        var(--fb-table-fade-end)
+      ),
+      linear-gradient(#000, #000);
+    mask-position: top, bottom;
+    mask-repeat: no-repeat;
+    mask-size:
+      100% calc(100% - 0.625rem),
+      100% 0.625rem;
+  }
+
+  :is(.fb-markdown__table-container, .fb-document__table)[data-more-start] {
+    --fb-table-fade-start: transparent;
+  }
+
+  :is(.fb-markdown__table-container, .fb-document__table)[data-more-end] {
+    --fb-table-fade-end: transparent;
   }
 
   .fb-markdown__table-head {
@@ -163,12 +201,22 @@
 
   .fb-markdown__table-header,
   .fb-markdown__table-cell {
-    padding: 0.5rem 1rem;
+    padding: 0.5rem 0.75rem;
     border-right: 1px solid var(--color-border);
+    vertical-align: top;
   }
 
   .fb-markdown__table-header {
     text-align: left;
+    vertical-align: bottom;
+  }
+
+  :is(.fb-markdown__table-header, .fb-markdown__table-cell)[data-short] {
+    white-space: nowrap;
+  }
+
+  :is(.fb-markdown__table-header, .fb-markdown__table-cell)[data-long] {
+    min-width: 10rem;
   }
 
   .fb-markdown__table-header:last-child,
@@ -190,15 +238,19 @@
   }
 
   .fb-message .fb-markdown__heading-2 {
+    font-size: var(--fb-text-base);
+    line-height: 150%;
+  }
+
+  .fb-message .fb-markdown__heading-3 {
     font-size: 0.9375rem;
     line-height: 150%;
   }
 
-  .fb-message .fb-markdown__heading-3,
   .fb-message .fb-markdown__heading-4,
   .fb-message .fb-markdown__heading-5,
   .fb-message .fb-markdown__heading-6 {
-    font-size: 0.8125rem;
+    font-size: var(--fb-text-sm);
     line-height: 150%;
   }
 

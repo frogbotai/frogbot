@@ -12,3 +12,4 @@ export { DriveChatProvider, driveMentionSource } from './client/DriveChatProvide
 export { DrivePage, type DrivePageProps } from './client/DrivePage.js';
 export { DrivePanel, type DrivePanelProps } from './client/DrivePanel.js';
 export { FolderPicker, type FolderPickerProps } from './client/FolderPicker.js';
+export { ShareField, type ShareFieldProps } from './client/ShareField.js';

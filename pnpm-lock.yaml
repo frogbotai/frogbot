@@ -6,96 +6,102 @@ settings:
 
 catalogs:
   default:
+    '@floating-ui/dom':
+      specifier: 1.7.6
+      version: 1.7.6
     '@next/env':
       specifier: 16.4.6
       version: 16.4.6
     '@payloadcms/db-d1-sqlite':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/db-mongodb':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/db-postgres':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/db-sqlite':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/db-vercel-postgres':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/drizzle':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/graphql':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/kv-redis':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/live-preview':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/live-preview-react':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/live-preview-vue':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/next':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/plugin-import-export':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/plugin-mcp':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
+    '@payloadcms/plugin-multi-tenant':
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/plugin-nested-docs':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/plugin-redirects':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/plugin-sentry':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/plugin-seo':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/plugin-stripe':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/richtext-lexical':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/sdk':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/storage-azure':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/storage-gcs':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/storage-r2':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/storage-s3':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/storage-vercel-blob':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/transformer-sharp':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/translations':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@payloadcms/ui':
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     '@types/node':
       specifier: 24.12.3
       version: 24.12.3
@@ -103,8 +109,8 @@ catalogs:
       specifier: 16.4.6
       version: 16.4.6
     payload:
-      specifier: 4.0.0-beta.12
-      version: 4.0.0-beta.12
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
     react:
       specifier: 19.3.1
       version: 19.3.1
@@ -399,7 +405,7 @@ importers:
     dependencies:
       '@payloadcms/db-d1-sqlite':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)
+        version: 4.0.0-beta.14(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)
       drizzle-orm:
         specifier: 0.45.2
         version: 0.45.2(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(pg@8.20.0)
@@ -415,10 +421,10 @@ importers:
     dependencies:
       '@payloadcms/db-mongodb':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(@aws-sdk/credential-providers@3.1097.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
+        version: 4.0.0-beta.14(@aws-sdk/credential-providers@3.1097.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
     devDependencies:
       frogbot:
         specifier: workspace:*
@@ -431,7 +437,7 @@ importers:
     dependencies:
       '@payloadcms/db-postgres':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
+        version: 4.0.0-beta.14(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
       drizzle-orm:
         specifier: 0.45.2
         version: 0.45.2(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(pg@8.20.0)
@@ -441,7 +447,7 @@ importers:
         version: link:../frogbot
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -453,7 +459,7 @@ importers:
         version: 0.14.0(bufferutil@4.1.0)
       '@payloadcms/db-sqlite':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(bufferutil@4.1.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)
+        version: 4.0.0-beta.14(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(bufferutil@4.1.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)
       drizzle-orm:
         specifier: 0.45.2
         version: 0.45.2(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(pg@8.20.0)
@@ -463,7 +469,7 @@ importers:
         version: link:../frogbot
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -472,7 +478,7 @@ importers:
     dependencies:
       '@payloadcms/db-vercel-postgres':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
+        version: 4.0.0-beta.14(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
       drizzle-orm:
         specifier: 0.45.2
         version: 0.45.2(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(pg@8.20.0)
@@ -503,10 +509,10 @@ importers:
         version: 16.4.6
       '@payloadcms/drizzle':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)
+        version: 4.0.0-beta.14(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)
       '@payloadcms/translations':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12
+        version: 4.0.0-beta.14
       ai:
         specifier: 7.0.181
         version: 7.0.181(zod@4.4.3)
@@ -530,7 +536,7 @@ importers:
         version: 1.13.0
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       prettier:
         specifier: ^3.2.5
         version: 3.9.5
@@ -763,7 +769,7 @@ importers:
     dependencies:
       '@payloadcms/graphql':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(graphql@16.14.2)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(typescript@6.0.3)
+        version: 4.0.0-beta.14(graphql@16.14.2)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(typescript@6.0.3)
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
@@ -776,7 +782,7 @@ importers:
         version: 16.14.2
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -785,7 +791,7 @@ importers:
     dependencies:
       '@payloadcms/kv-redis':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
+        version: 4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
     devDependencies:
       frogbot:
         specifier: workspace:*
@@ -798,7 +804,7 @@ importers:
     dependencies:
       '@payloadcms/live-preview':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12
+        version: 4.0.0-beta.14
     devDependencies:
       typescript:
         specifier: 6.0.3
@@ -808,7 +814,7 @@ importers:
     dependencies:
       '@payloadcms/live-preview-react':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 4.0.0-beta.14(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@types/react':
         specifier: 19.2.14
@@ -827,7 +833,7 @@ importers:
     dependencies:
       '@payloadcms/live-preview-vue':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(vue@3.5.43(typescript@6.0.3))
+        version: 4.0.0-beta.14(vue@3.5.43(typescript@6.0.3))
     devDependencies:
       typescript:
         specifier: 6.0.3
@@ -843,13 +849,13 @@ importers:
         version: link:../ui
       '@payloadcms/next':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(@types/react@19.2.14)(graphql@16.14.2)(monaco-editor@0.55.1)(next@16.4.6(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.12.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 4.0.0-beta.14(@types/react@19.2.14)(graphql@16.14.2)(monaco-editor@0.55.1)(next@16.4.6(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.12.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       '@payloadcms/translations':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12
+        version: 4.0.0-beta.14
       '@payloadcms/ui':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
     devDependencies:
       '@testing-library/react':
         specifier: ^16.3.0
@@ -874,7 +880,7 @@ importers:
         version: 16.4.6(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.12.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4)
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -1046,6 +1052,19 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/pieces/piece-figma:
+    dependencies:
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
+    devDependencies:
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/pieces/piece-file-helper:
     dependencies:
       '@zip.js/zip.js':
@@ -1102,6 +1121,9 @@ importers:
 
   packages/pieces/piece-gitlab:
     dependencies:
+      '@chat-adapter/gitlab':
+        specifier: 4.45.0
+        version: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -1753,6 +1775,31 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/plugins/plugin-ai-media:
+    dependencies:
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
+    devDependencies:
+      '@frogbotai/ui':
+        specifier: workspace:*
+        version: link:../../ui
+      '@types/react':
+        specifier: 19.2.14
+        version: 19.2.14
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      payload:
+        specifier: 'catalog:'
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/plugins/plugin-ai-policy:
     devDependencies:
       '@frogbotai/gateway':
@@ -1841,7 +1888,7 @@ importers:
         version: link:../../ui
       '@payloadcms/translations':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12
+        version: 4.0.0-beta.14
       '@types/react':
         specifier: 19.2.14
         version: 19.2.14
@@ -1866,7 +1913,7 @@ importers:
         version: link:../../ui
       '@payloadcms/translations':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12
+        version: 4.0.0-beta.14
       '@types/react':
         specifier: 19.2.14
         version: 19.2.14
@@ -1958,7 +2005,7 @@ importers:
         version: link:../../frogbot
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -1992,7 +2039,7 @@ importers:
         version: link:../../frogbot
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -2026,7 +2073,7 @@ importers:
         version: link:../../frogbot
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -2041,7 +2088,7 @@ importers:
     dependencies:
       '@payloadcms/plugin-import-export':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(@payloadcms/ui@4.0.0-beta.12(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 4.0.0-beta.14(@payloadcms/ui@4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       csv-parse:
         specifier: 5.6.0
         version: 5.6.0
@@ -2057,7 +2104,7 @@ importers:
         version: link:../../frogbot
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -2072,7 +2119,7 @@ importers:
     dependencies:
       '@payloadcms/plugin-mcp':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(@payloadcms/ui@4.0.0-beta.12(monaco-editor@0.55.1)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
+        version: 4.0.0-beta.14(@payloadcms/ui@4.0.0-beta.14(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -2088,7 +2135,44 @@ importers:
         version: link:../../frogbot
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
+  packages/plugins/plugin-multi-tenant:
+    dependencies:
+      '@floating-ui/dom':
+        specifier: 'catalog:'
+        version: 1.7.6
+      '@payloadcms/plugin-multi-tenant':
+        specifier: 'catalog:'
+        version: 4.0.0-beta.14(@payloadcms/ui@4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
+    devDependencies:
+      '@frogbotai/ui':
+        specifier: workspace:*
+        version: link:../../ui
+      '@payloadcms/translations':
+        specifier: 'catalog:'
+        version: 4.0.0-beta.14
+      '@types/react':
+        specifier: 19.2.14
+        version: 19.2.14
+      '@types/react-dom':
+        specifier: 19.2.3
+        version: 19.2.3(@types/react@19.2.14)
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      payload:
+        specifier: 'catalog:'
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -2097,14 +2181,14 @@ importers:
     dependencies:
       '@payloadcms/plugin-nested-docs':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
+        version: 4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
     devDependencies:
       frogbot:
         specifier: workspace:*
         version: link:../../frogbot
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -2122,7 +2206,7 @@ importers:
         version: link:../../frogbot
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -2134,14 +2218,14 @@ importers:
     dependencies:
       '@payloadcms/plugin-redirects':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
+        version: 4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
     devDependencies:
       frogbot:
         specifier: workspace:*
         version: link:../../frogbot
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -2153,7 +2237,7 @@ importers:
         version: link:../../frogbot
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -2178,7 +2262,7 @@ importers:
         version: link:../../frogbot
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -2193,14 +2277,14 @@ importers:
     dependencies:
       '@payloadcms/plugin-sentry':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(@opentelemetry/context-async-hooks@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/core@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@1.30.1(@opentelemetry/api@1.9.1))(next@16.4.6(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.12.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(webpack@5.109.2(@swc/core@1.15.3(@swc/helpers@0.5.23))(lightningcss@1.32.0))
+        version: 4.0.0-beta.14(@opentelemetry/context-async-hooks@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/core@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@1.30.1(@opentelemetry/api@1.9.1))(next@16.4.6(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.12.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(webpack@5.109.2(@swc/core@1.15.3(@swc/helpers@0.5.23))(lightningcss@1.32.0))
     devDependencies:
       frogbot:
         specifier: workspace:*
         version: link:../../frogbot
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -2215,14 +2299,14 @@ importers:
     dependencies:
       '@payloadcms/plugin-seo':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
     devDependencies:
       frogbot:
         specifier: workspace:*
         version: link:../../frogbot
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -2233,18 +2317,43 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/plugins/plugin-slides:
+    dependencies:
+      pptxgenjs:
+        specifier: ^3.12.0
+        version: 3.12.0
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
+    devDependencies:
+      '@frogbotai/ui':
+        specifier: workspace:*
+        version: link:../../ui
+      '@types/react':
+        specifier: 19.2.14
+        version: 19.2.14
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/plugins/plugin-stripe:
     dependencies:
       '@payloadcms/plugin-stripe':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
     devDependencies:
       frogbot:
         specifier: workspace:*
         version: link:../../frogbot
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -2272,7 +2381,7 @@ importers:
         version: link:../../frogbot
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -2293,10 +2402,10 @@ importers:
     dependencies:
       '@payloadcms/richtext-lexical':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(@faceless-ui/modal@3.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@faceless-ui/scroll-info@2.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.2.14)(bufferutil@4.1.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)(yjs@13.6.32)
+        version: 4.0.0-beta.14(@faceless-ui/modal@3.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@faceless-ui/scroll-info@2.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.2.14)(bufferutil@4.1.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)(yjs@13.6.32)
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
     devDependencies:
       '@frogbotai/ui':
         specifier: workspace:*
@@ -2343,7 +2452,7 @@ importers:
     dependencies:
       '@payloadcms/storage-azure':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
     devDependencies:
       frogbot:
         specifier: workspace:*
@@ -2356,7 +2465,7 @@ importers:
     dependencies:
       '@payloadcms/storage-gcs':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
     devDependencies:
       frogbot:
         specifier: workspace:*
@@ -2369,7 +2478,7 @@ importers:
     dependencies:
       '@payloadcms/storage-r2':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
     devDependencies:
       frogbot:
         specifier: workspace:*
@@ -2382,7 +2491,7 @@ importers:
     dependencies:
       '@payloadcms/storage-s3':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
     devDependencies:
       frogbot:
         specifier: workspace:*
@@ -2395,7 +2504,7 @@ importers:
     dependencies:
       '@payloadcms/storage-vercel-blob':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
     devDependencies:
       frogbot:
         specifier: workspace:*
@@ -2408,7 +2517,7 @@ importers:
     dependencies:
       '@payloadcms/transformer-sharp':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(@types/node@24.12.3)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
+        version: 4.0.0-beta.14(@types/node@24.12.3)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
     devDependencies:
       frogbot:
         specifier: workspace:*
@@ -2453,6 +2562,9 @@ importers:
         specifier: 0.53.0
         version: 0.53.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)(yjs@13.6.32)
       '@lexical/rich-text':
+        specifier: 0.53.0
+        version: 0.53.0(typescript@6.0.3)
+      '@lexical/selection':
         specifier: 0.53.0
         version: 0.53.0(typescript@6.0.3)
       '@lexical/table':
@@ -2560,10 +2672,10 @@ importers:
     devDependencies:
       '@payloadcms/translations':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12
+        version: 4.0.0-beta.14
       '@payloadcms/ui':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       '@testing-library/react':
         specifier: ^16.3.0
         version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2593,13 +2705,125 @@ importers:
         version: 24.1.3(bufferutil@4.1.0)
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
       react-dom:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
+  templates/agency:
+    dependencies:
+      '@frogbotai/db-sqlite':
+        specifier: workspace:*
+        version: link:../../packages/db-sqlite
+      '@frogbotai/next':
+        specifier: workspace:*
+        version: link:../../packages/next
+      '@frogbotai/piece-brave-search':
+        specifier: workspace:*
+        version: link:../../packages/pieces/piece-brave-search
+      '@frogbotai/piece-google':
+        specifier: workspace:*
+        version: link:../../packages/pieces/piece-google
+      '@frogbotai/piece-resend':
+        specifier: workspace:*
+        version: link:../../packages/pieces/piece-resend
+      '@frogbotai/plugin-ai-policy':
+        specifier: workspace:*
+        version: link:../../packages/plugins/plugin-ai-policy
+      '@frogbotai/plugin-api-keys':
+        specifier: workspace:*
+        version: link:../../packages/plugins/plugin-api-keys
+      '@frogbotai/plugin-audit-log':
+        specifier: workspace:*
+        version: link:../../packages/plugins/plugin-audit-log
+      '@frogbotai/plugin-comments':
+        specifier: workspace:*
+        version: link:../../packages/plugins/plugin-comments
+      '@frogbotai/plugin-deep-research':
+        specifier: workspace:*
+        version: link:../../packages/plugins/plugin-deep-research
+      '@frogbotai/plugin-dojo':
+        specifier: workspace:*
+        version: link:../../packages/plugins/plugin-dojo
+      '@frogbotai/plugin-drive':
+        specifier: workspace:*
+        version: link:../../packages/plugins/plugin-drive
+      '@frogbotai/plugin-import-export':
+        specifier: workspace:*
+        version: link:../../packages/plugins/plugin-import-export
+      '@frogbotai/plugin-mcp':
+        specifier: workspace:*
+        version: link:../../packages/plugins/plugin-mcp
+      '@frogbotai/plugin-notifications':
+        specifier: workspace:*
+        version: link:../../packages/plugins/plugin-notifications
+      '@frogbotai/plugin-roles':
+        specifier: workspace:*
+        version: link:../../packages/plugins/plugin-roles
+      '@frogbotai/plugin-stripe':
+        specifier: workspace:*
+        version: link:../../packages/plugins/plugin-stripe
+      '@frogbotai/richtext-lexical':
+        specifier: workspace:*
+        version: link:../../packages/richtext-lexical
+      '@frogbotai/transformer-sharp':
+        specifier: workspace:*
+        version: link:../../packages/transformer-sharp
+      '@frogbotai/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      cross-env:
+        specifier: ^7.0.3
+        version: 7.0.3
+      drizzle-kit:
+        specifier: ^0.31.7
+        version: 0.31.7
+      frogbot:
+        specifier: workspace:*
+        version: link:../../packages/frogbot
+      graphql:
+        specifier: ^16.8.1
+        version: 16.14.2
+      json-schema-to-typescript:
+        specifier: ^15.0.3
+        version: 15.0.4
+      libsql:
+        specifier: ^0.4.7
+        version: 0.4.7
+      next:
+        specifier: ~16.4.6
+        version: 16.4.6(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.12.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4)
+      pino:
+        specifier: ^9.14.0
+        version: 9.14.0
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
+    devDependencies:
+      '@types/node':
+        specifier: 24.12.3
+        version: 24.12.3
+      '@types/react':
+        specifier: 19.2.14
+        version: 19.2.14
+      '@types/react-dom':
+        specifier: 19.2.3
+        version: 19.2.3(@types/react@19.2.14)
+      prettier:
+        specifier: ^3.2.5
+        version: 3.9.5
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -3015,6 +3239,9 @@ importers:
       '@frogbotai/piece-exa':
         specifier: workspace:*
         version: link:../packages/pieces/piece-exa
+      '@frogbotai/piece-figma':
+        specifier: workspace:*
+        version: link:../packages/pieces/piece-figma
       '@frogbotai/piece-file-helper':
         specifier: workspace:*
         version: link:../packages/pieces/piece-file-helper
@@ -3141,6 +3368,9 @@ importers:
       '@frogbotai/plugin-ai-evals':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-ai-evals
+      '@frogbotai/plugin-ai-media':
+        specifier: workspace:*
+        version: link:../packages/plugins/plugin-ai-media
       '@frogbotai/plugin-ai-policy':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-ai-policy
@@ -3174,6 +3404,9 @@ importers:
       '@frogbotai/plugin-mcp':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-mcp
+      '@frogbotai/plugin-multi-tenant':
+        specifier: workspace:*
+        version: link:../packages/plugins/plugin-multi-tenant
       '@frogbotai/plugin-nested-docs':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-nested-docs
@@ -3195,6 +3428,9 @@ importers:
       '@frogbotai/plugin-seo':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-seo
+      '@frogbotai/plugin-slides':
+        specifier: workspace:*
+        version: link:../packages/plugins/plugin-slides
       '@frogbotai/plugin-stripe':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-stripe
@@ -3237,36 +3473,39 @@ importers:
       '@lexical/headless':
         specifier: 0.53.0
         version: 0.53.0(bufferutil@4.1.0)(typescript@6.0.3)
+      '@lexical/link':
+        specifier: 0.53.0
+        version: 0.53.0(typescript@6.0.3)
       '@payloadcms/db-mongodb':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(@aws-sdk/credential-providers@3.1097.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
+        version: 4.0.0-beta.14(@aws-sdk/credential-providers@3.1097.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
       '@payloadcms/drizzle':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)
+        version: 4.0.0-beta.14(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)
       '@payloadcms/graphql':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(graphql@16.14.2)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(typescript@6.0.3)
+        version: 4.0.0-beta.14(graphql@16.14.2)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(typescript@6.0.3)
       '@payloadcms/kv-redis':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
+        version: 4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
       '@payloadcms/live-preview':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12
+        version: 4.0.0-beta.14
       '@payloadcms/live-preview-react':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 4.0.0-beta.14(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@payloadcms/live-preview-vue':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(vue@3.5.43(typescript@6.0.3))
+        version: 4.0.0-beta.14(vue@3.5.43(typescript@6.0.3))
       '@payloadcms/sdk':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       '@payloadcms/translations':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12
+        version: 4.0.0-beta.14
       '@payloadcms/ui':
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       '@testing-library/react':
         specifier: ^16.3.0
         version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -3332,13 +3571,16 @@ importers:
         version: 9.5.2
       payload:
         specifier: 'catalog:'
-        version: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       pdf-lib:
         specifier: 1.17.1
         version: 1.17.1
       pino:
         specifier: ^9.14.0
         version: 9.14.0
+      pptxgenjs:
+        specifier: ^3.12.0
+        version: 3.12.0
       qs-esm:
         specifier: 8.0.1
         version: 8.0.1
@@ -4288,6 +4530,10 @@ packages:
 
   '@chat-adapter/github@4.45.0':
     resolution: {integrity: sha512-uquEZWDsHfQL2uo9QnW97yhivOSCpFdkB63cT5YzyZlchGhGMFOyzYPvyXbEMY6j4p5pL1HBqy4tIVB/dnEsxw==}
+    engines: {node: '>=20'}
+
+  '@chat-adapter/gitlab@4.45.0':
+    resolution: {integrity: sha512-GvAMadKVbnDTGiiM89dEU7fbNMOn0GbITn7JNKPHRNsIDZhiuLELeP7Iin35TehGCghlIbEdlityaEsokVK3DQ==}
     engines: {node: '>=20'}
 
   '@chat-adapter/linear@4.45.0':
@@ -5939,6 +6185,9 @@ packages:
   '@next/env@16.4.6':
     resolution: {integrity: sha512-SunBjJ6t+oBtecS3dTjdVuMhUogP5wD/vrGL5EVuQYM1iS4O5ilL51HkiJ3sPjMzRHiCChvr4dbaSJbR7F3lxA==}
 
+  '@next/env@16.5.0':
+    resolution: {integrity: sha512-OjJ76ZNpTqioAHu8DI2MEx5J0hmHwaRHq/rN7KHb0HkjNiryFwvcQ+6hg3WrrFaIBrA7CyyeYm0Sbsy2FQw5uA==}
+
   '@next/swc-darwin-arm64@16.4.6':
     resolution: {integrity: sha512-kJ4VVZkley17xKaJx72QN2IBqjrj7zenCQZaUF0l9ShS/1Mt2kW4+Z5KGG6vgr3L/J562xTOizVyM1iA/u5nlg==}
     engines: {node: '>= 10'}
@@ -6523,177 +6772,183 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@payloadcms/db-d1-sqlite@4.0.0-beta.12':
-    resolution: {integrity: sha512-YpQJEcGBf3bByk5we8ug1jyv75K3A+nrCAgvjCixYPtScokE6s//WWYqy+BFUjk1448Mtl8v7gKXOLcVsrpdBA==}
+  '@payloadcms/db-d1-sqlite@4.0.0-beta.14':
+    resolution: {integrity: sha512-xTw2yN7ZzT+9nWjKbVS22YMVXL+NXXn3Bc3oMlUAGTm+dYP9z2V7WrRcqExXcWbPI0Z27W4E3o+hI2cOSumqxw==}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/db-mongodb@4.0.0-beta.12':
-    resolution: {integrity: sha512-QVaDeeyPDIogkJtg6zX2AXOJN6Bd6wQgTvffnZdt6uqmn+LGCOaK6qqhmqZPdalmMYyoPepekNLcE/IhmDNOiQ==}
+  '@payloadcms/db-mongodb@4.0.0-beta.14':
+    resolution: {integrity: sha512-DuD903gM/89zj3XCDJA4cRtF1H+n/I0+4Vw81IIh14GMV2pMqfbRF2IApVPkt1c9nE/qi76WORvmAFAGOihgKA==}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/db-postgres@4.0.0-beta.12':
-    resolution: {integrity: sha512-LMC5ord79optRTekQTwA7d3wpVguBhLswnt1AGNFiYOavR0M9Xxnq7xm13cjacf33wB3eA0mAVkUtHs+tCUdXQ==}
+  '@payloadcms/db-postgres@4.0.0-beta.14':
+    resolution: {integrity: sha512-pAl9ZToqLuTCsqk52m0VhimCO5qXEhEAtS3BSfFn1xvDVvrihotUOf922aFMLMhBGL08ANbtTsHmTSD6QmRBEg==}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/db-sqlite@4.0.0-beta.12':
-    resolution: {integrity: sha512-Nt2xRlJB0qaTmaSyp3lfum2wHDIEyyimSa5t3IT+ZSup5Ni8PUpK8qG/OuyT12JUs/5zPEa522fFfPnweh2msQ==}
+  '@payloadcms/db-sqlite@4.0.0-beta.14':
+    resolution: {integrity: sha512-17jVasM/FHeM3vr8VjKOB6kipDWpkRPpPwTf5KsGp0D5v/P5wlhrtg3V9oWessqQyr0gXPgvBdczn/UdSaCydg==}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/db-vercel-postgres@4.0.0-beta.12':
-    resolution: {integrity: sha512-XA0dGancO67cW/Mdj42bRpFZGCAXJMEZECkGgmeN2eAGuF6yAPOJpvf0ET90zGcjamPxFtCv4Ot6sJMafKWd5A==}
+  '@payloadcms/db-vercel-postgres@4.0.0-beta.14':
+    resolution: {integrity: sha512-zBrM0eSouelzX+pZpexCGM/25hzhB80KYAa5J8TrJT6s9z1wVC41LHl3nrPsi2gXNonLHN7SI9+jPMTcv5fD8A==}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/drizzle@4.0.0-beta.12':
-    resolution: {integrity: sha512-43ks8lHB185jDphHEMFeOl/QPPzQFANHwhqhYVuU5uJbN7MgQa9plypgddIvPKEN6D5mtTy9XrpVSP7Ao2FVww==}
+  '@payloadcms/drizzle@4.0.0-beta.14':
+    resolution: {integrity: sha512-m34/36TrEJdHRVXepDed9F9vK0ETm1rHAWubJ4gyovGNCO/yjVB8AchtDwdjZNVcMlSh7horjj8LnP4Y9PrC/A==}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/graphql@4.0.0-beta.12':
-    resolution: {integrity: sha512-Mm4L+yddVMPuWLeZwiy32Rv/d9FPLMzy21Mf5vOEvcTNU7K566cd6qU9vw53goC1yhEzLW1PpIzwYLN+wYSO3Q==}
+  '@payloadcms/graphql@4.0.0-beta.14':
+    resolution: {integrity: sha512-tNSLbGBscOXY7N6qcGwZAXRffN0mhUK+DQYTD3bg9UywiQCzw3W0NdHuCz4uOdhtJVVzJsHcbj9t8l9qeQmTJw==}
     hasBin: true
     peerDependencies:
       graphql: ^16.8.1
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/kv-redis@4.0.0-beta.12':
-    resolution: {integrity: sha512-tyBkoiMbOOZUdY7f679G+A7nUGmhtw4ZsCQAlHMBiFX4SPrL0mzMPzCAInRxkcLGxmNx5/txbt/MoCLovYZa5g==}
+  '@payloadcms/kv-redis@4.0.0-beta.14':
+    resolution: {integrity: sha512-Mv3FTV1NFzRt2jm5PGfgjvTkeRmmVJ6yq1F431AVGWWo0tmdxvNyDe0pT+leMhpifekksv7sPVObtiCVs2xNTw==}
     engines: {node: ^24.22.3 || >=26.13.1}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/live-preview-react@4.0.0-beta.12':
-    resolution: {integrity: sha512-RgjMVX62iShX/a/oWg9KpoNJe9I+pQMKuOX/Y5aU1HfJOGsy9X5yFDr70RIQPgqNBSNWBcYg3EQUycyA/VTu5g==}
+  '@payloadcms/live-preview-react@4.0.0-beta.14':
+    resolution: {integrity: sha512-yOt0ZW83ZgYo+iHeAc4j1l8kGrJiNVvoQMyE3YJAMldvAFOyQHceHDvdXa+ZLPoLAuWc8ir8IChkGF9UsormPw==}
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.3.1
       react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.3.1
 
-  '@payloadcms/live-preview-vue@4.0.0-beta.12':
-    resolution: {integrity: sha512-sheJ3PjmlvXYKarwf3HjKnl9wnqVmaTSDBhdiC54lSw09rs2CGG0X7Vwleud5PhMORxedOjBSMME8xttfnf6gg==}
+  '@payloadcms/live-preview-vue@4.0.0-beta.14':
+    resolution: {integrity: sha512-1oc9Z6zdAuHd3BFvsybwW5fglaD/W742tgYCgmfu+p59Bz1YHnk/triN7M/FPRt00hg/7+NE5PN85rsVdN8maw==}
     peerDependencies:
       vue: ^3.0.0
 
-  '@payloadcms/live-preview@4.0.0-beta.12':
-    resolution: {integrity: sha512-4kpTPzxANHAwa9iIYhwvU20cSqvkvnSVNrDoy/2vINuhaIpl39M6p5qKvEVIiqqVkqDklTPmGR5mbYwpTnXNtw==}
+  '@payloadcms/live-preview@4.0.0-beta.14':
+    resolution: {integrity: sha512-ExQwMJ6x5tOYSf1bj40FVw7G3XZlQV4mpR3o/52Xz7SmM2DwAgrJYv7Ll4atFlpOCHiN9KlwRhJbkn52uYzpgw==}
 
-  '@payloadcms/next@4.0.0-beta.12':
-    resolution: {integrity: sha512-KMCQzQN8pPl/87HSeUnxYhRWTC1JOgtiDtwgaVcT5nyC2l+hVRtqw4/Pv+Poo+AeHqBal8me2gYcT1VWXlCHjQ==}
+  '@payloadcms/next@4.0.0-beta.14':
+    resolution: {integrity: sha512-7L5fCTmm08iUnENDz88OaOxH18WXlkuYpgOTsYg9CWpYjGUdZyw9/0BPqej6DFYfWtjXFmrqyqywAtlK5sWGEA==}
     engines: {node: ^24.22.3 || >=26.13.1}
     peerDependencies:
       graphql: ^16.8.1
       next: '>=16.4.5 <17.0.0'
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/plugin-cloud-storage@4.0.0-beta.12':
-    resolution: {integrity: sha512-p4ph2keAq07h6BBTQ9nnswn8C/kOLNOpNetgcToSN1e/pN6F8gGolmkxf8Wf25QOChhj9rQ/A0vPC6RtLrB99A==}
+  '@payloadcms/plugin-cloud-storage@4.0.0-beta.14':
+    resolution: {integrity: sha512-o3rZcfmUN2gOHwSIl/IsP9u3tXJP7fjOhhanEF2VIE4MbzipJM92EYyxmtVP4JH94bzLGwLI0YCNI0EUmMlh4A==}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
       react: ^19.3.1
       react-dom: ^19.3.1
 
-  '@payloadcms/plugin-import-export@4.0.0-beta.12':
-    resolution: {integrity: sha512-NsZHxyYzByuShJFNtW7juPoI/VkQAPzOr32ehznYjLDhFDQXR/teY5NwRSSZYW7gFIgo+KoJzKvzgU+7S0taGw==}
+  '@payloadcms/plugin-import-export@4.0.0-beta.14':
+    resolution: {integrity: sha512-/pNccrOQ3o/UuD+HwJhixYVktcuInprCXozuXZ+le7GM6AQq8yxZr3AXjvfuLqqoUqmP8wUIgvxgiiIdyWvFLg==}
     peerDependencies:
-      '@payloadcms/ui': 4.0.0-beta.12
-      payload: 4.0.0-beta.12
+      '@payloadcms/ui': 4.0.0-beta.14
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/plugin-mcp@4.0.0-beta.12':
-    resolution: {integrity: sha512-OjOQQL/Ea+yxk2/Q1GpLkUKPO5nAjqWfuK2e4MFc/5soS8CvWyqKoW382aWQBE6EAHOo8Pixa5rYRvLorPuTNg==}
+  '@payloadcms/plugin-mcp@4.0.0-beta.14':
+    resolution: {integrity: sha512-t2pywZSj0Iocm6cdQ9oDzw8Lv2cQR8PFiMyLsgsLvm9vld86lPt757XSOfa0snm60yz2enpUXH3CeOFftK5ZUA==}
     hasBin: true
     peerDependencies:
-      '@payloadcms/ui': 4.0.0-beta.12
-      payload: 4.0.0-beta.12
+      '@payloadcms/ui': 4.0.0-beta.14
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/plugin-nested-docs@4.0.0-beta.12':
-    resolution: {integrity: sha512-1jqLSz6Z6GU5QLJvHeAUJlQ7bNYhJMuHAyjV7taA/hJ9SdauoSu0mt2lnRdxka//M1jIpSJiXpLqL9tWdVvIcA==}
+  '@payloadcms/plugin-multi-tenant@4.0.0-beta.14':
+    resolution: {integrity: sha512-E8j+/+izePP5Tyqsqo14OepXwyLougJlFz00jTd/L2rfa4ptjkUNxLLoxQfi0mfNKRkDagoByw1Z1Hw9yr4rYg==}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      '@payloadcms/ui': 4.0.0-beta.14
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/plugin-redirects@4.0.0-beta.12':
-    resolution: {integrity: sha512-7zX6ct0jsPFIBCNAC7Es2ETuQb98MBpfKTq2ra70McUQwDg4ndnb+1QVcy+tMcadG9LqAgGuI5c7Z+d3393N0A==}
+  '@payloadcms/plugin-nested-docs@4.0.0-beta.14':
+    resolution: {integrity: sha512-o7BHq+9L9jtpSEHda6q9wBXdltobP/FD8cos5I7xQWy8klQ91dZ/cFC5gcAZjto231SuMcxdU2lUMh6g6yq6IQ==}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/plugin-sentry@4.0.0-beta.12':
-    resolution: {integrity: sha512-ptGlc75JnAiTmcbSmFRyEz7PYh+dRNSAsjzgMAnCV0dd7tS/8EfBi3uJyWEP0TtXxIVvjqsrUSOTdSgWud7puA==}
+  '@payloadcms/plugin-redirects@4.0.0-beta.14':
+    resolution: {integrity: sha512-DD9POgcnS4gxCYpzGspetuRWaKTiQVxEOZBaWn8dMXmLStqhQcaWBtPDN+HzeixWZz0wtSTvQFDtRP/ZGrHDFw==}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
+
+  '@payloadcms/plugin-sentry@4.0.0-beta.14':
+    resolution: {integrity: sha512-OkZNiNX1y7GkPzzJZYMorcJtfG+tpnsSaukC/7YJ5kguM3bmx8lBmiYtARr/KapMPWK16Ai8gpU/EdeDIRlbDw==}
+    peerDependencies:
+      payload: 4.0.0-beta.14
       react: ^19.3.1
       react-dom: ^19.3.1
 
-  '@payloadcms/plugin-seo@4.0.0-beta.12':
-    resolution: {integrity: sha512-Zpr2451yKtNA7knrpPtvybHDqU/XCgSf8H+8Or1kCesSKEg86hfQBQzmrdUFMldoIUkaDwxMv1JRQZOvmQXuIw==}
+  '@payloadcms/plugin-seo@4.0.0-beta.14':
+    resolution: {integrity: sha512-2MKo0v/7hWaEaQW73SoCr1f4cpJs/D1Dgi9BbCN/Ile6DXZXkWd0y136JmMpOGOwhxFGNwTDpA/LdU7VX/dUrQ==}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
       react: ^19.3.1
       react-dom: ^19.3.1
 
-  '@payloadcms/plugin-stripe@4.0.0-beta.12':
-    resolution: {integrity: sha512-6r3Z4lPINGlfHrtTScin2DvABTx09aGDdFfTmXdRBMZTOcknCVgl32v7+ZCoxrdS7SN1cOkm04d4wERhEIHG6w==}
+  '@payloadcms/plugin-stripe@4.0.0-beta.14':
+    resolution: {integrity: sha512-KaXO6U9cLhAcqaLxHxJgQ7PnuRkwUmnbqNHJQ/MkJKkl00JWppbL5JA6+QtkKbctPKHtscytGff6tInQ6MsTzw==}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/richtext-lexical@4.0.0-beta.12':
-    resolution: {integrity: sha512-jumV8vZxvuaXLKVcu3gknRywTxxe4F6YE7m+G/rNaxFhnJuZHoOnJ4mwz4uPWLiWKSOtaByG5N5YqYuYVJ+gpA==}
+  '@payloadcms/richtext-lexical@4.0.0-beta.14':
+    resolution: {integrity: sha512-L2uwSwBTjQxX1kYYTMXXsDOaytHxFDMjepllYSAszp5rRcHlSLQ2bG5mBg/fDS9pylDRtv5Qj4JlRbHW6cEfuA==}
     engines: {node: ^24.22.3 || >=26.13.1}
     peerDependencies:
       '@faceless-ui/modal': 3.0.2
       '@faceless-ui/scroll-info': 2.0.0
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
       react: ^19.3.1
       react-dom: ^19.3.1
 
-  '@payloadcms/sdk@4.0.0-beta.12':
-    resolution: {integrity: sha512-OfoURQJrnKmnvKU+jq4BdX4neJIV5gTgylAHtsI8BkbfDnhmHPCkaRrARqosedasM5t0LeKsJyZT0xYmFSisCg==}
+  '@payloadcms/sdk@4.0.0-beta.14':
+    resolution: {integrity: sha512-ZYgViG99D2ta4fsZBL+q2NKq5KnRCXJO+kemDcKZ3WNDwl7S56CaJmueQsuDUg31go/jYPXNOI7lpfSsjHCkJA==}
 
-  '@payloadcms/storage-azure@4.0.0-beta.12':
-    resolution: {integrity: sha512-O/qGitLIsCIFoR5Nq1cbuXS583E1DKlbFC6EY31czuYtrFP9npwMPfkbUKdYIFrTD40I0kg5X/1cD6n/dOxijA==}
+  '@payloadcms/storage-azure@4.0.0-beta.14':
+    resolution: {integrity: sha512-C7Ly2N+Rf+TdYoGqwVDsW5ewSyJAj6g2oUbzyHd2XdKYWBzpFMWkPbTsYpIKxPdWGV6SLXiipLMuYmNHyK0QRg==}
     engines: {node: ^24.22.3 || >=26.13.1}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/storage-gcs@4.0.0-beta.12':
-    resolution: {integrity: sha512-ZKYhCLRiYYnxcWmMSJPbga5G6YERsJ0a5XSGd1WwkkqS83Q6/MXvHH2qH5Y4va0FAO+h8SH+/f0sgabFP+9lKw==}
+  '@payloadcms/storage-gcs@4.0.0-beta.14':
+    resolution: {integrity: sha512-Wsyp+4KvVZQ25+M4eC/ywXg14twXwWG2oNjO/IRPtTV3LKI4N8oh2NvcTemGkDsHwOeMhalm/u7jcncqZwK46A==}
     engines: {node: ^24.22.3 || >=26.13.1}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/storage-r2@4.0.0-beta.12':
-    resolution: {integrity: sha512-7wfqX1lyH0iPGEkyuNOrTWNXYuIzAH5PWR3ROS0YaJRd0VM7WWN23q9RL7L5pVAySWrymBg0T+Nxn8e2mDXGmw==}
+  '@payloadcms/storage-r2@4.0.0-beta.14':
+    resolution: {integrity: sha512-8fg30891ML91jSjpa6dZOE7Q7GHvWf2e5Ru8nkg+qI8718DV9GgsA0rDtysCcqKSJkRubCx8fnTx+Bq9yhXQOQ==}
     engines: {node: ^24.22.3 || >=26.13.1}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/storage-s3@4.0.0-beta.12':
-    resolution: {integrity: sha512-69Z0zSpBxwXW3RCCHw7x6KoNvpjjoND682R97r8E2NDAuK6ZwOUg45+vUiZ1CjHn/0Fk9y9LvvHRAueTT5aJ7Q==}
+  '@payloadcms/storage-s3@4.0.0-beta.14':
+    resolution: {integrity: sha512-YK50fHgpvM2FAzF0XStvhWY4ql4IrVGHr7wti94IRU5y6t7O6v9+UoqCwYZseP7ditjopELmMAsKiWO6A69hYw==}
     engines: {node: ^24.22.3 || >=26.13.1}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/storage-vercel-blob@4.0.0-beta.12':
-    resolution: {integrity: sha512-cOIvcYCfDPD5UkQ1zKa2cJ96ak4uaOi4tBoDQ1fQCdysr7w3Q+rKT3ZL17S1fsorcB0dUxKl4wIimCkNeO5ofw==}
+  '@payloadcms/storage-vercel-blob@4.0.0-beta.14':
+    resolution: {integrity: sha512-RIg7TVJ4R+eBeOFFuziJmtJwk0QqIAPR/4Wal6V3+EOfQklB+tAOI5DNQ2iWv3dJYysprLCIOeowg/gml+270g==}
     engines: {node: ^24.22.3 || >=26.13.1}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/transformer-sharp@4.0.0-beta.12':
-    resolution: {integrity: sha512-VAQ61yxxIlzUkjeJnhMN7PJlRocjujGP8fiqD01EJ+IYX8W6uaUkGaZnck8Ar1bBC8Gq1ywxBSrg+nSrTzd3yA==}
+  '@payloadcms/transformer-sharp@4.0.0-beta.14':
+    resolution: {integrity: sha512-LtZmk72UKCdRPReOAMkc27wiVEN1tqTTRFmR1CA34NFndjCqM42m2bzMyAlPEtiSARhbs70TxZGXSfx0GmQhqw==}
     engines: {node: ^24.22.3 || >=26.13.1}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
 
-  '@payloadcms/translations@4.0.0-beta.12':
-    resolution: {integrity: sha512-vllWIHcUoNZzd1i6ctMFbKktc2+9MDUMNLoNB1HkRKHEcW/zzRP4trD+ZFjfKwhX3MHrRIHeAskvvZRPcRfYgA==}
+  '@payloadcms/translations@4.0.0-beta.14':
+    resolution: {integrity: sha512-JKEFWmZWu04PADmWrxfg2DFZdFEfvG1qIVVqZsW0RUbayGJ5bo5nBNqgABYLzD2iQvgcCvGL/j9kbYSNErfoDw==}
 
-  '@payloadcms/ui@4.0.0-beta.12':
-    resolution: {integrity: sha512-KMI0AOZQmCxJJOeGz8ytUizySV1/JML1EdhpUr0eq6+KsMJ5rv4a9HkusBMIKmgSvPpTVMpMJZji44tHiEOs4g==}
+  '@payloadcms/ui@4.0.0-beta.14':
+    resolution: {integrity: sha512-5YeFrnFTo4g3cG8ZSigOANQe4wuWhQCK6VYqQHiTZMkZVBuMEY0PaLu/dOJ5+wdwiA7Wb97ofP/g8OuqccaNTA==}
     engines: {node: ^24.22.3 || >=26.13.1}
     peerDependencies:
-      payload: 4.0.0-beta.12
+      payload: 4.0.0-beta.14
       react: ^19.3.1
       react-dom: ^19.3.1
 
@@ -7930,6 +8185,9 @@ packages:
   '@types/node@16.9.1':
     resolution: {integrity: sha512-QpLcX9ZSsq3YYUUnD3nFDY8H7wctAhQj/TFKL8Ya8v5fMm3CFXxo8zStsLAl780ltoYoo1WvKUVGBQK+1ifr7g==}
 
+  '@types/node@18.19.130':
+    resolution: {integrity: sha512-GRaXQx6jGfL8sKfaIDD6OupbIHBr9jv7Jnaml9tB7l4v068PAOXqfcujMMo5PhbIs6ggR1XODELqahT2R8v0fg==}
+
   '@types/node@24.12.3':
     resolution: {integrity: sha512-8oljBDGun9cIsZRJR6fkihn0TSXJI0UDOOhncYaERq6M0JMDoPLxyscwruJcb4GKS6dvK/d8xebYBg27h/duaQ==}
 
@@ -8507,9 +8765,6 @@ packages:
     resolution: {integrity: sha512-JxV13hNrFxqjOc8alRbq9dK1MM79NEXYpma2B2J4wAtpWS5zIEIKqWPGCl7N4o7Uc7B7itylh7SuDujATRyyTw==}
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
     hasBin: true
-
-  bson-objectid@2.0.4:
-    resolution: {integrity: sha512-vgnKAUzcDoa+AeyYwXCoHyF2q6u/8H46dxu5JN+4/TZeq/Dlinn0K6GvxsCLb3LHUJl0m/TLiEK31kUwtgocMQ==}
 
   bson@7.3.3:
     resolution: {integrity: sha512-oz3LwE3qGEhTCSyhzQRLY3Bj1NLOsjFMf6tcmY5J8M+3R7EVcmoBfSHWvjUK3yXCLDUsGpIuB3aQL4nDZ1EV/g==}
@@ -9739,6 +9994,9 @@ packages:
     resolution: {integrity: sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==}
     engines: {node: '>= 14'}
 
+  https@1.0.0:
+    resolution: {integrity: sha512-4EC57ddXrkaF0x83Oj8sM6SLQHAWXw90Skqu2M4AEWENZ3F02dFJE/GARA8igO79tcgYqGrD7ae4f5L3um2lgg==}
+
   human-signals@2.1.0:
     resolution: {integrity: sha512-B4FFZ6q/T2jhhksgkbEW3HBvWIfDW85snkQgawt07S7J5QXTk6BkNV+0yAeZrM5QpMAdYlocGoljn0sJ/WQkFw==}
     engines: {node: '>=10.17.0'}
@@ -9778,6 +10036,11 @@ packages:
 
   image-q@4.0.0:
     resolution: {integrity: sha512-PfJGVgIfKQJuq3s0tTDOKtztksibuUEbJQIYT3by6wctQo+Rdlh7ef4evJ5NCdxY4CfMbvFkocEwbl4BF8RlJw==}
+
+  image-size@1.2.1:
+    resolution: {integrity: sha512-rH+46sQJ2dlwfjfhCyNx5thzrv+dtmBIhPHk0zgRUukHzZ/kRueTJXoYYsclBaKcSMBWuGbOFXtioLpzTb5euw==}
+    engines: {node: '>=16.x'}
+    hasBin: true
 
   immediate@3.0.6:
     resolution: {integrity: sha512-XXOFtyqDjNDAQxVfYxuF7g9Il/IbWmmlQg2MYKOH8ExIT1qg6xc4zyS3HaEEATgs1btfzxq15ciUiY7gjSXRGQ==}
@@ -11049,8 +11312,8 @@ packages:
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
 
-  payload@4.0.0-beta.12:
-    resolution: {integrity: sha512-JbfL1SC8tmU8y5No5cqV7j8m/p5w5l86FPIZgyiVpblYCZGHjKwSGn6oQBK0vBQLb5hP7bD+YoO/f06zwqs/ig==}
+  payload@4.0.0-beta.14:
+    resolution: {integrity: sha512-fFQMPBwQ5TR7Jl+aTZzcbJzCwsQcu1De/X0/JOFsXGJ8JMihDkhtbJSXfuAl//iIrqhboOkiWx6S0DSdgFo2lA==}
     engines: {node: ^24.22.3 || >=26.13.1}
     hasBin: true
     peerDependencies:
@@ -11239,6 +11502,9 @@ packages:
   postgres-range@1.1.4:
     resolution: {integrity: sha512-i/hbxIE9803Alj/6ytL7UHQxRvZkI9O4Sy+J3HGc4F4oo/2eQAjTSNJ0bfxyse3bH0nuVesCk+3IRLaMtG3H6w==}
 
+  pptxgenjs@3.12.0:
+    resolution: {integrity: sha512-ZozkYKWb1MoPR4ucw3/aFYlHkVIJxo9czikEclcUVnS4Iw/M+r+TEwdlB3fyAWO9JY1USxJDt0Y0/r15IR/RUA==}
+
   prelude-ls@1.2.1:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
     engines: {node: '>= 0.8.0'}
@@ -11323,6 +11589,9 @@ packages:
 
   querystringify@2.2.0:
     resolution: {integrity: sha512-FIqgj2EUvTa7R50u0rGsyTftzjYmv/a3hO345bZNrqabNqjtgiDMgmo4mkUjd+nzU5oF3dClKqFIPUKybUyqoQ==}
+
+  queue@6.0.2:
+    resolution: {integrity: sha512-iHZWu+q3IdFZFX36ro/lKBkSvfkztY5Y7HMiPlOUjhupPcG2JMfst2KKEpu5XndviX/3UhFbRngUPNKtgvtZiA==}
 
   quick-format-unescaped@4.0.4:
     resolution: {integrity: sha512-tYC1Q1hgyRuHgloV/YXs2w15unPVh8qfu/qCTfhTYamaw7fyhumKa2yGpdSo87vY32rIclj+4fWYQXUMs9EHvg==}
@@ -12142,6 +12411,9 @@ packages:
 
   underscore@1.13.8:
     resolution: {integrity: sha512-DXtD3ZtEQzc7M8m4cXotyHR+FAS18C64asBYY5vqZexfYryNNnDc02W4hKg3rdQuqOYas1jkseX0+nZXjTXnvQ==}
+
+  undici-types@5.26.5:
+    resolution: {integrity: sha512-JlCMO+ehdEIKqlFxk6IfVoAUVmgz7cU7zD/h9XZ0qzeosSHmUJVOzSQvvYSYWXkFXC+IfLKSIffhv0sVZup6pA==}
 
   undici-types@7.16.0:
     resolution: {integrity: sha512-Zz+aZWSj8LE6zoxD+xrjh4VfkIG8Ya6LvYkZqtUQGJPZjYl53ypCaUwWqo7eI0x66KBGeRo+mlBEkMSeSZ38Nw==}
@@ -13513,6 +13785,16 @@ snapshots:
       '@chat-adapter/shared': 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       '@octokit/auth-app': 8.3.1
       '@octokit/rest': 22.0.1
+      chat: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+    transitivePeerDependencies:
+      - ai
+      - supports-color
+      - workflow
+      - zod
+
+  '@chat-adapter/gitlab@4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)':
+    dependencies:
+      '@chat-adapter/shared': 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       chat: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
     transitivePeerDependencies:
       - ai
@@ -15076,6 +15358,8 @@ snapshots:
 
   '@next/env@16.4.6': {}
 
+  '@next/env@16.5.0': {}
+
   '@next/swc-darwin-arm64@16.4.6':
     optional: true
 
@@ -15664,13 +15948,13 @@ snapshots:
   '@oxlint/binding-win32-x64-msvc@1.87.0':
     optional: true
 
-  '@payloadcms/db-d1-sqlite@4.0.0-beta.12(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)':
+  '@payloadcms/db-d1-sqlite@4.0.0-beta.14(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)':
     dependencies:
-      '@payloadcms/drizzle': 4.0.0-beta.12(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)
+      '@payloadcms/drizzle': 4.0.0-beta.14(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)
       console-table-printer: 2.15.0
       drizzle-kit: 0.31.7
       drizzle-orm: 0.45.2(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(pg@8.20.0)
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       prompts: 2.4.2
       to-snake-case: 1.0.0
       uuid: 14.0.0
@@ -15706,11 +15990,11 @@ snapshots:
       - sqlite3
       - supports-color
 
-  '@payloadcms/db-mongodb@4.0.0-beta.12(@aws-sdk/credential-providers@3.1097.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
+  '@payloadcms/db-mongodb@4.0.0-beta.14(@aws-sdk/credential-providers@3.1097.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
     dependencies:
       mongoose: 9.11.4(@aws-sdk/credential-providers@3.1097.0)
       mongoose-paginate-v2: 1.9.5(mongoose@9.11.4(@aws-sdk/credential-providers@3.1097.0))
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       prompts: 2.4.2
       uuid: 14.0.0
     transitivePeerDependencies:
@@ -15722,14 +16006,14 @@ snapshots:
       - snappy
       - socks
 
-  '@payloadcms/db-postgres@4.0.0-beta.12(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
+  '@payloadcms/db-postgres@4.0.0-beta.14(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
     dependencies:
-      '@payloadcms/drizzle': 4.0.0-beta.12(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)
+      '@payloadcms/drizzle': 4.0.0-beta.14(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)
       '@types/pg': 8.20.0
       console-table-printer: 2.15.0
       drizzle-kit: 0.31.7
       drizzle-orm: 0.45.2(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(pg@8.20.0)
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       pg: 8.20.0
       prompts: 2.4.2
       to-snake-case: 1.0.0
@@ -15765,14 +16049,14 @@ snapshots:
       - sqlite3
       - supports-color
 
-  '@payloadcms/db-sqlite@4.0.0-beta.12(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(bufferutil@4.1.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)':
+  '@payloadcms/db-sqlite@4.0.0-beta.14(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(bufferutil@4.1.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)':
     dependencies:
       '@libsql/client': 0.14.0(bufferutil@4.1.0)
-      '@payloadcms/drizzle': 4.0.0-beta.12(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)
+      '@payloadcms/drizzle': 4.0.0-beta.14(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)
       console-table-printer: 2.15.0
       drizzle-kit: 0.31.7
       drizzle-orm: 0.45.2(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(pg@8.20.0)
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       prompts: 2.4.2
       to-snake-case: 1.0.0
       uuid: 14.0.0
@@ -15809,14 +16093,14 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@payloadcms/db-vercel-postgres@4.0.0-beta.12(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
+  '@payloadcms/db-vercel-postgres@4.0.0-beta.14(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
     dependencies:
-      '@payloadcms/drizzle': 4.0.0-beta.12(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)
+      '@payloadcms/drizzle': 4.0.0-beta.14(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)
       '@vercel/postgres': 0.10.0
       console-table-printer: 2.15.0
       drizzle-kit: 0.31.7
       drizzle-orm: 0.45.2(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(pg@8.20.0)
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       pg: 8.20.0
       prompts: 2.4.2
       to-snake-case: 1.0.0
@@ -15853,12 +16137,12 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@payloadcms/drizzle@4.0.0-beta.12(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)':
+  '@payloadcms/drizzle@4.0.0-beta.14(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(pg@8.20.0)':
     dependencies:
       console-table-printer: 2.15.0
       dequal: 2.0.3
       drizzle-orm: 0.45.2(@libsql/client@0.14.0(bufferutil@4.1.0))(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(@vercel/postgres@0.10.0)(pg@8.20.0)
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       prompts: 2.4.2
       to-snake-case: 1.0.0
       uuid: 14.0.0
@@ -15893,45 +16177,45 @@ snapshots:
       - sql.js
       - sqlite3
 
-  '@payloadcms/graphql@4.0.0-beta.12(graphql@16.14.2)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(typescript@6.0.3)':
+  '@payloadcms/graphql@4.0.0-beta.14(graphql@16.14.2)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(typescript@6.0.3)':
     dependencies:
       graphql: 16.14.2
       graphql-scalars: 1.22.2(graphql@16.14.2)
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       pluralize: 8.0.0
       ts-essentials: 10.0.3(typescript@6.0.3)
       tsx: 4.23.15
     transitivePeerDependencies:
       - typescript
 
-  '@payloadcms/kv-redis@4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
+  '@payloadcms/kv-redis@4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
     dependencies:
       ioredis: 5.11.1
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
     transitivePeerDependencies:
       - supports-color
 
-  '@payloadcms/live-preview-react@4.0.0-beta.12(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@payloadcms/live-preview-react@4.0.0-beta.14(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@payloadcms/live-preview': 4.0.0-beta.12
+      '@payloadcms/live-preview': 4.0.0-beta.14
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@payloadcms/live-preview-vue@4.0.0-beta.12(vue@3.5.43(typescript@6.0.3))':
+  '@payloadcms/live-preview-vue@4.0.0-beta.14(vue@3.5.43(typescript@6.0.3))':
     dependencies:
-      '@payloadcms/live-preview': 4.0.0-beta.12
+      '@payloadcms/live-preview': 4.0.0-beta.14
       vue: 3.5.43(typescript@6.0.3)
 
-  '@payloadcms/live-preview@4.0.0-beta.12': {}
+  '@payloadcms/live-preview@4.0.0-beta.14': {}
 
-  '@payloadcms/next@4.0.0-beta.12(@types/react@19.2.14)(graphql@16.14.2)(monaco-editor@0.55.1)(next@16.4.6(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.12.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
+  '@payloadcms/next@4.0.0-beta.14(@types/react@19.2.14)(graphql@16.14.2)(monaco-editor@0.55.1)(next@16.4.6(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.12.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
     dependencies:
       '@dnd-kit/core': 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@dnd-kit/modifiers': 9.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@dnd-kit/sortable': 10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
-      '@payloadcms/graphql': 4.0.0-beta.12(graphql@16.14.2)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(typescript@6.0.3)
-      '@payloadcms/translations': 4.0.0-beta.12
-      '@payloadcms/ui': 4.0.0-beta.12(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      '@payloadcms/graphql': 4.0.0-beta.14(graphql@16.14.2)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(typescript@6.0.3)
+      '@payloadcms/translations': 4.0.0-beta.14
+      '@payloadcms/ui': 4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       busboy: 1.6.0
       dequal: 2.0.3
       file-type: 22.0.1
@@ -15940,7 +16224,7 @@ snapshots:
       graphql-playground-html: 1.6.30
       next: 16.4.6(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.12.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4)
       path-to-regexp: 6.3.0
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       qs-esm: 8.0.1
       sass: 1.77.4
       uuid: 14.0.0
@@ -15953,11 +16237,11 @@ snapshots:
       - supports-color
       - typescript
 
-  '@payloadcms/plugin-cloud-storage@4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
+  '@payloadcms/plugin-cloud-storage@4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
     dependencies:
-      '@payloadcms/ui': 4.0.0-beta.12(monaco-editor@0.55.1)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      '@payloadcms/ui': 4.0.0-beta.14(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       find-node-modules: 2.1.3
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       range-parser: 1.3.0
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -15968,40 +16252,45 @@ snapshots:
       - supports-color
       - typescript
 
-  '@payloadcms/plugin-import-export@4.0.0-beta.12(@payloadcms/ui@4.0.0-beta.12(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@payloadcms/plugin-import-export@4.0.0-beta.14(@payloadcms/ui@4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@faceless-ui/modal': 3.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@payloadcms/translations': 4.0.0-beta.12
-      '@payloadcms/ui': 4.0.0-beta.12(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      '@payloadcms/translations': 4.0.0-beta.14
+      '@payloadcms/ui': 4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       csv-parse: 7.0.2
       csv-stringify: 6.5.2
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       qs-esm: 8.0.1
     transitivePeerDependencies:
       - react
       - react-dom
 
-  '@payloadcms/plugin-mcp@4.0.0-beta.12(@payloadcms/ui@4.0.0-beta.12(monaco-editor@0.55.1)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
+  '@payloadcms/plugin-mcp@4.0.0-beta.14(@payloadcms/ui@4.0.0-beta.14(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
     dependencies:
       '@modelcontextprotocol/server': 2.4.0
-      '@payloadcms/ui': 4.0.0-beta.12(monaco-editor@0.55.1)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      '@payloadcms/ui': 4.0.0-beta.14(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       tsx: 4.23.15
 
-  '@payloadcms/plugin-nested-docs@4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
+  '@payloadcms/plugin-multi-tenant@4.0.0-beta.14(@payloadcms/ui@4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
     dependencies:
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      '@payloadcms/ui': 4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
 
-  '@payloadcms/plugin-redirects@4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
+  '@payloadcms/plugin-nested-docs@4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
     dependencies:
-      '@payloadcms/translations': 4.0.0-beta.12
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
 
-  '@payloadcms/plugin-sentry@4.0.0-beta.12(@opentelemetry/context-async-hooks@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/core@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@1.30.1(@opentelemetry/api@1.9.1))(next@16.4.6(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.12.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(webpack@5.109.2(@swc/core@1.15.3(@swc/helpers@0.5.23))(lightningcss@1.32.0))':
+  '@payloadcms/plugin-redirects@4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
+    dependencies:
+      '@payloadcms/translations': 4.0.0-beta.14
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+
+  '@payloadcms/plugin-sentry@4.0.0-beta.14(@opentelemetry/context-async-hooks@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/core@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@1.30.1(@opentelemetry/api@1.9.1))(next@16.4.6(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.12.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(webpack@5.109.2(@swc/core@1.15.3(@swc/helpers@0.5.23))(lightningcss@1.32.0))':
     dependencies:
       '@sentry/nextjs': 9.47.1(@opentelemetry/context-async-hooks@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/core@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@1.30.1(@opentelemetry/api@1.9.1))(next@16.4.6(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.12.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(react@19.3.1)(webpack@5.109.2(@swc/core@1.15.3(@swc/helpers@0.5.23))(lightningcss@1.32.0))
       '@sentry/types': 9.47.1
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
     transitivePeerDependencies:
@@ -16013,11 +16302,11 @@ snapshots:
       - supports-color
       - webpack
 
-  '@payloadcms/plugin-seo@4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
+  '@payloadcms/plugin-seo@4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
     dependencies:
-      '@payloadcms/translations': 4.0.0-beta.12
-      '@payloadcms/ui': 4.0.0-beta.12(monaco-editor@0.55.1)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      '@payloadcms/translations': 4.0.0-beta.14
+      '@payloadcms/ui': 4.0.0-beta.14(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
     transitivePeerDependencies:
@@ -16027,12 +16316,12 @@ snapshots:
       - supports-color
       - typescript
 
-  '@payloadcms/plugin-stripe@4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
+  '@payloadcms/plugin-stripe@4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
     dependencies:
-      '@payloadcms/translations': 4.0.0-beta.12
-      '@payloadcms/ui': 4.0.0-beta.12(monaco-editor@0.55.1)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      '@payloadcms/translations': 4.0.0-beta.14
+      '@payloadcms/ui': 4.0.0-beta.14(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       lodash.get: 4.4.2
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       stripe: 10.17.0
       uuid: 14.0.0
     transitivePeerDependencies:
@@ -16044,7 +16333,7 @@ snapshots:
       - supports-color
       - typescript
 
-  '@payloadcms/richtext-lexical@4.0.0-beta.12(@faceless-ui/modal@3.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@faceless-ui/scroll-info@2.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.2.14)(bufferutil@4.1.0)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)(yjs@13.6.32)':
+  '@payloadcms/richtext-lexical@4.0.0-beta.14(@faceless-ui/modal@3.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@faceless-ui/scroll-info@2.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.2.14)(bufferutil@4.1.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)(yjs@13.6.32)':
     dependencies:
       '@faceless-ui/modal': 3.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@faceless-ui/scroll-info': 2.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -16060,10 +16349,9 @@ snapshots:
       '@lexical/selection': 0.53.0(typescript@6.0.3)
       '@lexical/table': 0.53.0(typescript@6.0.3)
       '@lexical/utils': 0.53.0(typescript@6.0.3)
-      '@payloadcms/translations': 4.0.0-beta.12
-      '@payloadcms/ui': 4.0.0-beta.12(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      '@payloadcms/translations': 4.0.0-beta.14
+      '@payloadcms/ui': 4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       acorn: 8.16.0
-      bson-objectid: 2.0.4
       csstype: 3.2.3
       dequal: 2.0.3
       escape-html: 1.0.3
@@ -16072,7 +16360,7 @@ snapshots:
       mdast-util-from-markdown: 2.0.3
       mdast-util-mdx-jsx: 3.2.0
       micromark-extension-mdx-jsx: 3.0.2
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       qs-esm: 8.0.1
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -16089,9 +16377,9 @@ snapshots:
       - utf-8-validate
       - yjs
 
-  '@payloadcms/sdk@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)':
+  '@payloadcms/sdk@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)':
     dependencies:
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       qs-esm: 8.0.1
       ts-essentials: 10.0.3(typescript@6.0.3)
     transitivePeerDependencies:
@@ -16101,12 +16389,12 @@ snapshots:
       - typescript
       - utf-8-validate
 
-  '@payloadcms/storage-azure@4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
+  '@payloadcms/storage-azure@4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
     dependencies:
       '@azure/abort-controller': 1.1.0
       '@azure/storage-blob': 12.33.0
-      '@payloadcms/plugin-cloud-storage': 4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      '@payloadcms/plugin-cloud-storage': 4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
     transitivePeerDependencies:
       - '@types/react'
       - date-fns-tz
@@ -16116,11 +16404,11 @@ snapshots:
       - supports-color
       - typescript
 
-  '@payloadcms/storage-gcs@4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
+  '@payloadcms/storage-gcs@4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
     dependencies:
       '@google-cloud/storage': 7.19.0
-      '@payloadcms/plugin-cloud-storage': 4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      '@payloadcms/plugin-cloud-storage': 4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
     transitivePeerDependencies:
       - '@types/react'
       - date-fns-tz
@@ -16131,12 +16419,12 @@ snapshots:
       - supports-color
       - typescript
 
-  '@payloadcms/storage-r2@4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
+  '@payloadcms/storage-r2@4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
     dependencies:
       '@aws-sdk/client-s3': 3.1090.0
-      '@payloadcms/plugin-cloud-storage': 4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
-      '@payloadcms/storage-s3': 4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      '@payloadcms/plugin-cloud-storage': 4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      '@payloadcms/storage-s3': 4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
     transitivePeerDependencies:
       - '@types/react'
       - date-fns-tz
@@ -16146,13 +16434,13 @@ snapshots:
       - supports-color
       - typescript
 
-  '@payloadcms/storage-s3@4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
+  '@payloadcms/storage-s3@4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
     dependencies:
       '@aws-sdk/client-s3': 3.1090.0
       '@aws-sdk/lib-storage': 3.1090.0(@aws-sdk/client-s3@3.1090.0)
       '@aws-sdk/s3-request-presigner': 3.1090.0
-      '@payloadcms/plugin-cloud-storage': 4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      '@payloadcms/plugin-cloud-storage': 4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
     transitivePeerDependencies:
       - '@types/react'
       - date-fns-tz
@@ -16162,11 +16450,11 @@ snapshots:
       - supports-color
       - typescript
 
-  '@payloadcms/storage-vercel-blob@4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
+  '@payloadcms/storage-vercel-blob@4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
     dependencies:
-      '@payloadcms/plugin-cloud-storage': 4.0.0-beta.12(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      '@payloadcms/plugin-cloud-storage': 4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       '@vercel/blob': 2.3.1
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
     transitivePeerDependencies:
       - '@types/react'
       - date-fns-tz
@@ -16176,18 +16464,18 @@ snapshots:
       - supports-color
       - typescript
 
-  '@payloadcms/transformer-sharp@4.0.0-beta.12(@types/node@24.12.3)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
+  '@payloadcms/transformer-sharp@4.0.0-beta.14(@types/node@24.12.3)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
     dependencies:
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       sharp: 0.35.5(@types/node@24.12.3)
     transitivePeerDependencies:
       - '@types/node'
 
-  '@payloadcms/translations@4.0.0-beta.12':
+  '@payloadcms/translations@4.0.0-beta.14':
     dependencies:
       date-fns: 4.4.0
 
-  '@payloadcms/ui@4.0.0-beta.12(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
+  '@payloadcms/ui@4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
     dependencies:
       '@date-fns/tz': 1.2.0
       '@dnd-kit/core': 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -16199,16 +16487,15 @@ snapshots:
       '@faceless-ui/window-info': 3.0.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@floating-ui/dom': 1.7.6
       '@monaco-editor/react': 4.7.0(monaco-editor@0.55.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@payloadcms/translations': 4.0.0-beta.12
+      '@payloadcms/translations': 4.0.0-beta.14
       '@swc/helpers': 0.5.23
-      bson-objectid: 2.0.4
       date-fns: 4.4.0
       dequal: 2.0.3
       dom-accessibility-api: 0.5.16
       md5: 2.3.0
       object-to-formdata: 4.5.1
       path-to-regexp: 6.3.0
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       qs-esm: 8.0.1
       react: 19.3.1
       react-datepicker: 9.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -16227,7 +16514,7 @@ snapshots:
       - supports-color
       - typescript
 
-  '@payloadcms/ui@4.0.0-beta.12(monaco-editor@0.55.1)(payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
+  '@payloadcms/ui@4.0.0-beta.14(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
     dependencies:
       '@date-fns/tz': 1.2.0
       '@dnd-kit/core': 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -16239,16 +16526,15 @@ snapshots:
       '@faceless-ui/window-info': 3.0.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@floating-ui/dom': 1.7.6
       '@monaco-editor/react': 4.7.0(monaco-editor@0.55.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@payloadcms/translations': 4.0.0-beta.12
+      '@payloadcms/translations': 4.0.0-beta.14
       '@swc/helpers': 0.5.23
-      bson-objectid: 2.0.4
       date-fns: 4.4.0
       dequal: 2.0.3
       dom-accessibility-api: 0.5.16
       md5: 2.3.0
       object-to-formdata: 4.5.1
       path-to-regexp: 6.3.0
-      payload: 4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       qs-esm: 8.0.1
       react: 19.3.1
       react-datepicker: 9.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -17546,6 +17832,10 @@ snapshots:
 
   '@types/node@16.9.1': {}
 
+  '@types/node@18.19.130':
+    dependencies:
+      undici-types: 5.26.5
+
   '@types/node@24.12.3':
     dependencies:
       undici-types: 7.16.0
@@ -18234,8 +18524,6 @@ snapshots:
       electron-to-chromium: 1.5.402
       node-releases: 2.0.53
       update-browserslist-db: 1.2.3(browserslist@4.28.7)
-
-  bson-objectid@2.0.4: {}
 
   bson@7.3.3: {}
 
@@ -19628,6 +19916,8 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  https@1.0.0: {}
+
   human-signals@2.1.0: {}
 
   human-signals@5.0.0: {}
@@ -19653,6 +19943,10 @@ snapshots:
   image-q@4.0.0:
     dependencies:
       '@types/node': 16.9.1
+
+  image-size@1.2.1:
+    dependencies:
+      queue: 6.0.2
 
   immediate@3.0.6: {}
 
@@ -21130,13 +21424,12 @@ snapshots:
 
   pathe@2.0.3: {}
 
-  payload@4.0.0-beta.12(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3):
+  payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3):
     dependencies:
-      '@next/env': 16.4.6
-      '@payloadcms/translations': 4.0.0-beta.12
+      '@next/env': 16.5.0
+      '@payloadcms/translations': 4.0.0-beta.14
       '@standard-schema/spec': 1.1.0
       '@types/busboy': 1.5.4
-      bson-objectid: 2.0.4
       busboy: 1.6.0
       ci-info: 4.4.0
       commander: 15.0.0
@@ -21364,6 +21657,13 @@ snapshots:
 
   postgres-range@1.1.4: {}
 
+  pptxgenjs@3.12.0:
+    dependencies:
+      '@types/node': 18.19.130
+      https: 1.0.0
+      image-size: 1.2.1
+      jszip: 3.10.2
+
   prelude-ls@1.2.1: {}
 
   prettier@3.9.5: {}
@@ -21447,6 +21747,10 @@ snapshots:
       side-channel: 1.1.1
 
   querystringify@2.2.0: {}
+
+  queue@6.0.2:
+    dependencies:
+      inherits: 2.0.4
 
   quick-format-unescaped@4.0.4: {}
 
@@ -22443,6 +22747,8 @@ snapshots:
       which-boxed-primitive: 1.1.1
 
   underscore@1.13.8: {}
+
+  undici-types@5.26.5: {}
 
   undici-types@7.16.0: {}
 

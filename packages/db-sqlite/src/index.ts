@@ -8,7 +8,7 @@ import {
 } from '@payloadcms/db-sqlite';
 import type { MigrationArgs } from 'frogbot';
 import { sqliteAggregateAdapter } from 'frogbot/aggregate';
-import { installMigrateRefresh } from 'frogbot/internal';
+import { installMigrateRefresh, installRowIDConversion } from 'frogbot/internal';
 import { installSQLJobOperations } from 'frogbot/jobs';
 import { sqliteSearchAdapter } from 'frogbot/search';
 
@@ -66,6 +66,8 @@ export function sqliteAdapter({ writeLockTimeout = 5000, ...args }: SQLiteAdapte
           : adapter.init(initArgs);
 
       database.packageName = '@frogbotai/db-sqlite';
+
+      installRowIDConversion(database);
 
       const { commitTransaction, connect } = database;
 

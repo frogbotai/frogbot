@@ -1,3 +1,4 @@
+export { defaultNavItems, defaultNavSections } from './admin/config/sanitize.js';
 export type * from './admin/fields/types.js';
 export type { IconName } from './admin/icons.js';
 export type {
@@ -5,6 +6,7 @@ export type {
   NavItem,
   NavItemsArgs,
   NavItemsFunction,
+  NavLink,
   RootAdminComponents,
   RootAdminConfig,
   RootAdminGraphics,
@@ -177,18 +179,26 @@ export type {
   EvaluateOpts,
   EvaluateResult,
   EvaluationQuestion,
+  GeneratedVideo,
   GenerateImageOpts,
+  GenerateImagePrompt,
   GenerateSpeechOpts,
   GenerateTextOpts,
   GenerateVideoOpts,
+  GenerateVideoPrompt,
+  GetVideoStatusOpts,
+  GetVideoStatusResult,
   ModelId,
   RerankOpts,
   RouterConfig,
+  StartVideoOpts,
+  StartVideoResult,
   StreamTextOpts,
   TranscribeAudio,
   TranscribeOpts,
 } from './ai/types.js';
 export type { ArtifactToolResult } from './artifacts/tools.js';
+export { ARTIFACT_TOOL_CARD, readChatArtifact, updateChatArtifact } from './artifacts/tools.js';
 export type {
   AnyArtifactKind,
   ArtifactAuthor,
@@ -235,6 +245,7 @@ export type {
   DeployTarget,
   PreflightIssue,
 } from './bin/deploy/types.js';
+export type { RecordChange } from './changes/types.js';
 export type { ChannelThreadReference } from './channels/types.js';
 export type { CanWriteChatProps, WritableChat } from './chat/access/canWriteChat.js';
 export { canWriteChat } from './chat/access/canWriteChat.js';
@@ -385,6 +396,8 @@ export type { AutonumberFieldArgs } from './fields/baseFields/autonumber/index.j
 export { autonumberField } from './fields/baseFields/autonumber/index.js';
 export type { AutonumberKeyFieldArgs } from './fields/baseFields/autonumber/key.js';
 export { autonumberKeyField } from './fields/baseFields/autonumber/key.js';
+export type { AvatarFieldArgs } from './fields/baseFields/avatar/index.js';
+export { avatarField } from './fields/baseFields/avatar/index.js';
 export type { BarcodeFieldArgs } from './fields/baseFields/barcode/index.js';
 export { barcodeField } from './fields/baseFields/barcode/index.js';
 export type { ColorFieldArgs } from './fields/baseFields/color/index.js';
@@ -491,7 +504,15 @@ export type {
 export type { RunInlineTaskFunction } from './jobs/waitpoints/types.js';
 export type { DatabaseKVAdapterOptions } from './kv/adapters/DatabaseKVAdapter.js';
 export { databaseKVAdapter } from './kv/adapters/DatabaseKVAdapter.js';
-export type { KV, KVAtomicAdapter, KVLock, KVLockCallback, KVSetOptions } from './kv/types.js';
+export type {
+  KV,
+  KVAtomicAdapter,
+  KVLock,
+  KVLockCallback,
+  KVMessageHandler,
+  KVPubSubAdapter,
+  KVSetOptions,
+} from './kv/types.js';
 export { createPieceHelpers, definePiece } from './pieces/definePiece.js';
 export type { EmailPiece } from './pieces/email.js';
 export type {
@@ -579,6 +600,8 @@ export type {
   ToolAnnotations,
   ToolCtx,
   ToolLabel,
+  ToolModelOutput,
+  ToolModelOutputOf,
   ToolOutputLimits,
   ToolSource,
   ToolSummary,

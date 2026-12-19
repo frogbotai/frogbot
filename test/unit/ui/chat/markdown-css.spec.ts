@@ -49,16 +49,23 @@ describe('markdown.css', () => {
 
   it.each([
     ['.fb-markdown__heading-1', '1.0625rem'],
-    ['.fb-markdown__heading-2', '0.9375rem'],
-    ['.fb-markdown__heading-3', '0.8125rem'],
-    ['.fb-markdown__heading-4', '0.8125rem'],
-    ['.fb-markdown__heading-5', '0.8125rem'],
-    ['.fb-markdown__heading-6', '0.8125rem'],
+    ['.fb-markdown__heading-2', 'var(--fb-text-base)'],
+    ['.fb-markdown__heading-3', '0.9375rem'],
+    ['.fb-markdown__heading-4', 'var(--fb-text-sm)'],
+    ['.fb-markdown__heading-5', 'var(--fb-text-sm)'],
+    ['.fb-markdown__heading-6', 'var(--fb-text-sm)'],
   ])('sets message %s to %s', (className, size) => {
     const selector = `.fb-message ${className}`;
 
     expect(declaration(selector, 'font-size')).toEqual([size]);
     expect(declaration(selector, 'line-height')).toEqual(['150%']);
+  });
+
+  it('keeps every message heading semibold', () => {
+    for (const level of [1, 2, 3, 4, 5, 6]) {
+      expect(declaration(`.fb-markdown__heading-${level}`, 'font-weight')).toEqual(['600']);
+      expect(declaration(`.fb-message .fb-markdown__heading-${level}`, 'font-weight')).toEqual([]);
+    }
   });
 
   it('sets message inline code to 13px on the body line height', () => {

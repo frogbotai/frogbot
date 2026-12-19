@@ -8,6 +8,7 @@ import { reassignAccess, recordAccess } from '../roles';
 export const Deals: CollectionConfig = {
   slug: 'deals',
   access: recordAccess('owner'),
+  trash: true,
   admin: {
     icon: 'hand-coins',
     useAsTitle: 'name',
@@ -30,6 +31,9 @@ export const Deals: CollectionConfig = {
         type: 'board',
         groupBy: 'stage',
         defaultFields: ['name', 'company', 'amount', 'closeDate'],
+        components: {
+          ColumnHeader: '/components/PipelineHeader#PipelineHeader',
+        },
       },
     ],
   },
@@ -55,7 +59,7 @@ export const Deals: CollectionConfig = {
       name: 'closeDate',
       type: 'date',
       admin: {
-        date: { pickerAppearance: 'dayOnly', displayFormat: 'MMM d, yyyy' },
+        date: { pickerAppearance: 'dayOnly' },
       },
     },
     {

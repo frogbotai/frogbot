@@ -41,7 +41,7 @@ describe('template prompt', () => {
     });
   }
 
-  it('offers blank first, then asana, crm and gateway, and asks nothing else', async () => {
+  it('offers blank first, then agency, asana, crm and gateway, and asks nothing else', async () => {
     vi.mocked(p.select).mockResolvedValue('asana');
 
     const plan = await resolveTemplatePlan([]);
@@ -51,6 +51,7 @@ describe('template prompt', () => {
       message: 'Template',
       options: [
         { label: 'blank', value: 'blank' },
+        { label: 'agency', value: 'agency' },
         { label: 'asana', value: 'asana' },
         { label: 'crm', value: 'crm' },
         { label: 'gateway', value: 'gateway' },
