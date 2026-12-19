@@ -19,9 +19,12 @@ export type DriveMark = {
 export const MARK_SCAN = 200;
 
 function toMark(doc: Record<string, unknown>): DriveMark {
+  const kind: DriveItemKind =
+    doc.kind === 'folder' ? 'folder' : doc.kind === 'artifact' ? 'artifact' : 'file';
+
   return {
     id: doc.id as DocID,
-    kind: doc.kind === 'folder' ? 'folder' : 'file',
+    kind,
     item: String(doc.item),
     starred: doc.starred === true,
     openedAt: typeof doc.openedAt === 'string' ? doc.openedAt : null,
@@ -57,7 +60,7 @@ export function marksCollection(runtime: DriveRuntime): CollectionConfig {
         required: true,
         index: true,
       },
-      { name: 'kind', type: 'select', options: ['file', 'folder'], required: true },
+      { name: 'kind', type: 'select', options: ['file', 'folder', 'artifact'], required: true },
       { name: 'item', type: 'text', required: true, index: true },
       { name: 'starred', type: 'checkbox', defaultValue: false, index: true },
       { name: 'openedAt', type: 'date', index: true },
@@ -114,7 +117,7 @@ export async function markedItems(
 
 /** Removes every person's marks on items deleted for good. */
 export async function forgetMarks(req: FrogBotRequest, items: readonly DriveItem[]): Promise<void> {
-  for (const kind of ['file', 'folder'] as const) {
+  for (const kind of ['file', 'folder', 'artifact'] as const) {
     const ids = items.filter((item) => item.kind === kind).map(({ id }) => String(id));
 
     if (ids.length === 0) continue;

@@ -31,6 +31,7 @@ export const adminIconExports = [
   'BrandDiscoverIcon',
   'BrandDropboxIcon',
   'BrandFacebookIcon',
+  'BrandFigmaIcon',
   'BrandFrogBotHeadIcon',
   'BrandFrogBotIcon',
   'BrandGitHubIcon',

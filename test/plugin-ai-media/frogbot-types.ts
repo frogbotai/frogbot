@@ -151,6 +151,7 @@ export interface Config {
     messages: Message;
     'frogbot-chat-assets': FrogBotChatAsset;
     'frogbot-chat-turns': FrogBotChatTurn;
+    'frogbot-chat-artifacts': FrogBotChatArtifact;
     'usage-logs': UsageLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
   };
@@ -163,6 +164,7 @@ export interface Config {
     messages: MessagesSelect;
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
     'frogbot-chat-turns': FrogBotChatTurnsSelect;
+    'frogbot-chat-artifacts': FrogBotChatArtifactsSelect;
     'usage-logs': UsageLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
   };
@@ -190,7 +192,9 @@ export interface Config {
         output: unknown;
       };
     };
-    workflows: unknown;
+    workflows: {
+      'ai-media-video': WorkflowAiMediaVideo;
+    };
   };
 }
 export interface UserAuthOperations {
@@ -443,6 +447,30 @@ export interface FrogBotChatTurn {
   state: 'idle' | 'running' | 'awaiting';
   attempt?: string | null;
   leaseUntil?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-artifacts".
+ */
+export interface FrogBotChatArtifact {
+  id: number;
+  kind: string;
+  title?: string | null;
+  content?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  chat: number | Chat;
+  revision?: number | null;
+  updatedBy?: ('agent' | 'person') | null;
+  assets?: (number | FrogBotChatAsset)[] | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -727,6 +755,21 @@ export interface FrogBotChatTurnsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-artifacts_select".
+ */
+export interface FrogBotChatArtifactsSelect {
+  kind?: boolean;
+  title?: boolean;
+  content?: boolean;
+  chat?: boolean;
+  revision?: boolean;
+  updatedBy?: boolean;
+  assets?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "usage-logs_select".
  */
 export interface UsageLogsSelect {
@@ -853,6 +896,13 @@ export interface TaskFrogBotCleanupKv {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "WorkflowAi-media-video".
+ */
+export interface WorkflowAiMediaVideo {
+  input?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "auth".
  */
 export interface Auth {
@@ -864,7 +914,10 @@ declare module 'frogbot' {
     agents: {
       designer: unknown;
       filer: unknown;
+      director: unknown;
+      editor: unknown;
+      studio: unknown;
     };
-    models: 'test/chat' | 'test/image' | 'test/other-image';
+    models: 'test/chat' | 'test/image' | 'test/other-image' | 'test/video';
   }
 }

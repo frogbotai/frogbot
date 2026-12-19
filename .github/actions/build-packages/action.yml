@@ -22,11 +22,16 @@ runs:
       shell: bash
     - run: pnpm -r --filter './packages/**' build
       shell: bash
+    # Only tracked packages: the restored tar can hold another branch's package that this
+    # commit doesn't have, and its folder would fail `pnpm check` in every test job.
     - run: |
-        shopt -s nullglob
-        tar -cf "$RUNNER_TEMP/packages.tar" \
-          packages/*/dist packages/*/*/dist \
-          packages/*/node_modules/.cache/frogbot-build packages/*/*/node_modules/.cache/frogbot-build
+        paths=()
+        for dir in $(git ls-files 'packages/*/package.json' | xargs -n1 dirname | sort -u); do
+          for path in "$dir/dist" "$dir/node_modules/.cache/frogbot-build"; do
+            if [ -e "$path" ]; then paths+=("$path"); fi
+          done
+        done
+        tar -cf "$RUNNER_TEMP/packages.tar" "${paths[@]}"
       shell: bash
     - if: steps.restore.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4

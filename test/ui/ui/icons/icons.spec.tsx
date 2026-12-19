@@ -69,6 +69,7 @@ const iconNames = [
   'BrandGoogleGeminiIcon',
   'BrandAsanaIcon',
   'BrandDropboxIcon',
+  'BrandFigmaIcon',
   'BrandGitHubIcon',
   'BrandGitLabIcon',
   'BrandGoogleIcon',

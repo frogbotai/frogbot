@@ -229,11 +229,14 @@ export function CellEditing({
       if (current?.rowId === next.rowId && current.column === next.column) return;
       if (current && !(await commit())) return;
 
-      panelRef.current.guard(() => {
-        activeRef.current = next;
-        setActive(next);
-        focusCell(next.cell);
-      }, next.rowId);
+      panelRef.current.guard(
+        () => {
+          activeRef.current = next;
+          setActive(next);
+          focusCell(next.cell);
+        },
+        { record: next.rowId },
+      );
     },
     [commit],
   );

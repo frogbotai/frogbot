@@ -30,6 +30,8 @@ import {
 } from './storedFile.js';
 import type { AttachmentSlot } from './toModelInput.js';
 import { boundMedia, markRepeated } from './toModelInput.js';
+import type { ToolFileCache } from './toolFiles.js';
+import { loadToolFiles } from './toolFiles.js';
 
 export type AgentModelMessagesProps = {
   req: FrogBotRequest;
@@ -38,6 +40,9 @@ export type AgentModelMessagesProps = {
   model: string;
   tools: ToolSet;
   onUnavailable: 'throw' | 'marker';
+  /** Read the files tools showed the model without the user's access, as a trusted run does. */
+  overrideAccess?: boolean;
+  toolFiles?: ToolFileCache;
 };
 
 type AssetDocument = {
@@ -81,6 +86,8 @@ export async function toAgentModelMessages({
   model,
   tools,
   onUnavailable,
+  overrideAccess,
+  toolFiles,
 }: AgentModelMessagesProps): Promise<ModelMessage[]> {
   const parts = messages.flatMap((message) =>
     message.parts.flatMap((part) => (isFileReference(part) ? [part] : [])),
@@ -101,10 +108,18 @@ export async function toAgentModelMessages({
     resolve: (name) => (ai ? resolveModel(name, ai) : name),
   });
 
+  const converted = await convertToModelMessages(uiMessages, {
+    tools: { ...mcpReplayTools(uiMessages), ...tools },
+    convertDataPart,
+  });
+
   return (
-    await convertToModelMessages(uiMessages, {
-      tools: { ...mcpReplayTools(uiMessages), ...tools },
-      convertDataPart,
+    await loadToolFiles({
+      req,
+      messages: converted,
+      overrideAccess,
+      chatId,
+      cache: toolFiles,
     })
   ).map(escapeNoticeTags);
 }

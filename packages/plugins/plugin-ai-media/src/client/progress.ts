@@ -17,8 +17,8 @@ const TICK_MS = 500;
  * Time-based progress for a generation that reports none: fast at first, 90% at 45 seconds, then
  * creeping toward 99 and never reaching 100.
  */
-export function progressAt(elapsedMs: number): number {
-  const t = Math.max(0, elapsedMs / EXPECTED_MS);
+export function progressAt(elapsedMs: number, expectedMs = EXPECTED_MS): number {
+  const t = Math.max(0, elapsedMs / expectedMs);
 
   if (t >= 1) return Math.min(99, Math.floor(90 + 10 * (1 - Math.exp(-1.5 * (t - 1)))));
 
@@ -36,7 +36,7 @@ export function progressAt(elapsedMs: number): number {
 }
 
 /** The progress of a generation started at `startedAt`, ticking every 500 ms while the tab shows. */
-export function useProgress(startedAt: number, running: boolean): number {
+export function useProgress(startedAt: number, running: boolean, expectedMs?: number): number {
   const [now, setNow] = useState(startedAt);
 
   useEffect(() => {
@@ -65,5 +65,5 @@ export function useProgress(startedAt: number, running: boolean): number {
     };
   }, [running]);
 
-  return progressAt(now - startedAt);
+  return progressAt(now - startedAt, expectedMs);
 }

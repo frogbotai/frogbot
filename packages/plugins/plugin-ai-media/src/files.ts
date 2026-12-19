@@ -110,6 +110,55 @@ function resolveReference(
   }
 }
 
+type Found = {
+  collection: string;
+  doc: Record<string, unknown> & { id: number | string };
+  filename: string;
+  label: string;
+  mimeType: string;
+};
+
+async function findReference(
+  ctx: ToolCtx,
+  reference: MediaReference,
+  kind: 'image' | 'media',
+): Promise<Found> {
+  const resolved = resolveReference(ctx, reference);
+  const label = referenceLabel(reference);
+  const missing = new Error(`Reference ${label} isn't a file you can read.`);
+
+  if (!resolved || !uploadCollection(ctx, resolved.collection)) throw missing;
+
+  const { collection, id } = resolved;
+  const doc = await ctx.req.frogbot
+    .findByID({ collection, id, depth: 0, overrideAccess: false, req: ctx.req })
+    .catch(() => undefined);
+
+  const filename = doc?.filename;
+  const mimeType = typeof doc?.mimeType === 'string' ? doc.mimeType : '';
+
+  if (!doc || typeof filename !== 'string') throw missing;
+
+  if (kind === 'image' && !mimeType.startsWith('image/')) {
+    throw new Error(`Reference ${label} is ${mimeType || 'not an image'}; use an image.`);
+  }
+
+  if (kind === 'media' && !/^(image|video)\//.test(mimeType)) {
+    throw new Error(`Reference ${label} is ${mimeType || 'not a file'}; use an image or a video.`);
+  }
+
+  return { collection, doc, filename, label, mimeType };
+}
+
+/** Checks the run's user can read each reference, without reading the files. */
+export async function checkReferences(
+  ctx: ToolCtx,
+  references: readonly MediaReference[],
+  kind: 'image' | 'media',
+): Promise<void> {
+  for (const reference of references) await findReference(ctx, reference, kind);
+}
+
 /**
  * Reads each reference as the run's user, with access checked even in a run that skips it, before
  * the provider is called. A file the user can't read fails the same way as one that doesn't exist.
@@ -122,25 +171,11 @@ export async function readReferences(
   const files: ReferenceFile[] = [];
 
   for (const reference of references) {
-    const resolved = resolveReference(ctx, reference);
-    const label = referenceLabel(reference);
-    const missing = new Error(`Reference ${label} isn't a file you can read.`);
-
-    if (!resolved || !uploadCollection(ctx, resolved.collection)) throw missing;
-
-    const { collection, id } = resolved;
-    const doc = await ctx.req.frogbot
-      .findByID({ collection, id, depth: 0, overrideAccess: false, req: ctx.req })
-      .catch(() => undefined);
-
-    const filename = doc?.filename;
-    const mimeType = typeof doc?.mimeType === 'string' ? doc.mimeType : '';
-
-    if (!doc || typeof filename !== 'string') throw missing;
-
-    if (kind === 'image' && !mimeType.startsWith('image/')) {
-      throw new Error(`Reference ${label} is ${mimeType || 'not an image'}; use an image.`);
-    }
+    const { collection, doc, filename, label, mimeType } = await findReference(
+      ctx,
+      reference,
+      kind,
+    );
 
     const data = await readStoredBytes({
       req: ctx.req,
@@ -182,7 +217,7 @@ export function mediaFilename(alt: string, mimeType: string, index: number, coun
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 60)
-      .replace(/-+$/, '') || 'image';
+      .replace(/-+$/, '') || (mimeType.startsWith('video/') ? 'video' : 'image');
 
   const extension =
     EXTENSIONS[mimeType] ?? mimeType.split('/')[1]?.replace(/[^a-z0-9]/g, '') ?? 'bin';

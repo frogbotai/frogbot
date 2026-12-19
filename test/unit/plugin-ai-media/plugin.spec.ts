@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { mediaFilename } from '../../../packages/plugins/plugin-ai-media/src/files.js';
-import { aiMediaPlugin, imageTools } from '../../../packages/plugins/plugin-ai-media/src/index.js';
+import {
+  aiMediaPlugin,
+  cancelVideoTool,
+  generateVideoTool,
+  imageTools,
+  videoStatusTool,
+  videoTools,
+} from '../../../packages/plugins/plugin-ai-media/src/index.js';
 
 type Config = Parameters<ReturnType<typeof aiMediaPlugin>>[0];
 
@@ -44,6 +51,77 @@ describe('aiMediaPlugin', () => {
   });
 });
 
+describe('aiMediaPlugin with video tools', () => {
+  it('registers the video job and its endpoints, and checks a video destination', async () => {
+    const base = {
+      collections: [{ slug: 'posts', fields: [] }],
+      agents: [
+        {
+          slug: 'director',
+          tools: videoTools({
+            models: ['xai/grok-imagine-video'],
+            destination: { collection: 'posts' },
+          }),
+        },
+      ],
+    } as never;
+
+    await expect(async () => aiMediaPlugin()(base)).rejects.toThrow(
+      'agent "director" saves media to "posts", which isn\'t an upload collection.',
+    );
+
+    const config = await aiMediaPlugin()(
+      configWith([{ slug: 'media', upload: true, fields: [] }], 'media'),
+    );
+
+    expect(config.jobs?.workflows?.map((workflow) => workflow.slug)).toEqual(['ai-media-video']);
+    expect(config.endpoints?.map((endpoint) => `${endpoint.method} ${endpoint.path}`)).toEqual([
+      'get /ai-media/videos/:id',
+      'post /ai-media/videos/:id/cancel',
+    ]);
+  });
+});
+
+describe('videoTools', () => {
+  const models = ['xai/grok-imagine-video'] as const;
+
+  it('returns start, status and cancel, each also on its own', () => {
+    expect(videoTools({ models }).map((tool) => tool.slug)).toEqual([
+      'generate_video',
+      'video_status',
+      'cancel_video',
+    ]);
+    expect(generateVideoTool({ models }).slug).toBe('generate_video');
+    expect(videoStatusTool({ models }).slug).toBe('video_status');
+    expect(cancelVideoTool({ models }).slug).toBe('cancel_video');
+  });
+
+  it('needs a model, and offers only the listed ones', () => {
+    expect(() => videoTools({ models: [] as never })).toThrow(
+      '[plugin-ai-media] generateVideoTool needs at least one model in `models`.',
+    );
+
+    const [tool] = videoTools({ models });
+
+    expect(tool.inputSchema.safeParse({ prompt: 'p', alt: 'a', model: 'x/y' }).success).toBe(false);
+    expect(
+      tool.inputSchema.safeParse({ prompt: 'p', alt: 'a', aspectRatio: '16:9', duration: 4 })
+        .success,
+    ).toBe(true);
+  });
+
+  it('runs at once by default and passes access and approval through', () => {
+    const access = () => true;
+
+    expect(videoTools({ models })[0].approval).toBeUndefined();
+    expect(videoTools({ models, access, approval: 'ask' })).toEqual([
+      expect.objectContaining({ access, approval: 'ask' }),
+      expect.objectContaining({ access, approval: 'ask' }),
+      expect.objectContaining({ access, approval: 'ask' }),
+    ]);
+  });
+});
+
 describe('imageTools', () => {
   it('needs a model', () => {
     expect(() => imageTools({ models: [] as never })).toThrow(
@@ -77,6 +155,8 @@ describe('mediaFilename', () => {
     ['A frog on a leaf', 'image/jpeg', 1, 2, 'a-frog-on-a-leaf-2.jpg'],
     ['Café crème!', 'image/webp', 0, 1, 'cafe-creme.webp'],
     ['???', 'image/png', 0, 1, 'image.png'],
+    ['A frog jumping', 'video/mp4', 0, 1, 'a-frog-jumping.mp4'],
+    ['???', 'video/mp4', 0, 1, 'video.mp4'],
   ])('names %s (%s) %i of %i as %s', (alt, mimeType, index, count, expected) => {
     expect(mediaFilename(alt, mimeType, index, count)).toBe(expected);
   });

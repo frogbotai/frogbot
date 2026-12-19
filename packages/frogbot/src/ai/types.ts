@@ -10,7 +10,7 @@ import type {
   ToolChoice,
   ToolSet,
 } from 'ai';
-import type { experimental_evaluate } from 'ai';
+import type { experimental_evaluate, experimental_startVideo, JSONValue } from 'ai';
 
 import type { CatalogModelId } from '../ai/generated.js';
 import type { ProviderName } from '../ai/providerNames.js';
@@ -377,11 +377,44 @@ export type TranscribeOpts = BaseAIOpts & {
   abortSignal?: AbortSignal;
 };
 
-export type GenerateVideoOpts = BaseAIOpts & {
-  prompt: string;
-  providerOptions?: Record<string, unknown>;
-  abortSignal?: AbortSignal;
+type VideoCallOptions = Omit<
+  Parameters<typeof experimental_startVideo>[0],
+  'model' | 'providerOptions' | 'maxRetries' | 'maxVideosPerCall' | 'webhookUrl'
+>;
+
+/** A video prompt: text, or an image to animate with optional text. */
+export type GenerateVideoPrompt = VideoCallOptions['prompt'];
+
+export type GenerateVideoOpts = BaseAIOpts &
+  VideoCallOptions & {
+    providerOptions?: Record<string, unknown>;
+  };
+
+/** Options for `startVideo`: the same as `generateVideo`'s. */
+export type StartVideoOpts = GenerateVideoOpts;
+
+/** What `startVideo` returns: the reference to pass to `getVideoStatus`, from any process. */
+export type StartVideoResult = {
+  /** The provider's reference to the generation. It is JSON, so it can be stored. */
+  operation: JSONValue;
+  warnings: unknown[];
 };
+
+export type GetVideoStatusOpts = BaseAIOpts & {
+  /** The `operation` that `startVideo` returned. */
+  operation: JSONValue;
+  abortSignal?: AbortSignal;
+  headers?: Record<string, string>;
+};
+
+/** A finished video's bytes. */
+export type GeneratedVideo = { uint8Array: Uint8Array; mediaType: string };
+
+/** One check of a started video: still pending, failed with the provider's message, or done. */
+export type GetVideoStatusResult =
+  | { status: 'pending' }
+  | { status: 'error'; error: string }
+  | { status: 'completed'; videos: GeneratedVideo[]; warnings: unknown[] };
 
 export type RerankOpts = BaseAIOpts & {
   query: string;

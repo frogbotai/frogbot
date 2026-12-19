@@ -39,16 +39,28 @@ export type SidePanelEntry = {
 
 /** How an entry opens. */
 export type SidePanelOpenOptions = {
-  /** The agent opened it: the panel opens only when it's closed, so the agent never takes it from the person. */
+  /**
+   * The agent suggested it, as an artifact card does while it streams: the panel opens only when
+   * it's closed, so a suggestion never takes it from the person, and `open` resolves `'held'`
+   * otherwise.
+   */
   agent?: boolean;
-  /** It opened from inside the panel: the entry shown now becomes the back link's target. */
-  from?: 'panel';
+  /**
+   * Who asked for it, making the entry shown now the back link's target: `panel` for a link inside
+   * the panel, `agent` for an open someone asked the agent for, as through `open_record`. An
+   * `agent` open takes an open panel and never asks about unsaved edits: the guard saves them or
+   * holds the open, and `open` resolves `'held'`.
+   */
+  from?: 'agent' | 'panel';
   /**
    * The content shown now moved to it on its own, as a record panel does after Duplicate: it takes
    * the shown entry's place and keeps the back link, without asking the guard.
    */
   replace?: boolean;
 };
+
+/** Whether `open` showed the entry, or something kept the entry shown now. */
+export type SidePanelOpenResult = 'held' | 'shown';
 
 export type SidePanelContextValue = {
   /** The entry shown now, while the panel is open. */
@@ -58,8 +70,12 @@ export type SidePanelContextValue = {
   /** Every entry opened since the provider mounted, the latest first. */
   opened: readonly SidePanelEntry[];
   expanded: boolean;
-  /** Shows an entry. Returns false when `agent` is set and the panel already shows something. */
-  open: (entry: SidePanelEntry, options?: SidePanelOpenOptions) => boolean;
+  /**
+   * Shows an entry, resolving `'shown'` once it shows. It resolves `'held'` when a suggestion from
+   * the agent meets an open panel, an `agent` open meets unsaved edits, or the person chooses to stay
+   * when the leave dialog asks. Opening the entry shown now keeps its view.
+   */
+  open: (entry: SidePanelEntry, options?: SidePanelOpenOptions) => Promise<SidePanelOpenResult>;
   close: () => void;
   /** Returns to the parent entry. */
   back: () => void;
@@ -77,8 +93,16 @@ export type SidePanelContextValue = {
   holdEscape: () => () => void;
 };
 
+/** How a guard treats a change that unsaved edits would hold off. */
+export type SidePanelGuardOptions = {
+  /** `false` never opens a dialog: edits it can't save at once hold the change, and `held` runs. */
+  ask?: boolean;
+  /** Runs when the change won't run: held without asking, or the person chose to stay. */
+  held?: () => void;
+};
+
 /** Runs or holds off a change to what the panel shows. */
-export type SidePanelGuard = (proceed: () => void) => void;
+export type SidePanelGuard = (proceed: () => void, options?: SidePanelGuardOptions) => void;
 
 /** Below this width the panel covers the page as a sheet. */
 export const SIDE_PANEL_SHEET_QUERY = '(max-width: 63.99rem)';
@@ -155,6 +179,7 @@ export function SidePanelProvider({
   const [opened, setOpened] = useState<SidePanelEntry[]>([]);
   const [expanded, setExpanded] = useState(false);
   const entryRef = useRef(entry);
+  const parentsRef = useRef(parents);
   const guardRef = useRef<SidePanelGuard | undefined>(undefined);
   const layersRef = useRef(0);
 
@@ -175,6 +200,7 @@ export function SidePanelProvider({
   const show = useCallback(
     (next: SidePanelEntry | undefined, stack: SidePanelEntry[]) => {
       entryRef.current = next;
+      parentsRef.current = stack;
       setEntry(next);
       setParents(stack);
       if (!next) setExpanded(false);
@@ -187,47 +213,56 @@ export function SidePanelProvider({
     [param],
   );
 
-  const guarded = useCallback((change: () => void) => {
+  const guarded = useCallback((change: () => void, options?: SidePanelGuardOptions) => {
     const guard = guardRef.current;
 
-    if (guard) guard(change);
+    if (guard) guard(change, options);
     else change();
   }, []);
 
   const open = useCallback<SidePanelContextValue['open']>(
     (next, options) => {
       const current = entryRef.current;
+      const parents = parentsRef.current;
 
-      if (options?.agent && current) return false;
+      if (current && sameEntry(current, next)) {
+        if (next.label !== current.label) show({ ...current, ...withoutView(next) }, parents);
 
-      if (sameEntry(current, next)) {
-        if (current && next.label !== current.label) show({ ...current, ...next }, parents);
-
-        return true;
+        return Promise.resolve('shown');
       }
 
-      if (options?.replace && current) {
+      if (current && options?.agent) return Promise.resolve('held');
+
+      if (current && options?.replace) {
         show(next, parents);
 
-        return true;
+        return Promise.resolve('shown');
       }
 
-      const stack = options?.from === 'panel' && current ? [...parents, withoutView(current)] : [];
+      return new Promise((resolve) => {
+        const change = () => {
+          const shown = entryRef.current;
 
-      guarded(() => show(next, stack));
+          show(next, shown && options?.from ? [...parentsRef.current, withoutView(shown)] : []);
+          resolve('shown');
+        };
 
-      return true;
+        const held = () => resolve('held');
+
+        guarded(change, options?.from === 'agent' ? { ask: false, held } : { held });
+      });
     },
-    [guarded, parents, show],
+    [guarded, show],
   );
 
   const close = useCallback(() => guarded(() => show(undefined, [])), [guarded, show]);
 
   const back = useCallback(() => {
+    const parents = parentsRef.current;
     const parent = parents.at(-1);
 
     if (parent) guarded(() => show(parent, parents.slice(0, -1)));
-  }, [guarded, parents, show]);
+  }, [guarded, show]);
 
   const setGuard = useCallback((guard: SidePanelGuard | undefined) => {
     guardRef.current = guard;

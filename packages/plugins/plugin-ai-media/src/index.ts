@@ -1,18 +1,34 @@
 import { definePlugin, type FrogBotConfig, type Plugin } from 'frogbot';
 
+import { videoEndpoints } from './endpoints.js';
+import { videoWorkflow } from './job.js';
 import { mediaTool } from './registry.js';
 
+export { type ChooseMediaInput, type ChooseMediaOutput, mediaGallery } from './gallery.js';
 export { type GenerateImageTool, imageTools } from './image.js';
 export type {
   GenerateImageInput,
   GenerateImageResult,
+  GenerateVideoInput,
+  GenerateVideoResult,
   ImageToolsOptions,
   MediaDestination,
   MediaFile,
   MediaReference,
   MediaToolsOptions,
   UploadSlug,
+  VideoJob,
+  VideoJobStatus,
+  VideoToolsOptions,
 } from './types.js';
+export {
+  cancelVideoTool,
+  type GenerateVideoTool,
+  generateVideoTool,
+  type VideoJobTool,
+  videoStatusTool,
+  videoTools,
+} from './video.js';
 
 declare module 'frogbot' {
   interface RegisteredPlugins {
@@ -48,13 +64,21 @@ const aiMedia = definePlugin<Record<string, never>>({
   plugin: ({ config }) => {
     checkDestinations(config);
 
-    return config;
+    return {
+      ...config,
+      endpoints: [...(config.endpoints ?? []), ...videoEndpoints],
+      jobs: {
+        ...config.jobs,
+        workflows: [...(config.jobs?.workflows ?? []), videoWorkflow()],
+      },
+    };
   },
 });
 
 /**
- * Image and video tools for agents. List it in `plugins`, which checks each tool's destination when
- * the config loads, then list `imageTools(...)` in an agent's `tools`.
+ * Image and video tools for agents. List it in `plugins`, which adds the video job and checks each
+ * tool's destination when the config loads, then list `imageTools(...)` or `videoTools(...)` in an
+ * agent's `tools`, and `mediaGallery` in its `artifacts` to let a person compare and pick.
  */
 export function aiMediaPlugin(): Plugin {
   return aiMedia({});

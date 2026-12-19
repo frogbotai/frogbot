@@ -125,6 +125,7 @@ function emailWarnings(warn: ReturnType<typeof vi.fn>) {
 
 function makeConfig(): FrogBotSanitizedConfig {
   return {
+    admin: { user: 'users' },
     collections: [
       { slug: 'posts', auth: false },
       { slug: 'users', auth: true },

@@ -6,7 +6,7 @@ import { Link, Thumbnail, useConfig, useIntersect, useTranslation } from '@paylo
 import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { ClientCollectionConfig, ClientField, DefaultCellComponentProps } from 'payload';
 import { formatAdminURL, getBestFitFromSizes, isImage } from 'payload/shared';
-import { Fragment, type ReactNode, useEffect, useRef } from 'react';
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { ShimmerEffect } from '../../../components/shimmer-effect.js';
 import { toCellData } from '../../views/cells.js';
@@ -21,6 +21,9 @@ export type RelationshipCellProps = DefaultCellComponentProps & {
 export type RelatedValue = { relationTo: string; value: number | string };
 
 type RelatedDoc = Record<string, unknown> & { id: number | string };
+
+/** Dispatched on a `.fb-relationship-cell` to load its values before it scrolls into view. */
+export const RELATIONSHIP_LOAD_EVENT = 'fb-relationship-cell-load';
 
 const TOTAL_TO_SHOW = 3;
 
@@ -89,10 +92,10 @@ function FilePreview({
 }
 
 /**
- * The cell for relationship, upload and join fields. It loads only visible values, batched through
- * FrogBot's `RelationshipProvider` (or Payload's, in tables Payload renders), shows a fixed-size
- * shimmer while they load, and never prints Payload's `<No {label}>` text: a real empty is blank,
- * or a dash in a record.
+ * The cell for relationship, upload and join fields. It loads its values once visible, or on
+ * {@link RELATIONSHIP_LOAD_EVENT}, batched through FrogBot's `RelationshipProvider` (or Payload's,
+ * in tables Payload renders), shows a fixed-size shimmer while they load, and never prints
+ * Payload's `<No {label}>` text: a real empty is blank, or a dash in a record.
  */
 export function RelationshipCell(props: RelationshipCellProps) {
   const {
@@ -122,10 +125,23 @@ export function RelationshipCell(props: RelationshipCellProps) {
   const values = all.slice(0, TOTAL_TO_SHOW);
   const key = JSON.stringify(values);
   const requested = useRef<string>(undefined);
+  const rendered = all.length > 0;
+  const node = useRef<HTMLDivElement>(null);
+  const [wanted, setWanted] = useState(false);
   const visible =
-    typeof window !== 'undefined' &&
-    entry !== undefined &&
-    entry.boundingClientRect.top < window.innerHeight;
+    wanted ||
+    (typeof window !== 'undefined' &&
+      entry !== undefined &&
+      entry.boundingClientRect.top < window.innerHeight);
+
+  useEffect(() => {
+    const element = node.current;
+    const want = () => setWanted(true);
+
+    element?.addEventListener(RELATIONSHIP_LOAD_EVENT, want);
+
+    return () => element?.removeEventListener(RELATIONSHIP_LOAD_EVENT, want);
+  }, [rendered]);
 
   useEffect(() => {
     if (!visible || requested.current === key) return;
@@ -137,7 +153,7 @@ export function RelationshipCell(props: RelationshipCellProps) {
     if (missing.length) getRelationships(missing);
   }, [documents, getRelationships, key, values, visible]);
 
-  if (!all.length) {
+  if (!rendered) {
     return empty === 'dash' ? <span className="fb-relationship-cell__empty">—</span> : null;
   }
 
@@ -188,8 +204,9 @@ export function RelationshipCell(props: RelationshipCellProps) {
   const body = (
     <div
       className="relationship-cell fb-relationship-cell"
-      ref={(node) => {
-        if (node) intersectionRef(node);
+      ref={(element) => {
+        node.current = element;
+        if (element) intersectionRef(element);
       }}
     >
       {items}
