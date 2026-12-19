@@ -1,37 +1,21 @@
-import { z } from 'zod';
-
-import type { NotionClient } from './client.js';
+import type { NotionDataSource } from './dataSources.js';
 import { hasValue } from './properties.js';
 
-const databaseSchema = z
-  .object({
-    properties: z.record(z.string(), z.object({ type: z.string() }).passthrough()),
-  })
-  .passthrough();
-
-export async function buildFilters({
-  client,
-  databaseId,
+export function buildFilters({
+  source,
   fields,
   match,
-  signal,
 }: {
-  client: NotionClient;
-  databaseId: string;
+  source: NotionDataSource;
   fields: Record<string, unknown>;
   match: 'contains' | 'equals';
-  signal?: AbortSignal;
 }) {
-  const database = databaseSchema.parse(
-    await client.request({ path: `/databases/${databaseId}`, signal }),
-  );
-
   const filters: Record<string, unknown>[] = [];
 
   Object.entries(fields).forEach(([name, value]) => {
     if (!hasValue(value)) return;
 
-    const type = database.properties[name]?.type;
+    const type = source.properties[name]?.type;
 
     switch (type) {
       case 'title':

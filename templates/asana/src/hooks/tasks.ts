@@ -12,8 +12,9 @@ export const relationId = (value: unknown): number | string | undefined =>
 
 /**
  * A subtask takes its parent's project, so `+` on a task needs no project pick, and a task can't
- * sit under one of its own subtasks. A saved parent that was deleted is cleared, so the subtask
- * becomes a top-level task in its project instead of failing validation.
+ * sit under one of its own subtasks. A saved parent that was deleted for good is cleared, so the
+ * subtask becomes a top-level task in its project instead of failing validation. A parent in the
+ * trash still counts, so restoring it brings its subtasks back with it.
  */
 export const followParent: CollectionBeforeValidateHook = async ({
   data,
@@ -34,6 +35,7 @@ export const followParent: CollectionBeforeValidateHook = async ({
       disableErrors: true,
       overrideAccess: true,
       req,
+      trash: true,
     });
 
   const parent = await find(id);

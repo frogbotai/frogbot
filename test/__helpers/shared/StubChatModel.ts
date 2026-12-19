@@ -15,6 +15,8 @@ export type StubChatResponse = {
   hold?: Promise<void>;
   error?: { status: number; body: unknown };
   usage?: StubUsage;
+  /** Ends the reply with `finish_reason: 'length'`, as a model that hit its output limit does. */
+  length?: boolean;
 };
 
 export type StubTitleResponse = {
@@ -145,7 +147,7 @@ export async function startStubChatModel(port: number): Promise<StubChatModel> {
     }
 
     const calls = response.toolCalls ?? [];
-    const finishReason = calls.length > 0 ? 'tool_calls' : 'stop';
+    const finishReason = calls.length > 0 ? 'tool_calls' : response.length ? 'length' : 'stop';
     const completion = { id: `stub-${requests.length}`, created: 1, model: 'stub' };
 
     if (!body.stream) {

@@ -423,26 +423,25 @@ describe('messages structured output forwarded upstream', () => {
   });
 });
 
-describe('messages metadata.user_id explicit 400', () => {
-  it('rejects metadata.user_id with a typed, param-attributed 400 (not a silent drop)', async () => {
-    let upstreamCalled = false;
+describe('messages metadata.user_id', () => {
+  it('accepts metadata.user_id and forwards it to Anthropic as metadata.userId', async () => {
+    let callOptions: LanguageModelV4CallOptions | undefined;
     const app = makeAppWithModel(
       'anthropic',
       createRecordingModel({
-        onCall: () => {
-          upstreamCalled = true;
+        onCall: (options) => {
+          callOptions = options;
         },
       }),
     );
 
-    const { status, body } = await postMessages(app, {
+    const { status } = await postMessages(app, {
       metadata: { user_id: 'user-123' },
     });
 
-    expect(status).toBe(400);
-    expect(body).toHaveProperty('type', 'error');
-    expect(body).toHaveProperty('error.type', 'invalid_request_error');
-    expect(body).toHaveProperty('error.param', 'metadata.user_id');
-    expect(upstreamCalled).toBe(false);
+    expect(status).toBe(200);
+    expect(callOptions?.providerOptions?.anthropic).toMatchObject({
+      metadata: { userId: 'user-123' },
+    });
   });
 });

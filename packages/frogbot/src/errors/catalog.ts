@@ -117,6 +117,12 @@ const authErrors = {
     exit: 3,
     docs: '/authentication/operations#unlock',
   },
+  'auth.local-user': {
+    status: 404,
+    title: 'No user to sign in as on this computer.',
+    hint: "`admin.autoLogin` names a user that doesn't exist. Create it with `frogbot users create <email>`, name another user, or remove `admin.autoLogin`.",
+    docs: '/authentication/overview#auto-login',
+  },
   'auth.unverified-email': {
     status: 403,
     title: "This account's email isn't verified.",
@@ -178,6 +184,12 @@ const docErrors = {
     title: "The file couldn't be read.",
     hint: "Check the storage adapter's settings and credentials in the server log.",
     docs: '/upload/overview',
+  },
+  'upload.file-missing': {
+    status: 404,
+    title: "The file isn't on disk.",
+    hint: "Move the files into the collection's `upload.staticDir`, or set `upload.staticDir` to the folder that holds them.",
+    docs: '/upload/overview#collection-upload-options',
   },
   'upload.delete-failed': {
     status: 500,

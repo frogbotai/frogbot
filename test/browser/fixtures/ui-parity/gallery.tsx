@@ -326,7 +326,7 @@ function Gallery({ theme }: { theme: string }) {
           placeholder="Ask anything"
           submitContent="Send"
           stopContent="Stop"
-          startSlot={
+          afterAddMenu={
             <ComposerSelect
               value="build"
               options={[

@@ -163,6 +163,23 @@ const asset = await saveChatAsset({
 
 The helper requires chat persistence and a current chat on `ctx.agent.chatId`; it records the requesting user as the owner. It doesn't read Word, Excel or PowerPoint files when saving them, so a tool can save any file, including one that can't be read. FrogBot reads such a file the first time a turn sends it to a model.
 
+A tool whose work ends after its call, such as one that starts a background job, can change its stored result later with `updateToolOutput`. Save `ctx.agent.toolCallId` and `ctx.agent.chatId` when the tool runs, then:
+
+```ts
+import { updateToolOutput } from 'frogbot/tools'
+
+const updated = await updateToolOutput({
+  req,
+  chatId,
+  toolCallId,
+  toolName: 'my_tool',
+  matches: (output) => output?.jobId === jobId,
+  output: { status: 'done' },
+})
+```
+
+Only the newest finished call (`output-available`) of `toolName` with that ID changes, and the agent reads the new result on the chat's next turn. Some providers reuse call IDs such as `call_0` from turn to turn, so `toolName` leaves other tools' calls alone, and the optional `matches` picks your call by its current output. It returns `false` when the call is gone, not saved yet, or never finished. A tool's work can end before the turn saves its call, so try again later when it returns `false`. [Deep research](/plugins/deep-research#the-done-note) uses it for its done note.
+
 ### How attachments reach the agent
 
 Every agent turn sends the chat's attachments to the model again, prepared for the model that turn uses. This covers sending a message, continuing after a question, queued and steered messages, channel conversations, and the agent's Local API `generate`, `stream`, and `streamMessage`. Saved messages never change: the preparation applies only to what the model receives.
@@ -379,6 +396,53 @@ export default buildConfig({
 
 Each entry can also use a component definition with `clientProps`. Use the role slots for small additions or replacements. Use `Chat` when you need to replace the conversation shell while retaining FrogBot's default route loading and navigation.
 
+### Title and composer slots
+
+The chat's title sits in the top bar where the breadcrumbs go: the agent picker, then the open chat's name. The composer row holds the + menu, the model picker, the microphone and Send. Singular slots replace one part; list slots add components to a part. To remove a part, give a component that returns `null`.
+
+| Slot | Kind | Replaces or adds to | Props |
+| --- | --- | --- | --- |
+| `ChatTitle` | replace | The title: agent picker, then the chat's name | `agentPicker`, `title` (none for a new chat) |
+| `AgentPicker` | replace | The agent picker inside the title | `selectedAgent`, `onAgentChange` |
+| `AddMenu` | replace | The + button and its menu | none; reads `useComposer()` |
+| `composerMenuItems` | add | The + menu, after Add files and Slash commands | none; use `ComposerMenuItem` |
+| `afterAddMenu` | add | The composer row, after + | none |
+| `beforeModelPicker` | add | The composer row's right side, before the model picker | none |
+| `ModelPicker` | replace | The model and effort picker | the `ModelSelector` props |
+| `MicButton` | replace | The microphone | none; reads `useComposer()` |
+| `SendButton` | replace | Send, Stop and Queue | none; reads `useComposer()` |
+
+The built-in agent picker shows only when there is more than one agent to choose; a replacement always renders. Buttons on the right of the top bar use the root [`actions`](/custom-components/root-components#actions) slot. See [Composer slots](/chat/ui-chat#composer-slots) for `useComposer()`.
+
+```ts
+export default buildConfig({
+  // required options omitted
+  admin: {
+    components: {
+      chat: {
+        ChatTitle: '/components/ProjectTitle#ProjectTitle',
+        composerMenuItems: ['/components/AddFromDrive#AddFromDrive'],
+      },
+    },
+  },
+})
+```
+
+```tsx
+'use client'
+
+import { ChatTitle, type ChatTitleProps } from '@frogbotai/ui/chat'
+
+export function ProjectTitle(props: ChatTitleProps) {
+  return (
+    <>
+      <ProjectSwitcher />
+      <ChatTitle {...props} />
+    </>
+  )
+}
+```
+
 ## Site icons in link rows
 
 Link rows in tool cards, such as search results, show each site's icon. A row tries the icon its tool result carries, then an icon from `admin.chat.faviconUrl`, then the host's first letter. Icons show as they are in both themes.
@@ -416,7 +480,7 @@ A tool-heavy turn can make dozens of calls before it answers. The chat folds the
 | Normal | Each run of tool calls and thinking between two pieces of the answer as one line with a list icon, such as "Read 3 pages, ran a command". Clicking the line opens one line per step, its icon and label; clicking a step opens its card. |
 | Focus | Only the answer. A reply with no answer text, such as one stopped early, shows its runs as Normal does. |
 
-A failed, denied or stopped call, a call waiting for approval, and an interactive card, such as `write_todos` or a question, never fold: they show as their own rows at every level. A tool's card is interactive when it sets [`ownRow`](/agents/overview#tool-options); client tools do by default. Display cards, such as web search results or `read_todos`, fold with the run and show as a step line that opens to the card. A custom `component` shows as a step line when it is built on `toolCard()` or `ToolCard`; otherwise it shows as it is. While a run streams, its last 2 steps show, with the older ones behind a line worded like the folded one: the server's summary of the calls that finished, or `used` and the tools' labels until the first one does. The run folds into its line once the answer starts or the turn ends. Folded steps, and runs Focus hides, stay mounted, so a card keeps its state when the line opens. A line too long for its row wraps to two lines and shows in full as a tooltip.
+A failed, denied or stopped call, a call waiting for approval, and an interactive card, such as a question, never fold: they show as their own rows at every level. A tool's card is interactive when it sets [`ownRow`](/agents/overview#tool-options); client tools do by default. Display cards, such as web search results or `read_todos`, fold with the run and show as a step line that opens to the card. A custom `component` shows as a step line when it is built on `toolCard()` or `ToolCard`; otherwise it shows as it is. While a run streams, its last 2 steps show, with the older ones behind a line worded like the folded one: the server's summary of the calls that finished, or `used` and the tools' labels until the first one does. The run folds into its line once the answer starts or the turn ends. Folded steps, and runs Focus hides, stay mounted, so a card keeps its state when the line opens. A line too long for its row wraps to two lines and shows in full as a tooltip. The to-do tools show one Task List card per plan in a turn and pin the active step above the composer while the turn runs: see [Track chat todos](/agents/overview#track-chat-todos).
 
 When a person stops a turn, a call still running leaves its line and shows as its own **Stopped** row, at Focus too. The server stores it as a failed call, so after a reload it reads **Failed**.
 

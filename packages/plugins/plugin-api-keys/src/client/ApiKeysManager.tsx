@@ -16,13 +16,12 @@ import {
   DialogTrigger,
   Input,
   Label,
-  Tooltip,
 } from '@frogbotai/ui';
 import { Button as AdminButton, useConfig, useListQuery, useRouteCache } from '@frogbotai/ui/admin';
-import { CopyIcon } from '@frogbotai/ui/icons';
 import { type ReactNode, useId, useMemo, useRef, useState } from 'react';
 
 import { CreateKeyDataContext } from './createKeyData.js';
+import { NewKey } from './NewKey.js';
 
 export type ApiKeysManagerProps = {
   collectionSlug?: string;
@@ -71,6 +70,7 @@ export function ApiKeysManager(props: ApiKeysManagerProps) {
   const collectionSlug = props.collectionSlug ?? listQuery.collectionSlug;
   const { clearRouteCache } = useRouteCache();
   const nameId = useId();
+  const nameLabelId = useId();
   const expiresId = useId();
   const expiresHintId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -81,8 +81,6 @@ export function ApiKeysManager(props: ApiKeysManagerProps) {
   const [token, setToken] = useState<string>();
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [hoveredControl, setHoveredControl] = useState<'icon' | 'token'>();
 
   function changeOpen(next: boolean) {
     if (next) {
@@ -91,8 +89,6 @@ export function ApiKeysManager(props: ApiKeysManagerProps) {
       setData({});
       setToken(undefined);
       setError(undefined);
-      setCopied(false);
-      setHoveredControl(undefined);
     } else if (token) {
       clearRouteCache();
     }
@@ -128,12 +124,6 @@ export function ApiKeysManager(props: ApiKeysManagerProps) {
     setToken(result.token);
   }
 
-  async function copyToken() {
-    if (!token) return;
-    await navigator.clipboard.writeText(token);
-    setCopied(true);
-  }
-
   const createKeyData = useMemo(
     () => ({
       data,
@@ -142,20 +132,6 @@ export function ApiKeysManager(props: ApiKeysManagerProps) {
     }),
     [data],
   );
-
-  function copyHandlers(control: 'icon' | 'token') {
-    return {
-      onClick: copyToken,
-      onMouseEnter: () => {
-        setHoveredControl(control);
-        setCopied(false);
-      },
-      onMouseLeave: () => {
-        setHoveredControl(undefined);
-        setCopied(false);
-      },
-    };
-  }
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
@@ -180,48 +156,26 @@ export function ApiKeysManager(props: ApiKeysManagerProps) {
       >
         <DialogTitle>Create API Key</DialogTitle>
         {token ? (
-          <>
-            <DialogDescription className="api-keys-dialog__warning" role="alert">
-              Key generated! Copy it now — you won&apos;t see it again.
-            </DialogDescription>
-            <div className="api-keys-dialog__token-row">
-              <Tooltip
-                label={copied ? 'Copied' : 'Click to copy'}
-                open={hoveredControl === 'token'}
-              >
-                <button
-                  aria-label="Click to copy API key"
-                  className="api-keys-dialog__token fb-slide-up-1"
-                  type="button"
-                  {...copyHandlers('token')}
-                >
-                  <code>{token}</code>
-                </button>
-              </Tooltip>
-              <Tooltip label={copied ? 'Copied' : 'Copy'} open={hoveredControl === 'icon'}>
-                <Button
-                  aria-label="Copy API key"
-                  size="icon"
-                  type="button"
-                  variant="ghost"
-                  {...copyHandlers('icon')}
-                >
-                  <CopyIcon />
-                </Button>
-              </Tooltip>
-            </div>
-          </>
+          <NewKey message="Key generated! Copy it now — you won't see it again." token={token} />
         ) : (
           <>
             <DialogDescription>
               Name the key after the script or tool that uses it.
             </DialogDescription>
             <div className="api-keys-dialog__field">
-              <Label htmlFor={nameId}>Key name</Label>
+              <Label htmlFor={nameId}>
+                <span id={nameLabelId}>Key name</span>
+                <span aria-hidden="true" className="api-keys-dialog__required">
+                  *
+                </span>
+              </Label>
               <Input
+                aria-labelledby={nameLabelId}
+                aria-required="true"
                 id={nameId}
                 placeholder="Key name (e.g. My MacBook CLI)"
                 readOnly={loading}
+                required
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 onKeyDown={(event) => {
@@ -314,11 +268,15 @@ function madeLabel(count: number | null | undefined) {
   return count === 1 ? 'Also revoke the key it made' : `Also revoke the ${count} keys it made`;
 }
 
-export function RevokeApiKey({
-  rowData,
-}: {
-  rowData: { id: string | number; name?: string; revokedAt?: string | null };
-}) {
+/** A row of the API keys list, as its cells receive it. */
+export type ApiKeyRow = {
+  id: string | number;
+  name?: string;
+  owner?: unknown;
+  revokedAt?: string | null;
+};
+
+export function RevokeApiKey({ rowData }: { rowData: ApiKeyRow }) {
   const { config } = useConfig();
   const { collectionSlug } = useListQuery();
   const { clearRouteCache } = useRouteCache();

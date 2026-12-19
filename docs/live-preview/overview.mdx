@@ -30,7 +30,9 @@ export default buildConfig({
 
 ## Options
 
-Once configured, a Live Preview button appears at the top of enabled documents.
+Once configured, a Live Preview button appears at the top of enabled documents, and in the bar of the [record panel](/admin/record-panel#layout), including records opened beside a chat. In the panel the preview takes the place of the form and draws the page at the panel's width, without the toolbar. The panel's preview also follows saves made elsewhere while it is open, such as an agent's edits from the chat.
+
+When an agent shows the person a record with [`open_record`](/agents/record-tools#what-each-tool-does), the chat's side panel shows it in the preview, switching from the record it showed, which becomes the Back link. Unsaved edits on that record keep it on screen and the agent is told so. Saving a record never opens it. The person's saved choice between form and preview is left as it is: their own opens keep it. A record in a collection without Live Preview opens in its fields. If the `url` function returns nothing for the record, the panel opens on the form.
 
 A collection is enabled when its slug is in the root `collections` list or when it sets its own `admin.livePreview`. Its options are merged key by key over the root options, so a collection can override only `breakpoints` and keep the root `url`.
 
@@ -38,7 +40,7 @@ A collection is enabled when its slug is in the root `collections` list or when 
 | --- | --- | --- | --- |
 | `url` | `string \| null \| ((args: LivePreviewURLArgs) => string \| null \| undefined \| Promise<…>)` | None; no preview is shown | The iframe `src`. A function runs on the server for saved documents only, so new documents show no preview until they are saved. A function that throws or returns a non-string shows no preview; errors are logged. [More details](#url). |
 | `breakpoints` | `{ label, name, width, height }[]` | `[]`; only Responsive | Device sizes available in the preview toolbar. [More details](#breakpoints). |
-| `openByDefault` | `boolean` | `false` | Opens the preview window when a document loads, until the user toggles it. The user's last choice is saved per collection. |
+| `openByDefault` | `boolean` | `false` | Opens the preview window when a document loads, until the user toggles it. The user's last choice is saved per collection, and the edit page and the record panel share it. |
 | `collections` | `string[]` | `[]` | Root only. Collection slugs that use the root Live Preview options. |
 
 ### URL

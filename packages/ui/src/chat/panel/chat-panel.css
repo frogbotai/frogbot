@@ -106,27 +106,6 @@
     padding: 1rem 1.25rem;
   }
 
-  .fb-file-view__spinner {
-    animation: fb-file-view-spin 800ms linear infinite;
-    border: 2px solid var(--color-border);
-    border-radius: 9999px;
-    border-top-color: var(--color-text-secondary);
-    height: 1rem;
-    width: 1rem;
-  }
-
-  @keyframes fb-file-view-spin {
-    to {
-      transform: rotate(1turn);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .fb-file-view__spinner {
-      animation-duration: 2400ms;
-    }
-  }
-
   .fb-file-view--image,
   .fb-file-view--pdf {
     display: flex;

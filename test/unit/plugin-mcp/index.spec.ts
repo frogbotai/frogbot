@@ -93,6 +93,19 @@ describe('MCP plugin', () => {
     ).toEqual(['post', 'get']);
     expect(mcpSlugs(payloadConfig.plugins)).toEqual(['@payloadcms/plugin-mcp']);
   });
+
+  it('serves the authorize view from its own package, so an app needs no other dependency', async () => {
+    const config = await buildConfig({
+      secret: 'test-secret',
+      db: { defaultIDType: 'number' } as never,
+      collections: [{ slug: 'users', auth: true, fields: [] }],
+      plugins: [apiKeysPlugin(), mcpPlugin()],
+    } as BuildConfigInput);
+
+    const { views } = (await config._internal.payloadConfig).admin?.components ?? {};
+
+    expect(views?.mcpAuthorize?.Component).toBe('@frogbotai/plugin-mcp/rsc#MCPAuthorizeView');
+  });
 });
 
 const echo: Tool<z.ZodObject<{ text: z.ZodString }>> = {

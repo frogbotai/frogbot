@@ -87,7 +87,7 @@
     white-space: nowrap;
   }
 
-  .frog-board__header-add {
+  .frog-board__header-action {
     align-items: center;
     background: transparent;
     border: 1px solid transparent;
@@ -103,26 +103,31 @@
     width: 24px;
   }
 
-  .frog-board__column-header:hover .frog-board__header-add,
-  .frog-board__header-add:focus-visible,
-  .frog-board__column--collapsed:hover .frog-board__header-add {
+  .frog-board__column-header:hover .frog-board__header-action,
+  .frog-board__column-header:focus-within .frog-board__header-action,
+  .frog-board__column--collapsed:hover .frog-board__header-action,
+  .frog-board__strip-add:focus-visible {
     opacity: 1;
   }
 
-  @media (hover: none) {
-    .frog-board__header-add {
+  @media (hover: none), (any-pointer: coarse) {
+    .frog-board__header-action {
       opacity: 1;
     }
   }
 
-  .frog-board__header-add:hover {
+  .frog-board__header-action:hover {
     background: var(--color-bg-tertiary);
     color: var(--color-text);
   }
 
-  .frog-board__header-add:focus-visible {
+  .frog-board__header-action:focus-visible {
     outline: var(--accessibility-outline);
     outline-offset: 1px;
+  }
+
+  .frog-board__header-collapse svg {
+    transform: scaleX(-1);
   }
 
   .frog-board__strip-add {
@@ -323,10 +328,9 @@
     white-space: nowrap;
   }
 
+  /* No border at rest: the dashed placeholder or overlay marks a lane only while it would take the card. */
   .frog-board__empty {
     align-items: center;
-    border: 1px dashed var(--special-border-translucent-strong);
-    border-radius: 6px;
     color: var(--color-text-tertiary);
     display: flex;
     font-size: 13px;
@@ -479,6 +483,7 @@
 
   .frog-board-chips {
     display: flex;
+    flex: none;
     gap: 6px;
     height: 32px;
     overflow-x: auto;

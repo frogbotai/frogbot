@@ -3,9 +3,9 @@
 import { useRef, useState } from 'react';
 
 import { Button } from '../../../components/button.js';
+import { GlowSpinner } from '../../../components/glow-spinner.js';
 import { SearchInput } from '../../../components/search-input.js';
 import LinkSquareIcon from '../../../icons/icons/LinkSquareIcon.js';
-import LoadingIcon from '../../../icons/icons/LoadingIcon.js';
 import { AppConnections } from './AppConnections.client.js';
 import type { ConnectionMethod } from './ConnectionForm.js';
 import { type ConnectionAction, ConnectionGroup } from './ConnectionGroup.js';
@@ -188,7 +188,7 @@ export function ConnectionsViewClient({
           )}
           {loading ? (
             <div role="status" className="frogbot-connections__empty">
-              <LoadingIcon size={24} className="frogbot-connections__spinner" />
+              <GlowSpinner size={24} />
               <span>Loading connections…</span>
             </div>
           ) : filtered.length === 0 ? (

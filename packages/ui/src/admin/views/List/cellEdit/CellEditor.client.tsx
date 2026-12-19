@@ -34,8 +34,12 @@ import {
   useState,
 } from 'react';
 
+import { GlowSpinner } from '../../../../components/glow-spinner.js';
+import { useChangeHold } from '../../../../hooks/use-change-hold.js';
 import { useRecordDateField } from '../../../fields/RecordDate/useRecordDateField.client.js';
 import { describeError, useNotify } from '../../notify.js';
+import { useCellEditSlot } from '../../panel/recordPanelContext.client.js';
+import type { RecordPanelCellEdit } from '../../panel/types.js';
 import { useRecordLabels } from '../../records/recordLabels.js';
 import { SaveRecordError } from '../../records/saveRecordError.js';
 import {
@@ -64,14 +68,11 @@ export type CellEditorSaved = { after: Data; before: Data; id: string; path: str
 /** Why the open cell didn't save, shown under it; `retry` offers to send it again. */
 export type CellEditorError = { message: string; retry?: boolean };
 
-/** Lets the list save the open cell before something else takes over, such as another click. */
-export type CellEditorHandle = { commit: () => Promise<boolean> };
-
 export type CellEditorProps = {
   collectionSlug: string;
   field: ClientField;
   /** Filled with the editor's `commit` while it is open. */
-  handleRef: RefObject<CellEditorHandle | null>;
+  handleRef: RefObject<RecordPanelCellEdit | null>;
   id: string;
   /** A printable key that started the edit; it replaces the value in a text input. */
   initialText?: string;
@@ -182,7 +183,11 @@ function CellEditorFields({
         ...(drafts ? { _status: 'draft' } : {}),
       });
 
-      if (response?.ok) setModified(false);
+      if (response?.ok) {
+        modifiedRef.current = false;
+        setModified(false);
+      }
+
       if (response) await onResponse(response);
 
       if (!savedRef.current && !refusedRef.current) {
@@ -223,7 +228,10 @@ function CellEditorFields({
   }, [error, modified]);
 
   useEffect(() => {
-    handleRef.current = { commit };
+    handleRef.current = {
+      commit,
+      pending: () => modifiedRef.current || pendingRef.current !== null,
+    };
 
     return () => {
       if (handleRef.current?.commit === commit) handleRef.current = null;
@@ -388,13 +396,13 @@ function CellEditorFields({
 }
 
 type PendingHandle = {
-  ref: RefObject<CellEditorHandle | null>;
+  ref: RefObject<RecordPanelCellEdit | null>;
   ready: Promise<void>;
   settle: () => void;
 };
 
 function pendingHandle(): PendingHandle {
-  let current: CellEditorHandle | null = null;
+  let current: RecordPanelCellEdit | null = null;
   let settle = () => {};
 
   const ready = new Promise<void>((resolve) => {
@@ -405,7 +413,7 @@ function pendingHandle(): PendingHandle {
     get current() {
       return current;
     },
-    set current(handle: CellEditorHandle | null) {
+    set current(handle: RecordPanelCellEdit | null) {
       current = handle;
       if (handle) settle();
     },
@@ -439,6 +447,7 @@ export function CellEditor({
   settling = false,
   values,
 }: CellEditorProps) {
+  useChangeHold(true);
   const { config, getEntityConfig } = useConfig();
   const { user } = useAuth();
   const locale = useLocale();
@@ -454,6 +463,8 @@ export function CellEditor({
   const notify = useNotify();
   const labels = useRecordLabels();
   const [fields] = useState(pendingHandle);
+  const typedRef = useRef(initialText);
+  const { setCellEdit } = useCellEditSlot();
   const drafts = Boolean(getEntityConfig({ collectionSlug })?.versions?.drafts);
   const pathsKey = cellPaths(field, path).join('\n');
   const apiRoute = config.routes.api;
@@ -481,22 +492,31 @@ export function CellEditor({
   const paths = useMemo(() => pathsKey.split('\n'), [pathsKey]);
 
   useEffect(() => {
-    const handle: CellEditorHandle = {
+    typedRef.current = initialText;
+  }, [initialText]);
+
+  useEffect(() => {
+    const handle: RecordPanelCellEdit = {
       commit: async () => {
         await fields.ready;
         await new Promise((resolve) => setTimeout(resolve, 0));
 
         return fields.ref.current?.commit() ?? true;
       },
+      pending: () => fields.ref.current?.pending() ?? Boolean(typedRef.current),
     };
 
     handleRef.current = handle;
+    setCellEdit(handle);
 
     return () => {
       fields.settle();
-      if (handleRef.current === handle) handleRef.current = null;
+      if (handleRef.current !== handle) return;
+
+      handleRef.current = null;
+      setCellEdit(undefined);
     };
-  }, [fields, handleRef]);
+  }, [fields, handleRef, setCellEdit]);
 
   const before = loaded?.data;
 
@@ -556,7 +576,9 @@ export function CellEditor({
           initialState={loaded.state}
           schemaPath={collectionSlug}
         >
-          {settling ? <span aria-hidden className={`${baseClass}__spinner`} /> : null}
+          {settling ? (
+            <GlowSpinner className={`${baseClass}__spinner`} delay={200} size={12} />
+          ) : null}
           <ReadyCellEditorFields
             action={action}
             drafts={drafts}

@@ -23,7 +23,12 @@ import {
 import type { AiSdkTelemetry } from '../../observability/aiSdkTelemetry.js';
 import { type GatewayLogger, resolveLogger } from '../../observability/logger.js';
 import { otelContextKey } from '../../observability/tracing.js';
-import { getProviderHooks, mergeHooks } from '../../providers/middleware.js';
+import {
+  getProviderDefaultHooks,
+  getProviderHooks,
+  mergeHooks,
+} from '../../providers/middleware.js';
+import { resolveModelAlias } from '../../providers/modelAlias.js';
 import {
   type ProviderModelPolicy,
   type ProviderRegistry,
@@ -97,8 +102,14 @@ export function responsesRoute(ctx: ResponsesRouteContext) {
       });
 
       const body = parseResponsesRequest(await parseJsonBody(c, ctx.maxBodyBytes));
+      const modelId = resolveModelAlias({
+        model: body.model,
+        aliases: ctx.aliases,
+        registry: ctx.registry,
+      });
+
       const resolved = resolveProvider({
-        modelId: body.model,
+        modelId,
         operation,
         providers: ctx.registry,
         models: ctx.models,
@@ -115,7 +126,7 @@ export function responsesRoute(ctx: ResponsesRouteContext) {
         startedAt,
         context,
         otel,
-        model: body.model,
+        model: modelId,
         provider: resolved.providerName,
       };
 
@@ -136,7 +147,7 @@ export function responsesRoute(ctx: ResponsesRouteContext) {
         userAgent: `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`,
       });
 
-      await runHooks(hooks.beforeUpstream, {
+      const upstreamArgs = {
         ...base,
         phase,
         messages,
@@ -145,9 +156,12 @@ export function responsesRoute(ctx: ResponsesRouteContext) {
         headers,
         providerOptions,
         resolvedModel: model,
-      });
+      };
+
+      await runHooks(hooks.beforeUpstream, upstreamArgs);
 
       forwardLanguageParams(providerOptions, resolved.providerName);
+      await runHooks(getProviderDefaultHooks(resolved.providerName), upstreamArgs);
 
       const upstream = createUpstreamSignal(c.req.raw.signal, ctx.upstreamTimeoutMs);
       const aiOptions = {

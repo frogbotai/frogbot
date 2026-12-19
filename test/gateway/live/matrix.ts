@@ -62,7 +62,7 @@ export const LIVE_MATRIX: LiveProviderEntry[] = [
     embeddings: models('openai', 'embeddings', ['text-embedding-3-small']),
     transcriptions: models('openai', 'transcriptions', ['gpt-4o-mini-transcribe']),
     speech: [{ model: 'gpt-4o-mini-tts', voice: 'alloy' }],
-    images: models('openai', 'images', ['gpt-image-1-mini']),
+    images: models('openai', 'images', ['gpt-image-2.6-flare']),
   },
   {
     label: 'anthropic',

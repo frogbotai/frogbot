@@ -138,7 +138,9 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
         ? run.finishNow
           ? 'Wrapping up: writing the report from what it found.'
           : searching(run)
-        : undefined);
+        : done && run.cutOff
+          ? 'Report cut off'
+          : undefined);
 
   const report = reportID(run);
   const filePath =

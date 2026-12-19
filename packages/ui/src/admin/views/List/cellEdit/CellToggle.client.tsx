@@ -102,37 +102,40 @@ export function CellToggleProvider({
     });
 
   const save: CellToggleContext['save'] = (rowId, path, value, show) =>
-    panel.guard(() => {
-      const key = `${rowId}\n${path}`;
-      const token = (unsaved.current.get(key)?.token ?? 0) + 1;
-      const before = unsaved.current.get(key)?.before ?? !value;
+    panel.guard(
+      () => {
+        const key = `${rowId}\n${path}`;
+        const token = (unsaved.current.get(key)?.token ?? 0) + 1;
+        const before = unsaved.current.get(key)?.before ?? !value;
 
-      unsaved.current.set(key, { before, token });
-      show(value);
+        unsaved.current.set(key, { before, token });
+        show(value);
 
-      const settle = (failed: boolean) => {
-        if (unsaved.current.get(key)?.token !== token) return false;
-        unsaved.current.delete(key);
-        if (failed) show(before);
+        const settle = (failed: boolean) => {
+          if (unsaved.current.get(key)?.token !== token) return false;
+          unsaved.current.delete(key);
+          if (failed) show(before);
 
-        return true;
-      };
+          return true;
+        };
 
-      void saveRecord({
-        collectionSlug,
-        extraQuery,
-        id: rowId,
-        patch: patchOf(path, value),
-        retry: () => save(rowId, path, value, show),
-      }).then(
-        () => {
-          if (!settle(false)) return;
-          refresh(rowId);
-          if (before !== value) offerUndo(rowId, path, value, before, show);
-        },
-        () => void settle(true),
-      );
-    }, rowId);
+        void saveRecord({
+          collectionSlug,
+          extraQuery,
+          id: rowId,
+          patch: patchOf(path, value),
+          retry: () => save(rowId, path, value, show),
+        }).then(
+          () => {
+            if (!settle(false)) return;
+            refresh(rowId);
+            if (before !== value) offerUndo(rowId, path, value, before, show);
+          },
+          () => void settle(true),
+        );
+      },
+      { record: rowId },
+    );
 
   const context: CellToggleContext = {
     canEdit: (rowId, path) =>

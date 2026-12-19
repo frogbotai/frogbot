@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   done: false,
   embedded: false,
   form: {} as Record<string, { value: unknown }>,
+  formDisabled: false,
+  livePreview: { enabled: false, on: false, set: vi.fn(), url: '' },
   modified: false,
   open: vi.fn(),
   permissions: {} as Record<string, unknown>,
@@ -17,15 +19,25 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@payloadcms/ui', () => ({
   Button: ({
+    'aria-label': label,
+    'aria-pressed': pressed,
     children,
     disabled,
     onClick,
   }: {
+    'aria-label'?: string;
+    'aria-pressed'?: boolean;
     children: unknown;
     disabled?: boolean;
     onClick?: () => void;
   }) => (
-    <button disabled={disabled} onClick={onClick} type="button">
+    <button
+      aria-label={label}
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={onClick}
+      type="button"
+    >
       {children as never}
     </button>
   ),
@@ -48,6 +60,7 @@ vi.mock('@payloadcms/ui', () => ({
   }),
   useDocumentInfo: () => mocks.docInfo,
   useDocumentTitle: () => ({ title: 'Budget feature' }),
+  useEditDepth: () => 1,
   useField: () => ({
     setValue: (value: boolean) => {
       mocks.done = value;
@@ -55,12 +68,19 @@ vi.mock('@payloadcms/ui', () => ({
     },
     value: mocks.done,
   }),
-  useForm: () => ({ submit: mocks.submit }),
+  useForm: () => ({ disabled: mocks.formDisabled, submit: mocks.submit }),
   useFormFields: (selector: (state: [Record<string, { value: unknown }>]) => unknown) =>
     selector([mocks.form]),
   useFormBackgroundProcessing: () => false,
   useFormModified: () => mocks.modified,
   useFormProcessing: () => false,
+  useHotkey: vi.fn(),
+  useLivePreviewContext: () => ({
+    isLivePreviewEnabled: mocks.livePreview.enabled,
+    isLivePreviewing: mocks.livePreview.on,
+    setIsLivePreviewing: mocks.livePreview.set,
+    url: mocks.livePreview.url,
+  }),
   useLocale: () => undefined,
   useModal: () => ({ closeModal: vi.fn(), openModal: vi.fn() }),
   useTranslation: () => ({
@@ -116,6 +136,8 @@ beforeEach(() => {
   mocks.versions = undefined;
 
   mocks.form = {};
+  mocks.formDisabled = false;
+  mocks.livePreview = { enabled: false, on: false, set: vi.fn(), url: '' };
   mocks.embedded = false;
   mocks.open.mockReset();
 });
@@ -178,6 +200,73 @@ describe('record panel header', () => {
     expect(mocks.open).toHaveBeenCalledWith('4');
 
     vi.unstubAllGlobals();
+  });
+
+  describe('live preview', () => {
+    beforeEach(() => {
+      mocks.livePreview = {
+        enabled: true,
+        on: false,
+        set: vi.fn(),
+        url: 'http://localhost/pages/home',
+      };
+    });
+
+    it('shows the button beside the save state for a saved record, and toggles Payload’s preview', async () => {
+      const user = userEvent.setup();
+
+      mocks.docInfo = { ...mocks.docInfo, id: 9 };
+
+      const { container } = render(<RecordPanelHeader />);
+      const button = screen.getByRole('button', { name: 'general:livePreview' });
+
+      expect(button.getAttribute('aria-pressed')).toBe('false');
+      expect(button.closest('.fb-side-panel-bar__status')).toBe(
+        container.querySelector('.fb-side-panel-bar__status'),
+      );
+
+      await user.click(button);
+
+      expect(mocks.livePreview.set).toHaveBeenCalledWith(true);
+    });
+
+    it('shows the button pressed and the title in the bar while the preview is on', () => {
+      mocks.docInfo = { ...mocks.docInfo, id: 9 };
+      mocks.livePreview.on = true;
+
+      const { container } = render(<RecordPanelHeader />);
+
+      expect(
+        screen.getByRole('button', { name: 'general:livePreview' }).getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(container.querySelector('.fb-side-panel-bar__title')?.textContent).toBe(
+        'Budget feature',
+      );
+    });
+
+    it('leaves the button out of a new record', () => {
+      render(<RecordPanelHeader />);
+
+      expect(screen.queryByRole('button', { name: 'general:livePreview' })).toBeNull();
+    });
+
+    it('leaves the button out when the collection has no live preview URL', () => {
+      mocks.docInfo = { ...mocks.docInfo, id: 9 };
+      mocks.livePreview.url = '';
+
+      render(<RecordPanelHeader />);
+
+      expect(screen.queryByRole('button', { name: 'general:livePreview' })).toBeNull();
+    });
+
+    it('leaves the button out when the collection has no live preview', () => {
+      mocks.docInfo = { ...mocks.docInfo, id: 9 };
+      mocks.livePreview.enabled = false;
+
+      render(<RecordPanelHeader />);
+
+      expect(screen.queryByRole('button', { name: 'general:livePreview' })).toBeNull();
+    });
   });
 
   it('hides the ••• button on a new record when no item applies and the action renders nothing', () => {
@@ -378,6 +467,111 @@ describe('record panel header', () => {
       render(<RecordPanelHeader />);
 
       expect(screen.getByText('version:changed')).toBeTruthy();
+    });
+
+    describe("the collection's PublishButton", () => {
+      function ReviewButton() {
+        const modified = mocks.modified;
+
+        return modified ? (
+          <button onClick={() => mocks.submit()} type="button">
+            Submit for review
+          </button>
+        ) : (
+          <span>In review</span>
+        );
+      }
+
+      it('takes Publish’s place and the tag’s, keeping Save draft and the marker', () => {
+        mocks.versions = { drafts: true };
+        mocks.modified = true;
+        mocks.docInfo = { ...saved, hasPublishedDoc: true, unpublishedVersionCount: 1 };
+        render(<RecordPanelHeader publish={<ReviewButton />} />);
+
+        expect(screen.getByRole('button', { name: 'Submit for review' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'version:publish' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'version:saveDraft' })).toBeTruthy();
+        expect(screen.getByText('Unsaved')).toBeTruthy();
+      });
+
+      it('leaves out the Changed tag the built-in Publish shows', () => {
+        mocks.versions = { drafts: true };
+        mocks.docInfo = { ...saved, hasPublishedDoc: true, unpublishedVersionCount: 1 };
+        render(<RecordPanelHeader publish={<ReviewButton />} />);
+
+        expect(screen.getByText('In review')).toBeTruthy();
+        expect(screen.queryByText('version:changed')).toBeNull();
+      });
+
+      it('follows the form as the draft changes, without reopening', () => {
+        mocks.versions = { drafts: { autosave: true } };
+        mocks.docInfo = { ...saved, hasPublishedDoc: true };
+        const { rerender } = render(<RecordPanelHeader publish={<ReviewButton />} />);
+
+        expect(screen.getByText('In review')).toBeTruthy();
+
+        mocks.modified = true;
+        rerender(<RecordPanelHeader publish={<ReviewButton />} />);
+
+        expect(screen.getByRole('button', { name: 'Submit for review' })).toBeTruthy();
+        expect(screen.getByText('Saved')).toBeTruthy();
+      });
+
+      it('shows nothing on a trashed record, even to a user who can save', () => {
+        mocks.versions = { drafts: true };
+        mocks.docInfo = { ...saved, isTrashed: true };
+        render(<RecordPanelHeader publish={<span>In review</span>} />);
+
+        expect(screen.queryByText('In review')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'version:publish' })).toBeNull();
+      });
+
+      it('shows nothing while another user holds the record’s lock', () => {
+        mocks.versions = { drafts: true };
+        mocks.docInfo = { ...saved, currentEditor: { id: 2 }, isLocked: true };
+        mocks.formDisabled = true;
+        render(<RecordPanelHeader publish={<span>In review</span>} />);
+
+        expect(screen.queryByText('In review')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'version:publish' })).toBeNull();
+      });
+
+      it('shows nothing to a user who can’t save', () => {
+        mocks.versions = { drafts: true };
+        mocks.docInfo = { ...saved, hasSavePermission: false };
+        render(<RecordPanelHeader publish={<span>In review</span>} />);
+
+        expect(screen.queryByText('In review')).toBeNull();
+      });
+
+      it('submits the record’s form from a submit button that belongs to no form', async () => {
+        const user = userEvent.setup();
+        mocks.versions = { drafts: true };
+        mocks.docInfo = saved;
+
+        render(
+          <RecordPanelHeader
+            publish={
+              <>
+                <button type="submit">Submit for review</button>
+                <button type="button">Other</button>
+                <form onSubmit={(event) => event.preventDefault()}>
+                  <button type="submit">Own form</button>
+                </form>
+              </>
+            }
+          />,
+        );
+
+        await user.click(screen.getByRole('button', { name: 'Other' }));
+        await user.click(screen.getByRole('button', { name: 'Own form' }));
+
+        expect(mocks.submit).not.toHaveBeenCalled();
+
+        await user.click(screen.getByRole('button', { name: 'Submit for review' }));
+
+        expect(mocks.submit).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('marks complete as a draft on a drafts collection, never publishing', async () => {

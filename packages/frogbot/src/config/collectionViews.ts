@@ -11,6 +11,7 @@ import { getCellEditMode, getFieldKindType } from '../admin/views/cellEdit.js';
 import { SUMMARY_OPERATIONS, type SummaryKind } from '../admin/views/summary.js';
 import type { CollectionView, CollectionViewMetadata } from '../admin/views/types.js';
 import {
+  didYouMean,
   findViewConfigProblems,
   isKnownViewType,
   reportViewConfigProblems,
@@ -61,6 +62,16 @@ function resolveGroupByField(fields: Field[], path: string): Field | undefined {
   const virtual = 'virtual' in field && Boolean(field.virtual);
 
   return polymorphic || virtual ? undefined : field;
+}
+
+function fieldPaths(fields: Field[], prefix = ''): string[] {
+  return flattenTopLevelFields(fields).flatMap((field) => {
+    if (!('name' in field) || !field.name) return [];
+
+    const path = `${prefix}${field.name}`;
+
+    return 'fields' in field ? [path, ...fieldPaths(field.fields, `${path}.`)] : [path];
+  });
 }
 
 function normalizeSlug(value: string): string {
@@ -320,9 +331,11 @@ const VIEW_COMPONENTS: Record<CollectionView['type'], string> = {
 };
 
 function hasOwnField(field: Field): boolean {
-  return Boolean(
-    (field.admin as { components?: { Field?: unknown } } | undefined)?.components?.Field,
-  );
+  const admin = field.admin as
+    | { components?: { Field?: unknown }; custom?: { frogbot?: { readOnlyField?: unknown } } }
+    | undefined;
+
+  return Boolean(admin?.components?.Field) && admin?.custom?.frogbot?.readOnlyField !== true;
 }
 
 function getNamedPaths(fields: Field[], prefix: string): string[] {
@@ -446,8 +459,13 @@ export function compileCollectionViews({
       view.groupBy &&
       !resolveGroupByField(collection.fields, view.groupBy)
     ) {
+      const order = view.groupBy.startsWith('-') ? '-' : '';
+      const groupable = fieldPaths(collection.fields)
+        .filter((path) => resolveGroupByField(collection.fields, path))
+        .map((path) => `${order}${path}`);
+
       throw new Error(
-        `[frogbot] Collection "${collection.slug}" ${view.type} view "${view.slug}" has an unsupported groupBy field "${view.groupBy}".`,
+        `[frogbot] Collection "${collection.slug}" ${view.type} view "${view.slug}" has an unsupported groupBy field "${view.groupBy}".${didYouMean(view.groupBy, groupable)}`,
       );
     }
 

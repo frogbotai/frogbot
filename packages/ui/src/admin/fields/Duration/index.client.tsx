@@ -18,6 +18,7 @@ import { Input } from '../../../components/input.js';
 import { getFieldKind, isEmptyKindValue, isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
 import { parsedInputValidate, useParsedInput } from '../KindFieldLayout/useParsedInput.js';
+import { ReadOnlyValue } from '../ReadOnly/ReadOnlyValue.client.js';
 
 const durationMessage = 'Enter a duration such as 1:30.';
 
@@ -99,7 +100,9 @@ function DurationFieldComponent(props: NumberFieldClientProps) {
       showError={showError || heldError}
     >
       {readOnly ? (
-        <div className="duration-field__value">{readOnlyDuration({ format, value })}</div>
+        <ReadOnlyValue className="duration-field__value">
+          {readOnlyDuration({ format, value })}
+        </ReadOnlyValue>
       ) : (
         <Input
           disabled={disabled}

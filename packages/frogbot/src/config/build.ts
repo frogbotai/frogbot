@@ -23,6 +23,12 @@ function validate(config: FrogBotConfig): void {
   if ('globals' in config && config.globals !== undefined) {
     throw new Error(GLOBALS_ERROR);
   }
+
+  if ('localAPI' in config && config.localAPI !== undefined) {
+    throw new Error(
+      "[frogbot] `localAPI` isn't a FrogBot option: FrogBot builds its own Local API. Run startup code in `onInit`, which gets the FrogBot instance.",
+    );
+  }
 }
 
 function stripPluginGlobals(config: FrogBotConfig): FrogBotConfig {

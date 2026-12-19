@@ -54,7 +54,7 @@ describe('Drive page endpoints', () => {
   beforeEach(async () => {
     await clearAndSeed(booted.frogbot, 'empty');
     ana = await signUp(booted, 'ana');
-    sam = await signUp(booted, 'sam', ['sales']);
+    sam = await signUp(booted, 'sam');
   });
 
   it('lists what the person owns at the root, and what others shared with them under shared', async () => {
@@ -65,8 +65,8 @@ describe('Drive page endpoints', () => {
 
     const memo = await file(booted, ana, { name: 'memo.txt' });
 
-    await share(booted, ana, item('folder', plans), [{ to: 'role', role: 'sales', level: 'view' }]);
-    await share(booted, ana, item('file', memo), [{ to: 'user', user: sam.id, level: 'edit' }]);
+    await share(booted, ana, item('folder', plans), { viewers: [sam.id] });
+    await share(booted, ana, item('file', memo), { editors: [sam.id] });
 
     expect(await names(sam)).toEqual(['folder:Sam folder']);
     expect(await names(sam, '?view=shared')).toEqual(['folder:Plans', 'file:memo.txt']);
@@ -156,7 +156,7 @@ describe('Drive page endpoints', () => {
   it("refuses to trash or restore what the person can't edit", async () => {
     const plans = await folder(booted, ana, 'Plans');
 
-    await share(booted, ana, item('folder', plans), [{ to: 'user', user: sam.id, level: 'view' }]);
+    await share(booted, ana, item('folder', plans), { viewers: [sam.id] });
 
     expect(
       (await post(sam, 'purge', { items: [item('folder', plans)], mode: 'trash' })).status,
@@ -303,7 +303,7 @@ describe('Drive page endpoints', () => {
   it("keeps a file someone else trashed out of a viewer's Trash", async () => {
     const memo = await file(booted, ana, { name: 'memo.txt' });
 
-    await share(booted, ana, item('file', memo), [{ to: 'user', user: sam.id, level: 'view' }]);
+    await share(booted, ana, item('file', memo), { viewers: [sam.id] });
     await post(ana, 'purge', { items: [item('file', memo)], mode: 'trash' });
 
     expect(await names(sam, '?view=trash')).toEqual([]);
@@ -326,7 +326,7 @@ describe('Drive page endpoints', () => {
     const box = await folder(booted, ana, 'Shared box');
     const inside = await file(booted, ana, { name: 'live.txt', parent: box.id });
 
-    await share(booted, ana, { kind: 'folder', id: box.id }, [{ to: 'everyone', level: 'edit' }]);
+    await share(booted, ana, { kind: 'folder', id: box.id }, { everyone: 'edit' });
 
     const live = await post(sam, 'purge', { items: [item('folder', box)], mode: 'delete' });
 
@@ -362,9 +362,7 @@ describe('Drive page endpoints', () => {
 
     const box = await folder(booted, ana, 'Box');
 
-    await share(booted, ana, { kind: 'folder', id: box.id }, [
-      { to: 'user', user: sam.id, level: 'view' },
-    ]);
+    await share(booted, ana, { kind: 'folder', id: box.id }, { viewers: [sam.id] });
 
     for (let index = 0; index < 50; index += 1) {
       const theirs = await file(booted, ana, { name: `t${index}.txt`, parent: box.id });
@@ -372,7 +370,7 @@ describe('Drive page endpoints', () => {
       await post(sam, 'mark', { item: item('file', theirs), opened: true });
     }
 
-    await share(booted, ana, { kind: 'folder', id: box.id }, []);
+    await share(booted, ana, { kind: 'folder', id: box.id }, {});
 
     expect(await names(sam, '?view=recent')).toEqual(['file:mine.txt']);
   });

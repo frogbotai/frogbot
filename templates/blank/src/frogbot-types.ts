@@ -160,7 +160,6 @@ export interface Config {
     files: File;
     'plugin-ai-policy-spend': PluginAiPolicySpend;
     folders: Folder;
-    'drive-pending': DrivePending;
     'drive-marks': DriveMark;
     chats: Chat;
     messages: Message;
@@ -177,7 +176,6 @@ export interface Config {
     files: FilesSelect;
     'plugin-ai-policy-spend': PluginAiPolicySpendSelect;
     folders: FoldersSelect;
-    'drive-pending': DrivePendingSelect;
     'drive-marks': DriveMarksSelect;
     chats: ChatsSelect;
     messages: MessagesSelect;
@@ -206,9 +204,8 @@ export interface Config {
   jobs: {
     tasks: {
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
-      'drive-recompute': TaskDriveRecompute;
-      'drive-backfill': TaskDriveBackfill;
       'drive-text': TaskDriveText;
+      'drive-adopt': TaskDriveAdopt;
       'drive-purge': TaskDrivePurge;
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
       'frogbot-cleanup-kv': TaskFrogBotCleanupKv;
@@ -246,6 +243,10 @@ export interface User {
   id: number;
   name?: string | null;
   /**
+   * The user's profile photo: the ID of an image in the files collection
+   */
+  avatar?: (number | null) | File;
+  /**
    * Leave empty to allow all models.
    */
   models?:
@@ -266,14 +267,18 @@ export interface User {
         | 'openai/gpt-6-astra'
         | 'openai/gpt-6-astra-healthcare'
         | 'openai/gpt-6-luna'
+        | 'openai/gpt-6-luna-healthcare'
         | 'openai/gpt-6-sol'
         | 'openai/gpt-6.1-sol'
         | 'openai/gpt-6.1-sol-healthcare'
         | 'openai/gpt-6.1-terra'
+        | 'openai/gpt-6.1-terra-healthcare'
         | 'openai/gpt-6.2-astra'
         | 'openai/gpt-6.2-astra-healthcare'
         | 'openai/gpt-6.2-sol'
         | 'openai/gpt-6.2-sol-healthcare'
+        | 'openai/gpt-6.3-astra'
+        | 'openai/gpt-6.3-astra-healthcare'
         | 'openai/text-embedding-3-large'
         | 'openai/text-embedding-3-small'
         | 'openai/text-embedding-ada-002'
@@ -289,6 +294,7 @@ export interface User {
    * Decimal amount in USD, in whole units, not minor units such as cents
    */
   spendThisPeriodUSD?: number | null;
+  avatarURL?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -316,15 +322,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -332,39 +332,18 @@ export interface User {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "plugin-ai-policy-spend".
- */
-export interface PluginAiPolicySpend {
-  id: number;
-  key: string;
-  period: string;
-  amount: number;
-  user?: (number | null) | User;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "files".
  */
 export interface File {
   id: number;
-  owner?: (number | null) | User;
-  grants?:
-    | {
-        to: 'user' | 'role' | 'everyone';
-        user?: (number | null) | User;
-        role?: string | null;
-        level: 'view' | 'edit';
-        id?: string | null;
-      }[]
-    | null;
-  readers?: string[] | null;
-  editors?: string[] | null;
-  drivePending?: string | null;
   name?: string | null;
   sha256?: string | null;
   text?: string | null;
+  owner?: (number | null) | User;
+  viewers?: (number | User)[] | null;
+  editors?: (number | User)[] | null;
+  everyone?: ('view' | 'edit') | null;
+  driveStamped?: boolean | null;
   _h_folders?: (number | null) | Folder;
   createdBy?: {
     relationTo: 'users';
@@ -409,18 +388,10 @@ export interface Folder {
   _h_folders?: (number | null) | Folder;
   name: string;
   owner?: (number | null) | User;
-  grants?:
-    | {
-        to: 'user' | 'role' | 'everyone';
-        user?: (number | null) | User;
-        role?: string | null;
-        level: 'view' | 'edit';
-        id?: string | null;
-      }[]
-    | null;
-  readers?: string[] | null;
-  editors?: string[] | null;
-  drivePending?: string | null;
+  viewers?: (number | User)[] | null;
+  editors?: (number | User)[] | null;
+  everyone?: ('view' | 'edit') | null;
+  driveStamped?: boolean | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -437,22 +408,14 @@ export interface Folder {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "drive-pending".
+ * via the `definition` "plugin-ai-policy-spend".
  */
-export interface DrivePending {
+export interface PluginAiPolicySpend {
   id: number;
-  folder: string;
-  token: string;
-  readers?: string[] | null;
-  editors?: string[] | null;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
+  key: string;
+  period: string;
+  amount: number;
+  user?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
 }
@@ -664,6 +627,10 @@ export interface UsageLog {
    */
   costUSD: number;
   finishReason?: string | null;
+  /**
+   * The end-user ID the client sent, such as Claude Code’s metadata.user_id.
+   */
+  clientUserId?: string | null;
   requestedAt: string;
   updatedAt: string;
   createdAt: string;
@@ -704,10 +671,12 @@ export interface FrogBotWaitpoint {
  */
 export interface UsersSelect {
   name?: boolean;
+  avatar?: boolean;
   models?: boolean;
   monthlyBudget?: boolean;
   spendCounter?: boolean;
   spendThisPeriodUSD?: boolean;
+  avatarURL?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -738,22 +707,14 @@ export interface UsersSelect {
  * via the `definition` "files_select".
  */
 export interface FilesSelect {
-  owner?: boolean;
-  grants?:
-    | boolean
-    | {
-        to?: boolean;
-        user?: boolean;
-        role?: boolean;
-        level?: boolean;
-        id?: boolean;
-      };
-  readers?: boolean;
-  editors?: boolean;
-  drivePending?: boolean;
   name?: boolean;
   sha256?: boolean;
   text?: boolean;
+  owner?: boolean;
+  viewers?: boolean;
+  editors?: boolean;
+  everyone?: boolean;
+  driveStamped?: boolean;
   _h_folders?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
@@ -805,18 +766,10 @@ export interface FoldersSelect {
   _h_folders?: boolean;
   name?: boolean;
   owner?: boolean;
-  grants?:
-    | boolean
-    | {
-        to?: boolean;
-        user?: boolean;
-        role?: boolean;
-        level?: boolean;
-        id?: boolean;
-      };
-  readers?: boolean;
+  viewers?: boolean;
   editors?: boolean;
-  drivePending?: boolean;
+  everyone?: boolean;
+  driveStamped?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -824,20 +777,6 @@ export interface FoldersSelect {
   deletedAt?: boolean;
   _h_slugPath?: boolean;
   _h_titlePath?: boolean;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "drive-pending_select".
- */
-export interface DrivePendingSelect {
-  folder?: boolean;
-  token?: boolean;
-  readers?: boolean;
-  editors?: boolean;
-  createdBy?: boolean;
-  updatedBy?: boolean;
-  updatedAt?: boolean;
-  createdAt?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1010,6 +949,7 @@ export interface UsageLogsSelect {
   totalTokens?: boolean;
   costUSD?: boolean;
   finishReason?: boolean;
+  clientUserId?: boolean;
   requestedAt?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
@@ -1110,26 +1050,6 @@ export interface TaskPluginAiPolicyResetSpend {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TaskDrive-recompute".
- */
-export interface TaskDriveRecompute {
-  input: {
-    folder: string;
-  };
-  output?: unknown;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TaskDrive-backfill".
- */
-export interface TaskDriveBackfill {
-  input: {
-    owner?: string | null;
-  };
-  output?: unknown;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "TaskDrive-text".
  */
 export interface TaskDriveText {
@@ -1143,6 +1063,19 @@ export interface TaskDriveText {
       | number
       | boolean
       | null;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskDrive-adopt".
+ */
+export interface TaskDriveAdopt {
+  input: {
+    collection: string;
+    owned?: number | null;
+    opened?: number | null;
+    named?: number | null;
   };
   output?: unknown;
 }
@@ -1295,14 +1228,18 @@ declare module 'frogbot' {
       | 'openai/gpt-6-astra'
       | 'openai/gpt-6-astra-healthcare'
       | 'openai/gpt-6-luna'
+      | 'openai/gpt-6-luna-healthcare'
       | 'openai/gpt-6-sol'
       | 'openai/gpt-6.1-sol'
       | 'openai/gpt-6.1-sol-healthcare'
       | 'openai/gpt-6.1-terra'
+      | 'openai/gpt-6.1-terra-healthcare'
       | 'openai/gpt-6.2-astra'
       | 'openai/gpt-6.2-astra-healthcare'
       | 'openai/gpt-6.2-sol'
       | 'openai/gpt-6.2-sol-healthcare'
+      | 'openai/gpt-6.3-astra'
+      | 'openai/gpt-6.3-astra-healthcare'
       | 'openai/text-embedding-3-large'
       | 'openai/text-embedding-3-small'
       | 'openai/text-embedding-ada-002'

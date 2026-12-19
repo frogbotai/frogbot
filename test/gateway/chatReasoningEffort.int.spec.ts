@@ -110,7 +110,7 @@ describe('chat reasoning_effort reaches the model — G39/PR3', () => {
       callOptions?.providerOptions as Record<string, Record<string, unknown>> | undefined
     )?.['vertex'];
 
-    expect(vertex?.['thinkingConfig']).toEqual({ thinkingBudget: 8000 });
+    expect(vertex?.['thinkingConfig']).toEqual({ thinkingBudget: 8000, includeThoughts: true });
   });
 
   it('forwards Responses reasoning.effort on a Claude model as anthropic.thinking', async () => {

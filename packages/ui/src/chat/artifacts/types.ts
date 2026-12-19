@@ -53,6 +53,8 @@ export type ArtifactPartial<T> = T extends readonly (infer Item)[]
 
 /** The view props that don't depend on whether the agent is streaming. */
 export type ArtifactViewBase<TContent> = {
+  /** When true the host permits viewing, but the editor must not offer mutations. */
+  readOnly?: boolean;
   artifact: Pick<StoredArtifact, 'id' | 'kind' | 'title' | 'revision' | 'updatedBy'>;
   setContent(content: TContent): void;
   /** Where the person's edits stand: `unsaved`, `saving`, `saved`, `error` (retrying) or `idle`. */
@@ -62,6 +64,8 @@ export type ArtifactViewBase<TContent> = {
   setActions: (actions: readonly ArtifactAction<TContent>[]) => void;
   /** Sends a message to the agent as the person, such as "Ask agent to fix"; unset while the agent is busy. */
   askAgent?: (text: string) => void;
+  /** Moves focus to the chat's message box, so the person can ask about what they selected; unset in a read-only chat. */
+  focusComposer?: () => void;
 };
 
 /**

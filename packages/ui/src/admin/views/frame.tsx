@@ -69,7 +69,7 @@ export type FrameSlots = {
   Toolbar?: ReactNode[];
   /** The view's own sort and grouping, which the toolbar's clear buttons return to. */
   viewDefaults: ViewDefaults;
-  /** The active view's own actions, in the menu on its tab: the view's `menuItems` and Reset to default. */
+  /** The active view's own actions, in the toolbar's `More options` menu: the view's `menuItems` and Reset to default. */
   viewMenuItems?: ReactNode[];
 };
 

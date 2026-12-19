@@ -1,3 +1,4 @@
+import type { LanguageModelV4CallOptions } from '@ai-sdk/provider';
 import type { Attributes } from '@opentelemetry/api';
 
 import { type GatewayLogger, serializeError } from './observability/logger.js';
@@ -48,6 +49,8 @@ export interface LanguageParams {
   presencePenalty?: number;
   frequencyPenalty?: number;
   seed?: number;
+  /** The AI SDK's own `reasoning` level, on in-process calls that set it. */
+  reasoning?: LanguageModelV4CallOptions['reasoning'];
 }
 
 interface HookBase {
@@ -56,6 +59,10 @@ interface HookBase {
   readonly startedAt: number;
   context: Record<string, unknown>;
   otel: Attributes;
+}
+
+interface ParsedHookBase extends HookBase {
+  readonly clientUserId?: string;
 }
 
 /**
@@ -73,6 +80,7 @@ export type OperationBase<Op extends HookOperation = HookOperation> = {
   otel: Attributes;
   model: string;
   provider: string;
+  clientUserId?: string;
 };
 
 export interface BeforeOperationHookArgs extends HookBase {
@@ -103,7 +111,7 @@ export interface BeforeOperationHookArgs extends HookBase {
  *   for the (pre-computed) `toolChoice`; mutate `messages` to influence the
  *   prompt instead.
  */
-export interface BeforeUpstreamHookArgs extends HookBase {
+export interface BeforeUpstreamHookArgs extends ParsedHookBase {
   readonly phase: 'beforeUpstream';
   readonly model: string;
   readonly provider: string;
@@ -132,7 +140,7 @@ export interface BeforeUpstreamHookArgs extends HookBase {
   providerOptions: Record<string, Record<string, unknown>>;
 }
 
-export interface AfterUpstreamHookArgs extends HookBase {
+export interface AfterUpstreamHookArgs extends ParsedHookBase {
   readonly phase: 'afterUpstream';
   readonly model: string;
   readonly provider: string;
@@ -142,7 +150,7 @@ export interface AfterUpstreamHookArgs extends HookBase {
   warnings?: unknown[];
 }
 
-export interface AfterErrorHookArgs extends HookBase {
+export interface AfterErrorHookArgs extends ParsedHookBase {
   readonly phase: 'afterError';
   readonly model: string;
   readonly provider: string;
@@ -151,7 +159,7 @@ export interface AfterErrorHookArgs extends HookBase {
   error: unknown;
 }
 
-export interface AfterOperationHookArgs extends HookBase {
+export interface AfterOperationHookArgs extends ParsedHookBase {
   readonly phase: 'afterOperation';
   readonly model: string;
   readonly provider: string;

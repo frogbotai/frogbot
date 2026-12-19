@@ -12,6 +12,10 @@ const state = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
 }));
 
+vi.mock('../../../packages/ui/src/admin/fields/RelationshipCell/provider.client.js', () => ({
+  RelationshipProvider: ({ children }: { children: unknown }) => children,
+}));
+
 vi.mock('@payloadcms/ui', () => ({
   RelationshipProvider: ({ children }: { children: unknown }) => children,
   useConfig: () => ({
@@ -103,11 +107,13 @@ vi.mock('../../../packages/ui/src/admin/views/records/recordLabels.js', () => ({
   useRecordLabels: () => () => ({ plural: 'tasks', singular: 'task' }),
 }));
 
+const undoRemove = vi.hoisted(() => vi.fn((value: unknown) => value));
+
 vi.mock('../../../packages/ui/src/admin/views/undo/useUndoableChange.js', () => ({
   useUndoableChange: () => ({
     offer: () => undefined,
     record: (value: unknown) => value,
-    remove: (value: unknown) => value,
+    remove: undoRemove,
   }),
 }));
 
@@ -217,11 +223,12 @@ function renderBoard(
     query?: Record<string, unknown>;
     rows?: Row[];
     sortBy?: string;
+    trash?: boolean;
   } = {},
 ) {
-  const { fields, query, rows, sortBy, ...rest } = props;
+  const { fields, query, rows, sortBy, trash, ...rest } = props;
 
-  state.collectionConfig = tasksConfig(fields);
+  state.collectionConfig = { ...tasksConfig(fields), trash };
   state.query = query ?? { sort: '_order' };
 
   state.rows = rows ?? [
@@ -235,6 +242,8 @@ function renderBoard(
   return render(
     <BoardViewClient
       canCreate
+      canDelete
+      canTrash
       canToggleDone={false}
       canUpdate
       collectionSlug="tasks"
@@ -474,5 +483,61 @@ describe('BoardView: more top adds and totals (214, 215)', () => {
       '1',
     );
     expect(aggregates.map(({ body }) => body.where ?? null)).toEqual([{ project: { equals: 1 } }]);
+  });
+});
+
+describe('BoardView: Undo of an add', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    undoRemove.mockClear();
+  });
+
+  it.each([
+    { canTrash: false, trash: false },
+    { canTrash: true, trash: true },
+  ])('removes the card to the trash only when the user may trash ($canTrash)', async (row) => {
+    stubFetch();
+
+    const { container, getByRole } = renderBoard({ canTrash: row.canTrash, trash: true });
+
+    fireEvent.click(getByRole('button', { name: 'Add a card to To do' }));
+
+    await typeAndEnter(
+      column(container, 'To do').querySelector('.frog-board__inline-input')!,
+      'Ship it',
+    );
+
+    await waitFor(() => expect(undoRemove).toHaveBeenCalled());
+
+    expect(undoRemove.mock.lastCall?.[0]).toMatchObject({ trash: row.trash });
+  });
+
+  it('offers no Undo when the user may neither trash nor delete the card', async () => {
+    const calls = stubFetch();
+
+    const { container, getByRole } = renderBoard({
+      canDelete: false,
+      canTrash: false,
+      trash: true,
+    });
+
+    fireEvent.click(getByRole('button', { name: 'Add a card to To do' }));
+
+    await typeAndEnter(
+      column(container, 'To do').querySelector('.frog-board__inline-input')!,
+      'Ship it',
+    );
+
+    await waitFor(() => expect(posts(calls)).toHaveLength(1));
+
+    await waitFor(() =>
+      expect(
+        Array.from(column(container, 'To do').querySelectorAll('.board-test-card')).map(
+          (card) => card.textContent,
+        ),
+      ).toContain('Ship it'),
+    );
+
+    expect(undoRemove).not.toHaveBeenCalled();
   });
 });

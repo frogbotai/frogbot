@@ -1,0 +1,45 @@
+name: build-packages
+description: >-
+  Build every package once, starting from the last build's output so only what changed
+  rebuilds, and share the result with the test jobs as the `packages` artifact.
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup
+      with:
+        packages: 'false'
+    # build-package.mjs skips a package whose inputs and outputs match its stamp, so the
+    # newest earlier build is always safe to start from: only stale packages rebuild.
+    - id: restore
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/packages.tar
+        key: packages-${{ runner.os }}-${{ github.sha }}
+        restore-keys: packages-${{ runner.os }}-
+    - if: steps.restore.outputs.cache-matched-key != ''
+      run: tar -xf "$RUNNER_TEMP/packages.tar"
+      shell: bash
+    - run: pnpm -r --filter './packages/**' build
+      shell: bash
+    # Only tracked packages: the restored tar can hold another branch's package that this
+    # commit doesn't have, and its folder would fail `pnpm check` in every test job.
+    - run: |
+        paths=()
+        for dir in $(git ls-files 'packages/*/package.json' | xargs -n1 dirname | sort -u); do
+          for path in "$dir/dist" "$dir/node_modules/.cache/frogbot-build"; do
+            if [ -e "$path" ]; then paths+=("$path"); fi
+          done
+        done
+        tar -cf "$RUNNER_TEMP/packages.tar" "${paths[@]}"
+      shell: bash
+    - if: steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/packages.tar
+        key: packages-${{ runner.os }}-${{ github.sha }}
+    - uses: actions/upload-artifact@v4
+      with:
+        name: packages
+        path: ${{ runner.temp }}/packages.tar
+        retention-days: 1

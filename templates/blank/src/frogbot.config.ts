@@ -25,7 +25,7 @@ const config: FrogBotConfig = {
     defaultModel: 'openai/gpt-5.4-mini',
     providers: { openai: true },
   },
-  admin: {},
+  admin: { autoLogin: {} },
   agents: [general(), assistant],
   plugins: [aiPolicyPlugin(), dojo(), drivePlugin()],
   upload: { transformers: [sharpTransformer()] },

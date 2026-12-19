@@ -18,7 +18,12 @@ const mocks = vi.hoisted(() => {
   return state;
 });
 
+vi.mock('../../../../../../packages/ui/src/admin/fields/ReadOnly/index.client', () => ({
+  ReadOnlyField: () => null,
+}));
+
 vi.mock('@payloadcms/ui', () => ({
+  RenderCustomComponent: ({ Fallback }: { Fallback: ReactNode }) => Fallback,
   RenderFields: () => <div data-testid="render-fields" />,
   useConfig: () => ({ config: { admin: {} }, getEntityConfig: () => undefined }),
   useDocumentInfo: () => ({
@@ -127,5 +132,19 @@ describe('panel menu properties', () => {
 
     expect(screen.getByRole('button').textContent).toBe('todo');
     expect(document.querySelector('.fb-option-pill')).toBeNull();
+  });
+
+  it('names an empty select with label: false by its field name, not "No false"', () => {
+    mocks.properties = [
+      {
+        field: { label: false, name: 'nextStep', options: ['call'], type: 'select' },
+        parentPath: '',
+        path: 'status',
+      },
+    ];
+
+    render(<RecordPanelProperties />);
+
+    expect(screen.getByRole('button').textContent).toBe('No next step');
   });
 });

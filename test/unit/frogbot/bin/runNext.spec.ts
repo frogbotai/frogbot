@@ -127,8 +127,53 @@ describe('runNext', () => {
 
     expect(execPath).toBe(process.execPath);
     expect(spawnArgs[0]).toContain('next');
-    expect(spawnArgs.slice(1)).toEqual(['dev', '-p', '4000']);
+    expect(spawnArgs.slice(1)).toEqual(['dev', '-p', '4000', '-H', '127.0.0.1']);
     expect(options).toMatchObject({ cwd: process.cwd(), stdio: 'inherit' });
+  });
+
+  it('marks `next dev` for local sign-in and `next start` against it, over the shell and `.env`', () => {
+    mocks.existsSync.mockReturnValue(true);
+    mocks.spawn.mockReturnValue(mockChild());
+    vi.stubEnv('FROGBOT_LOCAL_SIGN_IN', '1');
+
+    runNext('dev');
+    runNext('start');
+
+    const envs = mocks.spawn.mock.calls.map(
+      ([, , options]) => (options as { env: NodeJS.ProcessEnv }).env.FROGBOT_LOCAL_SIGN_IN,
+    );
+
+    expect(envs).toEqual(['1', '0']);
+
+    vi.unstubAllEnvs();
+  });
+
+  it('keeps `next dev` on this computer, so another computer on the network cannot reach local sign-in', () => {
+    mocks.existsSync.mockReturnValue(true);
+    mocks.spawn.mockReturnValue(mockChild());
+
+    runNext('dev');
+    runNext('dev', ['--hostname', 'localhost']);
+    runNext('dev', ['-H', '0.0.0.0']);
+    runNext('dev', ['--hostname=192.168.1.5']);
+    runNext('dev', ['-H', '127.0.0.1', '-H', '0.0.0.0']);
+    runNext('dev', ['--hostname=127.0.0.1', '--hostname', '0.0.0.0']);
+    runNext('dev', ['-H0.0.0.0']);
+
+    const calls = mocks.spawn.mock.calls.map(([, args, options]) => ({
+      args: (args as string[]).slice(2),
+      signIn: (options as { env: NodeJS.ProcessEnv }).env.FROGBOT_LOCAL_SIGN_IN,
+    }));
+
+    expect(calls).toEqual([
+      { args: ['-H', '127.0.0.1'], signIn: '1' },
+      { args: ['--hostname', 'localhost'], signIn: '1' },
+      { args: ['-H', '0.0.0.0'], signIn: '0' },
+      { args: ['--hostname=192.168.1.5'], signIn: '0' },
+      { args: ['-H', '127.0.0.1', '-H', '0.0.0.0'], signIn: '0' },
+      { args: ['--hostname=127.0.0.1', '--hostname', '0.0.0.0'], signIn: '0' },
+      { args: ['-H0.0.0.0'], signIn: '0' },
+    ]);
   });
 
   it('exits with the child exit code', () => {

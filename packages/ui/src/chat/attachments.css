@@ -10,11 +10,21 @@
   }
 
   .fb-attachments__add {
-    padding: 0.3125rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--fb-composer-action-size);
+    height: var(--fb-composer-action-size);
+    padding: 0;
     border: 0;
     border-radius: 9999px;
     color: var(--color-text-secondary);
     background: transparent;
+    cursor: pointer;
+  }
+
+  .fb-attachments__add:disabled {
+    cursor: default;
   }
 
   .fb-attachments__add:hover {
@@ -34,17 +44,18 @@
   .fb-attachments__previews {
     position: relative;
     width: 100%;
-    margin-bottom: 1rem;
+    margin-bottom: 0.75rem;
   }
 
   .fb-attachments__scroll {
     display: flex;
     flex-direction: row;
     align-items: flex-end;
+    box-sizing: border-box;
     width: 0;
     min-width: 100%;
     margin: 0;
-    padding: 0;
+    padding: 0.25rem;
     gap: 0.5rem;
     overflow-x: auto;
     list-style: none;

@@ -23,7 +23,8 @@ export type NotificationsBellProps = {
 
 /**
  * The admin header's bell: links to the inbox and shows how many notifications are unread. It is
- * a server component, so the count is read again on every page change.
+ * a server component, so the count is read again on every page change, and `BellLink` checks it
+ * every 30 seconds in between.
  */
 export async function NotificationsBell({ payload, req, user }: NotificationsBellProps) {
   const options = payload?.config.custom?.[notificationsCustomKey] as
@@ -41,7 +42,7 @@ export async function NotificationsBell({ payload, req, user }: NotificationsBel
     .catch(() => ({ totalDocs: 0 }));
 
   return (
-    <BellLink adminRoute={payload.config.routes.admin} unread={totalDocs}>
+    <BellLink adminRoute={payload.config.routes.admin} slug={options.slug} unread={totalDocs}>
       <BellIcon aria-hidden size={16} />
     </BellLink>
   );

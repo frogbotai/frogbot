@@ -7,6 +7,7 @@ import type { DefaultCellComponentProps, TextFieldClientProps } from 'payload';
 import { isEmptyKindValue, isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
 import { KindLink } from '../KindLink/index.client.js';
+import { ReadOnlyValue } from '../ReadOnly/ReadOnlyValue.client.js';
 
 export function PhoneCell(props: DefaultCellComponentProps) {
   const { cellData, link, onClick } = props;
@@ -42,7 +43,7 @@ function PhoneReadOnlyComponent(props: TextFieldClientProps) {
       readOnly
       showError={showError}
     >
-      <div className="phone-field__value">{formatPhone({ value })}</div>
+      <ReadOnlyValue className="phone-field__value">{formatPhone({ value })}</ReadOnlyValue>
     </KindFieldLayout>
   );
 }

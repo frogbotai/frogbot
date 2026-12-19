@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 
 import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-host.js';
 import { useArtifact } from '../artifacts/context.js';
-import type { ChatContextPart } from '../context-chips.js';
+import type { ChatContextPart } from '../context-parts.js';
 
 /** The entry kinds the chat panel has a view for. */
 export const chatPanelKinds: readonly string[] = ['asset', 'record'];
@@ -23,9 +23,8 @@ export function isNamedPanelEntry(entry: SidePanelEntry): boolean {
 export function usePanelContextParts(): ChatContextPart[] {
   const entry = useSidePanel()?.entry;
   const artifact = useArtifact(entry?.kind === 'artifact' ? entry.id : undefined);
-  const context = artifact.context;
-  const label = context?.label ?? artifact.record?.title ?? entry?.label;
-  const selection = context?.selection;
+  const label = artifact.context?.label ?? artifact.record?.title ?? entry?.label;
+  const selection = artifact.context?.selection;
 
   return useMemo<ChatContextPart[]>(
     () =>
@@ -50,7 +49,15 @@ export function usePanelContextParts(): ChatContextPart[] {
 }
 
 /** A record the chat panel shows with the app's `recordPanel`. */
-export type ChatRecordPanelProps = { collection: string; id: string };
+export type ChatRecordPanelProps = {
+  collection: string;
+  id: string;
+  /**
+   * `'preview'` when the agent opened the record it saved: the panel starts in Live Preview, where
+   * the collection has it, without changing the person's saved choice of view.
+   */
+  view?: 'preview';
+};
 
 /** A file held in memory for an entry with no stored file, such as pasted text or a file not sent yet. */
 export type ChatPanelLocalFile = { blob: Blob; name: string };
@@ -72,17 +79,19 @@ export function localFileEntry(file: ChatPanelLocalFile, key: string): SidePanel
   return { data: file, id: `local:${key}`, kind: 'asset', label: file.name };
 }
 
-/** The panel entry for a record. */
+/** The panel entry for a record; `view: 'preview'` opens it in Live Preview this time. */
 export function recordEntry({
   collection,
   id,
   label,
+  view,
 }: {
   collection: string;
   id: number | string;
   label: string;
+  view?: 'preview';
 }): SidePanelEntry {
-  return { id: `${collection}/${id}`, kind: 'record', label };
+  return { id: `${collection}/${id}`, kind: 'record', label, ...(view ? { view } : {}) };
 }
 
 export function recordFromEntry(entry: SidePanelEntry): ChatRecordPanelProps | undefined {
@@ -90,7 +99,11 @@ export function recordFromEntry(entry: SidePanelEntry): ChatRecordPanelProps | u
 
   if (entry.kind !== 'record' || slash < 1 || slash === entry.id.length - 1) return undefined;
 
-  return { collection: entry.id.slice(0, slash), id: entry.id.slice(slash + 1) };
+  return {
+    collection: entry.id.slice(0, slash),
+    id: entry.id.slice(slash + 1),
+    ...(entry.view === 'preview' ? { view: 'preview' as const } : {}),
+  };
 }
 
 export function isLocalFile(value: unknown): value is ChatPanelLocalFile {

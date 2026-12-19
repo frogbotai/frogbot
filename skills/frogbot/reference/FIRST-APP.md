@@ -42,20 +42,20 @@ npx create-frogbot-app@latest <name> --yes --template <template> --ai <ai> --age
 cd <name>
 ```
 
-| Choice       | Pick                                                                                                                                                                                                                                                                                                             |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<name>`     | Short and from their answer, such as `lawn-jobs` or `sales`: lowercase letters, numbers and `-`. It's the folder and, later, the `https://<name>.frogbot.app` address.                                                                                                                                           |
-| `--template` | `crm` for customers, contacts, deals or a sales pipeline; `asana` for projects, tasks or sprints; `gateway` for an AI gateway or private chat for a team, with API keys and budgets; `blank` for anything else. A close template beats `blank`: rename and trim its collections rather than start empty.         |
-| `--ai`       | The provider whose key is already in the environment: `anthropic` (`ANTHROPIC_API_KEY`), `openai` (`OPENAI_API_KEY`), `google` (`GOOGLE_GENERATIVE_AI_API_KEY`). No key: `none`. `gateway` takes only `bedrock`, `openai` or `anthropic`, and `bedrock` when there's no key. Never ask for a key to get started. |
-| `--agents`   | Your own client: `claude`, `codex`, `cursor`, `opencode`, `copilot` or `gemini`.                                                                                                                                                                                                                                 |
+| Choice       | Pick                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<name>`     | Short and from their answer, such as `lawn-jobs` or `sales`: lowercase letters, numbers and `-`. It's the folder and, later, the `https://<name>.frogbot.app` address.                                                                                                                                                                                                                                           |
+| `--template` | `agency` for an agency, studio or client-services team (projects, clients, time and invoices together); `crm` for customers, contacts, deals or a sales pipeline; `asana` for projects, tasks or sprints; `gateway` for an AI gateway or private chat for a team, with API keys and budgets; `blank` for anything else. A close template beats `blank`: rename and trim its collections rather than start empty. |
+| `--ai`       | The provider whose key is already in the environment: `anthropic` (`ANTHROPIC_API_KEY`), `openai` (`OPENAI_API_KEY`), `google` (`GOOGLE_GENERATIVE_AI_API_KEY`). No key: `none`. `gateway` takes only `bedrock`, `openai` or `anthropic`, and `bedrock` when there's no key. Never ask for a key to get started.                                                                                                 |
+| `--agents`   | Your own client: `claude`, `codex`, `cursor`, `opencode`, `copilot` or `gemini`.                                                                                                                                                                                                                                                                                                                                 |
 
 The app comes with this skill. Read its `SKILL.md` before you edit, and follow it from here on.
 
 ## 3. Build the first version
 
 - Collections for the things they named, each with an `admin.icon` and `useAsTitle`. Read [COLLECTIONS.md](COLLECTIONS.md), [FIELDS.md](FIELDS.md) and [ADMIN-DESIGN.md](ADMIN-DESIGN.md).
-- A list view, plus one board or calendar where the data has a status or a date.
-- 5 to 10 sample records that look like their work, from a run-once script that only adds to empty collections. `crm` and `asana` have their own: the dashboard's sample data button, or `POST /api/seed` signed in.
+- For each collection, the first view its work needs and at most one more: a board where records move through stages, a calendar or timeline where dates drive the work, a gallery where the picture is the point, a list otherwise. See [DESIGN-JUDGMENT.md](DESIGN-JUDGMENT.md#1-name-the-shape-of-each-collections-work).
+- 5 to 10 sample records that look like their work, from a run-once script that only adds to empty collections. `agency`, `crm` and `asana` have their own: the dashboard's sample data button, or `POST /api/seed` signed in.
 - Their CSV files, when they gave any.
 - Then run the steps in "Before You Finish" in `SKILL.md`.
 
@@ -69,7 +69,7 @@ Run `frogbot up` and read the URL it prints. Then create the first login:
 npx frogbot users create you@example.com --set name=You
 ```
 
-It prints the database, then `Password: <password>` once. Give the person that email and password.
+It prints the database, then `Password: <password>` once. This is the person's dev login. The person doesn't need the password on this computer: the template's config already has `admin: { autoLogin: {} }`, so an app that `frogbot up` or `frogbot dev` runs signs them in as this user when they open the link. Keep the password for them to save: removing that line shows the login page, where this email and password sign in, as they do anywhere else.
 
 - Use the person's email if you know it, else `you@example.com`. Pass each required field of the auth collection with `--set <field>=<value>`; the templates' users need a `name`. If it names a missing field, add it and run again.
 - Never write a password yourself, in a script, a seed or a config. The command makes a new random one for each app, so no two FrogBot apps share a login someone could guess.
@@ -80,7 +80,7 @@ It prints the database, then `Password: <password>` once. Give the person that e
 
 Send one short message:
 
-- The link and the login.
+- The link. Say it opens signed in, and give the email and password to save for later.
 - What you built, in one line per screen.
 - Three things to try, such as "drag a job to Paid".
 - What you picked for them in step 2, in one line.

@@ -1,46 +1,73 @@
+import type { SanitizedDocumentPermissions } from 'payload';
+
 import type {
   DriveBrowseResult,
   DriveClientConfig,
   DriveEntry,
-  DriveGrant,
   DriveItem,
+  DriveLevel,
   DriveMovePreview,
+  DriveSharing,
+  DriveTypeFilter,
   DriveView,
 } from '../types.js';
+import { mayUpdate } from './drive-access.js';
+import { isJson, type Json, person, sharedWith, toEntry } from './drive-entry.js';
 
-/** What the Drive page lists: a folder (the root when `folder` is unset), a view, or a search. */
+/** What the Drive page lists: a folder (the root when `folder` is unset), a view, a type filter, or a search. */
 export type DriveLocation = {
   folder?: string;
   view?: DriveView;
+  type?: DriveTypeFilter;
   q?: string;
   sort?: 'name' | '-name' | 'updatedAt' | '-updatedAt';
 };
 
-/** A file or folder with the details the panel shows. */
+/** A person Drive can share with, labelled by their name or email, or "Unknown" once deleted. */
+export type DrivePerson = { id: string | number; label: string; email?: string };
+
+/** Who an item is shared with, each person labelled. */
+export type DriveSharedWith = {
+  viewers: DrivePerson[];
+  editors: DrivePerson[];
+  everyone: DriveLevel | null;
+};
+
+/** Stored artifact payload loaded when an artifact opens in Drive's side panel. */
+export type DriveArtifactData = {
+  kind: string;
+  content: unknown;
+  revision: number;
+  updatedBy: 'agent' | 'person';
+  chat?: string | number | null;
+};
+
+/** A file, folder or artifact with the details the panel shows. */
 export type DriveDetails = DriveEntry & {
   url?: string | null;
-  /** Its grants, each person's `user` with their `name` or `email` when the person may see them. */
-  grants: DriveGrant[];
+  /** Whether the signed-in person may change sharing on this item. */
+  canShare?: boolean;
+  /** Who it is shared with. */
+  sharing: DriveSharedWith;
   /** The owner's name or email, when the person may see it. */
   ownerLabel?: string;
   createdAt?: string;
+  /** Live artifact fields when `kind === 'artifact'`. */
+  artifact?: DriveArtifactData;
   /**
-   * The grants it takes from the folders above it, the nearest first, as far up as the person can
-   * open: a folder's grants reach everything inside it.
+   * The sharing it takes from the folders above it, the nearest first, as far up as the person
+   * can open: a folder's sharing reaches everything inside it.
    */
-  inherited?: DriveInheritedGrants[];
+  inherited?: DriveInheritedSharing[];
 };
 
-/** The grants a folder passes to everything inside it. */
-export type DriveInheritedGrants = {
+/** The sharing a folder passes to everything inside it; its owner is listed as an editor. */
+export type DriveInheritedSharing = {
   folder: { id: string | number; name: string };
-  grants: DriveGrant[];
+  sharing: DriveSharedWith;
 };
 
 const INHERITED_DEPTH = 20;
-
-/** A person a grant can name. */
-export type DrivePerson = { id: string | number; label: string };
 
 /** What an upload answers: the new file, and the file it duplicates, if any. */
 export type DriveUploaded = {
@@ -58,6 +85,19 @@ export type DriveAdapter = {
   details: (item: DriveItem, signal?: AbortSignal) => Promise<DriveDetails>;
   download: (item: DriveItem, signal?: AbortSignal) => Promise<Blob>;
   createFolder: (name: string, parent: string | undefined) => Promise<DriveEntry>;
+  /** Creates a standalone artifact (e.g. Slides, Document, Page) directly in Drive. */
+  createArtifact?: (input: {
+    kind: string;
+    title?: string;
+    folder?: string | null;
+  }) => Promise<DriveEntry>;
+  /** Saves an edited artifact's content with optimistic revision locking. */
+  saveArtifact?: (
+    id: string | number,
+    input: { content: unknown; revision: number },
+  ) => Promise<{ revision: number; content: unknown }>;
+  /** Files an existing chat artifact into a Drive folder in place. */
+  fileArtifact?: (id: string | number, folder: string | null) => Promise<DriveEntry>;
   upload: (
     file: File,
     parent: string | undefined,
@@ -69,9 +109,14 @@ export type DriveAdapter = {
   trash: (items: DriveItem[]) => Promise<void>;
   remove: (items: DriveItem[]) => Promise<void>;
   restore: (items: DriveItem[]) => Promise<void>;
-  share: (item: DriveItem, grants: DriveGrant[]) => Promise<DriveGrant[]>;
+  share: (item: DriveItem, sharing: DriveSharing) => Promise<DriveSharing>;
   mark: (item: DriveItem, mark: { starred?: boolean; opened?: true }) => Promise<void>;
   people: (query: string, signal?: AbortSignal) => Promise<DrivePerson[]>;
+  /** Where Drive keeps each person's layout and panel tab. Without it, Drive opens on its defaults. */
+  preferences?: {
+    get: (key: string) => Promise<unknown>;
+    set: (key: string, value: unknown) => Promise<void>;
+  };
 };
 
 /** A failed Drive request, with the server's Problem title. */
@@ -85,12 +130,6 @@ export class DriveRequestError extends Error {
     this.status = status;
     this.code = code;
   }
-}
-
-type Json = Record<string, unknown>;
-
-function isJson(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 async function problem(response: Response): Promise<DriveRequestError> {
@@ -108,22 +147,6 @@ async function problem(response: Response): Promise<DriveRequestError> {
     title,
     typeof json.code === 'string' ? json.code : undefined,
   );
-}
-
-function toEntry(kind: DriveItem['kind'], doc: Json, folderField: string): DriveEntry {
-  const parent = doc[folderField];
-
-  return {
-    kind,
-    id: doc.id as string | number,
-    name: String(doc.name ?? doc.filename ?? ''),
-    mimeType: typeof doc.mimeType === 'string' ? doc.mimeType : null,
-    filesize: typeof doc.filesize === 'number' ? doc.filesize : null,
-    owner: (isJson(doc.owner) ? doc.owner.id : doc.owner) as string | number | null,
-    parent: (isJson(parent) ? parent.id : (parent ?? null)) as string | number | null,
-    updatedAt: String(doc.updatedAt ?? ''),
-    deletedAt: typeof doc.deletedAt === 'string' ? doc.deletedAt : null,
-  };
 }
 
 /**
@@ -169,9 +192,17 @@ export function createRestDriveAdapter({
   };
 
   const collection = async (kind: DriveItem['kind']) => {
-    const { filesSlug, foldersSlug } = await config();
+    const { artifactsSlug, filesSlug, foldersSlug } = await config();
 
-    return encodeURIComponent(kind === 'folder' ? foldersSlug : filesSlug);
+    if (kind === 'folder') return encodeURIComponent(foldersSlug);
+
+    if (kind === 'artifact') {
+      if (!artifactsSlug) throw new DriveRequestError(400, 'Artifacts are not enabled.');
+
+      return encodeURIComponent(artifactsSlug);
+    }
+
+    return encodeURIComponent(filesSlug);
   };
 
   const doc = async (item: DriveItem, signal?: AbortSignal, depth = 0) =>
@@ -180,14 +211,31 @@ export function createRestDriveAdapter({
       { signal },
     );
 
+  const preference = (key: string) => `${base}/payload-preferences/${encodeURIComponent(key)}`;
+
   return {
     config,
-    browse: ({ cursor, folder, kind, q, sort, view }, signal) => {
+    preferences: {
+      get: async (key) => {
+        const response = await fetcher(preference(key));
+
+        return response.ok ? ((await response.json()) as { value?: unknown }).value : undefined;
+      },
+      set: async (key, value) => {
+        await fetcher(preference(key), {
+          body: JSON.stringify({ value }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        });
+      },
+    },
+    browse: ({ cursor, folder, kind, q, sort, type, view }, signal) => {
       const params = new URLSearchParams();
 
       if (kind) params.set('kind', kind);
       if (folder) params.set('folder', folder);
       if (view) params.set('view', view);
+      if (type && type !== 'all') params.set('type', type);
       if (q) params.set('q', q);
       if (sort) params.set('sort', sort);
       if (cursor) params.set('cursor', cursor);
@@ -195,11 +243,20 @@ export function createRestDriveAdapter({
       return request<DriveBrowseResult>(`/drive/browse?${params}`, { signal });
     },
     details: async (item, signal) => {
-      const [{ folderField }, found] = await Promise.all([config(), doc(item, signal, 1)]);
+      const slug = await collection(item.kind);
+      const [{ folderField }, found, permissions] = await Promise.all([
+        config(),
+        doc(item, signal, 1),
+        request<SanitizedDocumentPermissions>(
+          `/${slug}/access/${encodeURIComponent(String(item.id))}`,
+          { method: 'POST', signal },
+        ).catch(() => undefined),
+      ]);
+
       const owner = isJson(found.owner) ? found.owner : undefined;
       const ownerLabel = owner ? (owner.name ?? owner.email) : undefined;
       const entry = toEntry(item.kind, found, folderField);
-      const inherited: DriveInheritedGrants[] = [];
+      const inherited: DriveInheritedSharing[] = [];
       const seen = new Set<string>(item.kind === 'folder' ? [String(item.id)] : []);
       let parent = entry.parent;
 
@@ -222,11 +279,16 @@ export function createRestDriveAdapter({
 
         if (!above) break;
 
-        const grants = Array.isArray(above.grants) ? (above.grants as DriveGrant[]) : [];
         const folder = toEntry('folder', above, folderField);
+        const sharing = sharedWith(above);
+        const folderOwner = person(above.owner);
 
-        if (grants.length > 0) {
-          inherited.push({ folder: { id: folder.id, name: folder.name }, grants });
+        if (folderOwner && String(folderOwner.id) !== String(entry.owner)) {
+          sharing.editors = [folderOwner, ...sharing.editors];
+        }
+
+        if (sharing.viewers.length > 0 || sharing.editors.length > 0 || sharing.everyone) {
+          inherited.push({ folder: { id: folder.id, name: folder.name }, sharing });
         }
 
         parent = folder.parent;
@@ -236,7 +298,23 @@ export function createRestDriveAdapter({
         ...entry,
         ...(typeof ownerLabel === 'string' ? { ownerLabel } : {}),
         url: typeof found.url === 'string' ? found.url : null,
-        grants: Array.isArray(found.grants) ? (found.grants as DriveGrant[]) : [],
+        sharing: sharedWith(found),
+        canEdit:
+          item.kind === 'artifact'
+            ? mayUpdate(permissions, 'content')
+            : Boolean(permissions?.update),
+        canShare: mayUpdate(permissions, 'viewers'),
+        ...(item.kind === 'artifact'
+          ? {
+              artifact: {
+                kind: typeof found.kind === 'string' ? found.kind : 'document',
+                content: found.content,
+                revision: typeof found.revision === 'number' ? found.revision : 1,
+                updatedBy: found.updatedBy === 'agent' ? 'agent' : 'person',
+                chat: entry.artifactChat ?? null,
+              },
+            }
+          : {}),
         ...(typeof found.createdAt === 'string' ? { createdAt: found.createdAt } : {}),
         ...(inherited.length > 0 ? { inherited } : {}),
       };
@@ -262,6 +340,37 @@ export function createRestDriveAdapter({
       });
 
       return toEntry('folder', created, folderField);
+    },
+    createArtifact: async ({ kind, title, folder }) => {
+      const { entry } = await post<{ entry: DriveEntry }>('/drive/artifacts', {
+        kind,
+        ...(title ? { title } : {}),
+        ...(folder !== undefined ? { folder } : {}),
+      });
+
+      return entry;
+    },
+    saveArtifact: async (id, { content, revision }) => {
+      const { doc: updated } = await request<{ doc: Json }>(
+        `/${await collection('artifact')}/${encodeURIComponent(String(id))}?depth=0`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ content, revision }),
+        },
+      );
+
+      return {
+        revision: typeof updated.revision === 'number' ? updated.revision : revision + 1,
+        content: updated.content,
+      };
+    },
+    fileArtifact: async (id, folder) => {
+      const { entry } = await post<{ entry: DriveEntry }>('/drive/artifacts/file', {
+        id,
+        folder,
+      });
+
+      return entry;
     },
     upload: async (file, parent, onProgress) => {
       const { folderField } = await config();
@@ -325,8 +434,11 @@ export function createRestDriveAdapter({
     restore: async (items) => {
       await post('/drive/restore', { items });
     },
-    share: async (item, grants) =>
-      (await post<{ grants: DriveGrant[] }>('/drive/share', { item, grants })).grants,
+    share: async (item, { viewers, editors, everyone }) => {
+      const saved = await post<DriveSharing>('/drive/share', { item, viewers, editors, everyone });
+
+      return { viewers: saved.viewers, editors: saved.editors, everyone: saved.everyone };
+    },
     mark: async (item, mark) => {
       await post('/drive/mark', { item, ...mark });
     },
@@ -344,6 +456,7 @@ export function createRestDriveAdapter({
       return docs.map((person) => ({
         id: person.id as string | number,
         label: String(person.name ?? person.email ?? person.id),
+        ...(typeof person.email === 'string' ? { email: person.email } : {}),
       }));
     },
   };

@@ -474,6 +474,34 @@ describe('collection views', () => {
     expect(() => compileList('label')).toThrow('unsupported groupBy field "label"');
   });
 
+  it('names the closest groupable field for a misspelled groupBy', () => {
+    const compile = (view: Record<string, unknown>) =>
+      compileCollectionViews({
+        collection: {
+          slug: 'tasks',
+          fields: [
+            { name: 'status', type: 'select', options: ['todo', 'done'] },
+            { name: 'notes', type: 'richText' },
+            { name: 'meta', type: 'group', fields: [{ name: 'priority', type: 'text' }] },
+          ],
+          admin: { views: [view as never] },
+        },
+      });
+
+    expect(() => compile({ type: 'list', groupBy: 'stauts' })).toThrow(
+      'list view "list" has an unsupported groupBy field "stauts". Did you mean "status"?',
+    );
+    expect(() => compile({ type: 'board', groupBy: 'meta.priorty' })).toThrow(
+      'unsupported groupBy field "meta.priorty". Did you mean "meta.priority"?',
+    );
+    expect(() => compile({ type: 'list', groupBy: '-stauts' })).toThrow(
+      'unsupported groupBy field "-stauts". Did you mean "-status"?',
+    );
+    expect(() => compile({ type: 'list', groupBy: 'notes' })).toThrow(
+      /unsupported groupBy field "notes"\.$/,
+    );
+  });
+
   it('rejects an unsupported groupBy field inside a row', () => {
     expect(() =>
       compileCollectionViews({
@@ -698,6 +726,27 @@ describe('collection views', () => {
       ownFields: ['twoFactor', 'meta.badge'],
       width: 560,
     });
+  });
+
+  it('does not count the read-only default as a field’s own Field component', () => {
+    const admin = compileCollectionViews({
+      collection: {
+        slug: 'deals',
+        fields: [
+          {
+            name: 'summary',
+            type: 'textarea',
+            admin: {
+              components: { Field: '@frogbotai/ui/admin#ReadOnlyField' },
+              custom: { frogbot: { readOnlyField: true } },
+            },
+          },
+          { name: 'stage', type: 'text', admin: { components: { Field: './Stage' } } },
+        ],
+      },
+    } as never);
+
+    expect(admin?.custom?.frogbot.panel).toEqual({ ownFields: ['stage'], width: 560 });
   });
 
   it('names a container with its own Field component instead of walking into it', () => {

@@ -8,6 +8,9 @@ import { ROOT } from './lib/workspace.mjs';
 
 export const DESIGN = 'skills/frogbot/reference/ADMIN-DESIGN.md';
 
+/** Every skill reference whose component and token names are checked. */
+export const DESIGNS = [DESIGN, 'skills/frogbot/reference/DESIGN-JUDGMENT.md'];
+
 const UI_SRC = 'packages/ui/src';
 
 const UI_INDEX = 'packages/ui/src/index.ts';
@@ -148,9 +151,10 @@ export function checkDesign({ markdown, exports, tokens, file = DESIGN }) {
   return problems;
 }
 
-export function readDesign({ root = ROOT } = {}) {
+export function readDesign({ root = ROOT, file = DESIGN } = {}) {
   return {
-    markdown: readFileSync(path.join(root, DESIGN), 'utf8'),
+    file,
+    markdown: readFileSync(path.join(root, file), 'utf8'),
     exports: uiExports(readFileSync(path.join(root, UI_INDEX), 'utf8')),
     tokens: uiTokens(
       walk(path.join(root, UI_SRC), /\.css$/).map((file) => readFileSync(file, 'utf8')),
@@ -159,8 +163,8 @@ export function readDesign({ root = ROOT } = {}) {
 }
 
 function main() {
-  const input = readDesign();
-  const problems = checkDesign(input);
+  const inputs = DESIGNS.map((file) => readDesign({ file }));
+  const problems = inputs.flatMap((input) => checkDesign(input));
 
   if (problems.length > 0) {
     for (const problem of problems) console.error(problem);
@@ -169,10 +173,12 @@ function main() {
     process.exit(1);
   }
 
-  const named = namedInDesign(input.markdown);
+  const named = inputs.map((input) => namedInDesign(input.markdown));
+  const tokens = named.reduce((total, { tokens }) => total + tokens.length, 0);
+  const components = named.reduce((total, { components }) => total + components.length, 0);
 
   console.log(
-    `[check-skill-design] OK - ${named.tokens.length} tokens and ${named.components.length} components found.`,
+    `[check-skill-design] OK - ${tokens} tokens and ${components} components found in ${inputs.length} files.`,
   );
 }
 
