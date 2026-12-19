@@ -40,11 +40,11 @@ afterAll(async () => {
 beforeEach(async () => {
   await clearAndSeed(booted.frogbot, 'empty');
 
-  member = await booted.frogbot.create({
+  member = (await booted.frogbot.create({
     collection: 'members',
     data: { email, password },
     overrideAccess: true,
-  });
+  })) as typeof member;
 
   clearProbeLog();
 });
