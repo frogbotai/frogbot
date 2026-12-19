@@ -11,7 +11,8 @@ import { ARTIFACT_AGENT_CONTEXT_KEY, CHAT_ARTIFACTS_SLUG } from './collection.js
 import { artifactIdOf } from './pointer.js';
 import type { AnyArtifactKind, ArtifactConflict, ArtifactDocument } from './types.js';
 
-const ARTIFACT_CARD = '@frogbotai/ui/chat/artifacts#ArtifactToolCard';
+export const ARTIFACT_TOOL_CARD = '@frogbotai/ui/chat/artifacts#ArtifactToolCard';
+const ARTIFACT_CARD = ARTIFACT_TOOL_CARD;
 
 export const ARTIFACT_TOOL_SLUGS = [
   'artifact_create',
@@ -134,6 +135,31 @@ function checkContent(kind: AnyArtifactKind, content: unknown): unknown {
   }
 
   return parsed.data;
+}
+
+/**
+ * Reads an artifact in the current chat for a custom `ArtifactKind` tool. Throws `artifact.not-found`
+ * when the id does not exist or belongs to another chat.
+ */
+export async function readChatArtifact(ctx: ToolCtx, id: DocID): Promise<ArtifactDocument> {
+  return findArtifact(ctx, id);
+}
+
+/**
+ * Validates and saves an artifact update for a custom `ArtifactKind` tool, using optimistic revision
+ * locking and attributing the write to the agent.
+ */
+export async function updateChatArtifact(
+  ctx: ToolCtx,
+  kind: AnyArtifactKind,
+  input: { id: DocID; baseRevision: number; content: unknown; title?: string },
+): Promise<ArtifactToolResult | ArtifactConflict> {
+  return saveArtifact(ctx, kind, {
+    id: input.id,
+    baseRevision: input.baseRevision,
+    content: checkContent(kind, input.content),
+    title: input.title,
+  });
 }
 
 function contentSchema(kinds: readonly AnyArtifactKind[]): z.ZodType {
