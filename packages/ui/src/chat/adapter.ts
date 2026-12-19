@@ -32,10 +32,23 @@ export type ChatMessages = {
   summaries?: Record<string, string>;
 };
 
+/** How far a person's approval reaches: this call only, or every later call of the same tool in the chat. */
+export type ApprovalScope = 'once' | 'chat';
+
+/** A person's answer to a tool call waiting for approval. */
+export type ApprovalAnswer = {
+  approved: boolean;
+  reason?: string;
+  /** `'chat'` also allows later calls of the same tool in this chat. Default: `'once'`. */
+  scope?: ApprovalScope;
+};
+
 export type ChatRequestState = {
   chatId?: ChatId;
   model?: string;
   reasoning?: string;
+  /** The scope of each approval answered in the chat, by tool call id. */
+  approvalScopes?: Readonly<Record<string, ApprovalScope>>;
 };
 
 export type ChatTransportOptions = {
@@ -91,7 +104,7 @@ export type ChatPlatformAdapter = {
     agent: string,
     chatId: ChatId,
     toolCallId: string,
-    answer: { approved: boolean; reason?: string },
+    answer: ApprovalAnswer,
   ) => Promise<ToolCallSettlement>;
   uploadAttachment?: (file: File) => Promise<UploadedAttachment>;
   readAttachment?: (

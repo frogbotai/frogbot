@@ -21,6 +21,7 @@ type ChatRequestFields = {
   chatId?: ChatRequestValue<string | number>;
   model?: ChatRequestValue<string>;
   reasoning?: ChatRequestValue<string>;
+  approvalScopes?: () => Readonly<Record<string, 'once' | 'chat'>> | undefined;
 };
 
 function resolveRequestValue<T extends string | number>(
@@ -29,10 +30,31 @@ function resolveRequestValue<T extends string | number>(
   return typeof value === 'function' ? value() : value;
 }
 
+function answeredScopes(
+  messages: readonly UIMessage[],
+  scopes: Readonly<Record<string, 'once' | 'chat'>> | undefined,
+): Record<string, 'once' | 'chat'> | undefined {
+  if (!scopes) return undefined;
+
+  const answered = messages.flatMap((message) =>
+    message.parts.flatMap((part) => {
+      const call = part as { state?: unknown; toolCallId?: unknown };
+      const scope = typeof call.toolCallId === 'string' ? scopes[call.toolCallId] : undefined;
+
+      return call.state === 'approval-responded' && scope
+        ? [[call.toolCallId as string, scope] as const]
+        : [];
+    }),
+  );
+
+  return answered.length > 0 ? Object.fromEntries(answered) : undefined;
+}
+
 export function prepareChatRequest<UI_MESSAGE extends UIMessage>({
   chatId,
   model,
   reasoning,
+  approvalScopes,
 }: ChatRequestFields = {}): PrepareSendMessagesRequest<UI_MESSAGE> {
   return ({ messages }) => {
     const unsafe = messages.some((message) =>
@@ -46,6 +68,7 @@ export function prepareChatRequest<UI_MESSAGE extends UIMessage>({
     const resolvedChatId = resolveRequestValue(chatId);
     const resolvedModel = resolveRequestValue(model);
     const resolvedReasoning = resolveRequestValue(reasoning);
+    const scopes = answeredScopes(messages, approvalScopes?.());
 
     return {
       body: {
@@ -53,6 +76,7 @@ export function prepareChatRequest<UI_MESSAGE extends UIMessage>({
         ...(resolvedChatId === undefined ? {} : { chatId: resolvedChatId }),
         ...(resolvedModel === undefined ? {} : { model: resolvedModel }),
         ...(resolvedReasoning === undefined ? {} : { reasoning: resolvedReasoning }),
+        ...(scopes ? { approvalScopes: scopes } : {}),
       },
     };
   };

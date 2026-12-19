@@ -51,6 +51,22 @@ describe('ToolApproval', () => {
     await waitFor(() => expect(onAnswer).toHaveBeenCalledWith({ approved: false }));
   });
 
+  it('offers Allow once and Allow for this chat on a call the chat can allow', async () => {
+    const onAnswer = vi.fn();
+
+    render(<ToolApproval allowForChat onAnswer={onAnswer} />);
+
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Allow for this chat' }));
+
+    await waitFor(() => expect(onAnswer).toHaveBeenCalledWith({ approved: true, scope: 'chat' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
+
+    await waitFor(() => expect(onAnswer).toHaveBeenLastCalledWith({ approved: true }));
+  });
+
   it('needs a reason to deny when the adapter cannot end the turn', () => {
     render(<ToolApproval reasonRequired onAnswer={vi.fn()} />);
 
