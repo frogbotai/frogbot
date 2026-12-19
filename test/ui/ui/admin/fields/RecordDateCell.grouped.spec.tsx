@@ -1,7 +1,15 @@
 import { render } from '@testing-library/react';
 import type { ClientField, DefaultCellComponentProps } from 'payload';
 import type { ReactNode } from 'react';
-import { expect, it, vi } from 'vitest';
+import { afterAll, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-08T15:00:00.000Z'));
+});
+
+afterAll(() => {
+  vi.restoreAllMocks();
+});
 
 vi.mock('@payloadcms/ui', () => ({
   DefaultCell: ({ cellData }: { cellData?: ReactNode }) => <span>{cellData}</span>,
