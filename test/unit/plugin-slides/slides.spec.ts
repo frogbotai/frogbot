@@ -112,7 +112,7 @@ describe('@frogbotai/plugin-slides agent edits', () => {
 
     const tool = slidesArtifact.tools!.find(({ slug }) => slug === 'slides_edit')!;
 
-    await tool.execute(
+    await tool.execute!(
       { id: 7, baseRevision: 2, target: 'slide', slideId: 's1', find, replace },
       ctx,
     );
