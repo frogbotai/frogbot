@@ -148,6 +148,7 @@ export interface Config {
     'record-tasks': RecordTask;
     'record-notes': RecordNote;
     'record-posts': RecordPost;
+    'record-deals': RecordDeal;
     chats: Chat;
     messages: Message;
     'frogbot-chat-assets': FrogBotChatAsset;
@@ -161,6 +162,7 @@ export interface Config {
     'record-tasks': RecordTasksSelect;
     'record-notes': RecordNotesSelect;
     'record-posts': RecordPostsSelect;
+    'record-deals': RecordDealsSelect;
     chats: ChatsSelect;
     messages: MessagesSelect;
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
@@ -341,6 +343,37 @@ export interface Text {
   id?: string | null;
   blockName?: string | null;
   blockType: 'text';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "record-deals".
+ */
+export interface RecordDeal {
+  id: number;
+  title: string;
+  team: string;
+  closeDate?: string | null;
+  stage?: ('qualified' | 'proposal') | null;
+  note?: string | null;
+  won?: boolean | null;
+  owner?: (number | null) | RecordUser;
+  internal?: string | null;
+  amount?: number | null;
+  terms?: {
+    months?: number | null;
+  };
+  mirror?: (number | null) | RecordDeal;
+  locked?: boolean | null;
+  createdBy?: {
+    relationTo: 'record-users';
+    value: number | RecordUser;
+  } | null;
+  updatedBy?: {
+    relationTo: 'record-users';
+    value: number | RecordUser;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -628,6 +661,32 @@ export interface RecordPostsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "record-deals_select".
+ */
+export interface RecordDealsSelect {
+  title?: boolean;
+  team?: boolean;
+  closeDate?: boolean;
+  stage?: boolean;
+  note?: boolean;
+  won?: boolean;
+  owner?: boolean;
+  internal?: boolean;
+  amount?: boolean;
+  terms?:
+    | boolean
+    | {
+        months?: boolean;
+      };
+  mirror?: boolean;
+  locked?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "chats_select".
  */
 export interface ChatsSelect {
@@ -810,6 +869,7 @@ export interface CollectionQueryWidget {
       | 'record-tasks'
       | 'record-notes'
       | 'record-posts'
+      | 'record-deals'
       | 'chats'
       | 'usage-logs';
     where?:
@@ -840,6 +900,7 @@ export interface ActivityWidget {
           | 'record-tasks'
           | 'record-notes'
           | 'record-posts'
+          | 'record-deals'
           | 'chats'
           | 'usage-logs'
         )[]

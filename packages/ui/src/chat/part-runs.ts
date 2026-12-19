@@ -14,7 +14,14 @@ export type PartRun = {
   calls: ToolPartValue[];
 };
 
-const SKIPPED = new Set(['step-start', 'source-url', 'source-document', 'data-mention', 'custom']);
+const SKIPPED = new Set([
+  'step-start',
+  'source-url',
+  'source-document',
+  'data-mention',
+  'data-record-change',
+  'custom',
+]);
 
 const MAX_GROUPS = 3;
 

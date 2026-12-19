@@ -1,10 +1,12 @@
 import { z } from 'zod';
 
+import { collectChanges, type CollectedChange } from '../../changes/collector.js';
+import { changedFields } from '../../changes/fields.js';
 import { toPayloadRequest } from '../../seams/request.js';
 import type { CollectionSlug } from '../../types/generated.js';
 import type { Where } from '../../types/payload.js';
 import { isRecord } from '../../utilities/isRecord.js';
-import type { Tool, ToolCtx } from '../types.js';
+import type { Tool, ToolChange, ToolCtx } from '../types.js';
 import {
   collectionOf,
   dataSchema,
@@ -134,38 +136,123 @@ function updateInputOf(collection: Setup['collection']) {
     .refine(oneTarget, targetMessage);
 }
 
+/** What `update_records` tells the model about one saved record: only the fields that changed. */
+export type UpdatedRecord = {
+  id: number | string;
+  status: 'saved' | 'draft' | 'unchanged';
+  changed: Record<string, unknown>;
+};
+
+export type UpdateRecordsResult = { docs: UpdatedRecord[]; errors: RecordError[] };
+
+type Written = { doc: RecordDoc; status: 'saved' | 'draft'; write?: CollectedChange };
+
+const written = new WeakMap<UpdateRecordsResult, Written[]>();
+
+function writtenOf(result: UpdateRecordsResult): Written[] {
+  return written.get(result) ?? [];
+}
+
+async function updated(
+  ctx: ToolCtx,
+  collection: CollectionSlug,
+  { doc, status, write }: Written,
+): Promise<UpdatedRecord> {
+  if (!write) return { id: doc.id, status, changed: {} };
+
+  const changed = await changedFields({
+    req: toPayloadRequest(ctx.req),
+    collection: toPayloadRequest(ctx.req).payload.collections[collection].config,
+    overrideAccess: ctx.overrideAccess,
+    id: doc.id,
+    doc: write.doc,
+    before: write.previousDoc,
+    after: write.doc,
+  });
+
+  return {
+    id: doc.id,
+    status: changed.length ? status : 'unchanged',
+    changed: Object.fromEntries(changed.map(({ path, after }) => [path, after])),
+  };
+}
+
+function hasDrafts(ctx: ToolCtx, collection: CollectionSlug): boolean {
+  return Boolean(
+    toPayloadRequest(ctx.req).payload.collections[collection]?.config.versions?.drafts,
+  );
+}
+
 /**
  * The `update_records` tool: changes only the fields it is sent, on one record by `id` or on every
- * record a `where` matches, in the listed collections, as the run's user. Returns the saved
- * records, listing them as sources, and an error for each match the user may not change. Asks a
- * person first unless `approval` says otherwise.
+ * record a `where` matches, in the listed collections, as the run's user. Tells the model, for each
+ * saved record, the fields that changed and their saved values, and gives an error for each match
+ * the user may not change. The chat shows each record's values before and after, as saved, and
+ * lists the records as sources. Asks a person first unless `approval` says otherwise.
  */
 export function updateRecords(
   options: RecordToolOptions,
-): Tool<ReturnType<typeof updateInputOf>, { docs: RecordDoc[]; errors: RecordError[] }> {
+): Tool<ReturnType<typeof updateInputOf>, UpdateRecordsResult> {
   const { name, listed, collection } = setup('updateRecords', options);
 
   return {
     slug: 'update_records',
     label: { en: 'Update records' },
     summary: ({ calls }) => named(calls, 'updated'),
-    description: `Change fields of one record by id, or of every record that matches a where query, in one of these collections: ${listed}. Send only the fields to change. Returns the saved records. ${drafts}`,
+    description: `Change fields of one record by id, or of every record that matches a where query, in one of these collections: ${listed}. Send only the fields to change. Returns, for each saved record, its id, whether it was saved, saved as a draft or unchanged, and the fields that changed with their saved values, which may differ from what you sent; call get_record for its other fields. ${drafts}`,
     inputSchema: updateInputOf(collection),
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     approval: options.approval ?? 'ask',
     execute(input, ctx) {
-      return oneAtATime(ctx, () =>
-        update(ctx, {
-          collection: collectionOf(name, input.collection, ctx),
-          id: input.id,
-          where: input.where,
-          data: input.data,
-          draft: savesDraft(input.data),
-        }),
-      );
+      return oneAtATime(ctx, async () => {
+        const slug = collectionOf(name, input.collection, ctx);
+        const draft = savesDraft(input.data);
+        const { result, changes } = await collectChanges(ctx.req.context, () =>
+          update(ctx, {
+            collection: slug,
+            id: input.id,
+            where: input.where,
+            data: input.data,
+            draft,
+          }),
+        );
+
+        const status = draft && hasDrafts(ctx, slug) ? 'draft' : 'saved';
+        const writes: Written[] = result.docs.map((doc) => ({
+          doc,
+          status,
+          write: changes.find((change) => change.collection === slug && change.id === doc.id),
+        }));
+
+        const output: UpdateRecordsResult = {
+          docs: await Promise.all(writes.map((write) => updated(ctx, slug, write))),
+          errors: result.errors,
+        };
+
+        written.set(output, writes);
+
+        return output;
+      });
     },
-    sources: ({ docs = [] }, ctx, input) =>
-      docs.map((doc) => recordSource(ctx, input.collection, doc)),
+    sources: (result, ctx, input) =>
+      writtenOf(result).map(({ doc, write }) =>
+        recordSource(ctx, input.collection, write ? { ...write.doc, id: doc.id } : doc),
+      ),
+    changes: (result, _ctx, input) => [
+      ...writtenOf(result).map(({ doc, status, write }): ToolChange => ({
+        collection: input.collection,
+        id: doc.id,
+        status,
+        before: write?.previousDoc ?? doc,
+        after: write?.doc ?? doc,
+      })),
+      ...result.errors.map(({ id, message }): ToolChange => ({
+        collection: input.collection,
+        id,
+        status: 'failed',
+        message,
+      })),
+    ],
   };
 }
 

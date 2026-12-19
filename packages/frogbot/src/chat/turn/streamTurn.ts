@@ -11,6 +11,7 @@ import { toCompactedModelMessages } from '../compaction/history.js';
 import { createCompactionParts } from '../compaction/stream.js';
 import { createMessageUsage, persistAssistantMessage } from '../messagePersistence.js';
 import { toolErrorText } from '../toolErrorText.js';
+import { toolChanges } from './changes.js';
 import {
   findMessage,
   hasPendingParts,
@@ -140,6 +141,9 @@ export async function streamTurn({
 
   let lastStepInputTokens: number | undefined;
 
+  const toolCtx = { req, agent: { slug: agent.slug, runId, chatId }, overrideAccess };
+  const resumed = last?.role === 'assistant' ? last : undefined;
+
   const source = result.stream
     .pipeThrough(
       new TransformStream({
@@ -159,12 +163,8 @@ export async function streamTurn({
     .pipeThrough(
       toolSources({
         tools: agent.config.tools ?? [],
-        ctx: {
-          req,
-          agent: { slug: agent.slug, runId, chatId },
-          overrideAccess,
-        },
-        ...(last?.role === 'assistant' ? { resumed: last } : {}),
+        ctx: toolCtx,
+        ...(resumed ? { resumed } : {}),
       }),
     );
 
@@ -198,6 +198,13 @@ export async function streamTurn({
                       finishReason: part.finishReason,
                     }
                   : undefined,
+            }),
+          )
+          .pipeThrough(
+            toolChanges({
+              tools: agent.config.tools ?? [],
+              ctx: toolCtx,
+              ...(resumed ? { resumed } : {}),
             }),
           )
           .pipeThrough(

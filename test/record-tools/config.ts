@@ -1,10 +1,19 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import type { Access, CollectionConfig, FieldAccess } from 'frogbot';
 import { recordTools } from 'frogbot/tools';
+import { APIError } from 'payload';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
 import type { RecordUser } from './frogbot-types.js';
-import { agentSlug, databasePath, notesSlug, postsSlug, tasksSlug, usersSlug } from './shared.js';
+import {
+  agentSlug,
+  databasePath,
+  dealsSlug,
+  notesSlug,
+  postsSlug,
+  tasksSlug,
+  usersSlug,
+} from './shared.js';
 
 function userOf(req: { user?: unknown }): RecordUser | null {
   return (req.user as RecordUser | null | undefined) ?? null;
@@ -84,12 +93,79 @@ const Posts: CollectionConfig = {
   ],
 };
 
+function weekday(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+
+  const date = new Date(value);
+  const shift = { 0: 1, 6: 2 }[date.getUTCDay()] ?? 0;
+
+  date.setUTCDate(date.getUTCDate() + shift);
+
+  return date.toISOString();
+}
+
+const Deals: CollectionConfig = {
+  slug: dealsSlug,
+  admin: { useAsTitle: 'title' },
+  access: { read: sameTeam, create: editorOfTeam, update: editorOfTeam, delete: editorOfTeam },
+  hooks: {
+    beforeChange: [
+      ({ data, originalDoc }) => {
+        if (originalDoc?.locked) throw new APIError('This deal is locked.', 403, null, true);
+
+        return data;
+      },
+    ],
+    afterChange: [
+      async ({ doc, operation, req }) => {
+        if (operation === 'update' && doc.mirror) {
+          await req.payload.update({
+            collection: dealsSlug,
+            id: doc.mirror as number,
+            data: { note: `Mirrored from ${doc.title}` },
+            req,
+            overrideAccess: true,
+          });
+        }
+
+        return doc;
+      },
+    ],
+  },
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    { name: 'team', type: 'text', required: true },
+    { name: 'closeDate', type: 'date', hooks: { beforeChange: [({ value }) => weekday(value)] } },
+    {
+      name: 'stage',
+      type: 'select',
+      options: [
+        { label: 'Qualified', value: 'qualified' },
+        { label: 'Proposal', value: 'proposal' },
+      ],
+    },
+    { name: 'note', type: 'text' },
+    { name: 'won', type: 'checkbox' },
+    { name: 'owner', type: 'relationship', relationTo: usersSlug },
+    { name: 'internal', type: 'text', hidden: true },
+    {
+      name: 'amount',
+      type: 'number',
+      access: { read: ({ req }) => userOf(req)?.role === 'editor' },
+    },
+    { name: 'terms', type: 'group', fields: [{ name: 'months', type: 'number' }] },
+    { name: 'mirror', type: 'relationship', relationTo: dealsSlug },
+    { name: 'locked', type: 'checkbox' },
+  ],
+};
+
 export const taskTools = recordTools({ collections: [tasksSlug] });
 export const noteTools = recordTools({ collections: [notesSlug] });
 export const postTools = recordTools({ collections: [postsSlug] });
+export const dealTools = recordTools({ collections: [dealsSlug] });
 
 export default await buildTestConfig({
-  collections: [Users, Tasks, Notes, Posts],
+  collections: [Users, Tasks, Notes, Posts, Deals],
   db: sqliteAdapter({ client: { url: `file:${databasePath}` }, transactionOptions: {} }),
   ai: {
     providers: {
