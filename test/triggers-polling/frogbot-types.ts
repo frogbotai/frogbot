@@ -293,7 +293,6 @@ export interface Message {
   delivery?: ('queue' | 'steer') | null;
   model?: string | null;
   reasoning?: string | null;
-  mode?: string | null;
   author?: import('frogbot').TurnActor;
   settlements?: Record<string, import('frogbot').ClientToolSettlement>;
   context?: import('frogbot').TurnContext;
@@ -508,7 +507,6 @@ export interface MessagesSelect {
   delivery?: boolean;
   model?: boolean;
   reasoning?: boolean;
-  mode?: boolean;
   author?: boolean;
   settlements?: boolean;
   context?: boolean;

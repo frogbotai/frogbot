@@ -21,7 +21,7 @@ import {
   loadChatHistory,
   messagesConfig,
 } from './turn/messages.js';
-import { findGoverningSelection, saveGoverningMode, selectionData } from './turn/selection.js';
+import { findGoverningSelection, selectionData } from './turn/selection.js';
 import type { ApprovalScope } from './turn/settle.js';
 import { settleCall } from './turn/settle.js';
 import { claimTurn, releaseTurn } from './turn/state.js';
@@ -93,7 +93,6 @@ export async function resolveChatContext({
       chat,
       message: last,
       tools,
-      mode: selection.mode,
       approvalScopes,
     });
   }
@@ -113,13 +112,6 @@ export async function resolveChatContext({
     ? chat.id
     : await createChat({ req, agentSlug, messages: newMessages, autoApprove, parentChat, kind });
 
-  const inherited =
-    chat && via === 'code' && selection.mode === undefined
-      ? (await findGoverningSelection({ req, chatId: chat.id })).mode
-      : undefined;
-
-  const turnSelection = inherited === undefined ? selection : { ...selection, mode: inherited };
-
   const claim = await claimTurn({ req, chatId: resolvedChatId, from: 'idle' });
 
   if (!claim) {
@@ -131,7 +123,7 @@ export async function resolveChatContext({
       req,
       chatId: resolvedChatId,
       messages: [last],
-      selection: turnSelection,
+      selection,
       delivery,
       via,
     });
@@ -140,13 +132,7 @@ export async function resolveChatContext({
   }
 
   try {
-    await persistIncoming({
-      req,
-      chatId: resolvedChatId,
-      messages: newMessages,
-      selection: turnSelection,
-      via,
-    });
+    await persistIncoming({ req, chatId: resolvedChatId, messages: newMessages, selection, via });
 
     const uiMessages = await loadChatHistory({ req, chatId: resolvedChatId, tools });
 
@@ -154,7 +140,7 @@ export async function resolveChatContext({
       await savePlaceholderTitle({ req, chatId: resolvedChatId, history: uiMessages });
     }
 
-    return { status: 'ready', chatId: resolvedChatId, uiMessages, claim, selection: turnSelection };
+    return { status: 'ready', chatId: resolvedChatId, uiMessages, claim, selection };
   } catch (error) {
     await releaseTurn({ req, claim, state: 'idle' });
 
@@ -350,7 +336,6 @@ async function resumeChat({
   chat,
   message,
   tools,
-  mode,
   approvalScopes = {},
 }: {
   req: FrogBotRequest;
@@ -358,7 +343,6 @@ async function resumeChat({
   chat: ChatDocument;
   message: UIMessage;
   tools: unknown;
-  mode?: string;
   approvalScopes?: Record<string, ApprovalScope>;
 }): Promise<ChatContext> {
   const turnMessage = await findTurnMessage({ req, chatId: chat.id });
@@ -457,8 +441,6 @@ async function resumeChat({
       'Other calls in this step are still waiting for input.',
     );
   }
-
-  if (mode !== undefined) await saveGoverningMode({ req, chatId: chat.id, mode });
 
   const claim = await claimTurn({ req, chatId: chat.id, from: 'awaiting' });
 

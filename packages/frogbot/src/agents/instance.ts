@@ -27,7 +27,7 @@ import { persistAssistantMessage } from '../chat/messagePersistence.js';
 import { actorFromRequest } from '../chat/turn/actor.js';
 import { messagesConfig, repairInterruptedParts } from '../chat/turn/messages.js';
 import { promoteQueuedMessage, promoteSteerMessages } from '../chat/turn/queue.js';
-import { assertChatMode, assertStoredSelection } from '../chat/turn/selection.js';
+import { assertStoredSelection } from '../chat/turn/selection.js';
 import { holdTurn, releaseTurn } from '../chat/turn/state.js';
 import { streamTurn } from '../chat/turn/streamTurn.js';
 import { validateChatMessages } from '../chat/validateMessages.js';
@@ -167,12 +167,9 @@ export function createAgentInstance(
     req,
     agent,
     chat,
-    mode,
-  }: { req: FrogBotRequest; agent: ToolCtx['agent'] } & Pick<ToolCtx, 'chat' | 'mode'>) => {
+  }: { req: FrogBotRequest; agent: ToolCtx['agent'] } & Pick<ToolCtx, 'chat'>) => {
     const allowed = await Promise.all(
-      guardedTools.map((tool) =>
-        canUseTool({ tool, req, agent, chat, mode, logger: frogbot.logger }),
-      ),
+      guardedTools.map((tool) => canUseTool({ tool, req, agent, chat, logger: frogbot.logger })),
     );
 
     return new Set(guardedTools.filter((_, index) => !allowed[index]).map(({ slug }) => slug));
@@ -222,7 +219,6 @@ export function createAgentInstance(
         agent: agentConfig.memory ? markMemoryAgentRun(agent) : agent,
         overrideAccess: options.overrideAccess === true,
         ...(options.chatId === undefined ? {} : { chat: { id: options.chatId } }),
-        ...(options.selection?.mode === undefined ? {} : { mode: options.selection.mode }),
       };
 
       const base = hookBase(ctx);
@@ -363,7 +359,6 @@ export function createAgentInstance(
             agent: ctx.agent,
             tool: { slug: toolCall.toolName },
             chat: ctx.chat,
-            mode: ctx.mode,
             logger: frogbot.logger,
           });
 
@@ -641,7 +636,6 @@ export function createAgentInstance(
             req,
             agent,
             ...(options.chatId === undefined ? {} : { chat: { id: options.chatId } }),
-            ...(options.selection?.mode === undefined ? {} : { mode: options.selection.mode }),
           }),
     ]);
 
@@ -938,13 +932,11 @@ export function createAgentInstance(
   const generate = async <O extends AIOutput = never>(
     opts: AgentGenerateOpts<O>,
   ): Promise<AgentGenerateResult<O>> => {
-    const { chatId, output, model: runModel, reasoning, mode, ...runOpts } = opts;
+    const { chatId, output, model: runModel, reasoning, ...runOpts } = opts;
     const req = await frogbot.createRequest(runOpts.req);
     const overrideAccess = runOpts.overrideAccess === true;
 
     if (!overrideAccess) await assertAgentAccess({ req, agent: instance });
-
-    assertChatMode({ config, mode });
 
     const requested = runSelection({ model: runModel, reasoning });
 
@@ -959,7 +951,6 @@ export function createAgentInstance(
       agentSlug: agentConfig.slug,
       chatId,
       incoming,
-      ...(mode === undefined ? {} : { selection: { mode } }),
       tools,
       queue: false,
       via: 'code',
@@ -970,12 +961,7 @@ export function createAgentInstance(
     }
 
     const { claim, uiMessages } = context;
-    const { mode: storedMode, ...stored } = context.selection;
-    const runMode = mode ?? storedMode;
-    const selection: AgentSelection = {
-      ...(requested ?? stored),
-      ...(runMode === undefined ? {} : { mode: runMode }),
-    };
+    const selection = requested ?? context.selection;
 
     const lease = holdTurn({ req, claim });
     const compaction = createCompactionParts();
@@ -1052,12 +1038,9 @@ export function createAgentInstance(
     output,
     model,
     reasoning,
-    mode,
     ...opts
   }: AgentStreamOpts<O>): Promise<AgentStreamResult<O>> => {
-    assertChatMode({ config, mode });
-
-    const selection = runSelection({ model, reasoning, mode });
+    const selection = runSelection({ model, reasoning });
 
     return runStream(await buildCall(selection ? { ...opts, selection } : opts), output);
   };
@@ -1124,13 +1107,12 @@ export function createAgentInstance(
   return instance;
 }
 
-function runSelection({ model, reasoning, mode }: AgentSelection): AgentSelection | undefined {
-  if (model === undefined && reasoning === undefined && mode === undefined) return undefined;
+function runSelection({ model, reasoning }: AgentSelection): AgentSelection | undefined {
+  if (model === undefined && reasoning === undefined) return undefined;
 
   return {
     ...(model === undefined ? {} : { model }),
     ...(reasoning === undefined ? {} : { reasoning }),
-    ...(mode === undefined ? {} : { mode }),
   };
 }
 

@@ -4,6 +4,7 @@ import * as migration_20261208_081716_chat_text_context_and_instructions from '.
 import * as migration_20261212_065636_row_ids from './20261212_065636_row_ids';
 import * as migration_20261214_080700_usage_logs_client_user_id from './20261214_080700_usage_logs_client_user_id';
 import * as migration_20261214_080733_bedrock_glm_5_4 from './20261214_080733_bedrock_glm_5_4';
+import * as migration_20261219_170011_chat_tool_grants from './20261219_170011_chat_tool_grants';
 
 export const migrations = [
   {
@@ -35,5 +36,10 @@ export const migrations = [
     up: migration_20261214_080733_bedrock_glm_5_4.up,
     down: migration_20261214_080733_bedrock_glm_5_4.down,
     name: '20261214_080733_bedrock_glm_5_4',
+  },
+  {
+    up: migration_20261219_170011_chat_tool_grants.up,
+    down: migration_20261219_170011_chat_tool_grants.down,
+    name: '20261219_170011_chat_tool_grants',
   },
 ];

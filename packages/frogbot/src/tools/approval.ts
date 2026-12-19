@@ -18,7 +18,7 @@ export type ToolApproval = (
     req: FrogBotRequest;
     agent: ToolCtx['agent'];
     tool: { slug: string };
-  } & Pick<ToolCtx, 'chat' | 'mode'>,
+  } & Pick<ToolCtx, 'chat'>,
 ) => ToolApprovalResult | Promise<ToolApprovalResult>;
 
 /**
@@ -61,7 +61,6 @@ export async function resolveToolApproval({
   agent,
   tool,
   chat,
-  mode,
   logger,
 }: {
   approval: ToolApprovalOption | undefined;
@@ -70,7 +69,7 @@ export async function resolveToolApproval({
   agent: ToolCtx['agent'];
   tool: { slug: string };
   logger: Pick<Logger, 'error'>;
-} & Pick<ToolCtx, 'chat' | 'mode'>): Promise<ResolvedToolApproval> {
+} & Pick<ToolCtx, 'chat'>): Promise<ResolvedToolApproval> {
   if (typeof approval !== 'function') return { mode: approval ?? false };
 
   try {
@@ -80,7 +79,6 @@ export async function resolveToolApproval({
       agent,
       tool,
       ...(chat ? { chat } : {}),
-      ...(mode === undefined ? {} : { mode }),
     });
 
     if (modes.includes(result)) return { mode: result as false | ToolApprovalMode };

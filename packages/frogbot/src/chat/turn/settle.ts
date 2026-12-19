@@ -25,7 +25,6 @@ import {
   updateMessageIfVersion,
 } from './messages.js';
 import { promoteQueuedMessage } from './queue.js';
-import { findGoverningSelection } from './selection.js';
 import { closeAwaitingTurn, findTurnState } from './state.js';
 import { runAfterTurn } from './turnHooks.js';
 import type { ClientToolSettlement, PendingCall, TurnActor } from './types.js';
@@ -192,9 +191,6 @@ export async function settleCall({
           req,
           agent: { slug: agentSlug, runId: generateId(), chatId },
           chat: { id: chatId },
-          ...(serverTool.access
-            ? { mode: (await findGoverningSelection({ req, chatId })).mode }
-            : {}),
           logger: req.frogbot.logger,
         }))
       ) {
@@ -243,15 +239,12 @@ export async function settleCall({
     const allSettled = pending.length === 1 || closes;
 
     if (closes && (await closeAwaitingTurn({ req, chatId }))) {
-      const { mode } = await findGoverningSelection({ req, chatId });
-
       await runAfterTurn({
         hooks: agent.config.hooks,
         args: {
           req,
           agent: { slug: agentSlug },
           chat: { id: chatId },
-          ...(mode ? { mode } : {}),
           turnId: message.id,
           outcome: 'stopped',
           message: { id: message.id, role: message.role, parts },

@@ -246,7 +246,6 @@ export function defaultMessagesCollection({
       },
       { name: 'model', type: 'text', access: readOnly },
       { name: 'reasoning', type: 'text', access: readOnly },
-      { name: 'mode', type: 'text', access: readOnly },
       {
         name: 'author',
         type: 'json',

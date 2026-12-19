@@ -10,14 +10,13 @@ export async function canUseTool({
   req,
   agent,
   chat,
-  mode,
   logger,
 }: {
   tool: AnyTool;
   req: FrogBotRequest;
   agent: ToolCtx['agent'];
   logger: Pick<Logger, 'warn'>;
-} & Pick<ToolCtx, 'chat' | 'mode'>): Promise<boolean> {
+} & Pick<ToolCtx, 'chat'>): Promise<boolean> {
   const { access } = tool;
 
   if (!access) return true;
@@ -29,7 +28,6 @@ export async function canUseTool({
         agent,
         tool: { slug: tool.slug },
         ...(chat ? { chat } : {}),
-        ...(mode === undefined ? {} : { mode }),
       }),
     );
   } catch (error) {

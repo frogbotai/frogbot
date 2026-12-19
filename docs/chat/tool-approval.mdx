@@ -122,7 +122,6 @@ curl http://localhost:3000/api/agents/support/chats/CHAT_ID/settle \
 | `approved` | `boolean` | Approve or deny it. |
 | `reason` | `string` | Optional. On a denial, what the model reads. |
 | `scope` | `'once' \| 'chat'` | Optional, default `'once'`. `'chat'` also saves the call's [grant](#allow-for-this-chat). A call without `approval.grant` refuses it with `400` and `code: "request.invalid"`. |
-| `mode` | `string` | Optional. Switches the chat's [mode](/chat/modes#switching-mode-with-an-approval) before the turn continues. |
 
 | Answer | Result |
 | --- | --- |
@@ -134,7 +133,7 @@ Errors are the same as for [questions](/chat/questions#answer-over-http):
 - Sending an `output` for an approval, or `approved` for a question, is `400` with `code: "turn.invalid-output"`.
 - A second answer is `409` with `code: "turn.already-settled"`.
 
-A chat UI built on the AI SDK can also answer with `addToolApprovalResponse` and resubmit the assistant message. FrogBot reads only each part's `toolCallId`, `approval.approved` and `approval.reason`, and settles them against the stored call. A resubmitted denial needs a `reason`; deny without one through settle. The request body can add `approvalScopes`, the scope of each answer by tool call ID, such as `{ "call_1": "chat" }`, and `mode`.
+A chat UI built on the AI SDK can also answer with `addToolApprovalResponse` and resubmit the assistant message. FrogBot reads only each part's `toolCallId`, `approval.approved` and `approval.reason`, and settles them against the stored call. A resubmitted denial needs a `reason`; deny without one through settle. The request body can add `approvalScopes`, the scope of each answer by tool call ID, such as `{ "call_1": "chat" }`.
 
 ## In channels
 

@@ -120,13 +120,11 @@ export async function streamTurn({
 
   const runId = generateId();
   const hooks = agent.config.hooks;
-  const mode = selection.mode === undefined ? {} : { mode: selection.mode };
   const turnArgs: TurnHookArgs = {
     req,
     agent: { slug: agent.slug },
     chat: { id: chatId },
     turnId: messageId,
-    ...mode,
   };
 
   const grantOffers = new Map<string, ToolGrant>();
@@ -225,7 +223,6 @@ export async function streamTurn({
           agent: { slug: agent.slug, runId, chatId },
           overrideAccess,
           chat: { id: chatId },
-          ...mode,
         },
         ...(last?.role === 'assistant' ? { resumed: last } : {}),
       }),

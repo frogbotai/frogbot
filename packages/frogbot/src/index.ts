@@ -171,7 +171,6 @@ export type {
   AIAccessFn,
   AIChatAsksConfig,
   AIChatConfig,
-  AIChatMode,
   AIConfig,
   AIOutput,
   BaseAIOpts,

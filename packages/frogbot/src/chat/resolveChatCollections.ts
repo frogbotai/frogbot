@@ -168,7 +168,6 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
       'delivery',
       'model',
       'reasoning',
-      'mode',
       'author',
       'settlements',
       'context',

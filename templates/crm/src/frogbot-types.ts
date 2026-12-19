@@ -878,7 +878,6 @@ export interface Message {
   delivery?: ('queue' | 'steer') | null;
   model?: string | null;
   reasoning?: string | null;
-  mode?: string | null;
   author?: import('frogbot').TurnActor;
   settlements?: Record<string, import('frogbot').ClientToolSettlement>;
   context?: import('frogbot').TurnContext;
@@ -961,7 +960,7 @@ export interface FrogBotChatArtifact {
     | number
     | boolean
     | null;
-  chat: number | Chat;
+  chat?: (number | null) | Chat;
   revision?: number | null;
   updatedBy?: ('agent' | 'person') | null;
   assets?: (number | FrogBotChatAsset)[] | null;
@@ -1408,7 +1407,6 @@ export interface MessagesSelect {
   delivery?: boolean;
   model?: boolean;
   reasoning?: boolean;
-  mode?: boolean;
   author?: boolean;
   settlements?: boolean;
   context?: boolean;

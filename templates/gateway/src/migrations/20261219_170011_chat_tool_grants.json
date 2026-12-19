@@ -178,8 +178,14 @@
         },
         "id": {
           "name": "id",
-          "type": "varchar",
+          "type": "serial",
           "primaryKey": true,
+          "notNull": true
+        },
+        "_uuid": {
+          "name": "_uuid",
+          "type": "varchar",
+          "primaryKey": false,
           "notNull": true
         },
         "created_at": {
@@ -252,6 +258,27 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "users_sessions_parent_uuid_idx": {
+          "name": "users_sessions_parent_uuid_idx",
+          "columns": [
+            {
+              "expression": "_parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "_uuid",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -673,6 +700,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "client_user_id": {
+          "name": "client_user_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "requested_at": {
           "name": "requested_at",
           "type": "timestamp(3) with time zone",
@@ -775,6 +808,21 @@
           "columns": [
             {
               "expression": "model",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_logs_client_user_id_idx": {
+          "name": "usage_logs_client_user_id_idx",
+          "columns": [
+            {
+              "expression": "client_user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1731,12 +1779,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "mode": {
-          "name": "mode",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
         "author": {
           "name": "author",
           "type": "jsonb",
@@ -2645,7 +2687,7 @@
         },
         "id": {
           "name": "id",
-          "type": "varchar",
+          "type": "serial",
           "primaryKey": true,
           "notNull": true
         },
@@ -2711,6 +2753,12 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
+        },
+        "_uuid": {
+          "name": "_uuid",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2740,6 +2788,27 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payload_jobs_log_parent_uuid_idx": {
+          "name": "payload_jobs_log_parent_uuid_idx",
+          "columns": [
+            {
+              "expression": "_parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "_uuid",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -4059,7 +4128,7 @@
         "bedrock/us.amazon.nova-lite-v1:0",
         "bedrock/us.anthropic.claude-haiku-5-5",
         "bedrock/us.anthropic.claude-sonnet-5-5",
-        "bedrock/zai.glm-5",
+        "bedrock/us.zai.glm-5.4",
         "openai/gpt-5.4-mini",
         "openai/gpt-5.5"
       ]
@@ -4096,7 +4165,7 @@
         "bedrock/us.amazon.nova-lite-v1:0",
         "bedrock/us.anthropic.claude-haiku-5-5",
         "bedrock/us.anthropic.claude-sonnet-5-5",
-        "bedrock/zai.glm-5",
+        "bedrock/us.zai.glm-5.4",
         "openai/gpt-5.4-mini",
         "openai/gpt-5.5"
       ]
@@ -4187,6 +4256,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "6675280f-e917-4882-8880-9f273f95cbc4",
+  "id": "c1ed023c-5764-46e7-813e-564a3688820e",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

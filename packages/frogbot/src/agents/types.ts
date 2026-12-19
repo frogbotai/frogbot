@@ -17,7 +17,7 @@ import type {
 } from 'ai';
 import type { z } from 'zod';
 
-import type { AIChatMode, AIOutput } from '../ai/types.js';
+import type { AIOutput } from '../ai/types.js';
 import type { AnyArtifactKind } from '../artifacts/types.js';
 import type { ChannelChatAccess } from '../chat/channelAccess.js';
 import type { CompactionOptions } from '../chat/compaction/run.js';
@@ -181,8 +181,6 @@ export type SanitizedAgentConfig = Omit<AgentConfig, 'model' | 'tools'> & {
 export type AgentSelection = {
   model?: AgentModelId;
   reasoning?: string;
-  /** The chat's mode, a free-form string the app chooses. FrogBot stores it and never reads it. */
-  mode?: string;
 };
 
 export type AgentManifestEntry = ProtocolAgentManifestEntry<AgentModelId>;
@@ -192,8 +190,6 @@ export type AgentManifest = {
   agents: AgentManifestEntry[];
   /** `false` when `ai.chat.pickers` turns the chat's agent and model pickers off. */
   pickers?: false;
-  /** `ai.chat.modes`: the modes a chat accepts. Absent when the app lists none. */
-  modes?: readonly AIChatMode[];
 };
 
 type AgentRunOpts = (
