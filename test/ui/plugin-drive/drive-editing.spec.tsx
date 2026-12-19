@@ -1,3 +1,4 @@
+import type { ArtifactViewProps } from '@frogbotai/ui/chat/artifacts';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,15 +7,7 @@ import { DriveRequestError } from '../../../packages/plugins/plugin-drive/src/cl
 import { DrivePage } from '../../../packages/plugins/plugin-drive/src/client/DrivePage.js';
 import { entry, fakeAdapter } from './drive-fixture.js';
 
-function Editor({
-  content,
-  readOnly,
-  setContent,
-}: {
-  content: unknown;
-  readOnly?: boolean;
-  setContent: (next: string) => void;
-}) {
+function Editor({ content, readOnly, setContent }: ArtifactViewProps<string>) {
   return (
     <textarea
       aria-label="Draft"

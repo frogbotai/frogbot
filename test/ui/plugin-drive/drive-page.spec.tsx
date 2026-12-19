@@ -1,3 +1,4 @@
+import type { ArtifactViewProps } from '@frogbotai/ui/chat/artifacts';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -576,13 +577,7 @@ describe('DrivePage', () => {
       },
     });
 
-    const FakeSlidesEditor = ({
-      artifact,
-      setContent,
-    }: {
-      artifact: { title?: string | null };
-      setContent: (next: unknown) => void;
-    }) => (
+    const FakeSlidesEditor = ({ artifact, setContent }: ArtifactViewProps<unknown>) => (
       <div>
         <span>{`Editing ${artifact.title}`}</span>
         <button onClick={() => setContent({ v: 5, slides: [] })} type="button">
