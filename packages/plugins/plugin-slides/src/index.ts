@@ -139,7 +139,7 @@ declare module 'frogbot' {
  * create and edit incrementally (`slides_upsert`, `slides_edit`, `slides_reorder`) and people
  * view, edit visually, theme, present, and export in the chat side panel.
  */
-export const slidesArtifact: ArtifactKind<typeof slidesContentSchema> & {
+export const slidesArtifact: Omit<ArtifactKind<typeof slidesContentSchema>, 'defaultContent'> & {
   defaultContent: () => SlidesDeck;
 } = {
   slug: 'slides',
