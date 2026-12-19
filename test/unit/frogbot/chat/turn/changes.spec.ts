@@ -2,6 +2,7 @@ import type { UIMessage, UIMessageChunk } from 'ai';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { viewableParts } from '../../../../../packages/frogbot/src/chat/turn/changeAccess.js';
 import {
   toolChangeData,
   toolChanges,
@@ -258,5 +259,34 @@ describe('a change as Payload hands it to afterChange', () => {
 
     expect(data?.status).toBe('unchanged');
     expect(data?.fields).toEqual([]);
+  });
+});
+
+describe('a reopened change whose title field the viewer may not read', () => {
+  it('shows the id in place of the stored title', async () => {
+    const req = {
+      payload: {
+        collections: { people: { config: people } },
+        find: () => Promise.resolve({ docs: [{ id: 1, stage: 'b' }] }),
+      },
+      context: {},
+    } as unknown as Parameters<typeof viewableParts>[0];
+
+    const [part] = await viewableParts(req, [
+      {
+        type: 'data-record-change',
+        id: 'c',
+        data: {
+          toolCallId: 'c',
+          collection: 'people',
+          id: 1,
+          title: 'Secret Person',
+          status: 'saved',
+          fields: [{ path: 'stage', label: 'Stage', before: 'a', after: 'b' }],
+        },
+      },
+    ]);
+
+    expect(part).toMatchObject({ data: { title: '1', fields: [{ path: 'stage', after: 'b' }] } });
   });
 });
