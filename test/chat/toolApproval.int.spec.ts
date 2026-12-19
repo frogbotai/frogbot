@@ -140,7 +140,11 @@ describe('chat tool approval', () => {
 
     expect(paused.body.status).toBe('awaiting-input');
     expect(paused.body.pending).toEqual([
-      expect.objectContaining({ toolCallId: 'call-close', toolName: 'close_ticket', approval: {} }),
+      expect.objectContaining({
+        toolCallId: 'call-close',
+        toolName: 'close_ticket',
+        approval: { grant: { tool: 'close_ticket' } },
+      }),
     ]);
     expect(approvedCalls).toEqual([]);
     await expect(turnState(paused.body.chatId)).resolves.toBe('awaiting');

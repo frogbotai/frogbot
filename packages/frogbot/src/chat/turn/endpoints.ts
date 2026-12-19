@@ -28,6 +28,7 @@ const settleSchema = z.union([
       toolCallId: z.string().min(1),
       approved: z.boolean(),
       reason: z.string().max(10_000).optional(),
+      scope: z.enum(['once', 'chat']).optional(),
     })
     .strict(),
 ]);

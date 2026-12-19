@@ -746,7 +746,7 @@ export interface Comment {
 export interface DriveMark {
   id: number;
   user: number | User;
-  kind: 'file' | 'folder';
+  kind: 'file' | 'folder' | 'artifact';
   item: string;
   starred?: boolean | null;
   openedAt?: string | null;
@@ -779,6 +779,7 @@ export interface Chat {
   channelLabel?: string | null;
   lastMessageAt?: string | null;
   autoApprove?: boolean | null;
+  toolGrants?: import('frogbot').ToolGrant[];
   instructions?: import('frogbot').ChatBaseline;
   todos?: import('frogbot/tools').TodoItem[];
   updatedAt: string;
@@ -891,12 +892,19 @@ export interface FrogBotChatArtifact {
     | number
     | boolean
     | null;
-  chat: number | Chat;
+  chat?: (number | null) | Chat;
   revision?: number | null;
   updatedBy?: ('agent' | 'person') | null;
   assets?: (number | FrogBotChatAsset)[] | null;
+  _h_folders?: (number | null) | Folder;
+  owner?: (number | null) | User;
+  viewers?: (number | User)[] | null;
+  editors?: (number | User)[] | null;
+  everyone?: ('view' | 'edit') | null;
+  driveStamped?: boolean | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1307,6 +1315,7 @@ export interface ChatsSelect {
   channelLabel?: boolean;
   lastMessageAt?: boolean;
   autoApprove?: boolean;
+  toolGrants?: boolean;
   instructions?: boolean;
   todos?: boolean;
   updatedAt?: boolean;
@@ -1409,8 +1418,15 @@ export interface FrogBotChatArtifactsSelect {
   revision?: boolean;
   updatedBy?: boolean;
   assets?: boolean;
+  _h_folders?: boolean;
+  owner?: boolean;
+  viewers?: boolean;
+  editors?: boolean;
+  everyone?: boolean;
+  driveStamped?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
+  deletedAt?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1520,7 +1536,6 @@ export interface CollectionQueryWidget {
       | 'projects'
       | 'tasks'
       | 'users'
-      | 'files'
       | 'exports'
       | 'imports'
       | 'audit-logs'
@@ -1555,7 +1570,6 @@ export interface ActivityWidget {
           | 'projects'
           | 'tasks'
           | 'users'
-          | 'files'
           | 'exports'
           | 'imports'
           | 'audit-logs'
@@ -1574,7 +1588,7 @@ export interface ActivityWidget {
  */
 export interface UploadDropzoneWidget {
   data?: {
-    excludedCollections?: ('files' | 'exports' | 'imports')[] | null;
+    excludedCollections?: ('exports' | 'imports')[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
@@ -1663,7 +1677,7 @@ export interface TaskDriveAdopt {
   input: {
     collection: string;
     owned?: number | null;
-    opened?: number | null;
+    toFirstUser?: number | null;
     named?: number | null;
   };
   output?: unknown;

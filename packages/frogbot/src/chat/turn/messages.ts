@@ -5,6 +5,7 @@ import { TURN_CONTEXT_FIELD } from '../../agents/context/store.js';
 import type { DocID } from '../../collections/config/types.js';
 import { updateIfVersion } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
+import { readGrantOffer } from '../../tools/approval.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { isRecord } from '../../utilities/isRecord.js';
 import type { StoredMessageUsage } from '../collections/messages.js';
@@ -26,6 +27,7 @@ export type TurnMessageDocument = {
   delivery?: MessageDelivery | null;
   model?: string | null;
   reasoning?: string | null;
+  mode?: string | null;
   author?: TurnActor | null;
   settlements?: Record<string, ClientToolSettlement> | null;
   version?: number | null;
@@ -56,15 +58,25 @@ export function getPendingCalls({
     toolName: getToolName(part),
     input: preparedInput(part),
     ...(part.state === 'approval-requested'
-      ? {
-          approval: part.approval.requestReason ? { reason: part.approval.requestReason } : {},
-        }
+      ? { approval: pendingApproval(part.approval, getToolName(part)) }
       : {}),
     messageId: message.id,
     chatId,
     agentSlug,
     createdAt: message.createdAt,
   }));
+}
+
+function pendingApproval(
+  { requestReason, descriptor }: { requestReason?: string; descriptor?: unknown },
+  tool: string,
+): NonNullable<PendingCall['approval']> {
+  const grant = readGrantOffer(descriptor, tool);
+
+  return {
+    ...(requestReason ? { reason: requestReason } : {}),
+    ...(grant ? { grant } : {}),
+  };
 }
 
 /** The input a call runs with: what `beforeToolCall` left, saved with its approval, if any. */

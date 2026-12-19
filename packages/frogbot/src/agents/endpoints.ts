@@ -32,6 +32,7 @@ const bodySchema = z
     chatId: z.union([z.string(), z.number()]).optional(),
     model: z.string().min(1).optional(),
     reasoning: z.string().min(1).optional(),
+    approvalScopes: z.record(z.string(), z.enum(['once', 'chat'])).optional(),
     delivery: z.enum(['queue', 'steer']).optional(),
     autoApprove: z.boolean().optional(),
   })
@@ -60,7 +61,9 @@ export function buildAgentEndpoints() {
 
           if (!parsed.success) throw invalidBody(parsed.error.issues);
 
-          const { chatId, reasoning, delivery, prompt, messages, autoApprove } = parsed.data;
+          const { chatId, reasoning, approvalScopes, delivery, prompt, messages, autoApprove } =
+            parsed.data;
+
           const requested = parsed.data.model;
 
           let body: AgentRequestBody;
@@ -102,6 +105,7 @@ export function buildAgentEndpoints() {
             tools: agent.aiAgent.tools,
             delivery,
             autoApprove,
+            ...(approvalScopes ? { approvalScopes } : {}),
           });
 
           if (context.status === 'queued') return queuedResponse({ context, eventStream });

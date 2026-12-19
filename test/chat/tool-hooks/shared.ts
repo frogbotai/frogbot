@@ -12,6 +12,9 @@ export const toolRuns: Array<{ tool: string; input: unknown; chat?: unknown }> =
 export const turnLog: Array<{ hook: string; turnId: string; outcome?: string; parts?: number }> =
   [];
 
+/** What `access` and `approval` saw on the lookup tool. */
+export const ruleLog: Array<{ at: string; chat?: unknown }> = [];
+
 /** What the agent's hooks do in the current test. */
 export const control: {
   trace?: boolean;
@@ -24,6 +27,7 @@ export function resetHooks() {
   hookLog.length = 0;
   toolRuns.length = 0;
   turnLog.length = 0;
+  ruleLog.length = 0;
 
   for (const key of Object.keys(control)) delete control[key as keyof typeof control];
 }

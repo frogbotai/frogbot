@@ -9,19 +9,27 @@ export async function canUseTool({
   tool,
   req,
   agent,
+  chat,
   logger,
 }: {
   tool: AnyTool;
   req: FrogBotRequest;
   agent: ToolCtx['agent'];
   logger: Pick<Logger, 'warn'>;
-}): Promise<boolean> {
+} & Pick<ToolCtx, 'chat'>): Promise<boolean> {
   const { access } = tool;
 
   if (!access) return true;
 
   try {
-    return Boolean(await access({ req, agent, tool: { slug: tool.slug } }));
+    return Boolean(
+      await access({
+        req,
+        agent,
+        tool: { slug: tool.slug },
+        ...(chat ? { chat } : {}),
+      }),
+    );
   } catch (error) {
     logger.warn(
       { err: error, tool: tool.slug, agent: agent.slug },

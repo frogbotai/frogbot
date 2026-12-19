@@ -589,6 +589,7 @@ export type {
   ToolApprovalMode,
   ToolApprovalOption,
   ToolApprovalResult,
+  ToolGrant,
 } from './tools/approval.js';
 export type {
   ClientTool,

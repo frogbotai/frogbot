@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { buildTestConfig, openAccess } from '../../__helpers/shared/buildTestConfig.js';
 import { chatsSlug, modelPort, usersSlug } from '../shared.js';
-import { control, hookedAgentSlug, hookLog, toolRuns, turnLog } from './shared.js';
+import { control, hookedAgentSlug, hookLog, ruleLog, toolRuns, turnLog } from './shared.js';
 
 const Users: CollectionConfig = {
   slug: usersSlug,
@@ -91,6 +91,27 @@ const search: Tool<typeof searchInput, string> = {
   },
 };
 
+const lookup: Tool<typeof ticketInput, string> = {
+  slug: 'lookup',
+  description: 'Look up a ticket.',
+  inputSchema: ticketInput,
+  access: ({ chat }) => {
+    ruleLog.push({ at: 'access', chat });
+
+    return true;
+  },
+  approval: ({ chat }) => {
+    ruleLog.push({ at: 'approval', chat });
+
+    return false;
+  },
+  execute: (input, ctx) => {
+    toolRuns.push({ tool: 'lookup', input, chat: ctx.chat });
+
+    return `Ticket ${input.ticket} is open.`;
+  },
+};
+
 const agentTrace = traced('agent');
 
 export default await buildTestConfig({
@@ -120,6 +141,7 @@ export default await buildTestConfig({
         ),
         count,
         search,
+        lookup,
         question,
       ],
       hooks: {

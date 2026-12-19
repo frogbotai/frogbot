@@ -110,6 +110,7 @@ describe('resolveChatCollections', () => {
       'channelLabel',
       'lastMessageAt',
       'autoApprove',
+      'toolGrants',
       'instructions',
       'todos',
     ]);
@@ -276,6 +277,7 @@ describe('resolveChatCollections', () => {
     'channelThread',
     'channelLabel',
     'instructions',
+    'toolGrants',
   ])('throws when a marked chat collection redefines `%s`', (name) => {
     expect(() =>
       resolveChatCollections(

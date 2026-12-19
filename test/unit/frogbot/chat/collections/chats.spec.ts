@@ -43,6 +43,7 @@ describe('defaultChatsCollection', () => {
       'channelLabel',
       'lastMessageAt',
       'autoApprove',
+      'toolGrants',
       'instructions',
       'todos',
     ]);

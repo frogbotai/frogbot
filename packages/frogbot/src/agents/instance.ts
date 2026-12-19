@@ -41,8 +41,8 @@ import { startAfterTurn, startBeforeCompaction } from '../memory/agent.js';
 import { lastUserIndex, recallHits, recallMemories, withRecalled } from '../memory/prompt.js';
 import { markMemoryAgentRun, memoryRun } from '../memory/run-context.js';
 import { canUseTool, NO_TOOL_ACCESS } from '../tools/access.js';
-import type { ToolApprovalOption } from '../tools/approval.js';
-import { resolveToolApproval, toApprovalStatus } from '../tools/approval.js';
+import type { ToolApprovalOption, ToolGrant } from '../tools/approval.js';
+import { hasToolGrant, resolveToolApproval, toApprovalStatus } from '../tools/approval.js';
 import type { ToolCtx } from '../tools/types.js';
 import { isClientTool } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -120,6 +120,7 @@ type AgentRun = {
   toolInputs: Map<string, unknown>;
   askTool?: ToolSet[string];
   autoApprove: boolean;
+  grants: readonly ToolGrant[];
   denied: ReadonlySet<string>;
   compaction?: CompactionRun;
   recalled?: Promise<ModelMessage | undefined>;
@@ -156,14 +157,19 @@ export function createAgentInstance(
   );
 
   const asks = approvals.size > 0 || mcpServers.some((server) => server.tools !== undefined);
+  const prepares = !!hooks?.beforeToolCall?.length;
 
   const guardedTools = (agentConfig.tools ?? []).filter(
     (tool) => !isClientTool(tool) && tool.access !== undefined,
   );
 
-  const deniedTools = async ({ req, agent }: { req: FrogBotRequest; agent: ToolCtx['agent'] }) => {
+  const deniedTools = async ({
+    req,
+    agent,
+    chat,
+  }: { req: FrogBotRequest; agent: ToolCtx['agent'] } & Pick<ToolCtx, 'chat'>) => {
     const allowed = await Promise.all(
-      guardedTools.map((tool) => canUseTool({ tool, req, agent, logger: frogbot.logger })),
+      guardedTools.map((tool) => canUseTool({ tool, req, agent, chat, logger: frogbot.logger })),
     );
 
     return new Set(guardedTools.filter((_, index) => !allowed[index]).map(({ slug }) => slug));
@@ -323,16 +329,15 @@ export function createAgentInstance(
           const approval =
             approvals.get(toolCall.toolName) ?? run.mcpApprovals.get(toolCall.toolName);
 
-          const prepares =
-            !!hooks?.beforeToolCall?.length && !clientToolSlugs.has(toolCall.toolName);
+          const hooked = prepares && !clientToolSlugs.has(toolCall.toolName);
 
-          if (approval === undefined && !prepares) return { type: 'not-applicable' };
+          if (approval === undefined && !hooked) return { type: 'not-applicable' };
 
           let input = toolCall.input;
 
           if (run.toolInputs.has(toolCall.toolCallId)) {
             input = run.toolInputs.get(toolCall.toolCallId);
-          } else if (prepares && hooks) {
+          } else if (hooked && hooks) {
             const prepared = await prepareToolCall({
               hooks,
               base,
@@ -353,14 +358,23 @@ export function createAgentInstance(
             req,
             agent: ctx.agent,
             tool: { slug: toolCall.toolName },
+            chat: ctx.chat,
             logger: frogbot.logger,
           });
 
-          return toApprovalStatus({
+          const grant = { tool: toolCall.toolName };
+          const status = toApprovalStatus({
             ...resolved,
             autoApprove: run.autoApprove,
+            granted: hasToolGrant(run.grants, grant),
             canAsk: options.clientTools?.approval === true,
           });
+
+          if (status.type === 'user-approval' && resolved.mode === 'ask') {
+            options.grantOffers?.set(toolCall.toolCallId, grant);
+          }
+
+          return status;
         },
         prepareStep: async ({ messages, stepNumber, steps = [], initialMessages = messages }) => {
           const steered =
@@ -616,7 +630,13 @@ export function createAgentInstance(
             abortSignal: call.abortSignal,
             logger: frogbot.logger,
           }),
-      overrideAccess ? new Set<string>() : deniedTools({ req, agent }),
+      overrideAccess
+        ? new Set<string>()
+        : deniedTools({
+            req,
+            agent,
+            ...(options.chatId === undefined ? {} : { chat: { id: options.chatId } }),
+          }),
     ]);
 
     const askTool = toolSlugs.has(ASK_AGENT_SLUG)
@@ -635,11 +655,12 @@ export function createAgentInstance(
       },
     });
 
-    const autoApprove =
-      options.autoApprove ??
-      (asks && options.chatId !== undefined
-        ? await readAutoApprove({ req, chatId: options.chatId })
-        : false);
+    const chatApprovals =
+      asks && options.chatId !== undefined
+        ? await readChatApprovals({ req, chatId: options.chatId })
+        : undefined;
+
+    const autoApprove = options.autoApprove ?? chatApprovals?.autoApprove ?? false;
 
     const cacheTtl = runCacheTtl(agentConfig.promptCache?.ttl, options.humanPaced === true);
     const toolFiles: ToolFileCache = new Map();
@@ -654,6 +675,7 @@ export function createAgentInstance(
       mcpApprovals: mcp.approvals,
       ...(askTool ? { askTool } : {}),
       autoApprove,
+      grants: chatApprovals?.grants ?? [],
       denied,
       toolInputs: options.toolInputs ?? new Map(),
       cacheTtl,
@@ -940,6 +962,7 @@ export function createAgentInstance(
 
     const { claim, uiMessages } = context;
     const selection = requested ?? context.selection;
+
     const lease = holdTurn({ req, claim });
     const compaction = createCompactionParts();
 
@@ -1131,13 +1154,13 @@ async function canAsk({
   return depth < askDepthLimit(req);
 }
 
-async function readAutoApprove({
+async function readChatApprovals({
   req,
   chatId,
 }: {
   req: FrogBotRequest;
   chatId: number | string;
-}): Promise<boolean> {
+}): Promise<{ autoApprove: boolean; grants: readonly ToolGrant[] }> {
   const chat = (await req.frogbot.findByID({
     collection: messagesConfig(req).chatsSlug,
     id: chatId,
@@ -1145,9 +1168,9 @@ async function readAutoApprove({
     disableErrors: true,
     req,
     overrideAccess: true,
-  })) as { autoApprove?: boolean | null } | null;
+  })) as { autoApprove?: boolean | null; toolGrants?: ToolGrant[] | null } | null;
 
-  return chat?.autoApprove === true;
+  return { autoApprove: chat?.autoApprove === true, grants: chat?.toolGrants ?? [] };
 }
 
 async function toPersistentMessages(
