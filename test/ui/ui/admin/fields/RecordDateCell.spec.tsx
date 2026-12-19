@@ -56,6 +56,7 @@ beforeEach(() => {
 
 afterEach(() => {
   process.env.TZ = originalTZ;
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -109,6 +110,7 @@ describe('RecordDateCell', () => {
 
   it('hides the time on a board card, as the due date does, and keeps it in the list', () => {
     process.env.TZ = 'UTC';
+    vi.useFakeTimers({ now: serverNow, toFake: ['Date'] });
 
     const startsAt = {
       admin: { date: { pickerAppearance: 'dayAndTime' } },
