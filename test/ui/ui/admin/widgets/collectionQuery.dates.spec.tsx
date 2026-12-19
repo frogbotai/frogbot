@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import type { WidgetServerProps } from 'payload';
 import type { ReactNode } from 'react';
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 
 import { ViewerTimeClient } from '../../../../../packages/ui/src/admin/fields/ViewerTime/index.client.js';
 import { CollectionQueryWidget } from '../../../../../packages/ui/src/admin/widgets/CollectionQuery/index.js';
@@ -42,6 +42,8 @@ const base = {
 };
 
 it("writes a timezone field in its saved zone, not the viewer's", async () => {
+  vi.useFakeTimers({ now: Date.parse('2026-12-08T15:00:00.000Z'), toFake: ['Date'] });
+  onTestFinished(() => vi.useRealTimers());
   process.env.TZ = 'UTC';
   const config = {
     ...base,
