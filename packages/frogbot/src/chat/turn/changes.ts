@@ -1,7 +1,7 @@
 import type { UIMessage, UIMessageChunk } from 'ai';
 import { getToolName, isToolUIPart } from 'ai';
 
-import { changedFields } from '../../changes/fields.js';
+import { changedFields, fieldAtPath } from '../../changes/fields.js';
 import { displayFields } from '../../changes/format.js';
 import { toPayloadRequest } from '../../seams/request.js';
 import type { AnyTool, ToolChange, ToolCtx } from '../../tools/types.js';
@@ -48,12 +48,23 @@ function isToolChange(change: unknown): change is ToolChange {
   );
 }
 
-function titleOf(
-  useAsTitle: string,
-  ...docs: (Record<string, unknown> | undefined)[]
-): string | undefined {
+/**
+ * Whether the collection's `useAsTitle` field is one the request's user may read in `doc`, so a
+ * stored title may show. `false` for a hidden or unreadable field, and for a title that is the `id`.
+ */
+export async function titleReadable(
+  args: Omit<Parameters<typeof fieldAtPath>[0], 'path'>,
+): Promise<boolean> {
+  const useAsTitle = args.collection.admin.useAsTitle;
+
+  if (!useAsTitle || useAsTitle === 'id') return false;
+
+  return (await fieldAtPath({ ...args, path: useAsTitle }))?.readable === true;
+}
+
+function titleOf(useAsTitle: string, ...docs: Record<string, unknown>[]): string | undefined {
   for (const doc of docs) {
-    const title = doc?.[useAsTitle];
+    const title = doc[useAsTitle];
 
     if ((typeof title === 'string' && title) || typeof title === 'number') return String(title);
   }
@@ -83,7 +94,11 @@ export async function toolChangeData({
   const base = { toolCallId, collection: change.collection, id: change.id };
   const before = isRecord(change.before) ? change.before : {};
   const after = isRecord(change.after) ? change.after : {};
-  const title = titleOf(collection.admin.useAsTitle ?? 'id', after, before) ?? String(change.id);
+  const access = { req, collection, overrideAccess: ctx.overrideAccess, id: change.id, doc: after };
+  const title =
+    ((await titleReadable(access)) &&
+      titleOf(collection.admin.useAsTitle ?? 'id', after, before)) ||
+    String(change.id);
 
   if (change.status === 'failed') {
     return {

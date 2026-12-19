@@ -3,7 +3,12 @@ import type { PayloadRequest } from 'payload';
 import { fieldAtPath } from '../../changes/fields.js';
 import { groupBy } from '../../utilities/groupBy.js';
 import { isRecord } from '../../utilities/isRecord.js';
-import { TOOL_CHANGE_PART, type ToolChangeData, type ToolChangeField } from './changes.js';
+import {
+  titleReadable,
+  TOOL_CHANGE_PART,
+  type ToolChangeData,
+  type ToolChangeField,
+} from './changes.js';
 
 type Current = Record<string, unknown> | null;
 
@@ -87,7 +92,17 @@ async function viewable(
     }),
   );
 
-  return { ...data, fields };
+  const title = (await titleReadable({
+    req,
+    collection,
+    overrideAccess: false,
+    id: data.id,
+    doc: current,
+  }))
+    ? data.title
+    : String(data.id);
+
+  return { ...data, title, fields };
 }
 
 /**

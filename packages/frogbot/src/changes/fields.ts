@@ -71,10 +71,67 @@ async function readable(
   }
 }
 
+const ROW_KEYS = new Set(['id', 'blockType', 'blockName']);
+
+function rowFields(
+  field: FlattenedField,
+  row: Record<string, unknown>,
+  req: PayloadRequest,
+): FlattenedField[] | undefined {
+  if (field.type === 'array') return field.flattenedFields;
+  if (field.type !== 'blocks') return undefined;
+
+  const block = field.blocks.find((candidate) =>
+    typeof candidate === 'string' ? candidate === row.blockType : candidate.slug === row.blockType,
+  );
+
+  return typeof block === 'string'
+    ? req.payload.blocks[block]?.flattenedFields
+    : block?.flattenedFields;
+}
+
+async function visibleData(
+  fields: FlattenedField[],
+  data: Record<string, unknown>,
+  args: FieldAccessArgs,
+): Promise<Record<string, unknown>> {
+  const visible: Record<string, unknown> = {};
+
+  for (const key of ROW_KEYS) if (key in data) visible[key] = data[key];
+
+  for (const field of fields) {
+    if (!shown(field) || !(field.name in data) || !(await readable(field, data, args))) continue;
+
+    visible[field.name] = await visibleValue(field, data[field.name], args);
+  }
+
+  return visible;
+}
+
+async function visibleValue(
+  field: FlattenedField,
+  value: unknown,
+  args: FieldAccessArgs,
+): Promise<unknown> {
+  const children = nested(field);
+
+  if (children) return isRecord(value) ? visibleData(children, value, args) : value;
+  if (!Array.isArray(value) || (field.type !== 'array' && field.type !== 'blocks')) return value;
+
+  return Promise.all(
+    value.map((row: unknown) => {
+      const fields = isRecord(row) ? rowFields(field, row, args.req) : undefined;
+
+      return fields && isRecord(row) ? visibleData(fields, row, args) : row;
+    }),
+  );
+}
+
 /**
  * The fields whose value differs between `before` and `after`, as dotted paths into groups and
- * named tabs. Leaves out `id`, timestamps and authorship, keys that aren't fields (such as `password`),
- * hidden fields, and, unless `overrideAccess`, fields the request's user may not read in `after`.
+ * named tabs. Leaves out `id`, timestamps and authorship, keys that aren't fields (such as
+ * `password`), hidden fields, and, unless `overrideAccess`, fields the request's user may not read
+ * in `after`, also inside array and blocks rows, whose values it compares without them.
  */
 export async function changedFields(
   args: FieldAccessArgs & { before: Record<string, unknown>; after: Record<string, unknown> },
@@ -93,8 +150,8 @@ export async function changedFields(
 
       const path = `${prefix.path}${field.name}`;
       const label = `${prefix.label}${labelOf(field, args.req)}`;
-      const from = before[field.name];
-      const to = after[field.name];
+      const from = await visibleValue(field, before[field.name], args);
+      const to = await visibleValue(field, after[field.name], args);
       const children = nested(field);
 
       if (children) {

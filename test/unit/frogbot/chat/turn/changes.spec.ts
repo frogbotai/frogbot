@@ -2,7 +2,10 @@ import type { UIMessage, UIMessageChunk } from 'ai';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { toolChanges } from '../../../../../packages/frogbot/src/chat/turn/changes.js';
+import {
+  toolChangeData,
+  toolChanges,
+} from '../../../../../packages/frogbot/src/chat/turn/changes.js';
 import type {
   AnyTool,
   Tool,
@@ -204,5 +207,56 @@ describe('toolChanges', () => {
 
     expect(changes).toHaveBeenCalledWith({}, ctx, { id: 9 });
     expect(changeParts(out)).toHaveLength(1);
+  });
+});
+
+const people = {
+  admin: { useAsTitle: 'name' },
+  flattenedFields: [
+    { name: 'name', type: 'text', label: 'Name', access: { read: () => false } },
+    { name: 'stage', type: 'text', label: 'Stage' },
+    {
+      name: 'lines',
+      type: 'array',
+      label: 'Lines',
+      flattenedFields: [
+        { name: 'label', type: 'text', label: 'Label' },
+        { name: 'cost', type: 'number', label: 'Cost', hidden: true },
+      ],
+    },
+  ],
+};
+
+const peopleCtx = {
+  req: {
+    frogbot: { logger: { error: () => undefined } },
+    payload: { collections: { people: { config: people } } },
+    i18n: { language: 'en', t: (key: string) => key },
+    context: {},
+  },
+  agent: { slug: 'sales', runId: 'run-1' },
+  overrideAccess: false,
+} as unknown as ToolCtx;
+
+describe('a change as Payload hands it to afterChange', () => {
+  const change: ToolChange = {
+    collection: 'people',
+    id: 1,
+    status: 'saved',
+    before: { name: 'Secret Person', stage: 'a', lines: [{ id: 'r1', label: 'x', cost: 5 }] },
+    after: { stage: 'a', lines: [{ id: 'r1', label: 'x' }] },
+  };
+
+  it('does not title the record with a field the user may not read', async () => {
+    const data = await toolChangeData({ ctx: peopleCtx, toolCallId: 'c', change });
+
+    expect(data?.title).not.toBe('Secret Person');
+  });
+
+  it('does not report an array as changed when only a hidden sub-field differs', async () => {
+    const data = await toolChangeData({ ctx: peopleCtx, toolCallId: 'c', change });
+
+    expect(data?.status).toBe('unchanged');
+    expect(data?.fields).toEqual([]);
   });
 });
