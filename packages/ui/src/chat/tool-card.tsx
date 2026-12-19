@@ -90,12 +90,12 @@ export function ToolCard({
             Running
           </span>
         )}
-        <span className="fb-tool-card__title" id={`${id}title`}>
+        <span className="fb-tool-card__title" id={onOpen && `${id}title`}>
           {PREFIX[status]}
           {title}
         </span>
         {hasSubtitle && (
-          <span className="fb-tool-card__subtitle" dir="auto" id={`${id}subtitle`}>
+          <span className="fb-tool-card__subtitle" dir="auto" id={onOpen && `${id}subtitle`}>
             {subtitle}
           </span>
         )}
