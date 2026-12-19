@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import type { ArtifactViewProps } from '@frogbotai/ui/chat/artifacts';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import { patchSlideTransition } from '../html-patch.js';
 import {
@@ -22,9 +23,18 @@ import {
 
 const MAX_UNDO_HISTORY = 50;
 
+type Snapshot = { deck: SlidesDeck; slideId?: string; agent: boolean };
+
+type History = { undo: Snapshot[]; redo: Snapshot[] };
+
+function remember(history: History, snapshot: Snapshot): History {
+  return { undo: [...history.undo.slice(1 - MAX_UNDO_HISTORY), snapshot], redo: [] };
+}
+
 /** Undo/redo history and slide-level deck mutations (add, duplicate, delete, reorder, layout, notes). */
 export function useDeckHistory({
   deck,
+  artifact,
   activeIndex,
   readOnly,
   title,
@@ -33,6 +43,7 @@ export function useDeckHistory({
   onClearSelection,
 }: {
   deck: SlidesDeck;
+  artifact: ArtifactViewProps<SlidesDeck>['artifact'];
   activeIndex: number;
   readOnly: boolean;
   title: string | null;
@@ -40,49 +51,86 @@ export function useDeckHistory({
   onSelectIndex: (idx: number) => void;
   onClearSelection: () => void;
 }) {
-  const undoStackRef = useRef<SlidesDeck[]>([]);
-  const redoStackRef = useRef<SlidesDeck[]>([]);
-  const [historyVersion, setHistoryVersion] = useState(0);
+  const [history, setHistory] = useState<History>({ undo: [], redo: [] });
+  const { id, revision, updatedBy } = artifact;
+  const slideId = deck.slides[activeIndex]?.id;
+  const stable = useRef<{ id: typeof id; revision: number; deck: SlidesDeck } | null>(null);
 
-  const commitDeck = useCallback(
-    (nextDeck: SlidesDeck, recordUndo = true) => {
-      if (readOnly) return;
+  useLayoutEffect(() => {
+    const previous = stable.current;
 
-      if (recordUndo) {
-        undoStackRef.current = [...undoStackRef.current.slice(-(MAX_UNDO_HISTORY - 1)), deck];
-        redoStackRef.current = [];
-        setHistoryVersion((v) => v + 1);
+    if (readOnly) {
+      if (previous?.id === id && updatedBy === 'person' && revision === previous.revision + 1) {
+        stable.current = { ...previous, revision };
       }
 
-      setContent(nextDeck);
+      return;
+    }
+
+    stable.current = { id, revision, deck };
+    if (!previous) return;
+
+    if (previous.id !== id || revision < previous.revision || revision > previous.revision + 1) {
+      setHistory({ undo: [], redo: [] });
+      onClearSelection();
+
+      return;
+    }
+
+    if (revision === previous.revision || previous.revision === 0) return;
+    if (JSON.stringify(previous.deck) === JSON.stringify(deck)) return;
+
+    onClearSelection();
+    if (updatedBy === 'agent') {
+      const changed = previous.deck.slides.find(
+        (slide, at) => slide.html !== deck.slides[at]?.html,
+      );
+
+      setHistory((current) =>
+        remember(current, { deck: previous.deck, slideId: changed?.id ?? slideId, agent: true }),
+      );
+    } else {
+      setHistory({ undo: [], redo: [] });
+    }
+  }, [deck, id, onClearSelection, readOnly, revision, slideId, updatedBy]);
+
+  const applyDeck = useCallback(
+    (next: SlidesDeck) => {
+      stable.current = { id, revision, deck: next };
+      setContent(next);
     },
-    [deck, readOnly, setContent],
+    [id, revision, setContent],
   );
 
-  const canUndo = undoStackRef.current.length > 0 && !readOnly;
-  const canRedo = redoStackRef.current.length > 0 && !readOnly;
+  const commitDeck = useCallback(
+    (nextDeck: SlidesDeck) => {
+      if (readOnly) return;
 
-  const handleUndo = useCallback(() => {
-    if (readOnly || undoStackRef.current.length === 0) return;
+      setHistory((current) => remember(current, { deck, slideId, agent: false }));
+      applyDeck(nextDeck);
+    },
+    [applyDeck, deck, readOnly, slideId],
+  );
 
-    const prev = undoStackRef.current[undoStackRef.current.length - 1];
+  const restore = (direction: keyof History) => {
+    const snapshot = history[direction].at(-1);
 
-    undoStackRef.current = undoStackRef.current.slice(0, -1);
-    redoStackRef.current = [...redoStackRef.current, deck];
-    setHistoryVersion((v) => v + 1);
-    setContent(prev);
-  }, [deck, readOnly, setContent]);
+    if (readOnly || !snapshot) return;
 
-  const handleRedo = useCallback(() => {
-    if (readOnly || redoStackRef.current.length === 0) return;
+    const other = direction === 'undo' ? 'redo' : 'undo';
 
-    const next = redoStackRef.current[redoStackRef.current.length - 1];
+    setHistory({
+      ...history,
+      [direction]: history[direction].slice(0, -1),
+      [other]: [...history[other], { deck, slideId, agent: snapshot.agent }],
+    });
 
-    redoStackRef.current = redoStackRef.current.slice(0, -1);
-    undoStackRef.current = [...undoStackRef.current, deck];
-    setHistoryVersion((v) => v + 1);
-    setContent(next);
-  }, [deck, readOnly, setContent]);
+    const index = snapshot.deck.slides.findIndex((slide) => slide.id === snapshot.slideId);
+
+    onClearSelection();
+    if (index >= 0) onSelectIndex(index);
+    applyDeck(snapshot.deck);
+  };
 
   const updateCurrentSlideHtml = useCallback(
     (nextHtml: string) => {
@@ -243,17 +291,18 @@ export function useDeckHistory({
   );
 
   return {
-    canRedo,
-    canUndo,
+    canRedo: !readOnly && history.redo.length > 0,
+    canUndo: !readOnly && history.undo.length > 0,
+    undoAgent: history.undo.at(-1)?.agent,
+    redoAgent: history.redo.at(-1)?.agent,
     commitDeck,
     handleAddSlide,
     handleApplyLayout,
     handleDeleteSlide,
     handleDuplicateSlide,
     handleMoveSlide,
-    handleRedo,
-    handleUndo,
-    historyVersion,
+    handleRedo: () => restore('redo'),
+    handleUndo: () => restore('undo'),
     updateCurrentSlideHtml,
     updateSlideMeta,
   };

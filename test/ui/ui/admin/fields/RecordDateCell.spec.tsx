@@ -49,6 +49,7 @@ const props = (cellData: unknown, rowData: Record<string, unknown> = {}) =>
 const originalTZ = process.env.TZ;
 
 beforeEach(() => {
+  vi.useFakeTimers({ now: serverNow, toFake: ['Date'] });
   document.cookie = 'frogbot-tz=; Max-Age=0; Path=/';
   refresh.mockClear();
   DefaultCell.mockClear();
@@ -110,7 +111,6 @@ describe('RecordDateCell', () => {
 
   it('hides the time on a board card, as the due date does, and keeps it in the list', () => {
     process.env.TZ = 'UTC';
-    vi.useFakeTimers({ now: serverNow, toFake: ['Date'] });
 
     const startsAt = {
       admin: { date: { pickerAppearance: 'dayAndTime' } },
