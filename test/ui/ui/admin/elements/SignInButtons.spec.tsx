@@ -6,8 +6,37 @@ import { SignInButtonsClient } from '../../../../../packages/ui/src/admin/elemen
 import { SignInButtons } from '../../../../../packages/ui/src/admin/elements/SignInButtons/index.js';
 
 vi.mock('@payloadcms/ui', () => ({
-  Button: ({ el, url, children }: { el: string; url: string; children: ReactNode }) =>
-    el === 'anchor' ? <a href={url}>{children}</a> : <span>{children}</span>,
+  Button: ({
+    el,
+    url,
+    icon,
+    children,
+  }: {
+    el: string;
+    url: string;
+    icon?: ReactNode;
+    children: ReactNode;
+  }) =>
+    el === 'anchor' ? (
+      <a href={url}>
+        {icon}
+        {children}
+      </a>
+    ) : (
+      <span>{children}</span>
+    ),
+}));
+
+vi.mock('@payloadcms/ui/elements/RenderServerComponent', () => ({
+  RenderServerComponent: ({
+    Component,
+    importMap,
+    clientProps,
+  }: {
+    Component: string;
+    importMap: Record<string, (props: object) => ReactNode>;
+    clientProps: object;
+  }) => importMap[Component]?.(clientProps),
 }));
 
 const methods = [{ slug: 'work', piece: 'google', label: 'Google' }];
@@ -25,6 +54,11 @@ const i18n = {
 const props = (disableLocalStrategy = false, searchParams: Record<string, unknown> = {}) => ({
   i18n,
   payload: {
+    importMap: {
+      './src/components/AcmeMark#AcmeMark': ({ size }: { size: number }) => (
+        <svg data-testid="acme-mark" width={size} />
+      ),
+    },
     config: {
       admin: { user: 'staff' },
       routes: { api: '/rest/v1', admin: '/control' },
@@ -56,7 +90,7 @@ describe('admin sign-in buttons', () => {
   it('renders only the admin collection methods using configured paths and safe metadata', () => {
     const view = SignInButtons(props() as never)!;
 
-    expect(view.props.methods).toEqual([{ ...methods[0], label: 'Continue with Google' }]);
+    expect(view.props.methods).toEqual([{ slug: 'work', label: 'Continue with Google' }]);
     expect(JSON.stringify(view.props)).not.toContain('private-secret');
 
     render(view);
@@ -114,6 +148,45 @@ describe('admin sign-in buttons', () => {
     expect(view.props.error).toBeUndefined();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(container.innerHTML).not.toContain('script');
+  });
+
+  it.each([
+    ['the sunburst for Okta', { piece: 'okta', icon: 'brand-okta' }, 'svg.lucide-brand-okta-icon'],
+    [
+      'a built-in name in place of the default',
+      { piece: 'okta', icon: 'key-round' },
+      'svg.lucide-key-round-icon',
+    ],
+    [
+      'a component path through the import map',
+      { piece: 'oidc', icon: './src/components/AcmeMark#AcmeMark' },
+      '[data-testid="acme-mark"]',
+    ],
+  ])('draws %s at 16px', (_, method, selector) => {
+    const input = props();
+
+    input.payload.config.collections[1].custom.frogbot.signIn = [
+      { slug: 'sso', label: 'SSO', oauth: { clientSecret: 'private-secret' }, ...method },
+    ];
+
+    const { container } = render(SignInButtons(input as never));
+
+    const icon = container.querySelector(`a ${selector}`);
+
+    expect(icon).not.toBeNull();
+    expect(icon!.getAttribute('width')).toBe('16');
+  });
+
+  it('draws no icon for a method without one, whatever its piece', () => {
+    const input = props();
+
+    input.payload.config.collections[1].custom.frogbot.signIn = [
+      { slug: 'okta', piece: 'okta', label: 'Okta', oauth: { clientSecret: 'private-secret' } },
+    ];
+
+    const { container } = render(SignInButtons(input as never));
+
+    expect(container.querySelector('a svg')).toBeNull();
   });
 
   it('falls back to the configured admin prefix for an unsafe redirect', () => {

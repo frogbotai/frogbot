@@ -31,6 +31,34 @@ test.use({ viewport: { width: 1000, height: 1200 } });
 
 const focusFirst = (page: Page) => page.locator('.parity-bare-button').focus();
 
+test('scrollbars follow the app theme inside FrogBot and respect forced colors', async ({
+  page,
+}) => {
+  await page.setContent(`<!doctype html>
+    <style>${standalone}</style>
+    <div id="host"></div>
+    <div data-fb-ui><div id="list"></div></div>
+    <nav class="fb-app-sidebar__nav"></nav>`);
+
+  const host = page.locator('#host');
+  const list = page.locator('#list');
+  const nav = page.locator('nav');
+
+  await expect(host).toHaveCSS('scrollbar-width', 'auto');
+  await expect(host).toHaveCSS('scrollbar-color', 'auto');
+
+  await page.addStyleTag({ content: ':root { --color-icon-tertiary: rgb(70, 90, 120); }' });
+
+  for (const element of [list, nav]) {
+    await expect(element).toHaveCSS('scrollbar-width', 'thin');
+    await expect(element).toHaveCSS('scrollbar-color', 'rgb(70, 90, 120) rgba(0, 0, 0, 0)');
+  }
+
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expect(list).toHaveCSS('scrollbar-width', 'auto');
+  await expect(list).toHaveCSS('scrollbar-color', 'auto');
+});
+
 const overlaysReady: Record<string, (page: Page) => Promise<void>> = {
   'menus, popovers and tooltips': async (page) => {
     await expect(page.locator('.fb-tooltip')).toBeVisible();

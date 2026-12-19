@@ -131,3 +131,94 @@ describe('useRangeRecords', () => {
     expect(sent[0]?.get('sort')).toBe('-priority,dueAt');
   });
 });
+
+describe('useRangeRecords with live changes', () => {
+  class FakeEventSource {
+    static all: FakeEventSource[] = [];
+    listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
+
+    constructor(public url: string) {
+      FakeEventSource.all.push(this);
+    }
+
+    addEventListener(type: string, listener: (event: MessageEvent<string>) => void) {
+      this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+    }
+
+    close() {}
+
+    emit(type: string, data = '') {
+      this.listeners.get(type)?.forEach((listener) => listener({ data } as MessageEvent<string>));
+    }
+  }
+
+  type Doc = { dueAt: string; id: number; title: string; updatedAt: string };
+
+  let server: Doc[];
+  let idRequests: string[][];
+
+  const doc = (id: number, title: string, minute = 1): Doc => ({
+    dueAt: '2026-08-24T12:00:00.000Z',
+    id,
+    title,
+    updatedAt: `2026-12-14T00:0${minute}:00.000Z`,
+  });
+
+  beforeEach(() => {
+    FakeEventSource.all = [];
+    idRequests = [];
+    vi.stubGlobal('EventSource', FakeEventSource);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init: RequestInit) => {
+        const params = new URLSearchParams(String(init.body));
+        const ids = [...params].find(([key]) => key.endsWith('[id][in]'))?.[1].split(',');
+
+        if (ids) idRequests.push(ids);
+
+        const docs = ids ? server.filter(({ id }) => ids.includes(String(id))) : server;
+
+        return Promise.resolve(
+          new Response(JSON.stringify({ docs, totalDocs: docs.length }), { status: 200 }),
+        );
+      }),
+    );
+  });
+
+  it('updates, removes and adds the changed records in place for calendar and timeline', async () => {
+    server = [doc(1, 'One'), doc(2, 'Two')];
+
+    const { result } = renderRange(week('2026-08-23T00:00:00.000Z', '2026-08-30T00:00:00.000Z'));
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    expect(FakeEventSource.all[0]?.url).toBe('/api/frogbot/changes?collections=tasks');
+
+    server = [doc(1, 'One, renamed', 2), doc(3, 'Three', 2)];
+
+    act(() =>
+      FakeEventSource.all[0]?.emit(
+        'changes',
+        JSON.stringify(
+          [1, 2, 3].map((id) => ({
+            collection: 'tasks',
+            id,
+            operation: id === 3 ? 'create' : 'update',
+            updatedAt: '2026-12-14T00:02:00.000Z',
+          })),
+        ),
+      ),
+    );
+
+    await waitFor(() =>
+      expect(result.current.data?.rows.map((row) => [row.id, (row as Row & Doc).title])).toEqual([
+        ['1', 'One, renamed'],
+        ['3', 'Three'],
+      ]),
+    );
+
+    expect(idRequests).toEqual([['1', '2', '3']]);
+    expect(result.current.status).toBe('ready');
+  });
+});

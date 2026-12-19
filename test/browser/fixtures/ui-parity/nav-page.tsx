@@ -40,6 +40,45 @@ function PageLink({ children, href, ...props }: NavLinkProps) {
 
 function Page() {
   const [path, setPath] = useState('/chat');
+  const overflow = document.documentElement.dataset.navOverflow === 'true';
+
+  const navItems = overflow
+    ? [
+        {
+          label: 'Search workspace documents and conversations',
+          path: '/search',
+          icon: 'search' as const,
+        },
+        { label: 'Chat', path: '/chat', icon: 'bubble-chat' as const },
+        {
+          label: 'Authentication and API provider configurations',
+          path: '/providers',
+          icon: 'key-round' as const,
+        },
+      ]
+    : [
+        { label: 'Chat', path: '/chat', icon: 'bubble-chat' as const },
+        { label: 'Providers', path: '/providers', icon: 'key-round' as const },
+      ];
+
+  const sections = overflow ? (
+    <NavSection id="collections" title="Workspace collections with a long section heading">
+      {Array.from({ length: 12 }, (_, index) => (
+        <NavItem
+          active={path === `/items/${index + 1}`}
+          className="fb-slide-right-1"
+          key={index}
+          label={`Collection item ${index + 1} with a very long navigation label`}
+          path={`/items/${index + 1}`}
+        />
+      ))}
+    </NavSection>
+  ) : (
+    <NavSection id="recents" title="Recents">
+      <NavItem active={path === '/chat/1'} label="Tree frogs" path="/chat/1" />
+      <NavItem active={path === '/chat/2'} label="Pond survey" path="/chat/2" />
+    </NavSection>
+  );
 
   return (
     <NavAdapterProvider
@@ -53,16 +92,8 @@ function Page() {
           accountName="Ada Lovelace"
           accountPath="/account"
           homePath="/chat"
-          navItems={[
-            { label: 'Chat', path: '/chat', icon: 'bubble-chat' },
-            { label: 'Providers', path: '/providers', icon: 'key-round' },
-          ]}
-          sections={
-            <NavSection id="recents" title="Recents">
-              <NavItem active={path === '/chat/1'} label="Tree frogs" path="/chat/1" />
-              <NavItem active={path === '/chat/2'} label="Pond survey" path="/chat/2" />
-            </NavSection>
-          }
+          navItems={navItems}
+          sections={sections}
           settingsPath="/settings"
         />
         <main style={{ flex: 1 }}>
@@ -76,7 +107,7 @@ function Page() {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <ThemeProvider mode="light">
+  <ThemeProvider mode={document.documentElement.dataset.galleryTheme === 'dark' ? 'dark' : 'light'}>
     <Page />
   </ThemeProvider>,
 );

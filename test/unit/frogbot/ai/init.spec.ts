@@ -46,6 +46,15 @@ function makeAIConfig(providers: SanitizedAIConfig['providers']): SanitizedAICon
 }
 
 describe('buildGatewayConfig', () => {
+  it('passes ai.routers to the gateway as model aliases', () => {
+    const config = buildGatewayConfig({
+      ...makeAIConfig({ anthropic: true }),
+      routers: { fast: { model: 'anthropic/claude-haiku-4-5' } },
+    });
+
+    expect(config.aliases).toEqual({ fast: 'anthropic/claude-haiku-4-5' });
+  });
+
   it('maps true to the SDK environment fallback behind a call-time key check', () => {
     const config = buildGatewayConfig(makeAIConfig({ openai: true }));
 
@@ -118,13 +127,13 @@ describe('buildGatewayConfig', () => {
   it('preserves Bedrock model allowlists while renaming the provider', () => {
     const config = buildGatewayConfig(
       makeAIConfig({
-        bedrock: { region: 'us-east-1', models: ['zai.glm-5'] },
+        bedrock: { region: 'us-east-1', models: ['us.zai.glm-5.4'] },
       }),
     );
 
     expect(config.providers.bedrock).toEqual({
       region: 'us-east-1',
-      models: ['zai.glm-5'],
+      models: ['us.zai.glm-5.4'],
     });
   });
 

@@ -25,12 +25,29 @@
     background-color: var(--color-bg-warning-tertiary);
   }
 
+  .fb-attachment-card--loading {
+    background-color: var(--color-bg-secondary);
+  }
+
+  .fb-attachment-card--unavailable {
+    border-style: dashed;
+    color: var(--color-text-secondary);
+    background-color: var(--color-bg-secondary);
+  }
+
   .fb-attachment-card__body,
   .fb-attachment-card__preview {
     position: absolute;
     inset: 0;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
+    border-radius: calc(var(--fb-radius-lg) - 1px);
+  }
+
+  .fb-attachment-card__frame {
+    position: absolute;
+    inset: 0;
     overflow: hidden;
     border-radius: inherit;
   }
@@ -40,7 +57,8 @@
     padding: 0.5rem;
   }
 
-  .fb-attachment-card__preview > img {
+  .fb-attachment-card__frame > img {
+    display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -54,6 +72,7 @@
     background: transparent;
     font: inherit;
     text-align: left;
+    text-decoration: none;
     cursor: pointer;
   }
 
@@ -84,9 +103,11 @@
   .fb-attachment-card__file {
     align-items: center;
     justify-content: center;
+    padding-bottom: 0.75rem;
   }
 
   .fb-attachment-card__file-icon {
+    flex-shrink: 0;
     width: 1rem;
     height: 1rem;
   }
@@ -97,6 +118,70 @@
     font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .fb-attachment-card__file .fb-attachment-card__name {
+    display: -webkit-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .fb-attachment-card__skeleton {
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .fb-attachment-card__skeleton-block {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: var(--fb-radius-sm);
+    background-color: color-mix(in srgb, var(--color-text) 10%, transparent);
+    animation: fb-attachment-card-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  .fb-attachment-card__skeleton-line {
+    width: 70%;
+    height: 0.625rem;
+    border-radius: var(--fb-radius-sm);
+    background-color: color-mix(in srgb, var(--color-text) 10%, transparent);
+    animation: fb-attachment-card-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  .fb-attachment-card__skeleton-line--short {
+    width: 45%;
+  }
+
+  .fb-attachment-card__unavailable {
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    text-align: center;
+  }
+
+  .fb-attachment-card__unavailable-icon {
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+    color: var(--color-icon-tertiary);
+  }
+
+  .fb-attachment-card__unavailable .fb-attachment-card__name {
+    display: -webkit-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .fb-attachment-card__unavailable-label {
+    color: var(--color-text-secondary);
+    font-size: 0.625rem;
+    line-height: 1.375;
   }
 
   .fb-attachment-card__problem .fb-attachment-card__name {
@@ -171,14 +256,6 @@
     background-color: color-mix(in srgb, var(--color-bg) 50%, transparent);
   }
 
-  .fb-attachment-card__spinner {
-    flex-shrink: 0;
-    width: 1.25rem;
-    height: 1.25rem;
-    color: var(--color-icon-tertiary);
-    animation: fb-attachment-card-spin 1s linear infinite;
-  }
-
   .fb-attachment-card__tags {
     position: absolute;
     bottom: -0.5rem;
@@ -226,6 +303,12 @@
     cursor: pointer;
   }
 
+  .fb-attachment-card__remove::before {
+    content: "";
+    position: absolute;
+    inset: -0.25rem;
+  }
+
   .fb-attachment-card__remove:hover {
     color: var(--color-icon-ondanger);
     background-color: var(--color-bg-danger);
@@ -243,9 +326,16 @@
     border: 0;
   }
 
-  @keyframes fb-attachment-card-spin {
-    to {
-      transform: rotate(360deg);
+  @media (prefers-reduced-motion: reduce) {
+    .fb-attachment-card__skeleton-block,
+    .fb-attachment-card__skeleton-line {
+      animation: none;
+    }
+  }
+
+  @keyframes fb-attachment-card-pulse {
+    50% {
+      opacity: 0.5;
     }
   }
 }

@@ -308,16 +308,6 @@
     color: var(--color-text-danger);
   }
 
-  .frogbot-connections__spinner {
-    animation: frogbot-connections-spin 1s linear infinite;
-  }
-
-  @keyframes frogbot-connections-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
   @media (max-width: 640px) {
     .frogbot-connections__row {
       align-items: flex-start;
@@ -338,9 +328,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .frogbot-connections__spinner {
-      animation: none;
-    }
     .frogbot-connections__piece,
     .frogbot-connections__lift {
       transition: none;

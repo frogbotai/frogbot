@@ -27,7 +27,7 @@ import { persistAssistantMessage } from '../chat/messagePersistence.js';
 import { actorFromRequest } from '../chat/turn/actor.js';
 import { messagesConfig, repairInterruptedParts } from '../chat/turn/messages.js';
 import { promoteQueuedMessage, promoteSteerMessages } from '../chat/turn/queue.js';
-import { assertChatMode, assertStoredSelection } from '../chat/turn/selection.js';
+import { assertStoredSelection } from '../chat/turn/selection.js';
 import { holdTurn, releaseTurn } from '../chat/turn/state.js';
 import { streamTurn } from '../chat/turn/streamTurn.js';
 import { validateChatMessages } from '../chat/validateMessages.js';
@@ -50,9 +50,12 @@ import { reasoningAuthor, stepReasoning } from '../uploads/foreignReasoning.js';
 import { toAgentModelMessages } from '../uploads/toAgentModelMessages.js';
 import type { AttachmentHashes } from '../uploads/toModelInput.js';
 import { toModelInput } from '../uploads/toModelInput.js';
+import type { ToolFileCache } from '../uploads/toolFiles.js';
+import { loadToolFiles, toolFilesToUser } from '../uploads/toolFiles.js';
 import { askDepthLimit, consultChain } from './askAgent/chain.js';
 import { usableAskTargets } from './askAgent/targets.js';
 import { ASK_AGENT_SLUG, askAgentTool } from './askAgent/tool.js';
+import { agentCallSettings } from './callSettings.js';
 import type { BuildSections } from './context/chat.js';
 import { rebuildBaseline, startChatContext } from './context/chat.js';
 import { noticeRule, promptSections, renderSections } from './context/sections.js';
@@ -111,6 +114,7 @@ type AgentRun = {
   promptModel: string;
   models: string[];
   hashes: AttachmentHashes;
+  toolFiles: ToolFileCache;
   mcpTools: ToolSet;
   mcpApprovals: ReadonlyMap<string, ToolApprovalOption>;
   toolInputs: Map<string, unknown>;
@@ -163,12 +167,9 @@ export function createAgentInstance(
     req,
     agent,
     chat,
-    mode,
-  }: { req: FrogBotRequest; agent: ToolCtx['agent'] } & Pick<ToolCtx, 'chat' | 'mode'>) => {
+  }: { req: FrogBotRequest; agent: ToolCtx['agent'] } & Pick<ToolCtx, 'chat'>) => {
     const allowed = await Promise.all(
-      guardedTools.map((tool) =>
-        canUseTool({ tool, req, agent, chat, mode, logger: frogbot.logger }),
-      ),
+      guardedTools.map((tool) => canUseTool({ tool, req, agent, chat, logger: frogbot.logger })),
     );
 
     return new Set(guardedTools.filter((_, index) => !allowed[index]).map(({ slug }) => slug));
@@ -218,7 +219,6 @@ export function createAgentInstance(
         agent: agentConfig.memory ? markMemoryAgentRun(agent) : agent,
         overrideAccess: options.overrideAccess === true,
         ...(options.chatId === undefined ? {} : { chat: { id: options.chatId } }),
-        ...(options.selection?.mode === undefined ? {} : { mode: options.selection.mode }),
       };
 
       const base = hookBase(ctx);
@@ -359,7 +359,6 @@ export function createAgentInstance(
             agent: ctx.agent,
             tool: { slug: toolCall.toolName },
             chat: ctx.chat,
-            mode: ctx.mode,
             logger: frogbot.logger,
           });
 
@@ -402,16 +401,20 @@ export function createAgentInstance(
           run.models[stepNumber] = run.selection.model;
 
           const { model, variant } = run.selection;
-          const reasoning =
-            variant?.providerOptions ?? resolveModelDefaultReasoning({ config, model });
-
-          const providerOptions = {
-            ...reasoning,
-            openai: {
-              ...reasoning?.openai,
-              promptCacheKey: chatId === undefined ? `agent:${agentConfig.slug}` : `chat:${chatId}`,
+          const callSettings = agentCallSettings({
+            agent: agentConfig,
+            config,
+            model,
+            defaults: variant ? undefined : resolveModelDefaultReasoning({ config, model }),
+            providerOptions: {
+              ...variant?.providerOptions,
+              openai: {
+                ...variant?.providerOptions?.openai,
+                promptCacheKey:
+                  chatId === undefined ? `agent:${agentConfig.slug}` : `chat:${chatId}`,
+              },
             },
-          };
+          });
 
           const steeredMessages =
             steered.length === 0
@@ -423,21 +426,46 @@ export function createAgentInstance(
                   model,
                   tools,
                   onUnavailable: 'marker',
+                  overrideAccess: ctx.overrideAccess,
+                  toolFiles: run.toolFiles,
                 });
 
           const { inputs, provider } = resolveModelInputs({ config, model });
-          const shape = (stepMessages: ModelMessage[]) =>
-            toModelInput({
-              messages: stepReasoning({
-                messages: stepMessages,
-                promptModel: run.promptModel,
-                model,
-                resolve: (name) => resolveModel(name, config),
-              }),
+          const chatModel = run.op.chatModel(model);
+          const shape = (stepMessages: ModelMessage[]) => {
+            const reasoned = stepReasoning({
+              messages: stepMessages,
+              promptModel: run.promptModel,
+              model,
+              resolve: (name) => resolveModel(name, config),
+            });
+
+            return toModelInput({
+              messages: toolFilesToUser({ messages: reasoned, provider: chatModel.provider }),
               inputs,
               provider,
               hashes: run.hashes,
             });
+          };
+
+          const loaded = await loadToolFiles({
+            req,
+            messages,
+            overrideAccess: ctx.overrideAccess,
+            chatId,
+            cache: run.toolFiles,
+          });
+
+          const loadedInitial =
+            initialMessages === messages
+              ? loaded
+              : await loadToolFiles({
+                  req,
+                  messages: initialMessages,
+                  overrideAccess: ctx.overrideAccess,
+                  chatId,
+                  cache: run.toolFiles,
+                });
 
           if (memory && stepNumber === 0 && !run.baseline) {
             run.recalled = recallMemories(memory, messages);
@@ -446,8 +474,8 @@ export function createAgentInstance(
           const compacted = run.compaction
             ? await compactionStep({
                 run: run.compaction,
-                messages,
-                initialMessages,
+                messages: loaded,
+                initialMessages: loadedInitial,
                 steps,
                 stepNumber,
                 model,
@@ -455,8 +483,8 @@ export function createAgentInstance(
                 shape,
               })
             : steeredMessages.length === 0
-              ? messages
-              : [...messages, ...steeredMessages];
+              ? loaded
+              : [...loaded, ...steeredMessages];
 
           const compaction = run.compaction ? compactionEpoch(run.compaction.history) : undefined;
           if (
@@ -483,8 +511,8 @@ export function createAgentInstance(
           const fit = coreBreakpoints(shaped);
 
           return {
-            model: wrapLanguageModel({ model: run.op.chatModel(model), middleware }),
-            providerOptions,
+            model: wrapLanguageModel({ model: chatModel, middleware }),
+            ...callSettings,
             instructions: fit.system
               ? cachedInstructions(
                   run.instructions!,
@@ -535,6 +563,7 @@ export function createAgentInstance(
       model,
       tools,
       onUnavailable: 'marker' as const,
+      overrideAccess: opts.overrideAccess === true,
     };
 
     return {
@@ -607,7 +636,6 @@ export function createAgentInstance(
             req,
             agent,
             ...(options.chatId === undefined ? {} : { chat: { id: options.chatId } }),
-            ...(options.selection?.mode === undefined ? {} : { mode: options.selection.mode }),
           }),
     ]);
 
@@ -635,12 +663,14 @@ export function createAgentInstance(
     const autoApprove = options.autoApprove ?? chatApprovals?.autoApprove ?? false;
 
     const cacheTtl = runCacheTtl(agentConfig.promptCache?.ttl, options.humanPaced === true);
+    const toolFiles: ToolFileCache = new Map();
     const run: AgentRun = {
       op,
       selection,
       promptModel: selection.model,
       models: [],
       hashes: new Map(),
+      toolFiles,
       mcpTools: mcp.tools,
       mcpApprovals: mcp.approvals,
       ...(askTool ? { askTool } : {}),
@@ -658,6 +688,8 @@ export function createAgentInstance(
               tools,
               options: options.compaction,
               abortSignal: call.abortSignal,
+              overrideAccess,
+              toolFiles,
               ...(agentConfig.memory
                 ? {
                     beforeCompaction: (input: CompactionInput) =>
@@ -900,13 +932,11 @@ export function createAgentInstance(
   const generate = async <O extends AIOutput = never>(
     opts: AgentGenerateOpts<O>,
   ): Promise<AgentGenerateResult<O>> => {
-    const { chatId, output, model: runModel, reasoning, mode, ...runOpts } = opts;
+    const { chatId, output, model: runModel, reasoning, ...runOpts } = opts;
     const req = await frogbot.createRequest(runOpts.req);
     const overrideAccess = runOpts.overrideAccess === true;
 
     if (!overrideAccess) await assertAgentAccess({ req, agent: instance });
-
-    assertChatMode({ config, mode });
 
     const requested = runSelection({ model: runModel, reasoning });
 
@@ -921,7 +951,6 @@ export function createAgentInstance(
       agentSlug: agentConfig.slug,
       chatId,
       incoming,
-      ...(mode === undefined ? {} : { selection: { mode } }),
       tools,
       queue: false,
       via: 'code',
@@ -932,12 +961,7 @@ export function createAgentInstance(
     }
 
     const { claim, uiMessages } = context;
-    const { mode: storedMode, ...stored } = context.selection;
-    const runMode = mode ?? storedMode;
-    const selection: AgentSelection = {
-      ...(requested ?? stored),
-      ...(runMode === undefined ? {} : { mode: runMode }),
-    };
+    const selection = requested ?? context.selection;
 
     const lease = holdTurn({ req, claim });
     const compaction = createCompactionParts();
@@ -1014,12 +1038,9 @@ export function createAgentInstance(
     output,
     model,
     reasoning,
-    mode,
     ...opts
   }: AgentStreamOpts<O>): Promise<AgentStreamResult<O>> => {
-    assertChatMode({ config, mode });
-
-    const selection = runSelection({ model, reasoning, mode });
+    const selection = runSelection({ model, reasoning });
 
     return runStream(await buildCall(selection ? { ...opts, selection } : opts), output);
   };
@@ -1086,13 +1107,12 @@ export function createAgentInstance(
   return instance;
 }
 
-function runSelection({ model, reasoning, mode }: AgentSelection): AgentSelection | undefined {
-  if (model === undefined && reasoning === undefined && mode === undefined) return undefined;
+function runSelection({ model, reasoning }: AgentSelection): AgentSelection | undefined {
+  if (model === undefined && reasoning === undefined) return undefined;
 
   return {
     ...(model === undefined ? {} : { model }),
     ...(reasoning === undefined ? {} : { reasoning }),
-    ...(mode === undefined ? {} : { mode }),
   };
 }
 

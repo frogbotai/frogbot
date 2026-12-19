@@ -6,11 +6,15 @@ import { NavSection } from '../../../nav/NavSection.js';
 import { buildCollectionGroups } from './buildNavModel.js';
 import { renderNavIcon } from './renderNavIcon.js';
 
-export type CollectionsSectionProps = ServerProps;
+export type CollectionsSectionProps = ServerProps & {
+  /** Show the foldable "Collections" header. With `false`, the groups render directly. @default true */
+  header?: boolean;
+};
 
 const iconClassName = 'fb-nav-item__icon-svg';
 
 export function CollectionsSection({
+  header = true,
   i18n,
   payload,
   permissions,
@@ -44,8 +48,8 @@ export function CollectionsSection({
     />
   );
 
-  return (
-    <NavSection id="collections" title={i18n.t('general:collections')}>
+  const content = (
+    <>
       {items.map(renderItem)}
       {groups.map((group) => (
         <div className="frogbot-collections-section__group" key={group.label}>
@@ -53,6 +57,18 @@ export function CollectionsSection({
           <div className="frogbot-collections-section__items">{group.items.map(renderItem)}</div>
         </div>
       ))}
-    </NavSection>
+    </>
   );
+
+  if (header) {
+    return (
+      <NavSection id="collections" title={i18n.t('general:collections')}>
+        {content}
+      </NavSection>
+    );
+  }
+
+  if (items.length === 0 && groups.length === 0) return null;
+
+  return <div className="frogbot-collections-section">{content}</div>;
 }

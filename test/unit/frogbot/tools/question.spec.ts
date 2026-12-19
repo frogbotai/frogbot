@@ -23,6 +23,7 @@ const colors = {
 
 function validate(input: unknown, output: unknown) {
   return question.client.validate!({
+    req: {} as never,
     input: QuestionInput.parse(input),
     output: QuestionOutput.parse(output),
   });

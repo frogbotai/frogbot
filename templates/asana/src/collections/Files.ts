@@ -11,8 +11,8 @@ export const Files: CollectionConfig = {
   hooks: {
     beforeChange: [
       ({ data, operation }) =>
-        operation === 'create' && data.grants === undefined
-          ? { ...data, grants: [{ to: 'everyone', level: 'view' }] }
+        operation === 'create' && data.everyone === undefined
+          ? { ...data, everyone: 'view' }
           : data,
     ],
   },

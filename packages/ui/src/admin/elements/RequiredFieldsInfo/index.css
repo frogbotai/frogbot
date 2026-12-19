@@ -1,0 +1,6 @@
+@layer frogbot {
+  /* Payload's "Fields marked with * are required" note repeats the asterisk; an app shows it again with the variable. */
+  .required-fields-info {
+    display: var(--fb-required-fields-info, none);
+  }
+}

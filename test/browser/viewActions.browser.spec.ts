@@ -213,22 +213,27 @@ test.describe('view tabs', () => {
     expect((await active.boundingBox())?.height).toBe(before?.height);
   });
 
-  test("the active tab's menu holds Reset to default, and each tab takes keyboard focus", async ({
+  test("the toolbar's menu ends with Reset to default, the tabs carry no menu, and each tab takes keyboard focus", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`/collections/${tasksSlug}`);
 
-    await tabs(page).getByRole('link', { name: 'List' }).hover();
-    await tabs(page).getByRole('button', { name: 'View menu' }).click();
-    await expect(page.getByRole('menuitem', { name: 'Reset to default' })).toBeVisible();
+    await expect(tabs(page).getByRole('button')).toHaveCount(0);
+
+    const more = page.locator('.list-controls').getByRole('button', { name: 'More options' });
+
+    await more.click();
+
+    await expect(page.locator('.list-controls__popup').getByRole('menuitem').last()).toHaveText(
+      'Reset to default',
+    );
+
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menuitem', { name: 'Reset to default' })).toBeHidden();
-    await expect(tabs(page).getByRole('button', { name: 'View menu' })).toBeFocused();
+    await expect(more).toBeFocused();
 
     await tabs(page).getByRole('link', { name: 'List' }).focus();
-    await page.keyboard.press('Tab');
-    await expect(tabs(page).getByRole('button', { name: 'View menu' })).toBeFocused();
     await page.keyboard.press('Tab');
 
     const board = tabs(page).getByRole('link', { name: 'Board' });
@@ -266,13 +271,11 @@ test.describe('view tabs', () => {
     );
   });
 
-  test('the phone menu lists the views and the view actions, without sideways scroll', async ({
-    page,
-  }) => {
+  test('the phone menu lists the views alone, without sideways scroll', async ({ page }) => {
     await page.setViewportSize(phone);
     await page.goto(`/collections/${storiesSlug}`);
     await tabs(page).getByRole('button', { name: 'Collection views' }).click();
-    await expect(page.getByRole('menuitem')).toHaveText(['Board', 'Trash', 'Reset to default']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Board', 'Trash']);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);

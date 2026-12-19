@@ -92,6 +92,8 @@ export type TimelineProps<T extends TimelineItem> = UseTimelineProps<T> & {
   renderHover?: (item: T) => ReactNode;
   /** Over the tracks, which stay usable around it, such as an empty-range card. */
   overlay?: ReactNode;
+  /** A light row after the bands for a timeline with no records yet, such as `No tasks yet · New`. */
+  empty?: ReactNode;
   /** Dims the bars on screen while newer ones load. */
   refreshing?: boolean;
   /** The zoom level shown. */

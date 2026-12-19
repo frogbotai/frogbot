@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,7 +8,7 @@ import { prepareSqliteDatabase } from '../../sqliteDatabase.js';
 
 let dir: string;
 
-const deadPid = () => spawnSync(process.execPath, ['-e', '']).pid;
+const ABOVE_PID_MAX = 2 ** 22 + 1;
 
 beforeEach(() => {
   dir = mkdtempSync(path.join(os.tmpdir(), 'frogbot-int-db-'));
@@ -34,7 +33,7 @@ describe('prepareSqliteDatabase', () => {
   });
 
   it('removes folders of dead runs and keeps folders of live ones', () => {
-    const dead = String(deadPid());
+    const dead = String(ABOVE_PID_MAX);
     const live = String(process.pid);
 
     mkdirSync(path.join(dir, dead));

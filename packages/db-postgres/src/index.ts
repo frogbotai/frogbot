@@ -6,7 +6,7 @@ import {
 } from '@payloadcms/db-postgres';
 import type { MigrationArgs } from 'frogbot';
 import { postgresAggregateAdapter } from 'frogbot/aggregate';
-import { installMigrateRefresh } from 'frogbot/internal';
+import { installMigrateRefresh, installRowIDConversion } from 'frogbot/internal';
 import { installSQLJobOperations } from 'frogbot/jobs';
 import { postgresSearchAdapter } from 'frogbot/search';
 
@@ -39,6 +39,7 @@ export function postgresAdapter(args: PostgresAdapterArgs) {
       installSQLJobOperations({ adapter: database, dialect: 'postgres' });
 
       installMigrateRefresh(database);
+      installRowIDConversion(database);
 
       return database;
     },

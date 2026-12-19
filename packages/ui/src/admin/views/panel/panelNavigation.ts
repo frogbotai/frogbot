@@ -5,6 +5,7 @@ import { shallowRouteState } from '../../utilities/shallowRoute.js';
 import { getPanelSettings, type PanelSettings } from './config.js';
 import type {
   RecordPanelContextValue,
+  RecordPanelGuardOptions,
   RecordPanelNav,
   RecordPanelOpenOptions,
   RecordPanelParent,
@@ -130,8 +131,8 @@ export function scopeToCollection(
   panel: RecordPanelContextValue,
   collection: string,
   scoped: {
-    guard: (action: () => void, record: number | string | undefined, collection: string) => void;
-    reload: (id: number | string, collection: string) => void;
+    guard: (action: () => void, collection: string, options?: RecordPanelGuardOptions) => void;
+    reload: (id: number | string, collection: string, updatedAt?: string) => void;
     settings: PanelSettings;
   },
 ): RecordPanelContextValue {
@@ -142,12 +143,12 @@ export function scopeToCollection(
     collectionSlug: collection,
     create: (initialData, options) => panel.create(initialData, { collection, ...options }),
     enabled: true,
-    guard: (action, record) => scoped.guard(action, record, collection),
+    guard: (action, options) => scoped.guard(action, collection, options),
     notify: () => undefined,
     open: (id, options) => panel.open(id, { collection, ...options }),
     openId: state.mode === 'edit' ? state.id : undefined,
     recordParam: (id) => formatRecordParam(panel.collectionSlug, collection, String(id)),
-    reload: (id) => scoped.reload(id, collection),
+    reload: (id, updatedAt) => scoped.reload(id, collection, updatedAt),
     settings: scoped.settings,
   };
 }

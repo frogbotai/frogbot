@@ -5,7 +5,7 @@ description: In-app notifications with a bell, an inbox and notify() for any hoo
 
 The notifications plugin tells people when something needs them. It adds a bell to the admin header with the number of unread notifications, an inbox at `/admin/notifications`, and `notify()` to send one from any hook, endpoint or job. With the [comments plugin](/plugins/comments), a new @mention notifies the person mentioned.
 
-Delivery is in-app only. The bell's count is read again on every page change; it doesn't update on its own while a page stays open.
+Delivery is in-app only. The bell's count updates on every page change, and every 30 seconds while a page stays open.
 
 ## Installation
 
@@ -72,9 +72,9 @@ The two plugins don't depend on each other: either works alone.
 
 ## Bell and inbox
 
-The bell shows the signed-in user's unread count, up to `99+`, and links to the inbox. It refreshes on each page change. Set `bell: false` to leave it out and put your own entry point anywhere.
+The bell shows the signed-in user's unread count, up to `99+`, and links to the inbox. It refreshes on each page change and every 30 seconds in between, skipping checks while the tab is hidden. Set `bell: false` to leave it out and put your own entry point anywhere.
 
-The inbox lists the user's notifications, newest first, 50 at a time with **Load more**. Unread ones are bold with a dot. **All** and **Unread** switch the list, and **Mark all read** marks every unread one read. Opening one marks it read and follows its link. Each control is a URL (`?filter=unread`, `?limit=100`).
+The inbox lists the user's notifications, newest first, 50 at a time with **Load more**. Unread ones are bold with a dot. **All** and **Unread** switch the list, and the inbox opens on the tab each person last picked. **Mark all read** marks every unread one read. Opening one marks it read and follows its link. Each control is a URL (`?filter=all`, `?filter=unread`, `?limit=100`).
 
 ## Build your own
 

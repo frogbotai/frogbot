@@ -25,7 +25,7 @@ const config: FrogBotConfig = {
     defaultModel: 'bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0',
     providers: { bedrock: { region: process.env.AWS_REGION || 'us-east-1' } },
   },
-  admin: { meta: { applicationName: 'my-app' } },
+  admin: { autoLogin: {}, meta: { applicationName: 'my-app' } },
   agents: [general(), assistant],
   plugins: [aiPolicyPlugin(), dojo(), drivePlugin()],
   upload: { transformers: [sharpTransformer()] },

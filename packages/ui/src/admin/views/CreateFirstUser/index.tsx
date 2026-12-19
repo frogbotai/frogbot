@@ -1,34 +1,25 @@
 import { buildFormState } from '@payloadcms/ui/utilities/buildFormState';
-import type {
-  AdminViewServerProps,
-  SanitizedDocumentPermissions,
-  SanitizedFieldsPermissions,
-} from 'payload';
+import type { AdminViewServerProps, SanitizedDocumentPermissions } from 'payload';
 
 import { SignInButtons } from '../../elements/SignInButtons/index.js';
 import { CreateFirstUserClient } from './index.client.js';
 
 const baseClass = 'create-first-user';
 
-/** Payload's create-first-user view with FrogBot's short form, then the sign-in buttons. */
+/**
+ * Payload's create-first-user view with FrogBot's short form, then the sign-in buttons. Every
+ * field is editable, a field in a row or collapsible too, so permissions are `true` for all fields.
+ */
 export async function CreateFirstUserView({ initPageResult, searchParams }: AdminViewServerProps) {
   const { locale, req } = initPageResult;
   const { payload } = req;
   const userSlug = payload.config.admin.user;
   const collection = payload.collections[userSlug].config;
 
-  const fields: SanitizedFieldsPermissions = Object.fromEntries(
-    collection.fields.flatMap((field) =>
-      'name' in field && typeof field.name === 'string'
-        ? [[field.name, { create: true, read: true, update: true, validate: true }]]
-        : [],
-    ),
-  );
-
   const docPermissions: SanitizedDocumentPermissions = {
     create: true,
     delete: true,
-    fields,
+    fields: true,
     read: true,
     readVersions: true,
     update: true,

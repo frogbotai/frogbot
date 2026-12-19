@@ -84,11 +84,13 @@ function Provider({
   children,
   groupBy,
   onSave = vi.fn(),
+  placeholderIcon,
   populate,
 }: {
   children: ReactNode;
   groupBy?: string;
   onSave?: (row: Record<string, unknown> & { id: number | string }) => void;
+  placeholderIcon?: ReactNode;
   populate?: PopulateType;
 }) {
   return (
@@ -98,6 +100,7 @@ function Provider({
       dates={{ due: 'dueDate', start: 'startDate' }}
       groupBy={groupBy}
       onSave={onSave}
+      placeholderIcon={placeholderIcon}
       populate={populate}
     >
       {children}
@@ -111,9 +114,13 @@ const cardColumns = [
 
 const logo = { id: 1, mimeType: 'image/webp', url: '/api/media/file/logo.webp', width: 256 };
 
-function renderCard(props: Partial<Parameters<typeof RecordCard>[0]> = {}, groupBy?: string) {
+function renderCard(
+  props: Partial<Parameters<typeof RecordCard>[0]> = {},
+  groupBy?: string,
+  placeholderIcon?: ReactNode,
+) {
   return render(
-    <Provider groupBy={groupBy}>
+    <Provider groupBy={groupBy} placeholderIcon={placeholderIcon}>
       <RecordCard
         cardColumns={cardColumns}
         imageArea="always"
@@ -126,9 +133,13 @@ function renderCard(props: Partial<Parameters<typeof RecordCard>[0]> = {}, group
   );
 }
 
+const layoutSpies: { mockRestore: () => void }[] = [];
+
 afterEach(() => {
   vi.unstubAllGlobals();
   usersTitle = 'name';
+
+  for (const spy of layoutSpies.splice(0)) spy.mockRestore();
 });
 
 describe('RecordCard', () => {
@@ -158,6 +169,20 @@ describe('RecordCard', () => {
 
     expect(container.querySelector('.fb-card__image img')).toBeNull();
     expect(getByTestId('document-icon')).toBeTruthy();
+  });
+
+  it("draws the collection's icon in place of the document icon when a gallery card has no image", () => {
+    const { container, getByTestId, queryByTestId } = renderCard(
+      { row: { id: 'a', industry: 'finance', logo: null, name: 'No logo company' } },
+      undefined,
+      <svg data-testid="collection-icon" />,
+    );
+
+    expect(
+      container.querySelector('.fb-card__image [data-testid="collection-icon"]'),
+    ).not.toBeNull();
+    expect(getByTestId('collection-icon')).toBeTruthy();
+    expect(queryByTestId('document-icon')).toBeNull();
   });
 
   it('leaves out the image area when a board card has no image', () => {
@@ -431,5 +456,90 @@ describe('RecordCard', () => {
     expect(container.querySelector('[data-field="stage"] .fb-card__fact-label')?.textContent).toBe(
       'Stage',
     );
+  });
+
+  it('folds a fact into "+1" when another fact widens on its own after the row measured', () => {
+    const observed: { callback: ResizeObserverCallback; target: Element }[] = [];
+    let setName: (name: string) => void = () => undefined;
+
+    function LateName() {
+      const [name, set] = useState('Loading...');
+
+      setName = set;
+
+      return <span>{name}</span>;
+    }
+
+    const metaItem = (node: HTMLElement) => node.classList.contains('fb-card__meta-item');
+    const itemWidth = (node: HTMLElement) => (node.textContent ?? '').length * 10;
+
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        callback: ResizeObserverCallback;
+
+        constructor(callback: ResizeObserverCallback) {
+          this.callback = callback;
+        }
+
+        disconnect() {
+          observed.splice(
+            0,
+            observed.length,
+            ...observed.filter((entry) => entry.callback !== this.callback),
+          );
+        }
+
+        observe(target: Element) {
+          observed.push({ callback: this.callback, target });
+        }
+
+        unobserve() {}
+      },
+    );
+
+    layoutSpies.push(
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return metaItem(this) ? itemWidth(this) : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        if (!metaItem(this)) return 0;
+
+        const siblings = [...(this.parentElement?.children ?? [])];
+        const before = siblings.slice(0, siblings.indexOf(this));
+
+        return before.reduce((left, node) => left + itemWidth(node as HTMLElement) + 8, 0);
+      }),
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.classList.contains('fb-card__meta') ? 200 : 0;
+      }),
+    );
+
+    const { container } = render(
+      <CardMeta>
+        <LateName />
+        <span>$95,000</span>
+      </CardMeta>,
+    );
+
+    expect(container.querySelector('.fb-card__meta-more')).toBeNull();
+
+    act(() => setName('Kestrel Freight'));
+
+    const item = container.querySelector('.fb-card__meta-item');
+
+    act(() => {
+      for (const entry of observed.filter(({ target }) => target === item)) {
+        entry.callback([], {} as ResizeObserver);
+      }
+    });
+
+    expect(container.querySelector('.fb-card__meta-more')?.textContent).toBe('+1');
   });
 });

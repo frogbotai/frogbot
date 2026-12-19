@@ -4,6 +4,7 @@ import {
   createAnthropic,
 } from '@ai-sdk/anthropic';
 
+import { anthropicTokenCounter } from '../countTokens.js';
 import type { ProviderDefinition } from '../types.js';
 
 /**
@@ -26,5 +27,9 @@ export const anthropicProvider = {
       ...(env.ANTHROPIC_BASE_URL && { baseURL: env.ANTHROPIC_BASE_URL }),
     };
   },
-  build: (cfg) => createAnthropic(cfg),
+  build: (cfg): AnthropicProvider => {
+    const provider = createAnthropic(cfg);
+
+    return Object.assign(provider, { countTokens: anthropicTokenCounter(provider) });
+  },
 } satisfies ProviderDefinition<'anthropic', AnthropicConfig, AnthropicProvider>;

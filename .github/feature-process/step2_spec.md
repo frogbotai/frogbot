@@ -8,6 +8,7 @@ A fresh drafter writes `step2_spec.md` from `issue.md` and the research Summary.
 - `## Core changes` lists every change under `packages/frogbot`, or says `None.`. For each, name its generic seam and the existing hook, collection hook, access function or export that can't do the job; decide with [Core or plugin](../../CONTRIBUTING.md#core-or-plugin). `pnpm check ticket-docs` fails a Draft spec without it.
 - Name the precedent that fits the ticket: Payload for app-builder work, OpenCode v2 for agent-harness work (DR-041), and Claude for Chrome as well for Sidekick's browser tools. Where FrogBot does what it does, say so under `## Following <precedent>` with `path:line`; the owner may veto any line. A recommendation equal to the precedent is not a card: it goes there.
 - When the issue has a design image (a mock, a prototype screenshot), the image is the spec and the words only describe it. Add `## Design cases`: one row per case in the image, with the image's caption copied word for word, where that case happens in the real app (the view, collection or fixture), and what each part of the screen shows. A case that can't happen as drawn in the real app, or whose caption has a condition the app never meets (for example "no list behind it" for a panel that always opens over a list), is a card, not a guess. A case with no way to reach it in the app yet gets a test fixture, named in the row.
+- Before writing any card, do the design check and record it in `## Design check`. List every design choice in the ticket: each thing a developer will write (config key, hook, option, return type, where it lives) and each thing a person will see. For each, find the [design case](design-cases.md), [API shape](../../CONTRIBUTING.md#api-shape) rule or ruling that answers the same kind of question, and decide it that way. Only a choice nothing answers becomes a card. `None.` is right only when the ticket adds nothing a developer writes or a person sees.
 - A card is for a choice only the owner can make. Facts are research: "which modes exist?" is not a card.
 - Write each card so the owner can answer without asking what it means: a concrete situation and public-API code.
 - Run `pnpm check ticket-docs <n>` before returning.
@@ -44,6 +45,14 @@ Status: Draft | Approved (<date>)
 The owner can veto any of these.
 
 - <What FrogBot does the same way> (`~/code/<repo>/path:line`).
+
+## Design check
+
+<"None." or one row per design choice.>
+
+| Choice                   | Decided               | Because                                                     |
+| ------------------------ | --------------------- | ----------------------------------------------------------- |
+| <what had to be decided> | <what this spec does> | <design case <n>, API shape rule, DR-<nnn>, or "card D<k>"> |
 
 ## Out of scope
 
@@ -90,7 +99,7 @@ The fields, in this order. Card IDs are `D1`, `D2`… within the ticket.
 
 ### When a choice is a card
 
-A choice is a card only when the options change what a developer writes or what an end user does. Internal choices (how packages share code, a helper's name, where a file lives) are decided by the drafter and listed under Requirements or `Following …`, where the owner can veto them.
+A choice is a card only when the options change what a developer writes or what an end user does. Even then it is not a card when [API shape](../../CONTRIBUTING.md#api-shape), a ruling in `decisions.md` or the precedent already answers it: decide it that way and list it under `Following …` with the rule or ruling that settled it. Ask only what the owner hasn't already answered in kind. Internal choices (how packages share code, a helper's name, where a file lives) are decided by the drafter and listed under Requirements or `Following …`, where the owner can veto them.
 
 ### Choosing the recommendation
 

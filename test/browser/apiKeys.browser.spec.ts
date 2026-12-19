@@ -244,3 +244,72 @@ test('creates an API key with a monthly cap from the Limits section', async ({
 
   await expect(page.getByRole('row').filter({ hasText: new RegExp(name) })).toContainText('$5.00');
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`rotates an API key from its row and shows the new key once (${theme})`, async ({
+    page,
+  }, testInfo) => {
+    const name = `Browser rotate key ${theme} ${Date.now()}`;
+
+    await setAdminTheme(page, theme);
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto(`/collections/${apiKeysSlug}`);
+
+    const minted = await page.request.post(`/api/${apiKeysSlug}/mint`, { data: { name } });
+
+    expect(minted.status()).toBe(201);
+    const { token: oldToken } = (await minted.json()) as { token: string };
+
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+
+    const rows = page.getByRole('row').filter({ hasText: name });
+    const rotate = rows.getByRole('button', { name: 'Rotate', exact: true });
+    const revoke = rows.getByRole('button', { name: 'Revoke', exact: true });
+
+    await expect(rotate).toBeVisible();
+
+    const cell = rows.locator('.api-keys-actions').locator('..');
+    const [cellBox, rotateBox, revokeBox] = await Promise.all(
+      [cell, rotate, revoke].map(async (locator) => (await locator.boundingBox())!),
+    );
+
+    expect(rotateBox.x + rotateBox.width).toBeLessThan(revokeBox.x);
+    expect(revokeBox.x + revokeBox.width).toBeLessThanOrEqual(cellBox.x + cellBox.width);
+    await attach(page, testInfo, `rotate-row-${theme}`);
+
+    await rotate.click();
+
+    const dialog = page.getByRole('dialog', { name: 'Rotate API Key' });
+
+    await expect(dialog).toContainText(`This makes a new key for ${name}`);
+    await attach(page, testInfo, `rotate-dialog-${theme}`);
+
+    await dialog.getByRole('button', { name: 'Rotate key' }).click();
+
+    const token = dialog.locator('code');
+
+    await expect(token).toHaveText(/^\S{20,}$/);
+    await expect(token).not.toHaveText(oldToken);
+    await attach(page, testInfo, `rotate-new-key-${theme}`);
+
+    const newToken = (await token.textContent())!;
+
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(rows).toHaveCount(2);
+    await expect(rows.filter({ hasText: 'Revoked' })).toHaveCount(1);
+    await expect(rows.getByRole('button', { name: 'Rotate', exact: true })).toHaveCount(1);
+
+    const asKey = (value: string) =>
+      request
+        .newContext({
+          baseURL: new URL(page.url()).origin,
+          extraHTTPHeaders: { Authorization: `Bearer ${value}` },
+        })
+        .then((context) => context.get(`/api/${apiKeysSlug}`));
+
+    expect((await asKey(oldToken)).status()).toBe(401);
+    expect((await asKey(newToken)).status()).toBe(200);
+  });
+}

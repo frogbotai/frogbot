@@ -4,8 +4,8 @@ Vendored from the Payload monorepo — `packages/payload/src/cli/commands/genera
 
 - Upstream: https://github.com/payloadcms/payload
 - Path: `packages/payload/src/cli/commands/generateImportMap`
-- Commit: `313d9da85e45815e3c7682656435ee37bb40d68e`
-- Tag: `v4.0.0-beta.12`
+- Commit: `a493e60a77e9116b29bd9ff026641f48b6184336`
+- Tag: `v4.0.0-beta.14`
 
 Vendored because these internals are not exported from `payload`, and FrogBot owns
 the emitted `importMap.js` (branding rule: no Payload references in generated files).
@@ -27,7 +27,8 @@ Public pieces are NOT vendored — `genImportMapIterateFields` is imported from
 
 ## Local modifications
 
-- Emitted file header is `/** @type import('frogbot').ImportMap */` (was `import('payload')`).
+- Emitted file header is `/** @type import('frogbot').ImportMap */` (was `import('payload')`), and the do-not-edit
+  banner names FrogBot and `frogbot generate:importmap` (upstream names Payload).
 - `resolveImportMapFilePath` defaults to the `app/(frogbot)` / `src/app/(frogbot)` route
   group (was `(payload)`); error messages de-branded.
 - `frameworkConventions.ts` holds only the `(frogbot)` route group: FrogBot has no TanStack

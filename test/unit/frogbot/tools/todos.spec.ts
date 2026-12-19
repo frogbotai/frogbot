@@ -126,10 +126,10 @@ describe('todo tools', () => {
     ]);
   });
 
-  it('keeps only the write card out of folded lines, so a read folds with its run', async () => {
+  it('folds both to-do cards with their run, since the chat shows the list above the composer', async () => {
     const { write_todos, read_todos } = await loadTools();
 
-    expect(write_todos.ownRow).toBe(true);
+    expect(write_todos.ownRow).toBeUndefined();
     expect(read_todos.ownRow).toBeUndefined();
   });
 });

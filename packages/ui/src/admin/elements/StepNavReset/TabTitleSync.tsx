@@ -19,7 +19,10 @@ export function TabTitleSync(): null {
   const titleRef = useRef<HTMLTitleElement | null>(null);
 
   const label = getTranslation(stepNav.at(-1)?.label ?? '', i18n);
-  const text = labelText(label).trim();
+
+  const elementTitle = isValidElement<{ title?: unknown }>(label) ? label.props.title : undefined;
+  const text = (typeof elementTitle === 'string' ? elementTitle : labelText(label)).trim();
+
   const suffix = config.admin.meta?.titleSuffix;
 
   const wantedTitle = text ? (suffix ? `${text} ${suffix}` : text) : '';

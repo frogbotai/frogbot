@@ -1,4 +1,4 @@
-import type { CollectionAdminConfig, CollectionView } from 'frogbot';
+import type { CollectionAdminConfig, CollectionConfig, CollectionView } from 'frogbot';
 import type { CollectionConfig as PayloadCollectionConfig } from 'payload';
 
 type PayloadAdmin = NonNullable<PayloadCollectionConfig['admin']>;
@@ -19,7 +19,11 @@ type Kept =
 type MovedToViews =
   'baseFilter' | 'baseListFilter' | 'defaultColumns' | 'listSearchableFields' | 'pagination';
 
-type Dropped = 'disableCopyToLocale' | 'enableRichTextLink' | 'enableRichTextRelationship';
+type Dropped =
+  | 'defaultDocumentLayout'
+  | 'disableCopyToLocale'
+  | 'enableRichTextLink'
+  | 'enableRichTextRelationship';
 
 type FrogBotOnly = 'icon' | 'panel' | 'settings' | 'useAsDone' | 'views';
 
@@ -42,3 +46,10 @@ export const plainFilter: CollectionView = {
 
 // @ts-expect-error A view's filter is plain data, not a function.
 export const functionFilter: CollectionView = { type: 'list', filter: () => ({}) };
+
+export const iconSlot: CollectionConfig = {
+  slug: 'notes',
+  // @ts-expect-error A collection's icon is set with admin.icon, not admin.components.Icon.
+  admin: { components: { Icon: './src/Icon#Icon' } },
+  fields: [],
+};

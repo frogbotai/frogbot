@@ -294,7 +294,6 @@ describe('resolveChatCollections', () => {
     'delivery',
     'model',
     'reasoning',
-    'mode',
     'author',
     'settlements',
     'context',

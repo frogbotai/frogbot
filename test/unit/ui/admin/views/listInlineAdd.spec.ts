@@ -1,6 +1,7 @@
 import type { Field } from 'payload';
 import { describe, expect, it } from 'vitest';
 
+import { sanitizeVectorFields } from '../../../../../packages/frogbot/src/fields/config/sanitizeVector.js';
 import { resolveInlineAdd } from '../../../../../packages/ui/src/admin/views/List/inlineAddFields.js';
 
 const fields: Field[] = [
@@ -146,5 +147,28 @@ describe('resolveInlineAdd', () => {
     ];
 
     expect(resolve({ extra })!().pickers).toEqual(['project', 'severity']);
+  });
+
+  it('keeps the pickers on fields that only have the read-only default Field', () => {
+    const raw: Field[] = [
+      { name: 'title', type: 'text', required: true },
+      { name: 'project', type: 'relationship', relationTo: 'projects', required: true },
+      { name: 'severity', type: 'select', options: ['minor', 'major'], required: true },
+    ];
+
+    const setup = (list: Field[]) =>
+      resolveInlineAdd({
+        canCreate: true,
+        collectionConfig: { admin: { useAsTitle: 'title' }, fields: list, slug: 'tasks' } as never,
+        enabled: true,
+      })!();
+
+    const sanitized = sanitizeVectorFields({ collection: 'tasks', fields: raw as never });
+
+    expect(setup(raw)).toMatchObject({ form: false, pickers: ['project', 'severity'] });
+    expect(setup(sanitized as Field[])).toMatchObject({
+      form: false,
+      pickers: ['project', 'severity'],
+    });
   });
 });

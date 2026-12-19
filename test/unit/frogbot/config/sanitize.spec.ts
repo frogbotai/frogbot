@@ -26,6 +26,7 @@ import {
 import { definePiece } from '../../../../packages/frogbot/src/pieces/definePiece.js';
 import type { Plugin } from '../../../../packages/frogbot/src/plugin.js';
 import { question } from '../../../../packages/frogbot/src/tools/question.js';
+import { isMissingFileHandler } from '../../../../packages/frogbot/src/uploads/missingFile.js';
 import { makeRequest } from './request.js';
 
 vi.mock('payload', async (importOriginal) => ({
@@ -742,6 +743,33 @@ describe('frogbot sanitize', () => {
     expect(() => sanitize(config)).toThrowError("[frogbot] Unknown admin icon 'hmoe'. Valid:");
   });
 
+  it.each([
+    [{ path: '/admin/x', icon: 'home' }, 'index 0 is a link without a label'],
+    [{ label: '', path: '/admin/x' }, 'index 0 is a link without a label'],
+    [{ label: 'Home', path: '' }, "index 0 ('Home') needs a path"],
+  ])('rejects the static navItems entry %j', (item, message) => {
+    const config = makeConfig({ admin: { components: { navItems: [item] } } });
+
+    expect(() => sanitize(config)).toThrowError(
+      `[frogbot] admin.components.navItems: the entry at ${message}.`,
+    );
+  });
+
+  it('accepts static navItems component objects', () => {
+    const config = makeConfig({
+      admin: {
+        components: {
+          navItems: [
+            '@frogbotai/ui/admin#SearchNavItem',
+            { path: './Item', exportName: 'Item', clientProps: { a: 1 }, serverProps: { b: 2 } },
+          ],
+        },
+      },
+    });
+
+    expect(() => sanitize(config)).not.toThrow();
+  });
+
   it('rejects unknown built-in settings icons', () => {
     const config = makeConfig({
       settings: [{ icon: 'Robot', label: 'Usage', path: 'usage', Component: './Usage#Page' }],
@@ -1262,10 +1290,14 @@ describe('frogbot sanitize', () => {
       );
     });
 
-    it('gives an upload config without handlers only its default folder', async () => {
+    it('gives an upload config without handlers its default folder and the missing-file handler', async () => {
       const sanitized = await sanitizeRequestFunctions({ upload: true });
+      const { handlers, ...upload } = sanitized.pages.upload as {
+        handlers: Parameters<typeof isMissingFileHandler>[0][];
+      };
 
-      expect(sanitized.pages.upload).toEqual({ staticDir: 'files/pages' });
+      expect(upload).toEqual({ staticDir: 'files/pages' });
+      expect(handlers.map(isMissingFileHandler)).toEqual([true]);
     });
 
     it('gives verify and forgot-password email templates req.frogbot', async () => {
@@ -1617,14 +1649,15 @@ describe('frogbot sanitize', () => {
       expect(req).not.toHaveProperty('frogbot');
     });
 
-    it('throws a [frogbot] error when no instance is registered and none is attached', async () => {
+    it('leaves req as it is when no instance is registered, as before FrogBot starts', async () => {
       const sanitized = await sanitizeFields([
         { name: 'status', type: 'text', defaultValue: (() => 'draft') as never },
       ]);
 
-      const status = findField(sanitized.fields, 'status');
+      const req = { payload: {} };
 
-      expect(() => status.defaultValue({ req: { payload: {} } })).toThrow('[frogbot]');
+      expect(await findField(sanitized.fields, 'status').defaultValue({ req })).toBe('draft');
+      expect(req).not.toHaveProperty('frogbot');
     });
 
     it('keeps an attached req.frogbot when no instance is registered', async () => {
@@ -1890,7 +1923,7 @@ describe('frogbot sanitize', () => {
   });
 
   it('prepends the bootstrap beforeOperation hook in the payload config', async () => {
-    const existingHook = () => {};
+    const existingHook = vi.fn();
 
     const config = makeConfig({
       collections: [
@@ -1909,7 +1942,10 @@ describe('frogbot sanitize', () => {
     const hooks = users.hooks?.beforeOperation ?? [];
 
     expect(hooks.length).toBe(2);
-    expect(hooks[1]).toBe(existingHook);
+
+    await hooks[1]({ req: {} });
+
+    expect(existingHook).toHaveBeenCalledOnce();
   });
 
   it('prepends the FrogBot setup hook to afterMe, afterLogout, and afterError when declared', async () => {
@@ -1946,11 +1982,6 @@ describe('frogbot sanitize', () => {
       const setupResult = await hooks[0]({ req } as never);
 
       expect(hooks).toHaveLength(3);
-
-      if (phase !== 'afterError') {
-        expect(hooks[1]).toBe(first);
-        expect(hooks[2]).toBe(second);
-      }
 
       expect(req).toHaveProperty('frogbot', frogbot);
       expect(setupResult).toBeUndefined();
@@ -2023,12 +2054,11 @@ describe('frogbot sanitize', () => {
     } as never);
 
     expect(users.hooks.afterMe).toHaveLength(2);
-    expect(users.hooks.afterMe[1]).toBe(afterMe);
     expect(afterMe).toHaveBeenCalledOnce();
     expect(response).toEqual({ user: null });
   });
 
-  it('reproduces missing FrogBot in anonymous afterMe when only the setup hook is removed', async () => {
+  it('gives an anonymous afterMe req.frogbot even without the setup hook', async () => {
     const observed: unknown[] = [];
     const result = sanitize(
       makeConfig({
@@ -2069,7 +2099,7 @@ describe('frogbot sanitize', () => {
 
     expect(before).toEqual({ user: null });
     expect(after).toEqual(before);
-    expect(observed).toEqual([undefined, frogbot]);
+    expect(observed).toEqual([frogbot, frogbot]);
   });
 
   it('leaves empty afterMe, afterLogout, and afterError arrays unchanged', async () => {
@@ -2199,7 +2229,7 @@ describe('frogbot sanitize', () => {
     const payloadConfig = await result._internal.payloadConfig;
     const endpoints = (payloadConfig as any).endpoints as any[];
 
-    expect(endpoints).toHaveLength(9);
+    expect(endpoints).toHaveLength(11);
     expect(endpoints.find(({ path }) => path === '/health').handler).not.toBe(handler);
   });
 
@@ -2487,13 +2517,66 @@ describe('frogbot sanitize', () => {
     expect(payloadConfig.admin.importMap.autoGenerate).toBe(false);
   });
 
-  it('defaults admin nav sections to the Collections section', async () => {
+  it('fills unset navItems and navSections with their whole defaults', async () => {
     const result = sanitize(makeConfig());
-    const payloadConfig = await result._internal.payloadConfig;
+    const components = (await result._internal.payloadConfig).admin.components as never as {
+      navItems: unknown[];
+      navSections: string[];
+    };
 
-    expect(
-      (payloadConfig.admin.components as never as { navSections: string[] }).navSections,
-    ).toEqual(['@frogbotai/ui/admin/rsc#CollectionsSection']);
+    expect(components.navItems).toEqual([
+      '@frogbotai/ui/admin#SearchNavItem',
+      '@frogbotai/ui/admin/rsc#NewChatNavItem',
+    ]);
+    expect(components.navSections).toEqual([
+      '@frogbotai/ui/admin/rsc#AgentsSection',
+      '@frogbotai/ui/admin/rsc#CollectionsSection',
+    ]);
+  });
+
+  it('adds nothing to navItems that are set, and keeps the other option on its default', async () => {
+    const navItems = [{ label: 'Reports', path: '/admin/reports' }];
+    const result = sanitize(makeConfig({ admin: { components: { navItems } } }));
+    const components = (await result._internal.payloadConfig).admin.components as never as {
+      navItems: unknown[];
+      navSections: string[];
+    };
+
+    expect(components.navItems).toEqual(navItems);
+    expect(components.navSections).toEqual([
+      '@frogbotai/ui/admin/rsc#AgentsSection',
+      '@frogbotai/ui/admin/rsc#CollectionsSection',
+    ]);
+  });
+
+  it('keeps empty navItems empty', async () => {
+    const result = sanitize(makeConfig({ admin: { components: { navItems: [] } } }));
+    const components = (await result._internal.payloadConfig).admin.components as never as {
+      navItems: unknown[];
+    };
+
+    expect(components.navItems).toEqual([]);
+  });
+
+  it('accepts component entries in static navItems without checking them as icons', () => {
+    expect(() =>
+      sanitize(
+        makeConfig({
+          admin: {
+            components: {
+              navItems: ['./src/Nav#Item', { path: './src/Nav', exportName: 'Item' }],
+            },
+          },
+        }),
+      ),
+    ).not.toThrow();
+  });
+
+  it('registers the agent pages view only when chat is on', async () => {
+    const off = await sanitize(makeConfig())._internal.payloadConfig;
+    const views = (off.admin.components as never as { views: Record<string, unknown> }).views;
+
+    expect(views.agents).toBeUndefined();
   });
 
   it('preserves configured admin nav sections', async () => {
@@ -2881,7 +2964,14 @@ describe('frogbot sanitize', () => {
     const payloadConfig = (await result._internal.payloadConfig) as any;
 
     expect(payloadConfig.i18n.fallbackLanguage).toBe('en');
+
+    const permanentDelete =
+      "You are about to permanently delete {{count}} {{label}}. This can't be undone.";
+
     expect(payloadConfig.i18n.translations.en.general).toEqual({
+      aboutToDeleteCount_many: permanentDelete,
+      aboutToDeleteCount_one: permanentDelete,
+      aboutToDeleteCount_other: permanentDelete,
       dashboard: 'Home',
       payloadSettings: 'FrogBot Settings',
     });
@@ -3123,7 +3213,7 @@ describe('frogbot sanitize', () => {
           providers: {
             bedrock: {
               region: 'us-east-1',
-              models: ['zai.glm-5'],
+              models: ['us.zai.glm-5.4'],
             },
           },
         },
@@ -3530,6 +3620,19 @@ describe('frogbot sanitize', () => {
       );
 
       expect(result.ai?.transcriptionModel).toBe('stt');
+    });
+
+    it('preserves Gemini Transcribe 1 as the only allowed Google model', () => {
+      const result = sanitize(
+        makeConfig({
+          ai: {
+            providers: { google: { apiKey: 'k', models: ['gemini-transcribe-1'] } },
+            transcriptionModel: 'google/gemini-transcribe-1',
+          },
+        }),
+      );
+
+      expect(result.ai?.transcriptionModel).toBe('google/gemini-transcribe-1');
     });
 
     it.each(rejections)('rejects $name', ({ ai, transcriptionModel, message }) => {
@@ -4002,14 +4105,14 @@ describe('frogbot sanitize', () => {
     });
 
     it('expands wildcard options to only the configured Bedrock chat allowlist', () => {
-      const defaultModel = 'bedrock/zai.glm-5';
+      const defaultModel = 'bedrock/us.zai.glm-5.4';
 
       const config = makeConfig({
         ai: {
           providers: {
             bedrock: {
               region: 'us-east-1',
-              models: ['zai.glm-5', 'amazon.nova-lite-v1:0'],
+              models: ['us.zai.glm-5.4', 'amazon.nova-lite-v1:0'],
             },
             openai: undefined,
           },
@@ -4470,6 +4573,50 @@ describe('frogbot sanitize', () => {
       expect(() =>
         sanitize(makeConfig({ ai, agents: [{ ...agent, chat: { detail: 'focus' } }] })),
       ).not.toThrow();
+    });
+
+    it('rejects agent starters that are not an array of distinct, non-empty strings', () => {
+      for (const starters of ['Plan a launch', ['Plan', '  '], [1], ['Plan', 'Plan']]) {
+        expect(() =>
+          sanitize(makeConfig({ ai, agents: [{ ...agent, profile: { starters } }] } as never)),
+        ).toThrow(
+          "[frogbot] Agent 'support' profile starters must be an array of distinct, non-empty strings.",
+        );
+      }
+
+      expect(() =>
+        sanitize(makeConfig({ ai, agents: [{ ...agent, profile: { starters: ['Plan'] } }] })),
+      ).not.toThrow();
+    });
+
+    it('rejects an agent admin.page that is not a boolean', () => {
+      expect(() =>
+        sanitize(makeConfig({ ai, agents: [{ ...agent, admin: { page: 'no' } }] } as never)),
+      ).toThrow("[frogbot] Agent 'support' admin.page must be a boolean.");
+
+      expect(() =>
+        sanitize(makeConfig({ ai, agents: [{ ...agent, admin: { page: false } }] })),
+      ).not.toThrow();
+    });
+
+    it("registers the agent pages view when chat is on, and keeps an app's own agents view", async () => {
+      const on = await sanitize(makeConfig({ ai, agents: [agent] }))._internal.payloadConfig;
+      const views = (on.admin.components as never as { views: Record<string, unknown> }).views;
+
+      expect(views.agents).toMatchObject({
+        Component: '@frogbotai/ui/admin/rsc#AgentView',
+        exact: false,
+        path: '/agents',
+      });
+
+      const own = { Component: './src/Agents#Agents', path: '/agents' } as const;
+      const custom = await sanitize(
+        makeConfig({ ai, agents: [agent], admin: { components: { views: { agents: own } } } }),
+      )._internal.payloadConfig;
+
+      expect(
+        (custom.admin.components as never as { views: Record<string, unknown> }).views.agents,
+      ).toMatchObject(own);
     });
 
     it('rejects a non-object agent profile', () => {
@@ -5072,6 +5219,8 @@ describe('frogbot sanitize', () => {
         'get /frogbot/app-manifest',
         'head /frogbot/app-icon/:size',
         'head /frogbot/app-manifest',
+        'get /frogbot/sign-in/local',
+        'get /frogbot/changes',
         'post /agents/:slug',
         'get /agents/:slug/chats/:chatId/pending',
         'post /agents/:slug/chats/:chatId/settle',
@@ -5110,6 +5259,8 @@ describe('frogbot sanitize', () => {
         '/frogbot/app-manifest',
         '/frogbot/app-icon/:size',
         '/frogbot/app-manifest',
+        '/frogbot/sign-in/local',
+        '/frogbot/changes',
       ]);
     });
 
@@ -5122,6 +5273,8 @@ describe('frogbot sanitize', () => {
           '/frogbot/app-manifest',
           '/frogbot/app-icon/:size',
           '/frogbot/app-manifest',
+          '/frogbot/sign-in/local',
+          '/frogbot/changes',
         ],
       },
       {
@@ -5133,6 +5286,8 @@ describe('frogbot sanitize', () => {
           '/frogbot/app-manifest',
           '/frogbot/app-icon/:size',
           '/frogbot/app-manifest',
+          '/frogbot/sign-in/local',
+          '/frogbot/changes',
         ],
       },
     ])(
@@ -5545,6 +5700,64 @@ describe('frogbot sanitize', () => {
           }),
         ),
       ).toThrow("[frogbot] Agent 'support' tools must be an array when configured.");
+    });
+
+    it('keeps valid call settings on the agent', () => {
+      const settings = {
+        maxOutputTokens: 32_000,
+        temperature: 0,
+        topP: 1,
+        stopSequences: ['</report>'],
+        providerOptions: { bedrock: { additionalModelRequestFields: { top_k: 40 } } },
+      };
+
+      expect(sanitize(makeConfig({ ai, agents: [{ ...agent, ...settings }] })).agents?.[0]).toEqual(
+        expect.objectContaining(settings),
+      );
+    });
+
+    it.each([
+      [{ maxOutputTokens: 0 }, 'maxOutputTokens must be a positive integer'],
+      [{ maxOutputTokens: 1.5 }, 'maxOutputTokens must be a positive integer'],
+      [{ maxOutputTokens: '100' }, 'maxOutputTokens must be a positive integer'],
+      [{ temperature: -0.1 }, 'temperature must be a finite number at or above 0'],
+      [
+        { temperature: Number.POSITIVE_INFINITY },
+        'temperature must be a finite number at or above 0',
+      ],
+      [{ topP: -1 }, 'topP must be a number from 0 to 1'],
+      [{ topP: 1.1 }, 'topP must be a number from 0 to 1'],
+      [{ stopSequences: [] }, 'stopSequences must hold at least one non-empty string'],
+      [{ stopSequences: ['end', ''] }, 'stopSequences must hold at least one non-empty string'],
+      [{ providerOptions: [] }, 'providerOptions must be a plain object'],
+      [{ providerOptions: 'openai' }, 'providerOptions must be a plain object'],
+      [
+        { providerOptions: { openai: 'flex' } },
+        'providerOptions.openai must be a plain object of JSON values',
+      ],
+      [
+        { providerOptions: { bedrock: { additionalModelRequestFields: { top_k: Number.NaN } } } },
+        'providerOptions.bedrock must be a plain object of JSON values',
+      ],
+      [
+        { providerOptions: { openai: { scores: [1, Number.POSITIVE_INFINITY] } } },
+        'providerOptions.openai must be a plain object of JSON values',
+      ],
+    ])('rejects the call setting %j', (setting, rule) => {
+      expect(() =>
+        sanitize(makeConfig({ ai, agents: [{ ...agent, ...(setting as object) }] })),
+      ).toThrow(`[frogbot] Agent 'support' ${rule}.`);
+    });
+
+    it('ends a providerOptions load error with one period', () => {
+      expect(() =>
+        sanitize(
+          makeConfig({
+            ai,
+            agents: [{ ...agent, providerOptions: { openai: { n: Number.NaN } } }],
+          }),
+        ),
+      ).toThrow(/JSON values\.$/);
     });
 
     it('rejects an unknown promptCache.ttl', () => {

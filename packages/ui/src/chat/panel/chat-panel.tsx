@@ -13,6 +13,7 @@ import type { ChatPlatformAdapter } from '../adapter.js';
 import { ArtifactPanel } from '../artifacts/artifact-panel.js';
 import { isAbort, saveFileLabel, useChatExtensions } from '../extensions.js';
 import { useChatProvider } from '../provider.js';
+import { canCopyImage, copyImage } from './copy-image.js';
 import { coreFileViewers } from './core-viewers.js';
 import {
   assetFromEntry,
@@ -134,6 +135,7 @@ export function ChatPanel() {
   const sheet = useSidePanelSheet();
   const saveLabel = saveFileLabel(useChatExtensions());
   const [saving, setSaving] = useState<{ id: string; state: 'saving' | 'saved' | 'failed' }>();
+  const [copied, setCopied] = useState<{ id: string; state: 'copied' | 'failed' }>();
   const loaded = usePanelFile(entry, provider?.adapter, (named, label) =>
     panel?.open({ ...named, label }),
   );
@@ -161,7 +163,23 @@ export function ChatPanel() {
     nav.opened || file ? (
       <>
         {file ? (
-          <SidePanelMenuItem onSelect={() => downloadFile(file)}>Download</SidePanelMenuItem>
+          <SidePanelMenuItem onSelect={() => downloadFile(file)}>
+            {file.mediaType.startsWith('image/') ? 'Download image' : 'Download'}
+          </SidePanelMenuItem>
+        ) : null}
+        {file && canCopyImage(file.mediaType) ? (
+          <SidePanelMenuItem
+            onSelect={() => {
+              const id = entry.id;
+
+              copyImage(file.blob).then(
+                () => setCopied({ id, state: 'copied' }),
+                () => setCopied({ id, state: 'failed' }),
+              );
+            }}
+          >
+            Copy image
+          </SidePanelMenuItem>
         ) : null}
         {file && saveFile ? (
           <SidePanelMenuItem
@@ -201,6 +219,11 @@ export function ChatPanel() {
             : saving.state === 'saved'
               ? `Saved ${file.name}.`
               : `Couldn't save ${file.name}.`}
+        </p>
+      ) : null}
+      {file && copied?.id === entry.id ? (
+        <p className="fb-chat-panel__saved" role="status">
+          {copied.state === 'copied' ? 'Copied image.' : 'Failed to copy image.'}
         </p>
       ) : null}
       <div className="fb-chat-panel__body">

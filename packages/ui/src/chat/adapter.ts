@@ -14,7 +14,6 @@ export type ChatDocument = {
   channel?: string | null;
   channelLabel?: string | null;
   channelThread?: ChannelThreadReference | null;
-  autoApprove?: boolean | null;
 };
 
 export type ChatPage = {
@@ -48,8 +47,6 @@ export type ChatRequestState = {
   chatId?: ChatId;
   model?: string;
   reasoning?: string;
-  /** Sent when the request creates a chat, to start it with Auto-approve on. */
-  autoApprove?: boolean;
   /** The scope of each approval answered in the chat, by tool call id. */
   approvalScopes?: Readonly<Record<string, ApprovalScope>>;
 };
@@ -109,7 +106,6 @@ export type ChatPlatformAdapter = {
     toolCallId: string,
     answer: ApprovalAnswer,
   ) => Promise<ToolCallSettlement>;
-  setAutoApprove?: (chatId: ChatId, autoApprove: boolean) => Promise<ChatDocument>;
   uploadAttachment?: (file: File) => Promise<UploadedAttachment>;
   readAttachment?: (
     id: ChatId,
@@ -131,7 +127,19 @@ export type ChatPlatformAdapter = {
   ) => Promise<ArtifactSaveResult>;
   /** Saves a file to the app's file store, such as a document from the side panel. */
   saveFile?: (file: File) => Promise<void>;
+  /** Transcribes a recorded clip. The mic uses it when the adapter has no `dictate`. */
   transcribe?: (file: File) => Promise<string>;
+  /**
+   * Live dictation: the mic passes its audio as it records, and the adapter reports text as it
+   * arrives. Each update is the whole current segment, `final` once it won't change. Stopping the mic
+   * ends the stream's tracks and aborts `signal`; report what is left, then resolve. When the adapter
+   * also has `transcribe`, only `dictate` runs.
+   */
+  dictate?: (options: {
+    stream: MediaStream;
+    signal: AbortSignal;
+    onText: (update: { text: string; final: boolean }) => void;
+  }) => Promise<void>;
   /** Turns text into audio for read aloud; the UI plays the returned blob. */
   speak?: (text: string, options: { signal: AbortSignal }) => Promise<Blob>;
   buildMetadata?: (

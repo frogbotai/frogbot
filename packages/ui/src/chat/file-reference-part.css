@@ -4,5 +4,10 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 0.25rem;
+    max-width: 100%;
+  }
+
+  .fb-message--user .fb-file-reference {
+    align-items: flex-end;
   }
 }

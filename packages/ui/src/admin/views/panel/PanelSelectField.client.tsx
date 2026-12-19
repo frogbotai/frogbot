@@ -14,6 +14,8 @@ import type { OptionObject, RadioFieldClient, SelectFieldClient } from 'payload'
 import { OptionPill } from '../../../components/option-pill.js';
 import CheckIcon from '../../../icons/icons/CheckIcon.js';
 import { getOptionColor } from '../../fields/optionColor.js';
+import { emptyText } from './emptyText.js';
+import { PanelFieldLabel } from './PanelFieldLabel.client.js';
 
 export type PanelSelectFieldProps = {
   field: RadioFieldClient | SelectFieldClient;
@@ -60,9 +62,7 @@ export function PanelSelectField({ field, path, readOnly = false }: PanelSelectF
       options.find((option) => option.value === current) ?? { label: current, value: current },
   );
 
-  const { isClearable = true, placeholder } =
-    (field.admin as
-      { isClearable?: boolean; placeholder?: Record<string, string> | string } | undefined) ?? {};
+  const { isClearable = true } = (field.admin as { isClearable?: boolean } | undefined) ?? {};
 
   return (
     <div
@@ -78,12 +78,18 @@ export function PanelSelectField({ field, path, readOnly = false }: PanelSelectF
         .join(' ')}
       id={`field-${id}`}
     >
-      <FieldLabel
+      <PanelFieldLabel
+        fallback={
+          <FieldLabel
+            htmlFor={inputId}
+            label={field.label}
+            localized={field.localized}
+            path={path}
+            required={required}
+          />
+        }
         htmlFor={inputId}
-        label={field.label}
-        localized={field.localized}
         path={path}
-        required={required}
       />
       <div className="field-type__wrap">
         <FieldError path={path} showError={showError} />
@@ -123,7 +129,7 @@ export function PanelSelectField({ field, path, readOnly = false }: PanelSelectF
           options={
             allowed ? options.filter((option) => allowed.includes(String(option.value))) : options
           }
-          placeholder={placeholder ? getTranslation(placeholder, i18n) : undefined}
+          placeholder={emptyText(field, i18n)}
           showError={showError}
           value={hasMany ? selected : selected.slice(0, 1)}
         />

@@ -261,15 +261,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -299,7 +293,6 @@ export interface Message {
   delivery?: ('queue' | 'steer') | null;
   model?: string | null;
   reasoning?: string | null;
-  mode?: string | null;
   author?: import('frogbot').TurnActor;
   settlements?: Record<string, import('frogbot').ClientToolSettlement>;
   context?: import('frogbot').TurnContext;
@@ -398,6 +391,10 @@ export interface UsageLog {
    */
   costUSD: number;
   finishReason?: string | null;
+  /**
+   * The end-user ID the client sent, such as Claude Code’s metadata.user_id.
+   */
+  clientUserId?: string | null;
   requestedAt: string;
   updatedAt: string;
   createdAt: string;
@@ -510,7 +507,6 @@ export interface MessagesSelect {
   delivery?: boolean;
   model?: boolean;
   reasoning?: boolean;
-  mode?: boolean;
   author?: boolean;
   settlements?: boolean;
   context?: boolean;
@@ -598,6 +594,7 @@ export interface UsageLogsSelect {
   totalTokens?: boolean;
   costUSD?: boolean;
   finishReason?: boolean;
+  clientUserId?: boolean;
   requestedAt?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;

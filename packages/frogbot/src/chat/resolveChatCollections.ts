@@ -1,5 +1,9 @@
 import type { CollectionView } from '../admin/views/types.js';
-import { CHAT_ARTIFACTS_SLUG, defaultChatArtifactsCollection } from '../artifacts/collection.js';
+import {
+  CHAT_ARTIFACTS_SLUG,
+  defaultChatArtifactsCollection,
+  getChatArtifactsHooks,
+} from '../artifacts/collection.js';
 import { collectArtifactKinds } from '../artifacts/sanitize.js';
 import { cascadeDelete } from '../collections/config/cascadeDelete.js';
 import { resolveMarkedCollection } from '../collections/config/resolveMarkedCollection.js';
@@ -164,7 +168,6 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
       'delivery',
       'model',
       'reasoning',
-      'mode',
       'author',
       'settlements',
       'context',
@@ -176,17 +179,48 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
     ? withChatSearchIndexes({ chatsSlug, collections: withMessages, messagesSlug })
     : withMessages;
 
+  const artifactHooks = getChatArtifactsHooks(config);
+  const beforeChatDeleteHooks = artifactHooks.flatMap((hook) =>
+    hook.beforeChatDelete ? [hook.beforeChatDelete] : [],
+  );
+
+  const artifactsCollection =
+    kinds.length > 0
+      ? artifactHooks.reduce(
+          (current, hook) =>
+            hook.transform ? hook.transform(current, { chatsSlug, kinds }) : current,
+          defaultChatArtifactsCollection({ chatsSlug, kinds }),
+        )
+      : undefined;
+
   const collections = [
     ...(kinds.length > 0
-      ? searched.map((collection) =>
-          collection.slug === chatsSlug
-            ? cascadeDelete(collection, { collection: CHAT_ARTIFACTS_SLUG, field: 'chat' })
-            : collection,
-        )
+      ? searched.map((collection) => {
+          if (collection.slug !== chatsSlug) return collection;
+
+          const withBeforeDelete: CollectionConfig =
+            beforeChatDeleteHooks.length > 0
+              ? {
+                  ...collection,
+                  hooks: {
+                    ...collection.hooks,
+                    beforeDelete: [
+                      ...beforeChatDeleteHooks,
+                      ...(collection.hooks?.beforeDelete ?? []),
+                    ],
+                  },
+                }
+              : collection;
+
+          return cascadeDelete(withBeforeDelete, {
+            collection: CHAT_ARTIFACTS_SLUG,
+            field: 'chat',
+          });
+        })
       : searched),
     defaultChatAssetsCollection({ chatsSlug, userSlug }),
     defaultChatTurnsCollection(),
-    ...(kinds.length > 0 ? [defaultChatArtifactsCollection({ chatsSlug, kinds })] : []),
+    ...(artifactsCollection ? [artifactsCollection] : []),
   ];
 
   return {

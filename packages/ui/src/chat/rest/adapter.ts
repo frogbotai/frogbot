@@ -182,7 +182,6 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
           chatId: () => request().chatId,
           model: () => request().model,
           reasoning: () => request().reasoning,
-          autoApprove: () => request().autoApprove,
           approvalScopes: () => request().approvalScopes,
         }),
       }),
@@ -273,7 +272,6 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         ...(reason ? { reason } : {}),
         ...(scope === 'chat' ? { scope } : {}),
       }),
-    setAutoApprove: (chatId, autoApprove) => patchChat(chatId, { autoApprove }),
     uploadAttachment: async (file) => {
       try {
         const uploaded = await sdk.upload(await slug('assetsSlug'), file);

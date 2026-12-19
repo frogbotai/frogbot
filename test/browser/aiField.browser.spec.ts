@@ -401,7 +401,7 @@ test.describe('bulk regenerate', () => {
 
     await gotoList(page, listPathWith('limit=5'));
     await page.getByRole('columnheader').getByRole('checkbox').check();
-    await page.getByRole('button', { name: /^Select all \(7\)/ }).click();
+    await page.getByRole('button', { name: /^Select all 7\b/ }).click();
 
     const dialog = await openBulkDialog(page);
 

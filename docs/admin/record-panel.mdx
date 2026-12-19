@@ -27,12 +27,12 @@ export const Tasks: CollectionConfig = {
 
 From the top, the panel shows:
 
-1. The header, one bar pinned to the top, the same bar every side panel uses. On the right, always in this order: a status slot, a ••• menu, open full page and close (✕). The status slot holds the save buttons the collection's [save mode](#saving) gives, with an **Unsaved**, **Saving…** or **Saved** marker. A saved record of a collection with [`useAsDone`](/configuration/collections#admin-options) leads the bar on the left with **Mark complete**, as in Asana. It saves at once and reads **Completed** in green; marking a record complete shows **Task completed · Undo**. It shrinks to a check circle once the body's title scrolls under the header, and below 480 px wide. The menu holds copy link, duplicate, create new, your `actions`, the last saved time and delete in red. On the left the header never repeats what you can see: nothing at rest, since the view behind the panel already names the collection (also after a reload or a shared link), and a back link (`‹ Budget feature`) when the record was opened from inside the panel, or, opened from the view, when it sits under another record through a [join to the collection itself](#related-records), such as a subtask under its task. The back link shows the parent's whole title when there is room. The title joins it once the body's title scrolls under the header, and then the back link takes at most about half the space. At narrow widths the back link and title truncate; the buttons never wrap.
+1. The header, one bar pinned to the top, the same bar every side panel uses. On the right, always in this order: a status slot, a ••• menu, open full page and close (✕). The status slot holds the save buttons the collection's [save mode](#saving) gives, with an **Unsaved**, **Saving…** or **Saved** marker, and the collection's [primary action](#primary-action) in **Publish**'s place when it sets one, then, for a saved record of a collection with [Live Preview](/live-preview/overview), a **Live Preview** button (on a phone, a **Live Preview** item in the ••• menu, which reads **Show fields** while the preview is on). Pressed, the preview takes the place of the body and draws your page at the panel's width, and the header shows the title; press it again for the form. Edits you type reach the page as you type, saves made elsewhere, such as an agent's, reach it as they land, and survive the switch, and the save buttons work in both. The choice is the same one the edit page's Live Preview toggle saves, per person and collection, so it follows you between the two. A custom `Component` or `Header` gets no button. A saved record of a collection with [`useAsDone`](/configuration/collections#admin-options) leads the bar on the left with **Mark complete**, as in Asana. It saves at once and reads **Completed** in green; marking a record complete shows **Task completed · Undo**. It shrinks to a check circle once the body's title scrolls under the header, and below 480 px wide. The menu holds copy link, duplicate, create new, your `actions`, the last saved time and delete in red. On the left the header never repeats what you can see: nothing at rest, since the view behind the panel already names the collection (also after a reload or a shared link), and a back link (`‹ Budget feature`) when the record was opened from inside the panel, or, opened from the view, when it sits under another record through a [join to the collection itself](#related-records), such as a subtask under its task. The back link shows the parent's whole title when there is room. The title joins it once the body's title scrolls under the header, and then the back link takes at most about half the space. At narrow widths the back link and title truncate; the buttons never wrap.
 2. The `useAsTitle` field as a large heading you edit in place, wrapping onto more lines rather than cutting off. It needs a text, textarea or email field. Without one, the header always shows the title.
 3. Your `beforeFields` components.
 4. The property rows: the `properties` fields first, in order, then every other short field in config order. Short fields are selects, radios, relationships, dates, numbers, checkboxes, emails, one-line text, and uploads to more than one collection. These stay in the body instead: a field inside tabs, a field, row, collapsible or group with its own `Field` component (unless you pin the field in `properties`), the fields of a read-only row, collapsible or group, and system fields such as `_status`. Past eight of those other fields, the rest wait behind **Show N more fields**, which each user's choice keeps open per collection, and which opens by itself when one of them has an error and stays open after it's fixed.
 
-   Rows are 36 px tall (44 px on touch screens), with no gap between them. The labels share one column sized to the longest label, from 88 to 140 px, and a longer label ends in "…" and shows in full as its tooltip. In a panel narrower than 420 px the label column is 96 px. Values read flat, with no input border: hovering or focusing one gives it a rounded fill, and selects and relationships show their chevron, which takes no room at rest. A click opens the input or picker, and an invalid value keeps its red border, though no field is marked required. A single select, a radio and a date open the same menu as their list cell. Options with colors show as the same pill the board and list use, in the row and in the menu, with a check on the current one; typing filters, Enter picks, and an optional field lists **No value** last. A select with `hasMany` shows its values as pills too. A date shows short, "Nov 24" or "Nov 24, 2:30 PM" for a `dayAndTime` field, with the year only when it isn't this year, unless the field sets its own `displayFormat` or the app sets `admin.dateFormat` ([Dates](/admin/overview#dates)), and its picker starts the week on `admin.weekStartsOn`. An empty value shows the field's `admin.placeholder`, such as "No due date", and `admin.allowEdit: false` on a relationship drops its edit pencil. The edit page keeps its usual inputs.
+   Rows are 36 px tall (44 px on touch screens), with no gap between them. Change it with the `--fb-panel-row-height` CSS variable, on `:root` or any container, for example `.fb-record-panel { --fb-panel-row-height: 40px; }`; setting it replaces the touch default too. A label lines up with its value, every value and description starts on one line whatever the field type, and a field's `admin.description` sits under the value, with every described row the same height. The labels share one column sized to the longest label, from 88 to 140 px, and a longer label ends in "…" and shows in full as its tooltip. In a panel narrower than 420 px, and on a phone sheet at any width, the label column is 96 px and long values wrap onto more lines instead of cutting off: related records and their pills, people and option pills, each row growing to fit, with a record's open arrow beside the last line. A text, email or number input still shows a long value on one line, scrolled. Values read flat, with no input border: hovering or focusing one gives it a rounded fill, and selects and relationships show their chevron, which takes no room at rest. A click opens the input or picker, and an invalid value keeps its red border, though no field is marked required. A single select, a radio and a date open the same menu as their list cell. Options with colors show as the same pill the board and list use, in the row and in the menu, with a check on the current one; typing filters, Enter picks, and an optional field lists **No value** last. A select with `hasMany` shows its values as pills too. A date shows short, "Nov 24" or "Nov 24, 2:30 PM" for a `dayAndTime` field, with the year only when it isn't this year, unless the field sets its own `displayFormat` or the app sets `admin.dateFormat` ([Dates](/admin/overview#dates)), and its picker starts the week on `admin.weekStartsOn`. An empty text, email, number, date, select, radio, relationship or person shows the field's `admin.placeholder`, else "No" and its label, such as "No due date" or "No assignee" (a field with `label: false` uses its name in words, so `accountOwner` reads "No account owner"), and `admin.allowEdit: false` on a relationship drops its edit pencil. The edit page keeps its usual inputs.
 
    People get a picker built for the panel:
 
@@ -59,7 +59,7 @@ Settings go in `admin.panel`, React components in `admin.components.panel`, the 
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `properties` | `string[]` | Sidebar fields | Fields pinned first in the property rows under the title, in order. Names or dot paths of top-level, group or named tab fields. The default is the fields with `admin.position: 'sidebar'`, in config order. Startup fails when an entry names no field. |
+| `properties` | `string[]` | Sidebar fields | Fields pinned first in the property rows under the title, in order. Names or dot paths of top-level, group or named tab fields. The default is the fields with `admin.position: 'sidebar'`, in config order, except groups, arrays and blocks, which render whole, heading and all, with the long fields in config order. Sidebar fields left out of `properties` render there too. Startup fails when an entry names no field. |
 | `hidden` | `string[]` | `[]` | Fields left off the panel, rows and sections alike, such as internal fields people edit only on the full page, which still shows them. Top-level field names or dot paths. Startup fails in development when an entry names no field or is also in `properties`. For a different panel altogether, use `components.panel.Component`. |
 | `width` | `number` | `560` | Starting width in px, from 400 to 960. Users drag the panel's left edge between 400 and 960 px, and the width they pick is saved per user and collection in their preferences (`collection-<slug>-panel`). A double click on the edge goes back to this width, and a single click without a drag changes nothing. The panel always leaves the view 360 px: a saved width wider than that shows narrower, and the saved value is kept. |
 
@@ -67,7 +67,7 @@ Settings go in `admin.panel`, React components in `admin.components.panel`, the 
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `actions` | `FrogBotComponent[]` | — | Items in the header's ••• menu, after create new. Render `SidePanelMenuItem`s. They also render hidden while the menu is closed, so the header can hide the ••• button when none of them renders anything; keep them free of side effects. |
+| `actions` | `FrogBotComponent[]` | — | Items in the header's ••• menu, after create new. For the visible button beside the save status, use the edit view's [`PublishButton`](#primary-action). Render `SidePanelMenuItem`s. They also render hidden while the menu is closed, so the header can hide the ••• button when none of them renders anything; keep them free of side effects. |
 | `afterFields` | `FrogBotComponent[]` | — | After the last field. |
 | `beforeFields` | `FrogBotComponent[]` | — | Before the property list, under the title when the body shows one. |
 | `Component` | `FrogBotComponent` | Built-in panel | Replaces the whole panel, edit form and footer included. |
@@ -95,7 +95,11 @@ import { useRecordPanel } from '@frogbotai/ui/admin'
 export function CloseButton() {
   const { close } = useRecordPanel()
 
-  return <button onClick={close}>Done</button>
+  return (
+    <button onClick={close} type="button">
+      Done
+    </button>
+  )
 }
 ```
 
@@ -106,7 +110,7 @@ Every slot except `Component` renders inside the edit form, so it can use the fo
 `@frogbotai/ui/admin` exports the pieces the panel is made of, so your slots look like the built-in parts:
 
 - `SidePanelMenuItem` from `@frogbotai/ui` is an item in the header's ••• menu. Render it from `actions`; `onSelect` runs when it's chosen, and `danger` colours it red.
-- `PanelIconButton` is the panel's 32 px icon button. Give it an `icon` at 16 px and a `label`, which is also its tooltip.
+- `PanelIconButton` is the panel's 32 px icon button. Give it an `icon` at 16 px and a `label`, which is also its tooltip. For a toggle, `pressed` shows it pressed and sets `aria-pressed`.
 - `PanelSection` is a titled block: a `heading`, an optional add button (`onAdd`, `addLabel`) and its content.
 - The `fb-pill-tabs` class on a [tabs field](/fields/tabs) gives it small pill tabs. The error count on a tab with invalid fields and the remembered tab per record work as before.
 
@@ -132,7 +136,11 @@ import { useRecordPanel } from '@frogbotai/ui/admin'
 export function SubtaskLink({ id, title }: { id: string; title: string }) {
   const { open } = useRecordPanel()
 
-  return <button onClick={() => open(id, { from: 'panel' })}>{title}</button>
+  return (
+    <button onClick={() => open(id, { from: 'panel' })} type="button">
+      {title}
+    </button>
+  )
 }
 ```
 
@@ -244,7 +252,70 @@ The panel saves exactly like the collection's edit page. Its `versions` config d
 | `versions: { drafts: true }` | **Save draft** and **Publish**, with **Unsaved**, and **Draft** or **Changed** while the draft differs from the published record | asks "Leave without saving?" |
 | `versions: { drafts: { autosave: true } }` | **Publish** (plus **Save draft** with `autosave.showSaveDraftButton`), with **Saving…** then **Saved** as you type | saves the pending edit first, never asks |
 
-Each button presses the edit view's own button, so validation, hooks and Cmd/Ctrl-S work as on the edit page. **Mark complete** on a drafts collection saves a draft and never publishes. A save updates the record's card, row or event; unsaved values never show on it. Switching records, `j` and `k`, closing, Esc and clicking outside count as leaving.
+Each button presses the edit view's own button, so validation, hooks and Cmd/Ctrl-S work as on the edit page. **Mark complete** on a drafts collection saves a draft and never publishes. While you type, the record's card, event or bar on a board, calendar, timeline or gallery shows the new values at once, before anything saves; leaving without saving puts the saved values back. Relationship and upload fields show on the card once saved. The list shows a change once it saves. When someone or something else saves the open record, such as an agent's tool beside the chat, another person or a job, the panel's form and its Live Preview take the saved values at once, through [live updates](/admin/live-updates), with nothing else shown. Fields you have typed into keep your text, and your save wins. An array or blocks field keeps all of its rows as you have them once you edit a field inside one row, or move, add or remove a row, so a change made elsewhere to another of its rows doesn't show, and your save writes your rows. A save updates the view from the saved record at once. It reads the record once more only when a relationship changed, and a filtered gallery reads it once to check it still matches the filter. Switching records, `j` and `k`, closing, Esc and clicking outside count as leaving.
+
+### Primary action
+
+A collection with drafts that sets [`admin.components.edit.PublishButton`](/custom-components/edit-view#publishbutton) shows it in the header in place of **Publish**, beside the save status and the **Live Preview** button, in the panel beside a view, beside the chat and in Live Preview. It shows to the same people as on the edit page: those who can save the record. Use it for a review flow: one component that renders **Submit for review**, a read-only **In review**, or **Publish** once approved, from the form and the record. It renders inside the edit form, so `useForm`, `useField`, `useDocumentInfo` and `useFormModified` work, and it re-renders as the draft changes and when a save from elsewhere lands. Return `null` to show nothing there.
+
+- `actions` are items in the ••• menu; `PublishButton` is the one visible primary action. **Save draft**, the save status, **Live Preview**, the menu, open full page and close stay.
+- It shows where the edit page shows it: not on a trashed record, and not while another user holds the record's [lock](/configuration/collections#collection-config-options) (`lockDocuments`).
+- The component owns the record's version status here, so the panel leaves out its **Draft** or **Changed** tag. Below 480 px wide the **Saved** marker hides too.
+- The hidden edit form renders the component as well, so it mounts twice: keep it free of one-time side effects. Register keyboard shortcuts with `useHotkey` from `@frogbotai/ui/admin`, which stays quiet in the header's copy, so Cmd/Ctrl+S runs once.
+- Give buttons `type="button"` and save with `useForm().submit()` in `onClick`, as the example below does. A `type="submit"` button also saves the record from the header, which sits outside the form's element. Disable it while `useFormProcessing()` is true, and offline with `useOnline()` from `@frogbotai/ui/admin`, as the panel's own buttons are.
+- When the header runs short, the title gives way first, then the primary action, so the menu, open full page and close keep their place. The action is at most 12 rem wide, and a long label ends in an ellipsis when its text sits in its own element: the `Button` and `FormSubmit` from `@frogbotai/ui/admin` do this, and with the `Button` from `@frogbotai/ui`, wrap the label in a `<span>`.
+
+For a label that is still too long, render a full and a short one and swap them with a container query, as the edit page's own **Publish** does. The panel's header sits in an inline-size container:
+
+```tsx
+'use client'
+
+import type { PublishButtonClientProps } from 'frogbot'
+import { Button, useField, useForm, useFormProcessing } from '@frogbotai/ui/admin'
+
+export function ReviewButton(_props: PublishButtonClientProps) {
+  const { setValue, value } = useField<string>({ path: 'review' })
+  const { submit } = useForm()
+  const processing = useFormProcessing()
+
+  if (value === 'in-review') return <span>In review</span>
+
+  if (value === 'approved') {
+    return (
+      <Button
+        disabled={processing}
+        onClick={() => void submit({ overrides: { _status: 'published' } })}
+        type="button"
+      >
+        Publish
+      </Button>
+    )
+  }
+
+  return (
+    <Button disabled={processing} onClick={() => setValue('in-review')} type="button">
+      <span className="review-button__label--full">Submit for review</span>
+      <span className="review-button__label--short">Submit</span>
+    </Button>
+  )
+}
+```
+
+```css
+.review-button__label--short {
+  display: none;
+}
+
+@container (width < 480px) {
+  .review-button__label--full {
+    display: none;
+  }
+
+  .review-button__label--short {
+    display: inline;
+  }
+}
+```
 
 Custom views hear about the panel with `useRecordPanelEvents`. Each event has a `type`:
 
@@ -253,6 +324,8 @@ Custom views hear about the panel with `useRecordPanelEvents`. Each event has a 
 | `saved`   | a create or update saved                    | `doc`, and `operation` (`create` or `update`) |
 | `deleted` | the record was deleted                      | `id`                                          |
 | `closed`  | the panel closed without saving or deleting | `mode` (`create` or `edit`)                   |
+
+`saved` comes only from the panel's own saves; a save made elsewhere reaches views through [live updates](/admin/live-updates). The `saved` event's `doc` is the record as the form saved it, at depth 0: a relationship holds the related id, not the related record. Read the record again when the view shows related fields.
 
 A view that drew something for the panel, such as a placeholder for a record being created, removes it on `closed`.
 
@@ -292,7 +365,7 @@ export function TaskStrip({ initial }: { initial: Task[] }) {
 - A record that fails to load stays open with **Couldn't load this task**, **Retry** and **Open full page**. A missing record, or one the user can't read, says so with **Close**; one in the collection's trash offers **Restore** to whoever can update it. `?record=` stays in the URL, and `j` and `k` still move on: `j` to the view's first record, `k` to its last.
 - Offline, a banner reads "You're offline. Changes can't be saved." and the record can't be edited until the browser is back online, when a pending autosave saves.
 - The panel pushes the view narrower while the view keeps at least 720 px beside it. Otherwise it floats over the view's right side with a shadow, so the view keeps its full layout and nothing wraps. The switch waits until the room is 50 px past 720, so resizing at the edge doesn't flicker. Clicking the view outside a record still closes it.
-- Below 768 px the panel opens as a sheet that slides up over the dimmed view, 12 px from the top, with a grab handle, ✕ on the left and ••• on the right. Swiping its header down, or its body when nothing in it is scrolled, closes it once the swipe passes 120 px or is fast; a shorter one springs back, and a mostly sideways swipe does nothing. Property values wrap instead of truncating. Back closes it too, since opening a sheet adds a history entry, and like ✕ it saves an autosave edit first or asks before dropping unsaved edits. **Open full page** moves into the ••• menu, and the page behind doesn't scroll.
+- Below 768 px the panel opens as a sheet that slides up over the dimmed view, 12 px from the top, with a grab handle, ✕ on the left and ••• on the right. Swiping its header down, or its body when nothing in it is scrolled, closes it once the swipe passes 120 px or is fast; a shorter one springs back, and a mostly sideways swipe does nothing. Property values wrap instead of truncating, as in a narrow panel. Back closes it too, since opening a sheet adds a history entry, and like ✕ it saves an autosave edit first or asks before dropping unsaved edits. **Open full page** moves into the ••• menu, and the page behind doesn't scroll.
 - The panel slides in from the right and out again; the view takes back its width once the panel has gone. Opening a record from inside the panel slides it over the one you came from, and the back link slides it away again. Switching records from the view, or with `j` and `k`, fades the body without a slide. With the system's reduce-motion setting on, the panel fades instead of sliding.
 - The panel starts under the page header and keeps its top edge at the top of the window once the page scrolls the header away.
 - With `panel: false`, `?record=<id>` redirects to the record's edit page, so shared links keep working.

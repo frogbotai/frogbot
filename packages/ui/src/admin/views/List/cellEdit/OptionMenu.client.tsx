@@ -3,12 +3,15 @@
 import type { OptionColor } from '@frogbotai/protocol';
 import { getTranslation } from '@payloadcms/translations';
 import { useConfig, useField, useTranslation } from '@payloadcms/ui';
+import { avatarSelect } from 'frogbot/fields';
 import type { ClientField } from 'payload';
 import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { OptionPill } from '../../../../components/option-pill.js';
+import type { AvatarUser } from '../../../../components/resolve-user-avatar.js';
 import { UserAvatar } from '../../../../components/user-avatar.js';
 import { getOptionColor } from '../../../fields/optionColor.js';
+import { useUserAvatar } from '../../../utilities/useUserAvatar.js';
 import { CellPopover } from './CellPopover.client.js';
 
 /** How a cell menu ends: saved where it is, or saved and moved to the next or previous cell. */
@@ -17,7 +20,7 @@ export type CellMenuDone = 'next' | 'prev' | 'saved';
 type Choice = {
   color?: OptionColor;
   label: string;
-  user?: { email?: string; name?: string };
+  user?: AvatarUser & { name?: string };
   value: null | number | string;
 };
 
@@ -43,11 +46,11 @@ function useChoices(field: OptionField, query: string): Choice[] {
   const { i18n } = useTranslation();
   const relationTo = typeof field.relationTo === 'string' ? field.relationTo : undefined;
   const isUser = relationTo !== undefined && relationTo === config.admin.user;
-  const titleField = relationTo
-    ? (getEntityConfig({ collectionSlug: relationTo })?.admin?.useAsTitle ?? 'id')
-    : undefined;
+  const related = relationTo ? getEntityConfig({ collectionSlug: relationTo }) : undefined;
+  const titleField = relationTo ? (related?.admin?.useAsTitle ?? 'id') : undefined;
+  const avatarFields = isUser ? avatarSelect(related?.fields).join(',') : '';
 
-  const [related, setRelated] = useState<Choice[]>([]);
+  const [choices, setChoices] = useState<Choice[]>([]);
 
   useEffect(() => {
     if (!relationTo || !titleField) return;
@@ -57,6 +60,11 @@ function useChoices(field: OptionField, query: string): Choice[] {
 
     params.set(`select[${titleField}]`, 'true');
     if (isUser) params.set('select[email]', 'true');
+
+    for (const name of avatarFields ? avatarFields.split(',') : []) {
+      params.set(`select[${name}]`, 'true');
+    }
+
     if (query) params.set(`where[${titleField}][like]`, query);
 
     void fetch(`${config.routes.api}/${relationTo}?${params}`, {
@@ -65,15 +73,14 @@ function useChoices(field: OptionField, query: string): Choice[] {
     })
       .then((response) => (response.ok ? response.json() : { docs: [] }))
       .then(({ docs }: { docs: Array<Record<string, unknown>> }) =>
-        setRelated(
+        setChoices(
           docs.map((doc) => {
             const label = String(doc[titleField] ?? doc.id);
-            const email = typeof doc.email === 'string' ? doc.email : undefined;
 
             return {
               label,
               user: isUser
-                ? { email, name: titleField === 'email' ? undefined : label }
+                ? { ...doc, name: titleField === 'email' ? undefined : label }
                 : undefined,
               value: doc.id as number | string,
             };
@@ -83,9 +90,9 @@ function useChoices(field: OptionField, query: string): Choice[] {
       .catch(() => undefined);
 
     return () => controller.abort();
-  }, [config.routes.api, isUser, query, relationTo, titleField]);
+  }, [config.routes.api, isUser, avatarFields, query, relationTo, titleField]);
 
-  if (relationTo) return related;
+  if (relationTo) return choices;
 
   const needle = query.trim().toLowerCase();
 
@@ -103,13 +110,15 @@ function useChoices(field: OptionField, query: string): Choice[] {
 }
 
 function ChoiceLabel({ choice }: { choice: Choice }) {
+  const picture = useUserAvatar();
+
   if (choice.value === null) return <span className="fb-cell-menu__muted">{choice.label}</span>;
   if (choice.color) return <OptionPill color={choice.color}>{choice.label}</OptionPill>;
 
   if (choice.user) {
     return (
       <span className="fb-cell-menu__label fb-cell-menu__user">
-        <UserAvatar email={choice.user.email} name={choice.user.name} size={20} />
+        <UserAvatar {...picture(choice.user)} name={choice.user.name} size={20} />
         {choice.label}
       </span>
     );

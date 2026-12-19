@@ -11,6 +11,7 @@ import type {
   IconName,
   ListView,
   NavItem,
+  NavLink,
   RootAdminConfig,
   SettingsEntry,
   ViewComponents,
@@ -232,7 +233,9 @@ expectTypeOf<{ exportName: 'Icon'; path: './Icon' }>().toExtend<AdminIcon>();
 expectTypeOf<AdminIcon>().not.toEqualTypeOf<string>();
 expectTypeOf<Extract<AdminIcon, IconName>>().toEqualTypeOf<IconName>();
 expectTypeOf<'message-square-text'>().toExtend<IconName>();
-expectTypeOf<NavItem['icon']>().toEqualTypeOf<AdminIcon | undefined>();
+expectTypeOf<NavLink['icon']>().toEqualTypeOf<AdminIcon | undefined>();
+expectTypeOf<'@frogbotai/ui/admin#SearchNavItem'>().toExtend<NavItem>();
+expectTypeOf<{ label: 'Docs'; path: '/admin/docs' }>().toExtend<NavItem>();
 expectTypeOf<SettingsEntry['icon']>().toEqualTypeOf<AdminIcon | undefined>();
 
 expectTypeOf<NonNullable<CollectionConfig['admin']>['icon']>().toEqualTypeOf<
@@ -277,14 +280,17 @@ export const misspelledRootSlotsAdmin: RootAdminConfig = {
 expectTypeOf<RootAdminConfig['autoRefresh']>().toEqualTypeOf<boolean | undefined>();
 
 expectTypeOf<RootAdminConfig['autoLogin']>().toEqualTypeOf<
-  | false
-  | { email?: string; password?: string; prefillOnly?: boolean; username?: string }
-  | undefined
+  false | { email?: string; username?: string } | undefined
 >();
 
 export const autoLoginAdmin: RootAdminConfig = {
-  autoLogin: { email: 'dev@example.com', password: 'dev', prefillOnly: true },
+  autoLogin: { email: 'dev@example.com' },
   autoRefresh: true,
+};
+
+export const passwordAutoLoginAdmin: RootAdminConfig = {
+  // @ts-expect-error autoLogin signs in without a password, so it takes none
+  autoLogin: { email: 'dev@example.com', password: 'dev' },
 };
 
 export const misspelledAutoLoginAdmin: RootAdminConfig = {

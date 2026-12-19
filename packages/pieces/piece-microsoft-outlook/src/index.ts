@@ -69,6 +69,7 @@ export function defineMicrosoftOutlook(environment?: MicrosoftEnvironment) {
   return definePiece({
     slug: 'microsoft-outlook',
     label: 'Microsoft Outlook',
+    icon: 'brand-microsoft',
     admin: {
       description: 'Send, file and search Outlook mail, and manage calendar events',
       group: 'Communication',

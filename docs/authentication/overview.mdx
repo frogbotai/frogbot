@@ -142,9 +142,16 @@ Or, you can pass an object with additional options:
 
 ## Auto-Login
 
-For testing and demo purposes you may want to skip forcing the user to login in order to access your application. Typically, all users should be required to login, however, you can speed up local development time by enabling auto-login.
+With `admin.autoLogin` set, opening the admin signs you in when the FrogBot CLI runs your app on your computer, with no password to type. It works with `frogbot dev`, `frogbot up` and `frogbot up --dev`. It is off unless the config sets it. New apps from the templates set `autoLogin: {}`.
 
-To enable auto-login, set the `autoLogin` property in the FrogBot Config:
+- **Who.** You're signed in as the first user in the `admin.user` collection, or as the user `admin.autoLogin` names. Until the app has a user, the admin shows the create-first-user page as usual.
+- **A normal session.** Opening the admin without a session signs you in with the same session cookie a password login sets, and you continue to the page you asked for. Signing out works. It takes you to the login page, where you can sign in as anyone, and the admin doesn't sign you in again until you close the browser.
+- **The admin only.** REST, GraphQL and `frogbot.auth()` requests without a session or API key stay anonymous, as they do in production.
+- **This computer only.** `frogbot dev` listens on `127.0.0.1`, so another computer on your network can't reach the app at all. If you pass `-H` with another address, such as `-H 0.0.0.0` to test from a phone, Auto-Login turns off and everyone gets the login page. A request must also come from a `localhost` or loopback host with no `Forwarded`, `X-Forwarded-For` or `X-Forwarded-Host` header, so a tunnel or a reverse proxy gets the login page too.
+- **Never in production.** It is always off for `frogbot start`, `frogbot up --autostart` and every deploy, including Dojo, whatever the config says.
+- **Local strategy only.** It is off when the `admin.user` collection sets `auth.disableLocalStrategy` and doesn't take sign-in (no `signIn` methods and no sign-in plugin such as SAML), because that collection can't read the session cookie Auto-Login sets. People sign in through the collection's own strategy instead.
+
+Turn it on, or pick the user, with `autoLogin` in the FrogBot Config:
 
 ```ts
 import { buildConfig } from 'frogbot'
@@ -152,34 +159,19 @@ import { buildConfig } from 'frogbot'
 export default buildConfig({
   // ...
   admin: {
-    autoLogin:
-      process.env.NODE_ENV === 'development'
-        ? {
-            email: 'test@example.com',
-            password: 'test',
-            prefillOnly: true,
-          }
-        : false,
+    autoLogin: { email: 'me@example.com' },
   },
 })
 ```
 
-<Warning>
-  **Warning:** The recommended way to use this feature is behind an [Environment
-  Variable](/configuration/environment-vars). This will ensure it is
-  _disabled_ in production.
-</Warning>
-
-`autoLogin` defaults to `false`. To turn it on, pass an object:
+`autoLogin` defaults to `false`, which always shows the login page. `{}` signs in as the first user. Otherwise, pass an object:
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `email` | `string` | — | Email address of the user to log in as. Set `email` or `username`. |
-| `username` | `string` | — | Username of the user to log in as, for collections with `loginWithUsername`. Used when `email` isn't set. |
-| `password` | `string` | — | The user's password. Only used with `prefillOnly`, to fill in the login form. |
-| `prefillOnly` | `boolean` | `false` | Fills in the login form instead of logging in, so the user still clicks the login button. |
+| `email` | `string` | — | Email address of the user to sign in as. |
+| `username` | `string` | — | Username of the user to sign in as, for collections with `loginWithUsername`. Used when `email` isn't set. |
 
-Without `prefillOnly`, every request that has no valid login token is authenticated as this user: the admin panel, REST and GraphQL requests, and `frogbot.auth()`.
+When `email` or `username` names no user, opening the admin answers [`auth.local-user`](/errors#auth.local-user).
 
 ## Auto-Refresh
 

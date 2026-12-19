@@ -28,6 +28,8 @@ describe('toProviderOptions', () => {
     ['a nested class instance', { since: new Date(0) }],
     ['an undefined array item', { list: [undefined] }],
     ['a bigint', { n: 1n }],
+    ['NaN', { top_k: Number.NaN }],
+    ['Infinity in an array', { scores: [1, Number.POSITIVE_INFINITY] }],
   ])('rejects a provider entry holding %s, naming the key', (_label, entry) => {
     expect(() => toProviderOptions({ openai: { store: true }, bad: entry })).toThrow(
       new TypeError('[frogbot] providerOptions.bad must be a plain object of JSON values.'),

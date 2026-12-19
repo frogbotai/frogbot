@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -677,5 +679,51 @@ describe('timeline bands and windowing (312, 313)', () => {
     expect((container.querySelector('[data-band="web"]') as HTMLElement).style.height).toBe(
       `${80 * 32 + 12}px`,
     );
+  });
+});
+
+describe('timeline on a phone (314)', () => {
+  it('sets the header ticks and the Today pill at 12px, and keeps 11px on desktop', () => {
+    const css = readFileSync('packages/ui/src/timeline/timeline.css', 'utf8');
+    const phoneStart = css.indexOf('@media (max-width: 767px)');
+    const phoneEnd = css.indexOf('\n  }\n', phoneStart);
+    const size = (block: string, selector: string) =>
+      new RegExp(`\\${selector}[,\\s][^{}]*{[^}]*font-size:\\s*(\\d+)px`).exec(block)?.[1];
+
+    const desktop = css.slice(0, phoneStart);
+    const phone = css.slice(phoneStart, phoneEnd);
+    const header = ['.frog-timeline__tick', '.frog-timeline__now-pill'];
+
+    expect(
+      header.map((selector) => Number(size(phone, selector) ?? size(desktop, selector))),
+    ).toEqual([12, 12]);
+    expect(header.map((selector) => Number(size(desktop, selector)))).toEqual([11, 11]);
+  });
+
+  it('Today centres today again after a sideways swipe on today’s range, and desktop keeps its scroll', () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(1344);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(356);
+
+    const onNavigate = vi.fn();
+    const scroller = () => document.querySelector('.frog-timeline__scroll') as HTMLElement;
+    const phone = renderTimeline({ compact: true, date: '2026-05-20', mode: 'week', onNavigate });
+
+    expect(scroller().scrollLeft).toBe(494);
+
+    scroller().scrollLeft = 0;
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+
+    expect(onNavigate).toHaveBeenLastCalledWith('2026-05-20');
+    expect(scroller().scrollLeft).toBe(494);
+
+    phone.unmount();
+    renderTimeline({ date: '2026-05-20', mode: 'week', onNavigate });
+
+    expect(scroller().scrollLeft).toBe(0);
+
+    scroller().scrollLeft = 120;
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+
+    expect(scroller().scrollLeft).toBe(120);
   });
 });

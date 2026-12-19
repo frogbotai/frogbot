@@ -1,0 +1,6 @@
+@layer frogbot {
+  /* Payload caps the bar at its own 24px buttons; FrogBot's are 32px, so let it fit them. */
+  .live-preview-toolbar {
+    max-height: none;
+  }
+}

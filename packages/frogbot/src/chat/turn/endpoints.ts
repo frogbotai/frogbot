@@ -16,7 +16,6 @@ import { continueTurn } from './continueTurn.js';
 import type { TurnMessageDocument } from './messages.js';
 import { findMessage } from './messages.js';
 import { discardQueuedMessage, isSameActor, updateQueuedMessage } from './queue.js';
-import { assertChatMode, saveGoverningMode } from './selection.js';
 import { listPendingCalls, settleClientToolCall } from './settle.js';
 import { findTurnState } from './state.js';
 import { allClientTools } from './streamTurn.js';
@@ -30,7 +29,6 @@ const settleSchema = z.union([
       approved: z.boolean(),
       reason: z.string().max(10_000).optional(),
       scope: z.enum(['once', 'chat']).optional(),
-      mode: z.string().min(1).optional(),
     })
     .strict(),
 ]);
@@ -76,11 +74,7 @@ export function buildTurnEndpoints(): Endpoint[] {
           );
         }
 
-        const { toolCallId, ...answer } = body.data;
-        const { mode, ...outcome } = { mode: undefined, ...answer };
-
-        assertChatMode({ config: req.frogbot.config.ai, mode });
-
+        const { toolCallId, ...outcome } = body.data;
         const endsTurn = 'dismissed' in outcome || ('approved' in outcome && !outcome.approved);
 
         if (!endsTurn) assertChattable({ agent });
@@ -93,8 +87,6 @@ export function buildTurnEndpoints(): Endpoint[] {
             data: { settlement },
           });
         }
-
-        if (mode !== undefined) await saveGoverningMode({ req, chatId, mode });
 
         if ('dismissed' in outcome) {
           return Response.json({ status: 'dismissed', chatId, settlement });

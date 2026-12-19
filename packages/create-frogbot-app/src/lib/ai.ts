@@ -66,9 +66,13 @@ export const AI_PROVIDERS: Record<
 };
 
 /** Packages whose plugins only make sense with an AI provider; `--ai none` drops them. */
-export const AI_ONLY_PACKAGES = ['@frogbotai/plugin-ai-policy'];
+export const AI_ONLY_PACKAGES = [
+  '@frogbotai/plugin-ai-policy',
+  '@frogbotai/plugin-deep-research',
+  '@frogbotai/piece-brave-search',
+];
 
-const AI_PROPERTIES = ['ai', 'agents', 'tools'];
+const AI_PROPERTIES = ['ai', 'agents', 'tools', 'memory'];
 
 export function applyAI(
   config: ConfigFile,

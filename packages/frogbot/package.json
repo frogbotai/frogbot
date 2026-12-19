@@ -1,6 +1,6 @@
 {
   "name": "frogbot",
-  "version": "0.44.0",
+  "version": "0.46.2",
   "description": "FrogBot core: typed configuration surface that wraps Payload.",
   "license": "MIT",
   "author": "Colby Gilbert",
@@ -38,6 +38,11 @@
       "types": "./dist/exports/migrations-upgrade-0.34.d.ts",
       "import": "./dist/exports/migrations-upgrade-0.34.js",
       "default": "./dist/exports/migrations-upgrade-0.34.js"
+    },
+    "./migrations/upgrade-0.45": {
+      "types": "./dist/exports/migrations-upgrade-0.45.d.ts",
+      "import": "./dist/exports/migrations-upgrade-0.45.js",
+      "default": "./dist/exports/migrations-upgrade-0.45.js"
     },
     "./aggregate": {
       "types": "./dist/exports/aggregate.d.ts",
@@ -197,6 +202,11 @@
         "types": "./dist/exports/migrations-upgrade-0.34.d.ts",
         "import": "./dist/exports/migrations-upgrade-0.34.js",
         "default": "./dist/exports/migrations-upgrade-0.34.js"
+      },
+      "./migrations/upgrade-0.45": {
+        "types": "./dist/exports/migrations-upgrade-0.45.d.ts",
+        "import": "./dist/exports/migrations-upgrade-0.45.js",
+        "default": "./dist/exports/migrations-upgrade-0.45.js"
       },
       "./aggregate": {
         "types": "./dist/exports/aggregate.d.ts",

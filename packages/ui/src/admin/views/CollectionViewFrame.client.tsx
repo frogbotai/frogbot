@@ -5,6 +5,7 @@ import './records/records.css';
 
 import { getTranslation } from '@payloadcms/translations';
 import {
+  PopupList,
   useConfig,
   usePathname,
   useRouteTransition,
@@ -55,8 +56,6 @@ export type CollectionViewFrameProps = {
   hasCreateButton: boolean;
   hasCreatePermission: boolean;
   hasDeletePermission: boolean;
-  /** At the end of the tabs row (the title row in Trash), such as the list's selection. */
-  HeaderActions?: ReactNode[];
   /** The view's own `Loading` component, for client views to show in place of their skeleton. */
   CustomLoading?: ReactNode;
   /** The view's own `NoResults` component, for client views that say why they're empty. */
@@ -67,6 +66,11 @@ export type CollectionViewFrameProps = {
   manualSortField?: string;
   newDocumentURL: string;
   NoResults: ReactNode;
+  /**
+   * The bulk selection, such as the list's count and bulk actions. While it renders anything, it
+   * replaces the toolbar row in place, so the tabs and rows never move.
+   */
+  Selection?: ReactNode;
   tabs: ViewTab[];
   title?: string;
   /** At the end of the tabs row (beside the title in Trash), such as the list's Bulk upload. */
@@ -75,7 +79,10 @@ export type CollectionViewFrameProps = {
   type: string;
   /** The view's own sort and grouping, which the toolbar's clear buttons return to. */
   viewDefaults?: ViewDefaults;
-  /** The active view's own actions, in the menu on its tab. */
+  /**
+   * The active view's own actions, such as Reset to default, at the end of the toolbar's `More
+   * options` menu after the collection's actions.
+   */
   viewMenuItems?: ReactNode[];
   viewType?: ViewTypes;
 };
@@ -199,13 +206,14 @@ function Frame(props: CollectionViewFrameProps) {
     <div className="list-header__title-actions">{props.TitleActions}</div>
   ) : null;
 
-  const headerActions = props.HeaderActions?.length ? (
-    <div className="list-header__actions">{props.HeaderActions}</div>
-  ) : null;
-
+  const listItems = props.listMenuItems ?? [];
+  const viewItems = props.viewMenuItems ?? [];
   const menu = [
-    ...(props.tabs.length > 1 ? [] : (props.viewMenuItems ?? [])),
-    ...(props.listMenuItems ?? []),
+    ...listItems,
+    ...(listItems.length && viewItems.length
+      ? [<PopupList.Divider key="view-menu-divider" />]
+      : []),
+    ...viewItems,
   ];
 
   const slots = useMemo(
@@ -239,10 +247,9 @@ function Frame(props: CollectionViewFrameProps) {
                 <h1 className="list-header__title">{title}</h1>
                 {titleActions}
               </div>
-              {headerActions}
             </div>
           ) : null}
-          {props.Description || hasTabs || (!isTrash && (titleActions || headerActions)) ? (
+          {props.Description || hasTabs || (!isTrash && titleActions) ? (
             <div className="list-header__after-header-content">
               {props.Description ? (
                 <div className="collection-list__sub-header">{props.Description}</div>
@@ -250,18 +257,11 @@ function Frame(props: CollectionViewFrameProps) {
               <div className={`${baseClass}__tabs-row`}>
                 {hasTabs ? (
                   <ViewLoadingContext value={loading.start}>
-                    <ViewTabs
-                      collectionSlug={props.collectionSlug}
-                      menuItems={props.viewMenuItems}
-                      tabs={tabs}
-                    />
+                    <ViewTabs collectionSlug={props.collectionSlug} tabs={tabs} />
                   </ViewLoadingContext>
                 ) : null}
-                {!isTrash && (titleActions || headerActions) ? (
-                  <div className={`${baseClass}__tabs-actions`}>
-                    {titleActions}
-                    {headerActions}
-                  </div>
+                {!isTrash && titleActions ? (
+                  <div className={`${baseClass}__tabs-actions`}>{titleActions}</div>
                 ) : null}
               </div>
             </div>
@@ -289,6 +289,7 @@ function Frame(props: CollectionViewFrameProps) {
           listMenuItems={menu.length ? menu : undefined}
           manualSortField={props.manualSortField}
           newDocumentURL={props.newDocumentURL}
+          selection={props.Selection}
           viewDefaults={props.viewDefaults}
           viewType={props.viewType}
           {...props.controls}

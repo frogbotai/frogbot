@@ -32,7 +32,7 @@ const config: FrogBotConfig = {
       },
     },
   },
-  admin: { meta: { applicationName: 'my-app' } },
+  admin: { autoLogin: {}, meta: { applicationName: 'my-app' } },
   agents: [general(), assistant],
   plugins: [aiPolicyPlugin(), dojo(), drivePlugin()],
   upload: { transformers: [sharpTransformer()] },

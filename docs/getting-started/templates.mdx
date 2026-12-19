@@ -2,23 +2,76 @@
 title: "Templates and sample data"
 sidebarTitle: "Templates"
 description: "Choose a create-frogbot-app template, load its sample data from the dashboard, and add a seed to your own app."
-keywords: ["templates", "create-frogbot-app", "seed", "sample data", "asana", "crm", "gateway", "API keys"]
+keywords: ["templates", "create-frogbot-app", "seed", "sample data", "agency", "asana", "crm", "gateway", "API keys"]
 ---
 
 `create-frogbot-app` asks which template to start from, or takes it from `--template`:
 
 ```bash
-npx create-frogbot-app@latest my-app --template asana
+npx create-frogbot-app@latest my-app --template agency
 ```
 
 | Template   | What you get                                                                                                                                                                                  |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `blank`    | Users, file uploads, and the `general` and `assistant` agents. The default.                                                                                                                                           |
+| `agency`   | A client-services studio, Pondside Studio: projects, tasks, meetings, clients and contacts, deals, time, invoices and playbooks, on every kind of view, with `admin`, `manager` and `member` roles, a Drive and sample records. |
 | `asana`    | The Asana template: projects, tasks numbered per project with keys such as `WEB-12` ([autonumber](/fields/autonumber#numbering-per-project)) on a list, a board grouped by status and a timeline, and a task panel like Asana's with Mark complete, subtasks, attachments, comments and activity. With sample data. |
 | `crm`      | A CRM: companies with logos on a board by lifecycle, contacts, a deals board from lead to won or lost, a calendar of calls and meetings, tasks as a list, board and calendar, and sample data that only adds. |
 | `gateway`  | An AI gateway for your team: the [`/api/v1` routes](/ai/overview#call-over-http) on your provider keys, [API keys](/plugins/api-keys) per person, each person's models and monthly budget ([AI policy](/plugins/ai-policy)), a usage page, a chat home screen, and `admin` and `user` roles where only admins add people. Ready for production on PostgreSQL with migrations, S3 and email. |
 
 Every template works with SQLite, PostgreSQL and MongoDB, and with every AI provider. With `--ai none`, the template's agents, AI config and AI-only plugins are left out; its collections and sample data stay. `gateway` is the exception: it runs on PostgreSQL only, needs a provider (Bedrock, OpenAI or Anthropic; Bedrock with `--yes`), and refuses `--ai none`.
+
+## The agency template
+
+The agency template runs a small studio that does client work. Every collection opens on the view that suits it, and the sidebar groups them by job:
+
+| Group   | Collection | Opens on                                                                                         |
+| ------- | ---------- | ------------------------------------------------------------------------------------------------ |
+| Work    | Projects   | A gallery of covers, plus a list with budget totals, a board by status and a timeline by client  |
+| Work    | Tasks      | A list grouped by status, plus a board, a board by person, a timeline and a calendar              |
+| Work    | Meetings   | A week calendar with work hours, plus a list                                                     |
+| Clients | Clients    | A list, plus a logo gallery and a board by lifecycle                                             |
+| Clients | Contacts   | A list                                                                                           |
+| Clients | Deals      | A board by stage with each column's total and a card that leads with the amount, plus a list     |
+| Billing | Time       | A list grouped by project with hours totals, which people edit in place                           |
+| Billing | Invoices   | A list grouped by status, plus a board with totals and a Revenue tab that charts billed and paid. References such as `INV-0007` and totals fill in themselves |
+| Team    | Updates    | Project status posts, newest first, with drafts                                                  |
+| Team    | Playbooks  | How-to pages with drafts and search over the text                                                |
+
+| Role      | Can                                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------------------- |
+| `admin`   | Everything, including people and roles. The first person to sign up is an admin.                              |
+| `manager` | Everything in the app, including deals and invoices, and who logged a time entry and its invoice.              |
+| `member`  | Read and edit the work. Can't see deals or invoices, and adds and edits only their own time.                  |
+
+The rules live in `src/roles.ts`. Comments, notifications, an audit log, a Drive and CSV import and export come with it.
+
+Home shows each person their open tasks and hours this week, their tasks, the projects with a bar of tasks done and today's meetings. Admins and managers also see unpaid invoices, the open pipeline and the invoices to chase.
+
+Three rules run in code, as hooks in `src/hooks/rules.ts` and a job in `src/jobs/markOverdue.ts`:
+
+| When | What happens |
+| ---- | ------------ |
+| A task gets a new assignee | The assignee is notified, unless they assigned it to themselves. |
+| An update is published for the first time | Its health becomes the project's health, and the project's lead and members are notified, except its author. Publishing it again after an edit does neither. |
+| Every day at 6 AM | Sent invoices past their due date become Overdue, and each client's owner is notified if they are an admin or a manager. |
+
+The chat opens on an **Assistant** that answers from the studio's records and does the everyday jobs with the signed-in person's own access: `my_week`, `project_summary`, `create_task`, `log_time`, and, for admins and managers, `draft_invoice`, which asks for approval first. It searches playbooks, tasks and clients, remembers studio-wide facts that only admins and managers change, adds deep research when `BRAVE_API_KEY` is set, and the app serves MCP to clients with an [API key](/plugins/api-keys). With `--ai none` the assistant, memory and deep research are left out.
+
+### Sign-in, email and payments
+
+Each piece turns on when its keys are in `.env`. With none set, the app has no Google button, sends no email and makes no pay links. The code is in `src/launch/`.
+
+| Keys | What turns on |
+| ---- | ------------- |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | **Continue with Google** on the sign-in page, for people already in the app. See [Sign-in](/authentication/sign-in). |
+| `RESEND_API_KEY` | Every notification is emailed to its person, and an invoice marked **Sent** is emailed to the client's billing email. See [Email](/email/overview). |
+| `SERVER_URL` | The app's public address, such as `https://studio.example.com`. Emails link into the app only when it is set, and Google sign-in returns there. |
+| `EMAIL_FROM`, `EMAIL_FROM_NAME` | The sender, by default `onboarding@resend.dev` as "Pondside Studio". Resend delivers that default only to your own account's address; verify a domain to email clients. |
+| `STRIPE_SECRET_KEY` | A single-use Stripe pay link for the total on each sent invoice. |
+| `STRIPE_WEBHOOK_SECRET` | Paying through the link marks the invoice **Paid**. The webhook is `POST /api/stripe/webhooks`; see [Stripe](/plugins/stripe). |
+
+Sample records never send email or make pay links.
 
 ## The gateway template
 
@@ -35,7 +88,16 @@ The first person to sign up is an admin, and everyone an admin adds is a user. A
 
 ## Loading the sample data
 
-The `crm` and `asana` templates load their sample data differently.
+The `agency`, `crm` and `asana` templates load their sample data differently.
+
+### agency
+
+While the app has none of the template's records, the dashboard shows a **Load sample records** panel. Its button calls `POST /api/seed`, which fills the workspace of Pondside Studio around today: you and five teammates, eight clients with logos and contacts, ten projects with covers, about ninety tasks, a month of meetings, deals, invoices, time, updates, playbooks, a Drive with sample files and three unread notifications.
+
+- It only adds. When any of its collections has a record, even in the trash, it answers `409` and changes nothing.
+- The five teammates are sample people with random passwords, so they can't sign in. Delete them when you invite your own team.
+- If it fails partway, it deletes what it added, so you can press the button again.
+- It works on a deployed app too, including one on Dojo.
 
 ### crm
 

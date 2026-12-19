@@ -24,15 +24,6 @@ export type TurnErrorCode =
   | 'turn.in-progress'
   | 'turn.write-conflict';
 
-/** One mode an app offers in the chat's composer, such as `plan` or `auto`. FrogBot never reads it. */
-export type ChatMode = {
-  /** What a message stores and hooks and tools read as `mode`. */
-  value: string;
-  label: string;
-  /** An icon name from the admin icon set. */
-  icon?: string;
-};
-
 /** What the chat UI loads from a backend before it renders: its agents and features. */
 export type ChatManifest<TModel extends string = string> = {
   defaultAgent: string;
@@ -60,4 +51,19 @@ export type PanelContextPartData = {
   label: string;
   /** Text the person selected in it, if any. */
   selection?: string;
+};
+
+/**
+ * What the person's browser answers an `open_record` call with: `shown` when the panel shows the
+ * record; `held` when unsaved edits kept the record it shows now, named by `showing`; `unavailable`
+ * when there's no record panel (`no-panel`), the call wasn't made while the person watched
+ * (`not-live`), or the panel couldn't load the record (`unreadable`).
+ */
+export type OpenRecordOutput = {
+  status: 'shown' | 'held' | 'unavailable';
+  collection: string;
+  id: number | string;
+  reason?: 'unsaved-changes' | 'not-live' | 'no-panel' | 'unreadable';
+  /** The record the panel kept showing, when the call was held. */
+  showing?: string;
 };

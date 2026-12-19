@@ -9,6 +9,16 @@ import { resolveToolRenderer } from './tool-registry.js';
 
 const SUMMARY_KEYS = ['description', 'query', 'url', 'path', 'pattern', 'name'];
 const SUMMARY_FIELDS = 3;
+const SUMMARY_VALUE_MAX = 48;
+
+function clip(value: string | number | boolean) {
+  const flat = String(value).replace(/\s+/g, ' ').trim();
+  const chars = Array.from(flat);
+
+  return chars.length <= SUMMARY_VALUE_MAX
+    ? flat
+    : `${chars.slice(0, SUMMARY_VALUE_MAX - 1).join('')}…`;
+}
 
 function serialize(value: unknown) {
   if (typeof value === 'string') return value;
@@ -35,8 +45,21 @@ function isPrimitive(value: unknown): value is string | number | boolean {
   );
 }
 
+function humanize(key: string) {
+  const words = key
+    .replace(/([a-z\d])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .map((word) => (word.length > 1 && word === word.toUpperCase() ? word : word.toLowerCase()));
+
+  const label = words.join(' ');
+
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 function summarize(input: unknown) {
-  if (!isRecord(input)) return isPrimitive(input) ? String(input) : '';
+  if (!isRecord(input)) return isPrimitive(input) ? clip(input) : '';
 
   const lead = SUMMARY_KEYS.find((key) => {
     const value = input[key];
@@ -45,13 +68,16 @@ function summarize(input: unknown) {
   });
 
   const fields = Object.entries(input)
-    .filter(([key, value]) => key !== lead && isPrimitive(value))
-    .slice(0, SUMMARY_FIELDS)
-    .map(([key, value]) => `${key}=${String(value)}`);
+    .flatMap(([key, value]) =>
+      key !== lead && isPrimitive(value) ? [`${humanize(key)}: ${clip(value)}`] : [],
+    )
+    .slice(0, SUMMARY_FIELDS);
 
-  return [lead === undefined ? undefined : String(input[lead]), ...fields]
+  const leadValue = lead === undefined ? undefined : input[lead];
+
+  return [isPrimitive(leadValue) ? clip(leadValue) : undefined, ...fields]
     .filter((value) => value !== undefined)
-    .join(' ');
+    .join(' · ');
 }
 
 function ToolOutput({ name, output }: { name: string; output: unknown }) {

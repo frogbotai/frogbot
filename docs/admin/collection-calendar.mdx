@@ -20,10 +20,10 @@ See the complete [Collection views reference](/configuration/collections#collect
 | `color` | `string` | No | Dot path to a select or radio field. When the field has [option colors](/fields/select#option-colors), each event takes its option's color, and options without one are gray. |
 | `modes` | `CalendarMode[]` | No; `['month', 'week', 'day']` | Available modes in button order, labelled Day, Week and Month in the admin language. Same key as the [timeline's](/admin/collection-timeline). |
 | `defaultMode` | `CalendarMode` | No; the first of `modes` | The mode a person who hasn't picked one opens on. Must be one of `modes`; button order doesn't change it. |
-| `snap` | `number` | No; `15` | Minute interval used when creating, moving, or resizing events. Hold Alt (Option) for 5 minutes or Shift for 60 while dragging. |
+| `snap` | `number` | No; `15` | Minute interval used when creating, moving, or resizing events: a whole number that divides 60. Hold Alt (Option) for 5 minutes or Shift for 60 while dragging. |
 | `defaultDuration` | `number` | No; `30` | Minutes an event lasts when created with one click on the time grid: whole minutes, at least `snap`. |
 | `hourHeight` | `number` | No; `48` | Starting height of one hour in week and day mode, in px (24–160; values outside are clamped with a server warning). Hours still grow to fill a tall screen. Each person can zoom from here with ⇧⌘. and ⇧⌘, while the grid has focus (⇧⌘0 resets); the zoom is saved in their preferences and resets when `hourHeight` changes. |
-| `workHours` | `{ start: number; end: number }` | No | Working hours in the viewer's time zone, as hours of the day (`17.5` is 5:30 PM). Week and day shade the hours outside them and open at `start` when today isn't shown. |
+| `workHours` | `{ start: number; end: number }` | No | Working hours in the viewer's time zone, as hours of the day (`17.5` is 5:30 PM). Week and day shade the hours outside them and open at `start` when today isn't shown. Both are hours from 0 to 24, with `start` before `end`; startup checks it. |
 | `defaultFields` | `string[]` | No | Dot paths to fields rendered on each week and day event as one row of values, in display order. Each value's label shows on hover. Month cells show only the time and title. |
 | `filter` | `Where` | No | Invisible base filter applied to every calendar query, as plain data. |
 | `defaultSort` | `Sort` (`string \| string[]`) | No | Initial query sort. Prefix a field with `-` for descending order. |
@@ -45,7 +45,7 @@ Each visible range loads at most 1000 events, so a calendar takes no `pagination
 | `afterCalendar` | `FrogBotComponent[]` | No; `[]` | Renders after the calendar. |
 | `Event` | `FrogBotComponent` | No; built-in event | Replaces each event body. It receives `CalendarEventProps` from `@frogbotai/ui/admin`: the document as `row`, its `timeLabel` (such as `9 – 9:30a`, or `11p ↦` on a piece that goes on past midnight) and the chip's `layout`: `variant: 'grid'` on timed events in week and day, with `density` (`compact` or `regular`), `lines`, `fieldRows` and `narrow` from the chip's drawn size; `bar` or `line` in the all-day row and month. The chip keeps its position, color, drag, resize and click. |
 | `Loading` | `FrogBotComponent` | No; skeleton events | Replaces the skeleton events while the range's first records load. |
-| `NoResults` | `FrogBotComponent` | No; built-in empty state | Replaces the built-in note shown over the grid when the range, search or filters leave nothing to show. The grid stays usable around it. |
+| `NoResults` | `FrogBotComponent` | No; built-in empty state | Shows over the grid when the collection has no records, or the range, search or filters leave nothing to show, in place of the built-in note. The grid stays usable around it. |
 
 ```ts
 export const Pipelines: CollectionConfig = {
@@ -111,6 +111,7 @@ Records with no start date and no end date can't be placed on the grid. When any
 | Drag a row onto an all-day or month cell | Gives it that whole day (noon UTC for a date-only field). |
 | **Undo** on the toast | Clears the dates, so the record returns to the tray. |
 
+- Each row shows the record's title and the first of the event fields (`defaultFields`), drawn as on a timeline bar: a status as its pill, a person as their initials.
 - The tray shrinks to a strip while you drag. Press Escape to cancel.
 - A record with only an end date isn't unscheduled: it shows on its end date.
 - There is no button when the start field is required, since no record can be undated, or when the user can't change the date fields.
@@ -118,7 +119,7 @@ Records with no start date and no end date can't be placed on the grid. When any
 
 ## Loading, empty and error states
 
-While events load, the grid shows placeholder blocks. Paging to another range keeps the events that still belong on screen, runs a thin bar along the top, and shows a cached range at once; the next and previous ranges load ahead at idle time. A range with nothing in it shows a small note in the middle of the grid, which stays usable around it: **Nothing scheduled this week** with a **Next** button to the next event's date, **No tasks match** (in the collection's own label) with **Clear search** or **Clear filters**, or **New** when the collection has no records yet. A failed load shows over the grid with **Retry**; a failed refresh keeps the events and shows **Couldn't refresh** above the grid.
+While events load, the grid shows placeholder blocks. Paging to another range keeps the events that still belong on screen, runs a thin bar along the top, and shows a cached range at once; the next and previous ranges load ahead at idle time. A range with nothing in it shows a small note in the middle of the grid, which stays usable around it: **Nothing scheduled this week** with a **Next** button to the next event's date, **No tasks match** (in the collection's own label) with **Clear search** or **Clear filters**. A collection with no records yet shows the empty grid with no note: **New**, or a click on the grid, creates one. A failed load shows over the grid with **Retry**; a failed refresh keeps the events and shows **Couldn't refresh** above the grid.
 
 ## Time zones and all-day dates
 

@@ -10,6 +10,7 @@ const allProjects = [
   'custom-field-firefox',
   'custom-field-webkit',
   'rich-text',
+  'ai-media',
   'deep-research',
   'live-preview',
   'chat-assets',
@@ -23,6 +24,7 @@ const allProjects = [
   'forms',
   'roles-synced',
   'header-slots',
+  'multi-tenant',
   'crm',
   'dojo',
   'first-user-blank',
@@ -31,6 +33,10 @@ const allProjects = [
   'first-user-fields',
   'sign-in-two-factor',
   'linked-accounts',
+  'saml',
+  'saml-firefox',
+  'saml-webkit',
+  'agency',
   'asana',
 ];
 

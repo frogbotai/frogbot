@@ -32,6 +32,8 @@ export type ArtifactKind<TContent extends z.ZodType = z.ZodType> = {
   component: FrogBotComponent;
   /** The shape of `content`; every write is checked against it. A `z.string()` kind also gets `artifact_edit`. */
   content: TContent;
+  /** Starter content when someone creates an empty artifact of this kind outside chat (e.g. from Drive). */
+  defaultContent?: () => z.input<TContent>;
   /** Tells the agent when and how to use this kind. Fixed text, or a function called once per run. */
   instructions: string | ArtifactKindInstructions;
   /** What `artifact_read` returns to the model. Defaults to the content itself. */
@@ -57,7 +59,7 @@ export type ArtifactDocument = {
   kind: string;
   title?: string | null;
   content: unknown;
-  chat: number | string | { id: number | string };
+  chat?: number | string | { id: number | string } | null;
   revision: number;
   updatedBy: ArtifactAuthor;
 };

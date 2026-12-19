@@ -16,14 +16,14 @@ export type DeepResearchPluginOptions = {
   search: PieceAction | DeepResearchSearch;
   /** The model that writes queries, learnings and the report. Defaults to `ai.defaultModel`. */
   model?: ModelId;
+  /** The most tokens the report may use. Unset, the report's call sends no limit. */
+  maxOutputTokens?: number;
   /** Search queries per round. The next round uses half. @default 3 */
   breadth?: number;
   /** Rounds of follow-up searches. @default 3 */
   depth?: number;
   /** The folder reports are saved in when the person names none. @default 'Research' */
   folder?: string;
-  /** The agents that get the tools, by slug. Defaults to every agent. */
-  agents?: string[];
   /** The most runs one person can have queued or running at once. @default 2 */
   maxActiveRuns?: number;
   /** The most searches one run can make, whatever `breadth` and `depth` allow. @default 40 */
@@ -34,5 +34,5 @@ export type DeepResearchPluginOptions = {
   allowPrivateNetwork?: boolean;
 };
 
-/** A run's status, read by its chat card and by `deep_research_status`. */
+/** A run's status, read by its chat card and by `read_research`. */
 export type DeepResearchStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';

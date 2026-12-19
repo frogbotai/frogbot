@@ -21,7 +21,7 @@ import {
 } from './messages.js';
 import { promoteQueuedMessage } from './queue.js';
 import { assertStoredSelection } from './selection.js';
-import { messageSourceIds, toolSources } from './sources.js';
+import { toolSources } from './sources.js';
 import { holdTurn, releaseTurn } from './state.js';
 import { runSummaries } from './summaries.js';
 import type { TurnHookArgs, TurnOutcome } from './turnHooks.js';
@@ -120,13 +120,11 @@ export async function streamTurn({
 
   const runId = generateId();
   const hooks = agent.config.hooks;
-  const mode = selection.mode === undefined ? {} : { mode: selection.mode };
   const turnArgs: TurnHookArgs = {
     req,
     agent: { slug: agent.slug },
     chat: { id: chatId },
     turnId: messageId,
-    ...mode,
   };
 
   const grantOffers = new Map<string, ToolGrant>();
@@ -161,6 +159,7 @@ export async function streamTurn({
       model: mainModel,
       tools: agent.aiAgent.tools,
       onUnavailable: strictAttachments ? 'throw' : 'marker',
+      overrideAccess,
     });
 
     const hookContext =
@@ -224,9 +223,8 @@ export async function streamTurn({
           agent: { slug: agent.slug, runId, chatId },
           overrideAccess,
           chat: { id: chatId },
-          ...mode,
         },
-        seen: messageSourceIds(last?.role === 'assistant' ? last : undefined),
+        ...(last?.role === 'assistant' ? { resumed: last } : {}),
       }),
     );
 
@@ -261,7 +259,10 @@ export async function streamTurn({
               sendSources: true,
               messageMetadata: ({ part }) =>
                 part.type === 'finish'
-                  ? { usage: createMessageUsage(part.totalUsage, mainModel, lastStepInputTokens) }
+                  ? {
+                      usage: createMessageUsage(part.totalUsage, mainModel, lastStepInputTokens),
+                      finishReason: part.finishReason,
+                    }
                   : undefined,
             }),
           )
