@@ -1,10 +1,9 @@
 import type { PayloadRequest } from 'payload';
 
-import { attachRegisteredFrogBot } from '../../config/attachFrogBot.js';
-import { toPayloadRequest } from '../../seams/request.js';
+import { attachRegisteredFrogBotIfStarted } from '../../config/attachFrogBot.js';
 import type { Block, Field } from './types.js';
 
-type RequestArgs = { req?: PayloadRequest } | undefined;
+type RequestArgs = { args?: { req?: PayloadRequest }; req?: PayloadRequest } | undefined;
 
 type RequestFunction = (args: RequestArgs) => unknown;
 
@@ -18,6 +17,7 @@ type FieldSlots = {
   defaultValue?: unknown;
   fields?: Field[];
   filterOptions?: unknown;
+  hooks?: Record<string, unknown>;
   slugify?: unknown;
   tabs?: FieldSlots[];
   type?: string;
@@ -29,12 +29,18 @@ const accessOperations: AccessOperation[] = ['create', 'read', 'update'];
 const wrappedFunctions = new WeakSet<object>();
 
 function attachRequest(args: RequestArgs): RequestArgs {
-  if (!args?.req?.payload) return args;
+  if (args?.req?.payload) attachRegisteredFrogBotIfStarted(args.req);
 
-  return { ...args, req: toPayloadRequest(attachRegisteredFrogBot(args.req)) };
+  if (args?.args?.req?.payload) attachRegisteredFrogBotIfStarted(args.args.req);
+
+  return args;
 }
 
-function wrapRequestFunction(fn: unknown): unknown {
+/**
+ * Wraps a function Payload calls with `{ req }`, or with `{ args: { req } }` as the `me` and `refresh`
+ * hooks are, so `req.frogbot` is set before it runs.
+ */
+export function wrapRequestFunction(fn: unknown): unknown {
   if (typeof fn !== 'function' || wrappedFunctions.has(fn)) return fn;
 
   const wrapped: RequestFunction = (args) => (fn as RequestFunction)(attachRequest(args));
@@ -69,6 +75,15 @@ function wrapAccess(access: FieldSlots['access']): FieldSlots['access'] {
   return wrapped;
 }
 
+function wrapHooks(hooks: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(hooks).map(([name, list]) => [
+      name,
+      Array.isArray(list) ? list.map(wrapRequestFunction) : list,
+    ]),
+  );
+}
+
 function wrapBlock<T extends Block>(block: T): T {
   return { ...block, fields: wrapFieldRequestFunctions(block.fields) };
 }
@@ -89,6 +104,8 @@ function wrapField<T extends FieldSlots>(field: T): T {
   if (typeof field.validate === 'function') patch.validate = wrapValidate(field.validate);
 
   if (field.access && typeof field.access === 'object') patch.access = wrapAccess(field.access);
+
+  if (field.hooks && typeof field.hooks === 'object') patch.hooks = wrapHooks(field.hooks);
 
   if (Array.isArray(field.fields)) patch.fields = wrapFieldRequestFunctions(field.fields);
 

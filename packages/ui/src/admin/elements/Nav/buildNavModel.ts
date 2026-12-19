@@ -1,6 +1,7 @@
 import { getTranslation } from '@payloadcms/translations';
 import type { EntityToGroup } from '@payloadcms/ui/shared';
 import { groupNavItems } from '@payloadcms/ui/shared';
+import { isNavLink } from 'frogbot/internal';
 import type { CustomComponent, SanitizedConfig, ServerProps } from 'payload';
 import { EntityType, formatAdminURL } from 'payload/shared';
 
@@ -11,7 +12,8 @@ type EntityIcon = CustomComponent | string;
 export type BuildNavModelProps = {
   config: SanitizedConfig;
   i18n: ServerProps['i18n'];
-  /** The links from `resolveNavItems`. Defaults to `admin.components.navItems` when it is an array. */
+  /** The links among `resolveNavItems`' items. Defaults to the links in `admin.components.navItems`
+   *  when it is an array. */
   navItems?: NavConfigItem[];
   permissions: NonNullable<ServerProps['permissions']>;
   visibleEntities: NonNullable<ServerProps['visibleEntities']>;
@@ -140,9 +142,11 @@ export function buildNavModel({
     });
 
   const configured = (config.admin.components as { navItems?: unknown } | undefined)?.navItems;
-  const configuredItems = navItems ?? (Array.isArray(configured) ? configured : []);
+  const configuredItems =
+    navItems ?? (Array.isArray(configured) ? (configured as unknown[]).filter(isNavLink) : []);
 
   return {
-    items: [...(configuredItems as NavConfigItem[]), ...topLevelItems],
+    items: [...configuredItems, ...topLevelItems],
+    topLevelItems,
   };
 }

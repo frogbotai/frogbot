@@ -1,8 +1,7 @@
 // src/jobs/autoSolve.ts
-import { createSlack } from '@frogbotai/piece-slack';
 import type { WorkflowConfig } from 'frogbot/jobs';
 
-const slack = createSlack({ auth: { botToken: process.env.SLACK_BOT_TOKEN! } });
+import { slack } from '../pieces/slack';
 
 const WAIT = 48 * 60 * 60 * 1000;
 

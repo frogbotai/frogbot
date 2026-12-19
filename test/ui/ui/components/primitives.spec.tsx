@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -67,6 +67,52 @@ describe('primitives', () => {
     await user.tab();
 
     expect((await screen.findByRole('tooltip')).textContent).toContain('Details');
+  });
+
+  it('keeps a fallbackSide tooltip centered, moving it to that side when it cannot center above', async () => {
+    const user = userEvent.setup();
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120);
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(28);
+
+    render(
+      <>
+        <Tooltip delay={0} fallbackSide="right" label="At the edge">
+          <button type="button">Edge</button>
+        </Tooltip>
+        <Tooltip delay={0} fallbackSide="right" label="In the middle">
+          <button type="button">Middle</button>
+        </Tooltip>
+      </>,
+    );
+
+    const place = (name: string, left: number) =>
+      vi
+        .spyOn(screen.getByRole('button', { name }), 'getBoundingClientRect')
+        .mockReturnValue(DOMRect.fromRect({ x: left, y: 400, width: 28, height: 28 }));
+
+    place('Edge', 20);
+    place('Middle', 500);
+
+    await user.hover(screen.getByRole('button', { name: 'Edge' }));
+
+    await waitFor(() =>
+      expect(document.querySelector('.fb-tooltip')?.getAttribute('data-side')).toBe('right'),
+    );
+
+    await user.unhover(screen.getByRole('button', { name: 'Edge' }));
+    await user.hover(screen.getByRole('button', { name: 'Middle' }));
+
+    await waitFor(() =>
+      expect(
+        [...document.querySelectorAll('.fb-tooltip')].map((node) => [
+          node.textContent,
+          node.getAttribute('data-side'),
+        ]),
+      ).toContainEqual(['In the middle', 'top']),
+    );
+
+    width.mockRestore();
+    height.mockRestore();
   });
 
   it('toggles disabled without switching between controlled and uncontrolled', async () => {

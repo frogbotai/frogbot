@@ -18,6 +18,8 @@ export type ResearchProgress = {
 export type ResearchLoop = {
   req: FrogBotRequest;
   model: ModelId;
+  /** The most tokens the report may use. Unset, the report's call sends no limit. */
+  maxOutputTokens?: number;
   breadth: number;
   depth: number;
   /** The most searches the whole run may make. */
@@ -369,26 +371,54 @@ export function citeUsed(
   return { body: renumbered, cited };
 }
 
+/** The report's last line when the writing call stopped at the model's output limit. */
+export const CUT_OFF_LINE = "This report was cut off at the model's length limit.";
+
+/**
+ * Closes the fenced code block the markdown ends inside, if any, with a fence as long as its opener and on the same
+ * indent or `>` prefix, so what is appended after it renders as markdown, not code.
+ */
+export function closeFence(markdown: string): string {
+  let open: { prefix: string; fence: string } | undefined;
+
+  for (const line of markdown.split('\n')) {
+    const match = /^((?:[ \t]*>)*[ \t]*)(`{3,}|~{3,})(.*)$/.exec(line);
+    if (!match) continue;
+
+    const [, prefix, fence, rest] = match;
+    if (!open) {
+      if (!(fence[0] === '`' && rest.includes('`'))) open = { prefix, fence };
+    } else if (fence[0] === open.fence[0] && fence.length >= open.fence.length && !rest.trim()) {
+      open = undefined;
+    }
+  }
+
+  return open ? `${markdown}\n${open.prefix}${open.fence}` : markdown;
+}
+
 /** Writes the final markdown report from the learnings, with inline [n] citations and a list of the sources it cites. */
 export async function writeReport(
-  loop: Pick<ResearchLoop, 'model' | 'req'>,
+  loop: Pick<ResearchLoop, 'maxOutputTokens' | 'model' | 'req'>,
   question: string,
   title: string,
   found: Learnings,
-): Promise<{ markdown: string; sources: CitedSource[] }> {
+): Promise<{ markdown: string; sources: CitedSource[]; cutOff: boolean }> {
   const sourceList = found.sources
     .map((source, index) => `[${index + 1}] ${source.title} ${source.url}`)
     .join('\n');
 
-  const { text } = await loop.req.frogbot.generateText({
+  const { text, finishReason } = await loop.req.frogbot.generateText({
     model: loop.model,
     instructions: system(),
-    prompt: `Write a detailed research report in markdown that answers the question below, using every learning. Aim for three pages or more. Start with a short summary, then organize the rest under ## headings. Cite sources inline as [n], using the numbers in the source list, right after the claim they support. Don't write a sources section; it is added for you. Don't include images. Output only the report body, with no title and no preamble.\n\n<question>${question}</question>\n\n<learnings>\n${found.learnings.join('\n')}\n</learnings>\n\n<sources>\n${sourceList}\n</sources>`,
+    prompt: `Write a detailed research report in markdown that answers the question below, using every learning. Aim for three pages or more. Start with a summary of 5 to 10 lines that answers the question on its own, with no heading, then organize the rest under ## headings. Cite sources inline as [n], using the numbers in the source list, right after the claim they support. Don't write a sources section; it is added for you. Don't include images. Output only the report body, with no title and no preamble.\n\n<question>${question}</question>\n\n<learnings>\n${found.learnings.join('\n')}\n</learnings>\n\n<sources>\n${sourceList}\n</sources>`,
     abortSignal: AbortSignal.timeout(REPORT_MS),
     req: loop.req,
+    ...(loop.maxOutputTokens === undefined ? {} : { maxOutputTokens: loop.maxOutputTokens }),
   });
 
-  const { body, cited } = citeUsed(cleanMarkdown(text.trim()), found.sources);
+  const cutOff = finishReason === 'length';
+  const { body, cited } = citeUsed(closeFence(cleanMarkdown(text.trim())), found.sources);
+
   const list = cited
     .map(
       (source) =>
@@ -396,7 +426,8 @@ export async function writeReport(
     )
     .join('\n');
 
-  const markdown = `# ${title}\n\n${body}${list ? `\n\n## Sources\n\n${list}` : ''}\n`;
+  const end = cutOff ? `\n\n${CUT_OFF_LINE}` : '';
+  const markdown = `# ${title}\n\n${body}${end}${list ? `\n\n## Sources\n\n${list}` : ''}\n`;
 
-  return { markdown, sources: cited };
+  return { markdown, sources: cited, cutOff };
 }

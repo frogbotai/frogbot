@@ -41,7 +41,7 @@ export function installDevSync(adapter: object): void {
 
 /**
  * Pushes the reconciled schema on the open connection after Payload connects. A change that would lose
- * data is logged and skipped, and the app keeps starting on the old schema; it never prompts.
+ * data is logged with the tables it leaves unchanged, and the app keeps starting; it never prompts.
  */
 export async function syncInDev(adapter: object): Promise<void> {
   const state = reconciled.get(adapter);
@@ -64,7 +64,11 @@ export async function syncInDev(adapter: object): Promise<void> {
   const result = await pushAdditive(adapter, state);
 
   if (!result.ok) {
-    logger.error(`[db-sqlite] ${result.error} The app keeps running on the current schema.`);
+    const where = result.tables.length ? ` on ${result.tables.join(', ')}` : '';
+
+    logger.error(
+      `[db-sqlite] ${result.error} The app keeps running, but may fail${where} until the schema is fixed.`,
+    );
 
     return;
   }

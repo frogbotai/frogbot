@@ -10,7 +10,10 @@ export const Notes: CollectionConfig = {
   fields: [{ name: 'title', type: 'text', required: true }],
 };
 
-/** Drafts autosave, with the panel's actions, beforeFields, afterFields and a text-only footer. */
+/**
+ * Drafts autosave, with the panel's actions, beforeFields, afterFields and a text-only footer. A
+ * read-only sidebar group renders before afterFields.
+ */
 export const Journal: CollectionConfig = {
   slug: 'journal',
   admin: {
@@ -28,10 +31,39 @@ export const Journal: CollectionConfig = {
   fields: [
     { name: 'title', type: 'text' },
     { name: 'mood', type: 'text', admin: { position: 'sidebar' } },
+    {
+      name: 'weather',
+      type: 'group',
+      admin: { position: 'sidebar', readOnly: true },
+      fields: [{ name: 'sky', type: 'text' }],
+    },
   ],
 };
 
-/** Drafts without autosave: Save draft and Publish, and Mark complete saving a draft. */
+/** Drafts autosave with its own `edit.PublishButton`: a review flow in Publish's place. */
+export const Reviews: CollectionConfig = {
+  slug: 'reviews',
+  admin: {
+    ...admin,
+    components: { edit: { PublishButton: '/components/ReviewButton#ReviewButton' } },
+  },
+  versions: { drafts: { autosave: { interval: 100 } } },
+  fields: [
+    { name: 'title', type: 'text' },
+    {
+      name: 'review',
+      type: 'select',
+      defaultValue: 'draft',
+      options: ['draft', 'in-review', 'approved'],
+      admin: { position: 'sidebar' },
+    },
+  ],
+};
+
+/**
+ * Drafts without autosave: Save draft and Publish, and Mark complete saving a draft. A read-only
+ * sidebar group renders whole beside the sidebar property.
+ */
 export const Briefs: CollectionConfig = {
   slug: 'briefs',
   admin: { ...admin, useAsDone: 'done' },
@@ -40,6 +72,19 @@ export const Briefs: CollectionConfig = {
     { name: 'title', type: 'text' },
     { name: 'done', type: 'checkbox' },
     { name: 'owner', type: 'text', admin: { position: 'sidebar' } },
+    {
+      name: 'compliance',
+      type: 'group',
+      admin: {
+        description: 'Checked by legal before release.',
+        position: 'sidebar',
+        readOnly: true,
+      },
+      fields: [
+        { name: 'approved', type: 'checkbox' },
+        { name: 'reviewer', type: 'text' },
+      ],
+    },
   ],
 };
 
@@ -192,5 +237,43 @@ export const Contacts: CollectionConfig = {
     { name: 'bio', type: 'textarea' },
     { name: 'internalNotes', type: 'text' },
     { type: 'tabs', tabs: [{ label: 'More', fields: [{ name: 'nickname', type: 'text' }] }] },
+  ],
+};
+
+/**
+ * Rows whose fields have a description, beside plain ones of every kind the panel draws (an option
+ * pill, a date, a person), to line labels and values up.
+ */
+export const FieldNotes: CollectionConfig = {
+  slug: 'field-notes',
+  admin,
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    {
+      name: 'page',
+      type: 'text',
+      admin: { description: 'The page this note belongs to, as its path.' },
+    },
+    {
+      name: 'canMintKeys',
+      type: 'checkbox',
+      label: 'Can mint keys',
+      admin: { description: 'Lets this key create other keys, up to its own access.' },
+    },
+    {
+      name: 'mintedBy',
+      type: 'relationship',
+      relationTo: 'field-notes',
+      label: 'Minted By',
+      admin: { description: 'The note that minted this one.', readOnly: true },
+    },
+    { name: 'section', type: 'text' },
+    {
+      name: 'stage',
+      type: 'select',
+      options: [{ label: 'Draft', value: 'draft', color: 'gray' }],
+    },
+    { name: 'due', type: 'date' },
+    { name: 'owner', type: 'relationship', relationTo: 'users' },
   ],
 };

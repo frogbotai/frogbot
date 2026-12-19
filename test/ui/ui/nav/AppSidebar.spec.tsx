@@ -1,11 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import { NavAdapterProvider } from '../../../../packages/ui/src/nav/adapter';
-import { AppSidebar } from '../../../../packages/ui/src/nav/AppSidebar';
+import { AppSidebar, SidebarNavLink } from '../../../../packages/ui/src/nav/AppSidebar';
 import { NavItem } from '../../../../packages/ui/src/nav/NavItem';
 
 const lazyNode = (node: ReactNode) =>
@@ -33,6 +33,93 @@ describe('AppSidebar', () => {
     expect(screen.getByRole('link', { name: 'Users' }).className).toContain(
       'fb-app-sidebar__item--active',
     );
+  });
+
+  it('renders element items in their place among the links, and a SidebarNavLink like a built-in item', () => {
+    const onNavigate = vi.fn();
+
+    render(
+      <AppSidebar
+        {...props}
+        currentPath="/admin/collections/chats/create"
+        navItems={[
+          <button key="search" type="button">
+            Search
+          </button>,
+          <SidebarNavLink
+            key="new"
+            item={{
+              icon: 'pencil-edit',
+              label: 'New chat',
+              path: '/admin/collections/chats/create',
+            }}
+          />,
+          { label: 'Users', path: '/admin/collections/users' },
+        ]}
+        onNavigate={onNavigate}
+        open
+      />,
+    );
+
+    const nav = document.querySelector('.fb-app-sidebar__nav')!;
+    const names = [...nav.querySelectorAll('button, a')].map((item) => item.textContent);
+
+    expect(names).toEqual(['Search', 'New chat', 'Users']);
+
+    const newChat = screen.getByRole('link', { name: 'New chat' });
+
+    expect(newChat.className).toContain('fb-app-sidebar__item--active');
+    expect(screen.getByRole('link', { name: 'Users' }).className).not.toContain(
+      'fb-app-sidebar__item--active',
+    );
+
+    fireEvent.click(newChat);
+
+    expect(onNavigate).toHaveBeenCalledWith('/admin/collections/chats/create');
+  });
+
+  it('renders a pending server element in navItems as an element, in its place among the links', () => {
+    render(
+      <AppSidebar
+        {...props}
+        navItems={[
+          { label: 'Chats', path: '/admin/collections/chats' },
+          lazyNode(<button type="button">Search</button>) as ReactElement,
+          { label: 'Users', path: '/admin/collections/users' },
+        ]}
+        open
+      />,
+    );
+
+    const nav = document.querySelector('.fb-app-sidebar__nav')!;
+    const names = [...nav.querySelectorAll('button, a')].map((item) => item.textContent);
+
+    expect(names).toEqual(['Chats', 'Search', 'Users']);
+    expect(screen.getByRole('button', { name: 'Search' }).closest('a')).toBeNull();
+  });
+
+  it('keeps an element item mounted when it goes from pending to ready', () => {
+    const search = (
+      <button key="nav-item-1" type="button">
+        Search
+      </button>
+    );
+
+    const links = (item: ReactElement) => [
+      { label: 'Chats', path: '/admin/collections/chats' },
+      item,
+      { label: 'Users', path: '/admin/collections/users' },
+    ];
+
+    const { rerender } = render(
+      <AppSidebar {...props} navItems={links(lazyNode(search) as ReactElement)} open />,
+    );
+
+    const pending = screen.getByRole('button', { name: 'Search' });
+
+    rerender(<AppSidebar {...props} navItems={links(search)} open />);
+
+    expect(screen.getByRole('button', { name: 'Search' })).toBe(pending);
   });
 
   it('marks only the most specific link across the sidebar, sections included', () => {

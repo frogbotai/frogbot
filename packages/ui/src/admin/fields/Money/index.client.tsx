@@ -19,6 +19,7 @@ import { type ChangeEvent, useCallback } from 'react';
 import { Input } from '../../../components/input.js';
 import { getFieldKind, isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
+import { ReadOnlyValue } from '../ReadOnly/ReadOnlyValue.client.js';
 
 type MoneyFieldAdmin = Pick<
   NonNullable<NumberField['admin']>,
@@ -97,9 +98,9 @@ function MoneyFieldComponent(props: NumberFieldClientProps) {
       showError={showError}
     >
       {readOnly ? (
-        <div className="money-field__value">
+        <ReadOnlyValue className="money-field__value">
           {formatMoney({ value, currency, precision, locale })}
-        </div>
+        </ReadOnlyValue>
       ) : (
         <div className="money-field__control">
           <span className="money-field__currency">{currencySymbol({ currency, locale })}</span>

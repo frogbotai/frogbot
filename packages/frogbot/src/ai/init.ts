@@ -6,6 +6,7 @@ import { builtInKeyError, envCredential, linkedCredential } from './credentials.
 import { toGatewayHooks } from './hooks.js';
 import { logUsage } from './logUsage.js';
 import { isProviderName } from './providerNames.js';
+import { routerAliases } from './resolve.js';
 import type {
   BedrockProviderEntry,
   BuiltInProviderEntry,
@@ -133,6 +134,7 @@ export function buildGatewayConfig(config: SanitizedAIConfig): GatewayConfig {
 
   return {
     providers,
+    aliases: routerAliases(config.routers),
     hooks: {
       ...hooks,
       afterOperation: [logUsage, ...(hooks.afterOperation ?? [])],

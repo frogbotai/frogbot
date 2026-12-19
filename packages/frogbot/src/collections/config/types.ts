@@ -37,7 +37,10 @@ import type { PayloadCollectionConfig, SelectType, Sort, Where } from '../../typ
 import type { FrogBotArgs, FrogBotRequest } from '../../types/request.js';
 import type { UploadConfig } from '../../uploads/types.js';
 
-type Overridden = 'auth' | 'hooks' | 'access' | 'endpoints' | 'fields' | 'admin' | 'upload';
+type Overridden =
+  'auth' | 'hooks' | 'access' | 'endpoints' | 'fields' | 'admin' | 'select' | 'upload';
+
+type PayloadSelectFn = NonNullable<PayloadCollectionConfig['select']>;
 
 type PayloadAdmin = NonNullable<PayloadCollectionConfig['admin']>;
 
@@ -62,6 +65,7 @@ export type CollectionAdminComponents = Omit<
   | 'beforeList'
   | 'beforeListTable'
   | 'edit'
+  | 'Icon'
   | 'listMenuItems'
   | 'views'
 > & {
@@ -88,7 +92,10 @@ export type PanelComponentProps = {
 
 /** The record side panel's component slots, in `admin.components.panel`. */
 export type RecordPanelComponents = {
-  /** Header buttons, before copy link. */
+  /**
+   * Items in the header's ••• menu, after Create new, such as `SidePanelMenuItem`s. The visible
+   * primary action beside the save status is `admin.components.edit.PublishButton`.
+   */
   actions?: FrogBotComponent[];
   /** After the last field. */
   afterFields?: FrogBotComponent[];
@@ -132,6 +139,7 @@ export type CollectionAdminConfig = Omit<
   | 'baseListFilter'
   | 'components'
   | 'defaultColumns'
+  | 'defaultDocumentLayout'
   | 'defaultSort'
   | 'disableCopyToLocale'
   | 'enableRichTextLink'
@@ -191,6 +199,9 @@ export type CollectionConfig = Omit<PayloadCollectionConfig, Overridden> & {
 
   /** Field definitions with frogbot's hook/access types. */
   fields: Field[];
+
+  /** Replaces the caller's `select` before a read or write. `req` is `FrogBotRequest`. */
+  select?: (args: FrogBotArgs<Parameters<PayloadSelectFn>[0]>) => ReturnType<PayloadSelectFn>;
 
   upload?: boolean | UploadConfig;
 

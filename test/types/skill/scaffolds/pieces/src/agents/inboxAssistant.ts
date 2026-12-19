@@ -1,13 +1,7 @@
 // src/agents/inboxAssistant.ts
-import { createGmail } from '@frogbotai/piece-gmail';
 import type { AgentConfig } from 'frogbot';
 
-export const gmail = createGmail({
-  oauth: {
-    clientId: process.env.GOOGLE_CLIENT_ID!,
-    clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-  },
-});
+import { gmail } from '../pieces/gmail';
 
 export const inboxAssistant: AgentConfig = {
   slug: 'inbox-assistant',

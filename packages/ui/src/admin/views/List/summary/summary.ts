@@ -1,6 +1,6 @@
 import type { I18nClient } from '@payloadcms/translations';
 import type { SummaryOperation } from 'frogbot';
-import { formatMoney, formatPercent } from 'frogbot/fields';
+import { type DurationFormat, formatDuration, formatMoney, formatPercent } from 'frogbot/fields';
 import type { ClientField, Where } from 'payload';
 
 import {
@@ -172,6 +172,10 @@ export function formatSummary({
       precision: fieldKind.precision as 'auto' | number | undefined,
       value,
     });
+  }
+
+  if (fieldKind?.type === 'duration') {
+    return formatDuration({ format: fieldKind.format as DurationFormat | undefined, value });
   }
 
   if (fieldKind?.type === 'percent') {

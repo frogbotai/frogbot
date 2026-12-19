@@ -4,6 +4,7 @@ import {
   type TimelineDateOnly,
   type TimelineMode,
   type TimelineRange,
+  todayKey,
 } from './core.js';
 
 /**
@@ -34,6 +35,16 @@ export function createSpan(
   }
 
   return { first: Math.min(from, to), last: Math.max(from, to) };
+}
+
+/**
+ * The day a record made with New starts and ends on, as an index into the range: today when it is
+ * in view, else the middle day shown (DR-170).
+ */
+export function newRecordDay(range: TimelineRange, now = Date.now()): number {
+  const today = range.days.indexOf(todayKey(range.timeZone, now));
+
+  return today === -1 ? Math.floor(range.days.length / 2) : today;
 }
 
 /**

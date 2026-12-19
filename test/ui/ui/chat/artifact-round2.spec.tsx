@@ -15,7 +15,6 @@ import { DocumentEditor } from '../../../../packages/ui/src/chat/artifacts/docum
 import { documentShortcutTransformers } from '../../../../packages/ui/src/chat/artifacts/document/markdown';
 import type { ArtifactStore } from '../../../../packages/ui/src/chat/artifacts/store';
 import { ChatShell } from '../../../../packages/ui/src/chat/chat-shell';
-import { type ChatContextPart, ContextChips } from '../../../../packages/ui/src/chat/context-chips';
 import { ChatPanel } from '../../../../packages/ui/src/chat/panel/chat-panel';
 import { ChatProvider, useChatProvider } from '../../../../packages/ui/src/chat/provider';
 import { ToolPart } from '../../../../packages/ui/src/chat/tool-part';
@@ -239,28 +238,6 @@ describe('artifact round 2', () => {
       }
 
       expect(onSelection).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('2.2 the selection chip', () => {
-    it('shows the quoted selection, not only the title', () => {
-      const part: ChatContextPart = {
-        type: 'data-panel-context',
-        data: {
-          kind: 'artifact',
-          id: '2',
-          label: 'Q3 Launch Plan',
-          selection: 'Paragraph one about risks and how we handle them',
-        },
-      };
-
-      render(<ContextChips onRemove={() => undefined} parts={[part]} />);
-
-      const chip = screen.getByRole('listitem');
-
-      expect(chip.textContent).toContain('Q3 Launch Plan');
-      expect(chip.textContent).toContain('Paragraph one about risks');
-      expect(screen.getByRole('button', { name: 'Remove Q3 Launch Plan' })).toBeTruthy();
     });
   });
 

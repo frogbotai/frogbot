@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, type Request, test } from '@playwright/test';
 
+import { installClock } from './__helpers/clock';
 import {
   approvalsSlug,
   archivesSlug,
@@ -323,14 +324,16 @@ test('shows true totals past one page and keeps them right after a move', async 
 
   await expect(count(page, 'Todo')).toHaveText('20');
   await expect(count(page, 'Done')).toHaveText('0');
-  await expect(column(page, 'Done').getByText('No cards')).toBeVisible();
+  const empty = column(page, 'Done').locator('.frog-board__empty');
+  await expect(empty).toBeVisible();
+  await expect(empty).toHaveCSS('border-top-width', '0px');
 
   await drag(page, titles(page, 'Todo').first(), column(page, 'Done'), 'middle');
 
   await expect(count(page, 'Todo')).toHaveText('19');
   await expect(count(page, 'Done')).toHaveText('1');
   await expect(titles(page, 'Done')).toHaveText(['Story 00']);
-  await expect(column(page, 'Done').getByText('No cards')).toHaveCount(0);
+  await expect(empty).toHaveCount(0);
   await expect
     .poll(async () => (await stored(page)).filter(({ status }) => status === 'done').length)
     .toBe(1);
@@ -731,7 +734,7 @@ test('panel delete then Undo puts the card back in its old spot, before any relo
 test('an undo toast stays while hovered, closes 5 s after leaving, and fits a phone', async ({
   page,
 }) => {
-  await page.clock.install();
+  await installClock(page);
   await page.setViewportSize({ height: 844, width: 390 });
   await create(page, { status: 'todo', title: 'Phone' });
   await page.goto(`/collections/${storiesSlug}`);
@@ -1014,19 +1017,26 @@ test('a card can be picked up again while it is still settling from the last dro
   });
 
   const card = titles(page, 'Doing').first();
+  const landing = column(page, 'Doing')
+    .locator('.frog-board__card:not(.frog-board__inline)')
+    .first();
+
   const settling = page.locator('.frog-board__overlay');
 
   await expect
-    .poll(async () => {
-      const [overlay, slot] = [await settling.boundingBox(), await card.boundingBox()];
+    .poll(
+      async () => {
+        const [overlay, slot] = [await settling.boundingBox(), await landing.boundingBox()];
 
-      return Boolean(
-        overlay &&
-        slot &&
-        Math.abs(overlay.x - slot.x) < slot.width / 4 &&
-        Math.abs(overlay.y - slot.y) < slot.height / 4,
-      );
-    })
+        return Boolean(
+          overlay &&
+          slot &&
+          Math.abs(overlay.x - slot.x) < slot.width / 4 &&
+          Math.abs(overlay.y - slot.y) < slot.height / 4,
+        );
+      },
+      { intervals: [50] },
+    )
     .toBe(true);
 
   await drag(page, card, column(page, 'Done'), 'middle');

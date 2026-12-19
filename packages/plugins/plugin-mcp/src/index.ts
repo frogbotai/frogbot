@@ -106,10 +106,24 @@ export function mcpPlugin(options: McpPluginOptions = {}): Plugin {
                 resourceMetadataURL: metadataURL,
               }),
           }),
+          Object.assign(withOwnAuthorizeView, { order: PAYLOAD_MCP_ORDER + 1 }),
         ],
       };
     },
   })(options);
+}
+
+const authorizeView = {
+  payload: '@payloadcms/plugin-mcp/rsc#MCPAuthorizeView',
+  frogbot: '@frogbotai/plugin-mcp/rsc#MCPAuthorizeView',
+};
+
+function withOwnAuthorizeView(payloadConfig: PayloadConfig): PayloadConfig {
+  const view = payloadConfig.admin?.components?.views?.mcpAuthorize;
+
+  if (view?.Component === authorizeView.payload) view.Component = authorizeView.frogbot;
+
+  return payloadConfig;
 }
 
 function toResourceMetadataURL(value: string): string {

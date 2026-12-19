@@ -2,6 +2,8 @@
 
 import { createContext, use } from 'react';
 
+import type { ComposerAttachInput } from './composer/composer.js';
+
 export type ToolActions = {
   addToolOutput: (options: { tool: string; toolCallId: string; output: unknown }) => Promise<void>;
   dismissToolCall?: (toolCallId: string) => Promise<void>;
@@ -21,6 +23,10 @@ export type ToolActions = {
   toolLabels?: Readonly<Record<string, string>>;
   /** Sends a message as the person, such as a panel's "Ask agent to fix"; unset while the agent is busy. */
   ask?: (text: string) => void;
+  /** Moves focus to the chat's message box, such as a panel's "Ask" on a selection. */
+  focusComposer?: () => void;
+  /** Attaches files to the next message and focuses the message box; `false` when the chat can't take files. */
+  attachFiles?: (items: readonly ComposerAttachInput[]) => boolean;
 };
 
 export const ToolActionsContext = createContext<ToolActions | undefined>(undefined);

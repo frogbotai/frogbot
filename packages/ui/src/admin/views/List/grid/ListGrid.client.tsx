@@ -3,7 +3,7 @@
 import './ListGrid.css';
 import './PhoneRows.css';
 
-import { useServerFunctions } from '@payloadcms/ui';
+import { useServerFunctions, useTranslation } from '@payloadcms/ui';
 import {
   createContext,
   type CSSProperties,
@@ -19,6 +19,7 @@ import { createPortal } from 'react-dom';
 
 import { rowRecordId } from '../../panel/recordSteps.js';
 import { patchPreference } from '../../preferences.js';
+import { loadColumn, measureColumn } from './fitColumn.js';
 import {
   clampWidth,
   COLUMN_WIDTH,
@@ -26,12 +27,14 @@ import {
   columnWidthsCss,
   CONTROL_COLUMNS,
   fitTitleWidth,
+  fitWidth,
   type GridSettings,
   headerAccessor,
   type PhoneLayout,
   rowHeightPx,
   type RowHeightValue,
 } from './grid.js';
+import { markUntitled } from './untitledLink.js';
 import { usePhoneSelect } from './usePhoneSelect.js';
 
 const baseClass = 'fb-list-grid';
@@ -217,6 +220,7 @@ function useRowMarks(
 ) {
   const key = JSON.stringify(colors);
   const titleClass = title ? `cell-${title.replace(/\./g, '__')}` : undefined;
+  const untitled = useTranslation().t('general:untitled');
 
   useEffect(() => {
     const container = ref.current;
@@ -233,6 +237,7 @@ function useRowMarks(
           const color = id === undefined ? undefined : byId[id];
 
           markPhoneCells(Array.from(row.cells), titleClass);
+          markUntitled(row, untitled);
 
           if (row.dataset.rowColor === color) return;
           if (color) row.dataset.rowColor = color;
@@ -246,7 +251,7 @@ function useRowMarks(
     observer.observe(container, { childList: true, subtree: true });
 
     return () => observer.disconnect();
-  }, [key, ref, titleClass]);
+  }, [key, ref, titleClass, untitled]);
 }
 
 const isDataCell = (cell: HTMLTableCellElement) =>
@@ -259,7 +264,7 @@ function isEmptyCell(cell: HTMLTableCellElement): boolean {
   const placeholder = cell.querySelector('.empty-cell')?.textContent ?? '';
   const text = (cell.textContent ?? '').replace(placeholder, '').trim();
 
-  return !text && !cell.querySelector('img, input');
+  return !text && !cell.querySelector('img, input, .fb-relationship-cell__shimmer');
 }
 
 function markPhoneCells(cells: HTMLTableCellElement[], titleClass?: string) {
@@ -388,6 +393,22 @@ function ResizeHandle({ accessor, cell }: { accessor: string; cell: HTMLTableCel
     save();
   };
 
+  const fit = (event: { preventDefault: () => void; stopPropagation: () => void }) => {
+    const grid = cell.closest<HTMLElement>(`.${baseClass}`);
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (!grid) return;
+
+    void loadColumn(grid, accessor).then(() => {
+      if (!grid.isConnected) return;
+
+      resize(accessor, fitWidth(measureColumn(grid, accessor)));
+      save();
+    });
+  };
+
   /* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex -- a focusable separator is ARIA's window splitter widget */
   return (
     <div
@@ -399,8 +420,15 @@ function ResizeHandle({ accessor, cell }: { accessor: string; cell: HTMLTableCel
       className={`${baseClass}__resize`}
       data-active={active ? '' : undefined}
       onClick={(event) => event.stopPropagation()}
+      onDoubleClick={fit}
       onKeyDown={(event) => {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.key === 'Enter') {
+          fit(event);
+
+          return;
+        }
+
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
 
         event.preventDefault();

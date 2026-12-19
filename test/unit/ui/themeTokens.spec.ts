@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
 
@@ -265,7 +265,9 @@ describe('FrogBot theme tokens', () => {
     const files = [
       'packages/ui/src',
       'packages/next/src',
-      ...readdirSync(join(root, 'packages/plugins')).map((name) => `packages/plugins/${name}/src`),
+      ...readdirSync(join(root, 'packages/plugins'))
+        .map((name) => `packages/plugins/${name}/src`)
+        .filter((directory) => existsSync(join(root, directory))),
     ].flatMap((directory) => listSourceFiles(join(root, directory)));
 
     const offenders = files.flatMap((file) =>

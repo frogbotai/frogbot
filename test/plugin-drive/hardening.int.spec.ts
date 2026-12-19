@@ -4,22 +4,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { DocID } from 'frogbot';
-import { FROGBOT_QUEUE } from 'frogbot';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
-import {
-  canRead,
-  type DriveUser,
-  file,
-  folder,
-  runJobs,
-  share,
-  signUp,
-  staticDir,
-} from './shared.js';
+import { type DriveUser, file, folder, share, signUp, staticDir } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -67,17 +57,6 @@ describe('Drive hardening', () => {
     });
   };
 
-  const bigFolder = async (name: string, size = 201) => {
-    const big = await folder(booted, ana, name);
-    const children = [];
-
-    for (let index = 0; index < size; index += 1) {
-      children.push(await folder(booted, ana, `Child ${index}`, big.id));
-    }
-
-    return { big, children };
-  };
-
   beforeAll(async () => {
     booted = await bootFrogBot(dirname);
   });
@@ -89,16 +68,14 @@ describe('Drive hardening', () => {
   beforeEach(async () => {
     await clearAndSeed(booted.frogbot, 'empty');
     ana = await signUp(booted, 'ana');
-    sam = await signUp(booted, 'sam', ['sales']);
-    blocked = await signUp(booted, 'blocked', ['sales']);
+    sam = await signUp(booted, 'sam');
+    blocked = await signUp(booted, 'blocked');
   });
 
   it("refuses a plain folder delete that still has contents, so someone else's subfolder survives", async () => {
     const top = await folder(booted, sam, 'Top');
 
-    await share(booted, sam, { kind: 'folder', id: top.id }, [
-      { to: 'user', user: ana.id, level: 'edit' },
-    ]);
+    await share(booted, sam, { kind: 'folder', id: top.id }, { editors: [ana.id] });
 
     const plans = await folder(booted, ana, "Ana's plans", top.id);
     const deleted = await booted.restClient.delete(`/api/folders/${top.id}`, {
@@ -124,10 +101,12 @@ describe('Drive hardening', () => {
 
     await upload(doc.id, ana, 'second');
 
-    await share(booted, ana, { kind: 'folder', id: box.id }, [
-      { to: 'user', user: sam.id, level: 'edit' },
-      { to: 'user', user: rae.id, level: 'view' },
-    ]);
+    await share(
+      booted,
+      ana,
+      { kind: 'folder', id: box.id },
+      { editors: [sam.id], viewers: [rae.id] },
+    );
 
     const listed = await versionsAs(sam, doc.id);
 
@@ -144,9 +123,7 @@ describe('Drive hardening', () => {
 
     expect(restored.status).toBe(200);
 
-    await share(booted, ana, { kind: 'folder', id: box.id }, [
-      { to: 'user', user: sam.id, level: 'edit' },
-    ]);
+    await share(booted, ana, { kind: 'folder', id: box.id }, { editors: [sam.id] });
 
     expect((await versionsAs(rae, doc.id)).docs).toEqual([]);
   });
@@ -172,7 +149,7 @@ describe('Drive hardening', () => {
     const data = Buffer.from('seeded');
     const seeded = await booted.frogbot.create({
       collection: 'files',
-      data: { grants: [{ to: 'everyone', level: 'edit' }] },
+      data: { everyone: 'edit' },
       file: { data, mimetype: 'text/plain', name: 'seed.txt', size: data.byteLength },
       overrideAccess: true,
     });
@@ -204,91 +181,12 @@ describe('Drive hardening', () => {
     expect(restored.status).toBe(403);
   });
 
-  it('marks each recompute with its own token and recomputes, not just clears, what carries it', async () => {
-    const { big } = await bigFolder('Big');
-    const outside = await file(booted, ana, { name: 'outside.txt' });
-
-    await share(booted, ana, { kind: 'folder', id: big.id }, [
-      { to: 'role', role: 'sales', level: 'view' },
-    ]);
-
-    const { docs } = await booted.frogbot.find({
-      collection: 'drive-pending',
-      depth: 0,
-      overrideAccess: true,
-    });
-
-    const token = String(docs[0]?.token);
-
-    expect(token).toMatch(new RegExp(`^${big.id}:`));
-
-    await booted.frogbot.db.updateOne({
-      collection: 'files',
-      id: outside.id,
-      data: { drivePending: token },
-      returning: false,
-    });
-
-    await booted.frogbot.db.updateOne({
-      collection: 'files',
-      id: outside.id,
-      data: { readers: [`user:${ana.id}`, 'role:sales'] },
-      returning: false,
-    });
-
-    await runJobs(booted);
-
-    const settled = await stored('files', outside.id);
-
-    expect(settled?.drivePending ?? null).toBeNull();
-    expect(settled?.readers).toEqual([`user:${ana.id}`]);
-    expect(await canRead(booted, sam, 'files', outside.id)).toBe(false);
-  });
-
-  it('retries the recompute job', () => {
-    const task = booted.payload.config.jobs.tasks?.find(({ slug }) => slug === 'drive-recompute');
-
-    expect(task?.retries).toBe(3);
-  });
-
-  it("stops a downgraded editor from renaming inside a subtree that's still recomputing", async () => {
-    const { big, children } = await bigFolder('Big');
-
-    await share(booted, ana, { kind: 'folder', id: big.id }, [
-      { to: 'role', role: 'sales', level: 'edit' },
-    ]);
-
-    await runJobs(booted);
-
-    await share(booted, ana, { kind: 'folder', id: big.id }, [
-      { to: 'role', role: 'sales', level: 'view' },
-    ]);
-
-    const renamed = await booted.restClient.patch(
-      `/api/folders/${children[0].id}`,
-      { name: 'Taken' },
-      { headers: sam.headers },
-    );
-
-    expect(renamed.status).not.toBe(200);
-    expect((await stored('folders', children[0].id))?.name).toBe('Child 0');
-
-    const uploaded = await file(booted, sam, { name: 'in.txt', parent: children[1].id }).catch(
-      () => undefined,
-    );
-
-    expect(uploaded).toBeUndefined();
-  });
-
   it('refuses a move preview for items the caller can only view', async () => {
     const box = await folder(booted, ana, 'Box');
     const inside = await file(booted, ana, { parent: box.id });
     const mine = await folder(booted, sam, 'Mine');
 
-    await share(booted, ana, { kind: 'folder', id: box.id }, [
-      { to: 'role', role: 'sales', level: 'view' },
-      { to: 'user', user: blocked.id, level: 'view' },
-    ]);
+    await share(booted, ana, { kind: 'folder', id: box.id }, { viewers: [sam.id, blocked.id] });
 
     const preview = await booted.restClient.post<{ loses?: string[] }>(
       '/api/drive/move-preview',
@@ -303,9 +201,7 @@ describe('Drive hardening', () => {
   it("refuses a create whose folder value it can't read, instead of filing it at the root", async () => {
     const viewOnly = await folder(booted, ana, 'Viewed');
 
-    await share(booted, ana, { kind: 'folder', id: viewOnly.id }, [
-      { to: 'user', user: sam.id, level: 'view' },
-    ]);
+    await share(booted, ana, { kind: 'folder', id: viewOnly.id }, { viewers: [sam.id] });
 
     const data = Buffer.from('x');
     const created = await booted.frogbot
@@ -321,60 +217,10 @@ describe('Drive hardening', () => {
     expect(created).toBeUndefined();
   });
 
-  it('backfills docs saved before Drive: owner from a field, lists from the root down', async () => {
-    const box = await folder(booted, ana, 'Old box');
-    const inside = await file(booted, ana, { name: 'old.txt', parent: box.id });
-
-    for (const [collection, id] of [
-      ['folders', box.id],
-      ['files', inside.id],
-    ] as const) {
-      await booted.frogbot.db.updateOne({
-        collection,
-        id,
-        data: { owner: null },
-        returning: false,
-      });
-
-      await booted.frogbot.db.updateOne({
-        collection,
-        id,
-        data: { readers: [], editors: [] },
-        returning: false,
-      });
-    }
-
-    await booted.frogbot.db.updateOne({
-      collection: 'files',
-      id: inside.id,
-      data: { name: null },
-      returning: false,
-    });
-
-    expect(await canRead(booted, ana, 'files', inside.id)).toBe(false);
-
-    await booted.frogbot.jobs.queue({
-      task: 'drive-backfill',
-      input: { owner: 'createdBy' },
-      queue: FROGBOT_QUEUE,
-      overrideAccess: true,
-    });
-
-    await runJobs(booted);
-
-    expect((await stored('folders', box.id))?.owner).toBe(ana.id);
-    expect((await stored('files', inside.id))?.owner).toBe(ana.id);
-    expect((await stored('files', inside.id))?.name).toBe(inside.filename);
-    expect(await canRead(booted, ana, 'files', inside.id)).toBe(true);
-    expect(await canRead(booted, sam, 'files', inside.id)).toBe(false);
-  });
-
   it('lets only the owner delete an item for good, even for an editor', async () => {
     const doc = await file(booted, ana, { name: 'anas.txt' });
 
-    await share(booted, ana, { kind: 'file', id: doc.id }, [
-      { to: 'user', user: sam.id, level: 'edit' },
-    ]);
+    await share(booted, ana, { kind: 'file', id: doc.id }, { editors: [sam.id] });
 
     const refused = await booted.restClient.delete(`/api/files/${doc.id}`, {
       headers: sam.headers,
@@ -394,15 +240,13 @@ describe('Drive hardening', () => {
     const rae = await signUp(booted, 'rae');
     const doc = await file(booted, ana, { text: 'first' });
 
-    await share(booted, ana, { kind: 'file', id: doc.id }, [
-      { to: 'user', user: rae.id, level: 'view' },
-    ]);
+    await share(booted, ana, { kind: 'file', id: doc.id }, { viewers: [rae.id] });
 
     await upload(doc.id, ana, 'second');
 
     expect((await versionsAs(rae, doc.id)).docs.length).toBeGreaterThanOrEqual(2);
 
-    await share(booted, ana, { kind: 'file', id: doc.id }, []);
+    await share(booted, ana, { kind: 'file', id: doc.id }, {});
 
     expect((await versionsAs(rae, doc.id)).docs).toEqual([]);
     expect((await versionsAs(ana, doc.id)).docs.length).toBeGreaterThanOrEqual(3);
@@ -413,7 +257,7 @@ describe('Drive hardening', () => {
     const data = Buffer.from('from a bot');
     const made = await booted.frogbot.create({
       collection: 'files',
-      data: { owner: ana.id, grants: [{ to: 'everyone', level: 'edit' }] },
+      data: { owner: ana.id, everyone: 'edit' },
       file: { data, mimetype: 'text/plain', name: 'bot.txt', size: data.byteLength },
       user: outsider,
       overrideAccess: false,

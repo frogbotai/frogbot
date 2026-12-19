@@ -4,7 +4,7 @@ import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FrogBotNavClient } from '../../../../../../packages/ui/src/admin/elements/Nav/index.client';
-import { SearchButton } from '../../../../../../packages/ui/src/admin/elements/SearchButton/index.client';
+import { SearchNavItem } from '../../../../../../packages/ui/src/admin/elements/SearchNavItem/index.client';
 
 let hydrated = true;
 let isMobile = false;
@@ -26,14 +26,16 @@ const openModal = vi.fn((slug: string) => {
 });
 
 vi.mock('@payloadcms/ui', () => ({
-  Account: () => <svg data-testid="payload-account" />,
   commandPaletteSlug: 'command-palette',
   Link: ({
     children,
     prefetch: _prefetch,
     ...props
   }: React.ComponentProps<'a'> & { prefetch?: boolean }) => <a {...props}>{children}</a>,
-  useConfig: () => ({ config: { routes: { admin: '/admin', api: '/api' } } }),
+  useAuth: () => ({ user: { email: 'ana@example.com', id: 7 } }),
+  useConfig: () => ({
+    config: { admin: { avatar: 'default' }, routes: { admin: '/admin', api: '/api' } },
+  }),
   useModal: () => ({ closeModal, modalState, openModal }),
   useTranslation: () => ({ t: (key: string) => key }),
   usePathname: () => pathname,
@@ -66,6 +68,7 @@ function Harness({
   return (
     <FrogBotNavClient
       CustomAvatar={CustomAvatar}
+      accountName="Ana Ruiz"
       accountPath="/admin/account"
       beforeNavLinks={beforeNavLinks}
       homePath="/admin"
@@ -106,14 +109,14 @@ describe('FrogBotNavClient', () => {
     expect(screen.getByRole('option', { name: 'Users' })).not.toBeNull();
   });
 
-  it('has no Search item unless a slot adds SearchButton', () => {
+  it('has no Search item unless a slot adds SearchNavItem', () => {
     render(<Harness initialNavOpen />);
 
     expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
   });
 
-  it('opens the palette from SearchButton in a slot, with its label and hint while open', () => {
-    const { rerender } = render(<Harness beforeNavLinks={<SearchButton />} initialNavOpen />);
+  it('opens the palette from SearchNavItem in a slot, with its label and hint while open', () => {
+    const { rerender } = render(<Harness beforeNavLinks={<SearchNavItem />} initialNavOpen />);
     const search = screen.getByRole('button', { name: 'Search' });
 
     expect(search.querySelector('.fb-app-sidebar__label')?.textContent).toBe('Search');
@@ -123,15 +126,15 @@ describe('FrogBotNavClient', () => {
 
     expect(openModal).toHaveBeenCalledWith('command-palette');
 
-    rerender(<Harness beforeNavLinks={<SearchButton />} initialNavOpen />);
+    rerender(<Harness beforeNavLinks={<SearchNavItem />} initialNavOpen />);
 
     expect(screen.getByRole('option', { name: 'Users' })).not.toBeNull();
     expect(shell().dataset.navState).toBe('desktop-nav-open');
   });
 
-  it('shows SearchButton as an icon with a tooltip on the collapsed rail, and keeps it collapsed', async () => {
+  it('shows SearchNavItem as an icon with a tooltip on the collapsed rail, and keeps it collapsed', async () => {
     render(
-      <Harness beforeNavLinks={<SearchButton />} initialNavOpen={false} initialOpen={false} />,
+      <Harness beforeNavLinks={<SearchNavItem />} initialNavOpen={false} initialOpen={false} />,
     );
 
     const search = screen.getByRole('button', { name: 'Search' });
@@ -150,16 +153,16 @@ describe('FrogBotNavClient', () => {
     expect(shell().dataset.navState).toBe('desktop-nav-closed');
   });
 
-  it('server-renders SearchButton without the platform hint, so hydration matches', () => {
-    const html = renderToString(<SearchButton />);
+  it('server-renders SearchNavItem without the platform hint, so hydration matches', () => {
+    const html = renderToString(<SearchNavItem />);
 
     expect(html).toContain('aria-label="Search"');
     expect(html).not.toContain('fb-shortcut');
   });
 
-  it('closes the phone drawer when SearchButton opens the palette', () => {
+  it('closes the phone drawer when SearchNavItem opens the palette', () => {
     isMobile = true;
-    render(<Harness beforeNavLinks={<SearchButton />} initialNavOpen={false} />);
+    render(<Harness beforeNavLinks={<SearchNavItem />} initialNavOpen={false} />);
     openFromPayloadHeader();
 
     expect(shell().dataset.navState).toBe('mobile-nav-open');
@@ -176,11 +179,13 @@ describe('FrogBotNavClient', () => {
     expect(shell().className).toBe('fb-nav-shell');
   });
 
-  it("uses Payload's Account as the account icon without a CustomAvatar", () => {
+  it("draws the signed-in user's picture as the account icon without a CustomAvatar", () => {
     render(<Harness initialNavOpen />);
     const account = screen.getByRole('button', { name: 'Account' });
+    const avatar = account.querySelector<HTMLElement>('.fb-user-avatar');
 
-    expect(account.querySelector('[data-testid="payload-account"]')).not.toBeNull();
+    expect(avatar?.textContent).toBe('AR');
+    expect(avatar?.className).toContain('fb-user-avatar--colored');
     expect(account.querySelector('.lucide-folder-icon')).toBeNull();
   });
 
@@ -189,7 +194,7 @@ describe('FrogBotNavClient', () => {
     const account = screen.getByRole('button', { name: 'Account' });
 
     expect(account.querySelector('img[alt="custom avatar"]')).not.toBeNull();
-    expect(account.querySelector('[data-testid="payload-account"]')).toBeNull();
+    expect(account.querySelector('.fb-user-avatar')).toBeNull();
   });
 
   it('exposes desktop-nav-open and desktop-nav-closed on desktop', () => {

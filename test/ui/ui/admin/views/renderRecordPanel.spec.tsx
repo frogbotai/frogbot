@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   docID: undefined as unknown,
+  hasSavePermission: true,
   initialState: {} as Record<string, unknown>,
 }));
 
@@ -27,6 +28,10 @@ vi.mock('@payloadcms/ui/views/Document/handleServerFunction', () => {
     },
   };
 });
+
+vi.mock('@payloadcms/ui/utilities/getDocumentPermissions', () => ({
+  getDocumentPermissions: () => Promise.resolve({ hasSavePermission: mocks.hasSavePermission }),
+}));
 
 const { renderRecordPanelHandler, sameCollectionJoins } =
   await import('../../../../../packages/ui/src/admin/views/panel/renderRecordPanel.js');
@@ -255,5 +260,102 @@ describe('renderRecordPanelHandler', () => {
 
     expect(await render(true)).toBe(true);
     expect(await render()).toBeUndefined();
+  });
+
+  it('hands the header the collection’s PublishButton only when the collection has drafts', async () => {
+    mocks.initialState = {};
+
+    function Review({ doc }: { doc?: { id: number } }) {
+      return <span>In review {doc?.id}</span>;
+    }
+
+    const publish = async (versions?: unknown) => {
+      const config = {
+        ...tasks,
+        admin: { components: { edit: { PublishButton: '/components/Review#Review' } } },
+        versions,
+      };
+
+      const req = {
+        i18n: {},
+        payload: {
+          collections: { tasks: { config } },
+          config: { admin: { user: 'users' } },
+          findByID: () => Promise.resolve({ id: 1 }),
+        },
+        user: { collection: 'users', id: 3 },
+      };
+
+      const result = await renderRecordPanelHandler({
+        collectionSlug: 'tasks',
+        id: '1',
+        importMap: { '/components/Review#Review': Review },
+        permissions: {},
+        req,
+      } as never);
+
+      const { BeforeFields } = (result as { Panel: ReactElement<{ BeforeFields: ReactElement }> })
+        .Panel.props;
+
+      const children = (BeforeFields.props as { children: ReactElement[] }).children;
+      const header = children.find(
+        (child) => isValidElement(child) && (child.props as { children?: unknown }).children,
+      ) as ReactElement<{ children: ReactElement<{ publish?: ReactNode }> }>;
+
+      return header.props.children.props.publish;
+    };
+
+    const node = (await publish({ drafts: true })) as ReactElement<{ doc?: { id: number } }>;
+
+    expect(isValidElement(node)).toBe(true);
+    expect(node.props.doc).toEqual({ id: 1 });
+    expect(await publish()).toBeNull();
+  });
+
+  it('leaves the PublishButton unrendered for a user who can’t save the record', async () => {
+    mocks.initialState = {};
+    mocks.hasSavePermission = false;
+    let rendered = false;
+
+    function Review() {
+      rendered = true;
+
+      return <span>In review</span>;
+    }
+
+    const config = {
+      ...tasks,
+      admin: { components: { edit: { PublishButton: '/components/Review#Review' } } },
+      versions: { drafts: true },
+    };
+
+    const result = await renderRecordPanelHandler({
+      collectionSlug: 'tasks',
+      id: '1',
+      importMap: { '/components/Review#Review': Review },
+      permissions: {},
+      req: {
+        i18n: {},
+        payload: {
+          collections: { tasks: { config } },
+          config: { admin: { user: 'users' } },
+          findByID: () => Promise.resolve({ id: 1 }),
+        },
+        user: { collection: 'users', id: 3 },
+      },
+    } as never);
+
+    mocks.hasSavePermission = true;
+
+    const { BeforeFields } = (result as { Panel: ReactElement<{ BeforeFields: ReactElement }> })
+      .Panel.props;
+
+    const children = (BeforeFields.props as { children: ReactElement[] }).children;
+    const header = children.find(
+      (child) => isValidElement(child) && (child.props as { children?: unknown }).children,
+    ) as ReactElement<{ children: ReactElement<{ publish?: ReactNode }> }>;
+
+    expect(header.props.children.props.publish ?? null).toBeNull();
+    expect(rendered).toBe(false);
   });
 });

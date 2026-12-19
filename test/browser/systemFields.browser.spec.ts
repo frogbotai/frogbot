@@ -105,11 +105,12 @@ test('the edit form shows the three fields read-only', async ({ page }) => {
   await expect(numberInput).toHaveValue(String(number));
   await expect(numberInput).toBeDisabled();
 
-  for (const name of ['createdBy', 'updatedBy']) {
-    const field = page.locator(`#field-${name}`);
+  for (const label of ['Created By', 'Updated By']) {
+    const field = page
+      .locator('.field-type.fb-read-only')
+      .filter({ has: page.locator('.field-label', { hasText: label }) });
 
-    await expect(field).toHaveClass(/relationship--read-only/);
-    await expect(field).toContainText(user.email);
-    await expect(field.locator('input:not([disabled])')).toHaveCount(0);
+    await expect(field.locator('.fb-read-only__value')).toContainText(user.email);
+    await expect(field.locator('input, .rs__control')).toHaveCount(0);
   }
 });

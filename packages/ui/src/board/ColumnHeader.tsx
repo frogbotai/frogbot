@@ -4,11 +4,15 @@ import type { OptionColor } from '@frogbotai/protocol';
 import type { ReactNode } from 'react';
 
 import { OptionPill } from '../components/option-pill.js';
+import type { ResolvedUserAvatar } from '../components/resolve-user-avatar.js';
 import { Tooltip } from '../components/tooltip.js';
 import { UserAvatar } from '../components/user-avatar.js';
 
-/** A person a column stands for, when the board groups by a relationship to the users collection. */
-export type BoardColumnUser = { email?: string; id: number | string; name?: string };
+/**
+ * A person a column stands for, when the board groups by a relationship to the users collection:
+ * their id, name and picture from `resolveUserAvatar`.
+ */
+export type BoardColumnUser = ResolvedUserAvatar & { id: number | string; name?: string };
 
 /** A board column as its header sees it. */
 export type BoardColumnInfo = {
@@ -55,8 +59,8 @@ export function DefaultColumnHeader({
     title = (
       <span className="frog-board__column-person">
         <UserAvatar
-          colorSeed={String(column.user?.id ?? column.key)}
-          email={column.user?.email}
+          colorSeed={column.key}
+          {...column.user}
           name={column.user?.name ?? column.label}
           size={20}
         />

@@ -3,10 +3,18 @@ import type { Adapter, Author } from 'chat';
 import type { SendEmailOptions } from 'payload';
 import type { z } from 'zod';
 
+import type { AdminIcon } from '../admin/types.js';
 import type { ProviderName } from '../ai/providerNames.js';
 import type { PieceChannelQuestions } from '../channels/questions/types.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
-import type { Tool, ToolAnnotations, ToolCtx, ToolLabel, ToolSummary } from '../tools/types.js';
+import type {
+  Tool,
+  ToolAnnotations,
+  ToolCtx,
+  ToolLabel,
+  ToolModelOutputOf,
+  ToolSummary,
+} from '../tools/types.js';
 import type { TriggerEvent } from '../triggers/types.js';
 import type { TypedUser } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -88,6 +96,8 @@ export type PieceActionDefinition<
    * An app's own tool with the same slug, and its `component`, replaces it.
    */
   component?: Tool['component'];
+  /** What the model sees of a call, copied onto the action's tool. See the tool's `modelOutput`. */
+  modelOutput?: ToolModelOutputOf<Awaited<TResult>>;
   options?: Partial<{
     [TKey in keyof z.output<TInput>]: (args: {
       input: Partial<z.output<TInput>>;
@@ -320,7 +330,15 @@ export type PieceOAuthRecipe<
       nonce?: string;
       req: FrogBotRequest;
     }): Promise<TAccount>;
-    refresh?: (args: { tokens: OAuthTokens; req: FrogBotRequest }) => Promise<OAuthTokens>;
+    /**
+     * Replaces core's `refresh_token` grant to `tokenUrl`, for a provider that refreshes elsewhere.
+     * `app` is the instance's client ID and secret.
+     */
+    refresh?: (args: {
+      tokens: OAuthTokens;
+      req: FrogBotRequest;
+      app?: OAuthApp;
+    }) => Promise<OAuthTokens>;
     authorize?: never;
   };
 
@@ -340,7 +358,7 @@ export type PieceOAuthSignIn<TAuth, TScope extends string = string> = PieceOAuth
 > & {
   /** Starts a sign-in and returns the URL to send the browser to. `returnTo` is absolute. */
   authorize(args: { req: FrogBotRequest; returnTo: string; save: PieceOAuthSave }): Promise<string>;
-  refresh(args: { tokens: OAuthTokens; req: FrogBotRequest }): Promise<OAuthTokens>;
+  refresh(args: { tokens: OAuthTokens; req: FrogBotRequest; app?: OAuthApp }): Promise<OAuthTokens>;
   authorizationUrl?: never;
   tokenUrl?: never;
   issuer?: never;
@@ -434,6 +452,11 @@ export type PieceTypes = {
 export type PieceDefinition<TTypes extends PieceTypes = PieceTypes, TClient = unknown> = {
   slug: string;
   label: string;
+  /**
+   * The icon on the piece's "Continue with" sign-in button: a built-in icon name such as
+   * `brand-google`, or a component path. Not the Linked accounts logo, which is `admin.icon`.
+   */
+  icon?: AdminIcon;
   admin?: PieceAdmin;
   oauth?: PieceOAuthRecipe<TTypes['auth'], TClient> | PieceOAuthSignIn<TTypes['auth']>;
   options?: z.ZodType<TTypes['options']>;

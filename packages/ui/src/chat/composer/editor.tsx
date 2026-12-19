@@ -12,6 +12,7 @@ import type { LexicalEditor } from 'lexical';
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 
 import { ComposerEditorContext, type ComposerEditorContextValue } from './context.js';
+import { DictationTextNode } from './dictation-node.js';
 import { type ComposerFeature, resolveFeatures } from './features.js';
 import { $readPrompt, $writePrompt, type ComposerPrompt } from './prompt.js';
 
@@ -68,7 +69,7 @@ export function ComposerEditor({
     <LexicalComposer
       initialConfig={{
         namespace: 'FrogBotComposer',
-        nodes: resolved.flatMap(({ nodes = [] }) => nodes),
+        nodes: [DictationTextNode, ...resolved.flatMap(({ nodes = [] }) => nodes)],
         editable: !disabled,
         editorState: initialValue ? () => $writePrompt(initialValue, false) : undefined,
         theme: { paragraph: 'fb-composer-editor__paragraph' },

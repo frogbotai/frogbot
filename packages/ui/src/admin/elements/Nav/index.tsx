@@ -1,13 +1,14 @@
 import { RenderServerComponent } from '@payloadcms/ui/elements/RenderServerComponent';
 import type { RootAdminComponents } from 'frogbot';
-import { attachRegisteredFrogBot } from 'frogbot/internal';
+import { attachRegisteredFrogBot, isNavLink } from 'frogbot/internal';
 import type { NavPreferences, PayloadRequest, ServerProps } from 'payload';
 import { formatAdminURL, PREFERENCE_KEYS } from 'payload/shared';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import FolderIcon from '../../../icons/icons/FolderIcon.js';
 import SettingIcon from '../../../icons/icons/SettingIcon.js';
 import TileIcon from '../../../icons/icons/TileIcon.js';
+import { NAV_SECTION_PREFERENCE_PREFIX } from '../../../nav/navSectionPreference.js';
 import {
   getSettingsCollections,
   getSettingsEntries,
@@ -16,30 +17,66 @@ import {
 } from '../../views/Settings/resolveSection.js';
 import { buildPaletteModel } from '../CommandPalette/buildPaletteModel.js';
 import { buildSettingsNav } from '../SettingsNav/buildSettingsNav.js';
-import { buildNavModel } from './buildNavModel.js';
+import { buildNavModel, type NavConfigItem } from './buildNavModel.js';
 import { FrogBotNavClient, FrogBotSettingsNavClient } from './index.client.js';
 import { renderNavIcon } from './renderNavIcon.js';
 import { resolveNavItems } from './resolveNavItems.js';
 
-async function getNavPreferences(req?: PayloadRequest): Promise<NavPreferences | null> {
-  if (!req?.user?.collection) return null;
+type SavedNavPreferences = {
+  nav: (NavPreferences & { width?: number | null }) | null;
+  sections: Record<string, unknown>;
+};
+
+async function getNavPreferences(req?: PayloadRequest): Promise<SavedNavPreferences> {
+  const saved: SavedNavPreferences = { nav: null, sections: {} };
+
+  if (!req?.user?.collection) return saved;
+
   const result = await req.payload.find({
     collection: 'payload-preferences',
     depth: 0,
-    limit: 1,
     overrideAccess: true,
     pagination: false,
     req,
     where: {
       and: [
-        { key: { equals: PREFERENCE_KEYS.NAV } },
+        {
+          or: [
+            { key: { equals: PREFERENCE_KEYS.NAV } },
+            { key: { like: NAV_SECTION_PREFERENCE_PREFIX } },
+          ],
+        },
         { 'user.relationTo': { equals: req.user.collection } },
         { 'user.value': { equals: req.user.id } },
       ],
     },
   });
 
-  return result.docs[0]?.value as NavPreferences | null;
+  for (const { key, value } of result.docs) {
+    if (key === PREFERENCE_KEYS.NAV) saved.nav = value as SavedNavPreferences['nav'];
+    else if (typeof key === 'string' && key.startsWith(NAV_SECTION_PREFERENCE_PREFIX)) {
+      saved.sections[key] = value;
+    }
+  }
+
+  return saved;
+}
+
+function getAccount({ payload, user }: Pick<FrogBotNavProps, 'payload' | 'user'>): {
+  accountEmail?: string;
+  accountName?: string;
+} {
+  const accountUser = user as (Record<string, unknown> & { collection?: string }) | undefined;
+  const titleField = accountUser?.collection
+    ? payload?.collections?.[accountUser.collection]?.config.admin?.useAsTitle
+    : undefined;
+
+  const title = titleField && titleField !== 'id' ? accountUser?.[titleField] : accountUser?.name;
+
+  return {
+    accountEmail: typeof accountUser?.email === 'string' ? accountUser.email : undefined,
+    accountName: (typeof title === 'string' && title.trim()) || undefined,
+  };
 }
 
 export type FrogBotNavProps = {
@@ -105,7 +142,15 @@ export async function FrogBotNav(props: FrogBotNavProps) {
     viewType,
   });
 
-  const modelProps = { config: payload.config, i18n, navItems, permissions, visibleEntities };
+  const navLinks = navItems.filter(isNavLink) as NavConfigItem[];
+  const modelProps = {
+    config: payload.config,
+    i18n,
+    navItems: navLinks,
+    permissions,
+    visibleEntities,
+  };
+
   const settingsEntries =
     frogbotReq && usesFrogBotSettings(payload.config)
       ? (
@@ -157,6 +202,7 @@ export async function FrogBotNav(props: FrogBotNavProps) {
       )
     : [];
 
+  const account = getAccount({ payload, user });
   const accountMenu = {
     afterAccountMenu: (
       <>
@@ -179,22 +225,24 @@ export async function FrogBotNav(props: FrogBotNavProps) {
     });
 
     const fallbackIcons = {
-      collection: <FolderIcon size={18} />,
-      collections: <TileIcon size={18} />,
-      entry: <SettingIcon size={18} />,
+      collection: <FolderIcon size={20} />,
+      collections: <TileIcon size={20} />,
+      entry: <SettingIcon size={20} />,
     };
 
     return (
       <FrogBotSettingsNavClient
         {...accountMenu}
+        {...account}
         chatDetail={chatDetail}
         accountHref={settings.accountHref}
         backHref={settings.backHref}
-        initialOpen={navPreferences?.open}
+        initialOpen={navPreferences.nav?.open}
+        initialWidth={navPreferences.nav?.width ?? undefined}
         items={settings.items.map(({ href, icon, kind, label }) => ({
           href,
           icon:
-            renderNavIcon({ icon, importMap: payload.importMap, serverProps, size: 18 }) ??
+            renderNavIcon({ icon, importMap: payload.importMap, serverProps, size: 20 }) ??
             fallbackIcons[kind],
           label,
         }))}
@@ -206,7 +254,7 @@ export async function FrogBotNav(props: FrogBotNavProps) {
   const navModel = buildNavModel(modelProps);
   const navPreferences = await getNavPreferences(req);
 
-  const configuredItems = navModel.items.map((item) => ({
+  const withIcon = (item: NavConfigItem) => ({
     ...item,
     icon: renderNavIcon({
       className: 'fb-app-sidebar__icon',
@@ -215,7 +263,18 @@ export async function FrogBotNav(props: FrogBotNavProps) {
       serverProps,
       size: 24,
     }),
-  }));
+  });
+
+  const configuredItems = [
+    ...navItems.map((item, index) =>
+      isNavLink(item) ? (
+        withIcon(item)
+      ) : (
+        <Fragment key={`nav-item-${index}`}>{render(item, `nav-item-${index}`)}</Fragment>
+      ),
+    ),
+    ...navModel.topLevelItems.map(withIcon),
+  ];
 
   const beforeNavLinks = admin.components.beforeNavLinks?.map((component, index) =>
     render(component, `before-nav-${index}`),
@@ -225,14 +284,9 @@ export async function FrogBotNav(props: FrogBotNavProps) {
     render(component, `after-nav-${index}`),
   );
 
-  const accountUser = user as (Record<string, unknown> & { collection?: string }) | undefined;
-  const accountEmail = typeof accountUser?.email === 'string' ? accountUser.email : undefined;
-  const titleField = accountUser?.collection
-    ? payload.collections?.[accountUser.collection]?.config.admin?.useAsTitle
-    : undefined;
+  const beforeNav = renderMany(admin.components.beforeNav, 'before-nav-slot');
+  const afterNav = renderMany(admin.components.afterNav, 'after-nav-slot');
 
-  const title = titleField ? accountUser?.[titleField] : accountUser?.name;
-  const accountName = typeof title === 'string' && title ? title : undefined;
   const logo = render(admin.components.graphics?.Icon);
   const homePath = formatAdminURL({ adminRoute: routes.admin, path: '' });
 
@@ -241,16 +295,19 @@ export async function FrogBotNav(props: FrogBotNavProps) {
       {...accountMenu}
       chatDetail={chatDetail}
       CustomAvatar={CustomAvatar}
-      accountEmail={accountEmail}
-      accountName={accountName}
+      {...account}
       accountPath={formatAdminURL({ adminRoute: routes.admin, path: admin.routes.account })}
       afterBottomRail={renderMany(shellComponents.afterBottomRail, 'after-bottom-rail')}
+      afterNav={afterNav?.length ? afterNav : undefined}
       afterNavLinks={afterNavLinks}
       beforeBottomRail={renderMany(shellComponents.beforeBottomRail, 'before-bottom-rail')}
+      beforeNav={beforeNav?.length ? beforeNav : undefined}
       beforeNavLinks={beforeNavLinks}
       beforeSidebarClose={renderMany(shellComponents.beforeSidebarClose, 'before-sidebar-close')}
       homePath={homePath}
-      initialOpen={navPreferences?.open}
+      initialOpen={navPreferences.nav?.open}
+      initialWidth={navPreferences.nav?.width ?? undefined}
+      initialPreferences={navPreferences.sections}
       items={configuredItems}
       logo={logo}
       palette={palette}

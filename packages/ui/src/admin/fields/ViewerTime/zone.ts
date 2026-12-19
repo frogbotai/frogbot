@@ -27,3 +27,14 @@ export function readTimeZoneCookie(cookies: string): string | undefined {
     return undefined;
   }
 }
+
+/** The viewer's zone: the `frogbot-tz` cookie's, else the app's `defaultTimezone`, else UTC. */
+export function viewerTimeZone({
+  cookie,
+  defaultTimezone,
+}: {
+  cookie?: unknown;
+  defaultTimezone?: unknown;
+}): string {
+  return validTimeZone(cookie) ?? validTimeZone(defaultTimezone) ?? 'UTC';
+}

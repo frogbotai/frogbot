@@ -38,6 +38,7 @@
 @import "./components/context-menu.css";
 @import "./components/dialog.css";
 @import "./components/dot.css";
+@import "./components/glow-spinner.css";
 @import "./components/editable-text.css";
 @import "./components/dropdown-menu.css";
 @import "./components/input.css";
@@ -76,9 +77,7 @@
 @import "./chat/attachment-card.css";
 @import "./chat/panel/chat-panel.css";
 @import "./chat/panel/viewers/office.css";
-@import "./chat/context-chips.css";
 @import "./chat/attachments.css";
-@import "./chat/audio-waveform.css";
 @import "./chat/channel-conversation-notice.css";
 @import "./chat/chat-dock.css";
 @import "./chat/chat-history.css";
@@ -88,6 +87,8 @@
 @import "./chat/code-block.css";
 @import "./chat/compaction-part.css";
 @import "./chat/composer-select.css";
+@import "./chat/chat-title.css";
+@import "./chat/composer/add-menu.css";
 @import "./chat/composer/composer.css";
 @import "./chat/composer/mention-node.css";
 @import "./chat/composer/menu.css";
@@ -96,6 +97,7 @@
 @import "./chat/file-reference-part.css";
 @import "./chat/flag-parts.css";
 @import "./chat/greeting.css";
+@import "./chat/agent-home.css";
 @import "./chat/link-list.css";
 @import "./chat/markdown.css";
 @import "./chat/message-actions.css";
@@ -110,6 +112,7 @@
 @import "./chat/part-runs.css";
 @import "./chat/reasoning-part.css";
 @import "./chat/rename-chat-dialog.css";
+@import "./chat/saved-image-card.css";
 @import "./chat/skill-tool-render.css";
 @import "./chat/source-part.css";
 @import "./chat/steered-part.css";

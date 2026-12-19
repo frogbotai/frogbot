@@ -71,14 +71,22 @@ export const Tickets: CollectionConfig = {
 
 `pendingSince` marks each stint in Pending (a new or duplicated ticket starts its own, and other saves keep the stored value), and the `jobId` names that stint, so a save that keeps the ticket pending queues nothing new and a ticket that goes pending, open, pending gets a fresh 48 hours. The old job still wakes, sees a different `pendingSince` and does nothing. Queueing with `req` puts the job in the save's transaction, so if the save fails no job exists. That needs a database that runs transactions: Postgres, MongoDB on a replica set, or SQLite with `transactionOptions: {}`, as the [config below](#see-what-ran) sets. SQLite's default runs without them, and a failed save can leave its job behind.
 
+The Slack piece lives in its own file, as [PIECES.md](PIECES.md#use-a-piece) says:
+
+```ts
+// src/pieces/slack.ts
+import { createSlack } from '@frogbotai/piece-slack';
+
+export const slack = createSlack({ auth: { botToken: process.env.SLACK_BOT_TOKEN! } });
+```
+
 This whole file is the workflow:
 
 ```ts
 // src/jobs/autoSolve.ts
-import { createSlack } from '@frogbotai/piece-slack';
 import type { WorkflowConfig } from 'frogbot/jobs';
 
-const slack = createSlack({ auth: { botToken: process.env.SLACK_BOT_TOKEN! } });
+import { slack } from '../pieces/slack';
 
 const WAIT = 48 * 60 * 60 * 1000;
 

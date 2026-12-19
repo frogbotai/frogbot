@@ -8,10 +8,18 @@ import {
   type Where,
 } from 'frogbot';
 
+import { retryNote, settleNote } from './note.js';
 import { type FileStore, saveReport } from './report.js';
 import { checkActiveRuns, startRun } from './start.js';
 
 export const RUNS_SLUG = 'deep-research-runs';
+
+/** The key of the plugin's settings in the runs collection's `custom`, which the tools read at call time. */
+export const CUSTOM_KEY = 'plugin-deep-research';
+
+/** What the plugin keeps in the runs collection's `custom`. */
+export type DeepResearchSettings = { folder: string; maxActiveRuns: number; users: string };
+
 export const TASK_SLUG = 'deep-research';
 
 /** A queued or running run with no update for this long is treated as stopped, such as after a server restart. */
@@ -189,8 +197,10 @@ const FRESH = {
   recent: [],
   sources: 0,
   failedSearches: 0,
+  cutOff: false,
   finishNow: false,
   error: null,
+  notePending: false,
 };
 
 function retry(maxActiveRuns: number): Endpoint {
@@ -249,15 +259,18 @@ export function runsCollection({
   return {
     slug: RUNS_SLUG,
     admin: { hidden: true, useAsTitle: 'title' },
+    custom: { [CUSTOM_KEY]: { folder, maxActiveRuns, users } satisfies DeepResearchSettings },
     access: { create: () => false, read: own(users), update: () => false, delete: own(users) },
     endpoints: [cancel, finish, retry(maxActiveRuns), saveToFiles({ folder, store })],
-    hooks: { afterRead: [failStale] },
+    hooks: { afterRead: [failStale, retryNote], afterChange: [settleNote] },
     fields: [
       { name: 'title', type: 'text', required: true },
       { name: 'question', type: 'textarea', required: true },
       { name: 'folder', type: 'text' },
       { name: 'user', type: 'relationship', relationTo: users, required: true, index: true },
       { name: 'chat', type: 'text', index: true },
+      { name: 'toolCallId', type: 'text' },
+      { name: 'notePending', type: 'checkbox', defaultValue: false },
       {
         name: 'status',
         type: 'select',
@@ -273,10 +286,12 @@ export function runsCollection({
       { name: 'attempt', type: 'number', defaultValue: 0 },
       { name: 'sources', type: 'number', defaultValue: 0 },
       { name: 'failedSearches', type: 'number', defaultValue: 0 },
+      { name: 'cutOff', type: 'checkbox', defaultValue: false },
       { name: 'cited', type: 'json' },
       { name: 'file', type: 'text' },
       { name: 'report', type: 'relationship', relationTo: store.files },
       { name: 'markdown', type: 'textarea' },
+      { name: 'summary', type: 'textarea' },
       { name: 'error', type: 'text' },
     ],
   };

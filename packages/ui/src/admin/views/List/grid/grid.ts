@@ -1,3 +1,5 @@
+import { getFieldKind } from '../../../fields/kind.js';
+
 /** A list's row height step, saved per user per view. */
 export const ROW_HEIGHTS = ['compact', 'default', 'tall'] as const;
 
@@ -48,6 +50,7 @@ const TYPE_WIDTHS: Record<string, number> = {
   select: 140,
   text: 200,
   textarea: 240,
+  ui: 224,
 };
 
 /** The parts of a field its default column width depends on. */
@@ -61,9 +64,10 @@ export type WidthField = {
 };
 
 /**
- * A column's width when nobody has resized it, from its field's type: the title 320, short
- * key-like text 96, dates 120 (160 with a time), numbers 110, checkboxes 72, selects 140, people
- * 160, other relationships 180 (200 for many), long text 240, and 160 for anything else.
+ * A column's width when nobody has resized it, from its field's type: the title 320, ids,
+ * autonumber keys and short key-like text 96, dates 120 (160 with a time), numbers 110, checkboxes 72, selects 140, people
+ * 160, other relationships 180 (200 for many), long text 240, `ui` fields (row actions, room for two
+ * small buttons) 224, and 160 for anything else.
  */
 export function defaultColumnWidth(
   field: WidthField | undefined,
@@ -71,7 +75,11 @@ export function defaultColumnWidth(
 ): number {
   if (isTitle) return TITLE_WIDTH.default;
   if (!field) return 160;
-  if (field.name === 'id' || (field.type === 'text' && (field.maxLength ?? Infinity) <= 16)) {
+  if (
+    field.name === 'id' ||
+    getFieldKind(field)?.type === 'autonumberKey' ||
+    (field.type === 'text' && (field.maxLength ?? Infinity) <= 16)
+  ) {
     return 96;
   }
 
@@ -118,6 +126,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function clampWidth(width: number): number {
   return Math.round(Math.min(COLUMN_WIDTH.max, Math.max(COLUMN_WIDTH.min, width)));
+}
+
+/**
+ * The width that fits a column: its widest measured header or cell, rounded up and clamped like a
+ * resize. With nothing measured it is the narrowest width.
+ */
+export function fitWidth(measures: number[]): number {
+  return clampWidth(Math.ceil(Math.max(0, ...measures)));
 }
 
 function isRowHeight(value: unknown): value is RowHeight {
@@ -183,7 +199,8 @@ export function headerAccessor(cell: HTMLTableCellElement): string {
   return cell.dataset.column ?? cell.id.replace(/^heading-/, '').replace(/__/g, '.');
 }
 
-function columnSelector(accessor: string): string {
+/** Matches a column's header, body and summary cells by `data-column`, `heading-` id or `cell-` class. */
+export function columnSelector(accessor: string): string {
   const names = [...new Set([accessor, accessor.replace(/\./g, '__')])];
 
   return [

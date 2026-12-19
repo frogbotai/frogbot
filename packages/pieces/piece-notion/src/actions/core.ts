@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { NotionClient } from '../client.js';
 import { databaseFields, notionId } from '../config.js';
+import { propertyIds, resolveDataSource } from '../dataSources.js';
 import { defineAction } from '../define.js';
 import { buildFilters } from '../filtering.js';
 import { buildProperty, hasValue } from '../properties.js';
@@ -10,9 +11,6 @@ import { notionList, notionObject, notionPage, pagination } from '../schemas.js'
 
 const args = z.object({ databaseId: notionId, fields: databaseFields });
 const listOutput = z.object({ success: z.literal(true), data: z.array(notionObject), pagination });
-const schemaResponse = z
-  .object({ properties: z.record(z.string(), z.object({ type: z.string() }).passthrough()) })
-  .passthrough();
 
 async function properties(
   client: NotionClient,
@@ -20,22 +18,19 @@ async function properties(
   fields: Record<string, unknown>,
   signal?: AbortSignal,
 ) {
-  const database = schemaResponse.parse(
-    await client.request({ path: `/databases/${databaseId}`, signal }),
-  );
-
+  const source = await resolveDataSource({ client, id: databaseId, signal });
   const result: Record<string, unknown> = {};
 
   Object.entries(fields).forEach(([name, value]) => {
     if (!hasValue(value)) return;
 
-    const property = database.properties[name];
+    const property = source.properties[name];
     const built = property ? buildProperty(property.type, value) : undefined;
 
     if (built) result[name] = built;
   });
 
-  return result;
+  return { source, values: result };
 }
 
 export const createDatabaseItem = defineAction({
@@ -50,7 +45,7 @@ export const createDatabaseItem = defineAction({
   output: notionPage,
   idempotent: false,
   async run({ client, input, req }) {
-    const values = await properties(
+    const { source, values } = await properties(
       client,
       input.databaseId,
       input.fields,
@@ -71,7 +66,7 @@ export const createDatabaseItem = defineAction({
       method: 'POST',
       path: '/pages',
       body: {
-        parent: { type: 'database_id', database_id: input.databaseId },
+        parent: { type: 'data_source_id', data_source_id: source.id },
         properties: values,
         children,
       },
@@ -94,7 +89,7 @@ export const updateDatabaseItem = defineAction({
   output: notionPage,
   idempotent: true,
   async run({ client, input, req }) {
-    const values = await properties(
+    const { values } = await properties(
       client,
       input.databaseId,
       input.fields,
@@ -203,7 +198,7 @@ function archive<const TSlug extends string>(slug: TSlug, archived: boolean) {
       const result = await client.request({
         method: 'PATCH',
         path: `/pages/${input.itemId}`,
-        body: { archived },
+        body: { in_trash: archived },
         signal: req.signal ?? undefined,
       });
 
@@ -222,7 +217,8 @@ export const listDatabases = defineAction({
     calls.length === 1
       ? 'listed Notion databases'
       : `listed Notion databases ${calls.length} times`,
-  description: 'List accessible databases.',
+  description:
+    'List the databases shared with the connection. Each result is a data source; pass its ID as databaseId to the other database actions.',
   input: z.object({ limit: z.number().min(1).max(100).default(10), cursor: z.string().optional() }),
   output: listOutput,
   idempotent: true,
@@ -232,7 +228,7 @@ export const listDatabases = defineAction({
         method: 'POST',
         path: '/search',
         body: {
-          filter: { value: 'database', property: 'object' },
+          filter: { value: 'data_source', property: 'object' },
           page_size: input.limit,
           start_cursor: input.cursor,
           sort: { direction: 'descending', timestamp: 'last_edited_time' },
@@ -268,18 +264,19 @@ export const listDatabasePages = defineAction({
   output: listOutput,
   idempotent: true,
   async run({ client, input, req }) {
-    const filters = await buildFilters({
+    const source = await resolveDataSource({
       client,
-      databaseId: input.databaseId,
-      fields: input.fields ?? {},
-      match: 'contains',
+      id: input.databaseId,
       signal: req.signal ?? undefined,
     });
+
+    const filters = buildFilters({ source, fields: input.fields ?? {}, match: 'contains' });
 
     const result = notionList.parse(
       await client.request({
         method: 'POST',
-        path: `/databases/${input.databaseId}/query`,
+        path: `/data_sources/${source.id}/query`,
+        query: propertyIds(source),
         body: {
           page_size: input.limit,
           start_cursor: input.cursor,

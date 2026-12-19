@@ -24,7 +24,12 @@ import {
 import type { AiSdkTelemetry } from '../../observability/aiSdkTelemetry.js';
 import { type GatewayLogger, resolveLogger } from '../../observability/logger.js';
 import { otelContextKey } from '../../observability/tracing.js';
-import { getProviderHooks, mergeHooks } from '../../providers/middleware.js';
+import {
+  getProviderDefaultHooks,
+  getProviderHooks,
+  mergeHooks,
+} from '../../providers/middleware.js';
+import { resolveModelAlias } from '../../providers/modelAlias.js';
 import {
   type ProviderModelPolicy,
   type ProviderRegistry,
@@ -103,8 +108,14 @@ export function chatCompletionsRoute(ctx: ChatCompletionsRouteContext) {
       });
 
       const body = parseChatCompletionRequest(await parseJsonBody(c, ctx.maxBodyBytes));
+      const modelId = resolveModelAlias({
+        model: body.model,
+        aliases: ctx.aliases,
+        registry: ctx.registry,
+      });
+
       const resolved = resolveProvider({
-        modelId: body.model,
+        modelId,
         operation,
         providers: ctx.registry,
         models: ctx.models,
@@ -121,7 +132,7 @@ export function chatCompletionsRoute(ctx: ChatCompletionsRouteContext) {
         startedAt,
         context,
         otel,
-        model: body.model,
+        model: modelId,
         provider: resolved.providerName,
       };
 
@@ -139,7 +150,7 @@ export function chatCompletionsRoute(ctx: ChatCompletionsRouteContext) {
         cachingOpts?.prompt_cache_key &&
         !cachingOpts.cached_content &&
         (resolved.providerName === 'google' ||
-          (resolved.providerName === 'vertex' && !isVertexAnthropicModel(body.model)))
+          (resolved.providerName === 'vertex' && !isVertexAnthropicModel(modelId)))
       ) {
         cachingOpts.cached_content = cachingOpts.prompt_cache_key;
       }
@@ -162,7 +173,7 @@ export function chatCompletionsRoute(ctx: ChatCompletionsRouteContext) {
         userAgent: `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`,
       });
 
-      await runHooks(hooks.beforeUpstream, {
+      const upstreamArgs = {
         ...base,
         phase,
         messages,
@@ -171,10 +182,13 @@ export function chatCompletionsRoute(ctx: ChatCompletionsRouteContext) {
         headers,
         providerOptions,
         resolvedModel: model,
-      });
+      };
+
+      await runHooks(hooks.beforeUpstream, upstreamArgs);
 
       forwardMessageProviderOptions(messages, resolved.providerName);
       forwardLanguageParams(providerOptions, resolved.providerName);
+      await runHooks(getProviderDefaultHooks(resolved.providerName), upstreamArgs);
 
       const upstream = createUpstreamSignal(c.req.raw.signal, ctx.upstreamTimeoutMs);
       const aiOptions = {

@@ -71,6 +71,7 @@ export interface Config {
     posts: Post;
     notes: Note;
     journal: Journal;
+    reviews: Review;
     briefs: Brief;
     memos: Memo;
     cards: Card;
@@ -78,6 +79,7 @@ export interface Config {
     scraps: Scrap;
     todos: Todo;
     contacts: Contact;
+    'field-notes': FieldNote;
     'api-keys': ApiKey;
     'audit-logs': AuditLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
@@ -92,6 +94,7 @@ export interface Config {
     posts: PostsSelect;
     notes: NotesSelect;
     journal: JournalSelect;
+    reviews: ReviewsSelect;
     briefs: BriefsSelect;
     memos: MemosSelect;
     cards: CardsSelect;
@@ -99,6 +102,7 @@ export interface Config {
     scraps: ScrapsSelect;
     todos: TodosSelect;
     contacts: ContactsSelect;
+    'field-notes': FieldNotesSelect;
     'api-keys': ApiKeysSelect;
     'audit-logs': AuditLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
@@ -183,15 +187,9 @@ export interface User {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -251,6 +249,29 @@ export interface Journal {
   id: number;
   title?: string | null;
   mood?: string | null;
+  weather?: {
+    sky?: string | null;
+  };
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviews".
+ */
+export interface Review {
+  id: number;
+  title?: string | null;
+  review?: ('draft' | 'in-review' | 'approved') | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -272,6 +293,13 @@ export interface Brief {
   title?: string | null;
   done?: boolean | null;
   owner?: string | null;
+  /**
+   * Checked by legal before release.
+   */
+  compliance?: {
+    approved?: boolean | null;
+    reviewer?: string | null;
+  };
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -430,6 +458,40 @@ export interface Contact {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "field-notes".
+ */
+export interface FieldNote {
+  id: number;
+  title: string;
+  /**
+   * The page this note belongs to, as its path.
+   */
+  page?: string | null;
+  /**
+   * Lets this key create other keys, up to its own access.
+   */
+  canMintKeys?: boolean | null;
+  /**
+   * The note that minted this one.
+   */
+  mintedBy?: (number | null) | FieldNote;
+  section?: string | null;
+  stage?: 'draft' | null;
+  due?: string | null;
+  owner?: (number | null) | User;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "api-keys".
  */
 export interface ApiKey {
@@ -440,17 +502,8 @@ export interface ApiKey {
   tokenHash: string;
   lastUsedAt?: string | null;
   revokedAt?: string | null;
-  /**
-   * The key stops working at this time. Empty when it never expires.
-   */
   expiresAt?: string | null;
-  /**
-   * Requests made with this key can mint and rotate keys no broader than it.
-   */
   canMint?: boolean | null;
-  /**
-   * The key that minted this one. Empty when a signed-in session did.
-   */
   mintedBy?: (number | null) | ApiKey;
   updatedAt: string;
   createdAt: string;
@@ -588,6 +641,24 @@ export interface NotesSelect {
 export interface JournalSelect {
   title?: boolean;
   mood?: boolean;
+  weather?:
+    | boolean
+    | {
+        sky?: boolean;
+      };
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  _status?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviews_select".
+ */
+export interface ReviewsSelect {
+  title?: boolean;
+  review?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -602,6 +673,12 @@ export interface BriefsSelect {
   title?: boolean;
   done?: boolean;
   owner?: boolean;
+  compliance?:
+    | boolean
+    | {
+        approved?: boolean;
+        reviewer?: boolean;
+      };
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -703,6 +780,24 @@ export interface ContactsSelect {
   bio?: boolean;
   internalNotes?: boolean;
   nickname?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "field-notes_select".
+ */
+export interface FieldNotesSelect {
+  title?: boolean;
+  page?: boolean;
+  canMintKeys?: boolean;
+  mintedBy?: boolean;
+  section?: boolean;
+  stage?: boolean;
+  due?: boolean;
+  owner?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -814,6 +909,7 @@ export interface CollectionQueryWidget {
       | 'posts'
       | 'notes'
       | 'journal'
+      | 'reviews'
       | 'briefs'
       | 'memos'
       | 'cards'
@@ -821,6 +917,7 @@ export interface CollectionQueryWidget {
       | 'scraps'
       | 'todos'
       | 'contacts'
+      | 'field-notes'
       | 'api-keys'
       | 'audit-logs';
     where?:
@@ -851,6 +948,7 @@ export interface ActivityWidget {
           | 'posts'
           | 'notes'
           | 'journal'
+          | 'reviews'
           | 'briefs'
           | 'memos'
           | 'cards'
@@ -858,6 +956,7 @@ export interface ActivityWidget {
           | 'scraps'
           | 'todos'
           | 'contacts'
+          | 'field-notes'
           | 'api-keys'
           | 'audit-logs'
         )[]

@@ -142,14 +142,23 @@ export async function canUseAgent({
   return { allowed: true };
 }
 
+/**
+ * The agents this person can chat with: neither `subagent` nor `hidden`, allowed by `access`, and
+ * with a model they may use. `pages: true` keeps only those with an admin page, leaving out the ones
+ * `admin.page: false` turns off.
+ */
 export async function listAgents({
   req,
+  pages = false,
 }: {
   req: FrogBotRequest;
+  pages?: boolean;
 }): Promise<ManifestResponse['agents']> {
   const agents: ManifestResponse['agents'] = [];
 
   for (const agent of await listableAgents({ req })) {
+    if (pages && agent.config.admin?.page === false) continue;
+
     const model = await userDefaultModel({ agent, req }).catch((error: unknown) => {
       req.frogbot.logger.error(
         { err: error, agent: agent.slug },

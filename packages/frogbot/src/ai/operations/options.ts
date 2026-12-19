@@ -15,9 +15,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function isJSONValue(value: unknown, ancestors: Set<object>): value is JSONValue {
   if (value === null) return true;
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-    return true;
-  }
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (typeof value === 'string' || typeof value === 'boolean') return true;
 
   if (Array.isArray(value)) {
     if (ancestors.has(value)) return false;

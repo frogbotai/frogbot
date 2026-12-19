@@ -7,11 +7,16 @@ import {
   type FieldType,
   RenderCustomComponent,
 } from '@payloadcms/ui';
-import type { NumberFieldClientProps, SelectFieldClientProps, TextFieldClientProps } from 'payload';
+import type {
+  NumberFieldClientProps,
+  SelectFieldClientProps,
+  TextFieldClientProps,
+  UploadFieldClientProps,
+} from 'payload';
 import { type CSSProperties, type ReactNode, useMemo } from 'react';
 
 export type KindFieldLayoutProps = {
-  base: 'number' | 'select' | 'text';
+  base: 'number' | 'select' | 'text' | 'upload';
   children: ReactNode;
   className: string;
   customComponents: FieldType<unknown>['customComponents'];
@@ -19,7 +24,8 @@ export type KindFieldLayoutProps = {
   field:
     | NumberFieldClientProps['field']
     | SelectFieldClientProps['field']
-    | TextFieldClientProps['field'];
+    | TextFieldClientProps['field']
+    | UploadFieldClientProps['field'];
   labelAs?: 'label' | 'span';
   path: string;
   readOnly?: boolean;

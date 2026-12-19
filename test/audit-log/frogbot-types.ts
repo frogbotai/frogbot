@@ -163,15 +163,9 @@ export interface Account {
         refreshedAt?: string | null;
         label?: string | null;
         type?: string | null;
-        metadata?:
-          | {
-              [k: string]: unknown;
-            }
-          | unknown[]
-          | string
-          | number
-          | boolean
-          | null;
+        metadata?: {
+          [k: string]: unknown;
+        } | null;
       }[]
     | null;
   password?: string | null;
@@ -257,17 +251,8 @@ export interface Credential {
   tokenHash: string;
   lastUsedAt?: string | null;
   revokedAt?: string | null;
-  /**
-   * The key stops working at this time. Empty when it never expires.
-   */
   expiresAt?: string | null;
-  /**
-   * Requests made with this key can mint and rotate keys no broader than it.
-   */
   canMint?: boolean | null;
-  /**
-   * The key that minted this one. Empty when a signed-in session did.
-   */
   mintedBy?: (number | null) | Credential;
   updatedAt: string;
   createdAt: string;

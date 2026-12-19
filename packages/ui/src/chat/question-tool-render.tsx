@@ -3,13 +3,13 @@
 import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
 
 import { Button } from '../components/button.js';
+import { GlowSpinner } from '../components/glow-spinner.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/tabs.js';
 import { Textarea } from '../components/textarea.js';
 import CheckIcon from '../icons/icons/CheckIcon.js';
 import CheckmarkCircleIcon from '../icons/icons/CheckmarkCircleIcon.js';
 import CloseIcon from '../icons/icons/CloseIcon.js';
 import HourglassIcon from '../icons/icons/HourglassIcon.js';
-import LoadingIcon from '../icons/icons/LoadingIcon.js';
 import QuestionMarkCircleIcon from '../icons/icons/QuestionMarkCircleIcon.js';
 import type { ToolRendererProps } from './tool-registry.js';
 
@@ -101,12 +101,7 @@ export function QuestionToolRender({
   }
 
   if (part.state === 'input-streaming' || questions.length === 0) {
-    return (
-      <QuestionCard
-        icon={<LoadingIcon className="fb-question-tool__icon fb-question-tool__icon--loading" />}
-        title="Preparing question"
-      />
-    );
+    return <QuestionCard icon={<GlowSpinner />} title="Preparing question" />;
   }
 
   if (isReadonly) return <QuestionWaiting channelLabel={channelLabel} questions={questions} />;

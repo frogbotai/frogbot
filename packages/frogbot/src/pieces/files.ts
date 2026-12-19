@@ -4,7 +4,6 @@ import { z } from 'zod';
 
 import { saveChatAsset } from '../chat/saveAsset.js';
 import type { DocID } from '../collections/config/types.js';
-import { frogbotError } from '../errors/catalog.js';
 import type { ToolCtx } from '../tools/types.js';
 import type { TypeWithID } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -14,8 +13,8 @@ import {
   looksLikePointer,
   parsePointer,
 } from '../uploads/pointer.js';
-import { fileReadError, pointerCollection } from '../uploads/readPointer.js';
-import { readStoredBytes } from '../uploads/storedFile.js';
+import { fileReadError } from '../uploads/readPointer.js';
+import { findRunFile, readRunFileBytes } from '../uploads/runFile.js';
 
 /**
  * A document in the files collection. Its shape is the same whatever collections the app declares.
@@ -84,79 +83,28 @@ export function filesCollectionSlug(req: FrogBotRequest, piece: string): string 
 
 type StoredFile = { collection: string; doc: PieceFile; pointer: FilePointer };
 
-async function readDoc(label: string, read: () => Promise<PieceFile>): Promise<PieceFile> {
-  try {
-    return await read();
-  } catch (error) {
-    throw fileReadError(error, label);
-  }
-}
-
-async function findAsset(
-  req: FrogBotRequest,
-  collection: string,
-  id: string,
-  { overrideAccess, depth }: { overrideAccess: boolean; depth?: number },
-): Promise<PieceFile> {
-  const label = formatPointer({ role: 'asset', id });
-
-  if (!overrideAccess) {
-    return readDoc(label, () =>
-      req.frogbot.findByID({ collection, id, depth, req, overrideAccess: false }),
-    );
-  }
-
-  const chatId = chatTarget(req)?.agent.chatId;
-
-  if (chatId === undefined) {
-    throw frogbotError(
-      'chat.file-forbidden',
-      `File '${label}' is a chat attachment, and a run outside a chat (such as a schedule) can't read one. Save it to the files collection and use its file: pointer.`,
-    );
-  }
-
-  const { docs } = await req.frogbot.find({
-    collection,
-    where: { and: [{ id: { equals: id } }, { chat: { equals: chatId } }] },
-    depth: depth ?? 0,
-    limit: 1,
-    pagination: false,
-    req,
-    overrideAccess: true,
-  });
-
-  const [doc] = docs;
-
-  if (!doc) throw frogbotError('chat.file-not-found', `File '${label}' not found in this chat.`);
-
-  return doc;
-}
-
 async function findStoredFile(
   req: FrogBotRequest,
   piece: string,
   { id, overrideAccess, depth }: { id: DocID; overrideAccess: boolean; depth?: number },
 ): Promise<StoredFile> {
-  if (!looksLikePointer(id)) {
-    const collection = requireFilesSlug(req, piece);
-    const pointer: FilePointer = { role: 'file', id: String(id) };
-    const doc = await readDoc(formatPointer(pointer), () =>
-      req.frogbot.findByID({ collection, id, depth, req, overrideAccess }),
-    );
+  if (looksLikePointer(id)) {
+    const pointer = parsePointer(id);
+    const chatId = chatTarget(req)?.agent.chatId;
 
-    return { collection, doc, pointer };
+    return { ...(await findRunFile({ req, pointer, overrideAccess, chatId, depth })), pointer };
   }
 
-  const pointer = parsePointer(id);
-  const collection = pointerCollection(req, pointer);
-  const doc =
-    pointer.role === 'asset'
-      ? await findAsset(req, collection, pointer.id, { overrideAccess, depth })
-      : await readDoc(formatPointer(pointer), () =>
-          req.frogbot.findByID({ collection, id: pointer.id, depth, req, overrideAccess }),
-        );
+  const collection = requireFilesSlug(req, piece);
+  const pointer: FilePointer = { role: 'file', id: String(id) };
 
-  return { collection, doc, pointer };
+  try {
+    const doc = await req.frogbot.findByID({ collection, id, depth, req, overrideAccess });
+
+    return { collection, doc, pointer };
+  } catch (error) {
+    throw fileReadError(error, formatPointer(pointer));
+  }
 }
 
 function withPointerId({ doc, pointer }: StoredFile): PieceFile {
@@ -197,25 +145,12 @@ export async function readPieceFile(
   args: PieceFileArgs & { id: DocID; maxBytes?: number; timeoutMs?: number },
 ): Promise<PieceFileContent> {
   const stored = await findStoredFile(req, piece, { ...args, depth: 0 });
-  const { doc, collection } = stored;
   const pointer = formatPointer(stored.pointer);
-  const { filename, mimeType, prefix } = doc;
-
-  if (typeof filename !== 'string') {
-    throw frogbotError('chat.file-unavailable', `File '${pointer}' is unavailable.`);
-  }
-
-  const data = await readStoredBytes({
+  const file = await readRunFileBytes({
     req,
-    collection,
-    doc: {
-      id: doc.id,
-      filename,
-      filesize: doc.filesize,
-      ...(typeof prefix === 'string' ? { prefix } : {}),
-    },
+    collection: stored.collection,
+    doc: stored.doc,
     label: pointer,
-    signal: req.signal,
     maxBytes: args.maxBytes,
     timeoutMs: args.timeoutMs,
   });
@@ -223,9 +158,9 @@ export async function readPieceFile(
   return {
     doc: withPointerId(stored),
     pointer,
-    data,
-    filename,
-    mimeType: typeof mimeType === 'string' ? mimeType : 'application/octet-stream',
+    data: file.data,
+    filename: file.filename,
+    mimeType: file.mimeType,
   };
 }
 

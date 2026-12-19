@@ -43,11 +43,24 @@ const starterAgents = {
 };
 
 const profiles: Record<string, { title: RegExp; agents: object; liveKeys: string[] }> = {
+  agency: {
+    title: /<title>[^<]*- FrogBot<\/title>/,
+    agents: {
+      defaultAgent: 'assistant',
+      agents: [
+        expect.objectContaining({ slug: 'assistant', defaultModel: 'openai/gpt-5.4-mini' }),
+        expect.objectContaining({ slug: 'general', defaultModel: 'openai/gpt-5.4-mini' }),
+      ],
+    },
+    liveKeys: ['OPENAI_API_KEY'],
+  },
   gateway: {
     title: /<title>[^<]*- AI Gateway<\/title>/,
     agents: {
       defaultAgent: 'assistant',
-      agents: [expect.objectContaining({ slug: 'assistant', defaultModel: 'bedrock/zai.glm-5' })],
+      agents: [
+        expect.objectContaining({ slug: 'assistant', defaultModel: 'bedrock/us.zai.glm-5.4' }),
+      ],
     },
     liveKeys: ['AWS_BEARER_TOKEN_BEDROCK'],
   },

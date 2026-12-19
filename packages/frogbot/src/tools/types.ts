@@ -11,7 +11,11 @@ import type { ToolApprovalOption } from './approval.js';
 
 export type ToolCtx = {
   req: FrogBotRequest;
-  agent: { slug: string; runId: string; chatId?: number | string };
+  /**
+   * The agent running the call. `toolCallId` is this call's ID inside a model's turn, which
+   * `updateToolOutput` takes to change the call's stored result later.
+   */
+  agent: { slug: string; runId: string; chatId?: number | string; toolCallId?: string };
   /**
    * Whether the run is trusted: `true` on code-started runs such as schedules, `false` when a
    * person is chatting. Forward it to Local API calls so they skip access only on trusted runs.
@@ -78,6 +82,18 @@ export type ToolOutputLimits = {
   bytes?: number;
 };
 
+/** What the model sees of a tool call: its text, and saved files as `file:<id>` or `asset:<id>`. */
+export type ToolModelOutput = {
+  text: string;
+  /** Pointers to saved files, such as the `id` that `createPieceFile` returns. */
+  files?: string[];
+};
+
+/** A tool's `modelOutput`: what the model sees of one finished call's result. */
+export type ToolModelOutputOf<TOutput = unknown> = {
+  modelOutput(output: TOutput): ToolModelOutput;
+}['modelOutput'];
+
 export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = BaseTool<TSchema> & {
   /** The name people see, such as `Exa: Search`. Defaults to `slug`. */
   label?: ToolLabel;
@@ -85,7 +101,7 @@ export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = Bas
   summary?: ToolSummary<z.infer<TSchema>, Awaited<TResult>>;
   /**
    * Whether the `component` card stays out of folded chat lines, at every detail level. Set it on
-   * an interactive card, such as a to-do list or an artifact; leave it off for a display card, such
+   * an interactive card, such as an artifact or a question; leave it off for a display card, such
    * as search results, which folds with its run and shows when the line opens. A tool with
    * `artifact: true` always keeps its own row.
    * @default `true` with `panel`, otherwise `false`
@@ -105,6 +121,14 @@ export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = Bas
    */
   maxOutput?: ToolOutputLimits | false;
   /**
+   * What the model sees of a finished call, in place of the result: `text`, cut by `maxOutput`,
+   * and the saved files in `files`, which the model gets as images or documents. The chat keeps
+   * the full result and never the files' bytes: core reads each file again, with the run's access,
+   * whenever the call is sent to a model. A file that no longer loads becomes a line naming it.
+   * Keep it pure: it runs on every replay of the chat.
+   */
+  modelOutput?: ToolModelOutputOf<Awaited<TResult>>;
+  /**
    * Whether a person approves each call before `execute` runs: `'ask'` pauses unless the chat
    * auto-approves, `'required'` always pauses, and a function decides per call.
    * @default false
@@ -122,7 +146,11 @@ export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = Bas
    * `ctx`; the model never sees what it returns. When it throws, the error is logged and the call
    * adds no sources.
    */
-  sources?: (result: TResult, ctx: ToolCtx) => ToolSource[] | Promise<ToolSource[]>;
+  sources?: (
+    result: TResult,
+    ctx: ToolCtx,
+    input: z.infer<TSchema>,
+  ) => ToolSource[] | Promise<ToolSource[]>;
   /** Hints for clients about what a call does. FrogBot doesn't act on them; MCP clients may. */
   annotations?: ToolAnnotations;
 };
@@ -162,7 +190,16 @@ export type ClientToolAccess = (args: {
   call: PendingCall;
 }) => boolean | Promise<boolean>;
 
-export type ClientToolValidate = (args: { input: unknown; output: unknown }) => true | string;
+/**
+ * Checks a parsed answer against the stored call, with the answering person's `req` for what only
+ * the server knows, such as whether they may read the record the answer names. Returns `true` to
+ * accept or a message to refuse it with.
+ */
+export type ClientToolValidate = (args: {
+  req: FrogBotRequest;
+  input: unknown;
+  output: unknown;
+}) => true | string | Promise<true | string>;
 
 export type ClientToolConfig = {
   kind: string;
@@ -180,7 +217,7 @@ export type ClientTool<
   summary?: ToolSummary<z.infer<TSchema>, z.infer<TOutputSchema>>;
   /**
    * Whether the `component` card stays out of folded chat lines, at every detail level. Set it on
-   * an interactive card, such as a to-do list or an artifact; leave it off for a display card, such
+   * an interactive card, such as an artifact or a question; leave it off for a display card, such
    * as search results, which folds with its run and shows when the line opens.
    * @default true
    */
@@ -188,6 +225,16 @@ export type ClientTool<
 
   outputSchema: TOutputSchema;
   client: ClientToolConfig;
+  /**
+   * The records an answered call drew on, read from the answer once the turn goes on. Each shows
+   * as a source under the answer, as a server tool's do. Runs with the turn's `ctx`; the model never
+   * sees what it returns. When it throws, the error is logged and the call adds no sources.
+   */
+  sources?: (
+    output: z.infer<TOutputSchema>,
+    ctx: ToolCtx,
+    input: z.infer<TSchema>,
+  ) => ToolSource[] | Promise<ToolSource[]>;
   execute?: never;
   approval?: never;
   access?: never;
