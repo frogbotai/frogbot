@@ -200,6 +200,8 @@ function AddSlide({ deck, onAddSlide }: AddSlideProps) {
 
 export type SlideToolbarProps = ViewProps &
   AddSlideProps & {
+    undoAgent?: boolean;
+    redoAgent?: boolean;
     canUndo: boolean;
     canRedo: boolean;
     canExport: boolean;
@@ -216,6 +218,8 @@ export type SlideToolbarProps = ViewProps &
 export function SlideToolbar({
   deck,
   onAddSlide,
+  undoAgent,
+  redoAgent,
   canUndo,
   canRedo,
   canExport,
@@ -242,7 +246,7 @@ export function SlideToolbar({
               aria-label="Undo"
               disabled={!canUndo}
               onClick={onUndo}
-              title="Undo"
+              title={undoAgent ? 'Undo agent edit' : 'Undo'}
               type="button"
             >
               <RedoIcon aria-hidden className="fb-slides-undo" size={17} />
@@ -252,7 +256,7 @@ export function SlideToolbar({
               aria-label="Redo"
               disabled={!canRedo}
               onClick={onRedo}
-              title="Redo"
+              title={redoAgent ? 'Redo agent edit' : 'Redo'}
               type="button"
             >
               <RedoIcon aria-hidden size={17} />

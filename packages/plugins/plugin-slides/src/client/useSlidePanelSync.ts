@@ -4,7 +4,7 @@ import type { ArtifactAction, ArtifactPanelContext } from '@frogbotai/ui/chat/ar
 import { useEffect, useRef } from 'react';
 
 import { extractSlideTitle, type SlideRecord, type SlidesDeck } from '../schema.js';
-import type { SelectedElementInfo } from './canvas-geometry.js';
+import { type SelectedElementInfo, selectionName } from './canvas-geometry.js';
 
 export type UseSlidePanelSyncOptions = {
   slideCount: number;
@@ -139,7 +139,7 @@ export function useSlidePanelSync({
 
     const heading = extractSlideTitle(currentSlide, activeIndex);
     const label = selectedInfo
-      ? `Slide ${activeIndex + 1} › ${selectedInfo.tag}`
+      ? `Slide ${activeIndex + 1} › ${selectionName(selectedInfo)}`
       : `Slide ${activeIndex + 1}`;
 
     const selectionParts = [
