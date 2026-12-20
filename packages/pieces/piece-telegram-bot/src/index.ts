@@ -87,6 +87,7 @@ const telegramBotChannel = {
 export const createTelegramBot = definePiece({
   slug: 'telegramBot',
   label: 'Telegram',
+  icon: 'brand-telegram',
   admin: { description: 'Build chatbots and respond to Telegram updates', group: 'Communication' },
   auth: telegramBotAuth,
   options: telegramBotOptions,

@@ -32,6 +32,7 @@ export const trelloScopes = [] as const;
 export const createTrello = definePiece({
   slug: 'trello',
   label: 'Trello',
+  icon: 'brand-trello',
   admin: {
     description: 'Manage Trello cards, attachments, and card events',
     group: 'Productivity',

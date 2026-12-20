@@ -2,6 +2,7 @@ import type { ReasoningVariant } from '@frogbotai/gateway';
 import type { AgentModelNotice } from '@frogbotai/protocol';
 import { getTranslation } from '@payloadcms/translations';
 
+import { type IconName, iconNames } from '../admin/icons.js';
 import { canUseAIModel } from '../ai/access.js';
 import { resolveModelInputs } from '../ai/modelInputs.js';
 import { resolveModelName } from '../ai/modelName.js';
@@ -13,7 +14,7 @@ import { keepsOwnRow } from '../chat/turn/summaries.js';
 import type { ManifestResponse } from '../chat/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import { isFrogBotError } from '../errors/FrogBotError.js';
-import { pieceToolInstance } from '../pieces/definePiece.js';
+import { pieceInstanceDefinition, pieceToolInstance } from '../pieces/definePiece.js';
 import { isClientTool } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type {
@@ -214,6 +215,7 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
     const inputs = agentInputs({ config: req.frogbot.config.ai!, models });
     const shown = agentNotices({ notices, models });
     const toolLabels = agentToolLabels({ agent, req });
+    const toolIcons = agentToolIcons(agent);
     const detail = agent.config.chat?.detail;
     const ownRowTools = (agent.config.tools ?? []).filter(keepsOwnRow).map(({ slug }) => slug);
     const artifactTools = (agent.config.tools ?? []).flatMap((tool) =>
@@ -234,6 +236,7 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
       ...(shown ? { notices: shown } : {}),
       ...(asksApproval(agent) ? { approval: true as const } : {}),
       ...(toolLabels ? { toolLabels } : {}),
+      ...(toolIcons ? { toolIcons } : {}),
       ...(detail ? { detail } : {}),
       ...(ownRowTools.length > 0 ? { ownRowTools } : {}),
       ...(artifactTools.length > 0 ? { artifactTools } : {}),
@@ -263,6 +266,19 @@ function agentToolLabels({
   );
 
   return labels.length > 0 ? Object.fromEntries(labels) : undefined;
+}
+
+function agentToolIcons(agent: AgentInstance): AgentManifestEntry['toolIcons'] {
+  const icons = (agent.config.tools ?? []).flatMap((tool) => {
+    const piece = pieceToolInstance(tool);
+    const icon = piece ? pieceInstanceDefinition(piece).icon : undefined;
+
+    return typeof icon === 'string' && iconNames.includes(icon as IconName)
+      ? [[tool.slug, icon] as const]
+      : [];
+  });
+
+  return icons.length > 0 ? Object.fromEntries(icons) : undefined;
 }
 
 function asksApproval(agent: AgentInstance): boolean {
