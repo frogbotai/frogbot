@@ -9,7 +9,7 @@ import type { Endpoint } from '../../endpoints/types.js';
 import { frogbotError } from '../../errors/catalog.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { relationID } from '../../utilities/relationID.js';
-import { findChat } from '../findChat.js';
+import { findChat, findWritableChat } from '../findChat.js';
 import { validateChatMessages } from '../validateMessages.js';
 import { actorFromRequest } from './actor.js';
 import { continueTurn } from './continueTurn.js';
@@ -17,7 +17,7 @@ import type { TurnMessageDocument } from './messages.js';
 import { findMessage } from './messages.js';
 import { discardQueuedMessage, isSameActor, updateQueuedMessage } from './queue.js';
 import { listPendingCalls, settleClientToolCall } from './settle.js';
-import { findTurnState } from './state.js';
+import { findTurnState, requestStop } from './state.js';
 import { allClientTools } from './streamTurn.js';
 
 const settleSchema = z.union([
@@ -31,6 +31,8 @@ const settleSchema = z.union([
     })
     .strict(),
 ]);
+
+const stopSchema = z.object({ turnId: z.string().min(1) }).strict();
 
 const queuedMessageSchema = z
   .object({
@@ -109,7 +111,7 @@ export function buildTurnEndpoints(): Endpoint[] {
           chatId,
           agentSlug: agent.slug,
           clientTools: allClientTools(agent),
-          abortSignal: req.signal ?? undefined,
+          ...(agent.config.stopOnDisconnect ? { abortSignal: req.signal ?? undefined } : {}),
         });
 
         if (!('persistence' in turn)) {
@@ -122,6 +124,32 @@ export function buildTurnEndpoints(): Endpoint[] {
           settlement,
           ...(await agentResult({ req, agent, chatId, turn: { result: turn } })),
         });
+      },
+    },
+    {
+      path: '/agents/:slug/chats/:chatId/stop',
+      method: 'post',
+      handler: async (req: FrogBotRequest) => {
+        const { chatId } = await resolveChatRoute(req, { write: true });
+        const body = stopSchema.safeParse(await req.json?.().catch(() => null));
+
+        if (!body.success) {
+          throw frogbotError('request.invalid', 'Body must include the `turnId` to stop.');
+        }
+
+        const result = await requestStop({ req, chatId, turnId: body.data.turnId });
+
+        if (!result.stopped) {
+          throw frogbotError('turn.not-running', {
+            detail: 'That turn is no longer running.',
+            data: { currentTurnId: result.currentTurnId },
+          });
+        }
+
+        return Response.json(
+          { status: 'stopping', chatId, turnId: body.data.turnId },
+          { status: 202 },
+        );
       },
     },
     {
@@ -167,7 +195,7 @@ export function buildTurnEndpoints(): Endpoint[] {
 
 async function resolveChatRoute(
   req: FrogBotRequest,
-  { turn = false }: { turn?: boolean } = {},
+  { turn = false, write = false }: { turn?: boolean; write?: boolean } = {},
 ): Promise<ChatRoute> {
   const agent = getAgent({ req, slug: req.routeParams?.slug as string | undefined });
 
@@ -175,7 +203,7 @@ async function resolveChatRoute(
 
   if (turn) assertChattable({ agent });
 
-  const chat = await findChat({
+  const chat = await (write ? findWritableChat : findChat)({
     req,
     agentSlug: agent.slug,
     chatId: req.routeParams?.chatId as DocID,

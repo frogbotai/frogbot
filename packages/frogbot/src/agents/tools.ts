@@ -29,8 +29,16 @@ export type AISDKTools = Record<
     >
 >;
 
-/** A tool call's live output (`delta`, starting at character `offset`) or a heartbeat (neither). */
-export type ToolActivity = { toolCallId: string; offset?: number; delta?: string };
+/**
+ * A tool call's live output (`delta`, starting at character `offset`), its `start` or `end`, or a
+ * heartbeat (none of them).
+ */
+export type ToolActivity = {
+  toolCallId: string;
+  offset?: number;
+  delta?: string;
+  state?: 'start' | 'end';
+};
 
 /** Receives each tool call's live output and heartbeats during a chat turn. */
 export type ToolActivitySink = (activity: ToolActivity) => void;
@@ -66,6 +74,8 @@ export function toAISDKTools(
               const ctx = { ...rest, agent: { ...rest.agent, toolCallId } };
               const live = liveToolCall(toolCallId, onToolActivity);
 
+              onToolActivity?.({ toolCallId, state: 'start' });
+
               try {
                 return await t.execute(input, {
                   ...ctx,
@@ -77,6 +87,7 @@ export function toAISDKTools(
                 throw new ToolFailure(error);
               } finally {
                 live.close();
+                onToolActivity?.({ toolCallId, state: 'end' });
               }
             },
             ...(t.modelOutput

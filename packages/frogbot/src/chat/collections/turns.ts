@@ -28,6 +28,7 @@ export function defaultChatTurnsCollection(): CollectionConfig {
       },
       { name: 'attempt', type: 'text' },
       { name: 'leaseUntil', type: 'date' },
+      { name: 'stopRequestedAt', type: 'date' },
     ],
   };
 }

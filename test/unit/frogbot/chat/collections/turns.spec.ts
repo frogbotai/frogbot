@@ -24,6 +24,7 @@ describe('defaultChatTurnsCollection', () => {
       'state',
       'attempt',
       'leaseUntil',
+      'stopRequestedAt',
     ]);
     expect(collection.fields.find((f) => 'name' in f && f.name === 'state')).toMatchObject({
       type: 'select',

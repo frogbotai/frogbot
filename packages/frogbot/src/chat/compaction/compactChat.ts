@@ -9,9 +9,9 @@ import { markMemoryAgentRun } from '../../memory/run-context.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { findWritableChat } from '../findChat.js';
 import { loadChatHistory, persistTurnMessage } from '../turn/messages.js';
-import { promoteQueuedMessage } from '../turn/queue.js';
+import { releaseIdleTurn } from '../turn/releaseIdleTurn.js';
 import { assertStoredSelection, findGoverningSelection } from '../turn/selection.js';
-import { claimTurn, holdTurn, releaseTurn } from '../turn/state.js';
+import { claimTurn, holdTurn } from '../turn/state.js';
 import type { CompactionPart } from './history.js';
 import { compact, createCompactionRun } from './run.js';
 
@@ -96,8 +96,6 @@ export async function compactChat({
   } finally {
     lease.stop();
 
-    if (await releaseTurn({ req, claim, state: 'idle' })) {
-      await promoteQueuedMessage({ req, chatId: chat.id });
-    }
+    await releaseIdleTurn({ req, claim, lease });
   }
 }
