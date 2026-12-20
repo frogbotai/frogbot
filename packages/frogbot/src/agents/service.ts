@@ -273,24 +273,28 @@ function agentToolLabels({
   return labels.length > 0 ? Object.fromEntries(labels) : undefined;
 }
 
+const MANIFEST_CATALOG_TIMEOUT = 5_000;
+
 async function agentComposerTools(agent: AgentInstance, req: FrogBotRequest): Promise<string[]> {
   const own = (agent.config.tools ?? []).flatMap(({ slug, position }) =>
     position === 'composer' ? [slug] : [],
   );
 
-  const servers = (agent.config.mcp ?? []).filter(({ tools }) =>
+  const servers = agent.config.mcp ?? [];
+  const docks = servers.some(({ tools }) =>
     Object.values(tools ?? {}).some(({ position }) => position === 'composer'),
   );
 
   const connections = mcpConnectionsOf(agent);
 
-  if (servers.length === 0 || !connections) return own;
+  if (!docks || !connections) return own;
 
   const { composer } = await resolveMCPTools({
     agent: agent.slug,
     servers,
     connections,
     reserved: new Set((agent.config.tools ?? []).map(({ slug }) => slug)),
+    abortSignal: AbortSignal.timeout(MANIFEST_CATALOG_TIMEOUT),
     logger: req.frogbot.logger,
   });
 

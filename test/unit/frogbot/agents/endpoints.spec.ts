@@ -452,6 +452,24 @@ describe('agent endpoints', () => {
     expect(await composerTools(agent)).toEqual(['crm_delete_contact']);
   });
 
+  it('names MCP tools as a run does when a server without position takes the name first', async () => {
+    const agent = makeAgent();
+    const remote = { type: 'remote' as const, url: 'https://mcp.example.com' };
+
+    agent.config.mcp = [
+      mcpServer({ name: 'crm', ...remote, tools: { '*': { approval: 'ask' } } }),
+      mcpServer({
+        name: 'crm_admin',
+        ...remote,
+        tools: { '*': { approval: 'ask', position: 'composer' } },
+      }),
+    ];
+
+    fakeCatalog(agent, { crm: ['admin_reset'], crm_admin: ['reset', 'purge'] });
+
+    expect(await composerTools(agent)).toEqual(['crm_admin_purge']);
+  });
+
   it("lets a tool's own entry without position override a `'*'` position, as for approval", async () => {
     const agent = makeAgent();
 
