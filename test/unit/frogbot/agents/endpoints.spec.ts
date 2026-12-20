@@ -6,6 +6,7 @@ import type { AgentInstance, AgentModelId } from '../../../../packages/frogbot/s
 import { assertStoredSelection } from '../../../../packages/frogbot/src/chat/turn/selection.js';
 import type * as StreamTurnModule from '../../../../packages/frogbot/src/chat/turn/streamTurn.js';
 import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
+import { mcpServer } from '../../../../packages/frogbot/src/mcp/server.js';
 import {
   definePiece,
   pieceInstanceTools,
@@ -302,6 +303,54 @@ describe('agent endpoints', () => {
     const { agents } = (await response.json()) as { agents: { ownRowTools?: unknown }[] };
 
     expect(agents[0]?.ownRowTools).toEqual(['todos', 'chart']);
+  });
+
+  it('lists the tools whose waiting card shows in the composer', async () => {
+    const agent = makeAgent();
+    const execute = () => 'ok';
+    const inputSchema = z.object({});
+
+    agent.config.tools = [
+      {
+        slug: 'refund',
+        approval: 'required',
+        position: 'composer',
+        description: 'R',
+        inputSchema,
+        execute,
+      },
+      { slug: 'archive', approval: 'ask', description: 'A', inputSchema, execute },
+    ];
+
+    agent.config.mcp = [
+      mcpServer({
+        name: 'github',
+        type: 'remote',
+        url: 'https://mcp.example.com',
+        tools: { '*': { approval: 'ask', position: 'composer' } },
+      }),
+      mcpServer({
+        name: 'linear',
+        type: 'remote',
+        url: 'https://mcp.example.com',
+        tools: {
+          'create issue': { approval: 'ask', position: 'composer' },
+          list: { approval: 'ask' },
+        },
+      }),
+    ];
+
+    const response = await listHandler()(makeRequest({ agent }));
+    const { agents } = (await response.json()) as { agents: { composerTools?: unknown }[] };
+
+    expect(agents[0]?.composerTools).toEqual(['refund', 'github_*', 'linear_create_issue']);
+  });
+
+  it('leaves composerTools out when no tool sets position', async () => {
+    const response = await listHandler()(makeRequest({ agent: makeAgent() }));
+    const { agents } = (await response.json()) as { agents: Record<string, unknown>[] };
+
+    expect(agents[0]).not.toHaveProperty('composerTools');
   });
 
   it('names the tools that change an artifact in the manifest', async () => {

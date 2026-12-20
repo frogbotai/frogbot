@@ -13,6 +13,7 @@ import { keepsOwnRow } from '../chat/turn/summaries.js';
 import type { ManifestResponse } from '../chat/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import { isFrogBotError } from '../errors/FrogBotError.js';
+import { mcpToolName } from '../mcp/tools.js';
 import { pieceToolInstance } from '../pieces/definePiece.js';
 import { isClientTool } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -220,6 +221,8 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
       !isClientTool(tool) && tool.artifact ? [tool.slug] : [],
     );
 
+    const composerTools = agentComposerTools(agent);
+
     agents.push({
       slug: agent.slug,
       label: agent.config.profile?.name ?? agent.slug,
@@ -237,6 +240,7 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
       ...(detail ? { detail } : {}),
       ...(ownRowTools.length > 0 ? { ownRowTools } : {}),
       ...(artifactTools.length > 0 ? { artifactTools } : {}),
+      ...(composerTools.length > 0 ? { composerTools } : {}),
     });
   }
 
@@ -263,6 +267,19 @@ function agentToolLabels({
   );
 
   return labels.length > 0 ? Object.fromEntries(labels) : undefined;
+}
+
+function agentComposerTools(agent: AgentInstance): string[] {
+  return [
+    ...(agent.config.tools ?? []).flatMap(({ slug, position }) =>
+      position === 'composer' ? [slug] : [],
+    ),
+    ...(agent.config.mcp ?? []).flatMap(({ name, tools }) =>
+      Object.entries(tools ?? {}).flatMap(([tool, { position }]) =>
+        position !== 'composer' ? [] : [tool === '*' ? `${name}_*` : mcpToolName(name, tool)],
+      ),
+    ),
+  ];
 }
 
 function asksApproval(agent: AgentInstance): boolean {

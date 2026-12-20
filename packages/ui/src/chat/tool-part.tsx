@@ -132,13 +132,22 @@ function ToolOutput({ name, output }: { name: string; output: unknown }) {
 export function ToolPart({
   part,
   renderers,
+  placement,
 }: {
   part: DynamicToolUIPart | ToolUIPart<UITools>;
   renderers?: readonly ToolRenderer[];
+  /** `'composer'` draws a waiting call in the composer's place. */
+  placement?: 'composer';
 }) {
-  const card = <ToolPartCard part={part} renderers={renderers} />;
+  const actions = useToolActions();
+  const waiting = useWaitingDecisions();
+  const card = <ToolPartCard part={part} renderers={renderers} placement={placement} />;
 
-  if (!useWaitingDecisions().has(part.toolCallId)) return card;
+  if (placement === 'composer') return card;
+
+  if (actions?.dockedToolCallIds?.has(part.toolCallId)) return null;
+
+  if (!waiting.has(part.toolCallId)) return card;
 
   return (
     <div className="fb-tool-part__waiting" data-waiting-tool-call={part.toolCallId} tabIndex={-1}>
@@ -150,9 +159,11 @@ export function ToolPart({
 function ToolPartCard({
   part,
   renderers,
+  placement,
 }: {
   part: DynamicToolUIPart | ToolUIPart<UITools>;
   renderers?: readonly ToolRenderer[];
+  placement?: 'composer';
 }) {
   const provider = useChatProvider();
   const actions = useToolActions();
@@ -171,6 +182,8 @@ function ToolPartCard({
               actions.addToolOutput({ tool: name, toolCallId: part.toolCallId, output }),
             dismiss: dismissToolCall ? () => dismissToolCall(part.toolCallId) : undefined,
           };
+
+    if (placement === 'composer') return <renderer.render {...props} placement="composer" />;
 
     if (renderer.panel) {
       return (

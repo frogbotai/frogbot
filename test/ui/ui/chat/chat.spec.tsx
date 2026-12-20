@@ -1234,9 +1234,9 @@ function composer(container: HTMLElement) {
   return container.querySelector<HTMLFormElement>('.fb-composer');
 }
 
-function Question({ addToolOutput, part }: ToolRendererProps) {
+function Question({ addToolOutput, part, placement }: ToolRendererProps) {
   return (
-    <div data-testid={`question-${part.state}`}>
+    <div data-testid={`question-${part.state}`} data-placement={placement}>
       {addToolOutput && (
         <button type="button" onClick={() => void addToolOutput({ answer: 'Staging' })}>
           Answer
@@ -1362,6 +1362,45 @@ describe('Chat dock', () => {
       toolCallId: 'call-1',
       output: { answer: 'Staging' },
     });
+  });
+
+  it('shows a waiting question in the composer’s place when its tool has position composer', () => {
+    state.agents = [{ ...supportAgent, composerTools: ['question'] }];
+    state.toolRenderers = [{ kind: 'question', render: Question }];
+    state.messages = [message];
+
+    const { container, rerender } = render(<Chat agent="support" />);
+
+    type('Keep the existing image, too');
+    state.messages = [message, questionMessage('input-available')];
+    rerender(<Chat agent="support" />);
+
+    const dock = container.querySelector('.fb-chat__dock') as HTMLElement;
+    const question = screen.getByTestId('question-input-available');
+
+    expect(screen.getAllByTestId('question-input-available')).toHaveLength(1);
+    expect(dock.contains(question)).toBe(true);
+    expect(question.getAttribute('data-placement')).toBe('composer');
+    expect(container.querySelector('[data-waiting-tool-call]')).toBeNull();
+    expect(composer(container)?.hidden).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
+
+    expect(state.addToolOutput).toHaveBeenCalledWith({
+      tool: 'question',
+      toolCallId: 'call-1',
+      output: { answer: 'Staging' },
+    });
+
+    state.messages = [message, questionMessage('output-available')];
+    rerender(<Chat agent="support" />);
+
+    const answered = screen.getByTestId('question-output-available');
+
+    expect(container.querySelector('.fb-chat__dock')).toBeNull();
+    expect(container.querySelector('.fb-message-list')?.contains(answered)).toBe(true);
+    expect(composer(container)?.hidden).toBe(false);
+    expect(composerText()).toBe('Keep the existing image, too');
   });
 
   it('shows the waiting placeholder until the call settles, then the app’s own', () => {
@@ -1546,6 +1585,19 @@ describe('Chat tool approval', () => {
     state.agents = [];
     state.toolRenderers = [];
     setAdapter();
+  });
+
+  it('shows a waiting approval in the composer’s place for an MCP server with position composer', () => {
+    state.agents = [{ ...supportAgent, composerTools: ['close_*'] }];
+    state.messages = [message, approvalMessage({ requestReason: 'Closes for good.' })];
+
+    const { container } = render(<Chat agent="support" />);
+    const dock = container.querySelector('.fb-chat__dock') as HTMLElement;
+
+    expect(within(dock).getByText('Closes for good.')).toBeTruthy();
+    expect(container.querySelectorAll('[data-part="tool"]')).toHaveLength(1);
+    expect(container.querySelector('.fb-message-list [data-part="tool"]')).toBeNull();
+    expect(composer(container)?.hidden).toBe(true);
   });
 
   it('shows a waiting approval with its reason in the transcript, keeps the composer, and approves', async () => {

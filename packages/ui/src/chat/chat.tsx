@@ -71,6 +71,7 @@ import { speechText } from './speech-text.js';
 import { PinnedTodos, TodoViewContext, useTodoViews } from './todo-list.js';
 import { TodoCardsContext } from './todo-tool-render.js';
 import { type ToolActions, ToolActionsContext } from './tool-actions.js';
+import { ToolPart } from './tool-part.js';
 import { resolveToolRenderer, type ToolPartValue, type ToolRenderer } from './tool-registry.js';
 import { toChatError, turnErrorCode } from './turn-error.js';
 import { useChatMessages } from './use-chat.js';
@@ -78,7 +79,7 @@ import { useChatDetail } from './use-chat-detail.js';
 import { emitChatMutation, useChatDocument, useChats } from './use-chats.js';
 import { useReadAloud } from './use-read-aloud.js';
 import { useTurnClock } from './use-turn-clock.js';
-import { WAITING_SELECTOR, WaitingDecisionsContext } from './waiting-decisions.js';
+import { WAITING_SELECTOR, WaitingDecisionsContext, waitsInComposer } from './waiting-decisions.js';
 
 const TURN_SYNC_ATTEMPTS = 120;
 const TURN_SYNC_INTERVAL = 1_000;
@@ -989,27 +990,46 @@ function ChatInner({
     waiting: waitingCount > 0 && !aborted && chat.status !== 'error',
   });
 
-  const waitingToolCallIds = useMemo(
+  const agentEntry = agents.find(({ slug }) => slug === agent);
+  const composerTools = agentEntry?.composerTools;
+
+  const waitingParts = useMemo(
     () =>
-      new Set(
-        aborted || chat.status === 'error'
-          ? []
-          : [
-              ...approvalToolCallIds,
-              ...(lastMessage?.parts ?? [])
-                .filter(isToolUIPart)
-                .filter(
-                  (part) =>
-                    pendingToolCallIds.has(part.toolCallId) &&
-                    resolveToolRenderer(toolRenderers, getToolName(part)) !== undefined,
-                )
-                .map(({ toolCallId }) => toolCallId),
-            ],
-      ),
+      aborted || chat.status === 'error'
+        ? []
+        : (lastMessage?.parts ?? [])
+            .filter(isToolUIPart)
+            .filter(
+              (part) =>
+                approvalToolCallIds.has(part.toolCallId) ||
+                (pendingToolCallIds.has(part.toolCallId) &&
+                  resolveToolRenderer(toolRenderers, getToolName(part)) !== undefined),
+            ),
     [aborted, approvalToolCallIds, chat.status, lastMessage, pendingToolCallIds, toolRenderers],
   );
 
-  const waiting = waitingToolCallIds.size > 0;
+  const dockedParts = useMemo(
+    () => waitingParts.filter((part) => waitsInComposer(getToolName(part), composerTools)),
+    [composerTools, waitingParts],
+  );
+
+  const dockedToolCallIds = useMemo(
+    () => new Set(dockedParts.map(({ toolCallId }) => toolCallId)),
+    [dockedParts],
+  );
+
+  const waitingToolCallIds = useMemo(
+    () =>
+      new Set(
+        waitingParts
+          .map(({ toolCallId }) => toolCallId)
+          .filter((toolCallId) => !dockedToolCallIds.has(toolCallId)),
+      ),
+    [dockedToolCallIds, waitingParts],
+  );
+
+  const docked = dockedParts.length > 0;
+  const waiting = waitingParts.length > 0;
 
   const visibleEntries = entries.filter((entry) => entry.chatKey === chatKey);
   const nextEntry = visibleEntries.find(({ paused, steering }) => !paused && !steering);
@@ -1106,9 +1126,7 @@ function ChatInner({
     }
   };
 
-  const agentEntry = agents.find(({ slug }) => slug === agent);
-
-  const toolActions: ToolActions = {
+  const dockActions: ToolActions = {
     addToolOutput,
     dismissToolCall: adapter.dismissToolCall ? dismissPendingToolCall : undefined,
     answerApproval: answerPendingApproval,
@@ -1117,6 +1135,11 @@ function ChatInner({
     isReadonly,
     channelLabel,
     toolLabels: agentEntry?.toolLabels,
+  };
+
+  const toolActions: ToolActions = {
+    ...dockActions,
+    dockedToolCallIds,
     aborted,
     ...(busy ? {} : { ask: (text: string) => void submit({ text, mentions: [] }, []) }),
     ...(isReadonly
@@ -1373,7 +1396,18 @@ function ChatInner({
                   ))}
                 </ul>
               )}
-              {dockSlot && <div className="fb-chat__dock">{dockSlot}</div>}
+              {(docked || Boolean(dockSlot)) && (
+                <div className="fb-chat__dock">
+                  {docked && (
+                    <ToolActionsContext value={dockActions}>
+                      {dockedParts.map((part) => (
+                        <ToolPart key={part.toolCallId} part={part} placement="composer" />
+                      ))}
+                    </ToolActionsContext>
+                  )}
+                  {dockSlot}
+                </div>
+              )}
               {channelLabel ? (
                 <ChannelConversationNotice
                   channelLabel={channelLabel}
@@ -1395,7 +1429,7 @@ function ChatInner({
                   commands={commands}
                   modelInputs={modelInputs}
                   modelName={modelName}
-                  hidden={dockBlocking}
+                  hidden={dockBlocking || docked}
                   pending={pending}
                   queueing={pending || running || waiting}
                   onBeforeSubmit={onBeforeSubmit}
@@ -1404,7 +1438,9 @@ function ChatInner({
                   onQueue={enqueue}
                   onStop={stop}
                   onSubmit={submit}
-                  placeholder={waiting ? 'Answer above, or add a follow-up' : placeholder}
+                  placeholder={
+                    waitingToolCallIds.size > 0 ? 'Answer above, or add a follow-up' : placeholder
+                  }
                   afterAddMenu={afterAddMenu}
                   beforeModelPicker={beforeModelPicker}
                   modelPicker={modelPicker}

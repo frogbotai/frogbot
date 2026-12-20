@@ -61,4 +61,9 @@ export type AgentManifestEntry<TModel extends string = string> = {
   ownRowTools?: string[];
   /** The agent's tools that change an artifact (`artifact: true`), drawn with the artifact card. */
   artifactTools?: string[];
+  /**
+   * The agent's tools whose waiting card shows in the composer's place (`position: 'composer'`),
+   * by name. An MCP server's `'*'` entry is `<server>_*`, matching every tool from that server.
+   */
+  composerTools?: string[];
 };

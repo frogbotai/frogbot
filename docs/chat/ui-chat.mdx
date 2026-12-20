@@ -93,7 +93,7 @@ The dock sits between the queued messages and the composer. It holds requests th
 
 - **Your own cards go in `dockSlot`.** Set `dockBlocking` while they wait for an answer.
 - **The composer stays mounted while hidden,** so its text and attachments come back with it.
-- **Tool calls never dock.** A [question](/chat/questions#answer-in-the-chat-ui) or a [tool approval](/chat/tool-approval) waits in the conversation, where the agent asked. See [Waiting decisions](#waiting-decisions).
+- **Tool calls dock only when their tool asks.** A [question](/chat/questions#answer-in-the-chat-ui) or a [tool approval](/chat/tool-approval) waits in the conversation, where the agent asked. See [Waiting decisions](#waiting-decisions). A tool with `position: 'composer'` docks its waiting card instead and hides the composer until it's answered; see [Show it in the composer](/chat/tool-approval#show-it-in-the-composer).
 
 `ChatDock` gives a docked card FrogBot's look: an optional `header`, the body, and an optional `footer` with a top border for actions.
 

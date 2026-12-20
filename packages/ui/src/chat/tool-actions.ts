@@ -14,6 +14,8 @@ export type ToolActions = {
   /** Deny can end the turn without a reason; otherwise a denial needs one. */
   denyWithoutReason?: boolean;
   pendingToolCallIds: ReadonlySet<string>;
+  /** Waiting calls drawn in the composer's place, which the thread leaves out until answered. */
+  dockedToolCallIds?: ReadonlySet<string>;
   isReadonly?: boolean;
   channelLabel?: string;
   /** The person stopped the turn: calls still running show as stopped, not running. */
