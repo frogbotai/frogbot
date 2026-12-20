@@ -57,6 +57,13 @@ describe('Drive page endpoints', () => {
     sam = await signUp(booted, 'sam');
   });
 
+  it('hides the files collection from the sidebar but keeps its edit and upload pages', () => {
+    const { admin } = booted.payload.collections.files.config;
+
+    expect(admin.group).toBe(false);
+    expect(admin.hidden).toBeFalsy();
+  });
+
   it('lists what the person owns at the root, and what others shared with them under shared', async () => {
     const plans = await folder(booted, ana, 'Plans');
 
