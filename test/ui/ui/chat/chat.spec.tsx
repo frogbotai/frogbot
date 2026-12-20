@@ -591,7 +591,7 @@ describe('Chat', () => {
     ];
 
     state.fetch.mockResolvedValue(
-      new Response(new ReadableStream({ start: (controller) => controller.close() }), {
+      new Response('data: {"type":"finish"}\n\n', {
         headers: { 'X-FrogBot-Chat-Id': 'created' },
       }),
     );
@@ -599,13 +599,15 @@ describe('Chat', () => {
     const { rerender } = render(<Chat agent="support" />);
     const transport = (state.options as ChatInit<UIMessage>).transport;
 
-    await transport?.sendMessages({
+    const stream = await transport?.sendMessages({
       trigger: 'submit-message',
       chatId: 'new:support',
       messageId: undefined,
       messages: state.messages,
       abortSignal: undefined,
     });
+
+    await stream?.pipeTo(new WritableStream());
 
     state.options?.onFinish?.({
       message: state.messages[0],
@@ -1587,8 +1589,8 @@ describe('Chat tool approval', () => {
     setAdapter();
   });
 
-  it('shows a waiting approval in the composer’s place for an MCP server with position composer', () => {
-    state.agents = [{ ...supportAgent, composerTools: ['close_*'] }];
+  it('shows a waiting approval in the composer’s place for a tool the manifest lists in composerTools', () => {
+    state.agents = [{ ...supportAgent, composerTools: ['close_ticket'] }];
     state.messages = [message, approvalMessage({ requestReason: 'Closes for good.' })];
 
     const { container } = render(<Chat agent="support" />);
@@ -1599,6 +1601,38 @@ describe('Chat tool approval', () => {
     expect(container.querySelector('.fb-message-list [data-part="tool"]')).toBeNull();
     expect(composer(container)?.hidden).toBe(true);
   });
+
+  it.each(['crm_admin_reset', 'crm_notes', 'crm_search'])(
+    'keeps a waiting %s approval inline when composerTools names other tools only',
+    (toolName) => {
+      state.agents = [{ ...supportAgent, composerTools: ['crm_*', 'crm_delete_contact'] }];
+
+      state.messages = [
+        message,
+        {
+          id: 'assistant-1',
+          role: 'assistant',
+          parts: [
+            { type: 'step-start' },
+            {
+              type: 'dynamic-tool',
+              toolName,
+              toolCallId: 'call-1',
+              state: 'approval-requested',
+              input: { ticket: 'T-1' },
+              approval: { id: 'approval-call-1' },
+            },
+          ],
+        },
+      ];
+
+      const { container } = render(<Chat agent="support" />);
+
+      expect(container.querySelector('.fb-chat__dock')).toBeNull();
+      expect(container.querySelector('.fb-message-list [data-status="awaiting"]')).toBeTruthy();
+      expect(composer(container)?.hidden).toBe(false);
+    },
+  );
 
   it('shows a waiting approval with its reason in the transcript, keeps the composer, and approves', async () => {
     state.messages = [message, approvalMessage({ requestReason: 'Closes for good.' })];

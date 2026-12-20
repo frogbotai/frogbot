@@ -38,6 +38,7 @@ export const twilioScopes = [] as const;
 export const createTwilio = definePiece({
   slug: 'twilio',
   label: 'Twilio',
+  icon: 'brand-twilio',
   admin: {
     description: 'Send messages, place calls, retrieve media, and monitor Twilio resources',
     group: 'Communication',

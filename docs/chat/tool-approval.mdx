@@ -49,7 +49,7 @@ export const refundOrder: Tool<typeof refundInput, string> = {
 | Left out | The card is in the conversation. The composer stays usable, and a message sent meanwhile is queued. |
 | `'composer'` | The card takes the composer's place until it's answered. |
 
-An MCP server's tools take `position` in its [`tools` map](/mcp/overview), next to `approval`. A tool's component gets `placement: 'composer'` while it's drawn there.
+An MCP server's tools take `position` in its [`tools` map](/mcp/overview), next to `approval`, and a tool's own entry wins over `'*'`, as it does for `approval`. A tool's component gets `placement: 'composer'` while it's drawn there.
 
 ## Auto-approve
 

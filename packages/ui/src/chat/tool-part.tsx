@@ -1,9 +1,15 @@
 import { type DynamicToolUIPart, getToolName, type ToolUIPart, type UITools } from 'ai';
 
+import { isIconName } from '../icons/registry.js';
 import { PanelToolCard } from './panel/tool-panel.js';
 import { useChatProvider } from './provider.js';
 import { useToolActions } from './tool-actions.js';
-import { ToolCard, toolCardStatus, useToolApprovalFooter } from './tool-card.js';
+import {
+  ToolCard,
+  ToolCardIconContext,
+  toolCardStatus,
+  useToolApprovalFooter,
+} from './tool-card.js';
 import type { ToolPartValue, ToolRenderer } from './tool-registry.js';
 import { resolveToolRenderer } from './tool-registry.js';
 import { useWaitingDecisions } from './waiting-decisions.js';
@@ -132,22 +138,17 @@ function ToolOutput({ name, output }: { name: string; output: unknown }) {
 export function ToolPart({
   part,
   renderers,
-  placement,
 }: {
   part: DynamicToolUIPart | ToolUIPart<UITools>;
   renderers?: readonly ToolRenderer[];
-  /** `'composer'` draws a waiting call in the composer's place. */
-  placement?: 'composer';
 }) {
-  const actions = useToolActions();
-  const waiting = useWaitingDecisions();
-  const card = <ToolPartCard part={part} renderers={renderers} placement={placement} />;
+  const { inline, docked } = useWaitingDecisions();
 
-  if (placement === 'composer') return card;
+  if (docked.has(part.toolCallId)) return null;
 
-  if (actions?.dockedToolCallIds?.has(part.toolCallId)) return null;
+  const card = <ToolPartCard part={part} renderers={renderers} />;
 
-  if (!waiting.has(part.toolCallId)) return card;
+  if (!inline.has(part.toolCallId)) return card;
 
   return (
     <div className="fb-tool-part__waiting" data-waiting-tool-call={part.toolCallId} tabIndex={-1}>
@@ -156,7 +157,8 @@ export function ToolPart({
   );
 }
 
-function ToolPartCard({
+/** One tool call's card. `'composer'` draws a waiting call in the composer's place. */
+export function ToolPartCard({
   part,
   renderers,
   placement,
@@ -165,9 +167,30 @@ function ToolPartCard({
   renderers?: readonly ToolRenderer[];
   placement?: 'composer';
 }) {
-  const provider = useChatProvider();
   const actions = useToolActions();
   const name = getToolName(part);
+  const icon = actions?.toolIcons?.[name];
+
+  return (
+    <ToolCardIconContext value={icon !== undefined && isIconName(icon) ? icon : undefined}>
+      <ToolPartBody name={name} part={part} renderers={renderers} placement={placement} />
+    </ToolCardIconContext>
+  );
+}
+
+function ToolPartBody({
+  name,
+  part,
+  renderers,
+  placement,
+}: {
+  name: string;
+  part: DynamicToolUIPart | ToolUIPart<UITools>;
+  renderers?: readonly ToolRenderer[];
+  placement?: 'composer';
+}) {
+  const provider = useChatProvider();
+  const actions = useToolActions();
   const renderer = resolveToolRenderer(renderers ?? provider?.toolRenderers ?? [], name);
 
   if (renderer) {

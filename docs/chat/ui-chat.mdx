@@ -71,7 +71,7 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `SendButton` | `ComponentType` | Send, Stop and Queue | Replaces the send, stop and queue buttons. |
 | `dockSlot` | `ReactNode` | — | Cards docked above the composer, such as a permission request. See [Dock](#dock). |
 | `dockBlocking` | `boolean` | `false` | Hides the composer while `dockSlot` needs an answer. The draft is kept. |
-| `onBeforeSubmit` | `(prompt: ComposerSubmission) => boolean \| Promise<boolean>` | — | Called before each message is sent, with `{ text, mentions, attachments }`. Return `true` to handle it yourself, such as a typed command. See [Typed commands](#typed-commands). |
+| `onBeforeSubmit` | `(prompt: ComposerSubmission) => boolean \| Promise<boolean>` | — | Called before each message is sent, with `{ text, mentions, attachments }`, except one queued while a reply runs or a question or approval waits. Return `true` to handle it yourself, such as a typed command. See [Typed commands](#typed-commands). |
 | `placeholder` | `string` | — | Text shown in the empty composer, such as `Ask anything`. |
 | `submitContent` | `ReactNode` | `'Send'` | Accessible label for the send button. |
 | `stopContent` | `ReactNode` | `'Stop'` | Accessible label for the stop button. |
@@ -149,7 +149,7 @@ Register `/` commands with [`commands`](/chat/ui-registries#composer-commands) o
 | Returns `false` | The message is sent as usual. |
 | Throws or rejects | Nothing is sent, and the chat shows `Command failed: <message>`. |
 
-`onBeforeSubmit` isn't called in two cases. A registered command that matches runs first. A send made while a reply runs is [queued](#queued-messages).
+`onBeforeSubmit` isn't called in two cases. A registered command that matches runs first. A send made while a reply runs, or while a question or approval waits, is [queued](#queued-messages).
 
 ```tsx
 const [pickerOpen, setPickerOpen] = useState(false)

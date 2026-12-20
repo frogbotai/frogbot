@@ -14,14 +14,14 @@ export type ToolActions = {
   /** Deny can end the turn without a reason; otherwise a denial needs one. */
   denyWithoutReason?: boolean;
   pendingToolCallIds: ReadonlySet<string>;
-  /** Waiting calls drawn in the composer's place, which the thread leaves out until answered. */
-  dockedToolCallIds?: ReadonlySet<string>;
   isReadonly?: boolean;
   channelLabel?: string;
   /** The person stopped the turn: calls still running show as stopped, not running. */
   aborted?: boolean;
   /** The names people see for tools, by tool slug, from the agent's manifest entry. */
   toolLabels?: Readonly<Record<string, string>>;
+  /** The icons of piece tools, by tool slug, from the agent's manifest entry. Cards draw them for the tool's own icon. */
+  toolIcons?: Readonly<Record<string, string>>;
   /** Sends a message as the person, such as a panel's "Ask agent to fix"; unset while the agent is busy. */
   ask?: (text: string) => void;
   /** Moves focus to the chat's message box, such as a panel's "Ask" on a selection. */

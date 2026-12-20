@@ -251,7 +251,7 @@ describe('MessageParts', () => {
     ];
 
     render(
-      <WaitingDecisionsContext value={new Set(['b'])}>
+      <WaitingDecisionsContext value={{ inline: new Set(['b']), docked: new Set() }}>
         <ToolActionsContext
           value={{ addToolOutput: async () => {}, pendingToolCallIds: new Set() }}
         >

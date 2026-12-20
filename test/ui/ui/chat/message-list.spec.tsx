@@ -561,7 +561,7 @@ describe('MessageList waiting pill', () => {
 
   function renderWaiting(ids: string[]) {
     const view = (waiting: string[]) => (
-      <WaitingDecisionsContext value={new Set(waiting)}>
+      <WaitingDecisionsContext value={{ inline: new Set(waiting), docked: new Set() }}>
         <MessageList
           messages={thread}
           renderMessage={(message) =>

@@ -6,6 +6,10 @@ import type { AgentInstance, AgentModelId } from '../../../../packages/frogbot/s
 import { assertStoredSelection } from '../../../../packages/frogbot/src/chat/turn/selection.js';
 import type * as StreamTurnModule from '../../../../packages/frogbot/src/chat/turn/streamTurn.js';
 import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
+import {
+  bindMCPConnections,
+  type MCPConnections,
+} from '../../../../packages/frogbot/src/mcp/connections.js';
 import { mcpServer } from '../../../../packages/frogbot/src/mcp/server.js';
 import {
   definePiece,
@@ -94,6 +98,29 @@ function makeAgent(): AgentInstance {
     stream: vi.fn() as AgentInstance['stream'],
     streamMessage: vi.fn() as AgentInstance['streamMessage'],
   };
+}
+
+function fakeCatalog(agent: AgentInstance, catalog: Record<string, string[]>) {
+  const connections = {
+    get: (_agent: string, server: { name: string }) =>
+      Promise.resolve({
+        listTools: () =>
+          Promise.resolve({ tools: (catalog[server.name] ?? []).map((name) => ({ name })) }),
+        toolsFromDefinitions: ({ tools }: { tools: { name: string }[] }) =>
+          Object.fromEntries(tools.map(({ name }) => [name, { execute: () => 'ok' }])),
+      }),
+    warnOnce: () => {},
+    discard: () => Promise.resolve(),
+  };
+
+  bindMCPConnections(agent, connections as unknown as MCPConnections);
+}
+
+async function composerTools(agent: AgentInstance) {
+  const response = await listHandler()(makeRequest({ agent }));
+  const { agents } = (await response.json()) as { agents: { composerTools?: string[] }[] };
+
+  return agents[0]?.composerTools;
 }
 
 function makeTurn({ persistence = Promise.resolve() }: { persistence?: Promise<void> } = {}) {
@@ -256,6 +283,50 @@ describe('agent endpoints', () => {
     expect(agents[0]?.toolLabels).toEqual({ fetch_url: 'Read web page' });
   });
 
+  it("sends each piece tool's built-in icon by tool slug, and nothing for other tools", async () => {
+    const agent = makeAgent();
+    const action = <TSlug extends string>(slug: TSlug) => ({
+      slug,
+      label: slug,
+      summary: slug,
+      description: slug,
+      input: z.object({}),
+      run: () => Promise.resolve('ok'),
+    });
+
+    const notion = definePiece({
+      slug: 'notion',
+      label: 'Notion',
+      icon: 'brand-notion',
+      actions: [action('search')],
+    })();
+
+    const bare = definePiece({ slug: 'bare', label: 'Bare', actions: [action('run')] })();
+
+    const custom = definePiece({
+      slug: 'custom',
+      label: 'Custom',
+      icon: './src/Logo#Logo',
+      actions: [action('go')],
+    })();
+
+    agent.config.tools = [
+      notion.search,
+      bare.run,
+      custom.go,
+      { slug: 'plain', description: 'Plain', inputSchema: z.object({}), execute: () => 'ok' },
+    ];
+
+    const req = makeRequest({ agent });
+
+    req.i18n = { language: 'en', fallbackLanguage: 'en', t: (key: string) => key } as never;
+
+    const response = await listHandler()(req);
+    const { agents } = (await response.json()) as { agents: { toolIcons?: unknown }[] };
+
+    expect(agents[0]?.toolIcons).toEqual({ [notion.search.slug]: 'brand-notion' });
+  });
+
   it('names tools in the caller’s language and sends the agent’s detail level', async () => {
     const agent = makeAgent();
 
@@ -340,10 +411,62 @@ describe('agent endpoints', () => {
       }),
     ];
 
-    const response = await listHandler()(makeRequest({ agent }));
-    const { agents } = (await response.json()) as { agents: { composerTools?: unknown }[] };
+    fakeCatalog(agent, {
+      github: ['create_issue', 'list_repos'],
+      linear: ['create issue', 'list'],
+    });
 
-    expect(agents[0]?.composerTools).toEqual(['refund', 'github_*', 'linear_create_issue']);
+    expect(await composerTools(agent)).toEqual([
+      'refund',
+      'github_create_issue',
+      'github_list_repos',
+      'linear_create_issue',
+    ]);
+  });
+
+  it("keeps a `'*'` position on server `crm` to that server's own tools", async () => {
+    const agent = makeAgent();
+    const remote = { type: 'remote' as const, url: 'https://mcp.example.com' };
+
+    agent.config.tools = [
+      {
+        slug: 'crm_notes',
+        approval: 'ask',
+        description: 'N',
+        inputSchema: z.object({}),
+        execute: () => 'ok',
+      },
+    ];
+
+    agent.config.mcp = [
+      mcpServer({
+        name: 'crm',
+        ...remote,
+        tools: { '*': { approval: 'ask', position: 'composer' } },
+      }),
+      mcpServer({ name: 'crm_admin', ...remote, tools: { '*': { approval: 'ask' } } }),
+    ];
+
+    fakeCatalog(agent, { crm: ['delete_contact'], crm_admin: ['reset'] });
+
+    expect(await composerTools(agent)).toEqual(['crm_delete_contact']);
+  });
+
+  it("lets a tool's own entry without position override a `'*'` position, as for approval", async () => {
+    const agent = makeAgent();
+
+    agent.config.mcp = [
+      mcpServer({
+        name: 'crm',
+        type: 'remote',
+        url: 'https://mcp.example.com',
+        tools: { '*': { approval: 'ask', position: 'composer' }, search: { approval: 'ask' } },
+      }),
+    ];
+
+    fakeCatalog(agent, { crm: ['delete_contact', 'search'] });
+
+    expect(await composerTools(agent)).toEqual(['crm_delete_contact']);
   });
 
   it('leaves composerTools out when no tool sets position', async () => {

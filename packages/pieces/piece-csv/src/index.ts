@@ -7,6 +7,7 @@ import { convertJsonToCsv } from './actions/convertJsonToCsv.js';
 export const createCsv = definePiece({
   slug: 'csv',
   label: 'CSV',
+  icon: 'table',
   admin: { description: 'Convert CSV, JSON, and Excel data', group: 'Core' },
   actions: [convertCsvToJson, convertJsonToCsv, convertExcelToCsv],
 });

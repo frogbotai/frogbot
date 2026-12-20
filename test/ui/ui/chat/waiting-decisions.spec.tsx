@@ -8,9 +8,9 @@ describe('waitsInComposer', () => {
     expect(waitsInComposer('question_extra', ['question'])).toBe(false);
   });
 
-  it('matches every tool of an MCP server from its `<server>_*` entry', () => {
-    expect(waitsInComposer('github_create_issue', ['github_*'])).toBe(true);
-    expect(waitsInComposer('gitlab_create_issue', ['github_*'])).toBe(false);
+  it('reads no pattern: a `<server>_*` entry matches no tool', () => {
+    expect(waitsInComposer('github_create_issue', ['github_*'])).toBe(false);
+    expect(waitsInComposer('github_create_issue', ['github_create_issue'])).toBe(true);
   });
 
   it('keeps a call in the thread when the agent lists no composer tools', () => {

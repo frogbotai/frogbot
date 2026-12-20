@@ -100,7 +100,7 @@ export function MessageList({
   const seen = useRef<{ first?: string; last?: string }>(undefined);
   const [showJump, setShowJump] = useState(false);
   const [cardAway, setCardAway] = useState(false);
-  const waitingCount = useWaitingDecisions().size;
+  const waitingCount = useWaitingDecisions().inline.size;
   const [pinned, setPinned] = useState<string | null>(null);
   const pinnedRef = useRef(pinned);
   const wasPending = useRef(pending);
