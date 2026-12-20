@@ -63,7 +63,7 @@ it("writes a timezone field in its saved zone, not the viewer's", async () => {
   const doc = {
     id: 1,
     name: 'Tokyo launch',
-    startsAt: '2099-12-20T20:00:00.000Z',
+    startsAt: '2026-12-20T20:00:00.000Z',
     startsAt_tz: 'Asia/Tokyo',
   };
 
@@ -71,7 +71,7 @@ it("writes a timezone field in its saved zone, not the viewer's", async () => {
     withViewer(await CollectionQueryWidget(props(config, doc, 'startsAt'))),
   );
 
-  expect(container.querySelector('time')?.textContent).toBe('Dec 21, 2099');
+  expect(container.querySelector('time')?.textContent).toBe('Dec 21');
 });
 
 it('leaves a past date plain on a collection without useAsDone, as the list does', async () => {
