@@ -43,7 +43,7 @@ Drive adopts the collection marked `file: true` and the collection with `folders
 | `canShare`            | Decides whether the request's user may change an item's sharing, from `{ req, item }`. Defaults to anyone who can edit the item.                                                 |
 | `userHasAccessToAll`  | Decides whether the request's user skips Drive's rule on every file, folder and artifact, from `{ req }`, and may be async. The collections' own `access` still applies. Unset, nobody does. |
 | `admin`               | `false` leaves out the Drive page, its sidebar link, and Save to Drive and `@` files in the admin chat.                                                                          |
-| `hideFilesCollection` | Hides the raw `file: true` collection from the admin sidebar when Drive's admin page is enabled, so **Drive** is the single front door. Defaults to `true`.                      |
+| `hideFilesCollection` | Hides the raw `file: true` collection from the admin sidebar and command palette when Drive's admin page is enabled, so **Drive** is the single front door. Its edit and upload pages still open by URL. Defaults to `true`.                      |
 | `tools`               | `false` leaves out the `drive_search`, `drive_read` and `drive_save` agent tools.                                                                                                |
 | `purgeCron`           | When the `drive-purge` job empties the trash, as a cron expression. Defaults to `'17 3 * * *'`, daily at 03:17.                                                                  |
 
