@@ -1,11 +1,15 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MessageActions } from '../../../../packages/ui/src/chat/message-actions';
 import { MessageEditor } from '../../../../packages/ui/src/chat/message-editor';
 import { composerPrompt, press, type } from './composerEditor';
 
 const pricing = { source: 'pages', id: 'pricing', label: 'Pricing page' };
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('message controls', () => {
   it('renders the message actions BEM inventory', () => {
@@ -54,6 +58,7 @@ describe('message controls', () => {
   });
 
   it('places the timestamp before user actions and after assistant actions', () => {
+    vi.useFakeTimers({ now: new Date(2026, 5, 1, 12), toFake: ['Date'] });
     const timestamp = new Date(2026, 0, 12, 18, 58);
     const { container: userActions } = render(
       <MessageActions text="Question" timestamp={timestamp} timestampPlacement="start" />,
