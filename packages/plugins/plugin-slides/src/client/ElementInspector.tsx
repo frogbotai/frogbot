@@ -1,5 +1,6 @@
 'use client';
 
+import { CopyIcon, DeleteIcon, LockIcon, SparklesIcon } from '@frogbotai/ui/icons';
 import { useMemo } from 'react';
 
 import {
@@ -11,8 +12,19 @@ import {
 } from '../html-patch.js';
 import type { SlideRecord, SlidesDeck } from '../schema.js';
 import { contrastRatio, CURATED_GOOGLE_FONTS, suggestReadableShade } from '../themes.js';
-import type { SelectedElementInfo } from './canvas-geometry.js';
+import { type SelectedElementInfo, selectionName } from './canvas-geometry.js';
 import { ElementTypeControls } from './ElementTypeControls.js';
+import { AlignmentSample } from './TextFormatToolbar.js';
+
+const FONT_WEIGHTS = [
+  ['300', 'Light'],
+  ['400', 'Regular'],
+  ['500', 'Medium'],
+  ['600', 'Semibold'],
+  ['700', 'Bold'],
+  ['800', 'Extra bold'],
+  ['900', 'Black'],
+];
 
 export type ElementInspectorProps = {
   deck: SlidesDeck;
@@ -96,34 +108,38 @@ export function ElementInspector({
     <div className="fb-slides-element-props">
       <section className="fb-slides-prop-group">
         <div className="fb-slides-element-header">
-          <span className="fb-slides-element-tag">&lt;{selected.tag}&gt;</span>
+          <span className="fb-slides-element-tag">{selectionName(selected)}</span>
           <div className="fb-slides-element-actions">
             <button
               className="fb-slide-up-1"
               disabled={readOnly}
               onClick={() => onUpdateSlideHtml(toggleElementLock(slide.html, selected.path))}
+              aria-label={selected.locked ? 'Unlock element' : 'Lock element'}
+              aria-pressed={selected.locked}
               title={selected.locked ? 'Unlock element' : 'Lock element'}
               type="button"
             >
-              {selected.locked ? 'Unlock' : 'Lock'}
+              <LockIcon aria-hidden size={16} />
             </button>
             <button
               className="fb-slide-up-1"
               disabled={readOnly}
               onClick={onDuplicateElement}
+              aria-label="Duplicate element"
               title="Duplicate (⌘D)"
               type="button"
             >
-              Dup
+              <CopyIcon aria-hidden size={16} />
             </button>
             <button
               className="fb-slide-up-1"
               disabled={readOnly || selected.locked}
               onClick={onDeleteElement}
+              aria-label="Delete element"
               title="Delete"
               type="button"
             >
-              Del
+              <DeleteIcon aria-hidden size={16} />
             </button>
           </div>
         </div>
@@ -133,7 +149,8 @@ export function ElementInspector({
             onClick={onAskAgentAboutSelection}
             type="button"
           >
-            Ask agent about this {selected.tag}
+            <SparklesIcon aria-hidden size={16} />
+            Ask agent about this {selectionName(selected)}
           </button>
         ) : null}
       </section>
@@ -148,26 +165,26 @@ export function ElementInspector({
               onChange={(e) => {
                 const face = CURATED_GOOGLE_FONTS.find((f) => f.family === e.target.value);
 
-                if (face) {
-                  patchStyle({ fontFamily: `'${face.family}', system-ui, sans-serif` });
+                if (!face || readOnly || selected.locked) return;
 
-                  const key = face.family.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                const key = face.family.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                const html = patchElementStyles(slide.html, selected.path, {
+                  fontFamily: `'${face.family}', system-ui, sans-serif`,
+                });
 
-                  if (!deck.faces?.[key]) {
-                    onUpdateDeck({
-                      ...deck,
-                      faces: { ...(deck.faces ?? {}), [key]: face },
-                    });
-                  }
-                }
+                onUpdateDeck({
+                  ...deck,
+                  faces: { ...deck.faces, [key]: face },
+                  slides: deck.slides.map((item) =>
+                    item.id === slide.id ? { ...item, html } : item,
+                  ),
+                });
               }}
-              value={
-                CURATED_GOOGLE_FONTS.some((f) => f.family === selected.fontFamily)
-                  ? selected.fontFamily
-                  : ''
-              }
+              value={selected.fontFamily}
             >
-              <option value="">{selected.fontFamily}</option>
+              {!CURATED_GOOGLE_FONTS.some((face) => face.family === selected.fontFamily) ? (
+                <option value={selected.fontFamily}>{selected.fontFamily}</option>
+              ) : null}
               {CURATED_GOOGLE_FONTS.map((face) => (
                 <option key={face.family} value={face.family}>
                   {face.family}
@@ -195,10 +212,14 @@ export function ElementInspector({
                 onChange={(e) => patchStyle({ fontWeight: e.target.value })}
                 value={selected.fontWeight}
               >
-                <option value="400">Regular</option>
-                <option value="500">Medium</option>
-                <option value="600">Semibold</option>
-                <option value="700">Bold</option>
+                {!FONT_WEIGHTS.some(([weight]) => weight === selected.fontWeight) ? (
+                  <option value={selected.fontWeight}>{selected.fontWeight}</option>
+                ) : null}
+                {FONT_WEIGHTS.map(([weight, label]) => (
+                  <option key={weight} value={weight}>
+                    {label}
+                  </option>
+                ))}
               </select>
             </label>
           </div>
@@ -206,16 +227,22 @@ export function ElementInspector({
           <div className="fb-slides-btn-row">
             {(['left', 'center', 'right', 'justify'] as const).map((align) => (
               <button
+                aria-label={`Align ${align}`}
+                aria-pressed={selected.textAlign === align}
+                title={`Align ${align}`}
                 className={`fb-slide-up-1 ${selected.textAlign === align ? 'is-active' : ''}`}
                 disabled={readOnly || selected.locked}
                 key={align}
                 onClick={() => patchStyle({ textAlign: align })}
                 type="button"
               >
-                {align[0].toUpperCase()}
+                <AlignmentSample align={align} />
               </button>
             ))}
             <button
+              aria-label="Italic"
+              aria-pressed={selected.fontStyle === 'italic'}
+              title="Italic"
               className={`fb-slide-up-1 ${selected.fontStyle === 'italic' ? 'is-active' : ''}`}
               disabled={readOnly || selected.locked}
               onClick={() =>
@@ -283,14 +310,31 @@ export function ElementInspector({
         <div className="fb-slides-prop-grid-2">
           <label className="fb-slides-field">
             <span>Fill</span>
-            <input
-              disabled={readOnly || selected.locked}
-              onChange={(e) => patchStyle({ backgroundColor: e.target.value })}
-              type="color"
-              value={
-                selected.backgroundColor === 'transparent' ? '#ffffff' : selected.backgroundColor
-              }
-            />
+            <div
+              className="fb-slides-color-input"
+              data-empty={selected.backgroundColor === 'transparent'}
+            >
+              <input
+                disabled={readOnly || selected.locked}
+                onChange={(e) => patchStyle({ backgroundColor: e.target.value })}
+                type="color"
+                value={
+                  selected.backgroundColor === 'transparent' ? '#ffffff' : selected.backgroundColor
+                }
+              />
+              {selected.backgroundColor === 'transparent' ? (
+                <span>None</span>
+              ) : (
+                <button
+                  className="fb-slide-up-1"
+                  type="button"
+                  disabled={readOnly || selected.locked}
+                  onClick={() => patchStyle({ backgroundColor: 'transparent' })}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
           </label>
           <label className="fb-slides-field">
             <span>Opacity (%)</span>

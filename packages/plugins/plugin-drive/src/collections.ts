@@ -306,7 +306,7 @@ export function withDrive(
   return {
     ...collection,
     ...(kind === 'file' && runtime.hideFilesCollection
-      ? { admin: { ...collection.admin, hidden: true } }
+      ? { admin: { ...collection.admin, group: false as const } }
       : {}),
     trash: true,
     ...(kind === 'file' ? { versions: collection.versions ?? true } : {}),
