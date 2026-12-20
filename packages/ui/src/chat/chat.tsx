@@ -45,7 +45,7 @@ import { type ComposerMention, composerParts, type ComposerPrompt } from './comp
 import type { ChatContextPart } from './context-parts.js';
 import { isFlagPart, renderFlagPart } from './flag-parts.js';
 import { Greeting, type GreetingProps } from './greeting.js';
-import { interruptCalls } from './interrupted.js';
+import { CUT_OFF_REPLY_ERROR, interruptCalls, watchStreamEnd } from './interrupted.js';
 import { LengthStopNotice, stoppedOnLength } from './length-stop-notice.js';
 import { LinkedRecords } from './linked-records.js';
 import { Message } from './message.js';
@@ -344,6 +344,7 @@ function ChatInner({
   const channelLabel = channel && (activeChat.chat?.channelLabel || channel);
   const isReadonly = channelLabel !== undefined || readonlyNotice !== undefined;
   const [aborted, setAborted] = useState(false);
+  const [cutOff, setCutOff] = useState<Error>();
   const panelContextParts = usePanelContextParts();
   const contextParts = contextPartsProp ?? panelContextParts;
 
@@ -371,16 +372,18 @@ function ChatInner({
 
   const request = useRef({ chatId: activeChatId, model, reasoning });
   request.current = { chatId: activeChatId, model, reasoning };
-  const transport = useMemo(
+  const streamEnd = useMemo(
     () =>
-      adapter.createTransport({
-        agent,
-        request: () => request.current,
-        onChatId: (nextChatId) => {
-          createdChatId.current = nextChatId;
-          emitChatMutation();
-        },
-      }),
+      watchStreamEnd(
+        adapter.createTransport({
+          agent,
+          request: () => request.current,
+          onChatId: (nextChatId) => {
+            createdChatId.current = nextChatId;
+            emitChatMutation();
+          },
+        }),
+      ),
     [adapter, agent],
   );
 
@@ -389,7 +392,7 @@ function ChatInner({
   const chat = useChat({
     id: runtimeChatId,
     messages: initialMessages,
-    transport,
+    transport: streamEnd.transport,
     experimental_throttle: throttle,
     sendAutomaticallyWhen: ({ messages }) => {
       if (
@@ -434,10 +437,13 @@ function ChatInner({
       if (isAbort || isError) artifactStore?.endStreams();
 
       const stoppedByPerson = isAbort && stopped.current;
+      const end = streamEnd.end();
+      const closedEarly = !isAbort && !isError && end === 'open' && !queuedRequest.current;
 
-      endTurn(isError || (isAbort && !stoppedByPerson));
+      endTurn(isError || closedEarly || (isAbort && !stoppedByPerson));
+      setCutOff(closedEarly ? new Error(CUT_OFF_REPLY_ERROR) : undefined);
 
-      if (stoppedByPerson && message.role === 'assistant') {
+      if ((isAbort || isError || closedEarly || end === 'abort') && message.role === 'assistant') {
         chat.setMessages((messages) =>
           messages.map((candidate) =>
             candidate.id === message.id
@@ -835,6 +841,7 @@ function ChatInner({
   const selectChat = (nextChatId: string | number) => {
     leaveChat();
     setAborted(false);
+    setCutOff(undefined);
     setEditingMessageId(undefined);
     setQueued([]);
     reportedChatId.current = undefined;
@@ -867,6 +874,7 @@ function ChatInner({
 
   const submit = async (prompt: ComposerPrompt, attachments: ComposerAttachment[]) => {
     setAborted(false);
+    setCutOff(undefined);
 
     const message: UIMessage = {
       id: '',
@@ -924,7 +932,8 @@ function ChatInner({
     history.error ??
     activeChat.error ??
     chats.error ??
-    (turnError && toChatError(turnError));
+    (turnError && toChatError(turnError)) ??
+    cutOff;
 
   const pending = chat.status === 'submitted' || chat.status === 'streaming';
   const lastMessage = chat.messages.at(-1);
