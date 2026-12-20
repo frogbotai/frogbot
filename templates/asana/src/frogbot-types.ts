@@ -164,6 +164,7 @@ export type LexicalNodes_A61051A9 =
       | 'chats'
       | 'messages'
       | 'frogbot-chat-turns'
+      | 'frogbot-chat-turn-events'
       | 'frogbot-chat-artifacts'
       | 'usage-logs'
       | 'frogbot-waitpoints'
@@ -209,6 +210,7 @@ export interface Config {
     messages: Message;
     'frogbot-chat-assets': FrogBotChatAsset;
     'frogbot-chat-turns': FrogBotChatTurn;
+    'frogbot-chat-turn-events': FrogBotChatTurnEvent;
     'frogbot-chat-artifacts': FrogBotChatArtifact;
     'usage-logs': UsageLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
@@ -236,6 +238,7 @@ export interface Config {
     messages: MessagesSelect;
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
     'frogbot-chat-turns': FrogBotChatTurnsSelect;
+    'frogbot-chat-turn-events': FrogBotChatTurnEventsSelect;
     'frogbot-chat-artifacts': FrogBotChatArtifactsSelect;
     'usage-logs': UsageLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
@@ -746,7 +749,7 @@ export interface Comment {
 export interface DriveMark {
   id: number;
   user: number | User;
-  kind: 'file' | 'folder';
+  kind: 'file' | 'folder' | 'artifact';
   item: string;
   starred?: boolean | null;
   openedAt?: string | null;
@@ -807,6 +810,7 @@ export interface Message {
   summaries?: Record<string, string>;
   status?: ('active' | 'queued') | null;
   delivery?: ('queue' | 'steer') | null;
+  clientNonce?: string | null;
   model?: string | null;
   reasoning?: string | null;
   author?: import('frogbot').TurnActor;
@@ -877,6 +881,20 @@ export interface FrogBotChatTurn {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-turn-events".
+ */
+export interface FrogBotChatTurnEvent {
+  id: number;
+  chat: string;
+  messageId: string;
+  turnId: string;
+  seq: number;
+  chunks: import('frogbot').UIMessageChunk[];
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "frogbot-chat-artifacts".
  */
 export interface FrogBotChatArtifact {
@@ -892,12 +910,19 @@ export interface FrogBotChatArtifact {
     | number
     | boolean
     | null;
-  chat: number | Chat;
+  chat?: (number | null) | Chat;
   revision?: number | null;
   updatedBy?: ('agent' | 'person') | null;
   assets?: (number | FrogBotChatAsset)[] | null;
+  _h_folders?: (number | null) | Folder;
+  owner?: (number | null) | User;
+  viewers?: (number | User)[] | null;
+  editors?: (number | User)[] | null;
+  everyone?: ('view' | 'edit') | null;
+  driveStamped?: boolean | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1328,6 +1353,7 @@ export interface MessagesSelect {
   summaries?: boolean;
   status?: boolean;
   delivery?: boolean;
+  clientNonce?: boolean;
   model?: boolean;
   reasoning?: boolean;
   author?: boolean;
@@ -1401,6 +1427,19 @@ export interface FrogBotChatTurnsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-turn-events_select".
+ */
+export interface FrogBotChatTurnEventsSelect {
+  chat?: boolean;
+  messageId?: boolean;
+  turnId?: boolean;
+  seq?: boolean;
+  chunks?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "frogbot-chat-artifacts_select".
  */
 export interface FrogBotChatArtifactsSelect {
@@ -1411,8 +1450,15 @@ export interface FrogBotChatArtifactsSelect {
   revision?: boolean;
   updatedBy?: boolean;
   assets?: boolean;
+  _h_folders?: boolean;
+  owner?: boolean;
+  viewers?: boolean;
+  editors?: boolean;
+  everyone?: boolean;
+  driveStamped?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
+  deletedAt?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1522,7 +1568,6 @@ export interface CollectionQueryWidget {
       | 'projects'
       | 'tasks'
       | 'users'
-      | 'files'
       | 'exports'
       | 'imports'
       | 'audit-logs'
@@ -1557,7 +1602,6 @@ export interface ActivityWidget {
           | 'projects'
           | 'tasks'
           | 'users'
-          | 'files'
           | 'exports'
           | 'imports'
           | 'audit-logs'
@@ -1576,7 +1620,7 @@ export interface ActivityWidget {
  */
 export interface UploadDropzoneWidget {
   data?: {
-    excludedCollections?: ('files' | 'exports' | 'imports')[] | null;
+    excludedCollections?: ('exports' | 'imports')[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
@@ -1665,7 +1709,7 @@ export interface TaskDriveAdopt {
   input: {
     collection: string;
     owned?: number | null;
-    opened?: number | null;
+    toFirstUser?: number | null;
     named?: number | null;
   };
   output?: unknown;

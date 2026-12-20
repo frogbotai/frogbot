@@ -5,6 +5,7 @@ import * as migration_20261212_065636_row_ids from './20261212_065636_row_ids';
 import * as migration_20261214_080700_usage_logs_client_user_id from './20261214_080700_usage_logs_client_user_id';
 import * as migration_20261214_080733_bedrock_glm_5_4 from './20261214_080733_bedrock_glm_5_4';
 import * as migration_20261219_165000_stop_requested_at from './20261219_165000_stop_requested_at';
+import * as migration_20261219_165854_reply_log_and_client_nonce from './20261219_165854_reply_log_and_client_nonce';
 
 export const migrations = [
   {
@@ -41,5 +42,10 @@ export const migrations = [
     up: migration_20261219_165000_stop_requested_at.up,
     down: migration_20261219_165000_stop_requested_at.down,
     name: '20261219_165000_stop_requested_at',
+  },
+  {
+    up: migration_20261219_165854_reply_log_and_client_nonce.up,
+    down: migration_20261219_165854_reply_log_and_client_nonce.down,
+    name: '20261219_165854_reply_log_and_client_nonce',
   },
 ];

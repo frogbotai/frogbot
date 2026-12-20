@@ -235,7 +235,7 @@ describe('agent prompt cache markers', () => {
       prompt: 'Find the invoice note.',
     });
 
-    return upstream[slug];
+    return upstream[slug].filter((body) => !JSON.stringify(body).includes('a title generator'));
   }
 
   beforeAll(async () => {
