@@ -14,6 +14,7 @@ import type { Chat, User } from './frogbot-types.js';
 import {
   agentSlug,
   approverAgentSlug,
+  builderAgentSlug,
   chatsSlug,
   compactorAgentSlug,
   coordinatorAgentSlug,
@@ -557,6 +558,7 @@ describe('per-user agent model allowlists', () => {
       readerAgentSlug,
       compactorAgentSlug,
       coordinatorAgentSlug,
+      builderAgentSlug,
       generalAgentSlug,
     ]);
     expect(result.agents.find(({ slug }) => slug === questionAgentSlug)).toMatchObject({

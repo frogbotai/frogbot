@@ -32,3 +32,6 @@ export const vaultAgentSlug = 'vault';
 export const viewerAgentSlug = 'viewer';
 export const turnsSlug = 'frogbot-chat-turns';
 export const modelPort = testPort(3988);
+/** Runs `run_build`, which streams two lines of output and then waits on `buildGate.hold`. */
+export const builderAgentSlug = 'builder';
+export const buildGate: { hold?: Promise<void> } = {};
