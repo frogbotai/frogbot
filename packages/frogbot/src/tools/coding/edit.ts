@@ -9,7 +9,7 @@ import { oneAtATime, plainFileErrors, readBytes, refuse, refuseLinks } from './f
 import { closestLines, findMatches } from './match.js';
 import { type CodingToolOptions, toolOptions } from './options.js';
 import { chatVMId, onChatVM } from './vm.js';
-import { encoder, lockKey, summaryOf } from './write.js';
+import { encoder, summaryOf } from './write.js';
 
 export type EditResult = { path: string; replacements: number };
 
@@ -37,6 +37,20 @@ type EditInput = z.output<typeof editInput>;
 
 const sha256 = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
 
+function utf8(bytes: Uint8Array): string | undefined {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return undefined;
+  }
+}
+
+function lineNumbers(text: string, matches: { start: number }[]): string {
+  const shown = matches.slice(0, 10).map(({ start }) => text.slice(0, start).split('\n').length);
+
+  return `${shown.join(', ')}${matches.length > shown.length ? ', …' : ''}`;
+}
+
 function notFound(input: EditInput, text: string): never {
   const near = closestLines(text, input.oldString);
 
@@ -59,7 +73,15 @@ async function applyEdit(
 
   if (bytes.subarray(0, 8 * 1024).includes(0)) refuse(`'${input.path}' is a binary file.`);
 
-  const text = new TextDecoder('utf-8', { fatal: false, ignoreBOM: true }).decode(bytes);
+  const text = utf8(bytes);
+
+  if (text === undefined) {
+    refuse(
+      `'${input.path}' is not UTF-8 text, and an edit would change bytes it doesn't touch.`,
+      'Change it with `bash`, such as with `sed` or `iconv`.',
+    );
+  }
+
   const ending = text.includes('\r\n') ? '\r\n' : '\n';
   const toFile = (value: string) => value.replace(/\r\n/g, '\n').replace(/\n/g, ending);
   const oldString = toFile(input.oldString);
@@ -75,7 +97,7 @@ async function applyEdit(
 
   if (matches.length > 1 && !input.replaceAll) {
     refuse(
-      `\`oldString\` matches ${matches.length} places in ${input.path}, and it must match one.`,
+      `\`oldString\` matches ${matches.length} places in ${input.path}, at lines ${lineNumbers(text, matches)}, and it must match one.`,
       'Add the lines around it to make it unique, or set `replaceAll: true` to change every one.',
     );
   }
@@ -135,7 +157,7 @@ export function edit(options: CodingToolOptions = {}): Tool<typeof editInput, Ed
     async execute(input, ctx) {
       const vmId = await chatVMId(ctx);
 
-      return oneAtATime(lockKey(vmId, input.path), () =>
+      return oneAtATime(vmId, () =>
         onChatVM(ctx, (target) => plainFileErrors(input.path, () => applyEdit(ctx, target, input))),
       );
     },

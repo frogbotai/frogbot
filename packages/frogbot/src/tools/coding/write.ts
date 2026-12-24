@@ -36,11 +36,6 @@ export function summaryOf(
   return `${verb} ${paths.size} files`;
 }
 
-/** One key per file in one VM, for `oneAtATime`. */
-export function lockKey(vmId: string, path: string): string {
-  return `${vmId}:${posix.normalize(path)}`;
-}
-
 /**
  * The `write` tool: writes a whole file in the chat's VM, making its directories. It needs no earlier `read`
  * (898 D4), and refuses a path that is, or goes through, a symlink.
@@ -62,7 +57,7 @@ export function write(options: CodingToolOptions = {}): Tool<typeof writeInput, 
     async execute(input, ctx) {
       const vmId = await chatVMId(ctx);
 
-      return oneAtATime(lockKey(vmId, input.path), () =>
+      return oneAtATime(vmId, () =>
         onChatVM(ctx, (target) =>
           plainFileErrors(input.path, async () => {
             await refuseLinks(ctx, target, input.path);
