@@ -174,6 +174,19 @@ describe('coding tools: bash', () => {
     expect(ran.map(({ command }) => command)).toEqual(['mine']);
   });
 
+  it("refuses another user in the chat who can't see its VM, instead of making them a second one", async () => {
+    await run('mine');
+
+    const before = (await chatVMs()).map(({ id }) => id);
+    const other = await createUser('outsider@example.com');
+
+    await expect(run('theirs', {}, await ctxOf({ user: other }))).rejects.toMatchObject({
+      status: 403,
+    });
+    expect((await chatVMs()).map(({ id }) => id)).toEqual(before);
+    expect(ran.map(({ command }) => command)).toEqual(['mine']);
+  });
+
   it("makes a new VM when the chat's only VM failed to provision", async () => {
     const failed = await frogbot.vm.create({
       user: owner,
