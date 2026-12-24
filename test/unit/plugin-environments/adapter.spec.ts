@@ -138,7 +138,7 @@ describe('environmentsAdapter', () => {
 
     const command = gitAuthCommand(environment.repo!);
     const args = execFileSync('bash', ['-c', `git() { printf '%s\\n' "$@"; }; ${command}`], {
-      env: { FROGBOT_GIT_BASIC: 'placeholder', PATH: process.env.PATH },
+      env: { ...process.env, FROGBOT_GIT_BASIC: 'placeholder' },
       encoding: 'utf8',
     }).split('\n');
 
