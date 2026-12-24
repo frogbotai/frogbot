@@ -43,14 +43,20 @@ export type FakeSmolvm = {
   simulate: Required<TestVMSimulate>;
   /** Every request, as `METHOD /path`. */
   requests: string[];
+  /** The body each machine was created with. */
+  created: Map<string, Record<string, unknown>>;
+  /** Each machine's egress policy. */
+  networks: Map<string, unknown>;
   close: () => Promise<void>;
 };
 
 export async function startFakeSmolvm(
-  options: { tls?: ServerOptions; token?: string } = {},
+  options: { authorization?: string; tls?: ServerOptions } = {},
 ): Promise<FakeSmolvm> {
   const machines = new Map<string, Machine>();
   const requests: string[] = [];
+  const created = new Map<string, Record<string, unknown>>();
+  const networks = new Map<string, unknown>();
   let dropNext = false;
 
   function make(name: string, labels: Record<string, string>, disk: FakeDisk): Machine {
@@ -248,10 +254,34 @@ export async function startFakeSmolvm(
         machine.state = 'running';
 
         return sendJSON(res, 200, info(machine));
-      case 'PUT credential-values':
-        machine.credentials = (await json()).values as VMCredentials;
+      case 'PUT network': {
+        const policy = await json();
+
+        if (policy.mode !== 'allowCidrs' && machine.state === 'running') {
+          throw new HttpError(409, 'CONFLICT', 'the change needs the machine stopped');
+        }
+
+        networks.set(machine.name, policy);
+
+        return sendJSON(res, 200, info(machine));
+      }
+
+      case 'PUT credential-values': {
+        const values = (await json()).values as VMCredentials;
+        const declared = created.get(machine.name)?.credentials as
+          { credentials: { name: string }[] } | undefined;
+
+        const unknown = Object.keys(values).find(
+          (name) => !declared?.credentials.some((binding) => binding.name === name),
+        );
+
+        if (unknown) throw new HttpError(400, 'BAD_REQUEST', `no binding '${unknown}'`);
+
+        machine.credentials = values;
 
         return sendJSON(res, 204);
+      }
+
       case 'PUT ports': {
         const ports = (await json()).ports as Machine['ports'];
         const taken = [...machines.values()]
@@ -363,8 +393,8 @@ export async function startFakeSmolvm(
   async function handle(req: IncomingMessage, res: ServerResponse) {
     requests.push(`${req.method} ${req.url}`);
 
-    if (options.token && req.headers.authorization !== `Bearer ${options.token}`) {
-      throw new HttpError(401, 'UNAUTHORIZED', 'missing token');
+    if (options.authorization && req.headers.authorization !== options.authorization) {
+      throw new HttpError(401, 'UNAUTHORIZED', 'missing authorization');
     }
 
     const path = new URL(req.url ?? '/', 'http://x').pathname;
@@ -382,9 +412,14 @@ export async function startFakeSmolvm(
       const body = JSON.parse((await bodyOf(req)).toString('utf8')) as {
         name: string;
         labels?: Record<string, string>;
+        network?: unknown;
+        credentials?: unknown;
       };
 
       if (machines.has(body.name)) throw new HttpError(409, 'CONFLICT', 'machine already exists');
+
+      created.set(body.name, body);
+      networks.set(body.name, body.network);
 
       const machine = make(body.name, body.labels ?? {}, createDisk(CWD));
 
@@ -423,6 +458,8 @@ export async function startFakeSmolvm(
   return {
     url: `${options.tls ? 'https' : 'http'}://127.0.0.1:${port}`,
     requests,
+    created,
+    networks,
     simulate: {
       dropCreateAnswer: () => {
         dropNext = true;

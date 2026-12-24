@@ -100,11 +100,8 @@ export function SlideCanvas({
   const [fitScale, setFitScale] = useState(0.5);
   const [selectedRect, setSelectedRect] = useState<CanvasRect | null>(null);
   const [hoverRect, setHoverRect] = useState<CanvasRect | null>(null);
-  const { editingPath, startInlineEdit, commitInlineEdit, bumpInlineFontSize } = useInlineEdit(
-    contentRef,
-    slide,
-    mode === 'edit' ? onChangeHtml : undefined,
-  );
+  const { editingPath, startInlineEdit, commitInlineEdit, bumpInlineFontSize, alignText } =
+    useInlineEdit(contentRef, containerRef, slide, mode === 'edit' ? onChangeHtml : undefined);
 
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
 
@@ -213,6 +210,7 @@ export function SlideCanvas({
     const el = resolveElementByPath(section, selectedPath);
 
     if (!el || el === section) {
+      onSelectPathRef.current?.(null, null);
       setSelectedRect((prev) => (prev === null ? prev : null));
 
       return;
@@ -239,6 +237,21 @@ export function SlideCanvas({
   useLayoutEffect(() => {
     refreshSelection();
   }, [refreshSelection, sanitized.html]);
+
+  useLayoutEffect(() => {
+    if (!editingPath || typeof ResizeObserver === 'undefined') return;
+
+    const section = contentRef.current?.querySelector('section');
+    const el = section && resolveElementByPath(section, editingPath);
+
+    if (!el) return;
+
+    const observer = new ResizeObserver(refreshSelection);
+
+    observer.observe(el);
+
+    return () => observer.disconnect();
+  }, [editingPath, refreshSelection]);
 
   const handleStageMouseMove = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (mode !== 'edit' || editingPath) {
@@ -411,6 +424,7 @@ export function SlideCanvas({
           height: `${height}px`,
           transform: `scale(${scale})`,
           transformOrigin: 'top left',
+          ...{ '--canvas-pixel': `${1 / scale}px` },
         }}
       >
         <div
@@ -451,6 +465,8 @@ export function SlideCanvas({
           <div
             className={`fb-slides-selection-box ${editingPath ? 'is-editing' : ''}`}
             role="presentation"
+            data-short={selectedRect.h * scale < 22}
+            data-narrow={selectedRect.w * scale < 22}
             style={{
               left: `${selectedRect.x}px`,
               top: `${selectedRect.y}px`,
@@ -510,6 +526,7 @@ export function SlideCanvas({
       {mode === 'edit' && editingPath && selectedRect ? (
         <TextFormatToolbar
           below={selectedRect.y * scale < 52}
+          onAlign={alignText}
           onBumpFontSize={bumpInlineFontSize}
           onCommit={commitInlineEdit}
         />

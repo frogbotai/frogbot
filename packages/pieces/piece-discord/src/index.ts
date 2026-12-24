@@ -104,6 +104,7 @@ const discordChannel = {
 export const createDiscord = definePiece({
   slug: 'discord',
   label: 'Discord',
+  icon: 'brand-discord',
   admin: {
     description: 'Manage Discord communities and connect agents to messages and interactions',
     group: 'Communication',

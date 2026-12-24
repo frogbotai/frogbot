@@ -1,9 +1,15 @@
 import { type DynamicToolUIPart, getToolName, type ToolUIPart, type UITools } from 'ai';
 
+import { isIconName } from '../icons/registry.js';
 import { PanelToolCard } from './panel/tool-panel.js';
 import { useChatProvider } from './provider.js';
 import { useToolActions } from './tool-actions.js';
-import { ToolCard, toolCardStatus, useToolApprovalFooter } from './tool-card.js';
+import {
+  ToolCard,
+  ToolCardIconContext,
+  toolCardStatus,
+  useToolApprovalFooter,
+} from './tool-card.js';
 import type { ToolPartValue, ToolRenderer } from './tool-registry.js';
 import { resolveToolRenderer } from './tool-registry.js';
 
@@ -135,12 +141,31 @@ export function ToolPart({
   part: DynamicToolUIPart | ToolUIPart<UITools>;
   renderers?: readonly ToolRenderer[];
 }) {
-  const provider = useChatProvider();
   const actions = useToolActions();
 
   if (actions?.dockedToolCallIds?.has(part.toolCallId)) return null;
 
   const name = getToolName(part);
+  const icon = actions?.toolIcons?.[name];
+
+  return (
+    <ToolCardIconContext value={icon !== undefined && isIconName(icon) ? icon : undefined}>
+      <ToolPartCard name={name} part={part} renderers={renderers} />
+    </ToolCardIconContext>
+  );
+}
+
+function ToolPartCard({
+  name,
+  part,
+  renderers,
+}: {
+  name: string;
+  part: DynamicToolUIPart | ToolUIPart<UITools>;
+  renderers?: readonly ToolRenderer[];
+}) {
+  const provider = useChatProvider();
+  const actions = useToolActions();
   const renderer = resolveToolRenderer(renderers ?? provider?.toolRenderers ?? [], name);
 
   if (renderer) {

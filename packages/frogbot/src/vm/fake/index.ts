@@ -1,3 +1,4 @@
+import { frogbotError } from '../../errors/catalog.js';
 import type {
   VMAccess,
   VMAdapter,
@@ -5,6 +6,7 @@ import type {
   VMCapabilities,
   VMCredentials,
   VMLabels,
+  VMMachineSpec,
   VMState,
 } from '../types.js';
 import { fakeExec, type FakeVMHandler, loseOutput } from './exec.js';
@@ -16,6 +18,7 @@ const CWD = '/workspace';
 type Machine = {
   name: string;
   labels: VMLabels;
+  spec: VMMachineSpec;
   state: VMState;
   branchable: boolean;
   credentials: VMCredentials | null;
@@ -37,6 +40,11 @@ export type TestVMSimulate = {
   machines?: () => number;
 };
 
+export type FakeVMSimulate = Required<TestVMSimulate> & {
+  /** What a machine is made of now, or `null` when it is gone. */
+  machine: (binding: VMBinding) => VMMachineSpec | null;
+};
+
 export type FakeVMAdapterOptions = {
   name?: string;
   access?: VMAccess;
@@ -51,28 +59,41 @@ export type FakeVMAdapterOptions = {
 /** A VM adapter that keeps machines and files in memory. It never runs anything on the host. */
 export function fakeVMAdapter(
   options: FakeVMAdapterOptions = {},
-): VMAdapter & { simulate: Required<TestVMSimulate> } {
+): VMAdapter & { simulate: FakeVMSimulate } {
   const machines = new Map<string, Machine>();
   let dropNext = false;
 
   function machineOf(binding: VMBinding): Machine {
     const machine = machines.get(String(binding.machine));
 
-    if (!machine) throw new Error(`[fakeVM] no machine '${String(binding.machine)}'`);
+    if (!machine) {
+      throw frogbotError('vm.not-found', `The fake machine '${String(binding.machine)}' is gone.`);
+    }
 
     return machine;
   }
 
-  function make(name: string, labels: VMLabels, disk: FakeDisk): Machine {
+  function runningOf(binding: VMBinding): Machine {
+    const machine = machineOf(binding);
+
+    if (machine.state !== 'running') {
+      throw frogbotError('vm.not-running', 'The fake machine is not running.');
+    }
+
+    return machine;
+  }
+
+  function make(name: string, labels: VMLabels, spec: VMMachineSpec, disk: FakeDisk): Machine {
     const machine: Machine = {
       name,
       labels,
+      spec,
       state: 'stopped',
       branchable: false,
       credentials: null,
       disk,
       exec: fakeExec({
-        cwd: CWD,
+        cwd: spec.workdir ?? CWD,
         disk,
         ...(options.handler ? { handler: options.handler } : {}),
         isRunning: () => machine.state === 'running',
@@ -90,6 +111,7 @@ export function fakeVMAdapter(
     pty: true,
     ports: true,
     watch: true,
+    credentials: 'host',
     ...options.capabilities,
   };
 
@@ -97,11 +119,11 @@ export function fakeVMAdapter(
     name: options.name ?? 'fake',
     capabilities,
     ...(options.access ? { access: options.access } : {}),
-    create({ labels, vmId }) {
+    create({ labels, machine, vmId }) {
       return settle(() => {
         const name = `fake-${vmId}`;
 
-        if (!machines.has(name)) make(name, labels, createDisk(CWD));
+        if (!machines.has(name)) make(name, labels, machine, createDisk(machine.workdir ?? CWD));
 
         if (dropNext) {
           dropNext = false;
@@ -134,9 +156,17 @@ export function fakeVMAdapter(
           : { state: 'lost', reason: 'The machine is gone.' };
       });
     },
-    start({ binding, branchable, credentials }) {
+    start({ binding, branchable, credentials, network }) {
       return settle(() => {
         const machine = machineOf(binding);
+
+        if (network !== undefined) {
+          if (machine.state === 'running') {
+            throw frogbotError('vm.running', 'Stop the fake machine to change its network.');
+          }
+
+          machine.spec = { ...machine.spec, network };
+        }
 
         machine.credentials = { ...credentials };
         machine.branchable = branchable === true;
@@ -155,12 +185,16 @@ export function fakeVMAdapter(
     },
     pause({ binding }) {
       return settle(() => {
-        machineOf(binding).state = 'paused';
+        runningOf(binding).state = 'paused';
       });
     },
     resume({ binding, credentials }) {
       return settle(() => {
         const machine = machineOf(binding);
+
+        if (machine.state === 'stopped') {
+          throw frogbotError('vm.not-running', 'The fake machine is stopped, not paused.');
+        }
 
         machine.credentials = { ...credentials };
         machine.state = 'running';
@@ -168,13 +202,13 @@ export function fakeVMAdapter(
     },
     branch({ labels, source, vmId }) {
       return settle(() => {
-        const parent = machineOf(source.binding);
+        const parent = runningOf(source.binding);
 
         if (!parent.branchable) {
           throw new Error('[fakeVM] start the machine with `branchable: true`');
         }
 
-        const copy = make(`fake-${vmId}`, labels, copyDisk(parent.disk));
+        const copy = make(`fake-${vmId}`, labels, parent.spec, copyDisk(parent.disk));
 
         return { binding: { machine: copy.name } };
       });
@@ -183,11 +217,12 @@ export function fakeVMAdapter(
       return settle(() => {
         const machine = machineOf(binding);
         const { sessions: _sessions, ...exec } = machine.exec;
+        const cwd = machine.spec.workdir ?? CWD;
 
         return {
-          cwd: CWD,
+          cwd,
           exec,
-          files: whenRunning(fakeFiles(machine.disk, CWD), () => machine.state === 'running'),
+          files: whenRunning(fakeFiles(machine.disk, cwd), () => machine.state === 'running'),
           endpoint: ({ port, protocol }) =>
             Promise.resolve({ url: `${protocol}://${machine.name}.fake.invalid:${port}` }),
           close: () => Promise.resolve(),
@@ -207,6 +242,9 @@ export function fakeVMAdapter(
       },
       credentials(binding) {
         return machines.get(String(binding.machine))?.credentials ?? null;
+      },
+      machine(binding) {
+        return machines.get(String(binding.machine))?.spec ?? null;
       },
       loseOutput({ binding, execId }) {
         loseOutput(machineOf(binding).exec.sessions, execId);

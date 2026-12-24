@@ -14,6 +14,38 @@ export type VMContextRef = { collection: string; id: DocID };
 /** Labels core asks the adapter to put on a machine, so `lookup` can find it after a lost `create` answer. */
 export type VMLabels = Record<string, string>;
 
+/** How big a machine is. The adapter fills in what is left out. */
+export type VMSize = { cpus?: number; memoryMb?: number; diskGb?: number };
+
+/** What a machine may reach: everything, nothing, or only these hosts. */
+export type VMNetwork = 'none' | 'open' | string[];
+
+/** A secret env var a machine expects. Its value is sent on each `start` and never stored. */
+export type VMCredentialDeclaration = {
+  /** The only hosts that may receive the value: names, or `*.example.com`. The machine may always reach them. */
+  hosts: string[];
+  /** Allows the real value inside the VM, on an adapter that can't keep it out. */
+  inVm?: boolean;
+};
+
+/** What a machine is made of, in FrogBot's names. The adapter turns it into its backend's own request. */
+export type VMMachine = {
+  /** An OCI image, such as `node:22`. */
+  image?: string;
+  size?: VMSize;
+  /** Plain env vars. They are stored with the VM, so a secret belongs in `credentials`. */
+  env?: Record<string, string>;
+  /** What it may reach besides its credentials' hosts. Defaults to `none`. */
+  network?: VMNetwork;
+  /** Where commands start. */
+  workdir?: string;
+  /** Secret env vars by name. */
+  credentials?: Record<string, VMCredentialDeclaration>;
+};
+
+/** The machine an adapter is asked for. Core has worked out `network`, with the credentials' hosts in it. */
+export type VMMachineSpec = VMMachine & { network: VMNetwork };
+
 /** Credential values by name. Core passes them through on every `start` and `resume` and never stores them. */
 export type VMCredentials = Record<string, string>;
 
@@ -25,8 +57,8 @@ export type VM = {
   contextRefs: { collection: string; id: string }[];
   /** The environment it starts from (#903). Core stores it and never reads it. */
   environment: string | null;
-  /** The adapter's `name`. */
-  adapter: string;
+  /** What its machine was made with. */
+  machine: VMMachine;
   binding: VMBinding | null;
   state: VMState;
   stateReason: string | null;
@@ -45,6 +77,8 @@ export type VMCapabilities = {
   ports: boolean;
   /** `driver.files.watch`. */
   watch: boolean;
+  /** `host` keeps credential values outside the VM; `env` puts them in it as plain env vars. */
+  credentials: 'env' | 'host';
 };
 
 /** What a VM access function receives. */
@@ -186,9 +220,12 @@ export type VMAdapter = {
   access?: VMAccess;
   /** Called once at startup, to open clients. */
   init?: (args: { frogbot: FrogBot }) => Promise<void> | void;
-  create: (args: { vmId: string; labels: VMLabels; signal?: AbortSignal }) => Promise<{
-    binding: VMBinding;
-  }>;
+  create: (args: {
+    vmId: string;
+    labels: VMLabels;
+    machine: VMMachineSpec;
+    signal?: AbortSignal;
+  }) => Promise<{ binding: VMBinding }>;
   /** Finds the machine an earlier `create` made for this VM, or `null`. */
   lookup?: (args: {
     vmId: string;
@@ -196,8 +233,13 @@ export type VMAdapter = {
     signal?: AbortSignal;
   }) => Promise<{ binding: VMBinding } | null>;
   inspect: (args: VMRef) => Promise<{ state: VMState; reason?: string }>;
-  /** `branchable` keeps the machine ready for `branch`. */
-  start: (args: VMRef & { branchable?: boolean; credentials: VMCredentials }) => Promise<void>;
+  /**
+   * Boots the machine. `branchable` keeps it ready for `branch`. `network` replaces what the machine may reach; an
+   * adapter that can't change it throws `vm.unsupported`, or `vm.running` when the machine must be stopped first.
+   */
+  start: (
+    args: VMRef & { branchable?: boolean; credentials: VMCredentials; network?: VMNetwork },
+  ) => Promise<void>;
   stop: (args: VMRef) => Promise<void>;
   /** Succeeds when the binding is `null` or the machine is already gone. */
   destroy: (args: {
@@ -214,7 +256,8 @@ export type VMAdapter = {
     labels: VMLabels;
     signal?: AbortSignal;
   }) => Promise<{ binding: VMBinding }>;
-  connect: (args: VMRef) => Promise<VMDriver>;
+  /** `workdir` is the machine's, when it was made with one. The driver's `cwd` must match it. */
+  connect: (args: VMRef & { workdir?: string }) => Promise<VMDriver>;
 };
 
 /** Who a `frogbot.vm` call runs as. */
@@ -240,7 +283,11 @@ type OnVM<F> = F extends (args: infer A) => infer R ? (args: VMTargetArgs & A) =
 export type FrogBotVM = {
   /** Makes a VM and its machine. The caller becomes its owner. */
   create: (
-    args: VMCallArgs & { environment?: string; contextRefs?: VMContextRef[] },
+    args: VMCallArgs & {
+      environment?: string;
+      machine?: VMMachine;
+      contextRefs?: VMContextRef[];
+    },
   ) => Promise<VM>;
   get: (args: VMTargetArgs) => Promise<VM>;
   /** VMs the caller may read, newest first. */
@@ -249,8 +296,13 @@ export type FrogBotVM = {
   ) => Promise<{ docs: VM[]; hasNextPage: boolean }>;
   /** Asks the adapter for the machine's state and saves it. */
   inspect: (args: VMTargetArgs) => Promise<VM>;
+  /** Boots the machine. `network` replaces the machine's from this start on, such as after a setup script. */
   start: (
-    args: VMTargetArgs & { branchable?: boolean; credentials?: VMCredentials },
+    args: VMTargetArgs & {
+      branchable?: boolean;
+      credentials?: VMCredentials;
+      network?: VMNetwork;
+    },
   ) => Promise<VM>;
   stop: (args: VMTargetArgs) => Promise<VM>;
   pause: (args: VMTargetArgs) => Promise<VM>;

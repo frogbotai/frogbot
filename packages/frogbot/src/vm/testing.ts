@@ -5,7 +5,7 @@ import type { TestVMSimulate } from './fake/index.js';
 import { VM_LABEL } from './run.js';
 import { check, expectCode, fail } from './testing-assert.js';
 import { checkFiles, checkWatch } from './testing-files.js';
-import type { VMAdapter, VMBinding, VMDriver, VMExecExit, VMRef } from './types.js';
+import type { VMAdapter, VMBinding, VMDriver, VMExecExit, VMMachineSpec, VMRef } from './types.js';
 
 export type TestVMAdapterOptions = {
   /** A FrogBot instance, passed to the adapter's `init`. */
@@ -14,6 +14,11 @@ export type TestVMAdapterOptions = {
   simulate?: TestVMSimulate;
   /** How long one command may take before the case fails. Defaults to 10 seconds. */
   timeoutMs?: number;
+};
+
+const MACHINE: VMMachineSpec = {
+  network: ['example.com'],
+  credentials: { KIT_TOKEN: { hosts: ['example.com'] } },
 };
 
 const STATES = ['provisioning', 'running', 'paused', 'stopped', 'failed', 'lost'];
@@ -79,7 +84,7 @@ async function checkCreate(adapter: VMAdapter, simulate: TestVMSimulate): Promis
   const name = 'create';
   const vmId = `kit-${randomUUID()}`;
   const labels = { [VM_LABEL]: vmId };
-  const { binding } = await adapter.create({ vmId, labels });
+  const { binding } = await adapter.create({ vmId, labels, machine: MACHINE });
 
   check(name, typeof binding === 'object' && binding !== null, '`create` must return a binding');
   check(name, same(JSON.parse(JSON.stringify(binding)), binding), 'the binding must be plain JSON');
@@ -101,7 +106,7 @@ async function checkCreate(adapter: VMAdapter, simulate: TestVMSimulate): Promis
       '`lookup` must return null for an unknown VM',
     );
   } else {
-    const again = await adapter.create({ vmId, labels });
+    const again = await adapter.create({ vmId, labels, machine: MACHINE });
 
     check(
       name,
@@ -123,14 +128,14 @@ async function checkLostCreate(adapter: VMAdapter, simulate: TestVMSimulate): Pr
 
   simulate.dropCreateAnswer?.();
 
-  await adapter.create({ vmId, labels }).then(
+  await adapter.create({ vmId, labels, machine: MACHINE }).then(
     () => fail(name, '`dropCreateAnswer` must make the next `create` fail'),
     () => undefined,
   );
 
   const adopted = adapter.lookup
     ? await adapter.lookup({ vmId, labels })
-    : await adapter.create({ vmId, labels });
+    : await adapter.create({ vmId, labels, machine: MACHINE });
 
   check(name, adopted !== null, 'the machine a lost `create` made must be found again');
 
@@ -451,12 +456,17 @@ export async function testVMAdapter(
 
     await adapter.stop(ref);
     await expectState('stop', adapter, ref, 'stopped');
+
+    if (adapter.capabilities.pause) {
+      await expectCode('stop', 'vm.not-running', () => adapter.pause!(ref));
+    }
   } finally {
     await adapter.destroy(ref);
   }
 
   await adapter.destroy(ref);
   await adapter.destroy({ vmId: ref.vmId, binding: null });
+  await expectCode('destroy', 'vm.not-found', () => adapter.start({ ...ref, credentials: {} }));
 
   if (adapter.lookup) {
     check(

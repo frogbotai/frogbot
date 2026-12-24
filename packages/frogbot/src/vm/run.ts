@@ -4,6 +4,7 @@ import { frogbotError } from '../errors/catalog.js';
 import type { FrogBot } from '../frogbot.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { checkVMAccess, type VMOperationKind } from './access.js';
+import { specOf } from './machine.js';
 import { findRecord, updateRecord } from './records.js';
 import type {
   VM,
@@ -109,7 +110,7 @@ async function adopt({
     return { binding: found?.binding ?? null };
   }
 
-  return adapter.create({ vmId: vm.id, labels });
+  return adapter.create({ vmId: vm.id, labels, machine: specOf(vm.machine) });
 }
 
 /**
@@ -133,7 +134,9 @@ export async function provision({
 
   if (!binding) {
     try {
-      binding = (await adapter.create({ vmId: vm.id, labels: vmLabels(vm.id) })).binding;
+      binding = (
+        await adapter.create({ vmId: vm.id, labels: vmLabels(vm.id), machine: specOf(vm.machine) })
+      ).binding;
     } catch (error) {
       binding = await adopt({ adapter, vm }).then(
         (found) => found.binding,

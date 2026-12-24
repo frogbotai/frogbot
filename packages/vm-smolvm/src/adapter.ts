@@ -1,7 +1,15 @@
 import { randomInt } from 'node:crypto';
 
 import { frogbotError } from 'frogbot';
-import type { VMAccess, VMAdapter, VMBinding, VMLabels, VMState } from 'frogbot/vm';
+import type {
+  VMAccess,
+  VMAdapter,
+  VMBinding,
+  VMLabels,
+  VMMachineSpec,
+  VMNetwork,
+  VMState,
+} from 'frogbot/vm';
 
 import { machineClient } from './client.js';
 import { smolvmDriver } from './driver.js';
@@ -14,43 +22,15 @@ import {
   type SmolvmTLS,
 } from './http.js';
 
-/** A credential the machine may use, as smolvm's create body declares it. `start` sends its value by `name`. */
-export type SmolvmCredentialBinding = {
-  name: string;
-  /** The guest environment variable that receives the placeholder. */
-  environment_variable?: string;
-  /** Hosts the value may be sent to: lowercase DNS names, or `*.example.com`. */
-  allowed_hosts: string[];
-  methods?: string[];
-  /** Sets this request header to the value on every request to an allowed host. */
-  set_header?: string;
-};
-
-/** Fields of smolvm's create body. FrogBot sets `name` and `labels`. */
-export type SmolvmMachine = {
-  image?: string;
-  cpus?: number;
-  memoryMb?: number;
-  storageGb?: number;
-  env?: Record<string, string>;
-  workdir?: string;
-  /** Outbound access: `false` (smolvm's default), `true`, or the hosts and CIDRs the machine may reach. */
-  network?:
-    | boolean
-    | { mode: 'blocked' | 'open' }
-    | { mode: 'allowCidrs'; cidrs?: string[]; hosts?: string[] };
-  /** The credentials whose values `frogbot.vm.start` and `resume` send. */
-  credentials?: { credentials: SmolvmCredentialBinding[] };
-};
-
 export type SmolvmAdapterOptions = {
-  /** The smolvm server. `http://` is for one on this host; another host needs `https://` and `tls`. */
+  /**
+   * The smolvm server. `http://` is for one on this host; another host needs `https://` and `tls`, or a user name and
+   * password in the URL for a proxy in front of it. FrogBot never stores or prints the password.
+   */
   url: string;
   /** Mutual TLS: the CA that signed the server's certificate, and this app's client certificate and key. */
   tls?: SmolvmTLS;
   access?: VMAccess;
-  /** What every machine is created with, such as `{ image: 'node:22', memoryMb: 2048 }`. */
-  machine?: SmolvmMachine;
 };
 
 /** What `smolvmAdapter` stores for a VM: the server it is on and its machine name. */
@@ -95,6 +75,35 @@ function bindingOf(binding: VMBinding): SmolvmBinding {
   return { url: binding.url, machine: binding.machine };
 }
 
+function networkOf(network: VMNetwork) {
+  if (network === 'open') return { mode: 'open' };
+  if (network === 'none' || network.length === 0) return { mode: 'blocked' };
+
+  return {
+    mode: 'allowCidrs',
+    hosts: [...new Set(network.map((host) => host.replace(/^\*\./, '')))],
+  };
+}
+
+function createBody({ credentials, env, image, network, size, workdir }: VMMachineSpec) {
+  const bindings = Object.entries(credentials ?? {}).map(([name, { hosts }]) => ({
+    name,
+    environment_variable: name,
+    allowed_hosts: hosts,
+  }));
+
+  return {
+    network: networkOf(network),
+    ...(image ? { image } : {}),
+    ...(size?.cpus ? { cpus: size.cpus } : {}),
+    ...(size?.memoryMb ? { memoryMb: size.memoryMb } : {}),
+    ...(size?.diskGb ? { storageGb: size.diskGb } : {}),
+    ...(env ? { env } : {}),
+    ...(workdir ? { workdir } : {}),
+    ...(bindings.length > 0 ? { credentials: { credentials: bindings } } : {}),
+  };
+}
+
 function matches(info: MachineInfo, labels: VMLabels): boolean {
   return Object.entries(labels).every(([key, value]) => info.labels?.[key] === value);
 }
@@ -105,12 +114,13 @@ function matches(info: MachineInfo, labels: VMLabels): boolean {
  * capability) works only with a server on this host.
  */
 export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
-  const { access, machine: extra = {}, ...connection } = options;
+  const { access, ...connection } = options;
 
   checkConnection(connection, { mutualTLS: true });
 
   const ports = isLoopback(connection.url);
-  const servers = new Map<string, SmolvmHttp>([[connection.url, smolvmHttp(connection)]]);
+  const home = smolvmHttp(connection);
+  const servers = new Map<string, SmolvmHttp>([[home.url, home]]);
 
   function server(url: string): SmolvmHttp {
     let http = servers.get(url);
@@ -123,7 +133,6 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
     return http;
   }
 
-  const home = server(connection.url);
   const path = (name: string) => `/machines/${encodeURIComponent(name)}`;
 
   async function info(http: SmolvmHttp, name: string, signal?: AbortSignal) {
@@ -152,25 +161,47 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
     return found ? { binding: { url: home.url, machine: found.name } } : null;
   }
 
-  async function lifecycle(binding: VMBinding, action: string, json?: unknown) {
+  async function onMachine(
+    binding: VMBinding,
+    request: { method: 'POST' | 'PUT'; action: string; json: unknown; signal?: AbortSignal },
+  ): Promise<void> {
     const { machine, url } = bindingOf(binding);
+    const { action, json, method, signal } = request;
+    const http = server(url);
 
-    await server(url).json({
-      method: 'POST',
-      path: `${path(machine)}/${action}`,
-      json: json ?? {},
-    });
+    try {
+      await http.json({
+        method,
+        path: `${path(machine)}/${action}`,
+        json,
+        ...(signal ? { signal } : {}),
+      });
+    } catch (error) {
+      if (isSmolvmError(error, 404)) {
+        throw frogbotError('vm.not-found', `The machine '${machine}' is gone.`);
+      }
+
+      if (!isSmolvmError(error, 409)) throw error;
+
+      const state = STATES[(await info(http, machine))?.state ?? ''];
+
+      if (action === 'network' && state === 'running') {
+        throw frogbotError('vm.running', `Stop the machine '${machine}' to change its network.`);
+      }
+
+      if (state === 'stopped' || (state === 'paused' && action !== 'resume')) {
+        throw frogbotError('vm.not-running', `The machine '${machine}' isn't running.`);
+      }
+
+      throw error;
+    }
   }
 
-  async function sendCredentials(binding: VMBinding, values: Record<string, string>) {
-    const { machine, url } = bindingOf(binding);
+  const lifecycle = (binding: VMBinding, action: string, json: unknown = {}) =>
+    onMachine(binding, { method: 'POST', action, json });
 
-    await server(url).json({
-      method: 'PUT',
-      path: `${path(machine)}/credential-values`,
-      json: { values },
-    });
-  }
+  const sendCredentials = (binding: VMBinding, values: Record<string, string>) =>
+    onMachine(binding, { method: 'PUT', action: 'credential-values', json: { values } });
 
   const publishing = new Map<string, Promise<unknown>>();
 
@@ -210,16 +241,23 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
 
   return {
     name: 'smolvm',
-    capabilities: { pause: 'memory', branch: true, pty: true, ports, watch: false },
+    capabilities: {
+      pause: 'memory',
+      branch: true,
+      pty: true,
+      ports,
+      watch: false,
+      credentials: 'host',
+    },
     ...(access ? { access } : {}),
-    async create({ labels, signal, vmId }) {
+    async create({ labels, machine, signal, vmId }) {
       const name = machineName(vmId);
 
       try {
         await home.json({
           method: 'POST',
           path: '/machines',
-          json: { ...extra, name, labels },
+          json: { ...createBody(machine), name, labels },
           ...(signal ? { signal } : {}),
         });
       } catch (error) {
@@ -247,7 +285,11 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
 
       return { state, ...(reason ? { reason } : {}) };
     },
-    async start({ binding, branchable, credentials }) {
+    async start({ binding, branchable, credentials, network }) {
+      if (network !== undefined) {
+        await onMachine(binding, { method: 'PUT', action: 'network', json: networkOf(network) });
+      }
+
       await sendCredentials(binding, credentials);
       await lifecycle(binding, 'start', { branchable: branchable ?? false });
     },
@@ -269,27 +311,29 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
       await lifecycle(binding, 'resume');
     },
     async branch({ labels, signal, source, vmId }) {
-      const { machine, url } = bindingOf(source.binding);
       const name = machineName(vmId);
 
-      await server(url).json({
+      await onMachine(source.binding, {
         method: 'POST',
-        path: `${path(machine)}/branches`,
+        action: 'branches',
         json: { name, labels },
         ...(signal ? { signal } : {}),
       });
 
-      return { binding: { url, machine: name } };
+      return { binding: { ...bindingOf(source.binding), machine: name } };
     },
-    connect: ({ binding }) =>
+    connect: ({ binding, workdir }) =>
       Promise.resolve().then(() => {
         const target = bindingOf(binding);
 
         const client = machineClient(server(target.url), target.machine);
 
-        if (!ports || !isLoopback(target.url)) return smolvmDriver(client);
+        const options = workdir ? { cwd: workdir } : {};
+
+        if (!ports || !isLoopback(target.url)) return smolvmDriver(client, options);
 
         return smolvmDriver(client, {
+          ...options,
           endpoint: ({ port, protocol }) => {
             const key = `${target.url} ${target.machine}`;
             const next = (publishing.get(key) ?? Promise.resolve())

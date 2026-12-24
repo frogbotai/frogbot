@@ -19,7 +19,6 @@ import { smolvmAdapter } from '@frogbotai/vm-smolvm';
 export default buildConfig({
   vm: smolvmAdapter({
     url: process.env.SMOLVM_URL ?? 'http://127.0.0.1:8080',
-    machine: { image: 'node:22' },
   }),
 });
 ```
@@ -33,7 +32,9 @@ smolvmAdapter({
 });
 ```
 
-`machine` sets what every machine is created with: `image`, `cpus`, `memoryMb`, `storageGb`, `env`, `workdir`, `network`, and the `credentials` bindings whose values `frogbot.vm.start` sends. `access` sets who besides a VM's owner may read or use it.
+A proxy in front of smolvm can take a user name and password in the URL instead of `tls`. FrogBot never stores or prints them.
+
+The adapter only says how to reach smolvm. Each VM's image, size, env vars, network and credentials go in `frogbot.vm.create({ machine })`, in FrogBot's own names, and the adapter turns them into smolvm's request. smolvm keeps credential values outside the VM and lets each host's subdomains through too. `access` sets who besides a VM's owner may read or use it.
 
 smolvm publishes a machine's ports on its own loopback, so `endpoint` (the `ports` capability) works only with a server on the same host. With a server on another host, `frogbot.vm` throws `vm.unsupported` for it.
 

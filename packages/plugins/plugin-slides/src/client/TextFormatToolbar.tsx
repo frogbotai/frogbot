@@ -1,38 +1,90 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { CheckIcon, LinkIcon, MinusIcon, PlusSignIcon } from '@frogbotai/ui/icons';
+import { useEffect, useRef, useState } from 'react';
 
 export type TextFormatToolbarProps = {
   below: boolean;
   onBumpFontSize: (delta: number) => void;
+  onAlign: (align: string) => void;
   onCommit: () => void;
 };
 
-/** Floating rich-text toolbar shown above an actively inline-edited text box on the slide canvas. */
-export function TextFormatToolbar({ below, onBumpFontSize, onCommit }: TextFormatToolbarProps) {
-  const [linkPromptOpen, setLinkPromptOpen] = useState(false);
-  const [linkUrl, setLinkUrl] = useState('');
+const marks = [
+  { command: 'bold', label: 'Bold', glyph: <strong>B</strong> },
+  { command: 'italic', label: 'Italic', glyph: <em>I</em> },
+  { command: 'underline', label: 'Underline', glyph: <u>U</u> },
+  { command: 'strikeThrough', label: 'Strikethrough', glyph: <s>S</s> },
+];
+
+function activeMarks() {
+  return marks
+    .filter(({ command }) => document.queryCommandState?.(command))
+    .map(({ command }) => command);
+}
+
+/** A compact alignment sample shared by inline formatting and the inspector. */
+export function AlignmentSample({ align }: { align: string }) {
+  return <span aria-hidden className="fb-slides-alignment" data-align={align} />;
+}
+
+/** Keep the text selection while using the controls, including the link field. */
+export function TextFormatToolbar({
+  below,
+  onAlign,
+  onBumpFontSize,
+  onCommit,
+}: TextFormatToolbarProps) {
+  const [linkUrl, setLinkUrl] = useState<string | null>(null);
+  const [active, setActive] = useState<string[]>([]);
+  const [alignment, setAlignment] = useState('left');
   const savedRange = useRef<Range | undefined>(undefined);
+  const linkInput = useRef<HTMLInputElement>(null);
+  const linkOpen = linkUrl !== null;
 
-  const execTextCommand = (command: string, value?: string) => {
-    document.execCommand(command, false, value);
-  };
+  useEffect(() => {
+    if (linkOpen) linkInput.current?.focus();
+  }, [linkOpen]);
 
-  const applyInlineLink = () => {
-    const trimmed = linkUrl.trim();
+  useEffect(() => {
+    const update = () => {
+      const node = window.getSelection()?.anchorNode;
+      const el = node instanceof Element ? node : node?.parentElement;
+      const editing = el?.closest('[contenteditable="true"]');
 
-    if (/^https?:\/\//i.test(trimmed)) {
-      const selection = window.getSelection();
+      if (!editing?.closest('.fb-slides-canvas-content')) return;
 
-      if (savedRange.current && selection) {
-        selection.removeAllRanges();
-        selection.addRange(savedRange.current);
-        document.execCommand('createLink', false, trimmed);
-      }
+      const value = getComputedStyle(editing).textAlign;
+
+      setAlignment(value === 'start' || !value ? 'left' : value);
+      setActive(activeMarks());
+    };
+
+    update();
+    document.addEventListener('selectionchange', update);
+
+    return () => document.removeEventListener('selectionchange', update);
+  }, []);
+
+  const url = linkUrl?.trim() ?? '';
+  const validLink = /^https?:\/\/\S+$/i.test(url);
+
+  const closeLink = (apply: boolean) => {
+    const selection = window.getSelection();
+    const range = savedRange.current;
+
+    if (range && selection) {
+      const node = range.startContainer;
+      const target = node instanceof Element ? node : node.parentElement;
+
+      target?.closest<HTMLElement>('[contenteditable="true"]')?.focus();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      if (apply && validLink) document.execCommand('createLink', false, url);
     }
 
-    setLinkPromptOpen(false);
-    setLinkUrl('');
+    savedRange.current = undefined;
+    setLinkUrl(null);
   };
 
   return (
@@ -46,114 +98,115 @@ export function TextFormatToolbar({ below, onBumpFontSize, onCommit }: TextForma
       role="toolbar"
     >
       <div className="fb-slides-text-toolbar__actions">
-        <button
-          className="fb-slide-up-1"
-          onClick={() => execTextCommand('bold')}
-          title="Bold (⌘B)"
-          type="button"
-        >
-          <strong>B</strong>
-        </button>
-        <button
-          className="fb-slide-up-1"
-          onClick={() => execTextCommand('italic')}
-          title="Italic (⌘I)"
-          type="button"
-        >
-          <em>I</em>
-        </button>
-        <button
-          className="fb-slide-up-1"
-          onClick={() => execTextCommand('underline')}
-          title="Underline (⌘U)"
-          type="button"
-        >
-          <u>U</u>
-        </button>
-        <button
-          className="fb-slide-up-1"
-          onClick={() => execTextCommand('strikeThrough')}
-          title="Strikethrough"
-          type="button"
-        >
-          <s>S</s>
-        </button>
+        {marks.map(({ command, label, glyph }) => (
+          <button
+            className="fb-slide-none"
+            aria-label={label}
+            aria-pressed={active.includes(command)}
+            key={command}
+            onClick={() => {
+              document.execCommand(command, false);
+              setActive(activeMarks());
+            }}
+            title={label}
+            type="button"
+          >
+            {glyph}
+          </button>
+        ))}
         <span className="fb-slides-text-toolbar__sep" />
         <button
-          className="fb-slide-up-1"
+          className="fb-slide-none"
+          aria-label="Smaller text"
           onClick={() => onBumpFontSize(-4)}
           title="Smaller text"
           type="button"
         >
-          A−
+          <MinusIcon aria-hidden size={16} />
         </button>
         <button
-          className="fb-slide-up-1"
+          className="fb-slide-none"
+          aria-label="Bigger text"
           onClick={() => onBumpFontSize(4)}
           title="Bigger text"
           type="button"
         >
-          A+
+          <PlusSignIcon aria-hidden size={16} />
         </button>
         <span className="fb-slides-text-toolbar__sep" />
-        <button
-          className="fb-slide-up-1"
-          onClick={() => execTextCommand('justifyLeft')}
-          title="Align left"
-          type="button"
-        >
-          L
-        </button>
-        <button
-          className="fb-slide-up-1"
-          onClick={() => execTextCommand('justifyCenter')}
-          title="Align center"
-          type="button"
-        >
-          C
-        </button>
-        <button
-          className="fb-slide-up-1"
-          onClick={() => execTextCommand('justifyRight')}
-          title="Align right"
-          type="button"
-        >
-          R
-        </button>
+        {['left', 'center', 'right'].map((align) => (
+          <button
+            className="fb-slide-none"
+            aria-label={`Align ${align}`}
+            aria-pressed={alignment === align}
+            key={align}
+            onClick={() => {
+              setAlignment(align);
+              onAlign(align);
+            }}
+            title={`Align ${align}`}
+            type="button"
+          >
+            <AlignmentSample align={align} />
+          </button>
+        ))}
         <span className="fb-slides-text-toolbar__sep" />
         <button
-          className="fb-slide-up-1"
+          className="fb-slide-none"
+          aria-expanded={linkUrl !== null}
+          aria-label="Insert link"
           onClick={() => {
+            if (linkUrl !== null) return closeLink(false);
+
             const selection = window.getSelection();
 
             savedRange.current = selection?.rangeCount
               ? selection.getRangeAt(0).cloneRange()
               : undefined;
 
-            setLinkPromptOpen((v) => !v);
+            setLinkUrl('');
           }}
           title="Insert link"
           type="button"
         >
-          Link
+          <LinkIcon aria-hidden size={16} />
         </button>
       </div>
-      <button className="fb-slide-up-1" onClick={onCommit} title="Done editing (Esc)" type="button">
-        Done
+      <button
+        className="fb-slides-text-toolbar__done fb-slide-up-1"
+        aria-label="Done editing"
+        onClick={onCommit}
+        title="Done editing (Esc)"
+        type="button"
+      >
+        <CheckIcon aria-hidden size={17} />
       </button>
-      {linkPromptOpen ? (
+      {linkUrl !== null ? (
         <div className="fb-slides-link-popover">
           <input
             aria-label="Link URL"
+            ref={linkInput}
             onChange={(e) => setLinkUrl(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') applyInlineLink();
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === 'Enter' && validLink) closeLink(true);
+
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                closeLink(false);
+              }
             }}
             placeholder="https://…"
             type="url"
             value={linkUrl}
           />
-          <button className="fb-slide-up-1" onClick={applyInlineLink} type="button">
+          <button
+            className="fb-slide-up-1"
+            disabled={!validLink}
+            onClick={() => closeLink(true)}
+            type="button"
+          >
             Apply
           </button>
         </div>

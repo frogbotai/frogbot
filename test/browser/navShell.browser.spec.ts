@@ -98,27 +98,27 @@ test.describe('nav shell on desktop', () => {
     await expect(agents.getByRole('link').first()).toHaveAttribute('href', /^\/agents\/[^/]+$/);
   });
 
-  test('collections section links to the configured collections, without Users', async ({
-    page,
-  }) => {
+  test('sidebar links Drive in place of the files collection, without Users', async ({ page }) => {
     await loadWithSidebarOpen(page);
 
     const section = page.locator('#frogbot-nav-section-collections');
 
-    await expect(section.getByRole('link', { name: 'Files' })).toHaveAttribute(
+    await expect(shell(page).getByRole('link', { name: 'Drive', exact: true })).toHaveAttribute(
       'href',
-      '/collections/files',
+      '/drive',
     );
+    await expect(section.getByRole('link', { name: 'Files' })).toHaveCount(0);
     await expect(section.getByRole('link', { name: 'Users' })).toHaveCount(0);
   });
 
   test('home page shows collection cards instead of chat, without Users', async ({ page }) => {
     await page.goto('/');
 
-    await expect(page.locator('#card-files .card__click')).toHaveAttribute(
+    await expect(page.locator('#card-chats .card__click')).toHaveAttribute(
       'href',
-      '/collections/files',
+      '/collections/chats',
     );
+    await expect(page.locator('#card-files')).toHaveCount(0);
     await expect(page.locator('#card-users')).toHaveCount(0);
     await expect(page.locator('.fb-composer')).toHaveCount(0);
   });
@@ -140,7 +140,7 @@ test.describe('nav shell on desktop', () => {
 
     await expect(page.locator('.collections__label')).toHaveText(['Collections']);
     await expect(page.locator('.collections__group #card-chats')).toHaveCount(1);
-    await expect(page.locator('.collections__group #card-files')).toHaveCount(1);
+    await expect(page.locator('.collections__group #card-usage-logs')).toHaveCount(1);
   });
 
   test('default sidebar shows only the Collections section, with Chats and its icon in System', async ({
@@ -228,16 +228,16 @@ test.describe('nav shell on desktop', () => {
     await expect(composerInput(page)).toBeVisible();
   });
 
-  test('the logo and grouped and ungrouped collections share one left edge, lined up with the group label', async ({
+  test('the logo, agent links and grouped collections share one left edge, lined up with the group label', async ({
     page,
   }) => {
     await loadWithSidebarOpen(page);
 
     const section = page.locator('#frogbot-nav-section-collections');
-    const edges = (name: string) =>
-      section.getByRole('link', { name }).evaluate((link) => ({
-        link: Math.round(link.getBoundingClientRect().left),
-        icon: Math.round(link.querySelector('svg')!.getBoundingClientRect().left),
+    const edges = (link: Locator) =>
+      link.evaluate((element) => ({
+        link: Math.round(element.getBoundingClientRect().left),
+        icon: Math.round(element.querySelector('svg, img')!.getBoundingClientRect().left),
       }));
 
     const labelText = section
@@ -248,22 +248,23 @@ test.describe('nav shell on desktop', () => {
         ),
       );
 
-    await expect(
-      section.locator('.frogbot-collections-section__group').getByRole('link', { name: 'Files' }),
-    ).toHaveCount(0);
-    await expect(
-      section.locator('.frogbot-collections-section__group').getByRole('link', { name: 'Chats' }),
-    ).toHaveCount(1);
+    const chats = section
+      .locator('.frogbot-collections-section__group')
+      .getByRole('link', { name: 'Chats' });
 
-    const ungrouped = await edges('Files');
+    await expect(chats).toHaveCount(1);
 
-    expect(await edges('Chats')).toEqual(ungrouped);
-    expect(await labelText).toBe(ungrouped.icon);
+    const agent = await edges(
+      page.locator('#frogbot-nav-section-agents').getByRole('link').first(),
+    );
+
+    expect(await edges(chats)).toEqual(agent);
+    expect(await labelText).toBe(agent.icon);
     expect(
       await page
         .locator('.fb-app-sidebar__logo')
         .evaluate((logo) => Math.round(logo.getBoundingClientRect().left)),
-    ).toBe(ungrouped.link);
+    ).toBe(agent.link);
   });
 
   test('collapsed sidebar stays visible as an icon rail', async ({ page }) => {
@@ -340,7 +341,7 @@ test.describe('nav shell on desktop', () => {
 
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
-      for (const slug of ['chats', 'files']) {
+      for (const slug of ['chats', 'usage-logs']) {
         await expectStroke(collectionNavIcon(page, slug), sidebarIconStroke);
       }
     });
@@ -473,10 +474,10 @@ test.describe('nav shell keeps the saved desktop state', () => {
 
     await page
       .locator('#frogbot-nav-section-collections')
-      .getByRole('link', { name: 'Files' })
+      .getByRole('link', { name: 'Usage Logs' })
       .click();
 
-    await page.waitForURL((url) => url.pathname === '/collections/files');
+    await page.waitForURL((url) => url.pathname === '/collections/usage-logs');
     await waitForNavSettled(page);
 
     await expect(shell(page)).toHaveAttribute('data-nav-state', 'desktop-nav-open');
@@ -491,8 +492,8 @@ test.describe('nav shell keeps the saved desktop state', () => {
     await expect(shell(page)).toHaveAttribute('data-nav-state', 'desktop-nav-open');
 
     await page.locator('button[aria-label="Close sidebar"]').click();
-    await page.locator('#card-files .card__click').click();
-    await page.waitForURL((url) => url.pathname === '/collections/files');
+    await page.locator('#card-usage-logs .card__click').click();
+    await page.waitForURL((url) => url.pathname === '/collections/usage-logs');
     await waitForNavSettled(page);
 
     await expect(shell(page)).toHaveAttribute('data-nav-state', 'desktop-nav-closed');
@@ -593,10 +594,10 @@ test.describe('nav shell across breakpoints and fast toggles', () => {
 
     await page
       .locator('#frogbot-nav-section-collections')
-      .getByRole('link', { name: 'Files' })
+      .getByRole('link', { name: 'Usage Logs' })
       .click();
 
-    await page.waitForURL((url) => url.pathname === '/collections/files');
+    await page.waitForURL((url) => url.pathname === '/collections/usage-logs');
     await waitForNavSettled(page);
 
     await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-closed');
@@ -623,8 +624,8 @@ test.describe('nav shell across breakpoints and fast toggles', () => {
       await page.setViewportSize(laptop);
       await page.goto('/');
       await waitForNavSettled(page);
-      await page.locator('#card-files .card__click').click();
-      await page.waitForURL((url) => url.pathname === '/collections/files');
+      await page.locator('#card-usage-logs .card__click').click();
+      await page.waitForURL((url) => url.pathname === '/collections/usage-logs');
       await waitForNavSettled(page);
 
       const collapseSaved = waitForNavPreferenceSave(page);

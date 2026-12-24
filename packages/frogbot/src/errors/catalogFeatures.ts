@@ -182,6 +182,12 @@ export const vmErrors = {
     hint: 'Fix the input `detail` names, then send it again.',
     docs: '/vm/overview#errors',
   },
+  'vm.credential-undeclared': {
+    status: 400,
+    title: "This VM doesn't expect that credential.",
+    hint: 'Declare its name and hosts in `machine.credentials` when you create the VM.',
+    docs: '/vm/overview#credentials',
+  },
   'vm.not-found': {
     status: 404,
     title: 'The VM or the path in it was not found.',
@@ -210,6 +216,12 @@ export const vmErrors = {
     status: 409,
     title: "The VM isn't running.",
     hint: 'Start it with `frogbot.vm.start` or `resume`, which also sends its credentials, then call again.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.running': {
+    status: 409,
+    title: 'The VM must be stopped for that.',
+    hint: 'Stop it with `frogbot.vm.stop`, then call again.',
     docs: '/vm/overview#errors',
   },
   'vm.unsupported': {

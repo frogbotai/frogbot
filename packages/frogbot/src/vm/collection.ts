@@ -32,7 +32,7 @@ export function vmsCollection(): CollectionConfig {
       { name: 'owner', type: 'text', index: true },
       { name: 'contextRefs', type: 'text', hasMany: true, index: true, defaultValue: [] },
       { name: 'environment', type: 'text' },
-      { name: 'adapter', type: 'text', required: true },
+      { name: 'machine', type: 'json' },
       { name: 'binding', type: 'json' },
       {
         name: 'state',
