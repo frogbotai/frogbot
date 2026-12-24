@@ -182,6 +182,12 @@ export const vmErrors = {
     hint: 'Fix the input `detail` names, then send it again.',
     docs: '/vm/overview#errors',
   },
+  'vm.credential-undeclared': {
+    status: 400,
+    title: "This VM doesn't expect that credential.",
+    hint: 'Declare its name and hosts in `machine.credentials` when you create the VM.',
+    docs: '/vm/overview#credentials',
+  },
   'vm.not-found': {
     status: 404,
     title: 'The VM or the path in it was not found.',

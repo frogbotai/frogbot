@@ -5,6 +5,7 @@ import type {
   VMCapabilities,
   VMCredentials,
   VMLabels,
+  VMMachineSpec,
   VMState,
 } from '../types.js';
 import { fakeExec, type FakeVMHandler, loseOutput } from './exec.js';
@@ -16,6 +17,7 @@ const CWD = '/workspace';
 type Machine = {
   name: string;
   labels: VMLabels;
+  spec: VMMachineSpec;
   state: VMState;
   branchable: boolean;
   credentials: VMCredentials | null;
@@ -37,6 +39,11 @@ export type TestVMSimulate = {
   machines?: () => number;
 };
 
+export type FakeVMSimulate = Required<TestVMSimulate> & {
+  /** What a machine is made of now, or `null` when it is gone. */
+  machine: (binding: VMBinding) => VMMachineSpec | null;
+};
+
 export type FakeVMAdapterOptions = {
   name?: string;
   access?: VMAccess;
@@ -51,7 +58,7 @@ export type FakeVMAdapterOptions = {
 /** A VM adapter that keeps machines and files in memory. It never runs anything on the host. */
 export function fakeVMAdapter(
   options: FakeVMAdapterOptions = {},
-): VMAdapter & { simulate: Required<TestVMSimulate> } {
+): VMAdapter & { simulate: FakeVMSimulate } {
   const machines = new Map<string, Machine>();
   let dropNext = false;
 
@@ -63,10 +70,11 @@ export function fakeVMAdapter(
     return machine;
   }
 
-  function make(name: string, labels: VMLabels, disk: FakeDisk): Machine {
+  function make(name: string, labels: VMLabels, spec: VMMachineSpec, disk: FakeDisk): Machine {
     const machine: Machine = {
       name,
       labels,
+      spec,
       state: 'stopped',
       branchable: false,
       credentials: null,
@@ -90,6 +98,7 @@ export function fakeVMAdapter(
     pty: true,
     ports: true,
     watch: true,
+    credentials: 'host',
     ...options.capabilities,
   };
 
@@ -97,11 +106,11 @@ export function fakeVMAdapter(
     name: options.name ?? 'fake',
     capabilities,
     ...(options.access ? { access: options.access } : {}),
-    create({ labels, vmId }) {
+    create({ labels, machine, vmId }) {
       return settle(() => {
         const name = `fake-${vmId}`;
 
-        if (!machines.has(name)) make(name, labels, createDisk(CWD));
+        if (!machines.has(name)) make(name, labels, machine, createDisk(CWD));
 
         if (dropNext) {
           dropNext = false;
@@ -134,9 +143,11 @@ export function fakeVMAdapter(
           : { state: 'lost', reason: 'The machine is gone.' };
       });
     },
-    start({ binding, branchable, credentials }) {
+    start({ binding, branchable, credentials, network }) {
       return settle(() => {
         const machine = machineOf(binding);
+
+        if (network !== undefined) machine.spec = { ...machine.spec, network };
 
         machine.credentials = { ...credentials };
         machine.branchable = branchable === true;
@@ -174,7 +185,7 @@ export function fakeVMAdapter(
           throw new Error('[fakeVM] start the machine with `branchable: true`');
         }
 
-        const copy = make(`fake-${vmId}`, labels, copyDisk(parent.disk));
+        const copy = make(`fake-${vmId}`, labels, parent.spec, copyDisk(parent.disk));
 
         return { binding: { machine: copy.name } };
       });
@@ -207,6 +218,9 @@ export function fakeVMAdapter(
       },
       credentials(binding) {
         return machines.get(String(binding.machine))?.credentials ?? null;
+      },
+      machine(binding) {
+        return machines.get(String(binding.machine))?.spec ?? null;
       },
       loseOutput({ binding, execId }) {
         loseOutput(machineOf(binding).exec.sessions, execId);

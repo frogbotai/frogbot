@@ -6,6 +6,13 @@ import { frogbotError } from '../errors/catalog.js';
 import type { FrogBot } from '../frogbot.js';
 import { checkVMAccess, userKey } from './access.js';
 import { closeVMDriver } from './drivers.js';
+import {
+  checkNetwork,
+  credentialsOf,
+  machineOf,
+  requireHiddenCredentials,
+  specOf,
+} from './machine.js';
 import { createVMDriverAPI } from './operations.js';
 import { createRecord, deleteRecord, findRecords, refKey, updateRecord } from './records.js';
 import {
@@ -21,7 +28,7 @@ import {
   track,
   vmLabels,
 } from './run.js';
-import type { FrogBotVM, VM, VMContextRef, VMCredentials } from './types.js';
+import type { FrogBotVM, VM, VMContextRef } from './types.js';
 
 export const MAX_FIND_LIMIT = 100;
 
@@ -31,19 +38,6 @@ function contextKeys(refs: VMContextRef[] | undefined): string[] {
   if (!Array.isArray(refs)) throw frogbotError('vm.invalid', '`contextRefs` must be an array.');
 
   return refs.map(refKey);
-}
-
-function credentialsOf(value: VMCredentials | undefined): VMCredentials {
-  if (value === undefined) return {};
-
-  const valid =
-    typeof value === 'object' &&
-    value !== null &&
-    Object.values(value).every((each) => typeof each === 'string');
-
-  if (!valid) throw frogbotError('vm.invalid', '`credentials` must map names to string values.');
-
-  return value;
 }
 
 function pageNumber(value: unknown, fallback: number, max: number, name: string): number {
@@ -59,12 +53,16 @@ function pageNumber(value: unknown, fallback: number, max: number, name: string)
 /** Builds `frogbot.vm`. Every call loads the VM and checks access before the adapter runs. */
 export function createVM(frogbot: FrogBot): FrogBotVM {
   return {
-    async create({ contextRefs, environment, ...args }) {
+    async create({ contextRefs, environment, machine: asked, ...args }) {
       const { adapter, req } = await resolveCreator(frogbot, args);
 
       if (environment !== undefined && typeof environment !== 'string') {
         throw frogbotError('vm.invalid', '`environment` must be a string.');
       }
+
+      const machine = machineOf(asked);
+
+      requireHiddenCredentials(adapter, machine);
 
       const owner = userKey(req.user);
 
@@ -73,7 +71,7 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
         ...(owner ? { owner } : {}),
         contextRefs: contextKeys(contextRefs),
         ...(environment ? { environment } : {}),
-        adapter: adapter.name,
+        machine,
       });
 
       return track(vm.id, provision({ adapter, fresh: true, req, vm }));
@@ -128,16 +126,23 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
 
       return refresh(loaded);
     },
-    async start({ branchable, credentials, ...args }) {
-      const values = credentialsOf(credentials);
+    async start({ branchable, credentials, network, ...args }) {
+      if (network !== undefined) checkNetwork(network, 'network');
+
       const loaded = await loadVM({ args, frogbot, kind: 'write' });
+      const values = credentialsOf(credentials, loaded.vm.machine);
       const { ref, vm } = await bound({ ...loaded, kind: 'write' });
+
+      const machine = network === undefined ? vm.machine : { ...vm.machine, network };
 
       await loaded.adapter.start({
         ...ref,
         ...(branchable === undefined ? {} : { branchable }),
         credentials: values,
+        ...(network === undefined ? {} : { network: specOf(machine).network }),
       });
+
+      if (network !== undefined) await updateRecord(loaded.req, vm.id, { machine });
 
       return refresh({ ...loaded, vm });
     },
@@ -162,8 +167,8 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
     async resume({ credentials, ...args }) {
       requireCapability(requireAdapter(frogbot), 'pause');
 
-      const values = credentialsOf(credentials);
       const loaded = await loadVM({ args, frogbot, kind: 'write' });
+      const values = credentialsOf(credentials, loaded.vm.machine);
       const { ref, vm } = await bound({ ...loaded, kind: 'write' });
 
       await loaded.adapter.resume?.({ ...ref, credentials: values });
@@ -184,7 +189,7 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
         contextRefs:
           contextRefs === undefined ? loaded.vm.contextRefs.map(refKey) : contextKeys(contextRefs),
         ...(loaded.vm.environment ? { environment: loaded.vm.environment } : {}),
-        adapter: adapter.name,
+        machine: loaded.vm.machine,
       });
 
       const attempt = (async () => {
