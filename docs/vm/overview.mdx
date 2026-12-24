@@ -324,6 +324,7 @@ Declare what the backend can do. A call that needs a missing capability throws `
 | `ports` | `boolean` | — | The driver has `endpoint`. |
 | `watch` | `boolean` | — | `files.watch` works. |
 | `credentials` | `'env' \| 'host'` | — | `host` keeps credential values outside the VM; `env` puts them in it as plain env vars. |
+| `network` | `{ methods, paths, gitPushRefs, credentialPorts? }` | — | Which [host rule limits](/vm/environments#network) the adapter enforces, as booleans. Core refuses the rest. `credentialPorts` lists the only ports it can send credentials on. |
 
 **Map the backend's own names here.** `machine` holds FrogBot's fields only, so your adapter turns `size.memoryMb` or `network` into whatever its backend calls them. Throw `vm.unsupported` for one it can't give, never ignore it.
 
@@ -363,6 +364,7 @@ export const placementAdapter: VMAdapter = {
     ports: false,
     watch: false,
     credentials: 'host',
+    network: { methods: false, paths: false, gitPushRefs: false, credentialPorts: [443] },
   },
   async create({ vmId, labels, machine }) {
     // The service picks a server and turns `machine` into smolvm's create body.

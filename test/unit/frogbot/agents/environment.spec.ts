@@ -19,7 +19,7 @@ const config = (environment: unknown, adapter: VMAdapter | undefined = vm): Frog
 
 describe('agent environment', () => {
   it('passes a name or a function through unread', () => {
-    const pick = () => ({ name: 'project', image: 'node:22' });
+    const pick = () => 'node-web';
 
     expect(sanitize(config('node-web')).agents?.[0]?.environment).toBe('node-web');
     expect(sanitize(config(pick)).agents?.[0]?.environment).toBe(pick);

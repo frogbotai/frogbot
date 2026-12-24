@@ -43,12 +43,13 @@ This agent can look around and edit files on its own, and asks before each comma
 
 ## The chat's VM
 
-Every coding tool works in one VM per chat. The first call finds the chat's VM, or creates it with `frogbot.vm.create({ contextRefs: [the chat] })` and starts it. The run's user owns it, and every later call in the chat, from any server, uses the same one. A stopped VM is started again on the next call.
+Every coding tool works in one VM per chat. The first call finds the chat's VM, or makes one from the agent's [`environment`](/vm/environments) and starts it. The run's user owns it, and every later call in the chat, from any server, uses the same one. A stopped VM is started again on the next call.
 
 - **A run without a chat is refused.** Leave the coding tools off agents that run outside a chat, such as a scheduled job with no chat.
 - **Every call uses the run's access.** A person who can't use the chat's VM gets an error, never someone else's machine. See [VM access](/vm/overview#access).
-- **No network by default.** A VM the tools create has no `machine`, so it reaches nothing on the network. To give the chat a machine of your own, with an image, network hosts or credentials, create its VM before the first message with the chat as a context ref; the tools find it instead of creating one.
-- **The image.** The VM uses your adapter's default image. Picking one per agent comes with the agent's `environment` field ([#903](https://github.com/frogbotai/frogbot/issues/903)).
+- **Set an environment.** Without one, the VM uses the adapter's default image and reaches nothing on the network, so it can't install packages or clone a repo.
+- **Deleted with the chat.** Deleting a chat deletes its VM, and any work that was never pushed is lost. Moving a chat to the trash keeps it. A VM that also belongs to another document is kept.
+- **A VM that won't boot is kept.** The call fails with the reason and the next one tries again, so work in the VM is never swapped for an empty machine.
 
 ## What each tool does
 
@@ -87,7 +88,7 @@ Every coding tool works in one VM per chat. The first call finds the chat's VM, 
 
 ### glob and grep
 
-Both run [ripgrep](https://github.com/BurntSushi/ripgrep) in the VM and return at most `limit` results, 100 by default. `glob` matches file paths against a pattern such as `**/*.ts`; `grep` searches file contents for a regular expression, or exact text with `literal: true`, in files matching `include`. In a VM without `rg`, they say so, and the model can install it with `bash`.
+Both run [ripgrep](https://github.com/BurntSushi/ripgrep) in the VM and return at most `limit` results, 100 by default. `glob` matches file paths against a pattern such as `**/*.ts`; `grep` searches file contents for a regular expression, or exact text with `literal: true`, in files matching `include`. `grep` also searches hidden files, except the `.git` folder. In a VM without `rg`, they say so, and the model can install it with `bash`.
 
 ## Secret files
 
