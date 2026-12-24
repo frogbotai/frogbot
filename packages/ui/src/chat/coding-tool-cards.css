@@ -14,6 +14,11 @@
     white-space: pre;
   }
 
+  .fb-coding-card__diff {
+    display: grid;
+    grid-template-columns: minmax(100%, max-content);
+  }
+
   .fb-coding-card__prompt {
     color: var(--color-text-secondary);
     user-select: none;
@@ -21,7 +26,6 @@
 
   .fb-coding-card__line {
     display: block;
-    min-width: max-content;
   }
 
   .fb-coding-card__line--removed {
@@ -37,15 +41,11 @@
   }
 
   .fb-coding-card__note {
-    margin: 0.5rem 0 0;
+    margin: 0;
     color: var(--color-text-secondary);
     font-size: var(--fb-text-sm);
     line-height: 1.25rem;
     overflow-wrap: anywhere;
-  }
-
-  .fb-coding-card__note:first-child {
-    margin-top: 0;
   }
 
   .fb-coding-card__note--alert {
