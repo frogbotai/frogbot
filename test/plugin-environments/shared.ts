@@ -1,5 +1,6 @@
 import { env, type Environment } from '@frogbotai/plugin-environments';
 import { definePiece } from 'frogbot/pieces';
+import type { VMAdapter, VMNetwork } from 'frogbot/vm';
 import { fakeVMAdapter } from 'frogbot/vm/testing';
 import { z } from 'zod';
 
@@ -17,7 +18,10 @@ export const forge = definePiece({
 /** What each command in the fake VMs ran with, in order. */
 export const ran: { command: string; env: Record<string, string> }[] = [];
 
-export const vm = fakeVMAdapter({
+/** The network each boot of the inner adapter was asked for. */
+export const boots: (VMNetwork | undefined)[] = [];
+
+export const fake = fakeVMAdapter({
   handler({ command, env: commandEnv }) {
     const text = Array.isArray(command) ? command.join(' ') : command;
 
@@ -37,7 +41,18 @@ export const vm = fakeVMAdapter({
   },
 });
 
+/** The fake adapter, recording the network of every boot. */
+export const vm: VMAdapter = {
+  ...fake,
+  start(args) {
+    boots.push(args.network);
+
+    return fake.start(args);
+  },
+};
+
 export const environments: Environment[] = [
+  { name: 'start-only', network: { agent: ['example.com'] }, scripts: { start: 'pnpm dev' } },
   {
     name: 'node-web',
     image: 'node:22',

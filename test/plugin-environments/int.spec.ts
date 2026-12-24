@@ -5,10 +5,11 @@ import type { FrogBotInstance } from 'frogbot';
 import { fakeVMPlaceholder } from 'frogbot/vm/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { environmentsAdapter } from '../../packages/plugins/plugin-environments/src/adapter.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
-import { ran, usersSlug, vm } from './shared.js';
+import { boots, environments, fake, ran, usersSlug, vm } from './shared.js';
 
 const dirname = fileURLToPath(new URL('.', import.meta.url));
 
@@ -72,11 +73,12 @@ describe('environmentsPlugin', () => {
   beforeEach(async () => {
     await clearAndSeed(frogbot, 'empty');
     ran.length = 0;
+    boots.length = 0;
   });
 
   afterEach(() => {
-    vm.capabilities.credentials = 'host';
-    vm.capabilities.network = { methods: true, paths: true, gitPushRefs: true };
+    fake.capabilities.credentials = 'host';
+    fake.capabilities.network = { methods: true, paths: true, gitPushRefs: true };
   });
 
   it('creates the mapped machine, under the setup network until setup has run', async () => {
@@ -96,15 +98,15 @@ describe('environmentsPlugin', () => {
         FROGBOT_GIT_BASIC: { hosts: ['github.com'] },
       },
     });
-    expect(vm.simulate.machine(created.binding!)?.network).toBe('open');
+    expect(fake.simulate.machine(created.binding!)?.network).toBe('open');
 
-    const machines = vm.simulate.machines();
+    const machines = fake.simulate.machines();
 
     await expect(frogbot.vm.create({ environment: 'nope', user })).rejects.toMatchObject({
       code: 'vm.invalid',
       message: expect.stringContaining("There is no environment 'nope'"),
     });
-    expect(vm.simulate.machines()).toBe(machines);
+    expect(fake.simulate.machines()).toBe(machines);
   });
 
   it('clones, runs setup once, switches to the agent network and runs the start script', async () => {
@@ -123,11 +125,11 @@ describe('environmentsPlugin', () => {
     expect(clone?.env.GITHUB_TOKEN).toBe(fakeVMPlaceholder('GITHUB_TOKEN'));
     expect(ran.map(({ command }) => command).slice(1)).toEqual(['pnpm install', 'pnpm dev']);
 
-    const spec = vm.simulate.machine(created.binding!)!;
+    const spec = fake.simulate.machine(created.binding!)!;
 
     expect(spec.network).toEqual(expect.arrayContaining([...trustedHosts]));
     expect(spec.network).not.toBe('open');
-    expect(vm.simulate.credentials(created.binding!)).toEqual({
+    expect(fake.simulate.credentials(created.binding!)).toEqual({
       GITHUB_TOKEN: GITHUB,
       NPM_TOKEN: NPM,
       FROGBOT_GIT_BASIC: BASIC,
@@ -147,7 +149,7 @@ describe('environmentsPlugin', () => {
     expect(commands('pnpm dev')).toHaveLength(2);
 
     await frogbot.vm.pause({ id: created.id, user });
-    vm.simulate.restartHost();
+    fake.simulate.restartHost();
     await frogbot.vm.start({ id: created.id, user });
     await frogbot.vm.pause({ id: created.id, user });
     const before = ran.length;
@@ -155,7 +157,7 @@ describe('environmentsPlugin', () => {
     await frogbot.vm.resume({ id: created.id, user });
 
     expect(ran).toHaveLength(before);
-    expect(vm.simulate.credentials(created.binding!)).toMatchObject({ GITHUB_TOKEN: GITHUB });
+    expect(fake.simulate.credentials(created.binding!)).toMatchObject({ GITHUB_TOKEN: GITHUB });
 
     const stored = await everythingStored();
 
@@ -199,12 +201,12 @@ describe('environmentsPlugin', () => {
 
     await frogbot.vm.start({ id: created.id, user });
 
-    expect(vm.simulate.credentials(created.binding!)).toEqual({ GITHUB_TOKEN: BOT });
-    expect(vm.simulate.machine(created.binding!)?.network).toEqual(['github.com']);
+    expect(fake.simulate.credentials(created.binding!)).toEqual({ GITHUB_TOKEN: BOT });
+    expect(fake.simulate.machine(created.binding!)?.network).toEqual(['github.com']);
   });
 
   it('marks the VM failed with the output masked when setup fails, and retries on the next start', async () => {
-    vm.capabilities.credentials = 'env';
+    fake.capabilities.credentials = 'env';
 
     const user = await createUser('leaky@example.com', GITHUB);
     const created = await frogbot.vm.create({ environment: 'leaky', user });
@@ -228,13 +230,48 @@ describe('environmentsPlugin', () => {
   });
 
   it("refuses a setup network rule the adapter can't enforce, before any machine exists", async () => {
-    vm.capabilities.network = { methods: false, paths: true, gitPushRefs: true };
+    fake.capabilities.network = { methods: false, paths: true, gitPushRefs: true };
 
-    const machines = vm.simulate.machines();
+    const machines = fake.simulate.machines();
 
     await expect(frogbot.vm.create({ environment: 'limited-setup' })).rejects.toMatchObject({
       code: 'vm.unsupported',
     });
-    expect(vm.simulate.machines()).toBe(machines);
+    expect(fake.simulate.machines()).toBe(machines);
+  });
+
+  it('boots a start-only environment once, on the agent network', async () => {
+    const created = await frogbot.vm.create({ environment: 'start-only' });
+
+    await frogbot.vm.start({ id: created.id });
+
+    expect(boots).toEqual([['example.com']]);
+    expect(commands('pnpm dev')).toHaveLength(1);
+  });
+
+  it('sends only the credentials the VM declared at create, after the config gains one', async () => {
+    process.env.TEST_NEW_TOKEN = 'new-secret-value';
+
+    const created = await frogbot.vm.create({ environment: 'start-only' });
+    const edited = environments.map((each) =>
+      each.name === 'start-only'
+        ? {
+            ...each,
+            credentials: { NEW_TOKEN: { from: { env: 'TEST_NEW_TOKEN' }, hosts: ['example.com'] } },
+          }
+        : each,
+    );
+
+    const restarted = environmentsAdapter({
+      adapter: vm,
+      environments: new Map(edited.map((each) => [each.name, each])),
+    });
+
+    await restarted.init?.({ frogbot });
+    await restarted.start({ vmId: created.id, binding: created.binding!, credentials: {} });
+
+    expect(fake.simulate.credentials(created.binding!)).toEqual({});
+
+    delete process.env.TEST_NEW_TOKEN;
   });
 });
