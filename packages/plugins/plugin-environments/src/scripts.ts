@@ -44,7 +44,8 @@ export function cloneCommand(
 }
 
 /**
- * Runs a step to its end and throws `vm.failed` with its masked output when it fails. A step of the same kind still
+ * Runs a step to its end and throws `vm.failed` with its masked output when it fails. Output is masked a whole line
+ * at a time, before it is cut, so a cut never leaves part of a value. A step of the same kind still
  * running from an earlier attempt is joined instead of started again.
  */
 export async function runStep({
@@ -70,7 +71,8 @@ export async function runStep({
   if (!running) await driver.exec.start({ execId, command });
 
   const decoder = new TextDecoder();
-  let output = '';
+  let masked = '';
+  let pending = '';
   let after = 0;
 
   for (;;) {
@@ -83,16 +85,19 @@ export async function runStep({
       ...(signal ? { signal } : {}),
     });
 
-    for (const chunk of read.chunks) output += decoder.decode(chunk.data, { stream: true });
+    for (const chunk of read.chunks) pending += decoder.decode(chunk.data, { stream: true });
 
-    output = output.slice(-OUTPUT_LIMIT * 2);
+    const end = pending.length > OUTPUT_LIMIT * 4 ? pending.length : pending.lastIndexOf('\n') + 1;
+
+    masked = (masked + mask(pending.slice(0, end))).slice(-OUTPUT_LIMIT);
+    pending = pending.slice(end);
     after = read.next;
 
     if (!read.exit) continue;
 
     if (read.exit.code === 0 && !read.exit.reason) return;
 
-    const tail = mask(output).trim().slice(-OUTPUT_LIMIT);
+    const tail = (masked + mask(pending)).trim().slice(-OUTPUT_LIMIT);
 
     throw frogbotError(
       'vm.failed',

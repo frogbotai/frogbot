@@ -64,7 +64,10 @@ async function valueOf({
   return tokenOf(auth, name, piece.piece);
 }
 
-/** Looks up every credential value of the environment for the VM's owner, fresh, and stores none of them. */
+/**
+ * Looks up, fresh, the value of every credential the VM declared when it was made, for the VM's owner. A credential
+ * added to the environment later reaches only VMs made after it. Stores none of them.
+ */
 export async function lookUpValues({
   environment,
   frogbot,
@@ -76,15 +79,22 @@ export async function lookUpValues({
 }): Promise<VMCredentials> {
   let request: ReturnType<FrogBot['createRequest']> | undefined;
   const req = () => (request ??= ownerRequest(frogbot, vm));
+  const declared = vm.machine.credentials ?? {};
+  const credentials = environment.credentials ?? {};
   const values: VMCredentials = {};
+  const lookUp = (name: string) => valueOf({ frogbot, from: credentials[name].from, name, req });
 
-  for (const [name, { from }] of Object.entries(environment.credentials ?? {})) {
-    values[name] = await valueOf({ frogbot, from, name, req });
+  for (const name of Object.keys(credentials)) {
+    if (Object.hasOwn(declared, name)) values[name] = await lookUp(name);
   }
 
   const git = repoCredential(environment);
 
-  if (git) values[GIT_CREDENTIAL] = Buffer.from(`x-access-token:${values[git]}`).toString('base64');
+  if (git && Object.hasOwn(declared, GIT_CREDENTIAL)) {
+    const token = values[git] ?? (await lookUp(git));
+
+    values[GIT_CREDENTIAL] = Buffer.from(`x-access-token:${token}`).toString('base64');
+  }
 
   return values;
 }

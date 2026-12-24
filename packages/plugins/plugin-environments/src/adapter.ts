@@ -111,7 +111,7 @@ export function environmentsAdapter({
         await inner.start({ ...args, credentials: values });
       }
 
-      if (!(await isReady(await connect()))) {
+      if (hasSetup(environment) && !(await isReady(await connect()))) {
         if (phases.get(args.vmId) !== 'setup') await boot('setup');
 
         if (environment.repo) {
