@@ -149,6 +149,10 @@ export function machineOf(value: VMMachine | undefined): VMMachine {
   return value;
 }
 
+function plainHost(host: string): string {
+  return host.toLowerCase().replace(/:443$/, '');
+}
+
 /** The machine as an adapter gets it: `network` is set, and lets the machine reach its credentials' hosts. */
 export function specOf(machine: VMMachine): VMMachineSpec {
   const network = machine.network ?? 'none';
@@ -156,12 +160,28 @@ export function specOf(machine: VMMachine): VMMachineSpec {
   if (network === 'open') return { ...machine, network };
 
   const rules = network === 'none' ? [] : network;
-  const named = new Set(rules.map(ruleHost));
+  const named = new Set(rules.map((rule) => plainHost(ruleHost(rule))));
   const credentialHosts = new Set(
     Object.values(machine.credentials ?? {}).flatMap((credential) => credential.hosts),
   );
 
-  const added = [...credentialHosts].filter((host) => !named.has(host));
+  for (const host of credentialHosts) {
+    const wildcard = plainHost(host);
+    const limited = rules.find(
+      (rule) =>
+        typeof rule !== 'string' &&
+        wildcard.startsWith('*.') &&
+        plainHost(rule.host).endsWith(wildcard.slice(1)),
+    );
+
+    if (limited) {
+      invalid(
+        `The credential host '${host}' covers the limited rule for '${ruleHost(limited)}', and would lift its limits. Name each host the credential needs instead.`,
+      );
+    }
+  }
+
+  const added = [...credentialHosts].filter((host) => !named.has(plainHost(host)));
   const merged = [...rules, ...added];
 
   return { ...machine, network: merged.length > 0 ? merged : 'none' };

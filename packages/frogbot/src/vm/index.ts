@@ -144,6 +144,9 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
 
       const loaded = await loadVM({ args, frogbot, kind: 'write' });
       const values = credentialsOf(credentials, loaded.vm.machine);
+
+      if (network !== undefined) specOf({ ...loaded.vm.machine, network });
+
       const { ref, vm } = await bound({ ...loaded, kind: 'write' });
 
       const machine = network === undefined ? vm.machine : { ...vm.machine, network };
