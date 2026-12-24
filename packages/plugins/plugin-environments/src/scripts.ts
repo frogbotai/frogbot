@@ -15,14 +15,20 @@ function quote(value: string): string {
   return `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
+/** Hides credential values in text. `longest` is the longest text it hides. */
+export type Mask = ((text: string) => string) & { longest: number };
+
 /** Replaces every credential value, and its base64 form, with `***`. */
-export function masker(values: VMCredentials): (text: string) => string {
+export function masker(values: VMCredentials): Mask {
   const secrets = Object.values(values)
     .flatMap((value) => [value, Buffer.from(value).toString('base64')])
     .filter((value) => value.length > 0)
     .sort((a, b) => b.length - a.length);
 
-  return (text) => secrets.reduce((masked, secret) => masked.replaceAll(secret, '***'), text);
+  return Object.assign(
+    (text: string) => secrets.reduce((masked, secret) => masked.replaceAll(secret, '***'), text),
+    { longest: secrets[0]?.length ?? 0 },
+  );
 }
 
 /**
@@ -58,7 +64,7 @@ export async function runStep({
   command: string;
   driver: VMDriver;
   kind: string;
-  mask: (text: string) => string;
+  mask: Mask;
   signal?: AbortSignal;
 }): Promise<void> {
   const prefix = `frogbot-environment-${kind}-`;
@@ -87,7 +93,12 @@ export async function runStep({
 
     for (const chunk of read.chunks) pending += decoder.decode(chunk.data, { stream: true });
 
-    const end = pending.length > OUTPUT_LIMIT * 4 ? pending.length : pending.lastIndexOf('\n') + 1;
+    if (pending.length > OUTPUT_LIMIT * 4) pending = mask(pending);
+
+    const end =
+      pending.length > OUTPUT_LIMIT * 4
+        ? pending.length - Math.max(mask.longest - 1, 0)
+        : pending.lastIndexOf('\n') + 1;
 
     masked = (masked + mask(pending.slice(0, end))).slice(-OUTPUT_LIMIT);
     pending = pending.slice(end);
