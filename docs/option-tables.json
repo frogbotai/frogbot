@@ -455,6 +455,11 @@
     "type": "import('frogbot/vm').VMCapabilities"
   },
   {
+    "page": "vm/overview",
+    "heading": "Machines",
+    "type": "import('frogbot/vm').VMMachine"
+  },
+  {
     "page": "connections/overview",
     "heading": "Configure linking",
     "type": "import('frogbot').ConnectionsConfig"

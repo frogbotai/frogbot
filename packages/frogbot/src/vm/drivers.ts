@@ -19,17 +19,19 @@ export function connectVM({
   adapter,
   frogbot,
   ref,
+  workdir,
 }: {
   adapter: VMAdapter;
   frogbot: FrogBot;
   ref: VMRef;
+  workdir?: string;
 }): Promise<VMDriver> {
   const cache = cacheOf(frogbot);
   const cached = cache.get(ref.vmId);
 
   if (cached) return cached;
 
-  const driver = adapter.connect(ref);
+  const driver = adapter.connect({ ...ref, ...(workdir ? { workdir } : {}) });
 
   cache.set(ref.vmId, driver);
 

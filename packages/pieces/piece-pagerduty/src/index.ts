@@ -31,6 +31,7 @@ export const pagerdutyScopes = [] as const;
 export const createPagerduty = definePiece({
   slug: 'pagerduty',
   label: 'PagerDuty',
+  icon: 'brand-pager-duty',
   admin: {
     description: 'Manage PagerDuty incidents and receive incident events',
     group: 'Developer Tools',

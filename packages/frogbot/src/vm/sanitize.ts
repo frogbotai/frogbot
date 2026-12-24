@@ -31,6 +31,10 @@ function checkCapabilities(vm: VMAdapter): void {
     if (typeof capabilities[flag] !== 'boolean') fail(`\`capabilities.${flag}\` must be a boolean`);
   }
 
+  if (!['env', 'host'].includes(capabilities.credentials)) {
+    fail("`capabilities.credentials` must be 'host' or 'env'");
+  }
+
   if (capabilities.pause && (!vm.pause || !vm.resume)) {
     fail('an adapter that can pause must define `pause` and `resume`');
   }

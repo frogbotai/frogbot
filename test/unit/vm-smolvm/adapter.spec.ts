@@ -5,7 +5,13 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { VMAdapter, VMBinding, VMDriver } from '../../../packages/frogbot/src/exports/vm.js';
+import { frogbotError } from '../../../packages/frogbot/src/errors/catalog.js';
+import type {
+  VMAdapter,
+  VMBinding,
+  VMDriver,
+  VMMachineSpec,
+} from '../../../packages/frogbot/src/exports/vm.js';
 import { testVMAdapter } from '../../../packages/frogbot/src/exports/vm-testing.js';
 import {
   createSmolvmMachineClient,
@@ -17,6 +23,8 @@ import { type FakeSmolvm, startFakeSmolvm } from './fakeSmolvm.js';
 function publishedAs(a: string, b: string, host: number): string {
   return [a, b].some((url) => new URL(url).port === String(host)) ? 'published' : 'stale';
 }
+
+const machine: VMMachineSpec = { network: 'none' };
 
 const placeholderTLS = { ca: 'ca', cert: 'cert', key: 'key' };
 
@@ -39,10 +47,11 @@ async function readAll(driver: VMDriver, execId: string) {
 
 describe('smolvmAdapter', () => {
   let smolvm: FakeSmolvm;
+  let proxied: FakeSmolvm;
 
   async function started(vmId: string): Promise<VMDriver> {
     const adapter = smolvmAdapter({ url: smolvm.url });
-    const { binding } = await adapter.create({ vmId, labels: { 'frogbot-vm': vmId } });
+    const { binding } = await adapter.create({ vmId, labels: { 'frogbot-vm': vmId }, machine });
 
     await adapter.start({ vmId, binding, credentials: {} });
 
@@ -51,9 +60,16 @@ describe('smolvmAdapter', () => {
 
   beforeAll(async () => {
     smolvm = await startFakeSmolvm();
+
+    proxied = await startFakeSmolvm({
+      authorization: `Basic ${Buffer.from('app:p@ss').toString('base64')}`,
+    });
   });
 
-  afterAll(() => smolvm.close());
+  afterAll(async () => {
+    await smolvm.close();
+    await proxied.close();
+  });
 
   it('passes the VM adapter kit against a smolvm server, with every host event simulated', async () => {
     await expect(
@@ -64,14 +80,14 @@ describe('smolvmAdapter', () => {
   it('adopts the machine a 409 names when its labels match, and refuses one that is another VM', async () => {
     const adapter = smolvmAdapter({ url: smolvm.url });
     const labels = { 'frogbot-vm': 'adopt-1' };
-    const first = await adapter.create({ vmId: 'adopt-1', labels });
+    const first = await adapter.create({ vmId: 'adopt-1', labels, machine });
     const count = smolvm.simulate.machines();
 
-    await expect(adapter.create({ vmId: 'adopt-1', labels })).resolves.toEqual(first);
+    await expect(adapter.create({ vmId: 'adopt-1', labels, machine })).resolves.toEqual(first);
     expect(smolvm.simulate.machines()).toBe(count);
 
     await expect(
-      adapter.create({ vmId: 'adopt-1', labels: { 'frogbot-vm': 'someone-else' } }),
+      adapter.create({ vmId: 'adopt-1', labels: { 'frogbot-vm': 'someone-else' }, machine }),
     ).rejects.toThrow("a machine named 'frogbot-adopt-1' exists and isn't VM 'adopt-1'");
 
     await adapter.destroy({ vmId: 'adopt-1', binding: first.binding });
@@ -82,6 +98,7 @@ describe('smolvmAdapter', () => {
     const { binding } = await adapter.create({
       vmId: 'creds-1',
       labels: { 'frogbot-vm': 'creds-1' },
+      machine: { ...machine, credentials: { TOKEN: { hosts: ['example.com'] } } },
     });
 
     const ref = { vmId: 'creds-1', binding };
@@ -104,11 +121,105 @@ describe('smolvmAdapter', () => {
     await adapter.destroy({ vmId: 'creds-1', binding });
   });
 
+  it('turns a machine into the smolvm create body', async () => {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const labels = { 'frogbot-vm': 'body-1' };
+    const { binding } = await adapter.create({
+      vmId: 'body-1',
+      labels,
+      machine: {
+        image: 'node:22',
+        size: { cpus: 4, memoryMb: 8192, diskGb: 40 },
+        env: { NODE_ENV: 'development' },
+        network: ['registry.npmjs.org', '*.github.com', 'github.com'],
+        workdir: '/app',
+        credentials: { GITHUB_TOKEN: { hosts: ['github.com', '*.github.com'] } },
+      },
+    });
+
+    expect(smolvm.created.get('frogbot-body-1')).toEqual({
+      name: 'frogbot-body-1',
+      labels,
+      image: 'node:22',
+      cpus: 4,
+      memoryMb: 8192,
+      storageGb: 40,
+      env: { NODE_ENV: 'development' },
+      network: { mode: 'allowCidrs', hosts: ['registry.npmjs.org', 'github.com'] },
+      workdir: '/app',
+      credentials: {
+        credentials: [
+          {
+            name: 'GITHUB_TOKEN',
+            environment_variable: 'GITHUB_TOKEN',
+            allowed_hosts: ['github.com', '*.github.com'],
+          },
+        ],
+      },
+    });
+    expect((await adapter.connect({ vmId: 'body-1', binding, workdir: '/app' })).cwd).toBe('/app');
+
+    await adapter.destroy({ vmId: 'body-1', binding });
+  });
+
+  it('changes the network before a start, and asks for a stop when smolvm needs one', async () => {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const { binding } = await adapter.create({
+      vmId: 'net-1',
+      labels: { 'frogbot-vm': 'net-1' },
+      machine: { network: 'open' },
+    });
+
+    const ref = { vmId: 'net-1', binding, credentials: {} };
+
+    await adapter.start({ ...ref, network: ['pypi.org'] });
+
+    expect(smolvm.networks.get('frogbot-net-1')).toEqual({
+      mode: 'allowCidrs',
+      hosts: ['pypi.org'],
+    });
+
+    await expect(adapter.start({ ...ref, network: 'none' })).rejects.toMatchObject({
+      code: 'vm.running',
+    });
+
+    await adapter.stop(ref);
+    await adapter.start({ ...ref, network: 'none' });
+
+    expect(smolvm.networks.get('frogbot-net-1')).toEqual({ mode: 'blocked' });
+
+    await adapter.destroy(ref);
+  });
+
+  it('signs in with the URL password, and never stores or prints it', async () => {
+    const url = proxied.url.replace('://', '://app:p%40ss@');
+    const { binding } = await smolvmAdapter({ url }).create({
+      vmId: 'auth-1',
+      labels: { 'frogbot-vm': 'auth-1' },
+      machine,
+    });
+
+    expect(binding).toEqual({ url: proxied.url, machine: 'frogbot-auth-1' });
+
+    for (const url of [
+      'http://app:hunter2@10.0.0.5:8080',
+      'ftp://app:hunter2@vm',
+      'http://app:hunter2@',
+    ]) {
+      expect(() => smolvmAdapter({ url })).toThrow(
+        expect.objectContaining({ message: expect.not.stringContaining('hunter2') }),
+      );
+    }
+
+    expect(() => smolvmAdapter({ url: 'https://app:hunter2@vms.example.com' })).not.toThrow();
+  });
+
   it('keeps both ports published when two endpoints open at once', async () => {
     const adapter = smolvmAdapter({ url: smolvm.url });
     const { binding } = await adapter.create({
       vmId: 'ports-1',
       labels: { 'frogbot-vm': 'ports-1' },
+      machine,
     });
 
     const ref = { vmId: 'ports-1', binding };
@@ -204,7 +315,7 @@ describe('a placement-service adapter built from the client exports', () => {
   let service: FakeSmolvm;
 
   beforeAll(async () => {
-    service = await startFakeSmolvm({ token: 'team-token' });
+    service = await startFakeSmolvm({ authorization: 'Bearer team-token' });
   });
 
   afterAll(() => service.close());
@@ -225,13 +336,26 @@ describe('a placement-service adapter built from the client exports', () => {
         : ((await response.json().catch(() => ({}))) as Record<string, unknown>);
     };
 
-    const machine = (binding: VMBinding) => `/${String(binding.machine)}`;
+    const pathOf = (binding: VMBinding) => `/${String(binding.machine)}`;
 
     return {
       name: 'placement',
-      capabilities: { pause: false, branch: false, pty: true, ports: false, watch: false },
-      async create({ labels, vmId }) {
-        await call('POST', '', { name: `team-${vmId}`, labels });
+      capabilities: {
+        pause: false,
+        branch: false,
+        pty: true,
+        ports: false,
+        watch: false,
+        credentials: 'host',
+      },
+      async create({ labels, machine: { credentials }, vmId }) {
+        await call('POST', '', {
+          name: `team-${vmId}`,
+          labels,
+          credentials: {
+            credentials: Object.keys(credentials ?? {}).map((name) => ({ name })),
+          },
+        });
 
         return { binding: { machine: `team-${vmId}` } };
       },
@@ -247,16 +371,21 @@ describe('a placement-service adapter built from the client exports', () => {
         return found ? { binding: { machine: found.name } } : null;
       },
       async inspect({ binding }) {
-        const found = await call('GET', machine(binding));
+        const found = await call('GET', pathOf(binding));
 
         return { state: found ? (found.state === 'running' ? 'running' : 'stopped') : 'lost' };
       },
       async start({ binding, credentials }) {
-        await call('PUT', `${machine(binding)}/credential-values`, { values: credentials });
-        await call('POST', `${machine(binding)}/start`, {});
+        const sent = await call('PUT', `${pathOf(binding)}/credential-values`, {
+          values: credentials,
+        });
+
+        if (!sent) throw frogbotError('vm.not-found', 'The machine is gone.');
+
+        await call('POST', `${pathOf(binding)}/start`, {});
       },
-      stop: async ({ binding }) => void (await call('POST', `${machine(binding)}/stop`, {})),
-      destroy: async ({ binding }) => void (binding && (await call('DELETE', machine(binding)))),
+      stop: async ({ binding }) => void (await call('POST', `${pathOf(binding)}/stop`, {})),
+      destroy: async ({ binding }) => void (binding && (await call('DELETE', pathOf(binding)))),
       connect: ({ binding }) =>
         Promise.resolve().then(() =>
           smolvmDriver(
@@ -342,7 +471,11 @@ describe.skipIf(process.platform !== 'linux')('smolvmAdapter over mutual TLS', (
   it('reaches the server with a client certificate, and is refused without one', async () => {
     const tls = { ca: pem('ca.pem'), cert: pem('client.pem'), key: pem('client.key') };
     const adapter = smolvmAdapter({ url: smolvm.url, tls });
-    const { binding } = await adapter.create({ vmId: 'tls-1', labels: { 'frogbot-vm': 'tls-1' } });
+    const { binding } = await adapter.create({
+      vmId: 'tls-1',
+      labels: { 'frogbot-vm': 'tls-1' },
+      machine,
+    });
 
     await expect(adapter.inspect({ vmId: 'tls-1', binding })).resolves.toEqual({
       state: 'stopped',

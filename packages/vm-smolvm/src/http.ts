@@ -34,29 +34,55 @@ export function isLoopback(url: string): boolean {
   return LOOPBACK.has(new URL(url).hostname);
 }
 
+function parseURL(url: string): URL {
+  if (!URL.canParse(url)) throw new Error('[vm-smolvm] `url` is not a valid URL.');
+
+  return new URL(url);
+}
+
+function withoutPassword(url: URL): string {
+  if (!url.username && !url.password) return url.href.replace(/\/$/, '');
+
+  const bare = new URL(url);
+
+  bare.username = '';
+  bare.password = '';
+
+  return bare.href.replace(/\/$/, '');
+}
+
+function basicAuth({ password, username }: URL): Record<string, string> {
+  if (!username && !password) return {};
+
+  const pair = `${decodeURIComponent(username)}:${decodeURIComponent(password)}`;
+
+  return { authorization: `Basic ${Buffer.from(pair).toString('base64')}` };
+}
+
 /**
  * Refuses a URL smolvm itself would refuse to serve: plain HTTP is for loopback only. With `mutualTLS`, as for smolvm
- * itself rather than a service in front of it, `https://` to another host needs `tls` too.
+ * itself rather than a service in front of it, `https://` to another host needs `tls` too, unless the URL has a password.
  */
 export function checkConnection(
   { tls, url }: SmolvmConnection,
   { mutualTLS = false }: { mutualTLS?: boolean } = {},
 ): URL {
-  const parsed = new URL(url);
+  const parsed = parseURL(url);
+  const shown = withoutPassword(parsed);
 
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error(`[vm-smolvm] url must be http:// or https://, got '${url}'`);
+    throw new Error(`[vm-smolvm] url must be http:// or https://, got '${shown}'`);
   }
 
   if (parsed.protocol === 'http:' && !LOOPBACK.has(parsed.hostname)) {
     throw new Error(
-      `[vm-smolvm] '${url}' is plain HTTP to another host. smolvm serves other hosts only over mutual TLS: use https:// with \`tls: { ca, cert, key }\`.`,
+      `[vm-smolvm] '${shown}' is plain HTTP to another host. smolvm serves other hosts only over mutual TLS: use https:// with \`tls: { ca, cert, key }\`.`,
     );
   }
 
-  if (mutualTLS && !tls && !LOOPBACK.has(parsed.hostname)) {
+  if (mutualTLS && !tls && !parsed.password && !LOOPBACK.has(parsed.hostname)) {
     throw new Error(
-      `[vm-smolvm] '${url}' needs mutual TLS: smolvm serves other hosts only with \`tls: { ca, cert, key }\`.`,
+      `[vm-smolvm] '${shown}' needs mutual TLS: smolvm serves other hosts only with \`tls: { ca, cert, key }\`. A proxy in front of it can take a user name and password in the URL instead.`,
     );
   }
 
@@ -74,6 +100,7 @@ export type SmolvmRequest = {
 
 /** Sends requests to one smolvm server's `/api/v1`. */
 export type SmolvmHttp = {
+  /** The server, without the user name and password its URL came with. */
   url: string;
   /** Answers the JSON body, or `undefined` for an empty one. Throws `SmolvmError` on a non-2xx answer. */
   json: <T>(request: SmolvmRequest) => Promise<T>;
@@ -103,7 +130,10 @@ async function errorOf(response: IncomingMessage): Promise<SmolvmError> {
 }
 
 export function smolvmHttp(connection: SmolvmConnection): SmolvmHttp {
-  const base = checkConnection(connection);
+  const parsed = checkConnection(connection);
+  const url = withoutPassword(parsed);
+  const base = new URL(url);
+  const headers = { ...basicAuth(parsed), ...connection.headers };
   const secure = base.protocol === 'https:';
   const agent =
     secure && connection.tls ? new Agent({ ...connection.tls, keepAlive: true }) : undefined;
@@ -124,7 +154,7 @@ export function smolvmHttp(connection: SmolvmConnection): SmolvmHttp {
         ...(agent ? { agent } : {}),
         ...(request.signal ? { signal: request.signal } : {}),
         headers: {
-          ...connection.headers,
+          ...headers,
           accept: 'application/json',
           ...(request.json === undefined ? {} : { 'content-type': 'application/json' }),
           ...(body ? { 'content-length': body.byteLength } : {}),
@@ -138,7 +168,7 @@ export function smolvmHttp(connection: SmolvmConnection): SmolvmHttp {
   }
 
   return {
-    url: connection.url,
+    url,
     async json<T>(request: SmolvmRequest): Promise<T> {
       const response = await send(request);
 

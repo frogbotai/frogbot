@@ -453,8 +453,9 @@ export type PieceDefinition<TTypes extends PieceTypes = PieceTypes, TClient = un
   slug: string;
   label: string;
   /**
-   * The icon on the piece's "Continue with" sign-in button: a built-in icon name such as
-   * `brand-google`, or a component path. Not the Linked accounts logo, which is `admin.icon`.
+   * The piece's logo: a built-in icon name such as `brand-google`, or a component path. It shows on
+   * the piece's tool calls in chat (built-in names only) and its "Continue with" sign-in button. Not
+   * the Linked accounts logo, which is `admin.icon`.
    */
   icon?: AdminIcon;
   admin?: PieceAdmin;

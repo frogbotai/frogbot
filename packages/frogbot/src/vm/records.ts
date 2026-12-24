@@ -4,7 +4,7 @@ import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { VM_STATES, VMS_SLUG } from './collection.js';
-import type { VM, VMBinding, VMContextRef, VMState } from './types.js';
+import type { VM, VMBinding, VMContextRef, VMMachine, VMState } from './types.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -38,7 +38,6 @@ export function toVM(value: unknown): VM {
   if (
     !isRecord(value) ||
     typeof value.id !== 'string' ||
-    typeof value.adapter !== 'string' ||
     !isState(value.state) ||
     typeof value.createdAt !== 'string' ||
     typeof value.updatedAt !== 'string'
@@ -53,7 +52,7 @@ export function toVM(value: unknown): VM {
     owner: typeof value.owner === 'string' && value.owner ? splitKey(value.owner) : null,
     contextRefs: refs.filter((ref): ref is string => typeof ref === 'string').map(splitKey),
     environment: typeof value.environment === 'string' ? value.environment : null,
-    adapter: value.adapter,
+    machine: isRecord(value.machine) ? value.machine : {},
     binding: isRecord(value.binding) ? value.binding : null,
     state: value.state,
     stateReason: typeof value.stateReason === 'string' ? value.stateReason : null,
@@ -75,7 +74,7 @@ export async function createRecord(
     owner?: string;
     contextRefs: string[];
     environment?: string;
-    adapter: string;
+    machine: VMMachine;
   },
 ): Promise<VM> {
   const { payload, req: payloadReq } = payloadOf(req);
@@ -132,7 +131,7 @@ export async function findRecords(
 export async function updateRecord(
   req: FrogBotRequest,
   id: string,
-  data: { binding?: VMBinding; state?: VMState; stateReason?: string | null },
+  data: { binding?: VMBinding; machine?: VMMachine; state?: VMState; stateReason?: string | null },
 ): Promise<VM> {
   const { payload, req: payloadReq } = payloadOf(req);
 

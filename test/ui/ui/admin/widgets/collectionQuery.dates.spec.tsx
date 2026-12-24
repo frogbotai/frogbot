@@ -1,18 +1,10 @@
 import { render } from '@testing-library/react';
 import type { WidgetServerProps } from 'payload';
 import type { ReactNode } from 'react';
-import { afterAll, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { ViewerTimeClient } from '../../../../../packages/ui/src/admin/fields/ViewerTime/index.client.js';
 import { CollectionQueryWidget } from '../../../../../packages/ui/src/admin/widgets/CollectionQuery/index.js';
-
-vi.hoisted(() => {
-  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-08T15:00:00.000Z'));
-});
-
-afterAll(() => {
-  vi.restoreAllMocks();
-});
 
 vi.mock('@payloadcms/ui', () => ({
   toast: { error: vi.fn() },
@@ -36,6 +28,14 @@ const props = (config: Record<string, unknown>, doc: Record<string, unknown>, so
     },
     widgetData: { relatedCollection: 'things', sortDirection: 'asc', sortField, title: 'Soon' },
   }) as unknown as WidgetServerProps<{ data?: Record<string, unknown> }>;
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: Date.parse('2026-12-08T15:00:00.000Z'), toFake: ['Date'] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const withViewer = (node: ReactNode) => (
   <ViewerTimeClient now={Date.parse('2026-12-08T15:00:00.000Z')} timeZone="UTC">

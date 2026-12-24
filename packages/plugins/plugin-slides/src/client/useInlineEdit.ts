@@ -9,17 +9,18 @@ import {
   resolveElementByPath,
 } from '../html-patch.js';
 import type { SlideRecord } from '../schema.js';
-import { TEXT_TAGS } from './canvas-geometry.js';
+import { isTextElement } from './canvas-geometry.js';
 
 /** Keep live text in the DOM until focus leaves the editing surface, then commit one undoable change. */
 export function useInlineEdit(
   root: RefObject<HTMLDivElement | null>,
+  host: RefObject<HTMLDivElement | null>,
   slide: SlideRecord,
   onChangeHtml?: (html: string) => void,
 ) {
   const [editingPath, setEditingPath] = useState<ElementPath | null>(null);
   const initial = useRef('');
-  const fontSize = useRef<string | undefined>(undefined);
+  const styles = useRef<Record<string, string>>({});
 
   useEffect(() => {
     setEditingPath(null);
@@ -27,11 +28,11 @@ export function useInlineEdit(
 
   const startInlineEdit = (el: HTMLElement, path: ElementPath) => {
     if (!onChangeHtml || el.closest('[data-locked]') || el.querySelector('[data-locked]')) return;
-    if (!TEXT_TAGS.has(el.tagName.toLowerCase()) && !el.hasAttribute('data-text')) return;
+    if (!isTextElement(el)) return;
     if (el.isContentEditable) return;
 
     initial.current = el.innerHTML;
-    fontSize.current = undefined;
+    styles.current = {};
     el.setAttribute('contenteditable', 'true');
     el.focus();
     setEditingPath(path);
@@ -49,8 +50,8 @@ export function useInlineEdit(
     const html =
       text === initial.current ? slide.html : patchElementInnerHtml(slide.html, editingPath, text);
 
-    const next = fontSize.current
-      ? patchElementStyles(html, editingPath, { fontSize: fontSize.current })
+    const next = Object.keys(styles.current).length
+      ? patchElementStyles(html, editingPath, styles.current)
       : html;
 
     el.removeAttribute('contenteditable');
@@ -62,6 +63,15 @@ export function useInlineEdit(
     if (!editingPath) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.isComposing ||
+        !(event.target instanceof Element) ||
+        !host.current?.contains(event.target) ||
+        event.target.closest('input')
+      ) {
+        return;
+      }
+
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
@@ -77,7 +87,7 @@ export function useInlineEdit(
     window.addEventListener('keydown', onKeyDown, true);
 
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [commitInlineEdit, editingPath]);
+  }, [commitInlineEdit, editingPath, host]);
 
   const bumpInlineFontSize = (delta: number) => {
     const section = root.current?.querySelector('section');
@@ -86,9 +96,19 @@ export function useInlineEdit(
     if (!el) return;
 
     const current = Number.parseFloat(window.getComputedStyle(el).fontSize) || 32;
-    fontSize.current = `${Math.max(12, Math.min(240, Math.round(current + delta)))}px`;
-    el.style.fontSize = fontSize.current;
+    styles.current.fontSize = `${Math.max(12, Math.min(240, Math.round(current + delta)))}px`;
+    el.style.fontSize = styles.current.fontSize;
   };
 
-  return { editingPath, startInlineEdit, commitInlineEdit, bumpInlineFontSize };
+  const alignText = (align: string) => {
+    const section = root.current?.querySelector('section');
+    const el = section && editingPath && resolveElementByPath(section, editingPath);
+
+    if (!el) return;
+
+    styles.current.textAlign = align;
+    el.style.textAlign = align;
+  };
+
+  return { editingPath, startInlineEdit, commitInlineEdit, bumpInlineFontSize, alignText };
 }

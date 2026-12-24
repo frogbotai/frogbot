@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
 import type { FrogBotInstance } from 'frogbot';
+import type { VMMachine } from 'frogbot/vm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -64,9 +65,10 @@ describe('frogbot.vm', () => {
     expect(created).toMatchObject({
       owner: null,
       contextRefs: [{ collection: 'chats', id: '7' }],
-      adapter: 'fake',
+      machine: {},
       state: 'stopped',
     });
+    expect(created).not.toHaveProperty('adapter');
     expect(vm.simulate.machines()).toBe(machines + 1);
 
     const found = await frogbot.vm.find({ contextRef: { collection: 'chats', id: '7' } });
@@ -100,7 +102,10 @@ describe('frogbot.vm', () => {
   });
 
   it('sends credentials on every start and resume, and never stores them', async () => {
-    const { id, binding } = await frogbot.vm.create({});
+    const { id, binding } = await frogbot.vm.create({
+      machine: { credentials: { GITHUB_TOKEN: { hosts: ['github.com'] } } },
+    });
+
     const credentials = { GITHUB_TOKEN: 'secret-value-1' };
 
     await frogbot.vm.start({ id, credentials });
@@ -118,6 +123,67 @@ describe('frogbot.vm', () => {
 
     expect(vm.simulate.credentials(binding!)).toEqual({ GITHUB_TOKEN: 'secret-value-3' });
     expect(await storedRows()).not.toMatch(/secret-value/);
+
+    await frogbot.vm.delete({ id });
+  });
+
+  it('makes each VM with its own machine, and a branch with its source machine', async () => {
+    const machine: VMMachine = {
+      image: 'node:22',
+      size: { cpus: 8, memoryMb: 16384, diskGb: 80 },
+      env: { NODE_ENV: 'development' },
+      network: ['registry.npmjs.org'],
+      workdir: '/app',
+    };
+
+    const big = await frogbot.vm.create({ machine });
+    const plain = await frogbot.vm.create({});
+
+    expect(big.machine).toEqual(machine);
+    expect(vm.simulate.machine(big.binding!)).toEqual(machine);
+    expect(vm.simulate.machine(plain.binding!)).toEqual({ network: 'none' });
+
+    await frogbot.vm.start({ id: big.id, branchable: true });
+
+    const copy = await frogbot.vm.branch({ id: big.id });
+
+    expect(copy.machine).toEqual(machine);
+
+    for (const { id } of [big, plain, copy]) await frogbot.vm.delete({ id });
+  });
+
+  it('changes the network on a start, keeping the credential hosts', async () => {
+    const { binding, id } = await frogbot.vm.create({
+      machine: { network: 'open', credentials: { TOKEN: { hosts: ['github.com'] } } },
+    });
+
+    expect(vm.simulate.machine(binding!)?.network).toBe('open');
+
+    const started = await frogbot.vm.start({ id, network: ['registry.npmjs.org'] });
+
+    expect(started.machine.network).toEqual(['registry.npmjs.org']);
+    expect(vm.simulate.machine(binding!)?.network).toEqual(['registry.npmjs.org', 'github.com']);
+
+    await expect(frogbot.vm.start({ id, network: 'open' })).rejects.toMatchObject({
+      code: 'vm.running',
+    });
+    expect((await frogbot.vm.get({ id })).machine.network).toEqual(['registry.npmjs.org']);
+
+    await frogbot.vm.stop({ id });
+
+    expect((await frogbot.vm.start({ id })).machine.network).toEqual(['registry.npmjs.org']);
+
+    await frogbot.vm.delete({ id });
+  });
+
+  it('refuses a credential the machine does not declare, by name and never by value', async () => {
+    const { id } = await frogbot.vm.create({});
+    const error = await frogbot.vm
+      .start({ id, credentials: { NPM_TOKEN: 'secret-value' } })
+      .catch((caught: unknown) => caught as Error);
+
+    expect(error).toMatchObject({ code: 'vm.credential-undeclared' });
+    expect(String((error as Error).message)).not.toMatch(/secret-value/);
 
     await frogbot.vm.delete({ id });
   });

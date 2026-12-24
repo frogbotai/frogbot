@@ -1,15 +1,7 @@
 import { render } from '@testing-library/react';
 import type { ClientField, DefaultCellComponentProps } from 'payload';
 import type { ReactNode } from 'react';
-import { afterAll, expect, it, vi } from 'vitest';
-
-vi.hoisted(() => {
-  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-08T15:00:00.000Z'));
-});
-
-afterAll(() => {
-  vi.restoreAllMocks();
-});
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('@payloadcms/ui', () => ({
   DefaultCell: ({ cellData }: { cellData?: ReactNode }) => <span>{cellData}</span>,
@@ -20,6 +12,14 @@ vi.mock('@payloadcms/ui', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
   useTranslation: () => ({ i18n: { language: 'en-US' } }),
 }));
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: Date.parse('2026-12-08T15:00:00.000Z'), toFake: ['Date'] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const { RecordDateCell } =
   await import('../../../../../packages/ui/src/admin/fields/RecordDate/index.client.js');
