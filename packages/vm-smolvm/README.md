@@ -34,7 +34,7 @@ smolvmAdapter({
 
 A proxy in front of smolvm can take a user name and password in the URL instead of `tls`. FrogBot never stores or prints them.
 
-The adapter only says how to reach smolvm. Each VM's image, size, env vars, network and credentials go in `frogbot.vm.create({ machine })`, in FrogBot's own names, and the adapter turns them into smolvm's request. smolvm keeps credential values outside the VM and lets each host's subdomains through too. `access` sets who besides a VM's owner may read or use it.
+The adapter only says how to reach smolvm. Each VM's image, size, env vars, network and credentials go in `frogbot.vm.create({ machine })`, in FrogBot's own names, and the adapter turns them into smolvm's request. smolvm keeps credential values outside the VM and sends each one only to the hosts it lists. A host in `network` lets its subdomains through too. `access` sets who besides a VM's owner may read or use it.
 
 smolvm publishes a machine's ports on its own loopback, so `endpoint` (the `ports` capability) works only with a server on the same host. With a server on another host, `frogbot.vm` throws `vm.unsupported` for it.
 
