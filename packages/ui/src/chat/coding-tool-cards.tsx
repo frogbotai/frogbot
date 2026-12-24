@@ -92,7 +92,8 @@ type DiffLine = { kind: 'context' | 'removed' | 'added'; text: string };
 const linesOf = (value: string) => (value === '' ? [] : value.replace(/\n$/, '').split('\n'));
 
 function editLines(oldString: string, newString: string): DiffLine[] {
-  const both = oldString.endsWith('\n') && newString.endsWith('\n');
+  const ends = (value: string) => value === '' || value.endsWith('\n');
+  const both = ends(oldString) && ends(newString);
   const split = (value: string) => (value === '' ? [] : value.split('\n'));
   const removed = both ? linesOf(oldString) : split(oldString);
   const added = both ? linesOf(newString) : split(newString);

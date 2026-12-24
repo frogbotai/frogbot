@@ -207,6 +207,23 @@ describe('EditToolRender', () => {
     ]);
   });
 
+  it('shows a deleted line as one removed line', () => {
+    const { container } = render(
+      <EditToolRender
+        part={part('edit', {
+          input: { path: 'a.ts', oldString: 'foo\n', newString: '' },
+          output: { path: 'a.ts', replacements: 1 },
+        })}
+      />,
+    );
+
+    expect(subtitle(container)).toBe('−1');
+
+    open(container);
+
+    expect(lines(container)).toEqual([['removed', '- foo\n']]);
+  });
+
   it('counts the replacements of a replaceAll', () => {
     const { container } = render(
       <EditToolRender
