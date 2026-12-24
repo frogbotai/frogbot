@@ -62,4 +62,31 @@ describe('rule limits', () => {
       }),
     );
   });
+
+  it.each(['github.com.', 'GitHub.com.', 'github.com.:443'])(
+    "keeps the GET-only rule on github.com when a credential names it as '%s'",
+    (host) => {
+      const rule = { host: 'github.com', methods: 'get' } as const;
+
+      expect(specOf({ network: [rule], credentials: { T: { hosts: [host] } } }).network).toEqual([
+        rule,
+      ]);
+    },
+  );
+
+  it('treats a rule with only a host like the host string', () => {
+    const credentials = { T: { hosts: ['api.github.com'] } };
+
+    expect(specOf({ network: ['*.github.com'], credentials }).network).toEqual([
+      '*.github.com',
+      'api.github.com',
+    ]);
+    expect(specOf({ network: [{ host: '*.github.com' }], credentials }).network).toEqual([
+      { host: '*.github.com' },
+      'api.github.com',
+    ]);
+    expect(
+      specOf({ network: [{ host: '*.github.com', methods: 'all' }], credentials }).network,
+    ).toEqual([{ host: '*.github.com', methods: 'all' }, 'api.github.com']);
+  });
 });

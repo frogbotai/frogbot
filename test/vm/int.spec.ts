@@ -1,12 +1,24 @@
 import { fileURLToPath } from 'node:url';
 
+import { smolvmAdapter } from '@frogbotai/vm-smolvm';
 import type { FrogBotInstance } from 'frogbot';
 import type { VMMachine } from 'frogbot/vm';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
+import { startFakeSmolvm } from '../unit/vm-smolvm/fakeSmolvm.js';
 import { environments, policy, usersSlug, vm } from './shared.js';
 
 const dirname = fileURLToPath(new URL('.', import.meta.url));
@@ -239,6 +251,26 @@ describe('frogbot.vm', () => {
     expect(start).not.toHaveBeenCalled();
 
     await frogbot.vm.delete({ id });
+  });
+
+  it('refuses a credential port the adapter cannot send to before any row exists', async () => {
+    const smolvm = await startFakeSmolvm();
+
+    onTestFinished(() => smolvm.close());
+
+    const real = smolvmAdapter({ url: smolvm.url });
+
+    vm.capabilities.network = real.capabilities.network;
+
+    const create = vi.spyOn(vm, 'create').mockImplementation((args) => real.create(args));
+
+    await expect(
+      frogbot.vm.create({
+        machine: { credentials: { TOKEN: { hosts: ['git.example.com:8443'] } } },
+      }),
+    ).rejects.toMatchObject({ code: 'vm.unsupported' });
+    expect(create).not.toHaveBeenCalled();
+    expect(await storedRows()).toBe('[]');
   });
 
   it('refuses a credential the machine does not declare, by name and never by value', async () => {

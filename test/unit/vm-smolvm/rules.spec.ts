@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { VMHostRule, VMMachineSpec } from '../../../packages/frogbot/src/exports/vm.js';
+import type {
+  VMHostRule,
+  VMMachine,
+  VMMachineSpec,
+} from '../../../packages/frogbot/src/exports/vm.js';
+import { specOf } from '../../../packages/frogbot/src/vm/machine.js';
 import { smolvmAdapter } from '../../../packages/vm-smolvm/src/index.js';
 import { type FakeSmolvm, startFakeSmolvm } from './fakeSmolvm.js';
 
@@ -64,5 +69,37 @@ describe('smolvmAdapter network rules', () => {
     expect(smolvm.created.has('frogbot-rules-3')).toBe(false);
 
     await adapter.destroy({ vmId: 'rules-1', binding });
+  });
+
+  it('lets the machine reach a port-443 credential host by its bare name, on create and on start({ network })', async () => {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const machine: VMMachine = {
+      network: ['pypi.org'],
+      credentials: { NPM_TOKEN: { hosts: ['registry.npmjs.org:443'] } },
+    };
+
+    const { binding } = await adapter.create({
+      vmId: 'rules-4',
+      labels: { 'frogbot-vm': 'rules-4' },
+      machine: specOf(machine),
+    });
+
+    expect(smolvm.created.get('frogbot-rules-4')).toMatchObject({
+      network: { mode: 'allowCidrs', hosts: ['pypi.org', 'registry.npmjs.org'] },
+    });
+
+    await adapter.start({
+      vmId: 'rules-4',
+      binding,
+      credentials: {},
+      network: specOf({ ...machine, network: ['github.com'] }).network,
+    });
+
+    expect(smolvm.networks.get('frogbot-rules-4')).toEqual({
+      mode: 'allowCidrs',
+      hosts: ['github.com', 'registry.npmjs.org'],
+    });
+
+    await adapter.destroy({ vmId: 'rules-4', binding });
   });
 });
