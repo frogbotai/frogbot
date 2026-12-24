@@ -92,8 +92,10 @@ type DiffLine = { kind: 'context' | 'removed' | 'added'; text: string };
 const linesOf = (value: string) => (value === '' ? [] : value.replace(/\n$/, '').split('\n'));
 
 function editLines(oldString: string, newString: string): DiffLine[] {
-  const removed = linesOf(oldString);
-  const added = linesOf(newString);
+  const both = oldString.endsWith('\n') && newString.endsWith('\n');
+  const split = (value: string) => (value === '' ? [] : value.split('\n'));
+  const removed = both ? linesOf(oldString) : split(oldString);
+  const added = both ? linesOf(newString) : split(newString);
   let start = 0;
 
   while (start < removed.length && start < added.length && removed[start] === added[start]) {
@@ -164,7 +166,7 @@ function describeEdit(part: ToolPartValue) {
   const content = text(input.content);
   const writing = content !== undefined;
   const lines = writing
-    ? editLines('', content)
+    ? linesOf(content).map((line): DiffLine => ({ kind: 'added', text: line }))
     : editLines(text(input.oldString) ?? '', text(input.newString) ?? '');
 
   const name = path ? baseName(path) : 'a file';

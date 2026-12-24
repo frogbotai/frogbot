@@ -5,7 +5,8 @@ import type { ToolAccess } from '../types.js';
 /** What every coding tool takes. Nothing asks a person by default. */
 export type CodingToolOptions = {
   /**
-   * Whether a person approves each call, such as `({ input }) => (input.path?.includes('.env') ? 'ask' : false)`.
+   * Whether a person approves each call, such as
+   * `({ input }) => ((input as { path: string }).path.includes('.env') ? 'ask' : false)`.
    * @default false
    */
   approval?: ToolApprovalOption;

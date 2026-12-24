@@ -94,8 +94,16 @@ Both run [ripgrep](https://github.com/BurntSushi/ripgrep) in the VM and return a
 The coding tools don't hide `.env` files, because `bash` could `cat` them anyway. Keep real keys out of the VM: pass them as [VM credentials](/vm/overview#credentials), which never enter the machine. To have a person approve reads of a `.env` file, set `approval` on `read`:
 
 ```ts
-read({ approval: ({ input }) => (/(^|\/)\.env(\.|$)/.test(input.path) ? 'ask' : false) })
+read({
+  approval: ({ input }) => {
+    const { path } = input as { path: string }
+
+    return /(^|\/)\.env(\.|$)/.test(path) ? 'ask' : false
+  }
+})
 ```
+
+`input` is the call's input after the tool checked it, here `read`'s `{ path, offset?, limit? }`.
 
 ## In the chat
 

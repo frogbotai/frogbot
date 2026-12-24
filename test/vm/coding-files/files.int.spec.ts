@@ -127,6 +127,25 @@ describe('coding tools: files', () => {
     expect(() => edit({ secrets: true } as never)).toThrow('unknown option `secrets`');
   });
 
+  it("asks before reading a .env file with the docs' approval rule", async () => {
+    const guarded = read({
+      approval: ({ input }) => {
+        const { path } = input as { path: string };
+
+        return /(^|\/)\.env(\.|$)/.test(path) ? 'ask' : false;
+      },
+    });
+
+    const rule = guarded.approval as Exclude<typeof guarded.approval, string | false | undefined>;
+    const ask = async (path: string) =>
+      rule({ input: { path }, req: {} as never, agent: {} as never, tool: { slug: 'read' } });
+
+    expect(await ask('.env')).toBe('ask');
+    expect(await ask('app/.env.local')).toBe('ask');
+    expect(await ask('.env.example')).toBe('ask');
+    expect(await ask('src/env.ts')).toBe(false);
+  });
+
   it('draws bash with the terminal card and edit and write with the diff card, all folding', () => {
     expect(
       Object.fromEntries(

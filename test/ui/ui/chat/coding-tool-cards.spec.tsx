@@ -187,6 +187,26 @@ describe('EditToolRender', () => {
     ]);
   });
 
+  it('shows an edit that only drops a trailing newline as a removed empty line', () => {
+    const { container } = render(
+      <EditToolRender
+        part={part('edit', {
+          input: { path: 'a.ts', oldString: 'foo\n', newString: 'foo' },
+          output: { path: 'a.ts', replacements: 1 },
+        })}
+      />,
+    );
+
+    expect(subtitle(container)).toBe('−1');
+
+    open(container);
+
+    expect(lines(container)).toEqual([
+      ['context', '  foo\n'],
+      ['removed', '- \n'],
+    ]);
+  });
+
   it('counts the replacements of a replaceAll', () => {
     const { container } = render(
       <EditToolRender
