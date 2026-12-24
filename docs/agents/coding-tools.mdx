@@ -55,7 +55,7 @@ Every coding tool works in one VM per chat. The first call finds the chat's VM, 
 | Function | Tool the model sees | Model sends | Returns |
 | --- | --- | --- | --- |
 | `bash` | `bash` | `command`, `workdir?`, `timeout?`, `background?` | `{ output, exit?, signal?, timeout?, truncated, outputPath? }`, or `{ shellId }` in the background |
-| `bashOutput` | `bash_output` | `shellId`, `after?` | `{ output, next, running, more, exit? }` |
+| `bashOutput` | `bash_output` | `shellId`, `after?` | `{ output, next, running, more, exit?, signal?, timeout? }` |
 | `bashKill` | `bash_kill` | `shellId` | `{ shellId, killed: true }` |
 | `read` | `read` | `path`, `offset?`, `limit?` | `{ type: 'text', lines }`, `{ type: 'directory', entries }`, or `{ type: 'media' }` for an image or PDF |
 | `write` | `write` | `path`, `content` | `{ path, created, bytes }` |
@@ -98,7 +98,7 @@ read({
   approval: ({ input }) => {
     const { path } = input as { path: string }
 
-    return /(^|\/)\.env(\.|$)/.test(path) ? 'ask' : false
+    return /(^|\/)\.env(\.(?!example$)[^/]+)?$/.test(path) ? 'ask' : false
   }
 })
 ```
