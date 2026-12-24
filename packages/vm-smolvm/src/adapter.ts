@@ -1,14 +1,17 @@
 import { randomInt } from 'node:crypto';
 
 import { frogbotError } from 'frogbot';
-import type {
-  VMAccess,
-  VMAdapter,
-  VMBinding,
-  VMLabels,
-  VMMachineSpec,
-  VMNetwork,
-  VMState,
+import {
+  requireCredentialPorts,
+  requireEnforceable,
+  type VMAccess,
+  type VMAdapter,
+  type VMBinding,
+  type VMCapabilities,
+  type VMLabels,
+  type VMMachineSpec,
+  type VMNetwork,
+  type VMState,
 } from 'frogbot/vm';
 
 import { machineClient } from './client.js';
@@ -79,9 +82,11 @@ function networkOf(network: VMNetwork) {
   if (network === 'open') return { mode: 'open' };
   if (network === 'none' || network.length === 0) return { mode: 'blocked' };
 
+  const hosts = network.map((rule) => (typeof rule === 'string' ? rule : rule.host));
+
   return {
     mode: 'allowCidrs',
-    hosts: [...new Set(network.map((host) => host.replace(/^\*\./, '')))],
+    hosts: [...new Set(hosts.map((host) => host.replace(/^\*\./, '').replace(/:443$/, '')))],
   };
 }
 
@@ -89,7 +94,7 @@ function createBody({ credentials, env, image, network, size, workdir }: VMMachi
   const bindings = Object.entries(credentials ?? {}).map(([name, { hosts }]) => ({
     name,
     environment_variable: name,
-    allowed_hosts: hosts,
+    allowed_hosts: hosts.map((host) => host.replace(/:443$/, '')),
   }));
 
   return {
@@ -101,6 +106,18 @@ function createBody({ credentials, env, image, network, size, workdir }: VMMachi
     ...(env ? { env } : {}),
     ...(workdir ? { workdir } : {}),
     ...(bindings.length > 0 ? { credentials: { credentials: bindings } } : {}),
+  };
+}
+
+function capabilitiesOf(ports: boolean): VMCapabilities {
+  return {
+    pause: 'memory',
+    branch: true,
+    pty: true,
+    ports,
+    watch: false,
+    credentials: 'host',
+    network: { methods: false, paths: false, gitPushRefs: false, credentialPorts: [443] },
   };
 }
 
@@ -239,25 +256,23 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
     throw new Error(`[vm-smolvm] found no free host port for guest port ${port}`);
   }
 
+  const adapter = { name: 'smolvm', capabilities: capabilitiesOf(ports) };
+
   return {
-    name: 'smolvm',
-    capabilities: {
-      pause: 'memory',
-      branch: true,
-      pty: true,
-      ports,
-      watch: false,
-      credentials: 'host',
-    },
+    ...adapter,
     ...(access ? { access } : {}),
     async create({ labels, machine, signal, vmId }) {
+      requireCredentialPorts(adapter, machine);
+      requireEnforceable(adapter, machine.network);
+
       const name = machineName(vmId);
+      const body = createBody(machine);
 
       try {
         await home.json({
           method: 'POST',
           path: '/machines',
-          json: { ...createBody(machine), name, labels },
+          json: { ...body, name, labels },
           ...(signal ? { signal } : {}),
         });
       } catch (error) {
@@ -287,6 +302,8 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
     },
     async start({ binding, branchable, credentials, network }) {
       if (network !== undefined) {
+        requireEnforceable(adapter, network);
+
         await onMachine(binding, { method: 'PUT', action: 'network', json: networkOf(network) });
       }
 

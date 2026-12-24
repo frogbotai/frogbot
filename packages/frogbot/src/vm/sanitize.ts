@@ -4,7 +4,7 @@ import type { VMAdapter } from './types.js';
 
 const METHODS = ['create', 'inspect', 'start', 'stop', 'destroy', 'connect'] as const;
 
-const OPTIONAL = ['init', 'lookup', 'pause', 'resume', 'branch'] as const;
+const OPTIONAL = ['init', 'lookup', 'pause', 'resume', 'branch', 'machineFor'] as const;
 
 const FLAGS = ['branch', 'pty', 'ports', 'watch'] as const;
 
@@ -33,6 +33,28 @@ function checkCapabilities(vm: VMAdapter): void {
 
   if (!['env', 'host'].includes(capabilities.credentials)) {
     fail("`capabilities.credentials` must be 'host' or 'env'");
+  }
+
+  const { network } = capabilities;
+
+  if (
+    typeof network !== 'object' ||
+    network === null ||
+    !['methods', 'paths', 'gitPushRefs'].every(
+      (limit) => typeof network[limit as keyof typeof network] === 'boolean',
+    )
+  ) {
+    fail('`capabilities.network` must give `methods`, `paths` and `gitPushRefs` as booleans');
+  }
+
+  if (
+    network.credentialPorts !== undefined &&
+    (!Array.isArray(network.credentialPorts) ||
+      !network.credentialPorts.every(
+        (port) => Number.isSafeInteger(port) && port > 0 && port < 65_536,
+      ))
+  ) {
+    fail('`capabilities.network.credentialPorts` must list port numbers');
   }
 
   if (capabilities.pause && (!vm.pause || !vm.resume)) {

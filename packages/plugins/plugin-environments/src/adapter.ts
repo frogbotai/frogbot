@@ -1,0 +1,277 @@
+import { type FrogBot, frogbotError } from 'frogbot';
+import {
+  requireEnforceable,
+  specOf,
+  type VM,
+  type VMAdapter,
+  type VMCredentials,
+  type VMDriver,
+  type VMNetwork,
+  type VMRef,
+} from 'frogbot/vm';
+
+import { hasSetup, machineFor, repoCredential, setupNetwork } from './config.js';
+import { cloneCommand, masked, masker, runStep, startScript, stepRunning } from './scripts.js';
+import { setupStore } from './setups.js';
+import type { Environment } from './types.js';
+import { lookUpValues } from './values.js';
+
+type StartArgs = Parameters<VMAdapter['start']>[0];
+
+/**
+ * Wraps the app's VM adapter so VMs made from an environment get its machine, its credential values on every start
+ * and resume, and its clone, setup and start scripts. Whether a VM's setup ran is kept outside the VM.
+ */
+export function environmentsAdapter({
+  adapter: inner,
+  environments,
+}: {
+  adapter: VMAdapter;
+  environments: Map<string, Environment>;
+}): VMAdapter {
+  let app: FrogBot | undefined;
+  const preparing = new Map<string, Promise<void>>();
+
+  function frogbot(): FrogBot {
+    if (!app) {
+      throw new Error('[plugin-environments] The VM adapter was used before FrogBot started.');
+    }
+
+    return app;
+  }
+
+  const setups = setupStore(frogbot);
+
+  async function loaded(vmId: string): Promise<{ vm: VM; environment?: Environment }> {
+    const vm = await frogbot().vm.get({ id: vmId });
+    const environment = vm.environment ? environments.get(vm.environment) : undefined;
+
+    return { vm, ...(environment ? { environment } : {}) };
+  }
+
+  async function valuesFor(vmId: string, credentials: VMCredentials): Promise<VMCredentials> {
+    const { environment, vm } = await loaded(vmId);
+
+    return environment
+      ? { ...credentials, ...(await lookUpValues({ environment, frogbot: frogbot(), vm })) }
+      : credentials;
+  }
+
+  async function prepare({
+    args,
+    environment,
+    values,
+    vm,
+  }: {
+    args: StartArgs;
+    environment: Environment;
+    values: VMCredentials;
+    vm: VM;
+  }): Promise<void> {
+    const ref: VMRef = {
+      vmId: args.vmId,
+      binding: args.binding,
+      ...(args.signal ? { signal: args.signal } : {}),
+    };
+
+    const mask = masker(values);
+    const setup = await setups.get(args.vmId);
+    const cold = (await masked(mask, () => inner.inspect(ref))).state !== 'running';
+
+    if (!cold && args.network !== undefined) {
+      await masked(mask, () => inner.start({ ...args, credentials: values }));
+    }
+
+    const needsSetup = hasSetup(environment) && !setup.ready;
+
+    if (!cold && !needsSetup) return;
+
+    const agent = args.network ?? specOf(vm.machine).network;
+    const setupSpec = specOf({ ...vm.machine, network: setupNetwork(environment) }).network;
+    let driver: VMDriver | undefined;
+
+    const connect = async () =>
+      (driver ??= await inner.connect({
+        ...ref,
+        ...(vm.machine.workdir ? { workdir: vm.machine.workdir } : {}),
+      }));
+
+    async function boot(network: VMNetwork): Promise<void> {
+      const { state } = await inner.inspect(ref);
+
+      if (state === 'running' || state === 'paused') await inner.stop(ref);
+
+      await driver?.close();
+      driver = undefined;
+
+      await inner.start({
+        ...ref,
+        ...(args.branchable === undefined ? {} : { branchable: args.branchable }),
+        credentials: values,
+        network,
+      });
+    }
+
+    try {
+      if (needsSetup) {
+        if (cold || !(await stepRunning(await connect(), ['clone', 'setup']))) {
+          await boot(setupSpec);
+        }
+
+        if (environment.repo) {
+          await runStep({
+            command: cloneCommand(environment.repo, repoCredential(environment) !== undefined),
+            driver: await connect(),
+            kind: 'clone',
+            mask,
+            ...(args.signal ? { signal: args.signal } : {}),
+          });
+        }
+
+        if (environment.scripts?.setup) {
+          await runStep({
+            command: environment.scripts.setup,
+            driver: await connect(),
+            kind: 'setup',
+            mask,
+            ...(args.signal ? { signal: args.signal } : {}),
+          });
+        }
+      }
+
+      await boot(agent);
+
+      if (needsSetup || setup.failure !== null) {
+        await setups.set(args.vmId, { ready: setup.ready || needsSetup, failure: null });
+      }
+
+      if (environment.scripts?.start) {
+        await startScript(await connect(), environment.scripts.start);
+      }
+    } catch (error) {
+      const reason = mask(error instanceof Error ? error.message : String(error));
+
+      await setups.set(args.vmId, { failure: reason });
+      await inner.stop(ref).catch(() => undefined);
+
+      await frogbot()
+        .vm.inspect({ id: args.vmId })
+        .catch(() => undefined);
+
+      throw frogbotError(
+        'vm.failed',
+        `VM '${args.vmId}' couldn't start its environment: ${reason}`,
+      );
+    } finally {
+      await driver?.close();
+    }
+  }
+
+  async function start(args: StartArgs): Promise<void> {
+    const { environment, vm } = await loaded(args.vmId);
+
+    if (!environment) return inner.start(args);
+
+    const values = {
+      ...args.credentials,
+      ...(await lookUpValues({ environment, frogbot: frogbot(), vm })),
+    };
+
+    if (!hasSetup(environment) && !environment.scripts?.start) {
+      return masked(masker(values), () => inner.start({ ...args, credentials: values }));
+    }
+
+    const running = preparing.get(args.vmId);
+
+    if (running) return running;
+
+    const attempt = prepare({ args, environment, values, vm });
+
+    preparing.set(args.vmId, attempt);
+
+    try {
+      await attempt;
+    } finally {
+      preparing.delete(args.vmId);
+    }
+  }
+
+  return {
+    name: inner.name,
+    capabilities: inner.capabilities,
+    ...(inner.access ? { access: inner.access } : {}),
+    async init(args) {
+      app = args.frogbot;
+      await inner.init?.(args);
+    },
+    machineFor({ environment: name }) {
+      const environment = environments.get(name);
+
+      if (!environment) {
+        throw frogbotError(
+          'vm.invalid',
+          `There is no environment '${name}'. Defined: ${[...environments.keys()].join(', ') || 'none'}.`,
+        );
+      }
+
+      const machine = machineFor(environment);
+
+      if (hasSetup(environment)) {
+        requireEnforceable(
+          inner,
+          specOf({ ...machine, network: setupNetwork(environment) }).network,
+        );
+      }
+
+      return machine;
+    },
+    async create(args) {
+      const { environment } = await loaded(args.vmId);
+
+      if (!environment || !hasSetup(environment)) return inner.create(args);
+
+      return inner.create({
+        ...args,
+        machine: {
+          ...args.machine,
+          network: specOf({ ...args.machine, network: setupNetwork(environment) }).network,
+        },
+      });
+    },
+    ...(inner.lookup ? { lookup: inner.lookup } : {}),
+    async inspect(args) {
+      const { failure } = await setups.get(args.vmId);
+
+      return failure === null ? inner.inspect(args) : { state: 'failed', reason: failure };
+    },
+    start,
+    stop: inner.stop,
+    async destroy(args) {
+      await inner.destroy(args);
+      await setups.forget(args.vmId);
+    },
+    ...(inner.pause ? { pause: inner.pause } : {}),
+    ...(inner.resume
+      ? {
+          async resume(args: Parameters<NonNullable<VMAdapter['resume']>>[0]) {
+            const values = await valuesFor(args.vmId, args.credentials);
+
+            await masked(masker(values), () => inner.resume!({ ...args, credentials: values }));
+          },
+        }
+      : {}),
+    ...(inner.branch
+      ? {
+          async branch(args: Parameters<NonNullable<VMAdapter['branch']>>[0]) {
+            const copy = await inner.branch!(args);
+            const { ready } = await setups.get(args.source.vmId);
+
+            if (ready) await setups.set(args.vmId, { ready });
+
+            return copy;
+          },
+        }
+      : {}),
+    connect: inner.connect,
+  };
+}

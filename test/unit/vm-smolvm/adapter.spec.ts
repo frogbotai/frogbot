@@ -6,11 +6,13 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { frogbotError } from '../../../packages/frogbot/src/errors/catalog.js';
-import type {
-  VMAdapter,
-  VMBinding,
-  VMDriver,
-  VMMachineSpec,
+import {
+  requireEnforceable,
+  type VMAdapter,
+  type VMBinding,
+  type VMCapabilities,
+  type VMDriver,
+  type VMMachineSpec,
 } from '../../../packages/frogbot/src/exports/vm.js';
 import { testVMAdapter } from '../../../packages/frogbot/src/exports/vm-testing.js';
 import {
@@ -338,17 +340,22 @@ describe('a placement-service adapter built from the client exports', () => {
 
     const pathOf = (binding: VMBinding) => `/${String(binding.machine)}`;
 
+    const capabilities: VMCapabilities = {
+      pause: false,
+      branch: false,
+      pty: true,
+      ports: false,
+      watch: false,
+      credentials: 'host',
+      network: { methods: false, paths: false, gitPushRefs: false },
+    };
+
     return {
       name: 'placement',
-      capabilities: {
-        pause: false,
-        branch: false,
-        pty: true,
-        ports: false,
-        watch: false,
-        credentials: 'host',
-      },
-      async create({ labels, machine: { credentials }, vmId }) {
+      capabilities,
+      async create({ labels, machine: { credentials, network }, vmId }) {
+        requireEnforceable({ name: 'placement', capabilities }, network);
+
         await call('POST', '', {
           name: `team-${vmId}`,
           labels,

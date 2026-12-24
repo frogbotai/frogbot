@@ -1,0 +1,178 @@
+import type { PieceInstance } from 'frogbot/pieces';
+import { describe, expect, it } from 'vitest';
+
+import {
+  checkEnvironments,
+  env,
+  GIT_CREDENTIAL,
+  machineFor,
+  trustedHosts,
+} from '../../../packages/plugins/plugin-environments/src/config.js';
+import { cloneCommand, masker } from '../../../packages/plugins/plugin-environments/src/scripts.js';
+import type { Environment } from '../../../packages/plugins/plugin-environments/src/types.js';
+
+const github = { piece: 'github', slug: 'github' } as PieceInstance;
+
+const check = (
+  environments: Environment[],
+  agents: { slug: string; environment?: unknown }[] = [],
+) => checkEnvironments(environments, agents as never);
+
+describe('checkEnvironments', () => {
+  it('refuses two environments with one name', () => {
+    expect(() => check([{ name: 'web' }, { name: 'web' }])).toThrow(
+      "Two environments are named 'web'.",
+    );
+  });
+
+  it.each([
+    'GIT_DIR',
+    'LD_PRELOAD',
+    'DYLD_LIBRARY_PATH',
+    'HTTPS_PROXY',
+    'no_proxy',
+    'NODE_EXTRA_CA_CERTS',
+  ])('refuses the reserved env var %s, naming it', (key) => {
+    expect(() => check([{ name: 'web', env: { [key]: 'x' } }])).toThrow(`can't set '${key}'`);
+  });
+
+  it('refuses a reserved credential name, a name in env and credentials, and the git name', () => {
+    expect(() =>
+      check([
+        { name: 'web', credentials: { GIT_TOKEN: { from: env('T'), hosts: ['github.com'] } } },
+      ]),
+    ).toThrow("can't set 'GIT_TOKEN' in `credentials`");
+    expect(() =>
+      check([
+        {
+          name: 'web',
+          env: { TOKEN: 'plain' },
+          credentials: { TOKEN: { from: env('T'), hosts: ['github.com'] } },
+        },
+      ]),
+    ).toThrow('`TOKEN` is in both `machine.env` and `machine.credentials`.');
+    expect(() =>
+      check([
+        {
+          name: 'web',
+          credentials: { [GIT_CREDENTIAL]: { from: env('T'), hosts: ['github.com'] } },
+        },
+      ]),
+    ).toThrow('the plugin sets it');
+  });
+
+  it('refuses GET only on a git host, in either network', () => {
+    const rule = {
+      host: 'github.com',
+      methods: 'get' as const,
+      git: { pushRefs: ['refs/heads/agent/*'] },
+    };
+
+    expect(() => check([{ name: 'web', network: { agent: [rule] } }])).toThrow(
+      'git fetch and push need POST',
+    );
+    expect(() => check([{ name: 'web', network: { setup: [rule] } }])).toThrow(
+      'git fetch and push need POST',
+    );
+  });
+
+  it('refuses a credential without a source, a bad repo URL, and unknown options', () => {
+    expect(() =>
+      check([{ name: 'web', credentials: { TOKEN: { hosts: ['github.com'] } as never } }]),
+    ).toThrow("credential 'TOKEN' needs `from`");
+    expect(() =>
+      check([{ name: 'web', repo: { url: 'https://me:pw@github.com/acme/app.git' } }]),
+    ).toThrow('no user or password');
+    expect(() => check([{ name: 'web', repo: { url: 'git@github.com:acme/app.git' } }])).toThrow(
+      'must be an https URL',
+    );
+    expect(() => check([{ name: 'web', scripts: { maintenance: 'x' } as never }])).toThrow(
+      'scripts take setup, start',
+    );
+    expect(() => check([{ name: 'web', adapter: 'smolvm' } as never])).toThrow(
+      "has no option 'adapter'",
+    );
+  });
+
+  it("refuses an agent that names an environment that isn't defined, and passes a function", () => {
+    expect(() => check([{ name: 'web' }], [{ slug: 'coder', environment: 'nod-web' }])).toThrow(
+      "Agent 'coder' names the environment 'nod-web', which isn't defined. Defined: web.",
+    );
+    expect(() =>
+      check(
+        [{ name: 'web' }],
+        [{ slug: 'coder', environment: () => 'anything' }, { slug: 'writer' }],
+      ),
+    ).not.toThrow();
+  });
+
+  it('refuses an env() name that is not an env var name', () => {
+    expect(() => env('NPM TOKEN')).toThrow('env() needs an env var name');
+  });
+});
+
+describe('machineFor', () => {
+  it('maps an environment to FrogBot machine fields, with the trusted hosts by default', () => {
+    expect(
+      machineFor({
+        name: 'web',
+        image: 'node:22',
+        size: { cpus: 2, memoryMb: 4096, diskGb: 20 },
+        env: { NODE_ENV: 'development' },
+        workdir: '/app',
+        credentials: {
+          NPM_TOKEN: { from: env('NPM_TOKEN'), hosts: ['registry.npmjs.org'], inVm: true },
+        },
+        scripts: { setup: 'pnpm install' },
+      }),
+    ).toEqual({
+      image: 'node:22',
+      size: { cpus: 2, memoryMb: 4096, diskGb: 20 },
+      env: { NODE_ENV: 'development' },
+      workdir: '/app',
+      network: [...trustedHosts],
+      credentials: { NPM_TOKEN: { hosts: ['registry.npmjs.org'], inVm: true } },
+    });
+  });
+
+  it("declares the git credential on the repo's host, from the credential that covers it", () => {
+    const machine = machineFor({
+      name: 'web',
+      network: { agent: 'none' },
+      credentials: { GITHUB_TOKEN: { from: github, hosts: ['*.github.com', 'github.com'] } },
+      repo: { url: 'https://github.com/acme/app.git' },
+    });
+
+    expect(machine.network).toBe('none');
+    expect(machine.credentials).toEqual({
+      GITHUB_TOKEN: { hosts: ['*.github.com', 'github.com'] },
+      [GIT_CREDENTIAL]: { hosts: ['github.com'] },
+    });
+    expect(
+      machineFor({ name: 'web', repo: { url: 'https://github.com/acme/app.git' } }).credentials,
+    ).toBeUndefined();
+  });
+});
+
+describe('cloneCommand', () => {
+  it('sends the placeholder as Basic auth to the repo origin only, and skips an earlier clone', () => {
+    expect(cloneCommand({ url: 'https://github.com/acme/app.git', branch: 'main' }, true)).toBe(
+      `test -e .git || git -c 'http.https://github.com/.extraHeader=Authorization: Basic '"$FROGBOT_GIT_BASIC" ` +
+        "clone --branch 'main' -- 'https://github.com/acme/app.git' .",
+    );
+    expect(cloneCommand({ url: "https://github.com/acme/it's.git" }, false)).toBe(
+      "test -e .git || git clone -- 'https://github.com/acme/it'\\''s.git' .",
+    );
+  });
+});
+
+describe('masker', () => {
+  it('hides each value and its base64 form', () => {
+    const mask = masker({ TOKEN: 'ghp_secret', [GIT_CREDENTIAL]: 'eC1hY2Nlc3M=' });
+    const encoded = Buffer.from('ghp_secret').toString('base64');
+
+    expect(mask(`token ghp_secret, b64 ${encoded}, basic eC1hY2Nlc3M=`)).toBe(
+      'token ***, b64 ***, basic ***',
+    );
+  });
+});
