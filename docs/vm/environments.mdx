@@ -17,9 +17,12 @@ pnpm add @frogbotai/plugin-environments
 The plugin wraps your app's `vm` adapter, so set `vm` first. See [VMs](/vm/overview).
 
 ```ts
+import { createGithub } from '@frogbotai/piece-github'
 import { env, environmentsPlugin } from '@frogbotai/plugin-environments'
 import { smolvmAdapter } from '@frogbotai/vm-smolvm'
 import { buildConfig } from 'frogbot'
+
+const github = createGithub({ /* your GitHub piece options */ })
 
 export default buildConfig({
   // ...
@@ -47,7 +50,7 @@ export default buildConfig({
 })
 ```
 
-Then make a VM from it, or name it on an agent:
+Then make a VM from it:
 
 ```ts
 const vm = await frogbot.vm.create({ environment: 'node-web', user })
@@ -156,17 +159,17 @@ On a VM's first start the plugin prepares it, with the VM on `network.setup`:
 
 Two starts at once share one attempt, and a step still running from an earlier attempt is joined, not run again. A failed clone or setup stops the VM and throws `vm.failed` with the step's last output, masked. `inspect` reports `failed` with that reason, and the next `start` tries again.
 
-Changes to `scripts` and `repo` in config reach a VM at its next start that runs them. Its image, size, env, network and credential names are fixed when it's made, so make a new VM to pick up changes to those.
+A VM's image, size, env, network, credential names and `repo` are fixed when it's made, and its clone and setup run once. A changed `scripts.start` takes effect at the VM's next cold start. For any other change, make a new VM.
 
 ## Agents
 
-An agent's `environment` names the environment its VMs start from:
+An agent's `environment` names the environment its VMs will start from:
 
 ```ts
 agents: [{ slug: 'coder', environment: 'node-web' /* ... */ }]
 ```
 
-It can also be a function of the run's `req` that returns a name. A string that names no environment fails at startup, and a name a function returns is checked when the VM is made. The plugin doesn't take a whole environment object from a function yet.
+It can also be a function of the run's `req` that returns a name. A string that names no environment fails at startup. Nothing makes a VM for an agent yet: the code that does will read this field.
 
 ## On smolvm
 
@@ -176,11 +179,12 @@ It can also be a function of the run's `req` that returns a name. A string that 
 - **Credentials on port 443.** A credential host with another port throws `vm.unsupported` before the VM is made. smolvm swaps placeholders in HTTPS requests over HTTP/1.1 only.
 - **Request bodies up to 8 MiB.** smolvm answers `413` for a larger request to a credential's host. A `git push` of a large pack, a WebSocket, or a machine on smolvm's Kubernetes pod network needs a proxy outside the VM that injects the credential, which belongs to the infrastructure that runs smolvm, not to FrogBot.
 - **Private hosts.** `smolvm serve` blocks private, link-local and loopback addresses by default, even when allow-listed. To reach an internal host such as a private GitLab, run the smolvm server with `SMOLVM_EGRESS_FLOOR=metadata`. That is a server setting, not a FrogBot option.
+- **Subdomains.** smolvm allows a host and all its subdomains: `github.com`, including the one in `trustedHosts`, also lets `*.github.com` through, and `*.example.com` also lets `example.com` through.
 - **Switching network.** One host list can replace another while the VM runs, but going to or from `'open'` or `'none'` needs a stop, so the plugin always restarts the VM after setup.
 
 ### Cloning with a token
 
-Git sends HTTPS credentials as Basic auth, and smolvm can't find a placeholder inside base64. So for a `repo` the plugin declares one more credential, `FROGBOT_GIT_BASIC`, scoped to the repo's host, whose value is the base64 of `x-access-token:<token>`. The clone passes the placeholder in a header:
+Git sends HTTPS credentials as Basic auth, and smolvm can't find a placeholder inside base64. So when a credential covers the `repo`'s host, the plugin declares one more, on every adapter: `FROGBOT_GIT_BASIC`, scoped to the repo's host, whose value is the base64 of `x-access-token:<token>`. The clone passes the placeholder in a header:
 
 ```bash
 git -c "http.https://github.com/.extraHeader=Authorization: Basic $FROGBOT_GIT_BASIC" clone -- https://github.com/acme/app.git .
