@@ -125,6 +125,18 @@ function entryName(entry: VMDirEntry): string {
   return entry.name;
 }
 
+function withinBytes(entries: string[]): string[] {
+  let bytes = 0;
+
+  const fit = entries.findIndex((entry, index) => {
+    bytes += Buffer.byteLength(entry, 'utf8') + 1;
+
+    return index > 0 && bytes > MAX_READ_BYTES;
+  });
+
+  return fit === -1 ? entries : entries.slice(0, fit);
+}
+
 async function listing(
   ctx: ToolCtx,
   target: VMTargetArgs,
@@ -141,14 +153,17 @@ async function listing(
   }
 
   const page = pageOf(entries, input);
+  const shown = withinBytes(page.items);
+  const cut = shown.length < page.items.length;
+  const next = cut ? offset + shown.length : page.next;
 
   return {
     type: 'directory',
     path: input.path,
     offset,
-    entries: page.items,
-    truncated: page.truncated,
-    ...(page.next ? { next: page.next } : {}),
+    entries: shown,
+    truncated: cut || page.truncated,
+    ...(next ? { next } : {}),
   };
 }
 

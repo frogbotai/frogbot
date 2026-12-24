@@ -40,7 +40,7 @@ function user(id: string): UIMessage {
   return { id, role: 'user', parts: [{ type: 'text', text: id }] };
 }
 
-const build = (agent: string) => () => Promise.resolve({ sections: { agent } });
+const build = (agent: string) => () => Promise.resolve({ sections: { agent }, profile: false });
 
 describe('startChatContext with repo context', () => {
   it('stores the block on the first turn, resends it after, reads it once, and keeps the system prompt when AGENTS.md changes', async () => {

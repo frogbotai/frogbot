@@ -146,4 +146,28 @@ describe('read with repo context', () => {
 
     expect(outputs.map(({ instructions }) => instructions?.length ?? 0).sort()).toEqual([0, 1]);
   });
+
+  it('holds a directory page to 50 KiB and says where the rest starts', async () => {
+    const repo = fakeRepo(
+      Object.fromEntries(
+        Array.from({ length: 1500 }, (_, index) => [`many/${'n'.repeat(200)}-${index}.ts`, 'x']),
+      ),
+    );
+
+    await repo.ready;
+
+    const tool = read();
+    const ctx = {
+      req: repo.req,
+      agent: { slug: 'coder', runId: 'r', chatId: 'c' },
+      overrideAccess: false,
+    };
+
+    const output = await tool.execute({ path: 'many' }, ctx);
+    const text = (tool.modelOutput!(output) as { text: string }).text;
+
+    expect(Buffer.byteLength(text, 'utf8')).toBeLessThan(52 * 1024);
+    expect(output.type === 'directory' && output.truncated).toBe(true);
+    expect(text).toMatch(/\[More left: call again with offset: \d+\]$/);
+  });
 });
