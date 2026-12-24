@@ -120,7 +120,7 @@ describe('coding tools: bash', () => {
       await ctxOf(),
     )) as { shellId: string };
 
-    expect(started.shellId).toMatch(/^bash-call-/);
+    expect(started.shellId).toMatch(/^bash-run-1-call-/);
 
     let polled: BashOutputResult = { output: '', next: 0, running: true, more: false };
 

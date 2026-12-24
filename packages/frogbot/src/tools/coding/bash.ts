@@ -5,23 +5,18 @@ import { z } from 'zod';
 import type { VMExecExit, VMTargetArgs } from '../../vm/types.js';
 import { quoted } from '../summary.js';
 import type { Tool, ToolCtx, ToolSummaryCall } from '../types.js';
-import { cleanOutput, cutOutput, OUTPUT_LIMITS, takeWithin } from './cut.js';
+import { OUTPUT_LIMITS, takeWithin, unsplitEnd } from './cut.js';
+import { Collected, saveLog } from './log.js';
 import { type CodingToolOptions, toolOptions } from './options.js';
 import { onChatVM } from './vm.js';
 
 /** A foreground command's timeout when the call sets none: 2 minutes, as in OpenCode. */
 export const DEFAULT_TIMEOUT_MS = 120_000;
 
-const MAX_LOG_BYTES = 64 * 1024 * 1024;
-
-const LOG_DIR = '/tmp/frogbot/bash';
-
 const MAX_OUTPUT_READS = 50;
 
 /** Set on every command, so tools that would wait for a person, a pager or a colour terminal don't. */
 export const COMMAND_ENV = { CI: '1', GIT_TERMINAL_PROMPT: '0', PAGER: 'cat', TERM: 'dumb' };
-
-const decoder = () => new TextDecoder('utf-8', { fatal: false });
 
 /** How a command ended, in OpenCode's field names. */
 export type BashEnd = { exit?: number; signal?: string; timeout?: true };
@@ -64,36 +59,6 @@ function failed(output: BashEnd | undefined): boolean {
   return Boolean(output && (output.timeout || output.signal || (output.exit ?? 0) !== 0));
 }
 
-class Collected {
-  private readonly parts: string[] = [];
-  private readonly text = decoder();
-  private bytes = 0;
-  private dropped = 0;
-
-  add(data: Uint8Array): void {
-    if (this.bytes + data.byteLength > MAX_LOG_BYTES) {
-      this.dropped += data.byteLength;
-
-      return;
-    }
-
-    this.bytes += data.byteLength;
-    this.parts.push(this.text.decode(data, { stream: true }));
-  }
-
-  lost(from: number, to: number): void {
-    this.parts.push(`\n[output from byte ${from} to ${to} was lost]\n`);
-  }
-
-  done(): string {
-    this.parts.push(this.text.decode());
-
-    if (this.dropped) this.parts.push(`\n[${this.dropped} more bytes were not kept]`);
-
-    return cleanOutput(this.parts.join(''));
-  }
-}
-
 const bashInput = z
   .object({
     command: z.string().min(1).describe('The shell command, run with `bash -c`.'),
@@ -134,24 +99,6 @@ function startArgs(input: BashInput) {
   };
 }
 
-async function saveLog(ctx: ToolCtx, target: VMTargetArgs, execId: string, text: string) {
-  const path = `${LOG_DIR}/${execId}.log`;
-
-  try {
-    await ctx.req.frogbot.vm.files.mkdir({ ...target, path: LOG_DIR });
-
-    await ctx.req.frogbot.vm.files.write({
-      ...target,
-      path,
-      body: new TextEncoder().encode(text),
-    });
-
-    return path;
-  } catch {
-    return undefined;
-  }
-}
-
 async function runForeground(
   ctx: ToolCtx,
   target: VMTargetArgs,
@@ -172,15 +119,14 @@ async function runForeground(
     else end = endOf(event);
   }
 
-  const text = collected.done();
-  const cut = cutOutput(text, {});
+  const cut = collected.cut(undefined);
 
-  if (!cut.truncated) return { output: text, truncated: false, ...end };
+  if (!cut.truncated) return { output: cut.text, truncated: false, ...end };
 
-  const outputPath = await saveLog(ctx, target, execId, text);
+  const outputPath = await saveLog(ctx, target, execId);
 
   return {
-    output: cutOutput(text, outputPath ? { where: outputPath } : {}).text,
+    output: collected.cut(outputPath).text,
     truncated: true,
     ...end,
     ...(outputPath ? { outputPath } : {}),
@@ -231,7 +177,7 @@ export function bash(
     annotations: { readOnlyHint: false, destructiveHint: true },
     ...shared,
     async execute(input, ctx) {
-      const execId = `bash-${ctx.agent.toolCallId ?? randomUUID()}`;
+      const execId = `bash-${ctx.agent.runId}-${ctx.agent.toolCallId ?? randomUUID()}`;
 
       return onChatVM(ctx, async (target) => {
         if (!input.background) return runForeground(ctx, target, execId, input);
@@ -262,7 +208,11 @@ function bytesIn(segments: Segment[]): number {
   );
 }
 
-function pageOf(segments: Segment[], end: number): { segments: Segment[]; next: number } {
+function pageOf(
+  segments: Segment[],
+  end: number,
+  ended: boolean,
+): { segments: Segment[]; next: number } {
   const data = segments.flatMap((segment) => ('data' in segment ? [segment.data] : []));
   const joined = new Uint8Array(bytesIn(segments));
   let at = 0;
@@ -273,11 +223,14 @@ function pageOf(segments: Segment[], end: number): { segments: Segment[]; next: 
   }
 
   const { taken } = takeWithin(joined, OUTPUT_LIMITS);
+  const all = taken.byteLength === joined.byteLength;
+  const held = all && ended ? taken.byteLength : unsplitEnd(joined, taken.byteLength);
+  const shown = held > 0 || all ? held : taken.byteLength;
 
-  if (taken.byteLength === joined.byteLength) return { segments, next: end };
+  if (shown === joined.byteLength) return { segments, next: end };
 
   const kept: Segment[] = [];
-  let left = taken.byteLength;
+  let left = shown;
 
   for (const segment of segments) {
     if (!('data' in segment)) {
@@ -359,7 +312,7 @@ export function bashOutput(
           if (exit || !moved || bytesIn(segments) > OUTPUT_LIMITS.bytes) break;
         }
 
-        const page = pageOf(segments, next);
+        const page = pageOf(segments, next, Boolean(exit));
         const collected = new Collected();
 
         for (const segment of page.segments) {
@@ -374,7 +327,7 @@ export function bashOutput(
         next = page.next;
 
         return {
-          output: collected.done(),
+          output: collected.whole() ?? '',
           next,
           running: !exit,
           more,

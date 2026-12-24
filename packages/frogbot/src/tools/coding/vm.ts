@@ -27,9 +27,9 @@ function refOf(ctx: ToolCtx): VMContextRef {
 
 const UNUSABLE: VM['state'][] = ['failed', 'lost'];
 
-function oldest(docs: VM[]): VM | undefined {
+function oldest(docs: VM[], since: number): VM | undefined {
   return docs
-    .filter(({ state }) => !UNUSABLE.includes(state))
+    .filter(({ state, createdAt }) => !UNUSABLE.includes(state) && Date.parse(createdAt) >= since)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))[0];
 }
 
@@ -44,17 +44,32 @@ async function running(ctx: ToolCtx, vm: VM): Promise<string> {
   return vm.id;
 }
 
+async function chatCreatedAt(ctx: ToolCtx, ref: VMContextRef): Promise<number> {
+  const chat = (await ctx.req.frogbot.findByID({
+    collection: ref.collection,
+    id: ref.id,
+    depth: 0,
+    disableErrors: true,
+    req: ctx.req,
+    overrideAccess: true,
+  })) as { createdAt?: string } | null;
+
+  return chat?.createdAt ? Date.parse(chat.createdAt) : Number.NEGATIVE_INFINITY;
+}
+
 async function findOrCreate(ctx: ToolCtx, ref: VMContextRef): Promise<string> {
   const { vm } = ctx.req.frogbot;
   const caller = callerOf(ctx);
-  const chatVMs = () => vm.find({ ...caller, contextRef: ref, limit: MAX_CHAT_VMS });
+  const since = await chatCreatedAt(ctx, ref);
+  const chatVMs = async () =>
+    oldest((await vm.find({ ...caller, contextRef: ref, limit: MAX_CHAT_VMS })).docs, since);
 
-  const found = oldest((await chatVMs()).docs);
+  const found = await chatVMs();
 
   if (found) return running(ctx, found);
 
   const created = await vm.create({ ...caller, contextRefs: [ref] });
-  const kept = oldest((await chatVMs()).docs) ?? created;
+  const kept = (await chatVMs()) ?? created;
 
   if (kept.id !== created.id) {
     await vm.delete({ ...caller, id: created.id }).catch(() => undefined);
@@ -67,7 +82,7 @@ async function findOrCreate(ctx: ToolCtx, ref: VMContextRef): Promise<string> {
 
 /**
  * The id of the chat's VM, running. The first call finds it by the chat, or creates and starts it as the run's
- * user; parallel first calls in one process share one attempt, and across processes the oldest VM is kept.
+ * user. A VM made before the chat belongs to an earlier chat that had the same id, and is never used; parallel first calls in one process share one attempt, and across processes the oldest VM is kept.
  */
 export function chatVMId(ctx: ToolCtx): Promise<string> {
   const ref = refOf(ctx);

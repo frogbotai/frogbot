@@ -42,6 +42,7 @@ describe('coding tools: bash edge cases', () => {
       {},
       await ctxOf({ runId: 'run-a', toolCallId: 'call_0' }),
     );
+
     const second = await run(
       'echo second',
       {},
@@ -78,16 +79,19 @@ describe('coding tools: bash edge cases', () => {
 
     expect(String(chatB.id)).toBe(String(chatA.id));
 
+    const runSpy = vi.spyOn(frogbot.vm.exec, 'run');
+
     await run(
       'ls',
       {},
       await ctxOf({ chatId: String(chatB.id), user: userB, overrideAccess: true }),
     );
 
-    const used = (await chatVMs(String(chatB.id))).filter(({ state }) => state === 'running');
+    const ranIn = runSpy.mock.calls.map(([args]) => args.id);
 
-    expect(used.map(({ id }) => id)).not.toContain(vmA.id);
-    expect(used).toHaveLength(1);
+    expect(ranIn).toHaveLength(1);
+    expect(ranIn[0]).not.toBe(vmA.id);
+    expect((await chatVMs(String(chatB.id))).map(({ id }) => id)).toContain(ranIn[0]);
   });
 
   it('keeps a character split across two bash_output calls of a running command', async () => {

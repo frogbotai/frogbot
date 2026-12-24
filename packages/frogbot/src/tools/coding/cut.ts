@@ -19,7 +19,11 @@ export function cleanOutput(text: string): string {
     .replace(ANSI, '')
     .replace(/\r\n/g, '\n')
     .split('\n')
-    .map((line) => line.slice(line.lastIndexOf('\r') + 1))
+    .map((line) => {
+      const shown = line.replace(/\r+$/, '');
+
+      return shown.slice(shown.lastIndexOf('\r') + 1);
+    })
     .join('\n');
 }
 
@@ -93,17 +97,31 @@ function keepEnd(lines: string[], maxLines: number, maxBytes: number): Kept {
 
 export type CutOutput = { text: string; truncated: boolean };
 
+type CutArgs = { where?: string; limits?: { lines: number; bytes: number } };
+
+function linesOf(text: string): string[] {
+  const lines = text.split('\n');
+
+  if (text.endsWith('\n')) lines.pop();
+
+  return lines;
+}
+
+function joined(head: Kept, tail: Kept, count: number, where: string | undefined): CutOutput {
+  const first = head.lines.length;
+  const last = count - tail.lines.length + 1;
+  const saved = where ? `full output in ${where}` : 'full output not saved';
+  const marker = `[… showing lines 1-${first} and ${last}-${count} of ${count}; ${saved} …]`;
+
+  return { text: [...head.lines, marker, ...tail.lines].join('\n'), truncated: true };
+}
+
 /**
  * Cuts text over `limits` to its first and last half of each, with a marker between them, so a failed build shows
  * both how it started and the error it ended with. `where` names the file that holds the full text.
  */
-export function cutOutput(
-  text: string,
-  { where, limits = OUTPUT_LIMITS }: { where?: string; limits?: { lines: number; bytes: number } },
-): CutOutput {
-  const lines = text.split('\n');
-
-  if (text.endsWith('\n')) lines.pop();
+export function cutOutput(text: string, { where, limits = OUTPUT_LIMITS }: CutArgs): CutOutput {
+  const lines = linesOf(text);
 
   if (lines.length <= limits.lines && bytesOf(text) <= limits.bytes) {
     return { text, truncated: false };
@@ -117,12 +135,23 @@ export function cutOutput(
 
   const tail = keepEnd(rest, Math.floor(limits.lines / 2), Math.floor(limits.bytes / 2));
 
-  const first = head.lines.length;
-  const last = lines.length - tail.lines.length + 1;
-  const saved = where ? `full output in ${where}` : 'full output not saved';
-  const marker = `[… showing lines 1-${first} and ${last}-${lines.length} of ${lines.length}; ${saved} …]`;
+  return joined(head, tail, lines.length, where);
+}
 
-  return { text: [...head.lines, marker, ...tail.lines].join('\n'), truncated: true };
+/**
+ * The same cut for output too long to hold whole: `head` is its start, `tail` its end, and `count` how many lines
+ * it has in all.
+ */
+export function cutApart(
+  { head, tail, count }: { head: string; tail: string; count: number },
+  { where, limits = OUTPUT_LIMITS }: CutArgs,
+): CutOutput {
+  return joined(
+    keepStart(linesOf(head), Math.ceil(limits.lines / 2), Math.floor(limits.bytes / 2)),
+    keepEnd(linesOf(tail), Math.floor(limits.lines / 2), Math.floor(limits.bytes / 2)),
+    count,
+    where,
+  );
 }
 
 /** What is left to show: bytes and lines. */
@@ -171,4 +200,40 @@ export function takeWithin(
     taken,
     left: { lines: budget.lines - takenLines, bytes: budget.bytes - end },
   };
+}
+
+const ESCAPE_SEARCH_BYTES = 256;
+
+// eslint-disable-next-line no-control-regex -- the start of a terminal escape sequence that hasn't ended yet
+const UNFINISHED_ESCAPE = /^\u001b(?:\[[0-?]*[ -/]*|\][^\u0007\u001b]*\u001b?)?$/;
+
+function utf8Start(data: Uint8Array, end: number): number {
+  for (let at = end - 1; at >= Math.max(0, end - 4); at -= 1) {
+    const byte = data[at];
+
+    if ((byte & 0b1100_0000) === 0b1000_0000) continue;
+
+    const size = byte >= 0b1111_0000 ? 4 : byte >= 0b1110_0000 ? 3 : byte >= 0b1100_0000 ? 2 : 1;
+
+    return at + size > end ? at : end;
+  }
+
+  return end;
+}
+
+/**
+ * Where to stop showing `data[0, end)` so the page doesn't end inside a UTF-8 character or a terminal escape
+ * sequence: the unfinished part starts the next page instead.
+ */
+export function unsplitEnd(data: Uint8Array, end: number): number {
+  const whole = utf8Start(data, end);
+  const from = Math.max(0, whole - ESCAPE_SEARCH_BYTES);
+  const escape = data.subarray(from, whole).lastIndexOf(0x1b);
+
+  if (escape === -1) return whole;
+
+  const start = from + escape;
+  const rest = Buffer.from(data.subarray(start, whole)).toString('latin1');
+
+  return UNFINISHED_ESCAPE.test(rest) ? start : whole;
 }
