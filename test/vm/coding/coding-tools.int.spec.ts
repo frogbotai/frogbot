@@ -22,16 +22,12 @@ describe('coding tools: bash', () => {
     ({ frogbot, owner } = harness.state);
   });
 
-  it('codingTools returns the three bash tools, none asking by default', () => {
+  it('codingTools passes its options to every tool, none asking by default', () => {
     const tools = codingTools();
 
-    expect(tools.map(({ slug }) => slug)).toEqual(['bash', 'bash_output', 'bash_kill']);
-    expect(tools.map(({ approval }) => approval)).toEqual([false, false, false]);
-    expect(codingTools({ approval: 'ask' }).map(({ approval }) => approval)).toEqual([
-      'ask',
-      'ask',
-      'ask',
-    ]);
+    expect(tools.slice(0, 3).map(({ slug }) => slug)).toEqual(['bash', 'bash_output', 'bash_kill']);
+    expect(tools.every(({ approval }) => approval === false)).toBe(true);
+    expect(codingTools({ approval: 'ask' }).every(({ approval }) => approval === 'ask')).toBe(true);
     expect(() => codingTools({ secrets: true } as never)).toThrow('unknown option `secrets`');
   });
 

@@ -1,0 +1,382 @@
+import { fileURLToPath } from 'node:url';
+
+import type { FrogBotInstance } from 'frogbot';
+import type {
+  EditResult,
+  GlobResult,
+  GrepResult,
+  ReadDirectory,
+  ReadMedia,
+  ReadText,
+  WriteResult,
+} from 'frogbot/tools';
+import { codingTools, edit, glob, grep, read, write } from 'frogbot/tools';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
+import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
+import { clearAndSeed } from '../../__helpers/shared/clearAndSeed/index.js';
+import { usersSlug, vmState } from './shared.js';
+
+const dirname = fileURLToPath(new URL('.', import.meta.url));
+
+type User = NonNullable<Parameters<FrogBotInstance['vm']['get']>[0]['user']>;
+
+type Ctx = Parameters<ReturnType<typeof read>['execute']>[1];
+
+const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+
+let calls = 0;
+
+describe('coding tools: files', () => {
+  let booted: BootedFrogBot;
+  let frogbot: FrogBotInstance;
+  let owner: User;
+  let chatId: string | number;
+
+  async function ctxOf(): Promise<Ctx> {
+    const req = await frogbot.createRequest({});
+
+    req.user = owner;
+    calls += 1;
+
+    return {
+      req,
+      agent: { slug: 'coder', runId: 'run-1', toolCallId: `call-${calls}`, chatId },
+      overrideAccess: false,
+    };
+  }
+
+  async function call<T>(tool: { execute: unknown }, input: Record<string, unknown>): Promise<T> {
+    const execute = tool.execute as (input: unknown, ctx: Ctx) => Promise<T>;
+
+    return execute(input, await ctxOf());
+  }
+
+  async function vmId(): Promise<string> {
+    const { docs } = await frogbot.vm.find({ contextRef: { collection: 'chats', id: chatId } });
+
+    return docs[0].id;
+  }
+
+  async function fileText(path: string): Promise<string> {
+    const { body } = await frogbot.vm.files.read({ id: await vmId(), path });
+
+    return new Response(body).text();
+  }
+
+  async function put(path: string, content: string | Uint8Array) {
+    await call<WriteResult>(write(), { path, content: 'seed' });
+
+    await frogbot.vm.files.write({
+      id: await vmId(),
+      path,
+      body: typeof content === 'string' ? new TextEncoder().encode(content) : content,
+    });
+  }
+
+  beforeAll(async () => {
+    booted = await bootFrogBot(dirname);
+    frogbot = booted.frogbot;
+  });
+
+  afterAll(async () => {
+    await booted?.shutdown();
+  });
+
+  beforeEach(async () => {
+    await clearAndSeed(frogbot, 'empty');
+
+    const user = await frogbot.create({
+      collection: usersSlug,
+      data: { email: 'coder@example.com', password: 'frogbot-test-password' },
+      overrideAccess: true,
+    });
+
+    owner = { ...user, collection: usersSlug };
+
+    const chat = await frogbot.create({
+      collection: 'chats',
+      data: { user: owner.id },
+      overrideAccess: true,
+    });
+
+    chatId = chat.id;
+  });
+
+  afterEach(() => {
+    vmState.noRipgrep = false;
+    vi.restoreAllMocks();
+  });
+
+  it('codingTools returns all eight tools, none asking by default', () => {
+    const tools = codingTools();
+
+    expect(tools.map(({ slug }) => slug)).toEqual([
+      'bash',
+      'bash_output',
+      'bash_kill',
+      'read',
+      'write',
+      'edit',
+      'glob',
+      'grep',
+    ]);
+    expect(tools.every(({ approval }) => approval === false)).toBe(true);
+    expect(read({ approval: 'ask' }).approval).toBe('ask');
+    expect(() => edit({ secrets: true } as never)).toThrow('unknown option `secrets`');
+  });
+
+  it('writes a file and its directories with no read first, then reads it back numbered', async () => {
+    const written = await call<WriteResult>(write(), {
+      path: 'src/deep/app.ts',
+      content: 'one\ntwo\nthree\n',
+    });
+
+    expect(written).toEqual({ path: 'src/deep/app.ts', created: true, bytes: 14 });
+
+    const page = await call<ReadText>(read(), { path: 'src/deep/app.ts' });
+
+    expect(page).toEqual({
+      type: 'text',
+      path: 'src/deep/app.ts',
+      offset: 1,
+      lines: ['one', 'two', 'three'],
+      truncated: false,
+    });
+    expect(read().modelOutput!(page).text).toBe(
+      'Read file src/deep/app.ts, lines 1-3.\n1: one\n2: two\n3: three',
+    );
+    expect(
+      (await call<WriteResult>(write(), { path: 'src/deep/app.ts', content: 'x' })).created,
+    ).toBe(false);
+  });
+
+  it('pages a long file by 2000 lines and by offset, and refuses an offset past the end', async () => {
+    await put(
+      'big.txt',
+      Array.from({ length: 2_500 }, (_, index) => `line ${index + 1}`).join('\n'),
+    );
+
+    const first = await call<ReadText>(read(), { path: 'big.txt' });
+
+    expect(first.lines).toHaveLength(2_000);
+    expect(first).toMatchObject({ truncated: true, next: 2_001 });
+    expect(read().modelOutput!(first).text).toContain('[More left: call again with offset: 2001]');
+
+    const rest = await call<ReadText>(read(), { path: 'big.txt', offset: 2_001 });
+
+    expect(rest.lines.at(-1)).toBe('line 2500');
+    expect(rest.truncated).toBe(false);
+
+    const some = await call<ReadText>(read(), { path: 'big.txt', offset: 10, limit: 2 });
+
+    expect(some).toMatchObject({ lines: ['line 10', 'line 11'], truncated: true, next: 12 });
+    await expect(call(read(), { path: 'big.txt', offset: 3_000 })).rejects.toThrow('past the end');
+  });
+
+  it('stops a page at 50 KiB and cuts a very long line', async () => {
+    await put(
+      'wide.txt',
+      `${'a'.repeat(5_000)}\n${Array.from({ length: 100 }, () => 'b'.repeat(1_000)).join('\n')}`,
+    );
+
+    const page = await call<ReadText>(read(), { path: 'wide.txt' });
+
+    expect(page.lines[0]).toMatch(/^a{2000}… \(line cut to 2000 characters\)$/);
+    expect(Buffer.byteLength(page.lines.join('\n'))).toBeLessThanOrEqual(50 * 1024);
+    expect(page.truncated).toBe(true);
+  });
+
+  it('lists a directory, refuses a binary file, and says what is missing', async () => {
+    await put('dir/a.txt', 'a');
+    await put('dir/sub/b.txt', 'b');
+    await put('blob.bin', Uint8Array.from([1, 2, 0, 3]));
+
+    const listed = await call<ReadDirectory>(read(), { path: 'dir' });
+
+    expect(listed).toMatchObject({ type: 'directory', entries: ['a.txt', 'sub/'] });
+    await expect(call(read(), { path: 'blob.bin' })).rejects.toThrow('binary file');
+    await expect(call(read(), { path: 'nope.txt' })).rejects.toThrow("Nothing is at 'nope.txt'");
+  });
+
+  it('saves a PNG as a chat asset and shows it to the model', async () => {
+    await put('shot.png', PNG);
+
+    const media = await call<ReadMedia>(read(), { path: 'shot.png' });
+
+    expect(media).toMatchObject({ type: 'media', mimeType: 'image/png', size: PNG.byteLength });
+    expect(media.asset).toMatch(/^asset:/);
+    expect(read().modelOutput!(media)).toEqual({
+      text: `Read image shot.png (${PNG.byteLength} bytes).`,
+      files: [media.asset],
+    });
+  });
+
+  it('refuses an image over 20 MiB', async () => {
+    await put('huge.png', PNG);
+
+    const stat = frogbot.vm.files.stat.bind(frogbot.vm.files);
+
+    vi.spyOn(frogbot.vm.files, 'stat').mockImplementation(async (args) => {
+      const found = await stat(args);
+
+      return found && args.path === 'huge.png' ? { ...found, size: 21 * 1024 * 1024 } : found;
+    });
+
+    await expect(call(read(), { path: 'huge.png' })).rejects.toThrow('up to 20971520');
+  });
+
+  it('edits once, keeping CRLF, and refuses a missing or doubled match naming the closest lines', async () => {
+    await put('app.ts', 'const a = 1;\r\nconst b = 2;\r\nconst b2 = 2;\r\n');
+
+    const edited = await call<EditResult>(edit(), {
+      path: 'app.ts',
+      oldString: 'const a = 1;\nconst b = 2;',
+      newString: 'const a = 10;\nconst b = 20;',
+    });
+
+    expect(edited).toEqual({ path: 'app.ts', replacements: 1 });
+    expect(await fileText('app.ts')).toBe('const a = 10;\r\nconst b = 20;\r\nconst b2 = 2;\r\n');
+
+    await expect(
+      call(edit(), { path: 'app.ts', oldString: 'const c = 20;', newString: 'x' }),
+    ).rejects.toThrow(/closest lines are:\n2: const b = 20;/);
+    await expect(
+      call(edit(), { path: 'app.ts', oldString: 'const', newString: 'let' }),
+    ).rejects.toThrow('matches 3 places');
+
+    const all = await call<EditResult>(edit(), {
+      path: 'app.ts',
+      oldString: 'const',
+      newString: 'let',
+      replaceAll: true,
+    });
+
+    expect(all.replacements).toBe(3);
+    expect(await fileText('app.ts')).toBe('let a = 10;\r\nlet b = 20;\r\nlet b2 = 2;\r\n');
+  });
+
+  it('matches curly quotes, dashes and trailing whitespace when the exact text is not there', async () => {
+    await put('doc.md', 'He said “hi” — twice.   \nnext\n');
+
+    await call(edit(), {
+      path: 'doc.md',
+      oldString: 'He said "hi" - twice.',
+      newString: 'Said hi.',
+    });
+
+    expect(await fileText('doc.md')).toBe('Said hi.   \nnext\n');
+
+    await put('pad.txt', 'alpha   \nbeta\t\ngamma\n');
+    await call(edit(), { path: 'pad.txt', oldString: 'alpha\nbeta\n', newString: 'AB\n' });
+
+    expect(await fileText('pad.txt')).toBe('AB\ngamma\n');
+  });
+
+  it('refuses an edit when the file changes between its read and its write', async () => {
+    await put('race.ts', 'value = 1\n');
+
+    const id = await vmId();
+    const original = frogbot.vm.files.read.bind(frogbot.vm.files);
+
+    vi.spyOn(frogbot.vm.files, 'read').mockImplementationOnce(async (args) => {
+      const result = await original(args);
+
+      await frogbot.vm.files.write({
+        id,
+        path: 'race.ts',
+        body: new TextEncoder().encode('value = 1\n// lint\n'),
+      });
+
+      return result;
+    });
+
+    await expect(
+      call(edit(), { path: 'race.ts', oldString: 'value = 1', newString: 'value = 2' }),
+    ).rejects.toThrow('changed while it was being edited');
+    expect(await fileText('race.ts')).toBe('value = 1\n// lint\n');
+  });
+
+  it('runs parallel edits of one file one at a time, so both land', async () => {
+    await put('both.ts', 'a = 1\nb = 1\n');
+
+    await Promise.all([
+      call(edit(), { path: 'both.ts', oldString: 'a = 1', newString: 'a = 2' }),
+      call(edit(), { path: 'both.ts', oldString: 'b = 1', newString: 'b = 2' }),
+    ]);
+
+    expect(await fileText('both.ts')).toBe('a = 2\nb = 2\n');
+  });
+
+  it('refuses to write or edit through a symlink', async () => {
+    await put('real/file.ts', 'x\n');
+
+    const stat = frogbot.vm.files.stat.bind(frogbot.vm.files);
+
+    vi.spyOn(frogbot.vm.files, 'stat').mockImplementation(async (args) =>
+      args.path === 'linked' || args.path === 'link.ts'
+        ? { type: 'symlink', size: 0, mtimeMs: 0, target: '/etc' }
+        : stat(args),
+    );
+
+    await expect(call(write(), { path: 'linked/passwd', content: 'x' })).rejects.toThrow(
+      "goes through the symlink 'linked'",
+    );
+    await expect(call(edit(), { path: 'link.ts', oldString: 'x', newString: 'y' })).rejects.toThrow(
+      "'link.ts' is a symlink",
+    );
+    await expect(call(write(), { path: 'real/file.ts', content: 'y' })).resolves.toMatchObject({
+      created: false,
+    });
+  });
+
+  it('finds files by glob, sorted, capped by limit, leaving hidden files out', async () => {
+    await put('src/b.ts', '');
+    await put('src/a.ts', '');
+    await put('src/c.js', '');
+    await put('.secret/x.ts', '');
+
+    const found = await call<GlobResult>(glob(), { pattern: '**/*.ts' });
+
+    expect(found).toEqual({ files: ['src/a.ts', 'src/b.ts'], truncated: false });
+    expect(await call<GlobResult>(glob(), { pattern: '**/*.ts', limit: 1 })).toEqual({
+      files: ['src/a.ts'],
+      truncated: true,
+    });
+  });
+
+  it('greps with line numbers, literal and case options, and an include glob', async () => {
+    await put('src/a.ts', 'const Foo = 1;\nfoo();\n');
+    await put('src/b.md', 'foo (x)\n');
+
+    const plain = await call<GrepResult>(grep(), { pattern: 'foo' });
+
+    expect(plain.matches).toEqual([
+      { path: 'src/a.ts', line: 2, text: 'foo();' },
+      { path: 'src/b.md', line: 1, text: 'foo (x)' },
+    ]);
+
+    const loose = await call<GrepResult>(grep(), {
+      pattern: 'foo',
+      caseSensitive: false,
+      include: '*.ts',
+    });
+
+    expect(loose.matches.map(({ line }) => line)).toEqual([1, 2]);
+    expect((await call<GrepResult>(grep(), { pattern: '(x)', literal: true })).matches).toEqual([
+      { path: 'src/b.md', line: 1, text: 'foo (x)' },
+    ]);
+    expect(grep().modelOutput!(plain).text).toBe(
+      'src/a.ts:\n  2: foo();\n\nsrc/b.md:\n  1: foo (x)',
+    );
+  });
+
+  it('says when the VM has no ripgrep', async () => {
+    await put('a.ts', '');
+    vmState.noRipgrep = true;
+
+    await expect(call(grep(), { pattern: 'x' })).rejects.toThrow("ripgrep (`rg`) isn't installed");
+    await expect(call(glob(), { pattern: '*' })).rejects.toThrow("ripgrep (`rg`) isn't installed");
+  });
+});
