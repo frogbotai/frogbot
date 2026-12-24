@@ -149,6 +149,14 @@ export function machineOf(value: VMMachine | undefined): VMMachine {
   return value;
 }
 
+function covers(wildcard: string, host: string): boolean {
+  return wildcard.startsWith('*.') && host.endsWith(wildcard.slice(1));
+}
+
+function overlaps(a: string, b: string): boolean {
+  return covers(a, b) || covers(b, a);
+}
+
 function plainHost(host: string): string {
   return host.toLowerCase().replace(/:443$/, '');
 }
@@ -166,17 +174,15 @@ export function specOf(machine: VMMachine): VMMachineSpec {
   );
 
   for (const host of credentialHosts) {
-    const wildcard = plainHost(host);
+    if (named.has(plainHost(host))) continue;
+
     const limited = rules.find(
-      (rule) =>
-        typeof rule !== 'string' &&
-        wildcard.startsWith('*.') &&
-        plainHost(rule.host).endsWith(wildcard.slice(1)),
+      (rule) => typeof rule !== 'string' && overlaps(plainHost(host), plainHost(rule.host)),
     );
 
     if (limited) {
       invalid(
-        `The credential host '${host}' covers the limited rule for '${ruleHost(limited)}', and would lift its limits. Name each host the credential needs instead.`,
+        `The credential host '${host}' overlaps the limited rule for '${ruleHost(limited)}', and would lift its limits. Name the rule's host exactly in the credential instead.`,
       );
     }
   }

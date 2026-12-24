@@ -46,4 +46,20 @@ describe('rule limits', () => {
         .network,
     ).toEqual(['api.github.com', '*.github.com']);
   });
+
+  it('keeps a limited wildcard rule that a credential names exactly, and refuses one it falls under', () => {
+    const rule = { host: '*.github.com', methods: 'get' } as const;
+
+    expect(
+      specOf({ network: [rule], credentials: { T: { hosts: ['*.github.com'] } } }).network,
+    ).toEqual([rule]);
+    expect(() =>
+      specOf({ network: [rule], credentials: { T: { hosts: ['api.github.com'] } } }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'vm.invalid',
+        message: expect.stringContaining('api.github.com'),
+      }),
+    );
+  });
 });
