@@ -11,7 +11,7 @@ import {
   env,
 } from '../../../packages/plugins/plugin-environments/src/config.js';
 import {
-  cloneCommand,
+  gitAuthCommand,
   masker,
   runStep,
 } from '../../../packages/plugins/plugin-environments/src/scripts.js';
@@ -136,16 +136,14 @@ describe('environmentsAdapter', () => {
 
     expect(() => checkEnvironments([environment])).not.toThrow();
 
-    const command = cloneCommand(environment.repo!, true);
-    const args = execFileSync(
-      'bash',
-      ['-c', `test() { return 1; }; git() { printf '%s\\n' "$@"; }; ${command}`],
-      { env: { FROGBOT_GIT_BASIC: 'placeholder', PATH: process.env.PATH }, encoding: 'utf8' },
-    ).split('\n');
+    const command = gitAuthCommand(environment.repo!);
+    const args = execFileSync('bash', ['-c', `git() { printf '%s\\n' "$@"; }; ${command}`], {
+      env: { FROGBOT_GIT_BASIC: 'placeholder', PATH: process.env.PATH },
+      encoding: 'utf8',
+    }).split('\n');
 
-    expect(args).toContain(
-      'http.https://a$(pwd)b.example.com/.extraHeader=Authorization: Basic placeholder',
-    );
+    expect(args).toContain('http.https://a$(pwd)b.example.com/.extraHeader');
+    expect(args).toContain('Authorization: Basic placeholder');
   });
 
   it("masks the values in the inner adapter's start error, for an environment without scripts", async () => {

@@ -88,6 +88,23 @@ export function checkNetwork(value: unknown, name: string): asserts value is VMN
   if (!Array.isArray(value)) invalid(`\`${name}\` must be 'open', 'none' or a list of hosts.`);
 
   value.forEach((rule, index) => checkRule(rule, `${name}[${index}]`));
+
+  const rules = value as VMHostRule[];
+
+  for (const limited of rules.filter(isLimited)) {
+    const host = plainHost(limited.host);
+    const lifting = rules.find((rule) => {
+      const other = plainHost(ruleHost(rule));
+
+      return !isLimited(rule) && (other === host || covers(other, host));
+    });
+
+    if (lifting) {
+      invalid(
+        `\`${name}\` allows all of '${ruleHost(lifting)}', which lifts the limits on '${limited.host}'. Remove one of the two rules.`,
+      );
+    }
+  }
 }
 
 /** Checks the machine a caller asked for, and fills in nothing: the adapter has its own defaults. */

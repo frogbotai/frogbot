@@ -1,0 +1,164 @@
+import { fileURLToPath } from 'node:url';
+
+import type { FrogBotInstance } from 'frogbot';
+import type { BashResult } from 'frogbot/tools';
+import { bash } from 'frogbot/tools';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
+import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
+import { clearAndSeed } from '../../__helpers/shared/clearAndSeed/index.js';
+import { broken, environments, picked, usersSlug } from './shared.js';
+
+const dirname = fileURLToPath(new URL('.', import.meta.url));
+
+type User = NonNullable<Parameters<FrogBotInstance['vm']['get']>[0]['user']>;
+
+describe("a chat's VM", () => {
+  let booted: BootedFrogBot;
+  let frogbot: FrogBotInstance;
+  let owner: User;
+  let calls = 0;
+
+  async function createChat(): Promise<string> {
+    const chat = await frogbot.create({
+      collection: 'chats',
+      data: { title: 'Fix the build' },
+      user: owner,
+      overrideAccess: true,
+    });
+
+    return String(chat.id);
+  }
+
+  async function run(slug: string, chatId: string): Promise<BashResult> {
+    const req = await frogbot.createRequest({});
+
+    req.user = owner;
+    calls += 1;
+
+    return (await bash().execute(
+      { command: 'echo' },
+      {
+        req,
+        agent: { slug, runId: 'run-1', toolCallId: `call-${calls}`, chatId },
+        overrideAccess: false,
+      },
+    )) as BashResult;
+  }
+
+  async function chatVMs(id: string) {
+    return (await frogbot.vm.find({ contextRef: { collection: 'chats', id } })).docs;
+  }
+
+  beforeAll(async () => {
+    booted = await bootFrogBot(dirname);
+    frogbot = booted.frogbot;
+  });
+
+  afterAll(async () => {
+    await booted?.shutdown();
+  });
+
+  beforeEach(async () => {
+    await clearAndSeed(frogbot, 'empty');
+
+    const user = await frogbot.create({
+      collection: usersSlug,
+      data: { email: 'coder@example.com', password: 'frogbot-test-password' },
+      overrideAccess: true,
+    });
+
+    owner = { ...user, collection: usersSlug };
+    picked.value = 'python';
+    broken.create = false;
+    broken.start = false;
+  });
+
+  it("starts from the agent's environment, by name or from its function", async () => {
+    const [named, chosen, bare] = [await createChat(), await createChat(), await createChat()];
+
+    await run('coder', named);
+    await run('picker', chosen);
+    await run('plain', bare);
+
+    expect((await chatVMs(named))[0]).toMatchObject({
+      environment: 'node-web',
+      machine: environments['node-web'],
+      state: 'running',
+    });
+    expect((await chatVMs(chosen))[0]).toMatchObject({ environment: 'python' });
+    expect((await chatVMs(bare))[0]).toMatchObject({ environment: null, machine: {} });
+  });
+
+  it('refuses a function that returns no name, before any VM exists', async () => {
+    const chat = await createChat();
+
+    picked.value = { name: 'mine', image: 'node:22' };
+
+    await expect(run('picker', chat)).rejects.toMatchObject({ code: 'vm.invalid' });
+    expect(await chatVMs(chat)).toHaveLength(0);
+  });
+
+  it('deletes the VMs of earlier attempts whose machine was never made', async () => {
+    const chat = await createChat();
+
+    broken.create = true;
+
+    await expect(run('coder', chat)).rejects.toThrow('The image is gone.');
+    await expect(run('coder', chat)).rejects.toThrow('The image is gone.');
+    expect(await chatVMs(chat)).toHaveLength(1);
+
+    broken.create = false;
+    await run('coder', chat);
+
+    expect((await chatVMs(chat)).map(({ state }) => state)).toEqual(['running']);
+  });
+
+  it('never swaps a VM that has work in it for an empty one when it fails to boot', async () => {
+    const chat = await createChat();
+
+    await run('coder', chat);
+
+    const [made] = await chatVMs(chat);
+
+    await frogbot.vm.stop({ id: made.id });
+
+    await frogbot.update({
+      collection: 'vms',
+      id: made.id,
+      data: { state: 'failed', stateReason: 'The host is full.' },
+      overrideAccess: true,
+    });
+
+    broken.start = true;
+
+    await expect(run('coder', chat)).rejects.toThrow('The host is full.');
+
+    broken.start = false;
+    await run('coder', chat);
+
+    expect((await chatVMs(chat)).map(({ id, state }) => ({ id, state }))).toEqual([
+      { id: made.id, state: 'running' },
+    ]);
+  });
+
+  it('is deleted with its chat, unless it belongs to something else too', async () => {
+    const [chat, other] = [await createChat(), await createChat()];
+
+    await run('coder', chat);
+    await run('coder', other);
+
+    const shared = await frogbot.vm.create({
+      contextRefs: [
+        { collection: 'chats', id: chat },
+        { collection: 'projects', id: 'p1' },
+      ],
+    });
+
+    await frogbot.delete({ collection: 'chats', id: chat, overrideAccess: true });
+
+    expect((await chatVMs(chat)).map(({ id }) => id)).toEqual([shared.id]);
+    expect(await chatVMs(other)).toHaveLength(1);
+  });
+});

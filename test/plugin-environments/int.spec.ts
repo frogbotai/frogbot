@@ -111,13 +111,18 @@ describe('environmentsPlugin', () => {
     expect(started.state).toBe('running');
 
     const [clone] = commands(' clone ');
+    const gitAuth = `git config --global --replace-all 'http.https://github.com/.extraHeader' "Authorization: Basic $FROGBOT_GIT_BASIC"`;
 
-    expect(clone?.command).toContain(
-      `-c 'http.https://github.com/.extraHeader=Authorization: Basic '"$FROGBOT_GIT_BASIC"`,
-    );
+    expect(commands('git config')[0]?.command).toBe(gitAuth);
     expect(clone?.env.FROGBOT_GIT_BASIC).toBe(fakeVMPlaceholder('FROGBOT_GIT_BASIC'));
     expect(clone?.env.GITHUB_TOKEN).toBe(fakeVMPlaceholder('GITHUB_TOKEN'));
-    expect(ran.map(({ command }) => command).slice(1)).toEqual(['pnpm install', 'pnpm dev']);
+    expect(ran.map(({ command }) => command)).toEqual([
+      gitAuth,
+      clone?.command,
+      'pnpm install',
+      gitAuth,
+      'pnpm dev',
+    ]);
 
     const spec = fake.simulate.machine(created.binding!)!;
 
@@ -140,6 +145,7 @@ describe('environmentsPlugin', () => {
     expect(commands('pnpm install')).toHaveLength(1);
     expect(commands(' clone ')).toHaveLength(1);
     expect(commands('pnpm dev')).toHaveLength(2);
+    expect(commands('git config')).toHaveLength(3);
 
     await frogbot.vm.pause({ id: created.id, user });
     fake.simulate.restartHost();
@@ -158,6 +164,21 @@ describe('environmentsPlugin', () => {
       expect(stored).not.toContain(secret);
       expect(JSON.stringify(ran)).not.toContain(secret);
     }
+  });
+
+  it('resumes a paused VM on start, so its running processes survive', async () => {
+    const user = await createUser('pauser@example.com', GITHUB);
+    const created = await frogbot.vm.create({ environment: 'node-web', user });
+
+    await frogbot.vm.start({ id: created.id, user });
+    await frogbot.vm.pause({ id: created.id, user });
+
+    const before = { boots: boots.length, ran: ran.length };
+    const started = await frogbot.vm.start({ id: created.id, user });
+
+    expect(started.state).toBe('running');
+    expect({ boots: boots.length, ran: ran.length }).toEqual(before);
+    expect(fake.simulate.credentials(created.binding!)).toMatchObject({ GITHUB_TOKEN: GITHUB });
   });
 
   it('runs setup once when two starts race', async () => {

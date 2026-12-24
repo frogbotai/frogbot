@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { fakeVMAdapter } from '../../../../packages/frogbot/src/exports/vm-testing.js';
-import { specOf } from '../../../../packages/frogbot/src/vm/machine.js';
+import { checkNetwork, specOf } from '../../../../packages/frogbot/src/vm/machine.js';
 import { sanitizeVM } from '../../../../packages/frogbot/src/vm/sanitize.js';
 
 describe('rule limits', () => {
@@ -39,6 +39,16 @@ describe('rule limits', () => {
     });
 
     expect(spec.network).toEqual([{ host: 'github.com', methods: 'get' }]);
+  });
+
+  it('refuses a plain rule that lifts a limited one, and allows a narrower one', () => {
+    const limited = { host: 'api.github.com', methods: 'get-post' };
+
+    for (const plain of ['api.github.com', '*.github.com', { host: 'API.github.com.' }]) {
+      expect(() => checkNetwork([limited, plain], 'network')).toThrow('lifts the limits');
+    }
+
+    expect(() => checkNetwork([limited, 'github.com', limited], 'network')).not.toThrow();
   });
 
   it('refuses a wildcard credential host that would lift a limited rule', () => {

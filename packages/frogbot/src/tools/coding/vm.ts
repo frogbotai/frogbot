@@ -25,11 +25,41 @@ function refOf(ctx: ToolCtx): VMContextRef {
   return { collection: messagesConfig(ctx.req).chatsSlug, id: chatId };
 }
 
-const UNUSABLE: VM['state'][] = ['failed', 'lost'];
+function usable({ binding, state }: VM): boolean {
+  return state !== 'lost' && !(state === 'failed' && !binding);
+}
+
+async function environmentOf(ctx: ToolCtx): Promise<string | undefined> {
+  const agent = ctx.req.frogbot.config.agents?.find(({ slug }) => slug === ctx.agent.slug);
+
+  if (typeof agent?.environment !== 'function') return agent?.environment;
+
+  const environment = await agent.environment({ req: ctx.req });
+
+  if (typeof environment !== 'string' || !environment) {
+    throw frogbotError(
+      'vm.invalid',
+      `Agent '${agent.slug}' must return the name of an environment from its environment function.`,
+    );
+  }
+
+  return environment;
+}
+
+async function deleteUnmade(ctx: ToolCtx, ref: VMContextRef): Promise<void> {
+  const { vm } = ctx.req.frogbot;
+  const { docs } = await vm.find({ ...callerOf(ctx), contextRef: ref, limit: MAX_CHAT_VMS });
+
+  for (const { binding, id, state } of docs) {
+    if (state === 'failed' && !binding) {
+      await vm.delete({ ...callerOf(ctx), id }).catch(() => undefined);
+    }
+  }
+}
 
 function oldest(docs: VM[], since: number): VM | undefined {
   return docs
-    .filter(({ state, createdAt }) => !UNUSABLE.includes(state) && Date.parse(createdAt) >= since)
+    .filter((vm) => usable(vm) && Date.parse(vm.createdAt) >= since)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))[0];
 }
 
@@ -85,7 +115,15 @@ async function findOrCreate(ctx: ToolCtx, ref: VMContextRef): Promise<string> {
 
   if (!ctx.overrideAccess) await refuseHidden(ctx, ref, since);
 
-  const created = await vm.create({ ...caller, contextRefs: [ref] });
+  await deleteUnmade(ctx, ref);
+
+  const environment = await environmentOf(ctx);
+  const created = await vm.create({
+    ...caller,
+    ...(environment ? { environment } : {}),
+    contextRefs: [ref],
+  });
+
   const kept = (await chatVMs()) ?? created;
 
   if (kept.id !== created.id) {
@@ -98,8 +136,8 @@ async function findOrCreate(ctx: ToolCtx, ref: VMContextRef): Promise<string> {
 }
 
 /**
- * The id of the chat's VM, running. The first call finds it by the chat, or creates and starts it as the run's
- * user. A user who can't see the chat's VM is refused, never given a second one. A VM made before the chat belongs to an earlier chat that had the same id, and is never used; parallel first calls in one process share one attempt, and across processes the oldest VM is kept.
+ * The id of the chat's VM, running. The first call finds it by the chat, or creates it from the agent's
+ * `environment` and starts it as the run's user. A user who can't see the chat's VM is refused, never given a second one. A VM made before the chat belongs to an earlier chat that had the same id, and is never used; parallel first calls in one process share one attempt, and across processes the oldest VM is kept.
  */
 export function chatVMId(ctx: ToolCtx): Promise<string> {
   const ref = refOf(ctx);

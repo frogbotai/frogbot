@@ -413,6 +413,15 @@ describe('coding tools: files', () => {
     });
   });
 
+  it('greps hidden files, but not the .git folder', async () => {
+    await put('.github/ci.yml', 'needle\n');
+    await put('.git/config', 'needle\n');
+
+    expect((await call<GrepResult>(grep(), { pattern: 'needle' })).matches).toEqual([
+      { path: '.github/ci.yml', line: 1, text: 'needle' },
+    ]);
+  });
+
   it('greps with line numbers, literal and case options, and an include glob', async () => {
     await put('src/a.ts', 'const Foo = 1;\nfoo();\n');
     await put('src/b.md', 'foo (x)\n');

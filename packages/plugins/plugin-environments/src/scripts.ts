@@ -35,21 +35,20 @@ export function masker(values: VMCredentials): Mask {
 }
 
 /**
- * Clones the repo into the working directory, unless an earlier attempt did. With a credential for its host, git
- * sends `Authorization: Basic` with the credential's placeholder, which the adapter swaps for the real pair.
+ * Makes every git command in the VM authenticate to the repo's origin. It writes the credential's placeholder, which
+ * the adapter swaps for the real `Authorization: Basic` pair, and runs on each boot because a boot may change it.
  */
-export function cloneCommand(
-  repo: NonNullable<Environment['repo']>,
-  authenticated: boolean,
-): string {
-  const { origin } = new URL(repo.url);
-  const header = authenticated
-    ? `-c ${quote(`http.${origin}/.extraHeader=Authorization: Basic `)}"$${GIT_CREDENTIAL}" `
-    : '';
+export function gitAuthCommand(repo: NonNullable<Environment['repo']>): string {
+  const key = `http.${new URL(repo.url).origin}/.extraHeader`;
 
+  return `git config --global --replace-all ${quote(key)} "Authorization: Basic $${GIT_CREDENTIAL}"`;
+}
+
+/** Clones the repo into the working directory, unless an earlier attempt did. */
+export function cloneCommand(repo: NonNullable<Environment['repo']>): string {
   const branch = repo.branch ? `--branch ${quote(repo.branch)} ` : '';
 
-  return `test -e .git || git ${header}clone ${branch}-- ${quote(repo.url)} .`;
+  return `test -e .git || git clone ${branch}-- ${quote(repo.url)} .`;
 }
 
 /**

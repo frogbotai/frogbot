@@ -27,6 +27,8 @@ export const fake = fakeVMAdapter({
 
     ran.push({ command: text, env: commandEnv });
 
+    if (text.startsWith('git config ')) return {};
+
     if (text.includes('git') && text.includes(' clone ')) return { stdout: 'Cloning…\n' };
 
     if (text === 'pnpm install') return { stdout: 'installed\n' };

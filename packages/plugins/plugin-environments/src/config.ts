@@ -61,6 +61,8 @@ const KEYS = [
   'repo',
 ];
 
+const REPO_WORKDIR = '/workspace';
+
 const RESERVED = [
   /^LD_/,
   /^DYLD_/,
@@ -126,15 +128,19 @@ function covers(host: string, pattern: string): boolean {
   return plain === host || (plain.startsWith('*.') && host.endsWith(plain.slice(1)));
 }
 
-/** The credential that covers the repo's host, which the clone authenticates with. */
-export function repoCredential(environment: Environment): string | undefined {
-  if (!environment.repo) return undefined;
+function repoCredentials(environment: Environment): string[] {
+  if (!environment.repo) return [];
 
   const host = new URL(environment.repo.url).hostname.toLowerCase();
 
-  return Object.entries(environment.credentials ?? {}).find(([, { hosts }]) =>
-    hosts.some((pattern) => covers(host, pattern)),
-  )?.[0];
+  return Object.entries(environment.credentials ?? {})
+    .filter(([, { hosts }]) => hosts.some((pattern) => covers(host, pattern)))
+    .map(([name]) => name);
+}
+
+/** The credential that covers the repo's host, which git authenticates with. */
+export function repoCredential(environment: Environment): string | undefined {
+  return repoCredentials(environment)[0];
 }
 
 /** The machine an environment makes, with `network.agent` as its network. */
@@ -157,11 +163,13 @@ export function machineFor(environment: Environment): VMMachine {
     ]);
   }
 
+  const workdir = environment.workdir ?? (environment.repo ? REPO_WORKDIR : undefined);
+
   return {
     ...(environment.image ? { image: environment.image } : {}),
     ...(environment.size ? { size: environment.size } : {}),
     ...(environment.env ? { env: environment.env } : {}),
-    ...(environment.workdir ? { workdir: environment.workdir } : {}),
+    ...(workdir ? { workdir } : {}),
     network: agentNetwork(environment),
     ...(credentials.length ? { credentials: Object.fromEntries(credentials) } : {}),
   };
@@ -228,6 +236,14 @@ function checkEnvironment(environment: Environment): void {
   }
 
   try {
+    const git = repoCredentials(environment);
+
+    if (git.length > 1) {
+      throw new Error(
+        `the credentials ${git.map((each) => `'${each}'`).join(' and ')} both cover the repo's host. Keep one, so git knows which to send.`,
+      );
+    }
+
     machineOf(machineFor(environment));
     machineOf({ network: setupNetwork(environment) });
   } catch (error) {

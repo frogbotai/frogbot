@@ -64,6 +64,7 @@ import { buildIngressRegistry, requiresAdapterVerification } from '../triggers/r
 import { AGENT_TRIGGER_TASK_SLUG, resolveTriggerTasks } from '../triggers/task.js';
 import { resolveFilesCollection } from '../uploads/resolveCollections.js';
 import { resolveStorageAdapters } from '../uploads/storage.js';
+import { withChatVMs } from '../vm/deleteChatVMs.js';
 import { sanitizeVM } from '../vm/sanitize.js';
 import { assertUploadOptions } from './assertUploadOptions.js';
 import { attachFrogBotInstance } from './attachFrogBot.js';
@@ -379,7 +380,7 @@ export function sanitize(
 
   const chatResult = resolveChatCollections({ ...config, agents });
   const { collections: usageCollections, slug: usageSlug } = resolveUsageCollection(
-    { ...config, agents, collections: chatResult.collections },
+    { ...config, agents, collections: withChatVMs({ ...chatResult, vm: config.vm }) },
     chatResult.chat.enabled ? chatResult.chat.chatsSlug : undefined,
   );
 
