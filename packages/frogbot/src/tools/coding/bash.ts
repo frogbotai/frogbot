@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { VMExecExit, VMTargetArgs } from '../../vm/types.js';
 import { quoted } from '../summary.js';
 import type { Tool, ToolCtx, ToolSummaryCall } from '../types.js';
-import { cleanOutput, cutOutput } from './cut.js';
+import { cleanOutput, cutOutput, OUTPUT_LIMITS, takeWithin } from './cut.js';
 import { type CodingToolOptions, toolOptions } from './options.js';
 import { onChatVM } from './vm.js';
 
@@ -15,6 +15,8 @@ export const DEFAULT_TIMEOUT_MS = 120_000;
 const MAX_LOG_BYTES = 64 * 1024 * 1024;
 
 const LOG_DIR = '/tmp/frogbot/bash';
+
+const MAX_OUTPUT_READS = 50;
 
 /** Set on every command, so tools that would wait for a person, a pager or a colour terminal don't. */
 export const COMMAND_ENV = { CI: '1', GIT_TERMINAL_PROMPT: '0', PAGER: 'cat', TERM: 'dumb' };
@@ -38,7 +40,8 @@ export type BashOutputResult = BashEnd & {
   /** Pass it as the next `after`. */
   next: number;
   running: boolean;
-  truncated: boolean;
+  /** More output is waiting after `next`, past what one call shows. */
+  more: boolean;
 };
 
 function endOf(exit: VMExecExit): BashEnd {
@@ -285,42 +288,59 @@ export function bashOutput(
     async execute(input, ctx) {
       return onChatVM(ctx, async (target) => {
         const collected = new Collected();
+        let budget = { ...OUTPUT_LIMITS };
         let next = input.after ?? 0;
         let exit: VMExecExit | undefined;
+        let more = false;
 
-        for (let first = true; ; first = false) {
+        for (let read = 0; read < MAX_OUTPUT_READS && !more; read += 1) {
           const page = await ctx.req.frogbot.vm.exec.read({
             ...target,
             execId: input.shellId,
             after: next,
-            waitMs: first ? 1_000 : 0,
+            waitMs: read === 0 ? 1_000 : 0,
           });
 
           if (page.lost) collected.lost(page.lost.from, page.lost.to);
 
-          for (const chunk of page.chunks) collected.add(chunk.data);
+          let end = page.next;
 
-          const moved = page.next !== next;
+          for (const chunk of page.chunks) {
+            const { taken, left } = takeWithin(chunk.data, budget);
 
-          next = page.next;
-          exit = page.exit;
+            collected.add(taken);
+            budget = left;
+
+            if (taken.byteLength < chunk.data.byteLength) {
+              end = chunk.offset + taken.byteLength;
+              more = true;
+              break;
+            }
+          }
+
+          const moved = end !== next;
+
+          next = end;
+          exit = more ? undefined : page.exit;
 
           if (exit || !moved) break;
         }
 
-        const cut = cutOutput(collected.done(), {});
-
         return {
-          output: cut.text,
+          output: collected.done(),
           next,
           running: !exit,
-          truncated: cut.truncated,
+          more,
           ...(exit ? endOf(exit) : {}),
         };
       });
     },
     modelOutput(output) {
-      const state = output.running ? 'Still running.' : endLine(output);
+      const state = output.more
+        ? `More output waiting: call again with after: ${output.next}.`
+        : output.running
+          ? 'Still running.'
+          : endLine(output);
 
       return {
         text: `${state} Next offset: ${output.next}.\n${output.output || '(no new output)'}`,

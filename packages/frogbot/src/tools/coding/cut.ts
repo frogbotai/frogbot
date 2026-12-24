@@ -124,3 +124,47 @@ export function cutOutput(
 
   return { text: [...head.lines, marker, ...tail.lines].join('\n'), truncated: true };
 }
+
+/** What is left to show: bytes and lines. */
+export type OutputBudget = { lines: number; bytes: number };
+
+/**
+ * The longest start of `data` that fits `budget`, ending after a newline when one fits and never inside a UTF-8
+ * character, and what is left of the budget after it.
+ */
+export function takeWithin(
+  data: Uint8Array,
+  budget: OutputBudget,
+): { taken: Uint8Array; left: OutputBudget } {
+  let lines = 0;
+  let lastLineEnd = 0;
+  let end = 0;
+
+  while (end < data.byteLength && end < budget.bytes) {
+    if (data[end] === 0x0a) {
+      lines += 1;
+      lastLineEnd = end + 1;
+
+      if (lines >= budget.lines) {
+        end += 1;
+        break;
+      }
+    }
+
+    end += 1;
+  }
+
+  if (end < data.byteLength && lastLineEnd > 0) end = lastLineEnd;
+
+  while (end > 0 && end < data.byteLength && (data[end] & 0b1100_0000) === 0b1000_0000) end -= 1;
+
+  const taken = data.subarray(0, end);
+  let takenLines = 0;
+
+  for (const byte of taken) if (byte === 0x0a) takenLines += 1;
+
+  return {
+    taken,
+    left: { lines: budget.lines - takenLines, bytes: budget.bytes - end },
+  };
+}

@@ -25,10 +25,12 @@ function refOf(ctx: ToolCtx): VMContextRef {
   return { collection: messagesConfig(ctx.req).chatsSlug, id: chatId };
 }
 
+const UNUSABLE: VM['state'][] = ['failed', 'lost'];
+
 function oldest(docs: VM[]): VM | undefined {
-  return [...docs].sort(
-    (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
-  )[0];
+  return docs
+    .filter(({ state }) => !UNUSABLE.includes(state))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))[0];
 }
 
 async function running(ctx: ToolCtx, vm: VM): Promise<string> {

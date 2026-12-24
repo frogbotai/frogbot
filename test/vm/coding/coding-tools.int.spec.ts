@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { FrogBotInstance } from 'frogbot';
 import type { BashOutputResult, BashResult } from 'frogbot/tools';
 import { bash, bashKill, bashOutput, codingTools } from 'frogbot/tools';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
@@ -83,6 +83,7 @@ describe('coding tools: bash', () => {
   afterEach(() => {
     delete policy.read;
     delete policy.write;
+    vi.restoreAllMocks();
   });
 
   it('codingTools returns the three bash tools, none asking by default', () => {
@@ -185,7 +186,7 @@ describe('coding tools: bash', () => {
 
     expect(started.shellId).toMatch(/^bash-call-/);
 
-    let polled: BashOutputResult = { output: '', next: 0, running: true, truncated: false };
+    let polled: BashOutputResult = { output: '', next: 0, running: true, more: false };
 
     for (let round = 0; polled.running && round < 20; round += 1) {
       polled = await bashOutput().execute(
@@ -235,5 +236,77 @@ describe('coding tools: bash', () => {
       status: 403,
     });
     expect(ran.map(({ command }) => command)).toEqual(['mine']);
+  });
+
+  it("makes a new VM when the chat's only VM failed to provision", async () => {
+    const failed = await frogbot.vm.create({
+      user: owner,
+      contextRefs: [{ collection: 'chats', id: 'chat-1' }],
+    });
+
+    await frogbot.update({
+      collection: 'vms',
+      id: failed.id,
+      data: { state: 'failed', stateReason: 'image pull failed', binding: null },
+      overrideAccess: true,
+    });
+
+    expect((await run('echo hi')).output).toBe('echo hi\n');
+    expect((await chatVMs()).find(({ state }) => state === 'running')?.id).not.toBe(failed.id);
+  });
+
+  it('returns from bash_output while a background command keeps printing', async () => {
+    await run('warm');
+
+    let reads = 0;
+
+    vi.spyOn(frogbot.vm.exec, 'read').mockImplementation(({ after }) => {
+      reads += 1;
+
+      return Promise.resolve({
+        chunks: [{ offset: after, stream: 'stdout', data: new TextEncoder().encode('y\n') }],
+        next: after + 2,
+      });
+    });
+
+    const polled = await bashOutput().execute({ shellId: 'bash-yes' }, await ctxOf());
+
+    expect(reads).toBeLessThanOrEqual(50);
+    expect(polled).toMatchObject({ running: true, next: reads * 2 });
+  });
+
+  it('pages long bash_output by offset, so nothing in the middle is lost', async () => {
+    await run('warm');
+
+    const big = `${Array.from({ length: 4_000 }, (_, index) => `line ${index + 1}`).join('\n')}\n`;
+    const bytes = new TextEncoder().encode(big);
+
+    vi.spyOn(frogbot.vm.exec, 'read').mockImplementation(({ after }) =>
+      Promise.resolve({
+        chunks:
+          after < bytes.byteLength
+            ? [{ offset: after, stream: 'stdout', data: bytes.subarray(after) }]
+            : [],
+        next: bytes.byteLength,
+        exit: { code: 1 },
+      }),
+    );
+
+    const first = await bashOutput().execute({ shellId: 'bash-big' }, await ctxOf());
+
+    expect(first).toMatchObject({ more: true, running: true });
+    expect(first.output.startsWith('line 1\n')).toBe(true);
+    expect(bashOutput().modelOutput!(first).text).toContain(`after: ${first.next}`);
+
+    let output = first.output;
+    let page = first;
+
+    while (page.more) {
+      page = await bashOutput().execute({ shellId: 'bash-big', after: page.next }, await ctxOf());
+      output += page.output;
+    }
+
+    expect(output).toBe(big);
+    expect(page).toMatchObject({ more: false, running: false, exit: 1 });
   });
 });
