@@ -2,7 +2,7 @@
 
 import './slides.css';
 
-import { useSidePanelLayer } from '@frogbotai/ui';
+import { useSidePanel, useSidePanelLayer } from '@frogbotai/ui';
 import type { ArtifactViewProps } from '@frogbotai/ui/chat/artifacts';
 import {
   type ChangeEvent,
@@ -62,10 +62,20 @@ export function SlidesArtifact({
   setPanelContext,
   streaming,
 }: ArtifactViewProps<SlidesDeck> & { readOnly?: boolean }) {
+  const panel = useSidePanel();
   const deck = useMemo(() => normalizeDeck(content), [content]);
   const slideCount = deck.slides.length;
   const hasVisibleSlides = deck.slides.some((slide) => !isSlideSkipped(slide));
   const readOnly = streaming || Boolean(viewOnly);
+  const askAboutSlide =
+    readOnly || !focusComposer
+      ? undefined
+      : () => {
+          if (!panel?.expanded) return focusComposer();
+
+          panel.setExpanded(false);
+          requestAnimationFrame(focusComposer);
+        };
 
   const [pickedIndex, setPickedIndex] = useState(0);
   const [viewMode, setViewMode] = useState<'slide' | 'grid' | 'source'>('slide');
@@ -144,6 +154,7 @@ export function SlidesArtifact({
 
   const history = useDeckHistory({
     deck,
+    artifact,
     activeIndex,
     readOnly,
     title: artifact.title,
@@ -224,7 +235,7 @@ export function SlidesArtifact({
     hasVisibleSlides,
     activeIndex,
     currentSlide,
-    selectedInfo,
+    selectedInfo: viewMode === 'slide' && !streaming ? selectedInfo : null,
     viewMode,
     showNotes,
     showRail,
@@ -258,6 +269,7 @@ export function SlidesArtifact({
     selectedInfo,
     onStartPresenting: startPresenting,
     onOpenFind: () => setFindOpen(true),
+    onAsk: askAboutSlide,
     onTogglePanels: toggleInspector,
     onUndo: history.handleUndo,
     onRedo: history.handleRedo,
@@ -328,13 +340,7 @@ export function SlidesArtifact({
   const currentNotes = currentSlide ? extractSpeakerNotes(currentSlide) : '';
 
   return (
-    <div
-      className="fb-slides"
-      data-history={history.historyVersion}
-      data-view={viewMode}
-      ref={rootRef}
-      tabIndex={-1}
-    >
+    <div className="fb-slides" data-view={viewMode} ref={rootRef} tabIndex={-1}>
       <input
         accept="image/*"
         className="fb-slides-sr-only"
@@ -395,6 +401,8 @@ export function SlidesArtifact({
       ) : null}
 
       <SlideToolbar
+        undoAgent={history.undoAgent}
+        redoAgent={history.redoAgent}
         canRedo={history.canRedo}
         canUndo={history.canUndo}
         deck={deck}
@@ -472,6 +480,7 @@ export function SlidesArtifact({
               {currentSlide ? (
                 <div
                   className="fb-slides-stage-frame"
+                  data-fit={zoom === undefined}
                   ref={frameRef}
                   style={{
                     width:
@@ -501,7 +510,8 @@ export function SlidesArtifact({
               <InsertToolbar
                 onInsert={handleInsertElement}
                 onUpload={() => fileInputRef.current?.click()}
-                onAsk={focusComposer}
+                onAsk={askAboutSlide}
+                selected={selectedInfo}
               />
             ) : null}
 
@@ -520,17 +530,7 @@ export function SlidesArtifact({
             <Inspector
               deck={deck}
               onApplyLayout={history.handleApplyLayout}
-              onAskAgentAboutSelection={
-                askAgent && selectedInfo
-                  ? () => {
-                      askAgent(
-                        `On slide ${activeIndex + 1} (${currentSlide.id}), revise the selected <${selectedInfo.tag}>${selectedInfo.text ? ` ("${selectedInfo.text}")` : ''}.`,
-                      );
-                    }
-                  : focusComposer
-                    ? focusComposer
-                    : undefined
-              }
+              onAskAgentAboutSelection={askAboutSlide}
               onClose={() => setShowInspector(false)}
               onDeleteElement={handleDeleteSelectedElement}
               onDuplicateElement={handleDuplicateSelectedElement}

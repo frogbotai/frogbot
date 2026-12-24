@@ -47,6 +47,7 @@ export const airtableTriggers = ['newRecord', 'newOrUpdatedRecord'] as const;
 export const createAirtable = definePiece({
   slug: 'airtable',
   label: 'Airtable',
+  icon: 'brand-airtable',
   admin: {
     description: 'Create, find, and update Airtable records and schemas',
     group: 'Productivity',
