@@ -212,6 +212,12 @@ export const vmErrors = {
     hint: 'Read the file again, then write with its new hash as `ifHash`.',
     docs: '/vm/overview#errors',
   },
+  'vm.running': {
+    status: 409,
+    title: 'The VM must be stopped for that.',
+    hint: 'Stop it with `frogbot.vm.stop`, then call again.',
+    docs: '/vm/overview#errors',
+  },
   'vm.unsupported': {
     status: 400,
     title: "This VM adapter can't do that.",

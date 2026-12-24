@@ -230,7 +230,7 @@ export type VMAdapter = {
   inspect: (args: VMRef) => Promise<{ state: VMState; reason?: string }>;
   /**
    * Boots the machine. `branchable` keeps it ready for `branch`. `network` replaces what the machine may reach; an
-   * adapter that can't change it throws `vm.unsupported`, or `vm.conflict` when the machine must be stopped first.
+   * adapter that can't change it throws `vm.unsupported`, or `vm.running` when the machine must be stopped first.
    */
   start: (
     args: VMRef & { branchable?: boolean; credentials: VMCredentials; network?: VMNetwork },

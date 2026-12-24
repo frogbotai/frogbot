@@ -1,3 +1,4 @@
+import { frogbotError } from '../../errors/catalog.js';
 import type {
   VMAccess,
   VMAdapter,
@@ -147,7 +148,13 @@ export function fakeVMAdapter(
       return settle(() => {
         const machine = machineOf(binding);
 
-        if (network !== undefined) machine.spec = { ...machine.spec, network };
+        if (network !== undefined) {
+          if (machine.state === 'running') {
+            throw frogbotError('vm.running', 'Stop the fake machine to change its network.');
+          }
+
+          machine.spec = { ...machine.spec, network };
+        }
 
         machine.credentials = { ...credentials };
         machine.branchable = branchable === true;

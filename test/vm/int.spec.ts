@@ -164,6 +164,11 @@ describe('frogbot.vm', () => {
     expect(started.machine.network).toEqual(['registry.npmjs.org']);
     expect(vm.simulate.machine(binding!)?.network).toEqual(['registry.npmjs.org', 'github.com']);
 
+    await expect(frogbot.vm.start({ id, network: 'open' })).rejects.toMatchObject({
+      code: 'vm.running',
+    });
+    expect((await frogbot.vm.get({ id })).machine.network).toEqual(['registry.npmjs.org']);
+
     await frogbot.vm.stop({ id });
 
     expect((await frogbot.vm.start({ id })).machine.network).toEqual(['registry.npmjs.org']);
