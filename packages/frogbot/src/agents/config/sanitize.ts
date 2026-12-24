@@ -18,6 +18,7 @@ import { toAskTarget } from '../askAgent/targets.js';
 import { ASK_AGENT_SLUG, askAgentTool } from '../askAgent/tool.js';
 import { assertAgentCallSettings } from '../callSettings.js';
 import { resolveScheduleCron } from '../resolveScheduleTasks.js';
+import { assertAgentHooks } from '../toolHooks.js';
 import type { AgentConfig, AgentModelId, SanitizedAgentConfig } from '../types.js';
 
 const CHAT_DETAILS: readonly unknown[] = ['verbose', 'normal', 'focus'];
@@ -466,6 +467,8 @@ function sanitizeAgentList({
         resolveScheduleCron(trigger.schedule, `Trigger '${trigger.slug}' in agent '${agent.slug}'`);
       }
     }
+
+    assertAgentHooks(agent.hooks, `Agent '${agent.slug}'`);
 
     return {
       ...agent,

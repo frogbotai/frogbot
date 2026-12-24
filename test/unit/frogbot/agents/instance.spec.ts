@@ -2105,6 +2105,7 @@ describe('agent setup', () => {
       req,
       agent: { slug: 'support', runId, chatId },
       overrideAccess: false,
+      ...(chatId === undefined ? {} : { chat: { id: chatId } }),
     };
 
     return {

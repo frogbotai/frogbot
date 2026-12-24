@@ -36,6 +36,7 @@ import type { AnyTool } from '../tools/types.js';
 import type { AgentSlug, FrogBotTypes } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type { PromptCacheTtl } from './promptCache.js';
+import type { AgentHooks } from './toolHooks.js';
 
 export type AgentAccess = (args: {
   req: FrogBotRequest;
@@ -162,6 +163,8 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   /** AI SDK provider options, keyed by provider and deep merged. A reasoning level picked in the chat and the prompt cache key win on a clash; these win over the model's default reasoning. */
   providerOptions?: Record<string, unknown>;
   access?: AgentAccess;
+  /** Hooks around this agent's tool calls and turns. */
+  hooks?: AgentHooks;
   triggers?: readonly (AgentPieceTrigger<TTrigger> | AgentScheduleTrigger)[];
 };
 
@@ -249,6 +252,13 @@ export type AgentCallOptions = {
   autoApprove?: boolean;
   /** Set by chat turns: compacts the chat's history when it nears the model's window. */
   compaction?: CompactionOptions;
+  /** Set by chat turns: what the turn's `beforeTurn` hooks added for the model. */
+  hookContext?: string[];
+  /**
+   * Each call's input after `beforeToolCall`, by tool call ID. A chat turn fills it from the saved
+   * approvals it resumes, and reads it to save each asked call's input with its approval.
+   */
+  toolInputs?: Map<string, unknown>;
   /** Set by chat turns a person paces, so `promptCache.ttl: 'auto'` keeps the cache for an hour. */
   humanPaced?: boolean;
   /** `false` skips the memory adapter's `afterTurn`, as a consult does: its input is another agent's words. */

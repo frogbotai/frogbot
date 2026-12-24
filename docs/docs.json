@@ -91,6 +91,8 @@
                   "hooks/overview",
                   "hooks/collections",
                   "hooks/fields",
+                  "hooks/tools",
+                  "hooks/turns",
                   "hooks/context"
                 ]
               },

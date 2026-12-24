@@ -3,9 +3,12 @@ import { tool as aiTool } from 'ai';
 import { z } from 'zod';
 
 import { ToolFailure } from '../chat/toolErrorText.js';
+import type { Logger } from '../frogbot.js';
 import type { AnyTool, Tool as FrogBotTool, ToolCtx, ToolOutputLimits } from '../tools/types.js';
 import { isClientTool } from '../tools/types.js';
 import { toolFilePart } from '../uploads/toolFiles.js';
+import type { AgentHooks } from './toolHooks.js';
+import { hookBase, inputForExecute, runToolCall } from './toolHooks.js';
 
 export const MAX_TOOL_OUTPUT_LINES = 2000;
 
@@ -31,11 +34,14 @@ export type AISDKTools = Record<
 
 export type ToAISDKToolsOptions = {
   skip?: (messages: ModelMessage[]) => boolean;
+  /** The agent's hooks: each `execute` runs its prepared input, then `afterToolCall`. */
+  hooks?: AgentHooks;
+  logger?: Pick<Logger, 'error'>;
 };
 
 export function toAISDKTools(
   tools: readonly AnyTool[] | undefined,
-  { skip }: ToAISDKToolsOptions = {},
+  { skip, hooks, logger = console }: ToAISDKToolsOptions = {},
 ): AISDKTools {
   if (!tools || tools.length === 0) return {};
 
@@ -52,12 +58,32 @@ export function toAISDKTools(
             description: t.description,
             inputSchema: t.inputSchema,
             contextSchema: z.custom<ToolCtx>(),
-            execute: async (input, { context, messages, abortSignal, toolCallId }) => {
+            execute: async (raw, { context, messages, abortSignal, toolCallId }) => {
               if (skip?.(messages)) return SKIPPED_FOR_CLIENT_INPUT;
-              const ctx = { ...context, agent: { ...context.agent, toolCallId } };
+
+              const withCall = { ...context, agent: { ...context.agent, toolCallId } };
+              const ctx = abortSignal ? { ...withCall, abortSignal } : withCall;
 
               try {
-                return await t.execute(input, abortSignal ? { ...ctx, abortSignal } : ctx);
+                const input = await inputForExecute({
+                  hooks,
+                  ctx: context,
+                  tool: t.slug,
+                  toolCallId,
+                  input: raw,
+                  logger,
+                });
+
+                if (!hooks?.afterToolCall?.length) return await t.execute(input, ctx);
+
+                return await runToolCall({
+                  hooks,
+                  base: hookBase(ctx),
+                  tool: t.slug,
+                  input,
+                  execute: () => t.execute(input, ctx),
+                  logger,
+                });
               } catch (error) {
                 throw new ToolFailure(error);
               }

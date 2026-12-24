@@ -54,6 +54,7 @@ export const supportAgent: AgentConfig = {
 | `stopSequences` | `string[]` | Not sent | Text that ends the reply when the model writes it. Must be non-empty. |
 | `providerOptions` | `Record<string, object>` | `{}` | [AI SDK provider options](https://ai-sdk.dev/docs/foundations/prompts#provider-options), keyed by provider, JSON values only (no `NaN` or `Infinity`). A reasoning level picked in the chat wins on a clash; the agent wins over the model's default. See [Call settings](#call-settings). |
 | `access` | `({ req, agent }) => boolean \| Promise<boolean>` | `Boolean(req.user)` | Who may run the agent. See [Control access](#control-access). |
+| `hooks` | `AgentHooks` | — | [Tool hooks](/hooks/tools) and [turn hooks](/hooks/turns) for this agent: `beforeToolCall`, `afterToolCall`, `beforeTurn` and `afterTurn`. |
 | `triggers` | `(AgentScheduleTrigger \| AgentPieceTrigger)[]` | — | [Schedule triggers](#schedule-runs) and [piece triggers](/pieces/triggers#mount-a-trigger). |
 
 ### Model options
