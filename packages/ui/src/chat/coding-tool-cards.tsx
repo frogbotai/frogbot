@@ -2,7 +2,7 @@
 
 import { Children, type ReactNode } from 'react';
 
-import { toolCard } from './tool-card.js';
+import { toolCard, toolCardStatus } from './tool-card.js';
 import type { ToolPartValue } from './tool-registry.js';
 
 const MAX_DIFF_LINES = 400;
@@ -17,9 +17,7 @@ const fieldsOf = (value: unknown): Fields => (isRecord(value) ? value : {});
 const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
 const running = (part: ToolPartValue) =>
-  part.state !== 'output-available' &&
-  part.state !== 'output-error' &&
-  part.state !== 'output-denied';
+  toolCardStatus(part) === 'running' && part.state !== 'approval-responded';
 
 function failure(part: ToolPartValue) {
   if (part.state === 'output-error') return part.errorText;
@@ -91,7 +89,9 @@ type DiffLine = { kind: 'context' | 'removed' | 'added'; text: string };
 
 const linesOf = (value: string) => (value === '' ? [] : value.replace(/\n$/, '').split('\n'));
 
-function editLines(oldString: string, newString: string): DiffLine[] {
+function editLines(oldText: string, newText: string): DiffLine[] {
+  const oldString = oldText.replace(/\r\n/g, '\n');
+  const newString = newText.replace(/\r\n/g, '\n');
   const ends = (value: string) => value === '' || value.endsWith('\n');
   const both = ends(oldString) && ends(newString);
   const split = (value: string) => (value === '' ? [] : value.split('\n'));

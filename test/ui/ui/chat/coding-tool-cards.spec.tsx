@@ -150,6 +150,25 @@ describe('BashToolRender', () => {
 
     expect(container.querySelector('.fb-tool-card__chevron')).toBeNull();
   });
+
+  it('reads "Run a command", not "Running", while the call waits for a person', () => {
+    for (const state of ['approval-requested', 'approval-responded'] as const) {
+      const { container, unmount } = render(
+        <BashToolRender
+          part={part('bash', {
+            state,
+            input: { command: 'rm -rf build' },
+            output: undefined,
+            approval: { id: 'a1', ...(state === 'approval-responded' ? { approved: true } : {}) },
+          })}
+        />,
+      );
+
+      expect(container.querySelector('.fb-tool-card__title')?.textContent).toBe('Run a command');
+
+      unmount();
+    }
+  });
 });
 
 describe('EditToolRender', () => {
@@ -284,6 +303,37 @@ describe('EditToolRender', () => {
 
     expect(container.querySelectorAll('.fb-coding-card__line--added')).toHaveLength(400);
     expect(screen.getByText('… 50 more lines')).toBeTruthy();
+  });
+
+  it('compares CRLF and LF lines as the same line', () => {
+    const { container } = render(
+      <EditToolRender
+        part={part('edit', {
+          input: { path: 'a.txt', oldString: 'x\r\ny\r\n', newString: 'x\ny2\n' },
+          output: { path: 'a.txt', replacements: 1 },
+        })}
+      />,
+    );
+
+    expect(subtitle(container)).toBe('+1 −1');
+  });
+
+  it('reads "Edit .env", not "Editing", while the call waits for a person', () => {
+    const { container } = render(
+      <EditToolRender
+        part={part('edit', {
+          state: 'approval-requested',
+          input: { path: '/w/.env', oldString: 'A=1', newString: 'A=2' },
+          output: undefined,
+          approval: { id: 'a1' },
+        })}
+      />,
+    );
+
+    expect(container.querySelector('[data-part="tool"]')?.getAttribute('data-status')).toBe(
+      'awaiting',
+    );
+    expect(container.querySelector('.fb-tool-card__title')?.textContent).toBe('Edit .env');
   });
 
   it('shows a refused edit with its reason', () => {
