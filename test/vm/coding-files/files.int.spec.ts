@@ -405,6 +405,100 @@ describe('coding tools: files', () => {
     );
   });
 
+  it('refuses an image over 20 MiB behind a symlink, whatever stat says', async () => {
+    const big = new Uint8Array(21 * 1024 * 1024);
+
+    big.set(PNG);
+    await put('real.png', big);
+
+    const ctx = await ctxOf();
+    const { files } = ctx.req.frogbot.vm;
+    const stat = files.stat.bind(files);
+    const readFile = files.read.bind(files);
+
+    vi.spyOn(files, 'stat').mockImplementation(async (args) =>
+      args.path === 'l.png'
+        ? { type: 'symlink', size: 8, mtimeMs: 0, target: 'real.png' }
+        : stat(args),
+    );
+
+    vi.spyOn(files, 'read').mockImplementation(async (args) =>
+      readFile(args.path === 'l.png' ? { ...args, path: 'real.png' } : args),
+    );
+
+    await expect(
+      (read().execute as (input: unknown, ctx: Ctx) => Promise<ReadMedia>)({ path: 'l.png' }, ctx),
+    ).rejects.toThrow('up to 20971520');
+  });
+
+  it('reads a one-line file in time linear in its size', async () => {
+    const timeOf = async (megabytes: number) => {
+      const path = `one-${megabytes}.txt`;
+
+      await put(path, new Uint8Array(megabytes * 1024 * 1024).fill(0x61));
+
+      const ctx = await ctxOf();
+      const { files } = ctx.req.frogbot.vm;
+      const readFile = files.read.bind(files);
+
+      vi.spyOn(files, 'read').mockImplementation(async (args) => {
+        const found = await readFile(args);
+        const whole = new Uint8Array(await new Response(found.body).arrayBuffer());
+        let at = 0;
+
+        return {
+          stat: found.stat,
+          body: new ReadableStream<Uint8Array>({
+            pull(controller) {
+              if (at >= whole.byteLength) return controller.close();
+
+              controller.enqueue(whole.subarray(at, at + 64 * 1024));
+              at += 64 * 1024;
+            },
+          }),
+        };
+      });
+
+      const started = performance.now();
+      const execute = read().execute as (input: unknown, ctx: Ctx) => Promise<ReadText>;
+      const page = await execute({ path }, ctx);
+      const took = performance.now() - started;
+
+      vi.restoreAllMocks();
+
+      expect(page.lines).toHaveLength(1);
+      expect(page.lines[0]?.startsWith('a'.repeat(2_000))).toBe(true);
+
+      return took;
+    };
+
+    const small = await timeOf(5);
+    const large = await timeOf(20);
+
+    expect(large).toBeLessThan(Math.max(small * 8, 1_000));
+  }, 120_000);
+
+  it('matches glob and include from path, as ripgrep does from its working directory', async () => {
+    await put('src/a/b.ts', 'foo\n');
+    await put('src/c.ts', 'foo\n');
+
+    expect(await call<GlobResult>(glob(), { pattern: 'a/*.ts', path: 'src' })).toEqual({
+      files: ['src/a/b.ts'],
+      truncated: false,
+    });
+
+    const included = await call<GrepResult>(grep(), {
+      pattern: 'foo',
+      path: 'src',
+      include: 'a/*.ts',
+    });
+
+    expect(included.matches).toEqual([{ path: 'src/a/b.ts', line: 1, text: 'foo' }]);
+    expect(
+      (await call<GrepResult>(grep(), { pattern: 'foo', path: 'src/a/b.ts' })).matches,
+    ).toEqual([{ path: 'src/a/b.ts', line: 1, text: 'foo' }]);
+  });
+
   it('says when the VM has no ripgrep', async () => {
     await put('a.ts', '');
     vmState.noRipgrep = true;

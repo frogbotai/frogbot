@@ -30,6 +30,12 @@ function optionAfter(args: string[], name: string): string | undefined {
   return at === -1 ? undefined : args[at + 1];
 }
 
+function globMatches(cwd: string, path: string, glob: string): boolean {
+  return glob.includes('/')
+    ? posix.matchesGlob(posix.relative(cwd, path), glob)
+    : posix.matchesGlob(posix.basename(path), glob);
+}
+
 function ripgrep(disk: FakeDisk, cwd: string, args: string[]) {
   const dash = args.indexOf('--');
   const options = args.slice(0, dash);
@@ -37,12 +43,10 @@ function ripgrep(disk: FakeDisk, cwd: string, args: string[]) {
   const root = posix.resolve(cwd, given);
   const shown = (path: string) => posix.join(given, posix.relative(root, path));
   const include = optionAfter(options, '--glob');
-  const files = filesUnder(disk, root).filter(
-    (path) =>
-      !include ||
-      posix.matchesGlob(posix.relative(root, path), include) ||
-      posix.matchesGlob(posix.basename(path), include),
-  );
+  const files =
+    disk.entries.get(root)?.type === 'file'
+      ? [root]
+      : filesUnder(disk, root).filter((path) => !include || globMatches(cwd, path, include));
 
   if (options.includes('--files')) {
     return { stdout: files.map((path) => `${shown(path)}\n`).join(''), code: files.length ? 0 : 1 };
