@@ -30,9 +30,26 @@ function available(values: readonly string[]) {
   return values.length > 0 ? values.join(', ') : 'none';
 }
 
-export function buildSkillTools(skills: readonly SkillConfig[]): AnyTool[] {
-  const bySlug = new Map(skills.map((skill) => [skill.slug, skill]));
+/** The skills a call can use, looked up for each call so a run can add its own. */
+export type SkillLookup = (
+  ctx: ToolCtx,
+) => readonly SkillConfig[] | Promise<readonly SkillConfig[]>;
 
+async function find(lookup: SkillLookup, skill: string, ctx: ToolCtx): Promise<SkillConfig> {
+  const skills = await lookup(ctx);
+  const match = skills.find(({ slug }) => slug === skill);
+
+  if (!match) {
+    throw new Error(
+      `Skill '${skill}' not found. Available skills: ${available(skills.map(({ slug }) => slug))}.`,
+    );
+  }
+
+  return match;
+}
+
+/** `list_skills`, `load_skill` and `load_skill_resource`, whose input schemas are the same whatever `lookup` finds. */
+export function buildSkillTools(lookup: SkillLookup): AnyTool[] {
   return [
     {
       slug: 'list_skills',
@@ -42,7 +59,7 @@ export function buildSkillTools(skills: readonly SkillConfig[]): AnyTool[] {
       inputSchema: z.object({}),
       execute: async (_input, ctx) => {
         const lines = await Promise.all(
-          skills.map(async (skill) => {
+          (await lookup(ctx)).map(async (skill) => {
             const description = skill.description ? `: ${skill.description}` : '';
             const resources = (await resolveResources(skill, ctx)).map(
               (resource) =>
@@ -53,7 +70,7 @@ export function buildSkillTools(skills: readonly SkillConfig[]): AnyTool[] {
           }),
         );
 
-        return lines.join('\n');
+        return lines.length === 0 ? 'No skills are available.' : lines.join('\n');
       },
     },
     {
@@ -66,16 +83,8 @@ export function buildSkillTools(skills: readonly SkillConfig[]): AnyTool[] {
         calls.length === 1
           ? `loaded the '${calls[0].input.skill}' skill`
           : `loaded ${calls.length} skills`,
-      execute: ({ skill }, ctx) => {
-        const match = bySlug.get(skill);
-        if (!match) {
-          throw new Error(
-            `Skill '${skill}' not found. Available skills: ${available(skills.map(({ slug }) => slug))}.`,
-          );
-        }
-
-        return resolveContent(match.instructions, ctx);
-      },
+      execute: async ({ skill }, ctx) =>
+        resolveContent((await find(lookup, skill, ctx)).instructions, ctx),
     },
     {
       component: SKILL_CARD,
@@ -88,13 +97,7 @@ export function buildSkillTools(skills: readonly SkillConfig[]): AnyTool[] {
           ? `read '${calls[0].input.path}' from the '${calls[0].input.skill}' skill`
           : `read ${calls.length} skill resources`,
       execute: async ({ skill, path }, ctx) => {
-        const match = bySlug.get(skill);
-        if (!match) {
-          throw new Error(
-            `Skill '${skill}' not found. Available skills: ${available(skills.map(({ slug }) => slug))}.`,
-          );
-        }
-
+        const match = await find(lookup, skill, ctx);
         const resources = await resolveResources(match, ctx);
         const resource = resources.find((entry) => entry.path === path);
         if (!resource) {

@@ -1,0 +1,93 @@
+import type { ModelMessage } from 'ai';
+import { describe, expect, it, vi } from 'vitest';
+
+import { setToolCallInfo } from '../../../../../packages/frogbot/src/tools/callInfo.js';
+import { read } from '../../../../../packages/frogbot/src/tools/coding/read.js';
+import { fakeRepo } from './fakeRepo.js';
+
+vi.mock('../../../../../packages/frogbot/src/vm/operations.js', () => ({
+  connectedDriver: vi.fn(() => Promise.resolve({ cwd: '/workspace' })),
+}));
+
+vi.mock('../../../../../packages/frogbot/src/tools/coding/vm.js', () => ({
+  onChatVM: (ctx: { req: unknown; overrideAccess: boolean }, use: (target: object) => unknown) =>
+    use({ req: ctx.req, overrideAccess: ctx.overrideAccess, id: 'vm-1' }),
+}));
+
+async function readWith(path: string, info?: { repoContext: boolean; messages?: ModelMessage[] }) {
+  const repo = fakeRepo({
+    'AGENTS.md': 'root',
+    'src/AGENTS.md': 'src rules',
+    'src/a.ts': 'one\ntwo',
+  });
+
+  await repo.ready;
+
+  const tool = read();
+  const ctx = {
+    req: repo.req,
+    agent: { slug: 'coder', runId: 'r', chatId: 'c' },
+    overrideAccess: false,
+  };
+
+  if (info) {
+    setToolCallInfo(ctx, { messages: info.messages ?? [], repoContext: info.repoContext });
+  }
+
+  const output = await tool.execute({ path }, ctx);
+
+  return { output, text: (tool.modelOutput!(output) as { text: string }).text };
+}
+
+describe('read with repo context', () => {
+  it('adds the folder’s AGENTS.md under the file, fenced, and records it on the output', async () => {
+    const { output, text } = await readWith('src/a.ts', { repoContext: true });
+
+    expect(output.instructions?.map(({ path }) => path)).toEqual(['src/AGENTS.md']);
+    expect(text).toMatch(
+      /^Read file src\/a\.ts, lines 1-2\.\n1: one\n2: two\n\n<repository-context-[0-9a-f]{12} path="src\/AGENTS\.md"/,
+    );
+    expect(text).toContain('src rules');
+    expect(text).not.toContain('root');
+  });
+
+  it('adds it once a window: a file already in the step’s tool results is left out', async () => {
+    const { text: first } = await readWith('src/a.ts', { repoContext: true });
+    const messages: ModelMessage[] = [
+      {
+        role: 'tool',
+        content: [
+          {
+            type: 'tool-result',
+            toolCallId: 'c',
+            toolName: 'read',
+            output: { type: 'text', value: first },
+          },
+        ],
+      },
+    ];
+
+    const { output } = await readWith('src/a.ts', { repoContext: true, messages });
+
+    expect(output.instructions).toBeUndefined();
+  });
+
+  it('adds nothing with repoContext off or outside an agent run', async () => {
+    expect(
+      (await readWith('src/a.ts', { repoContext: false })).output.instructions,
+    ).toBeUndefined();
+    expect((await readWith('src/a.ts')).output.instructions).toBeUndefined();
+  });
+
+  it('still reads when the lookup fails, and logs why', async () => {
+    const { connectedDriver } =
+      await import('../../../../../packages/frogbot/src/vm/operations.js');
+
+    vi.mocked(connectedDriver).mockRejectedValueOnce(new Error('driver gone'));
+
+    const { output } = await readWith('src/a.ts', { repoContext: true });
+
+    expect(output.type).toBe('text');
+    expect(output.instructions).toBeUndefined();
+  });
+});

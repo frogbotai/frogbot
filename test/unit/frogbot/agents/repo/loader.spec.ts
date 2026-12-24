@@ -1,0 +1,288 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  formatRepoBlock,
+  loadRepoContext,
+  REPO_TEXT_RULE,
+} from '../../../../../packages/frogbot/src/agents/repo/block.js';
+import { instructionsIn } from '../../../../../packages/frogbot/src/agents/repo/files.js';
+import { repoContextOn } from '../../../../../packages/frogbot/src/agents/repo/option.js';
+import {
+  parseSkillFile,
+  repoSkills,
+  withRepoSkills,
+} from '../../../../../packages/frogbot/src/agents/repo/skills.js';
+import { codingTools } from '../../../../../packages/frogbot/src/tools/coding/index.js';
+import { fakeRepo } from './fakeRepo.js';
+
+const vmState = vi.hoisted(() => ({
+  vm: { id: 'vm-1', state: 'running' } as { id: string; state: string } | undefined,
+}));
+
+vi.mock('../../../../../packages/frogbot/src/tools/coding/vm.js', () => ({
+  findChatVM: vi.fn(() => Promise.resolve(vmState.vm)),
+}));
+
+function skill(description?: string, extra = '') {
+  const front = [description ? `description: ${description}` : '', extra]
+    .filter(Boolean)
+    .join('\n');
+
+  return `---\n${front}\n---\nBody of the skill.\n`;
+}
+
+describe('instructionsIn', () => {
+  it('takes AGENTS.md over CLAUDE.md, falls back to CLAUDE.md, and finds nothing in an empty repo', async () => {
+    const both = fakeRepo({ 'AGENTS.md': 'agents', 'CLAUDE.md': 'claude' });
+    const claude = fakeRepo({ 'CLAUDE.md': 'claude' });
+    const none = fakeRepo();
+
+    await Promise.all([both.ready, claude.ready, none.ready]);
+
+    expect((await instructionsIn(both.target, ''))?.text).toBe('agents');
+    expect(await instructionsIn(claude.target, '')).toMatchObject({
+      path: 'CLAUDE.md',
+      text: 'claude',
+    });
+    expect(await instructionsIn(none.target, '')).toBeUndefined();
+  });
+
+  it('treats a folder named AGENTS.md as no file', async () => {
+    const repo = fakeRepo({ 'AGENTS.md/inner.txt': 'x', 'CLAUDE.md': 'claude' });
+
+    await repo.ready;
+
+    expect((await instructionsIn(repo.target, ''))?.path).toBe('CLAUDE.md');
+  });
+});
+
+describe('parseSkillFile', () => {
+  it('reads YAML front matter, a folded description and the model switch, and drops the front matter from the body', () => {
+    expect(
+      parseSkillFile(
+        '---\nname: x\ndescription: >\n  Runs the\n  release.\ndisable-model-invocation: true\n---\n# Release\n',
+      ),
+    ).toEqual({ description: 'Runs the release.', invocable: false, body: '# Release\n' });
+  });
+
+  it('keeps a file with no front matter whole, with no description', () => {
+    expect(parseSkillFile('# Just text')).toEqual({ invocable: true, body: '# Just text' });
+  });
+
+  it('refuses front matter that is not YAML', () => {
+    expect(parseSkillFile('---\ndescription: [unclosed\n---\nbody')).toBeUndefined();
+  });
+});
+
+describe('repoSkills', () => {
+  it('reads both folders, takes .claude/skills first on a clashing id, and lists each folder’s other files as resources', async () => {
+    const repo = fakeRepo({
+      '.claude/skills/release/SKILL.md': skill('Ship it'),
+      '.claude/skills/release/scripts/run.sh': 'echo run',
+      '.agents/skills/release/SKILL.md': skill('Other release'),
+      '.agents/skills/lint/SKILL.md': skill('Lint it'),
+      '.claude/skills/notes.md': 'not a skill',
+    });
+
+    await repo.ready;
+
+    const skills = await repoSkills(repo.target);
+    const release = skills.find(({ skill: { slug } }) => slug === 'release')?.skill;
+
+    expect(skills.map(({ skill: { slug } }) => slug).sort()).toEqual(['lint', 'release']);
+    expect(release?.description).toBe('Ship it');
+    expect(release?.instructions).toBe('Body of the skill.\n');
+
+    const resources = await (
+      release?.resources as () => Promise<{ path: string; content: () => Promise<string> }[]>
+    )();
+
+    expect(resources.map(({ path }) => path)).toEqual(['scripts/run.sh']);
+    expect(await resources[0]?.content()).toBe('echo run');
+  });
+
+  it('logs and skips a skill whose front matter is not YAML', async () => {
+    const repo = fakeRepo({ '.claude/skills/bad/SKILL.md': '---\na: [\n---\n' });
+
+    await repo.ready;
+
+    expect(await repoSkills(repo.target)).toEqual([]);
+    expect(repo.warn).toHaveBeenCalledWith(expect.stringContaining("skill '.claude/skills/bad'"));
+  });
+});
+
+describe('formatRepoBlock', () => {
+  it('fences the block with a random hex tag that opens with the rule, and lists only skills with a description', () => {
+    const text = formatRepoBlock({
+      root: { path: 'AGENTS.md', text: 'Use pnpm.\n', sha256: 'a' },
+      skills: [{ slug: 'release', description: 'Ship it' }, { slug: 'quiet' }],
+    });
+
+    const tag = /^<(repository-context-[0-9a-f]{12})>\n/.exec(text ?? '')?.[1];
+
+    expect(tag).toBeDefined();
+    expect(text?.split('\n')[1]).toBe(REPO_TEXT_RULE);
+    expect(text).toContain('# AGENTS.md\n\nUse pnpm.');
+    expect(text).toContain('- release: Ship it');
+    expect(text).not.toContain('quiet');
+    expect(text?.endsWith(`</${tag}>`)).toBe(true);
+    expect(formatRepoBlock({ skills: [] })).not.toBe(
+      formatRepoBlock({ skills: [{ slug: 'a', description: 'b' }] }),
+    );
+  });
+
+  it('is nothing when there is no root file and no listed skill', () => {
+    expect(formatRepoBlock({ skills: [{ slug: 'quiet' }] })).toBeUndefined();
+  });
+});
+
+describe('loadRepoContext', () => {
+  it('sends a 100 KiB AGENTS.md and 60 skills whole, leaving out model-off skills and ids an app skill has', async () => {
+    const big = `${'x'.repeat(100 * 1024)}\nEND`;
+    const tree: Record<string, string> = { 'AGENTS.md': big };
+
+    for (let index = 0; index < 60; index += 1) {
+      tree[`.agents/skills/s${index}/SKILL.md`] = skill(`Skill number ${index}`);
+    }
+
+    tree['.claude/skills/hidden/SKILL.md'] = skill('Hidden', 'disable-model-invocation: true');
+    tree['.claude/skills/docs/SKILL.md'] = skill('Repo docs');
+
+    const repo = fakeRepo(tree);
+
+    await repo.ready;
+
+    const context = await loadRepoContext({
+      req: repo.req,
+      chatId: 'chat-1',
+      overrideAccess: false,
+      appSkills: [{ slug: 'docs', instructions: 'App docs' }],
+    });
+
+    expect(context?.text).toContain(big);
+    expect(context?.shas).toHaveLength(1);
+    expect(context?.text.match(/^- s\d+: /gm)).toHaveLength(60);
+    expect(context?.text).not.toContain('Hidden');
+    expect(context?.text).not.toContain('Repo docs');
+  });
+
+  it('never reads repo settings, MCP config or allowed-tools into the block', async () => {
+    const repo = fakeRepo({
+      'AGENTS.md': 'rules',
+      '.claude/settings.json': '{"permissions":{"allow":["Bash"]}}',
+      '.mcp.json': '{"mcpServers":{}}',
+      '.claude/skills/s/SKILL.md': skill('Does s', 'allowed-tools: [bash]'),
+    });
+
+    await repo.ready;
+
+    const context = await loadRepoContext({
+      req: repo.req,
+      chatId: 'c',
+      overrideAccess: false,
+      appSkills: [],
+    });
+
+    expect(context?.text).not.toContain('permissions');
+    expect(context?.text).not.toContain('allowed-tools');
+    expect(repo.reads).not.toContain('.claude/settings.json');
+    expect(repo.reads).not.toContain('.mcp.json');
+    expect(repo.reads).toContain('AGENTS.md');
+  });
+
+  it('reads nothing and throws nothing with no running VM, and logs a failed read', async () => {
+    const repo = fakeRepo({ 'AGENTS.md': 'rules' });
+
+    await repo.ready;
+    vmState.vm = { id: 'vm-1', state: 'stopped' };
+
+    await expect(
+      loadRepoContext({ req: repo.req, chatId: 'c', overrideAccess: false, appSkills: [] }),
+    ).resolves.toBeUndefined();
+
+    vmState.vm = { id: 'vm-1', state: 'running' };
+
+    const broken = {
+      frogbot: {
+        vm: {
+          files: { read: () => Promise.reject(new Error('boom')), list: () => Promise.resolve([]) },
+        },
+        logger: { warn: vi.fn() },
+      },
+    };
+
+    await expect(
+      loadRepoContext({ req: broken as never, chatId: 'c', overrideAccess: false, appSkills: [] }),
+    ).resolves.toBeUndefined();
+    expect(broken.frogbot.logger.warn).toHaveBeenCalledWith(expect.stringContaining('boom'));
+  });
+});
+
+describe('withRepoSkills', () => {
+  it('lets an app skill win its id, hides model-off skills, and refuses to load them', async () => {
+    const repo = fakeRepo({
+      '.claude/skills/docs/SKILL.md': skill('Repo docs'),
+      '.claude/skills/hidden/SKILL.md': skill('Hidden', 'disable-model-invocation: true'),
+      '.claude/skills/release/SKILL.md': skill('Ship it'),
+    });
+
+    await repo.ready;
+
+    const { buildSkillTools } = await import('../../../../../packages/frogbot/src/skills/tools.js');
+    const tools = buildSkillTools(withRepoSkills([{ slug: 'docs', instructions: 'App docs' }]));
+    const ctx = {
+      req: repo.req,
+      agent: { slug: 'a', runId: 'r1', chatId: 'c' },
+      overrideAccess: false,
+    };
+
+    const run = (slug: string, input: object) =>
+      (
+        tools.find((tool) => tool.slug === slug)?.execute as (
+          i: object,
+          c: object,
+        ) => Promise<string>
+      )(input, ctx);
+
+    const listed = await run('list_skills', {});
+
+    expect(listed).toContain('- docs');
+    expect(listed).toContain('- release: Ship it');
+    expect(listed).not.toContain('hidden');
+    await expect(run('load_skill', { skill: 'docs' })).resolves.toBe('App docs');
+    await expect(run('load_skill', { skill: 'release' })).resolves.toBe('Body of the skill.\n');
+    await expect(run('load_skill', { skill: 'hidden' })).rejects.toThrow(
+      "Skill 'hidden' not found",
+    );
+  });
+
+  it('offers only the app skills before the chat has a running VM, and looks again on the next call', async () => {
+    const repo = fakeRepo({ '.claude/skills/release/SKILL.md': skill('Ship it') });
+
+    await repo.ready;
+    vmState.vm = undefined;
+
+    const lookup = withRepoSkills([]);
+    const ctx = {
+      req: repo.req,
+      agent: { slug: 'a', runId: 'r2', chatId: 'c' },
+      overrideAccess: false,
+    };
+
+    expect(await lookup(ctx as never)).toEqual([]);
+
+    vmState.vm = { id: 'vm-1', state: 'running' };
+
+    expect((await lookup(ctx as never)).map(({ slug }) => slug)).toEqual(['release']);
+  });
+});
+
+describe('repoContextOn', () => {
+  it('is on for an agent with a coding tool, unless repoContext is false', () => {
+    expect(repoContextOn({ tools: codingTools() })).toBe(true);
+    expect(repoContextOn({ tools: [...codingTools()].map((tool) => ({ ...tool })) })).toBe(true);
+    expect(repoContextOn({ repoContext: false, tools: codingTools() })).toBe(false);
+    expect(repoContextOn({ tools: [{ slug: 'read', description: 'Mine' } as never] })).toBe(false);
+    expect(repoContextOn({})).toBe(false);
+  });
+});

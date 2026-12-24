@@ -2,6 +2,13 @@ import { isRecord } from '../../utilities/isRecord.js';
 import { assertToolApproval, type ToolApprovalOption } from '../approval.js';
 import type { ToolAccess } from '../types.js';
 
+const CODING = Symbol('frogbot.codingTool');
+
+/** Whether a tool is one of the coding tools, which work in the chat's VM. */
+export function isCodingTool(tool: object): boolean {
+  return (tool as { [CODING]?: true })[CODING] === true;
+}
+
 /** What every coding tool takes. Nothing asks a person by default. */
 export type CodingToolOptions = {
   /**
@@ -17,7 +24,7 @@ export type CodingToolOptions = {
 export function toolOptions(
   name: string,
   options: unknown,
-): { approval: ToolApprovalOption; access?: ToolAccess } {
+): { approval: ToolApprovalOption; access?: ToolAccess; [CODING]: true } {
   const fail = (message: string): never => {
     throw new Error(`[frogbot] ${name}: ${message}`);
   };
@@ -38,5 +45,5 @@ export function toolOptions(
 
   const { approval = false, access } = options as CodingToolOptions;
 
-  return { approval, ...(access ? { access } : {}) };
+  return { approval, ...(access ? { access } : {}), [CODING]: true };
 }

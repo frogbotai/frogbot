@@ -72,6 +72,8 @@ import {
   systemCacheTtl,
   withoutAnyCacheControl,
 } from './promptCache.js';
+import { loadRepoContext } from './repo/block.js';
+import { repoContextOn } from './repo/option.js';
 import type { ResolvedAgentSelection } from './service.js';
 import {
   assertAgentAccess,
@@ -130,8 +132,10 @@ export function createAgentInstance(
   const clientTools = (agentConfig.tools ?? []).filter(isClientTool);
   const clientToolSlugs = new Set(clientTools.map(({ slug }) => slug));
   const clientSteps = new WeakSet<ModelMessage[]>();
+  const repoContext = repoContextOn(agentConfig);
   const tools = toAISDKTools(agentConfig.tools, {
     skip: (messages) => clientSteps.has(messages),
+    repoContext,
   });
 
   const mcpServers = agentConfig.mcp ?? [];
@@ -249,6 +253,17 @@ export function createAgentInstance(
           scopes,
           build,
           ...(memory ? { recall: (query, exclude) => recallHits(memory, query, exclude) } : {}),
+          ...(repoContext
+            ? {
+                repo: () =>
+                  loadRepoContext({
+                    req,
+                    chatId,
+                    overrideAccess: ctx.overrideAccess,
+                    appSkills: agentConfig.skills ?? [],
+                  }),
+              }
+            : {}),
         });
 
         run.baseline = chat.baseline;

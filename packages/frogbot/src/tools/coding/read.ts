@@ -2,9 +2,12 @@ import { posix } from 'node:path';
 
 import { z } from 'zod';
 
+import { logSkipped } from '../../agents/repo/files.js';
+import { deliveredIn, formatNested, nestedInstructions } from '../../agents/repo/nested.js';
 import { saveChatAsset } from '../../chat/saveAsset.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
 import type { VMDirEntry, VMTargetArgs } from '../../vm/types.js';
+import { toolCallInfo } from '../callInfo.js';
 import { bare } from '../summary.js';
 import type { Tool, ToolCtx } from '../types.js';
 import { plainFileErrors, readBytes, refuse } from './files.js';
@@ -46,7 +49,13 @@ export type ReadMedia = {
   asset: string;
 };
 
-export type ReadResult = ReadText | ReadDirectory | ReadMedia;
+/** A folder's own instructions, shown once per compaction window after a read inside it. */
+export type ReadInstructions = { path: string; sha256: string; text: string };
+
+export type ReadResult = (ReadText | ReadDirectory | ReadMedia) & {
+  /** The `AGENTS.md` or `CLAUDE.md` of the folders the read went into, nearest last. */
+  instructions?: ReadInstructions[];
+};
 
 const readInput = z
   .object({
@@ -289,7 +298,34 @@ async function readFile(ctx: ToolCtx, target: VMTargetArgs, input: ReadInput): P
   return textPage(ctx, target, input);
 }
 
-function textOf(output: ReadResult): string {
+async function withInstructions(
+  ctx: ToolCtx,
+  target: VMTargetArgs,
+  output: ReadResult,
+): Promise<ReadResult> {
+  const call = toolCallInfo(ctx);
+
+  if (!call?.repoContext) return output;
+
+  try {
+    const instructions = await nestedInstructions({
+      req: ctx.req,
+      vmId: target.id,
+      path: output.path,
+      overrideAccess: ctx.overrideAccess,
+      directory: output.type === 'directory',
+      delivered: deliveredIn(call.messages),
+    });
+
+    return instructions.length === 0 ? output : { ...output, instructions };
+  } catch (error) {
+    logSkipped(ctx.req, `instructions near '${output.path}'`, error);
+
+    return output;
+  }
+}
+
+function bodyOf(output: ReadResult): string {
   if (output.type === 'media') {
     return `Read ${output.mimeType === 'application/pdf' ? 'PDF' : 'image'} ${output.path} (${output.size} bytes).`;
   }
@@ -311,6 +347,10 @@ function textOf(output: ReadResult): string {
   const more = output.next ? [`[More left: call again with offset: ${output.next}]`] : [];
 
   return [head, ...body, ...more].join('\n');
+}
+
+function textOf(output: ReadResult): string {
+  return [bodyOf(output), ...(output.instructions ?? []).map(formatNested)].join('\n\n');
 }
 
 /**
@@ -337,8 +377,12 @@ export function read(options: CodingToolOptions = {}): Tool<typeof readInput, Re
     annotations: { readOnlyHint: true, openWorldHint: false },
     ...shared,
     async execute(input, ctx) {
-      return onChatVM(ctx, (target) =>
-        plainFileErrors(input.path, () => readFile(ctx, target, input)),
+      return onChatVM(ctx, async (target) =>
+        withInstructions(
+          ctx,
+          target,
+          await plainFileErrors(input.path, () => readFile(ctx, target, input)),
+        ),
       );
     },
     modelOutput(output) {

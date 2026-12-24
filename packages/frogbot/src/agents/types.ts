@@ -128,6 +128,13 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   channels?: readonly ChannelPieceInstance[];
   skills?: readonly SkillConfig[];
   /**
+   * Shows an agent with coding tools its chat repo's own rules: the root `AGENTS.md`, else `CLAUDE.md`, and the skills in
+   * `.claude/skills` and `.agents/skills` when a chat starts, and a folder's own `AGENTS.md` when `read` goes there.
+   * Repo text is fenced as the repo's, and never changes tools, access or approval. `false` reads none of it.
+   * @default true
+   */
+  repoContext?: boolean;
+  /**
    * Agents this agent may consult. Gives it the `ask_agent` tool; each slug must name another
    * configured agent whose `mode` is `subagent` or `all`.
    */
