@@ -2,6 +2,7 @@ import { definePlugin } from 'frogbot';
 
 import { environmentsAdapter } from './adapter.js';
 import { checkEnvironments } from './config.js';
+import { setupsCollection } from './setups.js';
 import type { EnvironmentsPluginOptions } from './types.js';
 
 export { env, trustedHosts } from './config.js';
@@ -35,6 +36,10 @@ export const environmentsPlugin = definePlugin<EnvironmentsPluginOptions>({
       );
     }
 
-    return { ...config, vm: environmentsAdapter({ adapter: config.vm, environments }) };
+    return {
+      ...config,
+      collections: [...(config.collections ?? []), setupsCollection()],
+      vm: environmentsAdapter({ adapter: config.vm, environments }),
+    };
   },
 });

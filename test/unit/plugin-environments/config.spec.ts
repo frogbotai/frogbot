@@ -157,7 +157,7 @@ describe('machineFor', () => {
 describe('cloneCommand', () => {
   it('sends the placeholder as Basic auth to the repo origin only, and skips an earlier clone', () => {
     expect(cloneCommand({ url: 'https://github.com/acme/app.git', branch: 'main' }, true)).toBe(
-      'test -e .git || git -c "http.https://github.com/.extraHeader=Authorization: Basic $FROGBOT_GIT_BASIC" ' +
+      `test -e .git || git -c 'http.https://github.com/.extraHeader=Authorization: Basic '"$FROGBOT_GIT_BASIC" ` +
         "clone --branch 'main' -- 'https://github.com/acme/app.git' .",
     );
     expect(cloneCommand({ url: "https://github.com/acme/it's.git" }, false)).toBe(

@@ -6,11 +6,11 @@ import { z } from 'zod';
 
 export const usersSlug = 'users';
 
-/** A piece whose linked account is one secret token. */
+/** A piece whose linked account is one `accessToken`. */
 export const forge = definePiece({
   slug: 'forge',
   label: 'Forge',
-  auth: z.object({ token: z.string().min(1) }),
+  auth: z.object({ accessToken: z.string().min(1) }),
   client: ({ auth }: { auth: unknown }) => auth,
   actions: [],
 })();

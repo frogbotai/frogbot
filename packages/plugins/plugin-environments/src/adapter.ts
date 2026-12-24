@@ -11,17 +11,16 @@ import {
 } from 'frogbot/vm';
 
 import { hasSetup, machineFor, repoCredential, setupNetwork } from './config.js';
-import { cloneCommand, isReady, markReady, masker, runStep, startScript } from './scripts.js';
+import { cloneCommand, masked, masker, runStep, startScript, stepRunning } from './scripts.js';
+import { setupStore } from './setups.js';
 import type { Environment } from './types.js';
 import { lookUpValues } from './values.js';
-
-type Phase = 'agent' | 'setup';
 
 type StartArgs = Parameters<VMAdapter['start']>[0];
 
 /**
  * Wraps the app's VM adapter so VMs made from an environment get its machine, its credential values on every start
- * and resume, and its clone, setup and start scripts.
+ * and resume, and its clone, setup and start scripts. Whether a VM's setup ran is kept outside the VM.
  */
 export function environmentsAdapter({
   adapter: inner,
@@ -31,8 +30,6 @@ export function environmentsAdapter({
   environments: Map<string, Environment>;
 }): VMAdapter {
   let app: FrogBot | undefined;
-  const phases = new Map<string, Phase>();
-  const failures = new Map<string, string>();
   const preparing = new Map<string, Promise<void>>();
 
   function frogbot(): FrogBot {
@@ -43,6 +40,8 @@ export function environmentsAdapter({
     return app;
   }
 
+  const setups = setupStore(frogbot);
+
   async function loaded(vmId: string): Promise<{ vm: VM; environment?: Environment }> {
     const vm = await frogbot().vm.get({ id: vmId });
     const environment = vm.environment ? environments.get(vm.environment) : undefined;
@@ -50,8 +49,12 @@ export function environmentsAdapter({
     return { vm, ...(environment ? { environment } : {}) };
   }
 
-  function setupSpec(vm: VM, environment: Environment): VMNetwork {
-    return specOf({ ...vm.machine, network: setupNetwork(environment) }).network;
+  async function valuesFor(vmId: string, credentials: VMCredentials): Promise<VMCredentials> {
+    const { environment, vm } = await loaded(vmId);
+
+    return environment
+      ? { ...credentials, ...(await lookUpValues({ environment, frogbot: frogbot(), vm })) }
+      : credentials;
   }
 
   async function prepare({
@@ -71,9 +74,20 @@ export function environmentsAdapter({
       ...(args.signal ? { signal: args.signal } : {}),
     };
 
-    const agent = args.network ?? specOf(vm.machine).network;
-    const networks: Record<Phase, VMNetwork> = { agent, setup: setupSpec(vm, environment) };
     const mask = masker(values);
+    const setup = await setups.get(args.vmId);
+    const cold = (await masked(mask, () => inner.inspect(ref))).state !== 'running';
+
+    if (!cold && args.network !== undefined) {
+      await masked(mask, () => inner.start({ ...args, credentials: values }));
+    }
+
+    const needsSetup = hasSetup(environment) && !setup.ready;
+
+    if (!cold && !needsSetup) return;
+
+    const agent = args.network ?? specOf(vm.machine).network;
+    const setupSpec = specOf({ ...vm.machine, network: setupNetwork(environment) }).network;
     let driver: VMDriver | undefined;
 
     const connect = async () =>
@@ -82,7 +96,7 @@ export function environmentsAdapter({
         ...(vm.machine.workdir ? { workdir: vm.machine.workdir } : {}),
       }));
 
-    async function boot(phase: Phase): Promise<void> {
+    async function boot(network: VMNetwork): Promise<void> {
       const { state } = await inner.inspect(ref);
 
       if (state === 'running' || state === 'paused') await inner.stop(ref);
@@ -94,25 +108,15 @@ export function environmentsAdapter({
         ...ref,
         ...(args.branchable === undefined ? {} : { branchable: args.branchable }),
         credentials: values,
-        network: networks[phase],
+        network,
       });
-
-      phases.set(args.vmId, phase);
     }
 
     try {
-      const cold = (await inner.inspect(ref)).state !== 'running';
-      let booted = false;
-
-      if (cold) {
-        await boot(phases.get(args.vmId) === 'setup' ? 'setup' : 'agent');
-        booted = true;
-      } else if (args.network !== undefined) {
-        await inner.start({ ...args, credentials: values });
-      }
-
-      if (hasSetup(environment) && !(await isReady(await connect()))) {
-        if (phases.get(args.vmId) !== 'setup') await boot('setup');
+      if (needsSetup) {
+        if (cold || !(await stepRunning(await connect(), ['clone', 'setup']))) {
+          await boot(setupSpec);
+        }
 
         if (environment.repo) {
           await runStep({
@@ -133,23 +137,22 @@ export function environmentsAdapter({
             ...(args.signal ? { signal: args.signal } : {}),
           });
         }
-
-        await boot('agent');
-        await markReady(await connect());
-        booted = true;
       }
 
-      if (booted && environment.scripts?.start) {
+      await boot(agent);
+
+      if (needsSetup || setup.failure !== null) {
+        await setups.set(args.vmId, { ready: setup.ready || needsSetup, failure: null });
+      }
+
+      if (environment.scripts?.start) {
         await startScript(await connect(), environment.scripts.start);
       }
-
-      failures.delete(args.vmId);
     } catch (error) {
       const reason = mask(error instanceof Error ? error.message : String(error));
 
-      failures.set(args.vmId, reason);
+      await setups.set(args.vmId, { failure: reason });
       await inner.stop(ref).catch(() => undefined);
-      phases.delete(args.vmId);
 
       await frogbot()
         .vm.inspect({ id: args.vmId })
@@ -175,9 +178,7 @@ export function environmentsAdapter({
     };
 
     if (!hasSetup(environment) && !environment.scripts?.start) {
-      await inner.start({ ...args, credentials: values });
-
-      return;
+      return masked(masker(values), () => inner.start({ ...args, credentials: values }));
     }
 
     const running = preparing.get(args.vmId);
@@ -229,48 +230,48 @@ export function environmentsAdapter({
 
       if (!environment || !hasSetup(environment)) return inner.create(args);
 
-      const created = await inner.create({
+      return inner.create({
         ...args,
         machine: {
           ...args.machine,
           network: specOf({ ...args.machine, network: setupNetwork(environment) }).network,
         },
       });
-
-      phases.set(args.vmId, 'setup');
-
-      return created;
     },
     ...(inner.lookup ? { lookup: inner.lookup } : {}),
     async inspect(args) {
-      const failure = failures.get(args.vmId);
+      const { failure } = await setups.get(args.vmId);
 
-      return failure === undefined ? inner.inspect(args) : { state: 'failed', reason: failure };
+      return failure === null ? inner.inspect(args) : { state: 'failed', reason: failure };
     },
     start,
     stop: inner.stop,
     async destroy(args) {
       await inner.destroy(args);
-      phases.delete(args.vmId);
-      failures.delete(args.vmId);
+      await setups.forget(args.vmId);
     },
     ...(inner.pause ? { pause: inner.pause } : {}),
     ...(inner.resume
       ? {
           async resume(args: Parameters<NonNullable<VMAdapter['resume']>>[0]) {
-            const { environment, vm } = await loaded(args.vmId);
-            const values = environment
-              ? {
-                  ...args.credentials,
-                  ...(await lookUpValues({ environment, frogbot: frogbot(), vm })),
-                }
-              : args.credentials;
+            const values = await valuesFor(args.vmId, args.credentials);
 
-            await inner.resume!({ ...args, credentials: values });
+            await masked(masker(values), () => inner.resume!({ ...args, credentials: values }));
           },
         }
       : {}),
-    ...(inner.branch ? { branch: inner.branch } : {}),
+    ...(inner.branch
+      ? {
+          async branch(args: Parameters<NonNullable<VMAdapter['branch']>>[0]) {
+            const copy = await inner.branch!(args);
+            const { ready } = await setups.get(args.source.vmId);
+
+            if (ready) await setups.set(args.vmId, { ready });
+
+            return copy;
+          },
+        }
+      : {}),
     connect: inner.connect,
   };
 }

@@ -16,17 +16,11 @@ function tokenOf(auth: unknown, name: string, piece: string): string {
     const record = auth as Record<string, unknown>;
 
     if (typeof record.accessToken === 'string' && record.accessToken) return record.accessToken;
-
-    const strings = Object.values(record).filter(
-      (value): value is string => typeof value === 'string' && value !== '',
-    );
-
-    if (strings.length === 1) return strings[0];
   }
 
   throw frogbotError(
     'vm.invalid',
-    `The credential '${name}' comes from '${piece}', whose linked account has no single token to send.`,
+    `The credential '${name}' comes from '${piece}', whose linked account has no \`accessToken\` to send.`,
   );
 }
 

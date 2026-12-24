@@ -38,7 +38,7 @@ describe('environmentsPlugin', () => {
         owner: { id: user.id, collection: usersSlug },
         piece: 'forge',
         method: 'secret',
-        credential: { token },
+        credential: { accessToken: token },
       });
     }
 
@@ -52,12 +52,6 @@ describe('environmentsPlugin', () => {
   }
 
   const commands = (needle: string) => ran.filter(({ command }) => command.includes(needle));
-
-  async function fileText(id: string, path: string): Promise<string> {
-    const { body } = await frogbot.vm.files.read({ id, path });
-
-    return new Response(body).text();
-  }
 
   beforeAll(async () => {
     process.env.TEST_NPM_TOKEN = NPM;
@@ -119,7 +113,7 @@ describe('environmentsPlugin', () => {
     const [clone] = commands(' clone ');
 
     expect(clone?.command).toContain(
-      '-c "http.https://github.com/.extraHeader=Authorization: Basic $FROGBOT_GIT_BASIC"',
+      `-c 'http.https://github.com/.extraHeader=Authorization: Basic '"$FROGBOT_GIT_BASIC"`,
     );
     expect(clone?.env.FROGBOT_GIT_BASIC).toBe(fakeVMPlaceholder('FROGBOT_GIT_BASIC'));
     expect(clone?.env.GITHUB_TOKEN).toBe(fakeVMPlaceholder('GITHUB_TOKEN'));
@@ -134,7 +128,6 @@ describe('environmentsPlugin', () => {
       NPM_TOKEN: NPM,
       FROGBOT_GIT_BASIC: BASIC,
     });
-    expect(await fileText(created.id, '/.frogbot/environment-ready')).toBe('ready\n');
 
     await frogbot.vm.start({ id: created.id, user });
 
@@ -195,7 +188,7 @@ describe('environmentsPlugin', () => {
 
     await (
       await frogbot.connections.store
-    ).upsert({ app: 'bot', piece: 'forge', method: 'secret', credential: { token: BOT } });
+    ).upsert({ app: 'bot', piece: 'forge', method: 'secret', credential: { accessToken: BOT } });
 
     const created = await frogbot.vm.create({ environment: 'bot', user });
 
@@ -273,5 +266,86 @@ describe('environmentsPlugin', () => {
     expect(fake.simulate.credentials(created.binding!)).toEqual({});
 
     delete process.env.TEST_NEW_TOKEN;
+  });
+
+  function restartedAdapter() {
+    const restarted = environmentsAdapter({
+      adapter: vm,
+      environments: new Map(environments.map((each) => [each.name, each])),
+    });
+
+    return restarted.init?.({ frogbot }).then(() => restarted) ?? restarted;
+  }
+
+  it('never boots a ready VM back onto the setup network after the server restarts', async () => {
+    const user = await createUser('ready@example.com', GITHUB);
+    const created = await frogbot.vm.create({ environment: 'node-web', user });
+
+    await frogbot.vm.start({ id: created.id, user });
+    await frogbot.vm.stop({ id: created.id, user });
+    boots.length = 0;
+
+    const restarted = await restartedAdapter();
+
+    await restarted.start({ vmId: created.id, binding: created.binding!, credentials: {} });
+
+    expect(boots).toHaveLength(1);
+    expect(boots[0]).not.toBe('open');
+    expect(commands('pnpm install')).toHaveLength(1);
+    expect(commands(' clone ')).toHaveLength(1);
+  });
+
+  it('starts a branch of a ready VM on the agent network, without running setup again', async () => {
+    const user = await createUser('brancher@example.com', GITHUB);
+    const created = await frogbot.vm.create({ environment: 'node-web', user });
+
+    await frogbot.vm.start({ id: created.id, user, branchable: true });
+
+    const copy = await frogbot.vm.branch({ id: created.id, user });
+
+    boots.length = 0;
+    await frogbot.vm.start({ id: copy.id, user });
+
+    expect(boots.filter((network) => network === 'open')).toHaveLength(0);
+    expect(commands('pnpm install')).toHaveLength(1);
+  });
+
+  it('keeps a failed setup failed after a server restart, and leaves the VM stopped', async () => {
+    fake.capabilities.credentials = 'env';
+
+    const user = await createUser('failed@example.com', GITHUB);
+    const created = await frogbot.vm.create({ environment: 'leaky', user });
+
+    await expect(frogbot.vm.start({ id: created.id, user })).rejects.toMatchObject({
+      code: 'vm.failed',
+    });
+
+    const restarted = await restartedAdapter();
+    const ref = { vmId: created.id, binding: created.binding! };
+
+    expect(await restarted.inspect(ref)).toMatchObject({
+      state: 'failed',
+      reason: expect.stringContaining('auth failed for ***'),
+    });
+    expect((await fake.inspect(ref)).state).toBe('stopped');
+  });
+
+  it('runs a failing setup once when two starts race, and fails both with the output masked', async () => {
+    fake.capabilities.credentials = 'env';
+
+    const user = await createUser('race-fail@example.com', GITHUB);
+    const created = await frogbot.vm.create({ environment: 'leaky', user });
+
+    const results = await Promise.allSettled([
+      frogbot.vm.start({ id: created.id, user }),
+      frogbot.vm.start({ id: created.id, user }),
+    ]);
+
+    expect(commands('leaky-setup')).toHaveLength(1);
+
+    for (const result of results) {
+      expect(result.status).toBe('rejected');
+      expect(String((result as PromiseRejectedResult).reason?.message)).not.toContain(GITHUB);
+    }
   });
 });

@@ -3,9 +3,17 @@
 Define the machines FrogBot VMs start from in config: image, size, env vars, a repo, setup and start scripts, the hosts the VM may reach, and which secret goes to which host.
 
 ```ts
+import { createGithub } from '@frogbotai/piece-github';
 import { env, environmentsPlugin } from '@frogbotai/plugin-environments';
 import { smolvmAdapter } from '@frogbotai/vm-smolvm';
 import { buildConfig } from 'frogbot';
+
+const github = createGithub({
+  oauth: {
+    clientId: process.env.GITHUB_CLIENT_ID!,
+    clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+  },
+});
 
 export default buildConfig({
   vm: smolvmAdapter({ url: process.env.SMOLVM_URL }),

@@ -1,15 +1,14 @@
 import { randomUUID } from 'node:crypto';
 
-import { frogbotError } from 'frogbot';
+import { frogbotError, type FrogBotErrorCode, isFrogBotError } from 'frogbot';
 import type { VMCredentials, VMDriver } from 'frogbot/vm';
 
 import { GIT_CREDENTIAL } from './config.js';
 import type { Environment } from './types.js';
 
-/** Where a VM records that its clone and setup script ran. */
-export const READY_MARKER = '/.frogbot/environment-ready';
-
 const OUTPUT_LIMIT = 4000;
+
+const prefixOf = (kind: string) => `frogbot-environment-${kind}-`;
 
 function quote(value: string): string {
   return `'${value.replaceAll("'", `'\\''`)}'`;
@@ -18,10 +17,14 @@ function quote(value: string): string {
 /** Hides credential values in text. `longest` is the longest text it hides. */
 export type Mask = ((text: string) => string) & { longest: number };
 
-/** Replaces every credential value, and its base64 form, with `***`. */
+/** Replaces every credential value, its base64 form and each line of a multi-line value with `***`. */
 export function masker(values: VMCredentials): Mask {
   const secrets = Object.values(values)
-    .flatMap((value) => [value, Buffer.from(value).toString('base64')])
+    .flatMap((value) => [
+      value,
+      Buffer.from(value).toString('base64'),
+      ...(value.includes('\n') ? value.split('\n').map((line) => line.trim()) : []),
+    ])
     .filter((value) => value.length > 0)
     .sort((a, b) => b.length - a.length);
 
@@ -41,7 +44,7 @@ export function cloneCommand(
 ): string {
   const { origin } = new URL(repo.url);
   const header = authenticated
-    ? `-c "http.${origin}/.extraHeader=Authorization: Basic $${GIT_CREDENTIAL}" `
+    ? `-c ${quote(`http.${origin}/.extraHeader=Authorization: Basic `)}"$${GIT_CREDENTIAL}" `
     : '';
 
   const branch = repo.branch ? `--branch ${quote(repo.branch)} ` : '';
@@ -67,7 +70,7 @@ export async function runStep({
   mask: Mask;
   signal?: AbortSignal;
 }): Promise<void> {
-  const prefix = `frogbot-environment-${kind}-`;
+  const prefix = prefixOf(kind);
   const running = (await driver.exec.list()).find(
     ({ execId, running: alive }) => alive && execId.startsWith(prefix),
   );
@@ -122,11 +125,27 @@ export async function startScript(driver: VMDriver, command: string): Promise<vo
   await driver.exec.start({ execId: `frogbot-environment-start-${randomUUID()}`, command });
 }
 
-export async function isReady(driver: VMDriver): Promise<boolean> {
-  return (await driver.files.stat({ path: READY_MARKER })) !== null;
+/** Whether a step of one of these kinds is still running, from an earlier attempt or another server. */
+export async function stepRunning(driver: VMDriver, kinds: string[]): Promise<boolean> {
+  return (await driver.exec.list()).some(
+    ({ execId, running }) => running && kinds.some((kind) => execId.startsWith(prefixOf(kind))),
+  );
 }
 
-export async function markReady(driver: VMDriver): Promise<void> {
-  await driver.files.mkdir({ path: '/.frogbot' });
-  await driver.files.write({ path: READY_MARKER, body: new TextEncoder().encode('ready\n') });
+/** Runs `run`, and rethrows its error with every value in the message hidden. */
+export async function masked<T>(mask: Mask, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const hidden = mask(message);
+
+    if (hidden === message && error instanceof Error) throw error;
+
+    if (isFrogBotError(error) && Object.hasOwn(frogbotError.definitions, error.code)) {
+      throw frogbotError(error.code as FrogBotErrorCode, { detail: hidden, status: error.status });
+    }
+
+    throw new Error(hidden);
+  }
 }
