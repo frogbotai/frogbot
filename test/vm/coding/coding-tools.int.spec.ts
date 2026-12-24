@@ -1,0 +1,239 @@
+import { fileURLToPath } from 'node:url';
+
+import type { FrogBotInstance } from 'frogbot';
+import type { BashOutputResult, BashResult } from 'frogbot/tools';
+import { bash, bashKill, bashOutput, codingTools } from 'frogbot/tools';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
+import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
+import { clearAndSeed } from '../../__helpers/shared/clearAndSeed/index.js';
+import { policy, ran, usersSlug } from './shared.js';
+
+const dirname = fileURLToPath(new URL('.', import.meta.url));
+
+type User = NonNullable<Parameters<FrogBotInstance['vm']['get']>[0]['user']>;
+
+type Ctx = Parameters<ReturnType<typeof bash>['execute']>[1];
+
+let calls = 0;
+
+describe('coding tools: bash', () => {
+  let booted: BootedFrogBot;
+  let frogbot: FrogBotInstance;
+  let owner: User;
+
+  async function createUser(email: string): Promise<User> {
+    const user = await frogbot.create({
+      collection: usersSlug,
+      data: { email, password: 'frogbot-test-password' },
+      overrideAccess: true,
+    });
+
+    return { ...user, collection: usersSlug };
+  }
+
+  async function ctxOf({
+    chatId = 'chat-1',
+    user = owner,
+    overrideAccess = false,
+  }: { chatId?: string | null; user?: User; overrideAccess?: boolean } = {}): Promise<Ctx> {
+    const req = await frogbot.createRequest({});
+
+    req.user = user;
+    calls += 1;
+
+    return {
+      req,
+      agent: {
+        slug: 'coder',
+        runId: 'run-1',
+        toolCallId: `call-${calls}`,
+        ...(chatId === null ? {} : { chatId }),
+      },
+      overrideAccess,
+    };
+  }
+
+  async function chatVMs(chatId = 'chat-1') {
+    const { docs } = await frogbot.vm.find({ contextRef: { collection: 'chats', id: chatId } });
+
+    return docs;
+  }
+
+  async function run(command: string, extra: Record<string, unknown> = {}, ctx?: Ctx) {
+    return (await bash().execute({ command, ...extra }, ctx ?? (await ctxOf()))) as BashResult;
+  }
+
+  beforeAll(async () => {
+    booted = await bootFrogBot(dirname);
+    frogbot = booted.frogbot;
+  });
+
+  afterAll(async () => {
+    await booted?.shutdown();
+  });
+
+  beforeEach(async () => {
+    await clearAndSeed(frogbot, 'empty');
+    owner = await createUser('coder@example.com');
+    ran.length = 0;
+  });
+
+  afterEach(() => {
+    delete policy.read;
+    delete policy.write;
+  });
+
+  it('codingTools returns the three bash tools, none asking by default', () => {
+    const tools = codingTools();
+
+    expect(tools.map(({ slug }) => slug)).toEqual(['bash', 'bash_output', 'bash_kill']);
+    expect(tools.map(({ approval }) => approval)).toEqual([false, false, false]);
+    expect(codingTools({ approval: 'ask' }).map(({ approval }) => approval)).toEqual([
+      'ask',
+      'ask',
+      'ask',
+    ]);
+    expect(() => codingTools({ secrets: true } as never)).toThrow('unknown option `secrets`');
+  });
+
+  it('refuses a run with no chat', async () => {
+    await expect(run('echo hi', {}, await ctxOf({ chatId: null }))).rejects.toThrow(
+      'this run has no chat',
+    );
+    expect((await frogbot.vm.find({})).docs).toHaveLength(0);
+  });
+
+  it('makes one running VM for parallel first calls, owned by the run user, and reuses it', async () => {
+    const results = await Promise.all(['one', 'two', 'three'].map(async (command) => run(command)));
+
+    expect(results.map(({ output }) => output)).toEqual(['one\n', 'two\n', 'three\n']);
+
+    const [made, ...others] = await chatVMs();
+
+    expect(others).toHaveLength(0);
+    expect(made).toMatchObject({
+      owner: { collection: usersSlug, id: String(owner.id) },
+      contextRefs: [{ collection: 'chats', id: 'chat-1' }],
+      environment: null,
+      state: 'running',
+    });
+
+    await run('again');
+
+    expect((await chatVMs()).map(({ id }) => id)).toEqual([made.id]);
+  });
+
+  it('finds a VM the app made for the chat, and keeps the oldest when there are two', async () => {
+    const first = await frogbot.vm.create({
+      user: owner,
+      contextRefs: [{ collection: 'chats', id: 'chat-1' }],
+    });
+
+    await frogbot.vm.create({ user: owner, contextRefs: [{ collection: 'chats', id: 'chat-1' }] });
+    await run('echo');
+
+    expect((await frogbot.vm.get({ id: first.id })).state).toBe('running');
+    expect((await chatVMs()).filter(({ state }) => state === 'running')).toHaveLength(1);
+  });
+
+  it('runs bash -c with the non-interactive env, in workdir, and strips colour and progress', async () => {
+    const result = await run('progress', { workdir: '/workspace/app' });
+
+    expect(ran.at(-1)).toMatchObject({
+      command: 'progress',
+      cwd: '/workspace/app',
+      env: { CI: '1', GIT_TERMINAL_PROMPT: '0', PAGER: 'cat', TERM: 'dumb' },
+    });
+    expect(result).toEqual({ output: 'green\n100%\ndone\n', truncated: false, exit: 0 });
+    expect(bash().modelOutput!(result).text).toBe('Exit code 0.\ngreen\n100%\ndone\n');
+  });
+
+  it('cuts a failed 200 KiB build to its head and tail, exit first, with the full log in the VM', async () => {
+    const result = await run('build');
+    const { text } = bash().modelOutput!(result);
+
+    expect(result).toMatchObject({ exit: 2, truncated: true });
+    expect(result.outputPath).toMatch(/^\/tmp\/frogbot\/bash\/bash-call-\d+\.log$/);
+    expect(text.startsWith('Exit code 2.\n1 x')).toBe(true);
+    expect(text.endsWith('error TS2304: last line')).toBe(true);
+    expect(text).toContain(`full output in ${result.outputPath}`);
+    expect(text.split('\n').length).toBeLessThanOrEqual(2_000);
+    expect(Buffer.byteLength(text)).toBeLessThanOrEqual(50 * 1024);
+
+    const [made] = await chatVMs();
+    const file = await frogbot.vm.files.read({ id: made.id, path: String(result.outputPath) });
+    const full = await new Response(file.body).text();
+
+    expect(full.split('\n')).toHaveLength(2_050);
+    expect(full).toContain('1024 x');
+  });
+
+  it('returns a timeout as a result', async () => {
+    const result = await run('hang', { timeout: 50 });
+
+    expect(result).toMatchObject({ timeout: true, output: '' });
+    expect(bash().modelOutput!(result).text).toContain('Timed out');
+  });
+
+  it('polls a background command to its exit, and kills another', async () => {
+    const started = (await bash().execute(
+      { command: 'wait 100', background: true },
+      await ctxOf(),
+    )) as { shellId: string };
+
+    expect(started.shellId).toMatch(/^bash-call-/);
+
+    let polled: BashOutputResult = { output: '', next: 0, running: true, truncated: false };
+
+    for (let round = 0; polled.running && round < 20; round += 1) {
+      polled = await bashOutput().execute(
+        { shellId: started.shellId, after: polled.next },
+        await ctxOf(),
+      );
+    }
+
+    expect(polled).toMatchObject({ running: false, exit: 0, output: 'finished\n', next: 9 });
+
+    const hung = (await bash().execute({ command: 'hang', background: true }, await ctxOf())) as {
+      shellId: string;
+    };
+
+    expect(await bashOutput().execute({ shellId: hung.shellId }, await ctxOf())).toMatchObject({
+      running: true,
+    });
+
+    await bashKill().execute({ shellId: hung.shellId }, await ctxOf());
+
+    expect(await bashOutput().execute({ shellId: hung.shellId }, await ctxOf())).toMatchObject({
+      running: false,
+      signal: 'SIGKILL',
+    });
+  });
+
+  it('starts a stopped chat VM again and runs the command', async () => {
+    await run('first');
+
+    const [made] = await chatVMs();
+
+    await frogbot.vm.stop({ id: made.id });
+
+    expect((await run('second')).output).toBe('second\n');
+    expect((await frogbot.vm.get({ id: made.id })).state).toBe('running');
+  });
+
+  it("refuses a person who may read the chat's VM but not write it", async () => {
+    await run('mine');
+
+    const other = await createUser('reader@example.com');
+
+    policy.read = () => true;
+    policy.write = () => false;
+
+    await expect(run('theirs', {}, await ctxOf({ user: other }))).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(ran.map(({ command }) => command)).toEqual(['mine']);
+  });
+});
