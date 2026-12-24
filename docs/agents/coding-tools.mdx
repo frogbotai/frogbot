@@ -1,0 +1,102 @@
+---
+title: "Coding tools"
+sidebarTitle: "Coding tools"
+description: "Give an agent a computer: run commands, read, write and edit files, and search them, in the chat's own VM."
+keywords: ["agents", "tools", "coding", "codingTools", "bash", "read", "write", "edit", "glob", "grep", "vm", "shell"]
+---
+
+Coding tools give an agent the tool set of a coding agent such as Claude Code or OpenCode. It runs commands, reads, writes and edits files, and searches them, in a [VM](/vm/overview) that belongs to the chat. Nothing runs on your app's own server.
+
+## Add every tool
+
+Configure a [VM adapter](/vm/overview) first, then list the tools:
+
+```ts
+// src/agents/coder.ts
+import type { AgentConfig } from 'frogbot'
+import { codingTools } from 'frogbot/tools'
+
+export const coder: AgentConfig = {
+  slug: 'coder',
+  model: 'smart',
+  instructions: 'Build what the person asks for in your VM, and run the tests before you say it works.',
+  tools: [...codingTools()]
+}
+```
+
+## Add one tool at a time
+
+Each function takes the same options as `codingTools`:
+
+```ts
+import { bash, edit, glob, grep, read } from 'frogbot/tools'
+
+tools: [read(), glob(), grep(), edit(), bash({ approval: 'ask' })]
+```
+
+This agent can look around and edit files on its own, and asks before each command.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `approval` | [`approval`](/chat/tool-approval) option | `false` | Whether a person approves each call. Nothing asks by default. |
+| `access` | `(args) => boolean \| Promise<boolean>` | — | Whether the run's user is offered the tool, as for any [tool](/agents/overview). |
+
+## The chat's VM
+
+Every coding tool works in one VM per chat. The first call finds the chat's VM, or creates it with `frogbot.vm.create({ contextRefs: [the chat] })` and starts it. The run's user owns it, and every later call in the chat, from any server, uses the same one. A stopped VM is started again on the next call.
+
+- **A run without a chat is refused.** Leave the coding tools off agents that run outside a chat, such as a scheduled job with no chat.
+- **Every call uses the run's access.** A person who can't use the chat's VM gets an error, never someone else's machine. See [VM access](/vm/overview#access).
+- **No network by default.** A VM the tools create has no `machine`, so it reaches nothing on the network. To give the chat a machine of your own, with an image, network hosts or credentials, create its VM before the first message with the chat as a context ref; the tools find it instead of creating one.
+- **The image.** The VM uses your adapter's default image. Picking one per agent comes with the agent's `environment` field ([#903](https://github.com/frogbotai/frogbot/issues/903)).
+
+## What each tool does
+
+| Function | Tool the model sees | Model sends | Returns |
+| --- | --- | --- | --- |
+| `bash` | `bash` | `command`, `workdir?`, `timeout?`, `background?` | `{ output, exit?, signal?, timeout?, truncated, outputPath? }`, or `{ shellId }` in the background |
+| `bashOutput` | `bash_output` | `shellId`, `after?` | `{ output, next, running, more, exit? }` |
+| `bashKill` | `bash_kill` | `shellId` | `{ shellId, killed: true }` |
+| `read` | `read` | `path`, `offset?`, `limit?` | `{ type: 'text', lines }`, `{ type: 'directory', entries }`, or `{ type: 'media' }` for an image or PDF |
+| `write` | `write` | `path`, `content` | `{ path, created, bytes }` |
+| `edit` | `edit` | `path`, `oldString`, `newString`, `replaceAll?` | `{ path, replacements }` |
+| `glob` | `glob` | `pattern`, `path?`, `limit?` | `{ files, truncated }` |
+| `grep` | `grep` | `pattern`, `path?`, `include?`, `literal?`, `caseSensitive?`, `limit?` | `{ matches: [{ path, line, text }], truncated }` |
+
+### bash
+
+`bash` runs `bash -c <command>` with `CI=1`, `GIT_TERMINAL_PROMPT=0`, `PAGER=cat`, `TERM=dumb` and no stdin, so nothing waits for a person, a pager or a password. It runs in `workdir`, or the VM's working directory.
+
+- **Timeout.** 2 minutes in the foreground unless `timeout` (milliseconds) says otherwise; `0` turns it off, and there is no maximum. A command that times out is a result with `timeout: true`, not an error. Stopping the chat stops the command.
+- **Output.** Colour codes and overwritten progress lines are stripped. Output past the tool's limit, 2,000 lines or 50 KiB, keeps its first and last half with a marker between them, and the full output is saved in the VM at `outputPath`, which a later command can `grep` or `tail`. The model sees the exit first, so a failed build's last lines always reach it. The chat stores only the cut output.
+- **Background.** `background: true` returns a `shellId` at once, for a dev server or a long build. `bash_output` returns what it printed since `after`, with `next` to pass as the next `after`, and its exit once it ended; `bash_kill` stops it. Background commands live in the VM, so they keep running and can be read from any server.
+
+### read
+
+`read` returns up to 2,000 lines or 50 KiB a call, numbered, and `offset` and `limit` page through the rest. A line longer than 2,000 characters is cut. A directory returns its entries, and a binary file is refused. An image or a PDF up to 20 MiB is saved as a chat asset and handed to the model as a file, so it can look at a screenshot it took.
+
+### write and edit
+
+`write` replaces a whole file and makes its directories. `edit` replaces `oldString` with `newString`:
+
+- It matches exactly, then with curly quotes and dashes made plain, then ignoring trailing spaces, and keeps the file's line endings.
+- A text that isn't in the file, or is in it more than once without `replaceAll`, is refused with the closest lines or the lines it found, so the model can try again.
+- Neither needs a `read` first. An edit applies when its text still matches once, so a file a command changed is still safe to edit.
+- Edits to one VM run one at a time, and an edit writes only if the file hasn't changed since its own read.
+- Both refuse a path that is, or goes through, a symlink, and `edit` refuses a file that isn't UTF-8.
+
+### glob and grep
+
+Both run [ripgrep](https://github.com/BurntSushi/ripgrep) in the VM and return at most `limit` results, 100 by default. `glob` matches file paths against a pattern such as `**/*.ts`; `grep` searches file contents for a regular expression, or exact text with `literal: true`, in files matching `include`. In a VM without `rg`, they say so, and the model can install it with `bash`.
+
+## Secret files
+
+The coding tools don't hide `.env` files, because `bash` could `cat` them anyway. Keep real keys out of the VM: pass them as [VM credentials](/vm/overview#credentials), which never enter the machine. To have a person approve reads of a `.env` file, set `approval` on `read`:
+
+```ts
+read({ approval: ({ input }) => (/(^|\/)\.env(\.|$)/.test(input.path) ? 'ask' : false) })
+```
+
+## In the chat
+
+Each call folds into the chat's run of steps when it succeeds, with a summary such as **ran 3 commands, 1 failed** or **edited 2 files**. `bash` draws a terminal card, `BashToolRender`, with the command, its output and how it ended. `edit` and `write` draw a diff card, `EditToolRender`, with the lines removed and added. See [UI registries](/chat/ui-registries).

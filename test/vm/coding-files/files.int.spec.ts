@@ -127,6 +127,26 @@ describe('coding tools: files', () => {
     expect(() => edit({ secrets: true } as never)).toThrow('unknown option `secrets`');
   });
 
+  it('draws bash with the terminal card and edit and write with the diff card, all folding', () => {
+    expect(
+      Object.fromEntries(
+        codingTools().map(({ slug, component, ownRow, panel }) => [
+          slug,
+          { component, ownRow, panel },
+        ]),
+      ),
+    ).toEqual({
+      bash: { component: '@frogbotai/ui/chat#BashToolRender' },
+      bash_output: {},
+      bash_kill: {},
+      read: {},
+      write: { component: '@frogbotai/ui/chat#EditToolRender' },
+      edit: { component: '@frogbotai/ui/chat#EditToolRender' },
+      glob: {},
+      grep: {},
+    });
+  });
+
   it('writes a file and its directories with no read first, then reads it back numbered', async () => {
     const written = await call<WriteResult>(write(), {
       path: 'src/deep/app.ts',
