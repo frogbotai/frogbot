@@ -18,6 +18,8 @@ type Ctx = Parameters<ReturnType<typeof bash>['execute']>[1];
 
 let calls = 0;
 
+const SHOWN_BYTES = 50 * 1024 - 1024;
+
 describe('coding tools: bash', () => {
   let booted: BootedFrogBot;
   let frogbot: FrogBotInstance;
@@ -308,5 +310,122 @@ describe('coding tools: bash', () => {
 
     expect(output).toBe(big);
     expect(page).toMatchObject({ more: false, running: false, exit: 1 });
+  });
+
+  it("makes a new VM when the chat's only VM is lost", async () => {
+    const lost = await frogbot.vm.create({
+      user: owner,
+      contextRefs: [{ collection: 'chats', id: 'chat-1' }],
+    });
+
+    await frogbot.update({
+      collection: 'vms',
+      id: lost.id,
+      data: { state: 'lost', binding: null },
+      overrideAccess: true,
+    });
+
+    expect((await run('echo hi')).output).toBe('echo hi\n');
+    expect((await chatVMs()).find(({ state }) => state === 'running')?.id).not.toBe(lost.id);
+  });
+
+  it('keeps a character split across two chunks whole at the page split', async () => {
+    await run('warm');
+    const enc = new TextEncoder();
+    const euro = enc.encode('\u20ac');
+    const headLen = SHOWN_BYTES - 1;
+    const all = new Uint8Array(headLen + 3 + 2);
+    all.fill(0x61, 0, headLen - 1);
+    all[headLen - 1] = euro[0];
+    all.set(euro.subarray(1), headLen);
+    all.set(enc.encode('b\n'), headLen + 2);
+    const split = [
+      { offset: 0, data: all.subarray(0, headLen) },
+      { offset: headLen, data: all.subarray(headLen) },
+    ];
+
+    vi.spyOn(frogbot.vm.exec, 'read').mockImplementation(({ after }) =>
+      Promise.resolve({
+        chunks: split
+          .filter((c) => c.offset + c.data.byteLength > after)
+          .map((c) =>
+            c.offset >= after
+              ? { ...c, stream: 'stdout' as const }
+              : {
+                  offset: after,
+                  stream: 'stdout' as const,
+                  data: c.data.subarray(after - c.offset),
+                },
+          ),
+        next: all.byteLength,
+        exit: { code: 0 },
+      }),
+    );
+
+    let page = await bashOutput().execute({ shellId: 'bash-mb' }, await ctxOf());
+    let out = page.output;
+    const nexts = [page.next];
+
+    while (page.more && nexts.length < 5) {
+      page = await bashOutput().execute({ shellId: 'bash-mb', after: page.next }, await ctxOf());
+      out += page.output;
+      nexts.push(page.next);
+    }
+
+    expect(out).toBe(new TextDecoder().decode(all));
+  });
+
+  it('shows lost output once and pages on past it', async () => {
+    await run('warm');
+    const big = new TextEncoder().encode(
+      `${Array.from({ length: 3_000 }, (_, i) => `l${i}`).join('\n')}\n`,
+    );
+
+    vi.spyOn(frogbot.vm.exec, 'read').mockImplementation(({ after }) => {
+      const from = Math.max(after, 100);
+
+      return Promise.resolve({
+        chunks:
+          from < 100 + big.byteLength
+            ? [{ offset: from, stream: 'stdout', data: big.subarray(from - 100) }]
+            : [],
+        next: 100 + big.byteLength,
+        ...(after < 100 ? { lost: { from: after, to: 100 } } : {}),
+        exit: { code: 0 },
+      });
+    });
+
+    let page = await bashOutput().execute({ shellId: 'bash-lost' }, await ctxOf());
+    let out = page.output;
+
+    while (page.more) {
+      page = await bashOutput().execute({ shellId: 'bash-lost', after: page.next }, await ctxOf());
+      out += page.output;
+    }
+
+    expect(out.match(/was lost/g)).toHaveLength(1);
+    expect(out.replace(/\n?\[output from byte 0 to 100 was lost\]\n/, '')).toBe(
+      new TextDecoder().decode(big),
+    );
+  });
+
+  it('moves on through output that is all UTF-8 continuation bytes', async () => {
+    await run('warm');
+    const bin = new Uint8Array(200_000).fill(0x80);
+
+    vi.spyOn(frogbot.vm.exec, 'read').mockImplementation(({ after }) =>
+      Promise.resolve({
+        chunks:
+          after < bin.byteLength
+            ? [{ offset: after, stream: 'stdout', data: bin.subarray(after) }]
+            : [],
+        next: bin.byteLength,
+        exit: { code: 0 },
+      }),
+    );
+
+    const page = await bashOutput().execute({ shellId: 'bash-bin' }, await ctxOf());
+
+    expect(page.next).toBeGreaterThan(0);
   });
 });

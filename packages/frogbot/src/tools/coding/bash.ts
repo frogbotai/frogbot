@@ -253,6 +253,51 @@ export function bash(
   };
 }
 
+type Segment = { lost: { from: number; to: number } } | { offset: number; data: Uint8Array };
+
+function bytesIn(segments: Segment[]): number {
+  return segments.reduce(
+    (sum, segment) => sum + ('data' in segment ? segment.data.byteLength : 0),
+    0,
+  );
+}
+
+function pageOf(segments: Segment[], end: number): { segments: Segment[]; next: number } {
+  const data = segments.flatMap((segment) => ('data' in segment ? [segment.data] : []));
+  const joined = new Uint8Array(bytesIn(segments));
+  let at = 0;
+
+  for (const part of data) {
+    joined.set(part, at);
+    at += part.byteLength;
+  }
+
+  const { taken } = takeWithin(joined, OUTPUT_LIMITS);
+
+  if (taken.byteLength === joined.byteLength) return { segments, next: end };
+
+  const kept: Segment[] = [];
+  let left = taken.byteLength;
+
+  for (const segment of segments) {
+    if (!('data' in segment)) {
+      kept.push(segment);
+      continue;
+    }
+
+    if (left < segment.data.byteLength) {
+      kept.push({ offset: segment.offset, data: segment.data.subarray(0, left) });
+
+      return { segments: kept, next: segment.offset + left };
+    }
+
+    kept.push(segment);
+    left -= segment.data.byteLength;
+  }
+
+  return { segments: kept, next: end };
+}
+
 const bashOutputInput = z
   .object({
     shellId: z.string().min(1).describe('The `shellId` that `bash` returned.'),
@@ -287,13 +332,12 @@ export function bashOutput(
     ...shared,
     async execute(input, ctx) {
       return onChatVM(ctx, async (target) => {
-        const collected = new Collected();
-        let budget = { ...OUTPUT_LIMITS };
+        const segments: Segment[] = [];
         let next = input.after ?? 0;
         let exit: VMExecExit | undefined;
-        let more = false;
+        let read = 0;
 
-        for (let read = 0; read < MAX_OUTPUT_READS && !more; read += 1) {
+        for (; read < MAX_OUTPUT_READS; read += 1) {
           const page = await ctx.req.frogbot.vm.exec.read({
             ...target,
             execId: input.shellId,
@@ -301,30 +345,33 @@ export function bashOutput(
             waitMs: read === 0 ? 1_000 : 0,
           });
 
-          if (page.lost) collected.lost(page.lost.from, page.lost.to);
-
-          let end = page.next;
+          if (page.lost) segments.push({ lost: page.lost });
 
           for (const chunk of page.chunks) {
-            const { taken, left } = takeWithin(chunk.data, budget);
-
-            collected.add(taken);
-            budget = left;
-
-            if (taken.byteLength < chunk.data.byteLength) {
-              end = chunk.offset + taken.byteLength;
-              more = true;
-              break;
-            }
+            segments.push({ offset: chunk.offset, data: chunk.data });
           }
 
-          const moved = end !== next;
+          const moved = page.next !== next;
 
-          next = end;
-          exit = more ? undefined : page.exit;
+          next = page.next;
+          exit = page.exit;
 
-          if (exit || !moved) break;
+          if (exit || !moved || bytesIn(segments) > OUTPUT_LIMITS.bytes) break;
         }
+
+        const page = pageOf(segments, next);
+        const collected = new Collected();
+
+        for (const segment of page.segments) {
+          if ('lost' in segment) collected.lost(segment.lost.from, segment.lost.to);
+          else collected.add(segment.data);
+        }
+
+        const more = page.next !== next;
+
+        if (more) exit = undefined;
+
+        next = page.next;
 
         return {
           output: collected.done(),

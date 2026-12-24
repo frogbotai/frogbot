@@ -156,7 +156,11 @@ export function takeWithin(
 
   if (end < data.byteLength && lastLineEnd > 0) end = lastLineEnd;
 
+  const cut = end;
+
   while (end > 0 && end < data.byteLength && (data[end] & 0b1100_0000) === 0b1000_0000) end -= 1;
+
+  if (end === 0) end = cut;
 
   const taken = data.subarray(0, end);
   let takenLines = 0;
