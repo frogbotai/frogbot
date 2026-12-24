@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { VMMachineSpec } from '../../../packages/frogbot/src/exports/vm.js';
+import type { VMHostRule, VMMachineSpec } from '../../../packages/frogbot/src/exports/vm.js';
 import { smolvmAdapter } from '../../../packages/vm-smolvm/src/index.js';
 import { type FakeSmolvm, startFakeSmolvm } from './fakeSmolvm.js';
 
@@ -42,7 +42,7 @@ describe('smolvmAdapter network rules', () => {
       { host: 'github.com', methods: 'get-post' },
       { host: 'api.github.com', paths: ['/repos/acme/'] },
       { host: 'github.com', git: { pushRefs: ['refs/heads/agent/*'] } },
-    ] as const) {
+    ] satisfies VMHostRule[]) {
       await expect(create('rules-2', { network: [rule] })).rejects.toMatchObject({
         code: 'vm.unsupported',
       });
