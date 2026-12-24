@@ -14,6 +14,9 @@ export const ran: { command: string; cwd: string; env: Record<string, string> }[
 
 const BIG_LINE = 'x'.repeat(99);
 
+/** `huge` prints this many 100-byte lines, about 4 MiB, then one error line. */
+export const HUGE_LINES = 40_000;
+
 /** Commands the fake VM understands, run as `bash -c <command>`. Nothing runs on the host. */
 export const vm = fakeVMAdapter({
   capabilities: { watch: false },
@@ -32,6 +35,12 @@ export const vm = fakeVMAdapter({
       const lines = Array.from({ length: 2_048 }, (_, index) => `${index + 1} ${BIG_LINE}`);
 
       return { stdout: `${lines.join('\n')}\n`, stderr: 'error TS2304: last line\n', code: 2 };
+    }
+
+    if (command === 'huge') {
+      const lines = Array.from({ length: HUGE_LINES }, (_, index) => `${index + 1} ${BIG_LINE}`);
+
+      return { stdout: `${lines.join('\n')}\n`, stderr: 'error: last line\n', code: 1 };
     }
 
     if (command === 'progress') {

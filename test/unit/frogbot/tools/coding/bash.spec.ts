@@ -110,3 +110,9 @@ describe('bash tools', () => {
     expect(() => bash({ approval: 'maybe' } as never)).toThrow();
   });
 });
+
+describe('cleanOutput at the end of a progress bar', () => {
+  it('keeps the last state of a progress bar that ends with \\r, as a terminal shows it', () => {
+    expect(cleanOutput('downloading 10%\rdownloading 50%\r')).toBe('downloading 50%');
+  });
+});

@@ -1,0 +1,178 @@
+import { fileURLToPath } from 'node:url';
+
+import type { FrogBotInstance } from 'frogbot';
+import type { BashOutputResult, BashResult } from 'frogbot/tools';
+import { bash, bashOutput } from 'frogbot/tools';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { codingHarness } from './harness.js';
+import { HUGE_LINES, ran } from './shared.js';
+
+const dirname = fileURLToPath(new URL('.', import.meta.url));
+
+const SHOWN_BYTES = 50 * 1024 - 1024;
+
+describe('coding tools: bash edge cases', () => {
+  const harness = codingHarness(dirname);
+  const { createUser, ctxOf, chatVMs, run } = harness;
+  let frogbot: FrogBotInstance;
+
+  beforeEach(() => {
+    ({ frogbot } = harness.state);
+  });
+
+  function serve(bytes: () => Uint8Array, exited: () => boolean) {
+    vi.spyOn(frogbot.vm.exec, 'read').mockImplementation(({ after }) => {
+      const all = bytes();
+
+      return Promise.resolve({
+        chunks:
+          after < all.byteLength
+            ? [{ offset: after, stream: 'stdout' as const, data: all.subarray(after) }]
+            : [],
+        next: Math.max(after, all.byteLength),
+        ...(exited() ? { exit: { code: 0 } } : {}),
+      });
+    });
+  }
+
+  it("runs a later turn's command when the provider reuses the tool call id", async () => {
+    const first = await run(
+      'echo first',
+      {},
+      await ctxOf({ runId: 'run-a', toolCallId: 'call_0' }),
+    );
+    const second = await run(
+      'echo second',
+      {},
+      await ctxOf({ runId: 'run-b', toolCallId: 'call_0' }),
+    );
+
+    expect(ran.map(({ command }) => command)).toEqual(['echo first', 'echo second']);
+    expect([first.output, second.output]).toEqual(['echo first\n', 'echo second\n']);
+  });
+
+  it('starts a second background command when the provider reuses the tool call id', async () => {
+    const start = async (command: string, runId: string) =>
+      (await bash().execute(
+        { command, background: true },
+        await ctxOf({ runId, toolCallId: '0' }),
+      )) as { shellId: string };
+
+    const one = await start('hang', 'run-a');
+    const two = await start('wait 10', 'run-b');
+
+    expect(two.shellId).not.toBe(one.shellId);
+    expect(ran.map(({ command }) => command)).toEqual(['hang', 'wait 10']);
+  });
+
+  it("a new chat that reuses a deleted chat's id does not land in the old chat's VM", async () => {
+    const chatA = await frogbot.create({ collection: 'chats', data: {}, overrideAccess: true });
+
+    await run('secret > a.txt', {}, await ctxOf({ chatId: String(chatA.id) }));
+    const [vmA] = await chatVMs(String(chatA.id));
+
+    await frogbot.delete({ collection: 'chats', id: chatA.id, overrideAccess: true });
+    const chatB = await frogbot.create({ collection: 'chats', data: {}, overrideAccess: true });
+    const userB = await createUser('b@example.com');
+
+    expect(String(chatB.id)).toBe(String(chatA.id));
+
+    await run(
+      'ls',
+      {},
+      await ctxOf({ chatId: String(chatB.id), user: userB, overrideAccess: true }),
+    );
+
+    const used = (await chatVMs(String(chatB.id))).filter(({ state }) => state === 'running');
+
+    expect(used.map(({ id }) => id)).not.toContain(vmA.id);
+    expect(used).toHaveLength(1);
+  });
+
+  it('keeps a character split across two bash_output calls of a running command', async () => {
+    await run('warm');
+    const all = new TextEncoder().encode('a\u20acb\n');
+    let arrived = 3;
+
+    serve(
+      () => all.subarray(0, arrived),
+      () => arrived === all.byteLength,
+    );
+
+    const first = await bashOutput().execute({ shellId: 'bash-run' }, await ctxOf());
+
+    arrived = all.byteLength;
+    const second = await bashOutput().execute(
+      { shellId: 'bash-run', after: first.next },
+      await ctxOf(),
+    );
+
+    expect(first).toMatchObject({ running: true, output: 'a', next: 1 });
+    expect(first.output + second.output).toBe('a\u20acb\n');
+  });
+
+  it('holds back an unfinished colour code at the end of a running command', async () => {
+    await run('warm');
+    const all = new TextEncoder().encode('ok \u001b[32mgreen\u001b[0m\n');
+    let arrived = 5;
+
+    serve(
+      () => all.subarray(0, arrived),
+      () => arrived === all.byteLength,
+    );
+
+    const first = await bashOutput().execute({ shellId: 'bash-colour' }, await ctxOf());
+
+    arrived = all.byteLength;
+    const second = await bashOutput().execute(
+      { shellId: 'bash-colour', after: first.next },
+      await ctxOf(),
+    );
+
+    expect(first).toMatchObject({ output: 'ok ', next: 3 });
+    expect(second.output).toBe('green\n');
+  });
+
+  it('strips an ANSI colour that a bash_output page split down the middle', async () => {
+    await run('warm');
+    const bytes = new TextEncoder().encode(
+      `${'a'.repeat(SHOWN_BYTES - 3)}\u001b[32mgreen\u001b[0m\r100%\n`,
+    );
+
+    serve(
+      () => bytes,
+      () => true,
+    );
+
+    let page: BashOutputResult = await bashOutput().execute({ shellId: 'bash-c' }, await ctxOf());
+    let out = page.output;
+
+    while (page.more) {
+      page = await bashOutput().execute({ shellId: 'bash-c', after: page.next }, await ctxOf());
+      out += page.output;
+    }
+
+    expect(out).not.toContain('\u001b');
+    expect(out).toBe(`${'a'.repeat(SHOWN_BYTES - 3)}100%\n`);
+  });
+
+  it('saves the whole log of output far past what it keeps in memory, and shows its head and tail', async () => {
+    const result: BashResult = await run('huge');
+    const { text } = bash().modelOutput!(result);
+
+    expect(result).toMatchObject({ exit: 1, truncated: true });
+    expect(text.startsWith('Exit code 1.\n1 x')).toBe(true);
+    expect(text.endsWith(`${HUGE_LINES} ${'x'.repeat(99)}\nerror: last line`)).toBe(true);
+    expect(text).toContain(`of ${HUGE_LINES + 1}; full output in ${result.outputPath}`);
+    expect(Buffer.byteLength(text)).toBeLessThanOrEqual(50 * 1024);
+
+    const [made] = await chatVMs();
+    const file = await frogbot.vm.files.read({ id: made.id, path: String(result.outputPath) });
+    const lines = (await new Response(file.body).text()).split('\n');
+
+    expect(lines).toHaveLength(HUGE_LINES + 2);
+    expect(lines[HUGE_LINES / 2 - 1]).toBe(`${HUGE_LINES / 2} ${'x'.repeat(99)}`);
+    expect(lines.at(-2)).toBe('error: last line');
+  });
+});

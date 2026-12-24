@@ -1,91 +1,25 @@
 import { fileURLToPath } from 'node:url';
 
 import type { FrogBotInstance } from 'frogbot';
-import type { BashOutputResult, BashResult } from 'frogbot/tools';
+import type { BashOutputResult } from 'frogbot/tools';
 import { bash, bashKill, bashOutput, codingTools } from 'frogbot/tools';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
-import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
-import { clearAndSeed } from '../../__helpers/shared/clearAndSeed/index.js';
+import { codingHarness, type User } from './harness.js';
 import { policy, ran, usersSlug } from './shared.js';
 
 const dirname = fileURLToPath(new URL('.', import.meta.url));
 
-type User = NonNullable<Parameters<FrogBotInstance['vm']['get']>[0]['user']>;
-
-type Ctx = Parameters<ReturnType<typeof bash>['execute']>[1];
-
-let calls = 0;
-
 const SHOWN_BYTES = 50 * 1024 - 1024;
 
 describe('coding tools: bash', () => {
-  let booted: BootedFrogBot;
+  const harness = codingHarness(dirname);
+  const { createUser, ctxOf, chatVMs, run } = harness;
   let frogbot: FrogBotInstance;
   let owner: User;
 
-  async function createUser(email: string): Promise<User> {
-    const user = await frogbot.create({
-      collection: usersSlug,
-      data: { email, password: 'frogbot-test-password' },
-      overrideAccess: true,
-    });
-
-    return { ...user, collection: usersSlug };
-  }
-
-  async function ctxOf({
-    chatId = 'chat-1',
-    user = owner,
-    overrideAccess = false,
-  }: { chatId?: string | null; user?: User; overrideAccess?: boolean } = {}): Promise<Ctx> {
-    const req = await frogbot.createRequest({});
-
-    req.user = user;
-    calls += 1;
-
-    return {
-      req,
-      agent: {
-        slug: 'coder',
-        runId: 'run-1',
-        toolCallId: `call-${calls}`,
-        ...(chatId === null ? {} : { chatId }),
-      },
-      overrideAccess,
-    };
-  }
-
-  async function chatVMs(chatId = 'chat-1') {
-    const { docs } = await frogbot.vm.find({ contextRef: { collection: 'chats', id: chatId } });
-
-    return docs;
-  }
-
-  async function run(command: string, extra: Record<string, unknown> = {}, ctx?: Ctx) {
-    return (await bash().execute({ command, ...extra }, ctx ?? (await ctxOf()))) as BashResult;
-  }
-
-  beforeAll(async () => {
-    booted = await bootFrogBot(dirname);
-    frogbot = booted.frogbot;
-  });
-
-  afterAll(async () => {
-    await booted?.shutdown();
-  });
-
-  beforeEach(async () => {
-    await clearAndSeed(frogbot, 'empty');
-    owner = await createUser('coder@example.com');
-    ran.length = 0;
-  });
-
-  afterEach(() => {
-    delete policy.read;
-    delete policy.write;
-    vi.restoreAllMocks();
+  beforeEach(() => {
+    ({ frogbot, owner } = harness.state);
   });
 
   it('codingTools returns the three bash tools, none asking by default', () => {
@@ -158,7 +92,7 @@ describe('coding tools: bash', () => {
     const { text } = bash().modelOutput!(result);
 
     expect(result).toMatchObject({ exit: 2, truncated: true });
-    expect(result.outputPath).toMatch(/^\/tmp\/frogbot\/bash\/bash-call-\d+\.log$/);
+    expect(result.outputPath).toMatch(/^\/tmp\/frogbot\/bash\/bash-run-1-call-\d+\.log$/);
     expect(text.startsWith('Exit code 2.\n1 x')).toBe(true);
     expect(text.endsWith('error TS2304: last line')).toBe(true);
     expect(text).toContain(`full output in ${result.outputPath}`);
