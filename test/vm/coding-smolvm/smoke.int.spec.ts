@@ -25,7 +25,11 @@ describe.skipIf(!process.env.SMOLVM_URL)('coding tools on a real smolvm server',
     req.user = user;
     calls += 1;
 
-    return { req, agent: { slug: 'coder', runId: 'smoke', toolCallId: `call-${calls}`, chatId } };
+    return {
+      req,
+      agent: { slug: 'coder', runId: 'smoke', toolCallId: `call-${calls}`, chatId },
+      overrideAccess: false,
+    };
   }
 
   beforeAll(async () => {
