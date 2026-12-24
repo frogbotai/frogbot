@@ -96,7 +96,7 @@ Each credential is an env var, declared per environment, so a token goes only to
 - **`{ piece: github, as: 'bot' }`**: a shared app account, the `as` slot from `connections`.
 - **`env('NPM_TOKEN')`**: a server env var.
 
-The plugin looks up every value again before each `start` and `resume`, as the VM's owner, and passes it to the adapter, so a person who relinks an account or a server that rotates a variable takes effect at the next start. A missing connection fails the start with the error Connections gives. An unset server env var, or a connection with no single token in it, fails with `vm.invalid`. From a connection, the plugin sends the OAuth access token, or the connection's only secret.
+The plugin looks up every value again before each `start` and `resume`, as the VM's owner, and passes it to the adapter, so a person who relinks an account or a server that rotates a variable takes effect at the next start. A missing connection fails the start with the error Connections gives. An unset server env var, or a connection that is neither a plain token nor has an `accessToken`, fails with `vm.invalid`. From a connection, the plugin sends that token.
 
 A VM declares its credentials' names and hosts when it's made. A credential you add to the environment later reaches only VMs made after that.
 
@@ -153,11 +153,11 @@ On a VM's first start the plugin prepares it, with the VM on `network.setup`:
 1. Clones `repo` into `workdir`. With a credential whose hosts cover the repo's host, git authenticates with it.
 2. Runs `scripts.setup`.
 3. Restarts the VM on `network.agent`.
-4. Writes `/.frogbot/environment-ready`, so later starts skip steps 1 to 3.
+4. Records, outside the VM, that setup ran, so later starts skip steps 1 to 3 and nothing in the VM can undo it. A branch of the VM keeps the record.
 
 `scripts.start` runs in the background on every cold start, after the steps above, and never on a `resume` of a paused VM, whose processes are still running.
 
-Two starts at once share one attempt, and a step still running from an earlier attempt is joined, not run again. A failed clone or setup stops the VM and throws `vm.failed` with the step's last output, masked. `inspect` reports `failed` with that reason, and the next `start` tries again.
+Two starts at once share one attempt, and a step still running from an earlier attempt or another server is joined, not run again. Each line of a multi-line value is masked too. A failed clone or setup stops the VM and throws `vm.failed` with the step's last output, masked. `inspect` reports `failed` with that reason, also after the server restarts, and the next `start` tries again.
 
 A VM's image, size, env, network, credential names and `repo` are fixed when it's made, and its clone and setup run once. A changed `scripts.start` takes effect at the VM's next cold start. For any other change, make a new VM.
 
