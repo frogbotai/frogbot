@@ -5,8 +5,9 @@ import type { ToolAccess } from '../types.js';
 /** What every coding tool takes. Nothing asks a person by default. */
 export type CodingToolOptions = {
   /**
-   * Whether a person approves each call, such as
-   * `({ input }) => ((input as { path: string }).path.includes('.env') ? 'ask' : false)`.
+   * Whether a person approves each call, such as asking before any call on a `.env` file but `.env.example`:
+   * `({ input }) => (/(^|\/)\.env(\.(?!example$)[^/]+)?$/.test((input as { path?: string }).path ?? '') ? 'ask' : false)`.
+   * `bash`, `bash_output` and `bash_kill` have no `path`.
    * @default false
    */
   approval?: ToolApprovalOption;
