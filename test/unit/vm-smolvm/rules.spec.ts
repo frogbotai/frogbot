@@ -29,6 +29,7 @@ describe('smolvmAdapter network rules', () => {
       methods: false,
       paths: false,
       gitPushRefs: false,
+      credentialPorts: [443],
     });
 
     const { binding } = await create('rules-1', {

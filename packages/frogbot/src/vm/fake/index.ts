@@ -1,5 +1,5 @@
 import { frogbotError } from '../../errors/catalog.js';
-import { requireEnforceable } from '../machine.js';
+import { requireCredentialPorts, requireEnforceable } from '../machine.js';
 import type {
   VMAccess,
   VMAdapter,
@@ -142,6 +142,7 @@ export function fakeVMAdapter(
     ...(options.access ? { access: options.access } : {}),
     create({ labels, machine, vmId }) {
       return settle(() => {
+        requireCredentialPorts({ name: adapterName, capabilities }, machine);
         requireEnforceable({ name: adapterName, capabilities }, machine.network);
 
         const name = `fake-${vmId}`;

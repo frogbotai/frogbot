@@ -47,6 +47,16 @@ function checkCapabilities(vm: VMAdapter): void {
     fail('`capabilities.network` must give `methods`, `paths` and `gitPushRefs` as booleans');
   }
 
+  if (
+    network.credentialPorts !== undefined &&
+    (!Array.isArray(network.credentialPorts) ||
+      !network.credentialPorts.every(
+        (port) => Number.isSafeInteger(port) && port > 0 && port < 65_536,
+      ))
+  ) {
+    fail('`capabilities.network.credentialPorts` must list port numbers');
+  }
+
   if (capabilities.pause && (!vm.pause || !vm.resume)) {
     fail('an adapter that can pause must define `pause` and `resume`');
   }

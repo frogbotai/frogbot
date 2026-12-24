@@ -98,8 +98,8 @@ export type VMCapabilities = {
   watch: boolean;
   /** `host` keeps credential values outside the VM; `env` puts them in it as plain env vars. */
   credentials: 'env' | 'host';
-  /** The host rule limits it enforces. */
-  network: { methods: boolean; paths: boolean; gitPushRefs: boolean };
+  /** The host rule limits it enforces, and the only ports it sends credentials to (any port when left out). */
+  network: { methods: boolean; paths: boolean; gitPushRefs: boolean; credentialPorts?: number[] };
 };
 
 /** What a VM access function receives. */

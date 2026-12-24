@@ -14,6 +14,18 @@ describe('rule limits', () => {
     ).toThrow('capabilities.network');
   });
 
+  it('refuses credentialPorts that are not port numbers at startup', () => {
+    const adapter = fakeVMAdapter();
+    const network = { ...adapter.capabilities.network, credentialPorts: [443, 0] };
+
+    expect(() =>
+      sanitizeVM({
+        collections: [],
+        vm: { ...adapter, capabilities: { ...adapter.capabilities, network } },
+      }),
+    ).toThrow('credentialPorts');
+  });
+
   it('refuses a machineFor that is not a function at startup', () => {
     const adapter = { ...fakeVMAdapter(), machineFor: 'node-web' } as never;
 

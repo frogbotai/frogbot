@@ -10,6 +10,7 @@ import {
   checkNetwork,
   credentialsOf,
   machineOf,
+  requireCredentialPorts,
   requireEnforceable,
   requireHiddenCredentials,
   specOf,
@@ -72,6 +73,7 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
       );
 
       requireHiddenCredentials(adapter, machine);
+      requireCredentialPorts(adapter, machine);
       requireEnforceable(adapter, specOf(machine).network);
 
       const owner = userKey(req.user);

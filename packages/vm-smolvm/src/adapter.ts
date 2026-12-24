@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 
 import { frogbotError } from 'frogbot';
 import {
+  requireCredentialPorts,
   requireEnforceable,
   type VMAccess,
   type VMAdapter,
@@ -85,28 +86,15 @@ function networkOf(network: VMNetwork) {
 
   return {
     mode: 'allowCidrs',
-    hosts: [...new Set(hosts.map((host) => host.replace(/^\*\./, '')))],
+    hosts: [...new Set(hosts.map((host) => host.replace(/^\*\./, '').replace(/:443$/, '')))],
   };
-}
-
-function credentialHost(name: string, host: string): string {
-  const port = /:(\d+)$/.exec(host)?.[1];
-
-  if (port !== undefined && port !== '443') {
-    throw frogbotError(
-      'vm.unsupported',
-      `smolvm sends credentials only to port 443, so '${name}' can't go to '${host}'.`,
-    );
-  }
-
-  return host.replace(/:443$/, '');
 }
 
 function createBody({ credentials, env, image, network, size, workdir }: VMMachineSpec) {
   const bindings = Object.entries(credentials ?? {}).map(([name, { hosts }]) => ({
     name,
     environment_variable: name,
-    allowed_hosts: hosts.map((host) => credentialHost(name, host)),
+    allowed_hosts: hosts.map((host) => host.replace(/:443$/, '')),
   }));
 
   return {
@@ -129,7 +117,7 @@ function capabilitiesOf(ports: boolean): VMCapabilities {
     ports,
     watch: false,
     credentials: 'host',
-    network: { methods: false, paths: false, gitPushRefs: false },
+    network: { methods: false, paths: false, gitPushRefs: false, credentialPorts: [443] },
   };
 }
 
@@ -274,6 +262,7 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
     ...adapter,
     ...(access ? { access } : {}),
     async create({ labels, machine, signal, vmId }) {
+      requireCredentialPorts(adapter, machine);
       requireEnforceable(adapter, machine.network);
 
       const name = machineName(vmId);
