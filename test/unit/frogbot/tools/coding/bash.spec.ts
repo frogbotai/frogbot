@@ -7,6 +7,7 @@ import {
 } from '../../../../../packages/frogbot/src/tools/coding/bash.js';
 import { cleanOutput, cutOutput } from '../../../../../packages/frogbot/src/tools/coding/cut.js';
 import { codingTools } from '../../../../../packages/frogbot/src/tools/coding/index.js';
+import { Collected, KEPT_BYTES } from '../../../../../packages/frogbot/src/tools/coding/log.js';
 
 const i18n = {} as never;
 
@@ -114,5 +115,18 @@ describe('bash tools', () => {
 describe('cleanOutput at the end of a progress bar', () => {
   it('keeps the last state of a progress bar that ends with \\r, as a terminal shows it', () => {
     expect(cleanOutput('downloading 10%\rdownloading 50%\r')).toBe('downloading 50%');
+  });
+});
+
+describe('Collected', () => {
+  it('keeps only the head and the last KEPT_BYTES of one chunk far larger than both', () => {
+    const collected = new Collected();
+    const big = new Uint8Array(5 * KEPT_BYTES).fill(0x61);
+
+    big.set(new TextEncoder().encode('\nend'), big.byteLength - 4);
+    collected.add(big);
+
+    expect(collected.held).toBe(2 * KEPT_BYTES);
+    expect(collected.cut(undefined).text.endsWith('\nend')).toBe(true);
   });
 });

@@ -59,19 +59,26 @@ export class Collected {
     const toHead = Math.min(KEPT_BYTES - this.headBytes, data.byteLength);
 
     if (toHead > 0) {
-      this.head.push(data.subarray(0, toHead));
+      this.head.push(data.slice(0, toHead));
       this.headBytes += toHead;
     }
 
     if (toHead === data.byteLength) return;
 
-    this.tail.push(data.subarray(toHead));
-    this.tailBytes += data.byteLength - toHead;
+    const rest = data.subarray(Math.max(toHead, data.byteLength - KEPT_BYTES));
+
+    this.tail.push(rest.slice());
+    this.tailBytes += rest.byteLength;
 
     while (this.tailBytes - this.tail[0].byteLength >= KEPT_BYTES) {
       this.tailBytes -= this.tail[0].byteLength;
       this.tail.shift();
     }
+  }
+
+  /** How many bytes of the output are held in memory. */
+  get held(): number {
+    return this.headBytes + this.tailBytes;
   }
 
   lost(from: number, to: number): void {
