@@ -57,6 +57,21 @@ async function chatCreatedAt(ctx: ToolCtx, ref: VMContextRef): Promise<number> {
   return chat?.createdAt ? Date.parse(chat.createdAt) : Number.NEGATIVE_INFINITY;
 }
 
+async function refuseHidden(ctx: ToolCtx, ref: VMContextRef, since: number): Promise<void> {
+  const { docs } = await ctx.req.frogbot.vm.find({
+    req: ctx.req,
+    overrideAccess: true,
+    contextRef: ref,
+    limit: MAX_CHAT_VMS,
+  });
+
+  if (oldest(docs, since)) {
+    throw frogbotError('auth.forbidden', {
+      detail: "This chat already has a VM, and this user isn't allowed to use it.",
+    });
+  }
+}
+
 async function findOrCreate(ctx: ToolCtx, ref: VMContextRef): Promise<string> {
   const { vm } = ctx.req.frogbot;
   const caller = callerOf(ctx);
@@ -67,6 +82,8 @@ async function findOrCreate(ctx: ToolCtx, ref: VMContextRef): Promise<string> {
   const found = await chatVMs();
 
   if (found) return running(ctx, found);
+
+  if (!ctx.overrideAccess) await refuseHidden(ctx, ref, since);
 
   const created = await vm.create({ ...caller, contextRefs: [ref] });
   const kept = (await chatVMs()) ?? created;
@@ -82,7 +99,7 @@ async function findOrCreate(ctx: ToolCtx, ref: VMContextRef): Promise<string> {
 
 /**
  * The id of the chat's VM, running. The first call finds it by the chat, or creates and starts it as the run's
- * user. A VM made before the chat belongs to an earlier chat that had the same id, and is never used; parallel first calls in one process share one attempt, and across processes the oldest VM is kept.
+ * user. A user who can't see the chat's VM is refused, never given a second one. A VM made before the chat belongs to an earlier chat that had the same id, and is never used; parallel first calls in one process share one attempt, and across processes the oldest VM is kept.
  */
 export function chatVMId(ctx: ToolCtx): Promise<string> {
   const ref = refOf(ctx);
