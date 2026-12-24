@@ -34,16 +34,22 @@ function oldest(docs: VM[], since: number): VM | undefined {
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))[0];
 }
 
-async function running(ctx: ToolCtx, vm: VM): Promise<string> {
+/** Starts or resumes the chat's VM unless it is running, as the caller, and returns its id. */
+export async function wakeChatVM(
+  caller: { req: FrogBotRequest; overrideAccess: boolean },
+  vm: VM,
+): Promise<string> {
   if (vm.state === 'running') return vm.id;
 
-  const call = { ...callerOf(ctx), id: vm.id };
+  const call = { req: caller.req, overrideAccess: caller.overrideAccess, id: vm.id };
 
-  if (vm.state === 'paused') await ctx.req.frogbot.vm.resume(call);
-  else await ctx.req.frogbot.vm.start(call);
+  if (vm.state === 'paused') await caller.req.frogbot.vm.resume(call);
+  else await caller.req.frogbot.vm.start(call);
 
   return vm.id;
 }
+
+const running = (ctx: ToolCtx, vm: VM) => wakeChatVM(ctx, vm);
 
 async function chatCreatedAt(req: FrogBotRequest, ref: VMContextRef): Promise<number> {
   const chat = (await req.frogbot.findByID({

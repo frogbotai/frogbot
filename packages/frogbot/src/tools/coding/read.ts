@@ -1,9 +1,15 @@
 import { posix } from 'node:path';
 
+import type { ModelMessage } from 'ai';
 import { z } from 'zod';
 
 import { logSkipped } from '../../agents/repo/files.js';
-import { deliveredIn, formatNested, nestedInstructions } from '../../agents/repo/nested.js';
+import {
+  deliveredIn,
+  deliveryKey,
+  formatNested,
+  nestedInstructions,
+} from '../../agents/repo/nested.js';
 import { saveChatAsset } from '../../chat/saveAsset.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
 import type { VMDirEntry, VMTargetArgs } from '../../vm/types.js';
@@ -298,6 +304,16 @@ async function readFile(ctx: ToolCtx, target: VMTargetArgs, input: ReadInput): P
   return textPage(ctx, target, input);
 }
 
+const steps = new WeakMap<readonly ModelMessage[], Set<string>>();
+
+function sentInStep(messages: readonly ModelMessage[]): Set<string> {
+  const sent = steps.get(messages) ?? deliveredIn(messages);
+
+  steps.set(messages, sent);
+
+  return sent;
+}
+
 async function withInstructions(
   ctx: ToolCtx,
   target: VMTargetArgs,
@@ -308,14 +324,19 @@ async function withInstructions(
   if (!call?.repoContext) return output;
 
   try {
-    const instructions = await nestedInstructions({
+    const sent = sentInStep(call.messages);
+    const found = await nestedInstructions({
       req: ctx.req,
       vmId: target.id,
       path: output.path,
       overrideAccess: ctx.overrideAccess,
       directory: output.type === 'directory',
-      delivered: deliveredIn(call.messages),
+      delivered: sent,
     });
+
+    const instructions = found.filter((file) => !sent.has(deliveryKey(file)));
+
+    for (const file of instructions) sent.add(deliveryKey(file));
 
     return instructions.length === 0 ? output : { ...output, instructions };
   } catch (error) {
@@ -375,6 +396,7 @@ export function read(options: CodingToolOptions = {}): Tool<typeof readInput, Re
     ].join(' '),
     inputSchema: readInput,
     annotations: { readOnlyHint: true, openWorldHint: false },
+    maxOutput: false,
     ...shared,
     async execute(input, ctx) {
       return onChatVM(ctx, async (target) =>

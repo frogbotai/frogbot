@@ -15,7 +15,7 @@ export const SKILL_FOLDERS = ['.claude/skills', '.agents/skills'] as const;
 /** A skill from the repo. The model is never offered one whose `disable-model-invocation` is on. */
 export type RepoSkill = { skill: SkillConfig; invocable: boolean };
 
-const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---[^\S\r\n]*(?:\r?\n|$)/;
+const FRONT_MATTER = /^---\r?\n(?:([\s\S]*?)\r?\n)?---[^\S\r\n]*(?:\r?\n|$)/;
 
 function flag(value: unknown): boolean {
   if (typeof value === 'boolean') return value;
@@ -60,7 +60,7 @@ export function parseSkillFile(
 
   if (match) {
     try {
-      data = parse(match[1] ?? '');
+      data = parse(match[1] ?? '') ?? {};
     } catch {
       return undefined;
     }
@@ -141,14 +141,15 @@ export function offeredSkills(
 }
 
 /**
- * The app's skills, then the skills of the chat's repo that no app skill shares an id with, read once per run. Before
- * the chat's VM is running only the app's skills are found, and the repo is read again on the next call.
+ * The app's skills, then the skills of the chat's repo that no app skill shares an id with, read once per run. A paused
+ * or stopped VM is started first, as the coding tools do. Before the chat has a VM only the app's skills are found, and
+ * the repo is read again on the next call.
  */
 export function withRepoSkills(app: readonly SkillConfig[]): SkillLookup {
   const runs = new WeakMap<object, Map<string, Promise<readonly SkillConfig[]>>>();
 
   async function read(ctx: ToolCtx): Promise<readonly SkillConfig[] | undefined> {
-    const target = await runningChatVM(ctx);
+    const target = await runningChatVM({ ...ctx, wake: true });
 
     if (!target) return undefined;
 

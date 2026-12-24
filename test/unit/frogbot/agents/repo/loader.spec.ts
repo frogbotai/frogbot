@@ -21,6 +21,11 @@ const vmState = vi.hoisted(() => ({
 
 vi.mock('../../../../../packages/frogbot/src/tools/coding/vm.js', () => ({
   findChatVM: vi.fn(() => Promise.resolve(vmState.vm)),
+  wakeChatVM: vi.fn((_caller: unknown, vm: { id: string; state: string }) => {
+    vm.state = 'running';
+
+    return Promise.resolve(vm.id);
+  }),
 }));
 
 function skill(description?: string, extra = '') {
@@ -63,6 +68,10 @@ describe('parseSkillFile', () => {
         '---\nname: x\ndescription: >\n  Runs the\n  release.\ndisable-model-invocation: true\n---\n# Release\n',
       ),
     ).toEqual({ description: 'Runs the release.', invocable: false, body: '# Release\n' });
+  });
+
+  it('drops empty front matter from the body', () => {
+    expect(parseSkillFile('---\n---\nBody\n')).toEqual({ invocable: true, body: 'Body\n' });
   });
 
   it('keeps a file with no front matter whole, with no description', () => {
@@ -256,7 +265,24 @@ describe('withRepoSkills', () => {
     );
   });
 
-  it('offers only the app skills before the chat has a running VM, and looks again on the next call', async () => {
+  it('starts a paused VM to load a skill the block listed on an earlier turn', async () => {
+    const repo = fakeRepo({ '.claude/skills/release/SKILL.md': skill('Ship it') });
+
+    await repo.ready;
+    vmState.vm = { id: 'vm-1', state: 'paused' };
+
+    const lookup = withRepoSkills([]);
+    const ctx = {
+      req: repo.req,
+      agent: { slug: 'a', runId: 'r3', chatId: 'c' },
+      overrideAccess: false,
+    };
+
+    expect((await lookup(ctx as never)).map(({ slug }) => slug)).toEqual(['release']);
+    expect(vmState.vm.state).toBe('running');
+  });
+
+  it('offers only the app skills before the chat has a VM, and looks again on the next call', async () => {
     const repo = fakeRepo({ '.claude/skills/release/SKILL.md': skill('Ship it') });
 
     await repo.ready;

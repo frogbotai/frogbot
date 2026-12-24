@@ -9,7 +9,8 @@ import { instructionsIn, type RepoFile } from './files.js';
 
 const DELIVERED = /<repository-context-[0-9a-f]{12} path="([^"\n]*)" sha256="([0-9a-f]{64})">/g;
 
-function deliveryKey({ path, sha256 }: Pick<RepoFile, 'path' | 'sha256'>): string {
+/** The key a delivered file is known by: its path and SHA-256. */
+export function deliveryKey({ path, sha256 }: Pick<RepoFile, 'path' | 'sha256'>): string {
   return `${path}\0${sha256}`;
 }
 
