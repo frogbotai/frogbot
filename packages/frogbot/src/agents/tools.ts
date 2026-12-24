@@ -3,7 +3,6 @@ import { tool as aiTool } from 'ai';
 import { z } from 'zod';
 
 import { ToolFailure } from '../chat/toolErrorText.js';
-import { setToolCallInfo } from '../tools/callInfo.js';
 import type { AnyTool, Tool as FrogBotTool, ToolCtx, ToolOutputLimits } from '../tools/types.js';
 import { isClientTool } from '../tools/types.js';
 import { toolFilePart } from '../uploads/toolFiles.js';
@@ -32,13 +31,11 @@ export type AISDKTools = Record<
 
 export type ToAISDKToolsOptions = {
   skip?: (messages: ModelMessage[]) => boolean;
-  /** The agent's `repoContext`, which `read` checks before it adds a folder's own instructions. */
-  repoContext?: boolean;
 };
 
 export function toAISDKTools(
   tools: readonly AnyTool[] | undefined,
-  { skip, repoContext = false }: ToAISDKToolsOptions = {},
+  { skip }: ToAISDKToolsOptions = {},
 ): AISDKTools {
   if (!tools || tools.length === 0) return {};
 
@@ -57,13 +54,10 @@ export function toAISDKTools(
             contextSchema: z.custom<ToolCtx>(),
             execute: async (input, { context, messages, abortSignal, toolCallId }) => {
               if (skip?.(messages)) return SKIPPED_FOR_CLIENT_INPUT;
-              const base = { ...context, agent: { ...context.agent, toolCallId } };
-              const ctx = abortSignal ? { ...base, abortSignal } : base;
-
-              setToolCallInfo(ctx, { messages, repoContext });
+              const ctx = { ...context, agent: { ...context.agent, toolCallId } };
 
               try {
-                return await t.execute(input, ctx);
+                return await t.execute(input, abortSignal ? { ...ctx, abortSignal } : ctx);
               } catch (error) {
                 throw new ToolFailure(error);
               }

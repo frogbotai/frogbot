@@ -35,10 +35,10 @@ export type TurnContext = {
   /** The recalled memories, as their rendered lines. A line is sent again only while the run can read its scope. */
   recalled?: { id: string; scopeId: string; line: string }[];
   /**
-   * The chat repo's root instructions and skill list, fenced, and the SHA-256 of each file read. It is sent again only
-   * while its baseline is the chat's, so a compaction, which builds a new baseline, reads the repo again.
+   * The chat repo's root instructions and skill list, fenced. It is sent only while its baseline is the chat's, so a new
+   * baseline, after a compaction or any other rebuild, reads the repo again.
    */
-  repo?: { text: string; shas: string[] };
+  repo?: { text: string };
 };
 
 /** What decides which parts of a stored turn context are sent. */

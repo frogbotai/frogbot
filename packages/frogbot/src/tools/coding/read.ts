@@ -1,19 +1,12 @@
 import { posix } from 'node:path';
 
-import type { ModelMessage } from 'ai';
 import { z } from 'zod';
 
 import { logSkipped } from '../../agents/repo/files.js';
-import {
-  deliveredIn,
-  deliveryKey,
-  formatNested,
-  nestedInstructions,
-} from '../../agents/repo/nested.js';
+import { deliveryKey, formatNested, nestedInstructions } from '../../agents/repo/nested.js';
 import { saveChatAsset } from '../../chat/saveAsset.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
 import type { VMDirEntry, VMTargetArgs } from '../../vm/types.js';
-import { toolCallInfo } from '../callInfo.js';
 import { bare } from '../summary.js';
 import type { Tool, ToolCtx } from '../types.js';
 import { plainFileErrors, readBytes, refuse } from './files.js';
@@ -319,27 +312,16 @@ async function readFile(ctx: ToolCtx, target: VMTargetArgs, input: ReadInput): P
   return textPage(ctx, target, input);
 }
 
-const steps = new WeakMap<readonly ModelMessage[], Set<string>>();
-
-function sentInStep(messages: readonly ModelMessage[]): Set<string> {
-  const sent = steps.get(messages) ?? deliveredIn(messages);
-
-  steps.set(messages, sent);
-
-  return sent;
-}
-
 async function withInstructions(
   ctx: ToolCtx,
   target: VMTargetArgs,
   output: ReadResult,
 ): Promise<ReadResult> {
-  const call = toolCallInfo(ctx);
+  const sent = ctx.agent.repo?.sent;
 
-  if (!call?.repoContext) return output;
+  if (!sent) return output;
 
   try {
-    const sent = sentInStep(call.messages);
     const found = await nestedInstructions({
       req: ctx.req,
       vmId: target.id,

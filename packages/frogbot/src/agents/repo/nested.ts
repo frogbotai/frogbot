@@ -1,52 +1,56 @@
 import { posix } from 'node:path';
 
-import type { ModelMessage } from 'ai';
+import { getToolName, isToolUIPart, type UIMessage } from 'ai';
 
 import type { FrogBotRequest } from '../../types/request.js';
+import { isRecord } from '../../utilities/isRecord.js';
 import { connectedDriver } from '../../vm/operations.js';
-import { REPO_TEXT_RULE } from './block.js';
+import { quotedPath, REPO_TEXT_RULE } from './fence.js';
 import { instructionsIn, type RepoFile } from './files.js';
-
-const DELIVERED = /<repository-context-[0-9a-f]{12} path="([^"\n]*)" sha256="([0-9a-f]{64})">/g;
 
 /** The key a delivered file is known by: its path and SHA-256. */
 export function deliveryKey({ path, sha256 }: Pick<RepoFile, 'path' | 'sha256'>): string {
   return `${path}\0${sha256}`;
 }
 
-function stringsIn(value: unknown): string[] {
-  if (typeof value === 'string') return [value];
-  if (Array.isArray(value)) return value.flatMap(stringsIn);
-  if (value && typeof value === 'object') return Object.values(value).flatMap(stringsIn);
+function instructionsOf(output: unknown): Pick<RepoFile, 'path' | 'sha256'>[] {
+  if (!isRecord(output) || !Array.isArray(output.instructions)) return [];
 
-  return [];
-}
-
-/** The nested instruction files the model was already sent in `messages`, as `path` and `sha256` keys. */
-export function deliveredIn(messages: readonly ModelMessage[]): Set<string> {
-  return new Set(
-    messages
-      .filter(({ role }) => role === 'tool')
-      .flatMap(({ content }) => stringsIn(content))
-      .flatMap((text) =>
-        [...text.matchAll(DELIVERED)].map(([, path = '', sha256 = '']) =>
-          deliveryKey({ path, sha256 }),
-        ),
-      ),
+  return output.instructions.flatMap((file: unknown) =>
+    isRecord(file) && typeof file.path === 'string' && typeof file.sha256 === 'string'
+      ? [{ path: file.path, sha256: file.sha256 }]
+      : [],
   );
 }
 
 /**
- * One nested instruction file, fenced, with its path and SHA-256 in the opening tag. The tag comes from the file's own
- * hash, which its text can't hold, so the same file reads the same on every turn and the cached prefix holds.
+ * The nested instruction files `read` already sent in `messages`, the chat's stored history since its latest
+ * compaction, as `path` and `sha256` keys. Only a stored `read` result counts, never text that looks like one.
+ */
+export function deliveredIn(messages: readonly UIMessage[]): Set<string> {
+  return new Set(
+    messages.flatMap(({ parts }) =>
+      parts.flatMap((part) =>
+        isToolUIPart(part) && part.state === 'output-available' && getToolName(part) === 'read'
+          ? instructionsOf(part.output).map(deliveryKey)
+          : [],
+      ),
+    ),
+  );
+}
+
+/**
+ * One nested instruction file, fenced, with its path, as a JSON string, and SHA-256 in the opening tag. The tag comes
+ * from the file's own hash, which its text can't hold, so the same file reads the same on every turn and the cached
+ * prefix holds. The path is escaped, so a folder name can't close the fence.
  */
 export function formatNested(file: Pick<RepoFile, 'path' | 'sha256' | 'text'>): string {
   const tag = `repository-context-${file.sha256.slice(0, 12)}`;
 
   return [
-    `<${tag} path="${file.path}" sha256="${file.sha256}">`,
+    `<${tag} path=${quotedPath(file.path)} sha256="${file.sha256}">`,
     REPO_TEXT_RULE,
-    `These are the instructions for the folder ${posix.dirname(file.path)}.`,
+    `These are the instructions for the folder ${quotedPath(posix.dirname(file.path))}.`,
     '',
     file.text.trimEnd(),
     `</${tag}>`,

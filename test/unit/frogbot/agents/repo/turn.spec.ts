@@ -46,7 +46,7 @@ describe('startChatContext with repo context', () => {
   it('stores the block on the first turn, resends it after, reads it once, and keeps the system prompt when AGENTS.md changes', async () => {
     const { req, saved } = fakeChat();
     let text = 'v1';
-    const repo = vi.fn(() => Promise.resolve({ text: `<repo>${text}</repo>`, shas: [text] }));
+    const repo = vi.fn(() => Promise.resolve({ text: `<repo>${text}</repo>` }));
 
     const first = await startChatContext({
       req,
@@ -86,7 +86,7 @@ describe('startChatContext with repo context', () => {
 
   it('reads the repo again on the first turn after a new baseline, such as a compaction’s, and stops sending the old block', async () => {
     const { req, saved } = fakeChat();
-    const repo = vi.fn(() => Promise.resolve({ text: '<repo/>', shas: [] }));
+    const repo = vi.fn(() => Promise.resolve({ text: '<repo/>' }));
     const run = (history: UIMessage[], scopes: { scope: string; scopeId: string }[]) =>
       startChatContext({
         req,
@@ -140,7 +140,7 @@ describe('turnContextText', () => {
     const text = turnContextText(
       {
         baseline: 'b1',
-        repo: { text: '<repo/>', shas: [] },
+        repo: { text: '<repo/>' },
         recalled: [{ id: 'm1', scopeId: 's', line: '- [m1] (me) Likes tea.' }],
       },
       { baseline: 'b1', readable: new Set(['s']) },

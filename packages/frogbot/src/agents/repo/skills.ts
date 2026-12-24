@@ -6,6 +6,7 @@ import type { SkillLookup } from '../../skills/tools.js';
 import type { SkillConfig, SkillResource } from '../../skills/types.js';
 import type { ToolCtx } from '../../tools/types.js';
 import { isRecord } from '../../utilities/isRecord.js';
+import { fenceRepoText } from './fence.js';
 import { entriesOf, logSkipped, readText, type RepoTarget } from './files.js';
 import { runningChatVM } from './vm.js';
 
@@ -47,7 +48,8 @@ function resourcesOf(target: RepoTarget, folder: string): () => Promise<SkillRes
       .filter((path) => path !== 'SKILL.md')
       .map((path) => ({
         path,
-        content: async () => (await readText(target, posix.join(folder, path))) ?? '',
+        content: async () =>
+          fenceRepoText((await readText(target, posix.join(folder, path))) ?? ''),
       }));
 }
 
@@ -101,22 +103,49 @@ async function skillAt(
     skill: {
       slug: id,
       ...(parsed.description ? { description: parsed.description } : {}),
-      instructions: parsed.body,
+      instructions: fenceRepoText(parsed.body),
       resources: resourcesOf(target, path),
     },
     invocable: parsed.invocable,
   };
 }
 
-/** The skills in `.claude/skills/<id>/SKILL.md`, then `.agents/skills/<id>/SKILL.md`; the first with an id wins. */
+async function skillOrSkip(
+  target: RepoTarget,
+  folder: string,
+  id: string,
+): Promise<RepoSkill | undefined> {
+  try {
+    return await skillAt(target, folder, id);
+  } catch (error) {
+    logSkipped(target.req, `skill '${posix.join(folder, id)}'`, error);
+
+    return undefined;
+  }
+}
+
+async function folderEntries(target: RepoTarget, folder: string) {
+  try {
+    return await entriesOf(target, folder);
+  } catch (error) {
+    logSkipped(target.req, `skills in '${folder}'`, error);
+
+    return [];
+  }
+}
+
+/**
+ * The skills in `.claude/skills/<id>/SKILL.md`, then `.agents/skills/<id>/SKILL.md`; the first with an id wins. A skill,
+ * or a folder, that can't be read is logged and skipped. A skill's body and resources come back fenced as repo text.
+ */
 export async function repoSkills(target: RepoTarget): Promise<RepoSkill[]> {
   const found = await Promise.all(
     SKILL_FOLDERS.map(async (folder) => {
-      const entries = await entriesOf(target, folder);
+      const entries = await folderEntries(target, folder);
       const skills = await Promise.all(
         entries
           .filter(({ type }) => type !== 'file')
-          .map(({ name }) => skillAt(target, folder, name)),
+          .map(({ name }) => skillOrSkip(target, folder, name)),
       );
 
       return skills.flatMap((skill) => (skill ? [skill] : []));

@@ -17,7 +17,11 @@ import { resolveModelDefaultReasoning } from '../ai/reasoning.js';
 import { resolveModel } from '../ai/resolve.js';
 import type { AIOutput, SanitizedAIConfig } from '../ai/types.js';
 import { resolveChatContext } from '../chat/chatContext.js';
-import { compactionEpoch, toCompactedModelMessages } from '../chat/compaction/history.js';
+import {
+  compactedHistory,
+  compactionEpoch,
+  toCompactedModelMessages,
+} from '../chat/compaction/history.js';
 import type { CompactionRun } from '../chat/compaction/run.js';
 import { compactionStep, createCompactionRun, overflowRetry } from '../chat/compaction/run.js';
 import type { CompactionParts } from '../chat/compaction/stream.js';
@@ -73,6 +77,7 @@ import {
   withoutAnyCacheControl,
 } from './promptCache.js';
 import { loadRepoContext } from './repo/block.js';
+import { deliveredIn } from './repo/nested.js';
 import { repoContextOn } from './repo/option.js';
 import type { ResolvedAgentSelection } from './service.js';
 import {
@@ -135,7 +140,6 @@ export function createAgentInstance(
   const repoContext = repoContextOn(agentConfig);
   const tools = toAISDKTools(agentConfig.tools, {
     skip: (messages) => clientSteps.has(messages),
-    repoContext,
   });
 
   const mcpServers = agentConfig.mcp ?? [];
@@ -198,7 +202,19 @@ export function createAgentInstance(
     stopWhen: agentConfig.stopWhen,
     ...(output === undefined ? {} : { output }),
     prepareCall: async ({ options, ...call }) => {
-      const agent = { slug: agentConfig.slug, runId: options.runId!, chatId: options.chatId };
+      const history = options.chatId === undefined ? undefined : options.compaction?.history;
+      const repo =
+        repoContext && history
+          ? { sent: deliveredIn(compactedHistory(history).messages) }
+          : undefined;
+
+      const agent = {
+        slug: agentConfig.slug,
+        runId: options.runId!,
+        chatId: options.chatId,
+        ...(repo ? { repo } : {}),
+      };
+
       const ctx: ToolCtx = {
         req: options.req!,
         agent: agentConfig.memory ? markMemoryAgentRun(agent) : agent,
@@ -221,7 +237,6 @@ export function createAgentInstance(
             : {}),
         });
 
-      const history = chatId === undefined ? undefined : options.compaction?.history;
       const scopes = memory ? await (await memoryRun(memory)).resolved() : [];
       const readable = scopeKey(scopes);
       const contexts = turnContextsOf(call.messages ?? []);
@@ -277,7 +292,12 @@ export function createAgentInstance(
 
           compaction.contexts = new Map(chat.saved ? [...contexts, chat.saved] : contexts);
           compaction.replay = { readable: chat.readable, stale: chat.stale };
-          compaction.rebuild = () => refresh(chatId, compactionEpoch(compaction.history));
+
+          compaction.rebuild = () => {
+            repo?.sent.clear();
+
+            return refresh(chatId, compactionEpoch(compaction.history));
+          };
         }
       } else {
         run.instructions = renderSections((await build()).sections);
