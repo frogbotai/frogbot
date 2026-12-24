@@ -1,3 +1,5 @@
+import { posix } from 'node:path';
+
 import { z } from 'zod';
 
 import type { VMTargetArgs } from '../../vm/types.js';
@@ -16,7 +18,30 @@ const MAX_MATCH_COLUMNS = 500;
 
 const MAX_SEARCH_BYTES = 8 * 1024 * 1024;
 
-const RG = ['sh', '-c', 'command -v rg >/dev/null 2>&1 || exit 127; exec rg "$@"', 'rg'];
+const RG_IN = [
+  'sh',
+  '-c',
+  'cd -- "$1" || exit 2; shift; command -v rg >/dev/null 2>&1 || exit 127; exec rg "$@"',
+  'rg',
+];
+
+type SearchRoot = { dir: string; target: string };
+
+async function searchRoot(ctx: ToolCtx, target: VMTargetArgs, path = '.'): Promise<SearchRoot> {
+  const stat = await ctx.req.frogbot.vm.files.stat({ ...target, path });
+
+  if (!stat) {
+    refuse(`Nothing is at '${path}'.`, 'Check the path with `glob` or `read` on its parent.');
+  }
+
+  return stat.type === 'file'
+    ? { dir: posix.dirname(path), target: posix.basename(path) }
+    : { dir: path, target: '.' };
+}
+
+function shownPath(root: SearchRoot, line: string): string {
+  return posix.join(root.dir, line.replace(/^\.\//, ''));
+}
 
 export type GlobResult = { files: string[]; truncated: boolean };
 
@@ -41,6 +66,7 @@ const pathField = z
 async function ripgrep(
   ctx: ToolCtx,
   target: VMTargetArgs,
+  root: SearchRoot,
   args: string[],
   wanted: number,
 ): Promise<{ lines: string[]; more: boolean }> {
@@ -56,7 +82,7 @@ async function ripgrep(
   try {
     for await (const event of ctx.req.frogbot.vm.exec.run({
       ...target,
-      command: [...RG, ...args],
+      command: [...RG_IN, root.dir, ...args, '--', root.target],
       signal,
     })) {
       if (event.type === 'exit') {
@@ -148,14 +174,16 @@ export function glob(options: CodingToolOptions = {}): Tool<typeof globInput, Gl
       const limit = input.limit ?? DEFAULT_SEARCH_LIMIT;
 
       return onChatVM(ctx, async (target) => {
+        const root = await searchRoot(ctx, target, input.path);
         const { lines, more } = await ripgrep(
           ctx,
           target,
-          ['--files', '--sort', 'path', '--glob', input.pattern, '--', input.path ?? '.'],
+          root,
+          ['--files', '--sort', 'path', '--glob', input.pattern],
           limit,
         );
 
-        return { files: lines.map((line) => line.replace(/^\.\//, '')), truncated: more };
+        return { files: lines.map((line) => shownPath(root, line)), truncated: more };
       });
     },
     modelOutput(output) {
@@ -212,12 +240,10 @@ function grepArgs(input: GrepInput): string[] {
     ...(input.include ? ['--glob', input.include] : []),
     '-e',
     input.pattern,
-    '--',
-    input.path ?? '.',
   ];
 }
 
-function matchOf(line: string): GrepMatch | undefined {
+function matchOf(root: SearchRoot, line: string): GrepMatch | undefined {
   const nul = line.indexOf('\0');
 
   if (nul === -1) return undefined;
@@ -229,7 +255,7 @@ function matchOf(line: string): GrepMatch | undefined {
   if (colon === -1 || !Number.isInteger(number)) return undefined;
 
   return {
-    path: line.slice(0, nul).replace(/^\.\//, ''),
+    path: shownPath(root, line.slice(0, nul)),
     line: number,
     text: rest.slice(colon + 1),
   };
@@ -255,10 +281,11 @@ export function grep(options: CodingToolOptions = {}): Tool<typeof grepInput, Gr
       const limit = input.limit ?? DEFAULT_SEARCH_LIMIT;
 
       return onChatVM(ctx, async (target) => {
-        const { lines, more } = await ripgrep(ctx, target, grepArgs(input), limit);
+        const root = await searchRoot(ctx, target, input.path);
+        const { lines, more } = await ripgrep(ctx, target, root, grepArgs(input), limit);
 
         return {
-          matches: lines.flatMap((line) => matchOf(line) ?? []),
+          matches: lines.flatMap((line) => matchOf(root, line) ?? []),
           truncated: more,
         };
       });

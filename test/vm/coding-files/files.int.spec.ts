@@ -214,15 +214,10 @@ describe('coding tools: files', () => {
   });
 
   it('refuses an image over 20 MiB', async () => {
-    await put('huge.png', PNG);
+    const huge = new Uint8Array(21 * 1024 * 1024);
 
-    const stat = frogbot.vm.files.stat.bind(frogbot.vm.files);
-
-    vi.spyOn(frogbot.vm.files, 'stat').mockImplementation(async (args) => {
-      const found = await stat(args);
-
-      return found && args.path === 'huge.png' ? { ...found, size: 21 * 1024 * 1024 } : found;
-    });
+    huge.set(PNG);
+    await put('huge.png', huge);
 
     await expect(call(read(), { path: 'huge.png' })).rejects.toThrow('up to 20971520');
   });

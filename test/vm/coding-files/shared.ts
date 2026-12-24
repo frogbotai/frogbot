@@ -84,6 +84,6 @@ export const vm = fakeVMAdapter({
 
     if (vmState.noRipgrep) return { code: 127 };
 
-    return ripgrep(disk, cwd, argv.slice(4));
+    return ripgrep(disk, posix.resolve(cwd, argv[4] ?? '.'), argv.slice(5));
   },
 });

@@ -143,26 +143,50 @@ function shownLine(raw: string): string {
     : raw;
 }
 
+const KEPT_LINE_LENGTH = MAX_LINE_LENGTH + 1;
+
 async function* linesOf(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
   const decoder = new TextDecoder('utf-8', { fatal: false });
   const reader = body.getReader();
-  let rest = '';
+  let line = '';
+  let length = 0;
+
+  const add = (text: string, from: number, to: number) => {
+    length += to - from;
+
+    if (line.length < KEPT_LINE_LENGTH) {
+      line += text.slice(from, Math.min(to, from + KEPT_LINE_LENGTH - line.length));
+    }
+  };
+
+  const finished = () => {
+    const whole = length <= KEPT_LINE_LENGTH && line.endsWith('\r') ? line.slice(0, -1) : line;
+
+    line = '';
+    length = 0;
+
+    return whole;
+  };
 
   try {
     for (;;) {
       const { done, value } = await reader.read();
+      const text = done ? decoder.decode() : decoder.decode(value, { stream: true });
+      let from = 0;
 
-      rest += done ? decoder.decode() : decoder.decode(value, { stream: true });
-
-      const lines = rest.split('\n');
-
-      rest = done ? '' : (lines.pop() ?? '');
-
-      for (const line of done && lines.at(-1) === '' ? lines.slice(0, -1) : lines) {
-        yield line.endsWith('\r') ? line.slice(0, -1) : line;
+      for (let at = text.indexOf('\n'); at !== -1; at = text.indexOf('\n', from)) {
+        add(text, from, at);
+        yield finished();
+        from = at + 1;
       }
 
-      if (done) return;
+      add(text, from, text.length);
+
+      if (done) {
+        if (length > 0) yield finished();
+
+        return;
+      }
     }
   } finally {
     await reader.cancel().catch(() => undefined);
@@ -228,16 +252,17 @@ async function readFile(ctx: ToolCtx, target: VMTargetArgs, input: ReadInput): P
   const mimeType = mediaType(start);
 
   if (mimeType) {
-    const stat = await ctx.req.frogbot.vm.files.stat({ ...target, path: input.path });
-    const size = stat?.size ?? 0;
+    const data = await readBytes(ctx, target, input.path, {
+      offset: 0,
+      length: MAX_MEDIA_BYTES + 1,
+    });
 
-    if (size > MAX_MEDIA_BYTES) {
+    if (data.byteLength > MAX_MEDIA_BYTES) {
       refuse(
-        `'${input.path}' is ${size} bytes; read shows images and PDFs up to ${MAX_MEDIA_BYTES}.`,
+        `'${input.path}' is over ${MAX_MEDIA_BYTES} bytes; read shows images and PDFs up to ${MAX_MEDIA_BYTES}.`,
       );
     }
 
-    const data = await readBytes(ctx, target, input.path);
     const asset = await saveChatAsset({
       ctx,
       filename: posix.basename(input.path),
