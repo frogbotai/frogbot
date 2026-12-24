@@ -140,7 +140,7 @@ describe('environmentsAdapter', () => {
     const args = execFileSync(
       'bash',
       ['-c', `test() { return 1; }; git() { printf '%s\\n' "$@"; }; ${command}`],
-      { env: { FROGBOT_GIT_BASIC: 'placeholder', PATH: process.env.PATH }, encoding: 'utf8' },
+      { env: { ...process.env, FROGBOT_GIT_BASIC: 'placeholder' }, encoding: 'utf8' },
     ).split('\n');
 
     expect(args).toContain(

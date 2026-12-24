@@ -268,13 +268,15 @@ describe('environmentsPlugin', () => {
     delete process.env.TEST_NEW_TOKEN;
   });
 
-  function restartedAdapter() {
+  async function restartedAdapter() {
     const restarted = environmentsAdapter({
       adapter: vm,
       environments: new Map(environments.map((each) => [each.name, each])),
     });
 
-    return restarted.init?.({ frogbot }).then(() => restarted) ?? restarted;
+    await restarted.init?.({ frogbot });
+
+    return restarted;
   }
 
   it('never boots a ready VM back onto the setup network after the server restarts', async () => {
