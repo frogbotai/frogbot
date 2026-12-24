@@ -3,10 +3,11 @@ import { fileURLToPath } from 'node:url';
 import type { FrogBotInstance } from 'frogbot';
 import type { BashBackground, BashOutputResult, BashResult, ReadText } from 'frogbot/tools';
 import { bash, bashKill, bashOutput, edit, read, write } from 'frogbot/tools';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
+import { clearAndSeed } from '../../__helpers/shared/clearAndSeed/index.js';
 
 const dirname = fileURLToPath(new URL('.', import.meta.url));
 
@@ -35,6 +36,14 @@ describe.skipIf(!process.env.SMOLVM_URL)('coding tools on a real smolvm server',
   beforeAll(async () => {
     booted = await bootFrogBot(dirname);
     frogbot = booted.frogbot;
+  }, 120_000);
+
+  afterAll(async () => {
+    await booted?.shutdown();
+  }, 120_000);
+
+  beforeEach(async () => {
+    await clearAndSeed(frogbot, 'empty');
 
     const created = await frogbot.create({
       collection: 'users',
@@ -45,14 +54,10 @@ describe.skipIf(!process.env.SMOLVM_URL)('coding tools on a real smolvm server',
     user = { ...created, collection: 'users' } as Ctx['req']['user'];
   }, 120_000);
 
-  afterAll(async () => {
-    if (frogbot) {
-      const { docs } = await frogbot.vm.find({ contextRef: { collection: 'chats', id: chatId } });
+  afterEach(async () => {
+    const { docs } = await frogbot.vm.find({ contextRef: { collection: 'chats', id: chatId } });
 
-      await Promise.all(docs.map(({ id }) => frogbot.vm.delete({ id })));
-    }
-
-    await booted?.shutdown();
+    await Promise.all(docs.map(({ id }) => frogbot.vm.delete({ id })));
   }, 120_000);
 
   it('runs commands, in the foreground and the background, in the chat VM it creates', async () => {
