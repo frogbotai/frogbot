@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { VMMachine } from '../../../../packages/frogbot/src/exports/vm.js';
 import { fakeVMAdapter } from '../../../../packages/frogbot/src/exports/vm-testing.js';
 import {
+  checkNetwork,
   credentialsOf,
   machineOf,
+  requireEnforceable,
   requireHiddenCredentials,
   specOf,
 } from '../../../../packages/frogbot/src/vm/machine.js';
@@ -37,6 +39,54 @@ describe('machineOf', () => {
   });
 });
 
+describe('network rules', () => {
+  it('takes host strings and rules', () => {
+    const network = [
+      'registry.npmjs.org',
+      { host: 'api.github.com', methods: 'get', paths: ['/repos/acme/'] },
+      { host: 'github.com', methods: 'get-post', git: { pushRefs: ['refs/heads/agent/*'] } },
+    ];
+
+    expect(() => checkNetwork(network, 'network')).not.toThrow();
+  });
+
+  it.each([
+    [
+      'GET only on a git host',
+      { host: 'github.com', methods: 'get', git: { pushRefs: [] } },
+      'git fetch and push need POST',
+    ],
+    ['an unknown method', { host: 'a.dev', methods: 'post' }, "'get', 'get-post' or 'all'"],
+    ['a path without a slash', { host: 'a.dev', paths: ['repos'] }, 'start with'],
+    ['a rule without a host', { methods: 'all' }, 'network[0].host'],
+    ['a backend field', { host: 'a.dev', port: 443 }, "no option 'port'"],
+    ['an empty host', '', 'network[0]'],
+  ])('refuses %s', (_, rule, message) => {
+    expect(() => checkNetwork([rule], 'network')).toThrow(
+      expect.objectContaining({ code: 'vm.invalid', message: expect.stringContaining(message) }),
+    );
+  });
+
+  it('refuses a limit the adapter cannot enforce, naming it and the host', () => {
+    const adapter = fakeVMAdapter({
+      capabilities: { network: { methods: true, paths: false, gitPushRefs: false } },
+    });
+
+    expect(() => requireEnforceable(adapter, [{ host: 'a.dev', methods: 'get' }])).not.toThrow();
+    expect(() => requireEnforceable(adapter, [{ host: 'a.dev', methods: 'all' }])).not.toThrow();
+    expect(() => requireEnforceable(adapter, [{ host: 'a.dev', paths: ['/x/'] }])).toThrow(
+      expect.objectContaining({
+        code: 'vm.unsupported',
+        message: expect.stringContaining("`paths` on 'a.dev'"),
+      }),
+    );
+    expect(() =>
+      requireEnforceable(adapter, [{ host: 'github.com', git: { pushRefs: ['refs/heads/x'] } }]),
+    ).toThrow(expect.objectContaining({ message: expect.stringContaining('git.pushRefs') }));
+    expect(() => requireEnforceable(adapter, ['a.dev', 'b.dev'])).not.toThrow();
+  });
+});
+
 describe('specOf', () => {
   const credentials = { A: { hosts } };
 
@@ -45,6 +95,11 @@ describe('specOf', () => {
     [{ network: 'open', credentials }, 'open'],
     [{ network: 'none', credentials }, hosts],
     [{ network: ['a.dev', 'github.com'], credentials }, ['a.dev', 'github.com']],
+    [{ network: ['a.dev'], credentials }, ['a.dev', 'github.com']],
+    [
+      { network: [{ host: 'github.com', methods: 'get' }], credentials },
+      [{ host: 'github.com', methods: 'get' }],
+    ],
   ] as [VMMachine, unknown][])('works out the network of %j', (machine, network) => {
     expect(specOf(machine)).toEqual({ ...machine, network });
   });

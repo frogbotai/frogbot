@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
-import { policy, usersSlug, vm } from './shared.js';
+import { environments, policy, usersSlug, vm } from './shared.js';
 
 const dirname = fileURLToPath(new URL('.', import.meta.url));
 
@@ -53,6 +53,7 @@ describe('frogbot.vm', () => {
   });
 
   afterEach(() => {
+    vm.capabilities.network = { methods: true, paths: true, gitPushRefs: true };
     delete policy.read;
     delete policy.write;
     vi.restoreAllMocks();
@@ -172,6 +173,70 @@ describe('frogbot.vm', () => {
     await frogbot.vm.stop({ id });
 
     expect((await frogbot.vm.start({ id })).machine.network).toEqual(['registry.npmjs.org']);
+
+    await frogbot.vm.delete({ id });
+  });
+
+  it('makes a VM from an environment, checked and stored like an inline machine', async () => {
+    const machineFor = vi.spyOn(vm, 'machineFor');
+    const ada = await createUser('ada-env@example.com');
+    const made = await frogbot.vm.create({
+      user: ada,
+      overrideAccess: false,
+      environment: 'node-web',
+    });
+
+    expect(machineFor).toHaveBeenCalledWith(
+      expect.objectContaining({
+        environment: 'node-web',
+        req: expect.objectContaining({ user: expect.objectContaining({ id: ada.id }) }),
+      }),
+    );
+    expect(made).toMatchObject({ environment: 'node-web', machine: environments['node-web'] });
+    expect(vm.simulate.machine(made.binding!)).toMatchObject({
+      image: 'node:22',
+      workdir: '/app',
+      network: ['registry.npmjs.org', 'github.com'],
+    });
+
+    await frogbot.vm.delete({ id: made.id });
+  });
+
+  it('refuses an unknown environment, or one with a machine too, before any machine exists', async () => {
+    const machines = vm.simulate.machines();
+
+    await expect(frogbot.vm.create({ environment: 'nope' })).rejects.toMatchObject({
+      code: 'vm.invalid',
+      message: expect.stringContaining("'nope'"),
+    });
+    await expect(
+      frogbot.vm.create({ environment: 'node-web', machine: { image: 'node:22' } }),
+    ).rejects.toMatchObject({ code: 'vm.invalid' });
+    expect(vm.simulate.machines()).toBe(machines);
+    expect(await storedRows()).toBe('[]');
+  });
+
+  it('refuses rule limits the adapter cannot enforce, on create and on start, before the adapter runs', async () => {
+    const create = vi.spyOn(vm, 'create');
+    const start = vi.spyOn(vm, 'start');
+
+    vm.capabilities.network = { methods: false, paths: false, gitPushRefs: false };
+
+    await expect(
+      frogbot.vm.create({ machine: { network: [{ host: 'api.github.com', methods: 'get' }] } }),
+    ).rejects.toMatchObject({ code: 'vm.unsupported' });
+    expect(create).not.toHaveBeenCalled();
+    expect(await storedRows()).toBe('[]');
+
+    const { id } = await frogbot.vm.create({ machine: { network: ['github.com'] } });
+
+    await expect(
+      frogbot.vm.start({
+        id,
+        network: [{ host: 'github.com', git: { pushRefs: ['refs/heads/a'] } }],
+      }),
+    ).rejects.toMatchObject({ code: 'vm.unsupported' });
+    expect(start).not.toHaveBeenCalled();
 
     await frogbot.vm.delete({ id });
   });

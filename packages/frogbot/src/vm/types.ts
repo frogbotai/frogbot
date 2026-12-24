@@ -17,8 +17,27 @@ export type VMLabels = Record<string, string>;
 /** How big a machine is. The adapter fills in what is left out. */
 export type VMSize = { cpus?: number; memoryMb?: number; diskGb?: number };
 
-/** What a machine may reach: everything, nothing, or only these hosts. */
-export type VMNetwork = 'none' | 'open' | string[];
+/** Which HTTP methods a host rule allows. `get-post` adds `POST`, which `git fetch` needs. */
+export type VMHostMethods = 'get' | 'get-post' | 'all';
+
+/**
+ * A host a machine may reach: a name or `*.example.com`, alone or with limits. Each limit needs the adapter's
+ * `capabilities.network` to enforce it, or `create` and `start` throw `vm.unsupported`.
+ */
+export type VMHostRule =
+  | string
+  | {
+      host: string;
+      /** Defaults to `all`. */
+      methods?: VMHostMethods;
+      /** Path prefixes it may reach, such as `/repos/acme/`. */
+      paths?: string[];
+      /** A git host: `pushRefs` lists the refs a push may update, such as `refs/heads/agent/*`. */
+      git?: { pushRefs: string[] };
+    };
+
+/** What a machine may reach: the public internet, nothing, or only these hosts. */
+export type VMNetwork = 'none' | 'open' | VMHostRule[];
 
 /** A secret env var a machine expects. Its value is sent on each `start` and never stored. */
 export type VMCredentialDeclaration = {
@@ -79,6 +98,8 @@ export type VMCapabilities = {
   watch: boolean;
   /** `host` keeps credential values outside the VM; `env` puts them in it as plain env vars. */
   credentials: 'env' | 'host';
+  /** The host rule limits it enforces. */
+  network: { methods: boolean; paths: boolean; gitPushRefs: boolean };
 };
 
 /** What a VM access function receives. */
@@ -220,6 +241,14 @@ export type VMAdapter = {
   access?: VMAccess;
   /** Called once at startup, to open clients. */
   init?: (args: { frogbot: FrogBot }) => Promise<void> | void;
+  /**
+   * The machine for `frogbot.vm.create({ environment })`, as a plugin that wraps the adapter defines it. Throws
+   * `vm.invalid` for a name it doesn't know. Without it, the VM stores the name and an empty machine.
+   */
+  machineFor?: (args: {
+    environment: string;
+    req: FrogBotRequest;
+  }) => VMMachine | Promise<VMMachine>;
   create: (args: {
     vmId: string;
     labels: VMLabels;
@@ -281,7 +310,7 @@ type OnVM<F> = F extends (args: infer A) => infer R ? (args: VMTargetArgs & A) =
 
 /** `frogbot.vm`. Every call checks access first when `overrideAccess` is `false`. */
 export type FrogBotVM = {
-  /** Makes a VM and its machine. The caller becomes its owner. */
+  /** Makes a VM and its machine, from an `environment` or an inline `machine`. The caller becomes its owner. */
   create: (
     args: VMCallArgs & {
       environment?: string;

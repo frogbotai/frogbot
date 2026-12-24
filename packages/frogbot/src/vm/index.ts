@@ -10,6 +10,7 @@ import {
   checkNetwork,
   credentialsOf,
   machineOf,
+  requireEnforceable,
   requireHiddenCredentials,
   specOf,
 } from './machine.js';
@@ -56,13 +57,22 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
     async create({ contextRefs, environment, machine: asked, ...args }) {
       const { adapter, req } = await resolveCreator(frogbot, args);
 
-      if (environment !== undefined && typeof environment !== 'string') {
-        throw frogbotError('vm.invalid', '`environment` must be a string.');
+      if (environment !== undefined && (typeof environment !== 'string' || !environment)) {
+        throw frogbotError('vm.invalid', '`environment` must be a name.');
       }
 
-      const machine = machineOf(asked);
+      if (environment !== undefined && asked !== undefined) {
+        throw frogbotError('vm.invalid', 'Pass `environment` or `machine`, not both.');
+      }
+
+      const machine = machineOf(
+        environment !== undefined && adapter.machineFor
+          ? await adapter.machineFor({ environment, req })
+          : asked,
+      );
 
       requireHiddenCredentials(adapter, machine);
+      requireEnforceable(adapter, specOf(machine).network);
 
       const owner = userKey(req.user);
 
@@ -127,7 +137,10 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
       return refresh(loaded);
     },
     async start({ branchable, credentials, network, ...args }) {
-      if (network !== undefined) checkNetwork(network, 'network');
+      if (network !== undefined) {
+        checkNetwork(network, 'network');
+        requireEnforceable(requireAdapter(frogbot), network);
+      }
 
       const loaded = await loadVM({ args, frogbot, kind: 'write' });
       const values = credentialsOf(credentials, loaded.vm.machine);

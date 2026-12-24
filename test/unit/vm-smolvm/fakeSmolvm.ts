@@ -59,6 +59,19 @@ export async function startFakeSmolvm(
   const networks = new Map<string, unknown>();
   let dropNext = false;
 
+  function envOf(name: string): Record<string, string> {
+    const body = created.get(name) ?? {};
+    const declared = (body.credentials as { credentials: { name: string }[] } | undefined)
+      ?.credentials;
+
+    const placeholders = (declared ?? []).map(({ name: each }) => [
+      each,
+      `smolvm-placeholder-${each}`,
+    ]);
+
+    return { ...(body.env as Record<string, string>), ...Object.fromEntries(placeholders) };
+  }
+
   function make(name: string, labels: Record<string, string>, disk: FakeDisk): Machine {
     const machine: Machine = {
       name,
@@ -69,7 +82,12 @@ export async function startFakeSmolvm(
       ports: [],
       disk,
       files: fakeFiles(disk, CWD),
-      exec: fakeExec({ cwd: CWD, disk, isRunning: () => machine.state === 'running' }),
+      exec: fakeExec({
+        cwd: CWD,
+        disk,
+        env: () => envOf(name),
+        isRunning: () => machine.state === 'running',
+      }),
       sessions: new Map(),
       spent: new Set(),
     };

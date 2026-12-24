@@ -1,4 +1,5 @@
 import { frogbotError } from '../../errors/catalog.js';
+import { requireEnforceable } from '../machine.js';
 import type {
   VMAccess,
   VMAdapter,
@@ -14,6 +15,11 @@ import { copyDisk, createDisk, type FakeDisk, fakeFiles, whenRunning } from './f
 import { settle } from './settle.js';
 
 const CWD = '/workspace';
+
+/** What a command in a fake VM sees in place of a credential the host keeps out of the VM. */
+export function fakeVMPlaceholder(name: string): string {
+  return `frogbot-placeholder-${name}`;
+}
 
 type Machine = {
   name: string;
@@ -95,6 +101,7 @@ export function fakeVMAdapter(
       exec: fakeExec({
         cwd: spec.workdir ?? CWD,
         disk,
+        env: () => envOf(machine),
         ...(options.handler ? { handler: options.handler } : {}),
         isRunning: () => machine.state === 'running',
       }),
@@ -112,15 +119,31 @@ export function fakeVMAdapter(
     ports: true,
     watch: true,
     credentials: 'host',
+    network: { methods: true, paths: true, gitPushRefs: true },
     ...options.capabilities,
   };
 
+  const adapterName = options.name ?? 'fake';
+
+  function envOf(machine: Machine): Record<string, string> {
+    const credentials = Object.keys(machine.spec.credentials ?? {}).map((name) => {
+      const value =
+        capabilities.credentials === 'host' ? fakeVMPlaceholder(name) : machine.credentials?.[name];
+
+      return [name, value ?? ''] as const;
+    });
+
+    return { ...machine.spec.env, ...Object.fromEntries(credentials) };
+  }
+
   return {
-    name: options.name ?? 'fake',
+    name: adapterName,
     capabilities,
     ...(options.access ? { access: options.access } : {}),
     create({ labels, machine, vmId }) {
       return settle(() => {
+        requireEnforceable({ name: adapterName, capabilities }, machine.network);
+
         const name = `fake-${vmId}`;
 
         if (!machines.has(name)) make(name, labels, machine, createDisk(machine.workdir ?? CWD));
@@ -161,6 +184,8 @@ export function fakeVMAdapter(
         const machine = machineOf(binding);
 
         if (network !== undefined) {
+          requireEnforceable({ name: adapterName, capabilities }, network);
+
           if (machine.state === 'running') {
             throw frogbotError('vm.running', 'Stop the fake machine to change its network.');
           }
