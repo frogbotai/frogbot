@@ -309,6 +309,39 @@ describe('coding tools: files', () => {
     expect(await fileText('both.ts')).toBe('a = 2\nb = 2\n');
   });
 
+  it('refuses to edit a file that is not UTF-8, leaving its bytes alone', async () => {
+    const latin1 = Uint8Array.from([0x63, 0x61, 0x66, 0xe9, 0x0a, 0x78, 0x3d, 0x31, 0x0a]);
+
+    await put('latin1.txt', latin1);
+
+    await expect(
+      call(edit(), { path: 'latin1.txt', oldString: 'x=1', newString: 'x=2' }),
+    ).rejects.toThrow('not UTF-8 text');
+
+    const { body } = await frogbot.vm.files.read({ id: await vmId(), path: 'latin1.txt' });
+
+    expect(new Uint8Array(await new Response(body).arrayBuffer())).toEqual(latin1);
+  });
+
+  it('names the lines of an ambiguous match', async () => {
+    await put('dup.ts', 'a\nconst x = 1;\nb\nconst x = 1;\n');
+
+    await expect(
+      call(edit(), { path: 'dup.ts', oldString: 'const x = 1;', newString: 'y' }),
+    ).rejects.toThrow('at lines 2, 4');
+  });
+
+  it('runs parallel edits one at a time when one names the file by its absolute path', async () => {
+    await put('both.ts', 'a = 1\nb = 1\n');
+
+    await Promise.all([
+      call(edit(), { path: 'both.ts', oldString: 'a = 1', newString: 'a = 2' }),
+      call(edit(), { path: '/workspace/both.ts', oldString: 'b = 1', newString: 'b = 2' }),
+    ]);
+
+    expect(await fileText('both.ts')).toBe('a = 2\nb = 2\n');
+  });
+
   it('refuses to write or edit through a symlink', async () => {
     await put('real/file.ts', 'x\n');
 
