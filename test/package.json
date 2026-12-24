@@ -87,6 +87,7 @@
     "@frogbotai/plugin-ai-media": "workspace:*",
     "@frogbotai/plugin-deep-research": "workspace:*",
     "@frogbotai/plugin-dojo": "workspace:*",
+    "@frogbotai/plugin-environments": "workspace:*",
     "@frogbotai/plugin-drive": "workspace:*",
     "@frogbotai/plugin-forms": "workspace:*",
     "@frogbotai/plugin-import-export": "workspace:*",
