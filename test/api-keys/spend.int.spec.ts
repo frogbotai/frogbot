@@ -18,12 +18,10 @@ const callCost = 3;
 const calls = 30;
 const adapterName = process.env.FROGBOT_DATABASE ?? 'sqlite';
 
-const lookupInput = z.object({});
-
-const lookup: Tool<typeof lookupInput, string> = {
+const lookup: Tool = {
   slug: 'lookup',
   description: 'Look something up.',
-  inputSchema: lookupInput,
+  inputSchema: z.object({}),
   execute: () => 'Found it.',
 };
 
