@@ -45,7 +45,7 @@ export function createKV({ adapter }: { adapter: KVAdapter }): KV {
     async releaseLock(lock) {
       return atomic().releaseLock(lock);
     },
-    lock: (key, ttl, fn) => runKVLock({ kv, key, ttl, fn }),
+    lock: (key, ttl, fn, options) => runKVLock({ kv, key, ttl, fn, wait: options?.wait }),
   };
 
   return kv;

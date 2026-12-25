@@ -2,15 +2,15 @@ import type { ModelMessage, UIMessage } from 'ai';
 import type * as Payload from 'payload';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { FrogBotRequest } from '../../../../packages/frogbot/src/types/request.js';
-import { toAgentModelMessages } from '../../../../packages/frogbot/src/uploads/toAgentModelMessages.js';
+import { toAgentModelMessages } from '../../../../../packages/frogbot/src/chat/modelInput/toAgentModelMessages.js';
+import type { FrogBotRequest } from '../../../../../packages/frogbot/src/types/request.js';
 import {
   budgetText,
   budgetXlsx,
   encryptedOfficeFile,
   reportDocx,
   reportText,
-} from '../../../__helpers/shared/office.js';
+} from '../../../../__helpers/shared/office.js';
 import {
   asked,
   reasoningSent,
@@ -684,7 +684,7 @@ describe('toAgentModelMessages', () => {
 
     const messages = await load(req, [user(reference('a'))]);
 
-    expect(fetch).toHaveBeenCalledWith('https://bucket.example/cloud.pdf');
+    expect(fetch.mock.calls[0]?.[0]).toBe('https://bucket.example/cloud.pdf');
     expect(contentOf(messages)).toMatchObject([{ type: 'file', filename: 'cloud.pdf' }]);
   });
 

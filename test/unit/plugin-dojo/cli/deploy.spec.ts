@@ -30,7 +30,7 @@ async function deployWith(args: string[], target: string[]) {
     paths: fake.paths(),
     stdout: io
       .stdout()
-      .map((line) => line.replaceAll(fake.url, '<dojo>').replace(/\(\d+ B\)/, '(<archive size>)')),
+      .map((line) => line.replaceAll(fake.url, '<dojo>').replace(/\(\d+ B\)/, '(<size>)')),
   };
 }
 

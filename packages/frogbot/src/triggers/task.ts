@@ -22,18 +22,15 @@ export function resolveTriggerTasks<T extends JobsConfig>(jobs: T): T {
     handler: async ({ input, req }) => {
       const frogbot = getFrogBotInstance(req.payload);
       if (!frogbot) return { output: {} };
-      const agent = frogbot?.agents[input.agentSlug];
-      const configured = agent?.config.triggers?.find(
-        (trigger) =>
-          'trigger' in trigger &&
-          trigger.trigger.slug === input.triggerSlug &&
-          frogbot.config._internal.triggers[input.instanceSlug]?.subscribers.some(
-            (subscriber) =>
-              subscriber.agentSlug === input.agentSlug && subscriber.trigger === trigger,
-          ),
+
+      const agent = frogbot.agents[input.agentSlug];
+      const subscriber = frogbot.config._internal.triggers[input.instanceSlug]?.subscribers.find(
+        ({ agentSlug, trigger }) =>
+          agentSlug === input.agentSlug && trigger.trigger.slug === input.triggerSlug,
       );
 
-      if (!agent || !configured || !('trigger' in configured)) return { output: {} };
+      if (!agent || !subscriber) return { output: {} };
+
       const triggerReq = await frogbot.createRequest({
         context: {
           ...req.context,
@@ -45,7 +42,7 @@ export function resolveTriggerTasks<T extends JobsConfig>(jobs: T): T {
         },
       });
 
-      await configured.handler({
+      await subscriber.trigger.handler({
         event: (input.event as { data: unknown }).data,
         agent,
         req: triggerReq,

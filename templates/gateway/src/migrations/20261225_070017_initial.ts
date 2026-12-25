@@ -232,8 +232,6 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   	"until" timestamp(3) with time zone,
   	"data" jsonb,
   	"dispatched" boolean DEFAULT false NOT NULL,
-  	"dispatch_owner" varchar,
-  	"dispatch_lease_until" timestamp(3) with time zone,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
   );

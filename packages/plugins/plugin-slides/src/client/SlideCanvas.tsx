@@ -11,9 +11,10 @@ import {
   useState,
 } from 'react';
 
+import { scopeDeckCss } from '../css-scope.js';
 import { type ElementPath, elementPathFrom, resolveElementByPath } from '../html-patch.js';
 import { hydrateSlideCustomElements } from '../hydrate.js';
-import { sanitizeSlideHtml, scopeDeckCss } from '../sanitizer.js';
+import { sanitizeSlideHtml } from '../sanitizer.js';
 import { slideDimensions, type SlideFace, type SlideRecord, type SlideSize } from '../schema.js';
 import {
   type CanvasRect,

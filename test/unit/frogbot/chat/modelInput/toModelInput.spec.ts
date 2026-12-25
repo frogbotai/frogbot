@@ -1,8 +1,8 @@
 import type { ModelMessage } from 'ai';
 import { describe, expect, it } from 'vitest';
 
-import type { ModelModality } from '../../../../packages/frogbot/src/ai/types.js';
-import { toModelInput } from '../../../../packages/frogbot/src/uploads/toModelInput.js';
+import type { ModelModality } from '../../../../../packages/frogbot/src/ai/types.js';
+import { toModelInput } from '../../../../../packages/frogbot/src/chat/modelInput/toModelInput.js';
 
 const MiB = 1024 * 1024;
 

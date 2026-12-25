@@ -1,7 +1,7 @@
-import { Cron } from 'croner';
 import type { JobsConfig, TaskConfig } from 'payload';
 
 import { getFrogBotInstance } from '../instanceRegistry.js';
+import { assertCron } from '../jobs/assertCron.js';
 import { isRecord } from '../utilities/isRecord.js';
 import type { AgentConfig, AgentScheduleTrigger } from './types.js';
 
@@ -10,10 +10,6 @@ export const AGENT_SCHEDULE_TASK_SLUG = 'frogbot-run-agent-schedule';
 type ScheduledAgentJob = { agentSlug: string; triggerSlug: string };
 
 type ScheduledAgentTask = { input: ScheduledAgentJob; output: Record<string, never> };
-
-function scheduleCron(trigger: AgentScheduleTrigger): string {
-  return 'every' in trigger.schedule ? everyToCron(trigger.schedule.every!) : trigger.schedule.cron;
-}
 
 export function everyToCron(every: string): string {
   const match = /^(\d+)([smhd])$/.exec(every);
@@ -39,17 +35,6 @@ export function everyToCron(every: string): string {
   return '0 0 * * *';
 }
 
-/** Checks a cron expression, naming `label` (such as `Trigger 'x' in agent 'y'`) on failure. */
-export function assertCron(cron: string, label: string): string {
-  try {
-    new Cron(cron);
-  } catch {
-    throw new Error(`[frogbot] ${label} has an invalid cron expression: '${cron}'.`);
-  }
-
-  return cron;
-}
-
 /** Validates an `AgentSchedule` and returns its cron, naming `label` on failure. */
 export function resolveScheduleCron(schedule: unknown, label: string): string {
   if (!isRecord(schedule)) throw new Error(`[frogbot] ${label} requires a schedule.`);
@@ -68,7 +53,7 @@ export function resolveScheduleCron(schedule: unknown, label: string): string {
   if (hasCron) return assertCron(schedule.cron as string, label);
 
   try {
-    return assertCron(everyToCron(schedule.every as string), label);
+    return everyToCron(schedule.every as string);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 
@@ -104,7 +89,10 @@ export function resolveScheduleTasks<T extends JobsConfig>({
     slug: AGENT_SCHEDULE_TASK_SLUG,
     interfaceName: 'TaskFrogBotRunAgentSchedule',
     schedule: scheduled.map(({ agent, trigger }) => ({
-      cron: scheduleCron(trigger),
+      cron: resolveScheduleCron(
+        trigger.schedule,
+        `Trigger '${trigger.slug}' in agent '${agent.slug}'`,
+      ),
       queue: `frogbot-schedule:${agent.slug}:${trigger.slug}`,
       hooks: {
         beforeSchedule: async ({ defaultBeforeSchedule, ...args }) => {
