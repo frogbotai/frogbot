@@ -292,19 +292,7 @@ export function responsesRoute(ctx: ResponsesRouteContext) {
 
       return c.json(
         toResponsesResponse({
-          result: {
-            text: result.text,
-            content: result.content,
-            toolCalls: result.toolCalls.map((tc) => ({
-              toolCallId: tc.toolCallId,
-              toolName: tc.toolName,
-              input: tc.input,
-            })),
-            finishReason: result.finishReason,
-            response: result.response,
-            usage: result.usage,
-            providerMetadata: result.providerMetadata,
-          },
+          result,
           model: body.model,
           previousResponseId: body.previous_response_id,
           body,

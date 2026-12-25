@@ -12,7 +12,6 @@ import {
   type GatewayEnv,
   type HookPhase,
   type Hooks,
-  type HookUsage,
   type OperationBase,
   runHooks,
 } from '../../hooks.js';
@@ -57,8 +56,6 @@ export function transcriptionsRoute(ctx: TranscriptionsRouteContext) {
 
     let base: OperationBase<typeof operation> | undefined;
     let phase: HookPhase = 'beforeOperation';
-    let finishReason: string | undefined;
-    let usage: HookUsage | undefined;
     let operationError: unknown;
     let hooks: Hooks = ctx.hooks ?? {};
 
@@ -144,7 +141,7 @@ export function transcriptionsRoute(ctx: TranscriptionsRouteContext) {
 
       await runHooks(
         hooks.afterUpstream,
-        { ...base, phase, finishReason, usage, response: result.responses },
+        { ...base, phase, response: result.responses },
         { isolate: true, logger },
       );
 
@@ -182,8 +179,6 @@ export function transcriptionsRoute(ctx: TranscriptionsRouteContext) {
           {
             ...base,
             phase: 'afterOperation',
-            finishReason,
-            usage,
             durationMs: Date.now() - startedAt,
             error: operationError,
           },

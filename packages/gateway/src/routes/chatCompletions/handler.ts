@@ -53,7 +53,6 @@ import {
   parsePromptCachingOptions,
 } from '../../utils/params.js';
 import { parseJsonBody } from '../../utils/parseJsonBody.js';
-import { createRepairToolCall } from '../../utils/repairToolCall.js';
 import { ensureRequestId } from '../../utils/requestId.js';
 import { type ChatCompletionRequest, parseChatCompletionRequest } from './schema.js';
 import {
@@ -200,7 +199,6 @@ export function chatCompletionsRoute(ctx: ChatCompletionsRouteContext) {
         providerOptions,
         abortSignal: upstream.signal,
         headers: Object.fromEntries(headers),
-        experimental_repairToolCall: createRepairToolCall(),
         telemetry: ctx.telemetry?.forRequest(context),
         ...params,
       };

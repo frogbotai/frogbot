@@ -7,7 +7,6 @@ import {
   type GatewayEnv,
   type HookPhase,
   type Hooks,
-  type HookUsage,
   type OperationBase,
   runHooks,
 } from '../../hooks.js';
@@ -59,8 +58,6 @@ export function speechRoute(ctx: SpeechRouteContext) {
 
     let base: OperationBase<typeof operation> | undefined;
     let phase: HookPhase = 'beforeOperation';
-    let finishReason: string | undefined;
-    let usage: HookUsage | undefined;
     let operationError: unknown;
     let hooks: Hooks = ctx.hooks ?? {};
 
@@ -134,8 +131,6 @@ export function speechRoute(ctx: SpeechRouteContext) {
         {
           ...base,
           phase,
-          finishReason,
-          usage,
           response: result.responses,
           warnings: result.warnings,
         },
@@ -170,8 +165,6 @@ export function speechRoute(ctx: SpeechRouteContext) {
           {
             ...base,
             phase: 'afterOperation',
-            finishReason,
-            usage,
             durationMs: Date.now() - startedAt,
             error: operationError,
           },
