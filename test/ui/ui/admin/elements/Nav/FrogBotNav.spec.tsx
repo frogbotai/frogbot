@@ -396,7 +396,7 @@ describe('FrogBotNav', () => {
       viewType: 'document',
     });
     expect(items).toEqual([expect.objectContaining(versions)]);
-    expect(palette.rows).toEqual([{ group: null, ...versions }]);
+    expect(palette.rows).toEqual([{ icon: expect.anything(), ...versions }]);
     expect(render(renderedItemIcon(0)).getByTestId('nav-icon')).not.toBeNull();
   });
 
@@ -474,7 +474,7 @@ describe('FrogBotNav', () => {
 
     expect(navClient.mock.calls[0]?.[0].palette).toEqual({
       collections: [{ label: 'Chats', searchFields: ['id'], slug: 'chats', titleField: 'id' }],
-      rows: [{ group: 'general:collections', label: 'Chats', path: '/admin/collections/chats' }],
+      rows: [{ icon: expect.anything(), label: 'Chats', path: '/admin/collections/chats' }],
     });
   });
 

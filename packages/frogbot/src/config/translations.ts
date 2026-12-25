@@ -17,6 +17,7 @@ const FROGBOT_TRANSLATIONS = {
   chatDetail_normal: 'Normal',
   chatDetail_verbose: 'Verbose',
   clearSelection: 'Clear selection',
+  commandPaletteResultsIn: 'Results in {{label}}',
   confirmDeletePermanently: 'Delete permanently',
   continueWith: 'Continue with {{label}}',
   deletePermanentlyCount:

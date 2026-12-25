@@ -14,6 +14,8 @@ import { Skeleton } from './skeleton.js';
 import { type Slide, slideClass } from './slide.js';
 
 export type CommandMenuItem = {
+  /** Drawn before the label. */
+  icon?: ReactNode;
   /** Unique across every group. */
   id: string;
   label: ReactNode;
@@ -162,6 +164,11 @@ export function CommandMenu({
                       if (!isActive) setActiveId(item.id);
                     }}
                   >
+                    {item.icon != null && (
+                      <span aria-hidden="true" className="fb-command-menu__icon">
+                        {item.icon}
+                      </span>
+                    )}
                     <span className="fb-command-menu__label">{item.label}</span>
                   </div>
                 );

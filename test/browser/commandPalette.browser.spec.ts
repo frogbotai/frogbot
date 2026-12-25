@@ -76,12 +76,12 @@ test('a word in an indexed field lists the record, and Enter opens it', async ({
 
   await dialog.getByRole('combobox').fill('quokka');
 
-  const record = dialog.getByRole('group', { name: 'Tasks' }).getByRole('option', {
+  const record = dialog.getByRole('group', { name: 'Results in Tasks' }).getByRole('option', {
     name: task.title,
   });
 
   await expect(record).toHaveAttribute('aria-selected', 'true');
-  await expect(dialog.getByRole('group', { name: 'Secrets' })).toHaveCount(0);
+  await expect(dialog.getByRole('group', { name: 'Results in Secrets' })).toHaveCount(0);
 
   await page.keyboard.press('Enter');
 
@@ -96,9 +96,11 @@ test('part of a title finds the record in a collection with no index', async ({ 
   await dialog.getByRole('combobox').fill('acm');
 
   await expect(
-    dialog.getByRole('group', { name: 'Projects' }).getByRole('option', { name: 'Acme' }),
+    dialog
+      .getByRole('group', { name: 'Results in Projects' })
+      .getByRole('option', { name: 'Acme' }),
   ).toBeVisible();
-  await expect(dialog.getByRole('group', { name: 'Secrets' })).toHaveCount(0);
+  await expect(dialog.getByRole('group', { name: 'Results in Secrets' })).toHaveCount(0);
   expect(secretRequests).toEqual([]);
 });
 
@@ -173,13 +175,23 @@ test.describe('SearchNavItem in navItems', () => {
   });
 });
 
+test('with nothing typed, every line is a page with an icon and no heading', async ({ page }) => {
+  const dialog = await openPalette(page);
+  const options = dialog.getByRole('option');
+
+  await expect(options.first()).toBeVisible();
+  await expect(dialog.locator('.fb-command-menu__group-label')).toHaveCount(0);
+  await expect(dialog.locator('[role="option"]:not(:has(.fb-command-menu__icon svg))')).toHaveCount(
+    0,
+  );
+});
+
 test('the palette lists the Settings pages the user can open, not refused ones', async ({
   page,
 }) => {
   const dialog = await openPalette(page);
-  const settings = dialog.getByRole('group', { name: 'Settings' });
 
-  await expect(settings.getByRole('option', { name: robotSettings.label })).toBeVisible();
+  await expect(dialog.getByRole('option', { name: robotSettings.label })).toBeVisible();
   await expect(dialog.getByRole('option', { name: hiddenSettings.label })).toHaveCount(0);
 
   await dialog.getByRole('combobox').fill(robotSettings.label);

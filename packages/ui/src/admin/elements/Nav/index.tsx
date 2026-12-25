@@ -162,8 +162,6 @@ export async function FrogBotNav(props: FrogBotNavProps) {
         ).accessible
       : [];
 
-  const palette = buildPaletteModel({ ...modelProps, settingsEntries });
-
   const serverProps = {
     collectionSlug,
     docID,
@@ -177,6 +175,19 @@ export async function FrogBotNav(props: FrogBotNavProps) {
     user,
     visibleEntities,
   };
+
+  const paletteFallbackIcons = {
+    collection: <FolderIcon size={20} />,
+    entry: <SettingIcon size={20} />,
+  };
+
+  const palette = buildPaletteModel({
+    ...modelProps,
+    renderIcon: (icon, fallback) =>
+      renderNavIcon({ icon, importMap: payload.importMap, serverProps, size: 20 }) ??
+      paletteFallbackIcons[fallback],
+    settingsEntries,
+  });
 
   const clientProps = { documentSubViewType, viewType };
   const render = (
