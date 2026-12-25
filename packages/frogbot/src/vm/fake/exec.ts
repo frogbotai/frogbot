@@ -1,6 +1,5 @@
 import { posix } from 'node:path';
 
-import { frogbotError } from '../../errors/catalog.js';
 import type { VMCommand, VMExec, VMExecChunk, VMExecExit, VMExecStartArgs } from '../types.js';
 import { appendBytes, type FakeDisk, readBytes } from './files.js';
 import { settle } from './settle.js';
@@ -70,14 +69,14 @@ export function fakeExec({
   disk,
   env: machineEnv,
   handler,
-  isRunning,
+  requireRunning,
 }: {
   cwd: string;
   disk: FakeDisk;
   /** The machine's own env, under each command's. */
   env: () => Record<string, string>;
   handler?: FakeVMHandler;
-  isRunning: () => boolean;
+  requireRunning: () => void;
 }): VMExec & { sessions: Map<string, Session> } {
   const sessions = new Map<string, Session>();
 
@@ -186,7 +185,7 @@ export function fakeExec({
       return settle(() => {
         if (sessions.has(args.execId)) return;
 
-        if (!isRunning()) throw frogbotError('vm.not-running', 'The fake machine is not running.');
+        requireRunning();
 
         const session: Session = {
           chunks: [],

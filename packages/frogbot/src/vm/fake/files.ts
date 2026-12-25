@@ -121,14 +121,18 @@ export function appendBytes(
   emit(disk, { path, type: 'write' });
 }
 
-/** Makes every file call but `watch` throw `vm.not-running` while the machine isn't running. */
-export function whenRunning(files: Required<VMFiles>, isRunning: () => boolean): Required<VMFiles> {
+/** Makes every file call but `watch` run `requireRunning` first, which throws unless the machine is running. */
+export function whenRunning(
+  files: Required<VMFiles>,
+  requireRunning: () => void,
+): Required<VMFiles> {
   const guard =
     <A, R>(call: (args: A) => Promise<R>) =>
-    (args: A) =>
-      isRunning()
-        ? call(args)
-        : Promise.reject(frogbotError('vm.not-running', 'The fake machine is not running.'));
+    async (args: A) => {
+      requireRunning();
+
+      return call(args);
+    };
 
   return {
     stat: guard(files.stat),

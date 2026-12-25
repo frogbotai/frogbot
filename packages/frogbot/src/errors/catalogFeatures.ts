@@ -224,6 +224,13 @@ export const vmErrors = {
     hint: 'Stop it with `frogbot.vm.stop`, then call again.',
     docs: '/vm/overview#errors',
   },
+  'vm.unreachable': {
+    status: 503,
+    title: "The VM server can't be reached.",
+    hint: 'Try again once it is back. If it stays away, check that it is running and that this app can connect to it: the server log has the connection error.',
+    retryable: true,
+    docs: '/vm/overview#errors',
+  },
   'vm.unsupported': {
     status: 400,
     title: "This VM adapter can't do that.",
