@@ -104,7 +104,7 @@ describe('provider-free chat shell', () => {
         <ChatHistory
           activeChatId="chat-1"
           adapter={{
-            ...createRestChatAdapter({ chatsSlug: 'chats', messagesSlug: 'messages' }),
+            ...createRestChatAdapter({ chatsSlug: 'chats', fetch: vi.fn() }),
             deleteChat: fail,
             exportChat: fail,
             renameChat: fail,

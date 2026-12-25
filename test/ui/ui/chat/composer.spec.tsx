@@ -8,10 +8,10 @@ import {
   Composer,
   type ComposerHandle,
   type ComposerProps,
-  type ComposerQueued,
 } from '../../../../packages/ui/src/chat/composer/composer';
 import type {
   ComposerCommand,
+  ComposerQueued,
   MentionSource,
 } from '../../../../packages/ui/src/chat/composer/context';
 import { ComposerMenuItem, useComposer } from '../../../../packages/ui/src/chat/composer/controls';

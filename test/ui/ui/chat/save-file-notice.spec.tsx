@@ -93,9 +93,9 @@ describe('the save line of an open file', () => {
 
   it('keeps a failed save for when the person opens its file again', async () => {
     const user = userEvent.setup();
-    const saved = Promise.withResolvers<void>();
+    const refuse = vi.fn<(error: Error) => void>();
 
-    renderPanel(() => saved.promise);
+    renderPanel(() => new Promise<void>((_resolve, reject) => refuse.mockImplementation(reject)));
 
     await act(() => Promise.resolve());
     act(() => void panel.open({ id: 'a', kind: 'asset', label: 'a.png' }));
@@ -104,7 +104,7 @@ describe('the save line of an open file', () => {
     await within(region()).findByRole('img', { name: 'b.png' });
 
     vi.useFakeTimers();
-    saved.reject(new Error('Forbidden'));
+    refuse(new Error('Forbidden'));
     await act(() => Promise.resolve());
     await act(() => vi.advanceTimersByTimeAsync(5000));
     vi.useRealTimers();
@@ -116,9 +116,9 @@ describe('the save line of an open file', () => {
 
   it('says that a save failed after the person copied the image meanwhile', async () => {
     const user = userEvent.setup();
-    const saved = Promise.withResolvers<void>();
+    const refuse = vi.fn<(error: Error) => void>();
 
-    renderPanel(() => saved.promise);
+    renderPanel(() => new Promise<void>((_resolve, reject) => refuse.mockImplementation(reject)));
 
     await act(() => Promise.resolve());
     act(() => void panel.open({ id: 'a', kind: 'asset', label: 'a.png' }));
@@ -127,7 +127,7 @@ describe('the save line of an open file', () => {
 
     expect(await within(region()).findByText('Copied image.')).toBeTruthy();
 
-    saved.reject(new Error('Forbidden'));
+    refuse(new Error('Forbidden'));
 
     expect(await within(region()).findByText("Couldn't save a.png.")).toBeTruthy();
   });
