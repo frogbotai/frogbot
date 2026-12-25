@@ -277,31 +277,5 @@ export function useSlideShortcuts({
     window.addEventListener('keydown', onKeyDown);
 
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    activeIndex,
-    currentSlide,
-    disabled,
-    onClearSelection,
-    onDeleteElement,
-    onDuplicateElement,
-    onDuplicateSlide,
-    onInsertElement,
-    onNavigateSlide,
-    onAsk,
-    onOpenFind,
-    onRedo,
-    onSelectPath,
-    onStartPresenting,
-    onTogglePanels,
-    onUndo,
-    onUpdateSlideHtml,
-    onZoomChange,
-    readOnly,
-    rootRef,
-    selectedInfo?.x,
-    selectedInfo?.y,
-    selectedPath,
-    slideCount,
-    viewMode,
-  ]);
+  });
 }
