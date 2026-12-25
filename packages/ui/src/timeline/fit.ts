@@ -12,9 +12,7 @@ import {
 /** How many upcoming records the fit looks at. */
 export const FIT_LIMIT = 5;
 
-/** The track width the fit assumes, in px, where it can't measure one, such as on the server. */
-export const FIT_WIDTH = 1200;
-
+const FIT_WIDTH = 1200;
 const LEAD_IN = 200;
 const FIT_MODES: TimelineMode[] = ['week', 'month', 'quarter'];
 
@@ -26,9 +24,9 @@ export function leadInDays(dayWidth: number): number {
 /**
  * The mode and first visible day that fit the work. It takes the next five records that end today
  * or later (or every item, when `upcoming` is false), picks the most zoomed-in of week, month and
- * quarter whose track holds them in `trackWidth`, never day, and starts about 200px before the
- * first of them, or before today when that's later. With nothing upcoming it opens on today at
- * week. A given `mode` is kept, and only the day is fitted.
+ * quarter whose track holds them in 1,200px, never day, and starts about 200px before the first of
+ * them, or before today when that's later. With nothing upcoming it opens on today at week. A given
+ * `mode` is kept, and only the day is fitted.
  */
 export function fitRange({
   dateOnly,
@@ -37,7 +35,6 @@ export function fitRange({
   modes = TIMELINE_ZOOMS,
   timeZone = 'UTC',
   today,
-  trackWidth = FIT_WIDTH,
   upcoming = true,
 }: {
   dateOnly?: TimelineDateOnly;
@@ -48,7 +45,6 @@ export function fitRange({
   timeZone?: string;
   /** Today as a `yyyy-MM-dd` key. */
   today: string;
-  trackWidth?: number;
   /** Look only at records that end today or later, at most five. */
   upcoming?: boolean;
 }): { date: string; mode: TimelineMode } {
@@ -66,7 +62,7 @@ export function fitRange({
   const mode =
     fixed ??
     (first
-      ? allowed.find((candidate) => length * MODE_SPEC[candidate].minDayWidth < trackWidth)
+      ? allowed.find((candidate) => length * MODE_SPEC[candidate].minDayWidth < FIT_WIDTH)
       : undefined) ??
     (first ? allowed.at(-1) : allowed[0]) ??
     widest;
