@@ -718,7 +718,9 @@ test.describe('tasks columns', () => {
     cleanups.push(() => page.request.delete(`/api/tasks/${doc.id}`));
   });
 
-  test.afterEach(async ({ page }) => {
+  test.afterEach('leaves the list, which would save its grouping again', async ({ page }) => {
+    await page.goto('about:blank');
+
     for (const key of tasksKeys) await page.request.delete(`/api/payload-preferences/${key}`);
   });
 
