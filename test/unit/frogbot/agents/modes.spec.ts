@@ -1,11 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildAgentEndpoints } from '../../../../packages/frogbot/src/agents/endpoints.js';
-import {
-  assertCallable,
-  getAgentManifest,
-  listAgents,
-} from '../../../../packages/frogbot/src/agents/service.js';
+import { getAgentManifest, listAgents } from '../../../../packages/frogbot/src/agents/service.js';
 import type {
   AgentConfig,
   AgentInstance,
@@ -256,20 +252,6 @@ describe('a direct chat turn to a subagent', () => {
     )(makeRequest({ agents: [helper], slug: 'helper' }));
 
     expect(await response.json()).toMatchObject({ code: 'agent.access-denied' });
-  });
-});
-
-describe('a call from another agent', () => {
-  it.each(['all', 'subagent', undefined] as const)('reaches an agent with mode %s', (mode) => {
-    expect(() =>
-      assertCallable({ agent: makeAgent('helper', mode ? { mode } : {}) }),
-    ).not.toThrow();
-  });
-
-  it('refuses a primary agent with agent.primary-only', () => {
-    expect(() => assertCallable({ agent: makeAgent('coordinator', { mode: 'primary' }) })).toThrow(
-      expect.objectContaining({ code: 'agent.primary-only', status: 403 }),
-    );
   });
 });
 

@@ -1,8 +1,6 @@
+import { SLIDE_LIMITS } from './limits.js';
 import type { SlideFace, SlidesDeck } from './schema.js';
-import { SLIDE_LIMITS } from './schema.js';
 import type { SlideThemeLook } from './theme-presets.js';
-
-export { CURATED_GOOGLE_FONTS, SLIDE_THEMES, type SlideThemeLook } from './theme-presets.js';
 
 export type RgbColor = { r: number; g: number; b: number };
 
@@ -28,12 +26,14 @@ export function parseHexColor(input: string): RgbColor | null {
   return null;
 }
 
+function rgbToHex({ r, g, b }: RgbColor): string {
+  return `#${[r, g, b].map((part) => part.toString(16).padStart(2, '0')).join('')}`;
+}
+
 export function normalizeHex(input: string): string | null {
   const rgb = parseHexColor(input);
 
-  if (!rgb) return null;
-
-  return `#${rgb.r.toString(16).padStart(2, '0')}${rgb.g.toString(16).padStart(2, '0')}${rgb.b.toString(16).padStart(2, '0')}`;
+  return rgb && rgbToHex(rgb);
 }
 
 export function parseCssColorToHex(input: string): string | null {
@@ -43,11 +43,9 @@ export function parseCssColorToHex(input: string): string | null {
   const rgbMatch = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i.exec(input.trim());
   if (!rgbMatch) return null;
 
-  const r = Math.min(255, Number.parseInt(rgbMatch[1], 10));
-  const g = Math.min(255, Number.parseInt(rgbMatch[2], 10));
-  const b = Math.min(255, Number.parseInt(rgbMatch[3], 10));
+  const [r, g, b] = rgbMatch.slice(1).map((part) => Math.min(255, Number.parseInt(part, 10)));
 
-  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+  return rgbToHex({ r, g, b });
 }
 
 function relativeLuminance({ r, g, b }: RgbColor): number {
@@ -109,7 +107,7 @@ export function suggestReadableShade(
           b: Math.round(fg.b + (255 - fg.b) * t),
         };
 
-    const hex = `#${candidate.r.toString(16).padStart(2, '0')}${candidate.g.toString(16).padStart(2, '0')}${candidate.b.toString(16).padStart(2, '0')}`;
+    const hex = rgbToHex(candidate);
 
     if ((contrastRatio(hex, backgroundHex) ?? 1) >= targetRatio) {
       return hex;

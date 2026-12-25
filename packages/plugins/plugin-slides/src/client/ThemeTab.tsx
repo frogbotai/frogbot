@@ -1,16 +1,17 @@
 'use client';
 
+import './ThemeTab.css';
+
 import { useMemo } from 'react';
 
 import type { SlidesDeck } from '../schema.js';
-import {
-  applyThemeLook,
-  CURATED_GOOGLE_FONTS,
-  extractDeckColors,
-  replaceDeckColor,
-  replaceDeckFont,
-  SLIDE_THEMES,
-} from '../themes.js';
+import { CURATED_GOOGLE_FONTS, SLIDE_THEMES } from '../theme-presets.js';
+import { applyThemeLook, extractDeckColors, replaceDeckColor, replaceDeckFont } from '../themes.js';
+
+const FONT_SLOTS = [
+  { slot: 'display', label: 'Headings', placeholder: 'Choose heading font…' },
+  { slot: 'body', label: 'Body', placeholder: 'Choose body font…' },
+] as const;
 
 export type ThemeTabProps = {
   deck: SlidesDeck;
@@ -18,7 +19,6 @@ export type ThemeTabProps = {
   onUpdateDeck: (nextDeck: SlidesDeck) => void;
 };
 
-/** Theme tab inside the Slide Inspector: curated looks, deck-wide color replacement, and heading/body fonts. */
 export function ThemeTab({ deck, readOnly, onUpdateDeck }: ThemeTabProps) {
   const { colors: deckColors, tooMany: tooManyColors } = useMemo(
     () => extractDeckColors(deck),
@@ -89,44 +89,27 @@ export function ThemeTab({ deck, readOnly, onUpdateDeck }: ThemeTabProps) {
 
       <section className="fb-slides-prop-group">
         <h4>Fonts</h4>
-        <label className="fb-slides-field">
-          <span>Headings</span>
-          <select
-            disabled={readOnly}
-            onChange={(e) => {
-              const face = CURATED_GOOGLE_FONTS.find((f) => f.family === e.target.value);
+        {FONT_SLOTS.map(({ slot, label, placeholder }) => (
+          <label className="fb-slides-field" key={slot}>
+            <span>{label}</span>
+            <select
+              disabled={readOnly}
+              onChange={(e) => {
+                const face = CURATED_GOOGLE_FONTS.find((f) => f.family === e.target.value);
 
-              if (face) onUpdateDeck(replaceDeckFont(deck, 'display', face));
-            }}
-            value=""
-          >
-            <option value="">Choose heading font…</option>
-            {CURATED_GOOGLE_FONTS.map((face) => (
-              <option key={face.family} value={face.family}>
-                {face.family}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="fb-slides-field">
-          <span>Body</span>
-          <select
-            disabled={readOnly}
-            onChange={(e) => {
-              const face = CURATED_GOOGLE_FONTS.find((f) => f.family === e.target.value);
-
-              if (face) onUpdateDeck(replaceDeckFont(deck, 'body', face));
-            }}
-            value=""
-          >
-            <option value="">Choose body font…</option>
-            {CURATED_GOOGLE_FONTS.map((face) => (
-              <option key={face.family} value={face.family}>
-                {face.family}
-              </option>
-            ))}
-          </select>
-        </label>
+                if (face) onUpdateDeck(replaceDeckFont(deck, slot, face));
+              }}
+              value=""
+            >
+              <option value="">{placeholder}</option>
+              {CURATED_GOOGLE_FONTS.map((face) => (
+                <option key={face.family} value={face.family}>
+                  {face.family}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
       </section>
     </div>
   );

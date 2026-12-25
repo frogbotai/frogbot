@@ -515,6 +515,10 @@ An entry's `text` names only the model. The scenarios it runs come from that mod
 
 `E2E_SWEEP=1` runs only these scenarios, for every catalog model with reasoning options on the selected providers (openrouter and vercel left out; on Bedrock only `us.` and unprefixed ids). Run it after `pnpm sync:catalog`, for example `RUN_E2E=1 E2E_SWEEP=1 E2E_PROVIDERS=bedrock pnpm vitest run --project gateway-e2e`.
 
+### Gate workflow
+
+`.github/workflows/gate.yml` runs what `pnpm bump` builds and tests, split over about 50 machines by `scripts/gate.mjs`. It runs nightly on `main`, on a PR labeled `gate`, and when you start it from the Actions tab. It has no provider keys: `gateway-e2e`, `gateway-zen` and `live` don't run, and a suite that misses a key skips. It is not a required check.
+
 ### Live workflow
 
 `.github/workflows/live.yml` runs `RUN_E2E=1 E2E_REQUIRE_KEYS=1 pnpm vitest run --project gateway-e2e` only when you start it from the Actions tab (`workflow_dispatch`). When `LIVE_PROVIDERS` includes `bedrock`, it then runs `test/live/modelSwitch.live.spec.ts`. It never runs on a schedule or a PR, because live calls cost money. Its `sweep` input runs only the reasoning scenarios. It is not a required check.

@@ -11,107 +11,8 @@ import { createStarterDeck } from './layouts.js';
 import { deckToModel, slidesContentSchema, type SlidesDeck } from './schema.js';
 import { createSlidesTools } from './tools.js';
 
-export {
-  deleteElementAtPath,
-  duplicateElementAtPath,
-  type ElementPath,
-  elementPathFrom,
-  insertElementIntoSlide,
-  type InsertElementSpec,
-  isElementLocked,
-  mutateTableElement,
-  patchElementAttributes,
-  patchElementInnerHtml,
-  patchElementStyles,
-  patchSlideTransition,
-  reorderElementZOrder,
-  resolveElementByPath,
-  toggleElementLock,
-  type ZOrderDirection,
-} from './html-patch.js';
-export {
-  hydrateSlideCustomElements,
-  hydrateSlideHtmlString,
-  renderConnectorSvg,
-  renderShapeSvg,
-} from './hydrate.js';
-export {
-  resolveSlideIconName,
-  SLIDE_ICON_NAMES,
-  type SlideIconName,
-  slideIconSvgMarkup,
-} from './icons.js';
-export { SLIDES_ARTIFACT_INSTRUCTIONS, slidesSkill } from './instructions.js';
-export {
-  createSlideFromLayout,
-  createStarterDeck,
-  DEFAULT_DECK_CSS,
-  DEFAULT_DECK_FACES,
-  getSlideLayout,
-  SLIDE_LAYOUTS,
-  type SlideLayoutDefinition,
-  type SlideLayoutId,
-} from './layouts.js';
-export {
-  ALLOWED_HTML_TAGS,
-  ALLOWED_SHAPE_KINDS,
-  isSafeHref,
-  isSafeImageSrc,
-  sanitizeDeckCss,
-  type SanitizedSlideResult,
-  sanitizeInlineStyle,
-  sanitizeSlideHtml,
-  scopeDeckCss,
-  type SlideDiagnostic,
-  type SlideShapeKind,
-} from './sanitizer.js';
-export {
-  deckToModel,
-  extractSlideTitle,
-  extractSpeakerNotes,
-  FONT_FAMILY_PATTERN,
-  GOOGLE_FONTS_PREFIX,
-  isSlideSkipped,
-  normalizeDeck,
-  resolveSlideTransition,
-  SLIDE_DIMENSIONS,
-  SLIDE_ID_PATTERN,
-  SLIDE_LIMITS,
-  slideDimensions,
-  type SlideFace,
-  slideFaceSchema,
-  type SlideRecord,
-  slideRecordSchema,
-  slidesContentSchema,
-  type SlidesDeck,
-  type SlideSection,
-  slideSectionSchema,
-  type SlideSize,
-  slideSizeSchema,
-  type SlideTransition,
-  slideTransitionSchema,
-  slugifySlideId,
-  uniqueSlideId,
-  withSpeakerNotes,
-} from './schema.js';
-export {
-  applyThemeLook,
-  contrastRatio,
-  CURATED_GOOGLE_FONTS,
-  type DeckColorUsage,
-  extractDeckColors,
-  normalizeHex,
-  parseCssColorToHex,
-  parseHexColor,
-  replaceDeckColor,
-  replaceDeckFont,
-  type RgbColor,
-  SLIDE_THEMES,
-  type SlideThemeLook,
-  suggestReadableShade,
-} from './themes.js';
-
-export const SLIDES_ARTIFACT_COMPONENT = '@frogbotai/plugin-slides/client#SlidesArtifact';
+export { slidesSkill } from './instructions.js';
+export type { SlideRecord, SlidesDeck } from './schema.js';
 
 export type SlidesPluginOptions = {
   /**
@@ -145,7 +46,7 @@ export const slidesArtifact: Omit<ArtifactKind<typeof slidesContentSchema>, 'def
   slug: 'slides',
   label: 'Slides',
   icon: 'tile',
-  component: SLIDES_ARTIFACT_COMPONENT,
+  component: '@frogbotai/plugin-slides/client#SlidesArtifact',
   content: slidesContentSchema,
   defaultContent: () => createStarterDeck(),
   instructions: SLIDES_ARTIFACT_INSTRUCTIONS,

@@ -5,17 +5,10 @@ import type { SearchResult } from '../../search/types.js';
 import type { ToolCtx } from '../../tools/types.js';
 import { relationID } from '../../utilities/relationID.js';
 import { BRANCH_ID_PREFIX } from '../branchChat.js';
+import { SENT_MESSAGES } from '../collections/messages.js';
 import { latestCompaction } from '../compaction/history.js';
 import { CHAT_SEARCH_INDEX } from './indexes.js';
-import {
-  type ChatRow,
-  flatten,
-  type ID,
-  type MessageRow,
-  SENT,
-  sliceWhole,
-  slugs,
-} from './shared.js';
+import { type ChatRow, flatten, type ID, type MessageRow, sliceWhole, slugs } from './shared.js';
 
 const CANDIDATES = 100;
 const ID_PAGE = 500;
@@ -150,7 +143,7 @@ async function searchMessages({
       collection: messages,
       index: CHAT_SEARCH_INDEX,
       query: { text: query },
-      where: { and: [{ chat: { in: remaining } }, SENT, ...range] },
+      where: { and: [{ chat: { in: remaining } }, SENT_MESSAGES, ...range] },
       select: { chat: true, text: true, createdAt: true },
       limit: CANDIDATES,
       depth: 0,
@@ -376,7 +369,7 @@ async function edgeMessage(
 ): Promise<MessageRow | undefined> {
   const { docs } = await ctx.req.frogbot.find({
     collection: slugs(ctx).messages,
-    where: { and: [{ chat: { equals: chat } }, SENT, ...range] },
+    where: { and: [{ chat: { equals: chat } }, SENT_MESSAGES, ...range] },
     select: { chat: true, text: true, createdAt: true },
     sort: edge === 'first' ? ['createdAt', 'id'] : ['-createdAt', '-id'],
     limit: 1,

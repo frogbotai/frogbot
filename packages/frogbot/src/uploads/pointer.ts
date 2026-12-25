@@ -39,11 +39,9 @@ export function formatPointer({
   role: FilePointerRole;
   id: string | number;
 }): string {
-  return formatted(`${role}:${id}`);
-}
+  const pointer = `${role}:${id}`;
 
-function formatted(value: string): string {
-  parsePointer(value);
+  parsePointer(pointer);
 
-  return value;
+  return pointer;
 }

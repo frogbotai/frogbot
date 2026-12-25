@@ -1,6 +1,8 @@
 'use client';
 
-import { SLIDE_LIMITS } from '../schema.js';
+import './SpeakerNotesPane.css';
+
+import { SLIDE_LIMITS } from '../limits.js';
 
 export type SpeakerNotesPaneProps = {
   slideId: string;
@@ -10,7 +12,6 @@ export type SpeakerNotesPaneProps = {
   onChangeNotes: (next: string) => void;
 };
 
-/** Collapsible speaker notes textarea below the slide stage with live character count. */
 export function SpeakerNotesPane({
   slideId,
   slideIndex,
