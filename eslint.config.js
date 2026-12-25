@@ -315,10 +315,8 @@ export default tseslint.config(
   {
     ...playwright.configs['flat/recommended'],
     files: [BROWSER_SPECS],
-  },
-  {
-    files: [BROWSER_SPECS],
     rules: {
+      ...playwright.configs['flat/recommended'].rules,
       'playwright/expect-expect': ['error', { assertFunctionPatterns: ['^expect'] }],
       'playwright/prefer-web-first-assertions': 'error',
       'playwright/no-wait-for-timeout': 'error',
@@ -334,10 +332,6 @@ export default tseslint.config(
     rules: { 'no-console': 'off' },
   },
   {
-    files: ['templates/**', 'examples/**', 'test/types/skill/scaffolds/**'],
-    rules: { 'no-console': 'off' },
-  },
-  {
     plugins: { frogbot },
     rules: {
       'frogbot/no-comments': 'error',
@@ -347,7 +341,7 @@ export default tseslint.config(
   },
   {
     files: ['templates/**', 'examples/**', 'test/types/skill/scaffolds/**'],
-    rules: { 'frogbot/no-comments': 'off' },
+    rules: { 'no-console': 'off', 'frogbot/no-comments': 'off' },
   },
   {
     files: ['packages/{ui,next}/**'],
