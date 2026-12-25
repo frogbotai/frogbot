@@ -18,8 +18,10 @@ import type { PayloadRequest } from 'payload';
 import { assertPostgresAdapter } from '../../../database/guards.js';
 import type { AdapterSearch } from '../../../database/types.js';
 import { searchNotReady } from '../../errors.js';
-import type { SearchComponentRanking, SearchIndexDescriptor, SearchRanking } from '../../types.js';
+import { buildSearchRanking } from '../../ranking.js';
+import type { SearchIndexDescriptor } from '../../types.js';
 import { buildSearchQuery, type SearchQueryParts } from '../buildSearchQuery.js';
+import { type SearchRow, toSearchRows } from '../toSearchRows.js';
 import { maxHNSWDimensions } from './buildSchema.js';
 import { buildTSVector, getTextSearchConfig } from './buildTSVector.js';
 import { getErrorCode } from './getErrorCode.js';
@@ -105,19 +107,6 @@ async function getDatabase(adapter: BasePostgresAdapter, req: PayloadRequest) {
   return (transactionID && adapter.sessions[transactionID]?.db) || adapter.drizzle;
 }
 
-type HybridRow = {
-  id: number | string;
-  lexical_rank: number | null;
-  lexical_score: number | null;
-  score: number;
-  vector_rank: number | null;
-  vector_score: number | null;
-};
-
-function getComponent(rank: number | null, score: number | null) {
-  return rank === null || score === null ? null : { rank: Number(rank), score: Number(score) };
-}
-
 export const search: AdapterSearch = async ({
   candidates,
   collection,
@@ -138,28 +127,12 @@ export const search: AdapterSearch = async ({
     index.vector!.approximate &&
     index.vector!.dimensions <= maxHNSWDimensions;
 
-  const lexicalRanking: SearchComponentRanking = {
-    method: 'postgres-fts',
-    higherIsBetter: true,
-    approximate: false,
-  };
-
-  const vectorRanking: SearchComponentRanking = {
-    method: approximate ? 'pgvector-hnsw' : 'pgvector-exact',
-    higherIsBetter: index.vector?.metric !== 'euclidean',
+  const ranking = buildSearchRanking({
     approximate,
-  };
-
-  const ranking: SearchRanking = {
-    lexical: lexicalRanking,
-    vector: vectorRanking,
-    hybrid: {
-      method: 'rrf',
-      higherIsBetter: true,
-      approximate,
-      components: { lexical: lexicalRanking, vector: vectorRanking },
-    },
-  }[mode];
+    index,
+    methods: { lexical: 'postgres-fts', vector: approximate ? 'pgvector-hnsw' : 'pgvector-exact' },
+    mode,
+  });
 
   const paths = [
     ...(mode !== 'vector' ? index.lexical!.fields.map(({ path }) => path) : []),
@@ -229,25 +202,11 @@ export const search: AdapterSearch = async ({
       ? await database.transaction(async (tx) => {
           for (const setting of settings) await tx.execute(setting);
 
-          return tx.execute<HybridRow>(statement);
+          return tx.execute<SearchRow>(statement);
         })
-      : await database.execute<HybridRow>(statement);
+      : await database.execute<SearchRow>(statement);
 
-    return {
-      ranking,
-      rows: rows.map((row) => ({
-        id: row.id,
-        score: Number(row.score),
-        ...(mode === 'hybrid'
-          ? {
-              components: {
-                lexical: getComponent(row.lexical_rank, row.lexical_score),
-                vector: getComponent(row.vector_rank, row.vector_score),
-              },
-            }
-          : {}),
-      })),
-    };
+    return { ranking, rows: toSearchRows(rows, mode) };
   } catch (error) {
     if (readinessCodes.has(getErrorCode(error) ?? '')) {
       throw searchNotReady(

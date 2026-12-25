@@ -667,6 +667,8 @@ A database adapter adds search through a `search` object on the adapter. The Pos
 | `readiness` | Can reject a query while an index is still building. |
 | `search` | Returns ranked `{ id, score }` rows for FrogBot to read back. For vector and hybrid queries, it receives the resolved `candidates` count. |
 
+`buildSearchRanking` from `frogbot/search` builds the `ranking` that `search` returns beside those rows, from the names of your lexical and vector scoring methods.
+
 ## Build retrieval for AI answers
 
 Collection search has no built-in RAG preset. You compose retrieval and answer generation in your own application:

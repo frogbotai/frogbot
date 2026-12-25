@@ -1,13 +1,11 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb';
 import type {
   AdapterSearch,
-  SearchComponentRanking,
   SearchHitComponent,
   SearchIndexDescriptor,
   SearchMode,
-  SearchRanking,
 } from 'frogbot/search';
-import { searchNotReady } from 'frogbot/search';
+import { buildSearchRanking, searchNotReady } from 'frogbot/search';
 
 import { getFields, getModel } from '../collection.js';
 import { getSearchIndexes } from './getSearchIndexes.js';
@@ -38,34 +36,6 @@ const distinctParentStages = [
   { $replaceRoot: { newRoot: '$row' } },
   { $sort: { score: -1, id: 1 } },
 ];
-
-function getRanking({
-  approximate,
-  index,
-  mode,
-}: {
-  approximate: boolean;
-  index: SearchIndexDescriptor;
-  mode: SearchMode;
-}): SearchRanking {
-  const lexical: SearchComponentRanking = {
-    method: 'mongodb-search',
-    higherIsBetter: true,
-    approximate: false,
-  };
-
-  const vector: SearchComponentRanking = {
-    method: approximate ? 'mongodb-hnsw' : 'mongodb-exact',
-    higherIsBetter: index.vector?.metric !== 'euclidean',
-    approximate,
-  };
-
-  if (mode === 'lexical') return lexical;
-
-  if (mode === 'vector') return vector;
-
-  return { method: 'rrf', higherIsBetter: true, approximate, components: { lexical, vector } };
-}
 
 function buildScoreStage({
   index,
@@ -147,7 +117,13 @@ export const search: AdapterSearch = async ({
     mode !== 'lexical' &&
     isApproximateVectorSearch({ approximate: index.vector!.approximate, limit: vectorLimit });
 
-  const ranking = getRanking({ approximate, index, mode });
+  const ranking = buildSearchRanking({
+    approximate,
+    index,
+    methods: { lexical: 'mongodb-search', vector: approximate ? 'mongodb-hnsw' : 'mongodb-exact' },
+    mode,
+  });
+
   const filter = await buildSearchFilter({ adapter, locale, searchIndex: searchIndexes[0], where });
 
   if (filter === false) return { ranking, rows: [] };
