@@ -53,6 +53,11 @@ export function headingAnchors(source) {
   return anchors;
 }
 
+/** A docs page's title, or `undefined` when it has none. */
+export function frontmatterTitle(source) {
+  return source.match(/^---\n[\s\S]*?^title:\s*(.+?)\s*$/m)?.[1].replace(/^(['"])(.*)\1$/, '$2');
+}
+
 /** The fenced code blocks, each `line` its first line of code, and the lines outside them. */
 export function docsFences(content) {
   const fences = [];

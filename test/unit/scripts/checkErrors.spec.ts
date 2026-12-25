@@ -7,9 +7,9 @@ import {
   codePrefix,
   docsPage,
   errorsPage,
-  headingSlug,
   mdxText,
 } from '../../../scripts/check-errors.mjs';
+import { headingSlug } from '../../../scripts/lib/markdown.mjs';
 
 const PAGES: Record<string, { title: string; headings: Map<string, string> }> = {
   'authentication/overview': {

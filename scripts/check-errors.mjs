@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
 
-import { headingAnchors, headingSlug } from './lib/markdown.mjs';
+import { frontmatterTitle, headingAnchors } from './lib/markdown.mjs';
 import { readJSON, ROOT } from './lib/workspace.mjs';
 
 const DOCS = path.join(ROOT, 'docs');
@@ -163,8 +163,6 @@ function raised(sources, code) {
   );
 }
 
-export { headingSlug };
-
 /** A docs page's title and its headings by anchor, or `undefined` when no page has the path. */
 export function docsPage(page, read = (file) => readFileSync(file, 'utf8')) {
   const file = path.join(DOCS, `${page}.mdx`);
@@ -172,12 +170,11 @@ export function docsPage(page, read = (file) => readFileSync(file, 'utf8')) {
   if (!existsSync(file)) return undefined;
 
   const content = read(file);
-  const title = /^title:\s*(.+?)\s*$/m.exec(content)?.[1].replace(/^(['"])(.*)\1$/, '$2') ?? page;
   const headings = new Map(
     [...headingAnchors(content)].map(([anchor, heading]) => [anchor, heading.replace(/`/g, '')]),
   );
 
-  return { title, headings };
+  return { title: frontmatterTitle(content) ?? page, headings };
 }
 
 function docsProblem(docs, lookup) {
