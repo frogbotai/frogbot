@@ -172,18 +172,23 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
     if (!wrapper || phone) return;
 
     const decorate = () => {
-      const tools: Array<[string, string, boolean, string | undefined]> = [
-        [
-          '#toggle-list-filters',
-          icons.filters,
-          state.filters > 0,
-          state.filters ? String(state.filters) : undefined,
-        ],
-        ['#toggle-group-by', icons.group, Boolean(state.group), undefined],
-        ['#toggle-list-sort', icons.sort, Boolean(state.sort), sortLabel],
+      const tools = [
+        {
+          active: state.filters > 0,
+          icon: icons.filters,
+          selector: '#toggle-list-filters',
+          value: state.filters ? String(state.filters) : undefined,
+        },
+        { active: Boolean(state.group), icon: icons.group, selector: '#toggle-group-by' },
+        {
+          active: Boolean(state.sort),
+          icon: icons.sort,
+          selector: '#toggle-list-sort',
+          value: sortLabel,
+        },
       ];
 
-      for (const [selector, icon, active, value] of tools) {
+      for (const { active, icon, selector, value } of tools) {
         const button = wrapper.querySelector<HTMLElement>(selector);
         const label = button?.querySelector<HTMLElement>('.btn__label');
         if (!button || !label) continue;
@@ -193,10 +198,9 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
         button.title = label.textContent?.trim() ?? '';
         if (active) button.dataset.active = '';
         else delete button.dataset.active;
-        const key = selector === '#toggle-list-filters' ? 'count' : 'value';
 
-        if (value) label.dataset[key] = value;
-        else delete label.dataset[key];
+        if (value) label.dataset.value = value;
+        else delete label.dataset.value;
       }
     };
 
