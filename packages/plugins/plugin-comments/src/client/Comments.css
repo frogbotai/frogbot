@@ -86,6 +86,23 @@
     gap: var(--spacer-1);
   }
 
+  .fb-comments__status {
+    color: var(--color-text-secondary);
+    margin: 0;
+  }
+
+  .fb-comments__status--needs-you {
+    color: var(--color-text-warning);
+  }
+
+  .fb-comments__status--failed {
+    color: var(--color-text-danger);
+  }
+
+  .fb-comments__chat {
+    color: var(--color-text-brand);
+  }
+
   .fb-comments__body {
     color: var(--color-text);
     overflow-wrap: anywhere;
