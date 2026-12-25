@@ -18,6 +18,7 @@ import { getCardThumbnailPopulate, resolveCardThumbnail } from '../cards/thumbna
 import { findActiveView, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
 import { canUpdateField } from '../fieldPermissions.js';
+import { getUseAsDone } from '../records/state.js';
 import { buildViewColumns } from '../viewColumns.js';
 import { isQueryError, resolveViewSetup } from '../viewSetup.js';
 import {
@@ -116,8 +117,7 @@ export async function GalleryView(input: AdminViewServerProps) {
       };
     });
 
-  const useAsDone = (collectionConfig.admin.custom?.frogbot as { useAsDone?: string } | undefined)
-    ?.useAsDone;
+  const useAsDone = getUseAsDone(collectionConfig);
 
   const Card = gallery.components?.Card
     ? getFromImportMap<NonNullable<GalleryViewClientProps['Card']>>({

@@ -16,11 +16,11 @@ import { EmptyState } from '../../../components/empty-state.js';
 import { List, ListItem } from '../../../components/list.js';
 import { OptionPill } from '../../../components/option-pill.js';
 import { Value } from '../../../components/value.js';
-import type { RecordDateField } from '../../fields/formatRecordDate.js';
+import { type RecordDateField, STAMPS } from '../../fields/formatRecordDate.js';
 import { getFieldKind } from '../../fields/kind.js';
 import { getOptionColors, pickOptionColor } from '../../fields/optionColor.js';
-import { getPath } from '../../views/cells.js';
 import { getRuntimeViews } from '../../views/collectionViews.js';
+import { getUseAsDone, isRecordDone } from '../../views/records/state.js';
 import { RowDate } from './RowDate.client.js';
 import { RowDoneCheck } from './RowDoneCheck.client.js';
 import { isDateSort, pickRowFacts, type RowFact, rowSelect } from './rows.js';
@@ -66,7 +66,7 @@ export async function CollectionQueryWidget(props: Props) {
   const sortFieldConfig = fields.find(({ name }) => name === sortField);
   const sortable =
     !sortField ||
-    STAMP_FIELDS.has(sortField) ||
+    STAMPS.has(sortField) ||
     (sortFieldConfig !== undefined && SORTABLE.has(sortFieldConfig.type));
 
   if (!relatedCollection || !collection || !sortable) {
@@ -97,7 +97,7 @@ export async function CollectionQueryWidget(props: Props) {
     ]),
   );
 
-  const useAsDone = readUseAsDone(collection.admin.custom);
+  const useAsDone = getUseAsDone(collection);
   const dateField = toDateField(sortField ?? 'updatedAt', sortFieldConfig);
   const select = rowSelect({
     facts,
@@ -165,7 +165,7 @@ export async function CollectionQueryWidget(props: Props) {
                       <RowDoneCheck
                         collectionSlug={relatedCollection}
                         disabled={!canToggleDone}
-                        done={getPath(doc, useAsDone) === true}
+                        done={isRecordDone(doc, useAsDone)}
                         id={doc.id as number | string}
                         useAsDone={useAsDone}
                       />
@@ -193,7 +193,7 @@ export async function CollectionQueryWidget(props: Props) {
                       ))}
                       {dateSort ? (
                         <RowDate
-                          done={useAsDone ? getPath(doc, useAsDone) === true : undefined}
+                          done={useAsDone ? isRecordDone(doc, useAsDone) : undefined}
                           field={dateField}
                           savedTimeZone={sortField ? doc[`${sortField}_tz`] : undefined}
                           value={sortField ? doc[sortField] : (doc.updatedAt ?? doc.createdAt)}
@@ -221,14 +221,6 @@ export async function CollectionQueryWidget(props: Props) {
       </CardContent>
     </Card>
   );
-}
-
-const STAMP_FIELDS = new Set(['createdAt', 'updatedAt']);
-
-function readUseAsDone(custom: unknown): string | undefined {
-  const frogbot = (custom as { frogbot?: { useAsDone?: unknown } } | undefined)?.frogbot;
-
-  return typeof frogbot?.useAsDone === 'string' ? frogbot.useAsDone : undefined;
 }
 
 const SORTABLE = new Set<string>(sortableFieldTypes);

@@ -27,7 +27,7 @@ import { buildFrameSlots } from '../frame.js';
 import { selectPath } from '../groups/resolve.js';
 import { redirectRecordParam } from '../panel/redirectRecord.js';
 import { getGroupsPreferenceKey, resolveViewColumnPreferences } from '../preferences.js';
-import { isRecordDone } from '../records/state.js';
+import { getUseAsDone, isRecordDone } from '../records/state.js';
 import { fingerprint, viewConfigValues } from '../viewBase.js';
 import {
   clearStoredKeys,
@@ -473,8 +473,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
     ? findRowColors({ collectionConfig, color: view.color, rows })
     : undefined;
 
-  const useAsDone = (collectionConfig.admin.custom?.frogbot as { useAsDone?: string } | undefined)
-    ?.useAsDone;
+  const useAsDone = getUseAsDone(collectionConfig);
 
   const trash = clientProps.viewType === 'trash';
   const doneIds = await findDoneIds({ collectionSlug, docs: rows, req, trash, useAsDone });

@@ -38,7 +38,8 @@ export type RecordDate = {
 /** The app's date settings, as FrogBot stores them on the admin config. */
 export type DateSettings = { dateFormat?: string; weekStartsOn?: WeekDay };
 
-const STAMPS = new Set(['createdAt', 'updatedAt']);
+/** The dates Payload keeps on every record. */
+export const STAMPS = new Set(['createdAt', 'updatedAt']);
 
 const DAY = 86_400_000;
 

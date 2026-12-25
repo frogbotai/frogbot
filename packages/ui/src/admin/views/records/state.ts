@@ -1,12 +1,11 @@
-import type { ClientCollectionConfig } from 'payload';
-
 import { getPath } from '../cells.js';
 
 /** The checkbox field a collection marks done records with, from `admin.useAsDone`. */
-export function getUseAsDone(collectionConfig: ClientCollectionConfig): string | undefined {
-  const frogbot = collectionConfig.admin?.custom?.frogbot as { useAsDone?: unknown } | undefined;
+export function getUseAsDone({ admin }: { admin?: { custom?: unknown } }): string | undefined {
+  const custom = admin?.custom as { frogbot?: { useAsDone?: unknown } } | undefined;
+  const useAsDone = custom?.frogbot?.useAsDone;
 
-  return typeof frogbot?.useAsDone === 'string' ? frogbot.useAsDone : undefined;
+  return typeof useAsDone === 'string' ? useAsDone : undefined;
 }
 
 export function isRecordDone(row: Record<string, unknown>, useAsDone: string | undefined): boolean {

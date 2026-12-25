@@ -19,6 +19,7 @@ import {
   resolveGroupField,
   resolveGroups,
 } from '../groups/resolve.js';
+import { getUseAsDone } from '../records/state.js';
 import { canTrash } from '../trashAccess.js';
 import { buildViewColumns } from '../viewColumns.js';
 import { resolveViewSetup } from '../viewSetup.js';
@@ -105,8 +106,7 @@ export async function BoardView(input: AdminViewServerProps) {
     );
   }
 
-  const useAsDone = (collectionConfig.admin.custom?.frogbot as { useAsDone?: string } | undefined)
-    ?.useAsDone;
+  const useAsDone = getUseAsDone(collectionConfig);
 
   const groupField = resolveGroupField(collectionConfig.fields, groupBy);
   if (!groupField) return props.server.notFound();
