@@ -1,5 +1,6 @@
 import { RULE_OPERATORS } from '@frogbotai/ui/forms/rules';
 import type { Access, CollectionConfig, CollectionOverrides, Endpoint, Field } from 'frogbot';
+import { overrideFields } from 'frogbot/internal';
 import { ValidationError } from 'payload';
 
 import { checkForm } from './checkForm.js';
@@ -211,7 +212,7 @@ function defaultFields(collections: string[]): Field[] {
 
 export function createFormsCollection({
   runtime,
-  overrides: { fields: overrideFields, ...overrides },
+  overrides: { fields, ...overrides },
   previewUrl,
   embed,
 }: {
@@ -223,7 +224,6 @@ export function createFormsCollection({
   embed: Endpoint[];
 }): CollectionConfig {
   const { targets, uploads: limits } = runtime;
-  const builtIns = defaultFields([...targets.keys()]);
 
   return {
     ...overrides,
@@ -290,6 +290,10 @@ export function createFormsCollection({
         ...(overrides.hooks?.afterDelete ?? []),
       ],
     },
-    fields: overrideFields ? overrideFields({ defaultFields: builtIns }) : builtIns,
+    fields: overrideFields({
+      option: '[plugin-forms] formOverrides',
+      defaultFields: defaultFields([...targets.keys()]),
+      fields,
+    }),
   };
 }

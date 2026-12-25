@@ -1,4 +1,12 @@
-import type { CollectionConfig, DocID, Endpoint, FrogBotRequest } from 'frogbot';
+import type {
+  CollectionConfig,
+  CollectionOverrides,
+  DocID,
+  Endpoint,
+  Field,
+  FrogBotRequest,
+} from 'frogbot';
+import { overrideFields } from 'frogbot/internal';
 
 import { DRIVE_KINDS, isDriveKind } from './constants.js';
 import { asItem, driveEndpoint } from './endpoints/shared.js';
@@ -38,31 +46,43 @@ function userId(req: FrogBotRequest): DocID {
   return id;
 }
 
+function defaultFields({ usersSlug }: DriveRuntime): Field[] {
+  return [
+    { name: 'user', type: 'relationship', relationTo: usersSlug, required: true, index: true },
+    { name: 'kind', type: 'select', options: ['file', 'folder', 'artifact'], required: true },
+    { name: 'item', type: 'text', required: true, index: true },
+    { name: 'starred', type: 'checkbox', defaultValue: false, index: true },
+    { name: 'openedAt', type: 'date', index: true },
+  ];
+}
+
 /** The hidden per-person collection behind Starred and Recent. Only Drive's endpoints write it. */
-export function marksCollection(runtime: DriveRuntime): CollectionConfig {
+export function marksCollection(
+  runtime: DriveRuntime,
+  { fields, ...overrides }: Omit<CollectionOverrides, 'slug'>,
+): CollectionConfig {
   const own = ({ req }: { req: FrogBotRequest }) =>
     req.user ? { user: { equals: (req.user as { id: DocID }).id } } : false;
 
   return {
-    slug: MARKS_SLUG,
-    admin: { hidden: true },
-    access: { create: () => false, read: own, update: () => false, delete: own },
     custom: { frogbot: { internal: true } },
     graphQL: false,
-    indexes: [{ fields: ['user', 'kind', 'item'], unique: true }],
-    fields: [
-      {
-        name: 'user',
-        type: 'relationship',
-        relationTo: runtime.usersSlug,
-        required: true,
-        index: true,
-      },
-      { name: 'kind', type: 'select', options: ['file', 'folder', 'artifact'], required: true },
-      { name: 'item', type: 'text', required: true, index: true },
-      { name: 'starred', type: 'checkbox', defaultValue: false, index: true },
-      { name: 'openedAt', type: 'date', index: true },
-    ],
+    ...overrides,
+    slug: MARKS_SLUG,
+    admin: { hidden: true, ...overrides.admin },
+    access: {
+      create: () => false,
+      read: own,
+      update: () => false,
+      delete: own,
+      ...overrides.access,
+    },
+    indexes: [{ fields: ['user', 'kind', 'item'], unique: true }, ...(overrides.indexes ?? [])],
+    fields: overrideFields({
+      option: '[plugin-drive] markOverrides',
+      defaultFields: defaultFields(runtime),
+      fields,
+    }),
   };
 }
 

@@ -1,4 +1,4 @@
-import type { DocID, FrogBotRequest } from 'frogbot';
+import type { CollectionOverrides, DocID, FrogBotRequest } from 'frogbot';
 
 import type { DRIVE_KINDS, DRIVE_SORTS, DRIVE_VIEWS } from './constants.js';
 
@@ -53,6 +53,11 @@ export type DrivePluginOptions = {
    * Defaults to daily at 03:17.
    */
   purgeCron?: string;
+  /**
+   * Changes to the hidden `drive-marks` collection, which holds what each person starred and opened.
+   * By default people read and delete their own.
+   */
+  markOverrides?: Omit<CollectionOverrides, 'slug'>;
 };
 
 /**

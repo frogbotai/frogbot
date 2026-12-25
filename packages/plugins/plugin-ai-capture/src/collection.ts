@@ -4,6 +4,7 @@ import type {
   CollectionOverrides,
   Field,
 } from 'frogbot';
+import { overrideFields } from 'frogbot/internal';
 
 import type { CaptureStorage } from './types.js';
 
@@ -39,11 +40,9 @@ function defaultFields(): Field[] {
 
 export function createCapturesCollection({
   slug,
-  overrides: { fields: overrideFields, ...overrides },
+  overrides: { fields, ...overrides },
   storage,
 }: CollectionOptions): CollectionConfig {
-  const builtIns = defaultFields();
-
   const deleteBlob: CollectionBeforeDeleteHook = async ({ id, req }) => {
     const { blobKey } = await req.frogbot.findByID({
       collection: slug,
@@ -81,6 +80,10 @@ export function createCapturesCollection({
       ...overrides.hooks,
       beforeDelete: [...(overrides.hooks?.beforeDelete ?? []), deleteBlob],
     },
-    fields: overrideFields ? overrideFields({ defaultFields: builtIns }) : builtIns,
+    fields: overrideFields({
+      option: '[plugin-ai-capture] overrides',
+      defaultFields: defaultFields(),
+      fields,
+    }),
   };
 }

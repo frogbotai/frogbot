@@ -45,6 +45,7 @@ Drive adopts the collection marked `file: true` and the collection with `folders
 | `admin`               | `false` leaves out the Drive page, its sidebar link, and Save to Drive and `@` files in the admin chat.                                                                          |
 | `hideFilesCollection` | Hides the raw `file: true` collection from the admin sidebar and command palette when Drive's admin page is enabled, so **Drive** is the single front door. Its edit and upload pages still open by URL. Defaults to `true`.                      |
 | `purgeCron`           | When the `drive-purge` job empties the trash, as a cron expression. Defaults to `'17 3 * * *'`, daily at 03:17.                                                                  |
+| `markOverrides`       | Changes the hidden `drive-marks` collection, which holds what each person starred and opened: `access` (people read and delete their own by default), `admin`, `hooks`, `fields` and any other collection key but `slug`. `fields` must keep the plugin's own. |
 
 ## The Drive page
 

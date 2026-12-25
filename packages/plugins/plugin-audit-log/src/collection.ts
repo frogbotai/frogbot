@@ -1,10 +1,5 @@
-import {
-  type Access,
-  type CollectionConfig,
-  type CollectionOverrides,
-  type Field,
-  flattenTopLevelFields,
-} from 'frogbot';
+import { type Access, type CollectionConfig, type CollectionOverrides, type Field } from 'frogbot';
+import { overrideFields } from 'frogbot/internal';
 
 type CollectionOptions = {
   ipAddress: boolean;
@@ -41,36 +36,8 @@ function defaultFields(options: CollectionOptions): Field[] {
   ];
 }
 
-const topLevelNames = (fields: readonly Field[]): string[] =>
-  flattenTopLevelFields(fields).flatMap((field) =>
-    'name' in field && field.name ? [field.name] : [],
-  );
-
-function assertBuiltIns(fields: readonly Field[], builtIns: readonly Field[]) {
-  const names = topLevelNames(fields);
-  const seen = new Set<string>();
-
-  for (const name of names) {
-    if (seen.has(name)) {
-      throw new Error(`[plugin-audit-log] overrides.fields names '${name}' twice.`);
-    }
-
-    seen.add(name);
-  }
-
-  for (const name of topLevelNames(builtIns)) {
-    if (!seen.has(name)) {
-      throw new Error(`[plugin-audit-log] overrides.fields must keep '${name}'.`);
-    }
-  }
-}
-
 export function createAuditLogCollection(options: CollectionOptions): CollectionConfig {
-  const { fields: overrideFields, ...overrides } = options.overrides;
-  const builtIns = defaultFields(options);
-  const fields = overrideFields ? overrideFields({ defaultFields: builtIns }) : builtIns;
-
-  if (overrideFields) assertBuiltIns(fields, defaultFields(options));
+  const { fields, ...overrides } = options.overrides;
 
   return {
     versions: false,
@@ -95,6 +62,10 @@ export function createAuditLogCollection(options: CollectionOptions): Collection
       delete: denied,
       ...overrides.access,
     },
-    fields,
+    fields: overrideFields({
+      option: '[plugin-audit-log] overrides',
+      defaultFields: defaultFields(options),
+      fields,
+    }),
   };
 }

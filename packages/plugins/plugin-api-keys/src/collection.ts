@@ -4,7 +4,6 @@ import {
   type CollectionOverrides,
   type Endpoint,
   type Field,
-  flattenTopLevelFields,
   frogbotError,
   type FrogBotRequest,
   isFrogBotError,
@@ -12,6 +11,7 @@ import {
   type ProblemField,
   toFrogBotError,
 } from 'frogbot';
+import { overrideFields } from 'frogbot/internal';
 
 import { invalidField } from './errors.js';
 import {
@@ -66,11 +66,6 @@ function withFieldDetail(error: unknown): never {
     cause: error,
   });
 }
-
-const dataFieldNames = (fields: Field[]): string[] =>
-  flattenTopLevelFields(fields).flatMap((field) =>
-    'name' in field && field.name ? [field.name] : [],
-  );
 
 const ownKeys: Access = ({ req }) => (req.user ? { owner: { equals: req.user.id } } : false);
 
@@ -178,8 +173,8 @@ function createEndpoints({
 
 export function createApiKeysCollection(options: CollectionOptions): CollectionConfig {
   const { authCollection, collectionSlug, usageCollection } = options;
-  const { fields: overrideFields, ...overrides } = options.overrides;
-  const builtIns: Field[] = [
+  const { fields, ...overrides } = options.overrides;
+  const defaultFields: Field[] = [
     { name: 'name', type: 'text', required: true },
     {
       name: 'owner',
@@ -290,13 +285,6 @@ export function createApiKeysCollection(options: CollectionOptions): CollectionC
     },
   ];
 
-  const required = dataFieldNames(builtIns);
-  const fields = overrideFields ? overrideFields({ defaultFields: builtIns }) : builtIns;
-  const names = dataFieldNames(fields);
-  const missing = required.find((name) => !names.includes(name));
-
-  if (missing) throw new Error(`[plugin-api-keys] overrides.fields must keep '${missing}'.`);
-
   return {
     labels: { singular: 'API Key', plural: 'API Keys' },
     timestamps: true,
@@ -343,6 +331,6 @@ export function createApiKeysCollection(options: CollectionOptions): CollectionC
       ...overrides.hooks,
       beforeValidate: [keyScopeBeforeValidate, ...(overrides.hooks?.beforeValidate ?? [])],
     },
-    fields,
+    fields: overrideFields({ option: '[plugin-api-keys] overrides', defaultFields, fields }),
   };
 }

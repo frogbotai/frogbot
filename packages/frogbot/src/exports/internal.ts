@@ -29,6 +29,8 @@ export { findTurnState } from '../chat/turn/state.js';
 export type { CascadeDeleteProps } from '../collections/config/cascadeDelete.js';
 export { cascadeDelete } from '../collections/config/cascadeDelete.js';
 export { isInternalCollection } from '../collections/config/internal.js';
+export type { OverrideFieldsProps } from '../collections/config/overrideFields.js';
+export { overrideFields } from '../collections/config/overrideFields.js';
 export { attachRegisteredFrogBot } from '../config/attachFrogBot.js';
 export { getPayloadConfig } from '../config/getPayloadConfig.js';
 export { ConfigIssueError } from '../config/issue.js';

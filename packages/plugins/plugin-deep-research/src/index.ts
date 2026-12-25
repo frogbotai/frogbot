@@ -83,7 +83,16 @@ export const deepResearchPlugin = definePlugin<DeepResearchPluginOptions>({
     return {
       ...config,
       admin: withToolComponents(config.admin),
-      collections: [...config.collections, runsCollection({ folder, maxActiveRuns, store, users })],
+      collections: [
+        ...config.collections,
+        runsCollection({
+          folder,
+          maxActiveRuns,
+          overrides: options.overrides ?? {},
+          store,
+          users,
+        }),
+      ],
       jobs: {
         ...config.jobs,
         tasks: [

@@ -5,7 +5,7 @@ import {
   type FieldHook,
   frogbotError,
 } from 'frogbot';
-import { isId } from 'frogbot/internal';
+import { isId, overrideFields } from 'frogbot/internal';
 import { Forbidden } from 'payload';
 
 import { FORMS_SLUG } from '../lookup.js';
@@ -132,13 +132,12 @@ function defaultFields(targets: string[]): Field[] {
 
 export function createFormLinksCollection({
   targets,
-  overrides: { fields: overrideFields, ...overrides },
+  overrides: { fields, ...overrides },
 }: {
   targets: string[];
   overrides: Omit<CollectionOverrides, 'slug'>;
 }): CollectionConfig {
   const manage = linksAccess(targets);
-  const builtIns = defaultFields(targets);
 
   return {
     labels: { singular: 'Edit link', plural: 'Edit links' },
@@ -200,6 +199,10 @@ export function createFormLinksCollection({
         ...(overrides.hooks?.beforeChange ?? []),
       ],
     },
-    fields: overrideFields ? overrideFields({ defaultFields: builtIns }) : builtIns,
+    fields: overrideFields({
+      option: '[plugin-forms] formLinkOverrides',
+      defaultFields: defaultFields(targets),
+      fields,
+    }),
   };
 }

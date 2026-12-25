@@ -288,7 +288,7 @@ With `analytics` on, the **Form stats** collection (`form-stats`) holds one row 
 - **Views**: the page pings once when it loads an open form.
 - **Starts**: the page pings once on the visitor's first answer, and not again for a visitor who comes back to kept answers.
 
-Views and starts come from visitors' browsers, which anyone can send or block, so the admin labels them estimates. Starts over views, and completions over starts, show where people drop off. Signed-in users can read and delete rows; nobody can edit them. Deleting a form deletes its rows. With `analytics` off, there is no collection and the events endpoint answers `404`.
+Views and starts come from visitors' browsers, which anyone can send or block, so the admin labels them estimates. Starts over views, and completions over starts, show where people drop off. Signed-in users can read and delete rows; nobody can edit them. `formStatOverrides.access` changes that. Deleting a form deletes its rows. With `analytics` off, there is no collection and the events endpoint answers `404`.
 
 ## Embedding a form on another site
 
@@ -568,8 +568,9 @@ A hook on the collection that emails the person who submitted, such as a "we got
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `collections` | `CollectionSlug[]` | Required | Collections forms may create records in. |
-| `formOverrides` | `Omit<CollectionOverrides, 'slug'>` | None | Changes the `forms` collection: `access` (anyone reads and signed-in users write by default), `admin`, `hooks`, `endpoints`, `fields` and any other collection key but `slug`. |
+| `formOverrides` | `Omit<CollectionOverrides, 'slug'>` | None | Changes the `forms` collection: `access` (anyone reads and signed-in users write by default), `admin`, `hooks`, `endpoints`, `fields` and any other collection key but `slug`. `fields` must keep the plugin's own. |
 | `formLinkOverrides` | `Omit<CollectionOverrides, 'slug'>` | None | Changes the `form-links` collection the same way. By default people who can update a record manage its links. Only `createFormLink` makes links, whatever `access.create` says. |
+| `formStatOverrides` | `Omit<CollectionOverrides, 'slug'>` | None | Changes the `form-stats` collection, which `analytics` adds, the same way. By default signed-in users read and delete its rows. Counts are written straight to the database, so they don't run its hooks. |
 | `turnstile` | `{ siteKey: string; secretKey: string }` | None | Cloudflare Turnstile keys. When set, every submit needs a token Cloudflare accepts. |
 | `rateLimit` | `{ max?: number; window?: number }` | `{ max: 10, window: 600 }` | Submits allowed from one visitor address per window, in seconds, across forms. Counted only with `trustProxy`. |
 | `trustProxy` | `boolean` | `false` | Read the visitor's address from the `x-forwarded-for` (last entry) or `x-real-ip` header your proxy sets. Off, submits aren't rate-limited and boot warns. |

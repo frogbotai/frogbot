@@ -1,5 +1,6 @@
 import {
   type CollectionConfig,
+  type CollectionOverrides,
   definePlugin,
   type FrogBotConfig,
   getConfiguredModelIds,
@@ -20,6 +21,11 @@ export type AIPolicyPluginOptions = {
    * over at local midnight on the 1st. Default: `UTC`.
    */
   timeZone?: string;
+  /**
+   * Changes to the hidden `plugin-ai-policy-spend` collection, which counts each person's and key's
+   * spend this month. By default whoever can read a person or key reads its counter.
+   */
+  spendOverrides?: Omit<CollectionOverrides, 'slug'>;
 };
 
 declare module 'frogbot' {
@@ -147,7 +153,11 @@ export const aiPolicyPlugin = definePlugin<AIPolicyPluginOptions | undefined>({
           return collection;
         }),
         ...(auth ? [] : [fallback]),
-        createSpendCounters({ authCollection, keysCollection }),
+        createSpendCounters({
+          authCollection,
+          keysCollection,
+          overrides: options.spendOverrides ?? {},
+        }),
       ],
       ...(keysCollection && { admin: withCreateFieldsImport(config.admin) }),
       jobs: {

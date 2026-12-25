@@ -8,6 +8,7 @@ import {
   type CollectionOverrides,
   type Field,
 } from 'frogbot';
+import { overrideFields } from 'frogbot/internal';
 
 import { authorAccess, createAccess, readAccess } from './access.js';
 import { mentionChanges, notifyMentions } from './mentions.js';
@@ -135,8 +136,7 @@ function hideBodies(names: string[]): CollectionAfterReadHook {
 }
 
 export function createCommentsCollection(options: CollectionOptions): CollectionConfig {
-  const { fields: overrideFields, ...overrides } = options.overrides;
-  const builtIns = defaultFields(options);
+  const { fields, ...overrides } = options.overrides;
   const targets = Object.keys(options.bodies);
   const slug = overrides.slug ?? defaultCommentsSlug;
 
@@ -164,6 +164,10 @@ export function createCommentsCollection(options: CollectionOptions): Collection
       afterRead: [hideBodies([...options.editors.keys()]), ...(overrides.hooks?.afterRead ?? [])],
       afterChange: [notifyMentions(options.userSlug), ...(overrides.hooks?.afterChange ?? [])],
     },
-    fields: overrideFields ? overrideFields({ defaultFields: builtIns }) : builtIns,
+    fields: overrideFields({
+      option: '[plugin-comments] overrides',
+      defaultFields: defaultFields(options),
+      fields,
+    }),
   };
 }

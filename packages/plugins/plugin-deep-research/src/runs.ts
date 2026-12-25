@@ -1,12 +1,15 @@
 import {
   type CollectionAfterReadHook,
   type CollectionConfig,
+  type CollectionOverrides,
   type Endpoint,
+  type Field,
   formatPointer,
   frogbotError,
   type FrogBotRequest,
   type Where,
 } from 'frogbot';
+import { overrideFields } from 'frogbot/internal';
 
 import { retryNote, settleNote } from './note.js';
 import { type FileStore, saveReport } from './report.js';
@@ -226,6 +229,40 @@ function retry(maxActiveRuns: number): Endpoint {
   };
 }
 
+function defaultFields({ files, users }: { files: string; users: string }): Field[] {
+  return [
+    { name: 'title', type: 'text', required: true },
+    { name: 'question', type: 'textarea', required: true },
+    { name: 'folder', type: 'text' },
+    { name: 'user', type: 'relationship', relationTo: users, required: true, index: true },
+    { name: 'chat', type: 'text', index: true },
+    { name: 'toolCallId', type: 'text' },
+    { name: 'notePending', type: 'checkbox', defaultValue: false },
+    {
+      name: 'status',
+      type: 'select',
+      required: true,
+      defaultValue: 'queued',
+      index: true,
+      options: ['queued', 'running', 'done', 'failed', 'cancelled'],
+    },
+    { name: 'phase', type: 'select', options: ['searching', 'writing'] },
+    { name: 'topics', type: 'json' },
+    { name: 'recent', type: 'json' },
+    { name: 'finishNow', type: 'checkbox', defaultValue: false },
+    { name: 'attempt', type: 'number', defaultValue: 0 },
+    { name: 'sources', type: 'number', defaultValue: 0 },
+    { name: 'failedSearches', type: 'number', defaultValue: 0 },
+    { name: 'cutOff', type: 'checkbox', defaultValue: false },
+    { name: 'cited', type: 'json' },
+    { name: 'file', type: 'text' },
+    { name: 'report', type: 'relationship', relationTo: files },
+    { name: 'markdown', type: 'textarea' },
+    { name: 'summary', type: 'textarea' },
+    { name: 'error', type: 'text' },
+  ];
+}
+
 /**
  * One deep research run: what was asked, where it is, and the report once it's written: `file` is its pointer
  * (`asset:<id>` in the chat it started from, `file:<id>` once it's in Files), and `report` is its copy in the files collection.
@@ -233,56 +270,47 @@ function retry(maxActiveRuns: number): Endpoint {
 export function runsCollection({
   folder,
   maxActiveRuns,
+  overrides: { fields, ...overrides },
   store,
   users,
 }: {
   folder: string;
   maxActiveRuns: number;
+  overrides: Omit<CollectionOverrides, 'slug'>;
   store: FileStore;
   users: string;
 }): CollectionConfig {
   return {
+    ...overrides,
     slug: RUNS_SLUG,
-    admin: { hidden: true, useAsTitle: 'title' },
-    custom: { [CUSTOM_KEY]: { folder, maxActiveRuns, users } satisfies DeepResearchSettings },
-    access: { create: () => false, read: own(users), update: () => false, delete: own(users) },
+    admin: { hidden: true, useAsTitle: 'title', ...overrides.admin },
+    custom: {
+      ...overrides.custom,
+      [CUSTOM_KEY]: { folder, maxActiveRuns, users } satisfies DeepResearchSettings,
+    },
+    access: {
+      create: () => false,
+      read: own(users),
+      update: () => false,
+      delete: own(users),
+      ...overrides.access,
+    },
     endpoints: [
       changeWhileGoing('cancel', 'stop', { status: 'cancelled', topics: [] }),
       changeWhileGoing('finish', 'finish', { finishNow: true }),
       retry(maxActiveRuns),
       saveToFiles({ folder, store }),
+      ...(overrides.endpoints ?? []),
     ],
-    hooks: { afterRead: [failStale, retryNote], afterChange: [settleNote] },
-    fields: [
-      { name: 'title', type: 'text', required: true },
-      { name: 'question', type: 'textarea', required: true },
-      { name: 'folder', type: 'text' },
-      { name: 'user', type: 'relationship', relationTo: users, required: true, index: true },
-      { name: 'chat', type: 'text', index: true },
-      { name: 'toolCallId', type: 'text' },
-      { name: 'notePending', type: 'checkbox', defaultValue: false },
-      {
-        name: 'status',
-        type: 'select',
-        required: true,
-        defaultValue: 'queued',
-        index: true,
-        options: ['queued', 'running', 'done', 'failed', 'cancelled'],
-      },
-      { name: 'phase', type: 'select', options: ['searching', 'writing'] },
-      { name: 'topics', type: 'json' },
-      { name: 'recent', type: 'json' },
-      { name: 'finishNow', type: 'checkbox', defaultValue: false },
-      { name: 'attempt', type: 'number', defaultValue: 0 },
-      { name: 'sources', type: 'number', defaultValue: 0 },
-      { name: 'failedSearches', type: 'number', defaultValue: 0 },
-      { name: 'cutOff', type: 'checkbox', defaultValue: false },
-      { name: 'cited', type: 'json' },
-      { name: 'file', type: 'text' },
-      { name: 'report', type: 'relationship', relationTo: store.files },
-      { name: 'markdown', type: 'textarea' },
-      { name: 'summary', type: 'textarea' },
-      { name: 'error', type: 'text' },
-    ],
+    hooks: {
+      ...overrides.hooks,
+      afterRead: [failStale, retryNote, ...(overrides.hooks?.afterRead ?? [])],
+      afterChange: [settleNote, ...(overrides.hooks?.afterChange ?? [])],
+    },
+    fields: overrideFields({
+      option: '[plugin-deep-research] overrides',
+      defaultFields: defaultFields({ files: store.files, users }),
+      fields,
+    }),
   };
 }

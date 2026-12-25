@@ -1,4 +1,5 @@
 import type { CollectionConfig, CollectionOverrides, Field } from 'frogbot';
+import { overrideFields } from 'frogbot/internal';
 
 import { createAccess, ownAccess } from './access.js';
 import { defaultNotificationsSlug } from './shared.js';
@@ -43,11 +44,9 @@ function defaultFields(userSlug: string): Field[] {
 }
 
 export function createNotificationsCollection({
-  overrides: { fields: overrideFields, ...overrides },
+  overrides: { fields, ...overrides },
   userSlug,
 }: CollectionOptions): CollectionConfig {
-  const builtIns = defaultFields(userSlug);
-
   return {
     versions: false,
     custom: { frogbot: { internal: true } },
@@ -67,6 +66,10 @@ export function createNotificationsCollection({
       delete: ownAccess(userSlug),
       ...overrides.access,
     },
-    fields: overrideFields ? overrideFields({ defaultFields: builtIns }) : builtIns,
+    fields: overrideFields({
+      option: '[plugin-notifications] overrides',
+      defaultFields: defaultFields(userSlug),
+      fields,
+    }),
   };
 }

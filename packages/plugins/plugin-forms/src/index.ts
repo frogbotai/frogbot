@@ -196,7 +196,7 @@ export const formsPlugin = definePlugin<FormsPluginOptions>({
           targets: [...allowed],
           overrides: options.formLinkOverrides ?? {},
         }),
-        ...(runtime.analytics ? [createFormStatsCollection()] : []),
+        ...(runtime.analytics ? [createFormStatsCollection(options.formStatOverrides ?? {})] : []),
       ],
       admin: {
         ...config.admin,

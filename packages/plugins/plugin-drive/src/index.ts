@@ -170,7 +170,7 @@ export const drivePlugin = definePlugin<DrivePluginOptions | undefined>({
       }),
       ...(existingFolders ? [] : [withDrive(runtime, folders, 'folder')]),
       ...(existingFiles ? [] : [withDrive(runtime, files, 'file')]),
-      marksCollection(runtime),
+      marksCollection(runtime, options.markOverrides ?? {}),
     ];
 
     const tasks: TaskConfig[] = [

@@ -83,6 +83,7 @@ The job starts in the same process right away, so a run works without a job work
 | `maxSearches` | `number` | `40` | The most searches one run can make, whatever `breadth` and `depth` allow. |
 | `timeoutMinutes` | `number` | `20` | Minutes a run may search before it writes its report from what it has. |
 | `allowPrivateNetwork` | `boolean` | `false` | Lets the page reader reach private addresses. See the [HTTP piece](/pieces/index#read-web-pages-with-the-http-piece). |
+| `overrides` | `Omit<CollectionOverrides, 'slug'>` | None | Changes the hidden `deep-research-runs` collection: `access` (people read and delete their own runs by default), `admin`, `hooks`, `endpoints`, `fields` and any other collection key but `slug`. `fields` must keep the plugin's own. |
 
 A `maxOutputTokens` above the model's own output limit is sent as set, and the provider rejects it when the report is written, after the research has run.
 

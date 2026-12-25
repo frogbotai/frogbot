@@ -76,9 +76,11 @@ function loop(script: Script) {
 
 const store = { files: 'files', folders: 'folders', folderField: '_h_folders' };
 
+const runs = () =>
+  runsCollection({ folder: 'Research', maxActiveRuns: 2, overrides: {}, store, users: 'users' });
+
 function afterRead(doc: Record<string, unknown>) {
-  const hook = runsCollection({ folder: 'Research', maxActiveRuns: 2, store, users: 'users' }).hooks
-    ?.afterRead?.[0];
+  const hook = runs().hooks?.afterRead?.[0];
 
   if (!hook) throw new Error('afterRead is missing.');
   const updates: unknown[] = [];
@@ -95,8 +97,7 @@ function afterRead(doc: Record<string, unknown>) {
 }
 
 function readAccess(collection: string) {
-  const read = runsCollection({ folder: 'Research', maxActiveRuns: 2, store, users: 'users' })
-    .access?.read;
+  const read = runs().access?.read;
 
   if (!read) throw new Error('read access is missing.');
 

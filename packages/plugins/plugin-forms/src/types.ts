@@ -26,6 +26,11 @@ export type FormsPluginOptions<S extends CollectionSlug = CollectionSlug> = {
    * and delete its links. Links are only made by `createFormLink`, whatever `access.create` says.
    */
   formLinkOverrides?: Omit<CollectionOverrides, 'slug'>;
+  /**
+   * Changes to the `form-stats` collection, which `analytics` adds. By default signed-in users read
+   * and delete its rows.
+   */
+  formStatOverrides?: Omit<CollectionOverrides, 'slug'>;
   /** Cloudflare Turnstile keys. When set, every submit needs a token that Cloudflare accepts. */
   turnstile?: FormsTurnstileOptions;
   /**
