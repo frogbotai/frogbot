@@ -13,6 +13,11 @@ vi.mock('@frogbotai/ui/admin', () => ({
   }),
 }));
 
+const css = readFileSync(
+  'packages/plugins/plugin-deep-research/src/client/DeepResearchCard.css',
+  'utf8',
+);
+
 type Run = Record<string, unknown>;
 
 const runs: Run[] = [];
@@ -300,12 +305,14 @@ describe('DeepResearchCard', () => {
     expect(screen.getAllByRole('button', { name: 'Stop' })).toHaveLength(2);
   });
 
-  it('keeps the source count beside a long title whole, wrapping it under the title instead', () => {
-    const css = readFileSync(
-      'packages/plugins/plugin-deep-research/src/client/DeepResearchCard.css',
-      'utf8',
-    );
+  it('styles the card with variables the theme defines', () => {
+    const theme = readFileSync('packages/ui/src/theme.css', 'utf8');
+    const used = [...css.matchAll(/var\((--[\w-]+)/g)].map(([, name]) => name);
 
+    expect(used.filter((name) => !theme.includes(`${name}:`))).toEqual([]);
+  });
+
+  it('keeps the source count beside a long title whole, wrapping it under the title instead', () => {
     render(<DeepResearchCard part={started} />);
 
     expect(document.querySelector('.fb-tool-card.fb-deep-research__card')).toBeTruthy();
