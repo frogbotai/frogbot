@@ -1,6 +1,6 @@
 'use client';
 
-import { SLIDE_LIMITS } from '../schema.js';
+import { SLIDE_LIMITS } from '../limits.js';
 
 export type SpeakerNotesPaneProps = {
   slideId: string;
