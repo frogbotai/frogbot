@@ -60,6 +60,19 @@ function blockPath(value: Root, path: readonly (number | string)[]): number[] | 
   return found;
 }
 
+function richTextsAt(value: Root, path: readonly (number | string)[]) {
+  const texts: { path: (number | string)[]; value: Root }[] = [];
+  let node: unknown = value;
+
+  for (const [at, key] of path.entries()) {
+    if (key === 'root' && isRichText(node)) texts.unshift({ path: path.slice(at), value: node });
+
+    node = (node as Record<number | string, unknown> | undefined)?.[key];
+  }
+
+  return texts;
+}
+
 function without(children: unknown[], path: readonly number[]): unknown[] {
   const [index, ...rest] = path;
 
@@ -82,10 +95,10 @@ function nodeAt(children: unknown[], path: readonly number[]): unknown {
 }
 
 /**
- * The message an agent chip sends (req 22): the block holding the chip (its paragraph or list
- * item) as the request, a pointer to the record, and everything else in the field, list siblings
- * included, fenced as quoted content. Names come from the value as the person who saved it reads
- * it. `undefined` when the chip isn't in `value`.
+ * The message an agent chip sends (req 22): the paragraph or list item holding the chip, also when
+ * that sits inside a block, as the request, a pointer to the record, and everything else in the
+ * field, list siblings included, fenced as quoted content. Names come from the value as the person
+ * who saved it reads it. `undefined` when the chip isn't in `value`.
  */
 export function wakeMessage(args: {
   chipId: string;
@@ -99,14 +112,23 @@ export function wakeMessage(args: {
   if (!isRichText(value)) return undefined;
 
   const chip = mentionsOf(value).find((mention) => mention.chipId === chipId);
-  const children = value.root.children ?? [];
-  const at = chip ? blockPath(value, chip.path) : undefined;
-  const block = at ? nodeAt(children, at) : undefined;
 
-  if (!at || !block) return undefined;
+  if (!chip) return undefined;
 
-  const request = plain(value, [block]);
-  const rest = plain(value, without(children, at));
+  const [holder, ...around] = richTextsAt(value, chip.path);
+  const children = holder?.value.root.children ?? [];
+  const at = holder && blockPath(holder.value, holder.path);
+  const block = at && nodeAt(children, at);
+
+  if (!block) return undefined;
+
+  const request = plain(holder.value, [block]);
+  const rest = [
+    plain(holder.value, without(children, at)),
+    ...around.map((outer) => plain(outer.value, outer.value.root.children ?? [])),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
   const lines = [
     request,
