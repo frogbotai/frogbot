@@ -1,4 +1,7 @@
+import type { z } from 'zod';
+
 import { airtableAuth } from './config.js';
+import type { baseSchema, recordSchema, tableSchema } from './schemas.js';
 
 type QueryValue = boolean | number | string | undefined;
 
@@ -13,7 +16,6 @@ export function createAirtableClient({ auth }: { auth: unknown }) {
     query,
     body,
     signal,
-    redirect,
     baseUrl = 'https://api.airtable.com/v0',
   }: {
     method?: string;
@@ -21,14 +23,13 @@ export function createAirtableClient({ auth }: { auth: unknown }) {
     query?: Record<string, QueryValue>;
     body?: unknown;
     signal?: AbortSignal;
-    redirect?: RequestRedirect;
     baseUrl?: string;
   }): Promise<T> {
     if (!path.startsWith('/') || path.split('/').includes('..')) {
       throw new Error('Airtable request path must be API-relative without parent segments.');
     }
 
-    const url = new URL(`${baseUrl}${path.startsWith('/') ? path : `/${path}`}`);
+    const url = new URL(`${baseUrl}${path}`);
 
     Object.entries(query ?? {}).forEach(([key, value]) => {
       if (value !== undefined) url.searchParams.set(key, String(value));
@@ -41,15 +42,8 @@ export function createAirtableClient({ auth }: { auth: unknown }) {
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
-      redirect,
       signal,
     });
-
-    if (redirect === 'manual' && response.status >= 300 && response.status < 400) {
-      throw new Error(
-        `Airtable API redirected (${response.status}) to ${response.headers.get('location')}.`,
-      );
-    }
 
     if (!response.ok) {
       const detail = await response.text();
@@ -90,9 +84,42 @@ export function createAirtableClient({ auth }: { auth: unknown }) {
     return values;
   }
 
+  function listBases(signal?: AbortSignal) {
+    return listAll<z.output<typeof baseSchema>>({ path: '/meta/bases', key: 'bases', signal });
+  }
+
+  function listTables(baseId: string, signal?: AbortSignal) {
+    return listAll<z.output<typeof tableSchema>>({
+      path: `/meta/bases/${baseId}/tables`,
+      key: 'tables',
+      signal,
+    });
+  }
+
+  function listRecords({
+    baseId,
+    tableId,
+    viewId,
+    filterByFormula,
+    signal,
+  }: {
+    baseId: string;
+    tableId: string;
+    viewId?: string;
+    filterByFormula?: string;
+    signal?: AbortSignal;
+  }) {
+    return listAll<z.output<typeof recordSchema>>({
+      path: `/${baseId}/${tableId}`,
+      key: 'records',
+      query: { view: viewId, filterByFormula },
+      signal,
+    });
+  }
+
   function authorize(headers: Headers) {
     headers.set('authorization', `Bearer ${personalAccessToken}`);
   }
 
-  return { request, listAll, authorize };
+  return { request, listBases, listTables, listRecords, authorize };
 }

@@ -1,7 +1,6 @@
-import type { DocID, FrogBot, FrogBotRequest } from 'frogbot';
+import type { DocID, FrogBot, FrogBotRequest, Where } from 'frogbot';
 import { FROGBOT_QUEUE } from 'frogbot';
-import { toPayloadRequest, updateColumns } from 'frogbot/internal';
-import type { Where } from 'payload';
+import { updateColumns } from 'frogbot/internal';
 
 import { ADOPT_TASK, type DriveRuntime, relationId } from './runtime.js';
 
@@ -37,8 +36,7 @@ function authorTargets(
   req: FrogBotRequest,
   collection: string,
 ): Partial<Record<AuthorField, AuthorTarget>> {
-  const fields =
-    toPayloadRequest(req).payload.collections[collection]?.config.flattenedFields ?? [];
+  const fields = req.frogbot.collections[collection]?.config.flattenedFields ?? [];
 
   return Object.fromEntries(
     AUTHOR_FIELDS.flatMap((name) => {
@@ -119,12 +117,11 @@ async function ownVersions(
 ): Promise<void> {
   if (owner === undefined) return;
 
-  const payloadReq = toPayloadRequest(req);
   const { docs } = await req.frogbot.db.findVersions({
     collection,
     where: { parent: { equals: id } },
     pagination: false,
-    req: payloadReq,
+    req,
   });
 
   for (const row of docs as {
@@ -136,7 +133,7 @@ async function ownVersions(
       collection,
       id: row.id,
       versionData: { version: { ...row.version, owner }, updatedAt: row.updatedAt },
-      req: payloadReq,
+      req,
       returning: false,
     });
   }
@@ -194,7 +191,7 @@ export async function adoptPage(
     const fix = fixOf(isFile, doc, author, fallback);
 
     await updateColumns({
-      req: toPayloadRequest(req),
+      req,
       collection,
       where: { and: [{ id: { equals: doc.id } }, UNSTAMPED] },
       data: fix.data,
@@ -234,7 +231,7 @@ export async function runAdopt(
       queue: FROGBOT_QUEUE,
       input: { collection: input.collection, ...total },
       overrideAccess: true,
-      req: toPayloadRequest(req),
+      req,
     });
 
     return;

@@ -1,3 +1,4 @@
+import { times } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -5,10 +6,7 @@ import { defineAction } from '../define.js';
 export const listBroadcasts = defineAction({
   slug: 'listBroadcasts',
   label: { en: 'List broadcasts' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'listed Resend broadcasts'
-      : `listed Resend broadcasts ${calls.length} times`,
+  summary: times('listed Resend broadcasts'),
   description: 'List broadcasts',
   idempotent: true,
   input: z.object({}),

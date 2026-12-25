@@ -1,6 +1,7 @@
 import type {
   EmbeddingModelV4,
   Experimental_EvaluationModelV4,
+  Experimental_TranscriptionModelV4StreamOptions,
   Experimental_VideoModelV4,
   ImageModelV4,
   LanguageModelV4,
@@ -28,6 +29,7 @@ import type {
   GatewaySpeechModel,
   GatewayTranscriptionModel,
 } from './providers/registry.js';
+import { streamTranscription } from './transcriptionStream.js';
 import {
   copyPromptProviderOptions,
   copyProviderOptions,
@@ -35,7 +37,7 @@ import {
   forwardMessageProviderOptions,
 } from './utils/params.js';
 
-type ModelHookOptions = {
+export type ModelHookOptions = {
   hooks?: Hooks;
   model: string;
   operation: HookOperation;
@@ -44,7 +46,7 @@ type ModelHookOptions = {
   logger?: GatewayLogger;
 };
 
-type CallOptions = {
+export type CallOptions = {
   headers?: Record<string, string | undefined>;
   providerOptions?: Record<string, Record<string, unknown>>;
 };
@@ -55,7 +57,7 @@ type CallResult = {
   warnings?: unknown[];
 };
 
-function createModelHooks(options: ModelHookOptions) {
+export function createModelHooks(options: ModelHookOptions) {
   const hooks = mergeHooks(getProviderHooks(options.provider), options.hooks ?? {});
   const logger = resolveLogger(options.logger);
   let base: OperationBase;
@@ -463,7 +465,22 @@ export const withSpeechModelHooks = (
 export const withTranscriptionModelHooks = (
   model: GatewayTranscriptionModel,
   options: ModelHookOptions,
-): GatewayTranscriptionModel => withMethodHooks({ method: 'doGenerate', model, options });
+): GatewayTranscriptionModel => {
+  const hooked = withMethodHooks({ method: 'doGenerate', model, options });
+
+  if (model.specificationVersion !== 'v4' || !model.doStream) return hooked;
+
+  const doStream = model.doStream.bind(model);
+
+  return new Proxy(hooked, {
+    get(target, property, receiver) {
+      if (property !== 'doStream') return Reflect.get(target, property, receiver);
+
+      return (callOptions: Experimental_TranscriptionModelV4StreamOptions) =>
+        streamTranscription({ doStream, callOptions, options });
+    },
+  });
+};
 
 export const withRerankingModelHooks = (
   model: GatewayRerankingModel,

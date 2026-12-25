@@ -4,9 +4,9 @@ import type { MicrosoftOutlookClient } from '../client.js';
 import { type Message, message } from '../mail.js';
 
 /** The newest `receivedDateTime` seen, and the ids of the messages received at that instant. */
-export type MailCursor = { since: string; ids: string[] };
-
 export const mailCursor = z.object({ since: z.string(), ids: z.array(z.string()) });
+
+type MailCursor = z.output<typeof mailCursor>;
 
 /**
  * Messages in a folder received since the cursor, oldest first, with the next cursor. With no

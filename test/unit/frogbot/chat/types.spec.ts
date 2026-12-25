@@ -6,7 +6,7 @@ describe('ManifestResponse', () => {
   it('exports the manifest response contract', () => {
     expectTypeOf<ManifestResponse>().toEqualTypeOf<{
       ai: {
-        transcribe: { model: string } | false;
+        transcribe: { model: string; stream: boolean; language?: string } | false;
         speak: { model: string; voice?: string } | false;
       };
       chat:

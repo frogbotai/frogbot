@@ -1,4 +1,4 @@
-import type { Endpoint, PayloadRequest } from 'payload';
+import type { Endpoint, FrogBotRequest } from 'frogbot';
 
 import type { ImportColumn } from '../columns/columnMap.js';
 import {
@@ -64,12 +64,12 @@ export const importColumnsEndpoint = (props: ColumnsEndpointProps): Endpoint => 
 });
 
 async function findPreviousColumns(
-  req: PayloadRequest,
+  req: FrogBotRequest,
   { importsSlug, collectionSlug, headers }: ColumnsRequest,
 ): Promise<ImportColumn[] | undefined> {
   if (headers.length === 0) return undefined;
 
-  const { docs } = await req.payload.find({
+  const { docs } = await req.frogbot.find({
     collection: importsSlug,
     depth: 0,
     limit: 1,

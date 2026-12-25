@@ -4,10 +4,11 @@ import { type ReactNode, useId } from 'react';
 
 import { GlowSpinner } from '../components/glow-spinner.js';
 import { Tooltip } from '../components/tooltip.js';
-import CloseIcon from '../icons/icons/CloseIcon.js';
 import FileIcon from '../icons/icons/FileIcon.js';
 import InfoCircleIcon from '../icons/icons/InfoCircleIcon.js';
 import RefreshIcon from '../icons/icons/RefreshIcon.js';
+import XIcon from '../icons/icons/XIcon.js';
+import { formatBytes } from '../lib/format-bytes.js';
 
 export type AttachmentCardState =
   'uploading' | 'loading' | 'ready' | 'text' | 'refused' | 'failed' | 'too-large' | 'unavailable';
@@ -29,7 +30,7 @@ export type AttachmentCardProps = {
   onRetry?: () => void;
 };
 
-const LARGE_FILE_BYTES = 10_000_000;
+const LARGE_FILE_BYTES = 10 * 1024 * 1024;
 
 const PREVIEW_CHARACTERS = 500;
 
@@ -53,12 +54,8 @@ const PROBLEMS: Partial<Record<AttachmentCardState, { heading: string; reason: s
   },
 };
 
-function formatFileSize(bytes: number): string {
-  return `${(bytes / 1_000_000).toFixed(1)} MB`;
-}
-
 function largeFileHint(bytes: number): string {
-  return `Large file (${formatFileSize(bytes)}). In long chats, older files may be left out to keep requests small.`;
+  return `Large file (${formatBytes(bytes)}). In long chats, older files may be left out to keep requests small.`;
 }
 
 function Spinner({ name }: { name: string }) {
@@ -82,13 +79,13 @@ function TextPreview({
   name: string;
   onOpen?: () => void;
   state: AttachmentCardState;
-  text?: string;
+  text: string;
 }) {
   const snippet = (
-    <span className="fb-attachment-card__snippet">{text?.slice(0, PREVIEW_CHARACTERS)}</span>
+    <span className="fb-attachment-card__snippet">{text.slice(0, PREVIEW_CHARACTERS)}</span>
   );
 
-  if (state !== 'text' || text === undefined || !onOpen) {
+  if (state !== 'text' || !onOpen) {
     return (
       <div className="fb-attachment-card__body">
         {snippet}
@@ -251,7 +248,6 @@ export function AttachmentCard({
   const quiet = state === 'loading' || state === 'unavailable';
   const large = !problem && !quiet && isLargeFile(size);
   const hint = large ? largeFileHint(size) : undefined;
-  const hasText = Boolean(text?.trim());
 
   const label = [name, typeLabel, STATE_WORDS[state]].filter(Boolean).join(', ');
   const describedBy = problem ? `${headingId} ${reasonId}` : hint ? hintId : undefined;
@@ -300,7 +296,7 @@ export function AttachmentCard({
         <LoadingPreview />
       ) : state === 'unavailable' ? (
         <UnavailablePreview name={name} />
-      ) : (state === 'text' || text !== undefined) && hasText ? (
+      ) : text?.trim() ? (
         <TextPreview name={name} onOpen={onOpen} state={state} text={text} />
       ) : (
         <MediaPreview
@@ -331,7 +327,7 @@ export function AttachmentCard({
           onClick={onRemove}
           className="fb-attachment-card__remove fb-slide-up-1"
         >
-          <CloseIcon className="fb-attachment-card__remove-icon" />
+          <XIcon className="fb-attachment-card__remove-icon" />
         </button>
       )}
     </div>

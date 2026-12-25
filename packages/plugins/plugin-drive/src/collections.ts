@@ -6,9 +6,8 @@ import type {
   FieldHook,
   FrogBotRequest,
 } from 'frogbot';
-import { FROGBOT_QUEUE, hashUpload } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
-import { Forbidden, ValidationError } from 'payload';
+import { FROGBOT_QUEUE, hashUpload, ValidationError } from 'frogbot';
+import { Forbidden } from 'payload';
 
 import { canEditFolder, driveAccess } from './access.js';
 import { driveError } from './errors.js';
@@ -163,7 +162,6 @@ async function syncVersions(
   req: FrogBotRequest,
   doc: Record<string, unknown>,
 ): Promise<void> {
-  const payloadReq = toPayloadRequest(req);
   const sharing = {
     ...sharingOf(doc),
     [runtime.folderField]: parentOf(runtime, doc) ?? null,
@@ -173,7 +171,7 @@ async function syncVersions(
     collection: runtime.filesSlug,
     where: { parent: { equals: doc.id } },
     pagination: false,
-    req: payloadReq,
+    req,
   });
 
   for (const row of docs as {
@@ -187,7 +185,7 @@ async function syncVersions(
       collection: runtime.filesSlug,
       id: row.id,
       versionData: { version: { ...row.version, ...sharing }, updatedAt: row.updatedAt },
-      req: payloadReq,
+      req,
       returning: false,
     });
   }
@@ -277,8 +275,15 @@ export function numericParent<T extends Record<string, unknown> | undefined>(
 
   if (typeof raw !== 'string' || !/^\d+$/.test(raw)) return data;
 
-  const { payload } = toPayloadRequest(req);
-  const idType = payload.collections[runtime.foldersSlug]?.customIDType ?? payload.db.defaultIDType;
+  const idField = req.frogbot.collections[runtime.foldersSlug]?.config.flattenedFields.find(
+    (field) => field.name === 'id',
+  );
+
+  const idType = idField
+    ? idField.type === 'number'
+      ? 'number'
+      : 'text'
+    : req.frogbot.db.defaultIDType;
 
   if (idType !== 'number') return data;
 
@@ -425,7 +430,7 @@ export function withDrive(
             queue: FROGBOT_QUEUE,
             input: { id: item.id },
             overrideAccess: true,
-            req: toPayloadRequest(req),
+            req,
           });
 
           return withDuplicate(runtime, req, item, sha);

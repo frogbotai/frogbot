@@ -1,5 +1,4 @@
 import type { Access, FrogBotRequest } from 'frogbot';
-import { getPayloadConfig } from 'frogbot/internal';
 
 import type { FormDocument, FormLinkContext, FormSubmission } from './types.js';
 
@@ -54,12 +53,10 @@ export function isFormSubmission(
   return collection === undefined || (value as FormSubmission).collection === collection;
 }
 
-const adminUsers: Access = async ({ req }) => {
+const adminUsers: Access = ({ req }) => {
   if (!req.user) return false;
 
-  const { admin } = await getPayloadConfig(req.frogbot.config);
-
-  return req.user.collection === admin.user;
+  return req.user.collection === req.frogbot.config.admin.user;
 };
 
 /** Wraps a collection's `access.create` as `isFormSubmission(req, slug) || create(args)`. */

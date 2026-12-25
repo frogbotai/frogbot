@@ -33,6 +33,33 @@ describe('DefaultTemplate', () => {
     expect('payload' in req).toBe(false);
   });
 
+  it("passes the user it's given, not the request's unfiltered user", () => {
+    const issuedReq = { frogbot: {}, user: { id: 1, secret: 'raw' } };
+
+    Object.defineProperty(issuedReq, Symbol.for('@frogbotai/request-runtime'), {
+      enumerable: true,
+      value: { config: {}, importMap: {} },
+    });
+
+    const user = { id: 1 };
+    const element = DefaultTemplate({
+      i18n: {},
+      req: issuedReq,
+      user,
+      visibleEntities: { collections: [], globals: [] },
+    } as never);
+
+    expect(element.props.user).toBe(user);
+    expect(
+      DefaultTemplate({
+        i18n: {},
+        req: issuedReq,
+        user: undefined,
+        visibleEntities: { collections: [], globals: [] },
+      } as never).props.user,
+    ).toBeUndefined();
+  });
+
   it('rejects a manually forged public request', () => {
     expect(() =>
       DefaultTemplate({

@@ -1,27 +1,6 @@
-import type { CacheControl, ProviderMetadata } from '../../../shared/types.js';
+import type { ProviderMetadata } from 'ai';
 
-export type OpenAIChatRequest = {
-  model: string;
-  messages: OpenAIMessage[];
-  temperature?: number;
-  top_k?: number;
-  top_p?: number;
-  max_tokens?: number;
-  max_completion_tokens?: number;
-  stop?: string | string[];
-  presence_penalty?: number;
-  frequency_penalty?: number;
-  n?: number;
-  stream?: boolean;
-  tools?: OpenAITool[];
-  tool_choice?: 'none' | 'auto' | 'required' | { type: 'function'; function: { name: string } };
-  response_format?: { type: 'text' | 'json_object' };
-  seed?: number;
-  user?: string;
-  parallel_tool_calls?: boolean;
-  logit_bias?: Record<string, number>;
-  logprobs?: boolean;
-};
+import type { CacheControl } from '../../../shared/types.js';
 
 export type OpenAIMessage =
   OpenAISystemMessage | OpenAIUserMessage | OpenAIAssistantMessage | OpenAIToolMessage;
@@ -44,8 +23,6 @@ export type OpenAIUserMessage = {
   name?: string | null;
   cache_control?: CacheControl;
 };
-
-export type OpenAIContentPartUnknown = { type: string; [key: string]: unknown };
 
 export type OpenAIContentPart =
   | OpenAIContentPartText
@@ -133,6 +110,8 @@ export type OpenAIChoice = {
   message: {
     role: 'assistant';
     content: string | null;
+    reasoning_content?: string;
+    reasoning_details?: OpenAIReasoningDetail[];
     tool_calls?: OpenAIToolCall[];
     refusal?: string | null;
   };

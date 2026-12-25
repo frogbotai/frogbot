@@ -87,7 +87,7 @@ describe('piece files and pointers', () => {
     return { req, agent: { slug: 'support', runId: 'run-1', chatId }, overrideAccess: false };
   }
 
-  const file = { data: Buffer.from('x'), mimetype: 'text/plain', name: 'out.txt', size: 1 };
+  const file = { data: Buffer.from('x'), mimeType: 'text/plain', name: 'out.txt' };
 
   it('reads an asset pointer from the chat assets collection with the given access', async () => {
     const findByID = vi.fn().mockResolvedValue({ id: 12, filename: 'a.pdf', url: '/a.pdf' });
@@ -96,7 +96,6 @@ describe('piece files and pointers', () => {
     const doc = await findPieceFile(req, 'PDF', {
       id: 'asset:12',
       depth: 0,
-      req,
       overrideAccess: false,
     });
 
@@ -114,8 +113,8 @@ describe('piece files and pointers', () => {
     const findByID = vi.fn().mockResolvedValue({ id: 7 });
     const req = pieceRequest({ files: { slug: 'media' }, findByID });
 
-    await findPieceFile(req, 'PDF', { id: 'file:7', req, overrideAccess: false });
-    await findPieceFile(req, 'PDF', { id: 7, req, overrideAccess: false });
+    await findPieceFile(req, 'PDF', { id: 'file:7', overrideAccess: false });
+    await findPieceFile(req, 'PDF', { id: 7, overrideAccess: false });
 
     expect(findByID).toHaveBeenNthCalledWith(
       1,
@@ -160,7 +159,7 @@ describe('piece files and pointers', () => {
 
     const { req, handler } = storageRequest(findByID, { 'a.txt': 'hello' });
 
-    const file = await readPieceFile(req, 'PDF', { id: 'asset:12', req, overrideAccess: false });
+    const file = await readPieceFile(req, 'PDF', { id: 'asset:12', overrideAccess: false });
 
     expect(findByID).toHaveBeenCalledWith(
       expect.objectContaining({ collection: 'assets', id: '12', overrideAccess: false }),
@@ -179,7 +178,7 @@ describe('piece files and pointers', () => {
     const { req } = storageRequest(findByID, {});
 
     await expect(
-      readPieceFile(req, 'PDF', { id: 'asset:12', req, overrideAccess: false }),
+      readPieceFile(req, 'PDF', { id: 'asset:12', overrideAccess: false }),
     ).rejects.toThrow("File 'asset:12' is unavailable.");
   });
 
@@ -190,7 +189,7 @@ describe('piece files and pointers', () => {
     Object.assign(req.frogbot, { find });
 
     await expect(
-      findPieceFile(req, 'Gmail', { id: 'asset:5', req, overrideAccess: true }),
+      findPieceFile(req, 'Gmail', { id: 'asset:5', overrideAccess: true }),
     ).rejects.toThrow(
       "File 'asset:5' is a chat attachment, and a run outside a chat (such as a schedule) can't read one.",
     );
@@ -205,7 +204,7 @@ describe('piece files and pointers', () => {
 
     await expect(
       runPieceTool(toolCtx(req, 3), () =>
-        findPieceFile(req, 'Gmail', { id: 'asset:5', req, overrideAccess: true }),
+        findPieceFile(req, 'Gmail', { id: 'asset:5', overrideAccess: true }),
       ),
     ).rejects.toThrow("File 'asset:5' not found in this chat.");
     expect(find).toHaveBeenCalledWith(
@@ -226,7 +225,7 @@ describe('piece files and pointers', () => {
     setTimeout(() => controller.abort(new Error('stopped')), 10);
 
     await expect(
-      readPieceFile(req, 'PDF', { id: 'asset:12', req, overrideAccess: false }),
+      readPieceFile(req, 'PDF', { id: 'asset:12', overrideAccess: false }),
     ).rejects.toThrow('stopped');
   }, 2_000);
 
@@ -235,7 +234,7 @@ describe('piece files and pointers', () => {
     const { req, handler } = storageRequest(findByID, { 'big.txt': 'hello world' });
 
     await expect(
-      readPieceFile(req, 'Xero', { id: 'asset:12', req, overrideAccess: false, maxBytes: 10 }),
+      readPieceFile(req, 'Xero', { id: 'asset:12', overrideAccess: false, maxBytes: 10 }),
     ).rejects.toThrow("File 'asset:12' is larger than 10 bytes.");
     expect(handler).not.toHaveBeenCalled();
   });
@@ -245,7 +244,7 @@ describe('piece files and pointers', () => {
     const req = pieceRequest({ files: { slug: 'files' }, findByID });
 
     await expect(
-      findPieceFile(req, 'PDF', { id: 'asset:../1', req, overrideAccess: false }),
+      findPieceFile(req, 'PDF', { id: 'asset:../1', overrideAccess: false }),
     ).rejects.toThrow('is not a file pointer');
     expect(findByID).not.toHaveBeenCalled();
   });
@@ -264,7 +263,7 @@ describe('piece files and pointers', () => {
     const doc = await runPieceTool(toolCtx(req, 5), async () => {
       expect(filesCollectionSlug(req, 'PDF')).toBe('assets');
 
-      return createPieceFile(req, 'PDF', { req, overrideAccess: false, file });
+      return createPieceFile(req, 'PDF', { overrideAccess: false, file });
     });
 
     expect(create).toHaveBeenCalledWith(
@@ -278,11 +277,11 @@ describe('piece files and pointers', () => {
     const req = pieceRequest({ files: { slug: 'files' }, create });
 
     const doc = await runPieceTool(toolCtx(req, 5), () =>
-      createPieceFile(req, 'PDF', { req, overrideAccess: false, file }),
+      createPieceFile(req, 'PDF', { overrideAccess: false, file }),
     );
 
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ collection: 'files' }));
-    expect(doc).toEqual({ id: 8 });
+    expect(doc).toEqual({ id: 8, filename: 'out.txt', mimeType: 'text/plain', size: 1 });
   });
 
   it('keeps the files collection error outside a chat', async () => {
@@ -292,12 +291,12 @@ describe('piece files and pointers', () => {
       '[frogbot] PDF requires a files collection. Add an upload collection with `file: true`.';
 
     expect(() => filesCollectionSlug(req, 'PDF')).toThrow(message);
-    await expect(createPieceFile(req, 'PDF', { req, overrideAccess: false, file })).rejects.toThrow(
+    await expect(createPieceFile(req, 'PDF', { overrideAccess: false, file })).rejects.toThrow(
       message,
     );
     await expect(
       runPieceTool(toolCtx(req), () =>
-        createPieceFile(req, 'PDF', { req, overrideAccess: false, file }),
+        createPieceFile(req, 'PDF', { overrideAccess: false, file }),
       ),
     ).rejects.toThrow(message);
     expect(create).not.toHaveBeenCalled();
@@ -322,11 +321,7 @@ describe('piece files and pointers', () => {
           description: 'Makes a file',
           input: z.object({}),
           run: async ({ req: actionReq, overrideAccess }) => {
-            const doc = await createPieceFile(actionReq, 'Maker', {
-              req: actionReq,
-              overrideAccess,
-              file,
-            });
+            const doc = await createPieceFile(actionReq, 'Maker', { overrideAccess, file });
 
             return { id: doc.id };
           },
@@ -337,7 +332,7 @@ describe('piece files and pointers', () => {
     await expect(piece().make.execute({}, toolCtx(req, 9))).resolves.toEqual({ id: 'asset:40' });
   });
 
-  it('reads with the positional request when the second req is left out', async () => {
+  it("reads stored bytes with the request's own access", async () => {
     const findByID = vi
       .fn()
       .mockResolvedValue({ id: 12, filename: 'a.txt', mimeType: 'text/plain' });
@@ -348,16 +343,6 @@ describe('piece files and pointers', () => {
 
     expect(findByID).toHaveBeenCalledWith(expect.objectContaining({ req, overrideAccess: false }));
     expect(file.data.toString()).toBe('mine');
-  });
-
-  it('ignores a deprecated second req that differs from the first', async () => {
-    const findByID = vi.fn().mockResolvedValue({ id: 7 });
-    const req = pieceRequest({ files: { slug: 'files' }, findByID });
-    const other = pieceRequest({});
-
-    await findPieceFile(req, 'PDF', { id: 'file:7', req: other, overrideAccess: false });
-
-    expect(findByID).toHaveBeenCalledWith(expect.objectContaining({ req }));
   });
 
   it('names the file in a failed read, forbidden or not found', async () => {

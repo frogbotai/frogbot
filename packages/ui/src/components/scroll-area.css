@@ -29,13 +29,4 @@
     background: var(--color-bg-tertiary);
     border-radius: 9999px;
   }
-  .fb-scroll-area__gradient {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: 20%;
-    pointer-events: none;
-    background: linear-gradient(to top, var(--color-bg), transparent);
-  }
 }

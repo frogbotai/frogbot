@@ -1,14 +1,16 @@
+import type { LanguageModelUsage } from 'ai';
 import { describe, expect, test } from 'vitest';
 
 import {
   mapStopReason,
   toAnthropicResponse,
+  toAnthropicUsage,
 } from '../../../../../../packages/gateway/src/routes/messages/translators/toAnthropicResponse.js';
 
 const baseArgs = {
   text: '',
   finishReason: 'stop',
-  usage: { inputTokens: 1, outputTokens: 2 },
+  usage: { input_tokens: 1, output_tokens: 2 },
   response: { id: 'msg_123', modelId: 'claude-opus' },
   model: 'claude-opus',
 };
@@ -108,61 +110,56 @@ describe('toAnthropicResponse', () => {
     expect(result.stop_sequence).toBeNull();
   });
 
-  test('emits base usage tokens', () => {
-    const result = toAnthropicResponse({
-      ...baseArgs,
-      text: 'x',
-      usage: { inputTokens: 8, outputTokens: 15 },
-    });
+  test('passes the usage through', () => {
+    const usage = { input_tokens: 8, output_tokens: 15, service_tier: 'standard' };
 
-    expect(result.usage.input_tokens).toBe(8);
-    expect(result.usage.output_tokens).toBe(15);
+    expect(toAnthropicResponse({ ...baseArgs, text: 'x', usage }).usage).toEqual(usage);
+  });
+});
+
+describe('toAnthropicUsage', () => {
+  const usage: LanguageModelUsage = {
+    inputTokens: 8,
+    inputTokenDetails: {
+      noCacheTokens: undefined,
+      cacheReadTokens: undefined,
+      cacheWriteTokens: undefined,
+    },
+    outputTokens: 15,
+    outputTokenDetails: { textTokens: undefined, reasoningTokens: undefined },
+    totalTokens: 23,
+  };
+
+  test('emits only the token counts it has', () => {
+    expect(toAnthropicUsage(usage, undefined)).toEqual({ input_tokens: 8, output_tokens: 15 });
   });
 
-  test('includes cache usage fields when present', () => {
-    const result = toAnthropicResponse({
-      ...baseArgs,
-      text: 'x',
-      usage: {
-        inputTokens: 8,
-        outputTokens: 15,
-        cacheCreationInputTokens: 100,
-        cacheReadInputTokens: 50,
-        serviceTier: 'standard',
-      },
-    });
+  test('includes cache and thinking tokens and the service tier when present', () => {
+    const full = {
+      ...usage,
+      inputTokenDetails: { noCacheTokens: 8, cacheReadTokens: 50, cacheWriteTokens: 100 },
+      outputTokenDetails: { textTokens: 10, reasoningTokens: 5 },
+    };
 
-    expect(result.usage).toMatchObject({
+    expect(toAnthropicUsage(full, { service_tier: 'standard' })).toEqual({
+      input_tokens: 8,
+      output_tokens: 15,
       cache_creation_input_tokens: 100,
       cache_read_input_tokens: 50,
       service_tier: 'standard',
+      output_tokens_details: { thinking_tokens: 5 },
     });
   });
 
-  test('omits cache usage fields when absent', () => {
-    const result = toAnthropicResponse({ ...baseArgs, text: 'x' });
+  test("prefers Anthropic's own thinking tokens and adds its cache creation breakdown", () => {
+    const raw = {
+      output_tokens_details: { thinking_tokens: 7 },
+      cache_creation: { ephemeral_5m_input_tokens: 148 },
+    };
 
-    expect(result.usage).not.toHaveProperty('cache_creation_input_tokens');
-    expect(result.usage).not.toHaveProperty('cache_read_input_tokens');
-    expect(result.usage).not.toHaveProperty('service_tier');
-  });
-
-  test('emits usage detail fields for thinking tokens and cache creation breakdown', () => {
-    const result = toAnthropicResponse({
-      ...baseArgs,
-      text: 'x',
-      usage: {
-        inputTokens: 8,
-        outputTokens: 15,
-        thinkingTokens: 5,
-        cacheCreation: { ephemeral5mInputTokens: 148, ephemeral1hInputTokens: 100 },
-      },
-    });
-
-    expect(result.usage.output_tokens_details).toEqual({ thinking_tokens: 5 });
-    expect(result.usage.cache_creation).toEqual({
-      ephemeral_5m_input_tokens: 148,
-      ephemeral_1h_input_tokens: 100,
+    expect(toAnthropicUsage(usage, raw)).toMatchObject({
+      output_tokens_details: { thinking_tokens: 7 },
+      cache_creation: { ephemeral_5m_input_tokens: 148, ephemeral_1h_input_tokens: 0 },
     });
   });
 });

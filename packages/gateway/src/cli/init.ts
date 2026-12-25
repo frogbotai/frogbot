@@ -1,24 +1,13 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+
+import { GATEWAY_PACKAGE_VERSION } from '../version.js';
 
 export type InitOptions = {
   dir?: string;
   cwd?: string;
   log?: (message: string) => void;
 };
-
-function gatewayVersion(): string {
-  try {
-    const pkgPath = fileURLToPath(new URL('../../package.json', import.meta.url));
-    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { version?: string };
-    if (pkg.version) return `^${pkg.version}`;
-  } catch {
-    return 'latest';
-  }
-
-  return 'latest';
-}
 
 function packageJson(name: string): string {
   return `${JSON.stringify(
@@ -33,7 +22,7 @@ function packageJson(name: string): string {
         typecheck: 'tsc --noEmit',
       },
       dependencies: {
-        '@frogbotai/gateway': gatewayVersion(),
+        '@frogbotai/gateway': `^${GATEWAY_PACKAGE_VERSION}`,
         '@hono/node-server': '^1.13.7',
       },
       devDependencies: {

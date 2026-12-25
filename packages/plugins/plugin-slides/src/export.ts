@@ -1,3 +1,5 @@
+import { downloadBlob } from '@frogbotai/ui';
+
 import { scopeDeckCss } from './css-scope.js';
 import { escapeAttr } from './html-entities.js';
 import { hydrateSlideHtmlString } from './hydrate.js';
@@ -68,16 +70,6 @@ export function selectExportSlides(deck: SlidesDeck, slideRange?: string): Slide
   return indices
     .map((idx) => deck.slides[idx])
     .filter((slide): slide is SlideRecord => Boolean(slide) && !isSlideSkipped(slide));
-}
-
-function triggerDownload(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function googleFontLinksHtml(deck: SlidesDeck): string {
@@ -282,7 +274,7 @@ export function exportDeckToHtml(deck: SlidesDeck, options: ExportOptions = {}):
   const { html, slideCount, warnings } = buildStandaloneHtml(deck, options);
   const filename = safeFileName(options.title ?? deck.title, 'html');
 
-  triggerDownload(new Blob([html], { type: 'text/html;charset=utf-8' }), filename);
+  downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), filename);
 
   return { filename, slideCount, warnings };
 }
@@ -418,7 +410,7 @@ export async function exportSlideToPng(
       'png',
     );
 
-    triggerDownload(pngBlob, filename);
+    downloadBlob(pngBlob, filename);
 
     return { filename, slideCount: 1, warnings };
   } catch {
@@ -429,7 +421,7 @@ export async function exportSlideToPng(
       'svg',
     );
 
-    triggerDownload(new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' }), filename);
+    downloadBlob(new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' }), filename);
 
     return { filename, slideCount: 1, warnings };
   }

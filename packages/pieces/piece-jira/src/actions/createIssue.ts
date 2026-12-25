@@ -1,7 +1,6 @@
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { identifier } from '../config.js';
 import { defineAction } from '../define.js';
 import { issueFields, issueFieldsInput } from '../fields.js';
@@ -35,7 +34,7 @@ export const createIssue = defineAction({
     assignee: userOptions,
     priority: priorityOptions,
   },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const created = await client.request(z.object({ id: z.string() }), {
       method: 'POST',
       path: '/issue',
@@ -48,9 +47,9 @@ export const createIssue = defineAction({
           ...issueFields(input),
         },
       },
-      signal: signal(req),
+      signal,
     });
 
-    return client.request(issue, { path: issuePath(created.id), signal: signal(req) });
+    return client.request(issue, { path: issuePath(created.id), signal });
   },
 });
