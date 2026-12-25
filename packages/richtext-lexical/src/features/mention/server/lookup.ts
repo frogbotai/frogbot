@@ -1,4 +1,5 @@
-import { createDataloaderCacheKey, type PayloadRequest } from 'payload';
+import type { FrogBotRequest } from 'frogbot';
+import { createDataloaderCacheKey } from 'payload';
 
 import { type MentionCollection, mentionsOf } from '../shared.js';
 import { nodeAt } from './fillChips.js';
@@ -37,14 +38,14 @@ export async function labelsSettled(value: unknown): Promise<void> {
  */
 export async function lookup(args: {
   collection: MentionCollection;
+  /** The app's default locale, used when the read asks for every locale. */
+  defaultLocale?: string;
   id: number | string;
   overrideAccess: boolean;
-  req: PayloadRequest;
+  req: FrogBotRequest;
 }): Promise<Doc | undefined> {
-  const { collection, id, overrideAccess, req } = args;
-  const localization = req.payload.config.localization;
-  const locale =
-    req.locale === 'all' && localization ? localization.defaultLocale : (req.locale ?? 'en');
+  const { collection, defaultLocale = 'en', id, overrideAccess, req } = args;
+  const locale = !req.locale || req.locale === 'all' ? defaultLocale : req.locale;
 
   const doc: unknown = await req.payloadDataLoader
     .load(

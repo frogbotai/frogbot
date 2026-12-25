@@ -1855,6 +1855,11 @@
     "type": "NonNullable<import('frogbot').FrogBotConfig['typescript']>"
   },
   {
+    "page": "typescript/server-utilities",
+    "heading": "Reading stored files",
+    "type": "import('frogbot').ReadStoredBytesProps"
+  },
+  {
     "page": "upload/overview",
     "heading": "Collection Upload Options",
     "type": "Omit<Extract<NonNullable<import('frogbot').CollectionConfig['upload']>, object>, 'fileOperations' | 'hasImageAdjustments' | 'uploadInstructions'>"

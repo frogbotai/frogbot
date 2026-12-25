@@ -9,7 +9,7 @@ import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
 import { csv, signIn } from './harness.js';
-import { contactsSlug, importsDir, importsSlug } from './shared.js';
+import { contactsSlug, importReadFrogBots, importsDir, importsSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -192,6 +192,17 @@ describe('import columns endpoint', () => {
     );
 
     expect(response.body.source).toBe('names');
+  });
+
+  it("gives the import collection override's access a request with frogbot", async () => {
+    importReadFrogBots.length = 0;
+
+    await booted.restClient.get(`/api/${importsSlug}`, { headers: ana.headers });
+
+    await booted.frogbot.find({ collection: importsSlug, user: ana.user, overrideAccess: false });
+
+    expect(importReadFrogBots.length).toBeGreaterThanOrEqual(2);
+    expect(importReadFrogBots).toEqual(importReadFrogBots.map(() => booted.frogbot));
   });
 
   type ErrorBody = { code?: string; detail?: string; data?: Record<string, unknown> };

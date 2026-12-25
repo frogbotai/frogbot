@@ -75,6 +75,7 @@
     "saml",
     "sdk",
     "search/tool",
+    "public-api",
     "req-frogbot",
     "req-frogbot-migrate",
     "select",

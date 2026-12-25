@@ -1,6 +1,5 @@
 import type { AgentSlug, CollectionSlug } from 'frogbot';
 import { avatarSelect } from 'frogbot/fields';
-import { toPayloadRequest } from 'frogbot/internal';
 import type { SanitizedConfig } from 'payload';
 
 import { createServerFeature } from '../../../utilities/createServerFeature.js';
@@ -90,6 +89,7 @@ export const MentionFeature = createServerFeature<
     const collections = collectionsOf(config, props?.relationTo);
     const agents = [...new Set<string>(props?.agents ?? [])];
     const bySlug = new Map(collections.map((collection) => [collection.slug, collection]));
+    const defaultLocale = config.localization ? config.localization.defaultLocale : undefined;
 
     const clientProps: MentionFeatureClientProps = {
       agents,
@@ -127,9 +127,10 @@ export const MentionFeature = createServerFeature<
                     node,
                     lookup({
                       collection,
+                      defaultLocale,
                       id: node.value,
                       overrideAccess: Boolean(overrideAccess),
-                      req: toPayloadRequest(req),
+                      req,
                     }).then((doc) => {
                       if (doc) node.label = personName(doc, collection.titleField);
                     }),

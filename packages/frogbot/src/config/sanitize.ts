@@ -72,6 +72,7 @@ import { declareWidgetFields } from './declareWidgetFields.js';
 import { finishBuiltConfig } from './finishBuiltConfig.js';
 import { resolveFrogBotRunner } from './resolveFrogBotRunner.js';
 import { rewriteComponentPaths } from './rewriteComponentPaths.js';
+import { builtRootValues, configRootValues } from './rootValues.js';
 import type {
   AutonumberEntry,
   AutonumberKeyDeclaration,
@@ -528,6 +529,8 @@ export function sanitize(
         }),
       );
 
+      Object.assign(sanitizedConfig, builtRootValues(built));
+
       return rewriteComponentPaths(declareWidgetFields(built));
     })
     .catch((error: unknown) => {
@@ -559,6 +562,7 @@ export function sanitize(
         (config as { typescript?: { autoGenerate?: boolean } }).typescript?.autoGenerate !== false,
     },
     custom: config.custom ?? {},
+    ...configRootValues(config),
     _internal: {
       payloadConfig: payloadSanitizedPromise,
       noEmail: !config.email,

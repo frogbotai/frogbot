@@ -1,7 +1,6 @@
 import { mentionText, type SerializedMentionNode } from '@frogbotai/richtext-lexical';
 import { convertLexicalToPlaintext } from '@frogbotai/richtext-lexical/plaintext';
 import type { CollectionAfterChangeHook, FrogBotRequest } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
 
 type Id = number | string;
 
@@ -118,10 +117,7 @@ export function notifyMentions(userSlug: string): CollectionAfterChangeHook {
       notified: previousDoc?.notified,
     });
 
-    const payload = toPayloadRequest(req).payload;
-    const notifications = (payload.config.custom as Record<string, unknown> | undefined)?.[
-      NOTIFICATIONS_KEY
-    ] as Notifications | undefined;
+    const notifications = req.frogbot.config.custom[NOTIFICATIONS_KEY] as Notifications | undefined;
 
     if (!notifications?.notify || !fresh.length) return doc;
 
@@ -136,11 +132,11 @@ export function notifyMentions(userSlug: string): CollectionAfterChangeHook {
     });
 
     const byId = new Map(people.map((person) => [String(person.id), person]));
-    const titleField = payload.collections[userSlug]?.config.admin?.useAsTitle;
+    const titleField = req.frogbot.collections[userSlug]?.config.admin?.useAsTitle;
     const author = authorId === undefined ? undefined : byId.get(String(authorId));
     const collection = String(saved.collection);
     const documentId = String(saved.documentId);
-    const admin = payload.config.routes.admin;
+    const admin = req.frogbot.config.routes.admin;
     const link = `${admin === '/' ? '' : admin}/collections/${collection}/${documentId}`;
     const excerpt = excerptOf(saved[saved.bodyField as string], userSlug);
     const title = `${nameOf(author, titleField)} mentioned you in a comment`;
