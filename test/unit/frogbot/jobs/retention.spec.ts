@@ -30,11 +30,13 @@ describe('retentionTask', () => {
     ]);
   });
 
-  it.each([0, -1, 1.5, Number.NaN])('rejects retention.days of %s', (days) => {
-    expect(() => prune({ days })).toThrow('[frogbot] retention.days must be a positive integer.');
+  it.each([0, -1, 1.5, Number.NaN, 36_501, 1e9])('rejects retention.days of %s', (days) => {
+    expect(() => prune({ days })).toThrow(
+      '[frogbot] retention.days must be a whole number from 1 to 36500.',
+    );
   });
 
-  it('deletes records older than the cutoff in batches, oldest first', async () => {
+  it('deletes records older than the cutoff in batches, oldest first, in the trash or not', async () => {
     const find = vi
       .fn()
       .mockResolvedValueOnce({ docs: [{ id: 1 }, { id: 2 }] })
@@ -49,7 +51,8 @@ describe('retentionTask', () => {
     expect(find).toHaveBeenCalledWith(
       expect.objectContaining({
         collection: 'events',
-        where: { happenedAt: { less_than: expect.any(String) } },
+        where: { happenedAt: { less_than: expect.any(String) }, id: { not_in: [] } },
+        trash: true,
         limit: 100,
         sort: 'happenedAt',
         depth: 0,
@@ -61,19 +64,37 @@ describe('retentionTask', () => {
       expect.objectContaining({
         collection: 'events',
         where: { id: { in: [1, 2] } },
+        trash: true,
         overrideAccess: true,
       }),
       expect.objectContaining({ where: { id: { in: [3] } } }),
     ]);
   });
 
-  it('fails the run when a record cannot be deleted', async () => {
-    const find = vi.fn().mockResolvedValue({ docs: [{ id: 1 }] });
-    const remove = vi
-      .fn()
-      .mockResolvedValue({ docs: [], errors: [{ id: 1, message: 'delete refused' }] });
+  it('carries on past a record that cannot be deleted, then fails the run', async () => {
+    const old = new Set([1, 2, 3]);
 
-    await expect(run({ find, delete: remove })).rejects.toThrow('delete refused');
-    expect(find).toHaveBeenCalledTimes(1);
+    const find = vi.fn(({ where }: { where: { id: { not_in: number[] } } }) =>
+      Promise.resolve({
+        docs: [...old]
+          .filter((id) => !where.id.not_in.includes(id))
+          .slice(0, 2)
+          .map((id) => ({ id })),
+      }),
+    );
+
+    const remove = vi.fn(({ where }: { where: { id: { in: number[] } } }) => {
+      for (const id of where.id.in) if (id !== 1) old.delete(id);
+
+      return Promise.resolve({
+        docs: [],
+        errors: where.id.in.includes(1) ? [{ id: 1, message: 'delete refused' }] : [],
+      });
+    });
+
+    await expect(run({ find, delete: remove })).rejects.toThrow(
+      '[frogbot] Could not delete 1 old events records: delete refused',
+    );
+    expect([...old]).toEqual([1]);
   });
 });

@@ -58,7 +58,7 @@ Capture writes run out of band. A storage or index failure is logged but does no
 Set `retention: { days, cron? }` to register the pruning task `frogbot-prune-<slug>`. If you omit `retention`, captures are retained until you delete them.
 
 - **Schedule.** The task runs at midnight daily unless you set `cron`, on the `frogbot` queue, so FrogBot's runner prunes without extra setup.
-- **Each run** deletes captures whose `requestedAt` is older than `days`, 100 at a time, and fails the job if any capture can't be deleted.
+- **Each run** deletes captures whose `requestedAt` is older than `days`, 100 at a time. A capture that can't be deleted stays, and the job fails once the rest are gone.
 
 Deleting a capture, from this task or your own code, deletes its blob first. When the blob can't be deleted, its index row stays.
 
@@ -88,7 +88,7 @@ Each line is one decompressed capture record, in `requestedAt` order. Every flag
 | `enabled` | `boolean` | `false` | Enables capture globally. An API key's `capture` setting overrides it. |
 | `storage` | `CaptureStorage` | Filesystem adapter | Blob storage adapter implementing `put`, `get` and `delete`. |
 | `storageRoot` | `string` | `'.frogbot/captures'` | Root directory for the filesystem adapter. Ignored when `storage` is set. |
-| `retention` | `false \| { days: number; cron?: string }` | `false` | Schedules deletion of captures older than `days` on the `frogbot` queue. `days` must be a positive integer; unset retains captures indefinitely. |
+| `retention` | `false \| { days: number; cron?: string }` | `false` | Schedules deletion of captures older than `days` on the `frogbot` queue. `days` must be a whole number from 1 to 36,500; unset retains captures indefinitely. |
 | `sampleRate` | `number` | `1` | Fraction of enabled requests to capture, from `0` to `1`. |
 | `maxBodyBytes` | `number` | `10485760` | Maximum serialized size of the request, response, or error envelope. Larger captures are skipped and logged. Must be a positive integer. |
-| `overrides` | `CollectionOverrides` | None | Changes the content-free index collection: `slug` (default `'ai-captures'`), `access` (authenticated users read; nobody creates, updates or deletes rows through the API), `admin`, `hooks`, `fields` and any other collection key. |
+| `overrides` | `CollectionOverrides` | None | Changes the content-free index collection: `slug` (default `'ai-captures'`), `access` (authenticated users read; nobody creates, updates or deletes rows through the API), `admin`, `hooks`, `fields` and any other collection key. `fields` must keep the plugin's own. |

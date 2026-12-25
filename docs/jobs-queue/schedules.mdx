@@ -63,9 +63,10 @@ export default buildConfig({
 ```
 
 - `dateField` is the date that says how old a record is.
+- `retention.days` is a whole number from 1 to 36,500.
 - `retention.cron` picks another time, such as `'0 2 * * *'`.
 - The task is named `frogbot-prune-<collection>` and runs on the `frogbot` queue, so [FrogBot's runner](#frogbots-runner) runs it without extra setup.
-- Each run deletes 100 records at a time, oldest first, and fails if a record can't be deleted.
+- Each run deletes 100 records at a time, oldest first, including those in the [trash](/trash/overview). A record that can't be deleted stays, and the run fails once the rest are gone.
 
 ## Handle schedules
 
