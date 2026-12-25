@@ -337,6 +337,70 @@ test('a saving cell shows a spinner at its right edge until the rows refresh', a
   await expect(spinner).toHaveCount(0, { timeout: 10_000 });
 });
 
+test('a cell save and the live update it causes refresh the list one after the other', async ({
+  page,
+}) => {
+  const name = `Refresh ${stamp()}`;
+  const refreshes: string[] = [];
+
+  await create(page, 'deals', { name, amount: 10, stage: 'lead' });
+  await openDeals(page, name);
+
+  let release = () => undefined as void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  await page.route(
+    (url) => url.pathname === '/collections/deals',
+    async (route) => {
+      if (route.request().headers().rsc === '1') {
+        refreshes.push(route.request().url());
+        await held;
+      }
+
+      await route.fallback();
+    },
+  );
+
+  const amount = cell(page, name, 'amount');
+
+  await amount.click();
+  await expect(editor(amount).locator('input')).toBeFocused();
+
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const source = new EventSource('/api/frogbot/changes?collections=deals');
+
+        source.addEventListener('open', () => resolve());
+        source.addEventListener('changes', () => Object.assign(window, { heardChange: true }));
+      }),
+  );
+
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('11');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => 'heardChange' in window);
+  await expect.poll(() => refreshes.length).toBe(1);
+
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+
+  expect(refreshes, 'the live update waits for the save’s own refresh').toHaveLength(1);
+
+  release();
+  await expect.poll(() => refreshes.length).toBe(2);
+  await expect(editor(amount)).toHaveCount(0);
+  await expect(amount).toContainText('$11.00');
+
+  expect(
+    await page.evaluate(() => 'heardChange' in window),
+    'the list refreshes in place, with no full reload',
+  ).toBe(true);
+});
+
 test('clicking elsewhere saves, and the open panel shows the new value', async ({ page }) => {
   await page.setViewportSize({ height: 900, width: 1680 });
   const name = `Panel ${stamp()}`;

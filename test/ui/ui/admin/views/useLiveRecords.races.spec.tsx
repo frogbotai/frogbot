@@ -15,7 +15,10 @@ import { useChangeHold } from '../../../../../packages/ui/src/hooks/use-change-h
 const routerRefresh = vi.fn();
 
 vi.mock('@payloadcms/ui', () => ({
-  useConfig: () => ({ config: { routes: { api: '/api' } } }),
+  useConfig: () => ({
+    config: { routes: { api: '/api' } },
+    getEntityConfig: () => ({ admin: { custom: { frogbot: { live: true } } } }),
+  }),
   useRouter: () => ({ refresh: routerRefresh }),
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));

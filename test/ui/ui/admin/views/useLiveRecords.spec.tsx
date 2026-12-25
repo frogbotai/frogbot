@@ -7,7 +7,12 @@ import {
   useLiveRecords,
 } from '../../../../../packages/ui/src/admin/views/records/useLiveRecords';
 
-vi.mock('@payloadcms/ui', () => ({ useConfig: () => ({ config: { routes: { api: '/api' } } }) }));
+vi.mock('@payloadcms/ui', () => ({
+  useConfig: () => ({
+    config: { routes: { api: '/api' } },
+    getEntityConfig: () => ({ admin: { custom: { frogbot: { live: true } } } }),
+  }),
+}));
 
 class FakeEventSource {
   static all: FakeEventSource[] = [];

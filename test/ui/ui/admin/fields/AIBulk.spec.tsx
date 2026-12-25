@@ -19,6 +19,7 @@ const listQuery = vi.hoisted((): { query: Record<string, unknown> } => ({ query:
 
 vi.mock('@payloadcms/ui', () => ({
   useRouter: () => router,
+  useSearchParams: () => new URLSearchParams(),
   PopupList: {
     Button: ({ children, onClick }: { children: ReactNode; onClick: () => void }) => (
       <button onClick={onClick} type="button">

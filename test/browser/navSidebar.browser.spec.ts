@@ -19,7 +19,7 @@ test.afterAll(async ({ request }) => {
   await request.post('/api/payload-preferences/nav', { data: { value: { open: true } } });
 });
 
-test.describe('open sidebar (602, 604)', () => {
+test.describe('open sidebar', () => {
   test.use({ viewport: { width: 1600, height: 1000 } });
 
   test('marks the active collection with a dark icon and aria-current', async ({ page }) => {
@@ -104,7 +104,7 @@ test.describe('open sidebar (602, 604)', () => {
   });
 });
 
-test.describe('phone drawer (614)', () => {
+test.describe('phone drawer', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   const headerToggle = (page: Page) => page.locator('.app-header__sidebar-toggle');

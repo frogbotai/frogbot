@@ -255,3 +255,16 @@ export function usePageRefresh(): (navigate?: () => void) => Promise<void> {
 
   return useCallback((navigate) => refreshPage(refresh, navigate), [refresh]);
 }
+
+/** `usePageRefresh` for a view that shows the wait: `refreshing` until the refresh is on screen. */
+export function useRefreshNow(): [refreshing: boolean, refresh: () => void] {
+  const refreshPage = usePageRefresh();
+  const [running, setRunning] = useState(0);
+
+  const refresh = useCallback(() => {
+    setRunning((count) => count + 1);
+    void refreshPage().then(() => setRunning((count) => count - 1));
+  }, [refreshPage]);
+
+  return [running > 0, refresh];
+}

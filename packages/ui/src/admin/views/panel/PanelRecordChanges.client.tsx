@@ -16,7 +16,10 @@ import type { Data, FormState } from 'payload';
 import { deepCopyObjectSimpleWithoutReactComponents, formatAdminURL } from 'payload/shared';
 import { useEffect, useRef, useState } from 'react';
 
+import { getPath } from '../cells.js';
+import { isNewer } from '../records/state.js';
 import { useRecordChanges } from '../records/useRecordChanges.js';
+import { useRecordPanel } from './recordPanelContext.client.js';
 
 /** Docs loaded from a save elsewhere, which the panel doesn't announce as its own save. */
 export const savedElsewhere = new WeakSet<object>();
@@ -34,18 +37,6 @@ function ownerPath(path: string): string {
 
 const under = (path: string, owner: string) => path === owner || path.startsWith(`${owner}.`);
 
-function savedAt(saved: Data | undefined, path: string): unknown {
-  return path
-    .split('.')
-    .reduce<unknown>(
-      (value, segment) =>
-        value && typeof value === 'object'
-          ? (value as Record<string, unknown>)[segment]
-          : undefined,
-      saved,
-    );
-}
-
 const rowIds = (rows: unknown) =>
   Array.isArray(rows)
     ? rows.map((row) => (row && typeof row === 'object' && 'id' in row ? String(row.id) : ''))
@@ -62,7 +53,7 @@ export function keepTyping(current: FormState, incoming: FormState, saved?: Data
     if ('initialValue' in field && !same(field.value, field.initialValue)) return [ownerPath(path)];
     if (!saved || !Array.isArray(field.rows)) return [];
 
-    const held = savedAt(saved, path);
+    const held = getPath(saved, path);
 
     return Array.isArray(held) && !same(rowIds(field.rows), rowIds(held)) ? [path] : [];
   });
@@ -73,10 +64,6 @@ export function keepTyping(current: FormState, incoming: FormState, saved?: Data
     Object.entries(incoming).filter(([path]) => !edited.some((owner) => under(path, owner))),
   );
 }
-
-const isNewer = (updatedAt: unknown, held: unknown) =>
-  typeof updatedAt === 'string' &&
-  (typeof held !== 'string' || Date.parse(updatedAt) > Date.parse(held));
 
 const later = (a: string | true | undefined, b: string | true) =>
   a === true || b === true ? true : a === undefined || isNewer(b, a) ? b : a;
@@ -89,7 +76,8 @@ const later = (a: string | true | undefined, b: string | true) =>
  * the save only once the form holds it: Payload sends the preview the form's values at each
  * announcement, and the replaced values sent just before the new ones could show last. It reads the
  * record in the panel's locale with no fallback, through a query, so a record moved to the trash
- * or deleted meanwhile reads as nothing rather than a failed request. A change heard while the
+ * or deleted meanwhile reads as nothing rather than a failed request; the panel then renders again
+ * and says so, unless it holds unsaved typing. A change heard while the
  * panel is saving waits for that save to end, then loads only if it is newer than the save, so
  * the panel's own save is never read back; a load that lands while the panel is saving is dropped,
  * since that save sends every field and wins. Payload's "document modified" dialog never shows in
@@ -123,6 +111,7 @@ export function PanelRecordChanges() {
   const locale = useLocale()?.code;
   const { reportUpdate } = useDocumentEvents();
   const { getFormState } = useServerFunctions();
+  const { reload } = useRecordPanel();
   const [loaded, setLoaded] = useState<Parameters<typeof reportUpdate>[0]>();
   const record = id === undefined || id === null || id === '' ? undefined : String(id);
   const drafts = Boolean(docConfig && 'versions' in docConfig && docConfig.versions?.drafts);
@@ -166,19 +155,20 @@ export function PanelRecordChanges() {
 
       if (!response.ok) return undefined;
 
-      const { docs } = (await response.json()) as { docs: (Data & { id: number | string })[] };
-
-      return docs[0];
+      return (await response.json()) as { docs: (Data & { id: number | string })[] };
     };
 
     loading.current = true;
 
     try {
-      const doc = await find({
+      const found = await find({
         'where[id][equals]': record,
         ...(drafts ? { draft: 'true' } : {}),
       });
 
+      const doc = found?.docs[0];
+
+      if (found && !doc) reload(record);
       if (!doc || !isNewer(doc.updatedAt, held.current.updatedAt)) return;
 
       const { livePreviewURL, previewURL, state } = await getFormState({
@@ -227,11 +217,13 @@ export function PanelRecordChanges() {
       const published =
         doc._status === 'published'
           ? doc
-          : await find({
-              'select[updatedAt]': 'true',
-              'where[and][0][id][equals]': record,
-              'where[and][1][_status][equals]': 'published',
-            });
+          : (
+              await find({
+                'select[updatedAt]': 'true',
+                'where[and][0][id][equals]': record,
+                'where[and][1][_status][equals]': 'published',
+              })
+            )?.docs[0];
 
       if (signal.aborted || load !== loads.current) return;
 

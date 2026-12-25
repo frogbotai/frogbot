@@ -190,6 +190,33 @@ describe('undo toasts', () => {
     expect(ok).toHaveBeenCalledOnce();
   });
 
+  it('retries only the part that failed when one record was changed in two languages', async () => {
+    const { fail, toasts } = setup();
+    const english = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValue(undefined);
+
+    const german = vi.fn().mockResolvedValue(undefined);
+
+    toasts.push(offer([{ ...change('tasks:1', { title: 'Hello' }, english), sentAs: 'en' }]));
+
+    const id = toasts.push(
+      offer([{ ...change('tasks:1', { title: 'Hallo' }, german), sentAs: 'de', since: 'now' }]),
+    );
+
+    await toasts.undo(id);
+
+    expect(german).toHaveBeenCalledWith({ title: 'Hallo' }, 'now');
+    expect(fail).toHaveBeenCalledWith(expect.any(Error), 1, expect.any(Function));
+
+    fail.mock.calls[0]?.[2]();
+    await vi.waitFor(() => expect(english).toHaveBeenCalledTimes(2));
+
+    expect(english).toHaveBeenLastCalledWith({ title: 'Hello' });
+    expect(german).toHaveBeenCalledTimes(1);
+  });
+
   it('reverts the newest change first, one at a time', async () => {
     const { toasts } = setup();
     const order: string[] = [];

@@ -19,7 +19,8 @@ describe('@frogbotai/ui/admin client export', () => {
   });
 
   it('exports the AI cell and field', () => {
-    expect(source).toContain("export { AICell, AIField } from '../fields/AI/index.client.js'");
+    expect(source).toContain("export { AICell } from '../fields/AI/Cell.client.js'");
+    expect(source).toContain("export { AIField } from '../fields/AI/index.client.js'");
   });
 
   it('exports the field cell', () => {

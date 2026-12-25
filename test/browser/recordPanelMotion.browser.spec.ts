@@ -53,6 +53,42 @@ test('with reduced motion the panel only fades', async ({ page }) => {
   );
 });
 
+test('with reduced motion the saving dot stays still', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+
+  const response = await page.request.post('/api/journal', { data: { title: 'Budget notes' } });
+  expect(response.ok()).toBe(true);
+  const { doc } = (await response.json()) as { doc: { id: number } };
+
+  await page.goto(`/collections/journal?record=${doc.id}`);
+  await expect(title(page)).toHaveValue('Budget notes');
+
+  let release = () => {};
+
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  await page.route('**/api/journal/**', async (route) => {
+    if (route.request().method() === 'PATCH') await released;
+    await route.continue();
+  });
+
+  await title(page).fill('Budget notes, edited');
+
+  const marker = page.locator('.fb-record-panel-header__marker');
+
+  await expect(marker).toHaveText('Saving…');
+
+  expect(await marker.evaluate((node) => getComputedStyle(node, '::before').animationName)).toBe(
+    'none',
+  );
+
+  release();
+  await expect(marker).toHaveText('Saved');
+  await page.request.delete(`/api/journal/${doc.id}`);
+});
+
 test('a subtask pushes over its parent, and back pops with the reverse slide', async ({ page }) => {
   const parent = await todo(page, { title: 'Budget feature' });
 

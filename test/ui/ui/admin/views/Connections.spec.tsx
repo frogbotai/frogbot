@@ -22,8 +22,8 @@ vi.mock('frogbot/internal', () => ({ attachRegisteredFrogBot }));
 vi.mock('@payloadcms/ui', () => ({ useStepNav: () => ({ setStepNav }) }));
 
 const pieces: ConnectionPiece[] = [
-  { slug: 'mail', label: 'Mail', oauth: true, secret: true, secretSchema: { type: 'string' } },
-  { slug: 'static', label: 'Static', oauth: false, secret: true, secretSchema: { type: 'string' } },
+  { slug: 'mail', label: 'Mail', oauth: true, secretSchema: { type: 'string' } },
+  { slug: 'static', label: 'Static', oauth: false, secretSchema: { type: 'string' } },
 ];
 
 const row = {
@@ -104,6 +104,7 @@ describe('linked accounts', () => {
                   },
                 },
               },
+              apps: {},
             },
           },
           connections: { list },
@@ -155,6 +156,7 @@ describe('linked accounts', () => {
                 icon: 'https://example.com/mail.svg',
               },
             },
+            apps: {},
           },
         },
         connections: { list: vi.fn().mockResolvedValue([row]) },
@@ -451,6 +453,42 @@ describe('linked accounts', () => {
       expect(screen.getByLabelText('Credential')).toBeTruthy();
     });
 
+    it('reconnects a key through OAuth once the service allows only OAuth', async () => {
+      render(
+        <ConnectionsViewClient
+          {...props}
+          pieces={[{ slug: 'mail', label: 'Mail', oauth: true }]}
+          initialConnections={[{ ...row, method: 'secret' }]}
+        />,
+      );
+
+      fireEvent.click(within(await openMenu('Work')).getByRole('menuitem', { name: 'Reconnect' }));
+
+      const button = await screen.findByRole('button', { name: 'Continue with Mail' });
+
+      expect(button).toHaveProperty('disabled', false);
+
+      fireEvent.click(button);
+
+      expect(assign).toHaveBeenCalledWith(
+        `/custom-api/connections/mail/authorize?${new URLSearchParams({ returnTo: props.returnTo })}`,
+      );
+    });
+
+    it('reconnects an OAuth account through the key form once the service takes only a key', async () => {
+      render(
+        <ConnectionsViewClient
+          {...props}
+          pieces={[{ slug: 'mail', label: 'Mail', oauth: false, secretSchema: { type: 'string' } }]}
+        />,
+      );
+
+      fireEvent.click(within(await openMenu('Work')).getByRole('menuitem', { name: 'Reconnect' }));
+
+      expect(assign).not.toHaveBeenCalled();
+      expect(await screen.findByLabelText('Credential')).toBeTruthy();
+    });
+
     it('shows an error and keeps the list when setting a default fails', async () => {
       fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
       render(<ConnectionsViewClient {...several} />);
@@ -705,17 +743,6 @@ describe('connection input schemas', () => {
       'valid integer',
     );
   });
-
-  it('rejects unsupported shapes instead of silently dropping them', () => {
-    for (const schema of [
-      { type: 'object', additionalProperties: { type: 'string' } },
-      { anyOf: [{ type: 'number' }, { type: 'string' }] },
-      { $ref: '#/definitions/token' },
-      { type: 'array', items: [{ type: 'string' }] },
-    ]) {
-      expect(() => projectConnectionSchema(schema)).toThrow();
-    }
-  });
 });
 
 describe('app accounts', () => {
@@ -796,12 +823,61 @@ describe('app accounts', () => {
       payload: { config: { routes: { api: '/custom-api', admin: '/control' } } },
     } as never);
 
-    expect(view?.props.slots).toBeUndefined();
+    expect(view?.props.slots).toEqual([]);
     expect(req.frogbot.connections.slots).not.toHaveBeenCalled();
 
     render(view);
 
     expect(screen.queryByRole('heading', { name: 'App accounts' })).toBeNull();
+  });
+
+  it.each([
+    {
+      own: 'with entries of their own',
+      entries: { mail: { piece: { piece: 'mail' }, oauth: true } },
+    },
+    { own: 'with only app entries', entries: {} },
+  ])("shows an error when the app's accounts can not be read, $own", async ({ entries }) => {
+    const req = {
+      user: { id: 1 },
+      frogbot: {
+        config: {
+          connections: {
+            enabled: true,
+            entries,
+            apps: { teamMailbox: { mail: { piece: { piece: 'mail' }, oauth: true } } },
+          },
+        },
+        connections: {
+          list: vi.fn().mockResolvedValue(Object.keys(entries).length ? [row] : []),
+          slots: vi.fn().mockRejectedValue(new Error('database is locked')),
+        },
+        logger: { error: vi.fn() },
+      },
+    };
+
+    const view = await ConnectionsView({
+      initPageResult: { req },
+      payload: { config: { routes: { api: '/custom-api', admin: '/control' } } },
+    } as never);
+
+    render(view as never);
+
+    expect(req.frogbot.logger.error).toHaveBeenCalledWith(
+      { err: new Error('database is locked') },
+      expect.any(String),
+    );
+
+    const section = screen.getByRole('region', { name: 'App accounts' });
+
+    expect(within(section).getByRole('alert').textContent).toBe(
+      "Could not load the app's accounts. Reload the page to try again.",
+    );
+    expect(within(section).queryByText('not linked')).toBeNull();
+    expect(screen.queryAllByText('Work')).toHaveLength(Object.keys(entries).length);
+    expect(screen.queryAllByLabelText('Search connections')).toHaveLength(
+      Object.keys(entries).length,
+    );
   });
 
   it('lists slots under the user accounts with their status', () => {

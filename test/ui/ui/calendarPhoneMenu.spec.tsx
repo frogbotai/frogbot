@@ -24,7 +24,7 @@ const cal = (props: Partial<Parameters<typeof Calendar<Row>>[0]>) =>
   );
 
 describe('phone calendar mode menu and compact month paging', () => {
-  it('the phone mode menu reads "3 days" for week while Day is shown (121 rule 1, Done when 1)', () => {
+  it('the phone mode menu reads "3 days" for week while Day is shown', () => {
     cal({ labels: { mode: 'Mode' }, mode: 'day', width: 390 });
     const menu = screen.getByRole('combobox', { name: 'Mode' });
 

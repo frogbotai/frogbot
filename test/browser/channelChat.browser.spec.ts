@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
   chatId = (await created.json()).chatId;
 
   await page.goto(`/collections/${chatsSlug}/${chatId}`);
-  await expect(page.locator('.fb-channel-notice')).toBeVisible();
+  await expect(page.locator('.fb-composer-notice')).toBeVisible();
 });
 
 test.afterEach(async ({ page }) => {
@@ -55,7 +55,7 @@ async function storedMessages(page: Page, chat: string | number): Promise<Stored
 test('a channel conversation opens read-only with the channel named', async ({ page }) => {
   const waiting = page.locator('.fb-question-tool--waiting');
 
-  await expect(page.locator('.fb-channel-notice')).toContainText(
+  await expect(page.locator('.fb-composer-notice')).toContainText(
     'This conversation happens in Slack.',
   );
   await expect(page.locator('.fb-composer')).toHaveCount(0);
@@ -77,7 +77,7 @@ function branchResponse(page: Page) {
 async function branch(page: Page): Promise<string | number> {
   const branched = branchResponse(page);
 
-  await page.locator('.fb-channel-notice').getByRole('button', { name: 'Branch' }).click();
+  await page.locator('.fb-composer-notice').getByRole('button', { name: 'Branch' }).click();
 
   const response = await branched;
 
@@ -89,7 +89,7 @@ async function branch(page: Page): Promise<string | number> {
 test('Branch branches at the last message and opens the private chat', async ({ page }) => {
   const branched = branchResponse(page);
 
-  await page.locator('.fb-channel-notice').getByRole('button', { name: 'Branch' }).click();
+  await page.locator('.fb-composer-notice').getByRole('button', { name: 'Branch' }).click();
 
   const response = await branched;
 
@@ -111,7 +111,7 @@ test('a branch continues privately without touching the channel conversation', a
 
   await page.goto(`/collections/${chatsSlug}/${branchId}`);
 
-  await expect(page.locator('.fb-channel-notice')).toHaveCount(0);
+  await expect(page.locator('.fb-composer-notice')).toHaveCount(0);
   await expect(page.locator('.fb-question-tool--closed')).toContainText(
     'Interrupted before the tool call completed.',
   );

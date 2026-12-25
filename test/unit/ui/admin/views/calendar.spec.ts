@@ -1,14 +1,9 @@
-import type { FlattenedField } from 'payload';
 import { describe, expect, it } from 'vitest';
 
+import { isDateOnly } from '../../../../../packages/ui/src/admin/fields/formatRecordDate.js';
 import {
   calendarCreateRange,
   endOnlyRange,
-  isDateOnly,
-  pickModes,
-  resolveCalendarDate,
-  resolveCalendarMode,
-  resolveEventColor,
 } from '../../../../../packages/ui/src/admin/views/Calendar/data.js';
 import { getViewPreferenceKey } from '../../../../../packages/ui/src/admin/views/preferences.js';
 import { barDays } from '../../../../../packages/ui/src/calendar/core/gesture.js';
@@ -29,80 +24,8 @@ const drawnDays = (row: { end: string; start: string }, timeZone: string) =>
   ).map(({ cell }) => cell);
 
 describe('collection calendar', () => {
-  it('resolves mode from URL, preference, then configuration', () => {
-    expect(
-      resolveCalendarMode({
-        configuredModes: ['month', 'week'],
-        preferenceMode: 'month',
-        queryMode: 'week',
-      }),
-    ).toBe('week');
-    expect(
-      resolveCalendarMode({ configuredModes: ['month', 'week'], preferenceMode: 'week' }),
-    ).toBe('week');
-    expect(resolveCalendarMode({ configuredModes: ['day', 'week'] })).toBe('day');
-    expect(resolveCalendarMode({ configuredModes: ['day', 'week'], defaultMode: 'week' })).toBe(
-      'week',
-    );
-    expect(
-      resolveCalendarMode({
-        configuredModes: ['day', 'week'],
-        defaultMode: 'week',
-        preferenceMode: 'day',
-      }),
-    ).toBe('day');
-  });
-
-  it('resolves date from URL, preference, then today', () => {
-    expect(
-      resolveCalendarDate({
-        preferenceDate: '2026-08-02',
-        queryDate: '2026-09-06',
-        today: '2026-09-01',
-      }),
-    ).toBe('2026-09-06');
-    expect(resolveCalendarDate({ preferenceDate: '2026-08-02', today: '2026-09-01' })).toBe(
-      '2026-08-02',
-    );
-    expect(resolveCalendarDate({ today: '2026-09-01' })).toBe('2026-09-01');
-  });
-
-  it('keys view preferences by collection and view', () => {
+  it('keys its saved setup by collection and view', () => {
     expect(getViewPreferenceKey('posts', 'schedule')).toBe('collection-posts-view-schedule');
-  });
-
-  it('treats only day and month pickers as date-only', () => {
-    const date = (pickerAppearance?: string) =>
-      ({
-        admin: pickerAppearance ? { date: { pickerAppearance } } : {},
-        name: 'due',
-        type: 'date',
-      }) as FlattenedField;
-
-    expect(
-      [undefined, 'default', 'dayOnly', 'monthOnly'].map((value) => isDateOnly(date(value))),
-    ).toEqual([false, false, true, true]);
-    expect(isDateOnly(date('dayAndTime'))).toBe(false);
-    expect(isDateOnly({ name: 'title', type: 'text' })).toBe(false);
-    expect(isDateOnly(undefined)).toBe(false);
-  });
-
-  it("colors an event with its select option's color, not the raw value", () => {
-    const optionColors = { call: 'green', meeting: 'blue' } as const;
-    const color = (value: unknown) => resolveEventColor({ optionColors, value });
-
-    expect(color('call')).toBe('var(--color-border-success-strong)');
-    expect(color('meeting')).toBe('var(--special-multiplayer-blue)');
-    expect(color('meeting')).not.toBe(color('call'));
-    expect(color(['meeting', 'call'])).toBe('var(--special-multiplayer-blue)');
-    expect(color('unlisted')).toBe('var(--color-border-strong)');
-    expect([undefined, null, '', []].map(color)).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
-    expect(resolveEventColor({ value: 'call' })).toBeUndefined();
   });
 
   it('keeps the time of a createdAt timestamp on a month move', async () => {
@@ -129,16 +52,6 @@ describe('collection calendar', () => {
     ).toMatchObject({ start: '2026-09-10T23:30:00.000Z' });
   });
 
-  it('keeps only valid modes from a config that only warned in production', () => {
-    const fallback = ['week', 'month', 'day'] as const;
-
-    expect(pickModes('week', fallback)).toEqual(['week', 'month', 'day']);
-    expect(pickModes(['quarter', 'day', 'day'], fallback)).toEqual(['day']);
-    expect(pickModes(['quarter'], fallback)).toEqual(['week', 'month', 'day']);
-    expect(pickModes(undefined, fallback)).toEqual(['week', 'month', 'day']);
-    expect(pickModes(['month', 'week'], fallback)).toEqual(['month', 'week']);
-  });
-
   it("fills the toolbar's create with the selected day at the next round hour", () => {
     const now = Date.parse('2026-03-02T14:20:00Z');
 
@@ -163,7 +76,7 @@ describe('collection calendar', () => {
   });
 });
 
-describe('end-only records on the calendar (116 rule 8)', () => {
+describe('end-only records on the calendar', () => {
   it('a timed end at local midnight lands on the day the timeline gives it', () => {
     const end = '2026-06-12T07:00:00.000Z';
     const LA = 'America/Los_Angeles';

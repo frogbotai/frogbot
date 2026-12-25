@@ -2,6 +2,7 @@
 
 import type { CSSProperties, PointerEvent, ReactNode, RefObject } from 'react';
 
+import { trackGesture } from '../calendar/useGesture.js';
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
 import ChevronRightIcon from '../icons/icons/ChevronRightIcon.js';
 import { clampBandWidth } from './bandWidth.js';
@@ -86,28 +87,19 @@ export function TimelineBandResizer({
     const before = section.style.getPropertyValue('--frog-timeline-band-width');
     let next = width;
 
-    const move = (event: globalThis.PointerEvent) => {
-      next = clampBandWidth(width + event.clientX - startX);
-      section.style.setProperty('--frog-timeline-band-width', `${next}px`);
-    };
-
-    const stop = (event: globalThis.PointerEvent) => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', stop);
-      window.removeEventListener('pointercancel', stop);
-
-      if (event.type === 'pointercancel') {
-        section.style.setProperty('--frog-timeline-band-width', before || null);
-
-        return;
-      }
-
-      if (next !== width) onChange(next);
-    };
-
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', stop);
-    window.addEventListener('pointercancel', stop);
+    trackGesture({
+      dragging: true,
+      element: pointer.currentTarget,
+      onCancel: () => section.style.setProperty('--frog-timeline-band-width', before || null),
+      onDrag: (point) => {
+        next = clampBandWidth(width + point.x - startX);
+        section.style.setProperty('--frog-timeline-band-width', `${next}px`);
+      },
+      onEnd: () => {
+        if (next !== width) onChange(next);
+      },
+      press: pointer,
+    });
   };
 
   return (

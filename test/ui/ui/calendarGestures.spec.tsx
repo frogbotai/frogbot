@@ -56,7 +56,7 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('calendar create gestures (112, 113)', () => {
+describe('calendar create gestures', () => {
   it('a drag from 9:00 to 10:30 shows a growing block labelled with its range, then creates it', () => {
     const onCreate = vi.fn();
     const view = calendar({ onCreate });
@@ -232,7 +232,7 @@ describe('calendar create gestures (112, 113)', () => {
   });
 });
 
-describe('calendar resize labels (114)', () => {
+describe('calendar resize labels', () => {
   it('shows the moving edge time beside the chip while resizing', () => {
     const onResize = vi.fn();
     const view = calendar({ onResize });

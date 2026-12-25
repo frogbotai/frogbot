@@ -68,8 +68,11 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/PanelConfig.client.js'
   }),
 }));
 
-const { RecordPanelProvider, useCellEditSlot, useRecordPanel } =
+const { RecordPanelProvider } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js');
+
+const { useCellEditSlot, useRecordPanel } =
+  await import('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js');
 
 const { RecordPanel } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanel.client.js');

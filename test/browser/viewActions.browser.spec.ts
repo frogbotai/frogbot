@@ -85,7 +85,7 @@ test('keeps the URL filters on a default board', async ({ page }) => {
   await forgetViewSetup(page, timesheetsSlug, 'board');
 
   const toggle = page.locator('#toggle-list-filters');
-  await expect(toggle.locator('.btn__label')).toHaveAttribute('data-count', '1');
+  await expect(toggle.locator('.btn__label')).toHaveAttribute('data-value', '1');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect
@@ -324,7 +324,7 @@ test.describe('view toolbar', () => {
     );
 
     await expect(filters(page)).toHaveAttribute('data-active', '');
-    await expect(filters(page).locator('.btn__label')).toHaveAttribute('data-count', '2');
+    await expect(filters(page).locator('.btn__label')).toHaveAttribute('data-value', '2');
 
     await page.locator('.fb-tool-clear--filters').click();
 

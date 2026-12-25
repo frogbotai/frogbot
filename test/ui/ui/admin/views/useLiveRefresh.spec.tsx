@@ -6,6 +6,7 @@ import {
   LIVE_REFRESH_INTERVAL,
   useLiveRefresh,
   usePageRefresh,
+  useRefreshNow,
 } from '../../../../../packages/ui/src/admin/views/records/useLiveRefresh';
 
 const refresh = vi.fn();
@@ -96,6 +97,7 @@ describe('useLiveRefresh', () => {
 describe('refreshes that take a while', () => {
   let landings: (() => void)[];
   let live: ReturnType<typeof useLiveRefresh>;
+  let own: ReturnType<typeof useRefreshNow>;
   let save: ReturnType<typeof usePageRefresh>;
   let show: (rows: Promise<void>) => void;
 
@@ -132,6 +134,7 @@ describe('refreshes that take a while', () => {
   }
 
   function Editor() {
+    own = useRefreshNow();
     save = usePageRefresh();
 
     return null;
@@ -179,6 +182,33 @@ describe('refreshes that take a while', () => {
     await later(() => vi.advanceTimersByTime(LIVE_REFRESH_INTERVAL * 5));
 
     expect(refresh).toHaveBeenCalledTimes(1);
+
+    await land();
+
+    expect(refresh).toHaveBeenCalledTimes(2);
+
+    unmount();
+  });
+
+  it('waits for a person’s own refresh, which runs at once, and then runs one time', async () => {
+    const { unmount } = await open();
+
+    await later(() => own[1]());
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(own[0]).toBe(true);
+
+    await later(live);
+    await later(() => vi.advanceTimersByTime(LIVE_REFRESH_INTERVAL));
+    await later(live);
+    await later(() => vi.advanceTimersByTime(LIVE_REFRESH_INTERVAL));
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    await land();
+
+    expect(own[0]).toBe(false);
+    expect(refresh).toHaveBeenCalledTimes(2);
 
     await land();
 

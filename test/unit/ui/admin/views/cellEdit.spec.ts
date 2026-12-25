@@ -1,9 +1,13 @@
 import type { Field, SanitizedCollectionPermission } from 'payload';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { resolveFieldAtPath } from '../../../../../packages/ui/src/admin/views/fieldPath.js';
 import { primeDocPreferences } from '../../../../../packages/ui/src/admin/views/List/cellEdit/cellEditorState.js';
 import { getEditableColumns } from '../../../../../packages/ui/src/admin/views/List/cellEdit/editable.js';
-import { isUnconditional } from '../../../../../packages/ui/src/admin/views/List/cellEdit/editableCells.js';
+import {
+  findEditableCells,
+  isUnconditional,
+} from '../../../../../packages/ui/src/admin/views/List/cellEdit/editableCells.js';
 
 const kind = (type: string) => ({ custom: { frogbot: { kind: { type } } } });
 
@@ -194,6 +198,32 @@ describe('getEditableColumns', () => {
   });
 });
 
+describe('resolveFieldAtPath', () => {
+  it('joins the named groups and tabs above a field, and leaves out rows and unnamed tabs', () => {
+    const nested = [
+      {
+        type: 'tabs',
+        tabs: [
+          {
+            name: 'billing',
+            fields: [
+              {
+                type: 'row',
+                fields: [
+                  { name: 'address', type: 'group', fields: [{ name: 'city', type: 'text' }] },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ];
+
+    expect(resolveFieldAtPath(nested, 'billing.address.city')?.parentPath).toBe('billing.address');
+    expect(resolveFieldAtPath(fields, 'phone')?.parentPath).toBe('');
+  });
+});
+
 describe('isUnconditional', () => {
   const fields: Field[] = [
     { name: 'title', type: 'text' },
@@ -211,6 +241,21 @@ describe('isUnconditional', () => {
       admin: { condition: () => true },
       fields: [{ name: 'note', type: 'text' }],
     },
+    {
+      type: 'row',
+      admin: { condition: () => true },
+      fields: [{ name: 'discount', type: 'number' }],
+    },
+    {
+      type: 'tabs',
+      tabs: [
+        {
+          name: 'billing',
+          admin: { condition: () => true },
+          fields: [{ name: 'plan', type: 'text' }],
+        },
+      ],
+    },
   ];
 
   it('opens instantly only when no field on the path has a condition', () => {
@@ -218,6 +263,37 @@ describe('isUnconditional', () => {
     expect(isUnconditional(fields, 'address.country')).toBe(true);
     expect(isUnconditional(fields, 'address.city')).toBe(false);
     expect(isUnconditional(fields, 'hidden.note')).toBe(false);
+    expect(isUnconditional(fields, 'discount')).toBe(false);
+    expect(isUnconditional(fields, 'billing.plan')).toBe(false);
+    expect(isUnconditional(fields, 'missing')).toBe(false);
+  });
+});
+
+describe('findEditableCells', () => {
+  it("asks a named tab's own update access for each record", async () => {
+    const update = ({ doc }: { doc: { id: number } }) => doc.id === 1;
+    const docs = [{ id: 1 }, { id: 2 }];
+
+    const cells = await findEditableCells({
+      collectionConfig: {
+        access: { update: () => true },
+        fields: [
+          { name: 'title', type: 'text' },
+          {
+            type: 'tabs',
+            tabs: [
+              { name: 'billing', access: { update }, fields: [{ name: 'plan', type: 'text' }] },
+            ],
+          },
+        ],
+        slug: 'orders',
+      } as never,
+      columns: ['title', 'billing.plan'],
+      docs,
+      req: { payload: { find: () => Promise.resolve({ docs }) } } as never,
+    });
+
+    expect(cells).toEqual({ 1: ['title', 'billing.plan'], 2: ['title'] });
   });
 });
 

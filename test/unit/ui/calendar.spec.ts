@@ -67,6 +67,21 @@ describe('calendar core', () => {
     });
   });
 
+  it('gives a date-only calendar west of UTC its local day as UTC midnights', () => {
+    expect(
+      getVisibleRange({
+        date: '2026-09-06T05:00:00Z',
+        dateOnly: true,
+        mode: 'day',
+        timeZone: 'America/Los_Angeles',
+      }),
+    ).toEqual({
+      end: '2026-09-06T00:00:00.000Z',
+      start: '2026-09-05T00:00:00.000Z',
+      timeZone: 'UTC',
+    });
+  });
+
   it('reads a yyyy-MM-dd date as that day in the calendar zone', () => {
     const range = getVisibleRange({
       date: '2026-09-06',

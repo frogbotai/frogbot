@@ -90,7 +90,7 @@ test.describe('the filter builder', () => {
     await first.locator('.fb-filter-builder__value input').fill('Follow up');
     await expect(rows(page)).toHaveCount(followUps);
     await expect(page.locator('#toggle-list-filters .btn__label')).toHaveAttribute(
-      'data-count',
+      'data-value',
       '1',
     );
 
@@ -106,7 +106,7 @@ test.describe('the filter builder', () => {
     await expect(rows(page)).toHaveCount(await countTasks(page, followUpOrCallBack));
     expect(whereParam(page)).toContain('where[or]');
     await expect(page.locator('#toggle-list-filters .btn__label')).toHaveAttribute(
-      'data-count',
+      'data-value',
       '2',
     );
   });

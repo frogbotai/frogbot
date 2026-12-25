@@ -7,7 +7,7 @@ import {
   formatSpan,
 } from '../../../packages/ui/src/timeline/create.js';
 
-describe('timeline create (310)', () => {
+describe('timeline create', () => {
   it('a click covers Asana’s lengths: day 1, week 5, month 5, quarter 15 days', () => {
     expect(createSpan(3, undefined, 'week')).toEqual({ first: 3, last: 7 });
     expect(createSpan(3, undefined, 'quarter')).toEqual({ first: 3, last: 17 });
@@ -44,7 +44,7 @@ describe('timeline create (310)', () => {
   });
 });
 
-describe('timeline phone range (314)', () => {
+describe('timeline phone range', () => {
   it('a phone shows one week at Day, and every other mode as on wider screens', () => {
     expect(getTimelineRange({ compact: true, date: '2026-12-06', mode: 'day' }).days).toHaveLength(
       7,

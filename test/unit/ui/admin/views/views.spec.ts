@@ -189,7 +189,10 @@ describe('FrogBot admin views', () => {
 
     renderToStaticMarkup(createElement(DefaultListView, props as never));
 
-    expect(mocks.PayloadDefaultListView).toHaveBeenCalledWith(props, undefined);
+    expect(mocks.PayloadDefaultListView).toHaveBeenCalledWith(
+      { ...props, listMenuItems: [] },
+      undefined,
+    );
   });
 
   it('CollectionViewShell renders the view slots in the frame and counts its records', async () => {

@@ -2,10 +2,10 @@
 
 import { type RefObject, useCallback, useEffect, useRef } from 'react';
 
+import { isMobile } from '../../../hooks/use-mobile.js';
 import { shallowPopEvent } from '../../utilities/shallowRoute.js';
 import { formatRecordParam, onSheetEntry } from './panelNavigation.js';
 import type { RecordPanelForm, RecordPanelState } from './types.js';
-import { isPhone } from './usePhone.js';
 import type { WriteRecordParam } from './useRecordParam.js';
 
 /**
@@ -21,7 +21,7 @@ export function useSheetBack({
   collectionSlug,
   embedded,
   formRef,
-  jump,
+  show,
   stateRef,
   writeRecordParam,
 }: {
@@ -30,7 +30,7 @@ export function useSheetBack({
   collectionSlug: string;
   embedded: boolean;
   formRef: RefObject<RecordPanelForm | undefined>;
-  jump: (next: RecordPanelState) => void;
+  show: (next: RecordPanelState) => void;
   stateRef: RefObject<RecordPanelState>;
   writeRecordParam: WriteRecordParam;
 }): () => void {
@@ -43,7 +43,7 @@ export function useSheetBack({
     if (current.mode === 'closed' || closingRef.current) return;
 
     if (!form?.modified) {
-      jump({ mode: 'closed' });
+      show({ mode: 'closed' });
 
       return;
     }
@@ -54,7 +54,7 @@ export function useSheetBack({
     const stay = () => {
       writeRecordParam(
         id === undefined ? undefined : formatRecordParam(collectionSlug, collection, id),
-        { push: isPhone() },
+        { push: isMobile() },
       );
 
       askToLeave(close, id, collection);
@@ -70,11 +70,11 @@ export function useSheetBack({
 
     void form
       .flush()
-      .then((saved) => (saved ? jump({ mode: 'closed' }) : stay()), stay)
+      .then((saved) => (saved ? show({ mode: 'closed' }) : stay()), stay)
       .finally(() => {
         closingRef.current = false;
       });
-  }, [askToLeave, close, collectionSlug, formRef, jump, stateRef, writeRecordParam]);
+  }, [askToLeave, close, collectionSlug, formRef, show, stateRef, writeRecordParam]);
 
   useEffect(() => {
     if (embedded) return;
@@ -82,7 +82,7 @@ export function useSheetBack({
     const onPop = () => {
       const record = new URL(window.location.href).searchParams.get('record');
 
-      if (isPhone() && !onSheetEntry() && record === null) closeFromBack();
+      if (isMobile() && !onSheetEntry() && record === null) closeFromBack();
     };
 
     window.addEventListener('popstate', onPop);

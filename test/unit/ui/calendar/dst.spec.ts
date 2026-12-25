@@ -229,7 +229,7 @@ describe('the same matrix in other zones', () => {
   });
 });
 
-describe('days shown by calendar width (121)', () => {
+describe('days shown by calendar width', () => {
   it('draws week as 3 days below 720 px, day as 1 and month as 6 weeks', () => {
     expect(shownDays('week', 390)).toBe(3);
     expect(shownDays('week', 600)).toBe(3);

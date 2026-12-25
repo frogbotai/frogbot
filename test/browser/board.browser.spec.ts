@@ -4,7 +4,9 @@ import { installClock } from './__helpers/clock';
 import {
   approvalsSlug,
   archivesSlug,
+  milestonesSlug,
   photosSlug,
+  projectsSlug,
   storiesSlug,
   tasksSlug,
 } from './fixtures/question/shared';
@@ -218,6 +220,42 @@ test('asks for a required field on the inline card, then adds the card with it',
 
   expect(docs.map(({ approver, status, title }) => ({ approver, status, title }))).toEqual([
     { approver: 'Ana', status: 'doing', title: 'Budget' },
+  ]);
+});
+
+test('adds a card with a related record found by search and a day from the calendar', async ({
+  page,
+}) => {
+  const website = await create(page, { name: 'Website' }, projectsSlug);
+
+  await create(page, { name: 'App' }, projectsSlug);
+  await page.goto(`/collections/${milestonesSlug}`);
+  await page.getByRole('button', { name: 'Add a card to Doing' }).click();
+
+  const draft = column(page, 'Doing').locator('.frog-board__inline');
+
+  await draft.getByRole('button', { name: 'Choose project' }).click();
+  await page.getByRole('combobox', { name: 'Filter Project' }).press('Escape');
+  await expect(draft.getByRole('button', { name: 'Choose project' })).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await page.getByRole('combobox', { name: 'Filter Project' }).fill('web');
+  await expect(page.locator('.fb-option-menu').getByRole('option')).toHaveText(['Website']);
+  await page.keyboard.press('Enter');
+  await expect(draft.getByRole('button', { name: 'Project: Website' })).toBeFocused();
+
+  await draft.getByRole('button', { name: 'Choose due' }).click();
+  await page.getByRole('textbox', { name: 'Type a date' }).fill('2026-12-12');
+  await page.keyboard.press('Enter');
+
+  await draft.getByRole('textbox', { name: 'Card title' }).fill('Launch');
+  await page.keyboard.press('Enter');
+
+  await expect(titles(page, 'Doing')).toHaveText(['Launch']);
+  await expect(draft.getByRole('button', { name: 'Project: Website' })).toBeVisible();
+
+  expect(await stored(page, milestonesSlug)).toMatchObject([
+    { due: '2026-12-12T12:00:00.000Z', project: website.id, status: 'doing', title: 'Launch' },
   ]);
 });
 
