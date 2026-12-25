@@ -104,11 +104,19 @@ export type AgentChatOptions = {
 };
 
 /**
+ * An environment as a function returns it: a name, or a whole environment object for a plugin to read. A chat's VM
+ * starts from the object's `name`.
+ */
+export type AgentEnvironmentValue = string | ({ name: string } & Record<string, unknown>);
+
+/**
  * The environment the VM of each chat with an agent starts from: a name, or a function of the run's request that
- * returns one, such as one per team. A plugin defines environments.
+ * returns one, such as one per team or the environment a person set up for their project. A plugin defines
+ * environments.
  */
 export type AgentEnvironment =
-  string | ((args: { req: FrogBotRequest }) => string | Promise<string>);
+  | string
+  | ((args: { req: FrogBotRequest }) => AgentEnvironmentValue | Promise<AgentEnvironmentValue>);
 
 /** Builds an agent's instructions once per run from that run's request. */
 export type AgentInstructions = ({ req }: { req: FrogBotRequest }) => string | Promise<string>;

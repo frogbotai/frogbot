@@ -47,6 +47,10 @@ describe("a chat's VM", () => {
     )) as BashResult;
   }
 
+  function adapter() {
+    return frogbot.config.vm!;
+  }
+
   async function chatVMs(id: string) {
     return (await frogbot.vm.find({ contextRef: { collection: 'chats', id } })).docs;
   }
@@ -73,6 +77,7 @@ describe("a chat's VM", () => {
     picked.value = 'python';
     broken.create = false;
     broken.start = false;
+    broken.destroy = false;
   });
 
   it("starts from the agent's environment, by name or from its function", async () => {
@@ -91,12 +96,28 @@ describe("a chat's VM", () => {
     expect((await chatVMs(bare))[0]).toMatchObject({ environment: null, machine: {} });
   });
 
+  it('starts from the name of an environment object a function returns', async () => {
+    const chat = await createChat();
+
+    picked.value = { name: 'node-web', image: 'read by a plugin' };
+
+    await run('picker', chat);
+
+    expect((await chatVMs(chat))[0]).toMatchObject({
+      environment: 'node-web',
+      machine: environments['node-web'],
+    });
+  });
+
   it('refuses a function that returns no name, before any VM exists', async () => {
     const chat = await createChat();
 
-    picked.value = { name: 'mine', image: 'node:22' };
+    for (const value of [{ image: 'node:22' }, '', 3]) {
+      picked.value = value;
 
-    await expect(run('picker', chat)).rejects.toMatchObject({ code: 'vm.invalid' });
+      await expect(run('picker', chat)).rejects.toMatchObject({ code: 'vm.invalid' });
+    }
+
     expect(await chatVMs(chat)).toHaveLength(0);
   });
 
@@ -141,6 +162,48 @@ describe("a chat's VM", () => {
     expect((await chatVMs(chat)).map(({ id, state }) => ({ id, state }))).toEqual([
       { id: made.id, state: 'running' },
     ]);
+  });
+
+  it('makes a new VM when a failed VM has lost its machine', async () => {
+    const chat = await createChat();
+
+    await run('coder', chat);
+
+    const [made] = await chatVMs(chat);
+
+    await adapter().destroy({ vmId: made.id, binding: made.binding! });
+
+    await frogbot.update({
+      collection: 'vms',
+      id: made.id,
+      data: { state: 'failed', stateReason: 'The host is full.' },
+      overrideAccess: true,
+    });
+
+    await run('coder', chat);
+
+    const states = Object.fromEntries((await chatVMs(chat)).map(({ id, state }) => [id, state]));
+
+    expect(states[made.id]).toBe('lost');
+    expect(Object.values(states).filter((state) => state === 'running')).toHaveLength(1);
+  });
+
+  it("fails the chat's delete when its VM fails to delete, so nothing is left running", async () => {
+    const chat = await createChat();
+
+    await run('coder', chat);
+
+    broken.destroy = true;
+
+    await expect(
+      frogbot.delete({ collection: 'chats', id: chat, overrideAccess: true }),
+    ).rejects.toThrow('The host is unreachable.');
+    expect(await chatVMs(chat)).toHaveLength(1);
+
+    broken.destroy = false;
+    await frogbot.delete({ collection: 'chats', id: chat, overrideAccess: true });
+
+    expect(await chatVMs(chat)).toHaveLength(0);
   });
 
   it('is deleted with its chat, unless it belongs to something else too', async () => {

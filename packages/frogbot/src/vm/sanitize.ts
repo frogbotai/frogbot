@@ -99,7 +99,7 @@ export function checkAgentEnvironments(agents: readonly AgentConfig[], vm?: VMAd
 
   if (agent) {
     throw new Error(
-      `[frogbot] Agent '${agent.slug}' sets \`environment\`, but nothing defines environments. Set \`vm\` and add \`environmentsPlugin({ environments })\` to your plugins.`,
+      `[frogbot] Agent '${agent.slug}' sets \`environment\`, but nothing in the app defines environments: ${vm ? 'the VM adapter has no `machineFor`' : 'the app has no `vm` adapter'}.`,
     );
   }
 }

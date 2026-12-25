@@ -69,7 +69,7 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
       if (environment !== undefined && !adapter.machineFor) {
         throw frogbotError(
           'vm.invalid',
-          `Nothing defines the environment '${environment}'. Add \`environmentsPlugin({ environments })\` to your plugins.`,
+          `Nothing in the app defines environments, so there is no '${environment}': the VM adapter has no \`machineFor\`.`,
         );
       }
 

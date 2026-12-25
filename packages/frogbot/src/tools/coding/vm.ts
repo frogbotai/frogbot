@@ -34,12 +34,13 @@ async function environmentOf(ctx: ToolCtx): Promise<string | undefined> {
 
   if (typeof agent?.environment !== 'function') return agent?.environment;
 
-  const environment = await agent.environment({ req: ctx.req });
+  const value = await agent.environment({ req: ctx.req });
+  const environment = typeof value === 'string' ? value : value?.name;
 
   if (typeof environment !== 'string' || !environment) {
     throw frogbotError(
       'vm.invalid',
-      `Agent '${agent.slug}' must return the name of an environment from its environment function.`,
+      `Agent '${agent.slug}' must return an environment or its name from its environment function.`,
     );
   }
 
@@ -63,15 +64,31 @@ function oldest(docs: VM[], since: number): VM | undefined {
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))[0];
 }
 
-async function running(ctx: ToolCtx, vm: VM): Promise<string> {
+async function running(ctx: ToolCtx, vm: VM): Promise<string | undefined> {
   if (vm.state === 'running') return vm.id;
 
   const call = { ...callerOf(ctx), id: vm.id };
 
-  if (vm.state === 'paused') await ctx.req.frogbot.vm.resume(call);
-  else await ctx.req.frogbot.vm.start(call);
+  try {
+    if (vm.state === 'paused') await ctx.req.frogbot.vm.resume(call);
+    else await ctx.req.frogbot.vm.start(call);
+  } catch (error) {
+    const seen = await ctx.req.frogbot.vm.inspect(call).catch(() => undefined);
+
+    if (seen?.state === 'lost') return undefined;
+
+    throw error;
+  }
 
   return vm.id;
+}
+
+async function mustRun(ctx: ToolCtx, vm: VM): Promise<string> {
+  const id = await running(ctx, vm);
+
+  if (!id) throw frogbotError('vm.failed', `VM '${vm.id}' lost its machine as it started.`);
+
+  return id;
 }
 
 async function chatCreatedAt(ctx: ToolCtx, ref: VMContextRef): Promise<number> {
@@ -110,8 +127,9 @@ async function findOrCreate(ctx: ToolCtx, ref: VMContextRef): Promise<string> {
     oldest((await vm.find({ ...caller, contextRef: ref, limit: MAX_CHAT_VMS })).docs, since);
 
   const found = await chatVMs();
+  const resumed = found ? await running(ctx, found) : undefined;
 
-  if (found) return running(ctx, found);
+  if (resumed) return resumed;
 
   if (!ctx.overrideAccess) await refuseHidden(ctx, ref, since);
 
@@ -129,10 +147,10 @@ async function findOrCreate(ctx: ToolCtx, ref: VMContextRef): Promise<string> {
   if (kept.id !== created.id) {
     await vm.delete({ ...caller, id: created.id }).catch(() => undefined);
 
-    return running(ctx, kept);
+    return mustRun(ctx, kept);
   }
 
-  return running(ctx, created);
+  return mustRun(ctx, created);
 }
 
 /**

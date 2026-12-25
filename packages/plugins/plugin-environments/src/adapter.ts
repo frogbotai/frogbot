@@ -95,7 +95,13 @@ export function environmentsAdapter({
 
     if (!cold && !needsSetup) return;
 
-    if (state === 'paused' && !needsSetup && args.network === undefined && inner.resume) {
+    if (state === 'paused' && !needsSetup && args.network !== undefined) {
+      await masked(mask, () => inner.start({ ...args, credentials: values }));
+
+      return;
+    }
+
+    if (state === 'paused' && !needsSetup && inner.resume) {
       await masked(mask, () => inner.resume!({ ...ref, credentials: values }));
 
       return;
@@ -255,7 +261,11 @@ export function environmentsAdapter({
     async inspect(args) {
       const { failure } = await setups.get(args.vmId);
 
-      return failure === null ? inner.inspect(args) : { state: 'failed', reason: failure };
+      if (failure === null) return inner.inspect(args);
+
+      const current = await inner.inspect(args).catch(() => undefined);
+
+      return current?.state === 'lost' ? current : { state: 'failed', reason: failure };
     },
     start,
     stop: inner.stop,

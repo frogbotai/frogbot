@@ -27,10 +27,10 @@ describe('agent environment', () => {
 
   it('refuses an environment at startup when nothing defines environments', () => {
     expect(() => sanitize(config('node-web', fakeVMAdapter()))).toThrow(
-      "Agent 'coder' sets `environment`, but nothing defines environments.",
+      "Agent 'coder' sets `environment`, but nothing in the app defines environments: the VM adapter has no `machineFor`.",
     );
     expect(() => sanitize({ ...config('node-web'), vm: undefined })).toThrow(
-      'nothing defines environments',
+      'the app has no `vm` adapter',
     );
   });
 

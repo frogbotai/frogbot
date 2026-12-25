@@ -23,6 +23,29 @@ const check = (
 ) => checkEnvironments(environments, agents as never);
 
 describe('checkEnvironments', () => {
+  it('accepts the network example from the docs', () => {
+    expect(trustedHosts).toContain('api.github.com');
+    expect(() =>
+      check([
+        {
+          name: 'docs-example',
+          network: {
+            setup: 'open',
+            agent: [
+              ...trustedHosts,
+              { host: 'api.github.com', methods: 'get', paths: ['/repos/acme/'] },
+              {
+                host: 'gitlab.example.com',
+                methods: 'get-post',
+                git: { pushRefs: ['refs/heads/agent/*'] },
+              },
+            ],
+          },
+        },
+      ]),
+    ).not.toThrow();
+  });
+
   it('refuses two environments with one name', () => {
     expect(() => check([{ name: 'web' }, { name: 'web' }])).toThrow(
       "Two environments are named 'web'.",

@@ -181,6 +181,21 @@ describe('environmentsPlugin', () => {
     expect(fake.simulate.credentials(created.binding!)).toMatchObject({ GITHUB_TOKEN: GITHUB });
   });
 
+  it('resumes a paused VM started with a new network, without rerunning its start script', async () => {
+    const user = await createUser('waker@example.com');
+    const created = await frogbot.vm.create({ environment: 'start-only', user });
+
+    await frogbot.vm.start({ id: created.id, user });
+    await frogbot.vm.pause({ id: created.id, user });
+
+    const network = ['example.com', 'api.example.com'];
+    const started = await frogbot.vm.start({ id: created.id, user, network });
+
+    expect(started.state).toBe('running');
+    expect(started.machine.network).toEqual(network);
+    expect(commands('pnpm dev')).toHaveLength(1);
+  });
+
   it('runs setup once when two starts race', async () => {
     const user = await createUser('racer@example.com', GITHUB);
     const created = await frogbot.vm.create({ environment: 'node-web', user });

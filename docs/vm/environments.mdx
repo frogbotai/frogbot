@@ -132,7 +132,7 @@ network: {
 }
 ```
 
-A credential's hosts join the agent list. One that already has a rule keeps that rule as written, and one that overlaps a limited rule through a wildcard is refused, so a token's hosts never lift a limit. A plain host next to a limited rule that it covers is refused too, because the plain one would cancel the limit.
+A credential's hosts join the agent list. One that already has a rule keeps that rule as written, and one that overlaps a limited rule through a wildcard is refused, so a token's hosts never lift a limit. A limited rule replaces a plain rule for the same host, so spreading `trustedHosts` and limiting one of its hosts works. A plain wildcard that covers a limited rule's host is refused, because it would cancel the limit.
 
 An adapter declares which limits it enforces in `capabilities.network`. `create`, and `start` with a new network, throw `vm.unsupported` for a limit the adapter can't enforce, instead of allowing the whole host.
 
@@ -173,7 +173,7 @@ agents: [{ slug: 'coder', environment: 'node-web', tools: [...codingTools()] /* 
 
 The first coding tool call in a chat makes the VM, clones the repo, runs setup and then runs the call. The person in the chat owns the VM, so it uses their linked accounts.
 
-`environment` can also be a function of the run's `req` that returns a name, to pick one per person or team:
+`environment` can also be a function of the run's `req` that returns a name, to pick one per person or team. It may return a whole environment object instead, for a plugin that reads one; the chat's VM starts from its `name`:
 
 ```ts
 environment: ({ req }) => (req.user?.team === 'data' ? 'python' : 'node-web')

@@ -1,11 +1,11 @@
 import type { SanitizedChatConfig } from '../chat/types.js';
-import type { CollectionAfterDeleteHook, CollectionConfig } from '../collections/config/types.js';
+import type { CollectionBeforeDeleteHook, CollectionConfig } from '../collections/config/types.js';
 import type { VMAdapter } from './types.js';
 
 const PAGE_SIZE = 100;
 
 function withHook(collection: CollectionConfig): CollectionConfig {
-  const deleteChatVMs: CollectionAfterDeleteHook = async ({ id, req }) => {
+  const deleteChatVMs: CollectionBeforeDeleteHook = async ({ id, req }) => {
     const { vm } = req.frogbot;
     const contextRef = { collection: collection.slug, id };
     const ids: string[] = [];
@@ -20,28 +20,22 @@ function withHook(collection: CollectionConfig): CollectionConfig {
       if (!found.hasNextPage) break;
     }
 
-    for (const each of ids) {
-      try {
-        await vm.delete({ req, id: each });
-      } catch (error) {
-        req.frogbot.logger.error(
-          { err: error, chatId: id, vmId: each },
-          "[frogbot] Failed to delete a deleted chat's VM.",
-        );
-      }
-    }
+    for (const each of ids) await vm.delete({ req, id: each });
   };
 
   return {
     ...collection,
     hooks: {
       ...collection.hooks,
-      afterDelete: [...(collection.hooks?.afterDelete ?? []), deleteChatVMs],
+      beforeDelete: [...(collection.hooks?.beforeDelete ?? []), deleteChatVMs],
     },
   };
 }
 
-/** Deletes a chat's VMs with the chat, unless a VM belongs to something else too. */
+/**
+ * Deletes a chat's VMs before the chat, unless a VM belongs to something else too. A VM that fails to delete fails the
+ * chat's delete, so it can be retried, as the chat's assets do.
+ */
 export function withChatVMs({
   chat,
   collections,
