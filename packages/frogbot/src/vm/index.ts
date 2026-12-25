@@ -19,6 +19,7 @@ import { createVMDriverAPI } from './operations.js';
 import { createRecord, deleteRecord, findRecords, refKey, updateRecord } from './records.js';
 import {
   bound,
+  findMachine,
   loadVM,
   provision,
   refresh,
@@ -141,7 +142,7 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
     async inspect(args) {
       const loaded = await loadVM({ args, frogbot, kind: 'read' });
 
-      return refresh(loaded);
+      return refresh({ ...loaded, vm: await findMachine(loaded) });
     },
     async start({ branchable, credentials, network, ...args }) {
       if (network !== undefined) {
@@ -240,16 +241,11 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
     async delete(args) {
       const loaded = await loadVM({ args, frogbot, kind: 'write' });
       const { adapter, req } = loaded;
-      const vm = await settled(loaded);
+      const { binding, id } = await findMachine({ adapter, vm: await settled(loaded) });
 
-      const binding =
-        vm.binding ??
-        (await adapter.lookup?.({ vmId: vm.id, labels: vmLabels(vm.id) }))?.binding ??
-        null;
-
-      await closeVMDriver(frogbot, vm.id);
-      await adapter.destroy({ vmId: vm.id, binding });
-      await deleteRecord(req, vm.id);
+      await closeVMDriver(frogbot, id);
+      await adapter.destroy({ vmId: id, binding });
+      await deleteRecord(req, id);
     },
     ...createVMDriverAPI(frogbot),
   };
