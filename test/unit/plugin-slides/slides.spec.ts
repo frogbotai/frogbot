@@ -227,7 +227,7 @@ describe('@frogbotai/plugin-slides agent edits', () => {
   it('shows a slide again wherever the skip was stored', async () => {
     const hidden = {
       id: 'a',
-      html: '<section id="a" data-skipped><p>One</p></section>',
+      html: '<section id="a" hidden><p>One</p></section>',
       skipped: true,
     };
 

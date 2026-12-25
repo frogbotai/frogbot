@@ -37,7 +37,6 @@ const SHAPE_NAMES: Record<string, PptxGenJS.SHAPE_NAME> = {
   'arrow-down': 'downArrow',
 };
 
-const LINE_WIDTH = 4;
 const BOX_TAGS = ['div', 'article', 'header', 'footer', 'span'];
 const TEXT_TAGS = ['h1', 'h2', 'h3', 'h4', 'p', 'blockquote'];
 const INLINE_TAGS = 'span, b, strong, i, em, a, br, u, s, small, code, mark, sub, sup';
@@ -74,7 +73,7 @@ export function pptxColor(cssColor: string, fallback = '141821'): string {
 }
 
 function transparency(cssColor: string): number {
-  if (!cssColor || cssColor === 'transparent') return 100;
+  if (!cssColor || cssColor === 'none' || cssColor === 'transparent') return 100;
 
   const alpha = /^rgba\([^)]*,\s*([\d.]+)\s*\)$/i.exec(cssColor)?.[1];
 
@@ -87,6 +86,10 @@ export function isTransparent(cssColor: string): boolean {
 
 function isVisibleColor(cssColor: string): boolean {
   return parseCssColorToHex(cssColor) !== null && !isTransparent(cssColor);
+}
+
+function paint(cssColor: string, fallback?: string) {
+  return { color: pptxColor(cssColor, fallback), transparency: transparency(cssColor) };
 }
 
 function mapTextAlign(align: string): 'left' | 'center' | 'right' | 'justify' {
@@ -211,47 +214,28 @@ const addSvg: ElementWriter = (el, cs, ctx) => {
   ctx.slide.addImage({ data: `data:image/svg+xml;base64,${base64}`, ...box(el, ctx) });
 };
 
-const addShape: ElementWriter = (el, cs, ctx) => {
-  const paint = (name: string) => {
-    const value = cs.getPropertyValue(name).trim();
-
-    return value === 'currentColor' ? cs.color : value;
-  };
-
+const addShape: ElementWriter = (el, _cs, ctx) => {
+  const { fill, stroke, strokeWidth } = window.getComputedStyle(el.querySelector('svg')!);
   const { x, y, w, h } = box(el, ctx);
   const kind = el.getAttribute('kind') ?? 'rect';
-  const fill = paint('--shape-fill');
-  const color = { color: pptxColor(fill, '2563EB'), transparency: transparency(fill) };
+
+  const line = isTransparent(stroke)
+    ? undefined
+    : { ...paint(stroke), width: lineWidth(px(strokeWidth), ctx) };
 
   if (kind === 'line') {
-    ctx.slide.addShape('line', {
-      x,
-      y: y + h / 2,
-      w,
-      h: 0.01,
-      line: { ...color, width: lineWidth(LINE_WIDTH, ctx) },
-    });
+    ctx.slide.addShape('line', { x, y: y + h / 2, w, h: 0.01, line });
 
     return;
   }
-
-  const stroke = paint('--shape-stroke');
-  const strokeWidth = px(cs.getPropertyValue('--shape-stroke-w'));
 
   ctx.slide.addShape(SHAPE_NAMES[kind] ?? 'rect', {
     x,
     y,
     w,
     h,
-    fill: color,
-    line:
-      strokeWidth > 0 && isVisibleColor(stroke)
-        ? {
-            color: pptxColor(stroke),
-            transparency: transparency(stroke),
-            width: lineWidth(strokeWidth, ctx),
-          }
-        : undefined,
+    fill: isTransparent(fill) ? undefined : paint(fill, '2563EB'),
+    line,
   });
 };
 
@@ -259,12 +243,14 @@ const addRule: ElementWriter = (el, cs, ctx) => {
   const { x, y, w, h } = box(el, ctx);
   const color = px(cs.borderTopWidth) > 0 ? cs.borderTopColor : cs.backgroundColor;
 
+  if (!isVisibleColor(color)) return;
+
   ctx.slide.addShape('line', {
     x,
     y: y + h / 2,
     w,
     h: 0.01,
-    line: { color: pptxColor(color, 'E2E5EC'), width: 1 },
+    line: { color: pptxColor(color), width: 1 },
   });
 };
 
@@ -314,20 +300,9 @@ const addBox: ElementWriter = (el, cs, ctx) => {
   ctx.slide.addShape(isRounded ? 'roundRect' : 'rect', {
     ...box(el, ctx),
     ...(isRounded ? { rectRadius: Math.min(0.4, radius / Math.min(width, height)) } : {}),
-    ...(hasFill
-      ? {
-          fill: {
-            color: pptxColor(cs.backgroundColor),
-            transparency: transparency(cs.backgroundColor),
-          },
-        }
-      : {}),
+    fill: hasFill ? paint(cs.backgroundColor) : undefined,
     line: hasBorder
-      ? {
-          color: pptxColor(cs.borderTopColor),
-          transparency: transparency(cs.borderTopColor),
-          width: lineWidth(borderWidth, ctx),
-        }
+      ? { ...paint(cs.borderTopColor), width: lineWidth(borderWidth, ctx) }
       : { type: 'none' },
   });
 };

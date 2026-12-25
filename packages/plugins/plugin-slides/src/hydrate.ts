@@ -11,28 +11,24 @@ function parseNum(value: string | null, fallback = 0): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-/** Builds crisp SVG markup for `<x-shape kind="...">`. */
+const SHAPE_MARKUP: Record<SlideShapeKind, string> = {
+  rect: '<rect x="1" y="1" width="98" height="98"',
+  rounded: '<rect x="1" y="1" width="98" height="98" rx="14" ry="14"',
+  ellipse: '<ellipse cx="50" cy="50" rx="49" ry="49"',
+  diamond: '<polygon points="50,2 98,50 50,98 2,50"',
+  'arrow-right': '<polygon points="0,28 60,28 60,4 100,50 60,96 60,72 0,72"',
+  'arrow-left': '<polygon points="100,28 40,28 40,4 0,50 40,96 40,72 100,72"',
+  'arrow-up': '<polygon points="28,100 28,40 4,40 50,0 96,40 72,40 72,100"',
+  'arrow-down': '<polygon points="28,0 28,60 4,60 50,100 96,60 72,60 72,0"',
+  line: '<line x1="0" y1="5" x2="100" y2="5"',
+};
+
+/** Builds crisp SVG markup for `<x-shape kind="...">`, in the color of the text around it. */
 export function renderShapeSvg(kind: SlideShapeKind): string {
-  switch (kind) {
-    case 'rect':
-      return '<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true"><rect x="1" y="1" width="98" height="98" fill="var(--shape-fill, currentColor)" stroke="var(--shape-stroke, none)" stroke-width="var(--shape-stroke-w, 0)" vector-effect="non-scaling-stroke" /></svg>';
-    case 'rounded':
-      return '<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true"><rect x="1" y="1" width="98" height="98" rx="14" ry="14" fill="var(--shape-fill, currentColor)" stroke="var(--shape-stroke, none)" stroke-width="var(--shape-stroke-w, 0)" vector-effect="non-scaling-stroke" /></svg>';
-    case 'ellipse':
-      return '<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true"><ellipse cx="50" cy="50" rx="49" ry="49" fill="var(--shape-fill, currentColor)" stroke="var(--shape-stroke, none)" stroke-width="var(--shape-stroke-w, 0)" vector-effect="non-scaling-stroke" /></svg>';
-    case 'diamond':
-      return '<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true"><polygon points="50,2 98,50 50,98 2,50" fill="var(--shape-fill, currentColor)" stroke="var(--shape-stroke, none)" stroke-width="var(--shape-stroke-w, 0)" vector-effect="non-scaling-stroke" /></svg>';
-    case 'arrow-right':
-      return '<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true"><polygon points="0,28 60,28 60,4 100,50 60,96 60,72 0,72" fill="var(--shape-fill, currentColor)" stroke="var(--shape-stroke, none)" stroke-width="var(--shape-stroke-w, 0)" vector-effect="non-scaling-stroke" /></svg>';
-    case 'arrow-left':
-      return '<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true"><polygon points="100,28 40,28 40,4 0,50 40,96 40,72 100,72" fill="var(--shape-fill, currentColor)" stroke="var(--shape-stroke, none)" stroke-width="var(--shape-stroke-w, 0)" vector-effect="non-scaling-stroke" /></svg>';
-    case 'arrow-up':
-      return '<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true"><polygon points="28,100 28,40 4,40 50,0 96,40 72,40 72,100" fill="var(--shape-fill, currentColor)" stroke="var(--shape-stroke, none)" stroke-width="var(--shape-stroke-w, 0)" vector-effect="non-scaling-stroke" /></svg>';
-    case 'arrow-down':
-      return '<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true"><polygon points="28,0 28,60 4,60 50,100 96,60 72,60 72,0" fill="var(--shape-fill, currentColor)" stroke="var(--shape-stroke, none)" stroke-width="var(--shape-stroke-w, 0)" vector-effect="non-scaling-stroke" /></svg>';
-    case 'line':
-      return '<svg viewBox="0 0 100 10" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true"><line x1="0" y1="5" x2="100" y2="5" stroke="var(--shape-fill, currentColor)" stroke-width="4" vector-effect="non-scaling-stroke" /></svg>';
-  }
+  const paint = kind === 'line' ? 'stroke="currentColor" stroke-width="4"' : 'fill="currentColor"';
+  const height = kind === 'line' ? 10 : 100;
+
+  return `<svg viewBox="0 0 100 ${height}" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true" ${paint}>${SHAPE_MARKUP[kind]} vector-effect="non-scaling-stroke" /></svg>`;
 }
 
 /** Builds crisp SVG connector markup for `<x-connector ...>`. */
@@ -147,18 +143,27 @@ export function hydrateSlideCustomElements(container: HTMLElement, scopeId: stri
       ? (rawKind as SlideShapeKind)
       : 'rect';
 
+    const { style } = htmlEl;
     const computed = window.getComputedStyle(htmlEl);
-    const fill = computed.backgroundColor;
-    const stroke = computed.borderTopColor;
-    const strokeWidth = parseNum(htmlEl.style.borderWidth || computed.borderTopWidth);
+    const background = style.background || style.backgroundColor || computed.backgroundColor;
+    const fill = background === 'rgba(0, 0, 0, 0)' ? 'currentColor' : background;
+    const stroke = style.borderColor || computed.borderTopColor;
+    const strokeWidth = parseNum(style.borderWidth || computed.borderTopWidth);
 
-    htmlEl.style.setProperty('--shape-fill', fill === 'rgba(0, 0, 0, 0)' ? 'currentColor' : fill);
-    htmlEl.style.setProperty('--shape-stroke', strokeWidth > 0 ? stroke : 'none');
-    htmlEl.style.setProperty('--shape-stroke-w', `${strokeWidth}px`);
-    htmlEl.style.background = 'transparent';
-    htmlEl.style.border = 'none';
-    htmlEl.style.display = htmlEl.style.display || 'block';
+    style.background = 'transparent';
+    style.border = 'none';
+    style.display ||= 'block';
     htmlEl.innerHTML = renderShapeSvg(kind);
+
+    const svg = htmlEl.querySelector('svg')!;
+
+    if (kind === 'line') {
+      svg.style.stroke = fill;
+    } else {
+      svg.style.fill = fill;
+      svg.style.stroke = strokeWidth > 0 ? stroke : 'none';
+      svg.style.strokeWidth = `${strokeWidth}px`;
+    }
   });
 
   const icons = container.querySelectorAll('x-icon');

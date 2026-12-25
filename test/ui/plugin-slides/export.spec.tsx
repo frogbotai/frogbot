@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { strFromU8, unzipSync } from 'fflate';
 import PptxGenJS from 'pptxgenjs';
 import { StrictMode } from 'react';
@@ -21,8 +21,8 @@ function openWebPage(deck: SlidesDeck): Document {
   return new DOMParser().parseFromString(buildStandaloneHtml(deck).html, 'text/html');
 }
 
-function findShape(root: ParentNode, kind: string): HTMLElement {
-  return root.querySelector<HTMLElement>(`x-shape[kind="${kind}"]`)!;
+function findShape(root: ParentNode, kind: string): CSSStyleDeclaration {
+  return root.querySelector<SVGElement>(`x-shape[kind="${kind}"] svg`)!.style;
 }
 
 describe('Drawing the shapes of a slide', () => {
@@ -34,11 +34,22 @@ describe('Drawing the shapes of a slide', () => {
       ),
     );
 
-    const { style } = findShape(page, 'ellipse');
+    const { fill, stroke, strokeWidth } = findShape(page, 'ellipse');
 
-    expect(style.getPropertyValue('--shape-stroke')).toBe('rgb(0, 128, 0)');
-    expect(style.borderWidth).not.toBe('4px');
-    expect(findShape(page, 'rect').style.getPropertyValue('--shape-fill')).toBe('rgb(1, 2, 3)');
+    expect([fill, stroke, strokeWidth]).toEqual(['rgb(220, 38, 38)', 'rgb(0, 128, 0)', '4px']);
+    expect(page.querySelector<HTMLElement>('x-shape')!.style.borderWidth).not.toBe('4px');
+    expect(findShape(page, 'rect').fill).toBe('rgb(1, 2, 3)');
+  });
+
+  it.each([
+    ['background:transparent;border:4px solid #dc2626', 'transparent'],
+    ['background:none;border:4px solid #dc2626', 'none'],
+    ['background:var(--accent)', 'var(--accent)'],
+    ['', 'currentcolor'],
+  ])('fills a shape styled "%s" with %s', (css, fill) => {
+    const page = openWebPage(makeDeck(`<x-shape kind="rect" style="${css}"></x-shape>`));
+
+    expect(findShape(page, 'rect').fill.toLowerCase()).toBe(fill);
   });
 
   it('keeps the color of a shape when React runs effects twice', () => {
@@ -51,9 +62,7 @@ describe('Drawing the shapes of a slide', () => {
       </StrictMode>,
     );
 
-    expect(findShape(container, 'rect').style.getPropertyValue('--shape-fill')).toBe(
-      'rgb(220, 38, 38)',
-    );
+    expect(findShape(container, 'rect').fill).toBe('rgb(220, 38, 38)');
   });
 
   it('draws shapes, icons, connectors and sandboxed embeds in the web page', () => {
@@ -105,6 +114,28 @@ describe('buildStandaloneHtml', () => {
     expect(buildStandaloneHtml(deck).html).toContain('data-speaker-notes="Internal price"');
   });
 
+  it('reveals fragments in their numbered order', () => {
+    const page = openWebPage(
+      makeDeck(
+        '<p class="fragment">Last</p><p class="fragment" data-fragment-index="2">Second</p><p class="fragment" data-fragment-index="1">First</p>',
+      ),
+    );
+
+    const script = document.createElement('script');
+
+    script.textContent = page.querySelector('script')!.textContent;
+    document.body.innerHTML = page.body.innerHTML;
+    document.body.append(script);
+
+    const revealed = ['First', 'Second', 'Last'].map(() => {
+      fireEvent.keyDown(document, { key: 'ArrowRight' });
+
+      return Array.from(document.querySelectorAll('.fragment.visible'), (el) => el.textContent);
+    });
+
+    expect(revealed).toEqual([['First'], ['Second', 'First'], ['Last', 'Second', 'First']]);
+  });
+
   it('keeps deck CSS inside its style tag', () => {
     const page = openWebPage(
       makeDeck(
@@ -152,6 +183,19 @@ describe('exportDeckToPptx', () => {
     expect(slide).toMatch(/<a:ln[^>]*><a:solidFill><a:srgbClr val="008000"/);
     expect(slide).toMatch(/<a:ln[^>]*><a:solidFill><a:srgbClr val="16A34A"/);
     expect(slide).not.toContain('2563EB');
+  });
+
+  it('leaves an outlined shape empty, and an invisible divider out', async () => {
+    await exportDeckToPptx(
+      makeDeck(
+        '<x-shape kind="rect" style="background:transparent;border:4px solid #dc2626"></x-shape><hr style="border:none;background:transparent">',
+      ),
+    );
+
+    const slide = files['ppt/slides/slide1.xml'];
+
+    expect(slide).toMatch(/<a:noFill\/><a:ln[^>]*><a:solidFill><a:srgbClr val="DC2626"/);
+    expect(slide.match(/<p:sp>/g)).toHaveLength(1);
   });
 
   it('keeps the color of an icon', () => {
