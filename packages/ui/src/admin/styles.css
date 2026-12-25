@@ -60,6 +60,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  @media (max-width: 767px) {
+    .template-default:has(.fb-nav-shell:not([data-nav-hydrated])) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   .template-default:has(.fb-nav-shell) > .template-default__wrap {
     min-width: 0;
   }
