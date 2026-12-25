@@ -2,13 +2,14 @@
 // check: full-only
 // check: heavy
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { importMaps, openLog } from './check.mjs';
+import { mapLimit } from './lib/mapLimit.mjs';
 import { acquireSlot } from './lib/slot.mjs';
 import { readJSON, ROOT } from './lib/workspace.mjs';
 
@@ -345,31 +346,17 @@ async function typecheck() {
   if (!generated.ok) return { errors: [], global: generated.groups.flat() };
 
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'frogbot-test-types-'));
-  const results = [];
-  let next = 0;
-
-  const worker = async () => {
-    while (next < programs.length) {
-      const index = next++;
-
-      results[index] = await tsc(programs[index], tmp);
-    }
-  };
 
   try {
-    await Promise.all(Array.from({ length: Math.min(poolSize(), programs.length) }, worker));
+    const results = await mapLimit(programs, poolSize(), (program) => tsc(program, tmp));
+
+    return {
+      errors: mergeErrors(results.map(({ errors }) => errors)),
+      global: results.flatMap(({ global }) => global),
+    };
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
-
-  return {
-    errors: mergeErrors(results.map(({ errors }) => errors)),
-    global: results.flatMap(({ global }) => global),
-  };
-}
-
-function writeBaseline(baseline) {
-  writeFileSync(path.join(ROOT, BASELINE), `${JSON.stringify(baseline, null, 2)}\n`);
 }
 
 const OPTIONS = { write: { type: 'boolean', default: false } };
@@ -406,21 +393,13 @@ async function main() {
 
   const counts = countErrors(errors);
   const file = path.join(ROOT, BASELINE);
-
-  if (write && !existsSync(file)) {
-    writeBaseline(counts);
-    console.log(`${BASELINE}: ${errors.length} errors in ${Object.keys(counts).length} files`);
-
-    return;
-  }
-
-  const baseline = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+  const baseline = readJSON(file);
   const { over, dropped } = compareBaseline({ counts, baseline });
 
   if (write && over.length === 0) {
     const lowered = lowerBaseline({ counts, baseline });
 
-    writeBaseline(lowered);
+    writeFileSync(file, `${JSON.stringify(lowered, null, 2)}\n`);
 
     console.log(
       `${BASELINE}: ${baselineTotal(lowered)} errors in ${Object.keys(lowered).length} files`,
