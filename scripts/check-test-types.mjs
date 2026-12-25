@@ -26,6 +26,8 @@ export const ELSEWHERE = {
   'test/e2e/fixtures/sdk-frontend': '`test/e2e/sdkPackaging.e2e.spec.ts`',
 };
 
+const ROOTS = ['test', 'templates'];
+
 const ALWAYS_EXCLUDED = ['node_modules', 'dist', '.tmp', '.apps'];
 
 export const WRITE_LINE = `run \`pnpm check test-types --write\` to lower ${BASELINE}`;
@@ -184,7 +186,7 @@ export function discoverPrograms(root = ROOT) {
     }
   };
 
-  walk('test');
+  for (const dir of ROOTS) walk(dir);
 
   const dirs = configs.map((config) => path.posix.dirname(config));
   const size = Object.fromEntries(dirs.map((dir) => [dir, 0]));

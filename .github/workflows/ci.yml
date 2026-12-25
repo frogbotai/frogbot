@@ -74,7 +74,7 @@ jobs:
       - run: mkdir -p .idea/tmp
       - run: pnpm check typed-lint --all
 
-  # Type-checks every test program with TypeScript 7, the native compiler.
+  # Type-checks every test program and template with TypeScript 7, the native compiler.
   test-types:
     needs: build
     runs-on: ubuntu-latest

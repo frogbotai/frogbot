@@ -121,6 +121,8 @@ describe('check test-types', () => {
       'test/types/tsconfig.json': '{}',
       'test/chat/node_modules/x/tsconfig.json': '{}',
       'test/browser/fixtures/app/.next/tsconfig.json': '{}',
+      'templates/crm/tsconfig.json': '{}',
+      'templates/crm/src/frogbot.config.ts': '',
     };
 
     onTestFinished(() => rmSync(root, { recursive: true, force: true }));
@@ -131,7 +133,7 @@ describe('check test-types', () => {
     }
 
     expect(discoverPrograms(root)).toEqual({
-      programs: ['test/chat/tsconfig.json', 'test/tsconfig.json'],
+      programs: ['test/chat/tsconfig.json', 'templates/crm/tsconfig.json', 'test/tsconfig.json'],
       augmented: ['test/chat/frogbot-types.ts'],
     });
   });
