@@ -408,8 +408,14 @@ export function workspacePackages(log) {
       dir: path.relative(ROOT, dir).split(path.sep).join('/'),
       typecheck: Boolean(scripts?.typecheck),
       buildable: Boolean(scripts?.build?.includes('scripts/build-package.mjs')),
+      sameAsBuild: scripts?.typecheck === 'tsc --noEmit',
     };
   });
+}
+
+/** The packages to type-check after a build, which already compiled every package's own sources. */
+export function leftToTypecheck(packages) {
+  return packages.filter(({ buildable, sameAsBuild }) => !(buildable && sameAsBuild));
 }
 
 function mtime(file) {
@@ -504,12 +510,13 @@ export async function importMaps(log) {
   return { ok: true, groups: [] };
 }
 
-async function typecheckChanged(log, packages) {
+async function typecheckChanged(log, changed) {
+  const packages = leftToTypecheck(changed);
   const names = packages.map(({ name }) => name);
 
   const summary =
     names.length === 0
-      ? 'typecheck none'
+      ? `typecheck ${changed.length === 0 ? 'none' : 'by the build'}`
       : names.length > LISTED_PACKAGES
         ? `typecheck ${names.length} packages`
         : `typecheck ${names.join(', ')}`;
