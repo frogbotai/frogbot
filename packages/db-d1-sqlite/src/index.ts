@@ -9,7 +9,11 @@ import { sqliteAggregateAdapter } from 'frogbot/aggregate';
 import { installSQLAdapter } from 'frogbot/internal';
 import { sqliteD1SearchAdapter } from 'frogbot/search';
 
-export type { SQLiteAdapter, SQLiteAdapterArgs } from '@payloadcms/db-d1-sqlite';
+export type {
+  GeneratedDatabaseSchema,
+  SQLiteAdapter,
+  SQLiteAdapterArgs,
+} from '@payloadcms/db-d1-sqlite';
 export { sql } from '@payloadcms/db-d1-sqlite';
 
 /** What a migration's `up` gets: `db`, the Drizzle instance inside the migration's transaction, and `req`. */

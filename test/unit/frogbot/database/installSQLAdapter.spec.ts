@@ -50,7 +50,8 @@ describe.each([
       payload.config.collections.map((config) => [config.slug, { config }]),
     );
 
-    const database = db.init({ payload });
+    const adapter: object = db.init({ payload });
+    const database = adapter as Payload['db'];
 
     payload.db = database;
 

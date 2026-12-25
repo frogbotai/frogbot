@@ -10,6 +10,7 @@ import { installRowIDConversion, installSQLAdapter } from 'frogbot/internal';
 import { postgresSearchAdapter } from 'frogbot/search';
 
 export type {
+  GeneratedDatabaseSchema,
   VercelPostgresAdapter,
   VercelPostgresAdapterArgs,
 } from '@payloadcms/db-vercel-postgres';
