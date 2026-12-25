@@ -162,46 +162,62 @@ export function requestFunctionOptions() {
     return { reaches, payloadTyped };
   }
 
-  function collect(names, roots) {
+  function describe(type, roots) {
+    if (type.isUnion()) return { union: type.types };
+
+    if (type.getCallSignatures().length > 0) return { request: inspect(type) };
+
+    if (typeChecker.isArrayType(type)) return { item: typeChecker.getTypeArguments(type)[0] };
+
+    if (!(type.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection))) return {};
+
+    if (!declaredIn(type, roots)) return {};
+
+    return {
+      options: typeChecker
+        .getPropertiesOfType(type)
+        .filter(({ name }) => !SKIP.has(name))
+        .map((property) => ({
+          name: property.name,
+          type: typeChecker.getNonNullableType(typeChecker.getTypeOfSymbol(property)),
+        })),
+    };
+  }
+
+  function collect(labels, roots) {
     const found = new Map();
+    const described = new Map();
+    const names = new Map();
+    const inside = new Set();
 
-    function walk(type, at, chain) {
-      if (type.isUnion()) return type.types.forEach((member) => walk(member, at, chain));
+    function nameOf(at) {
+      if (!names.has(at)) names.set(at, key(at));
 
-      if (type.getCallSignatures().length > 0) {
-        const result = inspect(type);
-        const name = key(at);
+      return names.get(at);
+    }
 
-        if (result.reaches) {
-          found.set(name, (found.get(name) ?? false) || result.payloadTyped);
-        }
+    function walk(type, at, depth) {
+      if (!described.has(type)) described.set(type, describe(type, roots));
 
-        return;
-      }
+      const { union, request, item, options } = described.get(type);
 
-      if (typeChecker.isArrayType(type)) {
-        return walk(typeChecker.getTypeArguments(type)[0], `${at}[]`, chain);
-      }
+      if (union) for (const member of union) walk(member, at, depth);
+      else if (item) walk(item, `${at}[]`, depth);
+      else if (request?.reaches) {
+        const name = nameOf(at);
 
-      if (!(type.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection))) return;
+        found.set(name, (found.get(name) ?? false) || request.payloadTyped);
+      } else if (options && depth <= MAX_DEPTH && !inside.has(type)) {
+        inside.add(type);
 
-      if (chain.has(type) || !declaredIn(type, roots) || at.split('.').length > MAX_DEPTH) return;
+        for (const { name, type: option } of options) walk(option, `${at}.${name}`, depth + 1);
 
-      const next = new Set(chain).add(type);
-
-      for (const property of typeChecker.getPropertiesOfType(type)) {
-        if (SKIP.has(property.name)) continue;
-
-        walk(
-          typeChecker.getNonNullableType(typeChecker.getTypeOfSymbol(property)),
-          `${at}.${property.name}`,
-          next,
-        );
+        inside.delete(type);
       }
     }
 
-    for (const [name, label] of Object.entries(names)) {
-      walk(typeChecker.getDeclaredTypeOfSymbol(exports.get(name)), label, new Set());
+    for (const [name, label] of Object.entries(labels)) {
+      walk(typeChecker.getDeclaredTypeOfSymbol(exports.get(name)), label, 1);
     }
 
     return found;
