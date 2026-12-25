@@ -518,6 +518,22 @@ describe('MCP plugin integration', () => {
       });
     });
 
+    it('POST /api/mcp trashes and restores a record through an update of deletedAt', async () => {
+      const article = await publish('Kept');
+      const update = (args: Record<string, unknown>) =>
+        callTool('updateDocument', { slug: articlesSlug, id: article.id, ...args });
+
+      const trashed = await update({ data: { deletedAt: new Date().toISOString() } });
+
+      expect(toolText(trashed.body).isError).toBe(false);
+      expect(await read(article.id)).toBeUndefined();
+
+      const restored = await update({ trash: true, data: { deletedAt: null } });
+
+      expect(toolText(restored.body).isError).toBe(false);
+      expect(await read(article.id)).toMatchObject({ title: 'Kept', _status: 'published' });
+    });
+
     it("POST /api/mcp publishes an update that sets _status to 'published'", async () => {
       const article = await publish('Live');
 

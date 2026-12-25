@@ -12,7 +12,7 @@ type StandardInput = Extract<NonNullable<CollectionTool['input']>, { '~standard'
 /**
  * Makes the built-in tools that write records follow the chat's record tools, so an agent's change
  * can be undone: a delete uses the trash where there is one, and a create or update saves a draft
- * unless it asks to publish.
+ * unless it asks to publish, or sets `deletedAt` to trash or restore the record.
  */
 export function writeLikeChat(item: McpItem, req: FrogBotRequest): McpItem {
   if (item.type !== 'collectionTool') return item;
@@ -88,7 +88,7 @@ function changesWhatIsLive(input: WriteInput): boolean {
   return (
     publishAllLocales === true ||
     unpublishAllLocales === true ||
-    documents.some(({ data }) => data?._status === 'published')
+    documents.some(({ data = {} }) => data._status === 'published' || 'deletedAt' in data)
   );
 }
 
