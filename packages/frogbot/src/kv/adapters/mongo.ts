@@ -1,7 +1,6 @@
 import type { BaseDatabaseAdapter, KVStoreValue, PayloadRequest } from 'payload';
 
-import { type FrogBotError } from '../../errors/FrogBotError.js';
-import { kvUnsupported } from '../errors.js';
+import { frogbotError } from '../../errors/catalog.js';
 import type { KVDatabaseAdapter, KVLock } from '../types.js';
 import { kvAtomic } from '../types.js';
 import { validateKVTTL } from '../validateTTL.js';
@@ -175,10 +174,6 @@ function timestampField(timestamps: MongoTimestamps | undefined, field: 'created
   return option === false ? undefined : typeof option === 'string' ? option : field;
 }
 
-function unsupported(reason: string): FrogBotError {
-  return kvUnsupported(reason);
-}
-
 function isMongoKVModel(value: unknown): value is MongoKVModel {
   return (
     typeof value === 'function' &&
@@ -195,6 +190,122 @@ function findModel(adapter: object, collectionSlug: string): MongoKVModel | unde
   const model: unknown = Reflect.get(collections, collectionSlug);
 
   return isMongoKVModel(model) ? model : undefined;
+}
+
+async function assertAtomicSupport(model: MongoKVModel): Promise<void> {
+  const hello = await model.db.db.command({ hello: 1 }, { readPreference: 'primary' });
+  if (typeof hello.setName !== 'string' || typeof hello.logicalSessionTimeoutMinutes !== 'number') {
+    throw frogbotError(
+      'kv.unsupported',
+      'Mongo KV requires a replica set with transaction support',
+    );
+  }
+
+  const id = model.schema.path('_id');
+  if (id?.instance !== 'ObjectId' || id.options.auto !== true) {
+    throw frogbotError(
+      'kv.unsupported',
+      'Mongo KV requires automatically generated ObjectId IDs; custom IDs are unsupported',
+    );
+  }
+
+  const timestamps = model.schema.options.timestamps;
+  if (timestamps && typeof timestamps === 'object' && timestamps.currentTime !== undefined) {
+    throw frogbotError(
+      'kv.unsupported',
+      'Mongo KV timestamps must use backend time; custom currentTime is unsupported',
+    );
+  }
+
+  for (const field of ['createdAt', 'updatedAt'] as const) {
+    const name = timestampField(timestamps, field);
+    if (name && ['_id', 'key', 'data', 'expiresAt'].includes(name.split('.')[0])) {
+      throw frogbotError('kv.unsupported', 'Mongo KV timestamp fields must not overlap KV fields');
+    }
+  }
+
+  const indexes = await model.collection.listIndexes({ readPreference: 'primary' }).toArray();
+  if (
+    !indexes.some(
+      (index) =>
+        index.unique &&
+        Object.keys(index.key).length === 1 &&
+        (index.key.key === 1 || index.key.key === -1) &&
+        !index.partialFilterExpression &&
+        (!index.collation || index.collation.locale === 'simple'),
+    )
+  ) {
+    throw frogbotError(
+      'kv.unsupported',
+      'Mongo KV requires a unique, non-partial key index with simple collation',
+    );
+  }
+}
+
+async function lockRow({
+  model,
+  key,
+  options,
+}: {
+  model: MongoKVModel;
+  key: string;
+  options: MongoOptions;
+}): Promise<MongoKVDocument | null> {
+  const throwAway = { $cond: [{ $eq: ['$expiresAt', new Date(0)] }, new Date(1), new Date(0)] };
+
+  const row = await model.collection.findOneAndUpdate(
+    { key },
+    [{ $set: { expiresAt: throwAway } }],
+    {
+      ...options,
+      includeResultMetadata: false,
+      returnDocument: 'before',
+      projection: { _id: 1, expiresAt: 1 },
+    },
+  );
+
+  if (!row) return null;
+
+  if (row.expiresAt instanceof Date && !Number.isFinite(row.expiresAt.getTime())) {
+    throw new RangeError('Mongo KV contains an expiration outside the supported date range');
+  }
+
+  const expiresAt = row.expiresAt === undefined ? '$$REMOVE' : { $literal: row.expiresAt };
+  await model.collection.updateOne({ _id: row._id }, [{ $set: { expiresAt } }], options);
+
+  return row;
+}
+
+function newRow({
+  model,
+  key,
+  data,
+}: {
+  model: MongoKVModel;
+  key: string;
+  data?: KVStoreValue;
+}): MongoExpression {
+  const doc = new model({ key, data });
+  const error = doc.validateSync();
+  if (error) throw error;
+
+  const row = doc.toObject({
+    depopulate: true,
+    flattenMaps: true,
+    getters: false,
+    virtuals: false,
+    transform: false,
+  });
+
+  const id = row._id as { _bsontype?: string } | undefined;
+  if (id?._bsontype !== 'ObjectId') {
+    throw frogbotError('kv.unsupported', 'Mongo KV model did not generate a valid ObjectId ID');
+  }
+
+  const versionKey = model.schema.options.versionKey;
+  if (versionKey && row[versionKey] === undefined) row[versionKey] = 0;
+
+  return row;
 }
 
 export function createMongoKV({ adapter, collectionSlug }: MongoKVCreateArgs): KVDatabaseAdapter {
@@ -219,50 +330,7 @@ export function createMongoKV({ adapter, collectionSlug }: MongoKVCreateArgs): K
   const getAtomicModel = (): Promise<MongoKVModel> => {
     atomicReady ??= (async () => {
       const model = await getModel();
-      const hello = await model.db.db.command({ hello: 1 }, { readPreference: 'primary' });
-      if (
-        typeof hello.setName !== 'string' ||
-        typeof hello.logicalSessionTimeoutMinutes !== 'number'
-      ) {
-        throw unsupported('Mongo KV requires a replica set with transaction support');
-      }
-
-      const id = model.schema.path('_id');
-      if (id?.instance !== 'ObjectId' || id.options.auto !== true) {
-        throw unsupported(
-          'Mongo KV requires automatically generated ObjectId IDs; custom IDs are unsupported',
-        );
-      }
-
-      const timestamps = model.schema.options.timestamps;
-      if (timestamps && typeof timestamps === 'object' && timestamps.currentTime !== undefined) {
-        throw unsupported(
-          'Mongo KV timestamps must use backend time; custom currentTime is unsupported',
-        );
-      }
-
-      for (const field of ['createdAt', 'updatedAt'] as const) {
-        const name = timestampField(timestamps, field);
-        if (name && ['_id', 'key', 'data', 'expiresAt'].includes(name.split('.')[0])) {
-          throw unsupported('Mongo KV timestamp fields must not overlap KV fields');
-        }
-      }
-
-      const indexes = await model.collection.listIndexes({ readPreference: 'primary' }).toArray();
-      if (
-        !indexes.some(
-          (index) =>
-            index.unique &&
-            Object.keys(index.key).length === 1 &&
-            (index.key.key === 1 || index.key.key === -1) &&
-            !index.partialFilterExpression &&
-            (!index.collation || index.collation.locale === 'simple'),
-        )
-      ) {
-        throw unsupported(
-          'Mongo KV requires a unique, non-partial key index with simple collation',
-        );
-      }
+      await assertAtomicSupport(model);
 
       return model;
     })().catch((error) => {
@@ -288,75 +356,19 @@ export function createMongoKV({ adapter, collectionSlug }: MongoKVCreateArgs): K
           return await session.withTransaction(
             async () => {
               inserting = false;
-              const previous = await model.collection.findOneAndUpdate(
-                { key },
-                [
-                  {
-                    $set: {
-                      expiresAt: {
-                        $cond: [{ $eq: ['$expiresAt', new Date(0)] }, new Date(1), new Date(0)],
-                      },
-                    },
-                  },
-                ],
-                {
-                  ...options,
-                  includeResultMetadata: false,
-                  returnDocument: 'before',
-                  projection: { _id: 1, expiresAt: 1 },
-                },
-              );
+              const previous = await lockRow({ model, key, options });
 
-              if (previous) {
-                if (
-                  previous.expiresAt instanceof Date &&
-                  !Number.isFinite(previous.expiresAt.getTime())
-                ) {
-                  throw new RangeError(
-                    'Mongo KV contains an expiration outside the supported date range',
-                  );
-                }
-
-                await model.collection.updateOne(
-                  { _id: previous._id },
-                  [
-                    {
-                      $set: {
-                        expiresAt:
-                          previous.expiresAt === undefined
-                            ? '$$REMOVE'
-                            : { $literal: previous.expiresAt },
-                      },
-                    },
-                  ],
-                  options,
-                );
-              } else if (operation === 'set' || operation === 'claim') {
-                const doc = new model({ key, data });
-                const error = doc.validateSync();
-                if (error) throw error;
-                const initial = doc.toObject({
-                  depopulate: true,
-                  flattenMaps: true,
-                  getters: false,
-                  virtuals: false,
-                  transform: false,
-                });
-
-                const id = initial._id as { _bsontype?: string } | undefined;
-                if (id?._bsontype !== 'ObjectId') {
-                  throw unsupported('Mongo KV model did not generate a valid ObjectId ID');
-                }
-
-                const versionKey = model.schema.options.versionKey;
-                if (versionKey && initial[versionKey] === undefined) initial[versionKey] = 0;
-                inserting = true;
-                await model.collection.insertOne(initial, { readPreference: 'primary', session });
-                inserting = false;
-              } else {
+              if (!previous && (operation === 'extend' || operation === 'release')) {
                 await session.abortTransaction();
 
                 return false;
+              }
+
+              if (!previous) {
+                const row = newRow({ model, key, data });
+                inserting = true;
+                await model.collection.insertOne(row, { readPreference: 'primary', session });
+                inserting = false;
               }
 
               let filter: MongoExpression = { key };

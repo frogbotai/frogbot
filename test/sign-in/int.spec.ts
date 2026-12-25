@@ -11,7 +11,7 @@ import { z } from 'zod';
 
 import type { CollectionBeforeChangeHook } from '../../packages/frogbot/src/collections/config/types.js';
 import { buildConfig } from '../../packages/frogbot/src/config/build.js';
-import { createOAuthState } from '../../packages/frogbot/src/connections/oauth/index.js';
+import { createOAuthState } from '../../packages/frogbot/src/connections/oauth/state.js';
 import { FrogBot, getFrogBotPayload } from '../../packages/frogbot/src/frogbot.js';
 import { createSQLKV } from '../../packages/frogbot/src/kv/adapters/sql.js';
 import * as locks from '../../packages/frogbot/src/kv/lock.js';
@@ -569,19 +569,19 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
 
       expect(auto.css).toContain('html { color-scheme: light; background: #ffffff;');
       expect(auto.css).toContain(
-        '@media (prefers-color-scheme: dark) { html { color-scheme: dark; background: #2c2c2c;',
+        '@media (prefers-color-scheme: dark) { html { color-scheme: dark; background: #090e1b;',
       );
 
       const dark = await page(authorize(), 'dark');
 
-      expect(dark.css).toContain('background: #2c2c2c');
+      expect(dark.css).toContain('background: #090e1b');
       expect(dark.css).not.toContain('background: #ffffff');
       expect(dark.css).not.toContain('@media');
 
       const light = await page(authorize(), 'light');
 
       expect(light.css).toContain('background: #ffffff');
-      expect(light.css).not.toContain('background: #2c2c2c');
+      expect(light.css).not.toContain('background: #090e1b');
 
       expect((await page(authorize(), 'junk')).css).toContain(
         '@media (prefers-color-scheme: dark)',
@@ -599,7 +599,7 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
 
       const { css } = await page(authorize(), 'light');
 
-      expect(css).toContain('background: #2c2c2c');
+      expect(css).toContain('background: #090e1b');
       expect(css).not.toContain('background: #ffffff');
     });
 

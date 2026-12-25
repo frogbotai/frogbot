@@ -11,9 +11,9 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 
+import { useMediaQuery } from '../hooks/use-mobile.js';
 import { type SidePanelBarProps, useSidePanelEscape } from './side-panel-bar.js';
 import { clampSidePanelWidth, SIDE_PANEL_WIDTH, useResizeHandle } from './side-panel-resize.js';
 
@@ -328,20 +328,8 @@ export function EnsureSidePanel({ children }: { children: ReactNode }) {
   return <SidePanelProvider>{children}</SidePanelProvider>;
 }
 
-function subscribeSheet(callback: () => void) {
-  const media = window.matchMedia(SIDE_PANEL_SHEET_QUERY);
-
-  media.addEventListener('change', callback);
-
-  return () => media.removeEventListener('change', callback);
-}
-
 function useSidePanelSheet(): boolean {
-  return useSyncExternalStore(
-    subscribeSheet,
-    () => window.matchMedia(SIDE_PANEL_SHEET_QUERY).matches,
-    () => false,
-  );
+  return useMediaQuery(SIDE_PANEL_SHEET_QUERY);
 }
 
 /** The Expand or Collapse button for this panel's `SidePanelBar`; none on a sheet, which already covers the page. */

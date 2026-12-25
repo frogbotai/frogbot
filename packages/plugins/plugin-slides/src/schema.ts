@@ -36,7 +36,6 @@ export const slideFaceSchema = z.object({
       message: 'Font href must be a Google Fonts css2 URL',
     })
     .optional(),
-  src: z.string().max(512).optional(),
 });
 
 export type SlideFace = z.infer<typeof slideFaceSchema>;
@@ -128,6 +127,19 @@ export function uniqueSlideId(existing: readonly string[], preferred = 'slide'):
   return `${base}-${Date.now().toString(36)}`;
 }
 
+/** The slides with a copy of the one at `index` right after it. */
+export function duplicateSlide(slides: readonly SlideRecord[], index: number): SlideRecord[] {
+  const source = slides[index];
+  const id = uniqueSlideId(
+    slides.map((slide) => slide.id),
+    `${source.id}-copy`,
+  );
+
+  const html = source.html.replace(/(<section\b[^>]*\bid=)(["'])[^"']*\2/i, `$1"${id}"`);
+
+  return [...slides.slice(0, index + 1), { ...source, id, html }, ...slides.slice(index + 1)];
+}
+
 function findAside(html: string): SlideElement | undefined {
   const slide = parseSlide(html);
 
@@ -207,34 +219,7 @@ export function extractSlideTitle(slide: Pick<SlideRecord, 'id' | 'html'>, index
   return index !== undefined ? `Slide ${index + 1}` : slide.id;
 }
 
-type LegacySlide = {
-  title?: unknown;
-  body?: unknown;
-  notes?: unknown;
-};
-
-function legacySlideToHtml(id: string, item: LegacySlide): string {
-  const title = typeof item.title === 'string' ? item.title : '';
-  const body = typeof item.body === 'string' ? item.body : '';
-  const notes = typeof item.notes === 'string' ? item.notes : '';
-  const lines = body
-    .split('\n')
-    .map((line) => line.replace(/^\s*[-*]\s*/, '').trim())
-    .filter(Boolean);
-
-  const items = lines.length
-    ? `\n  <ul style="font-size:34px; line-height:1.5; color:#334155; display:flex; flex-direction:column; gap:18px; padding-left:40px; margin:0">\n${lines.map((line) => `    <li>${escapeText(line)}</li>`).join('\n')}\n  </ul>`
-    : '';
-
-  const aside = notes ? `\n  <aside>${escapeText(notes)}</aside>` : '';
-
-  return `<section id="${escapeText(id)}" style="background:#f8fafc; color:#0f172a; padding:128px; display:flex; flex-direction:column; gap:40px">\n  <h2 style="font-size:64px; font-weight:600; line-height:1.1; margin:0">${escapeText(title || 'Untitled')}</h2>${items}${aside}\n</section>`;
-}
-
-/**
- * Defensively normalizes partial streaming content, full v5 decks, or legacy `{ title, body, notes }`
- * slide objects into a valid `SlidesDeck` without throwing.
- */
+/** Turns a deck that may still be streaming in into a valid `SlidesDeck`, without throwing. */
 export function normalizeDeck(content: unknown): SlidesDeck {
   if (!content || typeof content !== 'object') {
     return { v: 5, size: '16:9', slides: [] };
@@ -261,22 +246,11 @@ export function normalizeDeck(content: unknown): SlidesDeck {
 
     usedIds.push(id);
 
-    let html = typeof item.html === 'string' ? item.html : '';
-
-    if (!html && (typeof item.title === 'string' || typeof item.body === 'string')) {
-      html = legacySlideToHtml(id, item);
-    }
-
+    const html = typeof item.html === 'string' ? item.html : '';
     const notes =
       typeof item.notes === 'string' ? item.notes.slice(0, SLIDE_LIMITS.maxNotesLength) : undefined;
 
-    const transition =
-      item.transition === 'fade' ||
-      item.transition === 'push' ||
-      item.transition === 'magic' ||
-      item.transition === 'none'
-        ? item.transition
-        : undefined;
+    const transition = slideTransitionSchema.safeParse(item.transition).data;
 
     const skipped = item.skipped === true ? true : undefined;
     const section = typeof item.section === 'string' ? item.section : undefined;

@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto';
 
 import {
   FROGBOT_QUEUE,
+  frogbotError,
   type FrogBotRequest,
   type GetVideoStatusOpts,
+  JobCancelledError,
   type ModelId,
   type ToolCtx,
   type WorkflowConfig,
 } from 'frogbot';
-import { JobCancelledError } from 'payload';
 
 import { mediaFilename, readReferences, saveFile, type SaveTarget } from './files.js';
 import type { GenerateVideoInput, MediaFile, VideoJob } from './types.js';
@@ -331,7 +332,7 @@ async function findKept(
   jobId: string,
   overrideAccess: boolean,
 ): Promise<Kept> {
-  const kept = (await req.frogbot.kv.get(keptKey(jobId)).catch(() => null)) as Kept | null;
+  const kept = (await req.frogbot.kv.get(keptKey(jobId))) as Kept | null;
   const user = req.user as { id?: unknown; collection?: unknown } | null | undefined;
   const owner = kept?.owner;
 
@@ -342,7 +343,7 @@ async function findKept(
       (owner && sameID(user?.id, owner.id) && user?.collection === owner.collection)
     )
   ) {
-    throw new Error(`No video job "${jobId}" that you can read.`);
+    throw frogbotError('doc.not-found', `No video job "${jobId}" that you can read.`);
   }
 
   return kept;

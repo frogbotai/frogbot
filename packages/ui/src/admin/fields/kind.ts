@@ -22,6 +22,12 @@ export function isKindReadOnly({
   return Boolean(readOnly || field.admin?.readOnly);
 }
 
-export function isEmptyKindValue(value: unknown): boolean {
-  return value === null || value === undefined || value === '';
+/** Whether a stored value has nothing to show: null, undefined, an empty string or an empty list. */
+export function isEmptyValue(value: unknown): boolean {
+  return (
+    value === null ||
+    value === undefined ||
+    value === '' ||
+    (Array.isArray(value) && value.length === 0)
+  );
 }

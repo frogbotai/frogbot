@@ -1,0 +1,52 @@
+@layer frogbot {
+  .fb-composer-notice {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0.75rem 0.75rem 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: 20px;
+    background-color: var(--color-bg-tertiary);
+  }
+
+  .fb-composer-notice__text {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+  }
+
+  .fb-composer-notice__title {
+    margin: 0;
+    font-size: var(--fb-text-sm);
+    font-weight: 500;
+    line-height: var(--fb-text-sm--line-height);
+  }
+
+  /* Secondary text alone is under 4.5:1 on the notice surface, so lean it toward the text color. */
+  .fb-composer-notice__description {
+    margin: 0;
+    color: color-mix(in srgb, var(--color-text-secondary), var(--color-text) 40%);
+    font-size: var(--fb-text-xs);
+    line-height: var(--fb-text-xs--line-height);
+  }
+
+  /* The secondary fill matches the notice surface in dark mode, so raise the button above it. */
+  .fb-composer-notice .fb-button--secondary {
+    border: 1px solid var(--color-border-control);
+    background: var(--color-bg-elevated);
+  }
+
+  .fb-composer-notice .fb-button--secondary:hover {
+    background: color-mix(in srgb, var(--color-text) 8%, var(--color-bg-elevated));
+  }
+
+  .fb-composer-notice .fb-button--secondary:active {
+    background: color-mix(in srgb, var(--color-text) 14%, var(--color-bg-elevated));
+  }
+
+  .fb-composer-notice__icon {
+    width: 1rem;
+    height: 1rem;
+  }
+}

@@ -3,17 +3,14 @@ import { createUIMessageStream, createUIMessageStreamResponse, generateId } from
 import { z } from 'zod';
 
 import { aiError } from '../ai/aiError.js';
-import type { ChatContext } from '../chat/chatContext.js';
+import type { TurnStart } from '../chat/chatContext.js';
 import { resolveChatContext } from '../chat/chatContext.js';
 import { buildTurnEndpoints } from '../chat/turn/endpoints.js';
 import { allClientTools, streamTurn } from '../chat/turn/streamTurn.js';
-import {
-  describeMessagesError,
-  formatIssuePath,
-  validateChatMessages,
-} from '../chat/validateMessages.js';
+import { describeMessagesError, validateChatMessages } from '../chat/validateMessages.js';
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { formatIssuePath } from '../utilities/formatIssuePath.js';
 import { agentResult } from './responses.js';
 import {
   assertAgentAccess,
@@ -40,9 +37,6 @@ const bodySchema = z
     message: 'Body must include either `prompt` (string) or `messages` (array)',
   });
 
-type AgentRequestBody =
-  { prompt: string; messages?: never } | { messages: UIMessage[]; prompt?: never };
-
 export function buildAgentEndpoints() {
   return [
     {
@@ -63,12 +57,12 @@ export function buildAgentEndpoints() {
           const { chatId, reasoning, delivery, prompt, messages, autoApprove } = parsed.data;
           const requested = parsed.data.model;
 
-          let body: AgentRequestBody;
+          let incoming: UIMessage[];
 
           try {
-            body = messages
-              ? { messages: await validateChatMessages(messages, agent.aiAgent.tools) }
-              : { prompt: prompt! };
+            incoming = messages
+              ? await validateChatMessages(messages, agent.aiAgent.tools)
+              : [{ id: generateId(), role: 'user', parts: [{ type: 'text', text: prompt! }] }];
           } catch (error) {
             throw frogbotError('request.invalid', {
               detail:
@@ -97,7 +91,7 @@ export function buildAgentEndpoints() {
             req,
             agentSlug: agent.slug,
             chatId,
-            incoming: toUIMessages(body),
+            incoming,
             selection,
             tools: agent.aiAgent.tools,
             delivery,
@@ -164,18 +158,6 @@ export function buildAgentEndpoints() {
   ];
 }
 
-function toUIMessages(body: AgentRequestBody): UIMessage[] {
-  if ('messages' in body && body.messages) return body.messages;
-
-  return [
-    {
-      id: generateId(),
-      role: 'user',
-      parts: [{ type: 'text', text: body.prompt }],
-    } satisfies UIMessage,
-  ];
-}
-
 function invalidBody(issues: z.ZodError['issues']) {
   const fields = issues.map((issue) => ({
     path: formatIssuePath(issue.path),
@@ -194,7 +176,7 @@ function queuedResponse({
   context,
   eventStream,
 }: {
-  context: Extract<ChatContext, { status: 'queued' }>;
+  context: Extract<TurnStart, { status: 'queued' }>;
   eventStream: boolean;
 }): Response {
   const headers = { 'X-FrogBot-Chat-Id': String(context.chatId) };

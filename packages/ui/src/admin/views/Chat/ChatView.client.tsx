@@ -1,9 +1,9 @@
 'use client';
 
-import { useConfig, usePathname, useRouter, useRouteTransition } from '@payloadcms/ui';
+import { useConfig } from '@payloadcms/ui';
 import type { AgentReasoningOption, UIMessage } from 'frogbot';
 import { formatAdminURL } from 'payload/shared';
-import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 import type { ChatDocument } from '../../../chat/adapter.js';
 import { AgentHome } from '../../../chat/agent-home.js';
@@ -13,15 +13,11 @@ import {
   type AgentSelectorProps,
 } from '../../../chat/agent-selector.js';
 import type { ArtifactKinds } from '../../../chat/artifacts/types.js';
-import {
-  AgentUnavailableNotice,
-  NoAgentsNotice,
-} from '../../../chat/channel-conversation-notice.js';
-import type { ChatProps, MessageActionsSlotProps } from '../../../chat/chat.js';
+import type { ChatProps } from '../../../chat/chat.js';
 import { Chat } from '../../../chat/chat.js';
 import { CompactionPart } from '../../../chat/compaction-part.js';
+import { AgentUnavailableNotice, NoAgentsNotice } from '../../../chat/composer-notice.js';
 import type { DataRenderer } from '../../../chat/data-part.js';
-import type { GreetingProps } from '../../../chat/greeting.js';
 import { ModelSelector, type ModelSelectorProps } from '../../../chat/model-selector.js';
 import type { FileViewer } from '../../../chat/panel/file-viewers.js';
 import { ChatProvider, useChatProvider } from '../../../chat/provider.js';
@@ -30,14 +26,14 @@ import { cookieFetch } from '../../../chat/rest/auth.js';
 import type { ToolRenderer } from '../../../chat/tool-registry.js';
 import { emitChatMutation } from '../../../chat/use-chats.js';
 import { SidePanelProvider } from '../../../components/side-panel-host.js';
-import { shallowRouteState } from '../../utilities/shallowRoute.js';
 import { useNotify } from '../notify.js';
 import { rememberReasoning } from './chatPicks.js';
 import { ChatRecordPanel } from './ChatRecordPanel.client.js';
 import { ChatStepNav } from './ChatStepNav.client.js';
 import { ChatWithPanelContext, recordFromAdminHref } from './panelContext.client.js';
-import { type ChatViewSlots, renderSlots, withProps } from './slots.client.js';
+import { type ChatViewSlots, renderSlots, useChatSlots } from './slots.client.js';
 import { useChatPicks } from './useChatPicks.client.js';
+import { useChatRoute } from './useChatRoute.client.js';
 
 const adapter = createRestChatAdapter({ fetch: cookieFetch() });
 const DATA_RENDERERS: readonly DataRenderer[] = [{ kind: 'compaction', render: CompactionPart }];
@@ -64,14 +60,6 @@ export type ChatViewSelection = {
 export type { ChatViewSlot, ChatViewSlots } from './slots.client.js';
 
 export type ChatViewClientProps = {
-  AssistantMessageActions?: ComponentType<MessageActionsSlotProps>;
-  assistantMessageActionsProps?: object;
-  ChatComponent?: ComponentType<ChatProps>;
-  chatComponentProps?: object;
-  GreetingComponent?: ComponentType<GreetingProps>;
-  greetingProps?: object;
-  UserMessageActions?: ComponentType<MessageActionsSlotProps>;
-  userMessageActionsProps?: object;
   agent: string;
   chatId?: string | number;
   /** Where an open chat's path starts: `<documentPath>/<chatId>`. */
@@ -98,14 +86,6 @@ export type ChatViewClientProps = {
 };
 
 export function ChatViewClient({
-  AssistantMessageActions,
-  assistantMessageActionsProps,
-  ChatComponent,
-  chatComponentProps,
-  GreetingComponent,
-  greetingProps,
-  UserMessageActions,
-  userMessageActionsProps,
   agent,
   chatId,
   documentPath,
@@ -124,77 +104,15 @@ export function ChatViewClient({
   toolRenderersByAgent = {},
   userName,
 }: ChatViewClientProps) {
-  const pathname = usePathname();
-  const router = useRouter();
   const { config, getEntityConfig } = useConfig();
-  const { startRouteTransition } = useRouteTransition();
   const [selectedAgent, setSelectedAgent] = useState(agent);
-  const [labelChatId, setLabelChatId] = useState(chatId);
-  const [routeChatId, setRouteChatId] = useState(chatId);
-  const [threadPath, setThreadPath] = useState<string>();
-  const [viewedPathname, setViewedPathname] = useState(pathname);
-  const [session, setSession] = useState(0);
-  const createdPath = useRef<string | undefined>(undefined);
   const faviconUrl = useMemo(() => templateFaviconUrl(faviconTemplate), [faviconTemplate]);
 
-  if (routeChatId !== chatId) {
-    setRouteChatId(chatId);
-    setLabelChatId(chatId);
-  }
-
-  if (viewedPathname !== pathname) {
-    setViewedPathname(pathname);
-
-    if (viewedPathname === threadPath) {
-      setThreadPath(undefined);
-      setLabelChatId(undefined);
-      setSession(session + 1);
-    }
-  }
-
-  const chatPath = (id: string | number) => `${documentPath}/${encodeURIComponent(String(id))}`;
-  const routedPath = chatId === undefined ? threadPath : chatPath(chatId);
-
-  const staleThread =
-    chatId === undefined &&
-    pathname !== threadPath &&
-    pathname !== newChatPath &&
-    pathname.startsWith(`${documentPath}/`);
-
-  useEffect(() => {
-    if (threadPath !== undefined) createdPath.current = undefined;
-  }, [threadPath]);
-
-  useEffect(() => {
-    if (staleThread && pathname !== createdPath.current) {
-      void startRouteTransition(() => router.refresh());
-    }
-  }, [pathname, router, staleThread, startRouteTransition]);
-
-  const onChatIdChange = (nextChatId: string | number | undefined) => {
-    setLabelChatId(nextChatId);
-
-    if (nextChatId === undefined) return;
-
-    const path = chatPath(nextChatId);
-
-    if (path === routedPath) return;
-
-    if (routedPath === undefined) {
-      createdPath.current = path;
-      setThreadPath(path);
-
-      window.history.replaceState(
-        { [shallowRouteState]: true },
-        '',
-        `${path}${window.location.search}`,
-      );
-
-      return;
-    }
-
-    void startRouteTransition(() => router.push(path));
-  };
+  const { onChatIdChange, openNewChat, session, titleChatId } = useChatRoute({
+    chatId,
+    documentPath,
+    newChatPath,
+  });
 
   return (
     <div className="frogbot-chat-view">
@@ -216,12 +134,6 @@ export function ChatViewClient({
           })
         }
         recordPanel={ChatRecordPanel}
-        recordPreview={({ collection }) =>
-          Boolean(
-            getEntityConfig({ collectionSlug: collection })?.admin.livePreview ||
-            config.admin.livePreview?.collections?.includes(collection),
-          )
-        }
         sourceHref={({ collection, id }) =>
           formatAdminURL({
             adminRoute: config.routes.admin,
@@ -240,26 +152,16 @@ export function ChatViewClient({
           initialSummaries={initialSummaries}
           initialSelection={initialSelection}
           onChatIdChange={onChatIdChange}
-          ChatComponent={ChatComponent}
-          GreetingComponent={GreetingComponent}
-          greetingProps={greetingProps}
           icon={icon}
           logo={logo}
           selectedAgent={selectedAgent}
           setSelectedAgent={setSelectedAgent}
           slots={slots}
-          titleChatId={labelChatId}
+          titleChatId={titleChatId}
           userName={userName}
-          UserMessageActions={UserMessageActions}
-          AssistantMessageActions={AssistantMessageActions}
-          assistantMessageActionsProps={assistantMessageActionsProps}
-          chatComponentProps={chatComponentProps}
           lockedAgent={lockedAgent}
           newChatHref={newChatPath}
-          onNewChat={() => {
-            void startRouteTransition(() => router.push(newChatPath));
-          }}
-          userMessageActionsProps={userMessageActionsProps}
+          onNewChat={openNewChat}
         />
       </ChatProvider>
     </div>
@@ -267,14 +169,6 @@ export function ChatViewClient({
 }
 
 function ChatViewInner({
-  AssistantMessageActions,
-  assistantMessageActionsProps,
-  ChatComponent = Chat,
-  chatComponentProps,
-  GreetingComponent,
-  greetingProps,
-  UserMessageActions,
-  userMessageActionsProps,
   chatId,
   agent: initialAgent,
   initialChat,
@@ -289,7 +183,7 @@ function ChatViewInner({
   onNewChat,
   selectedAgent,
   setSelectedAgent,
-  slots = {},
+  slots,
   titleChatId,
   userName,
 }: Omit<
@@ -308,6 +202,7 @@ function ChatViewInner({
   setSelectedAgent: (agent: string) => void;
   titleChatId: string | number | undefined;
 }) {
+  const bound = useChatSlots(slots);
   const provider = useChatProvider();
   const notify = useNotify();
   const manifest = provider?.manifest;
@@ -382,14 +277,13 @@ function ChatViewInner({
     savePicks({ agent: nextAgent, model: nextEntry.defaultModel, reasoning: reasoningByModel });
   };
 
-  const ChatTitle = withProps(slots.ChatTitle);
   const header = (agentPicker?: ReactNode, loading = false) => (
     <ChatStepNav
       adapter={adapter}
       agentPicker={agentPicker}
       loading={loading}
       chatId={titleChatId}
-      ChatTitle={ChatTitle}
+      ChatTitle={bound.ChatTitle}
       initialChat={initialChat}
     />
   );
@@ -403,39 +297,21 @@ function ChatViewInner({
     );
   }
 
-  const AddMenu = withProps(slots.AddMenu);
-  const MicButton = withProps(slots.MicButton);
-  const SendButton = withProps(slots.SendButton);
+  const ChatComponent = slots?.Chat?.Component ?? Chat;
+  const greeting = bound.Greeting ?? (lockedAgent ? AgentHome : undefined);
+
   const composerSlots = {
-    ...(AddMenu ? { AddMenu } : {}),
-    ...(MicButton ? { MicButton } : {}),
-    ...(SendButton ? { SendButton } : {}),
-    afterAddMenu: renderSlots(slots.afterAddMenu),
-    beforeModelPicker: renderSlots(slots.beforeModelPicker),
-    composerMenuItems: renderSlots(slots.composerMenuItems),
+    AddMenu: bound.AddMenu,
+    MicButton: bound.MicButton,
+    SendButton: bound.SendButton,
+    afterAddMenu: renderSlots(slots?.afterAddMenu),
+    beforeModelPicker: renderSlots(slots?.beforeModelPicker),
+    composerMenuItems: renderSlots(slots?.composerMenuItems),
   } satisfies Partial<ChatProps>;
-
-  const UserActions = UserMessageActions
-    ? (props: MessageActionsSlotProps) => (
-        <UserMessageActions {...userMessageActionsProps} {...props} />
-      )
-    : undefined;
-
-  const AssistantActions = AssistantMessageActions
-    ? (props: MessageActionsSlotProps) => (
-        <AssistantMessageActions {...assistantMessageActionsProps} {...props} />
-      )
-    : undefined;
-
-  const ChatGreeting = GreetingComponent
-    ? (props: GreetingProps) => <GreetingComponent {...greetingProps} {...props} />
-    : lockedAgent
-      ? AgentHome
-      : undefined;
 
   const sharedProps = {
     ...(chatId === undefined ? {} : { chatId }),
-    ...(ChatGreeting ? { greeting: ChatGreeting } : {}),
+    ...(greeting ? { greeting } : {}),
     ...(initialChat === undefined ? {} : { initialChat }),
     initialMessages,
     initialSummaries,
@@ -444,9 +320,9 @@ function ChatViewInner({
     errorContent: false,
     onError: (error: Error) => notify.error(error),
     onChatIdChange,
-    userMessageActions: UserActions,
+    userMessageActions: bound.UserMessageActions,
     userName,
-    assistantMessageActions: AssistantActions,
+    assistantMessageActions: bound.AssistantMessageActions,
   } satisfies Partial<ChatProps>;
 
   if (!entry || !activeModel) {
@@ -458,7 +334,7 @@ function ChatViewInner({
         <SidePanelProvider key={chatId ?? 'new'}>
           <ChatWithPanelContext
             ChatComponent={ChatComponent}
-            {...chatComponentProps}
+            {...slots?.Chat?.clientProps}
             agent={selectedAgent}
             {...sharedProps}
             readonlyNotice={
@@ -492,9 +368,6 @@ function ChatViewInner({
 
   const pickers = manifest?.pickers !== false;
 
-  const AgentPicker = withProps(slots.AgentPicker);
-  const ModelPicker = withProps(slots.ModelPicker);
-
   const agentProps: AgentSelectorProps = {
     selectedAgent: activeAgent,
     onAgentChange: (nextAgent) => {
@@ -504,8 +377,8 @@ function ChatViewInner({
 
   const agentControl = lockedAgent ? (
     <AgentLabel agent={activeAgent} />
-  ) : AgentPicker ? (
-    <AgentPicker {...agentProps} />
+  ) : bound.AgentPicker ? (
+    <bound.AgentPicker {...agentProps} />
   ) : pickers && pickable.length > (entry.hidden ? 0 : 1) ? (
     <AgentSelector {...agentProps} />
   ) : null;
@@ -528,8 +401,8 @@ function ChatViewInner({
     onReasoningChange: changeReasoning,
   };
 
-  const modelControl = ModelPicker ? (
-    <ModelPicker {...modelProps} />
+  const modelControl = bound.ModelPicker ? (
+    <bound.ModelPicker {...modelProps} />
   ) : pickers && (entry.models.length > 1 || reasoningOptions?.length) ? (
     <ModelSelector {...modelProps} />
   ) : null;
@@ -541,7 +414,7 @@ function ChatViewInner({
         <ChatWithPanelContext
           ChatComponent={ChatComponent}
           {...(manifest?.pickers === false ? { placeholder: `Message ${entry.label}` } : {})}
-          {...chatComponentProps}
+          {...slots?.Chat?.clientProps}
           agent={activeAgent}
           model={activeModel}
           reasoning={activeReasoning}

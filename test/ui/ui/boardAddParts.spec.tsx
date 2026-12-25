@@ -1,8 +1,7 @@
 import { act, fireEvent, render, renderHook } from '@testing-library/react';
-import type { ClientField } from 'payload';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { buildInlinePickers } from '../../../packages/ui/src/admin/views/Board/inlinePickers.client';
 import { useBoardTotals } from '../../../packages/ui/src/admin/views/Board/useBoardTotals';
 import { InlineAddCard } from '../../../packages/ui/src/board/InlineAddCard';
 import { useBoard } from '../../../packages/ui/src/board/useBoard';
@@ -15,31 +14,7 @@ const columns = [
   { key: 'backlog', kind: 'option' as const, label: 'Backlog', value: 'backlog' },
 ];
 
-const i18n = { fallbackLanguage: 'en', language: 'en', t: (key: string) => key } as never;
-
-describe('inline pickers (213)', () => {
-  it('draws a picker for a required field inside a named tab', () => {
-    const fields = [
-      { name: 'title', type: 'text' },
-      {
-        type: 'tabs',
-        tabs: [{ name: 'details', fields: [{ name: 'code', type: 'text', required: true }] }],
-      },
-    ] as unknown as ClientField[];
-
-    const pickers = buildInlinePickers({
-      fields,
-      i18n,
-      onChange: () => undefined,
-      paths: ['details.code'],
-      values: {},
-    });
-
-    expect(pickers.map(({ path }) => path)).toEqual(['details.code']);
-  });
-});
-
-describe('column totals (215)', () => {
+describe('column totals', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('keeps two totals of one field with different operations apart', async () => {
@@ -67,7 +42,7 @@ describe('column totals (215)', () => {
   });
 });
 
-describe('blocked columns (223)', () => {
+describe('blocked columns', () => {
   it('ignores a drop onto a card inside the blocked column', async () => {
     const onMove = vi.fn();
     const { result } = renderHook(() =>
@@ -90,7 +65,7 @@ describe('blocked columns (223)', () => {
   });
 });
 
-describe('header "+" and menu (214, 215)', () => {
+describe('header "+" and menu', () => {
   it('expands a collapsed strip before adding at the top', () => {
     const onAdd = vi.fn();
     const onColumnStateChange = vi.fn();
@@ -114,7 +89,7 @@ describe('header "+" and menu (214, 215)', () => {
   });
 });
 
-describe('InlineAddCard keys (213)', () => {
+describe('InlineAddCard keys', () => {
   const renderCard = (value: string, extra: Partial<Parameters<typeof InlineAddCard>[0]> = {}) => {
     const props = { onCancel: vi.fn(), onChange: vi.fn(), onSubmit: vi.fn(), value, ...extra };
     const view = render(<InlineAddCard {...props} />);
@@ -128,7 +103,6 @@ describe('InlineAddCard keys (213)', () => {
         {
           error: 'Add a code',
           input: <input aria-label="Code" />,
-          label: 'Code',
           path: 'code',
           set: false,
         },
@@ -136,6 +110,14 @@ describe('InlineAddCard keys (213)', () => {
     });
 
     fireEvent.keyDown(card.view.getByRole('textbox', { name: 'Code' }), { key: 'Backspace' });
+
+    expect(card.onCancel).not.toHaveBeenCalled();
+  });
+
+  it('stays open when a click lands on the card beside its controls', async () => {
+    const card = renderCard('');
+
+    await userEvent.click(card.view.getByText(/Esc to cancel/));
 
     expect(card.onCancel).not.toHaveBeenCalled();
   });

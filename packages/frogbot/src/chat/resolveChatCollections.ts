@@ -1,13 +1,14 @@
 import type { CollectionView } from '../admin/views/types.js';
 import {
   CHAT_ARTIFACTS_SLUG,
+  chatArtifactsExtensions,
   defaultChatArtifactsCollection,
-  getChatArtifactsHooks,
 } from '../artifacts/collection.js';
 import { collectArtifactKinds } from '../artifacts/sanitize.js';
+import { resolveUserSlug } from '../auth/resolveUserSlug.js';
 import { cascadeDelete } from '../collections/config/cascadeDelete.js';
 import { resolveMarkedCollection } from '../collections/config/resolveMarkedCollection.js';
-import type { CollectionConfig } from '../collections/config/types.js';
+import type { CollectionBeforeDeleteHook, CollectionConfig } from '../collections/config/types.js';
 import type { FrogBotConfig } from '../config/types.js';
 import { cascadeTrash } from './cascadeTrash.js';
 import { CHAT_ASSETS_SLUG, defaultChatAssetsCollection } from './collections/assets.js';
@@ -15,7 +16,6 @@ import { defaultChatsCollection, PERSON_CHATS } from './collections/chats.js';
 import { defaultMessagesCollection } from './collections/messages.js';
 import { defaultChatTurnsCollection } from './collections/turns.js';
 import { deleteChatAssets } from './deleteChatAssets.js';
-import { resolveUserSlug } from './resolveUserSlug.js';
 import { usesChatSearch, withChatSearchIndexes } from './search/indexes.js';
 import type { SanitizedChatConfig } from './types.js';
 
@@ -42,32 +42,51 @@ function findChatCollection(
   return marked[0];
 }
 
-function withAssetCleanup(
+function prependBeforeDelete(
   collection: CollectionConfig,
-  slugs: Parameters<typeof deleteChatAssets>[0],
+  hooks: CollectionBeforeDeleteHook[],
 ): CollectionConfig {
   return {
     ...collection,
     hooks: {
       ...collection.hooks,
-      beforeDelete: [deleteChatAssets(slugs), ...(collection.hooks?.beforeDelete ?? [])],
+      beforeDelete: [...hooks, ...(collection.hooks?.beforeDelete ?? [])],
     },
   };
 }
 
 function chatLifecycle({
+  beforeChatDelete,
   collection,
   chatsSlug,
+  hasArtifacts,
   messagesSlug,
 }: {
+  beforeChatDelete: CollectionBeforeDeleteHook[];
   collection: CollectionConfig;
   chatsSlug: string;
+  hasArtifacts: boolean;
   messagesSlug: string;
 }): CollectionConfig {
   const withMessages = cascadeDelete(collection, { collection: messagesSlug, field: 'chat' });
   const withConsults = cascadeDelete(withMessages, { collection: chatsSlug, field: 'parentChat' });
+  const withArtifacts = hasArtifacts
+    ? cascadeDelete(withConsults, { collection: CHAT_ARTIFACTS_SLUG, field: 'chat' })
+    : withConsults;
 
-  return withoutConsults(cascadeTrash(withConsults, { field: 'parentChat' }));
+  const withCleanup = prependBeforeDelete(withArtifacts, [
+    ...(hasArtifacts ? beforeChatDelete : []),
+    deleteChatAssets({
+      chatsSlug,
+      messagesSlug,
+      assetsSlug: CHAT_ASSETS_SLUG,
+      sources: hasArtifacts
+        ? [{ collection: CHAT_ARTIFACTS_SLUG, relationships: ['assets'], fields: ['content'] }]
+        : [],
+    }),
+  ]);
+
+  return withoutConsults(cascadeTrash(withCleanup, { field: 'parentChat' }));
 }
 
 function withoutConsults(collection: CollectionConfig): CollectionConfig {
@@ -113,6 +132,10 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
 
   const userSlug = resolveUserSlug(config);
   const kinds = collectArtifactKinds(config.agents);
+  const hasArtifacts = kinds.length > 0;
+  const extensions = chatArtifactsExtensions(config);
+  const beforeChatDelete = extensions.flatMap((extension) => extension.beforeChatDelete ?? []);
+
   const withChats = resolveMarkedCollection({
     collectionLabel: 'chat',
     collections: config.collections,
@@ -137,21 +160,7 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
     collectionLabel: 'chat message',
     collections: withChats.map((collection) =>
       collection.slug === chatsSlug
-        ? withAssetCleanup(chatLifecycle({ collection, chatsSlug, messagesSlug }), {
-            chatsSlug,
-            messagesSlug,
-            assetsSlug: CHAT_ASSETS_SLUG,
-            sources:
-              kinds.length > 0
-                ? [
-                    {
-                      collection: CHAT_ARTIFACTS_SLUG,
-                      relationships: ['assets'],
-                      fields: ['content'],
-                    },
-                  ]
-                : [],
-          })
+        ? chatLifecycle({ beforeChatDelete, collection, chatsSlug, hasArtifacts, messagesSlug })
         : collection,
     ),
     existing: messageCollection,
@@ -178,48 +187,20 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
     ? withChatSearchIndexes({ chatsSlug, collections: withMessages, messagesSlug })
     : withMessages;
 
-  const artifactHooks = getChatArtifactsHooks(config);
-  const beforeChatDeleteHooks = artifactHooks.flatMap((hook) =>
-    hook.beforeChatDelete ? [hook.beforeChatDelete] : [],
-  );
-
-  const artifactsCollection =
-    kinds.length > 0
-      ? artifactHooks.reduce(
-          (current, hook) =>
-            hook.transform ? hook.transform(current, { chatsSlug, kinds }) : current,
+  const artifacts = hasArtifacts
+    ? [
+        extensions.reduce(
+          (current, extension) => extension.collection?.(current, { chatsSlug, kinds }) ?? current,
           defaultChatArtifactsCollection({ chatsSlug, kinds }),
-        )
-      : undefined;
+        ),
+      ]
+    : [];
 
   const collections = [
-    ...(kinds.length > 0
-      ? searched.map((collection) => {
-          if (collection.slug !== chatsSlug) return collection;
-
-          const withBeforeDelete: CollectionConfig =
-            beforeChatDeleteHooks.length > 0
-              ? {
-                  ...collection,
-                  hooks: {
-                    ...collection.hooks,
-                    beforeDelete: [
-                      ...beforeChatDeleteHooks,
-                      ...(collection.hooks?.beforeDelete ?? []),
-                    ],
-                  },
-                }
-              : collection;
-
-          return cascadeDelete(withBeforeDelete, {
-            collection: CHAT_ARTIFACTS_SLUG,
-            field: 'chat',
-          });
-        })
-      : searched),
+    ...searched,
     defaultChatAssetsCollection({ chatsSlug, userSlug }),
     defaultChatTurnsCollection(),
-    ...(artifactsCollection ? [artifactsCollection] : []),
+    ...artifacts,
   ];
 
   return {
@@ -229,7 +210,7 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
       chatsSlug,
       messagesSlug,
       assetsSlug: CHAT_ASSETS_SLUG,
-      ...(kinds.length > 0 ? { artifactsSlug: CHAT_ARTIFACTS_SLUG } : {}),
+      ...(hasArtifacts ? { artifactsSlug: CHAT_ARTIFACTS_SLUG } : {}),
     },
   };
 }

@@ -63,7 +63,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/CollectionViewFrame.client.j
   CollectionViewFrame: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
+vi.mock('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanel: () => ({ openId: '7' }),
   useRecordPanelEvents: (handler: (event: unknown) => void) => {
     panelEvents.handlers.push(handler);
@@ -72,12 +72,6 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.cl
 
 vi.mock('../../../../../packages/ui/src/admin/views/ResetViewMenuItem.client.js', () => ({
   useResetView: () => reset,
-}));
-
-vi.mock('../../../../../packages/ui/src/fields/AI/bulk.js', () => ({ aiBulkMenuFields: () => [] }));
-
-vi.mock('../../../../../packages/ui/src/fields/AI/ListMenuItem.client.js', () => ({
-  AIFieldListMenuItem: () => null,
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/List/DefaultListView.client.js', () => ({
@@ -116,6 +110,7 @@ const frame = (Table: ReactNode, doneIds: string[], groupedData?: unknown) => ({
   newDocumentURL: '/x',
   NoResults: null,
   tabs: [],
+  viewDefaults: {},
 });
 
 const orderable = (ids: string[]) => (
@@ -280,11 +275,11 @@ describe('ListFrameClient states', () => {
 });
 
 describe('ListFrameClient panel saves', () => {
-  it.each([true, false])('refreshes the list after a panel save when live is %s', async (live) => {
+  it('refreshes the list after a panel save', async () => {
     panelEvents.handlers.length = 0;
     panelEvents.refresh.mockClear();
 
-    render(<ListFrameClient {...frame(table(['1']), [])} live={live} />);
+    render(<ListFrameClient {...frame(table(['1']), [])} />);
 
     act(() => {
       for (const handler of panelEvents.handlers) {

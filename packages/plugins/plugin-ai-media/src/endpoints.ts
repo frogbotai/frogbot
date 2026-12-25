@@ -13,16 +13,6 @@ function jobID(req: FrogBotRequest): string {
   return id;
 }
 
-async function answer(run: () => Promise<unknown>): Promise<Response> {
-  try {
-    return Response.json(await run());
-  } catch (error) {
-    if ((error as { status?: unknown }).status) throw error;
-
-    throw frogbotError('doc.not-found', error instanceof Error ? error.message : String(error));
-  }
-}
-
 /**
  * `GET /api/ai-media/videos/:id` reads a video job, and `POST .../cancel` cancels it, as the
  * signed-in person: the card's way to show progress and Cancel without the jobs collection.
@@ -31,11 +21,11 @@ export const videoEndpoints: Endpoint[] = [
   {
     path: '/ai-media/videos/:id',
     method: 'get',
-    handler: (req) => answer(() => readVideoJob(req, jobID(req), false)),
+    handler: async (req) => Response.json(await readVideoJob(req, jobID(req), false)),
   },
   {
     path: '/ai-media/videos/:id/cancel',
     method: 'post',
-    handler: (req) => answer(() => cancelVideoJob(req, jobID(req), false)),
+    handler: async (req) => Response.json(await cancelVideoJob(req, jobID(req), false)),
   },
 ];

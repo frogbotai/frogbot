@@ -1,13 +1,4 @@
 {
-  "packages/db-mongodb/src/search/buildSchema.ts": {
-    "TS2352": 1
-  },
-  "packages/db-mongodb/src/search/readiness.ts": {
-    "TS2352": 1
-  },
-  "packages/db-mongodb/src/search/search.ts": {
-    "TS2352": 1
-  },
   "packages/frogbot/src/jobs/runtime.ts": {
     "TS2740": 1
   },

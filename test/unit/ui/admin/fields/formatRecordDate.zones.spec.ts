@@ -5,7 +5,7 @@ import {
   type RecordDateField,
 } from '../../../../../packages/ui/src/admin/fields/formatRecordDate';
 import {
-  dayKey as localDayKey,
+  localDayKey,
   parseDateInput,
   pickedDateValue,
   readDay,

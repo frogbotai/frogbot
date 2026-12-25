@@ -5,7 +5,7 @@ import {
   CommentsField,
   type CommentsFieldProps,
 } from '../../../packages/plugins/plugin-comments/src/rsc/CommentsField.js';
-import { soleInTab } from '../../../packages/plugins/plugin-comments/src/rsc/heading.js';
+import { soleInTab } from '../../../packages/ui/src/admin/fields/soleInTab.js';
 
 const req = { payload: {}, user: { id: 1 } } as unknown as NonNullable<CommentsFieldProps['req']>;
 

@@ -2,7 +2,7 @@ import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import { ensureAutonumbers } from 'frogbot/test';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -19,7 +19,7 @@ type Doc = { id: number | string; [key: string]: unknown };
 
 describe('agency template hooks', () => {
   let booted: BootedFrogBot;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let create: (collection: string, data: Record<string, unknown>) => Promise<Doc>;
   let update: (collection: string, id: Doc['id'], data: Record<string, unknown>) => Promise<Doc>;
 

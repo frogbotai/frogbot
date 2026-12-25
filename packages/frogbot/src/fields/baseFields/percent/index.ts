@@ -1,22 +1,16 @@
 import type { NumberField } from '../../config/types.js';
 import { acceptAnyValue, applyFieldKind } from '../applyFieldKind.js';
 import { describeOptionValue, rejectFieldOptions } from '../rejectFieldOptions.js';
+import { SINGLE_VALUE_KEYS, type SingleValueArgs } from '../singleValue.js';
 
-export type PercentFieldArgs = Omit<
-  Extract<NumberField, { hasMany?: false | undefined }>,
-  'type' | 'hasMany' | 'minRows' | 'maxRows'
-> & {
+export type PercentFieldArgs = SingleValueArgs<NumberField> & {
   precision?: number;
 };
 
 export function percentField(args: PercentFieldArgs): NumberField {
   const { precision = 0, ...rest } = args;
 
-  rejectFieldOptions({
-    factory: 'percentField',
-    field: args,
-    keys: ['hasMany', 'minRows', 'maxRows'],
-  });
+  rejectFieldOptions({ factory: 'percentField', field: args, keys: SINGLE_VALUE_KEYS });
 
   if (!Number.isInteger(precision) || precision < 0 || precision > 8) {
     throw new Error(

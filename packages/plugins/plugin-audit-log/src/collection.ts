@@ -1,10 +1,9 @@
-import { type Access, type CollectionConfig, type Field, fieldAffectsData } from 'frogbot';
-
-import type { AuditCollectionOverrides } from './types.js';
+import { type Access, type CollectionConfig, type CollectionOverrides, type Field } from 'frogbot';
+import { overrideFields } from 'frogbot/internal';
 
 type CollectionOptions = {
   ipAddress: boolean;
-  overrides: AuditCollectionOverrides;
+  overrides: CollectionOverrides;
   userSlug: string;
 };
 
@@ -37,52 +36,15 @@ function defaultFields(options: CollectionOptions): Field[] {
   ];
 }
 
-function topLevelNames(fields: readonly Field[]): string[] {
-  return fields.flatMap((field) => {
-    if (field.type === 'tabs') {
-      return field.tabs.flatMap((tab) =>
-        'name' in tab && tab.name ? [tab.name] : topLevelNames(tab.fields),
-      );
-    }
-
-    if (fieldAffectsData(field)) return [field.name];
-
-    return 'fields' in field ? topLevelNames(field.fields) : [];
-  });
-}
-
-function assertBuiltIns(fields: readonly Field[], builtIns: readonly Field[]) {
-  const names = topLevelNames(fields);
-  const seen = new Set<string>();
-
-  for (const name of names) {
-    if (seen.has(name)) {
-      throw new Error(`[plugin-audit-log] overrides.fields names '${name}' twice.`);
-    }
-
-    seen.add(name);
-  }
-
-  for (const name of topLevelNames(builtIns)) {
-    if (!seen.has(name)) {
-      throw new Error(`[plugin-audit-log] overrides.fields must keep '${name}'.`);
-    }
-  }
-}
-
 export function createAuditLogCollection(options: CollectionOptions): CollectionConfig {
-  const { fields: overrideFields, ...overrides } = options.overrides;
-  const builtIns = defaultFields(options);
-  const fields = overrideFields ? overrideFields({ defaultFields: builtIns }) : builtIns;
-
-  if (overrideFields) assertBuiltIns(fields, defaultFields(options));
+  const { fields, ...overrides } = options.overrides;
 
   return {
     versions: false,
     authorship: false,
-    custom: { frogbot: { internal: true } },
     ...overrides,
     slug: overrides.slug ?? defaultAuditSlug,
+    custom: { frogbot: { internal: true }, ...overrides.custom },
     admin: {
       icon: 'clock',
       views: [
@@ -100,6 +62,10 @@ export function createAuditLogCollection(options: CollectionOptions): Collection
       delete: denied,
       ...overrides.access,
     },
-    fields,
+    fields: overrideFields({
+      option: '[plugin-audit-log] overrides',
+      defaultFields: defaultFields(options),
+      fields,
+    }),
   };
 }

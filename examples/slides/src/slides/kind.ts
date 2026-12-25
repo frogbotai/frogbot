@@ -16,9 +16,9 @@ export const slidesContent = z.object({
 
 export type SlidesContent = z.infer<typeof slidesContent>;
 
-export const slidesArtifact: ArtifactKind<typeof slidesContent> = {
-  slug: 'slides',
-  label: 'Slides',
+export const deckArtifact: ArtifactKind<typeof slidesContent> = {
+  slug: 'deck',
+  label: 'Deck',
   icon: 'note',
   component: '/slides/SlidesPanel#SlidesPanel',
   content: slidesContent,
