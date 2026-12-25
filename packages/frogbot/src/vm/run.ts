@@ -132,6 +132,14 @@ export async function provision({
     ? null
     : (await adapter.lookup?.({ vmId: vm.id, labels: vmLabels(vm.id) }))?.binding;
 
+  if (!binding && vm.branchOf) {
+    const stateReason = `Its copy of VM '${vm.branchOf}' was interrupted, and no machine was found. The original is unchanged`;
+
+    await updateRecord(req, vm.id, { state: 'failed', stateReason });
+
+    throw frogbotError('vm.failed', stateReason);
+  }
+
   if (!binding) {
     try {
       binding = (
