@@ -5,16 +5,13 @@ import { channelsRun } from '../../../../packages/frogbot/src/bin/channelsRun.js
 
 const mocks = vi.hoisted(() => ({
   destroy: vi.fn(),
-  host: {
-    hasGatewayAdapters: vi.fn(),
-    runGatewayListener: vi.fn(),
-  },
+  gateway: { hasAdapters: vi.fn(), run: vi.fn() },
   initFrogBot: vi.fn(),
   loadConfig: vi.fn(),
 }));
 
 vi.mock('../../../../packages/frogbot/src/channels/host.js', () => ({
-  getChannelHost: () => mocks.host,
+  getChannelHost: () => ({ gateway: mocks.gateway }),
 }));
 
 vi.mock('../../../../packages/frogbot/src/config/load.js', () => ({
@@ -30,12 +27,10 @@ describe('channels:run lifecycle', () => {
 
   beforeEach(() => {
     mocks.destroy.mockReset().mockResolvedValue(undefined);
-    mocks.host.hasGatewayAdapters.mockReset().mockReturnValue(true);
+    mocks.gateway.hasAdapters.mockReset().mockReturnValue(true);
 
-    mocks.host.runGatewayListener.mockReset().mockImplementation(async ({ signal }) => {
+    mocks.gateway.run.mockReset().mockImplementation(async (signal) => {
       await new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve()));
-
-      return true;
     });
 
     mocks.loadConfig.mockReset().mockResolvedValue({
@@ -68,13 +63,13 @@ describe('channels:run lifecycle', () => {
   it('drains the active listener before destroying the runtime', async () => {
     worker = channelsRun().catch((error: unknown) => error);
 
-    await vi.waitFor(() => expect(mocks.host.runGatewayListener).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(mocks.gateway.run).toHaveBeenCalledOnce());
 
     process.emit('SIGTERM');
 
     await expect(worker).resolves.toEqual(new Error('exit:0'));
 
-    expect(mocks.host.runGatewayListener.mock.calls[0][0].signal.aborted).toBe(true);
+    expect(mocks.gateway.run.mock.calls[0][0].aborted).toBe(true);
     expect(mocks.destroy).toHaveBeenCalledOnce();
     expect(mocks.initFrogBot).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
       runPayloadOnInit: true,
@@ -83,11 +78,11 @@ describe('channels:run lifecycle', () => {
   });
 
   it('exits cleanly without starting listener work for HTTP-only channels', async () => {
-    mocks.host.hasGatewayAdapters.mockReturnValue(false);
+    mocks.gateway.hasAdapters.mockReturnValue(false);
 
     await expect(channelsRun()).rejects.toThrow('exit:0');
 
-    expect(mocks.host.runGatewayListener).not.toHaveBeenCalled();
+    expect(mocks.gateway.run).not.toHaveBeenCalled();
     expect(mocks.destroy).toHaveBeenCalledOnce();
   });
 });

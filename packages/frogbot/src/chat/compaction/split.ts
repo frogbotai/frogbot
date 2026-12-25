@@ -27,8 +27,8 @@ export function splitHistory(
 ): CompactionSplit {
   const sizes = messages.map((message) => estimateUIMessages([message]));
   const dropped = Math.min(oldestToKeep(sizes, keep), messages.length - 1);
-  const boundary = lastIndex(messages, (message, index) => index <= dropped && isUser(message));
-  const start = boundary > 0 ? boundary : lastIndex(messages, isUser);
+  const boundary = messages.findLastIndex((message, index) => index <= dropped && isUser(message));
+  const start = boundary > 0 ? boundary : messages.findLastIndex(isUser);
 
   if (start <= 0) return { older: [], kept: [...messages] };
 
@@ -37,17 +37,6 @@ export function splitHistory(
     kept: messages.slice(start),
     keepFrom: messages[start].id,
   };
-}
-
-export function lastIndex<T>(
-  items: readonly T[],
-  test: (item: T, index: number) => boolean,
-): number {
-  for (let index = items.length - 1; index >= 0; index--) {
-    if (test(items[index], index)) return index;
-  }
-
-  return -1;
 }
 
 function isUser(message: UIMessage): boolean {

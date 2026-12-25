@@ -1,8 +1,9 @@
 import type { generateText } from 'ai';
 
-import { toProviderOptions } from '../ai/operations/options.js';
+import { isPlainObject, toProviderOptions } from '../ai/operations/options.js';
 import { resolveModelOutputLimit, resolveThinkingNamespace } from '../ai/reasoning.js';
 import type { SanitizedAIConfig } from '../ai/types.js';
+import { deepMerge } from '../utilities/deepMerge.js';
 import { isRecord } from '../utilities/isRecord.js';
 import type { AgentConfig } from './types.js';
 
@@ -54,14 +55,7 @@ export function assertAgentCallSettings(agent: AgentConfig): void {
   }
 
   if (providerOptions !== undefined) {
-    const proto: unknown =
-      typeof providerOptions === 'object' && providerOptions !== null
-        ? Object.getPrototypeOf(providerOptions)
-        : undefined;
-
-    if (proto !== Object.prototype && proto !== null) {
-      fail('providerOptions must be a plain object');
-    }
+    if (!isPlainObject(providerOptions)) fail('providerOptions must be a plain object');
 
     try {
       toProviderOptions(providerOptions);
@@ -73,17 +67,6 @@ export function assertAgentCallSettings(agent: AgentConfig): void {
       );
     }
   }
-}
-
-function deepMerge(under: unknown, over: unknown): unknown {
-  if (!isRecord(under) || !isRecord(over)) return over === undefined ? under : over;
-
-  return Object.fromEntries(
-    [...new Set([...Object.keys(under), ...Object.keys(over)])].map((key) => [
-      key,
-      deepMerge(under[key], over[key]),
-    ]),
-  );
 }
 
 function mergeProviderOptions(...layers: ProviderOptions[]): ProviderOptions {
