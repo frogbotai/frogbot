@@ -1,9 +1,9 @@
 'use client';
 
-import { useConfig, usePathname, useRouter, useRouteTransition } from '@payloadcms/ui';
+import { useConfig } from '@payloadcms/ui';
 import type { AgentReasoningOption, UIMessage } from 'frogbot';
 import { formatAdminURL } from 'payload/shared';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 import type { ChatDocument } from '../../../chat/adapter.js';
 import { AgentHome } from '../../../chat/agent-home.js';
@@ -29,7 +29,6 @@ import { cookieFetch } from '../../../chat/rest/auth.js';
 import type { ToolRenderer } from '../../../chat/tool-registry.js';
 import { emitChatMutation } from '../../../chat/use-chats.js';
 import { SidePanelProvider } from '../../../components/side-panel-host.js';
-import { shallowRouteState } from '../../utilities/shallowRoute.js';
 import { useNotify } from '../notify.js';
 import { rememberReasoning } from './chatPicks.js';
 import { ChatRecordPanel } from './ChatRecordPanel.client.js';
@@ -37,6 +36,7 @@ import { ChatStepNav } from './ChatStepNav.client.js';
 import { ChatWithPanelContext, recordFromAdminHref } from './panelContext.client.js';
 import { type ChatViewSlots, renderSlots, useChatSlots } from './slots.client.js';
 import { useChatPicks } from './useChatPicks.client.js';
+import { useChatRoute } from './useChatRoute.client.js';
 
 const adapter = createRestChatAdapter({ fetch: cookieFetch() });
 const DATA_RENDERERS: readonly DataRenderer[] = [{ kind: 'compaction', render: CompactionPart }];
@@ -107,77 +107,15 @@ export function ChatViewClient({
   toolRenderersByAgent = {},
   userName,
 }: ChatViewClientProps) {
-  const pathname = usePathname();
-  const router = useRouter();
   const { config, getEntityConfig } = useConfig();
-  const { startRouteTransition } = useRouteTransition();
   const [selectedAgent, setSelectedAgent] = useState(agent);
-  const [labelChatId, setLabelChatId] = useState(chatId);
-  const [routeChatId, setRouteChatId] = useState(chatId);
-  const [threadPath, setThreadPath] = useState<string>();
-  const [viewedPathname, setViewedPathname] = useState(pathname);
-  const [session, setSession] = useState(0);
-  const createdPath = useRef<string | undefined>(undefined);
   const faviconUrl = useMemo(() => templateFaviconUrl(faviconTemplate), [faviconTemplate]);
 
-  if (routeChatId !== chatId) {
-    setRouteChatId(chatId);
-    setLabelChatId(chatId);
-  }
-
-  if (viewedPathname !== pathname) {
-    setViewedPathname(pathname);
-
-    if (viewedPathname === threadPath) {
-      setThreadPath(undefined);
-      setLabelChatId(undefined);
-      setSession(session + 1);
-    }
-  }
-
-  const chatPath = (id: string | number) => `${documentPath}/${encodeURIComponent(String(id))}`;
-  const routedPath = chatId === undefined ? threadPath : chatPath(chatId);
-
-  const staleThread =
-    chatId === undefined &&
-    pathname !== threadPath &&
-    pathname !== newChatPath &&
-    pathname.startsWith(`${documentPath}/`);
-
-  useEffect(() => {
-    if (threadPath !== undefined) createdPath.current = undefined;
-  }, [threadPath]);
-
-  useEffect(() => {
-    if (staleThread && pathname !== createdPath.current) {
-      void startRouteTransition(() => router.refresh());
-    }
-  }, [pathname, router, staleThread, startRouteTransition]);
-
-  const onChatIdChange = (nextChatId: string | number | undefined) => {
-    setLabelChatId(nextChatId);
-
-    if (nextChatId === undefined) return;
-
-    const path = chatPath(nextChatId);
-
-    if (path === routedPath) return;
-
-    if (routedPath === undefined) {
-      createdPath.current = path;
-      setThreadPath(path);
-
-      window.history.replaceState(
-        { [shallowRouteState]: true },
-        '',
-        `${path}${window.location.search}`,
-      );
-
-      return;
-    }
-
-    void startRouteTransition(() => router.push(path));
-  };
+  const { onChatIdChange, openNewChat, session, titleChatId } = useChatRoute({
+    chatId,
+    documentPath,
+    newChatPath,
+  });
 
   return (
     <div className="frogbot-chat-view">
@@ -228,13 +166,11 @@ export function ChatViewClient({
           selectedAgent={selectedAgent}
           setSelectedAgent={setSelectedAgent}
           slots={slots}
-          titleChatId={labelChatId}
+          titleChatId={titleChatId}
           userName={userName}
           lockedAgent={lockedAgent}
           newChatHref={newChatPath}
-          onNewChat={() => {
-            void startRouteTransition(() => router.push(newChatPath));
-          }}
+          onNewChat={openNewChat}
         />
       </ChatProvider>
     </div>
