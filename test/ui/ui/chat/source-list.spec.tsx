@@ -407,12 +407,7 @@ describe('SourceList and the agent opening a record', () => {
 
     const view = render(
       <SidePanelProvider param={false}>
-        <ChatProvider
-          adapter={adapter}
-          recordPanel={() => null}
-          recordPreview={() => true}
-          sourceHref={sourceHref}
-        >
+        <ChatProvider adapter={adapter} recordPanel={() => null} sourceHref={sourceHref}>
           <LiveContext value={live}>
             <Probe />
             <SourceList parts={parts as UIMessage['parts']} />
