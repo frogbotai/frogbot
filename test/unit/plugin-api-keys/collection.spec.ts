@@ -350,11 +350,15 @@ describe('API keys collection', () => {
     const result = await apiKeysPlugin()(config);
     const collection = result.collections.find((item) => item.slug === 'api-keys')!;
     const field = collection.fields.find((item) => 'name' in item && item.name === 'totalCostUSD');
-    const find = vi
-      .fn()
-      .mockResolvedValue({ docs: [{ costUSD: 0.012 }, { costUSD: 0.003 }, { costUSD: null }] });
-
+    const aggregate = vi.fn().mockResolvedValue({ groups: [{ values: { total: 0.015 } }] });
     const hook = 'hooks' in field! ? field.hooks?.afterRead?.[0] : undefined;
+    const req = { frogbot: { aggregate } };
+    const total = {
+      collection: 'usage-logs',
+      values: { total: { sum: 'costUSD' } },
+      where: { apiKey: { equals: 'key-1' } },
+      overrideAccess: true,
+    };
 
     expect(field).toMatchObject({
       name: 'totalCostUSD',
@@ -375,16 +379,14 @@ describe('API keys collection', () => {
       type: 'list',
       defaultFields: expect.arrayContaining(['totalCostUSD']),
     });
-    await expect(
-      hook?.({ data: { id: 'key-1' }, req: { frogbot: { find } } } as never),
-    ).resolves.toBeCloseTo(0.015);
-    expect(find).toHaveBeenCalledWith(
-      expect.objectContaining({
-        collection: 'usage-logs',
-        pagination: false,
-        where: { apiKey: { equals: 'key-1' } },
-      }),
-    );
+
+    await expect(hook?.({ data: { id: 'key-1' }, req } as never)).resolves.toBe(0.015);
+    expect(aggregate).toHaveBeenLastCalledWith({ ...total, req });
+
+    const everyLocale = { ...req, locale: 'all' };
+
+    await expect(hook?.({ data: { id: 'key-1' }, req: everyLocale } as never)).resolves.toBe(0.015);
+    expect(aggregate).toHaveBeenLastCalledWith(total);
   });
 
   it('revokes only a key owned by the current user', async () => {

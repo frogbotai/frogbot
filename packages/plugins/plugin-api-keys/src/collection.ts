@@ -309,20 +309,16 @@ export function createApiKeysCollection(options: CollectionOptions): CollectionC
               afterRead: [
                 async ({ data, req }: { data?: Record<string, unknown>; req: FrogBotRequest }) => {
                   if (data?.id === undefined) return 0;
-                  const result = await req.frogbot.find({
+
+                  const { groups } = await req.frogbot.aggregate({
                     collection: usageCollection,
-                    depth: 0,
-                    overrideAccess: true,
-                    pagination: false,
-                    req,
+                    values: { total: { sum: 'costUSD' } },
                     where: { apiKey: { equals: data.id } },
+                    overrideAccess: true,
+                    ...(req.locale === 'all' ? {} : { req }),
                   });
 
-                  return result.docs.reduce((total, doc) => {
-                    const cost = (doc as Record<string, unknown>).costUSD;
-
-                    return total + (typeof cost === 'number' ? cost : 0);
-                  }, 0);
+                  return groups[0].values.total;
                 },
               ],
             },

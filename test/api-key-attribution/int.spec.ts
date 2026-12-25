@@ -206,6 +206,31 @@ describe('API key attribution on usage rows and captures', () => {
     });
   });
 
+  it('signs a request in with a key without reading or adding up its usage rows', async () => {
+    const key = await mint('Busy');
+    const headers = { Authorization: `Bearer ${key.token}` };
+
+    await findOne('usage-logs', await complete(headers));
+
+    const find = vi.spyOn(booted.frogbot, 'find');
+    const aggregate = vi.spyOn(booted.frogbot, 'aggregate');
+
+    onTestFinished(() => {
+      find.mockRestore();
+      aggregate.mockRestore();
+    });
+
+    const me = await booted.restClient.get('/api/accounts/me', { headers });
+
+    expect(me.status).toBe(200);
+
+    const read = find.mock.calls.map(([options]) => options.collection);
+
+    expect(read).toContain('credentials');
+    expect(read).not.toContain('usage-logs');
+    expect(aggregate).not.toHaveBeenCalled();
+  });
+
   it('exports only the captures made with the key given to export:captures --api-key', async () => {
     const exportCaptures = booted.frogbot.config.cli.commands['export:captures'];
     const key = await mint('Export');
