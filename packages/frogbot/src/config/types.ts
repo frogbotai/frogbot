@@ -1,6 +1,7 @@
 import type { RootAdminConfig, SettingsEntry } from '../admin/types.js';
 import type { AgentConfig } from '../agents/types.js';
 import type { AIConfig } from '../ai/types.js';
+import type { ChatArtifactsExtension } from '../artifacts/collection.js';
 import type { DeployTarget } from '../bin/deploy/types.js';
 import type { Access, CollectionAccess, CollectionConfig } from '../collections/config/types.js';
 import type { ConnectionsConfig } from '../connections/types.js';
@@ -193,4 +194,9 @@ export type FrogBotConfig = Omit<PayloadConfig, FrogBotOverridden> & {
    * themselves back from Payload's `config.plugins`. Set by FrogBot plugins.
    */
   _payloadPlugins?: NonNullable<PayloadConfig['plugins']>;
+  /**
+   * Internal. Extends the chat artifacts collection and runs before a chat is deleted for good. Set
+   * by FrogBot plugins.
+   */
+  _chatArtifacts?: ChatArtifactsExtension[];
 };

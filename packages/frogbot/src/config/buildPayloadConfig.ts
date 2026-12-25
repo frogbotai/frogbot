@@ -169,6 +169,7 @@ export function buildPayloadConfig({
   }
 
   const {
+    _chatArtifacts,
     _payloadPlugins: payloadPlugins,
     agents: _agents,
     ai: _ai,

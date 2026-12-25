@@ -10,7 +10,6 @@ import type {
   CollectionConfig,
   DocID,
 } from '../collections/config/types.js';
-import type { FrogBotConfig } from '../config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -21,43 +20,16 @@ export const CHAT_ARTIFACTS_SLUG = 'frogbot-chat-artifacts';
 /** Set on `req.context` when detaching an artifact from a deleted chat so `beforeChange` allows `chat: null`. */
 export const ARTIFACT_DETACH_CHAT_CONTEXT_KEY = 'frogbotArtifactDetachChat';
 
-const ARTIFACT_HOOKS_KEY = '__frogbotChatArtifactsHooks';
-
-export type ArtifactsCollectionTransform = (
-  collection: CollectionConfig,
-  context: { chatsSlug: string; kinds: readonly AnyArtifactKind[] },
-) => CollectionConfig;
-
-export type ChatArtifactsHook = {
-  transform?: ArtifactsCollectionTransform;
+/** What a plugin adds to the chat artifacts collection. */
+export type ChatArtifactsExtension = {
+  /** Returns the collection with the plugin's fields, access and hooks added. */
+  collection?: (
+    collection: CollectionConfig,
+    context: { chatsSlug: string; kinds: readonly AnyArtifactKind[] },
+  ) => CollectionConfig;
+  /** Runs before a chat is deleted for good, while its files still exist. */
   beforeChatDelete?: CollectionBeforeDeleteHook;
 };
-
-/** Registers a plugin hook to extend `frogbot-chat-artifacts` and run before chat deletion cascades. */
-export function withChatArtifactsHook(
-  config: FrogBotConfig,
-  hook: ChatArtifactsHook,
-): FrogBotConfig {
-  const custom = (config.custom ?? {}) as Record<string, unknown>;
-  const existing = Array.isArray(custom[ARTIFACT_HOOKS_KEY])
-    ? (custom[ARTIFACT_HOOKS_KEY] as ChatArtifactsHook[])
-    : [];
-
-  return {
-    ...config,
-    custom: {
-      ...custom,
-      [ARTIFACT_HOOKS_KEY]: [...existing, hook],
-    },
-  };
-}
-
-export function getChatArtifactsHooks(config: FrogBotConfig): readonly ChatArtifactsHook[] {
-  const custom = config.custom as Record<string, unknown> | undefined;
-  const hooks = custom?.[ARTIFACT_HOOKS_KEY];
-
-  return Array.isArray(hooks) ? (hooks as ChatArtifactsHook[]) : [];
-}
 
 /**
  * Set on a write's `context`, to the run's chat id, to save it as the agent's. Only core's artifact
