@@ -11,6 +11,7 @@ import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../../__helpers/shared/clearAndSeed/index.js';
 import { dealTools } from './config.js';
+import type { UndoAccount, UndoDeal, UndoUser } from './frogbot-types.js';
 import {
   accountsSlug,
   agentSlug,
@@ -26,17 +27,19 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const password = 'frogbot-int-password';
 const updateRecords = dealTools[7];
 
-type User = { id: number | string; email: string; role: string };
+type User = UndoUser;
 
-type Deal = Record<string, unknown> & { id: number | string };
+type Deal = UndoDeal | UndoAccount;
 
-type Output = { docs: Deal[]; errors: unknown[]; changes?: RecordChange[] };
+type DealSlug = typeof dealsSlug | typeof accountsSlug;
+
+type Output = { docs: Record<string, unknown>[]; errors: unknown[]; changes?: RecordChange[] };
 
 describe('undo an agent edit', () => {
   let booted: BootedFrogBot;
   let editor: User;
   let viewer: User;
-  let chatId: number | string;
+  let chatId: number;
   let calls = 0;
 
   beforeAll(async () => {
@@ -62,7 +65,7 @@ describe('undo an agent edit', () => {
     chatId = await createChat(editor);
   });
 
-  function createUser(email: string, role: string): Promise<User> {
+  function createUser(email: string, role: User['role']): Promise<User> {
     return booted.frogbot.create({
       collection: usersSlug,
       data: { email, password, role },
@@ -70,7 +73,7 @@ describe('undo an agent edit', () => {
     });
   }
 
-  async function createChat(user: User): Promise<number | string> {
+  async function createChat(user: User): Promise<number> {
     const chat = await booted.frogbot.create({
       collection: chatsSlug,
       data: { user: user.id, agent: agentSlug },
@@ -84,7 +87,7 @@ describe('undo an agent edit', () => {
     return booted.frogbot.createRequest(user ? { user: { ...user, collection: usersSlug } } : {});
   }
 
-  function createDeal(collection = dealsSlug): Promise<Deal> {
+  function createDeal(collection: DealSlug = dealsSlug): Promise<Deal> {
     return booted.frogbot.create({
       collection,
       data: {
@@ -97,7 +100,7 @@ describe('undo an agent edit', () => {
     });
   }
 
-  function readDeal(id: Deal['id'], collection = dealsSlug): Promise<Deal> {
+  function readDeal(id: Deal['id'], collection: DealSlug = dealsSlug): Promise<Deal> {
     return booted.frogbot.findByID({
       collection,
       id,
@@ -107,7 +110,11 @@ describe('undo an agent edit', () => {
     });
   }
 
-  function saveDeal(id: Deal['id'], data: Record<string, unknown>, collection = dealsSlug) {
+  function saveDeal(
+    id: Deal['id'],
+    data: Record<string, unknown>,
+    collection: DealSlug = dealsSlug,
+  ) {
     return booted.frogbot.update({
       collection,
       id,
@@ -119,7 +126,7 @@ describe('undo an agent edit', () => {
 
   async function agentEdits(
     input: Record<string, unknown>,
-    options: { chat?: number | string; user?: User } = {},
+    options: { chat?: number; user?: User } = {},
   ): Promise<{ messageId: string; output: Output }> {
     calls += 1;
 
@@ -542,13 +549,16 @@ describe('undo an agent edit', () => {
         overrideAccess: true,
       });
 
-      const parts = message.parts as Array<{ output: Output }>;
       const forged = { ...change, old: 'won' };
 
       await booted.frogbot.update({
         collection: messagesSlug,
         id: messageId,
-        data: { parts: [{ ...parts[0], output: { ...output, changes: [forged] } }] },
+        data: {
+          parts: message.parts.map(
+            (part) => ({ ...part, output: { ...output, changes: [forged] } }) as typeof part,
+          ),
+        },
         overrideAccess: true,
       });
 
