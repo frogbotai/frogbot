@@ -26,8 +26,6 @@ export type WeekRowLayout = {
 export const DAY_ROW_PITCH = 22;
 export const DAY_BAR_HEIGHT = 20;
 
-const MINUTES_PER_HOUR = 60;
-
 /** Start day, then longer first, then id, so twins never swap between renders. */
 export function compareDayItems(a: DayItem, b: DayItem): number {
   return (
@@ -169,16 +167,4 @@ export function layoutWeekRow(
 /** The all-day row's height in px: 4 px of padding plus a 22 px pitch per row, at least 26 px. */
 export function allDayHeight(rows: number, { cap = 4, expanded = false } = {}): number {
   return Math.max(26, 4 + DAY_ROW_PITCH * (expanded ? rows : Math.min(rows, cap)));
-}
-
-/**
- * Whether a timed event belongs in the all-day row: about a day or more of real time, read
- * through daylight-saving changes (logic-specs §13). `elapsedMinutes` is the real duration;
- * `reachesNextDay` is whether the end is at or past the start's wall-clock time on the next day.
- */
-export function isMultiDay(elapsedMinutes: number, reachesNextDay: boolean): boolean {
-  return (
-    elapsedMinutes >= 25 * MINUTES_PER_HOUR - 1 ||
-    (elapsedMinutes >= 23 * MINUTES_PER_HOUR - 1 && reachesNextDay)
-  );
 }

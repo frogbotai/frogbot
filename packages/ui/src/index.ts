@@ -32,7 +32,6 @@ export {
 export {
   allDayHeight,
   type DayItem,
-  isMultiDay,
   layoutWeekRow,
   packRows,
   type WeekBar,
