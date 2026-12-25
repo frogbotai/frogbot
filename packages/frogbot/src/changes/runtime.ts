@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 
 import {
   type Config,
@@ -37,6 +38,7 @@ type ChangesState = ChangesRuntime & {
 };
 
 const CHANNEL = 'frogbot:changes';
+const SIGN_INS_PER_TURN = 10;
 
 const runtimes = new WeakMap<Payload, ChangesState>();
 const wrapped = new WeakSet<object>();
@@ -48,7 +50,12 @@ export function getChangesRuntime(payload: Payload): ChangesRuntime | undefined 
 function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>();
 
-  for (const item of items) groups.set(key(item), [...(groups.get(key(item)) ?? []), item]);
+  for (const item of items) {
+    const group = groups.get(key(item));
+
+    if (group) group.push(item);
+    else groups.set(key(item), [item]);
+  }
 
   return groups;
 }
@@ -127,42 +134,50 @@ async function authenticate({
 
 async function dispatch({
   changes,
+  fail,
   payload,
   subscribers,
 }: {
   changes: RecordChange[];
+  fail: (error: unknown) => void;
   payload: Payload;
   subscribers: ChangesSubscriber[];
 }): Promise<void> {
   const byCredential = groupBy(subscribers, ({ headers }) => JSON.stringify([...headers]));
+  const sending: Promise<void>[] = [];
 
-  await Promise.all(
-    [...byCredential.values()].map(async (group) => {
-      const wanted = changes.filter((change) =>
-        group.some((subscriber) => wants(subscriber, change.collection)),
+  const sendTo = async (group: ChangesSubscriber[]) => {
+    const wanted = changes.filter((change) =>
+      group.some((subscriber) => wants(subscriber, change.collection)),
+    );
+
+    if (!wanted.length) return;
+
+    const user = await authenticate({ headers: group[0].headers, payload }).catch(fail);
+    const allowed = user && (await readable({ changes: wanted, payload, user }).catch(fail));
+
+    if (!allowed) {
+      for (const subscriber of group) subscriber.close();
+
+      return;
+    }
+
+    for (const subscriber of group) {
+      const sent = wanted.filter(
+        (change) => allowed.has(change) && wants(subscriber, change.collection),
       );
 
-      if (!wanted.length) return;
+      if (sent.length) subscriber.send(sent);
+    }
+  };
 
-      const user = await authenticate({ headers: group[0].headers, payload });
+  for (const group of byCredential.values()) {
+    if (sending.length && sending.length % SIGN_INS_PER_TURN === 0) await nextTurn();
 
-      if (!user) {
-        for (const subscriber of group) subscriber.close();
+    sending.push(sendTo(group));
+  }
 
-        return;
-      }
-
-      const allowed = await readable({ changes: wanted, payload, user });
-
-      for (const subscriber of group) {
-        const sent = wanted.filter(
-          (change) => allowed.has(change) && wants(subscriber, change.collection),
-        );
-
-        if (sent.length) subscriber.send(sent);
-      }
-    }),
-  );
+  await Promise.all(sending);
 }
 
 function isChange(value: unknown): value is RecordChange {
@@ -198,6 +213,7 @@ function createChangesRuntime({ payload }: { payload: Payload }): ChangesState {
   const instance = randomUUID();
   const pending = new Map<number | string, RecordChange[]>();
   const subscribers = new Set<ChangesSubscriber>();
+  const waiting: RecordChange[] = [];
   let queue = Promise.resolve();
   let bus: Promise<(() => Promise<void>) | undefined> | undefined;
 
@@ -207,9 +223,15 @@ function createChangesRuntime({ payload }: { payload: Payload }): ChangesState {
   const deliver = (changes: RecordChange[]) => {
     if (!subscribers.size) return;
 
-    const current = [...subscribers];
+    if (!waiting.length) {
+      queue = queue
+        .then(() =>
+          dispatch({ changes: waiting.splice(0), fail, payload, subscribers: [...subscribers] }),
+        )
+        .catch(fail);
+    }
 
-    queue = queue.then(() => dispatch({ changes, payload, subscribers: current })).catch(fail);
+    for (const change of changes) waiting.push(change);
   };
 
   const publish = (changes: RecordChange[]) => {
@@ -238,7 +260,9 @@ function createChangesRuntime({ payload }: { payload: Payload }): ChangesState {
 
   const state: ChangesState = {
     record({ change, transactionID }) {
-      if (transactionID === undefined || transactionID === null) return publish([change]);
+      if (typeof transactionID !== 'number' && typeof transactionID !== 'string') {
+        return publish([change]);
+      }
 
       pending.set(transactionID, [...(pending.get(transactionID) ?? []), change]);
     },
