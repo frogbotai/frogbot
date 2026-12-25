@@ -213,6 +213,7 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
           contextRefs === undefined ? loaded.vm.contextRefs.map(refKey) : contextKeys(contextRefs),
         ...(loaded.vm.environment ? { environment: loaded.vm.environment } : {}),
         machine: loaded.vm.machine,
+        branchOf: loaded.vm.id,
       });
 
       const attempt = (async () => {
