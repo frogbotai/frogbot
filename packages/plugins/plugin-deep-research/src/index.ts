@@ -6,7 +6,6 @@ import { runsCollection } from './runs.js';
 import { CARD } from './tools.js';
 import type { DeepResearchPluginOptions } from './types.js';
 
-export { type SearchResult, searchResults } from './search.js';
 export type { DeepResearchStarted } from './tools.js';
 export { deepResearch, readResearch } from './tools.js';
 export type { DeepResearchPluginOptions, DeepResearchSearch, DeepResearchStatus } from './types.js';
