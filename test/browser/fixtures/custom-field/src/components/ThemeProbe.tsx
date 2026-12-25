@@ -32,7 +32,7 @@ export function ThemeProbe() {
           <DropdownMenuItem>Archive</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <CodeBlock code="const status = 'draft';" data-testid="theme-probe-code" role="user" />
+      <CodeBlock code="const status = 'draft';" data-testid="theme-probe-code" />
       <ThemeProvider mode="dark">
         <Button data-testid="theme-probe-dark-default" type="button">
           Publish

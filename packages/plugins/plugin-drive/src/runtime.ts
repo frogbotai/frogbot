@@ -1,6 +1,11 @@
-import type { Access, AnyArtifactKind, DocID, FrogBotRequest } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
-import type { Where } from 'payload';
+import {
+  type Access,
+  type AccessResult,
+  type AnyArtifactKind,
+  type DocID,
+  executeAccess,
+  type FrogBotRequest,
+} from 'frogbot';
 
 import { driveError } from './errors.js';
 import type {
@@ -36,8 +41,6 @@ export type DriveRuntime = {
 };
 
 export type DriveOperation = 'create' | 'read' | 'update' | 'delete';
-
-type AccessResult = boolean | Where;
 
 export const ADOPT_TASK = 'drive-adopt';
 
@@ -194,7 +197,7 @@ export async function writeEach(
       collection,
       id,
       data,
-      req: toPayloadRequest(req),
+      req,
       returning: false,
     });
   }
@@ -224,11 +227,9 @@ async function operationAccess(
   slug: string,
   operation: DriveOperation,
 ): Promise<AccessResult> {
-  const payloadReq = toPayloadRequest(req);
-  const rule = payloadReq.payload.collections[slug]?.config.access[operation] as
-    ((args: { req: typeof payloadReq }) => AccessResult | Promise<AccessResult>) | undefined;
+  const rule = req.frogbot.collections[slug]?.config.access[operation];
 
-  return rule ? await rule({ req: payloadReq }) : false;
+  return rule ? await executeAccess({ disableErrors: true, req, slug }, rule) : false;
 }
 
 /** Checks a browse page with the same collection rule as bulk writes, once per item kind. */

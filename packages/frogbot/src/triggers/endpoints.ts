@@ -1,10 +1,8 @@
-import { addDataAndFileToRequest } from 'payload';
-
 import { getChannelHost } from '../channels/host.js';
 import type { Endpoint } from '../endpoints/types.js';
 import { pieceInstanceRuntime } from '../pieces/definePiece.js';
-import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { addDataAndFileToRequest } from '../utilities/request.js';
 import { TRIGGER_SUBSCRIPTIONS_SLUG } from './collection.js';
 import { dispatchTriggerEvents } from './dispatch.js';
 import { parseSubscriptionInput } from './input.js';
@@ -12,12 +10,9 @@ import { requiresAdapterVerification } from './registry.js';
 import type { Subscription } from './subscriptions.js';
 import type { TriggerSubscriber } from './types.js';
 
-function requestClone(req: FrogBotRequest): FrogBotRequest {
-  return Object.assign(req.clone!(), Object.fromEntries(Object.entries(req))) as FrogBotRequest;
-}
-
-function channelRequestClone(req: FrogBotRequest): Request {
-  return Object.assign(req.clone!(), Object.fromEntries(Object.entries(req)));
+function requestClone(req: FrogBotRequest): FrogBotRequest & Request {
+  return Object.assign(req.clone!(), Object.fromEntries(Object.entries(req))) as FrogBotRequest &
+    Request;
 }
 
 async function handler(req: FrogBotRequest): Promise<Response> {
@@ -32,7 +27,7 @@ async function handler(req: FrogBotRequest): Promise<Response> {
   const webhookReq = Object.assign(requestClone(req), { user: null });
   const channelRequest =
     !subscription && (entry.channelAgentSlug || requiresAdapterVerification(entry))
-      ? channelRequestClone(req)
+      ? requestClone(req)
       : undefined;
 
   const channelHost = channelRequest ? getChannelHost(req.frogbot) : undefined;
@@ -131,7 +126,7 @@ async function dispatchWebhookTriggers({
   }
 
   const parsedReq = requestClone(webhookReq);
-  await addDataAndFileToRequest(toPayloadRequest(parsedReq));
+  await addDataAndFileToRequest(parsedReq);
   webhookReq.data = parsedReq.data;
   const handshake = definition.webhook?.handshake
     ? await definition.webhook.handshake({
@@ -159,9 +154,7 @@ async function dispatchWebhookTriggers({
 
     if (!subscribers.length) return new Response(null, { status: 404 });
   } else {
-    if (!definition.webhook) return new Response(null, { status: 404 });
-
-    const event = definition.webhook.parse?.({ req: requestClone(webhookReq) }).event;
+    const event = definition.webhook?.parse?.({ req: requestClone(webhookReq) }).event;
 
     subscribers = entry.subscribers.filter(
       (candidate) =>
@@ -187,6 +180,7 @@ async function dispatchWebhookTriggers({
         client: await runtime.client({ req: triggerReq }),
         options: runtime.options,
         req: triggerReq,
+        signal: triggerReq.signal ?? undefined,
       };
 
       if (trigger.type === 'webhook') {

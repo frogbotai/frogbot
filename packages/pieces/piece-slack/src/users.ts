@@ -1,4 +1,4 @@
-import { quoted } from 'frogbot/pieces';
+import { quoted, times } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { type SlackClient, slackResponse, slackValue, slackValues } from './client.js';
@@ -52,22 +52,15 @@ export const findUserByHandle = defineAction({
       body: { limit: 1000 },
     });
 
-    const found = members.find((member) => {
-      if (!member || typeof member !== 'object' || !('profile' in member)) return false;
-
-      const profile = member.profile;
-
-      return (
+    const found = members.find(
+      ({ profile }) =>
         profile &&
         typeof profile === 'object' &&
         'display_name' in profile &&
-        profile.display_name === handle
-      );
-    });
+        profile.display_name === handle,
+    );
 
-    if (!found || typeof found !== 'object') {
-      throw new Error(`Could not find user with handle @${handle}`);
-    }
+    if (!found) throw new Error(`Could not find user with handle @${handle}`);
 
     return found;
   },
@@ -97,8 +90,7 @@ const listUsersInput = z.object({
 export const listUsers = defineAction({
   slug: 'listUsers',
   label: { en: 'List users' },
-  summary: ({ calls }) =>
-    calls.length === 1 ? 'listed Slack users' : `listed Slack users ${calls.length} times`,
+  summary: times('listed Slack users'),
   description: 'List all users in the workspace.',
   input: listUsersInput,
   output: slackValues,
@@ -110,13 +102,11 @@ export const listUsers = defineAction({
       body: { limit: 1000 },
     });
 
-    return members.filter((member) => {
-      if (!member || typeof member !== 'object') return false;
-      if (!input.includeBots && 'is_bot' in member && member.is_bot === true) return false;
-      if (!input.includeDisabled && 'deleted' in member && member.deleted === true) return false;
-
-      return true;
-    });
+    return members.filter(
+      (member) =>
+        (input.includeBots || member.is_bot !== true) &&
+        (input.includeDisabled || member.deleted !== true),
+    );
   },
 });
 

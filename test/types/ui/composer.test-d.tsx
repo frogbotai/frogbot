@@ -55,15 +55,13 @@ export const provided = (
     <Composer
       aria-label="Ask"
       onSubmit={(prompt, attachments) => void [prompt.text, prompt.mentions, attachments]}
-      submitContent="Send"
-      stopContent="Stop"
     />
   </ChatProvider>
 );
 
 export const textarea = (
   // @ts-expect-error Composer is no longer a textarea and has no controlled value.
-  <Composer value="Hello" onSubmit={() => {}} submitContent="Send" stopContent="Stop" />
+  <Composer value="Hello" onSubmit={() => {}} />
 );
 
 export function SnippetButton() {

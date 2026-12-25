@@ -341,6 +341,7 @@ export function sanitizeAI(
     smallModel: ai.smallModel,
     compaction: sanitizeCompaction(ai.compaction),
     transcriptionModel: ai.transcriptionModel,
+    transcriptionLanguage: ai.transcriptionLanguage,
     speechModel: ai.speechModel,
     speechVoice: ai.speechVoice,
     hooks,

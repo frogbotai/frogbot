@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { additionalPropertiesToRetrieve, propertyName } from '../actions/crud.js';
-import { type HubSpotClient, signal } from '../client.js';
+import type { HubSpotClient } from '../client.js';
 import { definePollingTrigger } from '../define.js';
 import {
   companies,
@@ -41,13 +41,13 @@ function recordTrigger<const TSlug extends string, TObject extends z.ZodRawShape
     schedule,
     input,
     output: crmRecord,
-    run({ client, input: values, cursor, req }) {
+    run({ client, input: values, cursor, signal }) {
       return pollSearch(client, {
         cursor,
         objectType: object.objectType(values),
         timeProperty: object[time],
         properties: retrieve(object, values),
-        signal: signal(req),
+        signal,
       });
     },
   });
@@ -114,7 +114,7 @@ function propertyChangeTrigger<const TSlug extends string, TObject extends z.Zod
     schedule,
     input,
     output: crmRecord,
-    run({ client, input: parsed, cursor, req }) {
+    run({ client, input: parsed, cursor, signal }) {
       const values: Values = parsed;
       const objectType = object.objectType(values);
       const property = String(values.propertyName);
@@ -126,9 +126,8 @@ function propertyChangeTrigger<const TSlug extends string, TObject extends z.Zod
         timeProperty: object.modified,
         properties,
         filters: [{ propertyName: property, operator: 'HAS_PROPERTY' }],
-        items: (records) =>
-          changes(client, { objectType, property, properties, signal: signal(req) }, records),
-        signal: signal(req),
+        items: (records) => changes(client, { objectType, property, properties, signal }, records),
+        signal,
       });
     },
   });
@@ -261,7 +260,7 @@ export const dealStageUpdated = definePollingTrigger({
     additionalPropertiesToRetrieve,
   }),
   output: crmRecord,
-  run({ client, input, cursor, req }) {
+  run({ client, input, cursor, signal }) {
     return pollSearch(client, {
       cursor,
       objectType: 'deals',
@@ -271,7 +270,7 @@ export const dealStageUpdated = definePollingTrigger({
         { propertyName: 'pipeline', operator: 'EQ', value: input.pipelineId },
         { propertyName: 'dealstage', operator: 'EQ', value: input.stageId },
       ],
-      signal: signal(req),
+      signal,
     });
   },
 });

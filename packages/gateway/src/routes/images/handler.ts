@@ -2,9 +2,7 @@ import type { Attributes } from '@opentelemetry/api';
 import { generateImage } from 'ai';
 import { Hono } from 'hono';
 
-import { isClientAbort } from '../../errors/clientAbort.js';
-import { toContentfulStatus, toOpenAIErrorResponse } from '../../errors/envelope.js';
-import { headersForError } from '../../errors/normalizeAiSdkError.js';
+import { openAIErrorHandler } from '../../errors/errorHandler.js';
 import {
   type GatewayEnv,
   type HookPhase,
@@ -25,7 +23,6 @@ import { createUpstreamSignal } from '../../shared/upstreamTimeout.js';
 import { prepareForwardHeaders } from '../../utils/headers.js';
 import { parseJsonBody } from '../../utils/parseJsonBody.js';
 import { ensureRequestId } from '../../utils/requestId.js';
-import { GATEWAY_PACKAGE_VERSION } from '../../version.js';
 import { parseImagesRequest } from './schema.js';
 import {
   assertSupportedResponseFormat,
@@ -108,9 +105,7 @@ export function imagesRoute(ctx: ImagesRouteContext) {
         providerName: resolved.providerName,
       });
 
-      const headers = prepareForwardHeaders(c.req.raw.headers, {
-        userAgent: `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`,
-      });
+      const headers = prepareForwardHeaders(c.req.raw.headers);
 
       await runHooks(hooks.beforeUpstream, {
         ...base,
@@ -181,21 +176,7 @@ export function imagesRoute(ctx: ImagesRouteContext) {
     }
   });
 
-  app.onError((err, c) => {
-    if (isClientAbort(err, c.req.raw.signal)) {
-      return new Response(null, { status: 499 });
-    }
-
-    const requestId = ensureRequestId(c.req.raw);
-    c.header('x-request-id', requestId);
-    const { body, status } = toOpenAIErrorResponse(err, { requestId });
-
-    for (const [k, v] of Object.entries(headersForError(err, status))) {
-      c.header(k, v);
-    }
-
-    return c.json(body, toContentfulStatus(status));
-  });
+  app.onError(openAIErrorHandler);
 
   return app;
 }

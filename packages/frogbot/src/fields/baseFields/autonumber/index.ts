@@ -3,7 +3,7 @@ import type { AutonumberEntry } from '../../../config/sanitized.js';
 import { insertIfMissing } from '../../../database/insertIfMissing.js';
 import { isFrogBotError } from '../../../errors/FrogBotError.js';
 import type { KV } from '../../../kv/types.js';
-import { toPayloadRequest } from '../../../seams/request.js';
+import { toPayloadDatabase, toPayloadRequest } from '../../../seams/request.js';
 import type { PayloadRequest } from '../../../types/payload.js';
 import type { FrogBotRequest } from '../../../types/request.js';
 import type { FieldHook, NumberField } from '../../config/types.js';
@@ -51,7 +51,7 @@ export type AutonumberFieldArgs = Omit<
 };
 
 type Numbering = {
-  db: FrogBotRequest['frogbot']['db'];
+  db: PayloadRequest['payload']['db'];
   entry: AutonumberEntry;
   joined: boolean;
   kv: KV;
@@ -174,7 +174,7 @@ async function assignAutonumber({
         : numberAt(
             await storedRecord({
               collection: collection!,
-              db: req.frogbot.db,
+              db: toPayloadDatabase(req.frogbot.db),
               id,
               req: payloadReq,
             }),
@@ -293,7 +293,8 @@ async function numbering({
   req: FrogBotRequest;
   scopeID?: DocID;
 }): Promise<Numbering> {
-  const { db, kv } = req.frogbot;
+  const db = toPayloadDatabase(req.frogbot.db);
+  const { kv } = req.frogbot;
   const payloadReq = toPayloadRequest(req);
   const joined = db.name !== 'mongoose' && Boolean(await payloadReq.transactionID);
 

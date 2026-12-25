@@ -9,23 +9,6 @@ export function toItem({ kind, id }: DriveEntry): DriveItem {
   return { kind, id };
 }
 
-const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
-
-/** A file size such as `1.2 MB`. */
-export function formatSize(bytes: number | null | undefined): string {
-  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return '';
-
-  let value = bytes;
-  let unit = 0;
-
-  while (value >= 1024 && unit < UNITS.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-
-  return `${unit === 0 || value >= 10 ? Math.round(value) : value.toFixed(1)} ${UNITS[unit]}`;
-}
-
 /** A date as today's time, or a short date. */
 export function formatDate(value: string | null | undefined, now = new Date()): string {
   if (!value) return '';

@@ -134,6 +134,7 @@ async function poll(frogbot: FrogBot, { agentSlug, instanceSlug, triggerSlug }: 
       client: await runtime.client({ req }),
       options: runtime.options,
       req,
+      signal: req.signal ?? undefined,
     });
 
     if (row.state != null) {

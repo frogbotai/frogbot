@@ -158,7 +158,7 @@ Example: AI policy (model allowlists, monthly budgets, spend counters) goes in a
 | `packages`           | a workspace folder has no tracked `package.json`                                                                                                                                                                      |
 | `scripts`            | a root script has no row in the command table above (or the reverse), or a package has scripts beyond the three                                                                                                       |
 | `ui-architecture`    | `packages/ui` uses forbidden imports, globals or strings                                                                                                                                                              |
-| `package-boundaries` | `@frogbotai/ui` imports Payload or admin code outside `src/admin`, any of it imports Next, another package imports `@payloadcms/ui`, or its manifest installs Payload or names Next                                   |
+| `package-boundaries` | `@frogbotai/ui` uses Payload outside `src/admin` or Next, its manifest installs either, another package imports `@payloadcms/ui`, or code outside the Payload layer converts a request or config or reads `.payload`  |
 | `generated`          | a tracked `importMap.js`, `frogbot-types.ts` or `piece-types.ts` is stale (`--full` only; `--write` rewrites them)                                                                                                    |
 | `test-types`         | `test/` or a template has a type error beyond `test/typecheck-baseline.json`, or fewer than it lists (`--full` and CI's `test-types` job only; `--write` lowers it)                                                   |
 | `typed-lint`         | a changed `.ts` or `.tsx` file breaks a type-aware rule in `.oxlintrc.json` (run on oxlint), or one of its `"warn"` overrides no longer warns (`--all` lints every file, as CI's `types` job does)                    |
@@ -166,6 +166,8 @@ Example: AI policy (model allowlists, monthly budgets, spend counters) goes in a
 | `single-frogbot`     | a package lists `frogbot` as a regular dependency, or `frogbot` has framework peers                                                                                                                                   |
 | `peer-variants`      | a dependency of several workspace folders installs as two peer variants of one version in `pnpm-lock.yaml`                                                                                                            |
 | `ticket-docs`        | a ticket folder disagrees with the templates, `.idea/_process/decisions.md` or the plan (main checkout only)                                                                                                          |
+
+`package-boundaries` treats `frogbot`, `ui/src/admin`, `next`, `db-*`, `storage-*` and `graphql` as the Payload layer (DR-192). Every other package, `richtext-lexical` and the plugins included, and every template and example, in `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs` and `.cjs`, may not use a request or config converter from `frogbot/internal` (`toPayloadRequest`, `attachRegisteredFrogBot`, `toPayload*`, `fromPayload*`, `wrapPayloadPlugin`, ...) or read `.payload` from a request or props. `KNOWN_GAPS` in `scripts/check-package-boundaries.mjs` counts the uses each file may keep until `frogbot` has a public piece for them.
 
 ## Code style
 

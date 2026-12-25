@@ -101,7 +101,7 @@ describe.each(table)('%s follows the customApiCall contract', (_name, row) => {
       headers: { 'content-type': 'image/png' },
       body: {
         id: 9,
-        name: 'out.png',
+        filename: 'out.png',
         mimeType: 'image/png',
         size: 3,
         url: '/api/files/file/out.png',

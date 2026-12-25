@@ -7,5 +7,5 @@ export function slideClass(slide: Slide) {
 
 /** Whether a `className` already names an `fb-slide-*` class, so a default direction should step aside. */
 export function namesSlide(className: string | undefined) {
-  return /\bfb-slide-(?:(?:up|right|left|down)-[123]|none)(?![\w-])/.test(className ?? '');
+  return /\bfb-slide-(?:(?:up|right|left|down)-1|none)(?![\w-])/.test(className ?? '');
 }

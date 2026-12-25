@@ -2,6 +2,7 @@ import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
+import { occurrence } from './meetings.js';
 
 const createRegistrantInput = z.object({
   meeting_id: z.string().min(1),
@@ -45,14 +46,7 @@ const registrant = z.object({
   registrant_id: z.string(),
   start_time: z.string(),
   topic: z.string(),
-  occurrences: z.array(
-    z.object({
-      duration: z.number(),
-      occurrence_id: z.string(),
-      start_time: z.string(),
-      status: z.string(),
-    }),
-  ),
+  occurrences: z.array(occurrence),
   participant_pin_code: z.number(),
 });
 
@@ -70,7 +64,7 @@ export const createMeetingRegistrant = defineAction({
   description: 'Register an attendee for a Zoom meeting.',
   input: createRegistrantInput,
   output: registrant,
-  async run({ input, client, req }) {
+  async run({ input, client, signal }) {
     const { meeting_id, custom_questions, ...body } = input;
 
     const response = await client({
@@ -87,7 +81,7 @@ export const createMeetingRegistrant = defineAction({
             }
           : {}),
       },
-      signal: req.signal ?? undefined,
+      signal,
     });
 
     return response as z.output<typeof registrant>;
