@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -14,7 +14,7 @@ const PLUGINS = 'packages/plugins';
 
 const TICKET = /^\d+[a-z]?$/;
 
-const SKIPPED = /\.spec\.[^/]+$|\.test-d\.ts$/;
+const SKIPPED = ['**/*.spec.*', '**/*.test-d.ts'];
 
 function escape(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -46,25 +46,10 @@ export function coreBoundaryPatterns({ root = ROOT } = {}) {
   ];
 }
 
-function walk(dir) {
-  if (!existsSync(dir)) return [];
-
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const file = path.join(dir, entry.name);
-
-    if (entry.isDirectory()) return walk(file);
-
-    return entry.isFile() && !SKIPPED.test(entry.name) ? [file] : [];
-  });
-}
-
 export function coreFiles({ root = ROOT } = {}) {
-  return walk(path.join(root, CORE))
-    .map((file) => ({
-      file: path.relative(root, file).split(path.sep).join('/'),
-      content: readFileSync(file, 'utf8'),
-    }))
-    .sort((a, b) => a.file.localeCompare(b.file));
+  return globSync(`${CORE}/**/*.*`, { cwd: root, exclude: SKIPPED })
+    .sort()
+    .map((file) => ({ file, content: readFileSync(path.join(root, file), 'utf8') }));
 }
 
 function baselineProblems(baseline) {

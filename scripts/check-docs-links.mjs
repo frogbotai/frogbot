@@ -73,17 +73,6 @@ function flattenPages(items, pages = []) {
   return pages;
 }
 
-function* walk(directory) {
-  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-    if (entry.name === '.mintlify' || entry.name === 'snippets') continue;
-
-    const file = path.join(directory, entry.name);
-
-    if (entry.isDirectory()) yield* walk(file);
-    else if (entry.name.endsWith('.mdx')) yield file;
-  }
-}
-
 function ownerOf(id) {
   const [directory] = id.split('/');
 
@@ -196,7 +185,11 @@ function listedElsewhere(id, tab) {
   return [...navByTab].some(([name, pages]) => name !== tab && pages.includes(id));
 }
 
-const allFiles = [...walk(root)];
+const allFiles = fs
+  .globSync('**/*.mdx', { cwd: root, exclude: ['snippets/**'] })
+  .sort()
+  .map((file) => path.join(root, file));
+
 const scanned = new Map();
 const ownedIds = new Set();
 

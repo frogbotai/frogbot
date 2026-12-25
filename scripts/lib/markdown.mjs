@@ -52,3 +52,46 @@ export function headingAnchors(source) {
 
   return anchors;
 }
+
+/** The fenced code blocks, each `line` its first line of code, and the lines outside them. */
+export function docsFences(content) {
+  const fences = [];
+  const outside = [];
+  let open;
+
+  content.split('\n').forEach((line, index) => {
+    const match = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+
+    if (open) {
+      if (
+        match &&
+        match[1][0] === open.char &&
+        match[1].length >= open.length &&
+        !match[2].trim()
+      ) {
+        fences.push(open);
+        open = undefined;
+      } else {
+        open.content += `${line}\n`;
+      }
+
+      return;
+    }
+
+    if (match) {
+      open = {
+        char: match[1][0],
+        length: match[1].length,
+        language: match[2].trim().split(/\s+/, 1)[0],
+        line: index + 2,
+        content: '',
+      };
+    } else {
+      outside.push({ line: index + 1, content: line });
+    }
+  });
+
+  if (open) fences.push(open);
+
+  return { fences, outside };
+}

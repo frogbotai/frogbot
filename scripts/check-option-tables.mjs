@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
 
-import { docsFences, docsFiles, docsPackages, typesPaths } from './check-docs-references.mjs';
+import { docsFiles, docsPackages, typesPaths } from './check-docs-references.mjs';
+import { docsFences } from './lib/markdown.mjs';
 import { ROOT } from './lib/workspace.mjs';
 
 export const REGISTRY = path.join(ROOT, 'docs', 'option-tables.json');
