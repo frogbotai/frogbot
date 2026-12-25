@@ -13,7 +13,10 @@ import { fromSamples } from './context';
 /** On `context` only while the pay link hook writes the link, so nothing else can change it. */
 const PAY_LINK = 'payLink';
 
-/** The Stripe API version these calls are written against: it has ad-hoc prices on Payment Links. */
+/**
+ * The Stripe API version these calls are written against: it has ad-hoc prices on Payment Links.
+ * The SDK the Stripe plugin installs is older than that, so these calls use fetch.
+ */
 const STRIPE_VERSION = '2025-07-30.basil';
 
 type Params = {
@@ -21,7 +24,7 @@ type Params = {
 };
 
 /** Flattens `params` into Stripe's form encoding, such as `line_items[0][quantity]=1`. */
-export function stripeForm(params: Params, prefix = ''): URLSearchParams {
+function stripeForm(params: Params): URLSearchParams {
   const form = new URLSearchParams();
 
   const add = (key: string, value: Params[string]) => {
@@ -40,15 +43,13 @@ export function stripeForm(params: Params, prefix = ''): URLSearchParams {
     for (const [name, item] of entries) add(`${key}[${name}]`, item);
   };
 
-  for (const [name, value] of Object.entries(params)) {
-    add(prefix ? `${prefix}[${name}]` : name, value);
-  }
+  for (const [name, value] of Object.entries(params)) add(name, value);
 
   return form;
 }
 
 /** Posts to the Stripe API and returns the object it answers with. Throws Stripe's message on a refusal. */
-export async function stripeRequest<T>({
+async function stripeRequest<T>({
   params,
   path,
   secretKey,
@@ -94,6 +95,20 @@ const payable = (doc: {
   typeof doc.total === 'number' &&
   doc.total > 0;
 
+/** Asks Stripe to switch a pay link off. Throws when Stripe refuses. */
+const deactivate = ({
+  linkId,
+  secretKey,
+}: {
+  linkId: string;
+  secretKey: string;
+}) =>
+  stripeRequest({
+    secretKey,
+    path: `payment_links/${encodeURIComponent(linkId)}`,
+    params: { active: false },
+  });
+
 /**
  * Switches a pay link off at Stripe. A refusal is logged and doesn't stop the save: an invoice
  * that is paid, void or deleted must save even while Stripe is unreachable or the key has changed.
@@ -108,11 +123,7 @@ async function switchOff({
   secretKey: string;
 }) {
   try {
-    await stripeRequest({
-      secretKey,
-      path: `payment_links/${encodeURIComponent(linkId)}`,
-      params: { active: false },
-    });
+    await deactivate({ linkId, secretKey });
   } catch (err) {
     req.frogbot.logger.error(
       { err, linkId },
@@ -199,11 +210,7 @@ export function payLink({
 
     if (live && wanted) {
       try {
-        await stripeRequest({
-          secretKey,
-          path: `payment_links/${encodeURIComponent(linkId)}`,
-          params: { active: false },
-        });
+        await deactivate({ linkId, secretKey });
       } catch (err) {
         if (link.id) await switchOff({ linkId: link.id, req, secretKey });
 
