@@ -141,6 +141,7 @@ function frame({
       NoResults={<p>Nothing here</p>}
       tabs={tabs}
       type="board"
+      viewDefaults={{}}
       {...props}
     >
       {children}

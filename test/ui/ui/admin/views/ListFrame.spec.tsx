@@ -116,6 +116,7 @@ const frame = (Table: ReactNode, doneIds: string[], groupedData?: unknown) => ({
   newDocumentURL: '/x',
   NoResults: null,
   tabs: [],
+  viewDefaults: {},
 });
 
 const orderable = (ids: string[]) => (

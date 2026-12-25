@@ -18,8 +18,8 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { type ViewTab, ViewTabs } from '../elements/ViewTabs/index.client.js';
 import { CreateDefaultsProvider } from './controls/createDefaults.client.js';
 import { CreateRecordButton } from './controls/CreateRecordButton.client.js';
-import type { ViewDefaults } from './controls/toolbarState.js';
 import { ViewControls, type ViewControlsProps } from './controls/ViewControls.client.js';
+import type { FrameSlots } from './frame.js';
 import { ListSkeleton } from './List/ListSkeleton.js';
 import { RecordPanel } from './panel/RecordPanel.client.js';
 import { RecordPanelProvider, useRecordPanel } from './panel/RecordPanelProvider.client.js';
@@ -33,57 +33,32 @@ import { useMeasuredViewWidth, ViewWidthContext } from './viewWidth.js';
 
 const baseClass = 'collection-view';
 
-export type CollectionViewFrameProps = {
-  AfterList?: ReactNode;
-  AfterListTable?: ReactNode;
-  BeforeList?: ReactNode;
-  BeforeListTable?: ReactNode;
+export type CollectionViewFrameProps = FrameSlots & {
   children: ReactNode;
   collectionSlug: string;
   /** Payload list controls props the list view passes through, such as rendered filters. */
   controls?: Partial<ViewControlsProps>;
-  /** The collection's own `CreateButton`, in place of the create button named for the record. */
-  CreateButton?: ReactNode;
-  /** The create button's label, `New task`. */
-  createLabel: string;
-  Description?: ReactNode;
   /** The view's own choices for the toolbar's `Display` menu, such as the list's row height. */
   displayOptions?: ReactNode;
   enableColumns: boolean;
   enableSort?: boolean;
   /** Below the view, such as the list's page controls. */
   Footer?: ReactNode;
-  hasCreateButton: boolean;
   hasCreatePermission: boolean;
   hasDeletePermission: boolean;
-  /** The view's own `Loading` component, for client views to show in place of their skeleton. */
-  CustomLoading?: ReactNode;
-  /** The view's own `NoResults` component, for client views that say why they're empty. */
-  CustomNoResults?: ReactNode;
   isEmpty: boolean;
   /** Collection actions for the toolbar's menu, such as AI bulk runs. View actions go in `viewMenuItems`. */
   listMenuItems?: ReactNode[];
   manualSortField?: string;
-  newDocumentURL: string;
-  NoResults: ReactNode;
   /**
    * The bulk selection, such as the list's count and bulk actions. While it renders anything, it
    * replaces the toolbar row in place, so the tabs and rows never move.
    */
   Selection?: ReactNode;
-  tabs: ViewTab[];
   title?: string;
   /** At the end of the tabs row (beside the title in Trash), such as the list's Bulk upload. */
   TitleActions?: ReactNode[];
-  Toolbar?: ReactNode[];
   type: string;
-  /** The view's own sort and grouping, which the toolbar's clear buttons return to. */
-  viewDefaults?: ViewDefaults;
-  /**
-   * The active view's own actions, such as Reset to default, at the end of the toolbar's `More
-   * options` menu after the collection's actions.
-   */
-  viewMenuItems?: ReactNode[];
   viewType?: ViewTypes;
 };
 
