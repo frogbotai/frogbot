@@ -221,6 +221,30 @@ jobs:
               grep: '(a new chat label follows the placeholder, generated, and renamed titles|logos render while offline, with the fallback for custom models)$',
             }
           - {
+              name: 'rename-1',
+              project: 'question-webkit',
+              cache: 'question-webkit',
+              browsers: 'chromium webkit',
+              files: 'breadcrumbs.browser.spec.ts',
+              grep: '(a new chat label follows the placeholder, generated, and renamed titles)$',
+            }
+          - {
+              name: 'rename-2',
+              project: 'question-webkit',
+              cache: 'question-webkit',
+              browsers: 'chromium webkit',
+              files: 'breadcrumbs.browser.spec.ts',
+              grep: '(a new chat label follows the placeholder, generated, and renamed titles)$',
+            }
+          - {
+              name: 'rename-3',
+              project: 'question-webkit',
+              cache: 'question-webkit',
+              browsers: 'chromium webkit',
+              files: 'breadcrumbs.browser.spec.ts',
+              grep: '(a new chat label follows the placeholder, generated, and renamed titles)$',
+            }
+          - {
               name: 'question-webkit-2',
               project: 'question-webkit',
               cache: 'question-webkit',
@@ -255,3 +279,5 @@ jobs:
       - env:
           GREP: ${{ matrix.grep }}
         run: pnpm exec playwright test --config test/browser/playwright.config.ts ${{ matrix.files }} --project ${{ matrix.project }} --retries 0 --max-failures 0 --repeat-each ${{ inputs.again }} --trace off --reporter=line -g "$GREP|signs in to the admin"
+      - if: failure()
+        run: find test/browser/test-results -name 'error-context.md' | head -3 | xargs -I{} sh -c 'echo "@@ {}"; cat "{}"'
