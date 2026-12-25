@@ -405,10 +405,6 @@ export default tseslint.config(
       ...reactHooks.configs.recommended.rules,
       'react-hooks/exhaustive-deps': 'error',
       ...reactA11yRules,
-      'jsx-a11y/anchor-is-valid': 'off',
-      'jsx-a11y/control-has-associated-label': 'off',
-      'jsx-a11y/no-static-element-interactions': 'off',
-      'jsx-a11y/label-has-associated-control': 'off',
     },
   },
 );
