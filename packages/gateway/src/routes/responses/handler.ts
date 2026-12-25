@@ -3,11 +3,11 @@ import {
   type Context as OtelContext,
   context as otelContext,
 } from '@opentelemetry/api';
-import { generateText, type JSONValue, streamText } from 'ai';
+import { generateText, streamText } from 'ai';
 import { Hono } from 'hono';
 
-import { isClientAbort } from '../../errors/clientAbort.js';
-import { toContentfulStatus, toOpenAIErrorResponse } from '../../errors/envelope.js';
+import { toOpenAIErrorResponse } from '../../errors/envelope.js';
+import { openAIErrorHandler } from '../../errors/errorHandler.js';
 import { maybeMaskMessage } from '../../errors/maskMessage.js';
 import { headersForError } from '../../errors/normalizeAiSdkError.js';
 import { streamErrorFrameToEnvelope } from '../../errors/streamError.js';
@@ -16,7 +16,6 @@ import {
   type HookPhase,
   type Hooks,
   type HookUsage,
-  type LanguageParams,
   type OperationBase,
   runHooks,
 } from '../../hooks.js';
@@ -42,17 +41,17 @@ import { createSseResponse, toSseStream } from '../../shared/toSseStream.js';
 import { createUpstreamSignal, upstreamTimeoutError } from '../../shared/upstreamTimeout.js';
 import { guardedDownload } from '../../utils/downloadGuard.js';
 import { prepareForwardHeaders } from '../../utils/headers.js';
-import { collectPassthroughParams, forwardLanguageParams } from '../../utils/params.js';
+import { forwardLanguageParams } from '../../utils/params.js';
 import { parseJsonBody } from '../../utils/parseJsonBody.js';
 import { ensureRequestId } from '../../utils/requestId.js';
-import { GATEWAY_PACKAGE_VERSION } from '../../version.js';
 import { withInstructionsCache } from './instructionsCache.js';
-import { parseResponsesRequest, type ResponsesRequest, responsesRequestSchema } from './schema.js';
+import { parseResponsesRequest } from './schema.js';
 import {
   createResponsesStreamTransform,
   isStrictResponsesOutput,
   toModelMessages,
   toResponsesOutput,
+  toResponsesParams,
   toResponsesResponse,
   toResponsesToolChoice,
   toResponsesTools,
@@ -67,8 +66,6 @@ export type ResponsesRouteContext = ProviderModelPolicy & {
   upstreamTimeoutMs?: number;
   telemetry?: AiSdkTelemetry;
 };
-
-const HANDLED_RESPONSES_PARAMS = new Set(Object.keys(responsesRequestSchema.shape));
 
 const operation = 'responses' as const;
 
@@ -142,10 +139,8 @@ export function responsesRoute(ctx: ResponsesRouteContext) {
         resolved.modelName,
       );
 
-      const { params, providerOptions } = forwardResponseParams(body, resolved.providerName);
-      const headers = prepareForwardHeaders(c.req.raw.headers, {
-        userAgent: `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`,
-      });
+      const { params, providerOptions } = toResponsesParams(body, resolved.providerName);
+      const headers = prepareForwardHeaders(c.req.raw.headers);
 
       const upstreamArgs = {
         ...base,
@@ -219,11 +214,9 @@ export function responsesRoute(ctx: ResponsesRouteContext) {
         );
 
         const peeked = await peekStream(sseStream);
-        if (!peeked && upstream.timedOut()) {
-          throw upstreamTimeoutError();
-        }
+        if (upstream.timedOut()) throw upstreamTimeoutError();
 
-        const firstError = peeked ? firstResponsesStreamErrorEnvelope(peeked.first) : undefined;
+        const firstError = firstResponsesStreamErrorEnvelope(peeked.first);
         if (firstError) {
           finishReason = 'error';
           await lifecycle.finalizeNow();
@@ -252,7 +245,7 @@ export function responsesRoute(ctx: ResponsesRouteContext) {
         finishReason = 'streaming';
 
         return createSseResponse(
-          toSseStream(peeked?.stream ?? new ReadableStream<string>(), {
+          toSseStream(peeked.stream, {
             appendDone: false,
             toError: (err) => [
               {
@@ -299,19 +292,7 @@ export function responsesRoute(ctx: ResponsesRouteContext) {
 
       return c.json(
         toResponsesResponse({
-          result: {
-            text: result.text,
-            content: result.content,
-            toolCalls: result.toolCalls.map((tc) => ({
-              toolCallId: tc.toolCallId,
-              toolName: tc.toolName,
-              input: tc.input,
-            })),
-            finishReason: result.finishReason,
-            response: result.response,
-            usage: result.usage,
-            providerMetadata: result.providerMetadata,
-          },
+          result,
           model: body.model,
           previousResponseId: body.previous_response_id,
           body,
@@ -349,130 +330,9 @@ export function responsesRoute(ctx: ResponsesRouteContext) {
     }
   });
 
-  app.onError((err, c) => {
-    if (isClientAbort(err, c.req.raw.signal)) {
-      return new Response(null, { status: 499 });
-    }
-
-    const requestId = ensureRequestId(c.req.raw);
-    c.header('x-request-id', requestId);
-    const { body, status } = toOpenAIErrorResponse(err, { requestId });
-
-    for (const [k, v] of Object.entries(headersForError(err, status))) {
-      c.header(k, v);
-    }
-
-    return c.json(body, toContentfulStatus(status));
-  });
+  app.onError(openAIErrorHandler);
 
   return app;
-}
-
-function buildOpenAIResponseOptions(body: ResponsesRequest): Record<string, JSONValue> {
-  const options: Record<string, JSONValue> = {};
-  if (body.previous_response_id != null) {
-    options.previousResponseId = body.previous_response_id;
-  }
-
-  if (body.user != null) {
-    options.user = body.user;
-  }
-
-  if (body.metadata != null) {
-    options.metadata = body.metadata as JSONValue;
-  }
-
-  if (body.store != null) {
-    options.store = body.store;
-  }
-
-  if (body.parallel_tool_calls != null) {
-    options.parallelToolCalls = body.parallel_tool_calls;
-  }
-
-  if (body.truncation != null) {
-    options.truncation = body.truncation;
-  }
-
-  if (body.service_tier != null) {
-    options.serviceTier = body.service_tier;
-  }
-
-  if (body.include != null) {
-    options.include = body.include;
-  }
-
-  if (body.prompt_cache_key != null) {
-    options.promptCacheKey = body.prompt_cache_key;
-  }
-
-  if (body.prompt_cache_retention != null) {
-    options.promptCacheRetention = body.prompt_cache_retention;
-  }
-
-  if (body.safety_identifier != null) {
-    options.safetyIdentifier = body.safety_identifier;
-  }
-
-  if (body.max_tool_calls != null) {
-    options.maxToolCalls = body.max_tool_calls;
-  }
-
-  if (body.reasoning?.effort != null) {
-    options.reasoningEffort = body.reasoning.effort;
-  }
-
-  if (body.reasoning?.summary != null) {
-    options.reasoningSummary = body.reasoning.summary;
-  }
-
-  if (body.text?.verbosity != null) {
-    options.textVerbosity = body.text.verbosity;
-  }
-
-  if (body.text?.format?.strict != null) {
-    options.strictJsonSchema = body.text.format.strict;
-  }
-
-  return options;
-}
-
-export function forwardResponseParams(
-  body: ResponsesRequest,
-  providerName: string,
-): {
-  params: LanguageParams;
-  providerOptions: Record<string, Record<string, JSONValue>>;
-} {
-  const params: LanguageParams = {
-    temperature: body.temperature ?? undefined,
-    topP: body.top_p ?? undefined,
-    topK: body.top_k ?? undefined,
-    maxOutputTokens: body.max_output_tokens ?? undefined,
-    stopSequences: body.stop ? (Array.isArray(body.stop) ? body.stop : [body.stop]) : undefined,
-    presencePenalty: body.presence_penalty ?? undefined,
-    frequencyPenalty: body.frequency_penalty ?? undefined,
-    seed: body.seed ?? undefined,
-  };
-
-  const providerOptions: Record<string, Record<string, JSONValue>> = {};
-  const passthrough = collectPassthroughParams(body, HANDLED_RESPONSES_PARAMS);
-
-  if (Object.keys(passthrough).length) providerOptions.unknown = passthrough;
-
-  if (providerName === 'openai') {
-    const openaiOptions = buildOpenAIResponseOptions(body);
-    if (Object.keys(openaiOptions).length > 0) {
-      providerOptions.openai = openaiOptions;
-    }
-  } else if (body.reasoning?.effort != null) {
-    providerOptions.unknown = {
-      ...providerOptions.unknown,
-      reasoning_effort: body.reasoning.effort,
-    };
-  }
-
-  return { params, providerOptions };
 }
 
 function firstResponsesStreamErrorEnvelope(chunk: string) {

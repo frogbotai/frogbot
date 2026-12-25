@@ -56,6 +56,7 @@ export {
   fromPayloadConfig,
   fromPayloadField,
   fromPayloadFields,
+  toPayloadCollectionConfig,
   toPayloadConfig,
   toPayloadField,
   toPayloadFields,

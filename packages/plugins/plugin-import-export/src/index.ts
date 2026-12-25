@@ -2,38 +2,103 @@ import { readFileSync } from 'node:fs';
 
 import { importExportPlugin as payloadImportExportPlugin } from '@payloadcms/plugin-import-export';
 import type {
+  ExportAfterHook,
+  ExportBeforeHook,
+  ImportAfterHook,
   ImportBeforeHook,
   ImportExportPluginConfig,
+  Limit,
 } from '@payloadcms/plugin-import-export/types';
-import type { FrogBotConfig } from 'frogbot';
-import { definePlugin } from 'frogbot';
-import { ConfigIssueError, renamePluginComponents, wrapPayloadPlugin } from 'frogbot/internal';
+import {
+  type CollectionConfig,
+  definePlugin,
+  type Endpoint,
+  type FrogBotConfig,
+  type FrogBotRequest,
+  isolateObjectProperty,
+  type TaskConfig,
+} from 'frogbot';
+import {
+  attachRegisteredFrogBot,
+  ConfigIssueError,
+  fromPayloadConfig,
+  renamePluginComponents,
+  toPayloadCollectionConfig,
+  wrapPayloadPlugin,
+} from 'frogbot/internal';
 import type {
-  CollectionAfterChangeHook,
-  CollectionBeforeOperationHook,
-  CollectionConfig,
-  Config,
-  Endpoint,
+  CollectionAfterChangeHook as PayloadAfterChangeHook,
+  CollectionBeforeOperationHook as PayloadBeforeOperationHook,
+  CollectionConfig as PayloadCollectionConfig,
+  Config as PayloadConfig,
   PayloadRequest,
-  TaskConfig,
 } from 'payload';
-import { isolateObjectProperty } from 'payload';
 
 import { columnMapFields } from './columns/columnMap.js';
-import { createColumnRewrite, importErrorKey } from './columns/rewrite.js';
+import { createColumnRewrite, importErrorKey, type ImportRowsHook } from './columns/rewrite.js';
 import { importColumnsEndpoint } from './endpoints/importColumns.js';
 import { suggestColumnsEndpoint } from './endpoints/suggestColumns.js';
 import { withExportFixes, withExportTaskDrafts } from './export.js';
 import { ImportLookupError } from './relationships.js';
 
 export type { ImportColumn, ImportColumnMap } from './columns/columnMap.js';
+export type { ImportRowsArgs, ImportRowsHook } from './columns/rewrite.js';
 export type { ImportMatchByOption, ImportTarget } from './columns/suggest.js';
 export type { ImportColumnsResponse } from './endpoints/importColumns.js';
 export type { SuggestColumnsResponse } from './endpoints/suggestColumns.js';
 export type { RelationshipID, ResolveRelationshipArgs } from './relationships.js';
 export { ImportLookupError, resolveRelationship } from './relationships.js';
 
-export type ImportExportPluginOptions = ImportExportPluginConfig;
+/** Returns the import or export collection to use, given the one the plugin built. */
+export type ImportExportCollectionOverride = (args: {
+  collection: CollectionConfig;
+}) => CollectionConfig | Promise<CollectionConfig>;
+
+/** A cap on the documents one import or export handles: a number, or a function of the request. */
+export type ImportExportLimit =
+  number | ((args: { req: FrogBotRequest }) => number | Promise<number>);
+
+/** One of the plugin's batch hooks, getting FrogBot's request. */
+export type ImportExportHook<Hook> = Hook extends (args: infer Args) => infer Result
+  ? (args: Omit<Args, 'req'> & { req: FrogBotRequest }) => Result
+  : never;
+
+type PayloadPluginCollection = NonNullable<ImportExportPluginConfig['collections']>[number];
+
+type WithFrogBot<T, Hooks> = T extends object
+  ? Omit<T, 'hooks' | 'limit' | 'overrideCollection'> & {
+      hooks?: Hooks;
+      limit?: ImportExportLimit;
+      overrideCollection?: ImportExportCollectionOverride;
+    }
+  : T;
+
+/** A collection the plugin imports into or exports from. */
+export type ImportExportCollection = Omit<PayloadPluginCollection, 'export' | 'import'> & {
+  export?: WithFrogBot<
+    PayloadPluginCollection['export'],
+    { after?: ImportExportHook<ExportAfterHook>; before?: ImportExportHook<ExportBeforeHook> }
+  >;
+  import?: WithFrogBot<
+    PayloadPluginCollection['import'],
+    { after?: ImportExportHook<ImportAfterHook>; before?: ImportRowsHook }
+  >;
+};
+
+export type ImportExportPluginOptions = Omit<
+  ImportExportPluginConfig,
+  | 'collections'
+  | 'exportLimit'
+  | 'importLimit'
+  | 'overrideExportCollection'
+  | 'overrideImportCollection'
+> & {
+  collections: ImportExportCollection[];
+  exportLimit?: ImportExportLimit;
+  importLimit?: ImportExportLimit;
+  overrideExportCollection?: ImportExportCollectionOverride;
+  overrideImportCollection?: ImportExportCollectionOverride;
+};
 
 declare module 'frogbot' {
   interface RegisteredPlugins {
@@ -41,9 +106,7 @@ declare module 'frogbot' {
   }
 }
 
-type CollectionOverride = NonNullable<ImportExportPluginConfig['overrideImportCollection']>;
-
-type PluginCollection = NonNullable<ImportExportPluginConfig['collections']>[number];
+type PayloadCollectionOverride = NonNullable<ImportExportPluginConfig['overrideImportCollection']>;
 
 type QueueHookKind = 'export' | 'import';
 
@@ -54,11 +117,15 @@ const queueHooks: Record<QueueHookKind, { count: number; index: number }> = {
 
 export const importExportPlugin = definePlugin<ImportExportPluginOptions>({
   slug: 'plugin-import-export',
-  plugin: ({ config, options }) => {
+  plugin: async ({ config, options }) => {
     const imports = importExtras(config, (options.collections?.length ?? 0) > 0);
 
+    const { collections, exportLimit, importLimit, ...shared } = options;
+
     const pluginOptions: ImportExportPluginConfig = {
-      ...options,
+      ...shared,
+      ...(exportLimit === undefined ? {} : { exportLimit: payloadLimit(exportLimit) }),
+      ...(importLimit === undefined ? {} : { importLimit: payloadLimit(importLimit) }),
       overrideExportCollection: queueWithRequest({
         kind: 'export',
         path: 'overrideExportCollection',
@@ -70,24 +137,22 @@ export const importExportPlugin = definePlugin<ImportExportPluginOptions>({
         override: options.overrideImportCollection,
         imports,
       }),
-      ...(options.collections && {
-        collections: options.collections.map((collection) =>
-          withCollectionQueues(collection, imports),
-        ),
-      }),
+      collections: collections?.map((collection) => withCollectionQueues(collection, imports)),
     };
 
     const payloadPlugin = payloadImportExportPlugin(pluginOptions);
 
-    return wrapPayloadPlugin(async (payloadConfig) => {
+    const built = await wrapPayloadPlugin(async (payloadConfig) => {
       const appCollections = new Set(payloadConfig.collections?.map(({ slug }) => slug));
-      const built = renamePluginComponents(
+      const result = renamePluginComponents(
         await payloadPlugin(payloadConfig),
         'plugin-import-export',
       );
 
-      return withColumnMapping(withoutDocumentLayout(built, appCollections));
+      return withRowRewrites(withoutDocumentLayout(result, appCollections));
     })(config);
+
+    return withTaskFixes(built);
   },
 });
 
@@ -101,10 +166,13 @@ const pluginKey = 'plugin-import-export';
 
 type ImportTaskInput = { userCollection?: string; userID?: number | string };
 
-function withColumnMapping(config: Config): Config {
+function withRowRewrites(config: PayloadConfig): PayloadConfig {
+  return { ...config, collections: config.collections?.map(withRowRewrite) };
+}
+
+function withTaskFixes(config: FrogBotConfig): FrogBotConfig {
   return {
     ...config,
-    collections: config.collections?.map(withRowRewrite),
     jobs: config.jobs && {
       ...config.jobs,
       tasks: config.jobs.tasks?.map((task) => {
@@ -116,7 +184,7 @@ function withColumnMapping(config: Config): Config {
   };
 }
 
-function withoutDocumentLayout(config: Config, appCollections: Set<string>): Config {
+function withoutDocumentLayout(config: PayloadConfig, appCollections: Set<string>): PayloadConfig {
   return {
     ...config,
     collections: config.collections?.map((collection) => {
@@ -129,7 +197,7 @@ function withoutDocumentLayout(config: Config, appCollections: Set<string>): Con
   };
 }
 
-function withRowRewrite(collection: CollectionConfig): CollectionConfig {
+function withRowRewrite(collection: PayloadCollectionConfig): PayloadCollectionConfig {
   const custom: { importHooks?: { before?: ImportBeforeHook } } | undefined =
     collection.custom?.[pluginKey];
 
@@ -139,7 +207,7 @@ function withRowRewrite(collection: CollectionConfig): CollectionConfig {
   const appBefore = custom.importHooks?.before;
 
   const before: ImportBeforeHook = async (args) => {
-    const data = await rewrite(args);
+    const data = await withFrogBotRequest<ImportBeforeHook>(rewrite)(args);
 
     return appBefore ? appBefore({ ...args, data }) : data;
   };
@@ -157,7 +225,7 @@ function withRowRewrite(collection: CollectionConfig): CollectionConfig {
   };
 }
 
-const rejectImportError: CollectionBeforeOperationHook = ({ args, operation }) => {
+const rejectImportError: PayloadBeforeOperationHook = ({ args, operation }) => {
   if (operation !== 'create' && operation !== 'update') return;
 
   const message = (args as { data?: Record<string, unknown> }).data?.[importErrorKey];
@@ -177,14 +245,14 @@ function withImportUser(task: TaskConfig): TaskConfig {
 }
 
 async function asImportUser(
-  req: PayloadRequest,
+  req: FrogBotRequest,
   { userCollection, userID }: ImportTaskInput,
-): Promise<PayloadRequest> {
+): Promise<FrogBotRequest> {
   if (!userCollection || !userID) return req;
 
   if (req.user?.collection === userCollection && req.user.id === userID) return req;
 
-  const user = await req.payload.findByID({
+  const user = await req.frogbot.findByID({
     collection: userCollection,
     id: userID,
     depth: 0,
@@ -194,43 +262,76 @@ async function asImportUser(
 
   const withUser = isolateObjectProperty(req, 'user');
 
-  withUser.user = { ...user, collection: userCollection } as PayloadRequest['user'];
+  withUser.user = { ...user, collection: userCollection } as FrogBotRequest['user'];
 
   return withUser;
 }
 
 function withCollectionQueues(
-  collection: PluginCollection,
+  collection: ImportExportCollection,
   imports: ImportExtras,
-): PluginCollection {
-  const { export: exportConfig, import: importConfig } = collection;
+): PayloadPluginCollection {
+  const { export: exportConfig, import: importConfig, ...rest } = collection;
 
   return {
-    ...collection,
-    ...(typeof exportConfig === 'object' &&
-      exportConfig.overrideCollection && {
-        export: {
-          ...exportConfig,
-          overrideCollection: queueWithRequest({
-            kind: 'export',
-            path: `collections.${collection.slug}.export.overrideCollection`,
-            override: exportConfig.overrideCollection,
-          }),
-        },
-      }),
-    ...(typeof importConfig === 'object' &&
-      importConfig.overrideCollection && {
-        import: {
-          ...importConfig,
-          overrideCollection: queueWithRequest({
-            kind: 'import',
-            path: `collections.${collection.slug}.import.overrideCollection`,
-            override: importConfig.overrideCollection,
-            imports,
-          }),
-        },
-      }),
+    ...rest,
+    export:
+      typeof exportConfig === 'object'
+        ? {
+            ...exportConfig,
+            hooks: exportConfig.hooks && {
+              after:
+                exportConfig.hooks.after &&
+                withFrogBotRequest<ExportAfterHook>(exportConfig.hooks.after),
+              before:
+                exportConfig.hooks.before &&
+                withFrogBotRequest<ExportBeforeHook>(exportConfig.hooks.before),
+            },
+            limit: exportConfig.limit === undefined ? undefined : payloadLimit(exportConfig.limit),
+            overrideCollection:
+              exportConfig.overrideCollection &&
+              queueWithRequest({
+                kind: 'export',
+                path: `collections.${collection.slug}.export.overrideCollection`,
+                override: exportConfig.overrideCollection,
+              }),
+          }
+        : exportConfig,
+    import:
+      typeof importConfig === 'object'
+        ? {
+            ...importConfig,
+            hooks: importConfig.hooks && {
+              after:
+                importConfig.hooks.after &&
+                withFrogBotRequest<ImportAfterHook>(importConfig.hooks.after),
+              before:
+                importConfig.hooks.before &&
+                withFrogBotRequest<ImportBeforeHook>(importConfig.hooks.before),
+            },
+            limit: importConfig.limit === undefined ? undefined : payloadLimit(importConfig.limit),
+            overrideCollection:
+              importConfig.overrideCollection &&
+              queueWithRequest({
+                kind: 'import',
+                path: `collections.${collection.slug}.import.overrideCollection`,
+                override: importConfig.overrideCollection,
+                imports,
+              }),
+          }
+        : importConfig,
   };
+}
+
+function withFrogBotRequest<Hook extends (args: never) => unknown>(
+  fn: ImportExportHook<Hook>,
+): Hook;
+function withFrogBotRequest(fn: (args: { req: FrogBotRequest }) => unknown): unknown {
+  return (args: { req: PayloadRequest }) => fn({ ...args, req: attachRegisteredFrogBot(args.req) });
+}
+
+function payloadLimit(limit: ImportExportLimit): Limit {
+  return typeof limit === 'number' ? limit : withFrogBotRequest<Exclude<Limit, number>>(limit);
 }
 
 type ImportExtras = { ai: boolean; endpoints: Endpoint[] };
@@ -248,7 +349,7 @@ function importExtras(config: FrogBotConfig, listCollections: boolean): ImportEx
 type QueueWithRequestProps = {
   kind: QueueHookKind;
   path: string;
-  override?: CollectionOverride;
+  override?: ImportExportCollectionOverride;
   imports?: ImportExtras;
 };
 
@@ -257,8 +358,8 @@ function queueWithRequest({
   path,
   override,
   imports,
-}: QueueWithRequestProps): CollectionOverride {
-  return ({ collection }) => {
+}: QueueWithRequestProps): PayloadCollectionOverride {
+  return async ({ collection }) => {
     const afterChange = collection.hooks?.afterChange ?? [];
     const { count, index } = queueHooks[kind];
 
@@ -278,23 +379,33 @@ function queueWithRequest({
 
     const queueHook = afterChange[index];
 
-    const withRequest: CollectionAfterChangeHook = (args) =>
+    const withRequest: PayloadAfterChangeHook = (args) =>
       queueHook({ ...args, req: withQueueRequest(args.req) });
 
-    const queued = {
+    const queued = toFrogBotCollection({
       ...collection,
-      fields: imports ? withColumnMapFields(collection.fields, imports.ai) : collection.fields,
-      endpoints: withEndpoints(collection.endpoints, imports?.endpoints ?? []),
       hooks: {
         ...collection.hooks,
         afterChange: afterChange.map((hook, position) => (position === index ? withRequest : hook)),
       },
+    });
+
+    const extended = {
+      ...queued,
+      fields: imports ? withColumnMapFields(queued.fields, imports.ai) : queued.fields,
+      endpoints: withEndpoints(queued.endpoints, imports?.endpoints ?? []),
     };
 
-    const fixed = kind === 'export' ? withExportFixes(queued) : queued;
+    const fixed = kind === 'export' ? withExportFixes(extended) : extended;
 
-    return override ? override({ collection: fixed }) : fixed;
+    return toPayloadCollectionConfig(override ? await override({ collection: fixed }) : fixed);
   };
+}
+
+function toFrogBotCollection(collection: PayloadCollectionConfig): CollectionConfig {
+  const [converted] = fromPayloadConfig({ collections: [collection] } as PayloadConfig).collections;
+
+  return converted;
 }
 
 function withColumnMapFields(
@@ -318,7 +429,7 @@ function withEndpoints(
   current: CollectionConfig['endpoints'],
   added: Endpoint[],
 ): CollectionConfig['endpoints'] {
-  if (current === false || added.length === 0) return current;
+  if (added.length === 0) return current;
 
   const paths = new Set((current ?? []).map(({ path }) => path));
 

@@ -1,4 +1,4 @@
-import type { Field, FieldHook } from 'payload';
+import type { Field, FieldHook } from 'frogbot';
 
 /** One file column and the field it imports into. */
 export type ImportColumn = {

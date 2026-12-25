@@ -1,11 +1,18 @@
-import type { TextStreamPart, ToolSet } from 'ai';
+import type { FinishReason, TextStreamPart, ToolSet } from 'ai';
 
-import {
-  extractOpenAIStreamErrorInfo,
-  type StreamErrorMaskOptions,
-} from '../../../shared/extractStreamErrorInfo.js';
+import type { ErrorResponseOptions } from '../../../errors/envelope.js';
+import { extractOpenAIStreamErrorInfo } from '../../../shared/extractStreamErrorInfo.js';
 import { peekRawValue } from '../../../shared/rawPeek.js';
-import { echoFields, type ResponsesEchoParams, toResponseUsage } from './toResponse.js';
+import {
+  echoFields,
+  reasoningEncryptedContent,
+  type ResponseOutcome,
+  type ResponsesEchoParams,
+  toResponseStatus,
+  toResponseUsage,
+} from './toResponse.js';
+
+type ResponsesEvent = { type: string; [field: string]: unknown };
 
 type ResponsesToolCallState = {
   callId: string;
@@ -22,9 +29,6 @@ type ResponsesReasoningState = {
   encryptedContent?: string;
 };
 
-type ResponsesFinishReason =
-  'stop' | 'tool-calls' | 'length' | 'content-filter' | 'error' | 'other';
-
 type ResponsesStreamState = {
   responseId: string;
   messageId: string;
@@ -39,21 +43,19 @@ type ResponsesStreamState = {
   sequenceNumber: number;
   reasoning: ResponsesReasoningState | null;
   toolCalls: Map<string, ResponsesToolCallState>;
-  finishReason?: ResponsesFinishReason;
+  finishReason?: FinishReason;
   errorInfo?: { code?: string | null; message: string };
   usage: Record<string, unknown> | null;
   body: ResponsesEchoParams;
-  maskOpts: StreamErrorMaskOptions;
+  maskOpts: ErrorResponseOptions;
 };
-
-type StreamStatus = 'in_progress' | 'completed' | 'incomplete' | 'failed';
 
 export function createResponsesStreamTransform(
   args: {
     model: string;
     previousResponseId?: string | null;
     body?: ResponsesEchoParams;
-  } & StreamErrorMaskOptions,
+  } & ErrorResponseOptions,
 ): TransformStream<TextStreamPart<ToolSet>, string> {
   const state: ResponsesStreamState = {
     responseId: `resp_${crypto.randomUUID()}`,
@@ -82,7 +84,7 @@ export function createResponsesStreamTransform(
       }
 
       for (const event of events) {
-        enqueue(controller, state, event.type, event);
+        enqueue(controller, state, event);
       }
     },
     flush(controller) {
@@ -91,7 +93,7 @@ export function createResponsesStreamTransform(
       }
 
       if (state.outputStarted) {
-        enqueue(controller, state, 'response.output_text.done', {
+        enqueue(controller, state, {
           type: 'response.output_text.done',
           item_id: state.messageId,
           output_index: state.textOutputIndex,
@@ -99,7 +101,7 @@ export function createResponsesStreamTransform(
           text: state.text,
         });
 
-        enqueue(controller, state, 'response.content_part.done', {
+        enqueue(controller, state, {
           type: 'response.content_part.done',
           item_id: state.messageId,
           output_index: state.textOutputIndex,
@@ -107,18 +109,18 @@ export function createResponsesStreamTransform(
           part: { type: 'output_text', text: state.text, annotations: [] },
         });
 
-        enqueue(controller, state, 'response.output_item.done', {
+        enqueue(controller, state, {
           type: 'response.output_item.done',
           output_index: state.textOutputIndex,
           item: messageItem(state, 'completed'),
         });
       }
 
-      const { event, status } = terminalEvent(state.finishReason);
+      const outcome = toResponseStatus(state.finishReason ?? 'stop');
 
-      enqueue(controller, state, event, {
-        type: event,
-        response: responseEnvelope(state, args.previousResponseId, status),
+      enqueue(controller, state, {
+        type: `response.${outcome.status}`,
+        response: responseEnvelope(state, args.previousResponseId, outcome),
       });
     },
   });
@@ -131,37 +133,21 @@ function emitPreamble(
 ) {
   state.started = true;
 
-  enqueue(controller, state, 'response.created', {
+  enqueue(controller, state, {
     type: 'response.created',
-    response: responseEnvelope(state, previousResponseId, 'in_progress'),
+    response: responseEnvelope(state, previousResponseId),
   });
 
-  enqueue(controller, state, 'response.in_progress', {
+  enqueue(controller, state, {
     type: 'response.in_progress',
-    response: responseEnvelope(state, previousResponseId, 'in_progress'),
+    response: responseEnvelope(state, previousResponseId),
   });
-}
-
-function terminalEvent(finishReason: ResponsesFinishReason | undefined): {
-  event: string;
-  status: StreamStatus;
-} {
-  switch (finishReason) {
-    case 'length':
-    case 'content-filter':
-      return { event: 'response.incomplete', status: 'incomplete' };
-    case 'error':
-    case 'other':
-      return { event: 'response.failed', status: 'failed' };
-    default:
-      return { event: 'response.completed', status: 'completed' };
-  }
 }
 
 function partToEvents(
   part: TextStreamPart<ToolSet>,
   state: ResponsesStreamState,
-): Array<Record<string, unknown> & { type: string }> {
+): ResponsesEvent[] {
   switch (part.type) {
     case 'text-delta': {
       const events = ensureOutputStarted(state);
@@ -185,9 +171,8 @@ function partToEvents(
         outputIndex,
         itemId: `rs_${crypto.randomUUID()}`,
         summaryText: '',
+        encryptedContent: reasoningEncryptedContent(part.providerMetadata),
       };
-
-      captureEncryptedContent(state.reasoning, part.providerMetadata);
 
       return [
         {
@@ -206,7 +191,9 @@ function partToEvents(
     }
 
     case 'reasoning-delta': {
-      const reasoning = ensureReasoning(state);
+      const reasoning = state.reasoning;
+      if (!reasoning) return [];
+
       reasoning.summaryText += part.text;
 
       return [
@@ -223,7 +210,9 @@ function partToEvents(
     case 'reasoning-end': {
       const reasoning = state.reasoning;
       if (!reasoning) return [];
-      captureEncryptedContent(reasoning, part.providerMetadata);
+
+      reasoning.encryptedContent =
+        reasoningEncryptedContent(part.providerMetadata) ?? reasoning.encryptedContent;
 
       return [
         {
@@ -249,7 +238,7 @@ function partToEvents(
     }
 
     case 'finish-step': {
-      state.finishReason = mapFinishReason(part.finishReason);
+      state.finishReason = part.finishReason;
       state.usage = toResponseUsage(part.usage);
 
       return [];
@@ -265,24 +254,7 @@ function partToEvents(
     }
 
     case 'tool-input-start': {
-      const outputIndex = state.nextOutputIndex++;
-      const call: ResponsesToolCallState = {
-        callId: part.id,
-        toolName: part.toolName,
-        outputIndex,
-        itemId: `fc_${crypto.randomUUID()}`,
-        arguments: '',
-      };
-
-      state.toolCalls.set(part.id, call);
-
-      return [
-        {
-          type: 'response.output_item.added',
-          output_index: outputIndex,
-          item: functionCallItem(call, 'in_progress'),
-        },
-      ];
+      return [startToolCall(state, { callId: part.id, toolName: part.toolName }).added];
     }
 
     case 'tool-input-delta': {
@@ -302,60 +274,23 @@ function partToEvents(
 
     case 'tool-input-end': {
       const call = state.toolCalls.get(part.id);
-      if (!call) return [];
 
-      return [
-        {
-          type: 'response.function_call_arguments.done',
-          item_id: call.itemId,
-          output_index: call.outputIndex,
-          arguments: call.arguments,
-        },
-        {
-          type: 'response.output_item.done',
-          output_index: call.outputIndex,
-          item: functionCallItem(call, 'completed'),
-        },
-      ];
+      return call ? toolCallDone(call) : [];
     }
 
     case 'tool-call': {
-      let call = state.toolCalls.get(part.toolCallId);
-      if (!call) {
-        const outputIndex = state.nextOutputIndex++;
+      const { toolCallId: callId, toolName, input } = part;
+      const started = state.toolCalls.get(callId);
 
-        call = {
-          callId: part.toolCallId,
-          toolName: part.toolName,
-          outputIndex,
-          itemId: `fc_${crypto.randomUUID()}`,
-          arguments: typeof part.input === 'string' ? part.input : JSON.stringify(part.input ?? {}),
-        };
+      if (!started) {
+        const args = typeof input === 'string' ? input : JSON.stringify(input ?? {});
+        const { call, added } = startToolCall(state, { callId, toolName, args });
 
-        state.toolCalls.set(part.toolCallId, call);
-
-        return [
-          {
-            type: 'response.output_item.added',
-            output_index: outputIndex,
-            item: functionCallItem(call, 'in_progress'),
-          },
-          {
-            type: 'response.function_call_arguments.done',
-            item_id: call.itemId,
-            output_index: outputIndex,
-            arguments: call.arguments,
-          },
-          {
-            type: 'response.output_item.done',
-            output_index: outputIndex,
-            item: functionCallItem(call, 'completed'),
-          },
-        ];
+        return [added, ...toolCallDone(call)];
       }
 
-      if (!call.arguments && part.input != null) {
-        call.arguments = typeof part.input === 'string' ? part.input : JSON.stringify(part.input);
+      if (!started.arguments && input != null) {
+        started.arguments = typeof input === 'string' ? input : JSON.stringify(input);
       }
 
       return [];
@@ -379,39 +314,47 @@ function partToEvents(
   }
 }
 
-function mapFinishReason(finishReason: string | null | undefined): ResponsesFinishReason {
-  switch (finishReason) {
-    case 'stop':
-      return 'stop';
-    case 'tool-calls':
-      return 'tool-calls';
-    case 'length':
-      return 'length';
-    case 'content-filter':
-      return 'content-filter';
-    case 'error':
-      return 'error';
-    default:
-      return 'other';
-  }
-}
-
-function ensureReasoning(state: ResponsesStreamState): ResponsesReasoningState {
-  if (state.reasoning) return state.reasoning;
-  const outputIndex = state.nextOutputIndex++;
-
-  state.reasoning = {
-    outputIndex,
-    itemId: `rs_${crypto.randomUUID()}`,
-    summaryText: '',
+function startToolCall(
+  state: ResponsesStreamState,
+  { callId, toolName, args = '' }: { callId: string; toolName: string; args?: string },
+): { call: ResponsesToolCallState; added: ResponsesEvent } {
+  const call: ResponsesToolCallState = {
+    callId,
+    toolName,
+    outputIndex: state.nextOutputIndex++,
+    itemId: `fc_${crypto.randomUUID()}`,
+    arguments: args,
   };
 
-  return state.reasoning;
+  state.toolCalls.set(callId, call);
+
+  return {
+    call,
+    added: {
+      type: 'response.output_item.added',
+      output_index: call.outputIndex,
+      item: functionCallItem(call, 'in_progress'),
+    },
+  };
 }
 
-function ensureOutputStarted(
-  state: ResponsesStreamState,
-): Array<Record<string, unknown> & { type: string }> {
+function toolCallDone(call: ResponsesToolCallState): ResponsesEvent[] {
+  return [
+    {
+      type: 'response.function_call_arguments.done',
+      item_id: call.itemId,
+      output_index: call.outputIndex,
+      arguments: call.arguments,
+    },
+    {
+      type: 'response.output_item.done',
+      output_index: call.outputIndex,
+      item: functionCallItem(call, 'completed'),
+    },
+  ];
+}
+
+function ensureOutputStarted(state: ResponsesStreamState): ResponsesEvent[] {
   if (state.outputStarted) return [];
   state.outputStarted = true;
   state.textOutputIndex = state.nextOutputIndex++;
@@ -458,22 +401,12 @@ function reasoningItem(reasoning: ResponsesReasoningState, status: 'in_progress'
   };
 }
 
-function captureEncryptedContent(
-  reasoning: ResponsesReasoningState,
-  providerMetadata: Record<string, Record<string, unknown>> | undefined,
-) {
-  const value = providerMetadata?.openai?.reasoningEncryptedContent;
-  if (typeof value === 'string') {
-    reasoning.encryptedContent = value;
-  }
-}
-
 function responseEnvelope(
   state: ResponsesStreamState,
   previousResponseId: string | null | undefined,
-  status: StreamStatus,
+  outcome?: ResponseOutcome,
 ) {
-  const terminal = status !== 'in_progress';
+  const status = outcome?.status ?? 'in_progress';
 
   return {
     id: state.responseId,
@@ -482,20 +415,15 @@ function responseEnvelope(
     completed_at: status === 'completed' ? state.createdAt : null,
     status,
     error: status === 'failed' ? failedError(state) : null,
-    incomplete_details:
-      status === 'incomplete' ? { reason: incompleteReason(state.finishReason) } : null,
+    incomplete_details: outcome?.incompleteDetails ?? null,
     model: state.model,
     previous_response_id: previousResponseId ?? null,
     ...echoFields(state.body),
     ...(state.serviceTier ? { service_tier: state.serviceTier } : {}),
-    output: terminal ? completedOutput(state) : [],
-    output_text: terminal ? state.text : undefined,
-    usage: status === 'failed' ? null : terminal ? state.usage : null,
+    output: outcome ? completedOutput(state) : [],
+    output_text: outcome ? state.text : undefined,
+    usage: outcome && status !== 'failed' ? state.usage : null,
   };
-}
-
-function incompleteReason(finishReason: ResponsesFinishReason | undefined): string {
-  return finishReason === 'content-filter' ? 'content_filter' : 'max_output_tokens';
 }
 
 function failedError(state: ResponsesStreamState) {
@@ -550,9 +478,9 @@ function messageItem(state: ResponsesStreamState, status: 'in_progress' | 'compl
 function enqueue(
   controller: TransformStreamDefaultController<string>,
   state: ResponsesStreamState,
-  event: string,
-  data: Record<string, unknown>,
+  event: ResponsesEvent,
 ) {
-  const payload = { ...data, sequence_number: state.sequenceNumber++ };
-  controller.enqueue(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`);
+  const payload = { ...event, sequence_number: state.sequenceNumber++ };
+
+  controller.enqueue(`event: ${event.type}\ndata: ${JSON.stringify(payload)}\n\n`);
 }
