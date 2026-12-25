@@ -3,8 +3,9 @@ import type { DojoClient } from '../dojo.js';
 import { dojoJSON, dojoList, segment } from '../dojo.js';
 import { ShareError } from '../error.js';
 import { done } from '../io.js';
+import { withPayLink } from '../payment.js';
 import { findWorkspace, inWorkspace, workspaceFlag } from '../workspaces.js';
-import { intoFlag, recipient, sendHandover, toFlag, withPayLink } from './handovers.js';
+import { intoFlag, recipient, sendHandover, toFlag } from './handovers.js';
 import { count, relationId, whereEquals } from './resolve.js';
 import { deleteWithPurge, purgedLine, purgeTrashFlag } from './trash.js';
 

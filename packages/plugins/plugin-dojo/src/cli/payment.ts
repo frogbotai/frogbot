@@ -1,14 +1,13 @@
 import type { DojoClient } from './dojo.js';
 import { segment } from './dojo.js';
+import type { ShareErrorDetails } from './error.js';
 import { dojoError, dojoStop, needsPayment, ShareError } from './error.js';
 import type { DojoIO } from './io.js';
 import { canWait, say } from './io.js';
 
-/** How often a wait for a payment asks Dojo again. */
-export const pollMs = 5000;
+const pollMs = 5000;
 
-/** How many times a wait for a payment asks before it gives up: 30 minutes. */
-export const maxPolls = 360;
+const maxPolls = 360;
 
 const paying = new Set(['active', 'trialing', 'past_due']);
 
@@ -23,7 +22,7 @@ function readPaywall(message: string, dojoUrl: string, link?: string): Paywall |
   const match = upgradeLink.exec(message);
   const found = match?.[0].replace(/\.+$/, '') ?? link;
 
-  if (!found) return undefined;
+  if (!found || !URL.canParse(found, dojoUrl)) return undefined;
 
   const url = new URL(found, dojoUrl);
   const workspace = url.searchParams.get('workspace');
@@ -56,7 +55,7 @@ async function paid(dojo: DojoClient, paywall: Paywall): Promise<boolean> {
   );
 }
 
-function showPaywall(io: DojoIO, paywall: Pick<Paywall, 'why' | 'url' | 'owner'>): void {
+function showPaywall(io: DojoIO, paywall: Paywall): void {
   say(io, `[frogbot] ${paywall.why}`);
 
   say(
@@ -71,25 +70,24 @@ function showPaywall(io: DojoIO, paywall: Pick<Paywall, 'why' | 'url' | 'owner'>
   if (io.isTTY && paywall.owner) io.openBrowser(paywall.url);
 }
 
-/** `link` resolved against Dojo when it is Dojo's upgrade page, which pays for room in a workspace. */
-export function payPage(dojo: DojoClient, link: string): string | undefined {
-  if (!URL.canParse(link, dojo.url)) return undefined;
-
-  return readPaywall('', dojo.url, link)?.url;
-}
-
-/** Shows the pay link Dojo sent with a refusal, worded as a wait for a payment shows it. */
-export function showPayLink(io: DojoIO, why: string, url: string): void {
-  showPaywall(io, { why: why.replace(nextStep, ''), url, owner: !someoneElse.test(why) });
-}
-
-function paymentNeeded(paywall: Paywall, then: string): ShareError {
+function paymentNeeded(paywall: Paywall, then: string, details?: ShareErrorDetails): ShareError {
   const who = paywall.owner ? 'Pay for it at' : 'Ask a workspace owner to pay for it at';
 
   return new ShareError(
     `${paywall.why} ${who} ${paywall.url}, ${then}. Add --wait to wait for the payment here.`,
     needsPayment,
-    { needs: 'payment', link: paywall.url },
+    { ...details, needs: 'payment', link: paywall.url },
+  );
+}
+
+function stillUnpaid(
+  paywall: Paywall,
+  { code = 'payment_required', status }: { code?: string; status?: number },
+): ShareError {
+  return new ShareError(
+    `Dojo still has no payment after ${(maxPolls * pollMs) / 60_000} minutes. Once it's paid, run the command again.`,
+    1,
+    { code, status, url: paywall.url },
   );
 }
 
@@ -138,25 +136,62 @@ async function untilPaid(
   io: DojoIO,
   paywall: Paywall,
   from: number,
-  { code, status }: { code?: string; status?: number },
+  refusal: { code?: string; status?: number },
 ): Promise<number> {
   let polls = from;
 
   do {
     polls += 1;
 
-    if (polls > maxPolls) {
-      throw new ShareError(
-        `Dojo still has no payment for this app after ${(maxPolls * pollMs) / 60_000} minutes. Once it's paid, run the command again.`,
-        1,
-        { code: code ?? 'payment_required', status, url: paywall.url },
-      );
-    }
+    if (polls > maxPolls) throw stillUnpaid(paywall, refusal);
 
     await io.wait(pollMs);
   } while (!(await paid(dojo, paywall)));
 
   return polls;
+}
+
+/**
+ * Sends a move, which may need room paid for in the workspace it goes to. When Dojo refuses it with its upgrade page,
+ * shows the page once and sends the move again every 5 seconds until Dojo takes it, for up to 30 minutes: Dojo's plan
+ * check can't see the room a move pays for, so only sending it again tells. Without a terminal or `--wait` it exits 4
+ * with the link, keeping Dojo's code and status. Any other refusal is thrown as it came.
+ */
+export async function withPayLink<T>(
+  dojo: DojoClient,
+  io: DojoIO,
+  send: () => Promise<T>,
+): Promise<T> {
+  for (let polls = 0; ; polls += 1) {
+    try {
+      const sent = await send();
+
+      if (polls > 0) say(io, '[frogbot] Paid. Carrying on.');
+
+      return sent;
+    } catch (error) {
+      if (!(error instanceof ShareError) || !error.url) throw error;
+
+      const paywall = readPaywall(error.message, dojo.url, error.url);
+
+      if (!paywall) throw error;
+
+      const { code, status } = error;
+
+      if (!canWait(io)) {
+        throw paymentNeeded(paywall, 'then run the command again', {
+          code,
+          status,
+          url: paywall.url,
+        });
+      }
+
+      if (polls === 0) showPaywall(io, paywall);
+      if (polls >= maxPolls) throw stillUnpaid(paywall, { status });
+
+      await io.wait(pollMs);
+    }
+  }
 }
 
 /**
