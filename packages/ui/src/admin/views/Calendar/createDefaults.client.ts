@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 
-import { mergePaths, setPath } from '../cells.js';
+import { rangePatch } from '../cells.js';
 import { useCreateDefaults } from '../controls/createDefaults.client.js';
 import { calendarCreateRange } from './data.js';
 
@@ -36,10 +36,7 @@ export function useCalendarCreateDefaults({
               timeZone,
             });
 
-            return mergePaths(
-              setPath(start, value.start),
-              ...(end ? [setPath(end, value.end)] : []),
-            );
+            return rangePatch({ end, start }, value);
           }
         : undefined,
     [canCreate, date, dateOnly, end, endDateOnly, start, timeZone],

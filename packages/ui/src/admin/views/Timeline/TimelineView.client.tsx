@@ -29,7 +29,7 @@ import { fitRange } from '../../../timeline/fit.js';
 import { Timeline } from '../../../timeline/Timeline.js';
 import { pickOptionColor, resolveEventColor } from '../../fields/optionColor.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
-import { getDatePath, getPath, mergePaths, setPath } from '../cells.js';
+import { getDatePath, getPath, mergePaths, rangePatch, setPath } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { useTranslate } from '../notify.js';
@@ -285,13 +285,7 @@ export function TimelineViewClient({
   const createAt = (range: TimelineCreateRange, band: string) => {
     setPending({ band, range });
 
-    panel.create(
-      mergePaths(
-        setPath(start, range.start),
-        ...(end ? [setPath(end, range.end)] : []),
-        bandData(band),
-      ),
-    );
+    panel.create(mergePaths(rangePatch({ end, start }, range), bandData(band)));
   };
 
   useProvideBandControls(
@@ -345,10 +339,7 @@ export function TimelineViewClient({
         id: item.id,
         kind,
         onSaved: applySaved,
-        patch: mergePaths(
-          ...(change.start === undefined ? [] : [setPath(start, change.start)]),
-          ...(end && change.end !== undefined ? [setPath(end, change.end)] : []),
-        ),
+        patch: rangePatch({ end, start }, change),
         target: (doc) =>
           timelineUndoTarget(normalizeRow(doc), { dateOnly, locale: i18n.language, timeZone }),
         title: titleOf(item),

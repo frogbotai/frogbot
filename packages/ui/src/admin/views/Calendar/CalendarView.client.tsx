@@ -21,7 +21,7 @@ import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { useWidth } from '../../../calendar/useWidth.js';
 import { resolveEventColor } from '../../fields/optionColor.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
-import { getPath, mergePaths, setPath } from '../cells.js';
+import { getPath, rangePatch } from '../cells.js';
 import { useNotify, useTranslate } from '../notify.js';
 import { keepSource, useOverlaidRows } from '../panel/panelOverlay.client.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
@@ -322,9 +322,9 @@ export function CalendarViewClient({
     nextEnd: string,
   ): Promise<void> => {
     await move({
-      before: mergePaths(
-        setPath(start, getPath(row, start) ?? null),
-        ...(end ? [setPath(end, getPath(row, end) ?? null)] : []),
+      before: rangePatch(
+        { end, start },
+        { end: end && (getPath(row, end) ?? null), start: getPath(row, start) ?? null },
       ),
       id: row.id,
       kind,
@@ -333,7 +333,7 @@ export function CalendarViewClient({
         navigate('date', row.start);
         panel.open(row.id);
       },
-      patch: mergePaths(setPath(start, nextStart), ...(end ? [setPath(end, nextEnd)] : [])),
+      patch: rangePatch({ end, start }, { end: nextEnd, start: nextStart }),
       target: () =>
         calendarUndoTarget({
           dateOnly: Boolean(dateOnly),
@@ -411,12 +411,7 @@ export function CalendarViewClient({
                     setPending(value);
                     setAnchor(value.start);
 
-                    panel.create(
-                      mergePaths(
-                        setPath(start, value.start),
-                        ...(end ? [setPath(end, value.end)] : []),
-                      ),
-                    );
+                    panel.create(rangePatch({ end, start }, value));
                   }
                 : undefined
             }

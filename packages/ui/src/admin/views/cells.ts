@@ -54,6 +54,20 @@ export function mergePaths(...values: Record<string, unknown>[]): Record<string,
   }, {});
 }
 
+/**
+ * What to save to put a record at a start and end: `rangePatch({ end, start }, range)`. A view with
+ * no end field, or an undefined value, leaves that side out.
+ */
+export function rangePatch(
+  fields: { end?: string; start: string },
+  values: { end?: unknown; start?: unknown },
+): Record<string, unknown> {
+  return mergePaths(
+    values.start === undefined ? {} : setPath(fields.start, values.start),
+    fields.end && values.end !== undefined ? setPath(fields.end, values.end) : {},
+  );
+}
+
 export function appendQuery(params: URLSearchParams, key: string, value: unknown): void {
   if (value === undefined || value === null || value === '') return;
   if (Array.isArray(value)) {

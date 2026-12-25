@@ -4,7 +4,7 @@ import type { Column } from 'payload';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { isEmptyValue } from '../../fields/kind.js';
-import { getPath, mergePaths, setPath } from '../cells.js';
+import { getPath, mergePaths, rangePatch } from '../cells.js';
 import {
   toggleRecord,
   useRecordPanel,
@@ -131,15 +131,10 @@ export function useScheduleTray<T extends ScheduleRow & Record<string, unknown>>
   };
 
   const schedule = async (item: T, target: ScheduleTarget): Promise<void> => {
-    const patch = mergePaths(
-      setPath(start, target.range.start),
-      ...(end ? [setPath(end, target.range.end)] : []),
-      target.also?.after ?? {},
-    );
+    const patch = mergePaths(rangePatch({ end, start }, target.range), target.also?.after ?? {});
 
     const before = mergePaths(
-      setPath(start, null),
-      ...(end ? [setPath(end, null)] : []),
+      rangePatch({ end, start }, { end: null, start: null }),
       target.also?.before ?? {},
     );
 

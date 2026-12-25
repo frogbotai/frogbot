@@ -9,7 +9,7 @@ import {
   type TimelineMode,
 } from '../../../timeline/core.js';
 import { createTimelineRange, newRecordDay } from '../../../timeline/create.js';
-import { mergePaths, setPath } from '../cells.js';
+import { rangePatch } from '../cells.js';
 import { useCreateDefaults } from '../controls/createDefaults.client.js';
 
 /**
@@ -47,10 +47,7 @@ export function useTimelineCreateDefaults({
               start: startOnly,
             });
 
-            return mergePaths(
-              setPath(start, value.start),
-              ...(end ? [setPath(end, value.end)] : []),
-            );
+            return rangePatch({ end, start }, value);
           }
         : undefined,
     [canCreate, compact, date, end, endOnly, mode, start, startOnly, timeZone],
