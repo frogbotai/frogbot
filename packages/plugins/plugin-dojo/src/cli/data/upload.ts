@@ -4,7 +4,7 @@ import { Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { DojoClient } from '../dojo.js';
-import { segment } from '../dojo.js';
+import { dojoJSON, segment } from '../dojo.js';
 import { dojoStop, ShareError } from '../error.js';
 import { formatBytes } from '../format.js';
 import type { DojoIO } from '../io.js';
@@ -95,20 +95,15 @@ async function uploadBatch({
   retryDelays: number[];
   replace: boolean;
 }): Promise<void> {
-  const response = await dojo.request(base, () => ({
+  const { objects: replies } = await dojoJSON<{ objects: Reply[] }>(dojo, base, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
+    body: {
       objects: batch.map(({ key, size }) => ({ key, size })),
       ...(replace && { replace }),
-    }),
-  }));
+    },
+    what: "Couldn't start the data upload",
+  });
 
-  if (!response.ok) {
-    throw await dojoStop(response, "Couldn't start the data upload");
-  }
-
-  const { objects: replies } = (await response.json()) as { objects: Reply[] };
   const byKey = new Map(replies.map((reply) => [reply.key, reply]));
   const tasks = batch.flatMap((object) => {
     const reply = byKey.get(object.key);
