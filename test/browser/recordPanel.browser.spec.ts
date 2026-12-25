@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, type Route, test } from '@playwright/t
 
 import { caretToEnd } from './__helpers/caret';
 import { pressPayloadHotkey } from './__helpers/hotkey';
+import { forgetViewSetup } from './__helpers/viewSetup';
 import { prepareView } from './__helpers/viewShots';
 import { la, timezoneId, todayDate } from './fixtures/crm/shared';
 
@@ -45,6 +46,7 @@ async function openOnBoard(page: Page, task: Task) {
 test.beforeEach(async ({ page }) => {
   await prepareView(page);
   await page.setViewportSize({ width: 1680, height: 900 });
+  await forgetViewSetup(page, 'tasks');
   await page.request.delete('/api/payload-preferences/collection-tasks-panel');
 });
 
