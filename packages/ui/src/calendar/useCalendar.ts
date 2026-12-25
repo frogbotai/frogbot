@@ -15,13 +15,11 @@ import {
   dateOnlyValue,
   dayKey,
   expandToCells,
-  getFloatingRange,
-  getVisibleRange,
   parseCalendarDate,
-  stepCalendarDate,
   wallTimeToInstant,
 } from './core/index.js';
 import { createCalendarDay } from './createRange.js';
+import { getCalendarPage } from './getCalendarPage.js';
 import {
   getCalendarPointerPosition,
   isCalendarNoopDrop,
@@ -181,8 +179,16 @@ export function useCalendar<T extends CalendarEvent>({
     return override ? { ...event, ...override } : event;
   });
 
-  const zonedRange = getVisibleRange({ date, days, mode, timeZone, weekStartsOn });
-  const range = dateOnly ? getFloatingRange(zonedRange) : zonedRange;
+  const { navigate, range } = getCalendarPage({
+    date,
+    dateOnly,
+    days,
+    mode,
+    onNavigate,
+    timeZone,
+    weekStartsOn,
+  });
+
   const resizable = canResize && !dateOnly;
   const moveOptions = (from: unknown): CalendarMoveOptions => ({
     dateOnly,
@@ -382,20 +388,6 @@ export function useCalendar<T extends CalendarEvent>({
 
   const createDay = async (day: string) => {
     await onCreate?.(createCalendarDay(day, range.timeZone, { dateOnly, endDateOnly }));
-  };
-
-  const navigate = (direction: 'next' | 'previous' | 'today') => {
-    if (direction === 'today') return onNavigate?.(new Date().toISOString());
-
-    onNavigate?.(
-      stepCalendarDate({
-        date,
-        days,
-        direction: direction === 'next' ? 1 : -1,
-        mode,
-        timeZone,
-      }),
-    );
   };
 
   const openDay = (day: string) => {

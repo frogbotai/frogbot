@@ -15,12 +15,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Calendar } from '../../../calendar/Calendar.js';
 import { DEFAULT_DURATION, DEFAULT_SNAP } from '../../../calendar/core/gesture.js';
-import {
-  getFloatingRange,
-  getVisibleRange,
-  shownDays,
-  stepCalendarDate,
-} from '../../../calendar/core/index.js';
+import { getVisibleRange, shownDays, stepCalendarDate } from '../../../calendar/core/index.js';
 import { type WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { useWidth } from '../../../calendar/useWidth.js';
@@ -197,11 +192,8 @@ export function CalendarViewClient({
     };
   });
 
-  const shownRange = (value: string, zone: string) => {
-    const zoned = getVisibleRange({ date: value, days, mode, timeZone: zone, weekStartsOn });
-
-    return dateOnly ? getFloatingRange(zoned) : zoned;
-  };
+  const shownRange = (value: string, zone: string) =>
+    getVisibleRange({ date: value, dateOnly, days, mode, timeZone: zone, weekStartsOn });
 
   const visibleDate =
     anchor && timeZone && mode === 'week' && days < 7

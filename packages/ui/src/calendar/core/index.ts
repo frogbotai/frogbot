@@ -68,12 +68,15 @@ export function isCompactMonth(width: number | undefined): boolean {
 
 export function getVisibleRange({
   date,
+  dateOnly = false,
   days,
   mode,
   timeZone = 'UTC',
   weekStartsOn = 0,
 }: {
   date: string;
+  /** Events are dates without a time, so the days are UTC midnights (`getFloatingRange`). */
+  dateOnly?: boolean;
   /** Week only: fewer than 7 days start at `date` itself instead of the week's first day. */
   days?: number;
   mode: CalendarMode;
@@ -97,7 +100,9 @@ export function getVisibleRange({
   const midnight = (key: string) =>
     new TZDate(wallTimeToInstant(key, 0, timeZone), timeZone).toISOString();
 
-  return { end: midnight(shiftKey(first, count)), start: midnight(first), timeZone };
+  const range = { end: midnight(shiftKey(first, count)), start: midnight(first), timeZone };
+
+  return dateOnly ? getFloatingRange(range) : range;
 }
 
 /** The date one page before or after `date`: a day, a week or a month, by mode. */
