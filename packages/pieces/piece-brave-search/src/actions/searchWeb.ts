@@ -11,26 +11,19 @@ const input = z.object({
   }),
 });
 
-const result = z
-  .object({
-    title: z.string(),
-    url: z.string(),
-    description: z.string().optional(),
-    meta_url: z.object({ favicon: z.string().nullish() }).passthrough().optional(),
-    profile: z.object({ img: z.string().nullish() }).passthrough().optional(),
-  })
-  .passthrough();
+const result = z.looseObject({
+  title: z.string(),
+  url: z.string(),
+  description: z.string().optional(),
+  meta_url: z.looseObject({ favicon: z.string().nullish() }).optional(),
+  profile: z.looseObject({ img: z.string().nullish() }).optional(),
+});
 
-const output = z
-  .object({
-    type: z.string().optional(),
-    query: z.object({ original: z.string() }).passthrough().optional(),
-    web: z
-      .object({ results: z.array(result) })
-      .passthrough()
-      .optional(),
-  })
-  .passthrough();
+const output = z.looseObject({
+  type: z.string().optional(),
+  query: z.looseObject({ original: z.string() }).optional(),
+  web: z.looseObject({ results: z.array(result) }).optional(),
+});
 
 export const searchWeb = defineAction({
   slug: 'searchWeb',
@@ -44,11 +37,11 @@ export const searchWeb = defineAction({
   output,
   idempotent: true,
   component: '@frogbotai/ui/chat#WebSearchToolRender',
-  async run({ client, input: values, req }) {
+  async run({ client, input: values, signal }) {
     const response = await client.request({
       path: '/web/search',
       query: { q: values.query, count: values.count },
-      signal: req.signal ?? undefined,
+      signal,
     });
 
     return response.body as z.output<typeof output>;

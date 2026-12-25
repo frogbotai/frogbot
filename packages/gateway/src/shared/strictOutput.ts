@@ -1,4 +1,5 @@
 import type {
+  LanguageModelV3,
   LanguageModelV4,
   LanguageModelV4CallOptions,
   LanguageModelV4Content,
@@ -9,14 +10,13 @@ import { wrapLanguageModel } from 'ai';
 import { z } from 'zod';
 
 import { StructuredOutputError } from '../errors/gatewayError.js';
-import type { GatewayLanguageModel } from '../providers/registry.js';
 
 type Check = (text: string) => string | undefined;
 
 const MAX_ISSUES = 5;
 
-/** Wrap `model` so strict JSON-schema replies are checked against the schema. */
-export function withStrictOutput(model: GatewayLanguageModel): LanguageModelV4 {
+/** Wrap `model` so strict JSON-schema replies are checked against the schema. A v3 model is upgraded to v4. */
+export function withStrictOutput(model: LanguageModelV3 | LanguageModelV4): LanguageModelV4 {
   return wrapLanguageModel({
     model,
     middleware: {

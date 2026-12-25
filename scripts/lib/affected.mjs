@@ -61,7 +61,12 @@ export const CHECK_INPUTS = {
   lexical: ['pnpm-lock.yaml', 'packages/ui/package.json'],
   messages: ['packages/**/src/**', 'docs/**'],
   'option-tables': ['docs/**'],
-  'package-boundaries': ['packages/**/src/**', 'packages/ui/package.json'],
+  'package-boundaries': [
+    'packages/**/src/**',
+    'packages/ui/package.json',
+    'templates/**',
+    'examples/**',
+  ],
   packages: ['pnpm-workspace.yaml', ...MANIFESTS],
   'peer-variants': ['pnpm-lock.yaml'],
   'request-functions': [
@@ -108,7 +113,6 @@ const LEVELS = ['typecheck', 'unit', 'int'];
 
 const PROJECT_GROUPS = {
   unit: 'unit',
-  'gateway-unit': 'unit',
   ui: 'ui',
   int: 'int',
   'gateway-integration': 'int',

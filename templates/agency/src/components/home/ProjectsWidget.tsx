@@ -14,59 +14,12 @@ import { PlusSignIcon } from '@frogbotai/ui/icons';
 import type { WidgetServerProps } from 'frogbot';
 
 import { isPastDue } from '../../days';
-
-const healthColor = {
-  'on-track': 'green',
-  'at-risk': 'yellow',
-  'off-track': 'red',
-} as const;
-
-const healthLabel = {
-  'on-track': 'On track',
-  'at-risk': 'At risk',
-  'off-track': 'Off track',
-} as const;
-
-type Health = keyof typeof healthColor;
+import { relationId } from '../../hooks/tasks';
+import { healthOptions } from '../../options';
 
 const SHOWN = 6;
 
 type Counts = { open: number; overdue: number };
-
-type Project = {
-  id: number | string;
-  key: string;
-  name: string;
-  health?: Health;
-};
-
-type Row = {
-  id: number | string;
-  key?: unknown;
-  name?: unknown;
-  health?: unknown;
-};
-
-const idOf = (value: unknown): number | string | undefined =>
-  typeof value === 'object' && value !== null && 'id' in value
-    ? idOf(value.id)
-    : typeof value === 'number' || typeof value === 'string'
-      ? value
-      : undefined;
-
-const toProject = ({ health, id, key, name }: Row): Project => ({
-  health:
-    typeof health === 'string' && health in healthColor
-      ? (health as Health)
-      : undefined,
-  id,
-  key: String(key ?? ''),
-  name: String(name ?? ''),
-});
-
-const isOpen = {
-  or: [{ completed: { equals: false } }, { completed: { exists: false } }],
-};
 
 /**
  * Home's projects: the ones with the most open work first, each with its key colored by health,
@@ -81,14 +34,16 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
     pagination: false,
     req,
     select: { dueDate: true, project: true },
-    where: { and: [{ project: { exists: true } }, isOpen] },
+    where: {
+      and: [{ project: { exists: true } }, { completed: { not_equals: true } }],
+    },
   });
 
   const today = new Date();
   const counts = new Map<number | string, Counts>();
 
   for (const task of tasks) {
-    const project = idOf(task.project);
+    const project = relationId(task.project);
 
     if (project === undefined) continue;
 
@@ -115,10 +70,9 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
       })
     : { docs: [] };
 
-  const openOf = (project: Project) => counts.get(project.id)?.open ?? 0;
+  const openOf = (id: number | string) => counts.get(id)?.open ?? 0;
   const top = busy
-    .map(toProject)
-    .sort((a, b) => openOf(b) - openOf(a) || a.name.localeCompare(b.name))
+    .sort((a, b) => openOf(b.id) - openOf(a.id) || a.name.localeCompare(b.name))
     .slice(0, SHOWN);
 
   const { docs: idle } =
@@ -137,7 +91,7 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
         })
       : { docs: [] };
 
-  const projects = [...top, ...idle.map(toProject)];
+  const projects = [...top, ...idle];
   const done = await Promise.all(
     projects.map(
       async ({ id }) =>
@@ -160,10 +114,11 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
   const shown = projects.map((project, index) => {
     const { open, overdue } = counts.get(project.id) ?? { open: 0, overdue: 0 };
     const finished = done[index] ?? 0;
+    const health = healthOptions.find(({ value }) => value === project.health);
 
     return {
-      color: project.health ? healthColor[project.health] : ('gray' as const),
       count: { done: finished, open, overdue, total: open + finished },
+      health,
       project,
     };
   });
@@ -196,7 +151,7 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
       <CardContent className="agency-projects__content">
         {shown.length ? (
           <List>
-            {shown.map(({ color, count, project }) => (
+            {shown.map(({ count, health, project }) => (
               <ListItem
                 className="agency-projects__row"
                 href={`/collections/tasks?where[project][equals]=${project.id}`}
@@ -205,10 +160,8 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
                   <OptionPill
                     aria-hidden
                     className="agency-projects__icon"
-                    color={color}
-                    title={
-                      project.health ? healthLabel[project.health] : undefined
-                    }
+                    color={health?.color ?? 'gray'}
+                    title={health?.label}
                   >
                     {project.key.slice(0, 3)}
                   </OptionPill>

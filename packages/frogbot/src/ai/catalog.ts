@@ -1,3 +1,5 @@
+import { DEFAULT_MODEL_CATALOG } from '@frogbotai/gateway';
+
 import catalogData from './catalog.json' with { type: 'json' };
 import type { AIMethod, ModelMode } from './types.js';
 
@@ -38,6 +40,14 @@ export function methodForModel(id: string): AIMethod {
   const mode = modeById.get(id);
 
   return mode ? modeMethods[mode] : 'generateText';
+}
+
+/** Whether `id` is a transcription model that can transcribe live audio as it arrives. */
+export function canStreamTranscription(id: string): boolean {
+  return (
+    modeById.get(id) === 'audio_transcription' &&
+    DEFAULT_MODEL_CATALOG.get(id)?.capabilities.streaming === true
+  );
 }
 
 export { catalog };

@@ -5,6 +5,7 @@ import type { DeployTarget } from '../bin/deploy/types.js';
 import type { SanitizedChatConfig } from '../chat/types.js';
 import type { CollectionBeforeSignInHook } from '../collections/config/types.js';
 import type { SanitizedConnectionsConfig } from '../connections/types.js';
+import type { FlattenedBlock } from '../fields/config/types.js';
 import type { FrogBot } from '../frogbot.js';
 import type { MemoryAdapter } from '../memory/types.js';
 import type { SanitizedPiecesConfig } from '../pieces/types.js';
@@ -19,6 +20,18 @@ export type SanitizedCollectionMeta = {
   /** The collection's `beforeSignIn` hooks, after plugins, read when a sign-in completes. */
   beforeSignIn?: CollectionBeforeSignInHook[];
   search?: SearchIndexDescriptors;
+};
+
+/** The routes FrogBot binds to, after defaults. */
+export type SanitizedRoutes = {
+  /** The admin panel's base path. @default '/' */
+  admin: string;
+  /** The base path of the REST API. @default '/api' */
+  api: string;
+  /** The GraphQL endpoint. @default '/graphql' */
+  graphQL: string;
+  /** The GraphQL playground. @default '/graphql-playground' */
+  graphQLPlayground: string;
 };
 
 export type FrogBotSanitizedConfig = {
@@ -47,6 +60,14 @@ export type FrogBotSanitizedConfig = {
   };
   /** The config's `custom`, unchanged, or `{}`: server-only data plugins keep for themselves. */
   custom: Record<string, unknown>;
+  /** The blocks the config lists, which `blocks` fields name by slug. Filled once the app has started. */
+  blocks: FlattenedBlock[];
+  /** The prefix of every cookie FrogBot sets, for example `frogbot-token`. @default 'frogbot' */
+  cookiePrefix: string;
+  /** The app's routes, after defaults. Filled once the app has started. */
+  routes: SanitizedRoutes;
+  /** The app's absolute URL, such as `https://example.com`, or `''` when the config sets none. */
+  serverURL: string;
 
   /** @internal — not part of the public API. */
   _internal: {

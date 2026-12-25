@@ -6,12 +6,13 @@ import {
   type Box,
   type Deck,
   EMU_PER_POINT,
+  type Fill,
   type Slide,
   type SlideShape,
   type TableCell,
   type TextBody,
   type TextParagraph,
-} from './pptx-read.js';
+} from './pptx-model.js';
 
 /** Where a slide's image parts come from: an object URL for a part, once it's inflated. */
 export type SlideMedia = (path: string) => string | undefined;
@@ -26,10 +27,10 @@ const cqw = (emu: number, units: Units) => `${(emu / units.width) * 100}cqw`;
 
 const points = (value: number, units: Units) => cqw(value * EMU_PER_POINT, units);
 
-function boxStyle(box: Box, units: Units, shape?: SlideShape): CSSProperties {
+function boxStyle(box: Box, units: Units, shape: SlideShape): CSSProperties {
   const turns = [
-    shape?.rotation ? `rotate(${shape.rotation}deg)` : '',
-    shape?.type === 'picture' || shape?.type === 'line'
+    shape.rotation ? `rotate(${shape.rotation}deg)` : '',
+    shape.type === 'picture' || shape.type === 'line'
       ? `${shape.flipH ? 'scaleX(-1)' : ''} ${shape.flipV ? 'scaleY(-1)' : ''}`
       : '',
   ]
@@ -142,6 +143,16 @@ function Cell({ cell, units }: { cell: TableCell; units: Units }) {
   );
 }
 
+function fillCss(fill: Fill | undefined, media: SlideMedia): string | undefined {
+  if (!fill) return undefined;
+  if ('color' in fill) return fill.color;
+  if ('gradient' in fill) return fill.gradient;
+
+  const url = media(fill.image);
+
+  return url ? `center / cover no-repeat url("${url}")` : undefined;
+}
+
 function Shape({ media, shape, units }: { media: SlideMedia; shape: SlideShape; units: Units }) {
   if (!shape.box) return null;
 
@@ -167,7 +178,7 @@ function Shape({ media, shape, units }: { media: SlideMedia; shape: SlideShape; 
     const { box } = shape;
     const stroke = {
       stroke: shape.line.color,
-      strokeWidth: points(shape.line.width / EMU_PER_POINT, units),
+      strokeWidth: cqw(shape.line.width, units),
     };
 
     return (
@@ -220,7 +231,6 @@ function Shape({ media, shape, units }: { media: SlideMedia; shape: SlideShape; 
           <tbody>
             {shape.table.rows.map((row, index) => (
               <tr
-                data-banded={row.banded || undefined}
                 data-header={row.header || undefined}
                 key={index}
                 style={{ height: row.height ? cqw(row.height, units) : undefined }}
@@ -236,7 +246,6 @@ function Shape({ media, shape, units }: { media: SlideMedia; shape: SlideShape; 
     );
   }
 
-  const fill = shape.fill;
   const minSide = Math.min(shape.box.width, shape.box.height);
 
   return (
@@ -244,15 +253,7 @@ function Shape({ media, shape, units }: { media: SlideMedia; shape: SlideShape; 
       className="fb-slide__shape"
       style={{
         ...style,
-        background: fill
-          ? 'color' in fill
-            ? fill.color
-            : 'gradient' in fill
-              ? fill.gradient
-              : media(fill.image)
-                ? `center / cover no-repeat url("${media(fill.image)}")`
-                : undefined
-          : undefined,
+        background: fillCss(shape.fill, media),
         borderRadius:
           shape.geometry === 'ellipse'
             ? '50%'
@@ -260,11 +261,9 @@ function Shape({ media, shape, units }: { media: SlideMedia; shape: SlideShape; 
               ? cqw(shape.radius * minSide, units)
               : undefined,
         outline: shape.line
-          ? `${points(Math.max(shape.line.width / EMU_PER_POINT, 0.5), units)} ${shape.line.dash ? 'dashed' : 'solid'} ${shape.line.color}`
+          ? `${cqw(Math.max(shape.line.width, EMU_PER_POINT / 2), units)} ${shape.line.dash ? 'dashed' : 'solid'} ${shape.line.color}`
           : undefined,
-        outlineOffset: shape.line
-          ? `calc(-1 * ${points(shape.line.width / EMU_PER_POINT / 2, units)})`
-          : undefined,
+        outlineOffset: shape.line ? `calc(-1 * ${cqw(shape.line.width / 2, units)})` : undefined,
       }}
     >
       {shape.text ? <Text body={shape.text} units={units} /> : null}
@@ -280,37 +279,23 @@ function Shape({ media, shape, units }: { media: SlideMedia; shape: SlideShape; 
  */
 export function SlideCanvas({
   deck,
-  label,
   media,
   slide,
 }: {
   deck: Pick<Deck, 'height' | 'width'>;
-  label?: string;
   media: SlideMedia;
   slide: Slide | undefined;
 }) {
   const units = { width: deck.width, height: deck.height };
-  const background = slide?.background;
   const placed = slide?.shapes.filter((shape) => shape.box) ?? [];
   const flowing = slide?.shapes.filter((shape) => !shape.box) ?? [];
-  const backgroundImage = background && 'image' in background ? media(background.image) : undefined;
 
   return (
     <div
-      aria-label={label}
       className="fb-slide"
-      role={label ? 'img' : undefined}
       style={{
         aspectRatio: `${deck.width} / ${deck.height}`,
-        background: background
-          ? 'color' in background
-            ? background.color
-            : 'gradient' in background
-              ? background.gradient
-              : backgroundImage
-                ? `center / cover no-repeat url("${backgroundImage}")`
-                : '#ffffff'
-          : '#ffffff',
+        background: fillCss(slide?.background, media) ?? '#ffffff',
       }}
     >
       {placed.map((shape, index) => (

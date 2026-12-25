@@ -5,7 +5,14 @@ import { defineAction } from '../define.js';
 
 const audio = z.enum(['both', 'telephony', 'voip', 'thirdParty']);
 const autoRecording = z.enum(['local', 'cloud', 'none']);
-const occurrence = z.object({
+
+const password = z
+  .string()
+  .max(10)
+  .regex(/^[A-Za-z0-9@_*-]*$/)
+  .optional();
+
+export const occurrence = z.object({
   duration: z.number(),
   occurrence_id: z.string(),
   start_time: z.string(),
@@ -49,11 +56,7 @@ const createMeetingInput = z.object({
   auto_recording: autoRecording.optional(),
   audio: audio.optional(),
   agenda: z.string().optional(),
-  password: z
-    .string()
-    .max(10)
-    .regex(/^[A-Za-z0-9@_*-]*$/)
-    .optional(),
+  password,
   pre_schedule: z.boolean().optional(),
   schedule_for: z.string().optional(),
   join_url: z.string().optional(),
@@ -73,7 +76,7 @@ export const createMeeting = defineAction({
   description: 'Create a new Zoom meeting.',
   input: createMeetingInput,
   output: meeting,
-  async run({ input, client, req }) {
+  async run({ input, client, signal }) {
     const { auto_recording, audio: selectedAudio, ...fields } = input;
     const settings = {
       allow_multiple_devices: true,
@@ -109,7 +112,7 @@ export const createMeeting = defineAction({
         ...fields,
         settings,
       },
-      signal: req.signal ?? undefined,
+      signal,
     });
 
     return response as z.output<typeof meeting>;
@@ -164,14 +167,14 @@ export const getMeeting = defineAction({
       return options;
     },
   },
-  async run({ input, client, req }) {
+  async run({ input, client, signal }) {
     const response = await client({
       path: `/meetings/${encodeURIComponent(input.meeting_id)}`,
       query: {
         occurrence_id: input.occurrence_id,
         show_previous_occurrences: input.show_previous_occurrences || undefined,
       },
-      signal: req.signal ?? undefined,
+      signal,
     });
 
     return response as z.output<typeof meeting>;
@@ -187,11 +190,7 @@ const updateMeetingInput = z.object({
   auto_recording: autoRecording.optional(),
   audio: audio.optional(),
   agenda: z.string().optional(),
-  password: z
-    .string()
-    .max(10)
-    .regex(/^[A-Za-z0-9@_*-]*$/)
-    .optional(),
+  password,
   host_video: z.boolean().optional(),
   participant_video: z.boolean().optional(),
   join_before_host: z.boolean().optional(),
@@ -220,7 +219,7 @@ export const updateMeeting = defineAction({
   input: updateMeetingInput,
   output: updateMeetingOutput,
   options: getMeeting.options,
-  async run({ input, client, req }) {
+  async run({ input, client, signal }) {
     const {
       meeting_id,
       auto_recording,
@@ -254,9 +253,9 @@ export const updateMeeting = defineAction({
         ...body,
         ...(Object.keys(definedSettings).length ? { settings: definedSettings } : {}),
       },
-      signal: req.signal ?? undefined,
+      signal,
     });
 
-    return updateMeetingOutput.parse({ success: true, message: 'Meeting updated successfully' });
+    return { success: true, message: 'Meeting updated successfully' };
   },
 });

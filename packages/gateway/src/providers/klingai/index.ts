@@ -8,7 +8,6 @@ export type KlingAIConfig = Omit<KlingAIProviderSettings, 'accessKey' | 'secretK
 };
 
 export const klingaiProvider = {
-  name: 'klingai',
   credentials: [
     { apiKey: 'KLINGAI_API_KEY' },
     { accessKey: 'KLINGAI_ACCESS_KEY', secretKey: 'KLINGAI_SECRET_KEY' },
@@ -26,4 +25,4 @@ export const klingaiProvider = {
     return { accessKey: env.KLINGAI_ACCESS_KEY, secretKey: env.KLINGAI_SECRET_KEY, ...baseURL };
   },
   build: (cfg) => createKlingAI(cfg),
-} satisfies ProviderDefinition<'klingai', KlingAIConfig, KlingAIProvider>;
+} satisfies ProviderDefinition<KlingAIConfig, KlingAIProvider>;

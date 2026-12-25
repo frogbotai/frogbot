@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,10 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const outdir = path.join(root, 'dist', 'embed', 'assets');
 const ui = path.dirname(createRequire(import.meta.url).resolve('@frogbotai/ui/styles.css'));
 
-const styles = [
+const sheets = [
   'layers.css',
   'payload-tokens.css',
   'theme.css',
@@ -25,11 +25,11 @@ const styles = [
   'forms/form.css',
 ];
 
-await Promise.all([
+const results = await Promise.all([
   build({
     entryPoints: [path.join(root, 'src', 'embed', 'client.tsx')],
-    outfile: path.join(outdir, 'form.js'),
     bundle: true,
+    write: false,
     format: 'esm',
     target: 'es2022',
     jsx: 'automatic',
@@ -40,14 +40,21 @@ await Promise.all([
   }),
   build({
     stdin: {
-      contents: styles.map((file) => `@import ${JSON.stringify(`./${file}`)};`).join('\n'),
+      contents: sheets.map((file) => `@import ${JSON.stringify(`./${file}`)};`).join('\n'),
       loader: 'css',
       resolveDir: ui,
     },
-    outfile: path.join(outdir, 'form.css'),
     bundle: true,
+    write: false,
     minify: true,
     loader: { '.woff2': 'empty' },
     logLevel: 'warning',
   }),
 ]);
+
+const [script, styles] = results.map(({ outputFiles }) => outputFiles[0].text);
+
+await writeFile(
+  path.join(root, 'dist', 'embed', 'bundle.js'),
+  `export const bundle = ${JSON.stringify({ 'form.js': script, 'form.css': styles })};\n`,
+);

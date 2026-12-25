@@ -6,7 +6,7 @@ import type {
   AutonumberKeyDeclaration,
   AutonumberKeyEntry,
 } from '../../../config/sanitized.js';
-import { toPayloadRequest } from '../../../seams/request.js';
+import { toPayloadDatabase, toPayloadRequest } from '../../../seams/request.js';
 import type { PayloadRequest } from '../../../types/payload.js';
 import type { FieldHook, TextField } from '../../config/types.js';
 import { applyFieldKind } from '../applyFieldKind.js';
@@ -108,7 +108,7 @@ const assignKey: FieldHook = async ({
   if (scopeID === undefined) return keep();
 
   const payloadReq = toPayloadRequest(req);
-  const db = req.frogbot.db;
+  const db = toPayloadDatabase(req.frogbot.db);
   const prefix = await readAutonumberPrefix({ db, entry, req: payloadReq, scopeID });
 
   if (prefix === undefined) return keep();

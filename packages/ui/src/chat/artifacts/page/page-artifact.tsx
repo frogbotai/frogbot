@@ -3,10 +3,12 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '../../../components/button.js';
+import { useThrottled } from '../../../hooks/use-throttled.js';
+import { copyText } from '../../../lib/copy-text.js';
+import { downloadBlob } from '../../../lib/download-blob.js';
 import { CodeBlock } from '../../code-block.js';
-import { saveFileLabel, useChatExtensions } from '../../extensions.js';
 import { ViewerLoading } from '../../panel/viewers/notice.js';
-import { useChatProvider } from '../../provider.js';
+import { useSaveFile } from '../../use-save-file.js';
 import type { ArtifactActionContext, ArtifactViewProps } from '../types.js';
 import {
   PAGE_BLANK_MESSAGE,
@@ -68,26 +70,6 @@ function useTheme(ref: React.RefObject<HTMLElement | null>) {
   return theme;
 }
 
-function useThrottled<T>(value: T, active: boolean): T {
-  const [shown, setShown] = useState(value);
-  const latest = useRef(value);
-  const stale = value !== shown;
-
-  useEffect(() => {
-    latest.current = value;
-  });
-
-  useEffect(() => {
-    if (!stale) return;
-
-    const timer = setTimeout(() => setShown(latest.current), active ? STREAM_REFRESH_MS : 0);
-
-    return () => clearTimeout(timer);
-  }, [active, shown, stale]);
-
-  return active ? shown : value;
-}
-
 function clip(text: string, length: number): string {
   const flat = text.replace(/\s+/g, ' ').trim().replace(/`/g, "'");
 
@@ -136,16 +118,6 @@ function htmlFile({ content, title }: ArtifactActionContext<string>): File {
   });
 }
 
-function download(file: File) {
-  const url = URL.createObjectURL(file);
-  const link = document.createElement('a');
-
-  link.href = url;
-  link.download = file.name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
 function usePageDocument(
   html: string,
   streaming: boolean,
@@ -182,7 +154,7 @@ function usePageDocument(
 function Notice({ actions, children }: { actions: ReactNode; children: ReactNode }) {
   return (
     <div className="fb-page__errors" role="alert">
-      <p>{children}</p>
+      {children}
       <div className="fb-page__actions">{actions}</div>
     </div>
   );
@@ -203,11 +175,12 @@ export function PageArtifact({
   setActions,
   streaming,
 }: ArtifactViewProps<string>) {
-  const provider = useChatProvider();
   const root = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const theme = useTheme(root);
-  const html = useThrottled(typeof content === 'string' ? content : '', streaming);
+  const page = typeof content === 'string' ? content : '';
+  const throttled = useThrottled(page, STREAM_REFRESH_MS);
+  const html = streaming ? throttled : page;
   const [nonce] = useState(previewNonce);
   const [errors, setErrors] = useState<readonly string[]>([]);
   const [problem, setProblem] = useState<PageProblem>();
@@ -215,8 +188,7 @@ export function PageArtifact({
   const [run, setRun] = useState(0);
   const [loadedRun, setLoadedRun] = useState<number>();
   const srcdoc = usePageDocument(html, streaming, theme, nonce);
-  const saveFile = provider?.manifest?.files ? provider.adapter.saveFile : undefined;
-  const saveLabel = saveFileLabel(useChatExtensions());
+  const { label: saveLabel, notice, save } = useSaveFile();
   const empty = !streaming && html.trim() === '';
   const live = srcdoc !== undefined && !streaming && !empty && !source;
 
@@ -242,23 +214,25 @@ export function PageArtifact({
         icon: 'copy',
         primary: true,
         onSelect: ({ content: page }) => {
-          if (typeof page === 'string') void navigator.clipboard?.writeText(page);
+          if (typeof page === 'string') void copyText(page);
         },
       },
       { label: source ? 'Preview' : 'View source', onSelect: () => setSource((shown) => !shown) },
       { label: 'Reload', disabled: streaming, onSelect: () => setRun((count) => count + 1) },
-      { label: 'Download .html', onSelect: (context) => download(htmlFile(context)) },
-      ...(saveFile
+      {
+        label: 'Download .html',
+        onSelect: (context) => downloadBlob(htmlFile(context), fileName(context.title)),
+      },
+      ...(save
         ? [
             {
               label: saveLabel,
-              onSelect: (context: ArtifactActionContext<string>) =>
-                void saveFile(htmlFile(context)),
+              onSelect: (context: ArtifactActionContext<string>) => save(htmlFile(context)),
             },
           ]
         : []),
     ]);
-  }, [saveFile, saveLabel, setActions, source, streaming]);
+  }, [save, saveLabel, setActions, source, streaming]);
 
   useEffect(() => {
     setErrors([]);
@@ -308,31 +282,31 @@ export function PageArtifact({
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  const ask = (sent: Parameters<typeof fixRequest>[1]) =>
-    askAgent
-      ? () => {
-          askAgent(fixRequest(artifact.title, sent));
-          setErrors([]);
-          setProblem(undefined);
-        }
-      : undefined;
-
   const reload = (
     <Button onClick={() => setRun((count) => count + 1)} size="sm" type="button" variant="ghost">
       Reload
     </Button>
   );
 
-  const askButton = (onClick: (() => void) | undefined) =>
-    onClick ? (
-      <Button onClick={onClick} size="sm" type="button" variant="outline">
+  const askButton = (sent: Parameters<typeof fixRequest>[1]) =>
+    askAgent ? (
+      <Button
+        onClick={() => {
+          askAgent(fixRequest(artifact.title, sent));
+          setErrors([]);
+          setProblem(undefined);
+        }}
+        size="sm"
+        type="button"
+        variant="outline"
+      >
         Ask agent to fix
       </Button>
     ) : null;
 
   const bar =
     streaming || source ? null : errors.length > 0 ? (
-      <div className="fb-page__errors" role="alert">
+      <Notice actions={askButton({ errors })}>
         {errors.length === 1 ? (
           <p>
             This page hit an error: <code>{errors[0]}</code>
@@ -351,25 +325,31 @@ export function PageArtifact({
             </ul>
           </details>
         )}
-        <div className="fb-page__actions">{askButton(ask({ errors }))}</div>
-      </div>
+      </Notice>
     ) : problem ? (
       <Notice
         actions={
           <>
             {reload}
-            {askButton(ask(problem))}
+            {askButton(problem)}
           </>
         }
       >
-        {problem === 'blank'
-          ? "This page didn't show anything."
-          : "This page didn't finish loading."}
+        <p>
+          {problem === 'blank'
+            ? "This page didn't show anything."
+            : "This page didn't finish loading."}
+        </p>
       </Notice>
     ) : null;
 
   return (
     <div className="fb-page" ref={root}>
+      {notice ? (
+        <p className="fb-chat-panel__saved" role="status">
+          {notice}
+        </p>
+      ) : null}
       {bar}
       {source ? (
         <div className="fb-page__source">

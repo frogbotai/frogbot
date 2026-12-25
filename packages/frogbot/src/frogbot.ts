@@ -7,6 +7,7 @@ import { createAgentInstance } from './agents/instance.js';
 import type { AgentRegistry } from './agents/types.js';
 import { aggregateOperation } from './aggregate/operation.js';
 import type { AggregateOptions, AggregateResult, AggregateValues } from './aggregate/types.js';
+import { aiDeps, assertAIConfigured } from './ai/deps.js';
 import { createAIGateway } from './ai/index.js';
 import { embedOperation } from './ai/operations/embed.js';
 import { embedManyOperation } from './ai/operations/embedMany.js';
@@ -17,6 +18,7 @@ import { generateTextOperation } from './ai/operations/generateText.js';
 import * as video from './ai/operations/generateVideo.js';
 import { rerankOperation } from './ai/operations/rerank.js';
 import { streamTextOperation } from './ai/operations/streamText.js';
+import { streamTranscribeOperation } from './ai/operations/streamTranscribe.js';
 import { transcribeOperation } from './ai/operations/transcribe.js';
 import { registerAITelemetry } from './ai/telemetry.js';
 import type {
@@ -33,6 +35,7 @@ import type {
   GetVideoStatusOpts,
   RerankOpts,
   StreamTextOpts,
+  StreamTranscribeOpts,
   TranscribeOpts,
 } from './ai/types.js';
 import { coordinatesSessions, withAuthOperation } from './auth/operation.js';
@@ -67,9 +70,11 @@ import type {
   UpdateByIDArgs,
   UpdateManyArgs,
 } from './collections/config/types.js';
+import { toCollection } from './collections/toCollection.js';
 import { resolveConfigDir } from './config/resolveConfigPath.js';
 import type { FrogBotSanitizedConfig } from './config/sanitized.js';
 import { Connections } from './connections/api.js';
+import type { Database } from './database/types.js';
 import { withUnknownRouteProblem } from './errors/afterError.js';
 import { ensureAutonumbers } from './fields/baseFields/autonumber/counter.js';
 import { ensureFrogBotInstance, registerFrogBotInstance } from './instanceRegistry.js';
@@ -81,7 +86,7 @@ import { createFrogBotLocalAPI } from './localAPI.js';
 import { MCPConnections } from './mcp/connections.js';
 import { createMemory } from './memory/index.js';
 import type { FrogBotMemory } from './memory/types.js';
-import { toPayloadRequest } from './seams/request.js';
+import { toFrogBotDatabase, toPayloadRequest } from './seams/request.js';
 import { searchManyOperation, searchOperation } from './search/operation.js';
 import type {
   SearchManyOptions,
@@ -122,10 +127,6 @@ export type InitOptions = {
   disableOnInit?: boolean;
   startChannelGateway?: boolean;
   onInit?: (frogbot: FrogBot) => Promise<void> | void;
-};
-
-type FrogBotCustom = {
-  auth?: boolean;
 };
 
 type PayloadInitOptions = Pick<InitOptions, 'disableOnInit' | 'onInit' | 'startChannelGateway'> & {
@@ -180,8 +181,8 @@ export class FrogBot {
   connections!: Connections;
   triggers!: TriggerSubscriptions;
 
-  get db(): Payload['db'] {
-    return state(this).payload.db;
+  get db(): Database {
+    return toFrogBotDatabase(state(this).payload.db);
   }
 
   get kv(): KV {
@@ -426,6 +427,8 @@ export class FrogBot {
 
   transcribe = (opts: TranscribeOpts) => transcribeOperation(aiDeps(this), opts);
 
+  streamTranscribe = (opts: StreamTranscribeOpts) => streamTranscribeOperation(aiDeps(this), opts);
+
   generateVideo = (opts: GenerateVideoOpts) => video.generateVideoOperation(aiDeps(this), opts);
 
   startVideo = (opts: GenerateVideoOpts) => video.startVideoOperation(aiDeps(this), opts);
@@ -575,38 +578,9 @@ function refresh(frogbot: FrogBot, config: FrogBotSanitizedConfig): void {
 
   for (const collection of state(frogbot).payload.config.collections) {
     if (!collection.slug.startsWith('payload-')) {
-      frogbot.collections[collection.slug] = toCollection(frogbot, collection);
+      const search = config.collections.find(({ slug }) => slug === collection.slug)?.search;
+
+      frogbot.collections[collection.slug] = toCollection(collection, search);
     }
   }
-}
-
-function assertAIConfigured(frogbot: FrogBot): Gateway {
-  if (!frogbot.gateway || !frogbot.config.ai) {
-    throw new Error('AI is not configured. Add an `ai` block to your FrogBot config.');
-  }
-
-  return frogbot.gateway;
-}
-
-function aiDeps(frogbot: FrogBot) {
-  const gateway = assertAIConfigured(frogbot);
-
-  return {
-    gateway,
-    config: frogbot.config.ai!,
-    frogbot,
-    logger: frogbot.logger,
-  };
-}
-
-function toCollection(frogbot: FrogBot, c: Payload['config']['collections'][number]): Collection {
-  const fb = (c.custom as { frogbot?: FrogBotCustom } | undefined)?.frogbot ?? {};
-  const search = frogbot.config.collections.find(({ slug }) => slug === c.slug)?.search;
-
-  return {
-    slug: c.slug,
-    auth: fb.auth ?? false,
-    useAsTitle: c.admin.useAsTitle ?? 'id',
-    ...(search ? { search } : {}),
-  };
 }

@@ -1,18 +1,3 @@
-import type { FrogBotRequest } from 'frogbot';
-import { createPieceFile } from 'frogbot/pieces';
-import { z } from 'zod';
-
-/** A file the piece saved: `id` is what other tools take, `url` stays valid after Figma's expires. */
-export const savedFile = z.object({
-  id: z.union([z.string(), z.number()]),
-  filename: z.string(),
-  url: z.string().optional(),
-  mimeType: z.string(),
-  size: z.number().nonnegative(),
-});
-
-export type SavedFile = z.output<typeof savedFile>;
-
 const EXTENSIONS: Record<string, string> = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -67,31 +52,4 @@ export function safeName(value: string): string {
 /** The pointer a tool's `modelOutput` gives core for a saved file. */
 export function filePointer(id: string | number): string {
   return typeof id === 'string' && id.startsWith('asset:') ? id : `file:${id}`;
-}
-
-export async function saveFile({
-  req,
-  data,
-  filename,
-  mimeType,
-  overrideAccess,
-}: {
-  req: FrogBotRequest;
-  data: Buffer;
-  filename: string;
-  mimeType: string;
-  overrideAccess: boolean;
-}): Promise<SavedFile> {
-  const doc = await createPieceFile(req, 'Figma', {
-    file: { data, name: filename, mimeType },
-    overrideAccess,
-  });
-
-  return {
-    id: doc.id,
-    filename: typeof doc.filename === 'string' ? doc.filename : filename,
-    ...(typeof doc.url === 'string' ? { url: doc.url } : {}),
-    mimeType,
-    size: data.length,
-  };
 }
