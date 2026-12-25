@@ -2,6 +2,7 @@ import type { UIMessage } from 'ai';
 import { generateId, readUIMessageStream } from 'ai';
 
 import { resolveChatContext } from '../../chat/chatContext.js';
+import { TOOL_CHANGE_PART, type ToolChangeData } from '../../chat/turn/changes.js';
 import { messagesConfig } from '../../chat/turn/messages.js';
 import { streamTurn } from '../../chat/turn/streamTurn.js';
 import type { DocID } from '../../collections/config/types.js';
@@ -217,6 +218,12 @@ function finalText(reply: UIMessage | undefined): string {
 
 function replySources(reply: UIMessage | undefined): ToolSource[] {
   return (reply?.parts ?? []).flatMap((part) => {
+    if (part.type === TOOL_CHANGE_PART) {
+      const { collection, id, title, unavailable } = part.data as ToolChangeData;
+
+      return unavailable ? [] : [{ collection, id, title }];
+    }
+
     if (part.type !== 'source-document') return [];
 
     const frogbot = part.providerMetadata?.frogbot as
