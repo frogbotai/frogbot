@@ -5,6 +5,7 @@ import type {
   Config as PayloadConfig,
   DocumentTabCondition as PayloadDocumentTabCondition,
   Endpoint as PayloadEndpoint,
+  Job,
   JobsConfig as PayloadJobsConfig,
   LivePreviewConfig as PayloadLivePreviewConfig,
   Payload,
@@ -44,7 +45,7 @@ export function wrapAuthStrategies({
 }): PayloadAuthStrategy[] {
   return strategies.map((strategy) => ({
     name: strategy.name,
-    authenticate: async ({ payload, canSetHeaders, headers, isGraphQL, req, strategyName }) => {
+    authenticate: async ({ payload, req, ...args }) => {
       const frogbot = await resolveFrogBot(unwrapSessionPayload(payload));
 
       seedFrogBotCache(frogbot, frogbot.config);
@@ -52,14 +53,11 @@ export function wrapAuthStrategies({
       const frogbotReq = req ? attachFrogBotInstance(req, frogbot) : undefined;
 
       return executeAuthStrategy({
+        ...args,
         collection,
         strategy,
-        canSetHeaders,
         frogbot,
-        headers,
-        isGraphQL,
         req: frogbotReq,
-        strategyName,
       }) as Promise<PayloadAuthStrategyResult>;
     },
   }));
@@ -232,17 +230,7 @@ function wrapJobEntry<T extends JobEntry>(entry: T): T {
     ...(schedule
       ? {
           schedule: schedule.map((item) =>
-            item.hooks
-              ? {
-                  ...item,
-                  hooks: Object.fromEntries(
-                    Object.entries(item.hooks).map(([name, hook]) => [
-                      name,
-                      wrapRequestFunction(hook),
-                    ]),
-                  ),
-                }
-              : item,
+            item.hooks ? { ...item, hooks: wrapEach(item.hooks) } : item,
           ),
         }
       : {}),
@@ -264,34 +252,31 @@ export function wrapJobs(jobs: PayloadJobsConfig, attachFrogBot: AttachFrogBot):
     };
   };
 
+  const wrapHandler = <TArgs extends { job: Job; req: PayloadRequest }, TResult>(
+    handler: (args: TArgs) => Promise<TResult> | TResult,
+  ) => {
+    return async (args: TArgs) => {
+      assertNotStopping({ payload: args.req.payload, job: args.job });
+
+      return handler({ ...args, req: await withFrogBot(args.req) });
+    };
+  };
+
   const { access, processingOrder } = jobs;
 
   return {
     ...jobs,
-    ...(access
-      ? {
-          access: Object.fromEntries(
-            Object.entries(access).map(([name, fn]) => [name, wrapRequestFunction(fn)]),
-          ),
-        }
-      : {}),
+    ...(access ? { access: wrapEach(access) } : {}),
     ...(typeof processingOrder === 'function'
       ? { processingOrder: wrapRequestFunction(processingOrder) as typeof processingOrder }
       : {}),
-    tasks: jobs.tasks?.map((task) => {
-      const { handler, onFail, onSuccess } = wrapJobEntry(task);
+    tasks: jobs.tasks?.map((source) => {
+      const task = wrapJobEntry(source);
+      const { handler, onFail, onSuccess } = task;
 
       return {
-        ...wrapJobEntry(task),
-        ...(typeof handler === 'function'
-          ? {
-              handler: async (args: Parameters<typeof handler>[0]) => {
-                assertNotStopping({ payload: args.req.payload, job: args.job });
-
-                return handler({ ...args, req: await withFrogBot(args.req) });
-              },
-            }
-          : {}),
+        ...task,
+        ...(typeof handler === 'function' ? { handler: wrapHandler(handler) } : {}),
         ...(onFail ? { onFail: wrapCallback(onFail) } : {}),
         ...(onSuccess ? { onSuccess: wrapCallback(onSuccess) } : {}),
       };
@@ -301,14 +286,7 @@ export function wrapJobs(jobs: PayloadJobsConfig, attachFrogBot: AttachFrogBot):
       const { handler } = workflow;
 
       return typeof handler === 'function'
-        ? {
-            ...workflow,
-            handler: async (args: Parameters<typeof handler>[0]) => {
-              assertNotStopping({ payload: args.req.payload, job: args.job });
-
-              return handler({ ...args, req: await withFrogBot(args.req) });
-            },
-          }
+        ? { ...workflow, handler: wrapHandler(handler) }
         : workflow;
     }),
   };

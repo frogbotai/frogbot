@@ -1,5 +1,4 @@
-import { getCachedFrogBot } from 'frogbot';
-import { hasFrogBot, toFrogBotRequest } from 'frogbot/internal';
+import { attachRegisteredFrogBot } from 'frogbot/internal';
 import type { AdminViewServerProps } from 'payload';
 
 import { MemoryViewClient } from './MemoryView.client.js';
@@ -9,19 +8,18 @@ const PAGE_SIZE = 100;
 
 /** The signed-in person's own memories, with forget. */
 export async function MemoryView({ initPageResult, payload }: AdminViewServerProps) {
-  const { req: payloadReq } = initPageResult;
-  const frogbot = hasFrogBot(payloadReq) ? payloadReq.frogbot : getCachedFrogBot();
+  const req = attachRegisteredFrogBot(initPageResult.req);
 
-  if (!payloadReq.user || !frogbot?.config.memory) return null;
+  if (!req.user || !req.frogbot.config.memory) return null;
 
   let initial: { docs: MemoryItem[]; hasNextPage: boolean } = { docs: [], hasNextPage: false };
   let initialError: string | undefined;
 
   try {
-    initial = await frogbot.memory.list({
+    initial = await req.frogbot.memory.list({
       scope: 'me',
       limit: PAGE_SIZE,
-      req: toFrogBotRequest(payloadReq, frogbot),
+      req,
       overrideAccess: false,
     });
   } catch {
