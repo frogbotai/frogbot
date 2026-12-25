@@ -27,9 +27,19 @@ export type ToolCardProps = Omit<ComponentProps<typeof Collapsible>, 'title' | '
   footer?: ReactNode;
   /**
    * Opens what the card is about, such as beside the chat. The header becomes one "Open {title}"
-   * button that reads the status and subtitle as its description, and the body no longer folds.
+   * button that reads the status (Running, Done, Failed…) and subtitle as its description, and the
+   * body no longer folds.
    */
   onOpen?: () => void;
+};
+
+const STATUS: Record<ToolCardStatus, string> = {
+  running: 'Running',
+  awaiting: 'Waiting for approval',
+  done: 'Done',
+  error: 'Failed',
+  denied: 'Denied',
+  stopped: 'Stopped',
 };
 
 const PREFIX: Partial<Record<ToolCardStatus, string>> = {
@@ -85,14 +95,14 @@ export function ToolCard({
             Open
           </span>
         )}
-        {onOpen && running && (
+        {onOpen && (
           <span className="fb-tool-card__sr-only" id={`${id}status`}>
-            Running
+            {STATUS[status]}
           </span>
         )}
-        <span className="fb-tool-card__title" id={onOpen && `${id}title`}>
+        <span className="fb-tool-card__title">
           {PREFIX[status]}
-          {title}
+          <span id={onOpen && `${id}title`}>{title}</span>
         </span>
         {hasSubtitle && (
           <span className="fb-tool-card__subtitle" dir="auto" id={onOpen && `${id}subtitle`}>
@@ -103,10 +113,6 @@ export function ToolCard({
       {folds && <ChevronDownIcon className="fb-tool-card__chevron" aria-hidden />}
     </>
   );
-
-  const described = [running && `${id}status`, hasSubtitle && `${id}subtitle`]
-    .filter(Boolean)
-    .join(' ');
 
   return (
     <Collapsible
@@ -119,7 +125,7 @@ export function ToolCard({
           type="button"
           className="fb-tool-card__header fb-tool-card__open fb-slide-none"
           aria-labelledby={`${id}open ${id}title`}
-          aria-describedby={described || undefined}
+          aria-describedby={hasSubtitle ? `${id}status ${id}subtitle` : `${id}status`}
           onClick={onOpen}
         >
           {header}

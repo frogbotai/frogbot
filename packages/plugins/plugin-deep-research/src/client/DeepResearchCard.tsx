@@ -282,7 +282,7 @@ export function DeepResearchCard({ openPanel, part, placement = 'card' }: ToolRe
       status={status}
       title={title}
       subtitle={subtitle}
-      onOpen={output ? openPanel : undefined}
+      onOpen={output && (going || done) ? openPanel : undefined}
       footer={
         detail || buttons ? (
           <>
