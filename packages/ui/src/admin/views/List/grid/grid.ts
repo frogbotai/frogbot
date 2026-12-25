@@ -55,7 +55,10 @@ const TYPE_WIDTHS: Record<string, number> = {
 
 /** The parts of a field its default column width depends on. */
 export type WidthField = {
-  admin?: { date?: { pickerAppearance?: string } };
+  admin?: {
+    custom?: { frogbot?: { cellTitle?: unknown; kind?: unknown } };
+    date?: { pickerAppearance?: string };
+  };
   hasMany?: boolean;
   maxLength?: number;
   name?: string;
@@ -67,7 +70,7 @@ export type WidthField = {
  * A column's width when nobody has resized it, from its field's type: the title 320, ids,
  * autonumber keys and short key-like text 96, dates 120 (160 with a time), numbers 110, checkboxes 72, selects 140, people
  * 160, other relationships 180 (200 for many), long text 240, `ui` fields (row actions, room for two
- * small buttons) 224, and 160 for anything else.
+ * small buttons) 224, image-only uploads (`cellTitle: false`) 96, and 160 for anything else.
  */
 export function defaultColumnWidth(
   field: WidthField | undefined,
@@ -79,6 +82,14 @@ export function defaultColumnWidth(
     field.name === 'id' ||
     getFieldKind(field)?.type === 'autonumberKey' ||
     (field.type === 'text' && (field.maxLength ?? Infinity) <= 16)
+  ) {
+    return 96;
+  }
+
+  if (
+    field.type === 'upload' &&
+    !field.hasMany &&
+    field.admin?.custom?.frogbot?.cellTitle === false
   ) {
     return 96;
   }

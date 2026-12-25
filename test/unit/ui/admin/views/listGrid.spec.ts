@@ -147,6 +147,14 @@ describe('column widths by field type', () => {
       200,
     );
     expect(defaultColumnWidth({ type: 'date' })).toBe(120);
+    expect(defaultColumnWidth({ relationTo: 'media', type: 'upload' })).toBe(160);
+    expect(
+      defaultColumnWidth({
+        admin: { custom: { frogbot: { cellTitle: false } } },
+        relationTo: 'media',
+        type: 'upload',
+      }),
+    ).toBe(96);
     expect(
       defaultColumnWidth({ admin: { date: { pickerAppearance: 'dayAndTime' } }, type: 'date' }),
     ).toBe(160);
