@@ -15,33 +15,24 @@ import {
 } from '@frogbotai/ui/chat/tools';
 import { use, useCallback, useEffect, useState } from 'react';
 
+import type { MediaFile, VideoJob, VideoJobStatus } from '../types.js';
 import { useFileURL } from './lookup.js';
 import {
   aspectOf,
   Caption,
   Failure,
   failureTitle,
-  type File,
   frameStyle,
   type Input,
-  isFile,
   Placeholder,
 } from './MediaCard.js';
 import { useOpen } from './open.js';
 
-type Status = 'queued' | 'running' | 'saving' | 'done' | 'cancelled' | 'failed';
-
-type Job = {
-  status: Status;
-  createdAt?: string;
-  file?: File;
-  error?: string;
-  unavailable?: boolean;
-};
+type Job = Partial<VideoJob> & Pick<VideoJob, 'status'> & { unavailable?: boolean };
 
 const POLL_MS = 3000;
 const EXPECTED_MS = 120_000;
-const FINISHED: readonly Status[] = ['done', 'cancelled', 'failed'];
+const FINISHED: readonly VideoJobStatus[] = ['done', 'cancelled', 'failed'];
 
 const UNAVAILABLE: Record<number, string> = {
   401: 'Sign in again to see this video.',
@@ -53,18 +44,6 @@ function jobIdOf(output: unknown): string | undefined {
   const id = (output as { jobId?: unknown } | undefined)?.jobId;
 
   return typeof id === 'string' && id ? id : undefined;
-}
-
-function toJob(value: unknown): Job | undefined {
-  const job = value as Partial<Job> | undefined;
-  if (!job || typeof job.status !== 'string') return undefined;
-
-  return {
-    status: job.status,
-    ...(typeof job.createdAt === 'string' ? { createdAt: job.createdAt } : {}),
-    ...(isFile(job.file) ? { file: job.file } : {}),
-    ...(typeof job.error === 'string' ? { error: job.error } : {}),
-  };
 }
 
 function useJob(jobId: string | undefined) {
@@ -94,7 +73,7 @@ function useJob(jobId: string | undefined) {
             return;
           }
 
-          const next = response.ok ? toJob(await response.json()) : undefined;
+          const next = response.ok ? ((await response.json()) as VideoJob) : undefined;
 
           if (next) setJob(next);
           if (!next || !FINISHED.includes(next.status)) timer = setTimeout(read, POLL_MS);
@@ -118,7 +97,7 @@ function useJob(jobId: string | undefined) {
 
     fetch(`${base}/cancel`, { method: 'POST', credentials: 'include' })
       .then(async (response) => {
-        const next = response.ok ? toJob(await response.json()) : undefined;
+        const next = response.ok ? ((await response.json()) as VideoJob) : undefined;
         if (next) setJob(next);
       })
       .catch(() => undefined)
@@ -128,7 +107,7 @@ function useJob(jobId: string | undefined) {
   return { job, cancel, cancelling };
 }
 
-function Video({ file, input }: { file: File; input: Input }) {
+function Video({ file, input }: { file: MediaFile; input: Input }) {
   const open = useOpen(file);
   const loaded = useFileURL(file);
 
@@ -188,7 +167,7 @@ export function VideoCard({ part }: ToolRendererProps) {
   const status = cardStatus(toolCardStatus(part, actions?.aborted), job);
   const error = part.state === 'output-error' ? part.errorText : job?.error;
   const startedAt = job?.createdAt ? Date.parse(job.createdAt) : mountedAt;
-  const shape = { ...input, aspectRatio: input.aspectRatio ?? '16:9' };
+  const shape: Input = { ...input, aspectRatio: input.aspectRatio ?? '16:9' };
   const canCancel = !actions?.isReadonly && (job?.status === 'queued' || job?.status === 'running');
   const working = job?.status === 'saving' ? 'Saving video' : 'Creating video';
   const cancelled = job?.status === 'cancelled';

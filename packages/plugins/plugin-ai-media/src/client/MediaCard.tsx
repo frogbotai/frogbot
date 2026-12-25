@@ -22,34 +22,19 @@ import {
   useState,
 } from 'react';
 
+import type { GenerateImageInput, MediaFile } from '../types.js';
 import { FileMedia } from './FileMedia.js';
 import { fileBlob, useLookup } from './lookup.js';
 import { assetId, useOpen } from './open.js';
 import { useProgress } from './progress.js';
 
-export type File = {
-  id: number | string;
-  collection: string;
-  pointer?: string;
-  filename: string;
-  alt: string;
-  width?: number;
-  height?: number;
-};
-
-export type Input = {
-  prompt?: string;
-  n?: number;
-  size?: string;
-  aspectRatio?: string;
-  references?: unknown[];
-};
+export type Input = Partial<GenerateImageInput>;
 
 const COPIED_MS = 2000;
 
-export function isFile(value: unknown): value is File {
+function isFile(value: unknown): value is MediaFile {
   if (!value || typeof value !== 'object') return false;
-  const file = value as Partial<File>;
+  const file = value as Partial<MediaFile>;
 
   return (
     (typeof file.id === 'string' || typeof file.id === 'number') &&
@@ -58,7 +43,7 @@ export function isFile(value: unknown): value is File {
   );
 }
 
-function filesOf(output: unknown): File[] {
+function filesOf(output: unknown): MediaFile[] {
   const files = (output as { files?: unknown } | undefined)?.files;
 
   return Array.isArray(files) ? files.filter(isFile) : [];
@@ -68,7 +53,7 @@ function ratioOf(input: Input): string | undefined {
   return input.aspectRatio ?? input.size;
 }
 
-export function aspectOf(input: Input, file?: File): number {
+export function aspectOf(input: Input, file?: MediaFile): number {
   if (file?.width && file.height) return file.width / file.height;
 
   const [width, height] = (ratioOf(input)?.replace('x', ':') ?? '1:1').split(':').map(Number);
@@ -94,7 +79,7 @@ function imageType(filename: string): string {
   return IMAGE_TYPES[filename.split('.').pop()?.toLowerCase() ?? ''] ?? 'image/png';
 }
 
-function useEdit(file: File): (() => void) | undefined {
+function useEdit(file: MediaFile): (() => void) | undefined {
   const actions = use(ToolActionsContext);
   const lookup = useLookup();
   const attach = actions?.isReadonly ? undefined : actions?.attachFiles;
@@ -120,7 +105,7 @@ function useEdit(file: File): (() => void) | undefined {
         )
       : fileBlob(lookup, file).then((blob) =>
           attach([
-            new globalThis.File([blob], file.filename, {
+            new File([blob], file.filename, {
               type: blob.type || imageType(file.filename),
             }),
           ]),
@@ -130,7 +115,7 @@ function useEdit(file: File): (() => void) | undefined {
   };
 }
 
-function Shown({ file, input, label }: { file: File; input: Input; label: string }) {
+function Shown({ file, input, label }: { file: MediaFile; input: Input; label: string }) {
   const open = useOpen(file);
   const edit = useEdit(file);
   const image = <FileMedia alt={file.alt} className="fb-media-card__image" file={file} />;
@@ -254,7 +239,7 @@ function Gallery({
   selected,
   onSelect,
 }: {
-  files: File[];
+  files: MediaFile[];
   input: Input;
   selected: number;
   onSelect: (index: number) => void;
@@ -333,7 +318,7 @@ export function Caption({
   kind = 'image',
   prompt,
 }: {
-  file?: File;
+  file?: MediaFile;
   kind?: 'image' | 'video';
   prompt?: string;
 }) {

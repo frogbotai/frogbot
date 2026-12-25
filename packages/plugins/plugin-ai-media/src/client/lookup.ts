@@ -3,7 +3,7 @@
 import { useConfig } from '@frogbotai/ui/admin';
 import { useEffect, useRef, useState } from 'react';
 
-import type { File } from './MediaCard.js';
+import type { MediaFile } from '../types.js';
 
 /** How many more times a failed file lookup or image load is tried. */
 export const MAX_LOAD_RETRIES = 2;
@@ -39,7 +39,7 @@ async function lookupFile(path: string, signal?: AbortSignal): Promise<Found> {
   }
 }
 
-export type Named = Pick<File, 'collection' | 'id'>;
+export type Named = Pick<MediaFile, 'collection' | 'id'>;
 
 function useLookupFile(): (file: Named, signal?: AbortSignal) => Promise<Found> {
   const { config } = useConfig();
@@ -86,7 +86,10 @@ export function useFileURL({ collection, id }: Named): Loaded {
   return loaded.key === key ? loaded : { key };
 }
 
-export async function fileBlob(lookup: ReturnType<typeof useLookup>, file: File): Promise<Blob> {
+export async function fileBlob(
+  lookup: ReturnType<typeof useLookup>,
+  file: MediaFile,
+): Promise<Blob> {
   const response = await fetch(await lookup(file), { credentials: 'include' });
 
   if (!response.ok) throw new Error(`The file answered ${response.status}.`);
