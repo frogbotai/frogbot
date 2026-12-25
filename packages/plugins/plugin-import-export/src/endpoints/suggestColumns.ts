@@ -56,11 +56,7 @@ export const suggestColumnsEndpoint = (props: ColumnsEndpointProps): Endpoint =>
     }
 
     const { frogbot } = req;
-    const model = frogbot.config.ai?.smallModel ?? frogbot.config.ai?.defaultModel;
-
-    if (!model) {
-      throw importExportError('import-export.ai-model-missing');
-    }
+    const model = (frogbot.config.ai?.smallModel ?? frogbot.config.ai?.defaultModel)!;
 
     let picks: Record<string, unknown>;
 
