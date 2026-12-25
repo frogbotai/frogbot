@@ -150,9 +150,7 @@ export function createApp(ctx: AppContext) {
 
   const healthResponse = {
     version: GATEWAY_PACKAGE_VERSION,
-    providers: Object.keys(ctx.registry).filter(
-      (k) => ctx.registry[k as keyof ProviderRegistry] != null,
-    ),
+    providers: Object.keys(ctx.registry),
     modalities: ['chat', 'embeddings', 'images', 'audio', 'video', 'rerank', 'evaluate'],
   };
 

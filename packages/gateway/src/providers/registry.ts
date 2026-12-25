@@ -364,13 +364,7 @@ export type ResolvedProvider = {
 export function resolveProvider(args: ResolveProviderArgs): ResolvedProvider {
   const { modelId, operation, providers: registry, models, allowlists, call } = args;
 
-  const configuredProviders = Object.keys(registry).filter(
-    (k) => registry[k as keyof ProviderRegistry] != null,
-  );
-
-  if (configuredProviders.length === 0) {
-    throw new NoProvidersError();
-  }
+  if (Object.keys(registry).length === 0) throw new NoProvidersError();
 
   if (typeof modelId !== 'string' || modelId.length === 0) {
     throw new ModelIdError(String(modelId));
