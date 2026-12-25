@@ -78,22 +78,6 @@ export function fieldInfo(
   return info;
 }
 
-/** Finds a top-level data field by name, including inside rows, collapsibles and unnamed tabs. */
-export function findField(
-  fields: ConfigField[],
-  name: string | undefined,
-): ConfigField | undefined {
-  for (const field of fields) {
-    if (field.name === name) return field;
-    if (typeof field.name !== 'string') {
-      const found = findField(childFields(field), name);
-      if (found) return found;
-    }
-  }
-
-  return undefined;
-}
-
 function list(value: unknown): unknown[] {
   return (Array.isArray(value) ? value : [value]).filter(
     (item) => item !== null && item !== undefined && item !== '',

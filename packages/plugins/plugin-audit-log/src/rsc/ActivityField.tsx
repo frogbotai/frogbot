@@ -11,7 +11,6 @@ import {
   type ConfigField,
   type FieldInfo,
   fieldInfo,
-  findField,
   formatDate,
   formatValue,
   relatedIds,
@@ -33,7 +32,14 @@ type FindArgs = {
 type ActivityFrogBot = {
   collections: Record<
     string,
-    { config: { admin?: { useAsTitle?: string }; fields: ConfigField[] } } | undefined
+    | {
+        config: {
+          admin?: { useAsTitle?: string };
+          fields: ConfigField[];
+          flattenedFields: ConfigField[];
+        };
+      }
+    | undefined
   >;
   config: { custom?: Record<string, unknown> };
   find: (
@@ -81,7 +87,9 @@ function titleFormat(
   titleKey: string | undefined,
   datesFor: DatesFor,
 ) {
-  const titleField = findField(frogbot.collections[slug]?.config.fields ?? [], titleKey);
+  const titleField = frogbot.collections[slug]?.config.flattenedFields.find(
+    ({ name }) => name === titleKey,
+  );
 
   return titleField?.type === 'date'
     ? (value: string) => formatDate(value, datesFor(titleField))
