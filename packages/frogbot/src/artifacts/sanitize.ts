@@ -78,10 +78,6 @@ export function withArtifactTools({
   return [...(tools ?? []), ...artifactTools(kinds), ...kindTools];
 }
 
-function isKindLike(kind: unknown): kind is AnyArtifactKind {
-  return isRecord(kind) && typeof kind.slug === 'string';
-}
-
 /** Every artifact kind the app's agents use, once each. Two different kinds can't share a slug. */
 export function collectArtifactKinds(
   agents: readonly { slug: string; artifacts?: readonly AnyArtifactKind[] }[] | undefined,
@@ -89,9 +85,7 @@ export function collectArtifactKinds(
   const kinds = new Map<string, AnyArtifactKind>();
 
   for (const agent of agents ?? []) {
-    const listed: unknown[] = Array.isArray(agent.artifacts) ? agent.artifacts : [];
-
-    for (const kind of listed.filter(isKindLike)) {
+    for (const kind of agent.artifacts ?? []) {
       const existing = kinds.get(kind.slug);
 
       if (

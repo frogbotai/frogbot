@@ -85,12 +85,10 @@ function markerTtls(item: object): unknown[] {
   );
 }
 
-function hasHourTtl(item: object): boolean {
-  return markerTtls(item).includes('1h');
-}
+function messageTtls(message: ModelMessage): unknown[] {
+  const parts = typeof message.content === 'string' ? [] : message.content;
 
-function hasShortTtl(item: object): boolean {
-  return markerTtls(item).some((ttl) => ttl !== '1h');
+  return [message, ...parts].flatMap((item) => markerTtls(item));
 }
 
 function partBreakpoints(part: object): number {
@@ -136,20 +134,6 @@ export function runCacheTtl(setting: PromptCacheTtl | undefined, humanPaced: boo
   return humanPaced ? '1h' : '5m';
 }
 
-function carriesShortTtl(message: ModelMessage): boolean {
-  return (
-    hasShortTtl(message) ||
-    (typeof message.content !== 'string' && message.content.some((part) => hasShortTtl(part)))
-  );
-}
-
-function carriesHourTtl(message: ModelMessage): boolean {
-  return (
-    hasHourTtl(message) ||
-    (typeof message.content !== 'string' && message.content.some((part) => hasHourTtl(part)))
-  );
-}
-
 /**
  * The agent's system prompt as a message with a cache breakpoint after it, then any per-chat `tail` messages without
  * one, so the cached part stays the same across chats.
@@ -180,12 +164,15 @@ export function systemCacheTtl(messages: ModelMessage[], base: CacheTtl = '5m'):
   const last = messages.at(-1);
   const earlier = messages.slice(0, -1).map(withoutAnyCacheControl);
 
-  return [...earlier, ...(last ? [last] : [])].some(carriesHourTtl) ? '1h' : '5m';
+  return [...earlier, ...(last ? [last] : [])].flatMap(messageTtls).includes('1h') ? '1h' : '5m';
 }
 
 /** The newest message's TTL: the system prompt's, or 5 minutes after a caller's 5-minute breakpoint, which a 1-hour one can't follow. */
 export function cacheTtl(messages: ModelMessage[], base: CacheTtl = '5m'): CacheTtl {
-  return messages.map(withoutAnyCacheControl).some(carriesShortTtl)
+  return messages
+    .map(withoutAnyCacheControl)
+    .flatMap(messageTtls)
+    .some((ttl) => ttl !== '1h')
     ? '5m'
     : systemCacheTtl(messages, base);
 }

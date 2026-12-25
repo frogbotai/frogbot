@@ -9,7 +9,6 @@ export type AgentErrorCode =
   | 'agent.model-not-allowed'
   | 'agent.no-model-available'
   | 'agent.reasoning-unavailable'
-  | 'agent.primary-only'
   | 'agent.subagent-only'
   | 'auth.unauthenticated';
 

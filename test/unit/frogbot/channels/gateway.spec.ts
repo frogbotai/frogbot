@@ -1,6 +1,9 @@
+import { setImmediate } from 'node:timers/promises';
+
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { Adapter } from '../../../../packages/frogbot/node_modules/chat/dist/index.js';
+import { ChannelGateway } from '../../../../packages/frogbot/src/channels/gateway.js';
 import { ChannelHost } from '../../../../packages/frogbot/src/channels/host.js';
 import { kvLockHeld } from '../../../../packages/frogbot/src/kv/errors.js';
 import { runKVLock } from '../../../../packages/frogbot/src/kv/lock.js';
@@ -34,18 +37,34 @@ function gatewayFixture(adapters: object[]) {
       runKVLock({ kv, key, ttl, fn }),
   };
 
-  const host = new ChannelHost({ kv, getAPIURL: () => 'https://example.com/api' } as never);
+  const logger = { error: vi.fn() };
   const shutdown = vi.fn(async () => {});
+  const frogbot = { kv, logger, getAPIURL: () => 'https://example.com/api' } as never;
+  const bindings = new Map(
+    adapters.map((adapter, index) => [
+      String(index),
+      { adapter, chat: { shutdown }, instance: { slug: String(index) } },
+    ]),
+  );
 
-  adapters.forEach((adapter, index) => {
-    (host as unknown as { bindings: Map<string, unknown> }).bindings.set(String(index), {
-      adapter,
-      chat: { shutdown },
-      instance: { slug: String(index) },
-    });
-  });
+  return { bindings, frogbot, gateway: gatewayFor(frogbot, bindings), kv, logger, shutdown };
+}
 
-  return { host, kv, shutdown };
+function gatewayFor(frogbot: object, bindings: Map<string, object> = new Map()) {
+  return new ChannelGateway(frogbot as never, bindings as never);
+}
+
+function hostFor({
+  bindings,
+  frogbot,
+}: Pick<ReturnType<typeof gatewayFixture>, 'bindings' | 'frogbot'>) {
+  const host = new ChannelHost(frogbot);
+
+  for (const [slug, binding] of bindings) {
+    (host as unknown as { bindings: Map<string, unknown> }).bindings.set(slug, binding);
+  }
+
+  return host;
 }
 
 function exclusiveLock() {
@@ -90,27 +109,19 @@ describe('channel gateway listener', () => {
       kv,
     };
 
-    const first = new ChannelHost(frogbot as never);
-    const second = new ChannelHost(frogbot as never);
-    const binding = {
-      adapter,
-      agent: { slug: 'support' },
-      chat: {},
-      instance: { slug: 'discord' },
-    };
-
-    (first as unknown as { bindings: Map<string, unknown> }).bindings.set('discord', binding);
-    (second as unknown as { bindings: Map<string, unknown> }).bindings.set('discord', binding);
+    const bindings = new Map([['discord', { adapter, instance: { slug: 'discord' } }]]);
+    const first = gatewayFor(frogbot, bindings);
+    const second = gatewayFor(frogbot, bindings);
 
     const firstController = new AbortController();
-    const firstRun = first.runGatewayListener({
+    const firstRun = first.listen({
       durationMs: 60_000,
       signal: firstController.signal,
     });
 
     await vi.waitFor(() => expect(starts).toHaveLength(1));
 
-    await expect(second.runGatewayListener({ durationMs: 60_000 })).resolves.toBe(false);
+    await expect(second.listen({ durationMs: 60_000 })).resolves.toBe(false);
 
     firstController.abort();
     drained.resolve();
@@ -120,7 +131,7 @@ describe('channel gateway listener', () => {
     expect(starts[0].webhookUrl).toBe('https://example.com/api/webhooks/discord');
 
     const takeoverController = new AbortController();
-    const takeover = second.runGatewayListener({
+    const takeover = second.listen({
       durationMs: 60_000,
       signal: takeoverController.signal,
     });
@@ -134,9 +145,8 @@ describe('channel gateway listener', () => {
 
   it('does no KV work without a gateway adapter', async () => {
     const kv = { lock: vi.fn() };
-    const host = new ChannelHost({ kv } as never);
 
-    await expect(host.runGatewayListener({ durationMs: 1000 })).resolves.toBe(false);
+    await expect(gatewayFor({ kv }).listen({ durationMs: 1000 })).resolves.toBe(false);
 
     expect(kv.lock).not.toHaveBeenCalled();
   });
@@ -147,7 +157,7 @@ describe('channel gateway listener', () => {
       const failure = new Error('listener failed');
       const drain = deferred();
       let listenerSignal: AbortSignal | undefined;
-      const { host, kv } = gatewayFixture([
+      const { gateway, kv } = gatewayFixture([
         {
           startGatewayListener: () => {
             if (sync) throw failure;
@@ -168,7 +178,7 @@ describe('channel gateway listener', () => {
         },
       ]);
 
-      const run = host.runGatewayListener({ durationMs: 60_000 });
+      const run = gateway.listen({ durationMs: 60_000 });
       const result = run.catch((error: unknown) => error);
 
       onTestFinished(async () => {
@@ -192,7 +202,7 @@ describe('channel gateway listener', () => {
     const first = deferred();
     const second = deferred();
     const registered = deferred();
-    const { host, kv } = gatewayFixture([
+    const { gateway, kv } = gatewayFixture([
       {
         startGatewayListener: ({ waitUntil }: { waitUntil(task: Promise<void>): void }) => {
           waitUntil(
@@ -207,7 +217,7 @@ describe('channel gateway listener', () => {
       },
     ]);
 
-    const run = host.runGatewayListener({ durationMs: 60_000 });
+    const run = gateway.listen({ durationMs: 60_000 });
 
     await vi.waitFor(() => expect(kv.acquireLock).toHaveBeenCalledOnce());
 
@@ -234,7 +244,7 @@ describe('channel gateway listener', () => {
     const started = deferred();
     const drain = deferred();
     let listenerSignal: AbortSignal | undefined;
-    const { host, kv } = gatewayFixture([
+    const { gateway, kv } = gatewayFixture([
       {
         startGatewayListener: async (_options: unknown, _duration: number, signal: AbortSignal) => {
           listenerSignal = signal;
@@ -248,7 +258,7 @@ describe('channel gateway listener', () => {
     kv.extendLock.mockResolvedValue(false);
 
     let settled = false;
-    const run = host.runGatewayListener({ durationMs: 60_000 }).catch((error: unknown) => error);
+    const run = gateway.listen({ durationMs: 60_000 }).catch((error: unknown) => error);
 
     void run.then(() => {
       settled = true;
@@ -277,7 +287,7 @@ describe('channel gateway listener', () => {
     const started = deferred();
     const drain = deferred();
     let listenerSignal: AbortSignal | undefined;
-    const { host, shutdown } = gatewayFixture([
+    const fixture = gatewayFixture([
       {
         startGatewayListener: async (_options: unknown, _duration: number, signal: AbortSignal) => {
           listenerSignal = signal;
@@ -288,7 +298,10 @@ describe('channel gateway listener', () => {
       },
     ]);
 
-    const run = host.runGatewayListener({ durationMs: 60_000 });
+    const { shutdown } = fixture;
+    const host = hostFor(fixture);
+
+    const run = host.gateway.listen({ durationMs: 60_000 });
 
     await started.promise;
 
@@ -313,7 +326,10 @@ describe('channel gateway listener', () => {
   it('waits for lease release before shutting down adapters', async () => {
     const releasing = deferred();
     const released = deferred();
-    const { host, kv, shutdown } = gatewayFixture([{ startGatewayListener: async () => {} }]);
+    const fixture = gatewayFixture([{ startGatewayListener: async () => {} }]);
+
+    const { kv, shutdown } = fixture;
+    const host = hostFor(fixture);
 
     kv.releaseLock.mockImplementation(async () => {
       releasing.resolve();
@@ -323,7 +339,7 @@ describe('channel gateway listener', () => {
       return true;
     });
 
-    const run = host.runGatewayListener({ durationMs: 60_000 });
+    const run = host.gateway.listen({ durationMs: 60_000 });
 
     await releasing.promise;
 
@@ -348,10 +364,10 @@ describe('channel gateway listener', () => {
 
   it('does not start a listener for an already aborted request', async () => {
     const startGatewayListener = vi.fn();
-    const { host } = gatewayFixture([{ startGatewayListener }]);
+    const { gateway } = gatewayFixture([{ startGatewayListener }]);
 
     await expect(
-      host.runGatewayListener({
+      gateway.listen({
         durationMs: 60_000,
         signal: AbortSignal.abort(),
       }),
@@ -363,7 +379,7 @@ describe('channel gateway listener', () => {
   it('does not hide background failures when the caller aborts', async () => {
     const controller = new AbortController();
     const failure = new Error('forwarding failed');
-    const { host } = gatewayFixture([
+    const { gateway } = gatewayFixture([
       {
         startGatewayListener: ({ waitUntil }: { waitUntil(task: Promise<void>): void }) => {
           waitUntil(Promise.reject(failure));
@@ -375,9 +391,53 @@ describe('channel gateway listener', () => {
     ]);
 
     await expect(
-      host.runGatewayListener({ durationMs: 60_000, signal: controller.signal }),
+      gateway.listen({ durationMs: 60_000, signal: controller.signal }),
     ).rejects.toMatchObject({ errors: [failure] });
   });
-});
 
-import { setImmediate } from 'node:timers/promises';
+  it('waits between cycles when a listener ends at once, and stops on abort', async () => {
+    const startGatewayListener = vi.fn(() => setImmediate());
+    const { gateway, kv } = gatewayFixture([{ startGatewayListener }]);
+    const controller = new AbortController();
+    const running = gateway.run(controller.signal);
+
+    await vi.waitFor(() => expect(kv.releaseLock).toHaveBeenCalled());
+    await setImmediate();
+
+    expect(startGatewayListener).toHaveBeenCalledOnce();
+
+    controller.abort();
+
+    await running;
+  }, 2_000);
+
+  it('logs a failed listener and keeps running', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+
+    const failure = new Error('connection lost');
+    const controller = new AbortController();
+    const startGatewayListener = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        vi.setSystemTime(Date.now() + 10_000);
+
+        return Promise.reject(failure);
+      })
+      .mockImplementationOnce(() => {
+        controller.abort();
+
+        return Promise.resolve();
+      });
+
+    const { gateway, logger } = gatewayFixture([{ startGatewayListener }]);
+
+    await gateway.run(controller.signal);
+
+    expect(startGatewayListener).toHaveBeenCalledTimes(2);
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith({ err: failure }, expect.any(String));
+  });
+});
