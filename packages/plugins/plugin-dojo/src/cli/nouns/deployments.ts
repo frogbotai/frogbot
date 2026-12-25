@@ -1,10 +1,13 @@
 import type { Noun } from '../command.js';
+import type { DojoClient } from '../dojo.js';
 import { dojoJSON, followBuild, segment } from '../dojo.js';
 import { ShareError } from '../error.js';
 import { dojoProgram, done, say } from '../io.js';
+import type { DojoApp } from './resolve.js';
 import { findApp, relationId, whereEquals } from './resolve.js';
 
-type Deployment = {
+/** A deployment as Dojo's API lists it. */
+export type Deployment = {
   id: string | number;
   status: string;
   runtimeStatus?: string | null;
@@ -16,6 +19,10 @@ type Deployment = {
   trigger?: string | null;
   commit?: string | null;
   branch?: string | null;
+  /** The deployment this one put back. */
+  rollbackOf?: string | number | null;
+  logTail?: unknown;
+  runtimeLogTail?: unknown;
 };
 
 const pageSize = 20;
@@ -32,10 +39,30 @@ function pageNumber(value: unknown): number {
   return page;
 }
 
-const failed = ({ status, runtimeStatus }: Deployment) =>
-  status === 'failed' || runtimeStatus === 'failed';
+/** Its build failed, or it never started. */
+export function failed({ status, runtimeStatus }: Deployment): boolean {
+  return status === 'failed' || runtimeStatus === 'failed';
+}
 
-const editorNeeded = 'editor or owner access to the app';
+const building = ({ status }: Deployment) => status === 'queued' || status === 'building';
+
+/** What reading an app's deployments needs. */
+export const editorNeeded = 'editor or owner access to the app';
+
+/** The app's newest deployments, without the cancelled ones. */
+export async function recentDeploys(
+  dojo: DojoClient,
+  app: Pick<DojoApp, 'id' | 'slug'>,
+  limit: number,
+): Promise<Deployment[]> {
+  const { docs } = await dojoJSON<{ docs: Deployment[] }>(
+    dojo,
+    `/api/deployments?depth=0&limit=${limit}&sort=-createdAt&${whereEquals('app', app.id)}&where[status][not_equals]=cancelled`,
+    { what: `Couldn't read the deployments of ${app.slug}`, needs: editorNeeded },
+  );
+
+  return docs;
+}
 
 /**
  * `deployments list | get | logs | rollback | cancel`: an app's versions, one version's status, their build logs,
@@ -129,7 +156,6 @@ export const deployments: Noun = {
         };
 
         const problem = shown.error ?? shown.runtimeError;
-        const running = shown.status === 'queued' || shown.status === 'building';
 
         done(io, shown, [
           `${shown.id}  ${shown.status}${shown.runtimeStatus ? `/${shown.runtimeStatus}` : ''}`,
@@ -138,7 +164,7 @@ export const deployments: Noun = {
             ? [`From ${shown.commit.slice(0, 7)}${shown.branch ? ` on ${shown.branch}` : ''}`]
             : []),
           ...(problem ? [`[frogbot] ${problem}`] : []),
-          ...(running
+          ...(building(deployment)
             ? [
                 `${dojoProgram(io.program)} deployments logs ${shown.id} --follow watches the build.`,
               ]
@@ -154,19 +180,18 @@ export const deployments: Noun = {
       flags: { follow: { type: 'boolean', help: 'Stream new lines until the build ends.' } },
       run: async ({ io, dojo, positionals: [id = ''], values }) => {
         if (values.follow !== true) {
-          const deployment = await dojoJSON<Deployment & { logTail?: unknown }>(
+          const deployment = await dojoJSON<Deployment>(
             dojo(),
             `/api/deployments/${segment(id)}?depth=0`,
             { what: `Couldn't read deployment ${id}`, needs: editorNeeded },
           );
 
           const lines = Array.isArray(deployment.logTail) ? deployment.logTail.map(String) : [];
-          const running = deployment.status === 'queued' || deployment.status === 'building';
 
           done(io, { id, status: deployment.status, error: deployment.error ?? null, lines }, [
             ...lines,
             `[frogbot] ${deployment.status}${deployment.error ? `: ${deployment.error}` : ''}`,
-            ...(running ? ['Add --follow to watch the build.'] : []),
+            ...(building(deployment) ? ['Add --follow to watch the build.'] : []),
           ]);
 
           return;

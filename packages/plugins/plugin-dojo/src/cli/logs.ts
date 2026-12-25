@@ -1,11 +1,12 @@
 import type { VerbInput } from './command.js';
 import type { DojoClient } from './dojo.js';
-import { dojoJSON, segment } from './dojo.js';
+import { segment } from './dojo.js';
 import { dojoStop, ShareError } from './error.js';
 import type { DojoIO } from './io.js';
 import { done, say } from './io.js';
 import { folderAppStop } from './link.js';
-import { findApp, whereEquals } from './nouns/resolve.js';
+import { failed, recentDeploys } from './nouns/deployments.js';
+import { findApp } from './nouns/resolve.js';
 
 const pollMs = 2000;
 
@@ -59,35 +60,15 @@ export async function printLogs(
   }
 }
 
-type LastDeploy = {
-  id: string | number;
-  status: string;
-  runtimeStatus?: string | null;
-  error?: string | null;
-  runtimeError?: string | null;
-  logTail?: unknown;
-  runtimeLogTail?: unknown;
-};
-
 const tail = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
 
 async function failedBuild(dojo: DojoClient, ref: string, io: DojoIO): Promise<boolean> {
   const app = await findApp(dojo, ref);
-  const {
-    docs: [last],
-  } = await dojoJSON<{ docs: LastDeploy[] }>(
-    dojo,
-    `/api/deployments?depth=0&limit=1&sort=-createdAt&${whereEquals('app', app.id)}&where[status][not_equals]=cancelled`,
-    {
-      what: `Couldn't read the deployments of ${app.slug}`,
-      needs: 'editor or owner access to the app',
-    },
-  );
+  const [last] = await recentDeploys(dojo, app, 1);
 
-  const builtBad = last?.status === 'failed';
+  if (!last || !failed(last)) return false;
 
-  if (!last || (!builtBad && last.runtimeStatus !== 'failed')) return false;
-
+  const builtBad = last.status === 'failed';
   const lines = builtBad ? tail(last.logTail) : tail(last.runtimeLogTail);
   const error = (builtBad ? last.error : last.runtimeError) ?? null;
 

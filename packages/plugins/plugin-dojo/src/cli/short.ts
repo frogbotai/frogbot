@@ -6,38 +6,12 @@ import { ShareError } from './error.js';
 import type { DojoIO } from './io.js';
 import { dojoProgram, done } from './io.js';
 import { folderAppStop } from './link.js';
+import { editorNeeded, failed, recentDeploys } from './nouns/deployments.js';
 import type { DojoApp } from './nouns/resolve.js';
-import { findApp, whereEquals } from './nouns/resolve.js';
-
-type Deploy = {
-  id: string | number;
-  status: string;
-  runtimeStatus?: string | null;
-  createdAt: string;
-  finishedAt?: string | null;
-  liveAt?: string | null;
-  error?: string | null;
-  runtimeError?: string | null;
-  rollbackOf?: string | number | null;
-};
-
-const editorNeeded = 'editor or owner access to the app';
+import { findApp } from './nouns/resolve.js';
 
 const readApp = (io: Pick<DojoIO, 'cwd'>, dojo: DojoClient, ref: string): Promise<DojoApp> =>
   findApp(dojo, ref).catch((error: unknown) => folderAppStop(io.cwd, ref, error));
-
-async function recentDeploys(dojo: DojoClient, app: DojoApp, limit: number): Promise<Deploy[]> {
-  const { docs } = await dojoJSON<{ docs: Deploy[] }>(
-    dojo,
-    `/api/deployments?depth=0&limit=${limit}&sort=-createdAt&${whereEquals('app', app.id)}&where[status][not_equals]=cancelled`,
-    { what: `Couldn't read the deployments of ${app.slug}`, needs: editorNeeded },
-  );
-
-  return docs;
-}
-
-const failed = ({ status, runtimeStatus }: Deploy) =>
-  status === 'failed' || runtimeStatus === 'failed';
 
 const logs: Verb = {
   summary: "Print the app's logs: the runtime log, or the build log when the last deploy failed.",
