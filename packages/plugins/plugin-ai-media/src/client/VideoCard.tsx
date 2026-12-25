@@ -25,7 +25,7 @@ import {
   frameStyle,
   type Input,
   Placeholder,
-} from './MediaCard.js';
+} from './MediaFrame.js';
 import { useOpen } from './open.js';
 
 type Job = Partial<VideoJob> & Pick<VideoJob, 'status'> & { unavailable?: boolean };
