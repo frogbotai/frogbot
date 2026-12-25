@@ -20,7 +20,7 @@ export function useSheetBack({
   collectionSlug,
   embedded,
   formRef,
-  jump,
+  show,
   stateRef,
 }: {
   askToLeave: (action: () => void, id: string | undefined, collection: string) => void;
@@ -28,7 +28,7 @@ export function useSheetBack({
   collectionSlug: string;
   embedded: boolean;
   formRef: RefObject<RecordPanelForm | undefined>;
-  jump: (next: RecordPanelState) => void;
+  show: (next: RecordPanelState) => void;
   stateRef: RefObject<RecordPanelState>;
 }): () => void {
   const closingRef = useRef(false);
@@ -40,7 +40,7 @@ export function useSheetBack({
     if (current.mode === 'closed' || closingRef.current) return;
 
     if (!form?.modified) {
-      jump({ mode: 'closed' });
+      show({ mode: 'closed' });
 
       return;
     }
@@ -67,11 +67,11 @@ export function useSheetBack({
 
     void form
       .flush()
-      .then((saved) => (saved ? jump({ mode: 'closed' }) : stay()), stay)
+      .then((saved) => (saved ? show({ mode: 'closed' }) : stay()), stay)
       .finally(() => {
         closingRef.current = false;
       });
-  }, [askToLeave, close, collectionSlug, formRef, jump, stateRef]);
+  }, [askToLeave, close, collectionSlug, formRef, show, stateRef]);
 
   useEffect(() => {
     if (embedded) return;

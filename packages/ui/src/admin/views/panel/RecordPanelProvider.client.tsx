@@ -136,19 +136,23 @@ export function RecordPanelProvider({
 
   useRefreshHold(!embedded && state.mode === 'create');
 
-  const jump = useCallback((next: RecordPanelState) => {
-    const was = stateRef.current.mode;
-    navigationRef.current += 1;
-    formRef.current = undefined;
-    setLastNav('switch');
-    setStack([]);
-    setState(next);
-    stateRef.current = next;
+  const show = useCallback(
+    (next: RecordPanelState, parents: RecordPanelParent[] = [], nav: RecordPanelNav = 'switch') => {
+      const was = stateRef.current.mode;
 
-    if (next.mode === 'closed' && was !== 'closed') {
-      for (const listener of listenersRef.current) listener({ mode: was, type: 'closed' });
-    }
-  }, []);
+      navigationRef.current += 1;
+      formRef.current = undefined;
+      setLastNav(nav);
+      setStack(parents);
+      setState(next);
+      stateRef.current = next;
+
+      if (next.mode === 'closed' && was !== 'closed') {
+        for (const listener of listenersRef.current) listener({ mode: was, type: 'closed' });
+      }
+    },
+    [],
+  );
 
   const go = useCallback(
     (
@@ -157,12 +161,8 @@ export function RecordPanelProvider({
       { label, nav = 'switch' }: { label?: string; nav?: RecordPanelNav } = {},
     ) => {
       const was = stateRef.current.mode;
-      navigationRef.current += 1;
-      formRef.current = undefined;
-      setLastNav(nav);
-      setStack(parents);
-      setState(next);
-      stateRef.current = next;
+
+      show(next, parents, nav);
 
       if (!embedded) {
         replaceRecordParam(
@@ -176,12 +176,8 @@ export function RecordPanelProvider({
         );
       } else if (next.mode === 'closed') onCloseRef.current?.();
       else if (next.mode === 'edit') follow(next.id, label, next.collection);
-
-      if (next.mode === 'closed' && was !== 'closed') {
-        for (const listener of listenersRef.current) listener({ mode: was, type: 'closed' });
-      }
     },
-    [collectionSlug, embedded, follow],
+    [collectionSlug, embedded, follow, show],
   );
 
   const rerender = useCallback((id: string, collection: string) => {
@@ -217,11 +213,11 @@ export function RecordPanelProvider({
     embedded,
     enabled,
     formRef,
-    jump,
     linked,
     livePreview: embedded && livePreview,
     record,
     recordParam,
+    show,
     stateRef,
   });
 
