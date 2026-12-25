@@ -511,7 +511,7 @@ describe('frogbot pull', () => {
 
       expect(result.code).toBe(1);
       expect(result.stderr()).toEqual([
-        "[frogbot] Couldn't unpack the app's data: it names a file outside the folder: ../escape.txt.",
+        "[frogbot] Couldn't unpack the app's data: invalid relative path: ../escape.txt.",
       ]);
       expect(await readdir(cwd)).toEqual([]);
     });

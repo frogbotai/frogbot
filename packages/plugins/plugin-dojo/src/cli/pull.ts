@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { lstat, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -155,9 +155,8 @@ async function pullData(
       throw new ShareError(`The data download stopped: ${(error as Error).message}`);
     });
 
-    const size = (await stat(zip)).size;
     const unpack = (place: (name: string) => string | undefined) =>
-      unzipTo({ path: zip, size, folder, place }).catch((error: unknown) => {
+      unzipTo({ path: zip, folder, place }).catch((error: unknown) => {
         if (error instanceof ZipError) {
           throw new ShareError(`Couldn't unpack the app's data: ${error.message}.`);
         }

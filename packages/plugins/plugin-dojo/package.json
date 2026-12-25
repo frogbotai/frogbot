@@ -54,6 +54,7 @@
     "tar": "7.5.22",
     "to-snake-case": "1.0.0",
     "tsx": "^4.23.15",
+    "yauzl": "3.4.0",
     "zod": "^4.3.6"
   },
   "peerDependencies": {
@@ -68,6 +69,7 @@
     "@testing-library/react": "^16.3.0",
     "@types/react": "19.2.14",
     "@types/to-snake-case": "1.0.0",
+    "@types/yauzl": "3.4.0",
     "frogbot": "workspace:*",
     "payload": "catalog:",
     "react": "catalog:",

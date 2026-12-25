@@ -18,7 +18,7 @@ async function unpack(zip: Buffer) {
 
   await writeFile(path, zip);
 
-  return unzipTo({ path, size: zip.length, folder: join(dir, 'out') });
+  return unzipTo({ path, folder: join(dir, 'out') });
 }
 
 describe('unzipTo on a damaged zip', () => {

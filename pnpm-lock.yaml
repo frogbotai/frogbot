@@ -1984,6 +1984,9 @@ importers:
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
+      yauzl:
+        specifier: 3.4.0
+        version: 3.4.0
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -2000,6 +2003,9 @@ importers:
       '@types/to-snake-case':
         specifier: 1.0.0
         version: 1.0.0
+      '@types/yauzl':
+        specifier: 3.4.0
+        version: 3.4.0
       frogbot:
         specifier: workspace:*
         version: link:../../frogbot
