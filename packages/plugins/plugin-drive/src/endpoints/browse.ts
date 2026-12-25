@@ -21,7 +21,7 @@ import type {
   DriveTypeFilter,
   DriveView,
 } from '../types.js';
-import { failure, isDocID, isRecord, requireUser } from './shared.js';
+import { driveEndpoint, isDocID, isRecord } from './shared.js';
 
 export const BROWSE_PAGE = 50;
 
@@ -432,51 +432,45 @@ async function breadcrumb(
  * - `type` narrows to `image`, `pdf`, `file`, `artifact` or `artifact:<slug>` (across Drive at root)
  */
 export function browseEndpoint(runtime: DriveRuntime): Endpoint {
-  return {
+  return driveEndpoint({
     path: '/drive/browse',
     method: 'get',
-    handler: async (req) => {
-      try {
-        requireUser(req);
+    run: async (req) => {
+      const query = readQuery(req.searchParams);
+      const { folder, order, view } = query;
+      const me = (req.user as { id: DocID }).id;
+      const browse: Browse = { runtime, req, me, query };
 
-        const query = readQuery(req.searchParams);
-        const { folder, order, view } = query;
-        const me = (req.user as { id: DocID }).id;
-        const browse: Browse = { runtime, req, me, query };
-
-        if (view === 'recent' || view === 'starred') {
-          const result: DriveBrowseResult = {
-            breadcrumb: [],
-            items: await entries(runtime, req, await markedRows(browse, view)),
-            nextCursor: null,
-          };
-
-          return Response.json(result);
-        }
-
-        if (folder !== undefined) {
-          await req.frogbot.findByID({
-            collection: runtime.foldersSlug,
-            id: folder,
-            depth: 0,
-            trash: view === 'trash',
-            overrideAccess: false,
-            req,
-          });
-        }
-
-        const { next, rows } = await (view === 'trash' ? trashPage(browse) : livePage(browse));
-
+      if (view === 'recent' || view === 'starred') {
         const result: DriveBrowseResult = {
-          breadcrumb: folder === undefined ? [] : await breadcrumb(runtime, req, folder),
-          items: await entries(runtime, req, rows),
-          nextCursor: next ? encodeCursor(cursorOf(order, next)) : null,
+          breadcrumb: [],
+          items: await entries(runtime, req, await markedRows(browse, view)),
+          nextCursor: null,
         };
 
         return Response.json(result);
-      } catch (error) {
-        return failure(req, error);
       }
+
+      if (folder !== undefined) {
+        await req.frogbot.findByID({
+          collection: runtime.foldersSlug,
+          id: folder,
+          depth: 0,
+          trash: view === 'trash',
+          overrideAccess: false,
+          req,
+        });
+      }
+
+      const { next, rows } = await (view === 'trash' ? trashPage(browse) : livePage(browse));
+
+      const result: DriveBrowseResult = {
+        breadcrumb: folder === undefined ? [] : await breadcrumb(runtime, req, folder),
+        items: await entries(runtime, req, rows),
+        nextCursor: next ? encodeCursor(cursorOf(order, next)) : null,
+      };
+
+      return Response.json(result);
     },
-  };
+  });
 }

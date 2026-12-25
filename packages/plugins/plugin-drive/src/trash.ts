@@ -1,15 +1,8 @@
-import {
-  commitTransaction,
-  type DocID,
-  type Endpoint,
-  type FrogBotRequest,
-  initTransaction,
-  killTransaction,
-} from 'frogbot';
+import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
 
 import { canAccess } from './access.js';
 import { PURGE_CONTEXT_KEY } from './collections.js';
-import { asItems, failure, isDocID, readBody, requireUser } from './endpoints/shared.js';
+import { asItems, driveEndpoint, isDocID } from './endpoints/shared.js';
 import { driveError } from './errors.js';
 import { forgetMarks } from './marks.js';
 import {
@@ -288,65 +281,41 @@ function itemsOf(body: Record<string, unknown>): DriveItem[] {
   return items;
 }
 
-function transactional(
-  path: string,
-  run: (req: FrogBotRequest, body: Record<string, unknown>) => Promise<Record<string, unknown>>,
-): Endpoint {
-  return {
-    path,
-    method: 'post',
-    handler: async (req) => {
-      let started = false;
-
-      try {
-        requireUser(req);
-
-        const body = await readBody(req);
-
-        started = await initTransaction(req);
-
-        const result = await run(req, body);
-
-        if (started) await commitTransaction(req);
-
-        return Response.json(result);
-      } catch (error) {
-        if (started) await killTransaction(req);
-
-        return failure(req, error);
-      }
-    },
-  };
-}
-
 /**
  * `POST /api/drive/purge`: `mode: 'trash'` moves `items` (or one `folder`) to the trash, each
  * folder with everything inside it; `mode: 'delete'` deletes them for good, stored files included.
  * Needs edit access to each item, which reaches everything inside it.
  */
 export function purgeEndpoint(runtime: DriveRuntime): Endpoint {
-  return transactional('/drive/purge', async (req, body) => {
-    const mode = body.mode;
+  return driveEndpoint({
+    path: '/drive/purge',
+    transaction: true,
+    run: async (req, body) => {
+      const mode = body.mode;
 
-    if (mode !== 'trash' && mode !== 'delete') {
-      throw driveError('drive.invalid', '`mode` is trash or delete.');
-    }
+      if (mode !== 'trash' && mode !== 'delete') {
+        throw driveError('drive.invalid', '`mode` is trash or delete.');
+      }
 
-    const items = itemsOf(body);
-    const count =
-      mode === 'trash'
-        ? await trashItems(runtime, req, items)
-        : await deleteItems(runtime, req, items);
+      const items = itemsOf(body);
+      const count =
+        mode === 'trash'
+          ? await trashItems(runtime, req, items)
+          : await deleteItems(runtime, req, items);
 
-    return { mode, count };
+      return Response.json({ mode, count });
+    },
   });
 }
 
 /** `POST /api/drive/restore`: restores `items` from the trash, as `restoreItems` describes. */
 export function restoreEndpoint(runtime: DriveRuntime): Endpoint {
-  return transactional('/drive/restore', async (req, body) => ({
-    count: await restoreItems(runtime, req, itemsOf(body)),
-  }));
+  return driveEndpoint({
+    path: '/drive/restore',
+    transaction: true,
+    run: async (req, body) =>
+      Response.json({ count: await restoreItems(runtime, req, itemsOf(body)) }),
+  });
 }
 
 const PURGE_BATCH = 500;

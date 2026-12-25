@@ -1,5 +1,11 @@
-import type { DocID, FrogBotRequest } from 'frogbot';
-import { addDataAndFileToRequest, isFrogBotError, problemResponse } from 'frogbot';
+import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
+import {
+  addDataAndFileToRequest,
+  commitTransaction,
+  initTransaction,
+  isFrogBotError,
+  killTransaction,
+} from 'frogbot';
 
 import { isDriveKind } from '../constants.js';
 import { driveError } from '../errors.js';
@@ -31,32 +37,61 @@ export function asItems(value: unknown): DriveItem[] | undefined {
   return items.every((item) => item !== undefined) ? items : undefined;
 }
 
-export async function readBody(req: FrogBotRequest): Promise<Record<string, unknown>> {
+async function readBody(req: FrogBotRequest): Promise<Record<string, unknown>> {
   await addDataAndFileToRequest(req);
 
   return isRecord(req.data) ? req.data : {};
 }
 
-function statusOf(error: unknown): number | undefined {
-  return isRecord(error) && typeof error.status === 'number' ? error.status : undefined;
+function driveFailure(error: unknown): unknown {
+  if (isFrogBotError(error) || !isRecord(error)) return error;
+
+  if (error.status === 404) return driveError('drive.not-found');
+
+  if (error.status === 403) return driveError('drive.forbidden');
+
+  return error;
 }
 
 /**
- * Answers a failed Drive request as a Problem. Payload's own 403 and 404 become Drive's codes, so
- * a person can't tell an item they may not see from one that doesn't exist.
+ * A Drive endpoint: needs a signed-in user, reads the body, and runs in one transaction when asked.
+ * Payload's own 403 and 404 become Drive's codes, so a person can't tell an item they may not see
+ * from one that doesn't exist.
  */
-export function failure(req: FrogBotRequest, error: unknown): Response {
-  if (isFrogBotError(error)) return problemResponse(error, { req });
+export function driveEndpoint({
+  path,
+  method = 'post',
+  transaction = false,
+  run,
+}: {
+  path: string;
+  method?: 'get' | 'post';
+  transaction?: boolean;
+  run: (req: FrogBotRequest, body: Record<string, unknown>) => Promise<Response> | Response;
+}): Endpoint {
+  return {
+    path,
+    method,
+    handler: async (req) => {
+      let started = false;
 
-  const status = statusOf(error);
+      try {
+        if (!req.user) throw driveError('drive.signed-out');
 
-  if (status === 404) return problemResponse(driveError('drive.not-found'), { req });
+        const body = await readBody(req);
 
-  if (status === 403) return problemResponse(driveError('drive.forbidden'), { req });
+        if (transaction) started = await initTransaction(req);
 
-  return problemResponse(error, { req });
-}
+        const response = await run(req, body);
 
-export function requireUser(req: FrogBotRequest): void {
-  if (!req.user) throw driveError('drive.signed-out');
+        if (started) await commitTransaction(req);
+
+        return response;
+      } catch (error) {
+        if (started) await killTransaction(req);
+
+        throw driveFailure(error);
+      }
+    },
+  };
 }

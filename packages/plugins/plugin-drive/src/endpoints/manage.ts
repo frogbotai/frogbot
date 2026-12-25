@@ -1,18 +1,11 @@
-import {
-  commitTransaction,
-  type DocID,
-  type Endpoint,
-  type FrogBotRequest,
-  initTransaction,
-  killTransaction,
-} from 'frogbot';
+import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
 
 import { canAccess } from '../access.js';
 import { RESTORE_CONTEXT_KEY } from '../collections.js';
 import { driveError } from '../errors.js';
 import { collectionOf, type DriveRuntime, sharingOf } from '../runtime.js';
 import type { DriveSharing } from '../types.js';
-import { asItem, failure, isDocID, readBody, requireUser } from './shared.js';
+import { asItem, driveEndpoint, isDocID } from './shared.js';
 
 const MAX_PEOPLE = 100;
 
@@ -69,63 +62,55 @@ async function existing(
  * being written.
  */
 export function shareEndpoint(runtime: DriveRuntime): Endpoint {
-  return {
+  return driveEndpoint({
     path: '/drive/share',
-    method: 'post',
-    handler: async (req) => {
-      try {
-        requireUser(req);
+    run: async (req, body) => {
+      const item = asItem(body.item);
+      const sharing = asSharing(body);
 
-        const body = await readBody(req);
-        const item = asItem(body.item);
-        const sharing = asSharing(body);
-
-        if (!item || !sharing) {
-          throw driveError(
-            'drive.invalid',
-            '`item` is `{ kind, id }`, `viewers` and `editors` list up to 100 ids each, and `everyone` is `view`, `edit` or `null`.',
-          );
-        }
-
-        const collection = collectionOf(runtime, item.kind);
-
-        const current = await req.frogbot.findByID({
-          collection,
-          id: item.id,
-          depth: 0,
-          trash: true,
-          overrideAccess: false,
-          req,
-        });
-
-        if (
-          !(await canAccess(runtime, req, item, 'edit', { trash: true })) ||
-          (runtime.canShare && !(await runtime.canShare({ req, item })))
-        ) {
-          throw driveError('drive.forbidden');
-        }
-
-        if (current.deletedAt) {
-          throw driveError('drive.invalid', 'Restore it from the trash first.');
-        }
-
-        const known = await existing(runtime, req, [...sharing.viewers, ...sharing.editors]);
-        const kept = (ids: DocID[]) => ids.filter((id) => known.has(String(id)));
-        const doc = await req.frogbot.update({
-          collection,
-          id: item.id,
-          data: { ...sharing, viewers: kept(sharing.viewers), editors: kept(sharing.editors) },
-          depth: 0,
-          overrideAccess: false,
-          req,
-        });
-
-        return Response.json({ item, ...sharingOf(doc) });
-      } catch (error) {
-        return failure(req, error);
+      if (!item || !sharing) {
+        throw driveError(
+          'drive.invalid',
+          '`item` is `{ kind, id }`, `viewers` and `editors` list up to 100 ids each, and `everyone` is `view`, `edit` or `null`.',
+        );
       }
+
+      const collection = collectionOf(runtime, item.kind);
+
+      const current = await req.frogbot.findByID({
+        collection,
+        id: item.id,
+        depth: 0,
+        trash: true,
+        overrideAccess: false,
+        req,
+      });
+
+      if (
+        !(await canAccess(runtime, req, item, 'edit', { trash: true })) ||
+        (runtime.canShare && !(await runtime.canShare({ req, item })))
+      ) {
+        throw driveError('drive.forbidden');
+      }
+
+      if (current.deletedAt) {
+        throw driveError('drive.invalid', 'Restore it from the trash first.');
+      }
+
+      const known = await existing(runtime, req, [...sharing.viewers, ...sharing.editors]);
+      const kept = (ids: DocID[]) => ids.filter((id) => known.has(String(id)));
+      const doc = await req.frogbot.update({
+        collection,
+        id: item.id,
+        data: { ...sharing, viewers: kept(sharing.viewers), editors: kept(sharing.editors) },
+        depth: 0,
+        overrideAccess: false,
+        req,
+      });
+
+      return Response.json({ item, ...sharingOf(doc) });
     },
-  };
+  });
 }
 
 /**
@@ -134,25 +119,19 @@ export function shareEndpoint(runtime: DriveRuntime): Endpoint {
  * `latestVersion`, so a restore never silently replaces someone's newer save.
  */
 export function restoreVersionEndpoint(runtime: DriveRuntime): Endpoint {
-  return {
+  return driveEndpoint({
     path: '/drive/restore-version',
-    method: 'post',
-    handler: async (req) => {
-      let started = false;
+    transaction: true,
+    run: async (req, body) => {
+      const { id, version, expectedVersion } = body;
+
+      if (!isDocID(id) || !isDocID(version) || !isDocID(expectedVersion)) {
+        throw driveError('drive.invalid', '`id`, `version` and `expectedVersion` are ids.');
+      }
+
+      req.context[RESTORE_CONTEXT_KEY] = true;
 
       try {
-        requireUser(req);
-
-        const body = await readBody(req);
-        const { id, version, expectedVersion } = body;
-
-        if (!isDocID(id) || !isDocID(version) || !isDocID(expectedVersion)) {
-          throw driveError('drive.invalid', '`id`, `version` and `expectedVersion` are ids.');
-        }
-
-        started = await initTransaction(req);
-        req.context[RESTORE_CONTEXT_KEY] = true;
-
         const current = (await req.frogbot.findByID({
           collection: runtime.filesSlug,
           id,
@@ -205,18 +184,12 @@ export function restoreVersionEndpoint(runtime: DriveRuntime): Endpoint {
           req,
         });
 
-        if (started) await commitTransaction(req);
-
         return Response.json({ doc });
-      } catch (error) {
-        if (started) await killTransaction(req);
-
-        return failure(req, error);
       } finally {
         delete req.context[RESTORE_CONTEXT_KEY];
       }
     },
-  };
+  });
 }
 
 const MAX_NAME = 200;
@@ -226,45 +199,37 @@ const MAX_NAME = 200;
  * stored bytes and filename stay as they are; only its Drive `name` changes.
  */
 export function renameEndpoint(runtime: DriveRuntime): Endpoint {
-  return {
+  return driveEndpoint({
     path: '/drive/rename',
-    method: 'post',
-    handler: async (req) => {
-      try {
-        requireUser(req);
+    run: async (req, body) => {
+      const item = asItem(body.item);
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
 
-        const body = await readBody(req);
-        const item = asItem(body.item);
-        const name = typeof body.name === 'string' ? body.name.trim() : '';
-
-        if (!item || !name || name.length > MAX_NAME || /[/\\\0]/.test(name)) {
-          throw driveError(
-            'drive.invalid',
-            '`item` is `{ kind, id }` and `name` is 1 to 200 characters, without slashes.',
-          );
-        }
-
-        await req.frogbot.findByID({
-          collection: collectionOf(runtime, item.kind),
-          id: item.id,
-          depth: 0,
-          overrideAccess: false,
-          req,
-        });
-
-        await req.frogbot.update({
-          collection: collectionOf(runtime, item.kind),
-          id: item.id,
-          data: item.kind === 'artifact' ? { title: name } : { name },
-          depth: 0,
-          overrideAccess: false,
-          req,
-        });
-
-        return Response.json({ item, name });
-      } catch (error) {
-        return failure(req, error);
+      if (!item || !name || name.length > MAX_NAME || /[/\\\0]/.test(name)) {
+        throw driveError(
+          'drive.invalid',
+          '`item` is `{ kind, id }` and `name` is 1 to 200 characters, without slashes.',
+        );
       }
+
+      await req.frogbot.findByID({
+        collection: collectionOf(runtime, item.kind),
+        id: item.id,
+        depth: 0,
+        overrideAccess: false,
+        req,
+      });
+
+      await req.frogbot.update({
+        collection: collectionOf(runtime, item.kind),
+        id: item.id,
+        data: item.kind === 'artifact' ? { title: name } : { name },
+        depth: 0,
+        overrideAccess: false,
+        req,
+      });
+
+      return Response.json({ item, name });
     },
-  };
+  });
 }

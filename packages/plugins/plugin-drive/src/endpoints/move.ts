@@ -1,11 +1,4 @@
-import {
-  commitTransaction,
-  type DocID,
-  type Endpoint,
-  type FrogBotRequest,
-  initTransaction,
-  killTransaction,
-} from 'frogbot';
+import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
 
 import { canEditFolder } from '../access.js';
 import { driveError } from '../errors.js';
@@ -20,7 +13,7 @@ import {
   sharingOf,
 } from '../runtime.js';
 import type { DriveItem, DriveLevel, DriveMovePreview } from '../types.js';
-import { asItems, failure, isDocID, readBody, requireUser } from './shared.js';
+import { asItems, driveEndpoint, isDocID } from './shared.js';
 
 function target(body: Record<string, unknown>): DocID | null {
   if (body.to === null || body.to === undefined) return null;
@@ -139,52 +132,33 @@ function reach(docs: readonly DriveItemDoc[]): Reach {
  * It writes only the moved items: what's inside a moved folder follows it.
  */
 export function moveEndpoint(runtime: DriveRuntime): Endpoint {
-  return {
+  return driveEndpoint({
     path: '/drive/move',
-    method: 'post',
-    handler: async (req) => {
-      let started = false;
+    transaction: true,
+    run: async (req, body) => {
+      const moving = items(body);
+      const to = target(body);
 
-      try {
-        requireUser(req);
-
-        const body = await readBody(req);
-        const moving = items(body);
-        const to = target(body);
-
-        for (const item of moving) {
-          if (
-            item.kind === 'folder' &&
-            to !== null &&
-            (await contains(runtime, req, item.id, to))
-          ) {
-            throw driveError('drive.cycle');
-          }
+      for (const item of moving) {
+        if (item.kind === 'folder' && to !== null && (await contains(runtime, req, item.id, to))) {
+          throw driveError('drive.cycle');
         }
-
-        started = await initTransaction(req);
-
-        for (const item of moving) {
-          await req.frogbot.update({
-            collection: collectionOf(runtime, item.kind),
-            id: item.id,
-            data: { [runtime.folderField]: to },
-            depth: 0,
-            overrideAccess: false,
-            req,
-          });
-        }
-
-        if (started) await commitTransaction(req);
-
-        return Response.json({ moved: moving.length });
-      } catch (error) {
-        if (started) await killTransaction(req);
-
-        return failure(req, error);
       }
+
+      for (const item of moving) {
+        await req.frogbot.update({
+          collection: collectionOf(runtime, item.kind),
+          id: item.id,
+          data: { [runtime.folderField]: to },
+          depth: 0,
+          overrideAccess: false,
+          req,
+        });
+      }
+
+      return Response.json({ moved: moving.length });
     },
-  };
+  });
 }
 
 /**
@@ -194,56 +168,48 @@ export function moveEndpoint(runtime: DriveRuntime): Endpoint {
  * edit access to the target, and answers 404 for a target the person can't read.
  */
 export function movePreviewEndpoint(runtime: DriveRuntime): Endpoint {
-  return {
+  return driveEndpoint({
     path: '/drive/move-preview',
-    method: 'post',
-    handler: async (req) => {
-      try {
-        requireUser(req);
+    run: async (req, body) => {
+      const moving = items(body);
+      const to = target(body);
 
-        const body = await readBody(req);
-        const moving = items(body);
-        const to = target(body);
+      if (to !== null) {
+        await readable(runtime, req, { kind: 'folder', id: to });
 
-        if (to !== null) {
-          await readable(runtime, req, { kind: 'folder', id: to });
-
-          if (!(await canEditFolder(runtime, req, to))) throw driveError('drive.forbidden');
-        }
-
-        const cache = new Map<string, DriveItemDoc | undefined>();
-        const above = await ancestors(runtime, req, to ?? undefined, cache);
-        const gains = new Map<string, DocID>();
-        const loses = new Map<string, DocID>();
-        const everyone: DriveMovePreview['everyone'] = { before: null, after: null };
-
-        for (const item of moving) {
-          const doc = await readable(runtime, req, item);
-
-          await assertAllowed(runtime, req, item.kind, 'update', [item.id]);
-
-          const from = await ancestors(runtime, req, parentOf(runtime, doc), cache);
-          const now = reach([doc, ...from]);
-          const next = reach([doc, ...above]);
-
-          for (const [key, id] of next.people) if (!now.people.has(key)) gains.set(key, id);
-
-          for (const [key, id] of now.people) if (!next.people.has(key)) loses.set(key, id);
-
-          everyone.before = higher(everyone.before, now.everyone);
-          everyone.after = higher(everyone.after, next.everyone);
-        }
-
-        const preview: DriveMovePreview = {
-          gains: [...gains.values()],
-          loses: [...loses.values()],
-          everyone,
-        };
-
-        return Response.json(preview);
-      } catch (error) {
-        return failure(req, error);
+        if (!(await canEditFolder(runtime, req, to))) throw driveError('drive.forbidden');
       }
+
+      const cache = new Map<string, DriveItemDoc | undefined>();
+      const above = await ancestors(runtime, req, to ?? undefined, cache);
+      const gains = new Map<string, DocID>();
+      const loses = new Map<string, DocID>();
+      const everyone: DriveMovePreview['everyone'] = { before: null, after: null };
+
+      for (const item of moving) {
+        const doc = await readable(runtime, req, item);
+
+        await assertAllowed(runtime, req, item.kind, 'update', [item.id]);
+
+        const from = await ancestors(runtime, req, parentOf(runtime, doc), cache);
+        const now = reach([doc, ...from]);
+        const next = reach([doc, ...above]);
+
+        for (const [key, id] of next.people) if (!now.people.has(key)) gains.set(key, id);
+
+        for (const [key, id] of now.people) if (!next.people.has(key)) loses.set(key, id);
+
+        everyone.before = higher(everyone.before, now.everyone);
+        everyone.after = higher(everyone.after, next.everyone);
+      }
+
+      const preview: DriveMovePreview = {
+        gains: [...gains.values()],
+        loses: [...loses.values()],
+        everyone,
+      };
+
+      return Response.json(preview);
     },
-  };
+  });
 }

@@ -1,6 +1,6 @@
 import type { CollectionConfig, DocID, Endpoint, FrogBotRequest } from 'frogbot';
 
-import { asItem, failure, readBody, requireUser } from './endpoints/shared.js';
+import { asItem, driveEndpoint } from './endpoints/shared.js';
 import { driveError } from './errors.js';
 import { collectionOf, type DriveRuntime, MARKS_SLUG } from './runtime.js';
 import type { DriveItem, DriveItemKind } from './types.js';
@@ -169,58 +169,50 @@ async function saveMark(
  * they opened it (`opened: true`), which puts it at the top of Recent. Needs read access.
  */
 export function markEndpoint(runtime: DriveRuntime): Endpoint {
-  return {
+  return driveEndpoint({
     path: '/drive/mark',
-    method: 'post',
-    handler: async (req) => {
-      try {
-        requireUser(req);
+    run: async (req, body) => {
+      const item = asItem(body.item);
+      const starred = body.starred;
+      const opened = body.opened === true;
 
-        const body = await readBody(req);
-        const item = asItem(body.item);
-        const starred = body.starred;
-        const opened = body.opened === true;
-
-        if (
-          !item ||
-          (typeof starred !== 'boolean' && starred !== undefined) ||
-          (!opened && starred === undefined)
-        ) {
-          throw driveError(
-            'drive.invalid',
-            '`item` is `{ kind, id }`, with `starred` (true or false) or `opened: true`.',
-          );
-        }
-
-        await req.frogbot.findByID({
-          collection: collectionOf(runtime, item.kind),
-          id: item.id,
-          depth: 0,
-          overrideAccess: false,
-          req,
-        });
-
-        const user = userId(req);
-        const data = {
-          ...(starred === undefined ? {} : { starred }),
-          ...(opened ? { openedAt: new Date().toISOString() } : {}),
-        };
-
-        const mark = await saveMark(
-          req,
-          item,
-          { user, kind: item.kind, item: String(item.id) },
-          data,
+      if (
+        !item ||
+        (typeof starred !== 'boolean' && starred !== undefined) ||
+        (!opened && starred === undefined)
+      ) {
+        throw driveError(
+          'drive.invalid',
+          '`item` is `{ kind, id }`, with `starred` (true or false) or `opened: true`.',
         );
-
-        return Response.json({
-          item,
-          starred: mark.starred === true,
-          openedAt: mark.openedAt ?? null,
-        });
-      } catch (error) {
-        return failure(req, error);
       }
+
+      await req.frogbot.findByID({
+        collection: collectionOf(runtime, item.kind),
+        id: item.id,
+        depth: 0,
+        overrideAccess: false,
+        req,
+      });
+
+      const user = userId(req);
+      const data = {
+        ...(starred === undefined ? {} : { starred }),
+        ...(opened ? { openedAt: new Date().toISOString() } : {}),
+      };
+
+      const mark = await saveMark(
+        req,
+        item,
+        { user, kind: item.kind, item: String(item.id) },
+        data,
+      );
+
+      return Response.json({
+        item,
+        starred: mark.starred === true,
+        openedAt: mark.openedAt ?? null,
+      });
     },
-  };
+  });
 }

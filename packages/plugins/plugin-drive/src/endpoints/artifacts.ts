@@ -4,7 +4,7 @@ import { starterContentForKind } from '../artifacts.js';
 import { driveError } from '../errors.js';
 import type { DriveRuntime } from '../runtime.js';
 import { toDriveEntry } from './browse.js';
-import { failure, isDocID, readBody, requireUser } from './shared.js';
+import { driveEndpoint, isDocID } from './shared.js';
 
 const MAX_TITLE = 200;
 
@@ -13,61 +13,53 @@ const MAX_TITLE = 200;
  * kind) directly inside Drive — at the root or in `folder` — without requiring a chat first.
  */
 export function createArtifactEndpoint(runtime: DriveRuntime): Endpoint {
-  return {
+  return driveEndpoint({
     path: '/drive/artifacts',
-    method: 'post',
-    handler: async (req) => {
-      try {
-        requireUser(req);
-
-        if (!runtime.artifactsSlug) {
-          throw driveError('drive.invalid', 'Artifacts are not enabled in this app.');
-        }
-
-        const body = await readBody(req);
-        const kindSlug = typeof body.kind === 'string' ? body.kind.trim() : '';
-        const kind = runtime.artifactKinds.find((candidate) => candidate.slug === kindSlug);
-
-        if (!kind) {
-          throw driveError('drive.invalid', `Unknown artifact kind '${kindSlug}'.`);
-        }
-
-        const content = starterContentForKind(kind);
-
-        if (content === undefined) {
-          throw driveError('drive.invalid', `Cannot create an empty '${kind.label}' artifact.`);
-        }
-
-        const rawTitle = typeof body.title === 'string' ? body.title.trim() : '';
-        const title = (rawTitle || `Untitled ${kind.label.toLowerCase()}`).slice(0, MAX_TITLE);
-        const folder =
-          body.folder === null || body.folder === undefined
-            ? null
-            : isDocID(body.folder)
-              ? body.folder
-              : undefined;
-
-        if (folder === undefined) {
-          throw driveError('drive.invalid', '`folder` is a folder id, or null for the root.');
-        }
-
-        const doc = (await req.frogbot.create({
-          collection: runtime.artifactsSlug,
-          data: {
-            kind: kind.slug,
-            title,
-            content,
-            ...(folder !== null ? { [runtime.folderField]: folder } : {}),
-          },
-          depth: 0,
-          overrideAccess: false,
-          req,
-        })) as Record<string, unknown>;
-
-        return Response.json({ entry: toDriveEntry(runtime, 'artifact', doc) }, { status: 201 });
-      } catch (error) {
-        return failure(req, error);
+    run: async (req, body) => {
+      if (!runtime.artifactsSlug) {
+        throw driveError('drive.invalid', 'Artifacts are not enabled in this app.');
       }
+
+      const kindSlug = typeof body.kind === 'string' ? body.kind.trim() : '';
+      const kind = runtime.artifactKinds.find((candidate) => candidate.slug === kindSlug);
+
+      if (!kind) {
+        throw driveError('drive.invalid', `Unknown artifact kind '${kindSlug}'.`);
+      }
+
+      const content = starterContentForKind(kind);
+
+      if (content === undefined) {
+        throw driveError('drive.invalid', `Cannot create an empty '${kind.label}' artifact.`);
+      }
+
+      const rawTitle = typeof body.title === 'string' ? body.title.trim() : '';
+      const title = (rawTitle || `Untitled ${kind.label.toLowerCase()}`).slice(0, MAX_TITLE);
+      const folder =
+        body.folder === null || body.folder === undefined
+          ? null
+          : isDocID(body.folder)
+            ? body.folder
+            : undefined;
+
+      if (folder === undefined) {
+        throw driveError('drive.invalid', '`folder` is a folder id, or null for the root.');
+      }
+
+      const doc = (await req.frogbot.create({
+        collection: runtime.artifactsSlug,
+        data: {
+          kind: kind.slug,
+          title,
+          content,
+          ...(folder !== null ? { [runtime.folderField]: folder } : {}),
+        },
+        depth: 0,
+        overrideAccess: false,
+        req,
+      })) as Record<string, unknown>;
+
+      return Response.json({ entry: toDriveEntry(runtime, 'artifact', doc) }, { status: 201 });
     },
-  };
+  });
 }
