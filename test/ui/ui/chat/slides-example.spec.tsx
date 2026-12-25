@@ -109,13 +109,15 @@ describe('the slides example kind', () => {
     );
   });
 
-  it('offers no edits when the host is view-only', () => {
-    render(<SlidesPanel {...props()} readOnly />);
+  it('shows text and no edits to a person who may only view the deck', () => {
+    const content = { slides: [{ title: 'Why now', body: '- Costs', notes: 'Pause here' }] };
 
-    expect(screen.getByLabelText<HTMLInputElement>('Title').readOnly).toBe(true);
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add slide' }).disabled).toBe(
-      true,
-    );
+    render(<SlidesPanel {...props({ content })} readOnly />);
+
+    expect(screen.getByRole('heading', { name: 'Why now' })).toBeTruthy();
+    expect(screen.getByText('Pause here')).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add slide' })).toBeNull();
   });
 
   it('says it is writing before the first slide arrives', () => {

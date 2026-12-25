@@ -43,7 +43,6 @@ export function SlidesPanel({
   const stage = useRef<HTMLDivElement>(null);
   const index = Math.min(picked, Math.max(count - 1, 0));
   const current = deck.slides[index];
-  const locked = streaming || readOnly;
 
   useEffect(() => {
     setActions([{ label: 'Present', onSelect: () => setPresenting(true) }]);
@@ -168,52 +167,58 @@ export function SlidesPanel({
       </ol>
       <div className="slides__stage">
         {face}
-        <label>
-          Title
-          <input
-            readOnly={locked}
-            value={current.title}
-            onChange={(event) => update({ title: event.target.value })}
-          />
-        </label>
-        <label>
-          Points, one per line
-          <textarea
-            readOnly={locked}
-            rows={5}
-            value={current.body}
-            onChange={(event) => update({ body: event.target.value })}
-          />
-        </label>
-        <label>
-          Notes
-          <textarea
-            readOnly={locked}
-            rows={3}
-            value={current.notes ?? ''}
-            onChange={(event) => update({ notes: event.target.value })}
-          />
-        </label>
-        <div className="slides__tools">
-          <Button
-            disabled={locked}
-            onClick={add}
-            size="sm"
-            type="button"
-            variant="outline"
-          >
-            Add slide
-          </Button>
-          <Button
-            disabled={locked || count < 2}
-            onClick={remove}
-            size="sm"
-            type="button"
-            variant="ghost"
-          >
-            Delete slide
-          </Button>
-        </div>
+        {readOnly ? (
+          current.notes && <p className="slides__notes">{current.notes}</p>
+        ) : (
+          <>
+            <label>
+              Title
+              <input
+                readOnly={streaming}
+                value={current.title}
+                onChange={(event) => update({ title: event.target.value })}
+              />
+            </label>
+            <label>
+              Points, one per line
+              <textarea
+                readOnly={streaming}
+                rows={5}
+                value={current.body}
+                onChange={(event) => update({ body: event.target.value })}
+              />
+            </label>
+            <label>
+              Notes
+              <textarea
+                readOnly={streaming}
+                rows={3}
+                value={current.notes ?? ''}
+                onChange={(event) => update({ notes: event.target.value })}
+              />
+            </label>
+            <div className="slides__tools">
+              <Button
+                disabled={streaming}
+                onClick={add}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                Add slide
+              </Button>
+              <Button
+                disabled={streaming || count < 2}
+                onClick={remove}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                Delete slide
+              </Button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

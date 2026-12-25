@@ -49,7 +49,7 @@ export function SlidesArtifact({
   setContent,
   setPanelContext,
   streaming,
-}: ArtifactViewProps<SlidesDeck> & { readOnly?: boolean }) {
+}: ArtifactViewProps<SlidesDeck>) {
   const panel = useSidePanel();
   const deck = useMemo(() => normalizeDeck(content), [content]);
   const slideCount = deck.slides.length;

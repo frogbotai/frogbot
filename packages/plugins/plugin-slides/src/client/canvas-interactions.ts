@@ -12,6 +12,8 @@ import {
 
 type Styles = Record<string, string | null>;
 
+type MousePoint = Pick<MouseEvent, 'clientX' | 'clientY'>;
+
 export type DragCallbacks = {
   section: HTMLElement;
   slideHtml: string;
@@ -23,14 +25,26 @@ export type DragCallbacks = {
   onCommitHtml: (nextHtml: string) => void;
 };
 
-function trackMouse(onMove: (event: MouseEvent) => void, onUp: () => void): void {
+function trackMouse(
+  start: MousePoint,
+  onMove: (event: MouseEvent) => void,
+  onUp: () => void,
+): void {
+  let moved = false;
+
+  const move = (event: MouseEvent) => {
+    moved ||= event.clientX !== start.clientX || event.clientY !== start.clientY;
+
+    if (moved) onMove(event);
+  };
+
   const stop = () => {
-    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mousemove', move);
     window.removeEventListener('mouseup', stop);
     onUp();
   };
 
-  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mousemove', move);
   window.addEventListener('mouseup', stop);
 }
 
@@ -43,11 +57,7 @@ function unlockedElement({
   return el?.closest('[data-locked]') ? null : el;
 }
 
-export function beginDragMove(
-  startClientX: number,
-  startClientY: number,
-  ctx: DragCallbacks,
-): void {
+export function beginDragMove(start: MousePoint, ctx: DragCallbacks): void {
   const el = unlockedElement(ctx);
 
   if (!el) return;
@@ -63,9 +73,10 @@ export function beginDragMove(
   let styles: Styles = {};
 
   trackMouse(
+    start,
     (event) => {
-      const rawDx = (event.clientX - startClientX) / ctx.scale;
-      const rawDy = (event.clientY - startClientY) / ctx.scale;
+      const rawDx = (event.clientX - start.clientX) / ctx.scale;
+      const rawDy = (event.clientY - start.clientY) / ctx.scale;
       const { dx, dy, guides } = event.altKey
         ? { dx: rawDx, dy: rawDy, guides: [] }
         : applySnapping(rect, rawDx, rawDy, targets, tolerance);
@@ -90,8 +101,7 @@ export function beginDragMove(
 
 export function beginResize(
   handle: string,
-  startClientX: number,
-  startClientY: number,
+  start: MousePoint,
   ctx: Omit<DragCallbacks, 'canvas' | 'onGuides'>,
 ): void {
   const el = unlockedElement(ctx);
@@ -106,9 +116,10 @@ export function beginResize(
   let styles: Styles | undefined;
 
   trackMouse(
+    start,
     (event) => {
-      const dx = (event.clientX - startClientX) / ctx.scale;
-      const dy = (event.clientY - startClientY) / ctx.scale;
+      const dx = (event.clientX - start.clientX) / ctx.scale;
+      const dy = (event.clientY - start.clientY) / ctx.scale;
       let width = rect.w;
       let height = rect.h;
 
@@ -140,6 +151,7 @@ export function beginResize(
 }
 
 export function beginRotate(
+  start: MousePoint,
   ctx: Pick<DragCallbacks, 'section' | 'slideHtml' | 'selectedPath' | 'onCommitHtml'>,
 ): void {
   const el = unlockedElement(ctx);
@@ -153,6 +165,7 @@ export function beginRotate(
   let styles: Styles | undefined;
 
   trackMouse(
+    start,
     (event) => {
       const angle = Math.atan2(event.clientY - centerY, event.clientX - centerX);
       const degrees = (angle * 180) / Math.PI + 90;

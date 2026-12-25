@@ -338,7 +338,8 @@ describe('Direct slide edits', () => {
     const { stage, button, setContent } = editor();
 
     fireEvent.click(stage.getByText('Bookings'));
-    fireEvent.mouseDown(button(name));
+    fireEvent.mouseDown(button(name), { clientX: 50, clientY: 50 });
+    fireEvent.mouseMove(window, { clientX: 50, clientY: 50 });
     fireEvent.mouseUp(window);
 
     expect(setContent).not.toHaveBeenCalled();

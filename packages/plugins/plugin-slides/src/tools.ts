@@ -1,4 +1,10 @@
-import { type AnyArtifactKind, type ArtifactKind, type ToolCtx, updateChatArtifact } from 'frogbot';
+import {
+  type AnyArtifactKind,
+  type ArtifactKind,
+  replaceText,
+  type ToolCtx,
+  updateChatArtifact,
+} from 'frogbot';
 import { z } from 'zod';
 
 import { SLIDE_LIMITS } from './limits.js';
@@ -177,31 +183,9 @@ function upsertSlides(deck: SlidesDeck, input: z.infer<typeof upsertInput>): Sli
   };
 }
 
-function replaceText(
-  source: string,
-  label: string,
-  { find, replace, all }: z.infer<typeof editInput>,
-): string {
-  const matches = source.split(find).length - 1;
-
-  if (matches === 0) {
-    throw new Error(
-      `\`find\` matched nothing in ${label}. Read the artifact and copy the exact text.`,
-    );
-  }
-
-  if (matches > 1 && !all) {
-    throw new Error(
-      `\`find\` matched ${matches} times in ${label}. Add surrounding text or set \`all: true\`.`,
-    );
-  }
-
-  return source.replaceAll(find, () => replace);
-}
-
 function editSlides(deck: SlidesDeck, input: z.infer<typeof editInput>): SlidesDeck {
   if (input.target === 'css') {
-    return { ...deck, css: replaceText(deck.css ?? '', 'deck.css', input) };
+    return { ...deck, css: replaceText(deck.css ?? '', input) };
   }
 
   if (!input.slideId) throw new Error('`slideId` is required when `target` is "slide".');
@@ -210,7 +194,7 @@ function editSlides(deck: SlidesDeck, input: z.infer<typeof editInput>): SlidesD
 
   if (!slide) throw new Error(`Slide "${input.slideId}" was not found in this deck.`);
 
-  const html = replaceText(slide.html, `slide "${slide.id}"`, input);
+  const html = replaceText(slide.html, input);
   const hadAside = readAside(slide.html) !== undefined;
   const notes = readAside(html) ?? (hadAside ? '' : (slide.notes ?? ''));
   const edited = withSpeakerNotes({ ...slide, html: cleanSlideHtml(html, slide.id) }, notes);

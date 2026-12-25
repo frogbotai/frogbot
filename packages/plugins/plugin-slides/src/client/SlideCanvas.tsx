@@ -264,7 +264,7 @@ export function SlideCanvas({
     event.preventDefault();
     event.stopPropagation();
 
-    beginDragMove(event.clientX, event.clientY, {
+    beginDragMove(event, {
       section: hit.section,
       slideHtml: slide.html,
       selectedPath,
@@ -284,7 +284,7 @@ export function SlideCanvas({
     event.preventDefault();
     event.stopPropagation();
 
-    beginResize(handle, event.clientX, event.clientY, {
+    beginResize(handle, event, {
       section,
       slideHtml: slide.html,
       selectedPath,
@@ -302,7 +302,7 @@ export function SlideCanvas({
     event.preventDefault();
     event.stopPropagation();
 
-    beginRotate({
+    beginRotate(event, {
       section,
       slideHtml: slide.html,
       selectedPath,

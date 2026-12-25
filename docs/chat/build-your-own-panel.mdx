@@ -59,7 +59,7 @@ Run `frogbot generate:importmap` after adding the kind, so the admin finds its c
 The component gets the [view props](/chat/artifacts#view-props). Three rules make a kind feel built in:
 
 - **Read partial content defensively.** While the agent streams, `content` is its unfinished input: `slides` may be missing, and the last slide may have only a `title`. Normalize before drawing.
-- **Stay read-only while `streaming` or `readOnly`.** `setContent` is ignored while streaming; disable inputs so the person sees why. Drive passes `readOnly` to people who can view an artifact but not change it.
+- **Offer no edits while `streaming` or `readOnly`.** `setContent` is ignored while streaming, so make inputs read-only until the agent is done. Drive passes `readOnly` to people who can view an artifact but not change it: show them text instead of inputs.
 - **Call `setContent` with the whole next value.** The panel shows it at once and autosaves after a pause, with the revision it loaded, so an agent write in between is never lost.
 
 ```tsx title="src/slides/SlidesPanel.tsx"
@@ -81,7 +81,6 @@ export function SlidesPanel({
   setPanelContext,
   streaming,
 }: ArtifactViewProps<SlidesContent>) {
-  const locked = streaming || readOnly
   const slides = Array.isArray(content?.slides) ? content.slides : []
   const [index, setIndex] = useState(0)
   const current = slides[Math.min(index, slides.length - 1)]
@@ -101,7 +100,11 @@ export function SlidesPanel({
 
   return (
     <div>
-      <input readOnly={locked} value={current.title ?? ''} onChange={(event) => update({ title: event.target.value })} />
+      {readOnly ? (
+        <h2>{current.title}</h2>
+      ) : (
+        <input readOnly={streaming} value={current.title ?? ''} onChange={(event) => update({ title: event.target.value })} />
+      )}
       <Button onClick={() => setIndex(index + 1)} size="sm">Next</Button>
     </div>
   )
