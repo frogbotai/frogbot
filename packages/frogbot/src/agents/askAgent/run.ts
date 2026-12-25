@@ -66,10 +66,6 @@ async function consult(input: AskAgentInput, ctx: ToolCtx): Promise<AskAgentResu
     };
   }
 
-  if (target.config.mode === 'primary') {
-    return { error: `Agent '${target.slug}' is mode 'primary': people chat with it directly.` };
-  }
-
   const parentChat = ctx.agent.chatId;
 
   if (parentChat === undefined) return { error: 'ask_agent needs a chat to consult from.' };
