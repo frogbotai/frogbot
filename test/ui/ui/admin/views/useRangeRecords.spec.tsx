@@ -9,7 +9,10 @@ import {
 vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({
     config: { routes: { api: '/api' } },
-    getEntityConfig: () => ({ admin: { useAsTitle: 'title' }, slug: 'tasks' }),
+    getEntityConfig: () => ({
+      admin: { custom: { frogbot: { live: true } }, useAsTitle: 'title' },
+      slug: 'tasks',
+    }),
   }),
   useListQuery: () => ({ hasActiveFilters: false, query: {} }),
 }));

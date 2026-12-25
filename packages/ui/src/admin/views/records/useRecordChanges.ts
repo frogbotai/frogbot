@@ -1,6 +1,7 @@
 'use client';
 
 import { useConfig } from '@payloadcms/ui';
+import type { ClientCollectionConfig } from 'payload';
 import { useEffect, useRef } from 'react';
 
 /** One record created, updated or deleted, as FrogBot's live stream sends it. */
@@ -195,19 +196,29 @@ function subscribe(api: string, subscriber: Subscriber): () => void {
   };
 }
 
+function isLive(collectionConfig: ClientCollectionConfig | undefined): boolean {
+  const frogbot = collectionConfig?.admin?.custom?.frogbot as { live?: boolean } | undefined;
+
+  return frogbot?.live === true;
+}
+
 /**
  * Hears about records created, updated or deleted anywhere, by anyone, through FrogBot's live
  * stream at `GET <api>/frogbot/changes`. Every subscriber in a tab shares one `EventSource`; each
- * gets only its own collections. A dropped stream reconnects with backoff (1 s doubling to 2 min)
- * and then calls `onChange` with `resync: true`, as does a tab that comes back after 60 s hidden,
- * because changes sent while it was away are gone. A change names the record, not its values:
- * fetch the ids to see them, with your own access. It reads the API route from the admin's config.
+ * gets only its own collections, and a collection that publishes nothing, such as usage logs, is
+ * skipped. A dropped stream reconnects with backoff (1 s doubling to 2 min) and then calls
+ * `onChange` with `resync: true`, as does a tab that comes back after 60 s hidden, because changes
+ * sent while it was away are gone. A change names the record, not its values: fetch the ids to see
+ * them, with your own access. It reads the API route from the admin's config.
  */
 export function useRecordChanges({ collections, onChange }: UseRecordChangesProps): void {
-  const { config } = useConfig();
+  const { config, getEntityConfig } = useConfig();
   const api = config.routes.api;
   const latest = useRef(onChange);
-  const key = [...new Set(collections)].sort().join(',');
+  const key = [...new Set(collections)]
+    .filter((collectionSlug) => isLive(getEntityConfig({ collectionSlug })))
+    .sort()
+    .join(',');
 
   useEffect(() => {
     latest.current = onChange;

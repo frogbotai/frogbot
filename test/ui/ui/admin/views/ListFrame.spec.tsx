@@ -280,11 +280,11 @@ describe('ListFrameClient states', () => {
 });
 
 describe('ListFrameClient panel saves', () => {
-  it.each([true, false])('refreshes the list after a panel save when live is %s', async (live) => {
+  it('refreshes the list after a panel save', async () => {
     panelEvents.handlers.length = 0;
     panelEvents.refresh.mockClear();
 
-    render(<ListFrameClient {...frame(table(['1']), [])} live={live} />);
+    render(<ListFrameClient {...frame(table(['1']), [])} />);
 
     act(() => {
       for (const handler of panelEvents.handlers) {
