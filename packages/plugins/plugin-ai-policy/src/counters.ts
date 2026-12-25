@@ -1,12 +1,12 @@
-import type {
-  Access,
-  CollectionAfterChangeHook,
-  CollectionAfterDeleteHook,
-  CollectionConfig,
-  FrogBotRequest,
-  Where,
+import {
+  type Access,
+  type CollectionAfterChangeHook,
+  type CollectionAfterDeleteHook,
+  type CollectionConfig,
+  executeAccess,
+  type FrogBotRequest,
+  type Where,
 } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
 
 export const SPEND_COUNTERS_SLUG = 'plugin-ai-policy-spend';
 
@@ -53,15 +53,14 @@ function prefixWhere(where: Where, prefix: string): Where {
 }
 
 function readThroughSubject(subjects: Record<string, string>): Access {
-  return async (args) => {
-    const req = toPayloadRequest(args.req);
+  return async ({ req }) => {
     const allowed: Where[] = [];
 
     for (const [field, slug] of Object.entries(subjects)) {
-      const read = req.payload.collections[slug]?.config.access.read;
-      const result = read
-        ? await read({ req, slug } as Parameters<typeof read>[0])
-        : Boolean(req.user);
+      const result = await executeAccess(
+        { disableErrors: true, req, slug },
+        req.frogbot.collections[slug]?.config.access.read,
+      );
 
       if (result === true) allowed.push({ [field]: { exists: true } });
       if (result && typeof result === 'object') {
@@ -286,7 +285,7 @@ function createCounterOnCreate(
       collection,
       id: doc.id,
       data: { spendCounter: counter.id },
-      req: toPayloadRequest(req),
+      req,
       returning: false,
     });
 

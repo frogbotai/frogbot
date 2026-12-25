@@ -24,11 +24,11 @@ export type MentionFeatureClientProps = {
 };
 
 /** A person's display name: their collection's title field, then email, then `#id`. */
-export function personName(
-  person: Record<string, unknown> & { id: number | string },
-  titleField?: string,
-): string {
-  for (const value of [titleField ? person[titleField] : undefined, person.email]) {
+export function personName(person: { id: number | string }, titleField?: string): string {
+  for (const value of [
+    titleField && Reflect.get(person, titleField),
+    Reflect.get(person, 'email'),
+  ]) {
     if (typeof value === 'string' && value.trim()) return value;
   }
 

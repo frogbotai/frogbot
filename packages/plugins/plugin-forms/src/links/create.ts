@@ -1,7 +1,6 @@
-import type { FrogBot, FrogBotRequest } from 'frogbot';
-import { getPayloadConfig, isId } from 'frogbot/internal';
+import { formatAdminURL, type FrogBot, type FrogBotRequest } from 'frogbot';
+import { isId } from 'frogbot/internal';
 import { Forbidden, NotFound, ValidationError } from 'payload';
-import { formatAdminURL } from 'payload/shared';
 
 import { loadRuntime } from '../lookup.js';
 import type { CreatedFormLink, CreateFormLinkOptions, FormDocument } from '../types.js';
@@ -48,8 +47,8 @@ async function loadForm(
   }
 }
 
-async function linkURL(req: FrogBotRequest, slug: string, token: string): Promise<string> {
-  const { serverURL, routes } = await getPayloadConfig(req.frogbot.config);
+function linkURL(req: FrogBotRequest, slug: string, token: string): string {
+  const { serverURL, routes } = req.frogbot.config;
   let origin: string | undefined = serverURL;
 
   if (!origin && req.url) {
@@ -84,7 +83,7 @@ export async function createFormLink(
 ): Promise<CreatedFormLink> {
   const { record, expiresIn, maxSubmissions, overrideAccess = false } = options;
   const req = options.req ?? (await frogbot.createRequest());
-  const runtime = await loadRuntime(frogbot);
+  const runtime = loadRuntime(frogbot);
 
   if (!runtime) throw new Error('[plugin-forms] createFormLink needs formsPlugin in the config.');
 
@@ -150,5 +149,5 @@ export async function createFormLink(
     }),
   );
 
-  return { url: await linkURL(req, form.slug, token), id: link.id, expiresAt };
+  return { url: linkURL(req, form.slug, token), id: link.id, expiresAt };
 }

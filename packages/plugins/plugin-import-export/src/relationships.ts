@@ -1,11 +1,10 @@
-import type { PayloadRequest } from 'payload';
-import { getDataLoader, isolateObjectProperty } from 'payload';
+import { type FrogBotRequest, isolateObjectProperty } from 'frogbot';
 
 export type RelationshipID = number | string;
 
 export type ResolveRelationshipArgs = {
   /** The request to look up and create as. Its user's access applies. */
-  req: PayloadRequest;
+  req: FrogBotRequest;
   /** The related collection's slug. */
   collection: string;
   /** The field on the related collection to match, such as `name`, `email` or `id`. */
@@ -21,7 +20,7 @@ export class ImportLookupError extends Error {
   override name = 'ImportLookupError';
 }
 
-const lookups = new WeakMap<PayloadRequest, Map<string, Promise<RelationshipID | undefined>>>();
+const lookups = new WeakMap<FrogBotRequest, Map<string, Promise<RelationshipID | undefined>>>();
 
 const textFieldTypes = new Set(['email', 'text', 'textarea']);
 
@@ -59,7 +58,7 @@ function findRelationship(args: ResolveRelationshipArgs): Promise<RelationshipID
   return cached(args, 'find', async () => {
     const { req, collection, field } = args;
 
-    const found = await req.payload.find({
+    const found = await req.frogbot.find({
       collection,
       depth: 0,
       limit: 2,
@@ -82,7 +81,7 @@ async function createRelationship(args: ResolveRelationshipArgs): Promise<Relati
   const { req, collection, field } = args;
 
   try {
-    const created = await req.payload.create({
+    const created = await req.frogbot.create({
       collection,
       data: { [field]: queryValue(args) },
       depth: 0,
@@ -120,7 +119,7 @@ function remember(
   return result;
 }
 
-function results(req: PayloadRequest): Map<string, Promise<RelationshipID | undefined>> {
+function results(req: FrogBotRequest): Map<string, Promise<RelationshipID | undefined>> {
   const known = lookups.get(req) ?? new Map<string, Promise<RelationshipID | undefined>>();
 
   lookups.set(req, known);
@@ -133,7 +132,7 @@ function lookupKey(args: ResolveRelationshipArgs, step: LookupStep): string {
 }
 
 function queryValue({ req, collection, field, value }: ResolveRelationshipArgs): unknown {
-  const config = req.payload.collections[collection]?.config;
+  const config = req.frogbot.collections[collection]?.config;
 
   if (!config) throw new ImportLookupError(`unknown collection "${collection}"`);
 
@@ -144,11 +143,11 @@ function queryValue({ req, collection, field, value }: ResolveRelationshipArgs):
     : value;
 }
 
-function isolate(req: PayloadRequest): PayloadRequest {
+function isolate(req: FrogBotRequest): FrogBotRequest {
   const isolated = isolateObjectProperty(req, ['payloadDataLoader', 'transactionID']);
 
   isolated.transactionID = undefined;
-  isolated.payloadDataLoader = getDataLoader(isolated);
+  Reflect.deleteProperty(isolated, 'payloadDataLoader');
 
   return isolated;
 }
