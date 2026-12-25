@@ -16,44 +16,6 @@ import { githubQuestions } from './questions.js';
 import { githubTriggerDefinitions } from './triggers.js';
 import { parseGithubWebhook, verifyGithubWebhook } from './webhook.js';
 
-export const githubActions = [
-  'createIssue',
-  'getIssue',
-  'createIssueComment',
-  'lockIssue',
-  'unlockIssue',
-  'rawGraphqlQuery',
-  'createPullRequestReviewComment',
-  'createCommitComment',
-  'createDiscussionComment',
-  'addIssueLabels',
-  'createBranch',
-  'deleteBranch',
-  'updateIssue',
-  'findBranch',
-  'findIssue',
-  'findUser',
-  'createGist',
-  'customApiCall',
-];
-
-export const githubTriggers = [
-  'pullRequestActivity',
-  'starActivity',
-  'issueActivity',
-  'push',
-  'discussionActivity',
-  'discussionCommentActivity',
-  'branchCreated',
-  'collaboratorAdded',
-  'labelCreated',
-  'milestoneCreated',
-  'releaseCreated',
-  'commitCreated',
-  'reviewRequested',
-  'mentioned',
-];
-
 export const githubOAuth = {
   authorizationUrl: 'https://github.com/login/oauth/authorize',
   tokenUrl: 'https://github.com/login/oauth/access_token',

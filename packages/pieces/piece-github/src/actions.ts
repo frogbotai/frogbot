@@ -1,6 +1,7 @@
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
+import { repoPath } from './client.js';
 import { defineAction, defineCustomApiCall } from './define.js';
 import { findBranch, findIssue, findUser } from './find.js';
 import { assignees, branches, issues, labels, milestones, repositoryOptions } from './options.js';
@@ -58,20 +59,17 @@ export const createIssue = defineAction({
   output: issueOutput,
   idempotent: false,
   options: { ...repositoryOptions, labels, assignees },
-  run: ({ client, input }) =>
-    client.request(
-      `/repos/${input.repository.owner}/${input.repository.repo}/issues`,
-      issueOutput,
-      {
-        method: 'POST',
-        body: {
-          title: input.title,
-          body: input.description,
-          labels: input.labels,
-          assignees: input.assignees,
-        },
+  run: ({ client, input, signal }) =>
+    client.request(`${repoPath(input.repository)}/issues`, issueOutput, {
+      method: 'POST',
+      body: {
+        title: input.title,
+        body: input.description,
+        labels: input.labels,
+        assignees: input.assignees,
       },
-    ),
+      signal,
+    }),
 });
 
 export const getIssue = defineAction({
@@ -86,11 +84,10 @@ export const getIssue = defineAction({
   output: issueOutput,
   idempotent: true,
   options: issueOptions,
-  run: ({ client, input }) =>
-    client.request(
-      `/repos/${input.repository.owner}/${input.repository.repo}/issues/${input.issueNumber}`,
-      issueOutput,
-    ),
+  run: ({ client, input, signal }) =>
+    client.request(`${repoPath(input.repository)}/issues/${input.issueNumber}`, issueOutput, {
+      signal,
+    }),
 });
 
 export const createIssueComment = defineAction({
@@ -105,13 +102,14 @@ export const createIssueComment = defineAction({
   output: commentOutput,
   idempotent: false,
   options: issueOptions,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(
-      `/repos/${input.repository.owner}/${input.repository.repo}/issues/${input.issueNumber}/comments`,
+      `${repoPath(input.repository)}/issues/${input.issueNumber}/comments`,
       commentOutput,
       {
         method: 'POST',
         body: { body: input.comment },
+        signal,
       },
     ),
 });
@@ -132,15 +130,12 @@ export const lockIssue = defineAction({
   output: emptyOutput,
   idempotent: true,
   options: issueOptions,
-  run: ({ client, input }) =>
-    client.request(
-      `/repos/${input.repository.owner}/${input.repository.repo}/issues/${input.issueNumber}/lock`,
-      emptyOutput,
-      {
-        method: 'PUT',
-        body: { lock_reason: input.reason },
-      },
-    ),
+  run: ({ client, input, signal }) =>
+    client.request(`${repoPath(input.repository)}/issues/${input.issueNumber}/lock`, emptyOutput, {
+      method: 'PUT',
+      body: { lock_reason: input.reason },
+      signal,
+    }),
 });
 
 export const unlockIssue = defineAction({
@@ -155,12 +150,11 @@ export const unlockIssue = defineAction({
   output: emptyOutput,
   idempotent: true,
   options: issueOptions,
-  run: ({ client, input }) =>
-    client.request(
-      `/repos/${input.repository.owner}/${input.repository.repo}/issues/${input.issueNumber}/lock`,
-      emptyOutput,
-      { method: 'DELETE' },
-    ),
+  run: ({ client, input, signal }) =>
+    client.request(`${repoPath(input.repository)}/issues/${input.issueNumber}/lock`, emptyOutput, {
+      method: 'DELETE',
+      signal,
+    }),
 });
 
 export const rawGraphqlQuery = defineAction({
@@ -177,8 +171,8 @@ export const rawGraphqlQuery = defineAction({
   }),
   output: graphqlOutput,
   idempotent: false,
-  run: ({ client, input }) =>
-    client.request('/graphql', graphqlOutput, { method: 'POST', body: input }),
+  run: ({ client, input, signal }) =>
+    client.request('/graphql', graphqlOutput, { method: 'POST', body: input, signal }),
 });
 
 export const createPullRequestReviewComment = defineAction({
@@ -208,9 +202,9 @@ export const createPullRequestReviewComment = defineAction({
   output: commentOutput,
   idempotent: false,
   options: repositoryOptions,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(
-      `/repos/${input.repository.owner}/${input.repository.repo}/pulls/${input.pullNumber}/comments`,
+      `${repoPath(input.repository)}/pulls/${input.pullNumber}/comments`,
       commentOutput,
       {
         method: 'POST',
@@ -220,6 +214,7 @@ export const createPullRequestReviewComment = defineAction({
           body: input.body,
           position: input.position,
         },
+        signal,
       },
     ),
 });
@@ -242,15 +237,12 @@ export const createCommitComment = defineAction({
   output: commentOutput,
   idempotent: false,
   options: repositoryOptions,
-  run: ({ client, input }) =>
-    client.request(
-      `/repos/${input.repository.owner}/${input.repository.repo}/commits/${input.sha}/comments`,
-      commentOutput,
-      {
-        method: 'POST',
-        body: { body: input.body, path: input.path, position: input.position },
-      },
-    ),
+  run: ({ client, input, signal }) =>
+    client.request(`${repoPath(input.repository)}/commits/${input.sha}/comments`, commentOutput, {
+      method: 'POST',
+      body: { body: input.body, path: input.path, position: input.position },
+      signal,
+    }),
 });
 
 export const createDiscussionComment = defineAction({
@@ -265,7 +257,7 @@ export const createDiscussionComment = defineAction({
   output: graphqlOutput,
   idempotent: false,
   options: repositoryOptions,
-  async run({ client, input }) {
+  async run({ client, input, signal }) {
     const lookup = await client.request(
       '/graphql',
       z.object({
@@ -284,6 +276,7 @@ export const createDiscussionComment = defineAction({
             number: input.discussionNumber,
           },
         },
+        signal,
       },
     );
 
@@ -300,6 +293,7 @@ export const createDiscussionComment = defineAction({
           'mutation AddDiscussionComment($discussionId: ID!, $body: String!) { addDiscussionComment(input: { discussionId: $discussionId, body: $body }) { comment { id body createdAt url } } }',
         variables: { discussionId: discussion.id, body: input.body },
       },
+      signal,
     });
   },
 });
@@ -326,13 +320,14 @@ export const addIssueLabels = defineAction({
   output: z.array(githubObject),
   idempotent: true,
   options: { ...issueOptions, labels },
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(
-      `/repos/${input.repository.owner}/${input.repository.repo}/issues/${input.issueNumber}/labels`,
+      `${repoPath(input.repository)}/issues/${input.issueNumber}/labels`,
       z.array(githubObject),
       {
         method: 'POST',
         body: { labels: input.labels },
+        signal,
       },
     ),
 });
@@ -357,20 +352,18 @@ export const createBranch = defineAction({
   output: githubObject,
   idempotent: false,
   options: { ...repositoryOptions, sourceBranch: branches },
-  async run({ client, input }) {
+  async run({ client, input, signal }) {
     const source = await client.request(
-      `/repos/${input.repository.owner}/${input.repository.repo}/branches/${input.sourceBranch}`,
+      `${repoPath(input.repository)}/branches/${input.sourceBranch}`,
       branchOutput,
+      { signal },
     );
 
-    return client.request(
-      `/repos/${input.repository.owner}/${input.repository.repo}/git/refs`,
-      githubObject,
-      {
-        method: 'POST',
-        body: { ref: `refs/heads/${input.newBranchName}`, sha: source.commit.sha },
-      },
-    );
+    return client.request(`${repoPath(input.repository)}/git/refs`, githubObject, {
+      method: 'POST',
+      body: { ref: `refs/heads/${input.newBranchName}`, sha: source.commit.sha },
+      signal,
+    });
   },
 });
 
@@ -390,12 +383,11 @@ export const deleteBranch = defineAction({
   output: emptyOutput,
   idempotent: false,
   options: { ...repositoryOptions, branch: branches },
-  run: ({ client, input }) =>
-    client.request(
-      `/repos/${input.repository.owner}/${input.repository.repo}/git/refs/heads/${input.branch}`,
-      emptyOutput,
-      { method: 'DELETE' },
-    ),
+  run: ({ client, input, signal }) =>
+    client.request(`${repoPath(input.repository)}/git/refs/heads/${input.branch}`, emptyOutput, {
+      method: 'DELETE',
+      signal,
+    }),
 });
 
 const updateIssueInput = z.object({
@@ -425,23 +417,20 @@ export const updateIssue = defineAction({
   output: issueOutput,
   idempotent: true,
   options: { ...issueOptions, milestone: milestones, labels, assignees },
-  run: ({ client, input }) =>
-    client.request(
-      `/repos/${input.repository.owner}/${input.repository.repo}/issues/${input.issueNumber}`,
-      issueOutput,
-      {
-        method: 'PATCH',
-        body: {
-          title: input.title,
-          body: input.body,
-          state: input.state,
-          state_reason: input.stateReason,
-          milestone: input.milestone,
-          labels: input.labels,
-          assignees: input.assignees,
-        },
+  run: ({ client, input, signal }) =>
+    client.request(`${repoPath(input.repository)}/issues/${input.issueNumber}`, issueOutput, {
+      method: 'PATCH',
+      body: {
+        title: input.title,
+        body: input.body,
+        state: input.state,
+        state_reason: input.stateReason,
+        milestone: input.milestone,
+        labels: input.labels,
+        assignees: input.assignees,
       },
-    ),
+      signal,
+    }),
 });
 
 export const createGist = defineAction({
@@ -464,7 +453,7 @@ export const createGist = defineAction({
   }),
   output: gistOutput,
   idempotent: false,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request('/gists', gistOutput, {
       method: 'POST',
       body: {
@@ -472,6 +461,7 @@ export const createGist = defineAction({
         public: input.public,
         files: { [input.filename]: { content: input.content } },
       },
+      signal,
     }),
 });
 

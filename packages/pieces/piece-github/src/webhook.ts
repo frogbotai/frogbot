@@ -1,6 +1,20 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
-
 import type { FrogBotRequest } from 'frogbot';
+import { hmacMatches } from 'frogbot/pieces';
+
+/** Checks GitHub's `x-hub-signature-256`: `sha256=` and the hex HMAC-SHA256 of the raw body. */
+export function validSignature({
+  body,
+  headers,
+  secret,
+}: {
+  body: string | Buffer;
+  headers: Headers;
+  secret: string;
+}): boolean {
+  const [algorithm, signature] = headers.get('x-hub-signature-256')?.split('=') ?? [];
+
+  return algorithm === 'sha256' && hmacMatches({ secret, body, signature, encoding: 'hex' });
+}
 
 export async function verifyGithubWebhook({
   req,
@@ -11,31 +25,17 @@ export async function verifyGithubWebhook({
 }) {
   if (req.routeParams?.subscription) return true;
 
-  if (!options.webhookSecret) return false;
-
-  const signature = req.headers.get('x-hub-signature-256');
-
-  if (!signature || !/^sha256=[a-f0-9]{64}$/i.test(signature)) return false;
-
   const clone = req.clone;
 
-  if (typeof clone !== 'function') return false;
-
-  let body: string;
+  if (!options.webhookSecret || typeof clone !== 'function') return false;
 
   try {
-    body = await clone.call(req).text();
+    const body = await clone.call(req).text();
+
+    return validSignature({ body, headers: req.headers, secret: options.webhookSecret });
   } catch {
     return false;
   }
-
-  const expected = `sha256=${createHmac('sha256', options.webhookSecret).update(body).digest('hex')}`;
-  const suppliedBytes = Buffer.from(signature);
-  const expectedBytes = Buffer.from(expected);
-
-  return (
-    suppliedBytes.length === expectedBytes.length && timingSafeEqual(suppliedBytes, expectedBytes)
-  );
 }
 
 export function parseGithubWebhook(req: FrogBotRequest) {
