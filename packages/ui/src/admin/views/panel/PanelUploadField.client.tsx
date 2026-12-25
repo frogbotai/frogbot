@@ -14,7 +14,6 @@ import {
 } from '@payloadcms/ui';
 import type { UploadFieldClient } from 'payload';
 import { formatAdminURL } from 'payload/shared';
-import * as qs from 'qs-esm';
 import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 
 import FileIcon from '../../../icons/icons/FileIcon.js';
@@ -25,6 +24,7 @@ import { resolveFieldAtPath } from '../fieldPath.js';
 import { canUpdateField } from '../fieldPermissions.js';
 import { useNotify } from '../notify.js';
 import { usePanelLayout } from './PanelConfig.client.js';
+import { useDocsById } from './useDocsById.js';
 
 type Id = number | string;
 
@@ -61,10 +61,8 @@ function PanelUploadFieldComponent({ path }: { path: string }) {
   const layout = usePanelLayout();
   const { setValue, value } = useField<unknown>({ path });
   const input = useRef<HTMLInputElement>(null);
-  const [files, setFiles] = useState<Record<string, FileDoc>>({});
   const [uploading, setUploading] = useState(false);
   const [pending, setPending] = useState(false);
-  const requested = useRef(new Set<string>());
   const latestIds = useRef<Id[]>([]);
 
   const field = layout
@@ -77,37 +75,11 @@ function PanelUploadFieldComponent({ path }: { path: string }) {
   const ids = toIds(value);
   const key = ids.join(',');
   const api = config.routes.api;
+  const { add, docs: files } = useDocsById<FileDoc>(relationTo, ids);
 
   useEffect(() => {
     latestIds.current = ids;
   });
-
-  useEffect(() => {
-    const missing = key ? key.split(',').filter((item) => !requested.current.has(item)) : [];
-
-    if (!relationTo || !missing.length) return;
-
-    for (const item of missing) requested.current.add(item);
-
-    const query = qs.stringify(
-      { depth: 0, limit: missing.length, where: { id: { in: missing } } },
-      { addQueryPrefix: true },
-    );
-
-    void fetch(formatAdminURL({ apiRoute: api, path: `/${relationTo}${query}` }), {
-      credentials: 'include',
-    })
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((result?: { docs: FileDoc[] }) => {
-        if (!result?.docs.length) return;
-
-        setFiles((known) => ({
-          ...known,
-          ...Object.fromEntries(result.docs.map((doc) => [String(doc.id), doc])),
-        }));
-      })
-      .catch(() => undefined);
-  }, [api, key, relationTo]);
 
   useEffect(() => {
     if (!pending) return;
@@ -168,13 +140,7 @@ function PanelUploadFieldComponent({ path }: { path: string }) {
         }),
       );
 
-      for (const doc of added) requested.current.add(String(doc.id));
-
-      setFiles((known) => ({
-        ...known,
-        ...Object.fromEntries(added.map((doc) => [String(doc.id), doc])),
-      }));
-
+      add(added);
       save(hasMany ? [...latestIds.current, ...added.map((doc) => doc.id)] : [added[0].id]);
     } catch {
       notify.error(notify.t('frogbot:toastCouldNotUpload'));
