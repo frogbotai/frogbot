@@ -220,4 +220,27 @@ describe("the unsaved work in a chat's VM", () => {
     expect(await messages()).toBe(0);
     expect((await frogbot.vm.find({})).docs).toHaveLength(0);
   });
+
+  it("tells a list's bulk delete which chats it kept while their VM's server is offline", async () => {
+    const withVM = await createChat(ada, 'Fix the build');
+    const without = await createChat(ada, 'Lunch');
+
+    await createVM(withVM);
+    broken.offline = true;
+
+    const { body } = await booted.restClient.delete<{
+      docs: { id: number }[];
+      errors: { id: number; message: string }[];
+    }>(`/api/chats?trash=true&where[id][in][0]=${withVM}&where[id][in][1]=${without}`, {
+      headers: ada.headers,
+    });
+
+    expect(body.docs.map(({ id }) => id)).toEqual([without]);
+    expect(body.errors).toEqual([
+      expect.objectContaining({
+        id: withVM,
+        message: expect.stringContaining('so nothing changed'),
+      }),
+    ]);
+  });
 });
