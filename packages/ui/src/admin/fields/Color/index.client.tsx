@@ -16,7 +16,7 @@ import type {
 import { useCallback } from 'react';
 
 import { Input } from '../../../components/input.js';
-import { getFieldKind, isEmptyKindValue, isKindReadOnly } from '../kind.js';
+import { getFieldKind, isEmptyValue, isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
 import { ReadOnlyValue } from '../ReadOnly/ReadOnlyValue.client.js';
 
@@ -41,7 +41,7 @@ function ColorSwatch({ color }: { color: string | undefined }) {
 }
 
 function ColorValue({ value }: { value: unknown }) {
-  if (isEmptyKindValue(value)) return null;
+  if (isEmptyValue(value)) return null;
 
   const color = getHexColor({ value });
 
@@ -56,7 +56,7 @@ function ColorValue({ value }: { value: unknown }) {
 export function ColorCell(props: DefaultCellComponentProps) {
   const { cellData } = props;
 
-  if (isEmptyKindValue(cellData)) return null;
+  if (isEmptyValue(cellData)) return null;
 
   if (!getHexColor({ value: cellData })) return <DefaultCell {...props} />;
 

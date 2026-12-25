@@ -3,6 +3,7 @@
 import type { Column } from 'payload';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
+import { isEmptyValue } from '../../fields/kind.js';
 import { getPath, mergePaths, setPath } from '../cells.js';
 import { useTranslate } from '../notify.js';
 import {
@@ -17,9 +18,6 @@ import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { TrayDragPill, UnscheduledButton, UnscheduledTray } from './UnscheduledTray.js';
 import { type TrayDrag, useTrayDrag } from './useTrayDrag.js';
 import { useUnscheduled } from './useUnscheduled.js';
-
-const isEmptyValue = (value: unknown) =>
-  value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length);
 
 /** Where a tray row dropped: the dates it gets, and any other fields the spot sets. */
 export type ScheduleTarget = {

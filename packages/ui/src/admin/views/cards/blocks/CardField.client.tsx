@@ -4,16 +4,11 @@ import { getTranslation } from '@payloadcms/translations';
 import { useTranslation } from '@payloadcms/ui';
 
 import { FieldCell } from '../../../fields/FieldCell/index.client.js';
+import { isEmptyValue } from '../../../fields/kind.js';
 import { getPath } from '../../cells.js';
 import { resolveFieldAtPath } from '../../fieldPath.js';
 import type { CardRow } from '../RecordCard.js';
 import { useCardContext } from './CardContext.client.js';
-
-function isEmpty(value: unknown): boolean {
-  return (
-    value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length)
-  );
-}
 
 /**
  * One field's value as the list's cells write it: option fields as colored pills, dates in the
@@ -35,7 +30,7 @@ export function CardField({
   const field = resolveFieldAtPath(collectionConfig.fields, path)?.field;
   const value = getPath(row, path);
 
-  if (!field || isEmpty(value)) return null;
+  if (!field || isEmptyValue(value)) return null;
 
   const cell = (
     <FieldCell

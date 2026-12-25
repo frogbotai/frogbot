@@ -14,6 +14,7 @@ import {
   tabHasName,
 } from 'payload/shared';
 
+import { isEmptyValue } from '../../fields/kind.js';
 import { canCreateField, collectRequired } from '../Board/inlineAdd.js';
 import { getPath, mergePaths, setPath } from '../cells.js';
 import { resolveFieldAtPath } from '../fieldPath.js';
@@ -228,17 +229,10 @@ export function resolveInlineAdd({
       );
     });
 
-    const empty = [...required, ...emptied].filter((path) => {
-      const value = getPath(data, path);
-
-      return (
-        (value === undefined ||
-          value === null ||
-          value === '' ||
-          (Array.isArray(value) && value.length === 0)) &&
-        isShown(collectionConfig.fields, path, created, user)
-      );
-    });
+    const empty = [...required, ...emptied].filter(
+      (path) =>
+        isEmptyValue(getPath(data, path)) && isShown(collectionConfig.fields, path, created, user),
+    );
 
     const pickers = empty.filter((path) => {
       const found = resolveFieldAtPath<Field>(collectionConfig.fields, path)?.field;

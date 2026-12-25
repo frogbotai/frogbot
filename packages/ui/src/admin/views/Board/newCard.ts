@@ -77,11 +77,6 @@ export function planNewCard(
   };
 }
 
-/** Whether a picked value counts as set. */
-export function isSet(value: unknown): boolean {
-  return value !== undefined && value !== null && value !== '';
-}
-
 /**
  * The group field's label ("Status", for "Status is required") and the no-value column's name:
  * the field's `admin.placeholder` ("No assignee"), else "Uncategorized".

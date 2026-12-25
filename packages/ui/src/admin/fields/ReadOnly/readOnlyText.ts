@@ -1,17 +1,10 @@
 import { getTranslation, type I18nClient } from '@payloadcms/translations';
 import type { Option } from 'payload';
 
-export function isEmptyReadOnlyValue(value: unknown): boolean {
-  return (
-    value === null ||
-    value === undefined ||
-    value === '' ||
-    (Array.isArray(value) && value.length === 0)
-  );
-}
+import { isEmptyValue } from '../kind.js';
 
 export function toValueList(value: unknown): unknown[] {
-  return (Array.isArray(value) ? value : [value]).filter((item) => !isEmptyReadOnlyValue(item));
+  return (Array.isArray(value) ? value : [value]).filter((item) => !isEmptyValue(item));
 }
 
 /** An option's label for a stored value, or the value itself when no option has it. */

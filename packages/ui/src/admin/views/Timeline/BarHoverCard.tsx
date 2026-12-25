@@ -8,15 +8,10 @@ import { UserAvatar } from '../../../components/user-avatar.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { getItemEnds, type TimelineDateOnly } from '../../../timeline/core.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
+import { isEmptyValue } from '../../fields/kind.js';
 import { useUserAvatar } from '../../utilities/useUserAvatar.js';
 import { getPath } from '../cells.js';
 import type { TimelineRow } from './TimelineView.client.js';
-
-function isEmpty(value: unknown): boolean {
-  return (
-    value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length)
-  );
-}
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
@@ -128,7 +123,7 @@ export function BarHoverCard({
   title: string;
 }) {
   const { i18n } = useTranslation();
-  const facts = columns.filter(({ accessor }) => !isEmpty(getPath(row, accessor)));
+  const facts = columns.filter(({ accessor }) => !isEmptyValue(getPath(row, accessor)));
 
   return (
     <div className="collection-timeline__card">

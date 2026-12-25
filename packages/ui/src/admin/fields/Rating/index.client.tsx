@@ -15,7 +15,7 @@ import type {
 import { useCallback } from 'react';
 
 import StarIcon from '../../../icons/icons/StarIcon.js';
-import { getFieldKind, isEmptyKindValue, isKindReadOnly } from '../kind.js';
+import { getFieldKind, isEmptyValue, isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
 import { ReadOnlyValue } from '../ReadOnly/ReadOnlyValue.client.js';
 
@@ -54,7 +54,7 @@ export function RatingStars({ max, value }: RatingStarsProps) {
 export function RatingCell(props: DefaultCellComponentProps) {
   const { cellData, field } = props;
 
-  if (isEmptyKindValue(cellData)) return null;
+  if (isEmptyValue(cellData)) return null;
 
   const max = getRatingMax(field);
 
@@ -64,7 +64,7 @@ export function RatingCell(props: DefaultCellComponentProps) {
 }
 
 function readOnlyRating({ max, value }: { max: number; value: unknown }) {
-  if (isEmptyKindValue(value)) return null;
+  if (isEmptyValue(value)) return null;
 
   if (!isRating(value, max)) return String(value);
 

@@ -9,7 +9,7 @@ import type { ClientField, DefaultCellComponentProps, NumberFieldClientProps } f
 import { useMemo } from 'react';
 
 import { Input } from '../../../components/input.js';
-import { getFieldKind, isEmptyKindValue, isKindReadOnly } from '../kind.js';
+import { getFieldKind, isEmptyValue, isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
 import { parsedInputValidate, useParsedInput } from '../KindFieldLayout/useParsedInput.js';
 import { ReadOnlyValue } from '../ReadOnly/ReadOnlyValue.client.js';
@@ -25,7 +25,7 @@ export function PercentCell(props: DefaultCellComponentProps) {
   const { cellData, field } = props;
   const { i18n } = useTranslation();
 
-  if (isEmptyKindValue(cellData)) return null;
+  if (isEmptyValue(cellData)) return null;
 
   if (typeof cellData !== 'number' || !Number.isFinite(cellData)) return <DefaultCell {...props} />;
 

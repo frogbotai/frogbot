@@ -10,6 +10,7 @@ import { formatEventTime } from '../../../calendar/core/locale.js';
 import type { CalendarEventLayout } from '../../../calendar/EventChip.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
+import { isEmptyValue } from '../../fields/kind.js';
 import { getPath } from '../cells.js';
 import { toggleRecord, useRecordPanel } from '../panel/RecordPanelProvider.client.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
@@ -31,8 +32,6 @@ export type CalendarEventProps = {
   /** The event's time in the viewer's clock: `9 – 9:30a`, or `11p ↦` and `↦ 2a` across midnight. */
   timeLabel: string;
 };
-
-const isEmptyArray = (value: unknown) => Array.isArray(value) && value.length === 0;
 
 export function CalendarDocumentEvent({
   cardColumns,
@@ -70,11 +69,7 @@ export function CalendarDocumentEvent({
   const options = { locale: i18n.language, timeZone };
   const timeLabel = timeLabelFor(row, layout, options);
   const range = formatEventTime(row.start, row.end, options);
-  const filled = cardColumns.filter(({ accessor }) => {
-    const value = getPath(row, accessor);
-
-    return value !== null && value !== undefined && value !== '' && !isEmptyArray(value);
-  });
+  const filled = cardColumns.filter(({ accessor }) => !isEmptyValue(getPath(row, accessor)));
 
   const fields = grid ? (grid.fieldRows > 0 ? filled : []) : layout ? [] : cardColumns;
   const labelOf = ({ accessor, field }: Column) =>

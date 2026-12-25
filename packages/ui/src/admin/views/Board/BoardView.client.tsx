@@ -8,6 +8,7 @@ import { type ComponentType, useEffect, useMemo, useRef } from 'react';
 
 import { Board, type BoardColumnState } from '../../../board/Board.js';
 import { BoardAddButton, InlineAddCard } from '../../../board/InlineAddCard.js';
+import { isEmptyValue } from '../../fields/kind.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { resolveEventColor } from '../Calendar/data.js';
 import { CardProvider } from '../cards/blocks/CardContext.client.js';
@@ -34,7 +35,6 @@ import { buildInlinePickers } from './inlinePickers.client.js';
 import {
   boardSortLabel,
   groupLabels,
-  isSet,
   newCardData,
   pinnedCardValues,
   planNewCard,
@@ -330,7 +330,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
       return result.doc as Row;
     },
-    isReady: (draft) => plan.pickers.every((path) => isSet(draft.values[path])),
+    isReady: (draft) => plan.pickers.every((path) => !isEmptyValue(draft.values[path])),
     keepSavedAbove: isManual,
     onCreated: async (doc, draft, after) => {
       const top = draft.position === 'top';
