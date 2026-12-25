@@ -17,6 +17,7 @@ import { queueChannelTask } from '../queueChannelTask.js';
 import type { ChannelConversationBinding, ChannelQuestionsBinding } from '../types.js';
 import { approvalAnswer, approvalOutcome } from './approvalQuestion.js';
 import { applyQuestionChange, toQuestionRecord } from './questionRecord.js';
+import { renderPendingQuestions } from './renderPendingQuestions.js';
 import type {
   QuestionChange,
   QuestionInteraction,
@@ -28,15 +29,21 @@ import type {
 export const PENDING_QUESTION_REASON =
   'The next question is still posting — try again in a moment.';
 
-export type QuestionInteractionResult =
-  | { status: 'ignored' }
-  | { status: 'handled' }
-  | { status: 'settled'; allSettled: boolean; dismissed: boolean; question: StoredQuestion };
-
 export type AuthorizedChannelRequest = ChannelRequest & { allowed: boolean };
 
-type NoticeHook = 'denied' | 'rejected' | 'stale';
+type SettledAnswer = { allSettled: boolean; question: StoredQuestion };
 
+type Notify = (
+  name: 'denied' | 'rejected' | 'stale',
+  question: StoredQuestion,
+  channel: ChannelRequest,
+  extra?: object,
+) => Promise<void>;
+
+/**
+ * Answers the question an interaction belongs to and continues the chat. `false` when it belongs
+ * to none, so a message starts a normal turn.
+ */
 export async function handleQuestionInteraction({
   author,
   binding,
@@ -53,23 +60,18 @@ export async function handleQuestionInteraction({
   interaction: QuestionInteraction;
   request?: AuthorizedChannelRequest;
   target?: string;
-}): Promise<QuestionInteractionResult> {
+}): Promise<boolean> {
   const questions = binding.questions;
 
-  if (!questions || candidates.length === 0) return { status: 'ignored' };
+  if (!questions || candidates.length === 0) return false;
 
   const match = findMatch({ binding, candidates, frogbot, interaction, questions, target });
 
-  if (!match) return { status: 'ignored' };
+  if (!match) return false;
 
   const thread = deserializeThread({ binding, thread: match.thread });
 
-  const notify = async (
-    name: NoticeHook,
-    question: StoredQuestion,
-    channel: ChannelRequest,
-    extra: object = {},
-  ): Promise<void> => {
+  const notify: Notify = async (name, question, channel, extra = {}) => {
     const hook = questions.hooks[name] as ((args: object) => Promise<void>) | undefined;
 
     try {
@@ -86,7 +88,7 @@ export async function handleQuestionInteraction({
   if (match.settled || isStaleClick({ question: match, target })) {
     await notify('stale', match, await createInternalChannelRequest({ binding, frogbot }));
 
-    return { status: 'handled' };
+    return true;
   }
 
   const channel = request ?? (await authorize({ author, binding, frogbot, thread }));
@@ -94,127 +96,181 @@ export async function handleQuestionInteraction({
   if (!channel.allowed) {
     await notify('denied', match, channel);
 
-    return { status: 'handled' };
+    return true;
   }
 
   const reference = { chatId: match.chatId, toolCallId: match.call.toolCallId };
 
-  return questions.store.lock(reference, async () => {
+  const settled = await questions.store.lock(reference, async () => {
     const current = await questions.store.find(reference);
 
-    if (!current) return { status: 'handled' };
+    if (!current) return;
 
     if (current.settled || isStaleClick({ question: current, target })) {
-      await notify('stale', current, channel);
-
-      return { status: 'handled' };
+      return notify('stale', current, channel);
     }
 
     if (current.pending === 'update') {
       await queueUpdate({ binding, frogbot, question: current });
-      await notify('rejected', current, channel, { reason: PENDING_QUESTION_REASON });
 
-      return { status: 'handled' };
+      return notify('rejected', current, channel, { reason: PENDING_QUESTION_REASON });
     }
 
     const result = parse({ binding, frogbot, interaction, question: current, questions });
 
-    if (result.kind === 'ignore') return { status: 'handled' };
+    if (result.kind === 'ignore') return;
 
-    if (result.kind === 'stale') {
-      await notify('stale', current, channel);
-
-      return { status: 'handled' };
-    }
+    if (result.kind === 'stale') return notify('stale', current, channel);
 
     if (result.kind === 'rejected') {
-      await notify('rejected', current, channel, { reason: result.reason });
-
-      return { status: 'handled' };
+      return notify('rejected', current, channel, { reason: result.reason });
     }
 
     if (result.kind === 'partial') {
-      await advance({ binding, channel, frogbot, interaction, question: current, result, thread });
-
-      return { status: 'handled' };
+      return advance({ binding, channel, frogbot, interaction, question: current, result, thread });
     }
 
-    const outcome: QuestionOutcome =
-      result.kind === 'answer' ? { output: result.output } : { dismissed: true };
+    return settleAnswer({ binding, channel, frogbot, notify, question: current, result, thread });
+  });
 
-    const actor = channelActor({ binding, req: channel.req });
+  if (settled) await followUp({ author, binding, frogbot, thread, ...settled });
 
-    let settlement;
+  return true;
+}
 
-    try {
-      settlement = await settleClientToolCall({
+async function settleAnswer({
+  binding,
+  channel,
+  frogbot,
+  notify,
+  question,
+  result,
+  thread,
+}: {
+  binding: ChannelConversationBinding;
+  channel: ChannelRequest;
+  frogbot: FrogBot;
+  notify: Notify;
+  question: StoredQuestion;
+  result: Extract<QuestionParseResult, { kind: 'answer' | 'dismiss' }>;
+  thread: Thread;
+}): Promise<SettledAnswer | undefined> {
+  const outcome: QuestionOutcome =
+    result.kind === 'answer' ? { output: result.output } : { dismissed: true };
+
+  const actor = channelActor({ binding, req: channel.req });
+  let settlement;
+
+  try {
+    settlement = await settleClientToolCall({
+      req: channel.req,
+      chatId: question.chatId,
+      toolCallId: question.call.toolCallId,
+      outcome: question.call.approval ? approvalOutcome(outcome) : outcome,
+      actor,
+      channelAccess: createChannelThreadAccess({
+        binding,
+        chatId: question.chatId,
         req: channel.req,
-        chatId: current.chatId,
-        toolCallId: current.call.toolCallId,
-        outcome: current.call.approval ? approvalOutcome(outcome) : outcome,
-        actor,
-        channelAccess: createChannelThreadAccess({
-          binding,
-          chatId: current.chatId,
-          req: channel.req,
-          thread,
-        }),
-      });
-    } catch (error) {
-      const failure = settleFailure(error);
+        thread,
+      }),
+    });
+  } catch (error) {
+    const failure = settleFailure(error);
 
-      if (failure.kind === 'stale') {
-        await questions.store.settle({ question: current });
-        await notify('stale', current, channel);
-      } else if (failure.kind === 'denied') {
-        await notify('denied', current, channel);
-      } else {
-        await notify('rejected', current, channel, { reason: failure.reason });
-      }
-
-      return { status: 'handled' };
+    if (failure.kind === 'stale') {
+      await binding.questions!.store.settle({ question });
+      await notify('stale', question, channel);
+    } else if (failure.kind === 'denied') {
+      await notify('denied', question, channel);
+    } else {
+      await notify('rejected', question, channel, { reason: failure.reason });
     }
 
-    const runSettled = async (args: {
-      actor: TurnActor | null;
-      outcome: QuestionOutcome;
-    }): Promise<QuestionChange | void> => {
-      try {
-        return await questions.hooks.settled({
-          ...hookArgs({ channel, question: current, thread }),
-          ...args,
-        });
-      } catch (error) {
-        logHookFailure({ binding, error, frogbot, name: 'settled', question: current });
-      }
-    };
+    return undefined;
+  }
 
-    const settle = async (args: { actor: TurnActor | null; outcome: QuestionOutcome }) => {
-      const change = await runSettled(args);
-      const settled = applyQuestionChange({ change, question: current });
+  const save = { binding, channel, frogbot, question, thread };
 
-      await questions.store.settle({ question: settled });
+  if (settlement.status === 'already-settled') {
+    const settled = await saveSettled({
+      ...save,
+      actor: null,
+      outcome: outcomeFromPart(settlement.part, question.call.approval !== undefined),
+    });
 
-      return settled;
-    };
+    await notify('stale', settled, channel);
 
-    if (settlement.status === 'already-settled') {
-      const settled = await settle({
-        actor: null,
-        outcome: outcomeFromPart(settlement.part, current.call.approval !== undefined),
-      });
+    return undefined;
+  }
 
-      await notify('stale', settled, channel);
+  const settled = await saveSettled({ ...save, actor, outcome });
+  const dismissed = 'dismissed' in outcome || settlement.part.state === 'output-denied';
 
-      return { status: 'handled' };
-    }
+  return dismissed ? undefined : { allSettled: settlement.allSettled, question: settled };
+}
 
-    return {
-      status: 'settled',
-      allSettled: settlement.allSettled,
-      dismissed: 'dismissed' in outcome || settlement.part.state === 'output-denied',
-      question: await settle({ actor, outcome }),
-    };
+async function saveSettled({
+  actor,
+  binding,
+  channel,
+  frogbot,
+  outcome,
+  question,
+  thread,
+}: {
+  actor: TurnActor | null;
+  binding: ChannelConversationBinding;
+  channel: ChannelRequest;
+  frogbot: FrogBot;
+  outcome: QuestionOutcome;
+  question: StoredQuestion;
+  thread: Thread;
+}): Promise<StoredQuestion> {
+  const { hooks, store } = binding.questions!;
+  let change: QuestionChange | void = undefined;
+
+  try {
+    change = await hooks.settled({ ...hookArgs({ channel, question, thread }), actor, outcome });
+  } catch (error) {
+    logHookFailure({ binding, error, frogbot, name: 'settled', question });
+  }
+
+  const settled = applyQuestionChange({ change, question });
+
+  await store.settle({ question: settled });
+
+  return settled;
+}
+
+async function followUp({
+  allSettled,
+  author,
+  binding,
+  frogbot,
+  question,
+  thread,
+}: SettledAnswer & {
+  author: Author;
+  binding: ChannelConversationBinding;
+  frogbot: FrogBot;
+  thread: Thread;
+}): Promise<void> {
+  if (!allSettled) {
+    await renderPendingQuestions({ binding, chatId: question.chatId, frogbot, thread });
+
+    return;
+  }
+
+  await queueChannelTask({
+    binding,
+    frogbot,
+    task: {
+      kind: 'continue',
+      chatId: question.chatId,
+      responder: author,
+      thread: question.thread,
+    },
   });
 }
 
@@ -277,10 +333,8 @@ function queueUpdate({
   return queueChannelTask({
     binding,
     frogbot,
-    input: {
+    task: {
       kind: 'update',
-      agentSlug: binding.agent.slug,
-      instanceSlug: binding.instance.slug,
       chatId: question.chatId,
       toolCallId: question.call.toolCallId,
       revision: question.revision,

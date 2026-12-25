@@ -1,23 +1,6 @@
 import type { Field } from '../../fields/config/types.js';
+import { deepMerge } from '../../utilities/deepMerge.js';
 import type { CollectionConfig } from './types.js';
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function deepMergeUserWins(base: unknown, user: unknown): unknown {
-  if (isPlainObject(base) && isPlainObject(user)) {
-    const out: Record<string, unknown> = { ...base };
-
-    for (const [key, value] of Object.entries(user)) {
-      out[key] = key in base ? deepMergeUserWins(base[key], value) : value;
-    }
-
-    return out;
-  }
-
-  return user;
-}
 
 function concatHooks(
   base: Record<string, unknown[]> | undefined,
@@ -60,7 +43,7 @@ function mergeField(base: Field, user: Field, slug: string, feature: string): Fi
     );
   }
 
-  const merged = deepMergeUserWins(base, user) as Field;
+  const merged = deepMerge(base, user) as Field;
   if ('hooks' in base || 'hooks' in user) {
     (merged as { hooks?: unknown }).hooks = concatHooks(
       (base as { hooks?: Record<string, unknown[]> }).hooks,

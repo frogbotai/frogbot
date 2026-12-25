@@ -1,5 +1,5 @@
+import { SLIDE_LIMITS } from './limits.js';
 import type { SlideFace, SlidesDeck } from './schema.js';
-import { SLIDE_LIMITS } from './schema.js';
 import type { SlideThemeLook } from './theme-presets.js';
 
 export { CURATED_GOOGLE_FONTS, SLIDE_THEMES, type SlideThemeLook } from './theme-presets.js';

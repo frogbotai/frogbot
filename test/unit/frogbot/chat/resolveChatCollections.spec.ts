@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
+import {
+  CHAT_ARTIFACTS_SLUG,
+  type ChatArtifactsExtension,
+  extendChatArtifacts,
+} from '../../../../packages/frogbot/src/artifacts/collection.js';
 import { CHAT_ASSETS_SLUG } from '../../../../packages/frogbot/src/chat/collections/assets.js';
 import { PERSON_CHATS } from '../../../../packages/frogbot/src/chat/collections/chats.js';
 import { CHAT_TURNS_SLUG } from '../../../../packages/frogbot/src/chat/collections/turns.js';
@@ -302,5 +308,52 @@ describe('resolveChatCollections', () => {
         make([{ slug: 'turns', message: true, fields: [{ name, type: 'json' }] }]),
       ),
     ).toThrow(`[frogbot] Field '${name}' on collection 'turns' is reserved by chat persistence.`);
+  });
+
+  describe('with an extension from a plugin', () => {
+    const extension: ChatArtifactsExtension = {
+      collection: (collection, { chatsSlug }) => ({
+        ...collection,
+        fields: [...collection.fields, { name: 'folder', type: 'text', label: chatsSlug }],
+      }),
+      beforeChatDelete: vi.fn(),
+    };
+
+    it('applies it, and runs its hook before the chat’s files and rows are deleted', () => {
+      const own = vi.fn();
+      const report = {
+        slug: 'report',
+        label: 'Report',
+        component: '/Report',
+        instructions: 'Write a report.',
+        content: z.object({}),
+      };
+
+      const { collections } = resolveChatCollections(
+        extendChatArtifacts(
+          make([{ slug: 'chats', chat: true, fields: [], hooks: { beforeDelete: [own] } }], {
+            agents: [{ ...agents[0], artifacts: [report] }],
+          }),
+          extension,
+        ),
+      );
+
+      const artifacts = collections.find(({ slug }) => slug === CHAT_ARTIFACTS_SLUG);
+      const beforeDelete = collections.find(({ slug }) => slug === 'chats')?.hooks?.beforeDelete;
+
+      expect(artifacts?.fields.at(-1)).toMatchObject({ name: 'folder', label: 'chats' });
+      expect(beforeDelete?.[0]).toBe(extension.beforeChatDelete);
+      expect(beforeDelete?.[2]).toBe(own);
+      expect(beforeDelete).toHaveLength(6);
+    });
+
+    it('ignores it when no agent has artifacts', () => {
+      const { collections } = resolveChatCollections(extendChatArtifacts(make([]), extension));
+
+      expect(slugs(collections)).not.toContain(CHAT_ARTIFACTS_SLUG);
+      expect(collections.find(({ slug }) => slug === 'chats')?.hooks?.beforeDelete).not.toContain(
+        extension.beforeChatDelete,
+      );
+    });
   });
 });

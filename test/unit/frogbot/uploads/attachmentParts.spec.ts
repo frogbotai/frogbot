@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   attachmentKind,
+  certainKind,
   decodeText,
-  kindIsCertain,
   removedMarker,
   repeatedMarker,
   sentMediaType,
@@ -30,14 +30,14 @@ describe('attachmentKind', () => {
   });
 });
 
-describe('kindIsCertain', () => {
+describe('certainKind', () => {
   it.each([
-    { mediaType: 'image/png', filename: 'photo.png' },
-    { mediaType: 'application/pdf', filename: 'report.pdf' },
-    { mediaType: 'application/octet-stream', filename: 'report.pdf' },
-    { mediaType: '', filename: 'photo.jpg' },
-  ])('needs no contents for $mediaType $filename', (file) => {
-    expect(kindIsCertain(file)).toBe(true);
+    { mediaType: 'image/png', filename: 'photo.png', kind: 'image' },
+    { mediaType: 'application/pdf', filename: 'report.pdf', kind: 'pdf' },
+    { mediaType: 'application/octet-stream', filename: 'report.pdf', kind: 'pdf' },
+    { mediaType: '', filename: 'photo.jpg', kind: 'image' },
+  ])('needs no contents for $mediaType $filename', ({ kind, ...file }) => {
+    expect(certainKind(file)).toBe(kind);
   });
 
   it.each([
@@ -47,7 +47,7 @@ describe('kindIsCertain', () => {
     { mediaType: 'image/svg+xml', filename: 'logo.svg' },
     { mediaType: 'application/zip', filename: 'archive.zip' },
   ])('needs the contents for $mediaType $filename', (file) => {
-    expect(kindIsCertain(file)).toBe(false);
+    expect(certainKind(file)).toBeUndefined();
   });
 });
 

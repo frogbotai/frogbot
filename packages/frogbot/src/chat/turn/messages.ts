@@ -6,8 +6,8 @@ import type { DocID } from '../../collections/config/types.js';
 import { updateIfVersion } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
 import type { FrogBotRequest } from '../../types/request.js';
-import type { StoredMessageUsage } from '../collections/messages.js';
-import { mergeUsage, MESSAGE_USAGE_CONTEXT_KEY } from '../collections/messages.js';
+import type { MessageUsage } from '../collections/messages.js';
+import { mergeUsage, MESSAGE_USAGE_CONTEXT_KEY, SENT_MESSAGES } from '../collections/messages.js';
 import { messagesToUIMessages, type PersistedMessage } from '../messagesToUIMessages.js';
 import { messageText } from '../messageText.js';
 import { validateChatMessages } from '../validateMessages.js';
@@ -28,7 +28,7 @@ export type TurnMessageDocument = {
   author?: TurnActor | null;
   settlements?: Record<string, ClientToolSettlement> | null;
   version?: number | null;
-  usage?: StoredMessageUsage | null;
+  usage?: MessageUsage | null;
   createdAt: string;
 };
 
@@ -131,7 +131,7 @@ export async function findTurnMessage({
 
   const result = await req.frogbot.find({
     collection: chat.messagesSlug,
-    where: { and: [{ chat: { equals: chatId } }, { status: { not_equals: 'queued' } }] },
+    where: { and: [{ chat: { equals: chatId } }, SENT_MESSAGES] },
     sort: ['-createdAt', '-id'],
     limit: 1,
     depth: 0,
@@ -144,6 +144,29 @@ export async function findTurnMessage({
   return message?.role === 'assistant' ? message : undefined;
 }
 
+/** A chat's messages, oldest first, without the ones still queued to send. */
+export async function findSentMessages({
+  req,
+  chatId,
+  overrideAccess,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  overrideAccess: boolean;
+}): Promise<TurnMessageDocument[]> {
+  const { docs } = await req.frogbot.find({
+    collection: messagesConfig(req).messagesSlug,
+    where: { and: [{ chat: { equals: chatId } }, SENT_MESSAGES] },
+    sort: ['createdAt', 'id'],
+    pagination: false,
+    depth: 0,
+    req,
+    overrideAccess,
+  });
+
+  return docs as TurnMessageDocument[];
+}
+
 export async function loadChatHistory({
   req,
   chatId,
@@ -151,24 +174,11 @@ export async function loadChatHistory({
 }: {
   req: FrogBotRequest;
   chatId: DocID;
-  tools: unknown;
+  tools: ToolSet;
 }): Promise<UIMessage[]> {
-  const chat = messagesConfig(req);
+  const history = await findSentMessages({ req, chatId, overrideAccess: true });
 
-  const history = await req.frogbot.find({
-    collection: chat.messagesSlug,
-    where: { and: [{ chat: { equals: chatId } }, { status: { not_equals: 'queued' } }] },
-    sort: ['createdAt', 'id'],
-    pagination: false,
-    depth: 0,
-    req,
-    overrideAccess: true,
-  });
-
-  return validateChatMessages(
-    messagesToUIMessages((history.docs as TurnMessageDocument[]).map(withUsage)),
-    toolSet(tools),
-  );
+  return validateChatMessages(messagesToUIMessages(history.map(withUsage)), tools);
 }
 
 function withUsage({ usage, ...message }: TurnMessageDocument): PersistedMessage {
@@ -180,17 +190,6 @@ function withUsage({ usage, ...message }: TurnMessageDocument): PersistedMessage
       : {};
 
   return { ...message, metadata: { ...metadata, usage: { model: usage.model } } };
-}
-
-function isToolSet(tools: object): tools is ToolSet {
-  return Object.values(tools).every((tool) => typeof tool === 'object' && tool !== null);
-}
-
-function toolSet(tools: unknown): ToolSet | undefined {
-  if (tools === undefined || tools === null) return undefined;
-  if (typeof tools === 'object' && isToolSet(tools)) return tools;
-
-  throw new TypeError('[frogbot] Chat tools must be an object of AI SDK tools.');
 }
 
 export async function persistTurnMessage({
@@ -349,10 +348,10 @@ function isFinished(part: ToolPart): boolean {
   );
 }
 
-function splitMetadata(metadata: unknown): { metadata?: unknown; usage?: StoredMessageUsage } {
+function splitMetadata(metadata: unknown): { metadata?: unknown; usage?: MessageUsage } {
   if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return { metadata };
 
-  const { usage, ...rest } = metadata as Record<string, unknown> & { usage?: StoredMessageUsage };
+  const { usage, ...rest } = metadata as Record<string, unknown> & { usage?: MessageUsage };
 
   return {
     ...(Object.keys(rest).length === 0 ? {} : { metadata: rest }),

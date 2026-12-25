@@ -1,9 +1,10 @@
 import PptxGenJS from 'pptxgenjs';
 
+import { scopeDeckCss } from './css-scope.js';
 import type { ExportFontMode, ExportOptions, ExportResult } from './export.js';
 import { safeFileName, selectExportSlides } from './export.js';
 import { hydrateSlideCustomElements } from './hydrate.js';
-import { sanitizeSlideHtml, scopeDeckCss } from './sanitizer.js';
+import { sanitizeSlideHtml } from './sanitizer.js';
 import {
   extractSpeakerNotes,
   resolveSlideTransition,
