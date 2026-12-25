@@ -219,11 +219,9 @@ export function responsesRoute(ctx: ResponsesRouteContext) {
         );
 
         const peeked = await peekStream(sseStream);
-        if (!peeked && upstream.timedOut()) {
-          throw upstreamTimeoutError();
-        }
+        if (upstream.timedOut()) throw upstreamTimeoutError();
 
-        const firstError = peeked ? firstResponsesStreamErrorEnvelope(peeked.first) : undefined;
+        const firstError = firstResponsesStreamErrorEnvelope(peeked.first);
         if (firstError) {
           finishReason = 'error';
           await lifecycle.finalizeNow();
@@ -252,7 +250,7 @@ export function responsesRoute(ctx: ResponsesRouteContext) {
         finishReason = 'streaming';
 
         return createSseResponse(
-          toSseStream(peeked?.stream ?? new ReadableStream<string>(), {
+          toSseStream(peeked.stream, {
             appendDone: false,
             toError: (err) => [
               {

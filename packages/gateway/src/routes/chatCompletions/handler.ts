@@ -245,19 +245,7 @@ export function chatCompletionsRoute(ctx: ChatCompletionsRouteContext) {
         );
 
         const peeked = await peekStream(sseStream);
-        if (!peeked) {
-          if (upstream.timedOut()) {
-            throw upstreamTimeoutError();
-          }
-
-          return createSseResponse(
-            toSseStream(new ReadableStream<string>(), {
-              appendDone: true,
-              onDone: lifecycle.onStreamDone,
-            }),
-            { requestId },
-          );
-        }
+        if (upstream.timedOut()) throw upstreamTimeoutError();
 
         const firstError = firstOpenAIStreamErrorEnvelope(peeked.first);
         if (firstError) {

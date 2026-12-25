@@ -33,6 +33,7 @@ import {
   type ProviderRegistry,
   resolveProvider,
 } from '../../providers/registry.js';
+import { peekStream } from '../../shared/peekStream.js';
 import { isProduction } from '../../shared/runtimeDetection.js';
 import { createStreamLifecycle, type StreamLifecycle } from '../../shared/streamLifecycle.js';
 import { withStrictOutput } from '../../shared/strictOutput.js';
@@ -227,22 +228,11 @@ export function messagesRoute(ctx: MessagesRouteContext) {
           }),
         );
 
-        const peeked = await peekAnthropicStream(sseStream);
-        if (!peeked) {
-          if (upstream.timedOut()) {
-            throw upstreamTimeoutError();
-          }
+        const peeked = await peekStream(sseStream, (text) =>
+          /^event: (content_block_|error)/m.test(text),
+        );
 
-          finishReason = 'streaming';
-
-          return createSseResponse(
-            toSseStream(new ReadableStream<string>(), {
-              appendDone: false,
-              onDone: lifecycle.onStreamDone,
-            }),
-            { requestId },
-          );
-        }
+        if (upstream.timedOut()) throw upstreamTimeoutError();
 
         const firstError = firstAnthropicStreamErrorEnvelope(peeked.first);
         if (firstError) {
@@ -440,60 +430,4 @@ function firstAnthropicStreamErrorEnvelope(chunk: string) {
   }
 
   return undefined;
-}
-
-async function peekAnthropicStream(stream: ReadableStream<string>) {
-  const reader = stream.getReader();
-  const chunks: string[] = [];
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      reader.releaseLock();
-
-      return chunks.length === 0
-        ? undefined
-        : { first: chunks.join(''), stream: streamFromChunks(chunks) };
-    }
-
-    chunks.push(value);
-    const buffered = chunks.join('');
-    if (firstAnthropicStreamErrorEnvelope(buffered) || /^event: content_block_/m.test(value)) {
-      return {
-        first: buffered,
-        stream: streamFromChunks(chunks, reader),
-      };
-    }
-  }
-}
-
-function streamFromChunks(chunks: string[], reader?: ReadableStreamDefaultReader<string>) {
-  return new ReadableStream<string>({
-    start(controller) {
-      for (const chunk of chunks) {
-        controller.enqueue(chunk);
-      }
-    },
-    async pull(controller) {
-      if (!reader) {
-        controller.close();
-
-        return;
-      }
-
-      const next = await reader.read();
-      if (next.done) {
-        reader.releaseLock();
-        controller.close();
-
-        return;
-      }
-
-      controller.enqueue(next.value);
-    },
-    async cancel(reason) {
-      await reader?.cancel(reason);
-      reader?.releaseLock();
-    },
-  });
 }
