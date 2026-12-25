@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { nextTick } from 'node:process';
 import { setImmediate } from 'node:timers/promises';
 
 import { type Client, createClient } from '@libsql/client';
@@ -97,6 +98,17 @@ describe('event loop turns during a long run of statements', () => {
     expect(turns).toBeGreaterThanOrEqual(20);
   });
 
+  it('lets the loop turn while an import goes through nextTick between statements', async () => {
+    advanceClockPerRead(5);
+
+    for (let index = 0; index < 200; index += 1) {
+      await read();
+      await new Promise<void>((resolve) => nextTick(resolve));
+    }
+
+    expect(turns).toBeGreaterThanOrEqual(10);
+  });
+
   it('lets the loop turn while a transaction writes in a row', async () => {
     const transaction = await client.transaction('write');
 
@@ -110,7 +122,7 @@ describe('event loop turns during a long run of statements', () => {
   });
 
   it('runs a short request in one go', async () => {
-    advanceClockPerRead(0.2);
+    advanceClockPerRead(1);
     turns = 0;
 
     for (let index = 0; index < 20; index += 1) await read();
@@ -118,8 +130,24 @@ describe('event loop turns during a long run of statements', () => {
     expect(turns).toBe(0);
   });
 
+  it('runs a short request in one go while a bulk waits for its next turn', async () => {
+    advanceClockPerRead(1);
+
+    const bulk = startBulk();
+
+    await setImmediate();
+
+    const before = turns;
+
+    await readInARow(10);
+
+    expect(turns).toBe(before);
+
+    await bulk.finished;
+  });
+
   it('runs a short transaction in one go', async () => {
-    advanceClockPerRead(0.2);
+    advanceClockPerRead(1);
     turns = 0;
 
     const transaction = await client.transaction('write');
@@ -200,7 +228,7 @@ describe('event loop turns during a long run of statements', () => {
     while (!finished && newcomers.length < 500) {
       await setImmediate();
 
-      newcomers.push(readInARow(20));
+      newcomers.push(readInARow(40));
     }
 
     await Promise.all([long, ...newcomers]);
@@ -264,7 +292,7 @@ describe('a transaction whose statements wait for a turn', () => {
 
     const issued = Array.from({ length: 100 }, (_, index) => add(`Row ${index}`, transaction));
 
-    await issued[10];
+    await issued[50];
     await transaction.rollback();
 
     await expect(Promise.all(issued)).resolves.toHaveLength(100);
