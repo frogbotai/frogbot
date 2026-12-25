@@ -8,4 +8,3 @@ export {
   type RuleQuestion,
   visibleQuestions,
 } from '../forms/rules.js';
-export { formatBytes } from '../lib/format-bytes.js';

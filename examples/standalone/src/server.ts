@@ -1,14 +1,8 @@
-import { existsSync } from 'node:fs';
-
 import { serve } from '@hono/node-server';
 import { createGatewayHandler, getFrogBot } from 'frogbot';
 import { Hono } from 'hono';
 
-if (existsSync('.env')) {
-  process.loadEnvFile('.env');
-}
-
-const { default: config } = await import('./frogbot.config.js');
+import config from './frogbot.config.js';
 
 const frogbot = await getFrogBot({ config });
 const gatewayHandler = createGatewayHandler(frogbot);

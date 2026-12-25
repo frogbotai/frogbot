@@ -190,6 +190,7 @@ plugins: [
 - Keys are revoked individually without affecting the owning user's other authentication methods.
 - Deleting a user also deletes every key that user owns.
 - Collection reads and writes, revoke, and rotate are owner-scoped until you widen them.
+- A chat message sent with a key never waits in the chat's queue, where it would lose the key's limits. While a turn runs, it is refused with `409` ([Messages sent during a turn](/chat/turns#messages-sent-during-a-turn)).
 - Minting and rotating need a signed-in session, or a key with `canMint`. A request authenticated by any other key gets `403`, so a leaked key can't create keys that outlive revoking it. Every key has `canMint` off unless whoever minted it set it. A key can still list and rename its owner's keys, and revoke itself and the keys it minted.
 
 ## Keys that mint keys

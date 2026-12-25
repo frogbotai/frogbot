@@ -1,4 +1,4 @@
-import { formatBytes } from '@frogbotai/ui';
+import { formatBytes } from '@frogbotai/ui/shared';
 import { type CSSProperties, useState } from 'react';
 
 import { isSlideColor } from '../slideBackground.js';
