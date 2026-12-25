@@ -1,9 +1,6 @@
-import { type FrogBot, isFrogBotError } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 
 import type { FormDocument } from './types.js';
-
-const LOCK_TTL = 30_000;
-const LOCK_ATTEMPTS = 100;
 
 export function countKey(form: Pick<FormDocument, 'id'>): string {
   return `plugin-forms:count:${form.id}`;
@@ -25,19 +22,6 @@ export function isClosed(form: FormDocument, count: number, now = new Date()): b
 
 export async function formIsClosed(frogbot: FrogBot, form: FormDocument): Promise<boolean> {
   return isClosed(form, typeof form.maxResponses === 'number' ? await readCount(frogbot, form) : 0);
-}
-
-/** Runs `fn` under a KV lock, retrying for about 5 seconds while another request holds it. */
-export async function withLock<T>(frogbot: FrogBot, key: string, fn: () => Promise<T>) {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await frogbot.kv.lock(key, LOCK_TTL, fn);
-    } catch (error) {
-      if (!isFrogBotError(error, 'kv.lock-held') || attempt >= LOCK_ATTEMPTS) throw error;
-
-      await new Promise((resolve) => setTimeout(resolve, 25 + Math.random() * 50));
-    }
-  }
 }
 
 /**
@@ -63,6 +47,6 @@ export async function countResponse<T>(
   };
 
   return typeof form.maxResponses === 'number'
-    ? withLock(frogbot, `plugin-forms:form:${form.id}`, run)
+    ? frogbot.kv.lock(`plugin-forms:form:${form.id}`, 30_000, run, { wait: 5_000 })
     : run();
 }

@@ -5,7 +5,7 @@ import { buildConfig } from 'frogbot';
 import { documentArtifact, general, pageArtifact } from 'frogbot/agents';
 
 import { Users } from './collections/Users';
-import { slidesArtifact } from './slides/kind';
+import { deckArtifact } from './slides/kind';
 
 const config: FrogBotConfig = {
   secret: process.env.FROGBOT_SECRET ?? 'dev-secret-change-me',
@@ -15,7 +15,7 @@ const config: FrogBotConfig = {
   collections: [Users],
   ai: { defaultModel: 'openai/gpt-5.4-mini', providers: { openai: true } },
   agents: [
-    general({ artifacts: [documentArtifact, pageArtifact, slidesArtifact] }),
+    general({ artifacts: [documentArtifact, pageArtifact, deckArtifact] }),
   ],
   plugins: [aiPolicyPlugin()],
 };

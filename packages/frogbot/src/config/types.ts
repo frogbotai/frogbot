@@ -77,7 +77,7 @@ type LocalizationConfig = PayloadLocalizationConfig extends infer TConfig
 type PayloadAfterErrorHook = NonNullable<NonNullable<PayloadConfig['hooks']>['afterError']>[number];
 
 export type AfterErrorHook = (
-  args: Omit<Parameters<PayloadAfterErrorHook>[0], 'req'> & { req: FrogBotRequest },
+  args: FrogBotArgs<Parameters<PayloadAfterErrorHook>[0]>,
 ) => ReturnType<PayloadAfterErrorHook>;
 
 export type RootHooks = {

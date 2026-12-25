@@ -1,5 +1,5 @@
 import type { ModelMessage } from 'ai';
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import { databaseMemory } from 'frogbot/memory';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -205,7 +205,7 @@ describe('agent prompt cache markers', () => {
 
   let anthropicResponse: (step: number, body: Body) => Response;
   let bedrockResponse: (step: number) => Response;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let user: Awaited<ReturnType<typeof harness.createUser>>;
 
   async function streamPlain(messages: ModelMessage[]) {

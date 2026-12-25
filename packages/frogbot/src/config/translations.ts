@@ -1,3 +1,5 @@
+import type { FrogBotConfig } from './types.js';
+
 const FROGBOT_TRANSLATIONS = {
   back: 'Back',
   calendarMode: 'Mode',
@@ -46,7 +48,6 @@ const FROGBOT_TRANSLATIONS = {
   toastConflict: 'This {{object}} changed elsewhere. Reload',
   toastCouldNotAdd: "Couldn't add {{object}}",
   toastCouldNotCopy: "Couldn't copy the link",
-  toastCouldNotLoad: "Couldn't load {{objects}}",
   toastCouldNotSave: "Couldn't save {{object}}",
   toastCouldNotSwitchAgent: "Couldn't switch the agent",
   toastCouldNotUndoMany: "Couldn't undo {{count}} changes",
@@ -82,6 +83,15 @@ const FROGBOT_TRANSLATIONS = {
   rowHeight: 'Row height',
   view: 'View',
   viewOptions: 'View options',
+};
+
+const permanentDelete =
+  "You are about to permanently delete {{count}} {{label}}. This can't be undone.";
+
+const permanentDeleteCount = {
+  aboutToDeleteCount_many: permanentDelete,
+  aboutToDeleteCount_one: permanentDelete,
+  aboutToDeleteCount_other: permanentDelete,
 };
 
 const MODE_LABELS: Record<
@@ -134,16 +144,51 @@ const MODE_LABELS: Record<
   'zh-TW': ['日', '週', '月', '季度'],
 };
 
-/**
- * The `frogbot` translation group for `language`, with the app's own strings on top. The calendar and
- * timeline mode buttons come translated for every language Payload ships (CLDR's names for the day,
- * week, month and quarter fields); any other language gets the English strings.
- */
-export function frogbotTranslations(
+function frogbotTranslations(
   language: string,
   own: Record<string, unknown> | undefined,
 ): Record<string, unknown> {
   const [modeDay, modeWeek, modeMonth, modeQuarter] = MODE_LABELS[language] ?? MODE_LABELS.en;
 
   return { ...FROGBOT_TRANSLATIONS, modeDay, modeMonth, modeQuarter, modeWeek, ...own };
+}
+
+/** Every language the app names, plus English, with FrogBot's strings under the app's own. */
+export function buildTranslations(i18n: FrogBotConfig['i18n']) {
+  const appTranslations = i18n?.translations as
+    Record<string, Record<string, Record<string, unknown>> | undefined> | undefined;
+
+  const languages = new Set([
+    'en',
+    ...Object.keys(i18n?.supportedLanguages ?? {}),
+    ...Object.keys(appTranslations ?? {}),
+  ]);
+
+  return Object.fromEntries(
+    [...languages].map((language) => {
+      const own = appTranslations?.[language];
+
+      return [
+        language,
+        {
+          ...own,
+          frogbot: frogbotTranslations(language, own?.frogbot),
+          ...(language === 'en'
+            ? {
+                general: {
+                  ...(Object.keys(own?.general ?? {}).some((key) =>
+                    key.startsWith('aboutToDeleteCount'),
+                  )
+                    ? {}
+                    : permanentDeleteCount),
+                  payloadSettings: 'FrogBot Settings',
+                  ...own?.general,
+                },
+                upload: { pasteURL: 'Paste link', ...own?.upload },
+              }
+            : {}),
+        },
+      ];
+    }),
+  );
 }

@@ -1,5 +1,6 @@
 import type { SlideFace, SlideRecord, SlidesDeck } from './schema.js';
 import { uniqueSlideId } from './schema.js';
+import { googleFont } from './theme-presets.js';
 
 export type SlideLayoutId =
   | 'title'
@@ -22,14 +23,8 @@ export type SlideLayoutDefinition = {
 
 /** Default Google Fonts faces matching Claude Slides (`SKILL.md:117`). */
 export const DEFAULT_DECK_FACES: Record<string, SlideFace> = {
-  'space-grotesk': {
-    family: 'Space Grotesk',
-    href: 'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap',
-  },
-  inter: {
-    family: 'Inter',
-    href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
-  },
+  'space-grotesk': googleFont('Space Grotesk', '500;600;700'),
+  inter: googleFont('Inter', '400;500;600;700'),
 };
 
 /** Shared default deck stylesheet using CSS custom properties so Themes update deck-wide cleanly. */

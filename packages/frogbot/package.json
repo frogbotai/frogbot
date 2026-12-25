@@ -34,11 +34,6 @@
       "import": "./dist/exports/migrations.js",
       "default": "./dist/exports/migrations.js"
     },
-    "./migrations/upgrade-0.34": {
-      "types": "./dist/exports/migrations-upgrade-0.34.d.ts",
-      "import": "./dist/exports/migrations-upgrade-0.34.js",
-      "default": "./dist/exports/migrations-upgrade-0.34.js"
-    },
     "./migrations/upgrade-0.45": {
       "types": "./dist/exports/migrations-upgrade-0.45.d.ts",
       "import": "./dist/exports/migrations-upgrade-0.45.js",
@@ -159,6 +154,7 @@
     "payload": "catalog:",
     "prettier": "^3.2.5",
     "read-excel-file": "9.3.10",
+    "semver": "^7.8.5",
     "to-snake-case": "1.0.0",
     "tsx": "^4.23.15",
     "yauzl": "3.4.0",
@@ -175,6 +171,7 @@
   "devDependencies": {
     "@ai-sdk/otel": "1.0.181",
     "@types/node": "catalog:",
+    "@types/semver": "^7.7.1",
     "@types/to-snake-case": "1.0.0",
     "@types/yauzl": "3.4.0",
     "eslint": "^9.16.0",
@@ -207,11 +204,6 @@
         "types": "./dist/exports/migrations.d.ts",
         "import": "./dist/exports/migrations.js",
         "default": "./dist/exports/migrations.js"
-      },
-      "./migrations/upgrade-0.34": {
-        "types": "./dist/exports/migrations-upgrade-0.34.d.ts",
-        "import": "./dist/exports/migrations-upgrade-0.34.js",
-        "default": "./dist/exports/migrations-upgrade-0.34.js"
       },
       "./migrations/upgrade-0.45": {
         "types": "./dist/exports/migrations-upgrade-0.45.d.ts",

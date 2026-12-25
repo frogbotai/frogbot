@@ -6,13 +6,9 @@ export const SLIDE_LIMITS = {
   maxDeckCssLength: 100_000,
   maxElementsPerSlide: 200,
   maxDivNesting: 15,
-  maxPinnedPerHost: 24,
-  maxTableRows: 100,
-  maxTableCols: 64,
   maxSvgBytes: 52_000,
   maxEmbedBytes: 16_000,
   maxEmbedsPerSlide: 8,
-  maxTextChars: 20_000,
   maxDistinctColors: 512,
   /** Tags and comments the parser reads in one slide, drawings and unsupported tags included. */
   maxTagsPerSlide: 5_000,

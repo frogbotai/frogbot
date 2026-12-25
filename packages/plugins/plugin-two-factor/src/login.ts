@@ -8,8 +8,9 @@ import {
   FrogBotError,
   type FrogBotRequest,
   headersWithCors,
+  safeReturnTo,
 } from 'frogbot';
-import { loginOperation, resetPasswordOperation } from 'payload';
+import { type Collection, loginOperation, resetPasswordOperation } from 'payload';
 import { generatePayloadCookie } from 'payload/shared';
 
 import {
@@ -20,7 +21,6 @@ import {
   payloadAuth,
   readUser,
   routes,
-  safeReturnTo,
   type TwoFactorContext,
   type TwoFactorUser,
   writeUser,
@@ -159,7 +159,39 @@ export const depthOf = (req: FrogBotRequest) => {
   return depth !== null && !Number.isNaN(parseFloat(depth)) ? Number(depth) : undefined;
 };
 
-export const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
+
+/** The email and password in a request body, plus the username when `loginWithUsername` is set. */
+export function credentials(collection: Collection, data: Record<string, unknown>) {
+  return {
+    email: text(data.email),
+    password: text(data.password),
+    ...(collection.config.auth.loginWithUsername && { username: text(data.username) }),
+  };
+}
+
+/** The answer to a finished sign-in, as Payload sends it: `body` and the session cookie. */
+export function signedInResponse({
+  req,
+  collection,
+  token,
+  body,
+}: {
+  req: FrogBotRequest;
+  collection: Collection;
+  token: string;
+  body: Record<string, unknown>;
+}): Response {
+  const cookie = generatePayloadCookie({
+    collectionAuthConfig: collection.config.auth,
+    cookiePrefix: req.frogbot.config.cookiePrefix,
+    token,
+  });
+
+  return Response.json(body, {
+    headers: headersWithCors({ headers: new Headers({ 'Set-Cookie': cookie }), req }),
+  });
+}
 
 /** The `202` answer that sends a password sign-in to the code or setup page, with the pending cookie and no token. */
 export function pendingResponse({
@@ -209,34 +241,27 @@ export const createLoginEndpoint = (ctx: TwoFactorContext): Endpoint => ({
 
     if (returnTo === null) return invalidReturnTo(req);
 
-    const authData =
-      collection.config.auth.loginWithUsername !== false
-        ? { email: text(data.email), password: text(data.password), username: text(data.username) }
-        : { email: text(data.email), password: text(data.password) };
-
     try {
       const result = await loginOperation({
         collection,
-        data: authData,
+        data: credentials(collection, data),
         depth: depthOf(req),
         req: payloadReq,
       });
 
-      const cookie = generatePayloadCookie({
-        collectionAuthConfig: collection.config.auth,
-        cookiePrefix: req.frogbot.config.cookiePrefix,
-        token: result.token!,
-      });
+      const token = result.token!;
 
       if (collection.config.auth.removeTokenFromResponses) {
         delete result.refreshToken;
         delete result.token;
       }
 
-      return Response.json(
-        { message: req.t('authentication:passed'), ...result },
-        { headers: headersWithCors({ headers: new Headers({ 'Set-Cookie': cookie }), req }) },
-      );
+      return signedInResponse({
+        req,
+        collection,
+        token,
+        body: { message: req.t('authentication:passed'), ...result },
+      });
     } catch (error) {
       if (!(error instanceof TwoFactorRequired)) throw error;
 
@@ -276,24 +301,22 @@ export const createResetPasswordEndpoint = (ctx: TwoFactorContext): Endpoint => 
       req: payloadReq,
     });
 
-    if (!result.token) {
+    const { token } = result;
+
+    if (!token) {
       return Response.json(
         { message: req.t('authentication:passwordResetSuccessfully'), twoFactor: 'signIn' },
         { headers: headersWithCors({ headers: noStore(), req }) },
       );
     }
 
-    const cookie = generatePayloadCookie({
-      collectionAuthConfig: collection.config.auth,
-      cookiePrefix: req.frogbot.config.cookiePrefix,
-      token: result.token,
-    });
-
     if (collection.config.auth.removeTokenFromResponses) delete result.token;
 
-    return Response.json(
-      { message: req.t('authentication:passwordResetSuccessfully'), ...result },
-      { headers: headersWithCors({ headers: new Headers({ 'Set-Cookie': cookie }), req }) },
-    );
+    return signedInResponse({
+      req,
+      collection,
+      token,
+      body: { message: req.t('authentication:passwordResetSuccessfully'), ...result },
+    });
   },
 });

@@ -4,7 +4,6 @@ import { getVisibleRange, toDayItems } from '../../../../../packages/ui/src/cale
 import {
   allDayHeight,
   type DayItem,
-  isMultiDay,
   layoutWeekRow,
   packRows,
   type WeekRowLayout,
@@ -273,20 +272,24 @@ describe('allDayHeight', () => {
 });
 
 describe('classifying timed events', () => {
+  const timeZone = 'America/New_York';
+
   it.each([
-    ['24 h midnight to midnight', 24 * 60, true, true],
-    ['22:00 to 02:00', 4 * 60, false, false],
-    ['a 22 h flight', 22 * 60, false, false],
-    ['a 23 h day across spring forward', 23 * 60, true, true],
-    ['22.5 h across spring forward', 22.5 * 60, false, false],
-    ['60 h trip', 60 * 60, true, true],
-  ])('%s', (_, elapsed, reaches, expected) => {
-    expect(isMultiDay(elapsed, reaches)).toBe(expected);
+    ['24 h noon to noon', '2026-12-10T17:00:00.000Z', '2026-12-11T17:00:00.000Z', true],
+    ['a 22 h flight', '2026-12-10T17:00:00.000Z', '2026-12-11T15:00:00.000Z', false],
+    [
+      '23 h noon to noon across spring forward',
+      '2026-03-07T17:00:00.000Z',
+      '2026-03-08T16:00:00.000Z',
+      true,
+    ],
+    ['22.5 h across spring forward', '2026-03-07T17:00:00.000Z', '2026-03-08T15:30:00.000Z', false],
+    ['60 h trip', '2026-12-10T17:00:00.000Z', '2026-12-13T05:00:00.000Z', true],
+  ])('%s', (id, start, end, expected) => {
+    expect(isAllDayEvent({ end, id, start }, { timeZone })).toBe(expected);
   });
 
   it('reads daylight saving in the display zone', () => {
-    const timeZone = 'America/New_York';
-
     expect(
       isAllDayEvent(
         { end: '2026-03-09T04:00:00.000Z', id: 'dst', start: '2026-03-08T05:00:00.000Z' },

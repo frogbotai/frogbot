@@ -9,13 +9,13 @@ vi.mock(
 
 import { Connections } from '../../../packages/frogbot/src/connections/api.js';
 import { createCredentialEncryption } from '../../../packages/frogbot/src/connections/encryption.js';
+import { oauthScopes } from '../../../packages/frogbot/src/connections/oauth/scopes.js';
+import { createOAuthState } from '../../../packages/frogbot/src/connections/oauth/state.js';
 import {
-  createOAuthState,
   exchangeOAuthCode,
   lookupOAuthAccount,
-  oauthScopes,
   oauthTokenMetadata,
-} from '../../../packages/frogbot/src/connections/oauth/index.js';
+} from '../../../packages/frogbot/src/connections/oauth/tokens.js';
 import {
   pieceFactoryDefinition,
   pieceInstanceTools,

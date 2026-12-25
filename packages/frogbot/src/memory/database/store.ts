@@ -2,6 +2,7 @@ import type { Payload, PayloadRequest, Where } from 'payload';
 
 import { frogbotError } from '../../errors/catalog.js';
 import { toPayloadRequest } from '../../seams/request.js';
+import { isRecord } from '../../utilities/isRecord.js';
 import type { Memory, MemoryTarget } from '../types.js';
 import { MEMORIES_SLUG } from './collection.js';
 
@@ -24,10 +25,6 @@ type FindArgs = {
   sort?: string;
   pagination?: boolean;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** Checks a stored memories row. */
 export function toMemoryDoc(value: unknown): MemoryDoc {

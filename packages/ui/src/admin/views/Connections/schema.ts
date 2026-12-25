@@ -1,32 +1,18 @@
 import type { ConnectionField } from './types.js';
 
+/** The form field for a credential schema. Core refuses to boot with one this can't draw. */
 export function projectConnectionSchema(value: unknown): ConnectionField {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error('Unsupported connection input schema.');
-  }
-
   const schema = value as Record<string, unknown>;
-  if (schema.$ref || schema.allOf || schema.oneOf || schema.not) {
-    throw new Error('Unsupported connection input schema.');
-  }
 
-  if (Array.isArray(schema.anyOf)) {
+  if (schema.anyOf) {
     const branches = schema.anyOf as Record<string, unknown>[];
-    const values = branches.filter((branch) => branch.type !== 'null');
-    if (values.length !== 1) throw new Error('Unsupported connection input union.');
 
     return {
-      ...projectConnectionSchema(values[0]),
-      nullable: branches.some((branch) => branch.type === 'null'),
+      ...projectConnectionSchema(branches.find(({ type }) => type !== 'null')),
+      nullable: branches.some(({ type }) => type === 'null'),
       ...(typeof schema.title === 'string' ? { title: schema.title } : {}),
       ...(typeof schema.description === 'string' ? { description: schema.description } : {}),
     };
-  }
-
-  if (
-    !['string', 'number', 'integer', 'boolean', 'object', 'array'].includes(String(schema.type))
-  ) {
-    throw new Error('Unsupported connection input type.');
   }
 
   const field: ConnectionField = { type: schema.type as ConnectionField['type'] };
@@ -46,10 +32,6 @@ export function projectConnectionSchema(value: unknown): ConnectionField {
   }
 
   if (field.type === 'object') {
-    if (schema.additionalProperties !== undefined && schema.additionalProperties !== false) {
-      throw new Error('Connection inputs require fixed object properties.');
-    }
-
     field.properties = Object.fromEntries(
       Object.entries((schema.properties ?? {}) as Record<string, unknown>).map(([key, child]) => [
         key,

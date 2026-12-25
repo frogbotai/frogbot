@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import type { AgentModelId, FrogBotInstance } from 'frogbot';
+import type { AgentModelId } from 'frogbot';
 import { buildConfig } from 'frogbot';
 import { FrogBot } from 'frogbot/test';
 import { question } from 'frogbot/tools';
@@ -54,7 +54,7 @@ describe.skipIf(!RUN_E2E)(
     const telegram = createTelegramApi();
     const blocked: string[] = [];
 
-    let frogbot: FrogBotInstance;
+    let frogbot: FrogBot;
     let model: StubChatModel;
     let bot: Awaited<ReturnType<typeof telegram.listen>>;
     let server: Awaited<ReturnType<typeof startPieceServer>>;

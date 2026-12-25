@@ -6,6 +6,7 @@ import type { DocID } from '../../collections/config/types.js';
 import { frogbotError } from '../../errors/catalog.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
 import type { FrogBotRequest } from '../../types/request.js';
+import { SENT_MESSAGES } from '../collections/messages.js';
 import type { TurnMessageDocument } from './messages.js';
 import { messagesConfig } from './messages.js';
 
@@ -32,11 +33,7 @@ export async function findGoverningSelection({
   const result = await req.frogbot.find({
     collection: messagesConfig(req).messagesSlug,
     where: {
-      and: [
-        { chat: { equals: chatId } },
-        { role: { equals: 'user' } },
-        { status: { not_equals: 'queued' } },
-      ],
+      and: [{ chat: { equals: chatId } }, { role: { equals: 'user' } }, SENT_MESSAGES],
     },
     sort: ['-createdAt', '-id'],
     limit: 1,

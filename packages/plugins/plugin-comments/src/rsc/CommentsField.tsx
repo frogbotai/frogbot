@@ -1,15 +1,14 @@
+import { type FieldPlacementProps, soleInTab } from '@frogbotai/ui/admin/rsc';
 import { getTranslation, type I18nClient } from '@payloadcms/translations';
 
-import { type PlacementProps, soleInTab } from './heading.js';
 import { RecordComments, type RecordCommentsProps } from './RecordComments.js';
 
 /** The server props Payload gives a field component that `CommentsField` reads. */
-export type CommentsFieldProps = PlacementProps & {
+export type CommentsFieldProps = FieldPlacementProps & {
   collectionSlug?: string;
   field?: { label?: Parameters<typeof getTranslation>[0] | false };
   i18n?: Pick<I18nClient, 'fallbackLanguage' | 'language' | 't'>;
   id?: number | string;
-  renderComponent?: RecordCommentsProps['renderComponent'];
   req?: RecordCommentsProps['req'];
 };
 
@@ -22,7 +21,6 @@ export function CommentsField({
   field,
   i18n,
   id,
-  renderComponent,
   req,
   ...placement
 }: CommentsFieldProps) {
@@ -36,13 +34,5 @@ export function CommentsField({
         ? getTranslation(label, i18n as I18nClient)
         : 'Comments';
 
-  return (
-    <RecordComments
-      collection={collectionSlug}
-      heading={heading}
-      id={id}
-      renderComponent={renderComponent}
-      req={req}
-    />
-  );
+  return <RecordComments collection={collectionSlug} heading={heading} id={id} req={req} />;
 }
