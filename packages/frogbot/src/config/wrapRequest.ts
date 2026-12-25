@@ -13,7 +13,7 @@ import type {
   UploadConfig as PayloadUploadConfig,
 } from 'payload';
 
-import type { DocumentTabCondition } from '../admin/views/types.js';
+import type { DocumentTabCondition } from '../admin/componentProps.js';
 import { executeAuthStrategy } from '../auth/executeAuthStrategy.js';
 import { unwrapSessionPayload } from '../auth/operation.js';
 import type { AuthEmail, AuthStrategy } from '../auth/types.js';

@@ -6,7 +6,7 @@ import { toPayloadFields } from '../../seams/config.js';
 import { isRecord } from '../../utilities/isRecord.js';
 import { validateAdminIcon } from '../icons.js';
 import type { RootAdminMetaConfig, SettingsEntry } from '../types.js';
-import type { DashboardConfig } from '../views/types.js';
+import type { DashboardConfig } from '../widgets.js';
 
 export function validateAppIcon(appIcon: unknown): void {
   if (appIcon === undefined) return;

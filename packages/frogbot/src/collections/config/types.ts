@@ -26,8 +26,9 @@ import type {
   TypeWithID,
 } from 'payload';
 
+import type { DocumentTabConfig } from '../../admin/componentProps.js';
 import type { AdminIcon, FrogBotComponent } from '../../admin/types.js';
-import type { CollectionView, DocumentTabConfig } from '../../admin/views/types.js';
+import type { CollectionView } from '../../admin/views/types.js';
 import type { AuthConfig, AuthEmail } from '../../auth/types.js';
 import type { GeneratePreviewURL, LivePreviewConfig } from '../../config/types.js';
 import type { Endpoint } from '../../endpoints/types.js';
@@ -629,19 +630,6 @@ export type BulkResult<T> = {
   docs: T[];
   errors: { id: DocID; message: string }[];
 };
-
-/** Result of a single-ID update/delete vs a bulk where-keyed one. */
-export type UpdateResult<TSlug extends CollectionSlug, TArgs> = TArgs extends {
-  id: DocID;
-}
-  ? TypedCollection<TSlug>
-  : BulkResult<TypedCollection<TSlug>>;
-
-export type DeleteResult<TSlug extends CollectionSlug, TArgs> = TArgs extends {
-  id: DocID;
-}
-  ? TypedCollection<TSlug>
-  : BulkResult<TypedCollection<TSlug>>;
 
 export type DuplicateArgs<TSlug extends CollectionSlug> = WriteArgs & {
   collection: TSlug;

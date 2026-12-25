@@ -1,37 +1,3 @@
-export type * from './admin/fields/types.js';
-export type { IconName } from './admin/icons.js';
-export { defaultNavItems, defaultNavSections } from './admin/navItems.js';
-export type {
-  ChatFileViewerConfig,
-  NavItem,
-  NavItemsArgs,
-  NavItemsFunction,
-  NavLink,
-  RootAdminComponents,
-  RootAdminConfig,
-  RootAdminGraphics,
-  RootAdminMetaConfig,
-} from './admin/types.js';
-export type { AdminIcon, AdminViews, FrogBotComponent, ProviderComponent } from './admin/types.js';
-export type { SettingsEntry } from './admin/types.js';
-export type { SummaryOperation } from './admin/views/summary.js';
-export type {
-  BoardView,
-  CalendarMode,
-  CalendarView,
-  CardViewConfig,
-  CollectionView,
-  CustomView,
-  GalleryView,
-  ListView,
-  LoadingComponents,
-  TimelineMode,
-  TimelineView,
-  ViewAccess,
-  ViewComponents,
-  ViewFilter,
-  ViewPagination,
-} from './admin/views/types.js';
 export type {
   AdminViewClientProps,
   AdminViewServerProps,
@@ -51,7 +17,6 @@ export type {
   BeforeListTableClientProps,
   BeforeListTableServerProps,
   BeforeListTableServerPropsOnly,
-  DashboardConfig,
   DefaultCellComponentProps,
   DefaultServerCellComponentProps,
   DocumentSubViewTypes,
@@ -94,11 +59,48 @@ export type {
   ViewDescriptionServerProps,
   ViewDescriptionServerPropsOnly,
   ViewTypes,
+} from './admin/componentProps.js';
+export type * from './admin/fields/types.js';
+export type { IconName } from './admin/icons.js';
+export { defaultNavItems, defaultNavSections } from './admin/navItems.js';
+export type {
+  ChatFileViewerConfig,
+  NavItem,
+  NavItemsArgs,
+  NavItemsFunction,
+  NavLink,
+  RootAdminComponents,
+  RootAdminConfig,
+  RootAdminGraphics,
+  RootAdminMetaConfig,
+} from './admin/types.js';
+export type { AdminIcon, AdminViews, FrogBotComponent, ProviderComponent } from './admin/types.js';
+export type { SettingsEntry } from './admin/types.js';
+export type { SummaryOperation } from './admin/views/summary.js';
+export type {
+  BoardView,
+  CalendarMode,
+  CalendarView,
+  CardViewConfig,
+  CollectionView,
+  CustomView,
+  GalleryView,
+  ListView,
+  LoadingComponents,
+  TimelineMode,
+  TimelineView,
+  ViewAccess,
+  ViewComponents,
+  ViewFilter,
+  ViewPagination,
+} from './admin/views/types.js';
+export type {
+  DashboardConfig,
   Widget,
   WidgetInstance,
   WidgetServerProps,
   WidgetWidth,
-} from './admin/views/types.js';
+} from './admin/widgets.js';
 export type { AskAgentInput, AskAgentResult } from './agents/askAgent/tool.js';
 export type { PromptSections } from './agents/context/sections.js';
 export type { ChatBaseline, TurnContext } from './agents/context/store.js';
@@ -202,8 +204,8 @@ export type {
 } from './artifacts/types.js';
 export type { ExecuteAccessProps } from './auth/executeAccess.js';
 export { executeAccess } from './auth/executeAccess.js';
-export type { FirstUser, FirstUserArgs } from './auth/firstUser.js';
-export { firstUser } from './auth/firstUser.js';
+export type { NewUser, NewUserArgs } from './auth/newUser.js';
+export { newUser } from './auth/newUser.js';
 export { resolveUserSlug } from './auth/resolveUserSlug.js';
 export type { CompleteSignInArgs } from './auth/signIn/complete.js';
 export { completeSignIn } from './auth/signIn/complete.js';
