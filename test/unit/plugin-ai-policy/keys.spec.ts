@@ -336,7 +336,7 @@ describe('aiPolicyPlugin key descriptions', () => {
   const props = (req: unknown): Parameters<typeof KeyModelsDescription>[0] => ({
     authCollection: 'users',
     data: { owner: 1 },
-    req: req as Parameters<typeof KeyModelsDescription>[0]['req'],
+    req: req as FrogBotRequest,
     titleField: 'name',
   });
 
@@ -353,7 +353,7 @@ describe('aiPolicyPlugin key descriptions', () => {
   });
 
   it('fall back to "the owner" when the request has no frogbot', async () => {
-    const models = await KeyModelsDescription({ ...props(request()), req: {} });
+    const models = await KeyModelsDescription(props({}));
 
     expect(models.props.text).toBe("Leave empty to use all of the owner's models.");
   });
