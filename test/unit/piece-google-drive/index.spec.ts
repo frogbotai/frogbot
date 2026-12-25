@@ -2,18 +2,6 @@ import { pieceConformance } from 'frogbot/pieces/test';
 import { google } from 'googleapis';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
-vi.mock(
-  'frogbot/pieces/test',
-  () => import('../../../packages/frogbot/src/exports/pieces-test.js'),
-);
-
-vi.mock(
-  '@frogbotai/piece-google',
-  () => import('../../../packages/pieces/piece-google/src/index.js'),
-);
-
 import { oauthScopes } from '../../../packages/frogbot/src/connections/oauth/scopes.js';
 import {
   pieceFactoryDefinition,

@@ -2,7 +2,6 @@ import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@frogbotai/gateway', () => ({ calculateModelCostUSD: vi.fn() }));
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
 import { pieceInstanceTools } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { createPdf } from '../../../packages/pieces/piece-pdf/src/index.js';

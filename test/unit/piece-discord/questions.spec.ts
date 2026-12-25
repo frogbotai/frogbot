@@ -21,8 +21,6 @@ import {
   readState,
 } from '../../../packages/pieces/piece-discord/src/questions/state.js';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 type Item = ChannelQuestionCall['input']['questions'][number];
 
 type Component = { type: number; components?: Component[]; content?: string } & Record<

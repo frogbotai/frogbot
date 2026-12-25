@@ -22,8 +22,6 @@ import {
   verifySlackWebhook,
 } from '../../../packages/pieces/piece-slack/src/webhook.js';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 const signingSecret = 'slack-signing-secret';
 const now = 1_789_200_000_000;
 

@@ -8,8 +8,6 @@ import { convertArrayToReadableStream, MockLanguageModelV4 } from 'ai/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { pieceInstanceDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import {
   createChatGPTMiddleware,

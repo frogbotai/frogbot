@@ -1,9 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { FrogBotTeamsAdapter } from '../../../packages/pieces/piece-microsoft-teams/src/adapter.js';
 import { botAppId, botAppPassword, teamsActivity } from '../frogbot/channels/teamsFixtures.js';
-
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
 const serviceUrl = 'https://smba.trafficmanager.net/amer/';
 

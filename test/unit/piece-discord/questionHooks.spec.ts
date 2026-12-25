@@ -19,8 +19,6 @@ import {
 } from '../../../packages/pieces/piece-discord/src/questions/ids.js';
 import { discordQuestions } from '../../../packages/pieces/piece-discord/src/questions/index.js';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 const key = callKey('call-1');
 
 const input: ChannelQuestionCall = {

@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { createHubSpot } from '../../../packages/pieces/piece-hubspot/src/index.js';
 import { body, calls, json, path, query, req, stubHubSpot } from './fixtures.js';
 

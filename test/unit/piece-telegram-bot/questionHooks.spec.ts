@@ -15,8 +15,6 @@ import {
   type TelegramQuestionState,
 } from '../../../packages/pieces/piece-telegram-bot/src/questions/state.js';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 type Hooks = Required<typeof telegramQuestions>;
 
 const postedAt = '2026-09-26T08:00:00.000Z';

@@ -1,9 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { mongooseAggregateAdapter } from '../../../packages/db-mongodb/src/aggregate/index.js';
 import { compatibilityOptions, mongooseAdapter } from '../../../packages/db-mongodb/src/index';
-
-vi.mock('frogbot/jobs', () => import('../../../packages/frogbot/src/exports/jobs.js'));
 
 describe('@frogbotai/db-mongodb exports', () => {
   it('exports mongooseAdapter as a function', () => {

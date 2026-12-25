@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { validateSignIn } from '../../../packages/frogbot/src/auth/signIn/validate.js';
 import type { CollectionConfig } from '../../../packages/frogbot/src/collections/config/types.js';
 import type { FrogBotConfig } from '../../../packages/frogbot/src/config/types.js';

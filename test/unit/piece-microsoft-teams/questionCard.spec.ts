@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import type { ChannelQuestionCall } from '../../../packages/frogbot/src/channels/questions/types.js';
 import type { QuestionInput } from '../../../packages/frogbot/src/tools/question.js';
@@ -14,8 +14,6 @@ import {
   TeamsQuestionCardTooLarge,
 } from '../../../packages/pieces/piece-microsoft-teams/src/questions/card.js';
 import { textRuns } from '../frogbot/channels/teamsFixtures.js';
-
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
 type Item = QuestionInput['questions'][number];
 

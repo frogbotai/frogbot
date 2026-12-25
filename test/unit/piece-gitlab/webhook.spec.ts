@@ -1,10 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import type { FrogBotRequest } from 'frogbot';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { createGitlabClient } from '../../../packages/pieces/piece-gitlab/src/client.js';

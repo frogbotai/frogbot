@@ -1,13 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
-vi.mock(
-  '@frogbotai/piece-microsoft',
-  () => import('../../../packages/pieces/piece-microsoft/src/index.js'),
-);
-
 import {
   createMicrosoftOutlook,
   defineMicrosoftOutlook,

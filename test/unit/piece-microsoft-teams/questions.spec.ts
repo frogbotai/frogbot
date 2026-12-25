@@ -23,8 +23,6 @@ import {
   textRuns,
 } from '../frogbot/channels/teamsFixtures.js';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 type Item = QuestionInput['questions'][number];
 
 const { parse } = teamsQuestions;

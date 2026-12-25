@@ -8,8 +8,6 @@ import { mongooseAdapter } from '../../../packages/db-mongodb/src/index.js';
 import { resolveJobsConfig } from '../../../packages/frogbot/src/jobs/config.js';
 import { installJobsRuntime } from '../../../packages/frogbot/src/jobs/runtime.js';
 
-vi.mock('frogbot/jobs', () => import('../../../packages/frogbot/src/exports/jobs.js'));
-
 const require = createRequire(
   new URL('../../../packages/db-mongodb/package.json', import.meta.url),
 );

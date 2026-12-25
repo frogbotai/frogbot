@@ -1,8 +1,6 @@
 import type { FrogBotRequest as PieceRequest } from 'frogbot/pieces';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { pieceConformance } from '../../../packages/frogbot/src/pieces/conformance.js';
 import {
   pieceFactoryDefinition,

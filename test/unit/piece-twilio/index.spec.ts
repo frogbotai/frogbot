@@ -1,8 +1,6 @@
 import type { FrogBotRequest } from 'frogbot/pieces';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import {
   pieceActionDefinition,
   pieceInstanceTools,

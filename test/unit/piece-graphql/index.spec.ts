@@ -7,8 +7,6 @@ vi.mock('../../../packages/frogbot/src/getFrogBot.js', () => ({
   createDefaultRequest: vi.fn(),
 }));
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/pieces/definePiece.js'));
-
 import { pieceActionDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { createGraphql, graphqlActions } from '../../../packages/pieces/piece-graphql/src/index.js';
 

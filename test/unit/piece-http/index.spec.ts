@@ -7,8 +7,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isPrivateAddress } from '../../../packages/pieces/piece-http/src/address.js';
 import { createHttp } from '../../../packages/pieces/piece-http/src/index.js';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 const lookups = vi.hoisted(() => ({ rebind: false, calls: 0 }));
 
 vi.mock('node:dns/promises', async (original) => {

@@ -27,11 +27,6 @@ const filterMCPItems = vi.hoisted(() =>
 
 vi.mock('@payloadcms/plugin-mcp/internal', () => ({ filterMCPItems }));
 
-vi.mock(
-  '@frogbotai/plugin-api-keys',
-  () => import('../../../packages/plugins/plugin-api-keys/src/index.js'),
-);
-
 const { authorizeMcp } = await import('../../../packages/plugins/plugin-mcp/src/access.js');
 const { toPayloadTools } = await import('../../../packages/plugins/plugin-mcp/src/tools.js');
 
