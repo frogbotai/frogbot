@@ -23,7 +23,6 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
-  Toggle,
 } from '@frogbotai/ui';
 import { FilePart } from '@frogbotai/ui/chat';
 import { ThemeProvider } from '@frogbotai/ui/theme';
@@ -71,22 +70,6 @@ export default function LinkCheckPage() {
             <TabsTrigger value="other">Other</TabsTrigger>
           </TabsList>
         </Tabs>
-        <div>
-          <Toggle data-testid="toggle-button">Toggle</Toggle>
-          <Toggle asChild>
-            <a data-testid="toggle-link" href="/toggle">
-              Toggle
-            </a>
-          </Toggle>
-          <Toggle data-testid="toggle-on-button" defaultPressed>
-            On
-          </Toggle>
-          <Toggle asChild defaultPressed>
-            <a data-testid="toggle-on-link" href="/toggle-on">
-              On
-            </a>
-          </Toggle>
-        </div>
         <Accordion type="multiple">
           <AccordionItem value="button">
             <AccordionTrigger data-testid="accordion-button">Section</AccordionTrigger>
