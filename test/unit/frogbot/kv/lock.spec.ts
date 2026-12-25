@@ -90,6 +90,18 @@ describe('runKVLock', () => {
     await expect(result).resolves.toBe('done');
   });
 
+  it.each([NaN, -1, '1000', null])('rejects a wait of %s before trying the lock', async (wait) => {
+    const kv = createKV();
+    const fn = vi.fn();
+
+    await expect(
+      runKVLock({ kv, key: 'job', ttl: 300, fn, wait: wait as number }),
+    ).rejects.toBeInstanceOf(RangeError);
+
+    expect(kv.acquireLock).not.toHaveBeenCalled();
+    expect(fn).not.toHaveBeenCalled();
+  });
+
   it('gives up when the wait runs out', async () => {
     const kv = createKV();
     const fn = vi.fn();

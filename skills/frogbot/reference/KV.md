@@ -43,7 +43,7 @@ const result = await frogbot.kv.lock('report:123', 30_000, async ({ signal }) =>
 });
 ```
 
-A held lock throws `kv.lock-held` at once. Pass `wait` to keep trying for that many milliseconds first; the callback still runs once. Don't write a retry loop around `lock`.
+A held lock throws `kv.lock-held` at once. Pass `wait` to keep trying for that many milliseconds first, or `Infinity` to wait until the lock is free; the callback still runs once. Don't write a retry loop around `lock`.
 
 ```ts
 const takeOne = async () => {

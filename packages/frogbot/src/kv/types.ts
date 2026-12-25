@@ -5,7 +5,10 @@ export const kvAtomic = Symbol.for('frogbot.kv.atomic');
 export type KVSetOptions = { ttl?: number };
 
 export type KVLockOptions = {
-  /** Milliseconds to wait for a held lock before throwing `kv.lock-held`. Defaults to `0`. */
+  /**
+   * Milliseconds to wait for a held lock before throwing `kv.lock-held`. Defaults to `0`;
+   * `Infinity` waits until the lock is free.
+   */
   wait?: number;
 };
 

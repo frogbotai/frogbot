@@ -2,6 +2,12 @@ import { kvLeaseLost, kvLockHeld } from './errors.js';
 import type { KV, KVLock, KVLockCallback } from './types.js';
 import { validateKVTTL } from './validateTTL.js';
 
+function validateWait(wait: number): void {
+  if (typeof wait !== 'number' || !(wait >= 0)) {
+    throw new RangeError('KV lock wait must be zero or more milliseconds, or Infinity');
+  }
+}
+
 export async function runKVLock<T>({
   kv,
   key,
@@ -16,6 +22,7 @@ export async function runKVLock<T>({
   wait?: number;
 }): Promise<T> {
   validateKVTTL(ttl);
+  validateWait(wait);
 
   const controller = new AbortController();
   const errors: unknown[] = [];
