@@ -15,10 +15,10 @@ export const getRawFile = defineAction({
   input: z.object({ project, filePath, ref: z.string().min(1).optional() }),
   output: z.object({ content: z.string() }),
   idempotent: true,
-  async run({ client, input }) {
+  async run({ client, input, signal }) {
     const content = await client.text(
       `${projectPath(input.project)}/repository/files/${encodeURIComponent(input.filePath)}/raw`,
-      { query: { ref: input.ref } },
+      { query: { ref: input.ref }, signal },
     );
 
     return { content };

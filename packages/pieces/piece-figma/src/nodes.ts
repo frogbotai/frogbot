@@ -144,69 +144,42 @@ export const effect = z.object({
   opacity: z.number().optional(),
 });
 
-export type InspectedNode = {
-  id: string;
-  name: string;
-  type: string;
-  hidden?: true;
-  x?: number;
-  y?: number;
-  width?: number;
-  height?: number;
-  text?: string;
-  typography?: Record<string, string | number>;
-  layout?: Record<string, string | number | boolean>;
-  cornerRadius?: number;
-  cornerRadii?: number[];
-  opacity?: number;
-  effects?: z.output<typeof effect>[];
-  styles?: Record<string, string>;
-  constraints?: { horizontal?: string; vertical?: string };
-  minWidth?: number;
-  maxWidth?: number;
-  minHeight?: number;
-  maxHeight?: number;
-  fills?: z.output<typeof paint>[];
-  strokes?: z.output<typeof paint>[];
-  strokeWeight?: number;
-  component?: { id: string; name?: string };
-  children?: InspectedNode[];
-  childIds?: string[];
-};
+const nodeFields = z.object({
+  id: z.string(),
+  name: z.string(),
+  type: z.string(),
+  hidden: z.literal(true).optional(),
+  x: z.number().optional(),
+  y: z.number().optional(),
+  width: z.number().optional(),
+  height: z.number().optional(),
+  text: z.string().optional(),
+  typography: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+  layout: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+  cornerRadius: z.number().optional(),
+  cornerRadii: z.array(z.number()).optional(),
+  opacity: z.number().optional(),
+  effects: z.array(effect).optional(),
+  styles: z.record(z.string(), z.string()).optional(),
+  constraints: z
+    .object({ horizontal: z.string().optional(), vertical: z.string().optional() })
+    .optional(),
+  minWidth: z.number().optional(),
+  maxWidth: z.number().optional(),
+  minHeight: z.number().optional(),
+  maxHeight: z.number().optional(),
+  fills: z.array(paint).optional(),
+  strokes: z.array(paint).optional(),
+  strokeWeight: z.number().optional(),
+  component: z.object({ id: z.string(), name: z.string().optional() }).optional(),
+  childIds: z.array(z.string()).optional(),
+});
 
-export const inspectedNode: z.ZodType<InspectedNode> = z.lazy(() =>
-  z.object({
-    id: z.string(),
-    name: z.string(),
-    type: z.string(),
-    hidden: z.literal(true).optional(),
-    x: z.number().optional(),
-    y: z.number().optional(),
-    width: z.number().optional(),
-    height: z.number().optional(),
-    text: z.string().optional(),
-    typography: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
-    layout: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
-    cornerRadius: z.number().optional(),
-    cornerRadii: z.array(z.number()).optional(),
-    opacity: z.number().optional(),
-    effects: z.array(effect).optional(),
-    styles: z.record(z.string(), z.string()).optional(),
-    constraints: z
-      .object({ horizontal: z.string().optional(), vertical: z.string().optional() })
-      .optional(),
-    minWidth: z.number().optional(),
-    maxWidth: z.number().optional(),
-    minHeight: z.number().optional(),
-    maxHeight: z.number().optional(),
-    fills: z.array(paint).optional(),
-    strokes: z.array(paint).optional(),
-    strokeWeight: z.number().optional(),
-    component: z.object({ id: z.string(), name: z.string().optional() }).optional(),
-    children: z.array(inspectedNode).optional(),
-    childIds: z.array(z.string()).optional(),
-  }),
-);
+export type InspectedNode = z.output<typeof nodeFields> & { children?: InspectedNode[] };
+
+export const inspectedNode: z.ZodType<InspectedNode> = nodeFields.extend({
+  children: z.lazy(() => z.array(inspectedNode)).optional(),
+});
 
 /** A frame's identity and size, as `findFrame` lists them. */
 export const frameSummary = z.object({

@@ -4,6 +4,7 @@ import { getToolName } from 'ai';
 import { use } from 'react';
 
 import { FilePart } from './file-part.js';
+import { fileMediaType } from './panel/file-viewers.js';
 import { useToolActions } from './tool-actions.js';
 import {
   ToolCard,
@@ -15,16 +16,6 @@ import type { ToolPartValue, ToolRendererProps } from './tool-registry.js';
 
 type SavedImage = { url: string; filename?: string; mediaType: string };
 
-const TYPES: Record<string, string> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  webp: 'image/webp',
-  svg: 'image/svg+xml',
-  pdf: 'application/pdf',
-};
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -33,12 +24,11 @@ function savedImage(value: unknown): SavedImage | undefined {
 
   const filename = typeof value.filename === 'string' ? value.filename : undefined;
   const declared = typeof value.mimeType === 'string' ? value.mimeType : undefined;
-  const extension = filename?.split('.').pop()?.toLowerCase();
 
   return {
     url: value.url,
     filename,
-    mediaType: declared ?? (extension && TYPES[extension]) ?? 'application/octet-stream',
+    mediaType: fileMediaType({ mediaType: declared ?? '', name: filename ?? '' }),
   };
 }
 

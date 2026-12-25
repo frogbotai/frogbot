@@ -1,9 +1,9 @@
 import type { PieceOption } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import type { HubSpotClient, HubSpotRequest } from '../client.js';
+import type { HubSpotClient } from '../client.js';
 import { standardObjectTypes } from '../config.js';
-import { cursorPage } from '../pagination.js';
+import { allResults } from '../pagination.js';
 
 type Args = { client: HubSpotClient; input: Record<string, unknown> };
 
@@ -17,26 +17,6 @@ function safe(value: unknown) {
   const found = text(value);
 
   return found && /^[\w-]+$/.test(found) ? found : undefined;
-}
-
-async function allResults<T>(client: HubSpotClient, item: z.ZodType<T>, request: HubSpotRequest) {
-  const results: T[] = [];
-  let after: string | undefined;
-
-  for (let page = 0; page < maxPages; page++) {
-    const result = await client.request(cursorPage(item), {
-      ...request,
-      query: { ...request.query, limit: 100, after },
-    });
-
-    results.push(...result.results);
-
-    if (result.nextCursor === null) break;
-
-    after = result.nextCursor;
-  }
-
-  return results;
 }
 
 const propertyItem = z.object({
@@ -150,6 +130,7 @@ async function records(client: HubSpotClient, objectType: string | undefined) {
   const found = await allResults(client, named, {
     path: `/crm/v3/objects/${objectType}`,
     query: { properties: property ? [property] : undefined },
+    maxPages,
   });
 
   return found.map((record) => ({
@@ -235,7 +216,7 @@ export async function workflowOptions({ client }: Args): Promise<PieceOption[]> 
 const folder = z.object({ id: z.string(), name: z.string().optional() });
 
 export async function folderOptions({ client }: Args): Promise<PieceOption[]> {
-  const folders = await allResults(client, folder, { path: '/files/v3/folders/search' });
+  const folders = await allResults(client, folder, { path: '/files/v3/folders/search', maxPages });
 
   return folders.map((found) => ({ label: found.name ?? found.id, value: found.id }));
 }

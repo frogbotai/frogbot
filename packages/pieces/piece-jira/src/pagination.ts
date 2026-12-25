@@ -69,7 +69,7 @@ export async function offsetPage<T>(
     return listPage(data, limit, data.length >= limit ? String(startAt + data.length) : null);
   }
 
-  const result = await client.request(offsetMeta.passthrough(), { ...request, query });
+  const result = await client.request(offsetMeta.loose(), { ...request, query });
   const data = z.array(item).parse(result[key]);
   const next = (result.startAt ?? startAt) + data.length;
   const more =
@@ -89,7 +89,7 @@ export async function tokenPage<T>(
   item: z.ZodType<T>,
   { limit, cursor, key, body, ...request }: PageArgs & { key: string; body: object },
 ) {
-  const result = await client.request(tokenMeta.passthrough(), {
+  const result = await client.request(tokenMeta.loose(), {
     ...request,
     method: 'POST',
     body: { ...body, maxResults: limit, ...(cursor ? { nextPageToken: cursor } : {}) },
@@ -119,7 +119,7 @@ export async function allValues<T>(
   const values: T[] = [];
 
   for (let startAt = 0; ; startAt += 100) {
-    const result = await client.request(offsetMeta.passthrough(), {
+    const result = await client.request(offsetMeta.loose(), {
       path,
       query: { startAt, maxResults: 100 },
       signal,

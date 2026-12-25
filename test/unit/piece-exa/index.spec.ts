@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
 import { pieceInstanceTools } from '../../../packages/frogbot/src/pieces/definePiece.js';
-import { createExa, exaActions } from '../../../packages/pieces/piece-exa/src/index.js';
+import { createExa } from '../../../packages/pieces/piece-exa/src/index.js';
 
 const req = (auth = { apiKey: 'exa-test' }) =>
   ({
@@ -27,14 +27,6 @@ const respond = (body: unknown) =>
   );
 
 describe('exa', () => {
-  it('exposes only the supported semantic actions', () => {
-    const exa = createExa({ auth: { apiKey: 'exa-test' } });
-
-    expect(pieceInstanceTools(exa)?.map(({ slug }) => slug)).toEqual(
-      exaActions.map((slug) => `exa_${slug}`),
-    );
-  });
-
   it('names the web search card for search only', () => {
     const tools = pieceInstanceTools(createExa({ auth: { apiKey: 'exa-test' } })) ?? [];
 

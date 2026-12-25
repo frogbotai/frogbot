@@ -1,11 +1,11 @@
-import Jimp from 'jimp';
+import { pieceFileId, savedPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
-import { imageFile, loadImage, savedImage, saveImage } from '../files.js';
+import { openImage, saveImage } from '../files.js';
 
 const inputSchema = z.object({
-  image: imageFile.meta({ label: 'Image' }),
+  image: pieceFileId.meta({ label: 'Image' }),
   degrees: z.union([z.literal(90), z.literal(180), z.literal(270)]),
   resultFileName: z.string().min(1).optional(),
 });
@@ -19,21 +19,15 @@ export const rotate = defineAction({
       : `rotated ${calls.length} images`,
   description: 'Rotate an image clockwise.',
   input: inputSchema,
-  output: savedImage,
+  output: savedPieceFile,
   async run({ input, req, overrideAccess }) {
-    const source = await loadImage(req, input.image, overrideAccess);
-    const image = await Jimp.read(source.data);
-
-    image.rotate(-input.degrees);
-
-    const data = await image.getBufferAsync(image.getMIME());
+    const { image } = await openImage({ req, id: input.image, overrideAccess });
 
     return saveImage({
       req,
       overrideAccess,
-      data,
-      name: `${input.resultFileName ?? 'image'}.${image.getExtension()}`,
-      mimeType: image.getMIME(),
+      name: input.resultFileName,
+      image: image.rotate(input.degrees),
     });
   },
 });

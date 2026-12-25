@@ -10,7 +10,7 @@ import {
 } from '../../../packages/pieces/piece-gitlab/src/client.js';
 import { gitlabRoot } from '../../../packages/pieces/piece-gitlab/src/config.js';
 import { defineGitlab } from '../../../packages/pieces/piece-gitlab/src/index.js';
-import { baseUrl, installGitlab, json } from './transport.js';
+import { baseUrl, installGitlab, json, projectPath } from './transport.js';
 
 const auth = { accessToken: 'glpat-test' };
 const gitlab = defineGitlab({ baseUrl })({ auth });
@@ -277,6 +277,20 @@ describe('GitLab client', () => {
       'GET ?ref=main',
       'PUT ',
     ]);
+  });
+
+  it('stops the GitLab request when the run stops', async () => {
+    const { transport } = installGitlab();
+    const controller = new AbortController();
+
+    await gitlab.getProject({
+      input: { project: projectPath },
+      req: { ...req, signal: controller.signal },
+    });
+
+    controller.abort();
+
+    expect(transport.mock.calls[0][1]?.signal?.aborted).toBe(true);
   });
 
   it('keeps the end of a long job log', async () => {

@@ -430,6 +430,7 @@ export interface User {
         | 'openai/gpt-6.2-sol-healthcare'
         | 'openai/gpt-6.3-astra'
         | 'openai/gpt-6.3-astra-healthcare'
+        | 'openai/gpt-realtime-whisper'
         | 'openai/text-embedding-3-large'
         | 'openai/text-embedding-3-small'
         | 'openai/text-embedding-ada-002'
@@ -881,6 +882,7 @@ export interface UsageLog {
   cacheWriteTokens?: number | null;
   reasoningTokens?: number | null;
   totalTokens: number;
+  audioSeconds?: number | null;
   /**
    * Decimal amount in USD, in whole units, not minor units such as cents
    */
@@ -1255,6 +1257,7 @@ export interface UsageLogsSelect {
   cacheWriteTokens?: boolean;
   reasoningTokens?: boolean;
   totalTokens?: boolean;
+  audioSeconds?: boolean;
   costUSD?: boolean;
   finishReason?: boolean;
   clientUserId?: boolean;
@@ -1686,6 +1689,7 @@ declare module 'frogbot' {
       | 'openai/gpt-6.2-sol-healthcare'
       | 'openai/gpt-6.3-astra'
       | 'openai/gpt-6.3-astra-healthcare'
+      | 'openai/gpt-realtime-whisper'
       | 'openai/text-embedding-3-large'
       | 'openai/text-embedding-3-small'
       | 'openai/text-embedding-ada-002'

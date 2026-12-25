@@ -1,10 +1,8 @@
 'use client';
 
 import { useDroppable } from '@dnd-kit/core';
-import type { OptionColor } from '@frogbotai/protocol';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import type { FocusEvent, ReactNode } from 'react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 
 import {
   DropdownMenu,
@@ -14,10 +12,11 @@ import {
   DropdownMenuTrigger,
 } from '../components/dropdown-menu.js';
 import { Skeleton } from '../components/skeleton.js';
-import { Tooltip } from '../components/tooltip.js';
+import { showTooltipOnKeyboardFocus, Tooltip } from '../components/tooltip.js';
 import ArrowRightToLineIcon from '../icons/icons/ArrowRightToLineIcon.js';
 import MoreHorizontalIcon from '../icons/icons/MoreHorizontalIcon.js';
 import PlusSignIcon from '../icons/icons/PlusSignIcon.js';
+import { CollapsedColumn } from './CollapsedColumn.js';
 import { type BoardColumnInfo, DefaultColumnHeader } from './ColumnHeader.js';
 import { type BoardDropData, boardHeaderId, type BoardPlacement } from './useBoard.js';
 
@@ -25,11 +24,6 @@ export type { BoardColumnInfo } from './ColumnHeader.js';
 
 const ROW_GAP = 8;
 const SKELETON_CARDS = 4;
-const PULSE_WINDOW = 2000;
-
-function showTooltipOnKeyboardFocus(event: FocusEvent<HTMLButtonElement>) {
-  if (!event.currentTarget.matches(':focus-visible')) event.preventDefault();
-}
 
 /**
  * A column's load state: first load before its skeleton shows, first load, the next page
@@ -55,8 +49,7 @@ export type BoardColumnProps<T> = {
   /** While a card is dragged, this column can't take it; the reason shows in the column. */
   blocked?: string;
   collapsed?: boolean;
-  color?: OptionColor;
-  columnKey: string;
+  column: BoardColumnInfo;
   count?: number;
   /** Quiet text in an empty column. Without it the column keeps its drop height and shows nothing. */
   emptyLabel?: string;
@@ -72,8 +65,6 @@ export type BoardColumnProps<T> = {
   hasMore?: boolean;
   /** Hidden columns the menu offers to show again. */
   hidden?: { key: string; label: string }[];
-  info?: Omit<BoardColumnInfo, 'color' | 'key' | 'label'>;
-  label: string;
   onCollapsedChange?: (collapsed: boolean) => void;
   /** Collapses every column with no cards. */
   onCollapseEmpty?: () => void;
@@ -91,26 +82,73 @@ export type BoardColumnProps<T> = {
   status?: BoardColumnStatus;
 };
 
-export function BoardColumn<T>({
+/**
+ * One column: its header, its cards, drawn only while in view, and room for the card being
+ * dragged over it. `collapsed` folds it to a thin strip.
+ */
+export function BoardColumn<T>({ collapsed = false, ...props }: BoardColumnProps<T>) {
+  const { blocked, column, count, onAdd, onCollapsedChange, placement, rows } = props;
+  const toggleButton = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+
+  const toggleCollapsed = () => {
+    refocus.current = true;
+    onCollapsedChange?.(!collapsed);
+  };
+
+  useLayoutEffect(() => {
+    if (!refocus.current) return;
+
+    refocus.current = false;
+    toggleButton.current?.focus();
+  }, [collapsed]);
+
+  if (collapsed) {
+    return (
+      <CollapsedColumn
+        blocked={blocked}
+        column={column}
+        count={count ?? rows.length}
+        onAdd={
+          onAdd &&
+          (() => {
+            onCollapsedChange?.(false);
+            onAdd();
+          })
+        }
+        onExpand={toggleCollapsed}
+        placement={placement}
+        toggleRef={toggleButton}
+      />
+    );
+  }
+
+  return (
+    <OpenColumn
+      {...props}
+      onCollapse={onCollapsedChange && toggleCollapsed}
+      toggleRef={toggleButton}
+    />
+  );
+}
+
+function OpenColumn<T>({
   activeHeight,
   activeId,
   blocked,
-  collapsed = false,
-  color,
-  columnKey,
+  column,
   count,
   emptyLabel,
   end,
+  error,
   estimateSize = 96,
   flashId,
-  error,
   footer,
+  getId,
   hasMore,
   hidden = [],
-  info,
-  label,
   onAdd,
-  onCollapsedChange,
+  onCollapse,
   onCollapseEmpty,
   onHide,
   onReachEnd,
@@ -119,15 +157,19 @@ export function BoardColumn<T>({
   renderCard,
   renderColumnHeader,
   rows,
-  getId,
   sortLabel,
   start,
   status,
-}: BoardColumnProps<T>) {
+  toggleRef,
+}: Omit<BoardColumnProps<T>, 'collapsed' | 'onCollapsedChange'> & {
+  onCollapse?: () => void;
+  toggleRef: RefObject<HTMLButtonElement | null>;
+}) {
+  const { key, label } = column;
   const parent = useRef<HTMLDivElement>(null);
   const total = count ?? rows.length;
   const virtualizer = useVirtualizer({
-    count: collapsed ? 0 : rows.length,
+    count: rows.length,
     estimateSize: () => estimateSize + ROW_GAP,
     getItemKey: (index) => getId(rows[index]),
     getScrollElement: () => parent.current,
@@ -144,15 +186,10 @@ export function BoardColumn<T>({
     return offset < item.start + item.size / 2 ? item.index : item.index + 1;
   };
 
-  const drop = useDroppable({
-    data: { indexAt: collapsed ? () => 0 : indexAt } satisfies BoardDropData,
-    id: columnKey,
-  });
-
+  const drop = useDroppable({ data: { indexAt } satisfies BoardDropData, id: key });
   const headerDrop = useDroppable({
     data: { header: true, indexAt: () => 0 } satisfies BoardDropData,
-    disabled: collapsed,
-    id: boardHeaderId(columnKey),
+    id: boardHeaderId(key),
   });
 
   const items = virtualizer.getVirtualItems();
@@ -174,33 +211,15 @@ export function BoardColumn<T>({
     }
   }, [flashIndex, virtualizer]);
 
-  const previousTotal = useRef(total);
-  const placedAt = useRef(0);
-  const [pulse, setPulse] = useState(0);
-
-  const wasPlaced = useRef(false);
-
-  useLayoutEffect(() => {
-    if (wasPlaced.current && !placement) placedAt.current = Date.now();
-    wasPlaced.current = Boolean(placement);
-  }, [placement]);
-
-  useLayoutEffect(() => {
-    const dropped = Date.now() - placedAt.current < PULSE_WINDOW;
-    if (collapsed && dropped && total > previousTotal.current) setPulse((value) => value + 1);
-    previousTotal.current = total;
-  }, [collapsed, total]);
-
   const isEmpty = rows.length === 0;
   const loading = status === 'loading' && isEmpty && count !== 0;
   const waiting = status === 'pending' || status === 'refreshing';
   const failed = status === 'error' && isEmpty;
 
   useEffect(() => {
-    if (!collapsed && hasMore && (items.at(-1)?.index ?? -1) >= rows.length - 1) onReachEnd?.();
-  }, [collapsed, hasMore, items, onReachEnd, rows.length]);
+    if (hasMore && (items.at(-1)?.index ?? -1) >= rows.length - 1) onReachEnd?.();
+  }, [hasMore, items, onReachEnd, rows.length]);
 
-  const column: BoardColumnInfo = { ...info, color, key: columnKey, label };
   const startRef = useRef<ReactNode>(null);
 
   useEffect(() => {
@@ -208,77 +227,15 @@ export function BoardColumn<T>({
     startRef.current = start ?? null;
   }, [start]);
 
-  const blockedClass = blocked ? ' frog-board__column--blocked' : '';
   const addLabel = `Add to ${label}`;
   const collapseLabel = `Collapse ${label}`;
-  const expandLabel = `Expand ${label}`;
-
-  const toggleButton = useRef<HTMLButtonElement>(null);
-  const refocus = useRef(false);
-
-  const toggleCollapsed = () => {
-    refocus.current = true;
-    onCollapsedChange?.(!collapsed);
-  };
-
-  useLayoutEffect(() => {
-    if (!refocus.current) return;
-
-    refocus.current = false;
-    toggleButton.current?.focus();
-  }, [collapsed]);
-
-  if (collapsed) {
-    return (
-      <section
-        aria-label={label}
-        data-column-key={columnKey}
-        className={`frog-board__column frog-board__column--collapsed${placement ? ' frog-board__column--placing' : ''}${blockedClass}`}
-        ref={drop.setNodeRef}
-      >
-        <Tooltip label={expandLabel} onFocus={showTooltipOnKeyboardFocus} side="right">
-          <button
-            aria-expanded={false}
-            aria-label={expandLabel}
-            className="frog-board__strip fb-slide-right-1"
-            onClick={toggleCollapsed}
-            ref={toggleButton}
-            type="button"
-          >
-            <span
-              className={`frog-board__column-count${pulse ? ' frog-board__column-count--pulse' : ''}`}
-              key={pulse}
-            >
-              {placement ? total + 1 : total}
-            </span>
-            <span className="frog-board__strip-label">{label}</span>
-          </button>
-        </Tooltip>
-        {onAdd ? (
-          <Tooltip label={addLabel} side="right">
-            <button
-              aria-label={addLabel}
-              className="frog-board__strip-add frog-board__header-action fb-slide-up-1"
-              onClick={() => {
-                onCollapsedChange?.(false);
-                onAdd();
-              }}
-              type="button"
-            >
-              <PlusSignIcon aria-hidden size={16} />
-            </button>
-          </Tooltip>
-        ) : null}
-      </section>
-    );
-  }
 
   return (
     <section
       aria-label={label}
       aria-busy={loading || waiting || undefined}
-      data-column-key={columnKey}
-      className={`frog-board__column${placement ? ' frog-board__column--placing' : ''}${wholeColumn ? ' frog-board__column--sorted-target' : ''}${status === 'refreshing' ? ' frog-board__column--refreshing' : ''}${blockedClass}`}
+      data-column-key={key}
+      className={`frog-board__column${placement ? ' frog-board__column--placing' : ''}${wholeColumn ? ' frog-board__column--sorted-target' : ''}${status === 'refreshing' ? ' frog-board__column--refreshing' : ''}${blocked ? ' frog-board__column--blocked' : ''}`}
       ref={drop.setNodeRef}
     >
       {blocked ? (
@@ -297,14 +254,14 @@ export function BoardColumn<T>({
             <DefaultColumnHeader column={column} count={total} />
           )}
         </div>
-        {onCollapsedChange ? (
+        {onCollapse ? (
           <Tooltip label={collapseLabel} onFocus={showTooltipOnKeyboardFocus}>
             <button
               aria-expanded
               aria-label={collapseLabel}
               className="frog-board__header-action frog-board__header-collapse fb-slide-up-1"
-              onClick={toggleCollapsed}
-              ref={toggleButton}
+              onClick={onCollapse}
+              ref={toggleRef}
               type="button"
             >
               <ArrowRightToLineIcon aria-hidden size={16} />
@@ -323,7 +280,7 @@ export function BoardColumn<T>({
             </button>
           </Tooltip>
         ) : null}
-        {onAdd || onCollapsedChange || onHide ? (
+        {onAdd || onCollapse || onHide ? (
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={`${label} column options`}
@@ -333,8 +290,8 @@ export function BoardColumn<T>({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={8}>
               {onAdd ? <DropdownMenuItem onSelect={onAdd}>Add card</DropdownMenuItem> : null}
-              {onCollapsedChange ? (
-                <DropdownMenuItem onSelect={toggleCollapsed}>Collapse column</DropdownMenuItem>
+              {onCollapse ? (
+                <DropdownMenuItem onSelect={onCollapse}>Collapse column</DropdownMenuItem>
               ) : null}
               {onCollapseEmpty ? (
                 <DropdownMenuItem onSelect={onCollapseEmpty}>

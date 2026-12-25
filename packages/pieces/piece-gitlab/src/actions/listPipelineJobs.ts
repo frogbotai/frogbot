@@ -50,8 +50,9 @@ export const listPipelineJobs = defineAction({
   }),
   output,
   idempotent: true,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.page(`${projectPath(input.project)}/pipelines/${input.pipelineId}/jobs`, job, {
       query: { scope: input.scope, include_retried: input.includeRetried, ...pageQuery(input) },
+      signal,
     }),
 });

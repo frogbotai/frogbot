@@ -35,7 +35,7 @@ describe('MicControl', () => {
 
   function adapter(
     transcribe: Promise<Response> | Response,
-    capability: { model: string } | false = { model: 'whisper-1' },
+    capability: { model: string; stream?: boolean } | false = { model: 'whisper-1' },
   ) {
     const fetch = vi.fn((input: RequestInfo | URL, _init?: RequestInit) =>
       Promise.resolve(
@@ -220,12 +220,7 @@ describe('MicControl', () => {
     const value = adapter(Response.json({ text: 'hello' }));
     const { container } = render(
       <ChatProvider adapter={value.adapter}>
-        <Composer
-          onSubmit={vi.fn()}
-          submitContent="Send"
-          stopContent="Stop"
-          modelPicker={<button type="button">Model</button>}
-        />
+        <Composer onSubmit={vi.fn()} modelPicker={<button type="button">Model</button>} />
       </ChatProvider>,
     );
 
@@ -312,7 +307,7 @@ describe('MicControl', () => {
 
     render(
       <ChatProvider adapter={value.adapter}>
-        <Composer onError={onError} onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />
+        <Composer onError={onError} onSubmit={vi.fn()} />
       </ChatProvider>,
     );
 
@@ -341,7 +336,11 @@ describe('MicControl', () => {
     } = {}) {
       vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } });
 
-      const value = adapter(Response.json({ text: 'clip' }), transcribe && { model: 'whisper-1' });
+      const value = adapter(Response.json({ text: 'clip' }), {
+        model: transcribe ? 'whisper-1' : 'live',
+        stream: true,
+      });
+
       const calls: Options[] = [];
       let fail: (error: Error) => void = () => undefined;
       const dictate = vi.fn(
@@ -358,7 +357,7 @@ describe('MicControl', () => {
       const onSubmit = vi.fn();
       const view = render(
         <ChatProvider adapter={{ ...value.adapter, dictate }}>
-          <Composer onError={onError} onSubmit={onSubmit} submitContent="Send" stopContent="Stop" />
+          <Composer onError={onError} onSubmit={onSubmit} />
         </ChatProvider>,
       );
 
@@ -448,6 +447,33 @@ describe('MicControl', () => {
       );
     });
 
+    it('records a clip, not dictate, when the manifest says the model cannot stream', async () => {
+      vi.stubGlobal('navigator', {
+        mediaDevices: { getUserMedia: vi.fn().mockResolvedValue(stream) },
+      });
+
+      vi.stubGlobal('MediaRecorder', Recorder);
+
+      const value = adapter(Response.json({ text: 'from the clip' }), {
+        model: 'whisper-1',
+        stream: false,
+      });
+
+      const dictate = vi.fn(() => Promise.resolve());
+
+      render(
+        <ChatProvider adapter={{ ...value.adapter, dictate }}>
+          <Composer onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />
+        </ChatProvider>,
+      );
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Dictate' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Stop dictation' }));
+      await waitFor(() => expect(composerText()).toBe('from the clip'));
+
+      expect(dictate).not.toHaveBeenCalled();
+    });
+
     it('runs only dictate when the adapter can also transcribe', async () => {
       const value = dictating({ transcribe: true });
       await value.start();
@@ -502,7 +528,7 @@ describe('MicControl', () => {
         mediaDevices: { getUserMedia: vi.fn().mockResolvedValue(stream) },
       });
 
-      const value = adapter(Response.json({ text: 'clip' }), false);
+      const value = adapter(Response.json({ text: 'clip' }), { model: 'live', stream: true });
       const calls: Options[] = [];
       const service = (options: Options) =>
         new Promise<void>((resolve) => {
@@ -512,7 +538,7 @@ describe('MicControl', () => {
 
       const App = () => (
         <ChatProvider adapter={{ ...value.adapter, dictate: (options) => service(options) }}>
-          <Composer onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />
+          <Composer onSubmit={vi.fn()} />
         </ChatProvider>
       );
 

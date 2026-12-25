@@ -1,11 +1,11 @@
-import Jimp from 'jimp';
+import { pieceFileId, savedPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
-import { imageFile, loadImage, savedImage, saveImage } from '../files.js';
+import { openImage, saveImage } from '../files.js';
 
 const inputSchema = z.object({
-  image: imageFile.meta({ label: 'Image' }),
+  image: pieceFileId.meta({ label: 'Image' }),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   maintainAspectRatio: z.boolean().default(false),
@@ -23,21 +23,17 @@ export const resize = defineAction({
       : `resized ${calls.length} images`,
   description: 'Resize an image to the requested dimensions.',
   input: inputSchema,
-  output: savedImage,
+  output: savedPieceFile,
   async run({ input, req, overrideAccess }) {
-    const source = await loadImage(req, input.image, overrideAccess);
-    const image = await Jimp.read(source.data);
-
-    image.resize(input.width, input.maintainAspectRatio ? Jimp.AUTO : input.height);
-
-    const data = await image.getBufferAsync(image.getMIME());
+    const { image } = await openImage({ req, id: input.image, overrideAccess });
 
     return saveImage({
       req,
       overrideAccess,
-      data,
-      name: `${input.resultFileName ?? 'image'}.${image.getExtension()}`,
-      mimeType: image.getMIME(),
+      name: input.resultFileName,
+      image: input.maintainAspectRatio
+        ? image.resize({ width: input.width })
+        : image.resize({ width: input.width, height: input.height, fit: 'fill' }),
     });
   },
 });

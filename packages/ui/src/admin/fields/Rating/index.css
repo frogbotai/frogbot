@@ -49,16 +49,4 @@
     white-space: nowrap;
     border: 0;
   }
-
-  .rating-field__star {
-    flex-shrink: 0;
-    stroke: var(--color-icon-tertiary);
-    fill: none;
-  }
-
-  .rating-field__star--on {
-    color: var(--color-icon-warning);
-    stroke: currentColor;
-    fill: currentColor;
-  }
 }

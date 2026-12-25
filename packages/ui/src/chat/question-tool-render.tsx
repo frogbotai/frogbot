@@ -8,9 +8,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/tabs.js'
 import { Textarea } from '../components/textarea.js';
 import CheckIcon from '../icons/icons/CheckIcon.js';
 import CheckmarkCircleIcon from '../icons/icons/CheckmarkCircleIcon.js';
-import CloseIcon from '../icons/icons/CloseIcon.js';
 import HourglassIcon from '../icons/icons/HourglassIcon.js';
 import QuestionMarkCircleIcon from '../icons/icons/QuestionMarkCircleIcon.js';
+import XIcon from '../icons/icons/XIcon.js';
 import type { ToolRendererProps } from './tool-registry.js';
 
 type QuestionOption = {
@@ -157,7 +157,7 @@ function QuestionAnswered({ answers }: { answers: QuestionAnswer[] }) {
 function QuestionClosed({ questions, reason }: { questions: Question[]; reason?: string }) {
   return (
     <QuestionCard
-      icon={<CloseIcon className="fb-question-tool__icon" />}
+      icon={<XIcon className="fb-question-tool__icon" />}
       modifier="closed"
       title="Not answered"
     >

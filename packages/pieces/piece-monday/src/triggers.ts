@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-
+import { payloadDedupeKey } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { type MondayColumnValue, parseColumnValue } from './columns.js';
@@ -14,55 +13,50 @@ const itemEvent = z.object({
   pulseId: z.union([z.string(), z.number()]),
 });
 
-function dedupe(data: unknown) {
-  return createHash('sha256').update(JSON.stringify(data)).digest('hex');
-}
-
 function webhookTrigger<const TSlug extends string, TInput extends z.ZodObject>({
   slug,
+  description,
   event,
   input,
   enrich = false,
 }: {
   slug: TSlug;
+  description: string;
   event: string;
   input: TInput;
   enrich?: boolean;
 }) {
   return defineWebhookTrigger({
     slug,
-    description:
-      slug === 'itemCreated'
-        ? 'Trigger when an item is created on a board.'
-        : 'Trigger when a selected column changes.',
+    description,
     type: 'webhook',
     input,
     output: triggerOutput,
-    async onEnable({ input, client, webhookUrl, req }) {
+    async onEnable({ input, client, webhookUrl, signal }) {
       const config = 'columnId' in input ? JSON.stringify({ columnId: input.columnId }) : undefined;
       const data = await client.query<{ create_webhook: { id: string } }>(
         'mutation($boardId: ID!, $url: String!, $event: WebhookEventType!, $config: JSON) { create_webhook(board_id: $boardId, url: $url, event: $event, config: $config) { id board_id } }',
         { boardId: input.boardId, url: webhookUrl, event, config },
-        req.signal ?? undefined,
+        signal,
       );
 
       return { webhookId: data.create_webhook.id };
     },
-    async onDisable({ state, client, req }) {
+    async onDisable({ state, client, signal }) {
       await client.query(
         'mutation($webhookId: ID!) { delete_webhook(id: $webhookId) { id board_id } }',
         { webhookId: state.webhookId },
-        req.signal ?? undefined,
+        signal,
       );
     },
-    async run({ req, client }) {
+    async run({ req, client, signal }) {
       const delivery = triggerOutput.parse(req.data);
 
-      if (!enrich) return [{ dedupeKey: dedupe(delivery), data: delivery }];
+      if (!enrich) return [{ dedupeKey: payloadDedupeKey(delivery), data: delivery }];
 
       const eventData = itemEvent.safeParse(delivery.event);
 
-      if (!eventData.success) return [{ dedupeKey: dedupe(delivery), data: delivery }];
+      if (!eventData.success) return [{ dedupeKey: payloadDedupeKey(delivery), data: delivery }];
 
       let data: {
         boards: Array<{ items_page: { items: Array<{ column_values: MondayColumnValue[] }> } }>;
@@ -72,12 +66,12 @@ function webhookTrigger<const TSlug extends string, TInput extends z.ZodObject>(
         data = await client.query(
           'query($boardId: ID!, $itemId: ID!) { boards(ids: [$boardId]) { items_page(query_params: { ids: [$itemId] }) { items { column_values { id type value text ... on ButtonValue { label } ... on StatusValue { label } } } } } }',
           { boardId: eventData.data.boardId, itemId: eventData.data.pulseId },
-          req.signal ?? undefined,
+          signal,
         );
       } catch (error) {
-        if (req.signal?.aborted) throw req.signal.reason ?? error;
+        if (signal?.aborted) throw signal.reason ?? error;
 
-        return [{ dedupeKey: dedupe(delivery), data: delivery }];
+        return [{ dedupeKey: payloadDedupeKey(delivery), data: delivery }];
       }
 
       const values: Record<string, unknown> = {};
@@ -88,19 +82,21 @@ function webhookTrigger<const TSlug extends string, TInput extends z.ZodObject>(
 
       const enriched = { ...delivery, columnValues: values };
 
-      return [{ dedupeKey: dedupe(enriched), data: enriched }];
+      return [{ dedupeKey: payloadDedupeKey(enriched), data: enriched }];
     },
   });
 }
 
 export const itemCreated = webhookTrigger({
   slug: 'itemCreated',
+  description: 'Trigger when an item is created on a board.',
   event: 'create_item',
   input: triggerInput,
   enrich: true,
 });
 export const columnUpdated = webhookTrigger({
   slug: 'columnUpdated',
+  description: 'Trigger when a selected column changes.',
   event: 'change_specific_column_value',
   input: triggerInput.extend({ columnId }),
 });
