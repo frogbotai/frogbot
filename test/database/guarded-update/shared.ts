@@ -6,6 +6,8 @@ export const dealsSlug = 'deals';
 
 export const tasksSlug = 'tasks';
 
+export const notesSlug = 'notes';
+
 /** A save whose `context.pause` is set waits on it in `beforeChange`, after its read and before its write. */
 export type Pause = { reached: () => void; release: Promise<void> };
 
@@ -22,19 +24,19 @@ const hooks: CollectionConfig['hooks'] = {
     async ({ data, context, collection, originalDoc, req }) => {
       const pause = context.pause as Pause | undefined;
 
+      if (pause) {
+        pause.reached();
+        await pause.release;
+      }
+
       if (context.nestedSave && originalDoc) {
         await req.frogbot.update({
-          collection: collection.slug === dealsSlug ? dealsSlug : tasksSlug,
+          collection: collection.slug as typeof dealsSlug,
           id: originalDoc.id,
           data: { title: 'Saved by a hook' },
           draft: Boolean(collection.versions?.drafts),
           overrideAccess: true,
         });
-      }
-
-      if (pause) {
-        pause.reached();
-        await pause.release;
       }
 
       return data;
@@ -45,4 +47,10 @@ const hooks: CollectionConfig['hooks'] = {
 export const collections: CollectionConfig[] = [
   { slug: dealsSlug, access: openAccess, versions: { drafts: true }, hooks, fields },
   { slug: tasksSlug, access: openAccess, hooks, fields },
+  {
+    slug: notesSlug,
+    access: openAccess,
+    hooks,
+    fields: [{ name: 'title', type: 'text', localized: true }],
+  },
 ];

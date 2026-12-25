@@ -9,7 +9,7 @@ import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../../__helpers/shared/clearAndSeed/index.js';
 import { getCurrentDatabaseAdapter } from '../../__helpers/shared/db/dbAdapters.js';
-import { dealsSlug, type Pause, tasksSlug } from './shared.js';
+import { dealsSlug, notesSlug, type Pause, tasksSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -28,6 +28,13 @@ function pause(): Pause & { open: () => void; wasReached: Promise<void> } {
   const wasReached = new Promise<void>((resolve) => (reached = resolve));
 
   return { reached, release, open, wasReached };
+}
+
+function settle(save: Promise<unknown>): Promise<unknown> {
+  return save.then(
+    () => 'written' as const,
+    (error: unknown) => error,
+  );
 }
 
 describe('update with ifUnchanged', () => {
@@ -258,6 +265,171 @@ describe('update with ifUnchanged', () => {
 
       expect(await current(collection, id)).toMatchObject({ closeDate: DEC_21 });
     });
+
+    it.each([
+      ['a where update', { where: true }],
+      ['an update without a transaction', { disableTransaction: true }],
+    ] as const)('lets %s that overlaps it keep its value', async (_, teammateKind) => {
+      const id = await seed(collection);
+      const held = pause();
+
+      const guarded = settle(
+        booted.frogbot.update({
+          collection,
+          id,
+          data: { closeDate: DEC_16 },
+          draft,
+          overrideAccess: true,
+          context: { pause: held },
+          ifUnchanged: { closeDate: DEC_18 },
+        }),
+      );
+
+      await held.wasReached;
+
+      const teammate =
+        'where' in teammateKind
+          ? booted.frogbot.update({
+              collection,
+              where: { id: { equals: id } },
+              data: { closeDate: DEC_21 },
+              draft,
+              overrideAccess: true,
+            })
+          : booted.frogbot.update({
+              collection,
+              id,
+              data: { closeDate: DEC_21 },
+              draft,
+              overrideAccess: true,
+              disableTransaction: true,
+            });
+
+      await delay(SETTLE_MS);
+      held.open();
+
+      const outcome = await guarded;
+      await teammate;
+
+      expect(outcome).toEqual(
+        outcome === 'written' ? 'written' : expect.objectContaining({ code: 'doc.conflict' }),
+      );
+      expect(await current(collection, id)).toMatchObject({ closeDate: DEC_21 });
+    });
+
+    it('lets no delete commit between its check and its write', async () => {
+      const id = await seed(collection);
+      const held = pause();
+
+      const guarded = settle(
+        booted.frogbot.update({
+          collection,
+          id,
+          data: { closeDate: DEC_16 },
+          draft,
+          overrideAccess: true,
+          context: { pause: held },
+          ifUnchanged: { closeDate: DEC_18 },
+        }),
+      );
+
+      await held.wasReached;
+
+      let deletedDuringCheck = false;
+      const remover = booted.frogbot
+        .delete({ collection, id, overrideAccess: true })
+        .then(() => (deletedDuringCheck = true));
+
+      await delay(SETTLE_MS);
+      const committedDuringCheck = deletedDuringCheck;
+
+      held.open();
+
+      const outcome = await guarded;
+      await remover.catch(() => undefined);
+
+      expect({ committedDuringCheck, written: outcome === 'written' }).not.toEqual({
+        committedDuringCheck: true,
+        written: true,
+      });
+    });
+
+    it("treats a field the caller can't read and that was never set as changed", async () => {
+      const { id } = await booted.frogbot.create({
+        collection,
+        data: { title: 'Harbor renewal', closeDate: DEC_18 },
+        overrideAccess: true,
+      });
+
+      await expect(
+        booted.frogbot.update({
+          collection,
+          id,
+          data: { closeDate: DEC_16 },
+          draft,
+          overrideAccess: false,
+          ifUnchanged: { secret: null },
+        }),
+      ).rejects.toMatchObject({ code: 'doc.conflict', data: { field: 'secret' } });
+    });
+  });
+
+  describe('on a localized field', () => {
+    it('compares only the locale it writes, not the fallback', async () => {
+      const { id } = await booted.frogbot.create({
+        collection: notesSlug,
+        data: { title: 'Hello' },
+        locale: 'en',
+        overrideAccess: true,
+      });
+
+      await booted.frogbot.update({
+        collection: notesSlug,
+        id,
+        data: { title: 'Hola' },
+        locale: 'es',
+        overrideAccess: true,
+        ifUnchanged: { title: null },
+      });
+
+      const doc = await booted.frogbot.findByID({
+        collection: notesSlug,
+        id,
+        locale: 'es',
+        fallbackLocale: false,
+        overrideAccess: true,
+      });
+
+      expect(doc.title).toBe('Hola');
+    });
+
+    it('sees a cleared locale as null even when the fallback has the value', async () => {
+      const { id } = await booted.frogbot.create({
+        collection: notesSlug,
+        data: { title: 'Hola' },
+        locale: 'en',
+        overrideAccess: true,
+      });
+
+      await booted.frogbot.update({
+        collection: notesSlug,
+        id,
+        data: { title: null },
+        locale: 'es',
+        overrideAccess: true,
+      });
+
+      await expect(
+        booted.frogbot.update({
+          collection: notesSlug,
+          id,
+          data: { title: 'Adios' },
+          locale: 'es',
+          overrideAccess: true,
+          ifUnchanged: { title: 'Hola' },
+        }),
+      ).rejects.toMatchObject({ code: 'doc.conflict', data: { field: 'title' } });
+    });
   });
 
   describe.runIf(getCurrentDatabaseAdapter() === 'postgres')('on postgres', () => {
@@ -278,6 +450,46 @@ describe('update with ifUnchanged', () => {
         expect(await current(collection, id)).toMatchObject({ stage: 'won' });
       },
     );
+
+    it('ends when a save holding the lock saves the same document without req while a guarded update waits', async () => {
+      const { id } = await booted.frogbot.create({
+        collection: notesSlug,
+        data: { title: 'Hello' },
+        overrideAccess: true,
+      });
+
+      const held = pause();
+
+      const ordinary = settle(
+        booted.frogbot.update({
+          collection: notesSlug,
+          id,
+          data: { title: 'Ordinary' },
+          overrideAccess: true,
+          context: { pause: held, nestedSave: true },
+        }),
+      );
+
+      await held.wasReached;
+
+      const guarded = settle(
+        booted.frogbot.update({
+          collection: notesSlug,
+          id,
+          data: { title: 'Guarded' },
+          overrideAccess: true,
+          ifUnchanged: { title: 'Hello' },
+        }),
+      );
+
+      await delay(SETTLE_MS);
+      held.open();
+
+      const [ordinaryOutcome, guardedOutcome] = await Promise.all([ordinary, guarded]);
+
+      expect(ordinaryOutcome).toBe('written');
+      expect(guardedOutcome).toMatchObject({ code: 'doc.conflict' });
+    }, 30_000);
   });
 
   it('refuses ifUnchanged on a where update', async () => {

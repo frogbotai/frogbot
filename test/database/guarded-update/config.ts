@@ -12,4 +12,8 @@ const db =
       })
     : undefined;
 
-export default buildTestConfig({ collections, ...(db && { db }) });
+export default buildTestConfig({
+  collections,
+  localization: { locales: ['en', 'es'], defaultLocale: 'en', fallback: true },
+  ...(db && { db }),
+});

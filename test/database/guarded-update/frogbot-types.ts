@@ -69,6 +69,7 @@ export interface Config {
   collections: {
     deals: Deal;
     tasks: Task;
+    notes: Note;
     'frogbot-waitpoints': FrogBotWaitpoint;
     users: User;
   };
@@ -76,16 +77,22 @@ export interface Config {
   collectionsSelect: {
     deals: DealsSelect;
     tasks: TasksSelect;
+    notes: NotesSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
     users: UsersSelect;
   };
   db: {
     defaultIDType: number;
   };
-  fallbackLocale: null;
+  fallbackLocale:
+    | ('false' | 'none' | 'null')
+    | false
+    | null
+    | ('en' | 'es')
+    | ('en' | 'es')[];
   globals: {};
   globalsSelect: {};
-  locale: null;
+  locale: 'en' | 'es';
   widgets: {
     welcome: WelcomeWidget;
     collections: CollectionsWidget;
@@ -204,6 +211,24 @@ export interface Task {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notes".
+ */
+export interface Note {
+  id: number;
+  title?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "frogbot-waitpoints".
  */
 export interface FrogBotWaitpoint {
@@ -258,6 +283,17 @@ export interface TasksSelect {
   stage?: boolean;
   amount?: boolean;
   secret?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "notes_select".
+ */
+export interface NotesSelect {
+  title?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -340,7 +376,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'deals' | 'tasks' | 'users';
+    relatedCollection: 'deals' | 'tasks' | 'notes' | 'users';
     where?:
       | {
           [k: string]: unknown;
@@ -363,7 +399,7 @@ export interface CollectionQueryWidget {
  */
 export interface ActivityWidget {
   data?: {
-    excludedCollections?: ('deals' | 'tasks' | 'users')[] | null;
+    excludedCollections?: ('deals' | 'tasks' | 'notes' | 'users')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
