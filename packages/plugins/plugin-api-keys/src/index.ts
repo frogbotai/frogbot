@@ -8,12 +8,8 @@ import {
 import { cascadeDelete } from 'frogbot/internal';
 
 import { createApiKeysCollection } from './collection.js';
-import {
-  apiKeyMeHook,
-  apiKeyStrategyName,
-  createApiKeyStrategy,
-  refuseRejectedApiKey,
-} from './strategy.js';
+import { requestKey } from './server/services.js';
+import { apiKeyMeHook, createApiKeyStrategy, refuseRejectedApiKey } from './strategy.js';
 
 export { apiKeyError } from './errors.js';
 export type {
@@ -151,16 +147,9 @@ const apiKeys = definePlugin<ApiKeysResolvedOptions>({
             beforeOperation: [
               ...(config.ai.hooks?.beforeOperation ?? []),
               ({ req, context }) => {
-                const user = req?.user as
-                  { _strategy?: string; apiKeyId?: unknown } | null | undefined;
+                const apiKey = req ? requestKey(req) : null;
 
-                const apiKeyId =
-                  user?._strategy === apiKeyStrategyName &&
-                  (typeof user.apiKeyId === 'string' || typeof user.apiKeyId === 'number')
-                    ? user.apiKeyId
-                    : undefined;
-
-                if (apiKeyId !== undefined) context.usageFields = { apiKey: apiKeyId };
+                if (apiKey !== null) context.usageFields = { apiKey };
               },
             ],
           },

@@ -54,7 +54,8 @@ export function canMintKeys(req: FrogBotRequest): boolean {
 const keyID = (value: unknown): KeyID | null =>
   typeof value === 'string' || typeof value === 'number' ? value : null;
 
-function requestKey(req: FrogBotRequest) {
+/** The id of the API key that signed the request in, or `null` when none did. */
+export function requestKey(req: FrogBotRequest) {
   return isApiKeyRequest(req) ? keyID((req.user as { apiKeyId?: unknown }).apiKeyId) : null;
 }
 
