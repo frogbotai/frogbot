@@ -29,10 +29,7 @@ import { runText } from './text.js';
 import { purgeEndpoint, purgeExpired, restoreEndpoint } from './trash.js';
 import type { DrivePluginOptions } from './types.js';
 
-export { driveError } from './errors.js';
-export { extractText } from './text.js';
-export { driveTools, READ_CHARS } from './tools.js';
-export { TRASH_DAYS } from './trash.js';
+export { driveTools } from './tools.js';
 export type {
   DriveArtifactKindInfo,
   DriveArtifactPreview,

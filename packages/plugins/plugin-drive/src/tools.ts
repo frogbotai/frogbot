@@ -7,8 +7,7 @@ import { relationId } from './entry.js';
 import { CUSTOM_KEY, type DriveRuntime } from './runtime.js';
 import { canExtractText, extractText } from './text.js';
 
-/** The most text `drive_read` returns; the model can ask for a later `offset`. */
-export const READ_CHARS = 40_000;
+const READ_CHARS = 40_000;
 
 const SEARCH_LIMIT = 20;
 

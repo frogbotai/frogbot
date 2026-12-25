@@ -20,8 +20,7 @@ import {
 } from './runtime.js';
 import type { DriveItem } from './types.js';
 
-/** Items in the trash longer than this are deleted for good by the daily `drive-purge` job. */
-export const TRASH_DAYS = 30;
+const TRASH_DAYS = 30;
 
 async function editable(
   runtime: DriveRuntime,
