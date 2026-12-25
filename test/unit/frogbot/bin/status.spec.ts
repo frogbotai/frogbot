@@ -76,6 +76,15 @@ describe('frogbot status', () => {
     );
   });
 
+  it('shows an app FrogBot 0.42 registered, which names no mode, in production mode', () => {
+    writeRegistration(registrationFile('one'), registration({ mode: undefined }));
+
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    expect(status().apps).toEqual([expect.objectContaining({ mode: 'production' })]);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('production  running'));
+  });
+
   it('shows a failed first build and, under the table, the Next advisory with its fix', () => {
     const advisory =
       'next 16.4.2 has 7 security advisories (7 moderate); run `pnpm add next@16.4.6` (no FrogBot release needed)';

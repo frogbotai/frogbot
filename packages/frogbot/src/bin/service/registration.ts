@@ -41,9 +41,12 @@ export type Owner = Pick<Registration, 'id' | 'pid'>;
 
 export function readRegistration(file: string): Registration | undefined {
   try {
-    const value = JSON.parse(readFileSync(file, 'utf8')) as Registration;
+    const value = JSON.parse(readFileSync(file, 'utf8')) as Omit<Registration, 'mode'> &
+      Partial<Pick<Registration, 'mode'>>;
 
-    return typeof value?.id === 'string' && typeof value.pid === 'number' ? value : undefined;
+    return typeof value?.id === 'string' && typeof value.pid === 'number'
+      ? { mode: 'production', ...value }
+      : undefined;
   } catch {
     return undefined;
   }

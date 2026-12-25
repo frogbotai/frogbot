@@ -211,6 +211,42 @@ describe('frogbot up', () => {
         ),
       });
     });
+
+    it('says the app is hot reloading once it serves in dev mode', async () => {
+      const answering = createServer((_request, response) => response.end('ok'));
+
+      server = answering;
+      await new Promise<void>((done) => answering.listen(0, '127.0.0.1', done));
+
+      const url = `http://127.0.0.1:${(answering.address() as AddressInfo).port}`;
+      const file = registrationFile(serviceId(dir));
+
+      writeRegistration(file, { ...starting(url), mode: 'dev' });
+
+      setTimeout(
+        () => writeRegistration(file, { ...starting(url), mode: 'dev', state: 'running' }),
+        300,
+      );
+
+      await up(['--dev'], { log, spawnSupervisor: vi.fn() });
+
+      expect(lines).toContainEqual(expect.stringContaining('in dev mode, hot reloading'));
+    });
+
+    it('waits for the build, then exits 1 with FAILED when the supervisor dies', async () => {
+      const file = registrationFile(serviceId(dir));
+      const registration = starting('http://127.0.0.1:3007');
+
+      writeRegistration(file, registration);
+
+      setTimeout(() => writeRegistration(file, { ...registration, pid: 2 ** 22 + 12_345 }), 300);
+
+      await expect(up([], { log, spawnSupervisor: vi.fn() })).rejects.toMatchObject({
+        exitCode: 1,
+        code: 'FAILED',
+        message: expect.stringContaining('the supervisor stopped'),
+      });
+    });
   });
 
   it('succeeds for an app whose last update failed while the earlier build still serves', async () => {
