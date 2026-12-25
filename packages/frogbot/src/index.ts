@@ -341,8 +341,6 @@ export type {
 } from './config/types.js';
 export type { AuthorizationRequirement, ConnectionResolveArgs } from './connections/api.js';
 export { Connections, isConnectionError } from './connections/api.js';
-export type { CredentialEncryption } from './connections/encryption.js';
-export { createCredentialEncryption, CredentialCryptoError } from './connections/encryption.js';
 export type { ConnectionMetadata } from './connections/store.js';
 export type {
   ConnectionEntry,
@@ -646,7 +644,6 @@ export type {
   UploadHandler,
 } from './uploads/types.js';
 export type { SanitizedUploadConfig } from './uploads/types.js';
-export { chunkGenerator } from './utilities/chunkGenerator.js';
 export { didYouMean } from './utilities/didYouMean.js';
 export {
   addDataAndFileToRequest,
