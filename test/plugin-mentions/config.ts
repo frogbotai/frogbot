@@ -180,13 +180,7 @@ export default await buildTestConfig({
       model: chatModel,
       instructions: 'Help the user.',
       profile: { name: 'Assistant' },
-      access: ({ req }) => {
-        const user = req.user as { apiKey?: { agents?: boolean }; email?: string } | null;
-
-        return Boolean(
-          user && user.email !== 'nobot@frogbot.local' && user.apiKey?.agents !== false,
-        );
-      },
+      access: ({ req }) => Boolean(req.user && req.user.email !== 'nobot@frogbot.local'),
       tools: [closeTicket, noteDeal],
     },
   ],

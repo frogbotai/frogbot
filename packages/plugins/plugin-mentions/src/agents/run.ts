@@ -131,7 +131,7 @@ export async function wakeAgent(args: {
   const runReq = await req.frogbot.createRequest({
     context: { [MENTIONS_RUN]: true, source: 'mention' },
     ...(input.locale ? { locale: input.locale } : {}),
-    user: { ...user, collection: input.user.collection, ...input.credential },
+    user: { ...user, collection: input.user.collection },
   });
 
   if (!(await canUseAgent({ agent, req: runReq })).allowed) {
@@ -180,7 +180,7 @@ export async function wakeAgent(args: {
   }
 
   const continued =
-    input.answer !== undefined && config.commentsSlug && !input.credential.apiKeyId
+    input.answer !== undefined && config.commentsSlug
       ? await threadChat({
           answer: input.answer,
           chatsSlug: chatConfig.chatsSlug,

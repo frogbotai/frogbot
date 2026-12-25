@@ -71,14 +71,20 @@ describe('wakeMessage', () => {
   });
 
   it('quotes the rich text of an inline block that sits in the request', () => {
-    const note = { fields: { note: rich(paragraph(text('Fine print.'))) }, type: 'inlineBlock' };
-    const message = wake(rich(paragraph(text('Read '), note, chip)))!;
+    const note = (value: string) => ({
+      fields: { note: rich(paragraph(text(value))) },
+      type: 'inlineBlock',
+    });
 
-    expect(message).toMatch(/```text\nFine print\.\n```/);
+    const link = { children: [note('In a link.')], fields: { url: '/terms' }, type: 'link' };
+    const message = wake(rich(paragraph(note('Fine print.'), link, chip)))!;
+
+    expect(message).toMatch(/```text\nFine print\.\n\nIn a link\.\n```/);
   });
 
   it('takes no JSON field of a block for rich text', () => {
-    const message = wake(rich(paragraph(text('Hi '), chip), block({ root: { children: 'src' } })))!;
+    const files = { root: { children: ['src', { children: 2 }, null] } };
+    const message = wake(rich(paragraph(text('Hi '), chip), block(files)))!;
 
     expect(message).not.toContain('```');
   });
@@ -95,5 +101,6 @@ describe('wakeMessage', () => {
 
     expect(message.split('\n')[0]).toBe('Hi @Assistant');
     expect(message).not.toContain('```');
+    expect(wake(rich(chip))).toContain('@Assistant');
   });
 });

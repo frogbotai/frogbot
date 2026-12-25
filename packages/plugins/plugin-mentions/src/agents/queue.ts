@@ -25,11 +25,7 @@ export type WakeInput = {
   locale?: string;
   source: { relationTo: string; value: Id };
   user: { collection: string; id: Id };
-  /** How they signed in, such as an API key and its limits, so the run is narrowed as the save was. */
-  credential: Record<string, unknown>;
 };
-
-const CREDENTIAL_FIELDS = ['_strategy', 'apiKeyId', 'apiKey'];
 
 type Agent = { config: { mode?: string; profile?: { name?: string } } };
 
@@ -48,7 +44,8 @@ export function agentName(req: FrogBotRequest, slug: string, label?: string): st
 /**
  * Queues one chat turn per agent chip this save added, as the person who saved. A chip in a
  * comment also gets its answer comment now, in the save's transaction, so the thread shows the
- * agent working before the job starts. Saves inside a turn the plugin started wake nothing.
+ * agent working before the job starts. Saves inside a turn the plugin started wake nothing, and
+ * neither do saves made with an API key: the turn would run as the key's owner, past its limits.
  */
 export async function queueWakes(args: {
   config: MentionsConfig;
@@ -62,10 +59,7 @@ export async function queueWakes(args: {
   const user = req.user;
 
   if (args.context?.[MENTIONS_RUN] || req.context?.[MENTIONS_RUN] || !user?.collection) return;
-
-  const credential = Object.fromEntries(
-    Object.entries(user).filter(([field]) => CREDENTIAL_FIELDS.includes(field)),
-  );
+  if ((user as { _strategy?: string })._strategy === 'api-key') return;
 
   const woken = new Set<string>();
 
@@ -108,7 +102,6 @@ export async function queueWakes(args: {
       ...(locale ? { locale } : {}),
       source: origin.source,
       user: { collection: String(user.collection), id: user.id },
-      credential,
     };
 
     await req.frogbot.jobs.queue({

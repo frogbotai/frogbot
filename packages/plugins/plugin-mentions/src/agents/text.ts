@@ -15,6 +15,8 @@ function isRichText(value: unknown): value is Root {
     'root' in value &&
     value.root &&
     typeof value.root === 'object' &&
+    'type' in value.root &&
+    value.root.type === 'root' &&
     'children' in value.root &&
     Array.isArray(value.root.children),
   );
@@ -65,9 +67,13 @@ function richTexts(fields: unknown): Root[] {
 
 const isBlock = (node: Node) => node.type === 'block' || node.type === 'inlineBlock';
 
+function blocksIn(node: Node): Node[] {
+  return isBlock(node) ? [node] : ((node.children ?? []) as Node[]).flatMap(blocksIn);
+}
+
 function restOf(children: unknown[], request: Node): unknown[] {
   return (children as Node[]).flatMap((node) => {
-    if (node === request) return restOf((node.children as Node[]).filter(isBlock), request);
+    if (node === request) return restOf(blocksIn(node), request);
 
     if (isBlock(node)) {
       return richTexts(node.fields).flatMap(({ root }) => restOf(root.children, request));
