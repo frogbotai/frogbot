@@ -1,6 +1,7 @@
 import type {
   LanguageModelV4,
   LanguageModelV4CallOptions,
+  LanguageModelV4Content,
   LanguageModelV4StreamPart,
   SharedV4ProviderMetadata,
 } from '@ai-sdk/provider';
@@ -25,10 +26,11 @@ const TOOL_CALLS_FINISH = finish('tool-calls', 'tool_calls');
 
 function createRecordingModel(opts?: {
   text?: string;
+  content?: LanguageModelV4Content[];
   streamParts?: LanguageModelV4StreamPart[];
   onCall?: (options: LanguageModelV4CallOptions) => void;
 }): LanguageModelV4 {
-  const { text = 'Hello from mock!', streamParts, onCall } = opts ?? {};
+  const { text = 'Hello from mock!', content, streamParts, onCall } = opts ?? {};
 
   return {
     specificationVersion: 'v4',
@@ -43,7 +45,7 @@ function createRecordingModel(opts?: {
       const toolCalls = requiredToolCall(options);
 
       return Promise.resolve({
-        content: toolCalls.length > 0 ? toolCalls : [{ type: 'text' as const, text }],
+        content: toolCalls.length > 0 ? toolCalls : (content ?? [{ type: 'text' as const, text }]),
         finishReason: toolCalls.length > 0 ? TOOL_CALLS_FINISH : STOP_FINISH,
         usage: DEFAULT_USAGE,
         warnings: [],
@@ -570,5 +572,41 @@ describe('streaming preserves reasoning_details metadata', () => {
 
     expect(status).toBe(200);
     expect(text).toContain('g11-redacted-blob');
+  });
+});
+
+describe('non-streaming preserves reasoning_details metadata', () => {
+  it.each([
+    [
+      'thinking signature',
+      { signature: 'sig' },
+      { type: 'reasoning.text', text: 'thinking hard', signature: 'sig' },
+    ],
+    ['redacted thinking', { redactedData: 'blob' }, { type: 'reasoning.encrypted', data: 'blob' }],
+  ])('%s survives to the wire', async (_name, metadata, detail) => {
+    const app = makeAppWithModel(
+      'anthropic',
+      createRecordingModel({
+        content: [
+          {
+            type: 'reasoning',
+            text: 'thinking hard',
+            providerMetadata: { anthropic: metadata },
+          },
+          { type: 'text', text: 'the answer' },
+        ],
+      }),
+    );
+
+    const { status, body } = await postJson(app, '/v1/chat/completions', {
+      model: 'anthropic/claude-sonnet-4-20250514',
+      messages: [{ role: 'user', content: 'think then answer' }],
+    });
+
+    expect(status).toBe(200);
+    expect(body).toHaveProperty(
+      'choices[0].message.reasoning_details[0]',
+      expect.objectContaining(detail),
+    );
   });
 });

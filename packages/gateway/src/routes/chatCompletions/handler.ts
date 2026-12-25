@@ -1,3 +1,4 @@
+import type { ReasoningFilePart, ReasoningPart } from '@ai-sdk/provider-utils';
 import {
   type Attributes,
   type Context as OtelContext,
@@ -322,7 +323,7 @@ export function chatCompletionsRoute(ctx: ChatCompletionsRouteContext) {
         { isolate: true, logger },
       );
 
-      const reasoningDetails = extractReasoningDetails(result.finalStep?.reasoning);
+      const reasoningDetails = extractReasoningDetails(result.finalStep.reasoning);
 
       const response = toOpenAIResponse({
         text: result.text,
@@ -411,29 +412,20 @@ export function buildLanguageParams(body: ChatCompletionRequest): LanguageParams
   };
 }
 
-/** Extracts cross-provider reasoning details from the final step, if present. */
+/** The final step's reasoning parts as OpenRouter-style `reasoning_details`. */
 export function extractReasoningDetails(
-  reasoning: Array<{ type: string; text?: string }> | undefined,
+  reasoning: Array<ReasoningPart | ReasoningFilePart>,
 ): ReasoningDetail[] {
-  const details: ReasoningDetail[] = [];
-
-  for (const part of reasoning ?? []) {
-    if (part.type !== 'reasoning' || typeof part.text !== 'string') {
-      continue;
-    }
-
-    details.push(
+  return reasoning
+    .filter((part) => part.type === 'reasoning')
+    .map((part, index) =>
       toReasoningDetail({
         text: part.text,
-        providerMetadata: (part as { providerMetadata?: Record<string, Record<string, unknown>> })
-          .providerMetadata,
+        providerMetadata: part.providerOptions,
         id: `reasoning-${crypto.randomUUID()}`,
-        index: details.length,
+        index,
       }),
     );
-  }
-
-  return details;
 }
 
 function rejectUnsupportedChatParams(body: Record<string, unknown>) {
