@@ -57,7 +57,8 @@ const dictate: ChatPlatformAdapter['dictate'] = ({ onText, signal }) =>
 const unused = () => Promise.reject(new Error('not used'));
 
 const adapter: ChatPlatformAdapter = {
-  loadManifest: () => Promise.resolve({ defaultAgent: 'build', agents: [], transcribe: true }),
+  loadManifest: () =>
+    Promise.resolve({ defaultAgent: 'build', agents: [], transcribe: true, dictate: true }),
   createTransport: () => {
     throw new Error('not used');
   },

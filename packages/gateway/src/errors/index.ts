@@ -20,6 +20,7 @@ export {
   GatewayError,
   InvalidToolArgumentsError,
   isGatewayError,
+  ModelCannotStreamError,
   ModelIdError,
   ModelNotAllowedError,
   ModelNotFoundError,

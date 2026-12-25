@@ -187,6 +187,7 @@ export type {
   StartVideoOpts,
   StartVideoResult,
   StreamTextOpts,
+  StreamTranscribeOpts,
   TranscribeAudio,
   TranscribeOpts,
 } from './ai/types.js';
