@@ -96,7 +96,7 @@ With it, `commentsField()` in the panel shows only the list, and a comment poste
 
 Comments, the `@` menu and mentions name people the way the rest of the admin does:
 
-- **Name**: the users collection's `admin.useAsTitle`, then their email. Set `useAsTitle: 'name'` on a users collection with a name field to show names rather than emails.
+- **Name**: the users collection's `admin.useAsTitle`. When that is empty or an email address, comments and their notifications show the part of the email before the @, and the `@` menu shows the whole email. Set `useAsTitle: 'name'` on a users collection with a name field to show names.
 - **Picture**: the person's photo when the users collection lists [`avatarField()`](/fields/avatar), as everywhere else in the admin. A person without one is drawn as the app's [`admin.avatar`](/admin/overview) says, with no extra setting.
   - `'default'` (the default) shows initials.
   - `'gravatar'` shows each person's Gravatar, or their initials when they have none.
