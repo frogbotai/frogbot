@@ -125,7 +125,7 @@ function renderChat() {
   const onError = vi.fn();
   const view = render(
     <ChatProvider adapter={createRestChatAdapter({ fetch: server.fetch })}>
-      <Composer onError={onError} onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />
+      <Composer onError={onError} onSubmit={vi.fn()} />
     </ChatProvider>,
   );
 

@@ -3,16 +3,6 @@ import type { EmailAdapter as PayloadEmailAdapter } from 'payload';
 import { frogbotError } from '../errors/catalog.js';
 import { getFrogBotInstance } from '../instanceRegistry.js';
 import { isPieceInstance, pieceInstanceRuntime } from './definePiece.js';
-import type { EmailPieceInstance } from './types.js';
-
-export type EmailPiece = EmailPieceInstance;
-
-export function isEmailPiece(value: unknown): value is EmailPiece {
-  return (
-    isPieceInstance(value) &&
-    typeof pieceInstanceRuntime(value).definition.email?.send === 'function'
-  );
-}
 
 export function pieceEmailAdapter(piece: unknown): PayloadEmailAdapter {
   if (!isPieceInstance(piece)) {

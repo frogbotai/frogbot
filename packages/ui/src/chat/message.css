@@ -56,10 +56,6 @@
     max-width: 100%;
   }
 
-  .fb-message__body--user > .fb-message__attachments:not(:last-child) {
-    margin-bottom: 0.5rem;
-  }
-
   .fb-message__images {
     display: flex;
     flex-direction: column;

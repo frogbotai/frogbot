@@ -1,6 +1,7 @@
 import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
 import { auditLogPlugin } from '@frogbotai/plugin-audit-log';
 import { importExportPlugin } from '@frogbotai/plugin-import-export';
+import { mentionsPlugin } from '@frogbotai/plugin-mentions';
 import { lexicalEditor } from '@frogbotai/richtext-lexical';
 
 import { Activities } from '../../templates/crm/src/collections/Activities.js';
@@ -30,6 +31,7 @@ export default await buildTestConfig({
   endpoints: [seedEndpoint()],
   ai: { defaultModel: 'openai/gpt-5.4-mini', providers: { openai: true } },
   plugins: [
+    mentionsPlugin(),
     aiPolicyPlugin(),
     roles,
     auditLogPlugin({ overrides: { access: auditLogAccess } }),

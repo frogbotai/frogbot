@@ -1,6 +1,8 @@
 import type { PieceOAuthAccount, PieceOAuthRecipe } from 'frogbot/pieces';
 import { z } from 'zod';
 
+export { createGraphClient, type GraphRequest, MicrosoftGraphError } from './graph.js';
+
 export const microsoftClouds = {
   commercial: {
     loginHost: 'login.microsoftonline.com',

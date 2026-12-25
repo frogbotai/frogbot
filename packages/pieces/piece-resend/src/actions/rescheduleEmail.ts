@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { defineAction } from '../define.js';
 
-const input = z.object({ email_id: z.string() }).passthrough().extend({ scheduled_at: z.string() });
+const input = z.object({ email_id: z.string(), scheduled_at: z.string() });
 
 export const rescheduleEmail = defineAction({
   slug: 'rescheduleEmail',

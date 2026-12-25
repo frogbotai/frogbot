@@ -212,18 +212,17 @@ describe('MessageParts', () => {
   });
 
   it('shows a reloaded stopped call as its own Stopped row at every level, never Failed', () => {
-    const interrupted = { state: 'output-error', output: undefined };
+    const interrupted = {
+      state: 'output-error',
+      output: undefined,
+      errorText: 'Interrupted before the tool call completed.',
+      toolMetadata: { interrupted: true },
+    };
+
     const parts = [
       tool('read_page', 'a'),
-      tool('bash', 'b', {
-        ...interrupted,
-        errorText: 'Interrupted before the tool call completed.',
-        toolMetadata: { interrupted: true },
-      }),
-      tool('bash', 'c', {
-        ...interrupted,
-        errorText: 'Interrupted before the tool call completed.',
-      }),
+      tool('bash', 'b', interrupted),
+      tool('bash', 'c', interrupted),
       text('Done.'),
     ];
 

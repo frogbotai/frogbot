@@ -11,6 +11,6 @@ export const brandAirtableIcon: IconNode = [
   ],
 ];
 
-const BrandAirtableIcon = createLucideIcon('BrandAirtableIcon', brandAirtableIcon, 0, '0 0 24 24');
+const BrandAirtableIcon = createLucideIcon('BrandAirtableIcon', brandAirtableIcon, 0);
 
 export default BrandAirtableIcon;

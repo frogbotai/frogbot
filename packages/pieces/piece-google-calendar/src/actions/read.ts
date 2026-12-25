@@ -1,4 +1,4 @@
-import { quoted } from 'frogbot/pieces';
+import { quoted, times } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { requestOptions } from '../client.js';
@@ -24,8 +24,8 @@ export const getEvent = defineAction({
   output: eventOutput,
   idempotent: true,
   options: { calendarId: calendars() },
-  async run({ client, input, req }) {
-    const { data } = await client.events.get(input, requestOptions(req));
+  async run({ client, input, signal }) {
+    const { data } = await client.events.get(input, requestOptions(signal));
 
     return data as z.output<typeof eventOutput>;
   },
@@ -51,17 +51,15 @@ const listInput = z
     path: ['endDate'],
   });
 
-const listOutput = z
-  .object({
-    kind: z.string().nullish(),
-    etag: z.string().nullish(),
-    summary: z.string().nullish(),
-    timeZone: z.string().nullish(),
-    nextPageToken: z.string().nullish(),
-    nextSyncToken: z.string().nullish(),
-    items: z.array(eventOutput).optional(),
-  })
-  .passthrough();
+const listOutput = z.looseObject({
+  kind: z.string().nullish(),
+  etag: z.string().nullish(),
+  summary: z.string().nullish(),
+  timeZone: z.string().nullish(),
+  nextPageToken: z.string().nullish(),
+  nextSyncToken: z.string().nullish(),
+  items: z.array(eventOutput).optional(),
+});
 
 export const listEvents = defineAction({
   slug: 'listEvents',
@@ -83,7 +81,7 @@ export const listEvents = defineAction({
   output: listOutput,
   idempotent: true,
   options: { calendarId: calendars() },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return (
       await client.events.list(
         {
@@ -97,7 +95,7 @@ export const listEvents = defineAction({
           maxResults: input.maxResults,
           pageToken: input.pageToken,
         },
-        requestOptions(req),
+        requestOptions(signal),
       )
     ).data as z.output<typeof listOutput>;
   },
@@ -115,48 +113,43 @@ const freeBusyInput = z
   });
 
 const freeBusyError = z.object({ domain: z.string().nullish(), reason: z.string().nullish() });
-const freeBusyOutput = z
-  .object({
-    kind: z.string().nullish(),
-    timeMin: z.string().nullish(),
-    timeMax: z.string().nullish(),
-    calendars: z
-      .record(
-        z.string(),
-        z.object({
-          busy: z
-            .array(z.object({ start: z.string().nullish(), end: z.string().nullish() }))
-            .optional(),
-          errors: z.array(freeBusyError).optional(),
-        }),
-      )
-      .optional(),
-    groups: z
-      .record(
-        z.string(),
-        z.object({
-          calendars: z.array(z.string()).optional(),
-          errors: z.array(freeBusyError).optional(),
-        }),
-      )
-      .optional(),
-  })
-  .passthrough();
+const freeBusyOutput = z.looseObject({
+  kind: z.string().nullish(),
+  timeMin: z.string().nullish(),
+  timeMax: z.string().nullish(),
+  calendars: z
+    .record(
+      z.string(),
+      z.object({
+        busy: z
+          .array(z.object({ start: z.string().nullish(), end: z.string().nullish() }))
+          .optional(),
+        errors: z.array(freeBusyError).optional(),
+      }),
+    )
+    .optional(),
+  groups: z
+    .record(
+      z.string(),
+      z.object({
+        calendars: z.array(z.string()).optional(),
+        errors: z.array(freeBusyError).optional(),
+      }),
+    )
+    .optional(),
+});
 
 export const findFreeBusyPeriods = defineAction({
   slug: 'findFreeBusyPeriods',
   label: { en: 'Find free/busy periods' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'checked Google Calendar availability'
-      : `checked Google Calendar availability ${calls.length} times`,
+  summary: times('checked Google Calendar availability'),
   description:
     'Find busy intervals and per-calendar errors within a time range. Gaps between busy intervals are free.',
   input: freeBusyInput,
   output: freeBusyOutput,
   idempotent: true,
   options: { calendarIds: calendars() },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return (
       await client.freebusy.query(
         {
@@ -166,7 +159,7 @@ export const findFreeBusyPeriods = defineAction({
             items: input.calendarIds.map((id) => ({ id })),
           },
         },
-        requestOptions(req),
+        requestOptions(signal),
       )
     ).data as z.output<typeof freeBusyOutput>;
   },

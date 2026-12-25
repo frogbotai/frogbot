@@ -191,7 +191,7 @@ try {
 
   fs.writeFileSync(
     path.join(appRoot, 'src/main.tsx'),
-    `import { Button, Card, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Sidebar, SidebarInset, SidebarProvider } from '@frogbotai/ui'
+    `import { Button, Card, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@frogbotai/ui'
 import * as artifacts from '@frogbotai/ui/chat/artifacts'
 import * as chat from '@frogbotai/ui/chat'
 import { iconNames } from '@frogbotai/ui/icons/registry'
@@ -216,7 +216,7 @@ const adapter: chat.ChatPlatformAdapter = {
 
 createRoot(document.getElementById('root')!).render(
   <ThemeProvider mode="dark">
-    <SidebarProvider><Sidebar>Navigation</Sidebar><SidebarInset><chat.MessageList messages={[{ id: '1', role: 'assistant', parts: [{ type: 'text', text: 'Bundled chat' }] }]} /><chat.ChatProvider adapter={adapter}><chat.Chat agent="local" /></chat.ChatProvider><Card><Input aria-label="Message" /><Button>Send</Button></Card><Select defaultValue="one"><SelectTrigger aria-label="Choice"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="one">One</SelectItem></SelectContent></Select></SidebarInset></SidebarProvider>
+    <><chat.MessageList messages={[{ id: '1', role: 'assistant', parts: [{ type: 'text', text: 'Bundled chat' }] }]} /><chat.ChatProvider adapter={adapter}><chat.Chat agent="local" /></chat.ChatProvider><Card><Input aria-label="Message" /><Button>Send</Button></Card><Select defaultValue="one"><SelectTrigger aria-label="Choice"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="one">One</SelectItem></SelectContent></Select></>
   </ThemeProvider>,
 )
 `,

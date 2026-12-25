@@ -137,7 +137,7 @@ export function DocumentEditor({
     <LexicalComposer
       initialConfig={{
         namespace: 'FrogBotDocument',
-        nodes: [...documentNodes],
+        nodes: documentNodes,
         theme,
         editorState: () => $importDocument(markdown),
         onError: (error) => {
@@ -154,7 +154,7 @@ export function DocumentEditor({
       <CheckListPlugin />
       <LinkPlugin validateUrl={isLinkAddress} />
       <TablePlugin />
-      <MarkdownShortcutPlugin transformers={[...documentShortcutTransformers]} />
+      <MarkdownShortcutPlugin transformers={documentShortcutTransformers} />
       <MarkdownSync markdown={markdown} onChange={onChange} onSelection={onSelection} />
       <DocumentToolbar {...(onAsk ? { onAsk } : {})} />
       <DocumentTableTools />

@@ -1,13 +1,6 @@
 import { z } from 'zod';
 
-import {
-  correctedFormat,
-  dayjs,
-  formatSchema,
-  parseTime,
-  timeSchema,
-  timeZoneSchema,
-} from '../date.js';
+import { clockInput, correctedFormat, dayjs, parseTime } from '../date.js';
 import { defineAction } from '../define.js';
 
 const months = [
@@ -28,10 +21,7 @@ const months = [
 const input = z.object({
   month: z.number().int().min(1).max(12).meta({ label: 'Month' }),
   day: z.number().int().min(1).max(31).default(1).meta({ label: 'Day of Month' }),
-  time: timeSchema,
-  currentTime: z.boolean().default(false).meta({ label: 'Use Current Time' }),
-  timeFormat: formatSchema.meta({ label: 'To Time Format' }),
-  timeZone: timeZoneSchema,
+  ...clockInput,
 });
 
 export const nextDayOfYear = defineAction({
@@ -50,10 +40,7 @@ export const nextDayOfYear = defineAction({
     const selectedTime = value.currentTime ? now.format('HH:mm') : value.time;
     const { hours, minutes } = parseTime(selectedTime);
     const createOccurrence = (year: number, day: number) =>
-      dayjs.tz(
-        `${year}-${String(value.month).padStart(2, '0')}-${String(day).padStart(2, '0')}T${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`,
-        value.timeZone,
-      );
+      dayjs.tz(`${year}-${value.month}-${day} ${hours}:${minutes}:00`, value.timeZone);
 
     let result = createOccurrence(now.year(), value.day);
 

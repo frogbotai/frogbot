@@ -71,6 +71,23 @@ describe('SavedImageToolRender', () => {
     expect(container.querySelector('a[href="/f/deck.pdf"]')?.textContent).toBe('deck.pdf');
   });
 
+  it('draws a file as an image when only its extension says it is one', () => {
+    const { container } = render(
+      <SavedImageToolRender
+        part={call('output-available', {
+          output: {
+            files: [
+              { filename: 'hero.avif', url: '/f/hero.avif' },
+              { filename: 'icon.png', url: '/f/icon.png', mimeType: 'application/octet-stream' },
+            ],
+          },
+        })}
+      />,
+    );
+
+    expect(images(container)).toEqual(['/f/hero.avif', '/f/icon.png']);
+  });
+
   it('shows the error of a failed call and no image', () => {
     const { container } = render(
       <SavedImageToolRender

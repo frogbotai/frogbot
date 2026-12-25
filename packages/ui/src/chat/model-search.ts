@@ -1,27 +1,8 @@
-export type ModelSearchValue = {
-  normalized: string;
-  compact: string;
-};
+const compact = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
-export function normalizeModelSearch(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
-}
+/** Whether `query` matches one of a model's names or ids, ignoring case, spaces and punctuation. A blank query matches. */
+export function matchesModelSearch(query: string, values: readonly string[]): boolean {
+  const typed = compact(query);
 
-export function compactModelSearch(value: string): string {
-  return normalizeModelSearch(value).replaceAll(' ', '');
-}
-
-export function matchesModelSearch(query: string, values: readonly ModelSearchValue[]): boolean {
-  const normalized = normalizeModelSearch(query);
-
-  if (!normalized) return true;
-
-  const compact = compactModelSearch(normalized);
-
-  return values.some(
-    (value) => value.normalized.includes(normalized) || value.compact.includes(compact),
-  );
+  return values.some((value) => compact(value).includes(typed));
 }

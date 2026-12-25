@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { createPieceFile } from 'frogbot/pieces';
 import type { Where } from 'payload';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -165,6 +166,30 @@ describe('polling triggers', () => {
     await booted.frogbot.triggers.disable(inbox.id);
 
     expect((await rows()).map(({ agent }) => agent)).toEqual(['hourly', 'locked']);
+  });
+
+  it('saves a file while polling, with no signed-in user', async () => {
+    await setCursor('inbox', { since: 1 });
+
+    pollControl.run = async ({ req }) => {
+      const file = await createPieceFile(req, 'Poll', {
+        file: { data: Buffer.from('hello'), name: 'note.txt', mimeType: 'text/plain' },
+        overrideAccess: true,
+      });
+
+      return { events: [{ message: `saved ${file.filename}` }], cursor: { since: 2 } };
+    };
+
+    await poll('inbox');
+    await booted.frogbot.jobs.run({ queue: triggerQueue('inbox'), overrideAccess: true });
+
+    expect(pollDeliveries).toEqual([
+      { agent: 'inbox', event: { message: expect.stringMatching(/^saved note.*\.txt$/) } },
+    ]);
+
+    const { docs } = await booted.frogbot.find({ collection: 'files', overrideAccess: true });
+
+    expect(docs).toMatchObject([{ mimeType: 'text/plain', filesize: 5 }]);
   });
 
   it('stores a baseline on the first poll, then runs the handler once per new event', async () => {

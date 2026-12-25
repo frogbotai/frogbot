@@ -1,7 +1,7 @@
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
+import { findContactId } from '../contacts.js';
 import { defineAction } from '../define.js';
 import { format } from '../objects.js';
 import { crmRecord } from '../records.js';
@@ -26,37 +26,22 @@ export const createOrUpdateContact = defineAction({
   }),
   output: crmRecord,
   idempotent: false,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const properties = format(input.objectProperties, false);
-    const found = await client.request(
-      z.object({ results: z.array(z.object({ id: z.string() })) }),
-      {
-        method: 'POST',
-        path: '/crm/v3/objects/contacts/search',
-        body: {
-          limit: 1,
-          filterGroups: [
-            { filters: [{ propertyName: 'email', operator: 'EQ', value: input.email }] },
-          ],
-        },
-        signal: signal(req),
-      },
-    );
+    const id = await findContactId(client, input.email, signal);
 
-    const existing = found.results[0];
-
-    return existing
+    return id
       ? client.request(crmRecord, {
           method: 'PATCH',
-          path: `/crm/v3/objects/contacts/${existing.id}`,
+          path: `/crm/v3/objects/contacts/${id}`,
           body: { properties },
-          signal: signal(req),
+          signal,
         })
       : client.request(crmRecord, {
           method: 'POST',
           path: '/crm/v3/objects/contacts',
           body: { properties: { ...properties, email: input.email } },
-          signal: signal(req),
+          signal,
         });
   },
 });

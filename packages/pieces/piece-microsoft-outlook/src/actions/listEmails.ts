@@ -1,6 +1,6 @@
+import { times } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { identifier } from '../config.js';
 import { defineAction } from '../define.js';
 import { message } from '../mail.js';
@@ -9,8 +9,7 @@ import { listOutput, listPage, pageInput } from '../pagination.js';
 export const listEmails = defineAction({
   slug: 'listEmails',
   label: { en: 'List emails' },
-  summary: ({ calls }) =>
-    calls.length === 1 ? 'listed Outlook emails' : `listed Outlook emails ${calls.length} times`,
+  summary: times('listed Outlook emails'),
   description:
     'List one page of emails in a folder, newest first, with body, recipients and conversation id.',
   input: z.object({
@@ -22,7 +21,7 @@ export const listEmails = defineAction({
   }),
   output: listOutput(message),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return listPage(client, message, {
       path: `${client.mailbox}/mailFolders/${encodeURIComponent(input.folderId)}/messages`,
       query: {
@@ -33,7 +32,7 @@ export const listEmails = defineAction({
       },
       limit: input.limit,
       cursor: input.cursor,
-      signal: signal(req),
+      signal,
     });
   },
 });
