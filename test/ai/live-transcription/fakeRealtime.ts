@@ -39,7 +39,7 @@ export class FakeRealtimeSocket {
       }
     }
 
-    if (message.type === 'input_audio_buffer.commit') {
+    if (message.type === 'input_audio_buffer.commit' && realtime.mode !== 'stuck') {
       this.reply({
         type: 'conversation.item.input_audio_transcription.completed',
         item_id: 'item_1',

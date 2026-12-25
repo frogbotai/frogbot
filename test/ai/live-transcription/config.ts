@@ -6,9 +6,9 @@ export const usersSlug = 'users';
 export const usageSlug = 'usage-logs';
 export const model = 'openai/gpt-realtime-whisper';
 
-/** What the fake OpenAI realtime socket does: answer, fail with a vendor message, or stay silent. */
+/** What the fake OpenAI realtime socket does: answer, fail with a vendor message, hear nothing, or never finish. */
 export const realtime = {
-  mode: 'answer' as 'answer' | 'fail' | 'silent',
+  mode: 'answer' as 'answer' | 'fail' | 'silent' | 'stuck',
   audioBytes: 0,
   sessions: [] as unknown[],
   closed: 0,

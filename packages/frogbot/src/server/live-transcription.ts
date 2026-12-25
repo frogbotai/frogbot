@@ -90,6 +90,23 @@ async function readOpenBody(request: Request) {
   return { model: body.model, sampleRate, language: body.language };
 }
 
+async function readChunk(request: Request): Promise<Uint8Array> {
+  const parts: Uint8Array[] = [];
+  let bytes = 0;
+
+  for await (const part of request.body ?? []) {
+    bytes += part.byteLength;
+
+    if (bytes > MAX_CHUNK_BYTES) {
+      throw new BodyTooLargeError({ message: 'Audio chunk is too large.', param: 'body' });
+    }
+
+    parts.push(part);
+  }
+
+  return Buffer.concat(parts);
+}
+
 /**
  * Opens a live dictation: `{ model, sampleRate, language? }` in, Server-Sent Events out. The first
  * event is `session` with the id the audio goes to, then `text` events `{ text, final }`, then
@@ -124,14 +141,14 @@ export async function openLiveTranscription({
 
     idle = setTimeout(() => {
       idledOut = true;
-      abort.abort(new Error('No audio for 10 seconds'));
+      abort.abort(new Error('No audio or words for 10 seconds'));
     }, IDLE_MS);
   };
 
   const endAudio = () => {
-    clearTimeout(idle);
     if (!audioOpen) return;
     audioOpen = false;
+    touch();
     audio.close();
   };
 
@@ -142,6 +159,9 @@ export async function openLiveTranscription({
       audio: new ReadableStream<Uint8Array>({
         start: (controller) => {
           audio = controller;
+        },
+        cancel: () => {
+          audioOpen = false;
         },
       }),
       inputAudioFormat: { type: 'audio/pcm', rate: sampleRate },
@@ -186,6 +206,7 @@ export async function openLiveTranscription({
       let partial = '';
       try {
         for await (const part of result.fullStream) {
+          touch();
           if (part.type === 'error') throw part.error;
           if (part.type === 'transcript-delta') partial += part.delta;
           if (part.type === 'transcript-partial') partial = part.text;
@@ -257,11 +278,7 @@ export async function sendLiveAudio({
     return new Response(null, { status: 204 });
   }
 
-  const chunk = new Uint8Array(await request.arrayBuffer());
-
-  if (chunk.byteLength > MAX_CHUNK_BYTES) {
-    throw new BodyTooLargeError({ message: 'Audio chunk is too large.', param: 'body' });
-  }
+  const chunk = await readChunk(request);
 
   if (chunk.byteLength > 0) session.write(chunk);
 

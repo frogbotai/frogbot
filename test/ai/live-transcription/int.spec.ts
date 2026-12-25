@@ -74,6 +74,28 @@ describe('live transcription', () => {
     });
   }
 
+  function slowPost(id: string) {
+    const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+    const writer = writable.getWriter();
+    const response = fetch(`${booted.baseUrl}/api/v1/audio/transcriptions/live/${id}`, {
+      method: 'POST',
+      headers: { Authorization: tokens['owner@frogbot.local'] },
+      body: readable,
+      duplex: 'half',
+    } as RequestInit);
+
+    return {
+      response,
+      write: (bytes: Uint8Array) => writer.write(bytes),
+      finish: async (bytes: Uint8Array) => {
+        await writer.write(bytes);
+        await writer.close();
+
+        return response;
+      },
+    };
+  }
+
   async function openSession() {
     const response = await open({ model, sampleRate });
     const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
@@ -354,4 +376,42 @@ describe('live transcription', () => {
     expect(updates.at(-1)).toEqual({ text: 'Hello there', final: true });
     expect(realtime.audioBytes).toBe(120 * chunk.byteLength);
   });
+
+  it('ends a dictation whose vendor never sends the last words', async () => {
+    realtime.mode = 'stuck';
+    const closed = realtime.closed;
+    const { id, readAll } = await openSession();
+
+    await post(id, chunk);
+
+    expect((await post(`${id}/end`, '')).status).toBe(204);
+
+    expect(await readAll()).toContain('event: error\ndata: {"code":"failed"}');
+    expect(realtime.closed).toBeGreaterThan(closed);
+  }, 20_000);
+
+  it('ignores a chunk that finishes uploading after the vendor hung up', async () => {
+    realtime.mode = 'fail';
+    const { id, readAll } = await openSession();
+    const upload = slowPost(id);
+
+    await upload.write(chunk);
+    await post(id, chunk);
+
+    expect(await readAll()).toContain('event: error');
+    expect((await upload.finish(chunk)).status).toBe(204);
+  });
+
+  it('refuses an oversized chunk before the whole body arrives', async () => {
+    const { id, reader } = await openSession();
+    const upload = slowPost(id);
+
+    await upload.write(new Uint8Array(300 * 1024));
+
+    const response = await upload.response;
+
+    expect(response.status).toBe(413);
+
+    await reader.cancel();
+  }, 5_000);
 });
