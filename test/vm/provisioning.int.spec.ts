@@ -147,6 +147,55 @@ describe('frogbot.vm provisioning', () => {
     await frogbot.vm.delete({ id });
   });
 
+  it('exec.run ends when its signal aborts and the host never answers its start, and kills it if it did start', async () => {
+    const { id } = await frogbot.vm.create({});
+
+    await frogbot.vm.start({ id });
+
+    const answer = gate();
+    const killed = gate();
+    const original = vm.connect.bind(vm);
+
+    vi.spyOn(vm, 'connect').mockImplementation(async (ref) => {
+      const driver = await original(ref);
+
+      return {
+        ...driver,
+        exec: {
+          ...driver.exec,
+          start: async (args) => {
+            await answer.opened;
+            await driver.exec.start(args);
+          },
+          kill: async (args) => {
+            await driver.exec.kill(args);
+            killed.open();
+          },
+        },
+      };
+    });
+
+    const events = frogbot.vm.exec.run({
+      id,
+      execId: 'unanswered',
+      command: 'sleep 30',
+      signal: AbortSignal.timeout(50),
+    });
+
+    await expect(events[Symbol.asyncIterator]().next()).rejects.toMatchObject({
+      name: 'TimeoutError',
+    });
+
+    answer.open();
+    await killed.opened;
+
+    const sessions = await frogbot.vm.exec.list({ id });
+
+    expect(sessions.find(({ execId }) => execId === 'unanswered')?.running).toBe(false);
+
+    await frogbot.vm.delete({ id });
+  });
+
   it('a failed branch never turns into a fresh, empty machine on next use', async () => {
     const source = await frogbot.vm.create({});
 
@@ -272,6 +321,42 @@ describe('frogbot.vm provisioning', () => {
     expect(create).not.toHaveBeenCalled();
     expect(vm.simulate.machines()).toBe(machines);
     expect((await frogbot.vm.get({ id })).binding).toBeNull();
+  });
+
+  it('inspect asks the host about a VM that has no machine saved, and finds the one it made', async () => {
+    const original = vm.create.bind(vm);
+
+    vi.spyOn(vm, 'create').mockImplementationOnce(async (args) => {
+      await original(args);
+
+      throw new Error('answer lost');
+    });
+
+    const lookup = vi.spyOn(vm, 'lookup').mockRejectedValue(new Error('host offline'));
+
+    await expect(frogbot.vm.create({})).rejects.toThrow('answer lost');
+
+    const id = (await frogbot.vm.find({})).docs[0]?.id ?? '';
+
+    await expect(frogbot.vm.inspect({ id })).rejects.toThrow('host offline');
+    expect(await frogbot.vm.get({ id })).toMatchObject({ state: 'failed', binding: null });
+
+    lookup.mockRestore();
+
+    expect(await frogbot.vm.inspect({ id })).toMatchObject({
+      state: 'stopped',
+      binding: expect.any(Object),
+    });
+
+    await frogbot.vm.delete({ id });
+  });
+
+  it('inspect leaves a VM without a machine as it is', async () => {
+    const id = await failedRecord();
+
+    expect(await frogbot.vm.inspect({ id })).toMatchObject({ state: 'failed', binding: null });
+
+    await frogbot.vm.delete({ id });
   });
 
   it('a read on a VM still provisioning with no attempt running is refused', async () => {

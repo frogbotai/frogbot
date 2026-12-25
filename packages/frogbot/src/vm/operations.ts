@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBot } from '../frogbot.js';
+import { untilAborted } from '../utilities/untilAborted.js';
 import type { VMOperationKind } from './access.js';
 import { connectVM } from './drivers.js';
 import { bound, loadVM, requireAdapter, requireCapability } from './run.js';
@@ -79,18 +80,15 @@ export function createVMDriverAPI(
 
     signal?.throwIfAborted();
 
-    await driver.exec.start({ execId, ...start });
-
-    if (signal?.aborted) {
-      await driver.exec.kill({ execId }).catch(() => undefined);
-      signal.throwIfAborted();
-    }
-
-    const kill = () => void driver.exec.kill({ execId }).catch(() => undefined);
+    const starting = driver.exec.start({ execId, ...start });
+    const kill = () =>
+      void starting.then(() => driver.exec.kill({ execId })).catch(() => undefined);
 
     signal?.addEventListener('abort', kill, { once: true });
 
     try {
+      await untilAborted(starting, signal);
+
       let after = 0;
 
       for (;;) {
