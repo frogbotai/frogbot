@@ -10,6 +10,7 @@ import type {
   CollectionConfig,
   DocID,
 } from '../collections/config/types.js';
+import type { FrogBotConfig } from '../config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -30,6 +31,24 @@ export type ChatArtifactsExtension = {
   /** Runs before a chat is deleted for good, while its files still exist. */
   beforeChatDelete?: CollectionBeforeDeleteHook;
 };
+
+/** What plugins added with `extendChatArtifacts`, in order. */
+export function chatArtifactsExtensions({ custom }: FrogBotConfig): ChatArtifactsExtension[] {
+  return custom?.frogbot?.chatArtifacts ?? [];
+}
+
+/** Adds a plugin's extension to the chat artifacts collection. */
+export function extendChatArtifacts(
+  config: FrogBotConfig,
+  extension: ChatArtifactsExtension,
+): FrogBotConfig {
+  const chatArtifacts = [...chatArtifactsExtensions(config), extension];
+
+  return {
+    ...config,
+    custom: { ...config.custom, frogbot: { ...config.custom?.frogbot, chatArtifacts } },
+  };
+}
 
 /**
  * Set on a write's `context`, to the run's chat id, to save it as the agent's. Only core's artifact

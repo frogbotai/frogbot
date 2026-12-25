@@ -6,7 +6,11 @@ export { CELL_EDIT_FIELD_TYPES, getCellEditMode } from '../admin/views/cellEdit.
 export type { SummaryKind } from '../admin/views/summary.js';
 export { getSummaryKind, SUMMARY_OPERATIONS } from '../admin/views/summary.js';
 export { canUseAgent, listAgents } from '../agents/service.js';
-export { ARTIFACT_DETACH_CHAT_CONTEXT_KEY, CHAT_ARTIFACTS_SLUG } from '../artifacts/collection.js';
+export {
+  ARTIFACT_DETACH_CHAT_CONTEXT_KEY,
+  CHAT_ARTIFACTS_SLUG,
+  extendChatArtifacts,
+} from '../artifacts/collection.js';
 export { executeAuthStrategy } from '../auth/executeAuthStrategy.js';
 export { localSignInPath } from '../auth/localSignIn.js';
 export type { SignInFailure } from '../auth/signIn/failure.js';

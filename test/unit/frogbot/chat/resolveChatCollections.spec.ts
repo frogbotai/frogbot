@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   CHAT_ARTIFACTS_SLUG,
   type ChatArtifactsExtension,
+  extendChatArtifacts,
 } from '../../../../packages/frogbot/src/artifacts/collection.js';
 import { CHAT_ASSETS_SLUG } from '../../../../packages/frogbot/src/chat/collections/assets.js';
 import { PERSON_CHATS } from '../../../../packages/frogbot/src/chat/collections/chats.js';
@@ -309,7 +310,7 @@ describe('resolveChatCollections', () => {
     ).toThrow(`[frogbot] Field '${name}' on collection 'turns' is reserved by chat persistence.`);
   });
 
-  describe('with a `_chatArtifacts` extension', () => {
+  describe('with an extension from a plugin', () => {
     const extension: ChatArtifactsExtension = {
       collection: (collection, { chatsSlug }) => ({
         ...collection,
@@ -329,10 +330,12 @@ describe('resolveChatCollections', () => {
       };
 
       const { collections } = resolveChatCollections(
-        make([{ slug: 'chats', chat: true, fields: [], hooks: { beforeDelete: [own] } }], {
-          agents: [{ ...agents[0], artifacts: [report] }],
-          _chatArtifacts: [extension],
-        }),
+        extendChatArtifacts(
+          make([{ slug: 'chats', chat: true, fields: [], hooks: { beforeDelete: [own] } }], {
+            agents: [{ ...agents[0], artifacts: [report] }],
+          }),
+          extension,
+        ),
       );
 
       const artifacts = collections.find(({ slug }) => slug === CHAT_ARTIFACTS_SLUG);
@@ -345,7 +348,7 @@ describe('resolveChatCollections', () => {
     });
 
     it('ignores it when no agent has artifacts', () => {
-      const { collections } = resolveChatCollections(make([], { _chatArtifacts: [extension] }));
+      const { collections } = resolveChatCollections(extendChatArtifacts(make([]), extension));
 
       expect(slugs(collections)).not.toContain(CHAT_ARTIFACTS_SLUG);
       expect(collections.find(({ slug }) => slug === 'chats')?.hooks?.beforeDelete).not.toContain(

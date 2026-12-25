@@ -1,5 +1,9 @@
 import type { CollectionView } from '../admin/views/types.js';
-import { CHAT_ARTIFACTS_SLUG, defaultChatArtifactsCollection } from '../artifacts/collection.js';
+import {
+  CHAT_ARTIFACTS_SLUG,
+  chatArtifactsExtensions,
+  defaultChatArtifactsCollection,
+} from '../artifacts/collection.js';
 import { collectArtifactKinds } from '../artifacts/sanitize.js';
 import { cascadeDelete } from '../collections/config/cascadeDelete.js';
 import { resolveMarkedCollection } from '../collections/config/resolveMarkedCollection.js';
@@ -129,7 +133,7 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
   const userSlug = resolveUserSlug(config);
   const kinds = collectArtifactKinds(config.agents);
   const hasArtifacts = kinds.length > 0;
-  const extensions = config._chatArtifacts ?? [];
+  const extensions = chatArtifactsExtensions(config);
   const beforeChatDelete = extensions.flatMap((extension) => extension.beforeChatDelete ?? []);
 
   const withChats = resolveMarkedCollection({
