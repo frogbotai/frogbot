@@ -3,9 +3,10 @@
 import { type PointerEvent, type RefObject, useEffect, useRef, useState } from 'react';
 
 import { useEdgeAutoScroll } from '../calendar/useEdgeAutoScroll.js';
+import { trackGesture } from '../calendar/useGesture.js';
 import type { TimelineDateOnly, TimelineMode, TimelineRange } from './core.js';
 import { createSpan, createTimelineRange, type TimelineCreateRange } from './create.js';
-import { ROW_HEIGHT, TRACK_PADDING, visibleTrack } from './trackGeometry.js';
+import { ROW_HEIGHT, sidewaysDrag, TRACK_PADDING, visibleTrack } from './trackGeometry.js';
 
 /** A create in progress on one band: the hovered day, or the days a press has drawn so far. */
 export type TimelineCreateDraft = {
@@ -17,9 +18,6 @@ export type TimelineCreateDraft = {
   /** The bar row under the pointer, where the outline is drawn. */
   row: number;
 };
-
-const MOUSE_THRESHOLD = 4;
-const TOUCH_THRESHOLD = 8;
 
 const HOVER_MODES: TimelineMode[] = ['day', 'week'];
 
@@ -142,7 +140,6 @@ export function useTimelineCreate({
 
     const track = pointer.currentTarget;
     const touch = pointer.pointerType === 'touch';
-    const threshold = touch ? TOUCH_THRESHOLD : MOUSE_THRESHOLD;
     const startX = pointer.clientX;
     const startScroll = scroller.current?.scrollLeft ?? 0;
     const left = track.getBoundingClientRect().left + startScroll;
@@ -165,10 +162,6 @@ export function useTimelineCreate({
       edge.end();
       pressing.current = false;
       setDraft(null);
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', finish);
-      window.removeEventListener('pointercancel', stop);
-      window.removeEventListener('keydown', cancel);
     };
 
     draw.current = (clientX) => {
@@ -179,30 +172,25 @@ export function useTimelineCreate({
       setDraft({ band, drawing: true, row, ...createSpan(from, to, mode) });
     };
 
-    const move = (event: globalThis.PointerEvent) => {
-      if (to === undefined && Math.abs(event.clientX - startX) < threshold) return;
-      if (touch) return stop();
-      if (to === undefined) edge.begin({ x: startX, y: event.clientY });
-      edge.move({ x: event.clientX, y: event.clientY });
-      draw.current(event.clientX);
-    };
+    trackGesture({
+      element: track,
+      onCancel: stop,
+      onDrag: (point) => {
+        if (touch) return;
+        if (to === undefined) edge.begin({ x: startX, y: point.y });
+        edge.move(point);
+        draw.current(point.x);
+      },
+      onEnd: (_, dragged) => {
+        stop();
+        if (touch && dragged) return;
 
-    const finish = () => {
-      const span = createSpan(from, to, mode);
-
-      stop();
-      before?.();
-      onCreate(createTimelineRange(span, range, dateOnly), band);
-    };
-
-    const cancel = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') stop();
-    };
-
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', finish);
-    window.addEventListener('pointercancel', stop);
-    window.addEventListener('keydown', cancel);
+        before?.();
+        onCreate(createTimelineRange(createSpan(from, to, mode), range, dateOnly), band);
+      },
+      press: pointer,
+      startsDrag: sidewaysDrag(touch),
+    });
 
     return true;
   };

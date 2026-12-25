@@ -198,6 +198,26 @@ describe('timeline create (310)', () => {
     expect(ghost(container)).toBeNull();
   });
 
+  it('switching windows cancels a drawn range and creates nothing', () => {
+    const onCreate = vi.fn();
+    const { container } = renderTimeline({ onCreate });
+
+    pointer(track(container, 'mobile'), 'pointerdown', 10);
+    pointer(window, 'pointermove', 3 * DAY_WIDTH);
+
+    expect(ghost(container)?.dataset.kind).toBe('draw');
+
+    fireEvent.blur(window);
+
+    expect(ghost(container)).toBeNull();
+
+    pointer(window, 'pointermove', 4 * DAY_WIDTH);
+    pointer(window, 'pointerup', 4 * DAY_WIDTH);
+
+    expect(ghost(container)).toBeNull();
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
   it('a touch never draws: a swipe creates nothing', () => {
     const onCreate = vi.fn();
     const { container } = renderTimeline({ onCreate });

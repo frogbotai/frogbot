@@ -47,9 +47,10 @@ export function useSnapKeys(onChange?: () => void): RefObject<SnapKeys> {
 }
 
 /**
- * Follows one press from `pointerdown` to its end (§7, §8.2): it becomes a drag once it moves
- * 4 px, and it is cancelled by Esc, the window losing focus, the tab hiding, a window resize,
+ * Follows one press from `pointerdown` to its end (§7, §8.2): it becomes a drag once `startsDrag`
+ * says so, and it is cancelled by Esc, the window losing focus, the tab hiding, a window resize,
  * `pointercancel`, or losing pointer capture without a release. `onEnd` gets whether it was a drag.
+ * Only a drag captures the pointer, so a plain click still lands on what was pressed.
  */
 export function trackGesture({
   dragging = false,
@@ -58,6 +59,7 @@ export function trackGesture({
   onDrag,
   onEnd,
   press,
+  startsDrag = isDrag,
 }: {
   /** Starts as a drag already, as a long-press does. */
   dragging?: boolean;
@@ -66,14 +68,18 @@ export function trackGesture({
   onDrag: (point: GesturePoint) => void;
   onEnd: (point: GesturePoint, dragged: boolean) => void;
   press: { clientX: number; clientY: number; pointerId: number };
+  /** Whether the press has moved far enough to be a drag. @default 4 px in any direction */
+  startsDrag?: (from: GesturePoint, to: GesturePoint) => boolean;
 }): () => void {
   const origin = { x: press.clientX, y: press.clientY };
   let dragged = dragging;
   let done = false;
 
-  try {
-    element.setPointerCapture(press.pointerId);
-  } catch {}
+  const capture = () => {
+    try {
+      element.setPointerCapture(press.pointerId);
+    } catch {}
+  };
 
   const stop = () => {
     done = true;
@@ -96,8 +102,13 @@ export function trackGesture({
   const move = (event: PointerEvent) => {
     if (event.pointerId !== press.pointerId) return;
     const point = { x: event.clientX, y: event.clientY };
-    if (!dragged && !isDrag(origin, point)) return;
-    dragged = true;
+
+    if (!dragged) {
+      if (!startsDrag(origin, point)) return;
+      dragged = true;
+      capture();
+    }
+
     onDrag(point);
   };
 
@@ -118,11 +129,15 @@ export function trackGesture({
     if (document.visibilityState === 'hidden') cancel();
   };
 
-  const lost = () => {
+  const lost = (event: PointerEvent) => {
+    if (event.target !== element) return;
+
     queueMicrotask(() => {
       if (!done) cancel();
     });
   };
+
+  if (dragging) capture();
 
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
