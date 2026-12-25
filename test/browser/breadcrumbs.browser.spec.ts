@@ -401,99 +401,6 @@ test('saving a new task labels its edit page with the task title', async ({ page
 test('a new chat label follows the placeholder, generated, and renamed titles', async ({
   page,
 }) => {
-  const diag: string[] = [];
-  const now = () => Date.now() % 1_000_000;
-
-  page.on('request', (r) => {
-    if (/\/api\/(chats|frogbot\/chat\/suggest)/.test(r.url())) {
-      diag.push(`${now()} > ${r.method()} ${r.url().slice(21, 60)} ${r.postData() ?? ''}`);
-    }
-  });
-
-  page.on('requestfailed', (r) =>
-    diag.push(`${now()} ! ${r.method()} ${r.url().slice(21, 60)} ${r.failure()?.errorText}`),
-  );
-
-  page.on('response', (r) => {
-    if (/\/api\/(chats|frogbot\/chat\/suggest)/.test(r.url())) {
-      void r.text().then(
-        (t) =>
-          diag.push(
-            `${now()} < ${r.status()} ${r.request().method()} ${r.url().slice(21, 60)} ${t.slice(0, 0)}${(/"title":"[^"]*"/.exec(t) ?? [t.slice(0, 60)])[0]}`,
-          ),
-        () => {},
-      );
-    }
-  });
-
-  await page.addInitScript(() => {
-    const w = window as unknown as { zz: string[] };
-    w.zz = [];
-
-    const at = () => Math.round(performance.timeOrigin + performance.now()) % 1_000_000;
-    const own = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
-
-    Object.defineProperty(HTMLInputElement.prototype, 'value', {
-      ...own,
-      set(this: HTMLInputElement, next: string) {
-        if (this.getAttribute('aria-label') === 'Chat title') {
-          const stack = (new Error().stack ?? '').replace(/https?:[^ \n]*chunks/g, '').split('\n');
-
-          w.zz.push(
-            `${at()} SET ${next} | was ${own.get!.call(this)} | ${stack.slice(1, 12).join(' < ')}`,
-          );
-        }
-
-        own.set!.call(this, next);
-      },
-    });
-
-    let last = '';
-
-    setInterval(() => {
-      const el = document.querySelector<HTMLInputElement>('input[aria-label="Chat title"]');
-      if (!el) return;
-
-      const key = Object.keys(el).find((name) => name.startsWith('__reactProps'));
-      const props = key ? (el as unknown as Record<string, { value?: string }>)[key] : undefined;
-      const tracker = (el as unknown as { _valueTracker?: { getValue: () => string } })
-        ._valueTracker;
-
-      const line = `dom=${own.get!.call(el)} props=${props?.value} tracker=${tracker?.getValue()}`;
-
-      if (line === last) return;
-      last = line;
-      w.zz.push(`${at()} ${line}`);
-    }, 4);
-
-    for (const type of [
-      'focusin',
-      'focusout',
-      'select',
-      'input',
-      'change',
-      'beforeinput',
-      'compositionstart',
-      'compositionend',
-      'pointerdown',
-      'pointerup',
-      'click',
-      'keydown',
-    ]) {
-      window.addEventListener(
-        type,
-        (e) => {
-          const el = e.target as HTMLInputElement;
-
-          w.zz.push(
-            `${Date.now() % 1_000_000} ${type} ${el.tagName} ${(el.getAttribute?.('aria-label') ?? el.textContent ?? '').slice(0, 24)} ${el.value ?? ''}`,
-          );
-        },
-        true,
-      );
-    }
-  });
-
   const reply = held();
   const title = held();
   const chatDocument = held();
@@ -560,17 +467,7 @@ test('a new chat label follows the placeholder, generated, and renamed titles', 
   await page.getByRole('textbox', { name: 'Chat title' }).fill(renamedTitle);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
 
-  await expect(recents(page).getByRole('link', { name: renamedTitle, exact: true }))
-    .toBeVisible()
-    .catch(async (error) => {
-      const events = await page.evaluate(() =>
-        (window as unknown as { zz: string[] }).zz.slice(-80),
-      );
-
-      console.log(`DIAG\n${diag.slice(-24).join('\n')}\n--\n${events.join('\n')}\nEND`);
-      throw error;
-    });
-
+  await expect(recents(page).getByRole('link', { name: renamedTitle, exact: true })).toBeVisible();
   await expectChatLabel(page, renamedTitle);
   await expectNoReload(page);
 
