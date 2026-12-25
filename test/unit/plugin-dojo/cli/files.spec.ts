@@ -4,7 +4,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { ShareCollection } from '../../../../packages/plugins/plugin-dojo/src/cli/files.js';
-import { shareFiles } from '../../../../packages/plugins/plugin-dojo/src/cli/files.js';
+import {
+  databaseFile,
+  shareFiles,
+} from '../../../../packages/plugins/plugin-dojo/src/cli/files.js';
 import { git, gitRepo, tempDir, writeFiles } from './helpers.js';
 
 const collections: ShareCollection[] = [
@@ -199,6 +202,20 @@ describe('shareFiles', () => {
     );
   });
 
+  it('leaves out a database whose URL has encoded characters', async () => {
+    const root = await tempDir();
+
+    await writeFiles(root, { ...shipped, 'data/my db.db': '', 'data/my db.db-wal': '' });
+
+    const { files } = await shareFiles({
+      root,
+      collections: [],
+      databaseUrl: 'file:./data/my%20db.db',
+    });
+
+    expect(files.sort()).toEqual(Object.keys(shipped).sort());
+  });
+
   it('accepts a file:// database URL and ignores a database outside the app', async () => {
     const root = await tempDir();
 
@@ -218,5 +235,20 @@ describe('shareFiles', () => {
 
     expect(inApp.files).not.toContain('db/app.db');
     expect(outside.files.sort()).toEqual([...Object.keys(shipped), 'db/app.db'].sort());
+  });
+});
+
+describe('databaseFile', () => {
+  it('reads the database path from a file: URL', () => {
+    expect(databaseFile('file:/data/frogbot.db', '/app')).toBe('/data/frogbot.db');
+    expect(databaseFile('file:./frogbot.db?mode=rw', '/app')).toBe('/app/frogbot.db');
+    expect(databaseFile('postgres://x', '/app')).toBeUndefined();
+    expect(databaseFile('file::memory:', '/app')).toBeUndefined();
+  });
+
+  it('decodes the path once, and names no file for a URL it cannot decode', () => {
+    expect(databaseFile('file:./my%20db.db', '/app')).toBe('/app/my db.db');
+    expect(databaseFile('file:///data/my%2520db.db', '/app')).toBe('/data/my%20db.db');
+    expect(databaseFile('file:./100%.db', '/app')).toBeUndefined();
   });
 });

@@ -58,7 +58,8 @@ export async function shareFiles({
       : [],
   );
 
-  const database = databasePath(root, databaseUrl);
+  const file = databaseFile(databaseUrl, root);
+  const database = file && inside(root, file);
 
   const kept = candidates.filter(
     (path) =>
@@ -148,15 +149,18 @@ function ignoredBy(scoped: GitignoreRules[], path: string, isDir: boolean): bool
   return false;
 }
 
-function databasePath(root: string, url: string | undefined): string | undefined {
+/** The SQLite file a `file:` URL names, as the app's own process opens it. */
+export function databaseFile(url: string | undefined, cwd: string): string | undefined {
   if (!url?.startsWith('file:')) return undefined;
 
   const [location = ''] = url.split('?');
 
   try {
-    const path = location.startsWith('file://') ? fileURLToPath(location) : location.slice(5);
+    const path = location.startsWith('file://')
+      ? fileURLToPath(location)
+      : decodeURIComponent(location.slice('file:'.length));
 
-    return inside(root, resolve(root, path));
+    return path && path !== ':memory:' ? resolve(cwd, path) : undefined;
   } catch {
     return undefined;
   }
