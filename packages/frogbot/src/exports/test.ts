@@ -7,6 +7,8 @@ export { continueTurn } from '../chat/turn/continueTurn.js';
 export { runQueuedTurn } from '../chat/turn/queue.js';
 export { listPendingCalls, settleClientToolCall } from '../chat/turn/settle.js';
 export { claimTurn, findTurnState, releaseTurn } from '../chat/turn/state.js';
+export type { UndoChangeProps, UndoChangeResult } from '../chat/undoChange.js';
+export { undoChange } from '../chat/undoChange.js';
 export type { FrogBotSanitizedConfig } from '../config/sanitized.js';
 export { compareAndSet, updateIfVersion } from '../database/compareAndSet.js';
 export { ensureAutonumbers } from '../fields/baseFields/autonumber/counter.js';

@@ -112,6 +112,24 @@ describe('updateToolOutput', () => {
     expect(after.version).toBe((before.version ?? 0) + 1);
   });
 
+  it('runs an output function on the stored output, so two updates at once both keep their change', async () => {
+    const req = await booted.frogbot.createRequest({});
+    const update = (key: string) =>
+      updateToolOutput({
+        req,
+        chatId,
+        toolCallId: 'call-done',
+        toolName: 'lookup',
+        output: (current: unknown) => ({ ...(current as object), [key]: true }),
+      });
+
+    await expect(Promise.all([update('first'), update('second')])).resolves.toEqual([true, true]);
+
+    expect((await stored()).parts[1]).toMatchObject({
+      output: { status: 'queued', first: true, second: true },
+    });
+  });
+
   it('returns false for an unknown call, and for a call that did not finish', async () => {
     const req = await booted.frogbot.createRequest({});
     const before = await stored();

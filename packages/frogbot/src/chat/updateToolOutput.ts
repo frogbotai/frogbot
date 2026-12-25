@@ -19,11 +19,19 @@ export type UpdateToolOutputProps = {
   toolName: string;
   /** Picks the call by its current output when the chat has several of this tool's calls with this ID. */
   matches?: (output: unknown) => boolean;
-  /** The result that replaces the stored one. The model reads it on the chat's next turn. */
+  /**
+   * The result that replaces the stored one, or a function of the stored one that returns it. A
+   * function runs again on each re-read, so a change another request saved in between is kept. The
+   * model reads the result on the chat's next turn.
+   */
   output: unknown;
 };
 
 const PAGE = 20;
+
+function isUpdater(output: unknown): output is (current: unknown) => unknown {
+  return typeof output === 'function';
+}
 
 type Find = Omit<UpdateToolOutputProps, 'output'>;
 
@@ -83,13 +91,18 @@ export async function updateToolOutput({
 
     if (!part || !isToolPart(part) || part.state !== 'output-available') return false;
 
+    const next = isUpdater(output) ? output(part.output) : output;
     const written = await updateMessageIfVersion({
       req,
       message,
       data: {
         parts: message.parts.map((candidate) =>
           candidate === part
-            ? { ...part, output, toolMetadata: { ...part.toolMetadata, [OUTPUT_UPDATED]: true } }
+            ? {
+                ...part,
+                output: next,
+                toolMetadata: { ...part.toolMetadata, [OUTPUT_UPDATED]: true },
+              }
             : candidate,
         ),
       },
