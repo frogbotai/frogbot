@@ -3,14 +3,14 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 
 import { type ComposerCommand, useComposerEditor } from './context.js';
-import { ComposerMenu, type ComposerMenuItem } from './menu.js';
+import { type TypeaheadItem, TypeaheadMenu } from './menu.js';
 import { $writePrompt, emptyPrompt } from './prompt.js';
 
 const SLASH = /^\/(\S*)$/;
 
 const COMMAND = /^\/(\S+)(?:\s+([\s\S]*))?$/;
 
-type CommandItem = ComposerMenuItem & { command: ComposerCommand };
+type CommandItem = TypeaheadItem & { command: ComposerCommand };
 
 export function matchCommand(text: string, commands: readonly ComposerCommand[] = []) {
   const [, id, rest = ''] = COMMAND.exec(text.trim()) ?? [];
@@ -24,7 +24,7 @@ export function SlashMenuPlugin() {
   const context = useComposerEditor();
 
   return (
-    <ComposerMenu<CommandItem>
+    <TypeaheadMenu<CommandItem>
       label="Commands"
       match={({ text }) => SLASH.exec(text)?.[1] ?? null}
       search={(query) => {

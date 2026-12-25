@@ -220,12 +220,7 @@ describe('MicControl', () => {
     const value = adapter(Response.json({ text: 'hello' }));
     const { container } = render(
       <ChatProvider adapter={value.adapter}>
-        <Composer
-          onSubmit={vi.fn()}
-          submitContent="Send"
-          stopContent="Stop"
-          modelPicker={<button type="button">Model</button>}
-        />
+        <Composer onSubmit={vi.fn()} modelPicker={<button type="button">Model</button>} />
       </ChatProvider>,
     );
 
@@ -312,7 +307,7 @@ describe('MicControl', () => {
 
     render(
       <ChatProvider adapter={value.adapter}>
-        <Composer onError={onError} onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />
+        <Composer onError={onError} onSubmit={vi.fn()} />
       </ChatProvider>,
     );
 
@@ -358,7 +353,7 @@ describe('MicControl', () => {
       const onSubmit = vi.fn();
       const view = render(
         <ChatProvider adapter={{ ...value.adapter, dictate }}>
-          <Composer onError={onError} onSubmit={onSubmit} submitContent="Send" stopContent="Stop" />
+          <Composer onError={onError} onSubmit={onSubmit} />
         </ChatProvider>,
       );
 
@@ -512,7 +507,7 @@ describe('MicControl', () => {
 
       const App = () => (
         <ChatProvider adapter={{ ...value.adapter, dictate: (options) => service(options) }}>
-          <Composer onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />
+          <Composer onSubmit={vi.fn()} />
         </ChatProvider>
       );
 

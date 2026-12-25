@@ -133,13 +133,7 @@ function renderComposer(props: Partial<ComposerProps> = {}) {
   const element = (next: Partial<ComposerProps>) => (
     <SidePanelProvider param={false}>
       <CapturePanel />
-      <Composer
-        adapter={adapter}
-        onSubmit={onSubmit}
-        submitContent="Send"
-        stopContent="Stop"
-        {...next}
-      />
+      <Composer adapter={adapter} onSubmit={onSubmit} {...next} />
     </SidePanelProvider>
   );
 
@@ -147,7 +141,7 @@ function renderComposer(props: Partial<ComposerProps> = {}) {
 
   const drop = (...files: File[]) =>
     fireEvent.drop(view.container.querySelector('form') as HTMLFormElement, {
-      dataTransfer: { files },
+      dataTransfer: { types: ['Files'], files },
     });
 
   const update = (next: Partial<ComposerProps>) => view.rerender(element({ ...props, ...next }));
@@ -212,8 +206,6 @@ describe('Composer', () => {
         onSubmit={onSubmit}
         afterAddMenu={<span>start</span>}
         beforeModelPicker={<span>end</span>}
-        submitContent="Send"
-        stopContent="Stop"
       />,
     );
 
@@ -239,7 +231,7 @@ describe('Composer', () => {
   });
 
   it('renders no tab-context control without an end slot', () => {
-    render(<Composer onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />);
+    render(<Composer onSubmit={vi.fn()} />);
 
     expect(screen.queryByRole('button', { name: 'Add tab context' })).toBeNull();
   });
@@ -247,7 +239,7 @@ describe('Composer', () => {
   it('always shows Send, greyed out until there is something to send', () => {
     const onSubmit = vi.fn();
 
-    render(<Composer onSubmit={onSubmit} submitContent="Send" stopContent="Stop" />);
+    render(<Composer onSubmit={onSubmit} />);
 
     const send = screen.getByRole('button', { name: 'Send' });
 
@@ -276,13 +268,7 @@ describe('Composer', () => {
     }
 
     render(
-      <Composer
-        MicButton={() => <span>Own mic</span>}
-        SendButton={OwnSend}
-        onSubmit={onSubmit}
-        submitContent="Send"
-        stopContent="Stop"
-      />,
+      <Composer MicButton={() => <span>Own mic</span>} SendButton={OwnSend} onSubmit={onSubmit} />,
     );
 
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
@@ -324,14 +310,7 @@ describe('Composer', () => {
   it('inserts text from a control at the caret, with the caret after it', async () => {
     const user = userEvent.setup();
 
-    render(
-      <Composer
-        afterAddMenu={<Snippet text="abc" />}
-        onSubmit={vi.fn()}
-        submitContent="Send"
-        stopContent="Stop"
-      />,
-    );
+    render(<Composer afterAddMenu={<Snippet text="abc" />} onSubmit={vi.fn()} />);
 
     type('Hello world');
     caretAt(5);
@@ -355,14 +334,7 @@ describe('Composer', () => {
   it('replaces the selected text with inserted text', async () => {
     const user = userEvent.setup();
 
-    render(
-      <Composer
-        afterAddMenu={<Snippet />}
-        onSubmit={vi.fn()}
-        submitContent="Send"
-        stopContent="Stop"
-      />,
-    );
+    render(<Composer afterAddMenu={<Snippet />} onSubmit={vi.fn()} />);
 
     type('Hello world');
 
@@ -385,14 +357,7 @@ describe('Composer', () => {
   it('inserts at the end of a prompt that never had a caret', async () => {
     const user = userEvent.setup();
 
-    render(
-      <Composer
-        afterAddMenu={<Snippet />}
-        onSubmit={vi.fn()}
-        submitContent="Send"
-        stopContent="Stop"
-      />,
-    );
+    render(<Composer afterAddMenu={<Snippet />} onSubmit={vi.fn()} />);
 
     act(() => {
       composerEditor().update(() => $writePrompt(prompt('Hello '), false), { discrete: true });
@@ -414,26 +379,11 @@ describe('Composer', () => {
       return null;
     }
 
-    const { rerender } = render(
-      <Composer
-        afterAddMenu={<Grab />}
-        onSubmit={vi.fn()}
-        submitContent="Send"
-        stopContent="Stop"
-      />,
-    );
+    const { rerender } = render(<Composer afterAddMenu={<Grab />} onSubmit={vi.fn()} />);
 
     type('Hello');
 
-    rerender(
-      <Composer
-        disabled
-        afterAddMenu={<Grab />}
-        onSubmit={vi.fn()}
-        submitContent="Send"
-        stopContent="Stop"
-      />,
-    );
+    rerender(<Composer disabled afterAddMenu={<Grab />} onSubmit={vi.fn()} />);
 
     act(() => {
       controls?.insertText('x');
@@ -447,17 +397,9 @@ describe('Composer', () => {
   it('stops while pending', () => {
     const onStop = vi.fn();
 
-    render(
-      <Composer
-        pending
-        onStop={onStop}
-        onSubmit={vi.fn()}
-        submitContent="Send"
-        stopContent="Stop"
-      />,
-    );
+    render(<Composer pending onStop={onStop} onSubmit={vi.fn()} />);
 
-    fireEvent.click(screen.getByText('Stop'));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
 
     expect(onStop).toHaveBeenCalledOnce();
   });
@@ -469,39 +411,27 @@ describe('Composer', () => {
         defaultValue="Draft"
         placeholder="Ask anything"
         onSubmit={vi.fn()}
-        submitContent="Send"
-        stopContent="Stop"
       />,
     );
 
     expect(composerText(composerInput('Ask'))).toBe('Draft');
     expect(screen.queryByText('Ask anything')).toBeNull();
 
-    rerender(
-      <Composer
-        key="empty"
-        placeholder="Ask anything"
-        onSubmit={vi.fn()}
-        submitContent="Send"
-        stopContent="Stop"
-      />,
-    );
+    rerender(<Composer key="empty" placeholder="Ask anything" onSubmit={vi.fn()} />);
 
     expect(screen.getByText('Ask anything').className).toBe('fb-composer-editor__placeholder');
     expect(composerInput().getAttribute('aria-placeholder')).toBe('Ask anything');
   });
 
   it('activates drag state only when uploads are enabled and files are dragged', () => {
-    const { container, rerender } = render(
-      <Composer onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />,
-    );
+    const { container, rerender } = render(<Composer onSubmit={vi.fn()} />);
 
     const form = container.querySelector('form') as HTMLFormElement;
 
     fireEvent.dragEnter(form, { dataTransfer: { types: ['Files'], files: [] } });
 
     expect(container.querySelector('.fb-composer__gradient')?.classList).not.toContain(
-      'fb-composer__gradient--dragging',
+      'fb-glow--active',
     );
 
     fireEvent.drop(form, { dataTransfer: { types: ['Files'], files: [new File(['x'], 'x.txt')] } });
@@ -511,38 +441,27 @@ describe('Composer', () => {
     const server = uploadServer();
     const adapter = createRestChatAdapter({ fetch: server.fetch, assetsSlug: 'assets' });
 
-    rerender(
-      <Composer adapter={adapter} onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />,
-    );
+    rerender(<Composer adapter={adapter} onSubmit={vi.fn()} />);
 
     fireEvent.dragEnter(form, { dataTransfer: { types: ['text/plain'], files: [] } });
 
     expect(container.querySelector('.fb-composer__gradient')?.classList).not.toContain(
-      'fb-composer__gradient--dragging',
+      'fb-glow--active',
     );
 
     fireEvent.dragEnter(form, { dataTransfer: { types: ['Files'], files: [] } });
 
     expect(container.querySelector('.fb-composer__gradient')?.classList).toContain(
-      'fb-composer__gradient--dragging',
+      'fb-glow--active',
     );
 
-    fireEvent.dragLeave(form, { relatedTarget: document.body });
+    fireEvent.dragLeave(form, { dataTransfer: { types: ['Files'], files: [] } });
 
     expect(container.querySelector('.fb-composer__gradient')?.classList).not.toContain(
-      'fb-composer__gradient--dragging',
+      'fb-glow--active',
     );
 
-    rerender(
-      <Composer
-        adapter={adapter}
-        disabled
-        defaultValue="Hello"
-        onSubmit={vi.fn()}
-        submitContent="Send"
-        stopContent="Stop"
-      />,
-    );
+    rerender(<Composer adapter={adapter} disabled defaultValue="Hello" onSubmit={vi.fn()} />);
 
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
     expect(composerInput().getAttribute('contenteditable')).toBe('false');
@@ -647,7 +566,7 @@ describe('Composer', () => {
   it('keeps 650 characters in the input and keeps a longer paste inline without storage', () => {
     const onSubmit = vi.fn();
 
-    render(<Composer onSubmit={onSubmit} submitContent="Send" stopContent="Stop" />);
+    render(<Composer onSubmit={onSubmit} />);
 
     expect(paste({ getData: () => 'a'.repeat(650), types: ['text/plain'] })).toBe(true);
     expect(screen.queryByTestId('attachment-card')).toBeNull();
@@ -675,12 +594,13 @@ describe('Composer', () => {
       assetsSlug: 'assets',
     });
 
-    const { container } = render(
-      <Composer adapter={adapter} onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />,
-    );
+    const { container } = render(<Composer adapter={adapter} onSubmit={vi.fn()} />);
 
     fireEvent.drop(container.querySelector('form') as HTMLFormElement, {
-      dataTransfer: { files: [new File(['notes'], 'notes.txt', { type: 'text/plain' })] },
+      dataTransfer: {
+        types: ['Files'],
+        files: [new File(['notes'], 'notes.txt', { type: 'text/plain' })],
+      },
     });
 
     expect(screen.queryByRole('button', { name: 'Add files' })).toBeNull();
@@ -1140,7 +1060,7 @@ describe('Composer', () => {
   });
 
   it('leaves a pasted file to the editor when the adapter cannot upload', () => {
-    render(<Composer onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />);
+    render(<Composer onSubmit={vi.fn()} />);
 
     expect(paste(clipboard({ files: [png('shot.png')], text: 'Copied caption' }))).toBe(true);
     expect(screen.queryByTestId('attachment-card')).toBeNull();
@@ -1149,24 +1069,14 @@ describe('Composer', () => {
   it('stops a pending turn with Escape or Ctrl+G, and does nothing otherwise', () => {
     const onStop = vi.fn();
 
-    const { rerender } = render(
-      <Composer
-        pending
-        onStop={onStop}
-        onSubmit={vi.fn()}
-        submitContent="Send"
-        stopContent="Stop"
-      />,
-    );
+    const { rerender } = render(<Composer pending onStop={onStop} onSubmit={vi.fn()} />);
 
     press('Escape');
     press('g', { ctrlKey: true });
 
     expect(onStop).toHaveBeenCalledTimes(2);
 
-    rerender(
-      <Composer onStop={onStop} onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />,
-    );
+    rerender(<Composer onStop={onStop} onSubmit={vi.fn()} />);
 
     press('Escape');
 
@@ -1177,15 +1087,7 @@ describe('Composer', () => {
     const onSubmit = vi.fn();
     const onBeforeSubmit = vi.fn(() => Promise.resolve(true));
 
-    render(
-      <Composer
-        pending
-        onBeforeSubmit={onBeforeSubmit}
-        onSubmit={onSubmit}
-        submitContent="Send"
-        stopContent="Stop"
-      />,
-    );
+    render(<Composer pending onBeforeSubmit={onBeforeSubmit} onSubmit={onSubmit} />);
 
     type('/model sonnet');
     press('Enter');
@@ -1206,14 +1108,7 @@ describe('Composer', () => {
     const onBeforeSubmit = vi.fn(() => false);
 
     render(
-      <Composer
-        pending
-        onBeforeSubmit={onBeforeSubmit}
-        onQueue={onQueue}
-        onSubmit={onSubmit}
-        submitContent="Send"
-        stopContent="Stop"
-      />,
+      <Composer pending onBeforeSubmit={onBeforeSubmit} onQueue={onQueue} onSubmit={onSubmit} />,
     );
 
     type('Later');
@@ -1250,7 +1145,7 @@ describe('Composer', () => {
 
       render(
         <ChatProvider adapter={adapter} composerHistory={storage}>
-          <Composer onSubmit={onSubmit} submitContent="Send" stopContent="Stop" />
+          <Composer onSubmit={onSubmit} />
         </ChatProvider>,
       );
 
@@ -1345,7 +1240,7 @@ describe('Composer', () => {
     it('reads the default localStorage list and ignores unreadable data', async () => {
       window.localStorage.setItem('frogbot:composer-history', '{not json');
 
-      render(<Composer onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />);
+      render(<Composer onSubmit={vi.fn()} />);
       await act(() => Promise.resolve());
 
       type('Hello');
@@ -1385,7 +1280,7 @@ describe('Composer', () => {
           composerHistory={storage}
           mentionSources={mentionSources}
         >
-          <Composer onSubmit={onSubmit} submitContent="Send" stopContent="Stop" {...props} />
+          <Composer onSubmit={onSubmit} {...props} />
         </ChatProvider>,
       );
 
@@ -1599,7 +1494,7 @@ describe('Composer', () => {
         return () => clearTimeout(timer);
       }, []);
 
-      return shown ? <Composer onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" /> : null;
+      return shown ? <Composer onSubmit={vi.fn()} /> : null;
     }
 
     const typed = new Promise<void>((resolve) => {
@@ -1799,8 +1694,6 @@ describe('Composer queue', () => {
         pending={pending}
         onStop={() => flushSync(() => setPending(false))}
         onSubmit={onSubmit}
-        submitContent="Send"
-        stopContent="Stop"
       />
     );
   }
@@ -1943,13 +1836,7 @@ describe('Composer queue', () => {
           commands={commands}
           composerHistory={{ load: () => [], save: vi.fn() }}
         >
-          <Composer
-            onQueue={onQueue}
-            onSubmit={vi.fn()}
-            submitContent="Send"
-            stopContent="Stop"
-            {...props}
-          />
+          <Composer onQueue={onQueue} onSubmit={vi.fn()} {...props} />
         </ChatProvider>,
       );
 
@@ -2037,13 +1924,7 @@ describe('+ menu', () => {
         commands={commands}
         composerHistory={{ load: () => [], save: vi.fn() }}
       >
-        <Composer
-          adapter={adapter}
-          onSubmit={vi.fn()}
-          submitContent="Send"
-          stopContent="Stop"
-          {...props}
-        />
+        <Composer adapter={adapter} onSubmit={vi.fn()} {...props} />
       </ChatProvider>,
     );
   }

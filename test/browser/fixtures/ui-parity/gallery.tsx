@@ -315,8 +315,6 @@ function Gallery({ theme }: { theme: string }) {
         <Composer
           onSubmit={noop}
           placeholder="Ask anything"
-          submitContent="Send"
-          stopContent="Stop"
           afterAddMenu={
             <ComposerSelect
               value="build"

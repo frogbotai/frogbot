@@ -73,8 +73,6 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `dockBlocking` | `boolean` | `false` | Hides the composer while `dockSlot` needs an answer. The draft is kept. |
 | `onBeforeSubmit` | `(prompt: ComposerSubmission) => boolean \| Promise<boolean>` | — | Called before each message is sent, with `{ text, mentions, attachments }`, except one queued while a reply runs or a question or approval waits. Return `true` to handle it yourself, such as a typed command. See [Typed commands](#typed-commands). |
 | `placeholder` | `string` | — | Text shown in the empty composer, such as `Ask anything`. |
-| `submitContent` | `ReactNode` | `'Send'` | Accessible label for the send button. |
-| `stopContent` | `ReactNode` | `'Stop'` | Accessible label for the stop button. |
 | `fallbackTitle` | `string` | `'Untitled'` | Sidebar title for the active chat before it has a title and before its first message has text. |
 | `errorContent` | `((error: Error) => ReactNode) \| false` | An inline alert with `error.message` | Renders errors above the composer, and a manifest failure in place of the chat. `false` hides inline errors. |
 | `onError` | `(error: Error) => void` | — | Called for reply, chat-action and microphone failures. Conflicts that `Chat` resolves itself are not reported. |
@@ -576,7 +574,6 @@ The composer row holds the + button, then `afterAddMenu`, then on the right `bef
 | `insertText` | `(text: string) => void` | Puts text at the caret, replacing any selection, and focuses the prompt. The text goes where the caret last was, or at the end if the prompt was never focused. |
 | `setRecording` | `(recording: boolean) => void` | Tells the composer the microphone is recording: `afterAddMenu`, `beforeModelPicker` and `modelPicker` hide so the recorder has room. |
 | `reportError` | `(error: Error) => void` | Reports a microphone failure to `Chat`'s [`onError`](#errors). |
-| `submitLabel`, `stopLabel` | `ReactNode` | The `submitContent` and `stopContent` labels. |
 
 ```tsx
 import { useComposer } from '@frogbotai/ui/chat'

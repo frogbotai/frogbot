@@ -44,11 +44,15 @@ export type {
   ComposerAttachInput,
   ComposerHandle,
   ComposerProps,
-  ComposerQueued,
-  ComposerSubmission,
 } from '../chat/composer/composer.js';
 export { Composer } from '../chat/composer/composer.js';
-export type { ComposerCommand, MentionItem, MentionSource } from '../chat/composer/context.js';
+export type {
+  ComposerCommand,
+  ComposerQueued,
+  ComposerSubmission,
+  MentionItem,
+  MentionSource,
+} from '../chat/composer/context.js';
 export type { ComposerControls, ComposerMenuItemProps } from '../chat/composer/controls.js';
 export {
   ComposerMenuItem,

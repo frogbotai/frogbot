@@ -41,14 +41,8 @@ import { deriveChatTitle } from './chat-history.js';
 import { ChatShell } from './chat-shell.js';
 import { ChatStatus } from './chat-status.js';
 import { todoCards, todoList } from './chat-todos.js';
-import {
-  Composer,
-  type ComposerAttachInput,
-  type ComposerHandle,
-  type ComposerQueued,
-  type ComposerSubmission,
-} from './composer/composer.js';
-import type { ComposerCommand } from './composer/context.js';
+import { Composer, type ComposerAttachInput, type ComposerHandle } from './composer/composer.js';
+import type { ComposerCommand, ComposerQueued, ComposerSubmission } from './composer/context.js';
 import { type ComposerMention, composerParts, type ComposerPrompt } from './composer/prompt.js';
 import type { ChatContextPart } from './context-parts.js';
 import { isFlagPart, renderFlagPart } from './flag-parts.js';
@@ -174,8 +168,6 @@ export type ChatProps = {
   dockBlocking?: boolean;
   onBeforeSubmit?: (prompt: ComposerSubmission) => boolean | Promise<boolean>;
   placeholder?: string;
-  submitContent?: ReactNode;
-  stopContent?: ReactNode;
   fallbackTitle?: string;
   errorContent?: ((error: Error) => ReactNode) | false;
   onError?: (error: Error) => void;
@@ -308,8 +300,6 @@ function ChatInner({
   reasoning,
   renderMessage,
   renderSidebar,
-  stopContent = 'Stop',
-  submitContent = 'Send',
   chatId: controlledChatId,
   chatIdControlled,
   providerDetail,
@@ -1458,8 +1448,6 @@ function ChatInner({
                   afterAddMenu={afterAddMenu}
                   beforeModelPicker={beforeModelPicker}
                   modelPicker={modelPicker}
-                  submitContent={submitContent}
-                  stopContent={stopContent}
                 />
               )}
             </div>
