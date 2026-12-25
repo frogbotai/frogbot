@@ -12,7 +12,7 @@ export type SpeakerNotesPopupState = {
 };
 
 export function openSpeakerNotesPopup(
-  onNavigate: (direction: 'prev' | 'next') => void,
+  onNavigate: (direction: 'previous' | 'next') => void,
 ): Window | null {
   const win = window.open('', 'frogbot-slides-speaker-notes', 'width=560,height=480');
 
@@ -75,7 +75,9 @@ export function openSpeakerNotesPopup(
     if (bodyEl) bodyEl.style.fontSize = `${fontSize}px`;
   });
 
-  win.document.getElementById('fb-sn-prev')?.addEventListener('click', () => onNavigate('prev'));
+  win.document
+    .getElementById('fb-sn-prev')
+    ?.addEventListener('click', () => onNavigate('previous'));
 
   win.document
     .getElementById('fb-sn-next-btn')

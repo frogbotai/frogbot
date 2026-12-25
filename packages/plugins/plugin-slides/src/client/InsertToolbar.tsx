@@ -8,7 +8,7 @@ import {
   SquareIcon,
   TableIcon,
 } from '@frogbotai/ui/icons';
-import { useState } from 'react';
+import { type ChangeEvent, useRef, useState } from 'react';
 
 import type { InsertElementSpec } from '../html-patch.js';
 import { renderShapeSvg } from '../hydrate.js';
@@ -18,17 +18,35 @@ import { type SelectedElementInfo, selectionName } from './canvas-geometry.js';
 
 type InsertToolbarProps = {
   onInsert: (spec: InsertElementSpec) => void;
-  onUpload: () => void;
   onAsk?: () => void;
   selected: SelectedElementInfo | null;
 };
 
 /** Keep insertion tools near the stage, with the same artwork used in the deck. */
-export function InsertToolbar({ onInsert, onUpload, onAsk, selected }: InsertToolbarProps) {
+export function InsertToolbar({ onInsert, onAsk, selected }: InsertToolbarProps) {
   const [open, setOpen] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const insert = (spec: InsertElementSpec) => {
     setOpen(false);
     onInsert(spec);
+  };
+
+  const insertImage = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+
+    event.target.value = '';
+
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        insert({ kind: 'image', src: reader.result, alt: file.name });
+      }
+    };
+
+    reader.readAsDataURL(file);
   };
 
   return (
@@ -56,12 +74,13 @@ export function InsertToolbar({ onInsert, onUpload, onAsk, selected }: InsertToo
         <button
           className="fb-slide-up-1"
           aria-label="Image from device"
-          onClick={onUpload}
+          onClick={() => fileInput.current?.click()}
           type="button"
         >
           <ImageIcon aria-hidden size={18} />
         </button>
       </Tooltip>
+      <input accept="image/*" hidden onChange={insertImage} ref={fileInput} type="file" />
       <Tooltip label="Table (⇧T)">
         <button
           className="fb-slide-up-1"

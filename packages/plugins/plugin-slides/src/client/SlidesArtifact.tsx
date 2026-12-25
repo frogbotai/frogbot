@@ -4,15 +4,7 @@ import './slides.css';
 
 import { useSidePanel, useSidePanelLayer } from '@frogbotai/ui';
 import type { ArtifactViewProps } from '@frogbotai/ui/chat/artifacts';
-import {
-  type ChangeEvent,
-  type DragEvent,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   deleteElementAtPath,
@@ -90,7 +82,6 @@ export function SlidesArtifact({
   const frameRef = useRef<HTMLDivElement>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const { revision, updatedBy } = artifact;
   const previous = useRef({ count: revision === 0 ? 0 : slideCount, revision });
 
@@ -165,24 +156,6 @@ export function SlidesArtifact({
 
     history.updateCurrentSlideHtml(html);
     setSelectedPath(newPath);
-  };
-
-  const handleImageUpload = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-
-    event.target.value = '';
-
-    if (!file) return;
-
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        handleInsertElement({ kind: 'image', src: reader.result, alt: file.name });
-      }
-    };
-
-    reader.readAsDataURL(file);
   };
 
   const handleDeleteSelectedElement = () => {
@@ -320,14 +293,6 @@ export function SlidesArtifact({
 
   return (
     <div className="fb-slides" data-view={viewMode} ref={rootRef} tabIndex={-1}>
-      <input
-        accept="image/*"
-        className="fb-slides-sr-only"
-        onChange={handleImageUpload}
-        ref={fileInputRef}
-        type="file"
-      />
-
       {streaming ? (
         <div className="fb-slides-stream-banner" role="status">
           <span>
@@ -488,7 +453,6 @@ export function SlidesArtifact({
             {!slideReadOnly ? (
               <InsertToolbar
                 onInsert={handleInsertElement}
-                onUpload={() => fileInputRef.current?.click()}
                 onAsk={askAboutSlide}
                 selected={selectedInfo}
               />

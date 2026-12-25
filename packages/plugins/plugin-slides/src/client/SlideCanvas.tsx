@@ -25,6 +25,7 @@ import {
   type SnapGuide,
 } from './canvas-geometry.js';
 import { beginDragMove, beginResize, beginRotate } from './canvas-interactions.js';
+import { SelectionOverlay } from './SelectionOverlay.js';
 import { TextFormatToolbar } from './TextFormatToolbar.js';
 import { useDeckFonts } from './useDeckFonts.js';
 import { useInlineEdit } from './useInlineEdit.js';
@@ -350,78 +351,16 @@ export function SlideCanvas({
           tabIndex={mode === 'present' ? 0 : undefined}
         />
 
-        {mode === 'edit' && hoverRect ? (
-          <div
-            className="fb-slides-hover-box"
-            style={{
-              left: `${hoverRect.x}px`,
-              top: `${hoverRect.y}px`,
-              width: `${hoverRect.w}px`,
-              height: `${hoverRect.h}px`,
-            }}
+        {mode === 'edit' ? (
+          <SelectionOverlay
+            editing={Boolean(editingPath)}
+            guides={snapGuides}
+            hover={hoverRect}
+            onResize={handleMouseDownResize}
+            onRotate={handleMouseDownRotate}
+            scale={scale}
+            selected={selectedRect}
           />
-        ) : null}
-
-        {mode === 'edit' && selectedRect ? (
-          <div
-            className={`fb-slides-selection-box ${editingPath ? 'is-editing' : ''}`}
-            role="presentation"
-            data-short={selectedRect.h * scale < 22}
-            data-narrow={selectedRect.w * scale < 22}
-            style={{
-              left: `${selectedRect.x}px`,
-              top: `${selectedRect.y}px`,
-              width: `${selectedRect.w}px`,
-              height: `${selectedRect.h}px`,
-            }}
-          >
-            {!editingPath ? (
-              <>
-                {(['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const).map((handle) => (
-                  <button
-                    aria-label={`Resize ${handle}`}
-                    className={`fb-slides-handle fb-slides-handle--${handle} fb-slide-none`}
-                    key={handle}
-                    onMouseDown={(e) => handleMouseDownResize(handle, e)}
-                    tabIndex={-1}
-                    type="button"
-                  />
-                ))}
-                <button
-                  aria-label="Rotate element"
-                  className="fb-slides-rotate-handle fb-slide-none"
-                  onMouseDown={handleMouseDownRotate}
-                  tabIndex={-1}
-                  title="Drag to rotate (Shift for 15° steps)"
-                  type="button"
-                />
-              </>
-            ) : null}
-          </div>
-        ) : null}
-
-        {mode === 'edit' && snapGuides.length > 0 ? (
-          <div aria-hidden="true" className="fb-slides-guides-layer">
-            {snapGuides.map((guide, i) =>
-              guide.orientation === 'v' ? (
-                <div
-                  className="fb-slides-guide fb-slides-guide--v"
-                  key={`v-${i}`}
-                  style={{ left: `${guide.position}px` }}
-                >
-                  {guide.label ? <span>{guide.label}</span> : null}
-                </div>
-              ) : (
-                <div
-                  className="fb-slides-guide fb-slides-guide--h"
-                  key={`h-${i}`}
-                  style={{ top: `${guide.position}px` }}
-                >
-                  {guide.label ? <span>{guide.label}</span> : null}
-                </div>
-              ),
-            )}
-          </div>
         ) : null}
       </div>
       {mode === 'edit' && editingPath && selectedRect ? (
