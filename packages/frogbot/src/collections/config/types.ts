@@ -504,6 +504,12 @@ export type UpdateByIDArgs<TSlug extends CollectionSlug> = LockedWriteArgs &
     data: Partial<TypedCollection<TSlug>>;
     autosave?: boolean;
     draft?: boolean;
+    /**
+     * Field paths and the values they must still hold. The update locks the document, compares them
+     * (against the latest draft on a collection with drafts) and writes nothing, throwing
+     * `doc.conflict`, when one differs.
+     */
+    ifUnchanged?: Record<string, unknown>;
   };
 
 export type UpdateManyArgs<TSlug extends CollectionSlug> = LockedWriteArgs &
@@ -514,6 +520,8 @@ export type UpdateManyArgs<TSlug extends CollectionSlug> = LockedWriteArgs &
     where: Where;
     data: Partial<TypedCollection<TSlug>>;
     draft?: boolean;
+    /** Guards one document by `id` only. */
+    ifUnchanged?: never;
   };
 
 export type UpdateArgs<TSlug extends CollectionSlug> =

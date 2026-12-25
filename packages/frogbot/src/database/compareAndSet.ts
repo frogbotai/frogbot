@@ -1,5 +1,5 @@
 import { buildQuery, type DrizzleAdapter } from '@payloadcms/drizzle';
-import { is, type SQL } from 'drizzle-orm';
+import { and, eq, is, type SQL, sql } from 'drizzle-orm';
 import { PgDatabase } from 'drizzle-orm/pg-core';
 import type { BaseSQLiteDatabase, SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { DatabaseAdapter, FlattenedField, PayloadRequest, Where } from 'payload';
@@ -7,7 +7,7 @@ import toSnakeCase from 'to-snake-case';
 
 import type { DocID } from '../collections/config/types.js';
 import type { FrogBotRequest } from '../types/request.js';
-import { assertDrizzleAdapter } from './guards.js';
+import { assertDrizzleAdapter, isDrizzleAdapter } from './guards.js';
 
 export type CompareAndSetProps = {
   req: FrogBotRequest | PayloadRequest;
@@ -160,6 +160,58 @@ export async function updateIfVersion({
     where: { and: [{ id: { equals: id } }, { version: { equals: version } }] },
     data: { ...data, version: version + 1 },
   });
+}
+
+export type LockRecordProps = {
+  req: FrogBotRequest | PayloadRequest;
+  collection: string;
+  id: DocID;
+  /** Also lock the latest version row, which is all a draft save writes. */
+  drafts: boolean;
+};
+
+/**
+ * Takes the write lock on one document inside the request's transaction with a no-op update, so a
+ * concurrent save waits until the transaction ends. On SQLite the transaction already holds the
+ * database's write lock. MongoDB needs none: a transaction that writes a document another one
+ * changed since it began fails with a write conflict.
+ */
+export async function lockRecord({ req, collection, id, drafts }: LockRecordProps): Promise<void> {
+  const database = getDatabase(req);
+
+  if (!isDrizzleAdapter(database)) return;
+
+  const tableName = database.tableNameMap?.get(toSnakeCase(collection));
+  const versionsName = database.tableNameMap?.get(
+    `_${toSnakeCase(collection)}${database.versionsSuffix ?? '_v'}`,
+  );
+
+  if (!tableName) {
+    throw new Error(`[frogbot] Collection '${collection}' has no table to lock.`);
+  }
+
+  const db = await sessionDatabase(database, req);
+  const table = database.tables[tableName];
+  const touch = async (
+    target: typeof table,
+    columns: Record<string, unknown>,
+    where: SQL | undefined,
+  ) => {
+    if (is(db, PgDatabase)) await db.update(target).set(columns).where(where);
+    else await updateSQLite({ db, table: target, columns, where });
+  };
+
+  await touch(table, { id: sql`${table.id}` }, eq(table.id, id));
+
+  if (drafts && versionsName) {
+    const versions = database.tables[versionsName];
+
+    await touch(
+      versions,
+      { latest: sql`${versions.latest}` },
+      and(eq(versions.parent, id), eq(versions.latest, true)),
+    );
+  }
 }
 
 async function updateSQLite({

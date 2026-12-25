@@ -166,6 +166,17 @@ const docErrors = {
     retryable: true,
     docs: '/rest-api/overview#collections',
   },
+  'doc.conflict': {
+    status: 409,
+    title: 'This document changed since the values this update expects.',
+    hint: 'Read the document again; `data` has the field, the value expected and the value it holds now.',
+    docs: '/local-api/overview#update-only-if-unchanged',
+    causes: [
+      'Someone saved another value in a field `ifUnchanged` lists.',
+      'Another save changed the document while this update ran.',
+    ],
+    fix: ['Read the document again, then decide whether the update still applies.'],
+  },
   'upload.missing-file': {
     status: 400,
     title: 'No file was sent.',

@@ -30,6 +30,7 @@ import {
   wrapTabCondition,
   wrapUploadHandlers,
 } from '../../config/wrapRequest.js';
+import { lockDraftSave } from '../../database/guardedUpdate.js';
 import type { MapVectorField } from '../../database/types.js';
 import { recordAppErrorResult } from '../../errors/afterError.js';
 import { withAIFieldSelect } from '../../fields/baseFields/ai/select.js';
@@ -400,6 +401,7 @@ export function sanitizeCollection(
     ...existingHooks,
     beforeOperation: [
       setupFrogBot,
+      ...(c.versions && typeof c.versions === 'object' && c.versions.drafts ? [lockDraftSave] : []),
       ...(sessionAge ? [sessionAge.beforeOperation] : []),
       ...(existingHooks.beforeOperation ?? []),
     ],

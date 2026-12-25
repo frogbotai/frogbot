@@ -585,6 +585,25 @@ The linked account couldn't be read.
 
 **Read more:** [Connections › Resolve credentials on the server](/connections/overview#resolve-credentials-on-the-server)
 
+### <code id="doc.conflict">doc.conflict</code>
+
+`409` · Not retryable
+
+This document changed since the values this update expects.
+
+**What to do:** Read the document again; `data` has the field, the value expected and the value it holds now.
+
+**Common causes**
+
+- Someone saved another value in a field `ifUnchanged` lists.
+- Another save changed the document while this update ran.
+
+**To fix**
+
+1. Read the document again, then decide whether the update still applies.
+
+**Read more:** [Local API › Update only if unchanged](/local-api/overview#update-only-if-unchanged)
+
 ### <code id="doc.locked">doc.locked</code>
 
 `423` · Retryable
