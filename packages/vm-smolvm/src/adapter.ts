@@ -140,6 +140,7 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
       return await http.json<MachineInfo>({
         method: 'GET',
         path: path(name),
+        quick: true,
         ...(signal ? { signal } : {}),
       });
     } catch (error) {
@@ -153,6 +154,7 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
     const { machines } = await home.json<{ machines: MachineInfo[] }>({
       method: 'GET',
       path: '/machines',
+      quick: true,
       ...(signal ? { signal } : {}),
     });
 
