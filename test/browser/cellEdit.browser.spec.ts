@@ -337,13 +337,14 @@ test('a saving cell shows a spinner at its right edge until the rows refresh', a
   await expect(spinner).toHaveCount(0, { timeout: 10_000 });
 });
 
-test('a cell save and the live update it causes refresh the list one after the other', async ({
+test('a change heard during the refresh after a cell save refreshes the list once that one is done', async ({
   page,
 }) => {
   const name = `Refresh ${stamp()}`;
   const refreshes: string[] = [];
+  const liveRefreshInterval = 1000;
+  const deal = await create(page, 'deals', { name, amount: 10, stage: 'lead' });
 
-  await create(page, 'deals', { name, amount: 10, stage: 'lead' });
   await openDeals(page, name);
 
   let release = () => undefined as void;
@@ -374,18 +375,29 @@ test('a cell save and the live update it causes refresh the list one after the o
         const source = new EventSource('/api/frogbot/changes?collections=deals');
 
         source.addEventListener('open', () => resolve());
-        source.addEventListener('changes', () => Object.assign(window, { heardChange: true }));
+
+        source.addEventListener('changes', () =>
+          Object.assign(window, { heardChange: performance.now() }),
+        );
       }),
   );
 
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('11');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => 'heardChange' in window);
   await expect.poll(() => refreshes.length).toBe(1);
 
-  await page.evaluate(
-    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  const saved = await page.evaluate(() => performance.now());
+
+  await page.request.patch(`/api/deals/${deal.id}`, { data: { stage: 'won' } });
+
+  await page.waitForFunction(
+    ({ interval, saved }) => {
+      const { heardChange = 0 } = window as { heardChange?: number };
+
+      return heardChange > saved && performance.now() - heardChange > interval;
+    },
+    { interval: liveRefreshInterval, saved },
   );
 
   expect(refreshes, 'the live update waits for the save’s own refresh').toHaveLength(1);
@@ -394,6 +406,7 @@ test('a cell save and the live update it causes refresh the list one after the o
   await expect.poll(() => refreshes.length).toBe(2);
   await expect(editor(amount)).toHaveCount(0);
   await expect(amount).toContainText('$11.00');
+  await expect(cell(page, name, 'stage')).toContainText('Won');
 
   expect(
     await page.evaluate(() => 'heardChange' in window),
