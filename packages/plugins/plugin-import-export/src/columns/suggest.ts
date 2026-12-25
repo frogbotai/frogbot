@@ -1,3 +1,4 @@
+import { getTranslation } from '@payloadcms/translations';
 import type { FlattenedField, FrogBotRequest } from 'frogbot';
 import { toWords } from 'payload/shared';
 
@@ -239,16 +240,7 @@ export function normalize(value: string): string {
 }
 
 function labelOf(req: FrogBotRequest, field: FlattenedField): string {
-  const name = 'name' in field ? field.name : '';
   const label = 'label' in field ? field.label : undefined;
 
-  if (typeof label === 'string') return label;
-
-  if (typeof label === 'function') return label({ i18n: req.i18n, t: req.t });
-
-  if (label && typeof label === 'object') {
-    return label[req.i18n?.language] ?? Object.values(label)[0] ?? toWords(name);
-  }
-
-  return toWords(name);
+  return label ? getTranslation(label, req.i18n) : toWords('name' in field ? field.name : '');
 }
