@@ -10,8 +10,6 @@ import {
 import { dayOnly } from '../options';
 import { billingFieldAccess, teamAccess } from '../roles';
 
-const hourlyRate = moneyField({ name: 'hourlyRate', currency: 'USD', min: 0 });
-
 /** A company the studio works for, with everything that hangs off it on its page. */
 export const Clients: CollectionConfig = {
   slug: 'clients',
@@ -110,15 +108,16 @@ export const Clients: CollectionConfig = {
         { label: 'Net 60', value: 'net-60' },
       ],
     },
-    {
-      ...hourlyRate,
+    moneyField({
+      name: 'hourlyRate',
+      currency: 'USD',
+      min: 0,
       access: billingFieldAccess,
       admin: {
-        ...hourlyRate.admin,
         description:
           'What the studio bills per hour. The assistant drafts invoices at this rate.',
       },
-    },
+    }),
     { name: 'notes', type: 'textarea' },
     { name: 'contacts', type: 'join', collection: 'contacts', on: 'client' },
     { name: 'deals', type: 'join', collection: 'deals', on: 'client' },

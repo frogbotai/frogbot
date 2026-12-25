@@ -85,10 +85,10 @@ export function createPolicyHooks({
         assertKeyBudget({ ...each, spendThisPeriodUSD: spendOf(spend, subjects[index + 1]) }),
       );
     },
-    afterOperation: async ({ req, model, usage, error }) => {
+    afterOperation: async ({ req, model, usage }) => {
       const user = policyUser(req?.user, authCollection);
 
-      if (!req || user?.id === undefined || error || !usage) return;
+      if (!req || user?.id === undefined || !usage) return;
 
       const cost = calculateUsageCostUSD({
         model,

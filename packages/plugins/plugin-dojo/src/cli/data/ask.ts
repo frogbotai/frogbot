@@ -1,6 +1,6 @@
 import type { DeployConfig } from 'frogbot';
 
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 import type { DojoIO } from '../io.js';
 import { say } from '../io.js';
 import type { DataInventory } from './inventory.js';
@@ -43,7 +43,7 @@ export async function askData({
     const summary = describeData(inventory);
 
     if (data === undefined && !io.isTTY) {
-      throw new ShareError(
+      throw new DojoStop(
         `This first deploy can bring the local data (${summary}). Rerun with --data to bring it or --no-data to start empty.`,
         2,
       );

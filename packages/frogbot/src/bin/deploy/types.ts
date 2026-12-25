@@ -6,6 +6,8 @@ export type DeployPrompts = {
   select: (message: string, options: { value: string; label: string }[]) => Promise<string>;
   /** Every option starts ticked. */
   multiselect: (message: string, options: { value: string; label: string }[]) => Promise<string[]>;
+  /** Asks for one line of text. Stops the deploy when cancelled. */
+  text: (message: string) => Promise<string>;
 };
 
 /** The environment a deploy reads: `process.env`, or a test's own values. */
