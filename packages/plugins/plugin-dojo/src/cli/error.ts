@@ -68,6 +68,22 @@ export class ShareError extends Error {
     this.step = needs && { needs, link, userCode };
   }
 
+  /** The same stop with a sentence added. */
+  withNote(note: string, details: ShareErrorDetails = {}): ShareError {
+    const { code, status, url, deploymentId, purged, step } = this;
+
+    return new ShareError(`${this.message} ${note}`, this.exitCode, {
+      code,
+      status,
+      url,
+      deploymentId,
+      purged,
+      ...step,
+      cause: this,
+      ...details,
+    });
+  }
+
   /** The fields `--json` prints besides `code` and `error`. */
   get fields(): Record<string, unknown> {
     return Object.fromEntries(

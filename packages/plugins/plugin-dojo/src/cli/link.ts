@@ -42,15 +42,7 @@ export async function folderAppStop(cwd: string, ref: string, error: unknown): P
   const link = await readLink(cwd).catch(() => undefined);
 
   if (error instanceof ShareError && error.status === 404 && String(link?.appId) === ref) {
-    throw new ShareError(
-      `${error.message} Delete ${linkPath} to deploy as a new app.`,
-      error.exitCode,
-      {
-        code: error.code,
-        status: error.status,
-        cause: error,
-      },
-    );
+    throw error.withNote(`Delete ${linkPath} to deploy as a new app.`);
   }
 
   throw error;

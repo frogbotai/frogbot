@@ -194,10 +194,9 @@ async function share(context: DeployContext): Promise<Record<string, unknown>> {
     }).catch((error: unknown) => {
       if (!(error instanceof ShareError) || error.deploymentId !== undefined) throw error;
 
-      throw new ShareError(
-        `${error.message} The build may still finish: run \`frogbot dojo deployments logs ${deploymentId} --follow\`.`,
-        error.exitCode,
-        { code: error.code, status: error.status, url: error.url, deploymentId, cause: error },
+      throw error.withNote(
+        `The build may still finish: run \`frogbot dojo deployments logs ${deploymentId} --follow\`.`,
+        { deploymentId },
       );
     });
 

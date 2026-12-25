@@ -56,11 +56,9 @@ export async function purgeApps(dojo: DojoClient, apps: TrashedApp[]): Promise<v
 
       if (!(error instanceof ShareError) || gone.length === 0) throw error;
 
-      throw new ShareError(
-        `${error.message} Already deleted for good: ${gone.join(', ')}. Rerun to carry on.`,
-        error.exitCode,
-        { ...carried(error), purged: gone },
-      );
+      throw error.withNote(`Already deleted for good: ${gone.join(', ')}. Rerun to carry on.`, {
+        purged: gone,
+      });
     });
   }
 }
@@ -73,13 +71,6 @@ async function purgeOne(dojo: DojoClient, app: TrashedApp): Promise<void> {
     needs: 'Admin access to the app',
   });
 }
-
-const carried = (error: ShareError) => ({
-  code: error.code,
-  status: error.status,
-  url: error.url,
-  ...error.step,
-});
 
 /**
  * Sends a delete. After a purge (`purged` holds the slugs, possibly none), any refusal names what was already
@@ -109,9 +100,6 @@ export async function namingPurge<T>(
 
     if (!next) throw error;
 
-    throw new ShareError(`${error.message} ${next}`, error.exitCode, {
-      ...carried(error),
-      purged: purged?.length ? purged : undefined,
-    });
+    throw error.withNote(next, { purged: purged?.length ? purged : undefined });
   }
 }
