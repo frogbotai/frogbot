@@ -1,3 +1,4 @@
+import { ToolActionsContext } from '@frogbotai/ui/chat/tools';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -96,5 +97,52 @@ describe('generate_image card', () => {
     expect(frame.textContent).toContain('The image service is down.');
     expect(container.querySelector('.fb-media-card__prompt')?.textContent).toBe('A frog');
     expect(container.querySelector('.fb-tool-card__subtitle')?.textContent).toBe('16:9');
+  });
+
+  it('attaches a chat file to edit with the type its record has', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ url: '/files/frog.avif', mimeType: 'image/avif' })),
+        ),
+      ),
+    );
+
+    const attachFiles = vi.fn(() => Promise.resolve(true));
+    const part = {
+      type: 'tool-generate_image',
+      toolCallId: 'c1',
+      state: 'output-available',
+      input: { prompt: 'A frog' },
+      output: {
+        files: [
+          {
+            id: 12,
+            collection: 'frogbot-chat-assets',
+            pointer: 'asset:12',
+            filename: 'frog.avif',
+            alt: 'A frog',
+          },
+        ],
+      },
+    };
+
+    render(
+      <ToolActionsContext value={{ attachFiles } as never}>
+        <MediaCard part={part as never} />
+      </ToolActionsContext>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit A frog' }));
+
+    await waitFor(() =>
+      expect(attachFiles).toHaveBeenCalledWith([
+        {
+          reference: { id: 12, filename: 'frog.avif', mediaType: 'image/avif' },
+          preview: '/files/frog.avif',
+        },
+      ]),
+    );
   });
 });

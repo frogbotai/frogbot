@@ -67,18 +67,6 @@ export function frameStyle(aspect: number): CSSProperties {
   return { aspectRatio: String(aspect), maxWidth };
 }
 
-const IMAGE_TYPES: Record<string, string> = {
-  gif: 'image/gif',
-  jpeg: 'image/jpeg',
-  jpg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-};
-
-function imageType(filename: string): string {
-  return IMAGE_TYPES[filename.split('.').pop()?.toLowerCase() ?? ''] ?? 'image/png';
-}
-
 function useEdit(file: MediaFile): (() => void) | undefined {
   const actions = use(ToolActionsContext);
   const lookup = useLookup();
@@ -91,24 +79,20 @@ function useEdit(file: MediaFile): (() => void) | undefined {
 
   return () => {
     const attached = stored
-      ? lookup(file).then((preview) =>
+      ? lookup(file).then(({ url, type }) =>
           attach([
             {
               reference: {
                 id: file.id,
                 filename: file.filename,
-                mediaType: imageType(file.filename),
+                mediaType: type ?? 'image/png',
               },
-              preview,
+              preview: url,
             },
           ]),
         )
       : fileBlob(lookup, file).then((blob) =>
-          attach([
-            new File([blob], file.filename, {
-              type: blob.type || imageType(file.filename),
-            }),
-          ]),
+          attach([new File([blob], file.filename, { type: blob.type })]),
         );
 
     attached.then((ok) => (ok ? undefined : fail()), fail);
@@ -161,7 +145,7 @@ export function Placeholder({
   label: string;
   startedAt: number;
 }) {
-  const progress = useProgress(startedAt, true, expectedMs);
+  const progress = useProgress(startedAt, expectedMs);
 
   return (
     <div

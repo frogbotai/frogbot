@@ -41,7 +41,8 @@ async function lookupFile(path: string, signal?: AbortSignal): Promise<Found> {
 
 export type Named = Pick<MediaFile, 'collection' | 'id'>;
 
-function useLookupFile(): (file: Named, signal?: AbortSignal) => Promise<Found> {
+/** Finds a file's URL, and its media type where the record has one, as the viewer. */
+export function useLookup(): (file: Named, signal?: AbortSignal) => Promise<Found> {
   const { config } = useConfig();
 
   return ({ collection, id }, signal) =>
@@ -51,17 +52,11 @@ function useLookupFile(): (file: Named, signal?: AbortSignal) => Promise<Found> 
     );
 }
 
-export function useLookup(): (file: Named, signal?: AbortSignal) => Promise<string> {
-  const lookup = useLookupFile();
-
-  return (file, signal) => lookup(file, signal).then(({ url }) => url);
-}
-
 /** A file's URL once found, and its media type where the record has one, such as `video/mp4`. */
 export type Loaded = { key: string; url?: string; type?: string; failed?: boolean };
 
 export function useFileURL({ collection, id }: Named): Loaded {
-  const lookup = useLookupFile();
+  const lookup = useLookup();
   const key = `${collection}/${id}`;
   const [loaded, setLoaded] = useState<Loaded>({ key });
   const lookupRef = useRef(lookup);
@@ -90,7 +85,8 @@ export async function fileBlob(
   lookup: ReturnType<typeof useLookup>,
   file: MediaFile,
 ): Promise<Blob> {
-  const response = await fetch(await lookup(file), { credentials: 'include' });
+  const { url } = await lookup(file);
+  const response = await fetch(url, { credentials: 'include' });
 
   if (!response.ok) throw new Error(`The file answered ${response.status}.`);
 
