@@ -8,6 +8,7 @@ import {
   FrogBotError,
   type FrogBotRequest,
   headersWithCors,
+  safeReturnTo,
 } from 'frogbot';
 import { loginOperation, resetPasswordOperation } from 'payload';
 import { generatePayloadCookie } from 'payload/shared';
@@ -20,7 +21,6 @@ import {
   payloadAuth,
   readUser,
   routes,
-  safeReturnTo,
   type TwoFactorContext,
   type TwoFactorUser,
   writeUser,

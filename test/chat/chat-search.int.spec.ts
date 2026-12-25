@@ -1,4 +1,4 @@
-import type { FrogBotInstance, Tool } from 'frogbot';
+import type { FrogBot, Tool } from 'frogbot';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -22,7 +22,7 @@ const shadow: Tool<z.ZodObject<{ query: z.ZodString }>, string> = {
 describe('agent chat search', () => {
   const harness = createChatSearchHarness();
 
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let model: StubChatModel;
   let alice: Person;
   let bob: Person;

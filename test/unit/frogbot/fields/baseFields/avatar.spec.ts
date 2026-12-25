@@ -88,6 +88,14 @@ describe('resolveAvatarFields', () => {
     expect(resolved?.fields[0]).toMatchObject({ fields: [{}, { relationTo: 'media' }] });
   });
 
+  it('finds the field inside an unnamed tab', () => {
+    const tabs: Field = { type: 'tabs', tabs: [{ label: 'Profile', fields: [avatarField()] }] };
+    const [resolved] = resolveAvatarFields({ collections: [users([tabs])], files });
+
+    expect(names(resolved)).toEqual(['tabs', 'avatarURL']);
+    expect(resolved?.fields[0]).toMatchObject({ tabs: [{ fields: [{ relationTo: 'media' }] }] });
+  });
+
   it('leaves a collection without the field untouched', () => {
     const collection = users([{ name: 'name', type: 'text' }]);
 
@@ -114,24 +122,38 @@ describe('resolveAvatarFields', () => {
       files,
       '"avatarURL" is already used',
     ],
-    [
-      'the field is in a named group',
-      [users([{ name: 'profile', type: 'group', fields: [avatarField()] }])],
-      files,
-      'must be a top-level field',
-    ],
   ])('throws when %s', (_case, collections, filesConfig, message) => {
     expect(() => resolveAvatarFields({ collections, files: filesConfig })).toThrow(message);
   });
 
-  it('throws when a block holds the field', () => {
+  it.each<[string, Field]>([
+    ['an array', { name: 'items', type: 'array', fields: [avatarField()] }],
+    [
+      'blocks',
+      { name: 'layout', type: 'blocks', blocks: [{ slug: 'card', fields: [avatarField()] }] },
+    ],
+    ['a named group', { name: 'profile', type: 'group', fields: [avatarField()] }],
+    ['a named tab', { type: 'tabs', tabs: [{ name: 'profile', fields: [avatarField()] }] }],
+  ])('refuses the field in %s', (_case, container) => {
+    expect(() => resolveAvatarFields({ collections: [users([container])], files })).toThrow(
+      new Error(
+        '[frogbot] avatarField "avatar" must be a top-level field of a collection; found in an array, blocks, group or named tab in collection "users"',
+      ),
+    );
+  });
+
+  it('refuses the field in a config block', () => {
     expect(() =>
       resolveAvatarFields({
         blocks: [{ slug: 'card', fields: [avatarField()] }],
         collections: [],
         files,
       }),
-    ).toThrow('avatarField "avatar" must be a top-level field');
+    ).toThrow(
+      new Error(
+        '[frogbot] avatarField "avatar" must be a top-level field of a collection; found in block "card"',
+      ),
+    );
   });
 });
 

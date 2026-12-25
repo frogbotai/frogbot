@@ -1,11 +1,12 @@
 import type { TextField } from '../../config/types.js';
 import { applyFieldKind } from '../applyFieldKind.js';
 import { describeOptionValue, rejectFieldOptions } from '../rejectFieldOptions.js';
+import { SINGLE_VALUE_KEYS, type SingleValueArgs } from '../singleValue.js';
 import { type ColorKind, getHexColor } from './getHexColor.js';
 
 export type ColorFieldArgs = Omit<
-  Extract<TextField, { hasMany?: false | undefined }>,
-  'type' | 'hasMany' | 'minRows' | 'maxRows' | 'minLength' | 'maxLength' | 'admin'
+  SingleValueArgs<TextField>,
+  'admin' | 'maxLength' | 'minLength'
 > & {
   admin?: Omit<NonNullable<TextField['admin']>, 'rtl'>;
   /** Colors the picker offers as one-click swatches, as `#rgb` or `#rrggbb`. `[]` shows none. */
@@ -47,7 +48,7 @@ export function colorField({ swatches = defaultSwatches, ...args }: ColorFieldAr
   rejectFieldOptions({
     factory: 'colorField',
     field: args,
-    keys: ['hasMany', 'minRows', 'maxRows', 'minLength', 'maxLength', 'admin.rtl'],
+    keys: [...SINGLE_VALUE_KEYS, 'minLength', 'maxLength', 'admin.rtl'],
   });
 
   const kind: ColorKind = { type: 'color', swatches: readSwatches(args.name, swatches) };

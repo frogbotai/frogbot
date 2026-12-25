@@ -221,17 +221,6 @@ export async function writeUser({
   }
 }
 
-/** `value` as a path on `origin`, or `null` when it points anywhere else. */
-export function safeReturnTo(value: string, origin: string): string | null {
-  if (!value.startsWith('/') || value !== value.trim() || /[\\\p{Cc}]/u.test(value)) return null;
-
-  const url = new URL(value, origin);
-
-  return url.origin === new URL(origin).origin && !url.pathname.startsWith('//')
-    ? `${url.pathname}${url.search}${url.hash}`
-    : null;
-}
-
 /** Reads a JSON object or URL-encoded body; `body` is `null` when it is neither. `form` is true for the browser's own form posts. */
 export async function readBody(
   req: FrogBotRequest,

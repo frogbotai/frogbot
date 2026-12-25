@@ -7,7 +7,7 @@ import { postgresAdapter } from '../../../packages/db-postgres/src/index.js';
 import { vercelPostgresAdapter } from '../../../packages/db-vercel-postgres/src/index.js';
 import { resolveJobsConfig } from '../../../packages/frogbot/src/jobs/config.js';
 
-vi.mock('frogbot/jobs', () => import('../../../packages/frogbot/src/exports/jobs.js'));
+vi.mock('frogbot/internal', () => import('../../../packages/frogbot/src/exports/internal.js'));
 vi.mock('frogbot/aggregate', () => import('../../../packages/frogbot/src/exports/aggregate.js'));
 vi.mock('frogbot/search', () => import('../../../packages/frogbot/src/exports/search.js'));
 

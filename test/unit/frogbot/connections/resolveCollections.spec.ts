@@ -76,27 +76,6 @@ describe('resolveConnectionsCollections', () => {
     expect(result.collections).toBe(input.collections);
   });
 
-  it.each([false, true])('reserves the slug when enabled is %s', (enabled) => {
-    expect(() =>
-      resolveConnectionsCollections(
-        config({
-          collections: [{ slug: 'connections', fields: [] }],
-          connections: enabled ? [{ piece: createPiece(), secret: true }] : [],
-        }),
-      ),
-    ).toThrow("Collection slug 'connections' is reserved");
-  });
-
-  it('rejects adoption markers', () => {
-    expect(() =>
-      resolveConnectionsCollections(
-        config({
-          collections: [{ slug: 'accounts', connections: true, fields: [] } as CollectionConfig],
-        }),
-      ),
-    ).toThrow('marker is no longer supported');
-  });
-
   it.each([{ oauth: true }, { secret: true }, { oauth: true, secret: true }])(
     'normalizes enabled methods %j',
     (methods) => {

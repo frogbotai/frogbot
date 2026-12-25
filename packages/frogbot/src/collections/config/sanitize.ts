@@ -7,22 +7,15 @@ import type {
 import { collectionIconComponent, validateAdminIcon } from '../../admin/icons.js';
 import type { CollectionView } from '../../admin/views/types.js';
 import { buildAggregateEndpoints } from '../../aggregate/endpoints.js';
-import { sessionAgeHooks, validateMaxSessionAge } from '../../auth/sessionAge.js';
+import { sessionAgeHooks } from '../../auth/sessionAge.js';
 import { buildSignInEndpoints } from '../../auth/signIn/endpoints.js';
-import { buildSignInStrategy } from '../../auth/signIn/strategy.js';
-import {
-  assertSignInCollection,
-  enablesSignIn,
-  validateSignIn,
-} from '../../auth/signIn/validate.js';
-import type { AuthConfig } from '../../auth/types.js';
+import { isSignInCollection } from '../../auth/signIn/isSignInCollection.js';
+import { assertSignInCollection, validateSignIn } from '../../auth/signIn/validate.js';
 import { compileCollectionViews, hasBoardView } from '../../config/collectionViews.js';
 import {
   type AttachFrogBot,
   bootstrapFrogBot,
   type ResolveFrogBot,
-  wrapAuthEmail,
-  wrapAuthStrategies,
   wrapEndpointList,
   wrapFormatDocURL,
   wrapLivePreview,
@@ -49,20 +42,8 @@ import { buildSearchEndpoints } from '../../search/endpoints.js';
 import type { SearchIndexDescriptors } from '../../search/types.js';
 import { missingFileHandler } from '../../uploads/missingFile.js';
 import { isRecord } from '../../utilities/isRecord.js';
+import { toPayloadAuth } from './toPayloadAuth.js';
 import type { CollectionAdminComponents, CollectionConfig } from './types.js';
-
-const SAME_SITE = { lax: 'Lax', none: 'None', strict: 'Strict' } as const;
-
-type PayloadCookies = PayloadAuth['cookies'];
-
-function toPayloadCookies({
-  sameSite,
-  ...cookies
-}: NonNullable<AuthConfig['cookies']>): PayloadCookies {
-  return { ...cookies, ...(sameSite ? { sameSite: SAME_SITE[sameSite] } : {}) };
-}
-
-type PayloadAuth = Exclude<NonNullable<PayloadCollectionConfig['auth']>, boolean>;
 
 type PayloadEditViews = NonNullable<
   NonNullable<NonNullable<PayloadCollectionConfig['admin']>['components']>['views']
@@ -91,16 +72,129 @@ function wrapTabConditions(
   return wrapped.length ? { ...editViews, ...Object.fromEntries(wrapped) } : editViews;
 }
 
-function toPayloadLoginWithUsername(
-  loginWithUsername: NonNullable<AuthConfig['loginWithUsername']>,
-): PayloadAuth['loginWithUsername'] {
-  if (typeof loginWithUsername === 'boolean') return loginWithUsername;
+function toPayloadAdmin(
+  c: CollectionConfig,
+  attachFrogBot: AttachFrogBot,
+): { admin: PayloadCollectionConfig['admin']; views: CollectionView[] } {
+  if (c.admin && Object.hasOwn(c.admin, 'defaultDocumentLayout')) {
+    throw new Error(
+      `[frogbot] Collection '${c.slug}' admin.defaultDocumentLayout isn't a FrogBot option: the first entry in admin.views is the default view, so list a gallery view first for a grid. See https://docs.frogbot.ai/admin/collection-gallery.`,
+    );
+  }
 
-  const { allowEmailLogin, ...rest } = loginWithUsername;
+  if (c.admin?.components && Object.hasOwn(c.admin.components, 'Icon')) {
+    throw new Error(
+      `[frogbot] Collection '${c.slug}' admin.components.Icon isn't a FrogBot option: set admin.icon to a built-in icon name or a component path. See https://docs.frogbot.ai/admin/admin-navigation#collection-icons-and-placement.`,
+    );
+  }
 
-  return allowEmailLogin === false
-    ? { ...rest, allowEmailLogin, requireUsername: true }
-    : { ...rest, ...(allowEmailLogin ? { allowEmailLogin } : {}) };
+  let views: CollectionView[] = [];
+
+  let admin = compileCollectionViews({
+    collection: c,
+    onRuntimeViews: (runtimeViews) => {
+      views = runtimeViews;
+    },
+  });
+
+  if (admin?.livePreview) {
+    admin.livePreview = wrapLivePreview(c.admin?.livePreview, attachFrogBot);
+  }
+
+  if (admin && typeof c.admin?.preview === 'function') {
+    admin.preview = wrapPreview(c.admin.preview, attachFrogBot);
+  }
+
+  if (admin && typeof c.admin?.formatDocURL === 'function') {
+    admin.formatDocURL = wrapFormatDocURL(c.admin.formatDocURL);
+  }
+
+  const editViews = admin?.components?.views?.edit;
+  const sourceEditViews = c.admin?.components?.edit?.views;
+
+  if (admin?.components?.views && editViews && sourceEditViews) {
+    admin.components.views.edit = wrapTabConditions(editViews, sourceEditViews);
+  }
+
+  if (c.chat === true && !editViews?.root) {
+    admin = {
+      ...admin,
+      components: {
+        ...admin?.components,
+        views: {
+          ...admin?.components?.views,
+          edit: { root: { Component: '@frogbotai/ui/admin/rsc#ChatView' } },
+        },
+      },
+    };
+  }
+
+  const Icon = collectionIconComponent(c.admin?.icon);
+
+  if (Icon) admin = { ...admin, components: { ...admin?.components, Icon } };
+
+  return { admin, views };
+}
+
+function toPayloadHooks({
+  slug,
+  hooks,
+  maxSessionAge,
+  attachFrogBot,
+}: {
+  slug: string;
+  hooks: PayloadCollectionConfig['hooks'];
+  maxSessionAge: number | undefined;
+  attachFrogBot: AttachFrogBot;
+}): PayloadCollectionConfig['hooks'] {
+  const {
+    beforeSignIn: _beforeSignIn,
+    ...existingHooks
+  }: PayloadCollectionConfig['hooks'] & { beforeSignIn?: unknown } = hooks ?? {};
+
+  const { afterError, afterLogout, afterMe } = existingHooks;
+  const setupFrogBot = (args: { req: PayloadRequest }) => bootstrapFrogBot(args, attachFrogBot);
+  const sessionAge = maxSessionAge
+    ? sessionAgeHooks({ collection: slug, maxSessionAge })
+    : undefined;
+
+  const withSetup: PayloadCollectionConfig['hooks'] = {
+    ...existingHooks,
+    beforeOperation: [
+      setupFrogBot,
+      ...(sessionAge ? [sessionAge.beforeOperation] : []),
+      ...(existingHooks.beforeOperation ?? []),
+    ],
+    ...(sessionAge
+      ? {
+          refresh: [sessionAge.check, ...(existingHooks.refresh ?? []), sessionAge.sign],
+          afterRefresh: [sessionAge.guard, ...(existingHooks.afterRefresh ?? [])],
+        }
+      : {}),
+    ...(afterMe?.length ? { afterMe: [setupFrogBot, ...afterMe] } : {}),
+    ...(afterLogout?.length ? { afterLogout: [setupFrogBot, ...afterLogout] } : {}),
+    ...(afterError?.length
+      ? {
+          afterError: [
+            setupFrogBot,
+            ...afterError.map((hook): PayloadCollectionAfterErrorHook => async (args) => {
+              const result = await hook(args);
+
+              recordAppErrorResult(args.req, result);
+
+              return result;
+            }),
+          ],
+        }
+      : {}),
+  };
+
+  return Object.fromEntries(
+    Object.entries(withSetup).map(([name, list]) => [
+      name,
+      Array.isArray(list) && list.length ? list.map(wrapRequestFunction) : list,
+    ]),
+  );
 }
 
 type PayloadCollectionAccess = NonNullable<PayloadCollectionConfig['access']>;
@@ -191,36 +285,11 @@ export function sanitizeCollection(
 ): PayloadCollectionConfig {
   warnQueryPresets(c);
   const signIn = validateSignIn(c);
-  const pluginSignIn = !signIn.length && enablesSignIn(c);
+  const pluginSignIn = !signIn.length && isSignInCollection(c);
   if (pluginSignIn) assertSignInCollection(c);
   const takesSignIn = signIn.length > 0 || pluginSignIn;
-  let collectionViews: CollectionView[] = [];
-  const admin = compileCollectionViews({
-    collection: c,
-    onRuntimeViews: (views) => {
-      collectionViews = views;
-    },
-  });
 
-  if (admin?.livePreview) {
-    admin.livePreview = wrapLivePreview(c.admin?.livePreview, attachFrogBot);
-  }
-
-  if (admin && typeof c.admin?.preview === 'function') {
-    admin.preview = wrapPreview(c.admin.preview, attachFrogBot);
-  }
-
-  if (admin && typeof c.admin?.formatDocURL === 'function') {
-    admin.formatDocURL = wrapFormatDocURL(c.admin.formatDocURL);
-  }
-
-  const editViews = admin?.components?.views?.edit;
-  const sourceEditViews = c.admin?.components?.edit?.views;
-  if (admin?.components?.views && editViews && sourceEditViews) {
-    admin.components.views.edit = wrapTabConditions(editViews, sourceEditViews);
-  }
-
-  const views = admin?.components?.views;
+  const { admin, views: collectionViews } = toPayloadAdmin(c, attachFrogBot);
   const orderable = hasBoardView(c);
   const {
     chat: _chat,
@@ -243,13 +312,6 @@ export function sanitizeCollection(
     base.select && (wrapRequestFunction(base.select) as typeof base.select),
   );
 
-  const {
-    beforeSignIn: _beforeSignIn,
-    ...existingHooks
-  }: PayloadCollectionConfig['hooks'] & {
-    beforeSignIn?: unknown;
-  } = base.hooks ?? {};
-
   const out: PayloadCollectionConfig = {
     ...base,
     fields: toPayloadFields(
@@ -267,26 +329,7 @@ export function sanitizeCollection(
     ...(select ? { select } : {}),
     ...(c.upload ? { upload: sanitizeUpload(c, attachFrogBot) } : {}),
     ...(orderable ? { orderable: true } : {}),
-    ...(c.chat === true
-      ? {
-          admin: {
-            ...admin,
-            components: {
-              ...admin?.components,
-              views: {
-                ...views,
-                edit: views?.edit?.root
-                  ? views.edit
-                  : { root: { Component: '@frogbotai/ui/admin/rsc#ChatView' } },
-              },
-            },
-          },
-        }
-      : {}),
   };
-
-  const Icon = collectionIconComponent(c.admin?.icon);
-  if (Icon) out.admin = { ...out.admin, components: { ...out.admin?.components, Icon } };
 
   const scopedIndexes = scopedAutonumberIndexes({ collection: out, entries: scopedAutonumbers });
 
@@ -296,69 +339,18 @@ export function sanitizeCollection(
 
   if (auth && c.versions === undefined) out.versions = false;
 
-  if (c.admin && Object.hasOwn(c.admin, 'defaultDocumentLayout')) {
-    throw new Error(
-      `[frogbot] Collection '${c.slug}' admin.defaultDocumentLayout isn't a FrogBot option: the first entry in admin.views is the default view, so list a gallery view first for a grid. See https://docs.frogbot.ai/admin/collection-gallery.`,
-    );
-  }
-
-  if (c.admin?.components && Object.hasOwn(c.admin.components, 'Icon')) {
-    throw new Error(
-      `[frogbot] Collection '${c.slug}' admin.components.Icon isn't a FrogBot option: set admin.icon to a built-in icon name or a component path. See https://docs.frogbot.ai/admin/admin-navigation#collection-icons-and-placement.`,
-    );
-  }
-
   if (typeof c.auth === 'object') {
-    if (Object.hasOwn(c.auth, 'useAPIKey')) {
-      throw new Error(
-        `[frogbot] Collection '${c.slug}' auth has no built-in API keys. Remove useAPIKey and see https://docs.frogbot.ai/authentication/api-keys.`,
-      );
-    }
-
-    validateMaxSessionAge({ slug: c.slug, auth: c.auth });
-    const {
-      maxSessionAge: _maxSessionAge,
-      signIn: _signIn,
-      signInErrorURL: _signInErrorURL,
-      strategies,
-      cookies,
-      forgotPassword,
-      loginWithUsername,
-      verify,
-      ...collectionAuth
-    } = c.auth;
-
-    const sessionStrategy =
-      takesSignIn && c.auth.disableLocalStrategy ? [buildSignInStrategy(c.slug)] : [];
-
-    out.auth = {
-      ...collectionAuth,
-      ...(loginWithUsername !== undefined
-        ? { loginWithUsername: toPayloadLoginWithUsername(loginWithUsername) }
-        : {}),
-      ...(cookies ? { cookies: toPayloadCookies(cookies) } : {}),
-      ...(verify !== undefined
-        ? { verify: typeof verify === 'object' ? wrapAuthEmail(verify, attachFrogBot) : verify }
-        : {}),
-      ...(forgotPassword ? { forgotPassword: wrapAuthEmail(forgotPassword, attachFrogBot) } : {}),
-      ...(strategies || sessionStrategy.length
-        ? {
-            strategies: [
-              ...wrapAuthStrategies({
-                collection: c.slug,
-                strategies: strategies ?? [],
-                resolveFrogBot,
-              }),
-              ...sessionStrategy,
-            ],
-          }
-        : {}),
-    };
+    out.auth = toPayloadAuth({
+      slug: c.slug,
+      auth: c.auth,
+      takesSignIn,
+      attachFrogBot,
+      resolveFrogBot,
+    });
   }
 
   const existingCustom = (c.custom ?? {}) as Record<string, unknown>;
   const {
-    auth: _auth,
     collectionViews: _collectionViews,
     panel: _panel,
     search: _search,
@@ -371,7 +363,6 @@ export function sanitizeCollection(
     ...existingCustom,
     frogbot: {
       ...existingFrogBot,
-      auth,
       collectionViews,
       ...(c.admin?.components?.panel ? { panel: c.admin.components.panel } : {}),
       ...(search ? { search } : {}),
@@ -389,50 +380,12 @@ export function sanitizeCollection(
     },
   };
 
-  const setupFrogBot = (args: { req: PayloadRequest }) => bootstrapFrogBot(args, attachFrogBot);
-  const { afterError, afterLogout, afterMe } = existingHooks;
-  const maxSessionAge = typeof c.auth === 'object' ? c.auth.maxSessionAge : undefined;
-  const sessionAge = maxSessionAge
-    ? sessionAgeHooks({ collection: c.slug, maxSessionAge })
-    : undefined;
-
-  out.hooks = {
-    ...existingHooks,
-    beforeOperation: [
-      setupFrogBot,
-      ...(sessionAge ? [sessionAge.beforeOperation] : []),
-      ...(existingHooks.beforeOperation ?? []),
-    ],
-    ...(sessionAge
-      ? {
-          refresh: [sessionAge.check, ...(existingHooks.refresh ?? []), sessionAge.sign],
-          afterRefresh: [sessionAge.guard, ...(existingHooks.afterRefresh ?? [])],
-        }
-      : {}),
-    ...(afterMe?.length ? { afterMe: [setupFrogBot, ...afterMe] } : {}),
-    ...(afterLogout?.length ? { afterLogout: [setupFrogBot, ...afterLogout] } : {}),
-    ...(afterError?.length
-      ? {
-          afterError: [
-            setupFrogBot,
-            ...afterError.map((hook): PayloadCollectionAfterErrorHook => async (args) => {
-              const result = await hook(args);
-
-              recordAppErrorResult(args.req, result);
-
-              return result;
-            }),
-          ],
-        }
-      : {}),
-  };
-
-  out.hooks = Object.fromEntries(
-    Object.entries(out.hooks).map(([name, hooks]) => [
-      name,
-      Array.isArray(hooks) && hooks.length ? hooks.map(wrapRequestFunction) : hooks,
-    ]),
-  );
+  out.hooks = toPayloadHooks({
+    slug: c.slug,
+    hooks: base.hooks,
+    maxSessionAge: typeof c.auth === 'object' ? c.auth.maxSessionAge : undefined,
+    attachFrogBot,
+  });
 
   out.endpoints = wrapEndpointList(
     [

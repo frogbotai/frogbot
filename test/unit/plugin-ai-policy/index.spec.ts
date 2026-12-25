@@ -166,7 +166,7 @@ describe('aiPolicyPlugin', () => {
       { slug: 'staff', auth: true, fields: [] },
     ];
 
-    await expect(apply(config({ collections }))).rejects.toThrow('Set authCollection');
+    await expect(apply(config({ collections }))).rejects.toThrow('Set `admin.user`');
 
     const byAdmin = await apply(config({ collections, admin: { user: 'staff' } }));
     const byOption = await apply(config({ collections }), { authCollection: 'staff' });

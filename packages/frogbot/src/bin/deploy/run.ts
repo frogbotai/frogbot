@@ -1,20 +1,11 @@
-import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-
-import { isRecord } from '../../utilities/isRecord.js';
-import { formatCliError } from '../formatCliError.js';
+import { cliErrorMessage } from '../formatCliError.js';
 import { checkLockfile, findAppRoot } from './appRoot.js';
+import { createDeployContext } from './context.js';
 import { dockerfile } from './dockerfile.js';
 import { readDeployEnv } from './env.js';
 import { DeployError } from './error.js';
 import { checkMigrations, checkSecret, hasDockerfile } from './preflight.js';
-import type {
-  DeployConfig,
-  DeployContext,
-  DeployIO,
-  DeployTarget,
-  PreflightIssue,
-} from './types.js';
+import type { DeployConfig, DeployIO, DeployTarget, PreflightIssue } from './types.js';
 
 export type RunDeployOptions = {
   /** The name it was run as, for messages and `--json`. */
@@ -54,25 +45,6 @@ export function splitDeployArgs(argv: string[]): { flags: SharedFlags; args: str
   return { flags, args };
 }
 
-const quote = (arg: string) =>
-  /^[\w@%+=:,./•-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, `'\\''`)}'`;
-
-const escaped = (text: string) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
-
-function masked(text: string, mask: string[]): string {
-  const secrets = mask.filter(Boolean).sort((a, b) => b.length - a.length);
-
-  return secrets.length > 0
-    ? text.replace(new RegExp(secrets.map(escaped).join('|'), 'g'), '••••')
-    : text;
-}
-
-function showCommand(command: string, args: string[], mask: string[] = []): string {
-  return [command, ...args.map((arg) => masked(arg, mask))].map(quote).join(' ');
-}
-
-const tailLines = 10;
-
 function formatIssues(name: string, issues: PreflightIssue[]): string {
   const lines = issues.map(
     ({ code, message, fix }) => `[frogbot] ${code} ${message}\n  fix: ${fix}`,
@@ -93,7 +65,7 @@ async function loadIssues(
     return {
       issue: {
         code: 'CONFIG_INVALID',
-        message: formatCliError(error).replace(/^\[frogbot\] /, ''),
+        message: cliErrorMessage(error),
         fix: 'Run `frogbot check` and fix what it reports.',
       },
     };
@@ -113,8 +85,6 @@ export async function runDeploy(
   let json = argv.includes('--json');
   let dryRun = false;
   const steps: string[] = [];
-  const out = () => (json ? io.stderr : io.stdout);
-  const log = (line: string) => out().write(`${line}\n`);
 
   const finish = (
     exitCode: number,
@@ -123,7 +93,7 @@ export async function runDeploy(
     if (json) {
       const result =
         dryRun && exitCode === 0
-          ? { steps, ...(isRecord(fields.result) ? fields.result : {}) }
+          ? { steps, ...(isObject(fields.result) ? fields.result : {}) }
           : fields.result;
 
       const base = {
@@ -175,63 +145,15 @@ export async function runDeploy(
       return finish(1, { issues });
     }
 
-    const context: DeployContext = {
+    const context = createDeployContext({
+      io,
       root,
       config,
       flags: { dryRun, json, interactive },
       args,
       env,
-      io: { ...io, isTTY: interactive },
-      log,
-      run: async (command, commandArgs, { mask, quiet, ...options } = {}) => {
-        const shown = showCommand(command, commandArgs, mask);
-
-        if (dryRun) {
-          steps.push(`$ ${shown}`);
-          log(`[dry-run] $ ${shown}`);
-
-          return { code: 0, stdout: '', stderr: '' };
-        }
-
-        log(`$ ${shown}`);
-
-        const result = await io.exec(command, commandArgs, {
-          cwd: root,
-          onOutput: quiet ? undefined : (text) => out().write(text),
-          ...options,
-        });
-
-        if (result.code !== 0) {
-          const tail = masked(result.stderr, mask ?? [])
-            .trim()
-            .split('\n')
-            .slice(-tailLines)
-            .join('\n');
-
-          throw new DeployError(
-            `\`${shown}\` failed (exit ${result.code}).${quiet && tail ? `\n${tail}` : ''}`,
-            1,
-            { code: 'COMMAND_FAILED', fields: { command: shown, ...(tail && { stderr: tail }) } },
-          );
-        }
-
-        steps.push(`$ ${shown}`);
-
-        return result;
-      },
-      writeFile: async (path, contents) => {
-        if (dryRun) {
-          steps.push(`write ${path}`);
-          log(`[dry-run] write ${path}`);
-
-          return;
-        }
-
-        await writeFile(join(root, path), contents);
-        steps.push(`write ${path}`);
-        log(`[frogbot] Wrote ${path}.`);
-      },
-    };
+      steps,
+    });
 
     if (image) issues.push(...[checkMigrations(config)].filter(isIssue));
 
@@ -254,7 +176,7 @@ export async function runDeploy(
 
     const result = await target.run(context);
 
-    if (dryRun) log(`[frogbot] Dry run of deploy ${name}: nothing was changed.`);
+    if (dryRun) context.log(`[frogbot] Dry run of deploy ${name}: nothing was changed.`);
 
     return finish(0, { result });
   } catch (error) {
@@ -268,16 +190,18 @@ export async function runDeploy(
 
     if (!json) throw error;
 
-    const text = formatCliError(error);
+    const message = cliErrorMessage(error);
 
-    io.stderr.write(`${text}\n`);
+    io.stderr.write(`[frogbot] ${message}\n`);
 
-    return finish(1, {
-      failure: { code: 'UNEXPECTED_ERROR', error: text.replace(/^\[frogbot\] /, '') },
-    });
+    return finish(1, { failure: { code: 'UNEXPECTED_ERROR', error: message } });
   }
 }
 
 function isIssue(issue: PreflightIssue | undefined): issue is PreflightIssue {
   return issue !== undefined;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

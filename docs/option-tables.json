@@ -1415,6 +1415,11 @@
     "type": "import('@frogbotai/plugin-audit-log').AuditLogPluginOptions"
   },
   {
+    "page": "plugins/slides",
+    "heading": "Options",
+    "type": "import('@frogbotai/plugin-slides').SlidesPluginOptions"
+  },
+  {
     "page": "plugins/ai-media",
     "heading": "Options",
     "type": "import('@frogbotai/plugin-ai-media').ImageToolsOptions"

@@ -70,13 +70,15 @@ function resolveField({
 
   if (matches.length !== 1) fail(context, `${mode} field '${path}' is ambiguous`);
 
-  const [{ field, localized, repeated, stored }] = matches;
+  const [{ field, localized, repeated, persisted, hidden }] = matches;
 
   if (repeated || ('hasMany' in field && field.hasMany === true)) {
     fail(context, `${mode} field '${path}' must be single-valued`);
   }
 
-  if (!stored) fail(context, `${mode} field '${path}' must be stored and readable`);
+  if (!persisted || hidden) {
+    fail(context, `${mode} field '${path}' must be stored and readable`);
+  }
 
   if (mode === 'lexical' ? !['text', 'textarea'].includes(field.type) : field.type !== 'vector') {
     fail(context, `${mode} field '${path}' has an unsupported field type`);

@@ -2,19 +2,20 @@ import { Forbidden } from 'payload';
 
 import { isFrogBotError } from '../errors/FrogBotError.js';
 import type { FrogBotRequest } from '../types/request.js';
-import { checkMemoryAccess, type MemoryOperationKind } from './access.js';
+import { mayAccessMemory, type MemoryOperationKind } from './access.js';
+import { requireAdapter } from './run.js';
 import { memoryScopeWords, resolveMemoryScope } from './scopes.js';
-import type { MemoryCallArgs } from './types.js';
+import type { MemoryCallArgs, MemoryResolvedScope, MemorySearchHit } from './types.js';
+
+const ownRun = Symbol('memory agent run');
 
 /** What a memory call from an agent run needs: who runs it, the agent and the chat. */
 export type MemoryRunSource = {
   req: FrogBotRequest;
-  agent: { slug: string; chatId?: number | string };
+  agent: { slug: string; chatId?: number | string; [ownRun]?: string };
   /** Whether a caller outside an agent run, such as MCP, skips `memory.access`. Defaults to `true`. */
   overrideAccess?: boolean;
 };
-
-export type MemoryResolvedScope = { scope: string; scopeId: string };
 
 /** Memory calls for one agent run. Scope words resolve from the host, never from the model. */
 export type MemoryRun = {
@@ -30,16 +31,23 @@ export type MemoryRun = {
   mayRead: (scope: string) => Promise<boolean>;
   /** Whether `memory.access.write` lets the person change a shared scope, checked the same way as `mayRead`. */
   mayWrite: (scope: string) => Promise<boolean>;
+  /** Searches each scope, every readable one by default, and returns the hits best first. `limit` is per scope. */
+  search: (args: {
+    query: string;
+    limit: number;
+    scopes?: readonly string[];
+  }) => Promise<MemorySearchHit[]>;
 };
 
 const runs = new WeakMap<FrogBotRequest, Map<string, Promise<MemoryRun>>>();
-const agentRuns = new WeakSet<MemoryRunSource['agent']>();
 
-/** Marks `agent` as a `memory: true` agent's own run: its memory calls check only the `memory.access` rules the app defined. */
+/** Marks `agent` as a `memory: true` agent's own run: its memory calls check only the `memory.access` rules the app defined. A copy of `agent`, such as the one each tool call gets, keeps the mark; a copy with another slug loses it. */
 export function markMemoryAgentRun<T extends MemoryRunSource['agent']>(agent: T): T {
-  agentRuns.add(agent);
+  return { ...agent, [ownRun]: agent.slug };
+}
 
-  return agent;
+function isOwnRun(agent: MemoryRunSource['agent']): boolean {
+  return agent[ownRun] !== undefined && agent[ownRun] === agent.slug;
 }
 
 async function loadChat({
@@ -64,19 +72,22 @@ async function loadChat({
 
 async function createRun(source: MemoryRunSource): Promise<MemoryRun> {
   const { req } = source;
-  const memory = req.frogbot.config.memory;
-
-  if (!memory) {
-    throw new Error(
-      '[frogbot] Memory is not configured. Set `memory: databaseMemory()` in your FrogBot config.',
-    );
-  }
-
-  const own = agentRuns.has(source.agent);
+  const memory = requireAdapter(req.frogbot);
+  const own = isOwnRun(source.agent);
   const chat = await loadChat(source);
   const agent = own ? { slug: source.agent.slug } : undefined;
   const overrideAccess = own || source.overrideAccess !== false;
-  const checkRead = own ? memory.access?.read !== undefined : !overrideAccess;
+  const unchecked = (kind: MemoryOperationKind) => (own ? !memory.access?.[kind] : overrideAccess);
+
+  const mayAccess = (kind: MemoryOperationKind, { scope, scopeId }: MemoryResolvedScope) =>
+    mayAccessMemory({
+      access: memory.access,
+      kind,
+      req,
+      scope,
+      scopeId,
+      ...(agent ? { agent: agent.slug } : {}),
+    });
 
   let resolved: Promise<MemoryResolvedScope[]> | undefined;
 
@@ -86,13 +97,8 @@ async function createRun(source: MemoryRunSource): Promise<MemoryRun> {
         try {
           const scopeId = await resolveMemoryScope({ options: memory, scope, req, agent, chat });
 
-          if (checkRead && scope !== 'me') {
-            await checkMemoryAccess({
-              adapter: memory,
-              ...(agent ? { agent: agent.slug } : {}),
-              kind: 'read',
-              target: { req, namespace: memory.namespace ?? '', scope, scopeId },
-            });
+          if (!unchecked('read') && !(await mayAccess('read', { scope, scopeId }))) {
+            return undefined;
           }
 
           return { scope, scopeId };
@@ -108,31 +114,38 @@ async function createRun(source: MemoryRunSource): Promise<MemoryRun> {
   };
 
   const allows = async (kind: MemoryOperationKind, scope: string): Promise<boolean> => {
-    if (scope === 'me') return true;
-
-    const rule = memory.access?.[kind];
-
-    if (own ? !rule : overrideAccess) return true;
-
-    if (!rule) return false;
+    if (scope === 'me' || unchecked(kind)) return true;
 
     const scopeId = await resolveMemoryScope({ options: memory, scope, req, agent, chat });
 
-    return (await rule({ req, scope, scopeId, ...(agent ? { agent: agent.slug } : {}) })) === true;
+    return mayAccess(kind, { scope, scopeId });
   };
 
+  const callArgs: MemoryRun['callArgs'] = {
+    req,
+    ...(agent ? { agent: agent.slug } : {}),
+    ...(chat ? { chat } : {}),
+    overrideAccess,
+  };
+
+  const available = async () => (await (resolved ??= resolveAll())).map(({ scope }) => scope);
+
   return {
-    callArgs: {
-      req,
-      ...(agent ? { agent: agent.slug } : {}),
-      ...(chat ? { chat } : {}),
-      overrideAccess,
-    },
+    callArgs,
+    available,
     resolved: () => (resolved ??= resolveAll()),
-    available: async () => (await (resolved ??= resolveAll())).map(({ scope }) => scope),
     defaultScope: () => (req.user ? 'me' : 'agent'),
     mayRead: (scope) => allows('read', scope),
     mayWrite: (scope) => allows('write', scope),
+    search: async ({ query, limit, scopes }) => {
+      const hits = await Promise.all(
+        (scopes ?? (await available())).map((scope) =>
+          req.frogbot.memory.search({ ...callArgs, scope, query, limit }),
+        ),
+      );
+
+      return hits.flat().sort((a, b) => b.score - a.score);
+    },
   };
 }
 
@@ -149,7 +162,7 @@ export function memoryRun(source: MemoryRunSource): Promise<MemoryRun> {
     source.agent.slug,
     source.agent.chatId ?? '',
     source.overrideAccess !== false,
-    agentRuns.has(source.agent),
+    isOwnRun(source.agent),
   ].join('\u0000');
 
   let run = byAgent.get(key);

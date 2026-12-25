@@ -74,7 +74,7 @@ describe('collection aggregate REST endpoint', () => {
   ])('POST /api/deals/aggregate rejects %s as a 400 validation error', async (_label, input) => {
     const { endpoint, req } = restFixture(input);
 
-    await expect(endpoint.handler(req)).rejects.toMatchObject({ code: 'aggregate.invalid' });
+    await expect(endpoint.handler(req)).rejects.toMatchObject({ code: 'request.invalid-json' });
   });
 
   it('POST /api/deals/aggregate surfaces invalid options with their API status', async () => {

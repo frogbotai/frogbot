@@ -1,5 +1,5 @@
 import type { CollectionConfig, FrogBotConfig, OnInit } from 'frogbot';
-import { defaultNavItems, definePlugin, FROGBOT_QUEUE } from 'frogbot';
+import { defaultNavItems, definePlugin, FROGBOT_QUEUE, resolveUserSlug } from 'frogbot';
 
 import { adoptKey, queueAdopt, runAdopt } from './adopt.js';
 import { withDrive } from './collections.js';
@@ -116,7 +116,7 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
       }
     }
 
-    const usersSlug = typeof config.admin?.user === 'string' ? config.admin.user : 'users';
+    const usersSlug = resolveUserSlug(config);
 
     const runtime: DriveRuntime = {
       filesSlug,

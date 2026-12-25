@@ -112,7 +112,7 @@ const report = await frogbot.kv.lock('lock:report:weekly', 30_000, async ({ sign
 });
 ```
 
-- Contention rejects immediately with `kv.lock-held`; the callback does not run and acquisition is not retried.
+- Contention rejects immediately with `kv.lock-held` and the callback does not run. Pass `{ wait: ms }` as the last argument to keep trying for that long first.
 - Renewal runs serially, scheduled roughly every `ttl / 3` after acquisition or the previous renewal completes. The TTL is a renewable lease duration, not a total callback timeout.
 - A local monotonic watchdog starts the first deadline **before acquisition**. Each successful renewal sets the next deadline to **renewal request start + TTL**, not response time. Acquisition and renewal latency consume lease time; renewal must succeed before the current deadline. A late response cannot revive a lost scope.
 - A long or hung acquisition, renewal, or release cannot keep the scope waiting past its last confirmed deadline. Deadline or ownership loss aborts `signal` and rejects with `kv.lease-lost`; renewal backend failures also abort and reject. Multiple observed failures can be reported as an `AggregateError`.

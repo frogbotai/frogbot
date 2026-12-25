@@ -68,16 +68,6 @@ Agent not found.
 
 **Read more:** [Agents › Invoke over HTTP](/agents/overview#invoke-over-http)
 
-### <code id="agent.primary-only">agent.primary-only</code>
-
-`403` · Not retryable
-
-This agent only answers people.
-
-**What to do:** Call an agent with `mode: 'subagent'` or `'all'`. This one is `mode: 'primary'`.
-
-**Read more:** [Agents › Set a mode](/agents/overview#set-a-mode)
-
 ### <code id="agent.reasoning-unavailable">agent.reasoning-unavailable</code>
 
 `400` · Not retryable
@@ -497,16 +487,6 @@ This linked account didn't grant every permission needed.
 
 **Read more:** [Connections › Choose OAuth scopes](/connections/overview#choose-oauth-scopes)
 
-### <code id="connection.no-credentials">connection.no-credentials</code>
-
-`400` · Not retryable
-
-This piece takes no key.
-
-**What to do:** Link it with OAuth, or remove the request.
-
-**Read more:** [Connections](/connections/overview)
-
 ### <code id="connection.not-configured">connection.not-configured</code>
 
 `409` · Not retryable
@@ -877,6 +857,7 @@ The body isn't valid JSON.
 
 - The body has a syntax error, such as a trailing comma or single quotes.
 - The body was sent as form data or plain text.
+- There is no body, or it's JSON but not an object, such as an array.
 
 **To fix**
 

@@ -1,4 +1,4 @@
-import { definePlugin, type FrogBotConfig, type Plugin } from 'frogbot';
+import { definePlugin, type Plugin, resolveUserSlug } from 'frogbot';
 import { cascadeDelete } from 'frogbot/internal';
 
 import { createNotificationsCollection } from './collection.js';
@@ -25,17 +25,6 @@ declare module 'frogbot' {
 
 const BELL = '@frogbotai/plugin-notifications/rsc#NotificationsBell';
 
-function userSlug(config: FrogBotConfig): string {
-  const authSlugs = config.collections
-    .filter((collection) => collection.auth !== undefined && collection.auth !== false)
-    .map((collection) => collection.slug);
-
-  if (authSlugs.length === 0) return 'users';
-  if (authSlugs.length === 1) return authSlugs[0];
-  if (config.admin?.user && authSlugs.includes(config.admin.user)) return config.admin.user;
-  throw new Error('[plugin-notifications] Set admin.user when multiple auth collections exist.');
-}
-
 const notifications = definePlugin<NotificationsPluginOptions>({
   slug: 'plugin-notifications',
   order: 90,
@@ -46,7 +35,7 @@ const notifications = definePlugin<NotificationsPluginOptions>({
       throw new Error(`[plugin-notifications] Collection slug '${slug}' already exists.`);
     }
 
-    const users = userSlug(config);
+    const users = resolveUserSlug(config);
     const custom: NotificationsConfig = { notify, slug, userSlug: users };
 
     return {

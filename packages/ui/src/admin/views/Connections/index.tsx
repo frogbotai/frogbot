@@ -1,10 +1,6 @@
 import { getTranslation } from '@payloadcms/translations';
-import {
-  type ConnectionMetadata,
-  getCachedFrogBot,
-  type SanitizedConnectionsConfig,
-} from 'frogbot';
-import { hasFrogBot, toFrogBotRequest } from 'frogbot/internal';
+import type { ConnectionMetadata, SanitizedConnectionsConfig } from 'frogbot';
+import { attachRegisteredFrogBot } from 'frogbot/internal';
 import type { AdminViewServerProps } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 
@@ -46,10 +42,10 @@ function projectRow(row: ConnectionMetadata): ConnectionItem {
 }
 
 export async function ConnectionsView({ initPageResult, payload }: AdminViewServerProps) {
-  const { req: payloadReq } = initPageResult;
-  const frogbot = hasFrogBot(payloadReq) ? payloadReq.frogbot : getCachedFrogBot();
-  if (!payloadReq.user || !frogbot?.config.connections.enabled) return null;
-  const req = toFrogBotRequest(payloadReq, frogbot);
+  const req = attachRegisteredFrogBot(initPageResult.req);
+  const { frogbot } = req;
+  if (!req.user || !frogbot.config.connections.enabled) return null;
+
   const connections = frogbot.config.connections;
   const collection =
     connections.slug && initPageResult.collectionConfig?.slug === connections.slug

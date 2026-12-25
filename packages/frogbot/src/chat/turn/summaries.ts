@@ -288,44 +288,18 @@ export function summarizeRuns({
   );
 }
 
-const registries = new WeakMap<object, Map<string, AnyTool>>();
-
-/** An agent's tools by slug, or, with no agent, every agent's tools, the first agent's on a clash. */
+/** An agent's tools by slug, or every agent's when the chat has no agent the app still has. */
 export function summaryTools(req: FrogBotRequest, agent?: string): ReadonlyMap<string, AnyTool> {
   const own = agent ? req.frogbot.agents[agent] : undefined;
+  const agents = own ? [own] : Object.values(req.frogbot.agents);
 
-  if (own) return new Map((own.config.tools ?? []).map((tool) => [tool.slug, tool] as const));
-
-  const cached = registries.get(req.frogbot.agents);
-
-  if (cached) return cached;
-
-  const tools = new Map<string, AnyTool>();
-
-  for (const agent of Object.values(req.frogbot.agents)) {
-    for (const tool of agent.config.tools ?? []) {
-      if (!tools.has(tool.slug)) tools.set(tool.slug, tool);
-    }
-  }
-
-  registries.set(req.frogbot.agents, tools);
-
-  return tools;
-}
-
-function lastPart(
-  parts: readonly RunPart[],
-  match: (part: RunPart) => boolean,
-): RunPart | undefined {
-  for (let index = parts.length - 1; index >= 0; index--) {
-    if (match(parts[index])) return parts[index];
-  }
-
-  return undefined;
+  return new Map(
+    agents.flatMap(({ config }) => config.tools ?? []).map((tool) => [tool.slug, tool] as const),
+  );
 }
 
 function textPart(parts: readonly RunPart[], id: string): RunPart | undefined {
-  return lastPart(parts, (part) => part.type === 'text' && part.id === id);
+  return parts.findLast((part) => part.type === 'text' && part.id === id);
 }
 
 function applyChunk(parts: RunPart[], chunk: UIMessageChunk): void {
@@ -349,7 +323,7 @@ function applyChunk(parts: RunPart[], chunk: UIMessageChunk): void {
 
       return;
     case 'reasoning-end': {
-      const part = lastPart(parts, ({ type }) => type === 'reasoning');
+      const part = parts.findLast(({ type }) => type === 'reasoning');
 
       if (part) part.state = 'done';
 

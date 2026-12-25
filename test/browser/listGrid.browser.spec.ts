@@ -30,10 +30,17 @@ const width = async (locator: Locator) =>
 const cleanups: (() => Promise<unknown>)[] = [];
 
 async function resetPreferences(page: Page) {
-  for (const key of [...preferenceKeys, 'collection-contacts-view-list']) {
+  for (const key of [
+    ...preferenceKeys,
+    'collection-contacts-view-list',
+    'collection-tasks',
+    'collection-tasks-view-list',
+  ]) {
     await page.request.delete(`/api/payload-preferences/${key}`);
   }
 }
+
+const stopLiveRefresh = (page: Page) => page.goto('about:blank');
 
 async function savePreference(page: Page, value: Record<string, unknown>) {
   await page.request.post(viewPreference, { data: { value } });
@@ -133,6 +140,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.afterEach(async ({ page }) => {
+  await stopLiveRefresh(page);
+
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 
   await resetPreferences(page);
@@ -699,7 +708,6 @@ test('a failed preference save never erases the saved sort, filters and summary'
 });
 
 test.describe('tasks columns', () => {
-  const tasksKeys = ['collection-tasks', 'collection-tasks-view-list'];
   const long = `Fit ${'a very long task title that keeps going '.repeat(8)}`.slice(0, 300);
   const priorityWidths = (page: Page) =>
     page
@@ -707,8 +715,6 @@ test.describe('tasks columns', () => {
       .evaluateAll((headers) => headers.map((th) => Math.round(th.getBoundingClientRect().width)));
 
   test.beforeEach(async ({ page }) => {
-    for (const key of tasksKeys) await page.request.delete(`/api/payload-preferences/${key}`);
-
     const response = await page.request.post('/api/tasks', {
       data: { priority: 'high', title: long },
     });
@@ -716,12 +722,6 @@ test.describe('tasks columns', () => {
     const { doc } = (await response.json()) as { doc: { id: number } };
 
     cleanups.push(() => page.request.delete(`/api/tasks/${doc.id}`));
-  });
-
-  test.afterEach('leaves the list, which would save its grouping again', async ({ page }) => {
-    await page.goto('about:blank');
-
-    for (const key of tasksKeys) await page.request.delete(`/api/payload-preferences/${key}`);
   });
 
   test('fits the default columns at 1600, fades the edge when they overflow', async ({ page }) => {

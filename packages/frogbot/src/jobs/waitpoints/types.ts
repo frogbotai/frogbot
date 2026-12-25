@@ -23,23 +23,19 @@ export type Waitpoint = {
   until?: string;
   data?: unknown;
   dispatched: boolean;
-  dispatchOwner?: string | null;
-  dispatchLeaseUntil?: string | null;
+};
+
+export type WaitUntilOptions = { until: Date | string; onWait?: never; expiresIn?: never };
+
+export type WaitForAnswerOptions = {
+  until?: never;
+  expiresIn?: number;
+  onWait: (args: { resumeUrl: string }) => void | Promise<void>;
 };
 
 export type WaitFor = {
-  (
-    name: string,
-    options: { until: Date | string; onWait?: never; expiresIn?: never },
-  ): Promise<void>;
-  <T = unknown>(
-    name: string,
-    options: {
-      until?: never;
-      expiresIn?: number;
-      onWait: (args: { resumeUrl: string }) => void | Promise<void>;
-    },
-  ): Promise<WaitpointResult<T>>;
+  (name: string, options: WaitUntilOptions): Promise<void>;
+  <T = unknown>(name: string, options: WaitForAnswerOptions): Promise<WaitpointResult<T>>;
 };
 
 type PayloadInlineTaskArgs = Parameters<PayloadRunInlineTaskFunction>[1];
