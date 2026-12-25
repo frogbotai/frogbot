@@ -94,7 +94,8 @@
     "@frogbotai/ui": "workspace:*",
     "@payloadcms/next": "catalog:",
     "@payloadcms/translations": "catalog:",
-    "@payloadcms/ui": "catalog:"
+    "@payloadcms/ui": "catalog:",
+    "get-tsconfig": "4.14.0"
   },
   "peerDependencies": {
     "frogbot": "workspace:*",

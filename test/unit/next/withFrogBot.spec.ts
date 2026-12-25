@@ -237,6 +237,23 @@ describe('withFrogBot', () => {
     );
   });
 
+  it('type-checks the files an extended tsconfig lists', () => {
+    const root = createFixtureRoot();
+
+    vi.spyOn(process, 'cwd').mockReturnValue(root);
+    vi.stubEnv('FROGBOT_DIST_DIR', '.frogbot/builds/b');
+    writeFileSync(join(root, 'tsconfig.base.json'), '{ "include": ["src/**/*.ts"] }\n');
+    writeFileSync(join(root, 'tsconfig.json'), '{ "extends": "./tsconfig.base.json" }\n');
+
+    withFrogBot({});
+
+    const written = readFileSync(join(root, '.frogbot/builds/b.tsconfig.json'), 'utf8');
+
+    expect(JSON.parse(written)).toMatchObject({
+      include: ['../../src/**/*.ts', 'b/types/**/*.ts', 'b/dev/types/**/*.ts'],
+    });
+  });
+
   describe('in development on workspace TypeScript sources', () => {
     function createSourceApp(entry = 'src/index.ts'): string {
       const root = createFixtureRoot();
