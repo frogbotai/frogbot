@@ -91,6 +91,29 @@ describe('the save line of an open file', () => {
     expect(within(region()).queryByText('Saved a.png.')).toBeNull();
   });
 
+  it('keeps a failed save for when the person opens its file again', async () => {
+    const user = userEvent.setup();
+    const saved = Promise.withResolvers<void>();
+
+    renderPanel(() => saved.promise);
+
+    await act(() => Promise.resolve());
+    act(() => void panel.open({ id: 'a', kind: 'asset', label: 'a.png' }));
+    await choose(user, 'Save to Files');
+    act(() => void panel.open({ id: 'b', kind: 'asset', label: 'b.png' }));
+    await within(region()).findByRole('img', { name: 'b.png' });
+
+    vi.useFakeTimers();
+    saved.reject(new Error('Forbidden'));
+    await act(() => Promise.resolve());
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    vi.useRealTimers();
+
+    act(() => void panel.open({ id: 'a', kind: 'asset', label: 'a.png' }));
+
+    expect(await within(region()).findByText("Couldn't save a.png.")).toBeTruthy();
+  });
+
   it('says that a save failed after the person copied the image meanwhile', async () => {
     const user = userEvent.setup();
     const saved = Promise.withResolvers<void>();

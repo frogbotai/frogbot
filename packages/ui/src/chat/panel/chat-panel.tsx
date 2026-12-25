@@ -13,7 +13,7 @@ import { downloadBlob } from '../../lib/download-blob.js';
 import type { ChatPlatformAdapter } from '../adapter.js';
 import { ArtifactPanel } from '../artifacts/artifact-panel.js';
 import { useChatProvider } from '../provider.js';
-import { useSaveFile } from '../use-save-file.js';
+import { useSaveOpenFile } from '../use-save-file.js';
 import { canCopyImage, copyImage } from './copy-image.js';
 import { coreFileViewers } from './core-viewers.js';
 import {
@@ -85,7 +85,7 @@ export function ChatPanel() {
   const entry = panel?.entry;
   const nav = useChatPanelNav();
   const expand = useSidePanelExpand();
-  const { label: saveLabel, notice, save, say } = useSaveFile(entry?.id);
+  const { label: saveLabel, notice, save, say } = useSaveOpenFile(entry?.id);
   const adapter = provider?.adapter;
   const loaded = usePanelFile(
     adapter && entry?.kind === 'asset' ? entry.id : undefined,

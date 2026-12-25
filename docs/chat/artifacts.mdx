@@ -166,7 +166,7 @@ export function ChartArtifact(props: ArtifactViewProps<Chart>) {
 
 An `ArtifactAction` is `{ label, onSelect, icon?, primary?, disabled? }`. A `primary` action is a button in the bar, showing its `icon` when it has one; the others go in the ••• menu. A kind with no primary action gets a **Copy** button that copies its content, as text for a string and as JSON otherwise.
 
-A kind that saves a file calls `useSaveFile()` from `@frogbotai/ui/chat`. It returns the action's `label`, a `save(file)` that is `undefined` when the app keeps no files, and a `notice` to show, such as `Saved plan.md.`, which `say(text)` replaces with a line of your own.
+A kind that saves a file calls `useSaveFile()` from `@frogbotai/ui/chat`. It returns the action's `label`, a `save(file)` that is `undefined` when the app keeps no files, and a `notice` to show, such as `Saved plan.md.`
 
 ### Kind tools
 

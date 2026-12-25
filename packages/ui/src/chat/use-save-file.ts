@@ -8,13 +8,10 @@ import { useChatProvider } from './provider.js';
 const NOTICE_MS = 4000;
 
 /**
- * Saves a file to the app's files, or where a plugin puts them, such as Drive. `label` names the
- * menu item, and `save` is `undefined` when the app keeps no files. `notice` is the newest line
- * about the file: how the save is going, or what `say` was given. It goes a few seconds after the
- * save ends. A view that changes files without remounting passes the open file's `id`, so one
- * file's notice never shows on another.
+ * `useSaveFile` for a panel that changes files in place. A notice shows only while the file it is
+ * about, `id`, is open, and `say` puts another line in its place.
  */
-export function useSaveFile(id?: string): {
+export function useSaveOpenFile(id?: string): {
   label: string;
   notice?: string;
   save?: (file: File) => void;
@@ -23,15 +20,16 @@ export function useSaveFile(id?: string): {
   const provider = useChatProvider();
   const { saveFileLabel = 'Save to Files' } = useChatExtensions();
   const [last, setLast] = useState<{ id?: string; saving?: true; text: string }>();
+  const shown = last?.id === id ? last : undefined;
   const saveFile = provider?.manifest?.files ? provider.adapter.saveFile : undefined;
 
   useEffect(() => {
-    if (!last || last.saving) return;
+    if (!shown || shown.saving) return;
 
     const timer = setTimeout(() => setLast(undefined), NOTICE_MS);
 
     return () => clearTimeout(timer);
-  }, [last]);
+  }, [shown]);
 
   const say = useCallback((text: string) => setLast({ id, text }), [id]);
 
@@ -52,10 +50,16 @@ export function useSaveFile(id?: string): {
     [id, saveFile, say],
   );
 
-  return {
-    label: saveFileLabel,
-    notice: last?.id === id ? last?.text : undefined,
-    save: saveFile && save,
-    say,
-  };
+  return { label: saveFileLabel, notice: shown?.text, save: saveFile && save, say };
+}
+
+/**
+ * Saves a file to the app's files, or where a plugin puts them, such as Drive. `label` names the
+ * menu item, and `notice` says how the save is going, until a few seconds after it ends. `save`
+ * is `undefined` when the app keeps no files.
+ */
+export function useSaveFile(): { label: string; notice?: string; save?: (file: File) => void } {
+  const { label, notice, save } = useSaveOpenFile();
+
+  return { label, notice, save };
 }
