@@ -1,4 +1,4 @@
-import { quoted } from 'frogbot/pieces';
+import { quoted, times } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { requestOptions } from '../client.js';
@@ -24,8 +24,8 @@ export const getEvent = defineAction({
   output: eventOutput,
   idempotent: true,
   options: { calendarId: calendars() },
-  async run({ client, input, req }) {
-    const { data } = await client.events.get(input, requestOptions(req));
+  async run({ client, input, signal }) {
+    const { data } = await client.events.get(input, requestOptions(signal));
 
     return data as z.output<typeof eventOutput>;
   },
@@ -83,7 +83,7 @@ export const listEvents = defineAction({
   output: listOutput,
   idempotent: true,
   options: { calendarId: calendars() },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return (
       await client.events.list(
         {
@@ -97,7 +97,7 @@ export const listEvents = defineAction({
           maxResults: input.maxResults,
           pageToken: input.pageToken,
         },
-        requestOptions(req),
+        requestOptions(signal),
       )
     ).data as z.output<typeof listOutput>;
   },
@@ -146,17 +146,14 @@ const freeBusyOutput = z
 export const findFreeBusyPeriods = defineAction({
   slug: 'findFreeBusyPeriods',
   label: { en: 'Find free/busy periods' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'checked Google Calendar availability'
-      : `checked Google Calendar availability ${calls.length} times`,
+  summary: times('checked Google Calendar availability'),
   description:
     'Find busy intervals and per-calendar errors within a time range. Gaps between busy intervals are free.',
   input: freeBusyInput,
   output: freeBusyOutput,
   idempotent: true,
   options: { calendarIds: calendars() },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return (
       await client.freebusy.query(
         {
@@ -166,7 +163,7 @@ export const findFreeBusyPeriods = defineAction({
             items: input.calendarIds.map((id) => ({ id })),
           },
         },
-        requestOptions(req),
+        requestOptions(signal),
       )
     ).data as z.output<typeof freeBusyOutput>;
   },
