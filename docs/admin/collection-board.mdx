@@ -121,13 +121,13 @@ Users who can create documents in the collection see **+ Add** at the foot of ea
 
 A new card takes, in order: each field's `defaultValue`, the values the board's and the person's filter pin on the collection's own fields (an `equals`, or an `in` with one value, at the top level; an `or` with several branches pins nothing), then the column's value, which wins: a card added in the no-value column gets no value even under a filter on the group field. Filtered to project "Website", a new card lands in Website.
 
-A required field with no `defaultValue`, no field-level `beforeValidate` hook and no pinned value gets a small picker under the title: a list for select, radio and single relationship fields, and an input for date, number, text, email and textarea fields. The card saves once each is set, and the next card keeps the picks. Fields inside arrays and blocks don't count.
+A required field with no `defaultValue`, no field-level `beforeValidate` hook and no pinned value gets a picker under the title, such as **Choose project**: the menu its list cell uses for select, radio, date and single relationship fields, with a search over every related record, and an input for number, text, email and textarea fields. The card saves once each is set, and the next card keeps the picks. Fields inside arrays and blocks don't count.
 
 **+ Add** opens the create form instead, prefilled with the column's value, the pinned values and the typed title, when a title and pickers can't create a document:
 
 - `useAsTitle` is unset, `id`, or not a top-level Text or Textarea field, or the user can't set it.
 - The collection is an upload collection, or an auth collection using the local strategy.
-- A required field has no picker, such as an upload, array, `hasMany` or blocks field.
+- A required field has no picker, such as an upload, array, `hasMany` or blocks field, a date with only a month or a time, a date with a timezone, or a field with its own `Field` component.
 
 When the group field itself is required, the no-value column always opens the form.
 

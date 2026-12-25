@@ -4,10 +4,23 @@ import type { ClientField } from 'payload';
 import { mergePaths, setPath } from '../cells.js';
 import { resolveFieldAtPath } from '../fieldPath.js';
 import { pinnedValues } from '../groups/keys.js';
+import type { InlineAddPick } from '../inlineAdd/InlineAddPicker.client.js';
 import { describeBoardSort, parseSort } from './data.js';
 import type { BoardInlineAdd } from './inlineAdd.js';
 
 const SYSTEM = new Set(['createdAt', 'id', 'updatedAt']);
+
+type I18n = Parameters<typeof getTranslation>[1];
+
+function labelText(label: unknown, fallback: string, i18n: I18n): string {
+  const text = label ? getTranslation(label as string, i18n) : undefined;
+
+  return typeof text === 'string' && text ? text : fallback;
+}
+
+function fieldLabel(field: ClientField | undefined, path: string, i18n: I18n): string {
+  return labelText(field && 'label' in field ? field.label : undefined, path, i18n);
+}
 
 /**
  * A new card's document: the filter's pinned values, then the picked ones, then the column's
@@ -15,22 +28,22 @@ const SYSTEM = new Set(['createdAt', 'id', 'updatedAt']);
  */
 export function newCardData({
   groupBy,
+  picks,
   pinned,
   title,
   titleField,
   value,
-  values,
 }: {
   groupBy: string;
+  picks: Record<string, InlineAddPick>;
   pinned: Record<string, unknown>;
   title?: string;
   titleField: string;
   value: unknown;
-  values: Record<string, unknown>;
 }): Record<string, unknown> {
   const byPath = {
     ...pinned,
-    ...values,
+    ...Object.fromEntries(Object.entries(picks).map(([path, pick]) => [path, pick.value])),
     [groupBy]: value ?? null,
     ...(title === undefined ? {} : { [titleField]: title }),
   };
@@ -77,6 +90,14 @@ export function planNewCard(
   };
 }
 
+/** What a card says when it is saved without a required field: "Choose a project", "Add a code". */
+export function missingFieldText(field: ClientField, path: string, i18n: I18n): string {
+  const label = fieldLabel(field, path, i18n).toLowerCase();
+  const verb = ['radio', 'relationship', 'select'].includes(field.type) ? 'Choose' : 'Add';
+
+  return `${verb} ${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label}`;
+}
+
 /**
  * The group field's label ("Status", for "Status is required") and the no-value column's name:
  * the field's `admin.placeholder` ("No assignee"), else "Uncategorized".
@@ -84,20 +105,16 @@ export function planNewCard(
 export function groupLabels(
   fields: ClientField[],
   groupBy: string,
-  i18n: Parameters<typeof getTranslation>[1],
+  i18n: I18n,
 ): { groupLabel: string; noValueLabel: string } {
   const field = resolveFieldAtPath(fields, groupBy)?.field;
-  const label = (value: unknown, fallback: string) => {
-    const text = value ? getTranslation(value as string, i18n) : undefined;
-
-    return typeof text === 'string' && text ? text : fallback;
-  };
 
   return {
-    groupLabel: label(field && 'label' in field ? field.label : undefined, groupBy),
-    noValueLabel: label(
+    groupLabel: fieldLabel(field, groupBy, i18n),
+    noValueLabel: labelText(
       field?.admin && 'placeholder' in field.admin ? field.admin.placeholder : undefined,
       'Uncategorized',
+      i18n,
     ),
   };
 }
@@ -106,15 +123,9 @@ export function groupLabels(
 export function boardSortLabel(
   fields: ClientField[],
   sort: string | string[] | undefined,
-  i18n: Parameters<typeof getTranslation>[1],
+  i18n: I18n,
 ): string | undefined {
-  return describeBoardSort(parseSort(sort), (path) => {
-    const field = resolveFieldAtPath(fields, path)?.field;
-    const label =
-      field && 'label' in field && field.label
-        ? getTranslation(field.label as string, i18n)
-        : undefined;
-
-    return typeof label === 'string' && label ? label : path;
-  });
+  return describeBoardSort(parseSort(sort), (path) =>
+    fieldLabel(resolveFieldAtPath(fields, path)?.field, path, i18n),
+  );
 }

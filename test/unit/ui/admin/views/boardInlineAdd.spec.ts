@@ -131,6 +131,22 @@ describe('getInlineAdd', () => {
     expect(pickable({ name: 'a', type: 'richText' } as never)).toBe(false);
   });
 
+  it.each([
+    ['a month', { admin: { date: { pickerAppearance: 'monthOnly' } } }, false],
+    ['a time', { admin: { date: { pickerAppearance: 'timeOnly' } } }, false],
+    ['a date with a timezone', { timezone: true }, false],
+    ['a day and time', { admin: { date: { pickerAppearance: 'dayAndTime' } } }, true],
+    [
+      'a field drawn by its own component',
+      { admin: { components: { Field: '/My#Field' } } },
+      false,
+    ],
+  ])('says whether a picker can set %s', (_, options, pickable) => {
+    const field = required({ name: 'due', type: 'date', ...options } as never);
+
+    expect(missing([title, status, field])).toEqual([{ path: 'due', pickable }]);
+  });
+
   it('walks rows, collapsibles, tabs and groups', () => {
     const owner = required({ name: 'owner' });
     const paths = (fields: Field[]) => missing(fields).map(({ path }) => path);
@@ -220,11 +236,11 @@ describe('new card values', () => {
     expect(
       newCardData({
         groupBy: 'meta.status',
+        picks: { 'meta.tag': { label: 'A', value: 'a' } },
         pinned: { 'meta.owner': 1 },
         title: 'x',
         titleField: 'title',
         value: 'todo',
-        values: { 'meta.tag': 'a' },
       }),
     ).toEqual({ meta: { owner: 1, status: 'todo', tag: 'a' }, title: 'x' });
   });

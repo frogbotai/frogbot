@@ -9,8 +9,8 @@ import { OptionPill } from '../../../components/option-pill.js';
 import { formatRecordDate, type RecordDateField } from '../../fields/formatRecordDate.js';
 import { getOptionColor } from '../../fields/optionColor.js';
 import { useRecordDateContext } from '../../fields/ViewerTime/index.client.js';
-import { DateMenu, isDateMenuField } from '../List/cellEdit/DateMenu.client.js';
-import { OptionMenu } from '../List/cellEdit/OptionMenu.client.js';
+import { isDateMenuField } from '../List/cellEdit/dateInput.js';
+import { FieldMenu } from '../List/cellEdit/FieldMenu.client.js';
 import { emptyText } from './emptyText.js';
 import { PanelFieldLabel } from './PanelFieldLabel.client.js';
 
@@ -75,7 +75,6 @@ function PanelMenuPropertyComponent({
 
   const id = `field-${path.replace(/\./g, '__')}`;
   const empty = value === undefined || value === null || value === '';
-  const Menu = field.type === 'date' ? DateMenu : OptionMenu;
 
   return (
     <div className="fb-record-panel-properties__row">
@@ -108,7 +107,7 @@ function PanelMenuPropertyComponent({
           )}
         </button>
         {open && anchor ? (
-          <Menu
+          <FieldMenu
             cell={anchor}
             field={field}
             onDismiss={() => setOpen(false)}

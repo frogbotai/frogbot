@@ -602,32 +602,10 @@
     font-weight: 400;
   }
 
-  .frog-board__picker {
-    align-items: center;
+  .frog-board__pickers {
     display: flex;
-    font-size: 12px;
-    gap: 8px;
-  }
-
-  .frog-board__picker-label {
-    color: var(--color-text-secondary);
-    flex: 0 0 auto;
-  }
-
-  .frog-board__picker-input {
-    background: transparent;
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    color: var(--color-text);
-    flex: 1 1 auto;
-    font: inherit;
-    min-height: 28px;
-    min-width: 0;
-    padding: 2px 6px;
-  }
-
-  .frog-board__picker--missing .frog-board__picker-input {
-    border-color: var(--color-border-danger-strong);
+    flex-wrap: wrap;
+    gap: 6px;
   }
 
   .frog-board__inline-hint {

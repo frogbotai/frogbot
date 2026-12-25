@@ -10,7 +10,7 @@ import { formatAdminURL } from 'payload/shared';
 
 import { getFieldKind } from '../../../fields/kind.js';
 import { getPath, mergePaths, setPath } from '../../cells.js';
-import { isDateMenuField } from './DateMenu.client.js';
+import { isDateMenuField } from './dateInput.js';
 import { isOptionField } from './OptionMenu.client.js';
 
 export function cellPaths(field: ClientField, path: string): string[] {

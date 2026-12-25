@@ -64,6 +64,16 @@ describe('resolveInlineAdd', () => {
     expect(setup).toMatchObject({ form: true, pickers: ['project'] });
   });
 
+  it.each([
+    ['a month', { admin: { date: { pickerAppearance: 'monthOnly' } } }],
+    ['a time', { admin: { date: { pickerAppearance: 'timeOnly' } } }],
+    ['a date with a timezone', { timezone: true }],
+  ])('sends Enter to the form for %s, which the date menu cannot set', (_, options) => {
+    const due = { name: 'due', required: true, type: 'date', ...options } as Field;
+
+    expect(resolve({ extra: [due] })!()).toMatchObject({ form: true, pickers: ['project'] });
+  });
+
   it('asks for no required field whose admin.condition hides it on the new record', () => {
     const bugOnly = { condition: (data: { kind?: string }) => data.kind === 'bug' };
     const extra: Field[] = [

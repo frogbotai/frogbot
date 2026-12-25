@@ -1,6 +1,6 @@
 'use client';
 
-import { useConfig, useField, useTranslation } from '@payloadcms/ui';
+import { useConfig, useTranslation } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 
@@ -18,30 +18,7 @@ import type { CellMenuDone } from './OptionMenu.client.js';
 type DateField = ClientField & {
   admin?: { date?: { pickerAppearance?: string } };
   required?: boolean;
-  timezone?: unknown;
 };
-
-function isDayOnly(field: ClientField): boolean {
-  const { admin, type } = field as DateField;
-
-  return (
-    type === 'date' && [undefined, 'default', 'dayOnly'].includes(admin?.date?.pickerAppearance)
-  );
-}
-
-/**
- * Whether a date field edits through `DateMenu`: a day, or a day and time, saved in the viewer's
- * zone. `timeOnly`, `monthOnly` and timezone fields keep Payload's own picker.
- */
-export function isDateMenuField(field: ClientField): boolean {
-  const { admin, timezone, type } = field as DateField;
-
-  return (
-    type === 'date' &&
-    !timezone &&
-    (isDayOnly(field) || admin?.date?.pickerAppearance === 'dayAndTime')
-  );
-}
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -73,20 +50,22 @@ export function DateMenu({
   cell,
   field,
   initialQuery,
+  onChange,
   onDismiss,
   onPick,
-  path,
   settling,
+  value,
 }: {
   cell: HTMLElement | null;
   field: ClientField;
   /** Text typed on the cell to start the edit, which seeds the menu's filter. */
   initialQuery?: string;
+  onChange: (value: null | string) => void;
   /** Closes the menu on a click outside or Esc, where no cell editor does it. */
   onDismiss?: () => void;
   onPick: (done: CellMenuDone) => void;
-  path: string;
   settling: boolean;
+  value: unknown;
 }) {
   const dateField = field as DateField;
   const pickerAppearance = dateField.admin?.date?.pickerAppearance;
@@ -100,7 +79,6 @@ export function DateMenu({
   });
 
   const weekdays = [...WEEKDAYS.slice(weekStart), ...WEEKDAYS.slice(0, weekStart)];
-  const { setValue, value } = useField<null | string>({ path });
   const selected = readDay(value, { dayOnly: pickerAppearance === 'dayOnly' });
   const [month, setMonth] = useState(() => selected ?? new Date());
   const [text, setText] = useState(initialQuery ?? '');
@@ -126,7 +104,7 @@ export function DateMenu({
   }, [initialQuery]);
 
   const choose = (day: Date | null, done?: CellMenuDone) => {
-    setValue(day ? pickedDateValue(day, { pickerAppearance, time }) : null);
+    onChange(day ? pickedDateValue(day, { pickerAppearance, time }) : null);
     if (day) setMonth(day);
     if (done || !withTime || !day) onPick(done ?? 'saved');
   };
@@ -259,7 +237,7 @@ export function DateMenu({
             className="fb-cell-menu__filter"
             onChange={(event) => {
               setTime(event.target.value);
-              if (selected) setValue(dateValue(selected, { time: event.target.value }));
+              if (selected) onChange(dateValue(selected, { time: event.target.value }));
             }}
             type="time"
             value={time}

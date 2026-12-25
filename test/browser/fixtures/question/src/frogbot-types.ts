@@ -152,6 +152,7 @@ export interface Config {
     secrets: Secret;
     stories: Story;
     approvals: Approval;
+    milestones: Milestone;
     photos: Photo;
     archives: Archive;
     'board-first': BoardFirst;
@@ -180,6 +181,7 @@ export interface Config {
     secrets: SecretsSelect;
     stories: StoriesSelect;
     approvals: ApprovalsSelect;
+    milestones: MilestonesSelect;
     photos: PhotosSelect;
     archives: ArchivesSelect;
     'board-first': BoardFirstSelect;
@@ -1675,6 +1677,28 @@ export interface Folder {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "milestones".
+ */
+export interface Milestone {
+  id: number;
+  _order?: string | null;
+  title: string;
+  status?: ('todo' | 'doing' | 'done') | null;
+  project: number | Project;
+  due: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "archives".
  */
 export interface Archive {
@@ -2171,6 +2195,21 @@ export interface ApprovalsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "milestones_select".
+ */
+export interface MilestonesSelect {
+  _order?: boolean;
+  title?: boolean;
+  status?: boolean;
+  project?: boolean;
+  due?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "photos_select".
  */
 export interface PhotosSelect {
@@ -2531,6 +2570,7 @@ export interface CollectionQueryWidget {
       | 'secrets'
       | 'stories'
       | 'approvals'
+      | 'milestones'
       | 'photos'
       | 'archives'
       | 'board-first'
@@ -2575,6 +2615,7 @@ export interface ActivityWidget {
           | 'secrets'
           | 'stories'
           | 'approvals'
+          | 'milestones'
           | 'photos'
           | 'archives'
           | 'board-first'

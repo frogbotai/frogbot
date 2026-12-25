@@ -15,10 +15,11 @@ import {
 } from 'payload/shared';
 
 import { isEmptyValue } from '../../fields/kind.js';
-import { canCreateField, collectRequired } from '../Board/inlineAdd.js';
+import { canCreateField } from '../Board/inlineAdd.js';
 import { getPath, mergePaths, setPath } from '../cells.js';
 import { resolveFieldAtPath } from '../fieldPath.js';
 import { newRecordData, type WhereDefaultField } from '../groups/whereDefaults.js';
+import { collectRequired, isPickable } from '../inlineAdd/requiredFields.js';
 
 const SYSTEM_PATHS = new Set(['createdAt', 'id', 'updatedAt']);
 
@@ -32,10 +33,6 @@ export type InlineAddSetup = {
   pickers: string[];
   titlePath: string;
 };
-
-type PickerField = Field & { hasMany?: boolean; relationTo?: unknown };
-
-const INPUT_TYPES = new Set(['date', 'email', 'number', 'radio', 'select', 'text', 'textarea']);
 
 type Gate = { condition: Condition; siblings: string };
 
@@ -138,20 +135,6 @@ function emptiedPaths(data: Record<string, unknown>, prefix = ''): string[] {
   });
 }
 
-function hasOwnField({ admin }: PickerField): boolean {
-  if (!admin?.components || !('Field' in admin.components)) return false;
-
-  return admin.custom?.frogbot?.readOnlyField !== true;
-}
-
-function isRowPicker(field: PickerField): boolean {
-  if (fieldIsVirtual(field) || field.hasMany === true) return false;
-  if (hasOwnField(field)) return false;
-  if (field.type === 'relationship') return typeof field.relationTo === 'string';
-
-  return INPUT_TYPES.has(field.type);
-}
-
 /**
  * The add rows' setup for a list, as a function of a group's create data, or `undefined` when the
  * list adds no rows inline: `inlineAdd: false`, no create access, no text title, or an upload or
@@ -239,7 +222,7 @@ export function resolveInlineAdd({
 
       return (
         found !== undefined &&
-        isRowPicker(found) &&
+        isPickable(found) &&
         canCreateField(permissions?.fields, path.split('.'))
       );
     });

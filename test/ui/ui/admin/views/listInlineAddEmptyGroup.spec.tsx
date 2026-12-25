@@ -26,22 +26,27 @@ vi.mock('@payloadcms/ui', () => {
       </button>
     ),
     ChevronIcon: () => null,
-    Form: ({ children }: { children?: ReactNode }) => <>{children}</>,
     GroupByPageControls: () => null,
-    OperationProvider: ({ children }: { children?: ReactNode }) => <>{children}</>,
     SelectionProvider: ({ children }: { children?: ReactNode }) => <>{children}</>,
     TableSection: Section,
     useConfig: () => ({
-      config: { routes: { api: '/api' } },
+      config: { admin: {}, routes: { api: '/api' } },
       getEntityConfig: () => ({
-        fields: [],
+        fields: [
+          {
+            name: 'priority',
+            label: 'Priority',
+            options: [{ label: 'High', value: 'high' }],
+            required: true,
+            type: 'select',
+          },
+        ],
         labels: { singular: 'Task' },
         slug: 'tasks',
         trash: true,
       }),
     }),
     useDocumentDrawer: () => [() => null, null, { closeDrawer: vi.fn(), openDrawer: vi.fn() }],
-    useForm: () => ({ getData: () => ({}) }),
     useListQuery: () => ({ refineListData: vi.fn() }),
     useLocale: () => ({ code: 'en' }),
     usePreferences: () => ({ setPreference: vi.fn() }),
@@ -143,6 +148,42 @@ describe('empty group add row', () => {
 
     expect(next).not.toBeNull();
     expect(next?.value).toBe('Sec');
+  });
+
+  it('saves a pick, and keeps it by name for the next record once the group has a table', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(new Response(JSON.stringify({ doc: { id: 1 } }), { status: 201 })),
+      ),
+    );
+
+    const asking = { ...props, inlineAdd: { ...setup, pickers: ['priority'] } };
+    const view = render(<GroupSection {...asking} count={0} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose priority' }));
+    fireEvent.click(screen.getByRole('option', { name: 'High' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'First' } });
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+
+    expect(JSON.parse(String(vi.mocked(fetch).mock.lastCall?.[1]?.body))).toEqual({
+      priority: 'high',
+      status: 'todo',
+      title: 'First',
+    });
+
+    await act(async () => {
+      view.rerender(
+        <GroupSection {...asking} count={1}>
+          {table}
+        </GroupSection>,
+      );
+
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole('button', { name: 'Priority: High' })).toBeTruthy();
   });
 });
 

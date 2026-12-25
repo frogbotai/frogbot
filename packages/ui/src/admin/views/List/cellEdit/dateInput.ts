@@ -65,6 +65,26 @@ export function parseDateInput(text: string, now = new Date()): Date | undefined
   return valid(year ?? now.getFullYear(), month, day);
 }
 
+type DateField = {
+  admin?: { date?: { pickerAppearance?: string } };
+  timezone?: unknown;
+  type: string;
+};
+
+/**
+ * Whether a date field edits through `DateMenu`: a day, or a day and time, saved in the viewer's
+ * zone. `timeOnly`, `monthOnly` and timezone fields keep Payload's own picker.
+ */
+export function isDateMenuField(field: { type: string }): boolean {
+  const { admin, timezone, type } = field as DateField;
+
+  return (
+    type === 'date' &&
+    !timezone &&
+    [undefined, 'default', 'dayAndTime', 'dayOnly'].includes(admin?.date?.pickerAppearance)
+  );
+}
+
 /** A local day as `YYYY-MM-DD`. */
 export function localDayKey(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0');

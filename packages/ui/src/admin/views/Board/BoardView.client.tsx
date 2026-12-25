@@ -7,7 +7,7 @@ import type { PopulateType } from 'payload';
 import { type ComponentType, useEffect, useMemo, useRef } from 'react';
 
 import { Board, type BoardColumnState } from '../../../board/Board.js';
-import { BoardAddButton, InlineAddCard } from '../../../board/InlineAddCard.js';
+import { BoardAddButton } from '../../../board/InlineAddCard.js';
 import { isEmptyValue } from '../../fields/kind.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { resolveEventColor } from '../Calendar/data.js';
@@ -31,8 +31,8 @@ import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { BoardDocumentCard, type BoardRow } from './BoardDocumentCard.js';
 import { ColumnTotalsProvider } from './ColumnTotals.client.js';
 import { placeAfter } from './data.js';
+import { DraftCard } from './DraftCard.client.js';
 import type { BoardInlineAdd } from './inlineAdd.js';
-import { buildInlinePickers } from './inlinePickers.client.js';
 import {
   boardSortLabel,
   groupLabels,
@@ -295,14 +295,14 @@ export function BoardViewClient(props: BoardViewClientProps) {
     void refreshTotals().catch(() => undefined);
   };
 
-  const cardData = (key: string, values: Record<string, unknown>, title?: string) =>
+  const cardData = (key: string, picks: BoardDraft['picks'], title?: string) =>
     newCardData({
       groupBy: props.groupBy,
+      picks,
       pinned,
       title,
       titleField: useAsTitle ?? 'id',
       value: props.columns.find((column) => column.key === key)?.value,
-      values,
     });
 
   const pinned = useMemo(() => {
@@ -317,14 +317,14 @@ export function BoardViewClient(props: BoardViewClientProps) {
   const plan = planNewCard(props.inlineAdd, pinned);
 
   const inline = useInlineAdd({
-    create: async ({ columnKey, title, values }) => {
+    create: async ({ columnKey, picks, title }) => {
       const params = new URLSearchParams({ depth: '1' });
 
       appendQuery(params, 'populate', props.populate);
       const result = await request(
         `/${props.collectionSlug}?${params}`,
         {
-          body: JSON.stringify(cardData(columnKey, values, title)),
+          body: JSON.stringify(cardData(columnKey, picks, title)),
           method: 'POST',
         },
         false,
@@ -332,7 +332,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
       return result.doc as Row;
     },
-    isReady: (draft) => plan.pickers.every((path) => !isEmptyValue(draft.values[path])),
+    isReady: (draft) => plan.pickers.every((path) => !isEmptyValue(draft.picks[path]?.value)),
     keepSavedAbove: isManual,
     onCreated: async (doc, draft, after) => {
       const top = draft.position === 'top';
@@ -412,7 +412,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
   const openForm = (key: string, draft?: BoardDraft) => {
     pendingDraft.current = draft?.id;
-    panel.create(cardData(key, draft?.values ?? {}, draft?.title));
+    panel.create(cardData(key, draft?.picks ?? {}, draft?.title));
   };
 
   const add = (key: string, position: 'bottom' | 'top' = 'bottom') => {
@@ -454,23 +454,13 @@ export function BoardViewClient(props: BoardViewClientProps) {
       ...inline.drafts
         .filter((draft) => draft.columnKey === key && draft.position === position)
         .map((draft) => (
-          <InlineAddCard
-            error={draft.error}
+          <DraftCard
+            draft={draft}
+            fields={collectionConfig.fields}
+            inline={inline}
             key={draft.id}
-            onCancel={() => inline.remove(draft.id)}
-            onChange={(title) => inline.change(draft.id, title)}
             onOpenForm={() => openForm(draft.columnKey, draft)}
-            onSubmit={(next) => inline.submit(draft.id, next)}
-            pickers={buildInlinePickers({
-              fields: collectionConfig.fields,
-              i18n,
-              onChange: (path, value) => inline.setValue(draft.id, path, value),
-              paths: plan.pickers,
-              values: draft.values,
-            })}
-            saving={draft.saving}
-            tried={draft.tried}
-            value={draft.title}
+            pickers={plan.pickers}
           />
         )),
     ];

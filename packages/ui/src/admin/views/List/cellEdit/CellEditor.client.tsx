@@ -55,8 +55,7 @@ import {
   valuesAt,
 } from './cellEditorState.js';
 import { CellPopover } from './CellPopover.client.js';
-import { DateMenu } from './DateMenu.client.js';
-import { OptionMenu } from './OptionMenu.client.js';
+import { FieldMenu } from './FieldMenu.client.js';
 import { useCellRecord } from './useCellRecord.js';
 
 /** How an edit ended: cancelled, saved, or saved and moving to the next or previous cell. */
@@ -296,7 +295,6 @@ function CellEditorFields({
   const queuedRef = useRef(pendingDone);
   const pickedRef = useRef(false);
   const [picks, setPicks] = useState(0);
-  const Menu = menu === 'date' ? DateMenu : OptionMenu;
 
   useEffect(() => {
     if (pendingDone) queuedRef.current = pendingDone;
@@ -355,7 +353,7 @@ function CellEditorFields({
       role="group"
     >
       {menu ? (
-        <Menu
+        <FieldMenu
           cell={cell}
           field={field}
           initialQuery={initialText}
