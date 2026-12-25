@@ -38,7 +38,7 @@ function setup({ readOnly = false, locked = false, skipped = false } = {}) {
   const stage = container.querySelector<HTMLElement>('.fb-slides-stage-frame')!;
   const heading = within(stage).getByText('Quarterly review');
 
-  return { setContent, heading, stage };
+  return { container, setContent, heading, stage };
 }
 
 describe('Editing a deck', () => {
@@ -117,5 +117,22 @@ describe('Editing a deck', () => {
 
     expect(within(stage).getByText('Thank you')).toBeTruthy();
     expect(setContent).not.toHaveBeenCalled();
+  });
+
+  it('adds a picture above the speaker notes, with its file name as the description', async () => {
+    const { container, setContent } = setup();
+    const picture = new File(['x'], 'a "b".png', { type: 'image/png' });
+
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: { files: [picture] },
+    });
+
+    await vi.waitFor(() => expect(setContent).toHaveBeenCalledOnce());
+
+    const { html } = setContent.mock.calls[0][0].slides[0];
+    const { body } = new DOMParser().parseFromString(html, 'text/html');
+
+    expect(body.querySelector('img + aside')).not.toBeNull();
+    expect(body.querySelector('img')?.alt).toBe('a "b".png');
   });
 });

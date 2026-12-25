@@ -27,6 +27,19 @@ const FONT_WEIGHTS = [
   ['900', 'Black'],
 ];
 
+const ALIGNMENTS = [
+  ['left', 'Left', 'Align left'],
+  ['center', 'Center', 'Center horizontally'],
+  ['right', 'Right', 'Align right'],
+] as const;
+
+const LAYERS = [
+  ['front', 'Front', 'Bring to front (⇧⌘↑)'],
+  ['forward', 'Forward', 'Bring forward (⌘↑)'],
+  ['backward', 'Back', 'Send backward (⌘↓)'],
+  ['back', 'Bottom', 'Send to back (⇧⌘↓)'],
+] as const;
+
 export type ElementInspectorProps = {
   deck: SlidesDeck;
   slide: SlideRecord;
@@ -40,7 +53,6 @@ export type ElementInspectorProps = {
   onAskAgentAboutSelection?: () => void;
 };
 
-/** Context-sensitive element property controls for text, shapes, icons, connectors, tables, and images. */
 export function ElementInspector({
   deck,
   slide,
@@ -53,6 +65,7 @@ export function ElementInspector({
   onSelectPathAfterReorder,
   onAskAgentAboutSelection,
 }: ElementInspectorProps) {
+  const disabled = readOnly || selected.locked;
   const contrast = useMemo(() => {
     if (!selected.isText) return null;
 
@@ -62,47 +75,27 @@ export function ElementInspector({
   const minReadableContrast = selected.fontSize >= 44 ? 3 : 4.5;
   const hasPoorContrast = contrast !== null && contrast < minReadableContrast;
 
-  const patchStyle = (styles: Record<string, string | null>) => {
-    if (readOnly) return;
-
+  const patchStyle = (styles: Record<string, string | null>) =>
     onUpdateSlideHtml(patchElementStyles(slide.html, selected.path, styles));
-  };
 
-  const patchAttr = (attrs: Record<string, string | null>) => {
-    if (readOnly) return;
-
+  const patchAttr = (attrs: Record<string, string | null>) =>
     onUpdateSlideHtml(patchElementAttributes(slide.html, selected.path, attrs));
-  };
 
   const handleZOrder = (direction: ZOrderDirection) => {
-    if (readOnly) return;
-
     const { html, newPath } = reorderElementZOrder(slide.html, selected.path, direction);
 
     onSelectPathAfterReorder(html, newPath);
   };
 
-  const alignToSlide = (axis: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => {
-    if (readOnly) return;
+  const alignToSlide = (alignment: (typeof ALIGNMENTS)[number][0]) => {
+    const { width, margin } = slideDimensions(deck.size);
+    const left = {
+      left: margin,
+      center: Math.round((width - selected.width) / 2),
+      right: Math.max(0, width - margin - selected.width),
+    }[alignment];
 
-    const canvasW = deck.size === '4:3' ? 1440 : 1920;
-    const canvasH = 1080;
-    const margin = 128;
-    const styles: Record<string, string> = { position: 'absolute' };
-
-    if (axis === 'left') styles.left = `${margin}px`;
-
-    if (axis === 'center') styles.left = `${Math.round((canvasW - selected.width) / 2)}px`;
-
-    if (axis === 'right') styles.left = `${Math.max(0, canvasW - margin - selected.width)}px`;
-
-    if (axis === 'top') styles.top = `${margin}px`;
-
-    if (axis === 'middle') styles.top = `${Math.round((canvasH - selected.height) / 2)}px`;
-
-    if (axis === 'bottom') styles.top = `${Math.max(0, canvasH - margin - selected.height)}px`;
-
-    patchStyle(styles);
+    patchStyle({ position: 'absolute', left: `${left}px` });
   };
 
   return (
@@ -134,7 +127,7 @@ export function ElementInspector({
             </button>
             <button
               className="fb-slide-up-1"
-              disabled={readOnly || selected.locked}
+              disabled={disabled}
               onClick={onDeleteElement}
               aria-label="Delete element"
               title="Delete"
@@ -162,11 +155,11 @@ export function ElementInspector({
           <label className="fb-slides-field">
             <span>Font</span>
             <select
-              disabled={readOnly || selected.locked}
+              disabled={disabled}
               onChange={(e) => {
                 const face = CURATED_GOOGLE_FONTS.find((f) => f.family === e.target.value);
 
-                if (!face || readOnly || selected.locked) return;
+                if (!face) return;
 
                 const key = face.family.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                 const html = patchElementStyles(slide.html, selected.path, {
@@ -198,7 +191,7 @@ export function ElementInspector({
             <label className="fb-slides-field">
               <span>Size (px)</span>
               <input
-                disabled={readOnly || selected.locked}
+                disabled={disabled}
                 max={300}
                 min={12}
                 onChange={(e) => patchStyle({ fontSize: `${e.target.value}px` })}
@@ -209,7 +202,7 @@ export function ElementInspector({
             <label className="fb-slides-field">
               <span>Weight</span>
               <select
-                disabled={readOnly || selected.locked}
+                disabled={disabled}
                 onChange={(e) => patchStyle({ fontWeight: e.target.value })}
                 value={selected.fontWeight}
               >
@@ -232,7 +225,7 @@ export function ElementInspector({
                 aria-pressed={selected.textAlign === align}
                 title={`Align ${align}`}
                 className={`fb-slide-up-1 ${selected.textAlign === align ? 'is-active' : ''}`}
-                disabled={readOnly || selected.locked}
+                disabled={disabled}
                 key={align}
                 onClick={() => patchStyle({ textAlign: align })}
                 type="button"
@@ -245,7 +238,7 @@ export function ElementInspector({
               aria-pressed={selected.fontStyle === 'italic'}
               title="Italic"
               className={`fb-slide-up-1 ${selected.fontStyle === 'italic' ? 'is-active' : ''}`}
-              disabled={readOnly || selected.locked}
+              disabled={disabled}
               onClick={() =>
                 patchStyle({
                   fontStyle: selected.fontStyle === 'italic' ? 'normal' : 'italic',
@@ -261,7 +254,7 @@ export function ElementInspector({
             <span>Color</span>
             <div className="fb-slides-color-input">
               <input
-                disabled={readOnly || selected.locked}
+                disabled={disabled}
                 onChange={(e) => patchStyle({ color: e.target.value })}
                 type="color"
                 value={selected.color}
@@ -278,7 +271,7 @@ export function ElementInspector({
               {hasPoorContrast ? (
                 <button
                   className="fb-slide-up-1"
-                  disabled={readOnly || selected.locked}
+                  disabled={disabled}
                   onClick={() =>
                     patchStyle({
                       color: suggestReadableShade(
@@ -316,7 +309,7 @@ export function ElementInspector({
               data-empty={selected.backgroundColor === 'transparent'}
             >
               <input
-                disabled={readOnly || selected.locked}
+                disabled={disabled}
                 onChange={(e) => patchStyle({ backgroundColor: e.target.value })}
                 type="color"
                 value={
@@ -329,7 +322,7 @@ export function ElementInspector({
                 <button
                   className="fb-slide-up-1"
                   type="button"
-                  disabled={readOnly || selected.locked}
+                  disabled={disabled}
                   onClick={() => patchStyle({ backgroundColor: 'transparent' })}
                 >
                   Clear
@@ -340,7 +333,7 @@ export function ElementInspector({
           <label className="fb-slides-field">
             <span>Opacity (%)</span>
             <input
-              disabled={readOnly || selected.locked}
+              disabled={disabled}
               max={100}
               min={0}
               onChange={(e) =>
@@ -355,7 +348,7 @@ export function ElementInspector({
           <label className="fb-slides-field">
             <span>Radius (px)</span>
             <input
-              disabled={readOnly || selected.locked}
+              disabled={disabled}
               max={256}
               min={0}
               onChange={(e) => patchStyle({ borderRadius: `${e.target.value}px` })}
@@ -366,7 +359,7 @@ export function ElementInspector({
           <label className="fb-slides-field">
             <span>Border (px)</span>
             <input
-              disabled={readOnly || selected.locked}
+              disabled={disabled}
               max={32}
               min={0}
               onChange={(e) =>
@@ -387,71 +380,32 @@ export function ElementInspector({
       <section className="fb-slides-prop-group">
         <h4>Align &amp; Arrange</h4>
         <div className="fb-slides-btn-row">
-          <button
-            className="fb-slide-up-1"
-            disabled={readOnly || selected.locked}
-            onClick={() => alignToSlide('left')}
-            title="Align left"
-            type="button"
-          >
-            Left
-          </button>
-          <button
-            className="fb-slide-up-1"
-            disabled={readOnly || selected.locked}
-            onClick={() => alignToSlide('center')}
-            title="Center horizontally"
-            type="button"
-          >
-            Center
-          </button>
-          <button
-            className="fb-slide-up-1"
-            disabled={readOnly || selected.locked}
-            onClick={() => alignToSlide('right')}
-            title="Align right"
-            type="button"
-          >
-            Right
-          </button>
+          {ALIGNMENTS.map(([alignment, label, title]) => (
+            <button
+              className="fb-slide-up-1"
+              disabled={disabled}
+              key={alignment}
+              onClick={() => alignToSlide(alignment)}
+              title={title}
+              type="button"
+            >
+              {label}
+            </button>
+          ))}
         </div>
         <div className="fb-slides-btn-row">
-          <button
-            className="fb-slide-up-1"
-            disabled={readOnly || selected.locked}
-            onClick={() => handleZOrder('front')}
-            title="Bring to front (⇧⌘↑)"
-            type="button"
-          >
-            Front
-          </button>
-          <button
-            className="fb-slide-up-1"
-            disabled={readOnly || selected.locked}
-            onClick={() => handleZOrder('forward')}
-            title="Bring forward (⌘↑)"
-            type="button"
-          >
-            Forward
-          </button>
-          <button
-            className="fb-slide-up-1"
-            disabled={readOnly || selected.locked}
-            onClick={() => handleZOrder('backward')}
-            title="Send backward (⌘↓)"
-            type="button"
-          >
-            Back
-          </button>
-          <button
-            className="fb-slide-up-1"
-            disabled={readOnly || selected.locked}
-            onClick={() => handleZOrder('back')}
-            title="Send to back (⇧⌘↓)"
-            type="button"
-          >
-            Bottom
-          </button>
+          {LAYERS.map(([direction, label, title]) => (
+            <button
+              className="fb-slide-up-1"
+              disabled={disabled}
+              key={direction}
+              onClick={() => handleZOrder(direction)}
+              title={title}
+              type="button"
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </section>
     </div>

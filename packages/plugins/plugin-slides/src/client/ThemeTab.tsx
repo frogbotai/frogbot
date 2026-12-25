@@ -17,7 +17,6 @@ export type ThemeTabProps = {
   onUpdateDeck: (nextDeck: SlidesDeck) => void;
 };
 
-/** Theme tab inside the Slide Inspector: curated looks, deck-wide color replacement, and heading/body fonts. */
 export function ThemeTab({ deck, readOnly, onUpdateDeck }: ThemeTabProps) {
   const { colors: deckColors, tooMany: tooManyColors } = useMemo(
     () => extractDeckColors(deck),

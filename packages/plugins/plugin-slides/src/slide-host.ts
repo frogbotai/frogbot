@@ -22,6 +22,7 @@ export function openSlideHost(deck: SlidesDeck) {
   host.inert = true;
   host.setAttribute('aria-hidden', 'true');
   host.style.cssText = `position:fixed; left:-99999px; top:0; width:${width}px; height:${height}px; overflow:hidden; pointer-events:none; opacity:0;`;
+
   style.textContent = `.slide-host, .slide-host * { box-sizing: border-box; }
     ${slideCss(deck, '.slide-host')}`;
 
@@ -29,7 +30,6 @@ export function openSlideHost(deck: SlidesDeck) {
   document.body.append(host);
 
   return {
-    /** Replaces the slide on the host. `scopeId` keeps the ids of its drawings unique. */
     show(slide: SlideRecord, scopeId: string): HTMLElement {
       host.innerHTML = sanitizeSlideHtml(slide.html, slide.id).html;
       hydrateSlideCustomElements(host, scopeId);

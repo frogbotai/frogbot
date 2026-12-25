@@ -17,7 +17,6 @@ export type SlideRailProps = {
   onDrop: (idx: number) => (event: DragEvent) => void;
 };
 
-/** Responsive left-side (or bottom-strip) slide thumbnail rail with drag-to-reorder. */
 export function SlideRail({
   deck,
   activeIndex,

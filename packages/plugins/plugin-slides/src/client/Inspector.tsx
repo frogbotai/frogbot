@@ -34,7 +34,6 @@ export type InspectorProps = {
   onClose: () => void;
 };
 
-/** Right-side Slide Inspector combining slide/element Properties and deck-wide Theme controls. */
 export function Inspector({
   tab,
   onTabChange,

@@ -4,6 +4,7 @@ import { escapeAttr } from './html-entities.js';
 import {
   extractSlideTitle,
   extractSpeakerNotes,
+  GOOGLE_FONTS_PREFIX,
   isSlideSkipped,
   resolveSlideTransition,
   slideDimensions,
@@ -71,11 +72,9 @@ export function selectExportSlides(deck: SlidesDeck, slideRange?: string): Slide
 }
 
 function googleFontLinksHtml(deck: SlidesDeck): string {
-  if (!deck.faces) return '';
-
-  return Object.values(deck.faces)
-    .filter((face) => face.href && face.href.startsWith('https://fonts.googleapis.com/css2?'))
-    .map((face) => `<link rel="stylesheet" href="${escapeAttr(face.href!)}">`)
+  return Object.values(deck.faces ?? {})
+    .flatMap(({ href }) => (href?.startsWith(GOOGLE_FONTS_PREFIX) ? [href] : []))
+    .map((href) => `<link rel="stylesheet" href="${escapeAttr(href)}">`)
     .join('\n  ');
 }
 
@@ -166,7 +165,8 @@ export function buildStandaloneHtml(
         stage.style.transform = 'scale(' + s + ')';
       }
       function fragmentsOf(el) {
-        return Array.from(el.querySelectorAll('.fragment'));
+        const order = f => Number(f.dataset.fragmentIndex ?? Number.MAX_SAFE_INTEGER);
+        return Array.from(el.querySelectorAll('.fragment')).sort((a, b) => order(a) - order(b));
       }
       function updateNotes() {
         if (!notesWin || notesWin.closed) return;
@@ -340,8 +340,10 @@ export function buildSlideSvg(deck: SlidesDeck, slideIndex: number): string {
   frame.className = 'png-root';
   frame.style.cssText = `width:${width}px;height:${height}px;overflow:hidden;position:relative`;
   frame.innerHTML = renderSlides(deck, [slide])[0];
+
   style.textContent = `*, *::before, *::after { box-sizing: border-box; }
     ${slideCss(deck, '.png-root')}`;
+
   frame.prepend(style);
 
   const xhtml = new XMLSerializer().serializeToString(frame);

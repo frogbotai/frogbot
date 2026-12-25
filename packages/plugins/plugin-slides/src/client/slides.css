@@ -483,7 +483,7 @@
   outline: none;
 }
 
-/* Present fragments & builds */
+/* Present fragments */
 .fb-slides-canvas-host[data-mode="present"] .fragment {
   opacity: 0;
   transform: translateY(18px);
@@ -495,40 +495,6 @@
 .fb-slides-canvas-host[data-mode="present"] .fragment.visible {
   opacity: 1;
   transform: none;
-}
-
-.fb-slides-canvas-host[data-mode="present"] [data-build-in][data-build-visible="false"] {
-  opacity: 0;
-}
-
-.fb-slides-canvas-host[data-mode="present"] [data-build-in="rise"][data-build-visible="false"] {
-  transform: translateY(48px);
-}
-
-.fb-slides-canvas-host[data-mode="present"] [data-build-in="drop"][data-build-visible="false"] {
-  transform: translateY(-48px);
-}
-
-.fb-slides-canvas-host[data-mode="present"] [data-build-in="left"][data-build-visible="false"] {
-  transform: translateX(-72px);
-}
-
-.fb-slides-canvas-host[data-mode="present"] [data-build-in="right"][data-build-visible="false"] {
-  transform: translateX(72px);
-}
-
-.fb-slides-canvas-host[data-mode="present"] [data-build-in="scale"][data-build-visible="false"] {
-  transform: scale(0.8);
-}
-
-.fb-slides-canvas-host[data-mode="present"] [data-build-in="pop"][data-build-visible="false"] {
-  transform: scale(0.5);
-}
-
-.fb-slides-canvas-host[data-mode="present"] [data-build-in] {
-  transition:
-    opacity 320ms cubic-bezier(0.33, 0.01, 0.2, 1),
-    transform 320ms cubic-bezier(0.33, 0.01, 0.2, 1);
 }
 
 /* Hover & Selection Overlays (in 1920x1080 virtual px) */

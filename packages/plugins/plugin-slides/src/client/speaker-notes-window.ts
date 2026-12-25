@@ -11,7 +11,6 @@ export type SpeakerNotesPopupState = {
   nextTitle: string | null;
 };
 
-/** Opens a synced Speaker Notes popup window with elapsed timer, A−/A+ text size, and Prev/Next controls. */
 export function openSpeakerNotesPopup(
   onNavigate: (direction: 'prev' | 'next') => void,
 ): Window | null {
@@ -85,7 +84,6 @@ export function openSpeakerNotesPopup(
   return win;
 }
 
-/** Updates an open Speaker Notes popup window with the active slide, timer, notes, and next-slide title. */
 export function updateSpeakerNotesPopup(win: Window | null, state: SpeakerNotesPopupState): void {
   if (!win || win.closed) return;
 

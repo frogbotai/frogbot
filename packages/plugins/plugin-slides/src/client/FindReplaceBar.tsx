@@ -60,7 +60,6 @@ function replaceInSlideText(html: string, pattern: RegExp, replacement: string):
   return changed ? parsed.section.outerHTML : html;
 }
 
-/** Find and replace toolbar across the current slide or every slide in the deck. */
 export function FindReplaceBar({
   deck,
   currentSlideIndex,

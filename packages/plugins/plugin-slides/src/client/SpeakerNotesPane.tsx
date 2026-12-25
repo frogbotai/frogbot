@@ -10,7 +10,6 @@ export type SpeakerNotesPaneProps = {
   onChangeNotes: (next: string) => void;
 };
 
-/** Collapsible speaker notes textarea below the slide stage with live character count. */
 export function SpeakerNotesPane({
   slideId,
   slideIndex,

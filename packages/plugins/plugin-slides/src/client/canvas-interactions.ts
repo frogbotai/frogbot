@@ -1,4 +1,5 @@
 import { type ElementPath, patchElementStyles, resolveElementByPath } from '../html-patch.js';
+import type { slideDimensions } from '../schema.js';
 import {
   applySnapping,
   type CanvasRect,
@@ -9,201 +10,159 @@ import {
   type SnapGuide,
 } from './canvas-geometry.js';
 
+type Styles = Record<string, string | null>;
+
 export type DragCallbacks = {
   section: HTMLElement;
   slideHtml: string;
   selectedPath: ElementPath;
   scale: number;
-  width: number;
-  height: number;
+  canvas: ReturnType<typeof slideDimensions>;
   onRect: (rect: CanvasRect) => void;
   onGuides: (guides: SnapGuide[]) => void;
   onCommitHtml: (nextHtml: string) => void;
 };
 
-/** Starts a snap-guided drag-move gesture for a selected slide element. */
+function trackMouse(onMove: (event: MouseEvent) => void, onUp: () => void): void {
+  const stop = () => {
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mouseup', stop);
+    onUp();
+  };
+
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', stop);
+}
+
+function unlockedElement({
+  section,
+  selectedPath,
+}: Pick<DragCallbacks, 'section' | 'selectedPath'>) {
+  const el = resolveElementByPath(section, selectedPath);
+
+  return el?.closest('[data-locked]') ? null : el;
+}
+
 export function beginDragMove(
   startClientX: number,
   startClientY: number,
   ctx: DragCallbacks,
 ): void {
-  const el = resolveElementByPath(ctx.section, ctx.selectedPath);
+  const el = unlockedElement(ctx);
 
-  if (!el || el.closest('[data-locked]')) return;
+  if (!el) return;
 
-  const initialRect = rectInCanvas(el, ctx.section, ctx.scale);
+  const rect = rectInCanvas(el, ctx.section, ctx.scale);
   const isAbsolute = window.getComputedStyle(el).position === 'absolute';
-  const origLeft = Number.parseFloat(el.style.left || '') || initialRect.x;
-  const origTop = Number.parseFloat(el.style.top || '') || initialRect.y;
-  const origTransform = parseTranslate(el.style.transform || '');
-  const snapTargets = collectSnapTargets(ctx.section, el, ctx.width, ctx.height, ctx.scale);
-  const tol = 8 / Math.max(ctx.scale, 0.15);
-  let finalDx = 0;
-  let finalDy = 0;
+  const left = Number.parseFloat(el.style.left) || rect.x;
+  const top = Number.parseFloat(el.style.top) || rect.y;
+  const { tx, ty, rot } = parseTranslate(el.style.transform);
+  const targets = collectSnapTargets(ctx.section, el, ctx.canvas, ctx.scale);
+  const tolerance = 8 / Math.max(ctx.scale, 0.15);
+  let moved = false;
+  let styles: Styles = {};
 
-  const onMove = (moveEvent: MouseEvent) => {
-    const rawDx = (moveEvent.clientX - startClientX) / ctx.scale;
-    const rawDy = (moveEvent.clientY - startClientY) / ctx.scale;
-    const snapped = moveEvent.altKey
-      ? { dx: rawDx, dy: rawDy, guides: [] }
-      : applySnapping(initialRect, rawDx, rawDy, snapTargets, tol);
+  trackMouse(
+    (event) => {
+      const rawDx = (event.clientX - startClientX) / ctx.scale;
+      const rawDy = (event.clientY - startClientY) / ctx.scale;
+      const { dx, dy, guides } = event.altKey
+        ? { dx: rawDx, dy: rawDy, guides: [] }
+        : applySnapping(rect, rawDx, rawDy, targets, tolerance);
 
-    finalDx = snapped.dx;
-    finalDy = snapped.dy;
-    ctx.onGuides(snapped.guides);
+      moved = Math.abs(dx) >= 1 || Math.abs(dy) >= 1;
 
-    if (isAbsolute) {
-      el.style.left = `${Math.round(origLeft + finalDx)}px`;
-      el.style.top = `${Math.round(origTop + finalDy)}px`;
-    } else {
-      el.style.transform =
-        formatTransform(
-          origTransform.tx + finalDx,
-          origTransform.ty + finalDy,
-          origTransform.rot,
-        ) ?? '';
-    }
+      styles = isAbsolute
+        ? { left: `${Math.round(left + dx)}px`, top: `${Math.round(top + dy)}px` }
+        : { transform: formatTransform(tx + dx, ty + dy, rot) };
 
-    ctx.onRect(rectInCanvas(el, ctx.section, ctx.scale));
-  };
+      Object.assign(el.style, styles);
+      ctx.onGuides(guides);
+      ctx.onRect(rectInCanvas(el, ctx.section, ctx.scale));
+    },
+    () => {
+      ctx.onGuides([]);
 
-  const onUp = () => {
-    window.removeEventListener('mousemove', onMove);
-    window.removeEventListener('mouseup', onUp);
-    ctx.onGuides([]);
-
-    if (Math.abs(finalDx) < 1 && Math.abs(finalDy) < 1) return;
-
-    const styles: Record<string, string | null> = isAbsolute
-      ? {
-          left: `${Math.round(origLeft + finalDx)}px`,
-          top: `${Math.round(origTop + finalDy)}px`,
-        }
-      : {
-          transform: formatTransform(
-            origTransform.tx + finalDx,
-            origTransform.ty + finalDy,
-            origTransform.rot,
-          ),
-        };
-
-    ctx.onCommitHtml(patchElementStyles(ctx.slideHtml, ctx.selectedPath, styles));
-  };
-
-  window.addEventListener('mousemove', onMove);
-  window.addEventListener('mouseup', onUp);
+      if (moved) ctx.onCommitHtml(patchElementStyles(ctx.slideHtml, ctx.selectedPath, styles));
+    },
+  );
 }
 
-/** Starts an 8-handle resize gesture for a selected slide element. */
 export function beginResize(
   handle: string,
   startClientX: number,
   startClientY: number,
-  ctx: Omit<DragCallbacks, 'width' | 'height' | 'onGuides'>,
+  ctx: Omit<DragCallbacks, 'canvas' | 'onGuides'>,
 ): void {
-  const el = resolveElementByPath(ctx.section, ctx.selectedPath);
+  const el = unlockedElement(ctx);
 
-  if (!el || el.closest('[data-locked]')) return;
+  if (!el) return;
 
-  const orig = rectInCanvas(el, ctx.section, ctx.scale);
+  const rect = rectInCanvas(el, ctx.section, ctx.scale);
   const isAbsolute = window.getComputedStyle(el).position === 'absolute';
-  const origLeft = Number.parseFloat(el.style.left || '') || orig.x;
-  const origTop = Number.parseFloat(el.style.top || '') || orig.y;
-  let nextW = orig.w;
-  let nextH = orig.h;
-  let nextLeft = origLeft;
-  let nextTop = origTop;
+  const left = Number.parseFloat(el.style.left) || rect.x;
+  const top = Number.parseFloat(el.style.top) || rect.y;
+  const changesHeight = handle.includes('n') || handle.includes('s');
+  let styles: Styles | undefined;
 
-  const onMove = (moveEvent: MouseEvent) => {
-    const dx = (moveEvent.clientX - startClientX) / ctx.scale;
-    const dy = (moveEvent.clientY - startClientY) / ctx.scale;
+  trackMouse(
+    (event) => {
+      const dx = (event.clientX - startClientX) / ctx.scale;
+      const dy = (event.clientY - startClientY) / ctx.scale;
+      let width = rect.w;
+      let height = rect.h;
 
-    nextW = orig.w;
-    nextH = orig.h;
-    nextLeft = origLeft;
-    nextTop = origTop;
+      if (handle.includes('e')) width = Math.max(24, rect.w + dx);
+      if (handle.includes('w')) width = Math.max(24, rect.w - dx);
+      if (handle.includes('s')) height = Math.max(20, rect.h + dy);
+      if (handle.includes('n')) height = Math.max(20, rect.h - dy);
 
-    if (handle.includes('e')) nextW = Math.max(24, orig.w + dx);
+      const nextLeft = handle.includes('w') ? left + rect.w - width : left;
+      const nextTop = handle.includes('n') ? top + rect.h - height : top;
 
-    if (handle.includes('w')) {
-      nextW = Math.max(24, orig.w - dx);
+      if (event.shiftKey && rect.w > 0 && rect.h > 0) {
+        height = Math.max(20, width / (rect.w / rect.h));
+      }
 
-      if (isAbsolute) nextLeft = origLeft + (orig.w - nextW);
-    }
+      styles = {
+        width: `${Math.round(width)}px`,
+        ...(changesHeight && { height: `${Math.round(height)}px` }),
+        ...(isAbsolute && { left: `${Math.round(nextLeft)}px`, top: `${Math.round(nextTop)}px` }),
+      };
 
-    if (handle.includes('s')) nextH = Math.max(20, orig.h + dy);
-
-    if (handle.includes('n')) {
-      nextH = Math.max(20, orig.h - dy);
-
-      if (isAbsolute) nextTop = origTop + (orig.h - nextH);
-    }
-
-    if (moveEvent.shiftKey && orig.w > 0 && orig.h > 0) {
-      nextH = Math.max(20, nextW / (orig.w / orig.h));
-    }
-
-    el.style.width = `${Math.round(nextW)}px`;
-
-    if (handle.includes('n') || handle.includes('s')) el.style.height = `${Math.round(nextH)}px`;
-
-    if (isAbsolute) {
-      el.style.left = `${Math.round(nextLeft)}px`;
-      el.style.top = `${Math.round(nextTop)}px`;
-    }
-
-    ctx.onRect(rectInCanvas(el, ctx.section, ctx.scale));
-  };
-
-  const onUp = () => {
-    window.removeEventListener('mousemove', onMove);
-    window.removeEventListener('mouseup', onUp);
-
-    const styles: Record<string, string | null> = {
-      width: `${Math.round(nextW)}px`,
-      ...(handle.includes('n') || handle.includes('s') ? { height: `${Math.round(nextH)}px` } : {}),
-      ...(isAbsolute ? { left: `${Math.round(nextLeft)}px`, top: `${Math.round(nextTop)}px` } : {}),
-    };
-
-    ctx.onCommitHtml(patchElementStyles(ctx.slideHtml, ctx.selectedPath, styles));
-  };
-
-  window.addEventListener('mousemove', onMove);
-  window.addEventListener('mouseup', onUp);
+      Object.assign(el.style, styles);
+      ctx.onRect(rectInCanvas(el, ctx.section, ctx.scale));
+    },
+    () => {
+      if (styles) ctx.onCommitHtml(patchElementStyles(ctx.slideHtml, ctx.selectedPath, styles));
+    },
+  );
 }
 
-/** Starts a rotation gesture around the selected element's center (Shift snaps to 15° steps). */
 export function beginRotate(
   ctx: Pick<DragCallbacks, 'section' | 'slideHtml' | 'selectedPath' | 'onCommitHtml'>,
 ): void {
-  const el = resolveElementByPath(ctx.section, ctx.selectedPath);
+  const el = unlockedElement(ctx);
 
-  if (!el || el.closest('[data-locked]')) return;
+  if (!el) return;
 
-  const r = el.getBoundingClientRect();
-  const cx = r.left + r.width / 2;
-  const cy = r.top + r.height / 2;
-  const orig = parseTranslate(el.style.transform || '');
-  let nextRot = orig.rot;
+  const box = el.getBoundingClientRect();
+  const centerX = box.left + box.width / 2;
+  const centerY = box.top + box.height / 2;
+  const { tx, ty } = parseTranslate(el.style.transform);
+  let styles: Styles | undefined;
 
-  const onMove = (moveEvent: MouseEvent) => {
-    const deg = (Math.atan2(moveEvent.clientY - cy, moveEvent.clientX - cx) * 180) / Math.PI + 90;
+  trackMouse(
+    (event) => {
+      const angle = Math.atan2(event.clientY - centerY, event.clientX - centerX);
+      const degrees = (angle * 180) / Math.PI + 90;
+      const step = event.shiftKey ? 15 : 1;
 
-    nextRot = moveEvent.shiftKey ? Math.round(deg / 15) * 15 : Math.round(deg);
-    el.style.transform = formatTransform(orig.tx, orig.ty, nextRot) ?? '';
-  };
-
-  const onUp = () => {
-    window.removeEventListener('mousemove', onMove);
-    window.removeEventListener('mouseup', onUp);
-
-    ctx.onCommitHtml(
-      patchElementStyles(ctx.slideHtml, ctx.selectedPath, {
-        transform: formatTransform(orig.tx, orig.ty, nextRot),
-      }),
-    );
-  };
-
-  window.addEventListener('mousemove', onMove);
-  window.addEventListener('mouseup', onUp);
+      styles = { transform: formatTransform(tx, ty, Math.round(degrees / step) * step) };
+      Object.assign(el.style, styles);
+    },
+    () => {
+      if (styles) ctx.onCommitHtml(patchElementStyles(ctx.slideHtml, ctx.selectedPath, styles));
+    },
+  );
 }

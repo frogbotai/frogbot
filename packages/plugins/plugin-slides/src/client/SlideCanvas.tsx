@@ -26,38 +26,8 @@ import {
 } from './canvas-geometry.js';
 import { beginDragMove, beginResize, beginRotate } from './canvas-interactions.js';
 import { TextFormatToolbar } from './TextFormatToolbar.js';
+import { useDeckFonts } from './useDeckFonts.js';
 import { useInlineEdit } from './useInlineEdit.js';
-
-const loadedFontHrefs = new Set<string>();
-
-/** Ensures Google Fonts declared in `deck.faces` are loaded once in `<head>`. */
-export function useDeckFonts(faces: Record<string, SlideFace> | undefined): void {
-  useEffect(() => {
-    if (!faces || typeof document === 'undefined') return;
-
-    for (const face of Object.values(faces)) {
-      if (!face.href || !face.href.startsWith('https://fonts.googleapis.com/css2?')) continue;
-
-      if (loadedFontHrefs.has(face.href)) continue;
-
-      const existing = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(
-        (el) => el.getAttribute('href') === face.href,
-      );
-
-      if (existing) {
-        loadedFontHrefs.add(face.href);
-        continue;
-      }
-
-      const link = document.createElement('link');
-
-      link.rel = 'stylesheet';
-      link.href = face.href;
-      document.head.appendChild(link);
-      loadedFontHrefs.add(face.href);
-    }
-  }, [faces]);
-}
 
 export type SlideCanvasProps = {
   slide: SlideRecord;
@@ -68,13 +38,15 @@ export type SlideCanvasProps = {
   selectedPath?: ElementPath | null;
   onSelectPath?: (path: ElementPath | null, info: SelectedElementInfo | null) => void;
   onChangeHtml?: (nextHtml: string) => void;
-  /** In `present` mode, how many `.fragment` / `[data-build-in]` steps have been revealed. */
+  /** In `present` mode, how many `.fragment` steps have been revealed. */
   revealedSteps?: number;
-  /** Optional click handler for Present mode advancing. */
   onStageClick?: () => void;
 };
 
-/** Scaled 1920×1080 or 1440×1080 slide renderer supporting thumbnail, present, and WYSIWYG edit modes. */
+function fragmentOrder(el: HTMLElement): number {
+  return Number(el.dataset.fragmentIndex ?? Number.MAX_SAFE_INTEGER);
+}
+
 export function SlideCanvas({
   slide,
   css,
@@ -99,7 +71,8 @@ export function SlideCanvas({
 
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
 
-  const { width, height } = slideDimensions(size);
+  const canvas = slideDimensions(size);
+  const { width, height } = canvas;
 
   useDeckFonts(faces);
 
@@ -151,32 +124,12 @@ export function SlideCanvas({
 
     if (!section) return;
 
-    const steps = Array.from(section.querySelectorAll<HTMLElement>('.fragment, [data-build-in]'));
-
-    steps.sort((a, b) => {
-      const ia = Number.parseInt(
-        a.getAttribute('data-fragment-index') ?? a.getAttribute('data-build-order') ?? '9999',
-        10,
-      );
-
-      const ib = Number.parseInt(
-        b.getAttribute('data-fragment-index') ?? b.getAttribute('data-build-order') ?? '9999',
-        10,
-      );
-
-      return ia - ib;
-    });
-
-    steps.forEach((el, idx) => {
-      const shown = idx < revealedSteps;
-
-      el.classList.toggle('visible', shown);
-      el.classList.toggle('current-fragment', idx === revealedSteps - 1);
-
-      if (el.hasAttribute('data-build-in')) {
-        el.setAttribute('data-build-visible', shown ? 'true' : 'false');
-      }
-    });
+    Array.from(section.querySelectorAll<HTMLElement>('.fragment'))
+      .sort((a, b) => fragmentOrder(a) - fragmentOrder(b))
+      .forEach((el, index) => {
+        el.classList.toggle('visible', index < revealedSteps);
+        el.classList.toggle('current-fragment', index === revealedSteps - 1);
+      });
   }, [mode, sanitized.html, revealedSteps]);
 
   const onSelectPathRef = useRef(onSelectPath);
@@ -187,7 +140,7 @@ export function SlideCanvas({
 
   const refreshSelection = useCallback(() => {
     if (mode !== 'edit') {
-      setSelectedRect((prev) => (prev === null ? prev : null));
+      setSelectedRect(null);
 
       return;
     }
@@ -195,7 +148,7 @@ export function SlideCanvas({
     const section = contentRef.current?.querySelector('section');
 
     if (!section || !selectedPath) {
-      setSelectedRect((prev) => (prev === null ? prev : null));
+      setSelectedRect(null);
 
       return;
     }
@@ -204,7 +157,7 @@ export function SlideCanvas({
 
     if (!el || el === section) {
       onSelectPathRef.current?.(null, null);
-      setSelectedRect((prev) => (prev === null ? prev : null));
+      setSelectedRect(null);
 
       return;
     }
@@ -246,34 +199,20 @@ export function SlideCanvas({
     return () => observer.disconnect();
   }, [editingPath, refreshSelection]);
 
-  const handleStageMouseMove = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (mode !== 'edit' || editingPath) {
-      setHoverRect(null);
-
-      return;
-    }
-
+  const hitAt = (target: EventTarget | null) => {
     const section = contentRef.current?.querySelector('section');
+    const el = section && findSelectableTarget(target, section);
+    const path = el && elementPathFrom(section, el);
 
-    if (!section) return;
+    return path ? { section, el, path } : null;
+  };
 
-    const hit = findSelectableTarget(event.target, section);
+  const handleStageMouseMove = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const hit = mode === 'edit' && !editingPath ? hitAt(event.target) : null;
 
-    if (!hit) {
-      setHoverRect(null);
-
-      return;
-    }
-
-    const hitPath = elementPathFrom(section, hit);
-
-    if (hitPath === selectedPath) {
-      setHoverRect(null);
-
-      return;
-    }
-
-    setHoverRect(rectInCanvas(hit, section, scale));
+    setHoverRect(
+      hit && hit.path !== selectedPath ? rectInCanvas(hit.el, hit.section, scale) : null,
+    );
   };
 
   const handleStageClick = (event: ReactMouseEvent<HTMLDivElement>) => {
@@ -285,80 +224,49 @@ export function SlideCanvas({
 
     if (mode !== 'edit') return;
 
-    const section = contentRef.current?.querySelector('section');
-
-    if (!section) return;
-
     if (editingPath) {
-      const editingEl = resolveElementByPath(section, editingPath);
-
-      if (editingEl && event.target instanceof Node && editingEl.contains(event.target)) {
-        return;
-      }
+      if (event.target instanceof Element && event.target.closest('[contenteditable]')) return;
 
       commitInlineEdit();
     }
 
-    const hit = findSelectableTarget(event.target, section);
+    const hit = hitAt(event.target);
 
-    if (!hit) {
-      onSelectPath?.(null, null);
-      setSelectedRect(null);
+    setSelectedRect(hit && rectInCanvas(hit.el, hit.section, scale));
 
-      return;
-    }
-
-    const path = elementPathFrom(section, hit);
-
-    if (!path) {
-      onSelectPath?.(null, null);
-      setSelectedRect(null);
-
-      return;
-    }
-
-    setSelectedRect(rectInCanvas(hit, section, scale));
-    onSelectPath?.(path, measureSelectedElement(hit, section, path, scale));
+    onSelectPath?.(
+      hit?.path ?? null,
+      hit && measureSelectedElement(hit.el, hit.section, hit.path, scale),
+    );
   };
 
   const handleStageDoubleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (mode !== 'edit') return;
-
-    const section = contentRef.current?.querySelector('section');
-
-    if (!section) return;
-
-    const hit = findSelectableTarget(event.target, section);
+    const hit = mode === 'edit' ? hitAt(event.target) : null;
 
     if (!hit) return;
 
-    const path = elementPathFrom(section, hit);
-
-    if (!path) return;
-
-    onSelectPath?.(path, measureSelectedElement(hit, section, path, scale));
-    startInlineEdit(hit, path);
+    onSelectPath?.(hit.path, measureSelectedElement(hit.el, hit.section, hit.path, scale));
+    startInlineEdit(hit.el, hit.path);
   };
 
   const handleMouseDownMove = (event: ReactMouseEvent) => {
-    const section = contentRef.current?.querySelector('section');
+    if (mode !== 'edit' || !selectedPath || editingPath || !onChangeHtml || event.button !== 0) {
+      return;
+    }
 
-    if (mode !== 'edit' || !selectedPath || editingPath || !onChangeHtml || !section) return;
+    const hit = hitAt(event.target);
 
-    const hit = findSelectableTarget(event.target, section);
-
-    if (!hit || elementPathFrom(section, hit) !== selectedPath || event.button !== 0) return;
+    if (hit?.path !== selectedPath) return;
 
     event.preventDefault();
     event.stopPropagation();
 
     beginDragMove(event.clientX, event.clientY, {
-      section,
+      section: hit.section,
       slideHtml: slide.html,
       selectedPath,
       scale,
-      width,
-      height,
+      canvas,
       onRect: setSelectedRect,
       onGuides: setSnapGuides,
       onCommitHtml: onChangeHtml,

@@ -11,7 +11,6 @@ export type EmptyDeckStateProps = {
   onFocusComposer?: () => void;
 };
 
-/** Empty deck layout picker ("Start your deck") and initial streaming skeleton ("Writing slides…"). */
 export function EmptyDeckState({
   rootRef,
   streaming,

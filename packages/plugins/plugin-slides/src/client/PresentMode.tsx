@@ -27,7 +27,7 @@ function countSlideSteps(html: string): number {
 
   const doc = new DOMParser().parseFromString(html, 'text/html');
 
-  return doc.querySelectorAll('.fragment, [data-build-in]').length;
+  return doc.querySelectorAll('.fragment').length;
 }
 
 function formatElapsed(seconds: number): string {
@@ -43,7 +43,6 @@ export type PresentModeProps = {
   onExit: () => void;
 };
 
-/** Fullscreen presentation player with fragments, transitions, Wake Lock, blank screens, and Speaker Notes popup. */
 export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) {
   const activeSlides = useMemo(
     () => deck.slides.filter((slide) => !isSlideSkipped(slide)),
@@ -193,6 +192,12 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
     }
   }, [activeSlides, blank, ended, index, step]);
 
+  const navigate = useRef({ next: stepForward, prev: stepBackward });
+
+  useEffect(() => {
+    navigate.current = { next: stepForward, prev: stepBackward };
+  });
+
   const jumpTo = useCallback(
     (targetIdx: number) => {
       const clamped = Math.max(0, Math.min(activeSlides.length - 1, targetIdx));
@@ -248,9 +253,7 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
       return;
     }
 
-    const win = openSpeakerNotesPopup((direction) => {
-      window.dispatchEvent(new CustomEvent('fb-slides-present-nav', { detail: direction }));
-    });
+    const win = openSpeakerNotesPopup((direction) => navigate.current[direction]());
 
     if (!win) {
       setPopupBlockedNotice(true);
@@ -262,20 +265,6 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
     setPopupBlockedNotice(false);
     syncNotesPopup();
   }, [syncNotesPopup]);
-
-  useEffect(() => {
-    const onNav = (e: Event) => {
-      const detail = (e as CustomEvent<string>).detail;
-
-      if (detail === 'prev') stepBackward();
-
-      if (detail === 'next') stepForward();
-    };
-
-    window.addEventListener('fb-slides-present-nav', onNav);
-
-    return () => window.removeEventListener('fb-slides-present-nav', onNav);
-  }, [stepBackward, stepForward]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

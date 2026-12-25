@@ -27,7 +27,6 @@ export type SlideGridProps = {
   onDrop: (idx: number) => (event: DragEvent) => void;
 };
 
-/** Multi-column slide sorter Grid / Canvas view with drag-and-drop reorder and quick actions. */
 export function SlideGrid({
   deck,
   activeIndex,

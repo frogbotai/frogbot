@@ -291,4 +291,82 @@ describe('Direct slide edits', () => {
       /^Slide 2/,
     );
   });
+
+  function dragData(data: Record<string, string> = {}) {
+    return {
+      getData: (type: string) => data[type] ?? '',
+      setData: (type: string, value: string) => {
+        data[type] = value;
+      },
+    };
+  }
+
+  it('moves a slide only for a drag that reaches another slide', () => {
+    const { setContent } = editor();
+    const slides = screen.getAllByRole('button', { name: /^Slide \d/ });
+
+    fireEvent.dragStart(slides[0], { dataTransfer: dragData() });
+    fireEvent.drop(slides[1], { dataTransfer: dragData({ 'text/plain': '0' }) });
+
+    expect(setContent).not.toHaveBeenCalled();
+
+    const dataTransfer = dragData();
+
+    fireEvent.dragStart(slides[0], { dataTransfer });
+    fireEvent.drop(slides[1], { dataTransfer });
+
+    expect(setContent.mock.lastCall?.[0].slides.map(({ id }) => id)).toEqual(['close', 'story']);
+  });
+
+  it('saves where a dragged element was dropped', () => {
+    const { stage, setContent } = editor();
+    const heading = stage.getByText('Bookings');
+
+    fireEvent.click(heading);
+    fireEvent.mouseDown(heading, { clientX: 0, clientY: 0 });
+    fireEvent.mouseMove(window, { altKey: true, clientX: 20, clientY: 10 });
+    fireEvent.mouseUp(window);
+    fireEvent.mouseMove(window, { clientX: 90, clientY: 90 });
+
+    expect(setContent).toHaveBeenCalledOnce();
+    expect(setContent.mock.calls[0][0].slides[0].html).toContain(
+      'transform: translate(40px, 20px)',
+    );
+  });
+
+  it.each(['Resize se', 'Rotate element'])('changes nothing on a click on %s', (name) => {
+    const { stage, button, setContent } = editor();
+
+    fireEvent.click(stage.getByText('Bookings'));
+    fireEvent.mouseDown(button(name));
+    fireEvent.mouseUp(window);
+
+    expect(setContent).not.toHaveBeenCalled();
+  });
+
+  it('aligns an element to the slide margin', () => {
+    const { stage, button, setContent } = editor();
+
+    fireEvent.click(stage.getByText('Bookings'));
+    fireEvent.click(button('Inspect'));
+    fireEvent.click(button('Left'));
+
+    expect(setContent.mock.lastCall?.[0].slides[0].html).toContain('left: 128px');
+  });
+
+  it('lets a locked element be unlocked but not changed', () => {
+    const locked = deck('42%');
+
+    locked.slides[0].html = locked.slides[0].html.replace('<h2>', '<h2 data-locked>');
+
+    const { stage, button } = editor(locked);
+
+    fireEvent.click(stage.getByText('Bookings'));
+    fireEvent.click(button('Inspect'));
+
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Font' }).disabled).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>('Size (px)').disabled).toBe(true);
+    expect(button('Front').disabled).toBe(true);
+    expect(button('Unlock element').disabled).toBe(false);
+  });
 });
