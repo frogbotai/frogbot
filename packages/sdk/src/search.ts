@@ -11,6 +11,7 @@ import type {
   DataFromCollectionSlug,
   FrogBotSDKSend,
   FrogBotTypesShape,
+  PopulateType,
   TypedLocale,
   WhereFromCollectionSlug,
 } from './types.js';
@@ -49,6 +50,10 @@ export type SearchOptions<T extends FrogBotTypesShape, TSlug extends CollectionS
    */
   depth?: number;
   /**
+   * Which fields to include from populated documents, per collection.
+   */
+  populate?: PopulateType<T>;
+  /**
    * Search the latest drafts instead of published documents.
    */
   draft?: boolean;
@@ -79,7 +84,7 @@ export type SearchManyCollection<
   TSlug extends CollectionSlug<T>,
 > = Pick<
   SearchOptions<T, TSlug>,
-  'collection' | 'index' | 'where' | 'select' | 'candidates' | 'depth'
+  'collection' | 'index' | 'where' | 'select' | 'candidates' | 'depth' | 'populate'
 >;
 
 export type SearchManyOptions<
@@ -117,6 +122,7 @@ const searchKeys = [
   'index',
   'limit',
   'locale',
+  'populate',
   'query',
   'select',
   'where',

@@ -176,12 +176,15 @@ export function sanitizeCollection(
   c: CollectionConfig,
   attachFrogBot: AttachFrogBot,
   {
+    collections,
     mapVectorField,
     onAutonumber,
     onAutonumberKey,
     search,
     resolveFrogBot,
   }: {
+    /** Every collection in the config, so checks can follow a relationship into them. */
+    collections?: readonly CollectionConfig[];
     mapVectorField?: MapVectorField;
     onAutonumber?: OnAutonumber;
     onAutonumberKey?: OnAutonumberKey;
@@ -197,6 +200,7 @@ export function sanitizeCollection(
   let collectionViews: CollectionView[] = [];
   const admin = compileCollectionViews({
     collection: c,
+    ...(collections ? { collections } : {}),
     onRuntimeViews: (views) => {
       collectionViews = views;
     },

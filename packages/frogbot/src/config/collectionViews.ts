@@ -359,9 +359,12 @@ function getOwnFieldPaths(fields: Field[], prefix = ''): string[] {
 
 export function compileCollectionViews({
   collection,
+  collections,
   onRuntimeViews,
 }: {
   collection: CollectionConfig;
+  /** Every collection in the config, for checks that follow a relationship. Default: this one. */
+  collections?: readonly CollectionConfig[];
   onRuntimeViews?: (views: CollectionView[]) => void;
 }): PayloadCollectionConfig['admin'] {
   const source = collection.admin;
@@ -395,7 +398,7 @@ export function compileCollectionViews({
   });
 
   validateUseAsDone(collection);
-  validateUseAsSubtitle(collection);
+  validateUseAsSubtitle(collection, collections);
   validatePanel(collection);
 
   const collectionPagination = (source as { pagination?: PaginationConfig } | undefined)

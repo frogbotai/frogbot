@@ -67,6 +67,7 @@ export function buildRecordRequests({
   );
 
   const depth = collection.thumbnail ? 1 : 0;
+  const populate = collection.thumbnail?.populate;
 
   const contains: RecordRequest = {
     init: { method: 'GET' },
@@ -74,7 +75,7 @@ export function buildRecordRequests({
     url: `${base}?${qs.stringify({
       depth,
       limit: RECORD_LIMIT,
-      ...(collection.thumbnail?.populate ? { populate: collection.thumbnail.populate } : {}),
+      ...(populate ? { populate } : {}),
       select,
       where: { or: collection.searchFields.map((field) => ({ [field]: { like: query } })) },
     })}`,
@@ -90,6 +91,7 @@ export function buildRecordRequests({
           ...(depth ? { depth } : {}),
           index: collection.index,
           limit: RECORD_LIMIT,
+          ...(populate ? { populate } : {}),
           query: { text: query },
           select,
         }),
