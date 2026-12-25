@@ -121,28 +121,7 @@ function PanelProperty({
   const isAuth = (collectionSlug: string) => Boolean(getEntityConfig({ collectionSlug })?.auth);
   const Row = custom === undefined && !menu ? rowComponent(shown, isAuth) : undefined;
 
-  if (menu) {
-    const access = getFieldPermissions({
-      field,
-      operation: operation ?? 'update',
-      parentName: parentPath.split('.').at(-1) ?? '',
-      permissions,
-    });
-
-    if (!access.read) return null;
-
-    const locked = (readOnly || field.admin?.readOnly) && field.admin?.readOnly !== false;
-
-    return (
-      <PanelMenuProperty
-        field={field}
-        path={path}
-        readOnly={Boolean(locked) || !access.operation}
-      />
-    );
-  }
-
-  if (!Row) {
+  if (!menu && !Row) {
     return (
       <RenderFields
         className="fb-record-panel-properties__row"
@@ -166,15 +145,16 @@ function PanelProperty({
 
   if (!access.read) return null;
 
+  const locked = !access.operation || (shown.admin?.readOnly ?? readOnly);
+
+  if (!Row) return <PanelMenuProperty field={field} path={path} readOnly={locked} />;
+
   return (
     <div className="fb-record-panel-properties__row">
       <Row
         field={Row === PlainRow ? withEmptyText(shown, i18n) : shown}
         path={path}
-        readOnly={
-          !access.operation ||
-          (shown.admin?.readOnly === false ? false : readOnly || Boolean(shown.admin?.readOnly))
-        }
+        readOnly={locked}
       />
     </div>
   );

@@ -11,9 +11,10 @@ const mocks = vi.hoisted(() => {
   const state: {
     customField?: ReactNode;
     docPermissions: unknown;
+    isTrashed: boolean;
     properties: Array<{ field: unknown; parentPath: string; path: string }>;
     value?: unknown;
-  } = { docPermissions: { fields: true }, properties: [] };
+  } = { docPermissions: { fields: true }, isTrashed: false, properties: [] };
 
   return state;
 });
@@ -29,7 +30,7 @@ vi.mock('@payloadcms/ui', () => ({
   useDocumentInfo: () => ({
     docPermissions: mocks.docPermissions,
     hasSavePermission: true,
-    isTrashed: false,
+    isTrashed: mocks.isTrashed,
   }),
   useField: () => ({ setValue: vi.fn(), value: mocks.value }),
   useFormFields: (select: (context: [Record<string, unknown>]) => unknown) =>
@@ -61,6 +62,7 @@ const status = (admin?: object) =>
 beforeEach(() => {
   mocks.customField = undefined;
   mocks.docPermissions = { fields: true };
+  mocks.isTrashed = false;
   mocks.value = undefined;
 });
 
@@ -102,6 +104,19 @@ describe('panel menu properties', () => {
     renderProperty(status({ readOnly: true }));
 
     expect(screen.getByRole<HTMLButtonElement>('button').disabled).toBe(true);
+  });
+
+  it('locks a select in a read-only panel, unless its own readOnly is false', () => {
+    mocks.isTrashed = true;
+
+    const { unmount } = renderProperty(status());
+
+    expect(screen.getByRole<HTMLButtonElement>('button').disabled).toBe(true);
+
+    unmount();
+    renderProperty(status({ readOnly: false }));
+
+    expect(screen.getByRole<HTMLButtonElement>('button').disabled).toBe(false);
   });
 
   it('keeps a select the person may not update read-only', () => {
