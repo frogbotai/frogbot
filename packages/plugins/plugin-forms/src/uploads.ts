@@ -1,13 +1,14 @@
 import type { FrogBotConfig, FrogBotRequest, UploadField } from 'frogbot';
 
 import { createFormSubmission } from './access.js';
+import type { FormError } from './checkForm.js';
 import {
   DEFAULT_UPLOAD_LIMITS,
   type UploadLimits,
   type UploadRules,
   uploadRules,
 } from './definition.js';
-import type { FormError, FormTarget } from './questions.js';
+import type { FormTarget } from './questions.js';
 import type { FormDocument, FormFieldError, FormQuestionConfig } from './types.js';
 
 const MiB = 1024 * 1024;

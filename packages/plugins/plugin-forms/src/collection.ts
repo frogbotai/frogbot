@@ -1,12 +1,12 @@
 import type { Access, CollectionAccess, CollectionConfig, Endpoint } from 'frogbot';
 import { ValidationError } from 'payload';
 
+import { checkForm } from './checkForm.js';
 import { countKey } from './closing.js';
 import { DEFAULT_CONFIRMATION } from './definition.js';
 import { createDefinitionEndpoint, createSubmitEndpoint } from './endpoints.js';
 import { FORM_LINKS_SLUG } from './links/access.js';
 import type { FormsRuntime } from './lookup.js';
-import { checkForm } from './questions.js';
 import { createEventsEndpoint, FORM_STATS_SLUG } from './stats.js';
 import type { FormDocument } from './types.js';
 
