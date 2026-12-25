@@ -1,7 +1,8 @@
+import { firstUserIsAdmin } from '@frogbotai/plugin-roles';
 import { avatarField, type CollectionConfig } from 'frogbot';
 
 import { nameFromEmail } from '../hooks/users';
-import { aiLimitAccess, firstUserIsAdmin, userAccess } from '../roles';
+import { aiLimitAccess, userAccess } from '../roles';
 
 export const Users: CollectionConfig = {
   slug: 'users',
