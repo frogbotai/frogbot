@@ -9,6 +9,7 @@ import type { FrogBotConfig } from '../config/types.js';
 import { isPieceInstance, pieceInstanceDefinition } from '../pieces/definePiece.js';
 import { isPieceSignIn } from '../pieces/oauth.js';
 import type { PieceInstance } from '../pieces/types.js';
+import { isURLSafeSlug } from '../utilities/isURLSafeSlug.js';
 import { defaultConnectionsCollection } from './collection.js';
 import { createCredentialEncryption } from './encryption.js';
 import { buildConnectionOAuthEndpoints } from './endpoints.js';
@@ -74,13 +75,8 @@ function resolveEntries(
 
     const slug = entry.piece.piece;
     const slot = entry.app;
-    if (
-      slot !== undefined &&
-      (typeof slot !== 'string' ||
-        !slot.trim() ||
-        slot !== slot.trim() ||
-        encodeURIComponent(slot) !== slot)
-    ) {
+
+    if (slot !== undefined && !isURLSafeSlug(slot)) {
       throw new Error(`[frogbot] Connection '${slug}' app '${String(slot)}' is not URL-safe.`);
     }
 
@@ -192,12 +188,6 @@ export function resolveConnectionsCollections(config: FrogBotConfig): {
   collections: CollectionConfig[];
   connections: SanitizedConnectionsConfig;
 } {
-  if (config.collections.some((collection) => collection.slug === DEFAULT_CONNECTIONS_SLUG)) {
-    throw new Error(
-      `[frogbot] Collection slug '${DEFAULT_CONNECTIONS_SLUG}' is reserved for the connections API.`,
-    );
-  }
-
   if (config.collections.some((collection) => 'connections' in collection)) {
     throw new Error(
       '[frogbot] The collection `connections` marker is no longer supported. Configure root `connections` entries.',

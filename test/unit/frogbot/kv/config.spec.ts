@@ -265,7 +265,7 @@ describe('resolveKVCleanupTask', () => {
     };
 
     expect(() => resolveKVCleanupTask({ kv: databaseKVAdapter(), jobs })).toThrow(
-      `Job task slug '${KV_CLEANUP_TASK_SLUG}' is reserved for KV expiration cleanup`,
+      `[frogbot] Job task slug '${KV_CLEANUP_TASK_SLUG}' is reserved for KV expiration cleanup.`,
     );
     expect(resolveKVCleanupTask({ kv: thirdPartyKV(), jobs })).toBe(jobs);
     expect(jobs.tasks).toHaveLength(1);

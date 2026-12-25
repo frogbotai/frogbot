@@ -6360,7 +6360,9 @@ describe('frogbot sanitize', () => {
       expect(() =>
         sanitize(makeConfig({ collections: [{ slug: 'frogbot-autonumbers', fields: [] }] })),
       ).toThrow(
-        new Error("FrogBot collection 'frogbot-autonumbers' is reserved for autonumber counters."),
+        new Error(
+          "[frogbot] Collection slug 'frogbot-autonumbers' is reserved for autonumber counters.",
+        ),
       );
     });
 
@@ -6369,7 +6371,7 @@ describe('frogbot sanitize', () => {
         sanitize(makeConfig({ collections: [{ slug: 'frogbot-autonumber-keys', fields: [] }] })),
       ).toThrow(
         new Error(
-          "FrogBot collection 'frogbot-autonumber-keys' is reserved for old autonumber keys.",
+          "[frogbot] Collection slug 'frogbot-autonumber-keys' is reserved for old autonumber keys.",
         ),
       );
     });

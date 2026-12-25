@@ -1,5 +1,6 @@
 import type { AnyTool } from '../tools/types.js';
 import { isRecord } from '../utilities/isRecord.js';
+import { isURLSafeSlug } from '../utilities/isURLSafeSlug.js';
 import { ARTIFACT_TOOL_SLUGS, artifactTools } from './tools.js';
 import type { AnyArtifactKind } from './types.js';
 
@@ -10,7 +11,7 @@ function checkKind(kind: unknown, owner: string): asserts kind is AnyArtifactKin
 
   const name = `Artifact kind '${kind.slug}' in ${owner}`;
 
-  if (encodeURIComponent(kind.slug) !== kind.slug) {
+  if (!isURLSafeSlug(kind.slug)) {
     throw new Error(`[frogbot] ${name} has a slug that isn't URL-safe.`);
   }
 

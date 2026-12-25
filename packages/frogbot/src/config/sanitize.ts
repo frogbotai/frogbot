@@ -78,51 +78,43 @@ import type { FrogBotConfig, OnInit } from './types.js';
 import { getValidationMode, type ValidationMode } from './validationContext.js';
 import type { AttachFrogBot, ResolveFrogBot } from './wrapRequest.js';
 
+const RESERVED_PATHS = [
+  ['agents', 'the agent API'],
+  ['connections', 'the connections API'],
+  ['frogbot', 'the FrogBot API'],
+  ['jobs', 'the jobs API'],
+  ['v1', 'the AI gateway API'],
+  ['webhooks', 'the webhooks API'],
+] as const;
+
+const RESERVED_COLLECTIONS = [
+  ...RESERVED_PATHS,
+  [TRIGGER_SUBSCRIPTIONS_SLUG, 'trigger subscriptions'],
+  [WAITPOINTS_SLUG, 'durable waits'],
+  [AUTONUMBERS_SLUG, 'autonumber counters'],
+  [AUTONUMBER_KEYS_SLUG, 'old autonumber keys'],
+] as const;
+
 function validateInternalPathReservations(
   config: Pick<FrogBotConfig, 'collections' | 'endpoints'>,
 ): void {
-  for (const [slug, api] of [
-    ['agents', 'agent'],
-    ['connections', 'connections'],
-    ['frogbot', 'FrogBot'],
-    ['jobs', 'jobs'],
-    [TRIGGER_SUBSCRIPTIONS_SLUG, 'trigger subscriptions'],
-    ['v1', 'AI gateway'],
-    ['webhooks', 'webhook'],
-  ] as const) {
+  for (const [slug, owner] of RESERVED_COLLECTIONS) {
     if (config.collections.some((collection) => collection.slug === slug)) {
-      throw new Error(`[frogbot] Collection slug '${slug}' is reserved for the ${api} API.`);
+      throw new Error(`[frogbot] Collection slug '${slug}' is reserved for ${owner}.`);
     }
   }
 
   const endpoints = (config as { endpoints?: Endpoint[] | false }).endpoints;
+
   if (endpoints !== undefined && endpoints !== false && !Array.isArray(endpoints)) {
     throw new Error('[frogbot] `endpoints` must be an array or false.');
   }
 
-  for (const endpoint of Array.isArray(endpoints) ? endpoints : []) {
-    for (const prefix of ['connections', 'jobs', 'webhooks']) {
-      if (endpoint.path === `/${prefix}` || endpoint.path.startsWith(`/${prefix}/`)) {
-        throw new Error(
-          `[frogbot] Endpoint path '${endpoint.path}' is reserved for the ${prefix} API.`,
-        );
+  for (const { path } of endpoints || []) {
+    for (const [prefix, owner] of RESERVED_PATHS) {
+      if (path === `/${prefix}` || path.startsWith(`/${prefix}/`)) {
+        throw new Error(`[frogbot] Endpoint path '${path}' is reserved for ${owner}.`);
       }
-    }
-
-    if (endpoint.path === '/agents' || endpoint.path.startsWith('/agents/')) {
-      throw new Error(`[frogbot] Endpoint path '${endpoint.path}' is reserved for the agent API.`);
-    }
-
-    if (endpoint.path === '/frogbot' || endpoint.path.startsWith('/frogbot/')) {
-      throw new Error(
-        `[frogbot] Endpoint path '${endpoint.path}' is reserved for the FrogBot API.`,
-      );
-    }
-
-    if (endpoint.path === '/v1' || endpoint.path.startsWith('/v1/')) {
-      throw new Error(
-        `[frogbot] Endpoint path '${endpoint.path}' is reserved for the AI gateway API.`,
-      );
     }
   }
 }
@@ -261,22 +253,6 @@ export function sanitize(
 
   const kv = config.kv ?? databaseKVAdapter();
   const jobs = resolveJobs({ config, agents, triggers, kv });
-
-  if (config.collections.some(({ slug }) => slug === WAITPOINTS_SLUG)) {
-    throw new Error(`FrogBot collection '${WAITPOINTS_SLUG}' is reserved for durable waits.`);
-  }
-
-  if (config.collections.some(({ slug }) => slug === AUTONUMBERS_SLUG)) {
-    throw new Error(
-      `FrogBot collection '${AUTONUMBERS_SLUG}' is reserved for autonumber counters.`,
-    );
-  }
-
-  if (config.collections.some(({ slug }) => slug === AUTONUMBER_KEYS_SLUG)) {
-    throw new Error(
-      `FrogBot collection '${AUTONUMBER_KEYS_SLUG}' is reserved for old autonumber keys.`,
-    );
-  }
 
   const memoryCollection = config.memory
     ? sanitizeMemory({ ...config, memory: config.memory, settings })

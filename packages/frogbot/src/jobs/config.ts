@@ -44,7 +44,9 @@ export function resolveJobsConfig(jobs: JobsConfig = {}): PayloadJobsConfig & {
   waitpoints: WaitpointOptions;
 } {
   if (jobs.tasks?.some(({ slug }) => slug === WAITPOINT_SWEEP_TASK_SLUG)) {
-    throw new Error(`FrogBot job task '${WAITPOINT_SWEEP_TASK_SLUG}' is reserved.`);
+    throw new Error(
+      `[frogbot] Job task slug '${WAITPOINT_SWEEP_TASK_SLUG}' is reserved for durable waits.`,
+    );
   }
 
   const waitpoints = {
