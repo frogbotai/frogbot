@@ -1,5 +1,7 @@
 'use client';
 
+import './CalendarEvent.css';
+
 import { getTranslation } from '@payloadcms/translations';
 import { useConfig, useTranslation } from '@payloadcms/ui';
 import { formatDocTitle } from '@payloadcms/ui/shared';

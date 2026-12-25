@@ -123,14 +123,6 @@
   .frog-calendar__event.frog-calendar__event--clipped-left.frog-calendar__event--clipped-right {
     clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%);
   }
-  .collection-calendar__dot {
-    align-self: center;
-    background: var(--frog-calendar-event-color, var(--color-border-strong));
-    border-radius: 50%;
-    flex: none;
-    height: 6px;
-    width: 6px;
-  }
   .frog-calendar__days-header,
   .frog-calendar__all-day {
     scrollbar-gutter: stable;

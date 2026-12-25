@@ -1,5 +1,7 @@
 'use client';
 
+import './TimelineView.css';
+
 import {
   useConfig,
   usePathname,
@@ -428,7 +430,7 @@ export function TimelineViewClient({
     <RelationshipProvider>
       <div className="collection-timeline">
         {records.data?.truncated ? (
-          <div className="collection-calendar__notice">
+          <div className="collection-view__notice">
             {records.data.total && records.data.total > LIMIT
               ? `Showing the first ${LIMIT} of ${records.data.total.toLocaleString(i18n.language)} in this range. Zoom in or add a filter.`
               : `Showing the first ${LIMIT} in this range. Zoom in or add a filter.`}

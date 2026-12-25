@@ -1,0 +1,115 @@
+@layer frogbot {
+  .frog-calendar__event:has(> .fb-record--done) {
+    --frog-calendar-event-fill: 7%;
+    color: var(--color-text-secondary);
+  }
+  .frog-calendar__event:has(> .fb-record--done) .collection-calendar__title {
+    text-decoration: line-through;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  }
+  .frog-calendar .frog-calendar__event:has(> .fb-record--selected) {
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+    outline: 2px solid var(--frog-calendar-event-color, var(--color-bg-brand));
+    outline-offset: 0;
+  }
+  .collection-calendar {
+    color: var(--color-text);
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+  }
+  .collection-calendar__title {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .collection-calendar__title--clamp {
+    -webkit-box-orient: vertical;
+    display: -webkit-box;
+    -webkit-line-clamp: var(--collection-calendar-lines, 1);
+    line-height: 16px;
+    overflow: hidden;
+  }
+  .collection-calendar__line {
+    align-items: baseline;
+    display: flex;
+    gap: 4px;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+  .collection-calendar__line .collection-calendar__title {
+    flex: 0 1 auto;
+    min-width: min(3em, 100%);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* The time never shrinks: the title gives way down to nothing, and a time that still can't fit wraps out of sight whole (105 rule 3). */
+  .frog-calendar__event--compact .collection-calendar__line {
+    flex-wrap: wrap;
+    height: 16px;
+    overflow: hidden;
+  }
+  .frog-calendar__event--compact .collection-calendar__line .collection-calendar__title {
+    flex: 1 1 0;
+    max-width: max-content;
+    min-width: 0;
+  }
+  /* Chips under 60 px wide (44 px inside the 3 px and 1 px borders and 6 px padding) drop the time and keep the title. */
+  @container (width < 44px) {
+    .frog-calendar__event--compact .collection-calendar__time {
+      display: none;
+    }
+  }
+  .collection-calendar__time {
+    color: var(--color-text-secondary);
+    flex: none;
+    font-size: 12px;
+  }
+  .collection-calendar__range {
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    line-height: 14px;
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .collection-calendar__fields {
+    align-items: center;
+    display: flex;
+    font-size: 11px;
+    gap: 4px;
+    height: 16px;
+    line-height: 16px;
+    margin-top: 2px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .collection-calendar__field-value {
+    align-items: center;
+    display: inline-flex;
+    flex: none;
+    height: 16px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .collection-calendar__fields .fb-option-pill {
+    padding-block: 0;
+  }
+  .collection-calendar__field-value + .collection-calendar__field-value::before {
+    color: var(--color-text-tertiary);
+    content: "·";
+    margin-right: 4px;
+  }
+  .collection-calendar__dot {
+    align-self: center;
+    background: var(--frog-calendar-event-color, var(--color-border-strong));
+    border-radius: 50%;
+    flex: none;
+    height: 6px;
+    width: 6px;
+  }
+}

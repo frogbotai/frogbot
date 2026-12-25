@@ -1,5 +1,7 @@
 'use client';
 
+import './TimelineView.css';
+
 import { getTranslation } from '@payloadcms/translations';
 import { useConfig, useTranslation } from '@payloadcms/ui';
 import type { ClientField, Column } from 'payload';

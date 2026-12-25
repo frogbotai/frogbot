@@ -423,7 +423,7 @@ export function CalendarViewClient({
     <RelationshipProvider>
       <div className="collection-calendar" ref={box.ref}>
         {records.data?.truncated ? (
-          <div className="collection-calendar__notice">
+          <div className="collection-view__notice">
             Showing the first {LIMIT} events in this range.
           </div>
         ) : null}
