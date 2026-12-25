@@ -1,5 +1,7 @@
 import type { Field, FieldHook } from 'frogbot';
 
+import type { ImportTarget } from './suggest.js';
+
 /** One file column and the field it imports into. */
 export type ImportColumn = {
   /** The header in the file, exactly as written. */
@@ -21,6 +23,18 @@ export type ImportColumnMap = {
 export const columnMapFieldName = 'columnMap';
 
 export const headerKeyFieldName = 'headerKey';
+
+/** A new mapping of `header` to `target`, with a relationship's default match by. */
+export function toColumn(header: string, target: ImportTarget): ImportColumn {
+  return target.relationship
+    ? {
+        header,
+        field: target.field,
+        matchBy: target.relationship.defaultMatchBy,
+        createMissing: false,
+      }
+    : { header, field: target.field };
+}
 
 /** Identifies a header set regardless of order, so a later import can reuse its mapping. */
 export function toHeaderKey(headers: string[]): string {

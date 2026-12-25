@@ -1,9 +1,9 @@
 import { type Endpoint, Output } from 'frogbot';
 
 import type { ImportColumn } from '../columns/columnMap.js';
-import { readColumnMap } from '../columns/columnMap.js';
+import { readColumnMap, toColumn } from '../columns/columnMap.js';
 import type { ImportTarget } from '../columns/suggest.js';
-import { sanitizeColumns, suggestColumns, toColumn } from '../columns/suggest.js';
+import { sanitizeColumns, suggestColumns } from '../columns/suggest.js';
 import { importExportError } from '../errors.js';
 import type { ColumnsEndpointProps } from './request.js';
 import { readColumnsRequest } from './request.js';

@@ -1,7 +1,7 @@
 import type { FlattenedField, FrogBotRequest } from 'frogbot';
 import { toWords } from 'payload/shared';
 
-import type { ImportColumn } from './columnMap.js';
+import { type ImportColumn, toColumn } from './columnMap.js';
 
 /** A field on the related collection that a relationship cell can be matched against. */
 export type ImportMatchByOption = { field: string; label: string };
@@ -231,17 +231,6 @@ function labelKeys({ label }: ImportTarget): string[] {
   const parts = label.split(' › ');
 
   return [normalize(parts.join(' ')), normalize(parts.at(-1)!)];
-}
-
-export function toColumn(header: string, target: ImportTarget): ImportColumn {
-  return target.relationship
-    ? {
-        header,
-        field: target.field,
-        matchBy: target.relationship.defaultMatchBy,
-        createMissing: false,
-      }
-    : { header, field: target.field };
 }
 
 /** Lower case, without spaces, `_`, `-` or `.`, so "Full Name", "full_name" and "fullName" agree. */
