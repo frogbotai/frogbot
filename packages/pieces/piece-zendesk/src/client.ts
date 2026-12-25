@@ -1,4 +1,4 @@
-import type { FrogBotRequest } from 'frogbot/pieces';
+import { fetchWithRetry } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { zendeskAuth } from './config.js';
@@ -11,7 +11,7 @@ export type ZendeskRequest = {
   path: string;
   query?: Query;
   /** JSON, or bytes sent with `contentType`. */
-  body?: unknown;
+  body?: Record<string, unknown> | Uint8Array<ArrayBuffer>;
   contentType?: string;
   /** `manual` returns a 3xx response instead of following it. */
   redirect?: 'manual';
@@ -19,9 +19,6 @@ export type ZendeskRequest = {
 };
 
 export type ZendeskClient = ReturnType<typeof createZendeskClient>;
-
-const maxRetries = 3;
-const defaultRetrySeconds = 10;
 
 const detailsBody = z.record(
   z.string(),
@@ -99,36 +96,6 @@ async function failure(response: Response) {
   );
 }
 
-function retryDelay(header: string | null) {
-  const seconds = header === null ? defaultRetrySeconds : Number(header);
-
-  return Number.isFinite(seconds)
-    ? Math.min(Math.max(seconds, 0), 120) * 1000
-    : defaultRetrySeconds * 1000;
-}
-
-function wait(ms: number, signal?: AbortSignal) {
-  return new Promise<void>((resolve, reject) => {
-    signal?.throwIfAborted();
-
-    const abort = () => {
-      clearTimeout(timer);
-      reject(signal?.reason instanceof Error ? signal.reason : new Error('Aborted.'));
-    };
-
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', abort);
-      resolve();
-    }, ms);
-
-    signal?.addEventListener('abort', abort, { once: true });
-  });
-}
-
-function isBytes(body: unknown): body is ArrayBuffer | Uint8Array | Blob {
-  return body instanceof ArrayBuffer || body instanceof Uint8Array || body instanceof Blob;
-}
-
 export function createZendeskClient({ auth }: { auth: unknown }) {
   const { subdomain, email, apiToken } = zendeskAuth.parse(auth);
   const origin = `https://${subdomain}.zendesk.com`;
@@ -149,46 +116,32 @@ export function createZendeskClient({ auth }: { auth: unknown }) {
   }
 
   async function send(request: ZendeskRequest): Promise<Response> {
-    const target = url(request);
-    const bytes = isBytes(request.body);
-    const isJson = request.body !== undefined && !bytes;
-    const contentType = bytes
-      ? (request.contentType ?? 'application/binary')
-      : isJson
-        ? 'application/json'
-        : undefined;
-
-    for (let attempt = 0; ; attempt++) {
-      const response = await fetch(target, {
+    const { body } = request;
+    const bytes = body instanceof Uint8Array;
+    const contentType = request.contentType ?? (bytes ? 'application/binary' : 'application/json');
+    const response = await fetchWithRetry(
+      url(request),
+      {
         method: request.method ?? 'GET',
         headers: {
           authorization,
           accept: 'application/json',
-          ...(contentType ? { 'content-type': contentType } : {}),
+          ...(body ? { 'content-type': contentType } : {}),
         },
-        body: bytes
-          ? (request.body as BodyInit)
-          : isJson
-            ? JSON.stringify(request.body)
-            : undefined,
+        body: !body || bytes ? body : JSON.stringify(body),
         redirect: request.redirect ?? 'error',
         signal: request.signal,
-      });
+      },
+      { defaultWaitSeconds: 10 },
+    );
 
-      if (response.ok) return response;
+    if (response.ok) return response;
 
-      if (request.redirect === 'manual' && response.status >= 300 && response.status < 400) {
-        return response;
-      }
-
-      if (response.status === 429 && attempt < maxRetries) {
-        await response.body?.cancel();
-        await wait(retryDelay(response.headers.get('retry-after')), request.signal);
-        continue;
-      }
-
-      throw await failure(response);
+    if (request.redirect === 'manual' && response.status >= 300 && response.status < 400) {
+      return response;
     }
+
+    throw await failure(response);
   }
 
   async function json(request: ZendeskRequest): Promise<unknown> {
@@ -211,10 +164,4 @@ export function createZendeskClient({ auth }: { auth: unknown }) {
       headers.set('authorization', authorization);
     },
   };
-}
-
-export function signal(req: FrogBotRequest) {
-  req.signal?.throwIfAborted();
-
-  return req.signal ?? undefined;
 }

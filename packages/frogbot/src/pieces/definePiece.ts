@@ -6,8 +6,7 @@ import type { FrogBotRequest } from '../types/request.js';
 import { isURLSafeSlug } from '../utilities/isURLSafeSlug.js';
 import { defineCustomApiCall } from './customApiCall.js';
 import { runPieceTool } from './files.js';
-import { isPieceSignIn, validateOAuthRecipe } from './oauth.js';
-import { validateProvider } from './provider.js';
+import { isPieceSignIn } from './oauth.js';
 import {
   type DefinedPiece,
   type OAuthApp,
@@ -20,28 +19,13 @@ import {
   type PieceHelpers,
   type PieceInstance,
 } from './types.js';
+import { validateDefinition } from './validateDefinition.js';
 
 const actionMetadata = Symbol('pieceAction');
 const instanceMetadata = Symbol('pieceInstance');
 const definitions = new WeakMap<object, PieceDefinition>();
 const triggerInstances = new WeakMap<object, PieceInstance>();
 const toolInstances = new WeakMap<object, PieceInstance>();
-const reserved = new Set([
-  'admin',
-  'auth',
-  'channel',
-  'client',
-  'email',
-  'label',
-  'oauth',
-  'piece',
-  'provider',
-  'slug',
-  'triggers',
-  'webhook',
-]);
-
-const methodSlug = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
 type ActionMetadata = {
   definition: PieceActionDefinition;
@@ -214,75 +198,7 @@ export function createPieceHelpers<
 export function definePiece<const T extends PieceDefinition>(
   definition: T & LiteralSlugs<T>,
 ): PieceFactory<T> {
-  if (!isURLSafeSlug(definition.slug)) {
-    throw new Error(`[frogbot] Piece slug '${definition.slug}' is not URL-safe.`);
-  }
-
-  const actionSlugs = new Set<string>();
-
-  for (const action of definition.actions) {
-    if (!methodSlug.test(action.slug)) {
-      throw new Error(
-        `[frogbot] Piece '${definition.slug}' action slug '${action.slug}' is not a valid method name.`,
-      );
-    }
-
-    if (reserved.has(action.slug)) {
-      throw new Error(
-        `[frogbot] Piece '${definition.slug}' action slug '${action.slug}' is reserved.`,
-      );
-    }
-
-    if (actionSlugs.has(action.slug)) {
-      throw new Error(
-        `[frogbot] Piece '${definition.slug}' declares duplicate action '${action.slug}'.`,
-      );
-    }
-
-    actionSlugs.add(action.slug);
-  }
-
-  const triggerSlugs = new Set<string>();
-
-  for (const trigger of definition.triggers ?? []) {
-    if (!methodSlug.test(trigger.slug)) {
-      throw new Error(
-        `[frogbot] Piece '${definition.slug}' trigger slug '${trigger.slug}' is not a valid method name.`,
-      );
-    }
-
-    if (reserved.has(trigger.slug) || actionSlugs.has(trigger.slug)) {
-      throw new Error(
-        `[frogbot] Piece '${definition.slug}' trigger slug '${trigger.slug}' is reserved.`,
-      );
-    }
-
-    if (triggerSlugs.has(trigger.slug)) {
-      throw new Error(
-        `[frogbot] Piece '${definition.slug}' declares duplicate trigger '${trigger.slug}'.`,
-      );
-    }
-
-    triggerSlugs.add(trigger.slug);
-    if (trigger.type === 'app' && !trigger.event) {
-      throw new Error(
-        `[frogbot] Piece '${definition.slug}' app trigger '${trigger.slug}' requires an event.`,
-      );
-    }
-
-    if (trigger.type === 'webhook' && (!trigger.onEnable || !trigger.onDisable)) {
-      throw new Error(
-        `[frogbot] Piece '${definition.slug}' webhook trigger '${trigger.slug}' requires onEnable and onDisable.`,
-      );
-    }
-  }
-
-  if (definition.auth && !definition.client) {
-    throw new Error(`[frogbot] Piece '${definition.slug}' declares auth but no client.`);
-  }
-
-  validateOAuthRecipe(definition);
-  validateProvider(definition);
+  validateDefinition(definition);
 
   function factory<const TConfig extends PieceFactoryOptions<T>>(
     ...args: object extends PieceFactoryOptions<T> ? [config?: TConfig] : [config: TConfig]
@@ -427,12 +343,21 @@ export function definePiece<const T extends PieceDefinition>(
         const run = async () => {
           const resolvedReq = await request(req ?? ctx?.req);
           const parsedInput = action.input.parse(input);
+          const actionClient = await client({ req: resolvedReq, connection, as });
+          const signal = AbortSignal.any(
+            [ctx?.abortSignal, resolvedReq.signal].filter((entry) => entry != null),
+          );
+
+          signal.throwIfAborted();
+
           const result = await action.run({
             input: parsedInput,
-            client: await client({ req: resolvedReq, connection, as }),
+            client: actionClient,
             options,
             req: resolvedReq,
+            signal,
             overrideAccess,
+            instanceSlug: slug,
           });
 
           return action.output ? action.output.parse(result) : result;

@@ -19,9 +19,10 @@ export const replyToDiscussion = defineAction({
   input: z.object({ ...noteableFields, discussionId, body: z.string().min(1) }),
   output: note,
   idempotent: false,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(`${noteablePath(input)}/discussions/${input.discussionId}/notes`, note, {
       method: 'POST',
       body: { body: input.body },
+      signal,
     }),
 });

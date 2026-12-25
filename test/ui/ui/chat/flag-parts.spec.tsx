@@ -147,9 +147,7 @@ describe('flag parts', () => {
     );
 
     expect(screen.getByTestId('data-prompt').className).toBe('fb-flag-part fb-flag-part--prompt');
-    expect(screen.getByText('Reusable prompt').className).toBe(
-      'fb-flag-part__preview fb-flag-part__preview--prompt',
-    );
+    expect(screen.getByText('Reusable prompt').className).toBe('fb-flag-part__preview');
     expect(screen.getByText('PROMPT').className).toBe('fb-flag-part__label');
   });
 

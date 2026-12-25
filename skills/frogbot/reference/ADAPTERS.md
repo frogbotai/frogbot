@@ -70,7 +70,7 @@ The keys in `collections` must match configured upload collection slugs. Set one
 
 ## Email Pieces
 
-Email is provided by an email-capable piece, not an adapter. `email` accepts an `EmailPiece` or `Promise<EmailPiece>`. The available first-party implementation is `createResend` from `@frogbotai/piece-resend`.
+Email is provided by an email-capable piece, not an adapter. `email` accepts an `EmailPieceInstance` or a promise of one. The available first-party implementation is `createResend` from `@frogbotai/piece-resend`.
 
 ```ts
 import { sqliteAdapter } from '@frogbotai/db-sqlite';

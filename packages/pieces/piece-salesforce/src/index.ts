@@ -33,7 +33,7 @@ import {
   upsertRecords,
 } from './actions/records.js';
 import { exportReport, runReport } from './actions/reports.js';
-import { createSalesforceClient, type SalesforceClient, signal } from './client.js';
+import { createSalesforceClient, type SalesforceClient } from './client.js';
 import {
   loginHost,
   type SalesforceAuth,
@@ -96,7 +96,7 @@ export function defineSalesforce(settings: SalesforceSettings = {}) {
       return { accessToken, instanceUrl, identityUrl: text(tokens.id) };
     },
     async account({ client, req }) {
-      const user = await client.identity(signal(req));
+      const user = await client.identity(req.signal ?? undefined);
       const name = text(user.display_name) ?? text(user.username) ?? user.user_id;
       const email = text(user.email);
 

@@ -4,6 +4,7 @@ import './styles.css';
 
 import {
   Button,
+  copyText,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -138,10 +139,7 @@ export function EditLinkMenuItem({ defaultExpiry, maxExpiry }: EditLinkMenuItemP
   };
 
   const copy = async () => {
-    if (!url) return;
-
-    await navigator.clipboard.writeText(url);
-    setCopied(true);
+    if (url && (await copyText(url))) setCopied(true);
   };
 
   const listURL = formatAdminURL({

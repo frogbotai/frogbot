@@ -101,7 +101,7 @@ export const createExample = definePiece({
 });
 ```
 
-`run` receives `{ input, client, options, req, overrideAccess }`. `overrideAccess` is the agent run's trust flag (`false` when a person chats, `true` on schedules); forward it to every Local API call, such as `req.frogbot.create` for a file, instead of hard-coding one.
+`run` receives `{ input, client, options, req, signal, overrideAccess, instanceSlug }`. Pass `signal` to every vendor call, so stopping the run stops it. `overrideAccess` is the agent run's trust flag (`false` when a person chats, `true` on schedules); forward it to every Local API call, such as `req.frogbot.create` for a file, instead of hard-coding one.
 
 `defineAction` also takes `approval` (`'ask'`, `'required'`, or a function of `{ input, req, agent, tool }`) when a person should approve each call; see [tool approval](https://docs.frogbot.ai/chat/tool-approval). An app sets or changes it per agent by spreading the action, `{ ...gmail.send, approval: 'ask' }`: a spread keeps `execute` and the connection, and replaces the piece's tool with the same slug.
 
@@ -177,6 +177,6 @@ Disabling a missing ID is a no-op. Cleanup failures reject and retain the ledger
 
 ### Delivery and workers
 
-Configure `webhook.verify` for provider authentication; a failed check returns `401` before events are queued. Each emitted event requires `{ dedupeKey, data }`; agent handlers receive `data` and `req.context.trigger` with the agent, instance, and trigger slugs. Dedupe lasts 24 hours per recipient. Enqueue and dedupe persistence are separate, so handler side effects must tolerate duplicate delivery. The generated trigger task does not configure automatic handler retries.
+Configure `webhook.verify` for provider authentication; a failed check returns `401` before events are queued. Check a signature with `hmacMatches({ secret, body, signature, encoding })` from `frogbot/pieces`. Each emitted event requires `{ dedupeKey, data }`; without a delivery ID from the provider, use `payloadDedupeKey(payload)`. Agent handlers receive `data` and `req.context.trigger` with the agent, instance, and trigger slugs. Dedupe lasts 24 hours per recipient. Enqueue and dedupe persistence are separate, so handler side effects must tolerate duplicate delivery. The generated trigger task does not configure automatic handler retries.
 
 Mounted triggers add an all-queues autorun entry every minute. For dedicated workers, use the execution guard and queue coverage described in [Jobs](https://raw.githubusercontent.com/frogbotai/frogbot/main/skills/frogbot/reference/JOBS.md#run-workers).

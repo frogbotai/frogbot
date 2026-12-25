@@ -1,11 +1,10 @@
 'use client';
 
 import type { HTMLAttributes } from 'react';
-import { useEffect, useState } from 'react';
 
+import { useCopy } from '../hooks/use-copy.js';
 import CheckIcon from '../icons/icons/CheckIcon.js';
 import CopyIcon from '../icons/icons/CopyIcon.js';
-import { copyText } from '../lib/copy-text.js';
 
 export type CopyValueProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   /** Hide all but the last four characters, for keys and secrets. Values of 8 characters or fewer are hidden whole. */
@@ -22,17 +21,7 @@ function masked(value: string): string {
 
 /** An id, key or URL in monospace with a copy button. */
 export function CopyValue({ className, mask, value, ...props }: CopyValueProps) {
-  const [result, setResult] = useState<'copied' | 'failed'>();
-
-  useEffect(() => {
-    if (!result) return;
-
-    const timer = setTimeout(() => setResult(undefined), 1500);
-
-    return () => clearTimeout(timer);
-  }, [result]);
-
-  const copy = async () => setResult((await copyText(value)) ? 'copied' : 'failed');
+  const { copy, result } = useCopy();
   const copied = result === 'copied';
   const Icon = copied ? CheckIcon : CopyIcon;
 
@@ -44,7 +33,7 @@ export function CopyValue({ className, mask, value, ...props }: CopyValueProps) 
       <button
         aria-label={copied ? 'Copied' : result === 'failed' ? "Couldn't copy" : 'Copy'}
         className={`fb-copy-value__button fb-slide-up-1${copied ? ' fb-copy-value__button--copied' : ''}`}
-        onClick={copy}
+        onClick={() => copy(value)}
         type="button"
       >
         <Icon aria-hidden size={14} />

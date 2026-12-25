@@ -5,9 +5,6 @@ import { searchWeb } from './actions/searchWeb.js';
 import { createBraveSearchClient } from './client.js';
 import { braveSearchAuth } from './config.js';
 
-export const braveSearchActions = ['searchWeb', 'customApiCall'] as const;
-export const braveSearchScopes = [] as const;
-
 export const createBraveSearch = definePiece({
   slug: 'brave-search',
   label: 'Brave Search',

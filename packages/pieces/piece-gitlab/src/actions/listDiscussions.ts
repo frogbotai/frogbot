@@ -29,6 +29,9 @@ export const listDiscussions = defineAction({
   input: z.object(noteableFields).extend(pageFields),
   output,
   idempotent: true,
-  run: ({ client, input }) =>
-    client.page(`${noteablePath(input)}/discussions`, discussion, { query: pageQuery(input) }),
+  run: ({ client, input, signal }) =>
+    client.page(`${noteablePath(input)}/discussions`, discussion, {
+      query: pageQuery(input),
+      signal,
+    }),
 });

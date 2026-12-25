@@ -36,6 +36,11 @@ import {
   type UpdateOptions,
 } from './collections/update.js';
 import { FrogBotSDKError } from './errors/FrogBotSDKError.js';
+import {
+  type AILiveTranscriptionRequest,
+  type AILiveTranscriptionUpdate,
+  liveTranscription,
+} from './liveTranscription.js';
 import { memoryClient } from './memory.js';
 import {
   search,
@@ -94,6 +99,12 @@ export type {
   UpdateOptions,
 } from './collections/update.js';
 export { type FrogBotErrorDetail, FrogBotSDKError } from './errors/FrogBotSDKError.js';
+export type {
+  AILiveTranscriptionErrorCode,
+  AILiveTranscriptionRequest,
+  AILiveTranscriptionUpdate,
+} from './liveTranscription.js';
+export { AILiveTranscriptionError } from './liveTranscription.js';
 export type {
   FrogBotSDKMemory,
   MemoryForgetOptions,
@@ -214,6 +225,12 @@ export class FrogBotSDK<T extends FrogBotTypesShape = DefaultTypes> {
 
       return response.json() as Promise<AITranscriptionResult>;
     },
+    /** Live dictation: yields `{ text, final }` while `audio` streams in. See `AILiveTranscriptionRequest`. */
+    streamTranscribe: (
+      input: AILiveTranscriptionRequest,
+      init: { signal?: AbortSignal } = {},
+    ): AsyncGenerator<AILiveTranscriptionUpdate, void, undefined> =>
+      liveTranscription((path, requestInit) => this.request(path, requestInit), input, init),
     speech: async (input: AISpeechRequest, init: FrogBotRequestInit = {}): Promise<Blob> => {
       const response = await this.request('/v1/audio/speech', {
         ...init,

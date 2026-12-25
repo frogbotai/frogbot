@@ -1,8 +1,9 @@
-import type {
-  FlattenedBlock,
-  FlattenedBlocksField,
-  FlattenedField,
-  FrogBotSanitizedConfig,
+import {
+  type FlattenedBlock,
+  type FlattenedBlocksField,
+  type FlattenedField,
+  type FrogBotSanitizedConfig,
+  truncate,
 } from 'frogbot';
 
 import { blockError } from './errors.js';
@@ -326,7 +327,7 @@ export function blockTitle(row: BlockData, block: FlattenedBlock | undefined): s
 
   if (!text) return undefined;
 
-  return text.length > TITLE_LENGTH ? `${text.slice(0, TITLE_LENGTH - 1)}…` : text;
+  return truncate(text, TITLE_LENGTH);
 }
 
 /**

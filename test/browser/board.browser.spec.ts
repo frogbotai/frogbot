@@ -1098,6 +1098,50 @@ test('holding a card near the bottom of a column scrolls it', async ({ page }) =
   await page.mouse.up();
 });
 
+test('columns run to the window and panel edges, with the gutter only before the first and after the last', async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 800, width: 1720 });
+  await create(page, { status: 'todo', title: 'Edge card' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  const board = page.locator('.frog-board');
+  const columns = page.locator('.frog-board__column');
+  const box = async (locator: Locator) => {
+    const { width, x, y } = (await locator.boundingBox())!;
+
+    return { left: Math.round(x), right: Math.round(x + width), top: Math.round(y) };
+  };
+
+  await expect(titles(page, 'Todo')).toHaveText(['Edge card']);
+
+  const view = await box(page.locator('.collection-view'));
+  const toolbar = (await page.locator('.view-controls').boundingBox())!;
+  const first = await box(columns.first());
+  const gutter = first.left - view.left;
+
+  expect((await box(board)).right).toBe(1720);
+  expect(first.left).toBe((await box(page.locator('.fb-view-tabs'))).left);
+  expect(first.top - Math.round(toolbar.y + toolbar.height)).toBeGreaterThanOrEqual(12);
+
+  await titles(page, 'Todo').first().click();
+
+  const panel = page.locator('.fb-record-panel');
+
+  await expect(panel).toBeVisible();
+  await expect.poll(async () => (await box(board)).right - (await box(panel)).left).toBe(0);
+
+  await board.evaluate((element) => {
+    element.scrollLeft = element.scrollWidth;
+  });
+
+  const { right } = await box(board);
+
+  await expect
+    .poll(async () => right - (await box(board.locator('> :last-child'))).right)
+    .toBe(gutter);
+});
+
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, viewport: { height: 844, width: 390 } });
 
@@ -1121,6 +1165,11 @@ test.describe('on a phone', () => {
     const todo = (await column(page, 'Todo').boundingBox())!;
 
     expect(Math.round(todo.width)).toBe(390 - 48);
+
+    const tools = (await page.locator('.fb-phone-tools').boundingBox())!;
+
+    expect((await chips.boundingBox())!.y - (tools.y + tools.height)).toBeGreaterThanOrEqual(12);
+
     await expect(chips.getByRole('button', { name: /Todo/ })).toHaveAttribute(
       'aria-current',
       'true',

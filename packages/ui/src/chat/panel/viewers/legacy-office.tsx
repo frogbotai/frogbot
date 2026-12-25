@@ -1,7 +1,7 @@
 'use client';
 
 import type { FileViewerProps } from '../file-viewers.js';
-import { ViewerDownload, ViewerNotice } from './notice.js';
+import { ViewerDownloadNotice } from './notice.js';
 import { LEGACY_OFFICE_MESSAGE } from './zip-problem.js';
 
 /**
@@ -10,7 +10,5 @@ import { LEGACY_OFFICE_MESSAGE } from './zip-problem.js';
  * the viewer's `problem` check first.
  */
 export default function LegacyOfficeViewer({ file }: FileViewerProps) {
-  return (
-    <ViewerNotice action={<ViewerDownload file={file} />}>{LEGACY_OFFICE_MESSAGE}</ViewerNotice>
-  );
+  return <ViewerDownloadNotice file={file}>{LEGACY_OFFICE_MESSAGE}</ViewerDownloadNotice>;
 }

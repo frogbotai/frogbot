@@ -5,15 +5,11 @@ vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pi
 
 import { pieceConformance } from '../../../packages/frogbot/src/pieces/conformance.js';
 import {
+  pieceActionDefinition,
   pieceFactoryDefinition,
-  pieceInstanceTools,
 } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { pieceCapabilities } from '../../../packages/frogbot/src/pieces/types.js';
-import {
-  createNotion,
-  notionActions,
-  notionTriggers,
-} from '../../../packages/pieces/piece-notion/src/index.js';
+import { createNotion } from '../../../packages/pieces/piece-notion/src/index.js';
 import {
   newComment,
   newDatabaseItem,
@@ -21,6 +17,7 @@ import {
   updatedPage,
 } from '../../../packages/pieces/piece-notion/src/triggers/polling.js';
 
+const { triggers = [] } = pieceFactoryDefinition(createNotion);
 const auth = { accessToken: 'secret_test' };
 const page = {
   object: 'page',
@@ -165,16 +162,10 @@ afterEach(() => {
 });
 
 describe('native Notion', () => {
-  it('declares the complete inventory and maps stored OAuth tokens without enabling sign-in', () => {
-    const { piece } = request();
+  it('maps stored OAuth tokens without enabling sign-in', () => {
     const oauthPiece = createNotion({ oauth: { clientId: 'client', clientSecret: 'secret' } });
     const definition = pieceFactoryDefinition(createNotion);
 
-    expect(pieceInstanceTools(piece)?.map(({ slug }) => slug)).toEqual(
-      notionActions.map((slug) => `notion_${slug}`),
-    );
-    expect(notionActions).toHaveLength(17);
-    expect(Object.keys(piece.triggers)).toEqual(notionTriggers);
     expect(definition.oauth).toMatchObject({
       tokenEndpointAuthMethod: 'client_secret_basic',
     });
@@ -269,7 +260,6 @@ describe('native Notion', () => {
           },
         },
         { slug: 'getPageComments', input: { pageId: 'page1' }, expect: { result: [comment] } },
-        { slug: 'findPage', input: { title: 'Task' }, expect: { result: [page] } },
         {
           slug: 'listPages',
           input: {},
@@ -301,7 +291,7 @@ describe('native Notion', () => {
           },
         },
       ],
-      triggers: notionTriggers.map((slug) => ({ slug, type: 'polling' })),
+      triggers: triggers.map(({ slug }) => ({ slug, type: 'polling' })),
       oauth: true,
     });
 
@@ -420,38 +410,6 @@ describe('native Notion', () => {
     });
   });
 
-  it('distinguishes fuzzy and exact page-title matches across pages', async () => {
-    const exact = {
-      ...page,
-      id: 'exact',
-      properties: { Name: { type: 'title', title: [{ plain_text: 'Task' }] } },
-    };
-
-    const fuzzy = { ...page, id: 'fuzzy' };
-
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((_input: string | URL | Request, init: RequestInit = {}) => {
-        const body = JSON.parse(String(init.body));
-
-        return Promise.resolve(
-          body.start_cursor
-            ? response({ object: 'list', results: [fuzzy], has_more: false, next_cursor: null })
-            : response({ object: 'list', results: [exact], has_more: true, next_cursor: 'next' }),
-        );
-      }),
-    );
-
-    const { piece, req } = request();
-
-    await expect(
-      piece.findPage({ input: { title: 'Task', exactMatch: true }, req }),
-    ).resolves.toEqual([exact]);
-    await expect(
-      piece.findPage({ input: { title: 'task', exactMatch: false }, req }),
-    ).resolves.toEqual([exact, fuzzy]);
-  });
-
   it('recurses through paginated block children only to the requested depth', async () => {
     const transport = vi.fn((input: string | URL | Request) =>
       Promise.resolve(blockChildrenResponse(new URL(String(input)))),
@@ -474,10 +432,11 @@ describe('native Notion', () => {
     expect(transport).toHaveBeenCalledTimes(3);
   });
 
-  it('paginates polling and excludes cursor-boundary and duplicate events', async () => {
+  it('pages through a poll and takes the minutes from the cursor to the current one', async () => {
     const boundary = '2026-09-13T09:00:00.000Z';
     const newer = { ...page, id: 'newer', created_time: '2026-09-13T10:00:00.000Z' };
     const atBoundary = { ...page, id: 'boundary', created_time: boundary };
+    const current = { ...page, id: 'current', created_time: '2026-09-13T12:00:00.000Z' };
     const transport = vi.fn((input: string | URL | Request, init: RequestInit = {}) => {
       if (init.method !== 'POST') return Promise.resolve(response(dataSource));
 
@@ -490,7 +449,7 @@ describe('native Notion', () => {
           ? response({ object: 'list', results: [newer], has_more: false, next_cursor: null })
           : response({
               object: 'list',
-              results: [atBoundary, newer],
+              results: [current, atBoundary],
               has_more: true,
               next_cursor: 'next',
             }),
@@ -498,7 +457,7 @@ describe('native Notion', () => {
     });
 
     vi.stubGlobal('fetch', transport);
-    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-13T12:00:00.000Z'));
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-13T12:00:10.000Z'));
 
     const { piece, req } = request();
 
@@ -512,9 +471,87 @@ describe('native Notion', () => {
       req,
     });
 
-    expect(result.events).toEqual([newer]);
+    expect(result.events).toEqual([atBoundary, newer]);
     expect(result.cursor).toBe(Date.parse('2026-09-13T12:00:00.000Z'));
     expect(transport).toHaveBeenCalledTimes(3);
+  });
+
+  it('reports a page created later in the minute of a poll once, on the next poll', async () => {
+    const created = { ...page, id: 'new', created_time: '2026-09-13T12:05:00.000Z' };
+    const now = vi.spyOn(Date, 'now');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: string | URL | Request, init: RequestInit = {}) => {
+        if (init.method !== 'POST') return Promise.resolve(response(dataSource));
+
+        const results = Date.now() < Date.parse('2026-09-13T12:05:30.000Z') ? [] : [created];
+
+        return Promise.resolve(
+          response({ object: 'list', results, has_more: false, next_cursor: null }),
+        );
+      }),
+    );
+
+    const { piece, req } = request();
+    const client = await piece.client({ req });
+    const events: unknown[][] = [];
+    let cursor: unknown = Date.parse('2026-09-13T12:00:10.000Z');
+
+    for (const time of ['12:05:10', '12:10:10', '12:15:10']) {
+      now.mockReturnValue(Date.parse(`2026-09-13T${time}.000Z`));
+
+      const result = await newDatabaseItem.run({
+        input: { databaseId: 'source1' },
+        cursor: cursor as number,
+        client,
+        options: {},
+        req,
+      });
+
+      events.push(result.events);
+      cursor = result.cursor;
+    }
+
+    expect(events).toEqual([[], [created], []]);
+  });
+
+  it('reports a page that something edits just before every poll', async () => {
+    const now = vi.spyOn(Date, 'now');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => {
+        const minute = Math.floor(Date.now() / 60_000) * 60_000;
+        const edited = { ...page, last_edited_time: new Date(minute).toISOString() };
+
+        return Promise.resolve(
+          response({ object: 'list', results: [edited], has_more: false, next_cursor: null }),
+        );
+      }),
+    );
+
+    const { piece, req } = request();
+    const client = await piece.client({ req });
+    const events: unknown[] = [];
+    let cursor: unknown = Date.parse('2026-09-13T12:00:00.000Z');
+
+    for (const time of ['12:05:02', '12:10:02']) {
+      now.mockReturnValue(Date.parse(`2026-09-13T${time}.000Z`));
+
+      const result = await updatedPage.run({
+        input: {},
+        cursor: cursor as number,
+        client,
+        options: {},
+        req,
+      });
+
+      events.push(...result.events.map((event) => event.last_edited_time));
+      cursor = result.cursor;
+    }
+
+    expect(events).toEqual(['2026-09-13T12:05:00.000Z', '2026-09-13T12:10:00.000Z']);
   });
 
   it('resolves a database ID to its data source and queries it with every property', async () => {
@@ -635,5 +672,15 @@ describe('native Notion', () => {
       page_size: 25,
     });
     expect(matching).toMatchObject({ query: 'SOP', page_size: 5, start_cursor: 'next' });
+  });
+
+  it('names the title query of a page search in its summary', () => {
+    const { piece } = request();
+    const summarize = pieceActionDefinition(piece.listPages)?.summary as (args: {
+      calls: { input: { query?: string } }[];
+    }) => string;
+
+    expect(summarize({ calls: [{ input: { query: 'SOP' } }] })).toBe('searched Notion for “SOP”');
+    expect(summarize({ calls: [{ input: {} }] })).toBe('listed Notion pages');
   });
 });
