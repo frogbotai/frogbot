@@ -5,7 +5,7 @@ import type { CollectionSlug } from '../../types/generated.js';
 import type { Where } from '../../types/payload.js';
 import { isRecord } from '../../utilities/isRecord.js';
 import type { Tool, ToolCtx } from '../types.js';
-import { type RecordChange, recordChanges } from './changes.js';
+import { type FixedChange, fixedChanges, type RecordChange, recordChanges } from './changes.js';
 import {
   collectionOf,
   dataSchema,
@@ -105,7 +105,12 @@ type RecordError = { id: number | string; message: string };
 
 type Target = { collection: CollectionSlug; id?: number | string; where?: Record<string, unknown> };
 
-type UpdateResult = { docs: RecordDoc[]; errors: RecordError[]; changes?: RecordChange[] };
+type UpdateResult = {
+  docs: RecordDoc[];
+  errors: RecordError[];
+  changes?: RecordChange[];
+  fixed?: FixedChange[];
+};
 
 async function update(
   ctx: ToolCtx,
@@ -121,11 +126,16 @@ async function update(
 
   const before = undoable(ctx, args) ? await readBefore(ctx, args.collection, id) : undefined;
   const doc = await ctx.req.frogbot.update({ ...shared, id });
-  const changes = before
-    ? recordChanges({ ctx, collection: args.collection, data: args.data, before, after: doc })
-    : [];
+  const diff = before && { ctx, collection: args.collection, data: args.data, before, after: doc };
+  const changes = diff ? recordChanges(diff) : [];
+  const fixed = diff && changes.length ? fixedChanges(diff) : [];
 
-  return { docs: [doc], errors: [], ...(changes.length ? { changes } : {}) };
+  return {
+    docs: [doc],
+    errors: [],
+    ...(changes.length ? { changes } : {}),
+    ...(fixed.length ? { fixed } : {}),
+  };
 }
 
 function hasDrafts(ctx: ToolCtx, collection: CollectionSlug): boolean {
@@ -182,7 +192,8 @@ function updateInputOf(collection: Setup['collection']) {
  * record a `where` matches, in the listed collections, as the run's user. Returns the saved
  * records, listing them as sources, and an error for each match the user may not change. In a chat,
  * an update by `id` that saves a draft (or any save, without drafts) also returns `changes`: one
- * signed `RecordChange` per plain field it changed, which the chat can undo one at a time. Asks a
+ * signed `RecordChange` per plain field it changed, which the chat can undo one at a time, and
+ * `fixed`, the other fields it changed, which it can't. Asks a
  * person first unless `approval` says otherwise.
  */
 export function updateRecords(

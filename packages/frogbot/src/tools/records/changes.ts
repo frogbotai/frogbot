@@ -36,6 +36,9 @@ export type RecordChange = {
   signature: string;
 };
 
+/** A field `update_records` changed that Undo can't set back, such as a relationship. */
+export type FixedChange = { field: string; label?: string };
+
 /** Where a change was made: the chat and the tool call, which its signature binds it to. */
 export type ChangeOrigin = { chatId: DocID; toolCallId: string };
 
@@ -222,4 +225,35 @@ export function recordChanges({
   }
 
   return changes;
+}
+
+/**
+ * The fields an update by `id` changed that aren't in its `changes`, such as a relationship or an
+ * array, so the chat can show them without Undo. Unchanged and unreadable fields are left out.
+ */
+export function fixedChanges({
+  ctx,
+  collection,
+  data,
+  before,
+  after,
+}: ChangesProps): FixedChange[] {
+  const config = toPayloadRequest(ctx.req).payload.collections[collection]?.config;
+  const fixed: FixedChange[] = [];
+
+  for (const name of Object.keys(data)) {
+    if (systemFields.has(name) || undoableField(ctx.req, collection, name)) continue;
+
+    const field = config?.flattenedFields.find(
+      (candidate: FlattenedField) => candidate.name === name,
+    );
+
+    if (!field || after[name] === undefined || sameValue(before[name], after[name])) continue;
+
+    const label = text('label' in field ? field.label : undefined, ctx.req);
+
+    fixed.push({ field: name, ...(label ? { label } : {}) });
+  }
+
+  return fixed;
 }

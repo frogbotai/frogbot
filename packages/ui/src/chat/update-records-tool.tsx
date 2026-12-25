@@ -164,7 +164,7 @@ function FixedRow({ row }: { row: FixedFieldRow }) {
  * The `update_records` card. A call that saved undoable `changes` shows one row per field, with
  * Undo beside the new value. "✓ Undone" takes the button's place only once the server confirms,
  * and stays after a reload because the saved call holds it. A field edited since is left alone,
- * and its row says why. A field the call sent that can't be undone, such as a relationship, shows
+ * and its row says why. A field the call changed that can't be undone, such as a relationship, shows
  * without Undo. Any other call draws the default card.
  */
 export function UpdateRecordsToolRender({ part }: ToolRendererProps) {
@@ -172,7 +172,7 @@ export function UpdateRecordsToolRender({ part }: ToolRendererProps) {
   const footer = useToolApprovalFooter(part);
   const line = use(ToolCardLineContext);
   const changes = recordChanges(part);
-  const fixed = fixedFields(part, changes);
+  const fixed = fixedFields(part);
   const count = changes.length + fixed.length;
   const name = getToolName(part);
 

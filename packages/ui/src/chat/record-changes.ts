@@ -86,17 +86,25 @@ export function markChangeUndone(
   });
 }
 
-/** A field the call sent that has no undoable change, such as a relationship: shown, never undone. */
-export type FixedFieldRow = { field: string; value: unknown };
+/** A field the call changed that Undo can't set back, such as a relationship: shown, never undone. */
+export type FixedFieldRow = { field: string; label?: string; value: unknown };
 
-/** The fields a call with `changes` also sent, which the server can't undo. */
-export function fixedFields(part: ToolPartValue, changes: RecordChangeRow[]): FixedFieldRow[] {
+/** The fields a call with `changes` also changed, which the server says it can't undo. */
+export function fixedFields(part: ToolPartValue): FixedFieldRow[] {
+  if (part.state !== 'output-available' || !isRecord(part.output)) return [];
+
+  const { fixed } = part.output;
   const data = isRecord(part.input) && isRecord(part.input.data) ? part.input.data : {};
-  const undoable = new Set(changes.map(({ field }) => field));
 
-  return Object.entries(data)
-    .filter(([field]) => field !== '_status' && !undoable.has(field))
-    .map(([field, value]) => ({ field, value }));
+  if (!Array.isArray(fixed)) return [];
+
+  return fixed.flatMap((entry: unknown) => {
+    if (!isRecord(entry) || typeof entry.field !== 'string') return [];
+
+    const label = optionalText(entry.label);
+
+    return [{ field: entry.field, value: data[entry.field], ...(label ? { label } : {}) }];
+  });
 }
 
 /** The id of the message that holds a tool call. */

@@ -83,7 +83,7 @@ The check and the write run in one transaction with the record locked, using [`i
 
 ## In the chat
 
-The `update_records` card shows one row per changed field: its label, the old and new values, and **Undo** beside them. A field the call sent that can't be undone, such as a relationship, shows with "Can't undo". Clicking Undo calls `POST /frogbot/chat/undo`:
+The `update_records` card shows one row per changed field: its label, the old and new values, and **Undo** beside them. A field the call changed that can't be undone, such as a relationship, is listed in the output's `fixed` (`[{ field, label? }]`) and shows with "Can't undo". A field sent with the value it already had shows nothing. Clicking Undo calls `POST /frogbot/chat/undo`:
 
 - **✓ Undone** takes the button's place once the server confirms, never before. It stays after a reload, because the saved call holds it.
 - **Changed since**, with what the field holds now, when someone saved it after the agent. Nothing is written.
