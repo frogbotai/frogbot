@@ -73,8 +73,6 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `dockBlocking` | `boolean` | `false` | Hides the composer while `dockSlot` needs an answer. The draft is kept. |
 | `onBeforeSubmit` | `(prompt: ComposerSubmission) => boolean \| Promise<boolean>` | — | Called before each message is sent, with `{ text, mentions, attachments }`, except one queued while a reply runs or a question or approval waits. Return `true` to handle it yourself, such as a typed command. See [Typed commands](#typed-commands). |
 | `placeholder` | `string` | — | Text shown in the empty composer, such as `Ask anything`. |
-| `submitContent` | `ReactNode` | `'Send'` | Accessible label for the send button. |
-| `stopContent` | `ReactNode` | `'Stop'` | Accessible label for the stop button. |
 | `fallbackTitle` | `string` | `'Untitled'` | Sidebar title for the active chat before it has a title and before its first message has text. |
 | `errorContent` | `((error: Error) => ReactNode) \| false` | An inline alert with `error.message` | Renders errors above the composer, and a manifest failure in place of the chat. `false` hides inline errors. |
 | `onError` | `(error: Error) => void` | — | Called for reply, chat-action and microphone failures. Conflicts that `Chat` resolves itself are not reported. |
@@ -165,17 +163,12 @@ const [pickerOpen, setPickerOpen] = useState(false)
 />
 ```
 
-`matchesModelSearch`, `normalizeModelSearch` and `compactModelSearch` are the model list's search, so `/model sonnet` can pick the model the list would show first:
+`matchesModelSearch` is the model list's search, so `/model sonnet` can pick the model the list would show first:
 
 ```ts
-import { compactModelSearch, matchesModelSearch, normalizeModelSearch } from '@frogbotai/ui/chat'
+import { matchesModelSearch } from '@frogbotai/ui/chat'
 
-const values = [model.name, model.id].map((value) => ({
-  normalized: normalizeModelSearch(value),
-  compact: compactModelSearch(value),
-}))
-
-matchesModelSearch('sonnet', values) // true for "Claude Sonnet"
+matchesModelSearch('sonnet', [model.name, model.id]) // true for "Claude Sonnet"
 ```
 
 ## Queued messages
@@ -233,6 +226,7 @@ Pass the [adapter](/chat/ui-provider#adapter-options) to add the same actions to
 | `className` | `string` | — | Added to the `nav` element. |
 | `adapter` | `ChatPlatformAdapter` | — | Adds the Rename and Delete row actions the adapter supports. |
 | `onNewChat` | `() => void` | — | Called after the active chat is deleted. |
+| `onError` | `(error: Error) => void` | — | Called when renaming, exporting or deleting a chat fails. |
 
 `ChatRowActions`, `ChatRowMenuItems`, `ChatHistoryActions`, and `RenameChatDialog` are independently exported from `@frogbotai/ui/chat` for custom row composition. They work without `ChatProvider`. The rename dialog's suggestion comes from the adapter's `suggestChatTitle`; the REST adapter calls `POST /frogbot/chat/suggest-title`, which resolves to `undefined` when generation produces no title.
 
@@ -244,6 +238,7 @@ Pass the [adapter](/chat/ui-provider#adapter-options) to add the same actions to
 | `chat` | `ChatDocument` | Required | The chat the actions apply to. |
 | `adapter` | `ChatPlatformAdapter` | Required | Renames and deletes the chat. A missing `renameChat` or `deleteChat` hides its menu item. |
 | `onDeleted` | `(chat: ChatDocument) => void` | — | Called after the chat is deleted. |
+| `onError` | `(error: Error) => void` | — | Called when renaming, exporting or deleting the chat fails. |
 
 `ChatRowActions` adds the hover menu button and right-click menu to a row without any requests of its own. Leave out a handler to hide its item; with none, the row is rendered without a menu:
 
@@ -273,6 +268,7 @@ Pass the [adapter](/chat/ui-provider#adapter-options) to add the same actions to
 | `open` | `boolean` | Required | Whether the dialog is open. |
 | `onOpenChange` | `(open: boolean) => void` | Required | Called to open or close the dialog, including after a successful save. |
 | `onRenamed` | `(title: string) => void` | — | Called with the saved title. |
+| `onError` | `(error: Error) => void` | — | Called when saving the title fails. The dialog stays open with it. |
 
 ## Message actions
 
@@ -573,7 +569,6 @@ The composer row holds the + button, then `afterAddMenu`, then on the right `bef
 | `insertText` | `(text: string) => void` | Puts text at the caret, replacing any selection, and focuses the prompt. The text goes where the caret last was, or at the end if the prompt was never focused. |
 | `setRecording` | `(recording: boolean) => void` | Tells the composer the microphone is recording: `afterAddMenu`, `beforeModelPicker` and `modelPicker` hide so the recorder has room. |
 | `reportError` | `(error: Error) => void` | Reports a microphone failure to `Chat`'s [`onError`](#errors). |
-| `submitLabel`, `stopLabel` | `ReactNode` | The `submitContent` and `stopContent` labels. |
 
 ```tsx
 import { useComposer } from '@frogbotai/ui/chat'
@@ -639,7 +634,6 @@ import { PageContextButton } from '@frogbotai/ui/chat'
 | `removePageContext` | `(tabId: number) => void` | Required | Called when a selected tab is toggled off. |
 | `selectedTabIds` | `Set<number>` | Required | IDs of the tabs currently attached. |
 | `isLoading` | `boolean` | Required | Disables the button while `true`. |
-| `isCompact` | `boolean` | `false` | Uses the compact trigger icon. |
 
 The host remains responsible for reading tab content and creating `data-page-context` parts. The button only lists and toggles tab IDs.
 
@@ -723,9 +717,9 @@ You can send while red cards are showing. Only ready and text attachments are se
 
 ### Large files
 
-An attachment over 10 MB (10,000,000 bytes) that isn't red gets an amber edge and a **Large file** tag.
+An attachment over 10 MB that isn't red gets an amber edge and a **Large file** tag.
 
-- **Tooltip.** The tooltip says "Large file (11.2 MB). In long chats, older files may be left out to keep requests small." Screen readers read it as the card's description.
+- **Tooltip.** The tooltip says "Large file (10.7 MB). In long chats, older files may be left out to keep requests small." Screen readers read it as the card's description.
 - **The file is still sent.** The hint refers to the server's [size limit](/chat/overview#size-limit) on each model request.
 - **Word, Excel and PowerPoint files never get the tag.** The model receives only their text, which is capped, not the original file.
 

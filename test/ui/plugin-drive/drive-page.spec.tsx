@@ -1,7 +1,7 @@
 import type { ArtifactViewProps } from '@frogbotai/ui/chat/artifacts';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   createRestDriveAdapter,
@@ -27,6 +27,8 @@ describe('DrivePage', () => {
     window.localStorage.clear();
   });
 
+  afterEach(() => vi.unstubAllGlobals());
+
   it('lists My Drive and opens a file in the panel with its preview', async () => {
     const adapter = fakeAdapter({ 'folder:': root });
 
@@ -50,6 +52,21 @@ describe('DrivePage', () => {
     expect(within(panel).getAllByText('report.txt').length).toBeGreaterThan(0);
     expect(adapter.mark).toHaveBeenCalledWith({ kind: 'file', id: 12 }, { opened: true });
     expect(new URL(window.location.href).searchParams.get('panel')).toBe('file:12');
+  });
+
+  it('hides Expand when the panel covers the page as a sheet', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ addEventListener: vi.fn(), matches: true, removeEventListener: vi.fn() })),
+    );
+
+    render(<DrivePage adapter={fakeAdapter({ 'folder:': root })} />);
+    fireEvent.click(await screen.findByText('report.txt'));
+
+    const panel = await screen.findByRole('complementary', { name: 'Drive panel' });
+
+    expect(within(panel).queryByRole('button', { name: 'Expand' })).toBeNull();
+    expect(within(panel).getByRole('button', { name: 'Close' })).toBeTruthy();
   });
 
   it('opens a folder in the page with its breadcrumb', async () => {

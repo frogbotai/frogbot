@@ -73,7 +73,8 @@ vi.mock('@payloadcms/ui', async (importOriginal) => {
   };
 });
 
-vi.mock('@payloadcms/ui/shared', () => ({
+vi.mock('@payloadcms/ui/shared', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   formatDocTitle: ({ data }: { data: { name?: string } }) => data.name ?? 'Untitled',
 }));
 

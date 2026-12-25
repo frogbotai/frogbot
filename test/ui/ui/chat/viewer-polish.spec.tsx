@@ -5,7 +5,8 @@ import { FilePart } from '../../../../packages/ui/src/chat/file-part';
 import CodeViewer from '../../../../packages/ui/src/chat/panel/viewers/code';
 import ImageViewer from '../../../../packages/ui/src/chat/panel/viewers/image';
 import MarkdownViewer from '../../../../packages/ui/src/chat/panel/viewers/markdown';
-import { formatBytes, ViewerLoading } from '../../../../packages/ui/src/chat/panel/viewers/notice';
+import { ViewerLoading } from '../../../../packages/ui/src/chat/panel/viewers/notice';
+import { formatBytes } from '../../../../packages/ui/src/lib/format-bytes';
 
 const MIB = 1024 * 1024;
 
@@ -125,14 +126,14 @@ describe('viewer polish', () => {
 
     render(<MarkdownViewer caps={{ bytes: 1024 }} file={file} />);
 
-    expect(await screen.findByText(/^Showing the first 1 KB of 4\.\d KB\.$/)).toBeTruthy();
+    expect(await screen.findByText('Showing the first 1 KB of 4 KB.')).toBeTruthy();
   });
 
   it('writes byte counts the way people read them', () => {
     expect(formatBytes(512)).toBe('512 bytes');
     expect(formatBytes(1536)).toBe('1.5 KB');
     expect(formatBytes(2 * MIB)).toBe('2 MB');
-    expect(formatBytes(41.6 * MIB)).toBe('42 MB');
+    expect(formatBytes(41.6 * MIB)).toBe('41.6 MB');
     expect(formatBytes(2.5 * MIB)).toBe('2.5 MB');
   });
 

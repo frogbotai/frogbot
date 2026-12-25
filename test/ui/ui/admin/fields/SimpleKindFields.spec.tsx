@@ -188,7 +188,7 @@ describe('PercentField', () => {
 
     expect(input().value).toBe('7');
     expect(input().getAttribute('inputmode')).toBe('decimal');
-    expect(screen.getByText('%').className).toBe('percent-field__suffix');
+    expect(screen.getByText('%').className).toBe('fb-input-group__addon percent-field__suffix');
   });
 
   it.each([

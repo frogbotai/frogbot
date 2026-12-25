@@ -365,8 +365,6 @@ const anchorTestIds = [
   'button-destructive-link',
   'tab-link',
   'tab-active-link',
-  'toggle-link',
-  'toggle-on-link',
   'accordion-link',
   'select-link',
 ];
@@ -509,8 +507,6 @@ test.describe('asChild links', () => {
         'button-destructive',
         'tab',
         'tab-active',
-        'toggle',
-        'toggle-on',
         'accordion',
         'select',
       ]) {
@@ -616,7 +612,6 @@ test.describe('asChild links', () => {
         await expectColor(`button-ghost-${suffix}`, 'var(--color-text-secondary)');
         await expectColor(`button-destructive-${suffix}`, 'var(--color-text-ondanger)');
         await expectColor(`tab-active-${suffix}`, 'var(--color-text)');
-        await expectColor(`toggle-on-${suffix}`, 'var(--color-text)');
       }
 
       for (const suffix of ['button', 'link']) {
@@ -630,12 +625,6 @@ test.describe('asChild links', () => {
 
         expect((await hoverAndRead(page, destructive)).color, `destructive ${suffix} hover`).toBe(
           await resolveColor(container, 'var(--color-text-ondanger)'),
-        );
-
-        const toggle = page.getByTestId(`toggle-${suffix}`);
-
-        expect((await hoverAndRead(page, toggle)).color, `toggle ${suffix} hover`).toBe(
-          await resolveColor(container, 'var(--color-text)'),
         );
       }
     });

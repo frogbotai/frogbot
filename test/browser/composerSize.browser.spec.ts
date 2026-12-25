@@ -24,7 +24,7 @@ test.beforeAll(async () => {
 
 const round = [
   '.fb-composer__end > :not(.fb-composer__extras), .fb-composer__end > .fb-composer__extras > *',
-  '.fb-attachments__add',
+  '.fb-composer-add__button',
   '.fb-mic-control__button',
   '.fb-page-context-button__trigger',
 ];
@@ -37,7 +37,7 @@ const pickers = [
 
 const icons = [
   '.fb-composer__action-icon',
-  '.fb-attachments__add-icon',
+  '.fb-composer-add__icon',
   '.fb-mic-control__icon',
   '.fb-page-context-button__trigger-icon',
   '.fb-tool-selector__trigger-icon',
@@ -55,7 +55,7 @@ for (const [host, width, maxRows] of [
     await page.setViewportSize({ width, height: 800 });
     await renderGallery(page, { css: css[host], js, theme: 'light', admin: host === 'admin' });
     await expect(page.locator('.fb-mic-control__button')).toHaveCount(2);
-    await expect(page.locator('.fb-attachments__add')).toHaveCount(2);
+    await expect(page.locator('.fb-composer-add__button')).toHaveCount(2);
     await expect(page.locator('.fb-composer__stop')).toHaveCount(1);
     await expect(page.locator('.fb-composer__submit')).toHaveCount(1);
 
@@ -143,7 +143,7 @@ test('--fb-composer-action-size sizes the round buttons, keeps 18px icons and le
   const sized = ['.fb-composer__action', ...round.slice(1)];
   const glyphs = [
     '.fb-composer__action-icon',
-    '.fb-attachments__add-icon',
+    '.fb-composer-add__icon',
     '.fb-mic-control__icon',
     '.fb-page-context-button__trigger-icon',
   ];

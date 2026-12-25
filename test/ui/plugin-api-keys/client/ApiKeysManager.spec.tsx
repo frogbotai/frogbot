@@ -205,6 +205,27 @@ describe('API key controls', () => {
     await waitFor(() => expect(screen.getByRole('tooltip').textContent).toBe('Copied'));
   });
 
+  it('copies the key on a plain http address, where the browser has no clipboard API', async () => {
+    const execCommand = vi.fn(() => true);
+
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: execCommand });
+    mint();
+    openCreate();
+
+    await generate();
+
+    const copy = screen.getByRole('button', { name: 'Copy API key' });
+
+    fireEvent.mouseEnter(copy);
+    fireEvent.click(copy);
+
+    expect((await screen.findAllByText('Copied')).length).toBeGreaterThan(0);
+    expect(execCommand).toHaveBeenCalledWith('copy');
+
+    Reflect.deleteProperty(document, 'execCommand');
+  });
+
   describe('expiry', () => {
     const zone = process.env.TZ;
 

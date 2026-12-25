@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { Button } from '../../../components/button.js';
 import type { FileViewerProps } from '../file-viewers.js';
-import { formatCount, ViewerDownload, ViewerLoading, ViewerNotice } from './notice.js';
+import { formatCount, ViewerDownloadNotice, ViewerLoading } from './notice.js';
 
 /**
  * An image, fitted to the panel. Fit and Actual size in its toolbar, or a click on the image,
@@ -17,9 +17,9 @@ export default function ImageViewer({ file }: FileViewerProps) {
 
   if (failed === file.url) {
     return (
-      <ViewerNotice action={<ViewerDownload file={file} />}>
+      <ViewerDownloadNotice file={file}>
         This image can&apos;t be shown. Download it to open it.
-      </ViewerNotice>
+      </ViewerDownloadNotice>
     );
   }
 

@@ -14,7 +14,7 @@ const metadataPath = `/${assetsSlug}/asset-1?depth=0`;
 const filePath = `/${assetsSlug}/file/chart%20one.png`;
 const docxType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const largeHint =
-  'Large file (11.2 MB). In long chats, older files may be left out to keep requests small.';
+  'Large file (10.7 MB). In long chats, older files may be left out to keep requests small.';
 
 const reference = {
   type: 'file-reference',

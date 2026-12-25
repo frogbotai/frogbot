@@ -7,11 +7,14 @@ import { extensionLabel, officeKind } from './attachment-kind.js';
 export function FilePart({
   onOpen,
   part,
+  size,
   variant = 'inline',
 }: {
   /** Opens the file, as in the chat's side panel; without it, images show inline and other files download. */
   onOpen?: () => void;
   part: FileUIPart | ReasoningFileUIPart;
+  /** The file's size in bytes, for the tile's large-file tag. */
+  size?: number;
   /** How non-image files render: `'tile'` matches sent attachment cards, `'inline'` keeps a compact pill/link. */
   variant?: 'inline' | 'tile';
 }) {
@@ -51,6 +54,7 @@ export function FilePart({
         name={label}
         state="ready"
         typeLabel={tag}
+        size={size}
         onOpen={onOpen}
         href={onOpen ? undefined : part.url}
         download={onOpen ? undefined : filename}

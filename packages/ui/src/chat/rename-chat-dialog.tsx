@@ -23,6 +23,8 @@ export type RenameChatDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onRenamed?: (title: string) => void;
+  /** Called when saving the title fails; the dialog stays open with it. */
+  onError?: (error: Error) => void;
 };
 
 export function RenameChatDialog({ onOpenChange, open, ...form }: RenameChatDialogProps) {
@@ -43,6 +45,7 @@ function RenameChatForm({
   adapter,
   chatId,
   onClose,
+  onError,
   onRenamed,
   title,
 }: Omit<RenameChatDialogProps, 'onOpenChange' | 'open'> & { onClose: () => void }) {
@@ -77,6 +80,8 @@ function RenameChatForm({
       emitChatMutation();
       onRenamed?.(next);
       onClose();
+    } catch (error) {
+      onError?.(error instanceof Error ? error : new Error(String(error)));
     } finally {
       setSaving(false);
     }

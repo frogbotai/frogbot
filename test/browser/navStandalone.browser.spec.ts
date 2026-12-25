@@ -100,6 +100,23 @@ test('the open sidebar works from the keyboard', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Account' })).toBeFocused();
 });
 
+test('the logo, links and buttons show where the keyboard is', async ({ page }) => {
+  await open(page);
+
+  for (const name of ['Close sidebar', 'Chat', 'Recents', 'Account']) {
+    while ((await focused(page)) !== name) await page.keyboard.press('Tab');
+
+    await expect(page.locator(':focus'), name).toHaveCSS('outline-style', 'solid');
+  }
+
+  await page.getByRole('button', { name: 'Close sidebar' }).press('Enter');
+
+  while ((await focused(page)) !== 'Chat') await page.keyboard.press('Tab');
+
+  await expect(page.locator(':focus')).toHaveCSS('outline-style', 'solid');
+  await expect(page.locator(':focus')).toHaveCSS('outline-offset', '-2px');
+});
+
 test('below 768px the sidebar is a drawer that Escape closes', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await open(page);
