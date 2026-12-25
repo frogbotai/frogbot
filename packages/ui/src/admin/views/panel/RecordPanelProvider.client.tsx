@@ -31,14 +31,12 @@ import type {
   RecordPanelContextValue,
   RecordPanelEvent,
   RecordPanelForm,
-  RecordPanelGuardOptions,
   RecordPanelNav,
   RecordPanelParent,
   RecordPanelState,
   RecordPanelTitleFocus,
 } from './types.js';
-import { useCellEdit } from './useCellEdit.js';
-import { useLeaveConfirm } from './useLeaveConfirm.client.js';
+import { useLeaveGuard } from './useLeaveGuard.js';
 import { useLinkedRecord } from './useLinkedRecord.js';
 import { useSidePanelRecord } from './useSidePanelRecord.js';
 
@@ -90,7 +88,6 @@ export function RecordPanelProvider({
   const searchParams = useSearchParams();
   const { t } = useTranslation();
   const report = useNotify();
-  const { ask: confirmLeave, modal: leaveModal } = useLeaveConfirm();
   const adminRoute = config.routes.admin;
   const settings = getPanelSettings(getEntityConfig({ collectionSlug }));
   const embedded = onClose !== undefined;
@@ -125,8 +122,6 @@ export function RecordPanelProvider({
   const listenersRef = useRef(new Set<(event: RecordPanelEvent) => void>());
   const createKeyRef = useRef(0);
   const navigationRef = useRef(0);
-  const { afterCellEdit, slot: cellEdit } = useCellEdit();
-
   const stateRef = useRef(state);
 
   useEffect(() => {
@@ -190,20 +185,11 @@ export function RecordPanelProvider({
     );
   }, []);
 
-  const askToLeave = useCallback(
-    (action: () => void, id: string | undefined, collection: string, held?: () => void) =>
-      confirmLeave(
-        id === undefined
-          ? action
-          : () => {
-              formRef.current = undefined;
-              rerender(id, collection);
-              action();
-            },
-        held,
-      ),
-    [confirmLeave, rerender],
-  );
+  const { askToLeave, cellEdit, guardIn, leaveModal } = useLeaveGuard({
+    formRef,
+    rerender,
+    stateRef,
+  });
 
   useLinkedRecord({
     adminRoute,
@@ -220,41 +206,6 @@ export function RecordPanelProvider({
     show,
     stateRef,
   });
-
-  const guardIn = useCallback(
-    (action: () => void, collection: string, options?: RecordPanelGuardOptions) => {
-      const noAsk = options?.ask === false;
-      const held = () => options?.held?.();
-
-      if (noAsk && cellEdit.cellEditPending()) return void held();
-
-      afterCellEdit(() => {
-        const id = options?.record === undefined ? undefined : String(options.record);
-        const current = stateRef.current;
-        const isOpen =
-          id === undefined ||
-          (current.mode === 'edit' && current.id === id && current.collection === collection);
-
-        const form = formRef.current;
-
-        if (!form?.modified || !isOpen) return void action();
-
-        const stay = noAsk ? held : () => askToLeave(action, id, collection, held);
-
-        if (form.autosave && form.flush) {
-          void form.flush().then((saved) => {
-            const after = formRef.current;
-
-            if (saved && (after === form || !after?.modified)) action();
-            else stay();
-          }, stay);
-        } else {
-          stay();
-        }
-      }, held);
-    },
-    [afterCellEdit, askToLeave, cellEdit],
-  );
 
   const guard = useCallback<RecordPanelContextValue['guard']>(
     (action, options) => guardIn(action, collectionSlug, options),
