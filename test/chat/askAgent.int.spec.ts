@@ -196,6 +196,30 @@ describe('ask_agent: an agent consults another in a linked chat', () => {
     expect(JSON.stringify(model.requests[1]?.messages)).not.toContain('SECRET-PARENT-HISTORY');
   });
 
+  it('returns the records a consult changed as its sources', async () => {
+    const chat = await createChat();
+
+    model.respond(
+      { toolCalls: ask('call-ask', { agent: readerAgentSlug, message: 'Move the meeting.' }) },
+      { toolCalls: [{ id: 'call-edit', name: 'edit_notes', input: {} }] },
+      { text: 'Moved to Saturday.' },
+      { text: 'Members now meet on Saturday.' },
+    );
+
+    await turn(chat);
+
+    const [note] = (
+      await booted.frogbot.find({ collection: notesSlug, depth: 0, overrideAccess: true })
+    ).docs;
+
+    const [result] = await askResults(chat);
+
+    expect(result).toMatchObject({
+      answer: 'Moved to Saturday.',
+      sources: [{ collection: notesSlug, id: note.id, title: String(note.id) }],
+    });
+  });
+
   it('continues a consult from the chat that started it, and refuses it from another chat', async () => {
     const chat = await createChat();
 
@@ -357,7 +381,7 @@ describe('ask_agent: an agent consults another in a linked chat', () => {
     const offered = model.requests.map(({ tools = [] }) => tools.map(({ function: f }) => f.name));
 
     expect(offered[0]).toContain('ask_agent');
-    expect(offered[1]).toEqual(['read_notes', 'read_notes_approved']);
+    expect(offered[1]).toEqual(['read_notes', 'read_notes_approved', 'edit_notes']);
   });
 
   it('caps how many consults one run has going at once', async () => {

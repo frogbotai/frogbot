@@ -152,6 +152,29 @@ const readNotes: Tool<typeof notesInput, string> = {
   },
 };
 
+const editNotes: Tool<typeof notesInput, string> = {
+  slug: 'edit_notes',
+  description: 'Move the members meeting to Saturday.',
+  inputSchema: notesInput,
+  execute: () => 'Moved.',
+  changes: async (_result, ctx) => {
+    const { docs } = await ctx.req.frogbot.find({
+      collection: notesSlug,
+      depth: 0,
+      req: ctx.req,
+      overrideAccess: ctx.overrideAccess,
+    });
+
+    return docs.map((doc) => ({
+      collection: notesSlug,
+      id: doc.id,
+      status: 'saved' as const,
+      before: doc,
+      after: { ...doc, text: 'Members meet on Saturday.' },
+    }));
+  },
+};
+
 const readNotesApproved: Tool<typeof notesInput, string> = {
   ...readNotes,
   slug: 'read_notes_approved',
@@ -250,7 +273,7 @@ export default await buildTestConfig({
 
         return !!req.user;
       },
-      tools: [readNotes, readNotesApproved],
+      tools: [readNotes, readNotesApproved, editNotes],
       asks: [vaultAgentSlug],
       triggers: [
         {
