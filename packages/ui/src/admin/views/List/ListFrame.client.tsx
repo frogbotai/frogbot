@@ -5,7 +5,6 @@ import {
   PageControls,
   SelectionProvider,
   TableColumnsProvider,
-  useAuth,
   useConfig,
   useListDrawerContext,
   useListQuery,
@@ -17,8 +16,7 @@ import {
 import type { ListViewClientProps } from 'payload';
 import { type ReactNode, useEffect, useRef } from 'react';
 
-import { aiBulkMenuFields } from '../../fields/AI/bulk.js';
-import { AIFieldListMenuItem } from '../../fields/AI/ListMenuItem.client.js';
+import { useAIListMenuItems } from '../../fields/AI/ListMenuItem.client.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { CollectionViewFrame } from '../CollectionViewFrame.client.js';
 import { deleteAccess } from '../deleteAccess.js';
@@ -225,7 +223,6 @@ function ListFrameInner({
     listProps;
 
   const { getEntityConfig } = useConfig();
-  const { permissions } = useAuth();
   const { i18n } = useTranslation();
   const { data, isGroupingBy } = useListQuery();
 
@@ -257,12 +254,7 @@ function ListFrameInner({
     viewType !== 'trash' &&
     Boolean(upload && upload.bulkUpload && !upload.hideFileInputOnCreate);
 
-  const aiFields = aiBulkMenuFields({
-    canUpdate: Boolean(permissions?.collections?.[collectionSlug]?.update),
-    fields: collectionConfig.fields,
-    isInDrawer: false,
-    viewType,
-  });
+  const aiItems = useAIListMenuItems({ collectionSlug, viewType });
 
   const selection = (
     <BulkSelection
@@ -338,16 +330,7 @@ function ListFrameInner({
               ? [<BulkUploadButton collectionSlug={collectionSlug} key="bulk" />]
               : undefined
           }
-          listMenuItems={[
-            ...(frame.listMenuItems ?? []),
-            ...aiFields.map((field) => (
-              <AIFieldListMenuItem
-                collectionSlug={collectionSlug}
-                field={field}
-                key={`ai-bulk-${field.name}`}
-              />
-            )),
-          ]}
+          listMenuItems={[...(frame.listMenuItems ?? []), ...aiItems]}
           Toolbar={
             grid
               ? [

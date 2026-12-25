@@ -1,11 +1,20 @@
 'use client';
 
 import { getTranslation } from '@payloadcms/translations';
-import { PopupList, useConfig, useListQuery, useSelection, useTranslation } from '@payloadcms/ui';
+import {
+  PopupList,
+  useAuth,
+  useConfig,
+  useListDrawerContext,
+  useListQuery,
+  useSelection,
+  useTranslation,
+} from '@payloadcms/ui';
+import type { ViewTypes } from 'payload';
 import { type ReactNode, useState } from 'react';
 
 import { useRefreshNow } from '../../views/records/useLiveRefresh.js';
-import { type AIBulkField, type AIBulkScope, aiBulkScope } from './bulk.js';
+import { type AIBulkField, aiBulkMenuFields, type AIBulkScope, aiBulkScope } from './bulk.js';
 import { AIBulkDialog } from './BulkDialog.client.js';
 
 export function AIFieldListMenuItem({
@@ -53,4 +62,32 @@ export function AIFieldListMenuItem({
       )}
     </>
   );
+}
+
+/** The list menu's items for the AI fields this person can run again; none in a drawer or the trash. */
+export function useAIListMenuItems({
+  collectionSlug,
+  viewType,
+}: {
+  collectionSlug: string;
+  viewType?: ViewTypes;
+}): ReactNode[] {
+  const { permissions } = useAuth();
+  const { getEntityConfig } = useConfig();
+  const { isInDrawer } = useListDrawerContext();
+
+  const fields = aiBulkMenuFields({
+    canUpdate: Boolean(permissions?.collections?.[collectionSlug]?.update),
+    fields: getEntityConfig({ collectionSlug }).fields,
+    isInDrawer: Boolean(isInDrawer),
+    viewType,
+  });
+
+  return fields.map((field) => (
+    <AIFieldListMenuItem
+      collectionSlug={collectionSlug}
+      field={field}
+      key={`ai-bulk-${field.name}`}
+    />
+  ));
 }

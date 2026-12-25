@@ -74,12 +74,6 @@ vi.mock('../../../../../packages/ui/src/admin/views/ResetViewMenuItem.client.js'
   useResetView: () => reset,
 }));
 
-vi.mock('../../../../../packages/ui/src/fields/AI/bulk.js', () => ({ aiBulkMenuFields: () => [] }));
-
-vi.mock('../../../../../packages/ui/src/fields/AI/ListMenuItem.client.js', () => ({
-  AIFieldListMenuItem: () => null,
-}));
-
 vi.mock('../../../../../packages/ui/src/admin/views/List/DefaultListView.client.js', () => ({
   DefaultListView: () => null,
 }));
