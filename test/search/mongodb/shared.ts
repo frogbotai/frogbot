@@ -1,5 +1,5 @@
 import type { MongooseAdapter } from '@frogbotai/db-mongodb';
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 
 export const articlesSlug = 'search-articles';
 
@@ -51,7 +51,7 @@ export async function waitFor<T>(
   }
 }
 
-export async function seedArticles(frogbot: FrogBotInstance): Promise<SeededArticles> {
+export async function seedArticles(frogbot: FrogBot): Promise<SeededArticles> {
   const author = await frogbot.create({
     collection: authorsSlug,
     data: { name: 'Ada' },

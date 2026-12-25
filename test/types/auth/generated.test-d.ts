@@ -1,9 +1,9 @@
-import type { FrogBotInstance, FrogBotRequest, TypedUser } from 'frogbot';
+import type { FrogBot, FrogBotRequest, TypedUser } from 'frogbot';
 import { expectTypeOf } from 'vitest';
 
 import type { Admin, Config, User } from './.generated/frogbot-types.js';
 
-declare const frogbot: FrogBotInstance;
+declare const frogbot: FrogBot;
 declare const admin: Admin;
 declare const user: User;
 

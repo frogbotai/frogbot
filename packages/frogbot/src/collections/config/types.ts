@@ -304,13 +304,13 @@ export type SanitizedCollectionConfig = Omit<
 /**
  * Runtime view of a registered collection. Parallel to `CollectionConfig`
  * (authoring input) vs `Collection` (post-boot reality on the running
- * FrogBot instance). Surfaced via `FrogBotInstance.collections`.
+ * FrogBot instance). Surfaced via `frogbot.collections`.
  *
  * Mirrors Payload's `Collection`/`CollectionConfig` split: `config` is the
  * sanitized config, typed with FrogBot's request.
  */
 export type Collection = {
-  /** Collection slug. Also the key in `FrogBotInstance.collections`. */
+  /** Collection slug. Also the key in `frogbot.collections`. */
   slug: string;
   /** The collection's config after startup: fields, flattened fields, versions, upload, access, labels. */
   config: SanitizedCollectionConfig;
