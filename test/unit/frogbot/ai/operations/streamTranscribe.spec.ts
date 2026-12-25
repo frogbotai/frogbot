@@ -1,7 +1,7 @@
 import {
+  type Experimental_TranscriptionModelV4StreamPart as TranscriptionModelV4StreamPart,
   InvalidArgumentError,
   type TranscriptionModelV4,
-  type TranscriptionModelV4StreamPart,
   UnsupportedFunctionalityError,
 } from '@ai-sdk/provider';
 import type { Gateway } from '@frogbotai/gateway';
