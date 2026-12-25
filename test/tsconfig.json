@@ -67,6 +67,7 @@
     "plugin-seo",
     "plugin-ai-usage",
     "plugins",
+    "record-changes",
     "record-tools",
     "rich-text",
     "roles",

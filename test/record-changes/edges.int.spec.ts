@@ -2,7 +2,7 @@ import { rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import type { Access, CollectionConfig, FrogBotInstance, Tool, ToolCtx } from 'frogbot';
+import type { Access, CollectionConfig, FrogBotInstance, ToolCtx } from 'frogbot';
 import { FrogBot } from 'frogbot/test';
 import { recordTools } from 'frogbot/tools';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -12,13 +12,15 @@ import { toolChangeData } from '../../packages/frogbot/dist/chat/turn/changes.js
 import { toPayloadRequest } from '../../packages/frogbot/dist/seams/request.js';
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
 
-const databasePath = fileURLToPath(new URL('./changeEdges.db', import.meta.url));
+const databasePath = fileURLToPath(new URL('./edges.db', import.meta.url));
 
 const usersSlug = 'edge-users';
 const companiesSlug = 'edge-companies';
 const dealsSlug = 'edge-deals';
 
 type User = { id: number; email: string; team: string };
+
+type Viewer = User & Record<string, unknown>;
 
 function teamOf(req: { user?: unknown }): string | undefined {
   const user = req.user as Partial<User> | null | undefined;
@@ -126,19 +128,19 @@ describe('update_records changes at the edges', () => {
     }) as Promise<{ id: number }>;
   }
 
-  async function ctx(user: Record<string, unknown>): Promise<ToolCtx> {
+  async function ctx(user: Viewer): Promise<ToolCtx> {
     const req = await frogbot.createRequest({ user: { ...user, collection: usersSlug } });
 
     return { req, agent: { slug: 'assistant', runId: 'run-1' }, overrideAccess: false };
   }
 
-  async function update<TTool extends Tool>(
-    tool: TTool,
-    input: Parameters<TTool['execute']>[0],
-    user: Record<string, unknown> = editor,
+  async function update(
+    tool: typeof updateDeals,
+    input: Parameters<typeof updateDeals.execute>[0],
+    user: Viewer = editor,
   ) {
     const callCtx = await ctx(user);
-    const result: unknown = await tool.execute(input, callCtx);
+    const result = await tool.execute(input, callCtx);
     const changes = await tool.changes!(result, callCtx, input);
     const parts = await Promise.all(
       changes.map((change) => toolChangeData({ ctx: callCtx, toolCallId: 'call-1', change })),

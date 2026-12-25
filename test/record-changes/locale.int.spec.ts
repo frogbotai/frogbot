@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { toolChangeData } from '../../packages/frogbot/dist/chat/turn/changes.js';
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
 
-const databasePath = fileURLToPath(new URL('./changeLocale.db', import.meta.url));
+const databasePath = fileURLToPath(new URL('./locale.db', import.meta.url));
 
 const Users: CollectionConfig = {
   slug: 'locale-users',
