@@ -104,12 +104,16 @@ test('leaving a record while its autosave is still answering saves what was type
   const id = await create(page, 'journal', 'Slow entry');
   const next = await create(page, 'journal', 'Entry after the slow one');
   const title = page.locator('.fb-record-panel-title__input');
-  const typedAgain = Promise.withResolvers<void>();
+  let release = () => {};
+
+  const typedAgain = new Promise<void>((resolve) => {
+    release = resolve;
+  });
 
   await page.route(`**/api/journal/${id}?*`, async (route) => {
     const response = await route.fetch();
 
-    if (route.request().method() === 'PATCH') await typedAgain.promise;
+    if (route.request().method() === 'PATCH') await typedAgain;
     await route.fulfill({ response });
   });
 
@@ -130,7 +134,7 @@ test('leaving a record while its autosave is still answering saves what was type
 
   await saving;
   await title.fill('Typed while saving');
-  typedAgain.resolve();
+  release();
 
   await expect.poll(() => recordParam(page)).toBe(String(next));
   await expect(page.locator('#modal-title-fb-record-panel-leave')).toBeHidden();
