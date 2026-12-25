@@ -1,4 +1,5 @@
 import { jobsRunUsage } from './jobsRunOptions.js';
+import { ownArgs } from './json.js';
 
 const line = (usage: string, describe: string) => `[frogbot] usage: frogbot ${usage}\n${describe}`;
 
@@ -194,10 +195,7 @@ export const commandHelp: Record<string, string> = {
 
 /** Whether `args` ask for help: `--help` or `-h` before any `--`, or, for `run`, in place of the file. */
 export function asksForHelp(command: string, args: string[]): boolean {
-  const end = args.indexOf('--');
-  const own = command === 'run' ? args.slice(0, 1) : end < 0 ? args : args.slice(0, end);
-
-  return own.some((arg) => arg === '--help' || arg === '-h');
+  return ownArgs(command, args).some((arg) => arg === '--help' || arg === '-h');
 }
 
 /** The flags a usage line names, such as `--port` and `--json`. */
