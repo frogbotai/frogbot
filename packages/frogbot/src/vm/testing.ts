@@ -364,6 +364,26 @@ async function checkPause(
   checkCredentials('pause', simulate, ref, credentials);
 }
 
+async function checkDestroy(adapter: VMAdapter, ref: VMRef) {
+  await adapter.start({ ...ref, credentials: {} });
+
+  const driver = await adapter.connect(ref);
+
+  try {
+    await adapter.destroy(ref);
+    await expectState('destroy', adapter, ref, 'lost');
+
+    const ran = await driver.exec.start({ execId: randomUUID(), command: 'true' }).then(
+      () => true,
+      () => false,
+    );
+
+    check('destroy', !ran, 'a connected driver must fail once its machine is gone');
+  } finally {
+    await driver.close();
+  }
+}
+
 async function checkBranch(
   adapter: VMAdapter,
   driver: VMDriver,
@@ -475,6 +495,8 @@ export async function testVMAdapter(
     if (adapter.capabilities.pause) {
       await expectCode('stop', 'vm.not-running', () => adapter.pause!(ref));
     }
+
+    await checkDestroy(adapter, ref);
   } finally {
     await adapter.destroy(ref);
   }
