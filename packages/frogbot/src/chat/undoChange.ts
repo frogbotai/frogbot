@@ -8,6 +8,7 @@ import { toPayloadRequest } from '../seams/request.js';
 import {
   findChange,
   type RecordChange,
+  sameValue,
   storedValue,
   verifyChange,
 } from '../tools/records/changes.js';
@@ -17,10 +18,11 @@ import { findWritableChat } from './findChat.js';
 import {
   isToolPart,
   messagesConfig,
+  OUTPUT_UPDATED,
   type ToolPart,
   type TurnMessageDocument,
+  updateMessageIfVersion,
 } from './turn/messages.js';
-import { updateToolOutput } from './updateToolOutput.js';
 
 export type UndoChangeProps = {
   req: FrogBotRequest;
@@ -101,24 +103,32 @@ function asConflict(error: unknown, change: RecordChange): unknown {
       });
 }
 
-async function markUndone(req: FrogBotRequest, chatId: DocID, { part, change }: Found) {
-  const output = part.output as Record<string, unknown>;
-  const changes = (output.changes as RecordChange[]).map((candidate) =>
-    candidate.id === change.id ? { ...candidate, state: 'undone' as const } : candidate,
-  );
+const MARK_ATTEMPTS = 5;
 
-  const written = await updateToolOutput({
-    req,
-    chatId,
-    toolCallId: part.toolCallId,
-    toolName: TOOL,
-    matches: (stored) => findChange(stored, change.id) !== undefined,
-    output: { ...output, changes },
-  });
+async function markUndone(props: UndoChangeProps): Promise<RecordChange> {
+  for (let attempt = 0; attempt < MARK_ATTEMPTS; attempt++) {
+    const { message, part, change } = await findStoredChange(props);
+    const output = part.output as Record<string, unknown>;
+    const changes = (output.changes as RecordChange[]).map((candidate) =>
+      candidate.id === change.id ? { ...candidate, state: 'undone' as const } : candidate,
+    );
 
-  if (!written) throw unavailable();
+    const marked = {
+      ...part,
+      output: { ...output, changes },
+      toolMetadata: { ...part.toolMetadata, [OUTPUT_UPDATED]: true },
+    };
 
-  return { ...change, state: 'undone' as const };
+    const written = await updateMessageIfVersion({
+      req: props.req,
+      message,
+      data: { parts: message.parts.map((candidate) => (candidate === part ? marked : candidate)) },
+    });
+
+    if (written) return { ...change, state: 'undone' };
+  }
+
+  throw unavailable();
 }
 
 /**
@@ -134,8 +144,7 @@ export async function undoChange(props: UndoChangeProps): Promise<UndoChangeResu
 
   await findWritableChat({ req, chatId });
 
-  const found = await findStoredChange(props);
-  const { part, change } = found;
+  const { part, change } = await findStoredChange(props);
 
   if (!verifyChange(req.frogbot.secret, { chatId, toolCallId: part.toolCallId }, change)) {
     throw frogbotError('chat.undo-forged');
@@ -152,7 +161,7 @@ export async function undoChange(props: UndoChangeProps): Promise<UndoChangeResu
   const ownsTransaction = await initTransaction(payloadReq);
 
   try {
-    await req.frogbot.update({
+    const saved = await req.frogbot.update({
       collection: change.collection,
       id: change.recordId,
       data: { [change.field]: change.old },
@@ -164,7 +173,13 @@ export async function undoChange(props: UndoChangeProps): Promise<UndoChangeResu
       ifUnchanged: { [change.field]: storedValue(change.new) },
     });
 
-    const undone = await markUndone(req, chatId, found);
+    if (!sameValue(saved[change.field], change.old)) {
+      throw frogbotError('auth.forbidden', {
+        detail: `This user may not change '${change.field}', so Undo left it as it is.`,
+      });
+    }
+
+    const undone = await markUndone(props);
 
     if (ownsTransaction) await commitTransaction(payloadReq);
 
