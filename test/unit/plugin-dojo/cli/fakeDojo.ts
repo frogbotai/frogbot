@@ -51,7 +51,7 @@ export type FakeData = {
   sent: (string | undefined)[];
 };
 
-/** Dojo's side of `share` and `logout`: the contract in 303's plan, recording every request. */
+/** Dojo's side of `deploy` and `logout`: the contract in 303's plan, recording every request. */
 export type FakeDojo = {
   url: string;
   requests: FakeRequest[];

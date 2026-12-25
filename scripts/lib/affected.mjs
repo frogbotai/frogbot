@@ -113,7 +113,6 @@ const LEVELS = ['typecheck', 'unit', 'int'];
 
 const PROJECT_GROUPS = {
   unit: 'unit',
-  'gateway-unit': 'unit',
   ui: 'ui',
   int: 'int',
   'gateway-integration': 'int',

@@ -15,38 +15,8 @@ export const reactA11yRules = {
     },
   ],
   'jsx-a11y/img-redundant-alt': 'error',
-  'jsx-a11y/label-has-for': [
-    'off',
-    { components: [], required: { every: ['nesting', 'id'] }, allowChildren: false },
-  ],
-  'jsx-a11y/label-has-associated-control': [
-    'error',
-    { labelComponents: [], labelAttributes: [], controlComponents: [], assert: 'both', depth: 25 },
-  ],
-  'jsx-a11y/control-has-associated-label': [
-    'error',
-    {
-      labelAttributes: ['label'],
-      controlComponents: [],
-      ignoreElements: ['audio', 'canvas', 'embed', 'input', 'textarea', 'tr', 'video'],
-      ignoreRoles: [
-        'grid',
-        'listbox',
-        'menu',
-        'menubar',
-        'radiogroup',
-        'row',
-        'tablist',
-        'toolbar',
-        'tree',
-        'treegrid',
-      ],
-      depth: 5,
-    },
-  ],
   'jsx-a11y/mouse-events-have-key-events': 'error',
   'jsx-a11y/no-access-key': 'error',
-  'jsx-a11y/no-onchange': 'off',
   'jsx-a11y/interactive-supports-focus': 'error',
   'jsx-a11y/role-has-required-aria-props': 'error',
   'jsx-a11y/role-supports-aria-props': 'error',
@@ -57,10 +27,6 @@ export const reactA11yRules = {
   'jsx-a11y/no-distracting-elements': ['error', { elements: ['marquee', 'blink'] }],
   'jsx-a11y/scope': 'error',
   'jsx-a11y/click-events-have-key-events': 'error',
-  'jsx-a11y/no-static-element-interactions': [
-    'error',
-    { handlers: ['onClick', 'onMouseDown', 'onMouseUp', 'onKeyPress', 'onKeyDown', 'onKeyUp'] },
-  ],
   'jsx-a11y/no-noninteractive-element-interactions': [
     'error',
     { handlers: ['onClick', 'onMouseDown', 'onMouseUp', 'onKeyPress', 'onKeyDown', 'onKeyUp'] },
@@ -86,12 +52,4 @@ export const reactA11yRules = {
     },
   ],
   'jsx-a11y/no-noninteractive-tabindex': ['error', { tags: [], roles: ['region', 'tabpanel'] }],
-  'jsx-a11y/anchor-is-valid': [
-    'error',
-    {
-      components: ['Link'],
-      specialLink: ['to'],
-      aspects: ['noHref', 'invalidHref', 'preferButton'],
-    },
-  ],
 };

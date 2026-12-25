@@ -22,7 +22,7 @@ const config: FrogBotConfig = {
   collections: [Users, Files],
   tools: [...todoTools],
   ai: {
-    defaultModel: 'bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0',
+    defaultModel: 'bedrock/global.anthropic.claude-haiku-5-5',
     providers: { bedrock: { region: process.env.AWS_REGION || 'us-east-1' } },
   },
   admin: { autoLogin: {}, meta: { applicationName: 'my-app' } },

@@ -190,12 +190,12 @@ export function inlineSidebarFields(fields: ClientField[]): ClientField[] {
   );
 }
 
-const CONTAINER_TYPES = new Set(['array', 'blocks', 'group']);
+const SECTION_TYPES = new Set(['array', 'blocks', 'group', 'join']);
 
 /**
  * The panel's property paths: the configured ones, or the top-level sidebar fields. A sidebar
- * group, array or blocks field holds its own fields, so it stays out of the label and value grid
- * and renders whole, with its heading and description, among the panel's sections.
+ * group, array, blocks or join field holds its own fields or records, so it stays out of the label
+ * and value grid and renders whole, with its heading and description, among the panel's sections.
  */
 export function resolvePropertyPaths(
   collectionConfig: ClientCollectionConfig,
@@ -204,7 +204,7 @@ export function resolvePropertyPaths(
   if (settings.properties) return [...new Set(settings.properties)];
 
   return collectionConfig.fields
-    .filter((field) => fieldIsSidebar(field) && isNamed(field) && !CONTAINER_TYPES.has(field.type))
+    .filter((field) => fieldIsSidebar(field) && isNamed(field) && !SECTION_TYPES.has(field.type))
     .map((field) => (field as Named).name)
     .filter((name) => !settings.hidden.includes(name));
 }

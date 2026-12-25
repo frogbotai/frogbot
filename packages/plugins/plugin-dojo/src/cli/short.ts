@@ -1,79 +1,34 @@
-import type { RawVerb, Verb } from './command.js';
+import type { Verb, VerbInput } from './command.js';
 import { linkedApp } from './command.js';
 import type { DojoClient } from './dojo.js';
 import { dojoJSON, segment } from './dojo.js';
-import { ShareError } from './error.js';
-import type { DojoIO } from './io.js';
+import { DojoStop } from './error.js';
 import { dojoProgram, done } from './io.js';
 import { folderAppStop } from './link.js';
-import { appAddress, whereEquals } from './nouns/resolve.js';
+import { editorNeeded, failed, recentDeploys } from './nouns/deployments.js';
+import type { DojoApp } from './nouns/resolve.js';
+import { findApp } from './nouns/resolve.js';
 
-type LiveApp = {
-  id: string | number;
-  slug: string;
-  url?: string;
-  status?: string;
-  deployment?: string | number | null;
-  started?: boolean;
-};
-
-type Deploy = {
-  id: string | number;
-  status: string;
-  runtimeStatus?: string | null;
-  createdAt: string;
-  finishedAt?: string | null;
-  liveAt?: string | null;
-  error?: string | null;
-  runtimeError?: string | null;
-  rollbackOf?: string | number | null;
-};
-
-const editorNeeded = 'editor or owner access to the app';
-
-async function readApp(
-  io: Pick<DojoIO, 'cwd'>,
-  dojo: DojoClient,
+const readApp = (
+  { io, dojo }: Pick<VerbInput, 'io' | 'dojo'>,
   ref: string,
-): Promise<LiveApp & { url: string }> {
-  const app = await dojoJSON<Partial<LiveApp>>(dojo, `/api/apps/${segment(ref)}/cli`, {
-    what: `Couldn't find the app "${ref}"`,
-    needs: editorNeeded,
-  }).catch((error: unknown) => folderAppStop(io.cwd, ref, error));
+  linked: boolean,
+): Promise<DojoApp> =>
+  findApp(dojo(), ref, { linked }).catch((error: unknown) => folderAppStop(io.cwd, ref, error));
 
-  if ((typeof app.id !== 'string' && typeof app.id !== 'number') || typeof app.slug !== 'string') {
-    throw new ShareError("Couldn't read the app: Dojo sent no id or slug.");
-  }
-
-  return { ...app, id: app.id, slug: app.slug, url: app.url ?? appAddress(app.slug) };
-}
-
-async function recentDeploys(dojo: DojoClient, app: LiveApp, limit: number): Promise<Deploy[]> {
-  const { docs } = await dojoJSON<{ docs: Deploy[] }>(
-    dojo,
-    `/api/deployments?depth=0&limit=${limit}&sort=-createdAt&${whereEquals('app', app.id)}&where[status][not_equals]=cancelled`,
-    { what: `Couldn't read the deployments of ${app.slug}`, needs: editorNeeded },
-  );
-
-  return docs;
-}
-
-const failed = ({ status, runtimeStatus }: Deploy) =>
-  status === 'failed' || runtimeStatus === 'failed';
-
-const logs: RawVerb = {
+const logs: Verb = {
   summary: "Print the app's logs: the runtime log, or the build log when the last deploy failed.",
   args: '[app]',
   flags: { follow: { type: 'boolean', help: 'Keep printing new lines. Not with --json.' } },
-  raw: async (args, io) => (await import('./logs.js')).runLogs(args, io, { build: true }),
+  run: async (input) => (await import('./logs.js')).printLogs(input, { build: true }),
 };
 
 const status: Verb = {
   summary:
     "Show the app's address, whether it's running, and its last deploy. Exits 1 when that deploy failed.",
   args: '[app]',
-  run: async ({ io, dojo, positionals: [ref = ''] }) => {
-    const app = await readApp(io, dojo(), ref);
+  run: async ({ io, dojo, linked, positionals: [ref = ''] }) => {
+    const app = await readApp({ io, dojo }, ref, linked);
     const [last] = await recentDeploys(dojo(), app, 1);
     const state = app.status ?? (app.started ? 'live' : 'not_deployed');
 
@@ -116,8 +71,8 @@ const status: Verb = {
 const open: Verb = {
   summary: "Print the app's live address, and open it when there's a terminal.",
   args: '[app]',
-  run: async ({ io, dojo, positionals: [ref = ''] }) => {
-    const app = await readApp(io, dojo(), ref);
+  run: async ({ io, dojo, linked, positionals: [ref = ''] }) => {
+    const app = await readApp({ io, dojo }, ref, linked);
     const opened = io.isTTY && !io.json;
 
     done(io, { app: app.slug, url: app.url, opened }, [app.url]);
@@ -137,9 +92,9 @@ const rollback: Verb = {
       help: "The app to roll back. Default: the folder's app.",
     },
   },
-  run: async ({ io, dojo, values, positionals: [id] }) => {
+  run: async ({ io, dojo, text, positionals: [id] }) => {
     const program = dojoProgram(io.program);
-    const named = typeof values.app === 'string' ? values.app : undefined;
+    const named = text('app');
     const ref =
       named ??
       (await linkedApp(
@@ -147,7 +102,7 @@ const rollback: Verb = {
         `Usage: ${program} rollback [id] --app <slug>, or ${program} deployments rollback <app> <id>.`,
       ));
 
-    const app = await readApp(io, dojo(), ref);
+    const app = await readApp({ io, dojo }, ref, named === undefined);
     const appFlag = named === undefined ? '' : ` --app ${app.slug}`;
     const target = id ?? (await previousLive(dojo(), app, program));
     const replaced = app.deployment ?? null;
@@ -168,11 +123,11 @@ const rollback: Verb = {
   },
 };
 
-async function previousLive(dojo: DojoClient, app: LiveApp, program: string): Promise<string> {
+async function previousLive(dojo: DojoClient, app: DojoApp, program: string): Promise<string> {
   const listed = `${program} deployments list ${app.slug} shows its deployments.`;
 
   if (app.deployment == null) {
-    throw new ShareError(`${app.slug} has no live deployment to roll back from. ${listed}`, 1, {
+    throw new DojoStop(`${app.slug} has no live deployment to roll back from. ${listed}`, 1, {
       code: 'NO_LIVE_DEPLOYMENT',
     });
   }
@@ -197,7 +152,7 @@ async function previousLive(dojo: DojoClient, app: LiveApp, program: string): Pr
     );
 
   if (!target) {
-    throw new ShareError(`${app.slug} has no earlier healthy version to go back to. ${listed}`, 1, {
+    throw new DojoStop(`${app.slug} has no earlier healthy version to go back to. ${listed}`, 1, {
       code: 'NOTHING_TO_ROLL_BACK',
     });
   }
@@ -206,4 +161,4 @@ async function previousLive(dojo: DojoClient, app: LiveApp, program: string): Pr
 }
 
 /** The daily commands, which act on the folder's app (`.frogbot/app.json`). */
-export const daily: Record<string, Verb | RawVerb> = { logs, status, open, rollback };
+export const daily: Record<string, Verb> = { logs, status, open, rollback };

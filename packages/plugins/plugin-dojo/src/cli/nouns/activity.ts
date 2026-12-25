@@ -1,8 +1,8 @@
 import type { Verb } from '../command.js';
 import { dojoJSON } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 import { done } from '../io.js';
-import { findWorkspace } from '../workspaces.js';
+import { findWorkspace, workspaceFlag } from '../workspaces.js';
 import { findApp, whereEquals } from './resolve.js';
 
 type Entry = {
@@ -20,23 +20,20 @@ type Entry = {
 export const activity: Verb = {
   summary: "Show a workspace's activity log, newest first. Workspace admins, on Business.",
   flags: {
-    workspace: {
-      type: 'string',
-      value: 'slug',
-      help: 'The workspace. Needed when you are in more than one.',
-    },
+    workspace: workspaceFlag,
     app: { type: 'string', help: "Only this app's entries." },
     limit: { type: 'string', value: 'n', help: 'How many entries, 1 to 100. Default: 50.' },
   },
-  run: async ({ io, dojo, values }) => {
+  run: async ({ io, dojo, values, text }) => {
     const limit = Number(values.limit ?? '50');
 
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-      throw new ShareError('Give --limit as a whole number from 1 to 100.', 2);
+      throw new DojoStop('Give --limit as a whole number from 1 to 100.', 2);
     }
 
-    const slug = typeof values.workspace === 'string' ? values.workspace : undefined;
-    const app = typeof values.app === 'string' ? await findApp(dojo(), values.app) : undefined;
+    const slug = text('workspace');
+    const ref = text('app');
+    const app = ref === undefined ? undefined : await findApp(dojo(), ref);
     const workspace = await findWorkspace({
       dojo: dojo(),
       io,

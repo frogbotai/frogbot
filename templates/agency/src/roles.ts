@@ -1,5 +1,5 @@
 import { allow, rolesPlugin } from '@frogbotai/plugin-roles';
-import type { CollectionBeforeChangeHook, CollectionConfig } from 'frogbot';
+import type { CollectionConfig } from 'frogbot';
 
 /**
  * Who can do what in the studio.
@@ -98,24 +98,4 @@ export const userAccess: CollectionConfig['access'] = {
     { role: 'member', own: 'id' },
   ),
   delete: allow('admin'),
-};
-
-/** Makes the first user an admin, so the person who sets up the app can manage it. */
-export const firstUserIsAdmin: CollectionBeforeChangeHook = async ({
-  data,
-  operation,
-  req,
-}) => {
-  if (operation !== 'create') return data;
-
-  const { docs } = await req.frogbot.find({
-    collection: 'users',
-    depth: 0,
-    limit: 1,
-    overrideAccess: true,
-    pagination: false,
-    req,
-  });
-
-  return docs.length === 0 ? { ...data, roles: ['admin'] } : data;
 };

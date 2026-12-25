@@ -83,4 +83,14 @@ describe('missingDocs', () => {
       }),
     ).toEqual(['upload/overview#gone', 'email/overview']);
   });
+
+  it('reports an anchor whose heading is only inside a code fence', () => {
+    const root = workspace({
+      'docs/upload/overview.mdx': '# Uploads\n\n```md\n## Image Sizes\n```\n',
+    });
+
+    expect(missingDocs({ pages: ['upload/overview#image-sizes'], root })).toEqual([
+      'upload/overview#image-sizes',
+    ]);
+  });
 });

@@ -29,8 +29,6 @@ const INDUSTRIES = [
 
 /** 15 companies: a 200-character name, one with no optional fields, one with no logo, and 12 more. */
 export async function seedCompanies({ frogbot, owner, logos, companies }: Seeded) {
-  const logoIds = [...logos.values()];
-
   const create = async (
     data: Parameters<typeof frogbot.create<'companies'>>[0]['data'] & { name: string },
   ) => {
@@ -43,7 +41,7 @@ export async function seedCompanies({ frogbot, owner, logos, companies }: Seeded
     name: longTitle('Long name company'),
     lifecycle: 'prospect',
     industry: 'software',
-    logo: logoIds[0],
+    logo: logos[0],
     owner,
   });
 
@@ -63,7 +61,7 @@ export async function seedCompanies({ frogbot, owner, logos, companies }: Seeded
       name,
       lifecycle: cycle(LIFECYCLES, index),
       industry: cycle(INDUSTRIES, index),
-      logo: cycle(logoIds, index + 1),
+      logo: cycle(logos, index + 1),
       employees: 10 + index * 37,
       owner,
     });

@@ -1,7 +1,7 @@
 const DAY = 24 * 60 * 60 * 1000;
 
 /** The UTC midnight that starts `today`'s date. */
-export function startOfDay(today: Date): number {
+function startOfDay(today: Date): number {
   return Date.UTC(
     today.getUTCFullYear(),
     today.getUTCMonth(),
