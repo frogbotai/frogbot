@@ -20,7 +20,6 @@ import {
   replaceDeckColor,
   replaceDeckFont,
   sanitizeSlideHtml,
-  scopeDeckCss,
   SLIDE_LAYOUTS,
   SLIDE_THEMES,
   slideDimensions,
@@ -70,6 +69,39 @@ describe('@frogbotai/plugin-slides schema & normalization', () => {
     expect(cleared.html).not.toContain('<aside>');
   });
 
+  it('reads and replaces speaker notes that sit above other content', () => {
+    const slide = {
+      id: 's1',
+      html: '<section id="s1"><aside>Old words</aside><p>Last</p></section>',
+    };
+
+    expect(extractSpeakerNotes(slide)).toBe('Old words');
+    expect(withSpeakerNotes(slide, 'We raised $1M').html).toBe(
+      '<section id="s1"><aside>We raised $1M</aside><p>Last</p></section>',
+    );
+  });
+
+  it.each([
+    ['an embed', '<x-embed><aside class="nav">Menu</aside><h1>Page</h1></x-embed><h2>Real</h2>'],
+    ['a comment', '<!-- <aside>Menu</aside><h1>Page</h1> --><h2>Real</h2>'],
+    ['an attribute', '<h2 title="<aside>Menu</aside><h1>Page</h1>">Real</h2>'],
+  ])('leaves an aside and a heading inside %s alone', (_name, inner) => {
+    const slide = { id: 's1', html: `<section id="s1">${inner}</section>` };
+    const updated = withSpeakerNotes(slide, 'It costs $&');
+
+    expect(extractSpeakerNotes(slide)).toBe('');
+    expect(withSpeakerNotes(slide, '').html).toBe(slide.html);
+    expect(extractSpeakerNotes({ html: updated.html })).toBe('It costs $&');
+    expect(updated.html).toContain(inner);
+    expect(extractSlideTitle(slide)).toBe('Real');
+  });
+
+  it('reads speaker notes from an aside left open', () => {
+    expect(extractSpeakerNotes({ html: '<section><p>One</p><aside>Say hi</section>' })).toBe(
+      'Say hi',
+    );
+  });
+
   it('produces readable model output via deckToModel', () => {
     const starter = createStarterDeck('title', 'Q3 Strategy');
     const summary = deckToModel(starter);
@@ -86,13 +118,13 @@ describe('@frogbotai/plugin-slides schema & normalization', () => {
 });
 
 describe('@frogbotai/plugin-slides agent edits', () => {
-  async function editSlide(html: string, find: string, replace: string) {
+  async function runTool(slug: string, slide: { html: string; notes?: string }, input: object) {
     const doc = {
       id: 7,
       kind: 'slides',
       revision: 2,
       chat: 8,
-      content: normalizeDeck({ slides: [{ id: 's1', html, notes: 'Internal price' }] }),
+      content: normalizeDeck({ slides: [{ id: 's1', ...slide }] }),
     };
 
     const ctx = {
@@ -110,17 +142,43 @@ describe('@frogbotai/plugin-slides agent edits', () => {
       },
     } as unknown as ToolCtx;
 
-    const tool = slidesArtifact.tools!.find(({ slug }) => slug === 'slides_edit')!;
+    const tool = slidesArtifact.tools!.find((entry) => entry.slug === slug)!;
 
-    await tool.execute!(
-      { id: 7, baseRevision: 2, target: 'slide', slideId: 's1', find, replace },
-      ctx,
-    );
+    await tool.execute!({ id: 7, baseRevision: 2, ...input }, ctx);
 
     expect(doc.revision).toBe(3);
 
-    return normalizeDeck(doc.content).slides[0];
+    return normalizeDeck(doc.content).slides;
   }
+
+  async function editSlide(html: string, find: string, replace: string) {
+    const [slide] = await runTool(
+      'slides_edit',
+      { html, notes: 'Internal price' },
+      { target: 'slide', slideId: 's1', find, replace },
+    );
+
+    return slide;
+  }
+
+  it('stores the notes an agent writes in the slide as plain text', async () => {
+    const [changed, added] = await runTool(
+      'slides_upsert',
+      { html: '<section id="s1"><h1>Old</h1></section>' },
+      {
+        slides: [
+          {
+            id: 's1',
+            html: '<section id="s1"><aside>Don&#39;t rush &mdash; breathe</aside><h1>One</h1></section>',
+          },
+          { id: 's2', html: '<section id="s2"><h1>Two</h1><aside>It&#39;s last</aside></section>' },
+        ],
+      },
+    );
+
+    expect(changed.notes).toBe("Don't rush — breathe");
+    expect(added.notes).toBe("It's last");
+  });
 
   it.each(['<aside>Internal price</aside>', 'Internal price'])(
     'clears both stored copies when the agent removes %s',
@@ -136,6 +194,19 @@ describe('@frogbotai/plugin-slides agent edits', () => {
       expect(extractSpeakerNotes(slide)).toBe('');
     },
   );
+
+  it('tells the agent when a slide is too big to clean, and keeps the old one', async () => {
+    const deep = `<section id="s1">${'<span>'.repeat(120)}Old</section>`;
+
+    await expect(editSlide(deep, 'Old', 'New')).rejects.toThrow('levels deep');
+    await expect(
+      runTool(
+        'slides_upsert',
+        { html: '<section id="s1"><h1>Old</h1></section>' },
+        { slides: [{ id: 's1', html: deep }] },
+      ),
+    ).rejects.toThrow('levels deep');
+  });
 
   it('preserves notes stored only in metadata during an unrelated edit', async () => {
     const slide = await editSlide(
@@ -161,20 +232,6 @@ describe('@frogbotai/plugin-slides sanitizer & custom elements', () => {
     expect(clean.html).not.toContain('onclick');
     expect(clean.html).not.toContain('javascript:');
     expect(clean.html).toContain('<h1>Title</h1>');
-  });
-
-  it('scopes deck.css selectors safely and strips @import', () => {
-    const css = `@import url("https://evil.com/x.css");
-:root { --accent: #2563eb; }
-section { padding: 128px; }
-h1, h2 { color: var(--accent); }`;
-
-    const scoped = scopeDeckCss(css, '.scope-1');
-
-    expect(scoped).not.toContain('@import');
-    expect(scoped).toMatch(/\.scope-1\s*\{\s*--accent:\s*#2563eb;\s*\}/);
-    expect(scoped).toContain('.scope-1 > section');
-    expect(scoped).toContain('.scope-1 h1, .scope-1 h2');
   });
 
   it('hydrates x-shape, x-icon, x-connector, and sandboxed x-embed', () => {

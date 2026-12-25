@@ -1,5 +1,7 @@
+import { scopeDeckCss } from './css-scope.js';
+import { escapeAttr } from './html-entities.js';
 import { hydrateSlideHtmlString } from './hydrate.js';
-import { sanitizeSlideHtml, scopeDeckCss } from './sanitizer.js';
+import { sanitizeSlideHtml } from './sanitizer.js';
 import {
   extractSlideTitle,
   extractSpeakerNotes,
@@ -78,20 +80,12 @@ function triggerDownload(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function escapeHtmlAttr(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
 function googleFontLinksHtml(deck: SlidesDeck): string {
   if (!deck.faces) return '';
 
   return Object.values(deck.faces)
     .filter((face) => face.href && face.href.startsWith('https://fonts.googleapis.com/css2?'))
-    .map((face) => `<link rel="stylesheet" href="${escapeHtmlAttr(face.href!)}">`)
+    .map((face) => `<link rel="stylesheet" href="${escapeAttr(face.href!)}">`)
     .join('\n  ');
 }
 
@@ -121,7 +115,7 @@ export function buildStandaloneHtml(
       const heading = extractSlideTitle(slide, idx);
       const transition = resolveSlideTransition(slide);
 
-      return `<div class="deck-slide" data-index="${idx}" data-slide-id="${escapeHtmlAttr(slide.id)}" data-title="${escapeHtmlAttr(heading)}" data-transition="${escapeHtmlAttr(transition)}" data-speaker-notes="${escapeHtmlAttr(notes)}">${hydrated}</div>`;
+      return `<div class="deck-slide" data-index="${idx}" data-slide-id="${escapeAttr(slide.id)}" data-title="${escapeAttr(heading)}" data-transition="${escapeAttr(transition)}" data-speaker-notes="${escapeAttr(notes)}">${hydrated}</div>`;
     })
     .join('\n');
 
@@ -132,7 +126,7 @@ export function buildStandaloneHtml(
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escapeHtmlAttr(title)}</title>
+  <title>${escapeAttr(title)}</title>
   ${googleFontLinksHtml(deck)}
   <style>
     *, *::before, *::after { box-sizing: border-box; }
@@ -306,7 +300,7 @@ export function exportDeckToPdf(deck: SlidesDeck, options: ExportOptions = {}): 
       const hydrated = hydrateSlideHtmlString(sanitized.html, `pdf-${idx}`);
       const notesText = options.includeNotes ? extractSpeakerNotes(slide) : '';
       const notes = notesText
-        ? `<div class="pdf-notes"><h3>Speaker notes</h3><p>${escapeHtmlAttr(notesText)}</p></div>`
+        ? `<div class="pdf-notes"><h3>Speaker notes</h3><p>${escapeAttr(notesText)}</p></div>`
         : '';
 
       return `<div class="pdf-slide">${hydrated}</div>${notes}`;
@@ -324,7 +318,7 @@ export function exportDeckToPdf(deck: SlidesDeck, options: ExportOptions = {}): 
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>${escapeHtmlAttr(title)}</title>
+  <title>${escapeAttr(title)}</title>
   ${googleFontLinksHtml(deck)}
   <style>
     *, *::before, *::after { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }

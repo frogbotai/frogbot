@@ -2319,6 +2319,12 @@ importers:
 
   packages/plugins/plugin-slides:
     dependencies:
+      '@csstools/css-tokenizer':
+        specifier: ^3.0.4
+        version: 3.0.4
+      parse5:
+        specifier: ^7.3.0
+        version: 7.3.0
       pptxgenjs:
         specifier: ^3.12.0
         version: 3.12.0

@@ -11,6 +11,7 @@ import { createStarterDeck } from './layouts.js';
 import { deckToModel, slidesContentSchema, type SlidesDeck } from './schema.js';
 import { createSlidesTools } from './tools.js';
 
+export { scopeDeckCss } from './css-scope.js';
 export {
   deleteElementAtPath,
   duplicateElementAtPath,
@@ -57,11 +58,8 @@ export {
   ALLOWED_SHAPE_KINDS,
   isSafeHref,
   isSafeImageSrc,
-  sanitizeDeckCss,
   type SanitizedSlideResult,
-  sanitizeInlineStyle,
   sanitizeSlideHtml,
-  scopeDeckCss,
   type SlideDiagnostic,
   type SlideShapeKind,
 } from './sanitizer.js';
