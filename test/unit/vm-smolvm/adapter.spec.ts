@@ -247,6 +247,45 @@ describe('smolvmAdapter', () => {
     await adapter.destroy({ vmId: 'ports-1', binding });
   });
 
+  it('uses the file workspace for commands and resolves relative directories inside it', async ({
+    onTestFinished,
+  }) => {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const vmId = 'exec-dir';
+    const workdir = '/projects/app';
+    const { binding } = await adapter.create({
+      vmId,
+      labels: { 'frogbot-vm': vmId },
+      machine: { ...machine, workdir },
+    });
+
+    onTestFinished(() => adapter.destroy({ vmId, binding }));
+    await adapter.start({ vmId, binding, credentials: {} });
+
+    const driver = await adapter.connect({ vmId, binding, workdir });
+
+    for (const [execId, cwd, expected] of [
+      ['default-dir', undefined, workdir],
+      ['relative-dir', 'src', '/projects/app/src'],
+      ['absolute-dir', '/tmp', '/tmp'],
+    ] as const) {
+      await driver.exec.start({ execId, command: 'pwd', cwd });
+
+      expect((await readAll(driver, execId)).output.trim()).toBe(expected);
+    }
+  });
+
+  it("keeps a command's own exit code 124 apart from a timeout", async () => {
+    const driver = await started('exit-124');
+
+    await driver.exec.start({ execId: 'own-124', command: 'exit 124', timeoutMs: 1_000 });
+    await driver.exec.start({ execId: 'too-slow', command: 'sleep 30', timeoutMs: 1_000 });
+
+    expect((await readAll(driver, 'own-124')).exit).toEqual({ code: 124 });
+    expect((await readAll(driver, 'too-slow')).exit).toEqual({ code: 124, reason: 'timeout' });
+    expect((await readAll(driver, 'own-124')).exit).toEqual({ code: 124 });
+  });
+
   it('runs any execId, though smolvm takes only 8 to 64 of A-Z a-z 0-9 _ -', async () => {
     const driver = await started('exec-id-1');
 

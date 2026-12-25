@@ -53,6 +53,7 @@ export function toVM(value: unknown): VM {
     contextRefs: refs.filter((ref): ref is string => typeof ref === 'string').map(splitKey),
     environment: typeof value.environment === 'string' ? value.environment : null,
     machine: isRecord(value.machine) ? value.machine : {},
+    branchOf: typeof value.branchOf === 'string' ? value.branchOf : null,
     binding: isRecord(value.binding) ? value.binding : null,
     state: value.state,
     stateReason: typeof value.stateReason === 'string' ? value.stateReason : null,
@@ -75,6 +76,7 @@ export async function createRecord(
     contextRefs: string[];
     environment?: string;
     machine: VMMachine;
+    branchOf?: string;
   },
 ): Promise<VM> {
   const { payload, req: payloadReq } = payloadOf(req);
