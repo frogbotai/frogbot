@@ -57,7 +57,7 @@ export const recording = z
   .object({ id: z.string(), createdDateTime: z.string().nullish() })
   .passthrough();
 
-export type GraphPage<T> = {
+type GraphPage<T> = {
   value: T[];
   '@odata.nextLink'?: string | undefined;
   '@odata.deltaLink'?: string | undefined;
