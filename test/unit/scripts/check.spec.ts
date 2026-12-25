@@ -13,6 +13,7 @@ import {
   fullOnlyChecks,
   heavyChecks,
   labelLines,
+  leftToTypecheck,
   MAX_LINES,
   missingImportMaps,
   parseArgs,
@@ -210,6 +211,21 @@ describe('changedPackages', () => {
 
   it('does not match a package by a shared name prefix', () => {
     expect(names(['packages/ui-extra/a.ts'])).toEqual([]);
+  });
+});
+
+describe('leftToTypecheck', () => {
+  it('leaves out a package whose typecheck repeats what its build compiled', () => {
+    const packages = [
+      { name: 'piece', buildable: true, sameAsBuild: true },
+      { name: 'more than its sources', buildable: true, sameAsBuild: false },
+      { name: 'template', buildable: false, sameAsBuild: true },
+    ];
+
+    expect((leftToTypecheck(packages) as Package[]).map(({ name }) => name)).toEqual([
+      'more than its sources',
+      'template',
+    ]);
   });
 });
 
