@@ -40,14 +40,17 @@ export function geminiThinkingBudget(namespace: string): BeforeUpstreamHook {
     if (typeof effort !== 'string') return;
 
     const id = args.model.startsWith(`${namespace}/`) ? args.model : `${namespace}/${args.model}`;
-    const options = DEFAULT_MODEL_CATALOG.get(id)?.capabilities.reasoningOptions ?? [];
+    const entry = DEFAULT_MODEL_CATALOG.get(args.model) ?? DEFAULT_MODEL_CATALOG.get(id);
+    const options = entry?.capabilities.reasoningOptions ?? [];
     const budget = options.find((option) => option.type === 'budget_tokens');
-    const levels = options.find((option) => option.type === 'effort')?.values ?? [];
+    const effortOption = options.find((option) => option.type === 'effort');
+    const levels = budget ? [] : (effortOption?.values ?? []);
+
     const applied =
       effort === 'none' && levels.length > 0 && !levels.includes('none') ? 'minimal' : effort;
 
     const preset =
-      budget && effort !== 'none' ? undefined : reasoningForEffort(id, applied)?.[namespace];
+      budget && effort !== 'none' ? undefined : reasoningForEffort(id, applied, entry)?.[namespace];
 
     if (preset) {
       args.providerOptions[namespace] = { ...(args.providerOptions[namespace] ?? {}), ...preset };

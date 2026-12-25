@@ -519,10 +519,10 @@ export function resolveDefaultReasoning(
 export function reasoningForEffort(
   modelId: string,
   effort: string,
+  entry = DEFAULT_MODEL_CATALOG.get(modelId),
 ): SharedV4ProviderOptions | undefined {
   if (effort === 'thinking' || !ORDER.includes(effort)) return undefined;
 
-  const entry = DEFAULT_MODEL_CATALOG.get(modelId);
   const variants = resolveReasoningVariants({
     modelId,
     options: entry?.capabilities.reasoningOptions,
