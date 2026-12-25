@@ -1,3 +1,4 @@
+import { RULE_OPERATORS } from '@frogbotai/ui/forms/rules';
 import type { Access, CollectionAccess, CollectionConfig, Endpoint } from 'frogbot';
 import { ValidationError } from 'payload';
 
@@ -194,11 +195,7 @@ export function createFormsCollection({
                             type: 'select',
                             required: true,
                             defaultValue: 'equals',
-                            options: [
-                              { label: 'Is', value: 'equals' },
-                              { label: 'Is not', value: 'notEquals' },
-                              { label: 'Has an answer', value: 'hasValue' },
-                            ],
+                            options: [...RULE_OPERATORS],
                           },
                           {
                             name: 'value',
@@ -213,10 +210,7 @@ export function createFormsCollection({
                         name: 'match',
                         type: 'select',
                         defaultValue: 'all',
-                        options: [
-                          { label: 'Every rule passes', value: 'all' },
-                          { label: 'Any rule passes', value: 'any' },
-                        ],
+                        options: ['all', 'any'],
                       },
                     ],
                   },
