@@ -28,11 +28,6 @@ const captureStorage: CaptureStorage = {
 
     return Promise.resolve();
   },
-  list() {
-    const keys = captureBlobs.keys();
-
-    return { [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve(keys.next()) }) };
-  },
 };
 
 const Accounts: CollectionConfig = {

@@ -5,7 +5,6 @@ export type CaptureStorage = {
   put(key: string, bytes: Uint8Array): Promise<void>;
   get(key: string): Promise<Uint8Array>;
   delete(key: string): Promise<void>;
-  list(prefix: string): AsyncIterable<string>;
 };
 
 export type CaptureRecord = {

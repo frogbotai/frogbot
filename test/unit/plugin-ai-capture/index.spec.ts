@@ -87,7 +87,7 @@ describe('capture blobs', () => {
     expect(captureBlobKey('a')).not.toBe(captureBlobKey('b'));
   });
 
-  it('stores, lists, reads, and deletes filesystem blobs', async () => {
+  it('stores, reads, and deletes filesystem blobs', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'frogbot-capture-'));
     roots.push(root);
     const storage = filesystemCaptureStorage(root);
@@ -95,15 +95,9 @@ describe('capture blobs', () => {
 
     expect([...(await storage.get('2026-08-20/a.json.gz'))]).toEqual([1, 2, 3]);
 
-    const keys: string[] = [];
+    await storage.delete('2026-08-20/a.json.gz');
 
-    for await (const key of storage.list('2026-08-20')) keys.push(key);
-
-    expect(keys).toEqual(['2026-08-20/a.json.gz']);
-
-    await storage.delete(keys[0]);
-
-    await expect(storage.get(keys[0])).rejects.toThrow();
+    await expect(storage.get('2026-08-20/a.json.gz')).rejects.toThrow();
   });
 });
 
@@ -137,7 +131,6 @@ describe('capture hooks', () => {
       }),
       get: vi.fn((key) => Promise.resolve(blobs.get(key)!)),
       delete: vi.fn(() => Promise.resolve()),
-      async *list() {},
     };
 
     const create = vi.fn(() => Promise.resolve({}));
@@ -214,7 +207,7 @@ describe('capture hooks', () => {
       sampleRate: 1,
       maxBodyBytes: 30,
       collectionSlug: 'captures',
-      storage: { put, get: vi.fn(), delete: vi.fn(), async *list() {} },
+      storage: { put, get: vi.fn(), delete: vi.fn() },
     });
 
     const base = hookBase('request-1', req);
@@ -262,7 +255,7 @@ describe('capture hooks', () => {
       sampleRate: 1,
       maxBodyBytes: 10_000,
       collectionSlug: 'captures',
-      storage: { put: vi.fn(), get: vi.fn(), delete: vi.fn(), async *list() {} },
+      storage: { put: vi.fn(), get: vi.fn(), delete: vi.fn() },
     });
 
     const base = hookBase('request-1', req);
@@ -284,7 +277,6 @@ describe('capture hooks', () => {
       }),
       get: vi.fn((key) => Promise.resolve(blobs.get(key)!)),
       delete: vi.fn(() => Promise.resolve()),
-      async *list() {},
     };
 
     const create = vi.fn((_args: { data: Record<string, unknown> }) => Promise.resolve({}));
@@ -348,7 +340,7 @@ describe('capture hooks', () => {
       sampleRate: 1,
       maxBodyBytes: 1_000,
       collectionSlug: 'captures',
-      storage: { put, get: vi.fn(), delete: vi.fn(), async *list() {} },
+      storage: { put, get: vi.fn(), delete: vi.fn() },
     });
 
     const base = hookBase('request-large', req);
