@@ -77,7 +77,7 @@ export function replaceRecordParam(
   if (param === undefined && pushed && !keep && !push) {
     const moved = new Promise<void>((resolve) => {
       for (const event of ['popstate', shallowPopEvent]) {
-        window.addEventListener(event, () => resolve(), { capture: true, once: true });
+        window.addEventListener(event, () => resolve(), { once: true });
       }
     });
 

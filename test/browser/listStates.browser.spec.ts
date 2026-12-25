@@ -141,6 +141,7 @@ test('a failed list query keeps the frame, and Reset view brings the rows back',
   await error.getByRole('button', { name: 'Reset view' }).click();
   await expect(rows(page).first()).toBeVisible();
   await expect(error).toHaveCount(0);
+  await expect(page).not.toHaveURL(/nope/);
 });
 
 test('a saved filter that no longer applies is cleared with a notice', async ({ page }) => {

@@ -12,10 +12,7 @@ const refresh = vi.fn();
 
 vi.mock('@payloadcms/ui', () => ({ useRouter: () => ({ refresh }) }));
 
-const advance = (ms: number) =>
-  act(() => {
-    vi.advanceTimersByTime(ms);
-  });
+const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 describe('useLiveRefresh', () => {
   beforeEach(() => {
@@ -27,28 +24,28 @@ describe('useLiveRefresh', () => {
     vi.useRealTimers();
   });
 
-  it('refreshes at most once a second', () => {
+  it('refreshes at most once a second', async () => {
     const { result, unmount } = renderHook(() => useLiveRefresh());
 
     act(() => result.current());
-    advance(0);
+    await advance(0);
 
     expect(refresh).toHaveBeenCalledTimes(1);
 
     act(() => result.current());
     act(() => result.current());
-    advance(LIVE_REFRESH_INTERVAL - 1);
+    await advance(LIVE_REFRESH_INTERVAL - 1);
 
     expect(refresh).toHaveBeenCalledTimes(1);
 
-    advance(1);
+    await advance(1);
 
     expect(refresh).toHaveBeenCalledTimes(2);
 
     unmount();
   });
 
-  it('shares one schedule across every caller on the page, so two refreshes never overlap', () => {
+  it('shares one schedule across every caller on the page, so two refreshes never overlap', async () => {
     const panel = renderHook(() => useLiveRefresh());
     const changes = renderHook(() => useLiveRefresh());
 
@@ -57,16 +54,16 @@ describe('useLiveRefresh', () => {
       changes.result.current();
     });
 
-    advance(0);
+    await advance(0);
 
     expect(refresh).toHaveBeenCalledTimes(1);
 
     act(() => changes.result.current());
-    advance(LIVE_REFRESH_INTERVAL - 1);
+    await advance(LIVE_REFRESH_INTERVAL - 1);
 
     expect(refresh).toHaveBeenCalledTimes(1);
 
-    advance(1);
+    await advance(1);
 
     expect(refresh).toHaveBeenCalledTimes(2);
 

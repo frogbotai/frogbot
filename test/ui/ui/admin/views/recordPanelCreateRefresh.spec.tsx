@@ -322,27 +322,61 @@ describe('?record= while a refresh is in flight', () => {
     expect(recordParam()).toBeNull();
   });
 
-  it('starts the next refresh only once a closed phone sheet has left the URL', async () => {
-    vi.useRealTimers();
+  describe('closing a phone sheet', () => {
+    const popped = () =>
+      new Promise((resolve) => {
+        window.addEventListener('popstate', resolve, { once: true });
+      });
 
-    const { unmount } = await openList({ phone: true });
     const seen: (null | string)[] = [];
 
-    const popped = new Promise((resolve) => {
-      window.addEventListener('popstate', resolve, { once: true });
+    beforeEach(() => {
+      vi.useRealTimers();
+      seen.length = 0;
     });
 
-    await later(() => panel.open('2'));
-    await later(() => void save());
-    await later(() => void save());
-    await later(() => panel.close());
+    const watch = () => mocks.refresh.mockImplementation(() => seen.push(recordParam()));
 
-    mocks.refresh.mockImplementation(() => seen.push(recordParam()));
-    await landed();
-    await act(() => popped);
+    it('starts the refresh that waited only once the sheet has left the URL', async () => {
+      const { unmount } = await openList({ phone: true });
 
-    expect(seen).toEqual([null]);
+      await later(() => panel.open('2'));
+      await later(() => void save());
+      watch();
 
-    unmount();
+      await later(() => {
+        panel.close();
+        void save();
+      });
+
+      const back = popped();
+
+      await landed();
+      await act(() => back);
+
+      expect(seen).toEqual([null]);
+
+      unmount();
+    });
+
+    it('starts the next refresh only once the sheet has left the URL', async () => {
+      const { unmount } = await openList({ phone: true });
+
+      await later(() => panel.open('2'));
+      watch();
+
+      const back = popped();
+
+      await later(() => {
+        panel.close();
+        void save();
+      });
+
+      await act(() => back);
+
+      expect(seen).toEqual([null]);
+
+      unmount();
+    });
   });
 });

@@ -69,9 +69,13 @@ function land(run: Run): void {
 function proceed(run: Run): void {
   if (page.running !== run) return;
 
-  page.running = undefined;
+  const after = [...page.after];
 
-  if (!page.hosts.size) return;
+  page.running = undefined;
+  page.after.clear();
+  after.forEach(afterRefresh);
+
+  if (page.running || !page.hosts.size) return;
 
   const next = page.waiting.shift();
 
@@ -158,7 +162,7 @@ function useHost(): Refresh {
   routerRef.current = router;
 
   useEffect(() => {
-    if (shown) land(shown);
+    if (shown) queueMicrotask(() => land(shown));
   }, [shown]);
 
   useEffect(() => {
@@ -196,10 +200,22 @@ export function useRefreshHold(active: boolean): void {
  * move, which the next refresh waits for. Returns the cancel of a change that hasn't run.
  */
 export function afterRefresh(change: Change): () => void {
-  if (page.running) page.after.add(change);
-  else void change();
+  if (page.running) {
+    page.after.add(change);
 
-  return () => page.after.delete(change);
+    return () => page.after.delete(change);
+  }
+
+  const move = change();
+
+  if (move) {
+    const run: Run = { done: [], landed: true };
+
+    page.running = run;
+    void move.then(() => proceed(run));
+  }
+
+  return () => undefined;
 }
 
 /**

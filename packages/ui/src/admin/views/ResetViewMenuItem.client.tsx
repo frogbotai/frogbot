@@ -4,7 +4,7 @@ import {
   Button,
   PopupList,
   useConfig,
-  usePathname,
+  useListQuery,
   usePreferences,
   useRouter,
 } from '@payloadcms/ui';
@@ -22,12 +22,13 @@ export type ResetViewProps = {
 
 /**
  * Deletes the user's saved setup and collapsed groups for a view and reloads it with the view's
- * config defaults.
+ * config defaults. It clears the query through the list, because the list keeps its own copy and
+ * writes it back to the URL whenever the page renders again.
  */
 export function useResetView({ collectionSlug, resetListPreference, viewSlug }: ResetViewProps) {
   const { config } = useConfig();
   const { syncPreference } = usePreferences();
-  const pathname = usePathname();
+  const { query, refineListData } = useListQuery();
   const router = useRouter();
   const refreshPage = usePageRefresh();
 
@@ -53,7 +54,16 @@ export function useResetView({ collectionSlug, resetListPreference, viewSlug }: 
     for (const key of keys) syncPreference(key, undefined);
 
     await refreshPage(() => {
-      router.push(pathname);
+      const params = new URLSearchParams(window.location.search).keys();
+      const names = [...params].map((param) => param.split('[', 1)[0]);
+
+      void refineListData(
+        Object.fromEntries(
+          [...names, ...Object.keys(query ?? {})].map((name) => [name, undefined]),
+        ),
+        false,
+      );
+
       router.refresh();
     });
   };
