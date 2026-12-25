@@ -1,7 +1,6 @@
 import {
   type CollectionConfig,
   definePlugin,
-  type FrogBotConfig,
   getConfiguredModelIds,
   type Plugin,
   resolveUserSlug,
@@ -28,22 +27,6 @@ declare module 'frogbot' {
   interface RegisteredPlugins {
     'plugin-ai-policy': AIPolicyPluginOptions;
   }
-}
-
-type Admin = NonNullable<FrogBotConfig['admin']> & {
-  dependencies?: Record<string, { path: string; type: 'component' }>;
-};
-
-function withCreateFieldsImport(admin: FrogBotConfig['admin']): Admin {
-  const current: Admin | undefined = admin;
-
-  return {
-    ...current,
-    dependencies: {
-      ...current?.dependencies,
-      [keyLimitsCreateFields]: { path: keyLimitsCreateFields, type: 'component' },
-    },
-  };
 }
 
 function resolvePeriod(timeZone: unknown): Period {
@@ -132,7 +115,15 @@ const aiPolicy = definePlugin<AIPolicyPluginOptions>({
         ...(auth ? [] : [fallback]),
         createSpendCounters({ authCollection, keysCollection }),
       ],
-      ...(keysCollection && { admin: withCreateFieldsImport(config.admin) }),
+      ...(keysCollection && {
+        admin: {
+          ...config.admin,
+          dependencies: {
+            ...config.admin?.dependencies,
+            [keyLimitsCreateFields]: { path: keyLimitsCreateFields, type: 'component' as const },
+          },
+        },
+      }),
       jobs: {
         ...config.jobs,
         tasks: [...(config.jobs?.tasks ?? []), createResetTask(period)],

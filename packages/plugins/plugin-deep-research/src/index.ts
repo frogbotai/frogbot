@@ -1,4 +1,4 @@
-import { definePlugin, type FrogBotConfig, type Plugin, resolveUserSlug } from 'frogbot';
+import { definePlugin, type Plugin, resolveUserSlug } from 'frogbot';
 import { question } from 'frogbot/tools';
 
 import { researchTask } from './job.js';
@@ -18,6 +18,8 @@ declare module 'frogbot' {
 }
 
 const FOLDER_FIELD = '_h_folders';
+
+const QUESTION_CARD = question.component as string;
 
 function fail(message: string): never {
   throw new Error(`[plugin-deep-research] ${message}`);
@@ -67,7 +69,14 @@ const plugin = definePlugin<DeepResearchPluginOptions>({
 
     return {
       ...config,
-      admin: withToolComponents(config.admin),
+      admin: {
+        ...config.admin,
+        dependencies: {
+          ...config.admin?.dependencies,
+          [CARD]: { path: CARD, type: 'component' },
+          [QUESTION_CARD]: { path: QUESTION_CARD, type: 'component' },
+        },
+      },
       collections: [...config.collections, runsCollection({ folder, maxActiveRuns, store, users })],
       jobs: {
         ...config.jobs,
@@ -91,23 +100,6 @@ const plugin = definePlugin<DeepResearchPluginOptions>({
     };
   },
 });
-
-type Admin = NonNullable<FrogBotConfig['admin']> & {
-  dependencies?: Record<string, { path: string; type: 'component' }>;
-};
-
-function withToolComponents(admin: FrogBotConfig['admin']): Admin {
-  const current: Admin | undefined = admin;
-  const paths = [CARD, question.component].filter((path): path is string => Boolean(path));
-
-  return {
-    ...current,
-    dependencies: {
-      ...current?.dependencies,
-      ...Object.fromEntries(paths.map((path) => [path, { path, type: 'component' as const }])),
-    },
-  };
-}
 
 /**
  * Deep research for agents: the runs collection and the background job that researches a question on the web and writes

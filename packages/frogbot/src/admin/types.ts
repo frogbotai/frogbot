@@ -227,6 +227,11 @@ export interface RootAdminConfig {
   avatar?: 'default' | 'gravatar' | { Component: FrogBotComponent };
   /** Component slots for admin branding and injected UI. */
   components?: RootAdminComponents;
+  /**
+   * Components to keep in the import map although no slot names them, for plugins that render a
+   * component by path.
+   */
+  dependencies?: NonNullable<PayloadConfig['admin']>['dependencies'];
   /** Metadata for generated/admin surfaces. */
   meta?: RootAdminMetaConfig;
   /**
