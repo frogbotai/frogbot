@@ -437,7 +437,32 @@ describe('comments plugin', () => {
     expect(posted.status).toBe(403);
   });
 
-  it("shows a mention by the person's current name when read with depth, else the name saved at typing", async () => {
+  it('keeps only people in mentions when a comment also mentions a record and an agent', async () => {
+    const task = await booted.frogbot.create({
+      collection: 'tasks',
+      data: { title: 'Ship it' },
+      overrideAccess: true,
+    });
+
+    const created = await comment('ana', {
+      body: body(
+        mention(users.sam.id, 'Sam'),
+        { ...mention(task.id, 'Ship it'), relationTo: 'tasks' },
+        { kind: 'agent', label: 'Assistant', type: 'mention', value: 'assistant', version: 1 },
+      ),
+      collection: 'tasks',
+      documentId: String(task.id),
+    });
+
+    expect(created.status).toBe(201);
+    expect(
+      (created.body.doc.mentions as (Doc | number | string)[]).map((item) =>
+        String(typeof item === 'object' ? item.id : item),
+      ),
+    ).toEqual([String(users.sam.id)]);
+  });
+
+  it("shows a mention by the person's current name at any depth", async () => {
     const record = await deal();
     const created = await comment('ana', {
       body: body(mention(users.sam.id, 'Old name'), text(' please look')),
@@ -465,6 +490,6 @@ describe('comments plugin', () => {
     };
 
     expect(await labelAt(1)).toBe('Sam Lee');
-    expect(await labelAt(0)).toBe('Old name');
+    expect(await labelAt(0)).toBe('Sam Lee');
   });
 });

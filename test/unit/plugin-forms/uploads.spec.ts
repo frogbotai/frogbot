@@ -18,10 +18,10 @@ import type {
 } from '../../../packages/plugins/plugin-forms/src/types.js';
 import {
   checkFiles,
-  matchesMimeType,
   resolveUploadLimits,
   uploadQuestions,
 } from '../../../packages/plugins/plugin-forms/src/uploads.js';
+import { matchesMimeType } from '../../../packages/ui/src/forms/rules.js';
 
 const MiB = 1024 * 1024;
 
@@ -241,7 +241,7 @@ describe('files on submit', () => {
       { field: 'attachments', message: 'Attach up to 2 files.' },
     ]);
     expect(checkFiles(questions, {}, { attachments: file('big', 11) })).toEqual([
-      { field: 'attachments', message: '"big" is larger than 1 KB.' },
+      { field: 'attachments', message: '"big" is larger than 10 bytes.' },
     ]);
     expect(checkFiles(questions, { attachments: [] }, { attachments: file('ok') })).toEqual([]);
   });

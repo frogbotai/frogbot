@@ -43,6 +43,16 @@ expectTypeOf<Parameters<typeof front.updateLink>[0]['input']>().toEqualTypeOf<{
   externalUrl?: string | undefined;
 }>();
 
+expectTypeOf<Parameters<typeof front.addConversationTags>[0]['input']>().toEqualTypeOf<{
+  conversationId: string;
+  tagIds: string[];
+}>();
+
+expectTypeOf<Parameters<typeof front.removeConversationLinks>[0]['input']>().toEqualTypeOf<{
+  conversationId: string;
+  linkIds: string[];
+}>();
+
 expectTypeOf<keyof typeof front.triggers>().toEqualTypeOf<
   | 'commentCreated'
   | 'inboundMessageCreated'

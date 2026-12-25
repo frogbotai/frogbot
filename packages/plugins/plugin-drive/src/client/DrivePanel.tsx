@@ -2,8 +2,10 @@
 
 import {
   Button,
+  downloadBlob,
   Fact,
   FactList,
+  formatBytes,
   SidePanelBar,
   SidePanelMenuItem,
   Tabs,
@@ -11,8 +13,9 @@ import {
   TabsList,
   TabsTrigger,
   useSidePanel,
+  useSidePanelExpand,
 } from '@frogbotai/ui';
-import { coreFileViewers, fileMediaType, FileView, type FileViewer } from '@frogbotai/ui/chat';
+import { coreFileViewers, FileView, type FileViewer, usePanelFile } from '@frogbotai/ui/chat';
 import type {
   ArtifactAction,
   ArtifactKinds,
@@ -26,64 +29,13 @@ import type { DriveItem } from '../types.js';
 import { type DriveAdapter, type DriveDetails, DriveRequestError } from './adapter.js';
 import { DriveLoading } from './DriveLoading.js';
 import { DriveSaveError } from './DriveSaveError.js';
-import { fileKind, formatDate, formatSize, itemKey, ownerName, toItem } from './format.js';
+import { fileKind, formatDate, itemKey, ownerName, toItem } from './format.js';
 import { SharingEditor } from './SharingEditor.js';
 import { useDriveDraft } from './use-drive-draft.js';
-
-type PanelFile = { blob: Blob; mediaType: string; name: string; url: string };
 
 /** The Drive item a panel entry names, from `file:12`, `folder:7` or `artifact:4` in `?panel=`. */
 export function panelItem(entry: { kind: string; id: string } | undefined): DriveItem | undefined {
   return entry?.id && isDriveKind(entry.kind) ? { kind: entry.kind, id: entry.id } : undefined;
-}
-
-function usePreview(
-  adapter: DriveAdapter,
-  item: DriveItem | undefined,
-  name: string | undefined,
-  stored: string | null | undefined,
-) {
-  const [state, setState] = useState<{ key: string; file?: PanelFile; failed?: true }>();
-  const id = item?.id;
-  const key = item?.kind === 'file' && name ? `${item.id}:${name}` : undefined;
-
-  useEffect(() => {
-    if (!key || id === undefined || !name) return;
-
-    const controller = new AbortController();
-    let url: string | undefined;
-
-    adapter
-      .download({ kind: 'file', id }, controller.signal)
-      .then(async (blob) => {
-        const head = new Uint8Array(await blob.slice(0, 4096).arrayBuffer());
-
-        if (controller.signal.aborted) return;
-
-        url = URL.createObjectURL(blob);
-
-        setState({
-          key,
-          file: {
-            blob,
-            mediaType: fileMediaType({ head, mediaType: stored || blob.type, name }),
-            name,
-            url,
-          },
-        });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ key, failed: true });
-      });
-
-    return () => {
-      controller.abort();
-
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [adapter, id, key, name, stored]);
-
-  return state?.key === key ? state : undefined;
 }
 
 /** A tab to show when the panel opens an item: Share opens straight on `sharing`. */
@@ -154,6 +106,7 @@ function DrivePanelInner({
   user,
 }: DrivePanelProps & { item: DriveItem }) {
   const panel = useSidePanel();
+  const expand = useSidePanelExpand();
   const { id, kind } = item;
   const key = itemKey(item);
   const [loaded, setDetails] = useState<{
@@ -163,7 +116,17 @@ function DrivePanelInner({
   }>();
 
   const value = loaded?.value;
-  const preview = usePreview(adapter, item, value?.name, value?.mimeType);
+  const name = value?.name;
+  const stored = value?.mimeType;
+  const preview = usePanelFile(
+    kind === 'file' && name ? `${id}:${name}:${stored}` : undefined,
+    async (signal) => ({
+      blob: await adapter.download({ kind: 'file', id }, signal),
+      mediaType: stored ?? undefined,
+      name: name ?? '',
+    }),
+  );
+
   const [tab, setTab] = useState<DrivePanelTabName>(lastTab ?? 'preview');
   const readOnly = !adapter.saveArtifact || Boolean(value?.deletedAt) || value?.canEdit === false;
   const changes = useDriveDraft(
@@ -277,15 +240,7 @@ function DrivePanelInner({
           </SidePanelMenuItem>
         ))}
         {file ? (
-          <SidePanelMenuItem
-            onSelect={() => {
-              const link = document.createElement('a');
-
-              link.href = file.url;
-              link.download = file.name;
-              link.click();
-            }}
-          >
+          <SidePanelMenuItem onSelect={() => downloadBlob(file.blob, file.name)}>
             Download
           </SidePanelMenuItem>
         ) : null}
@@ -330,10 +285,9 @@ function DrivePanelInner({
   return (
     <div className="fb-drive-panel">
       <SidePanelBar
-        labels={{ expand: panel.expanded ? 'Collapse' : 'Expand' }}
+        {...expand}
         menu={menu}
         onClose={panel.close}
-        onExpand={() => panel.setExpanded(!panel.expanded)}
         status={barStatus}
         title={
           value?.name ??
@@ -432,7 +386,9 @@ function DrivePanelInner({
               <FactList className="fb-drive-panel__facts">
                 <Fact label="Type">{fileKind(value)}</Fact>
                 {value.kind === 'file' ? (
-                  <Fact label="Size">{formatSize(value.filesize)}</Fact>
+                  <Fact label="Size">
+                    {typeof value.filesize === 'number' ? formatBytes(value.filesize) : ''}
+                  </Fact>
                 ) : null}
                 <Fact label="Owner">{ownerName(value, user)}</Fact>
                 <Fact label="Modified">{formatDate(value.updatedAt)}</Fact>

@@ -13,6 +13,7 @@ import { routerAliases } from '../ai/resolve.js';
 import type { AIMethod } from '../ai/types.js';
 import type { FrogBot } from '../frogbot.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { matchLivePath, openLiveTranscription, sendLiveAudio } from './live-transcription.js';
 
 type HandleGatewayRequestArgs = {
   frogbot: FrogBot;
@@ -160,6 +161,20 @@ export async function handleGatewayRequest({
   const auth = await frogbot.auth({ headers: request.headers, req });
   req.user = auth.user;
   if (!req.user) return errorResponse(format, { status: 401, message: 'Unauthorized' });
+
+  const live = request.method === 'POST' ? matchLivePath(pathname) : undefined;
+  if (live) {
+    try {
+      return live.id === undefined
+        ? await openLiveTranscription({ frogbot, req, request })
+        : await sendLiveAudio({ req, request, id: live.id, end: live.end });
+    } catch (error) {
+      const response = accessErrorResponse(format, error);
+      if (response) return response;
+
+      throw error;
+    }
+  }
 
   const method = methodForPath(pathname);
   if (method) {

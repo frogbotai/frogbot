@@ -11,6 +11,6 @@ export const brandTelegramIcon: IconNode = [
   ],
 ];
 
-const BrandTelegramIcon = createLucideIcon('BrandTelegramIcon', brandTelegramIcon, 0, '0 0 24 24');
+const BrandTelegramIcon = createLucideIcon('BrandTelegramIcon', brandTelegramIcon, 0);
 
 export default BrandTelegramIcon;

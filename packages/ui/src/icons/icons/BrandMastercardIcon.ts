@@ -28,7 +28,7 @@ export const brandMastercardIcon: IconNode = [
 const BrandMastercardIcon = createLucideIcon(
   'BrandMastercardIcon',
   brandMastercardIcon,
-  2,
+  0,
   '0 0 25 24',
 );
 

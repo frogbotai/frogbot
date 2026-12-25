@@ -88,6 +88,7 @@ const branchConversation = [
         state: 'output-error',
         input: { questions: [question] },
         errorText: 'Interrupted before the tool call completed.',
+        toolMetadata: { interrupted: true },
       },
     ],
   },

@@ -46,7 +46,7 @@ describe('QR Code', () => {
 
     await expect(qrCode.createQrCode({ input: { text: 'FrogBot' }, req })).resolves.toEqual({
       id: 'saved-qr-code',
-      name: 'qr-code.png',
+      filename: 'qr-code.png',
       mimeType: 'image/png',
       size: expect.any(Number),
       url: '/api/media/saved-qr-code/qr-code.png',

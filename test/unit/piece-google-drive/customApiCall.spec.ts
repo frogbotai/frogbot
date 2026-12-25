@@ -129,7 +129,7 @@ describe('Google Drive custom API', () => {
 
     expect(result.body).toMatchObject({
       id: 'saved',
-      name: 'export.pdf',
+      filename: 'export.pdf',
       mimeType: 'application/pdf',
       size: 3,
     });

@@ -18,6 +18,7 @@ import {
 } from '../adapter.js';
 import type { ArtifactSaveResult, StoredArtifact } from '../artifacts/types.js';
 import { type MessageDocument, messageDocumentToUIMessage, messageSummaries } from '../messages.js';
+import { dictateLive } from './dictate.js';
 import { chatRequest, type PayloadPage } from './request.js';
 import { FrogBotChatTransport, prepareChatRequest } from './transport.js';
 
@@ -167,6 +168,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
           return profile ? { ...entry, profile } : entry;
         }),
         transcribe: server.ai.transcribe !== false,
+        ...(server.ai.transcribe && server.ai.transcribe.stream ? { dictate: true } : {}),
         speak: server.ai.speak !== false,
         ...(agents.pickers === false ? { pickers: false } : {}),
         ...(server.detail ? { detail: server.detail } : {}),
@@ -358,9 +360,19 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
 
       if (!ai.transcribe) throw new Error('Transcription is not available');
 
-      const result = await sdk.ai.transcribe({ file, model: ai.transcribe.model });
+      const { model, language } = ai.transcribe;
+      const result = await sdk.ai.transcribe({ file, model, ...(language && { language }) });
 
       return result.text;
+    },
+    dictate: async (options) => {
+      const { ai } = await loadServerManifest();
+
+      if (!ai.transcribe || !ai.transcribe.stream) throw new Error('Transcription is unavailable');
+
+      const { model, language } = ai.transcribe;
+
+      await dictateLive({ ...options, sdk, model, ...(language && { language }) });
     },
     speak: async (text, { signal }) => {
       const { ai } = await loadServerManifest();

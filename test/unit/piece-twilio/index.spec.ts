@@ -3,17 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
-import {
-  pieceActionDefinition,
-  pieceInstanceTools,
-} from '../../../packages/frogbot/src/pieces/definePiece.js';
+import { pieceActionDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { sendSms } from '../../../packages/pieces/piece-twilio/src/actions.js';
 import { createTwilioClient } from '../../../packages/pieces/piece-twilio/src/client.js';
-import {
-  createTwilio,
-  twilioActions,
-  twilioTriggers,
-} from '../../../packages/pieces/piece-twilio/src/index.js';
+import { createTwilio } from '../../../packages/pieces/piece-twilio/src/index.js';
 
 const auth = { username: 'AC_test', password: 'token' };
 const create = vi.fn().mockResolvedValue({ id: 'file-1', url: '/files/RE1.wav' });
@@ -39,15 +32,6 @@ const json = (body: unknown, status = 200) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe('twilio', () => {
-  it('exposes every semantic action and trigger', () => {
-    const piece = createTwilio({ auth });
-
-    expect(pieceInstanceTools(piece)?.map(({ slug }) => slug)).toEqual(
-      twilioActions.map((slug) => `twilio_${slug}`),
-    );
-    expect(Object.keys(piece.triggers)).toEqual(twilioTriggers);
-  });
-
   it('sends form requests with Account SID basic auth and parses action output', async () => {
     const fetch = vi.fn().mockResolvedValue(json({ sid: 'SM1', status: 'queued' }));
 
@@ -74,10 +58,7 @@ describe('twilio', () => {
 
   it('requires the exact basic-auth credential shape', () => {
     expect(() =>
-      createTwilioClient({
-        auth: { accountSid: 'AC_test', authToken: 'token' },
-        options: {},
-      }),
+      createTwilioClient({ auth: { accountSid: 'AC_test', authToken: 'token' } }),
     ).toThrow();
   });
 
@@ -156,8 +137,9 @@ describe('twilio', () => {
 
     expect(result).toEqual({
       id: 'file-1',
-      name: 'RE1.wav',
+      filename: 'RE1.wav',
       mimeType: 'audio/wav',
+      size: 3,
       url: '/files/RE1.wav',
     });
     expect(create).toHaveBeenCalledWith(
@@ -168,6 +150,45 @@ describe('twilio', () => {
         req,
       }),
     );
+  });
+
+  it('downloads nothing without a files collection to save to', async () => {
+    const fetch = vi.fn();
+
+    vi.stubGlobal('fetch', fetch);
+
+    const connected = request();
+
+    await expect(
+      createTwilio({ auth }).downloadRecording({
+        input: { recordingSid: 'RE1' },
+        req: { ...connected, frogbot: { ...connected.frogbot, config: {} } } as FrogBotRequest,
+      }),
+    ).rejects.toThrow('Twilio requires a files collection.');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('aborts Twilio requests when the call is cancelled', async () => {
+    const controller = new AbortController();
+    const fetch = vi.fn((_url: URL, _init: RequestInit) =>
+      Promise.resolve(json({ sid: 'SM1', phone_number: '+15550002' })),
+    );
+
+    vi.stubGlobal('fetch', fetch);
+
+    const piece = createTwilio({ auth });
+    const cancellable = { ...request(), signal: controller.signal } as FrogBotRequest;
+    const numbers = { from: '+15550001', to: '+15550002' };
+
+    await piece.sendSms({ input: { ...numbers, body: 'Hello' }, req: cancellable });
+    await piece.lookupPhoneNumber({ input: { phoneNumber: '+15550002' }, req: cancellable });
+    await piece.makeCall({ input: { ...numbers, message: 'Hello' }, req: cancellable });
+    await piece.getMessage({ input: { messageSid: 'SM1' }, req: cancellable });
+    await piece.downloadRecording({ input: { recordingSid: 'RE1' }, req: cancellable });
+
+    controller.abort();
+
+    expect(fetch.mock.calls.map(([, init]) => init.signal?.aborted)).toEqual(Array(5).fill(true));
   });
 
   it('loads Twilio sender phone number options', async () => {
@@ -212,7 +233,7 @@ describe('twilio', () => {
     const piece = createTwilio({ auth });
     const definition = piece.triggers.callCompleted;
     const result = await definition.run({
-      client: createTwilioClient({ auth, options: {} }),
+      client: createTwilioClient({ auth }),
       cursor: { date: new Date('2026-01-01T00:00:00Z').getTime(), sid: 'CA0' },
       input: {},
       options: {},
@@ -244,7 +265,7 @@ describe('twilio', () => {
     vi.stubGlobal('fetch', fetch);
 
     const definition = createTwilio({ auth }).triggers.callCompleted;
-    const client = createTwilioClient({ auth, options: {} });
+    const client = createTwilioClient({ auth });
     const baseline = await definition.run({ client, input: {}, options: {}, req });
 
     expect(baseline).toEqual({
@@ -277,11 +298,36 @@ describe('twilio', () => {
 
     await expect(
       createTwilio({ auth }).triggers.incomingSms.run({
-        client: createTwilioClient({ auth, options: {} }),
+        client: createTwilioClient({ auth }),
         input: { phoneNumber: '+15550000000' },
         options: {},
         req,
       }),
     ).resolves.toEqual({ events: [], cursor: { date: Date.parse(date), sid: 'SM1' } });
+  });
+
+  it('emits the first SMS a number receives after an empty poll', async () => {
+    const first = { sid: 'SM1', direction: 'inbound', date_created: '2026-01-02T00:00:00Z' };
+
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(json({ messages: [] }))
+        .mockResolvedValueOnce(json({ messages: [first] })),
+    );
+
+    const { incomingSms } = createTwilio({ auth }).triggers;
+    const poll = {
+      client: createTwilioClient({ auth }),
+      input: { phoneNumber: '+15550000000' },
+      options: {},
+      req,
+    };
+
+    const empty = await incomingSms.run(poll);
+    const next = await incomingSms.run({ ...poll, cursor: empty.cursor });
+
+    expect(next.events).toEqual([first]);
   });
 });

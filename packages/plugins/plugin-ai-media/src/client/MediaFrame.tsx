@@ -1,6 +1,6 @@
 'use client';
 
-import { Button } from '@frogbotai/ui';
+import { Button, copyText, downloadBlob } from '@frogbotai/ui';
 import { toast } from '@frogbotai/ui/admin';
 import { ToolActionsContext } from '@frogbotai/ui/chat/tools';
 import { type CSSProperties, type ReactNode, use, useEffect, useState } from 'react';
@@ -142,30 +142,18 @@ export function Caption({
 
   if (!prompt && !file) return null;
 
-  const copy = () => {
+  const copy = async () => {
     if (!prompt) return;
 
-    Promise.resolve()
-      .then(() => navigator.clipboard.writeText(prompt))
-      .then(
-        () => setCopied(true),
-        () => toast.error('Failed to copy prompt'),
-      );
+    if (await copyText(prompt)) setCopied(true);
+    else toast.error('Failed to copy prompt');
   };
 
   const download = () => {
     if (!file) return;
 
     fileBlob(lookup, file).then(
-      (blob) => {
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-
-        link.href = url;
-        link.download = file.filename;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 0);
-      },
+      (blob) => downloadBlob(blob, file.filename),
       () => toast.error(`Could not download ${kind}`),
     );
   };

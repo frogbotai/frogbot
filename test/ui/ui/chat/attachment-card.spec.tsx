@@ -8,7 +8,7 @@ import {
 } from '../../../../packages/ui/src/chat/attachment-card';
 
 const largeHint =
-  'Large file (11.2 MB). In long chats, older files may be left out to keep requests small.';
+  'Large file (10.7 MB). In long chats, older files may be left out to keep requests small.';
 
 function renderCard(props: Partial<AttachmentCardProps> = {}) {
   render(<AttachmentCard name="notes.md" state="ready" {...props} />);
@@ -171,13 +171,13 @@ describe('AttachmentCard', () => {
     expect(description(card)).toBe(largeHint);
   });
 
-  it('shows the large-file tag just over 10,000,000 bytes', () => {
-    renderCard({ size: 10_000_001 });
+  it('shows the large-file tag just over 10 MB', () => {
+    renderCard({ size: 10 * 1024 * 1024 + 1 });
 
     expect(screen.getByText('Large file')).toBeTruthy();
   });
 
-  it.each([9_000_000, 10_000_000])('shows no large-file tag at %i bytes', (size) => {
+  it.each([9_000_000, 10 * 1024 * 1024])('shows no large-file tag at %i bytes', (size) => {
     const card = renderCard({ size });
 
     expect(screen.queryByText('Large file')).toBeNull();

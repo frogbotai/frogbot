@@ -1,18 +1,19 @@
 'use client';
 
-import { type ComponentType, useEffect, useRef, useState } from 'react';
+import { type ComponentType, useEffect } from 'react';
 
 import { DropdownMenuSeparator } from '../../components/dropdown-menu.js';
 import { SidePanelBar, SidePanelMenuItem } from '../../components/side-panel-bar.js';
 import {
   type SidePanelEntry,
   useSidePanel,
-  useSidePanelSheet,
+  useSidePanelExpand,
 } from '../../components/side-panel-host.js';
+import { downloadBlob } from '../../lib/download-blob.js';
 import type { ChatPlatformAdapter } from '../adapter.js';
 import { ArtifactPanel } from '../artifacts/artifact-panel.js';
-import { isAbort, saveFileLabel, useChatExtensions } from '../extensions.js';
 import { useChatProvider } from '../provider.js';
+import { useSaveOpenFile } from '../use-save-file.js';
 import { canCopyImage, copyImage } from './copy-image.js';
 import { coreFileViewers } from './core-viewers.js';
 import {
@@ -22,10 +23,10 @@ import {
   recordFromEntry,
 } from './entries.js';
 import { FileView } from './file-view.js';
-import { fileMediaType, type PanelFile } from './file-viewers.js';
 import { useChatPanelNav } from './panel-nav.js';
 import { ToolPanel } from './tool-panel.js';
-import { downloadFile, ViewerLoading, ViewerNotice } from './viewers/notice.js';
+import { usePanelFile } from './use-panel-file.js';
+import { ViewerLoading, ViewerNotice } from './viewers/notice.js';
 
 const OFFICE_NAME = /\.(?:docx|pptx|xlsx)$/i;
 
@@ -66,55 +67,6 @@ async function loadFile(
   return { blob: stored.blob, mediaType: stored.mediaType, name };
 }
 
-function usePanelFile(
-  entry: SidePanelEntry | undefined,
-  adapter: ChatPlatformAdapter | undefined,
-  rename: (entry: SidePanelEntry, name: string) => void,
-) {
-  const latest = useRef({ entry, rename });
-  const key = entry?.kind === 'asset' ? `${entry.id}` : undefined;
-  const [state, setState] = useState<{ key: string; file?: PanelFile; failed?: true }>();
-
-  useEffect(() => {
-    latest.current = { entry, rename };
-  });
-
-  useEffect(() => {
-    const current = latest.current.entry;
-
-    if (key === undefined || !current || !adapter) return;
-
-    const controller = new AbortController();
-    let url: string | undefined;
-
-    void loadFile(current, adapter, controller.signal)
-      .then(async ({ blob, mediaType, name }) => {
-        const head = new Uint8Array(await blob.slice(0, 4096).arrayBuffer());
-
-        if (controller.signal.aborted) return;
-
-        url = URL.createObjectURL(blob);
-
-        setState({
-          key,
-          file: { blob, mediaType: fileMediaType({ head, mediaType, name }), name, url },
-        });
-
-        if (name !== current.label) latest.current.rename(current, name);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ key, failed: true });
-      });
-
-    return () => {
-      controller.abort();
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [adapter, key]);
-
-  return state && state.key === key ? state : undefined;
-}
-
 function CloseUnknown({ close }: { close: () => void }) {
   useEffect(() => close(), [close]);
 
@@ -132,13 +84,25 @@ export function ChatPanel() {
   const provider = useChatProvider();
   const entry = panel?.entry;
   const nav = useChatPanelNav();
-  const sheet = useSidePanelSheet();
-  const saveLabel = saveFileLabel(useChatExtensions());
-  const [saving, setSaving] = useState<{ id: string; state: 'saving' | 'saved' | 'failed' }>();
-  const [copied, setCopied] = useState<{ id: string; state: 'copied' | 'failed' }>();
-  const loaded = usePanelFile(entry, provider?.adapter, (named, label) =>
-    panel?.open({ ...named, label }),
+  const expand = useSidePanelExpand();
+  const { label: saveLabel, notice, save, say } = useSaveOpenFile(entry?.id);
+  const adapter = provider?.adapter;
+  const loaded = usePanelFile(
+    adapter && entry?.kind === 'asset' ? entry.id : undefined,
+    async (signal) => {
+      if (!adapter || !entry) throw new Error('File unavailable');
+
+      return loadFile(entry, adapter, signal);
+    },
   );
+
+  const loadedName = loaded?.file?.name;
+
+  useEffect(() => {
+    if (panel && entry && loadedName !== undefined && loadedName !== entry.label) {
+      void panel.open({ ...entry, label: loadedName });
+    }
+  }, [entry, loadedName, panel]);
 
   if (!panel || !entry) return null;
 
@@ -157,42 +121,30 @@ export function ChatPanel() {
 
   const file = loaded?.file;
   const viewers = [...(provider?.fileViewers ?? []), ...coreFileViewers];
-  const saveFile = provider?.manifest?.files ? provider.adapter.saveFile : undefined;
 
   const menu =
     nav.opened || file ? (
       <>
         {file ? (
-          <SidePanelMenuItem onSelect={() => downloadFile(file)}>
+          <SidePanelMenuItem onSelect={() => downloadBlob(file.blob, file.name)}>
             {file.mediaType.startsWith('image/') ? 'Download image' : 'Download'}
           </SidePanelMenuItem>
         ) : null}
         {file && canCopyImage(file.mediaType) ? (
           <SidePanelMenuItem
             onSelect={() => {
-              const id = entry.id;
-
               copyImage(file.blob).then(
-                () => setCopied({ id, state: 'copied' }),
-                () => setCopied({ id, state: 'failed' }),
+                () => say('Copied image.'),
+                () => say('Failed to copy image.'),
               );
             }}
           >
             Copy image
           </SidePanelMenuItem>
         ) : null}
-        {file && saveFile ? (
+        {file && save ? (
           <SidePanelMenuItem
-            onSelect={() => {
-              const id = entry.id;
-
-              setSaving({ id, state: 'saving' });
-
-              saveFile(new File([file.blob], file.name, { type: file.mediaType })).then(
-                () => setSaving({ id, state: 'saved' }),
-                (error: unknown) => setSaving(isAbort(error) ? undefined : { id, state: 'failed' }),
-              );
-            }}
+            onSelect={() => save(new File([file.blob], file.name, { type: file.mediaType }))}
           >
             {saveLabel}
           </SidePanelMenuItem>
@@ -205,25 +157,15 @@ export function ChatPanel() {
   return (
     <div className="fb-chat-panel">
       <SidePanelBar
+        {...expand}
         back={nav.back}
-        labels={{ expand: panel.expanded ? 'Collapse' : 'Expand' }}
         menu={menu}
         onClose={panel.close}
-        onExpand={sheet ? undefined : () => panel.setExpanded(!panel.expanded)}
         title={file?.name ?? entry.label}
       />
-      {file && saving?.id === entry.id ? (
+      {file && notice ? (
         <p className="fb-chat-panel__saved" role="status">
-          {saving.state === 'saving'
-            ? `Saving ${file.name}…`
-            : saving.state === 'saved'
-              ? `Saved ${file.name}.`
-              : `Couldn't save ${file.name}.`}
-        </p>
-      ) : null}
-      {file && copied?.id === entry.id ? (
-        <p className="fb-chat-panel__saved" role="status">
-          {copied.state === 'copied' ? 'Copied image.' : 'Failed to copy image.'}
+          {notice}
         </p>
       ) : null}
       <div className="fb-chat-panel__body">

@@ -12,6 +12,6 @@ export const volumeIcon: IconNode = [
   ['path', { d: 'M19.364 18.364a9 9 0 0 0 0-12.728' }],
 ];
 
-const VolumeIcon = createLucideIcon('Volume', volumeIcon);
+const VolumeIcon = createLucideIcon('VolumeIcon', volumeIcon);
 
 export default VolumeIcon;
