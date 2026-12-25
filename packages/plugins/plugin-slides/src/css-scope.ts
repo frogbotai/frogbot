@@ -1,3 +1,5 @@
+/// <reference path="./css-tree.d.ts" />
+
 import type {
   Atrule,
   CssNode,
