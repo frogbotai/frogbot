@@ -343,20 +343,7 @@ export function buildGateway(config: GatewayConfig): Gateway {
     },
   };
 
-  const app = createApp({
-    registry,
-    catalog,
-    allowlists,
-    aliases: validated.aliases,
-    basePath: validated.basePath,
-    hooks: validated.hooks,
-    maxBodyBytes: validated.maxBodyBytes,
-    upstreamTimeoutMs: validated.upstreamTimeoutMs,
-    tracing: validated.tracing,
-    tracer: validated.tracer,
-    logger,
-    signalLevel: validated.signalLevel,
-  });
+  const app = createApp({ ...validated, registry, catalog, allowlists, logger });
 
   return {
     handler: (request: Request, opts?: { context?: Record<string, unknown> }) =>

@@ -1,24 +1,18 @@
-import type { Tracer } from '@opentelemetry/api';
 import { Hono } from 'hono';
 
+import type { GatewayConfig } from './config/schema.js';
 import { openAIErrorHandler } from './errors/errorHandler.js';
 import { NotFoundError } from './errors/gatewayError.js';
-import type { Hooks } from './hooks.js';
 import { createAiSdkTelemetry } from './observability/aiSdkTelemetry.js';
 import { createGenAiHooks } from './observability/genAi.js';
 import {
   createAiSdkWarningLogger,
   createLoggingHooks,
-  type GatewayLogger,
   logGatewayError,
-  type LoggerOptions,
   resolveLogger,
 } from './observability/logger.js';
-import type { SignalLevelInput } from './observability/signalLevel.js';
-import { createTracingHooks, type TracingOptions } from './observability/tracing.js';
-import type { ModelCatalog } from './providers/catalog.js';
+import { createTracingHooks } from './observability/tracing.js';
 import { mergeHooks } from './providers/middleware.js';
-import type { ModelAliases } from './providers/modelAlias.js';
 import type { ProviderModelAllowlists, ProviderRegistry } from './providers/registry.js';
 import { chatCompletionsRoute } from './routes/chatCompletions/handler.js';
 import { embeddingsRoute } from './routes/embeddings/handler.js';
@@ -61,22 +55,12 @@ const routesByApp = new WeakMap<Hono, GatewayRoutes>();
 /** Retrieve the per-route handler map for an app built by {@link createApp}. */
 export const getRoutes = (app: Hono): GatewayRoutes | undefined => routesByApp.get(app);
 
-export type AppContext = {
+export type AppContext = Omit<
+  GatewayConfig,
+  'providers' | 'enabled_providers' | 'disabled_providers'
+> & {
   registry: ProviderRegistry;
-  /** Model catalog served by `GET /v1/models`. */
-  catalog?: ModelCatalog;
   allowlists?: ProviderModelAllowlists;
-  /** Client model names mapped to `provider/model` IDs on every model route. */
-  aliases?: ModelAliases;
-  /** Prefix routes are also served under, in addition to bare paths (default `/v1`). `''` disables the prefixed mount. */
-  basePath?: string;
-  hooks?: Hooks;
-  maxBodyBytes?: number;
-  upstreamTimeoutMs?: number;
-  tracing?: Omit<TracingOptions, 'logger' | 'tracer'>;
-  tracer?: Tracer;
-  logger?: GatewayLogger | LoggerOptions;
-  signalLevel?: SignalLevelInput;
 };
 
 const normalizeBasePath = (basePath: string | undefined): string => {
@@ -90,19 +74,12 @@ const normalizeBasePath = (basePath: string | undefined): string => {
 
 export function createApp(ctx: AppContext) {
   const app = new Hono();
-  const signalLevel = ctx.tracing?.signalLevel ?? ctx.signalLevel;
   const logger = resolveLogger(ctx.logger);
-  const tracingHooks = createTracingHooks({
-    endpoint: ctx.tracing?.endpoint,
-    signalLevel,
-    tracer: ctx.tracer,
-    logger,
-  });
-
+  const tracingHooks = createTracingHooks({ signalLevel: ctx.signalLevel, tracer: ctx.tracer });
   const loggingHooks = createLoggingHooks(logger);
-  const genAiHooks = createGenAiHooks(signalLevel, logger);
+  const genAiHooks = createGenAiHooks(ctx.signalLevel, logger);
   const hooks = mergeHooks(tracingHooks, loggingHooks, genAiHooks, ctx.hooks ?? {});
-  const telemetry = createAiSdkTelemetry({ tracer: ctx.tracer, signalLevel });
+  const telemetry = createAiSdkTelemetry({ tracer: ctx.tracer, signalLevel: ctx.signalLevel });
 
   if (
     typeof (globalThis as { AI_SDK_LOG_WARNINGS?: unknown }).AI_SDK_LOG_WARNINGS === 'undefined'
