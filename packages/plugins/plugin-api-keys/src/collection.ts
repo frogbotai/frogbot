@@ -12,6 +12,7 @@ import {
   toFrogBotError,
 } from 'frogbot';
 
+import { invalidField } from './errors.js';
 import {
   canMintKeys,
   countMintedApiKeys,
@@ -38,8 +39,14 @@ type CollectionOptions = {
   existing?: CollectionConfig;
 };
 
-function invalid(path: string, message: string) {
-  return frogbotError('request.invalid', { detail: message, fields: [{ path, message }] });
+function routeKeyID(req: FrogBotRequest): string {
+  if (!req.user) throw signInRequired(req);
+  const id = req.routeParams?.id;
+  if (typeof id !== 'string' || !id) {
+    throw frogbotError('request.invalid', 'The key id is missing.');
+  }
+
+  return id;
 }
 
 function withFieldDetail(error: unknown): never {
@@ -121,16 +128,16 @@ function createEndpoints({
         } | null;
 
         const name = typeof body?.name === 'string' ? body.name.trim() : '';
-        if (!name) throw invalid('name', 'Name is required.');
+        if (!name) throw invalidField('name', 'Name is required.');
 
         const data = body?.data ?? {};
         if (typeof data !== 'object' || data === null || Array.isArray(data)) {
-          throw invalid('data', 'data must be an object.');
+          throw invalidField('data', 'data must be an object.');
         }
 
         const expiresAt = body?.expiresAt ?? null;
         if (expiresAt !== null && typeof expiresAt !== 'string') {
-          throw invalid('expiresAt', 'expiresAt must be a date string.');
+          throw invalidField('expiresAt', 'expiresAt must be a date string.');
         }
 
         return Response.json(
@@ -150,12 +157,7 @@ function createEndpoints({
       method: 'post',
       path: '/:id/revoke',
       handler: async (req) => {
-        if (!req.user) throw signInRequired(req);
-        const id = req.routeParams?.id;
-        if (typeof id !== 'string' || !id) {
-          throw frogbotError('request.invalid', 'The key id is missing.');
-        }
-
+        const id = routeKeyID(req);
         const text = (await req.text?.()) ?? '';
         let cascade: unknown = true;
 
@@ -169,7 +171,7 @@ function createEndpoints({
         }
 
         if (typeof cascade !== 'boolean') {
-          throw invalid('cascade', 'cascade must be true or false.');
+          throw invalidField('cascade', 'cascade must be true or false.');
         }
 
         const anyOwner = (await canRevokeAnyKey?.(req)) === true;
@@ -186,12 +188,7 @@ function createEndpoints({
       method: 'get',
       path: '/:id/minted-count',
       handler: async (req) => {
-        if (!req.user) throw signInRequired(req);
-        const id = req.routeParams?.id;
-        if (typeof id !== 'string' || !id) {
-          throw frogbotError('request.invalid', 'The key id is missing.');
-        }
-
+        const id = routeKeyID(req);
         const anyOwner = (await canRevokeAnyKey?.(req)) === true;
 
         return Response.json({
@@ -203,12 +200,7 @@ function createEndpoints({
       method: 'post',
       path: '/:id/rotate',
       handler: async (req) => {
-        if (!req.user) throw signInRequired(req);
-        if (!canMintKeys(req)) throw sessionRequired();
-        const id = req.routeParams?.id;
-        if (typeof id !== 'string' || !id) {
-          throw frogbotError('request.invalid', 'The key id is missing.');
-        }
+        const id = routeKeyID(req);
 
         return Response.json(
           await rotateApiKey({ req, collectionSlug, id, tokenPrefix }).catch(withFieldDetail),
