@@ -1,7 +1,6 @@
 'use client';
 
-import { useDroppable } from '@dnd-kit/core';
-import { addDays, format } from 'date-fns';
+import { format } from 'date-fns';
 import type { ReactNode } from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
 
@@ -25,13 +24,13 @@ import type { CalendarEventLayout } from './EventChip.js';
 import { SKELETON_MONTH_BARS } from './skeleton.js';
 import { useBarResize } from './useBarResize.js';
 import {
-  type CalendarPlacement,
   hasEnded,
   isAllDayEvent,
   placementDays,
   useCalendar,
   type UseCalendarProps,
 } from './useCalendar.js';
+import { useDayDrop } from './useDayDrop.js';
 import { useCellCreate } from './useGesture.js';
 import { useGridEdges } from './useGridEdges.js';
 
@@ -73,18 +72,7 @@ function MonthCell({
 }) {
   const key = format(date, 'yyyy-MM-dd');
   const weekend = date.getDay() === 0 || date.getDay() === 6;
-  const drop = useDroppable({
-    data: {
-      slotAt: (): CalendarPlacement => ({
-        end: addDays(date, 1).toISOString(),
-        key,
-        kind: 'day',
-        start: date.toISOString(),
-      }),
-    },
-    id: `month-${key}`,
-  });
-
+  const dropRef = useDayDrop('month', date);
   const create = useCellCreate(overlayOpen, onCreate);
 
   return (
@@ -99,7 +87,7 @@ function MonthCell({
         .filter(Boolean)
         .join(' ')}
       data-calendar-day={key}
-      ref={drop.setNodeRef}
+      ref={dropRef}
       {...create}
     >
       <button

@@ -1,13 +1,12 @@
 'use client';
 
-import { useDroppable } from '@dnd-kit/core';
-import { addDays, format } from 'date-fns';
+import { format } from 'date-fns';
 import type { CSSProperties, ReactNode } from 'react';
 import { useState } from 'react';
 
 import { type CalendarCellEvent, type CalendarEvent, dayKey } from './core/index.js';
 import { type CalendarEventLayout, EventChip } from './EventChip.js';
-import type { CalendarPlacement } from './useCalendar.js';
+import { useDayDrop } from './useDayDrop.js';
 
 const MAX_DOTS = 3;
 const BAR: CalendarEventLayout = { variant: 'bar' };
@@ -34,18 +33,7 @@ function CompactCell({
   selected: boolean;
   today: boolean;
 }) {
-  const key = format(date, 'yyyy-MM-dd');
-  const drop = useDroppable({
-    data: {
-      slotAt: (): CalendarPlacement => ({
-        end: addDays(date, 1).toISOString(),
-        key,
-        kind: 'day',
-        start: date.toISOString(),
-      }),
-    },
-    id: `month-${key}`,
-  });
+  const dropRef = useDayDrop('month', date);
 
   return (
     <button
@@ -60,7 +48,7 @@ function CompactCell({
         .filter(Boolean)
         .join(' ')}
       onClick={onSelect}
-      ref={drop.setNodeRef}
+      ref={dropRef}
       type="button"
     >
       <span className="frog-calendar__compact-date">{date.getDate()}</span>

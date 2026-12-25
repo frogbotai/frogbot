@@ -1,14 +1,14 @@
 'use client';
 
-import { useDroppable } from '@dnd-kit/core';
-import { addDays, format } from 'date-fns';
+import { format } from 'date-fns';
 import type { CSSProperties, PointerEvent, ReactNode, Ref } from 'react';
 
 import { CalendarBars, columnLeft, columnWidth } from './CalendarBars.js';
 import type { CalendarEvent } from './core/index.js';
 import { DAY_BAR_HEIGHT, DAY_ROW_PITCH, type WeekRowLayout } from './core/layout/allDay.js';
 import type { CalendarEventLayout } from './EventChip.js';
-import type { CalendarPlacement, CalendarResizeEdge } from './useCalendar.js';
+import type { CalendarResizeEdge } from './useCalendar.js';
+import { useDayDrop } from './useDayDrop.js';
 import { useCellCreate } from './useGesture.js';
 
 const TOP_PAD = 2;
@@ -26,17 +26,7 @@ function AllDayCell({
 }) {
   const key = format(day, 'yyyy-MM-dd');
   const create = useCellCreate(overlayOpen, onCreate ? () => onCreate(key) : undefined);
-  const drop = useDroppable({
-    data: {
-      slotAt: (): CalendarPlacement => ({
-        end: addDays(day, 1).toISOString(),
-        key,
-        kind: 'day',
-        start: day.toISOString(),
-      }),
-    },
-    id: `all-day-${key}`,
-  });
+  const dropRef = useDayDrop('all-day', day);
 
   return (
     <div
@@ -48,7 +38,7 @@ function AllDayCell({
         .filter(Boolean)
         .join(' ')}
       data-calendar-day={key}
-      ref={drop.setNodeRef}
+      ref={dropRef}
       {...create}
     />
   );
