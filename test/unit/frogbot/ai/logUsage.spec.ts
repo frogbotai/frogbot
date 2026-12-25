@@ -76,6 +76,7 @@ describe('logUsage', () => {
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         collection: 'usage-logs',
+        depth: 0,
         overrideAccess: true,
         req: usageReq,
         data: expect.objectContaining({

@@ -168,6 +168,60 @@ describe('API key attribution on usage rows and captures', () => {
     expect(await totalCost(second.id)).toBe(3);
   });
 
+  it('signs in with a key without reading its past usage', async () => {
+    const key = await mint('Busy');
+    const row = {
+      apiKey: key.id,
+      user: ownerId,
+      requestId: 'past',
+      model: 'test/priced',
+      operation: 'chat.completions' as const,
+      requestedAt: new Date().toISOString(),
+    };
+
+    for (const costUSD of [0.25, 0.5, 0]) {
+      await booted.frogbot.create({
+        collection: 'usage-logs',
+        data: { ...row, costUSD },
+        overrideAccess: true,
+      });
+    }
+
+    const find = vi.spyOn(booted.payload.db, 'find');
+    const aggregate = vi.spyOn(booted.frogbot, 'aggregate');
+
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+
+    const requestId = await complete({ Authorization: `Bearer ${key.token}` });
+
+    await findOne('usage-logs', requestId);
+
+    const historyReads = find.mock.calls.filter(
+      ([{ collection, where }]) =>
+        collection === 'usage-logs' && JSON.stringify(where).includes('apiKey'),
+    );
+
+    expect(historyReads).toEqual([]);
+    expect(aggregate).not.toHaveBeenCalled();
+    expect(await totalCost(key.id)).toBe(3.75);
+  });
+
+  it('totals the cost of a key read in every locale at once', async () => {
+    const key = await mint('Every locale');
+    const requestId = await complete({ Authorization: `Bearer ${key.token}` });
+
+    await findOne('usage-logs', requestId);
+
+    const response = await booted.restClient.get<Row>(`/api/credentials/${key.id}?locale=all`, {
+      headers: { Authorization: `JWT ${sessionToken}` },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.totalCostUSD).toBe(3);
+  });
+
   it('does not attribute a session request whose user carries an apiKeyId field', async () => {
     const key = await mint('Not used');
 

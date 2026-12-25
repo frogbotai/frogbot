@@ -61,6 +61,9 @@ describe('API key authentication strategy', () => {
       apiKeyId: 'key-1',
       apiKey: { id: 'key-1', owner: 'user-1' },
     });
+    expect(frogbot.find).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ select: { totalCostUSD: false } }),
+    );
     expect(frogbot.db.updateOne).toHaveBeenCalledExactlyOnceWith({
       collection: 'api-keys',
       id: 'key-1',

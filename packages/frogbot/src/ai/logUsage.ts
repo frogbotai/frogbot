@@ -44,6 +44,7 @@ export const logUsage: AfterOperationHook = (args) => {
           finishReason: args.finishReason,
           requestedAt: new Date(args.startedAt).toISOString(),
         },
+        depth: 0,
         overrideAccess: true,
         req: usageReq,
       }),

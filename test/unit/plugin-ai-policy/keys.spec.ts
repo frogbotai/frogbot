@@ -330,6 +330,21 @@ describe('aiPolicyPlugin key limits', () => {
     ).rejects.toThrow('The configured budget has been exhausted.');
     await expect(run(user({ monthlyBudget: 25, spendThisPeriodUSD: 10 }))).resolves.toBeUndefined();
   });
+
+  it('reads only the limits of the key that minted the request key', async () => {
+    const result = await apply();
+    const req = request({ id: 1, collection: 'users', apiKey: { id: 7, name: 'CI', mintedBy: 2 } });
+
+    await result.ai?.hooks?.beforeOperation?.[0]?.({ req } as never);
+
+    expect(req.frogbot.findByID).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        collection: 'api-keys',
+        id: 2,
+        select: { name: true, mintedBy: true, monthlyBudget: true },
+      }),
+    );
+  });
 });
 
 describe('aiPolicyPlugin key descriptions', () => {

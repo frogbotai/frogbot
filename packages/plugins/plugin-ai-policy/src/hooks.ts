@@ -36,7 +36,14 @@ async function keyLineage(
     seen.add(parent);
 
     const doc = (await req.frogbot
-      .findByID({ collection: keysCollection, id: parent, depth: 0, overrideAccess: true, req })
+      .findByID({
+        collection: keysCollection,
+        id: parent,
+        depth: 0,
+        overrideAccess: true,
+        req,
+        select: { name: true, mintedBy: true, monthlyBudget: true },
+      })
       .catch(() => undefined)) as PolicyKey | undefined;
 
     if (!doc) break;
