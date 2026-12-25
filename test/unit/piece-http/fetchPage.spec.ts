@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { toAISDKTools } from '../../../packages/frogbot/src/agents/tools.js';
@@ -12,8 +12,6 @@ import {
   withoutDataImages,
 } from '../../../packages/pieces/piece-http/src/actions/pagePart.js';
 import { createHttp } from '../../../packages/pieces/piece-http/src/index.js';
-
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
 const http = createHttp({ allowPrivateNetwork: true });
 const servers: ReturnType<typeof createServer>[] = [];

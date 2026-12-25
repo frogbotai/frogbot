@@ -3,13 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { sqliteAdapter } from '../../../packages/db-sqlite/src/index';
-
-vi.mock('frogbot/internal', () => import('../../../packages/frogbot/src/exports/internal.js'));
-vi.mock('frogbot/aggregate', () => import('../../../packages/frogbot/src/exports/aggregate.js'));
-vi.mock('frogbot/search', () => import('../../../packages/frogbot/src/exports/search.js'));
 
 describe('sqliteAdapter snapshot', () => {
   let dir: string;

@@ -35,8 +35,6 @@ import {
 
 const TEST_MODEL = 'test/gpt-4.1-mini' as AgentModelId;
 
-vi.mock('frogbot/pieces', () => import('../../../../packages/frogbot/src/exports/pieces.js'));
-
 const modelPort = testPort(3986);
 
 const alice: GithubPerson = { id: 41, login: 'alice', email: 'alice@example.com' };

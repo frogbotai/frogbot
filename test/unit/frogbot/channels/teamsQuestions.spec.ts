@@ -21,8 +21,6 @@ import {
   textRuns,
 } from './teamsFixtures.js';
 
-vi.mock('frogbot/pieces', () => import('../../../../packages/frogbot/src/exports/pieces.js'));
-
 const { continueTurn, listPendingCalls, settleClientToolCall } = vi.hoisted(() => ({
   continueTurn: vi.fn(),
   listPendingCalls: vi.fn(),

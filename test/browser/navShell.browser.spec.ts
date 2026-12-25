@@ -660,6 +660,17 @@ test.describe('nav shell on mobile', () => {
     await noHorizontalOverflow(page);
   });
 
+  test.describe('before the page’s scripts run', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('content is full width, with no room left for the sidebar', async ({ page }) => {
+      await page.goto('/');
+
+      await expect(shell(page)).toBeHidden();
+      expect(await contentWidth(page)).toBe(mobile.width);
+    });
+  });
+
   test('open drawer overlays full-width content and closes from the backdrop', async ({ page }) => {
     await page.goto('/');
     await waitForNavSettled(page);
