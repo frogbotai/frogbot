@@ -4,6 +4,7 @@ import {
   type FrogBotConfig,
   type FrogBotRequest,
   type Plugin,
+  resolveUserSlug,
 } from 'frogbot';
 import { cascadeDelete } from 'frogbot/internal';
 
@@ -37,7 +38,7 @@ export type ApiKeysPluginOptions = {
 
 /** `apiKeysPlugin` options with defaults filled, read by other plugins through `plugins['plugin-api-keys']`. */
 export type ApiKeysResolvedOptions = ApiKeysPluginOptions &
-  Required<Pick<ApiKeysPluginOptions, 'authCollection' | 'headerNames' | 'tokenPrefix'>> & {
+  Required<Pick<ApiKeysPluginOptions, 'headerNames' | 'tokenPrefix'>> & {
     collectionSlug: string;
   };
 
@@ -66,7 +67,8 @@ const refuseOnEveryCollection: PayloadPlugin = Object.assign(
 const apiKeys = definePlugin<ApiKeysResolvedOptions>({
   slug: 'plugin-api-keys',
   plugin: ({ config, options }) => {
-    const { authCollection, collectionSlug, headerNames, tokenPrefix } = options;
+    const { collectionSlug, headerNames, tokenPrefix } = options;
+    const authCollection = options.authCollection ?? resolveUserSlug(config);
     const auth = config.collections.find((collection) => collection.slug === authCollection);
     if (!auth || auth.auth === undefined || auth.auth === false) {
       throw new Error(
@@ -162,7 +164,6 @@ const apiKeys = definePlugin<ApiKeysResolvedOptions>({
 export function apiKeysPlugin(options: ApiKeysPluginOptions = {}): Plugin {
   return apiKeys({
     ...options,
-    authCollection: options.authCollection ?? 'users',
     collectionSlug: options.overrides?.slug ?? 'api-keys',
     headerNames: options.headerNames ?? ['x-api-key'],
     tokenPrefix: options.tokenPrefix ?? 'fb',

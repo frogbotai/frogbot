@@ -67,7 +67,8 @@ export const aiPolicyPlugin = definePlugin<AIPolicyPluginOptions | undefined>({
       { authCollection?: unknown; collectionSlug?: unknown } | undefined;
 
     const keysCollection =
-      apiKeys?.authCollection === authCollection && typeof apiKeys.collectionSlug === 'string'
+      typeof apiKeys?.collectionSlug === 'string' &&
+      (apiKeys.authCollection ?? resolveUserSlug(config)) === authCollection
         ? apiKeys.collectionSlug
         : undefined;
 
