@@ -6,7 +6,7 @@ import type { ClientField } from 'payload';
 import { useEffect, useState } from 'react';
 
 import type { InlineAddPicker } from '../../../board/InlineAddCard.js';
-import { findCardField } from '../cards/blocks/cardFields.js';
+import { resolveFieldAtPath } from '../fieldPath.js';
 
 type Option = { label: string; value: string };
 
@@ -158,7 +158,7 @@ export function buildInlinePickers({
   values: Record<string, unknown>;
 }): InlineAddPicker[] {
   return paths.flatMap((path) => {
-    const field = findCardField(fields, path);
+    const field = resolveFieldAtPath(fields, path)?.field;
 
     if (!field) return [];
 

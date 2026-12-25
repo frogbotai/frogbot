@@ -16,9 +16,9 @@ import {
 
 import { canCreateField, collectRequired } from '../Board/inlineAdd.js';
 import { getPath, setPath } from '../cells.js';
+import { resolveFieldAtPath } from '../fieldPath.js';
 import { newRecordData, type WhereDefaultField } from '../groups/whereDefaults.js';
 import { mergePatch } from '../records/saveQueue.js';
-import { resolveFieldAtPath } from './cellEdit/fieldPath.js';
 
 const SYSTEM_PATHS = new Set(['createdAt', 'id', 'updatedAt']);
 

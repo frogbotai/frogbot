@@ -11,11 +11,11 @@ import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 're
 
 import { PanelSection } from '../../elements/PanelSection/index.client.js';
 import { getPath, setPath } from '../cells.js';
+import { resolveFieldAtPath } from '../fieldPath.js';
 import { useNotify } from '../notify.js';
 import { DoneCheck } from '../records/DoneCheck.client.js';
 import { getUseAsDone } from '../records/state.js';
 import { useToggleDone } from '../records/useRecordState.js';
-import { findPanelField } from './config.js';
 import { usePanelLayout } from './PanelConfig.client.js';
 import { useRecordPanel } from './RecordPanelProvider.client.js';
 
@@ -69,7 +69,9 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
   const collectionConfig =
     usePanelLayout()?.collectionConfig ?? getEntityConfig({ collectionSlug });
 
-  const field = findPanelField(collectionConfig.fields, path)?.field as JoinFieldClient | undefined;
+  const field = resolveFieldAtPath(collectionConfig.fields, path)?.field as
+    JoinFieldClient | undefined;
+
   const useAsDone = getUseAsDone(collectionConfig);
   const useAsTitle = collectionConfig.admin?.useAsTitle;
   const titleField = useAsTitle && useAsTitle !== 'id' ? useAsTitle : undefined;

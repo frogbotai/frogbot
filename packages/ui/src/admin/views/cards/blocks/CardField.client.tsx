@@ -5,9 +5,9 @@ import { useTranslation } from '@payloadcms/ui';
 
 import { FieldCell } from '../../../fields/FieldCell/index.client.js';
 import { getPath } from '../../cells.js';
+import { resolveFieldAtPath } from '../../fieldPath.js';
 import type { CardRow } from '../RecordCard.js';
 import { useCardContext } from './CardContext.client.js';
-import { findCardField } from './cardFields.js';
 
 function isEmpty(value: unknown): boolean {
   return (
@@ -32,7 +32,7 @@ export function CardField({
 }) {
   const { collectionConfig, collectionSlug } = useCardContext();
   const { i18n } = useTranslation();
-  const field = findCardField(collectionConfig.fields, path);
+  const field = resolveFieldAtPath(collectionConfig.fields, path)?.field;
   const value = getPath(row, path);
 
   if (!field || isEmpty(value)) return null;

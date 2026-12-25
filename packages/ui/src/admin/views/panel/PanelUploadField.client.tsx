@@ -10,7 +10,7 @@ import {
   useTranslation,
   withCondition,
 } from '@payloadcms/ui';
-import type { SanitizedFieldsPermissions, UploadFieldClient } from 'payload';
+import type { UploadFieldClient } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 import * as qs from 'qs-esm';
 import { type ChangeEvent, useEffect, useRef, useState } from 'react';
@@ -19,8 +19,9 @@ import FileIcon from '../../../icons/icons/FileIcon.js';
 import XIcon from '../../../icons/icons/XIcon.js';
 import { PanelIconButton } from '../../elements/PanelIconButton/index.client.js';
 import { PanelSection } from '../../elements/PanelSection/index.client.js';
+import { resolveFieldAtPath } from '../fieldPath.js';
+import { canUpdateField } from '../fieldPermissions.js';
 import { useNotify } from '../notify.js';
-import { findPanelField } from './config.js';
 import { usePanelLayout } from './PanelConfig.client.js';
 
 type Id = number | string;
@@ -48,21 +49,6 @@ function toIds(value: unknown): Id[] {
   });
 }
 
-function canUpdateField(fields: SanitizedFieldsPermissions | undefined, path: string): boolean {
-  let current = fields;
-
-  for (const name of path.split('.')) {
-    if (current === undefined || current === true) return true;
-    const field = current[name];
-
-    if (field === undefined || field === true) return true;
-    if (!field.update) return false;
-    current = field.fields;
-  }
-
-  return true;
-}
-
 function PanelUploadFieldComponent({ path }: { path: string }) {
   const { config, getEntityConfig } = useConfig();
   const { permissions } = useAuth();
@@ -80,7 +66,8 @@ function PanelUploadFieldComponent({ path }: { path: string }) {
   const latestIds = useRef<Id[]>([]);
 
   const field = layout
-    ? (findPanelField(layout.collectionConfig.fields, path)?.field as UploadFieldClient | undefined)
+    ? (resolveFieldAtPath(layout.collectionConfig.fields, path)?.field as
+        UploadFieldClient | undefined)
     : undefined;
 
   const relationTo = typeof field?.relationTo === 'string' ? field.relationTo : undefined;
@@ -133,7 +120,7 @@ function PanelUploadFieldComponent({ path }: { path: string }) {
     Boolean(field.admin?.readOnly) ||
     !hasSavePermission ||
     Boolean(isTrashed) ||
-    !canUpdateField(docPermissions?.fields, path);
+    !canUpdateField(docPermissions?.fields ?? true, path);
 
   const full = hasMany && typeof field.maxRows === 'number' && ids.length >= field.maxRows;
   const canCreate =

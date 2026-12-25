@@ -1,7 +1,7 @@
 import { getTranslation } from '@payloadcms/translations';
 import type { ClientField } from 'payload';
 
-import { findCardField } from '../cards/blocks/cardFields.js';
+import { resolveFieldAtPath } from '../fieldPath.js';
 import { pinnedValues } from '../groups/keys.js';
 import { describeBoardSort, parseSort } from './data.js';
 import type { BoardInlineAdd } from './inlineAdd.js';
@@ -68,7 +68,7 @@ export function pinnedCardValues(
   const pinned: Record<string, unknown> = Object.assign({}, ...filters.map(pinnedValues));
 
   for (const [path, value] of Object.entries(pinned)) {
-    const field = findCardField(fields, path);
+    const field = resolveFieldAtPath(fields, path)?.field;
 
     if (!field || SYSTEM.has(path)) delete pinned[path];
     else if (field.type === 'relationship' && typeof value === 'string' && /^\d+$/.test(value)) {
@@ -109,7 +109,7 @@ export function groupLabels(
   groupBy: string,
   i18n: Parameters<typeof getTranslation>[1],
 ): { groupLabel: string; noValueLabel: string } {
-  const field = findCardField(fields, groupBy);
+  const field = resolveFieldAtPath(fields, groupBy)?.field;
   const label = (value: unknown, fallback: string) => {
     const text = value ? getTranslation(value as string, i18n) : undefined;
 
@@ -132,7 +132,7 @@ export function boardSortLabel(
   i18n: Parameters<typeof getTranslation>[1],
 ): string | undefined {
   return describeBoardSort(parseSort(sort), (path) => {
-    const field = findCardField(fields, path);
+    const field = resolveFieldAtPath(fields, path)?.field;
     const label =
       field && 'label' in field && field.label
         ? getTranslation(field.label as string, i18n)

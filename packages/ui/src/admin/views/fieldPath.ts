@@ -24,8 +24,9 @@ type Step<TField> = ({ field: TField } | { tab: { fields: AnyField[]; name: stri
 /**
  * A field found by dot path. `parents` are the groups and tabs above it, named ones with a
  * `name` that is part of the path, and the rows, collapsibles and unnamed tabs it sits in.
+ * `parentPath` joins the named ones with dots: `''` at the top.
  */
-export type FieldAtPath<TField> = { field: TField; parents: FieldLookup[] };
+export type FieldAtPath<TField> = { field: TField; parentPath: string; parents: FieldLookup[] };
 
 function findStep<TField extends AnyField>(
   fields: readonly TField[],
@@ -64,7 +65,9 @@ export function resolveFieldAtPath<TField extends AnyField>(
   if (!step) return undefined;
 
   if (rest.length === 0) {
-    return 'field' in step ? { field: step.field, parents: step.containers } : undefined;
+    return 'field' in step
+      ? { field: step.field, parentPath: '', parents: step.containers }
+      : undefined;
   }
 
   const parent =
@@ -77,6 +80,10 @@ export function resolveFieldAtPath<TField extends AnyField>(
   const inner = parent?.fields && resolveFieldAtPath(parent.fields as TField[], rest.join('.'));
 
   return inner
-    ? { field: inner.field, parents: [...step.containers, parent, ...inner.parents] }
+    ? {
+        field: inner.field,
+        parentPath: inner.parentPath ? `${name}.${inner.parentPath}` : name,
+        parents: [...step.containers, parent, ...inner.parents],
+      }
     : undefined;
 }

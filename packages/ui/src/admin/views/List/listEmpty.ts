@@ -1,8 +1,8 @@
 import { getTranslation, type I18nClient } from '@payloadcms/translations';
 import type { PayloadRequest, SanitizedCollectionConfig, Where } from 'payload';
 
+import { resolveFieldAtPath } from '../fieldPath.js';
 import type { ViewEmptyReason } from '../states/ViewStates.js';
-import { resolveFieldAtPath } from './cellEdit/fieldPath.js';
 
 /** Why an empty list is empty, worked out on the server, for its empty state. */
 export type ListEmpty = {

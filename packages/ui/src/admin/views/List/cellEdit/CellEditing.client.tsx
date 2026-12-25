@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 
 import { Tooltip } from '../../../../components/tooltip.js';
 import { copyText } from '../../../../lib/copy-text.js';
+import { resolveFieldAtPath } from '../../fieldPath.js';
 import { useTranslate } from '../../notify.js';
 import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../../panel/recordSteps.js';
@@ -17,7 +18,6 @@ import { useUndoableChange } from '../../undo/useUndoableChange.js';
 import { cellChangeLabel } from './cellChangeLabel.js';
 import { cellCopyText, isCellCopy } from './cellCopy.js';
 import { CellEditor, type CellEditorDone, type CellEditorSaved } from './CellEditor.client.js';
-import { resolveFieldAtPath } from './fieldPath.js';
 
 const RENAME_TYPES = new Set(['text', 'textarea', 'email']);
 
@@ -474,7 +474,6 @@ export function CellEditing({
 
       if (!found) return null;
 
-      const parentPath = found.parents.flatMap(({ name }) => (name ? [name] : [])).join('.');
       const key = cellKey(cell);
 
       return createPortal(
@@ -490,7 +489,7 @@ export function CellEditing({
           values={values?.[cell.rowId]}
           onDone={onDone}
           onSaved={onSaved}
-          parentPath={parentPath}
+          parentPath={found.parentPath}
           path={cell.column}
           permissions={permissions?.collections?.[collectionSlug]}
         />,

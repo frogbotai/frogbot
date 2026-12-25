@@ -1,6 +1,7 @@
 import type { Field, SanitizedCollectionPermission } from 'payload';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { resolveFieldAtPath } from '../../../../../packages/ui/src/admin/views/fieldPath.js';
 import { primeDocPreferences } from '../../../../../packages/ui/src/admin/views/List/cellEdit/cellEditorState.js';
 import { getEditableColumns } from '../../../../../packages/ui/src/admin/views/List/cellEdit/editable.js';
 import { isUnconditional } from '../../../../../packages/ui/src/admin/views/List/cellEdit/editableCells.js';
@@ -215,6 +216,32 @@ describe('getEditableColumns', () => {
         permissions: permissions({ _status: access() }),
       }),
     ).toEqual([]);
+  });
+});
+
+describe('resolveFieldAtPath', () => {
+  it('joins the named groups and tabs above a field, and leaves out rows and unnamed tabs', () => {
+    const nested = [
+      {
+        type: 'tabs',
+        tabs: [
+          {
+            name: 'billing',
+            fields: [
+              {
+                type: 'row',
+                fields: [
+                  { name: 'address', type: 'group', fields: [{ name: 'city', type: 'text' }] },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ];
+
+    expect(resolveFieldAtPath(nested, 'billing.address.city')?.parentPath).toBe('billing.address');
+    expect(resolveFieldAtPath(fields, 'phone')?.parentPath).toBe('');
   });
 });
 

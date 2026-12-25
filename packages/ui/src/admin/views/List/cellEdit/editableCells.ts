@@ -3,7 +3,7 @@ import type { Field, PayloadRequest, SanitizedCollectionConfig, Where } from 'pa
 import { flattenTopLevelFields } from 'payload/shared';
 
 import { getPath } from '../../cells.js';
-import { type AnyField, readField, resolveFieldAtPath } from './fieldPath.js';
+import { type AnyField, readField, resolveFieldAtPath } from '../../fieldPath.js';
 
 type Row = Record<string, unknown>;
 

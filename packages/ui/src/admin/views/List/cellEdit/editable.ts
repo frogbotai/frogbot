@@ -1,8 +1,8 @@
 import { getCellEditMode } from 'frogbot/internal';
 import type { SanitizedCollectionPermission } from 'payload';
 
+import { type AnyField, type FieldLookup, readField, resolveFieldAtPath } from '../../fieldPath.js';
 import { canUpdateField } from '../../fieldPermissions.js';
-import { type AnyField, type FieldLookup, readField, resolveFieldAtPath } from './fieldPath.js';
 
 function isPlain(field: FieldLookup): boolean {
   const { admin, hidden, virtual } = field;

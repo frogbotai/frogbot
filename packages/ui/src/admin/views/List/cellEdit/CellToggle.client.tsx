@@ -6,13 +6,13 @@ import type { ClientField } from 'payload';
 import { createContext, type ReactNode, use, useRef, useTransition } from 'react';
 
 import { setPath } from '../../cells.js';
+import { resolveFieldAtPath } from '../../fieldPath.js';
 import { useTranslate } from '../../notify.js';
 import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
 import { useRecordLabels } from '../../records/recordLabels.js';
 import { useSaveRecord } from '../../records/saveRecord.js';
 import { useUndoableChange } from '../../undo/useUndoableChange.js';
 import { cellChangeLabel } from './cellChangeLabel.js';
-import { resolveFieldAtPath } from './fieldPath.js';
 
 type CellToggleContext = {
   canEdit: (rowId: string, path: string) => boolean;

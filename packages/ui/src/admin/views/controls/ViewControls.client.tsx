@@ -10,7 +10,6 @@ import {
   useTranslation,
   useWindowInfo,
 } from '@payloadcms/ui';
-import type { ClientField } from 'payload';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -18,6 +17,7 @@ import { filterIcon } from '../../../icons/icons/FilterIcon.js';
 import { layersIcon } from '../../../icons/icons/LayersIcon.js';
 import { transferIcon } from '../../../icons/icons/TransferIcon.js';
 import XIcon from '../../../icons/icons/XIcon.js';
+import { resolveFieldAtPath } from '../fieldPath.js';
 import { useTranslate } from '../notify.js';
 import { DisplayControl } from './DisplayControl.client.js';
 import { FilterBuilder, useFilterFields } from './FilterBuilder.client.js';
@@ -62,17 +62,6 @@ function visibleColumns(columns: unknown): string[] {
   return Array.isArray(list)
     ? list.filter((item): item is string => typeof item === 'string' && !item.startsWith('-'))
     : [];
-}
-
-function fieldAt(fields: ClientField[], path: string): ClientField | undefined {
-  const [head, ...rest] = path.split('.');
-  const field = fields.find((item) => 'name' in item && item.name === head);
-
-  if (!field || !rest.length) return field;
-
-  return 'fields' in field && Array.isArray(field.fields)
-    ? fieldAt(field.fields, rest.join('.'))
-    : field;
 }
 
 function usePhoneToolbar(ref: React.RefObject<HTMLDivElement | null>): boolean {
@@ -168,7 +157,10 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
     sort: enableSort ? query?.sort : undefined,
   });
 
-  const sortField = state.sort ? fieldAt(collectionConfig.fields, state.sort) : undefined;
+  const sortField = state.sort
+    ? resolveFieldAtPath(collectionConfig.fields, state.sort)?.field
+    : undefined;
+
   const translated =
     sortField && 'label' in sortField && sortField.label
       ? getTranslation(sortField.label as Parameters<typeof getTranslation>[0], i18n)

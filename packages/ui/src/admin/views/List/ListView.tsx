@@ -22,6 +22,7 @@ import {
   type RuntimeCollectionView,
 } from '../collectionViews.js';
 import { deleteAccess } from '../deleteAccess.js';
+import { resolveFieldAtPath } from '../fieldPath.js';
 import { buildFrameSlots } from '../frame.js';
 import { selectPath } from '../groups/resolve.js';
 import { redirectRecordParam } from '../panel/redirectRecord.js';
@@ -39,7 +40,6 @@ import {
 } from '../viewSetup.js';
 import { getEditableColumns } from './cellEdit/editable.js';
 import { findEditableCells, isUnconditional, readCellValues } from './cellEdit/editableCells.js';
-import { resolveFieldAtPath } from './cellEdit/fieldPath.js';
 import { DefaultListView } from './DefaultListView.client.js';
 import { defaultColumnWidth, readGridSettings, type WidthField } from './grid/grid.js';
 import type { ListGridSettings } from './grid/ListGrid.client.js';

@@ -6,9 +6,9 @@ import { Tooltip } from '../../../../components/tooltip.js';
 import { UserAvatar } from '../../../../components/user-avatar.js';
 import { useUserAvatar } from '../../../utilities/useUserAvatar.js';
 import { getPath } from '../../cells.js';
+import { resolveFieldAtPath } from '../../fieldPath.js';
 import type { CardRow } from '../RecordCard.js';
 import { useCardContext } from './CardContext.client.js';
-import { findCardField } from './cardFields.js';
 
 const SHOWN = 3;
 
@@ -76,7 +76,7 @@ export function AssigneeAvatars({
 }) {
   const { collectionConfig, userSlug } = useCardContext();
   const { getEntityConfig } = useConfig();
-  const field = findCardField(collectionConfig.fields, path);
+  const field = resolveFieldAtPath(collectionConfig.fields, path)?.field;
 
   if (field?.type !== 'relationship' || field.relationTo !== userSlug) return null;
 
