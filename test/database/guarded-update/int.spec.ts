@@ -396,7 +396,7 @@ describe('update with ifUnchanged', () => {
         collection: notesSlug,
         id,
         locale: 'es',
-        fallbackLocale: false,
+        fallbackLocale: 'none',
         overrideAccess: true,
       });
 
@@ -509,11 +509,11 @@ describe('update with ifUnchanged', () => {
 
   it('types ifUnchanged keys from the collection fields', () => {
     const typo = () =>
+      // @ts-expect-error -- `closeDat` isn't a field of deals.
       booted.frogbot.update({
         collection: dealsSlug,
         id: 1,
         data: { closeDate: DEC_16 },
-        // @ts-expect-error -- `closeDat` isn't a field of deals.
         ifUnchanged: { closeDat: DEC_18 },
       });
 
