@@ -6,6 +6,7 @@ import { fromPayloadFields } from '../seams/config.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { CollectionSlug } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { getWherePaths } from '../utilities/getWherePaths.js';
 import {
   describeSearchIndex,
   searchFilterUnsupported,
@@ -102,26 +103,6 @@ function getRankedPaths(index: SearchIndexDescriptor, mode: SearchMode): string[
     ...(mode !== 'vector' ? (index.lexical?.fields.map(({ path }) => path) ?? []) : []),
     ...(mode !== 'lexical' && index.vector ? [index.vector.path] : []),
   ];
-}
-
-function getFilterPaths(where: Where): string[] {
-  const paths = new Set<string>();
-
-  function visit(predicate: Where): void {
-    for (const [path, value] of Object.entries(predicate)) {
-      if (path === 'and' || path === 'or') {
-        for (const item of value as Where[]) visit(item);
-
-        continue;
-      }
-
-      paths.add(path);
-    }
-  }
-
-  visit(where);
-
-  return [...paths];
 }
 
 function isReadGuarded(nodes: Map<string, SearchFieldNode[]>, path: string): boolean {
@@ -296,7 +277,7 @@ async function runSearch<T extends CollectionSlug>(
   });
 
   if (nodes) {
-    if (getFilterPaths(where).some((path) => isReadGuarded(nodes, path))) {
+    if (getWherePaths(where).some((path) => isReadGuarded(nodes, path))) {
       throw searchFilterUnsupported(
         `${label} cannot filter a field with document-dependent read access.`,
       );

@@ -18,10 +18,10 @@ import {
 import type { FrogBot } from '../frogbot.js';
 import { toFrogBotRequest, toPayloadRequest } from '../seams/request.js';
 import type { CollectionSlug } from '../types/generated.js';
+import { getWherePaths } from '../utilities/getWherePaths.js';
 import { aggregateInvalid, describeAggregate } from './errors.js';
 import {
   type AggregateFieldHop,
-  getWherePaths,
   resolveAggregateField,
   type ResolvedAggregateField,
 } from './resolveField.js';
