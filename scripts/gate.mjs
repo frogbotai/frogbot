@@ -118,7 +118,11 @@ export const PROJECTS = testRun.filter((_, index) => testRun[index - 1] === '--p
 export function gateJobs({ files, templates }) {
   return [
     ...stepJobs,
-    { name: 'build examples and fixtures', run: 'pnpm build:apps', services: false },
+    {
+      name: 'build examples and fixtures',
+      run: `pnpm -r --filter '!./templates/*' --filter '!./packages/**' build`,
+      services: false,
+    },
     ...templates.map((name) => ({
       name: `build templates/${name}`,
       run: `TEMPLATE=${quote(name)} pnpm build:templates`,
