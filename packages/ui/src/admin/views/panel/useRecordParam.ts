@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 
 import { afterRefresh } from '../records/useLiveRefresh.js';
 import { onSheetEntry, replaceRecordParam } from './panelNavigation.js';
@@ -15,7 +15,7 @@ export type WriteRecordParam = (...args: Parameters<typeof replaceRecordParam>) 
 export function useRecordParam(): WriteRecordParam {
   const waiting = useRef<{ cancel?: () => void; push: boolean }>({ push: false });
 
-  useEffect(
+  useLayoutEffect(
     () => () => {
       waiting.current.cancel?.();
       waiting.current = { push: false };
@@ -32,7 +32,8 @@ export function useRecordParam(): WriteRecordParam {
 
     waiting.current.cancel = afterRefresh(() => {
       waiting.current = { push: false };
-      replaceRecordParam(param, { keep, push: pushes && !onSheetEntry() });
+
+      return replaceRecordParam(param, { keep, push: pushes && !onSheetEntry() });
     });
   }, []);
 }

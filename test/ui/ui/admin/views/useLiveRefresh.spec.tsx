@@ -215,7 +215,7 @@ describe('refreshes that take a while', () => {
     unmount();
   });
 
-  it('keeps refreshing when the component that started one goes away', async () => {
+  it('waits for the running refresh when a component that asked for one goes away', async () => {
     const { rerender, unmount } = await open();
 
     await later(() => {
@@ -225,7 +225,51 @@ describe('refreshes that take a while', () => {
 
     await later(() => rerender(<Page editor={false} />));
 
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    await land();
+
     expect(refresh).toHaveBeenCalledTimes(2);
+
+    unmount();
+  });
+
+  it('refreshes the next page for nothing that waited on the page before', async () => {
+    const { rerender, unmount } = await open();
+    const landed = vi.fn();
+
+    await later(() => void save());
+
+    await later(() => {
+      void save().then(landed);
+      live();
+    });
+
+    await later(() => vi.advanceTimersByTime(LIVE_REFRESH_INTERVAL * 5));
+    await later(() => rerender(<Page editor={false} view={false} />));
+
+    expect(landed).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    unmount();
+  });
+
+  it('keeps the next list working after a change that arrived once its list had closed', async () => {
+    const { rerender, unmount } = await open();
+    const landed = vi.fn();
+
+    await later(() => rerender(<Page editor={false} view={false} />));
+    live();
+    vi.advanceTimersByTime(LIVE_REFRESH_INTERVAL);
+
+    expect(refresh).not.toHaveBeenCalled();
+
+    await later(() => rerender(<Page />));
+    await later(() => void save().then(landed));
+    await land();
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(landed).toHaveBeenCalledTimes(1);
 
     unmount();
   });

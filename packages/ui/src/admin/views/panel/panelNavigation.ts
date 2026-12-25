@@ -1,7 +1,7 @@
 import type { ClientCollectionConfig, SanitizedPermissions } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 
-import { shallowRouteState } from '../../utilities/shallowRoute.js';
+import { shallowPopEvent, shallowRouteState } from '../../utilities/shallowRoute.js';
 import { getPanelSettings, type PanelSettings } from './config.js';
 import type {
   RecordPanelContextValue,
@@ -66,21 +66,28 @@ export function onSheetEntry(): boolean {
  * Closing a sheet that pushed its entry goes back over it instead, leaving no entry behind, even
  * a Create sheet, whose URL has no `?record=` to clear;
  * `keep` clears `?record=` but keeps that entry, for a sheet that stays open on a new record.
+ * Returns a promise of the move when it goes back, since the browser changes the URL later.
  */
 export function replaceRecordParam(
   param: string | undefined,
   { keep = false, push = false }: { keep?: boolean; push?: boolean } = {},
-) {
+): Promise<void> | undefined {
   const pushed = onSheetEntry();
 
   if (param === undefined && pushed && !keep && !push) {
+    const moved = new Promise<void>((resolve) => {
+      for (const event of ['popstate', shallowPopEvent]) {
+        window.addEventListener(event, () => resolve(), { capture: true, once: true });
+      }
+    });
+
     window.history.back();
 
-    return;
+    return moved;
   }
 
   const url = new URL(window.location.href);
-  if ((url.searchParams.get('record') ?? undefined) === param && !push) return;
+  if ((url.searchParams.get('record') ?? undefined) === param && !push) return undefined;
 
   if (param === undefined) url.searchParams.delete('record');
   else url.searchParams.set('record', param);
@@ -94,6 +101,8 @@ export function replaceRecordParam(
 
   if (push) window.history.pushState(state, '', href);
   else window.history.replaceState(state, '', href);
+
+  return undefined;
 }
 
 export function isNewTabClick(event?: RecordPanelOpenOptions) {

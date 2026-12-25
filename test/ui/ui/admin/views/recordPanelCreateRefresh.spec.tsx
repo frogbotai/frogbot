@@ -1,5 +1,5 @@
 import { act, render } from '@testing-library/react';
-import { Suspense, use, useState } from 'react';
+import { type ReactNode, Suspense, use, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -32,7 +32,7 @@ vi.mock('@payloadcms/ui', () => ({
 const { RecordPanelProvider, useRecordPanel } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js');
 
-const { useLiveRefresh } =
+const { useLiveRefresh, usePageRefresh } =
   await import('../../../../../packages/ui/src/admin/views/records/useLiveRefresh.js');
 
 const { whenChangesFree } = await import('../../../../../packages/ui/src/hooks/use-change-hold.js');
@@ -177,7 +177,20 @@ describe('the record panel’s create form and live refreshes', () => {
 describe('?record= while a refresh is in flight', () => {
   const shown = Promise.resolve();
   let land: () => void;
+  let save: ReturnType<typeof usePageRefresh>;
   let show: (rows: Promise<void>) => void;
+
+  function Panel() {
+    panel = useRecordPanel();
+
+    return null;
+  }
+
+  function Frame({ children }: { children: ReactNode }) {
+    save = usePageRefresh();
+
+    return children;
+  }
 
   function Rows() {
     const [rows, setRows] = useState(shown);
@@ -196,23 +209,31 @@ describe('?record= while a refresh is in flight', () => {
 
   const landed = () => later(() => land());
 
-  async function openWhileRefreshing(phone = false) {
+  async function openList({ phone = false, view = <Panel /> } = {}) {
     vi.stubGlobal('matchMedia', () => ({ matches: phone }));
 
     let rendered: ReturnType<typeof render>;
 
     await act(async () => {
       rendered = render(
-        <RecordPanelProvider collectionSlug="tasks">
-          <View />
-          <Suspense>
-            <Rows />
-          </Suspense>
-        </RecordPanelProvider>,
+        <Frame>
+          <RecordPanelProvider collectionSlug="tasks">
+            {view}
+            <Suspense>
+              <Rows />
+            </Suspense>
+          </RecordPanelProvider>
+        </Frame>,
       );
 
       await shown;
     });
+
+    return rendered!;
+  }
+
+  async function openWhileRefreshing(phone = false) {
+    const rendered = await openList({ phone, view: <View /> });
 
     await later(() => {
       refresh();
@@ -221,7 +242,7 @@ describe('?record= while a refresh is in flight', () => {
 
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
 
-    return rendered!;
+    return rendered;
   }
 
   beforeEach(() => {
@@ -289,7 +310,9 @@ describe('?record= while a refresh is in flight', () => {
   });
 
   it('leaves the URL of the next page alone when the view goes away first', async () => {
-    const { unmount } = await openWhileRefreshing();
+    const { unmount } = await openList();
+
+    await later(() => void save());
 
     await later(() => panel.open('2'));
     window.history.replaceState(null, '', '/admin/collections/notes');
@@ -297,5 +320,29 @@ describe('?record= while a refresh is in flight', () => {
     await landed();
 
     expect(recordParam()).toBeNull();
+  });
+
+  it('starts the next refresh only once a closed phone sheet has left the URL', async () => {
+    vi.useRealTimers();
+
+    const { unmount } = await openList({ phone: true });
+    const seen: (null | string)[] = [];
+
+    const popped = new Promise((resolve) => {
+      window.addEventListener('popstate', resolve, { once: true });
+    });
+
+    await later(() => panel.open('2'));
+    await later(() => void save());
+    await later(() => void save());
+    await later(() => panel.close());
+
+    mocks.refresh.mockImplementation(() => seen.push(recordParam()));
+    await landed();
+    await act(() => popped);
+
+    expect(seen).toEqual([null]);
+
+    unmount();
   });
 });

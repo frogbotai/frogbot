@@ -10,12 +10,14 @@ export const LIVE_REFRESH_INTERVAL = 1000;
 
 type Refresh = () => void;
 
-type Host = (run: Run) => void;
+type Change = () => Promise<void> | undefined;
 
-type Run = { done: (() => void)[]; host?: Host; navigate?: () => void };
+type Host = { refresh: Refresh; show: (run: Run) => void };
+
+type Run = { done: (() => void)[]; hosts?: Set<Host>; landed?: boolean; navigate?: () => void };
 
 const page: {
-  after: Set<() => void>;
+  after: Set<Change>;
   cancel?: () => void;
   held: boolean;
   holds: number;
@@ -40,19 +42,34 @@ function start(run: Run): void {
   clearLive();
   page.last = Date.now();
   page.running = run;
-  run.host = host;
-  host(run);
+  run.hosts = new Set(page.hosts);
+
+  startTransition(() => {
+    page.hosts.forEach(({ show }) => show(run));
+    (run.navigate ?? host.refresh)();
+  });
 }
 
 function land(run: Run): void {
-  if (page.running !== run) return;
+  if (page.running !== run || run.landed) return;
 
   const after = [...page.after];
 
-  page.running = undefined;
+  run.landed = true;
   page.after.clear();
-  after.forEach((change) => change());
+
+  const moves = after.map((change) => change()).filter((move) => move !== undefined);
+
   run.done.forEach((resolve) => resolve());
+
+  if (moves.length) void Promise.all(moves).then(() => proceed(run));
+  else proceed(run);
+}
+
+function proceed(run: Run): void {
+  if (page.running !== run) return;
+
+  page.running = undefined;
 
   if (!page.hosts.size) return;
 
@@ -63,10 +80,14 @@ function land(run: Run): void {
 }
 
 function leave(host: Host): void {
-  page.hosts.delete(host);
-  if (page.running?.host === host) land(page.running);
-  if (page.hosts.size) return;
+  const { hosts, running } = page;
 
+  hosts.delete(host);
+  running?.hosts?.delete(host);
+  if (running && !running.hosts?.size) land(running);
+  if (hosts.size) return;
+
+  page.running = undefined;
   page.waiting.splice(0).forEach(({ done }) => done.forEach((resolve) => resolve()));
   page.last = 0;
   clearLive();
@@ -93,6 +114,7 @@ function fire(): void {
 }
 
 function schedule(): void {
+  if (!page.hosts.size) return;
   if (page.timer !== undefined || page.cancel || page.held) return;
 
   page.timer = setTimeout(
@@ -140,11 +162,7 @@ function useHost(): Refresh {
   }, [shown]);
 
   useEffect(() => {
-    const host: Host = (run) =>
-      startTransition(() => {
-        setShown(run);
-        (run.navigate ?? refresh)();
-      });
+    const host: Host = { refresh, show: setShown };
 
     page.hosts.add(host);
 
@@ -174,11 +192,12 @@ export function useRefreshHold(active: boolean): void {
 /**
  * Runs a shallow change of the URL at once, or as soon as the running refresh has landed and before
  * the next one starts. Next.js can't match a refresh to a URL that changed under it, and reloads
- * the whole page at the old one. Returns the cancel of a change that hasn't run.
+ * the whole page at the old one. A change that goes back in the history returns a promise of the
+ * move, which the next refresh waits for. Returns the cancel of a change that hasn't run.
  */
-export function afterRefresh(change: () => void): () => void {
+export function afterRefresh(change: Change): () => void {
   if (page.running) page.after.add(change);
-  else change();
+  else void change();
 
   return () => page.after.delete(change);
 }
