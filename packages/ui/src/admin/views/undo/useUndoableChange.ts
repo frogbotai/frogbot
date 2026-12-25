@@ -1,10 +1,16 @@
 'use client';
 
-import { useConfig, useTranslation } from '@payloadcms/ui';
+import { useConfig } from '@payloadcms/ui';
 import { formatAdminURL } from 'payload/shared';
 import { createElement, useCallback, useEffect, useMemo } from 'react';
 
-import { createNotify, dismissToast, showUndoToast, type Translate } from '../notify.js';
+import {
+  createNotify,
+  dismissToast,
+  showUndoToast,
+  type Translate,
+  useTranslate,
+} from '../notify.js';
 import type { SavePatch } from '../records/saveQueue.js';
 import {
   pendingSaves,
@@ -122,21 +128,21 @@ export type UndoRemoveProps = {
  */
 export function useUndoableChange() {
   const { config } = useConfig();
-  const { i18n } = useTranslation();
+  const t = useTranslate();
   const saveRecord = useSaveRecord();
   const api = config.routes.api;
 
   useEffect(() => {
-    translate = i18n.t as Translate;
-  }, [i18n]);
+    translate = t;
+  }, [t]);
 
   const offer = useCallback(
     (change: UndoOffer) => {
-      translate = i18n.t as Translate;
+      translate = t;
 
       return undoToasts().push(change);
     },
-    [i18n],
+    [t],
   );
 
   const record = useCallback(

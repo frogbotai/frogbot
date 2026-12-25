@@ -16,7 +16,7 @@ import { type CardThumbnail, hasCardImage } from '../cards/thumbnail.js';
 import { appendQuery, getPath, setPath } from '../cells.js';
 import { adjustGroupCount, getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
-import { sentence, type Translate, useNotify } from '../notify.js';
+import { sentence, useNotify, useTranslate } from '../notify.js';
 import { useOverlaidRows } from '../panel/panelOverlay.client.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
@@ -143,7 +143,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
   const labels = useRecordLabels();
   const undo = useUndoableChange();
   const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const totals = useBoardTotals({
     api: config.routes.api,
     collectionSlug: props.collectionSlug,

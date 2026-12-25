@@ -1,11 +1,10 @@
 'use client';
 
-import { useTranslation } from '@payloadcms/ui';
 import type { Column } from 'payload';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { getPath, mergePaths, setPath } from '../cells.js';
-import { type Translate } from '../notify.js';
+import { useTranslate } from '../notify.js';
 import {
   toggleRecord,
   useRecordPanel,
@@ -89,8 +88,7 @@ export function useScheduleTray<T extends ScheduleRow & Record<string, unknown>>
   /** Reloads the count and rows, such as after a save elsewhere. */
   refresh: () => void;
 } {
-  const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const panel = useRecordPanel();
   const saveRecord = useSaveRecord();
   const labels = useRecordLabels();

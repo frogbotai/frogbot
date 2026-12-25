@@ -26,7 +26,7 @@ import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { useWidth } from '../../../calendar/useWidth.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { getPath, setPath } from '../cells.js';
-import { type Translate, useNotify } from '../notify.js';
+import { useNotify, useTranslate } from '../notify.js';
 import { keepSource, useOverlaidRows } from '../panel/panelOverlay.client.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns } from '../preferences.js';
@@ -115,8 +115,8 @@ export function CalendarViewClient({
   zoom?: number;
 }) {
   const { config, getEntityConfig } = useConfig();
-  const { i18n, t: translate } = useTranslation();
-  const t = translate as Translate;
+  const { i18n } = useTranslation();
+  const t = useTranslate();
   const labels = useRecordLabels();
   const undo = useUndoableChange();
   const { columns } = useTableColumns();

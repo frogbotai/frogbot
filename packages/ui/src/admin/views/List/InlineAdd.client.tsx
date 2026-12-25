@@ -29,7 +29,7 @@ import { useChangeHold } from '../../../hooks/use-change-hold.js';
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
 import { getPath, setPath } from '../cells.js';
 import type { DeleteAccess } from '../deleteAccess.js';
-import { sentence, type Translate } from '../notify.js';
+import { sentence, useTranslate } from '../notify.js';
 import { useRecordPanel } from '../panel/RecordPanelProvider.client.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { mergePatch } from '../records/saveQueue.js';
@@ -244,7 +244,7 @@ export function InlineAddRows({
 }) {
   const { config, getEntityConfig } = useConfig();
   const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const locale = useLocale();
   const router = useRouter();
   const panel = useRecordPanel();

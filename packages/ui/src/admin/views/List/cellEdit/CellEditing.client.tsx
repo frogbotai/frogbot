@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 
 import { Tooltip } from '../../../../components/tooltip.js';
 import { copyText } from '../../../../lib/copy-text.js';
-import { type Translate } from '../../notify.js';
+import { useTranslate } from '../../notify.js';
 import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../../panel/recordSteps.js';
 import type { RecordPanelCellEdit } from '../../panel/types.js';
@@ -111,7 +111,7 @@ export function CellEditing({
   const panel = useRecordPanel();
   const locale = useLocale();
   const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const undo = useUndoableChange();
   const labels = useRecordLabels();
   const [active, setActive] = useState<ActiveCell>();

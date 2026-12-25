@@ -20,7 +20,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { UserAvatar } from '../../../components/user-avatar.js';
 import CheckIcon from '../../../icons/icons/CheckIcon.js';
 import { useUserAvatar } from '../../utilities/useUserAvatar.js';
-import type { Translate } from '../notify.js';
+import { useTranslate } from '../notify.js';
 import { emptyText } from './emptyText.js';
 import { PanelFieldLabel } from './PanelFieldLabel.client.js';
 
@@ -69,7 +69,7 @@ function PersonLabel({ person, name }: { name?: string; person: Person }) {
  */
 export function PanelPersonField({ field, path, readOnly = false }: PanelPersonFieldProps) {
   const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const { user } = useAuth();
   const { config, getEntityConfig } = useConfig();
   const { filterOptions, setValue, showError, value } = useField<unknown>({ path });

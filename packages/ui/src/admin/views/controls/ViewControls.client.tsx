@@ -18,7 +18,7 @@ import { filterIcon } from '../../../icons/icons/FilterIcon.js';
 import { layersIcon } from '../../../icons/icons/LayersIcon.js';
 import { transferIcon } from '../../../icons/icons/TransferIcon.js';
 import XIcon from '../../../icons/icons/XIcon.js';
-import { type Translate } from '../notify.js';
+import { useTranslate } from '../notify.js';
 import { DisplayControl } from './DisplayControl.client.js';
 import { FilterBuilder, useFilterFields } from './FilterBuilder.client.js';
 import { countFilters } from './filterRows.js';
@@ -151,7 +151,7 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
   const [row, setRow] = useState<HTMLElement | null>(null);
   const { query, refineListData } = useListQuery();
   const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const phone = usePhoneToolbar(wrapperRef);
   const filterFields = useFilterFields(collectionConfig.slug, collectionConfig.fields);
   const filterCount = useMemo(() => {

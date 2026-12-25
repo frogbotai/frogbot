@@ -32,7 +32,7 @@ import { getModeLabels, getRangeWhere, resolveEventColor } from '../Calendar/dat
 import { getDatePath, getPath, mergePaths, setPath } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
-import { type Translate } from '../notify.js';
+import { useTranslate } from '../notify.js';
 import { keepSource, useOverlaidRows } from '../panel/panelOverlay.client.js';
 import { toggleRecord, useRecordPanel } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns, getViewPreferenceKey, patchPreference } from '../preferences.js';
@@ -146,7 +146,7 @@ export function TimelineViewClient({
   const saveRecord = useSaveRecord();
   const labels = useRecordLabels();
   const undo = useUndoableChange();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const timeZone = useBrowserTimeZone();
   const { serverFunction } = useServerFunctions();
   const savedBands = JSON.stringify([initialCollapsed, initialBandWidth ?? null]);

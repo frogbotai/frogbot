@@ -25,7 +25,7 @@ import { type ComponentType, useEffect, useRef, useState } from 'react';
 import { hasOptionColors } from '../../fields/optionColor.js';
 import { ReadOnlyField } from '../../fields/ReadOnly/index.client.js';
 import { useRecordDateField } from '../../fields/RecordDate/useRecordDateField.client.js';
-import { type Translate } from '../notify.js';
+import { useTranslate } from '../notify.js';
 import { AUTO_ROWS_SHOWN, getPanelRowsPreferenceKey } from './config.js';
 import { emptyText } from './emptyText.js';
 import { type PanelRow, usePanelLayout } from './PanelConfig.client.js';
@@ -187,8 +187,7 @@ function PanelProperty({
  */
 export function RecordPanelProperties() {
   const layout = usePanelLayout();
-  const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const { docPermissions, hasSavePermission, isTrashed } = useDocumentInfo();
   const { getPreference, setPreference } = usePreferences();
   const slug = layout?.collectionConfig.slug ?? '';

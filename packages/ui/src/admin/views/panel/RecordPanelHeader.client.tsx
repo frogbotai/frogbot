@@ -29,7 +29,7 @@ import EyeIcon from '../../../icons/icons/EyeIcon.js';
 import { PanelIconButton } from '../../elements/PanelIconButton/index.client.js';
 import { setPath } from '../cells.js';
 import { deleteAccess } from '../deleteAccess.js';
-import { sentence, type Translate, useNotify } from '../notify.js';
+import { sentence, useNotify, useTranslate } from '../notify.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { SaveRecordError } from '../records/saveRecordError.js';
@@ -179,7 +179,7 @@ export function RecordPanelHeader({ actions, publish }: RecordPanelHeaderProps) 
 
   const canCreate = Boolean(permissions?.collections?.[collectionSlug]?.create);
   const trash = Boolean(collectionConfig.trash);
-  const tr = i18n.t as Translate;
+  const tr = useTranslate();
   const isEditing = id !== undefined && id !== null && id !== '';
 
   useEffect(() => {

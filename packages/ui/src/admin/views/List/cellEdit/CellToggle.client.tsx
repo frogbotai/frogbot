@@ -6,7 +6,7 @@ import type { ClientField } from 'payload';
 import { createContext, type ReactNode, use, useRef, useTransition } from 'react';
 
 import { setPath } from '../../cells.js';
-import { type Translate } from '../../notify.js';
+import { useTranslate } from '../../notify.js';
 import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
 import { useRecordLabels } from '../../records/recordLabels.js';
 import { useSaveRecord } from '../../records/saveRecord.js';
@@ -45,7 +45,7 @@ export function CellToggleProvider({
   const undo = useUndoableChange();
   const labels = useRecordLabels();
   const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const [, startTransition] = useTransition();
   const unsaved = useRef(new Map<string, { before: boolean; token: number }>());
   const collection = getEntityConfig({ collectionSlug });
