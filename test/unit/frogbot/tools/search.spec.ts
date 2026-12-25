@@ -274,15 +274,15 @@ describe('searchTool sources', () => {
     return { ctx, find };
   }
 
-  it('gives one source per readable hit, titled from the hit', async () => {
-    const { ctx, find } = sourcesCtx({ docs: [{ id: 2, title: 'Stale' }] });
+  it('gives one source per readable hit, titled from a fresh read', async () => {
+    const { ctx, find } = sourcesCtx({ docs: [{ id: 2, title: 'Fresh' }] });
     const hits = [
       { id: 2, score: 0.9, title: 'Second' },
       { id: 1, score: 0.4, title: 'First' },
     ];
 
     expect(await searchTool(base).sources!({ hits }, ctx, { query: 'q' })).toEqual([
-      { collection: 'posts', id: 2, title: 'Second' },
+      { collection: 'posts', id: 2, title: 'Fresh' },
     ]);
     expect(find).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: { in: [2, 1] } }, overrideAccess: false }),
@@ -311,7 +311,7 @@ describe('searchTool sources', () => {
     });
   });
 
-  it('titles by id when the collection has no useAsTitle, and falls back to id for an empty title', async () => {
+  it('titles by id when the collection has no useAsTitle, and gives no title for an empty one', async () => {
     expect(
       await searchTool(base).sources!(
         { hits: [{ id: 7, score: 1 }] },
@@ -326,7 +326,7 @@ describe('searchTool sources', () => {
       await searchTool(base).sources!({ hits: [{ id: 3, score: 1, title: '' }] }, ctx, {
         query: 'q',
       }),
-    ).toEqual([{ collection: 'posts', id: 3, title: '3' }]);
+    ).toEqual([{ collection: 'posts', id: 3 }]);
   });
 
   it('gives no sources for a result without hits', async () => {

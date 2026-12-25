@@ -485,6 +485,7 @@ describe('recordTools', () => {
       docs: [
         { id: 1, title: 'Home' },
         { id: 3, title: '' },
+        { id: 4, title: 0 },
       ],
       errors: [],
     };
@@ -501,6 +502,7 @@ describe('recordTools', () => {
     ).toEqual([
       { collection: 'tasks', id: 1, title: 'Home' },
       { collection: 'tasks', id: 3 },
+      { collection: 'tasks', id: 4, title: '0' },
     ]);
   });
 
