@@ -49,7 +49,13 @@ describe('undo an agent edit', () => {
   });
 
   beforeEach(async () => {
-    Object.assign(switches, { failHook: false, failValidation: false, hideAmount: false });
+    Object.assign(switches, {
+      failHook: false,
+      failValidation: false,
+      hideAmount: false,
+      lockStage: false,
+    });
+
     await clearAndSeed(booted.frogbot, 'empty');
     editor = await createUser('editor@undo.test', 'editor');
     viewer = await createUser('viewer@undo.test', 'viewer');
@@ -413,6 +419,38 @@ describe('undo an agent edit', () => {
       expect(results.map(({ change: { state } }) => state)).toEqual(['undone', 'undone']);
       expect(await versions()).toBe(count + 1);
       expect((await readDeal(deal.id)).stage).toBe('qualified');
+    });
+
+    it('marks both changes undone when two fields of one message are undone together', async () => {
+      const deal = await createDeal();
+      const { messageId, output } = await editDealDate(deal.id);
+      const date = changeOf(output, 'closeDate');
+      const stage = changeOf(output, 'stage');
+
+      await Promise.all([undo(messageId, date), undo(messageId, stage)]);
+
+      expect(await readDeal(deal.id)).toMatchObject({
+        closeDate: '2026-12-16T00:00:00.000Z',
+        stage: 'qualified',
+      });
+      expect((await storedChange(messageId, date.id)).state).toBe('undone');
+      expect((await storedChange(messageId, stage.id)).state).toBe('undone');
+      expect((await undo(messageId, date)).change.state).toBe('undone');
+    });
+
+    it('refuses, and leaves the change undoable, when the user may not update the field', async () => {
+      const deal = await createDeal();
+      const { messageId, output } = await editDealDate(deal.id);
+      const change = changeOf(output, 'stage');
+
+      switches.lockStage = true;
+
+      await expect(undo(messageId, change)).rejects.toMatchObject({ code: 'auth.forbidden' });
+
+      switches.lockStage = false;
+
+      expect((await readDeal(deal.id)).stage).toBe('proposal');
+      expect((await storedChange(messageId, change.id)).state).toBe('undoable');
     });
 
     it('leaves the change undoable and returns the error when a hook rejects it', async () => {

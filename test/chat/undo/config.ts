@@ -27,7 +27,12 @@ const Users: CollectionConfig = {
 const fields: CollectionConfig['fields'] = [
   { name: 'title', type: 'text', required: true },
   { name: 'closeDate', type: 'date' },
-  { name: 'stage', type: 'select', options: ['qualified', 'proposal', 'won'] },
+  {
+    name: 'stage',
+    type: 'select',
+    options: ['qualified', 'proposal', 'won'],
+    access: { update: () => !switches.lockStage },
+  },
   { name: 'notes', type: 'textarea' },
   {
     name: 'amount',
