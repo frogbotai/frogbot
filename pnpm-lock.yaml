@@ -1981,9 +1981,6 @@ importers:
       to-snake-case:
         specifier: 1.0.0
         version: 1.0.0
-      tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
       yauzl:
         specifier: 3.4.0
         version: 3.4.0
