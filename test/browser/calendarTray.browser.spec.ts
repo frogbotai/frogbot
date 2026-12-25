@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test, type TestInfo } from '@playwright/test';
 
+import { installClock } from './__helpers/clock';
 import { tasksSlug } from './fixtures/question/shared';
 
 const now = '2026-09-08T15:00:00.000Z';
@@ -39,17 +40,23 @@ const read = async (page: Page, id: string) =>
     endsAt?: string | null;
   };
 
+const settled = (page: Page) =>
+  page
+    .locator('.frog-tray')
+    .evaluate((tray) =>
+      Promise.all(tray.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+    );
+
 async function lift(page: Page, title: string) {
+  await settled(page);
+
   const row = await boxOf(page.locator('.frog-tray__row', { hasText: title }));
 
   await page.mouse.move(row.x + 40, row.y + row.height / 2);
   await page.mouse.down();
   await page.mouse.move(row.x + 20, row.y + row.height / 2, { steps: 3 });
   await expect(page.locator('.frog-tray')).toHaveClass(/frog-tray--collapsed/);
-
-  await page
-    .locator('.frog-tray')
-    .evaluate((tray) => Promise.all(tray.getAnimations().map((animation) => animation.finished)));
+  await settled(page);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -61,7 +68,7 @@ test.beforeEach(async ({ page }) => {
   });
 
   await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
-  await page.clock.setFixedTime(now);
+  await installClock(page, now);
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 
   await create(page, {

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import type { UIMessage } from 'ai';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -6,8 +6,15 @@ import { describe, expect, it } from 'vitest';
 import { LinkedRecords } from '../../../../packages/ui/src/chat/linked-records';
 import { MessageList } from '../../../../packages/ui/src/chat/message-list';
 import { MessagePart } from '../../../../packages/ui/src/chat/message-part';
+import { useToolViews } from '../../../../packages/ui/src/chat/panel/tool-views';
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
 import { SourceList } from '../../../../packages/ui/src/chat/source-list';
+import { LiveContext } from '../../../../packages/ui/src/chat/use-paced-text';
+import {
+  type SidePanelContextValue,
+  SidePanelProvider,
+  useSidePanel,
+} from '../../../../packages/ui/src/components/side-panel-host';
 
 const adapter = { loadManifest: () => new Promise(() => undefined) } as never;
 const sourceHref = ({ collection, id }: { collection: string; id: number | string }) =>
@@ -176,6 +183,28 @@ describe('a source the answer links inline', () => {
     expect(chips(container)).toEqual(['Shipping policy', 'Shipping times']);
   });
 
+  it('keeps the chip of a held open the answer links, so the reason still shows', () => {
+    const { container } = renderAnswer([
+      {
+        type: 'tool-open_record',
+        toolCallId: 'call-open',
+        state: 'output-available',
+        input: { collection: 'articles', id: 12 },
+        output: {
+          collection: 'articles',
+          id: 12,
+          status: 'held',
+          reason: 'unsaved-changes',
+          showing: 'Home',
+        },
+      },
+      text('Open [Refund policy](/admin/collections/articles/12) to see it.'),
+    ]);
+
+    expect(chips(container).join(' ')).toContain('Open Refund policy');
+    expect(screen.getByText('Not opened: you have unsaved changes on Home')).toBeTruthy();
+  });
+
   it('matches a link by collection and id, with the id as text', () => {
     const { container } = renderAnswer([
       text('[Shipping](/admin/collections/articles/14) and [a post](/admin/collections/posts/12).'),
@@ -330,5 +359,119 @@ describe('a source the answer links inline', () => {
     );
 
     expect(chips(container)).toEqual(['Shipping policy']);
+  });
+
+  it('lists a record once when a save named it again, with the latest title', () => {
+    const saved = {
+      ...refunds,
+      title: 'Refund policy v2',
+      providerMetadata: { frogbot: { collection: 'articles', id: 12, open: true } },
+    };
+
+    render(withHref(<SourceList parts={[refunds, web, saved]} />));
+
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Refund policy v2',
+      expect.stringContaining('Shipping times'),
+    ]);
+  });
+});
+
+describe('SourceList and the agent opening a record', () => {
+  const opened = (
+    status: string,
+    extra: Record<string, unknown> = {},
+    toolCallId = 'call-open',
+  ) => ({
+    type: 'tool-open_record',
+    toolCallId,
+    state: 'output-available',
+    input: { collection: 'articles', id: 12 },
+    output: { collection: 'articles', id: 12, status, ...extra },
+  });
+
+  const held = opened('held', { reason: 'unsaved-changes', showing: 'Home' });
+
+  function renderList(parts: unknown[], { live = true, streamed = [] as string[] } = {}) {
+    const panel: { current?: SidePanelContextValue } = {};
+
+    function Probe() {
+      const views = useToolViews();
+
+      panel.current = useSidePanel();
+
+      for (const id of streamed) views?.markStreamed(id);
+
+      return null;
+    }
+
+    const view = render(
+      <SidePanelProvider param={false}>
+        <ChatProvider
+          adapter={adapter}
+          recordPanel={() => null}
+          recordPreview={() => true}
+          sourceHref={sourceHref}
+        >
+          <LiveContext value={live}>
+            <Probe />
+            <SourceList parts={parts as UIMessage['parts']} />
+          </LiveContext>
+        </ChatProvider>
+      </SidePanelProvider>,
+    );
+
+    return { panel, ...view };
+  }
+
+  it('never opens a record on its own, even one a live reply marked open', () => {
+    const marked = {
+      ...refunds,
+      providerMetadata: { frogbot: { collection: 'articles', id: 12, open: true } },
+    };
+
+    expect(renderList([marked]).panel.current?.entry).toBeUndefined();
+  });
+
+  it('offers Open on a held record, with the reason beside it and linked to it', () => {
+    renderList([held, refunds]);
+
+    const chip = screen.getByRole('link', { name: 'Open Refund policy' });
+    const reason = document.getElementById(chip.getAttribute('aria-describedby') ?? '');
+
+    expect(reason?.textContent).toBe('Not opened: you have unsaved changes on Home');
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('announces the reason once when this browser answered the open', async () => {
+    renderList([held, refunds], { streamed: ['call-open'] });
+
+    expect(await screen.findByRole('status')).toHaveProperty(
+      'textContent',
+      'Not opened: you have unsaved changes on Home',
+    );
+  });
+
+  it('opens a held record through the panel on click', async () => {
+    const { panel } = renderList([held, refunds]);
+
+    act(() => screen.getByRole('link', { name: 'Open Refund policy' }).click());
+
+    await waitFor(() =>
+      expect(panel.current?.entry).toMatchObject({ id: 'articles/12', label: 'Refund policy' }),
+    );
+  });
+
+  it('shows the plain chip once a later call showed the record, or when it was shown', () => {
+    const { unmount } = renderList([held, refunds, opened('shown', {}, 'call-2')]);
+
+    expect(screen.getByRole('link', { name: 'Refund policy' })).toBeTruthy();
+
+    unmount();
+
+    renderList([opened('unavailable', { reason: 'not-live' }), refunds]);
+
+    expect(screen.getByRole('link', { name: 'Refund policy' })).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });

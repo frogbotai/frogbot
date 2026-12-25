@@ -59,6 +59,11 @@
     color: var(--color-icon-warning);
   }
 
+  /* A finished call keeps a piece's logo in the brand's own ink, not success green. */
+  .fb-tool-card__icon--logo.fb-tool-card__icon--done {
+    color: inherit;
+  }
+
   .fb-tool-card__footer {
     margin-top: 0.75rem;
   }
@@ -88,6 +93,8 @@
     flex: 1 1 0;
     overflow: hidden;
     color: var(--color-text-secondary);
+    /* `dir="auto"` sets the summary's own direction; it still lines up with the chat's start. */
+    text-align: match-parent;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -164,17 +171,8 @@
   }
 
   .fb-tool-card--line .fb-tool-card__spinner {
-    width: 0.875rem;
-    height: 0.875rem;
+    --fb-glow-spinner-size: 0.875rem;
     margin: 0.0625rem;
-  }
-
-  .fb-tool-card--line .fb-tool-card__spinner::before {
-    inset: -0.1875rem;
-  }
-
-  .fb-tool-card--line .fb-tool-card__spinner .fb-glow-spinner__ring::after {
-    inset: 2px;
   }
 
   .fb-tool-card--line .fb-tool-card__icon--done {
@@ -182,7 +180,17 @@
   }
 
   .fb-tool-card--line .fb-tool-card__title {
+    max-width: 100%;
+    flex-shrink: 0;
+    overflow: hidden;
     font-weight: 400;
+    overflow-wrap: normal;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fb-tool-card--line .fb-tool-card__title:not(:last-child) {
+    max-width: calc(100% - 0.5rem);
   }
 
   .fb-tool-card--line .fb-tool-card__text {

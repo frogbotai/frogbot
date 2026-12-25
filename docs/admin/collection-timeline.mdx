@@ -61,7 +61,7 @@ Each visible range loads at most 1000 records, so a timeline takes no `paginatio
 | `afterTimeline` | `FrogBotComponent[]` | No; `[]` | Renders after the timeline. |
 | `Bar` | `FrogBotComponent` | No; the document's title | Replaces each bar's body and receives the document as its `row` prop. |
 | `Loading` | `FrogBotComponent` | No; skeleton bars | Replaces the skeleton bars while the range's first records load. |
-| `NoResults` | `FrogBotComponent` | No; built-in empty state | Replaces the built-in note shown over the tracks when the range, search or filters leave nothing to show. The timeline stays. |
+| `NoResults` | `FrogBotComponent` | No; built-in empty state | Shows over the tracks when the collection has no records, or the range, search or filters leave nothing to show, in place of the built-in note. The timeline stays. |
 
 ```ts
 export const Tasks: CollectionConfig = {
@@ -150,7 +150,7 @@ The timeline draws only the bars near the screen, so a range with hundreds of re
 
 ## Loading, empty and error states
 
-While records load, every band shows placeholder bars. Paging keeps the bars that still belong on screen, runs a thin bar along the top, and shows a cached range at once; the next and previous ranges load ahead at idle time. A range with nothing in it shows a small note over the tracks: **Nothing scheduled in** the range, with a **Next** button to the next record's date, or **No tasks match** (in the collection's own label) with **Clear search** or **Clear filters**. When the collection has no records yet, the note offers **New**, which opens a record dated on the middle day of the shown range (start, and end when the view has one), so it shows on the timeline once saved. A failed load shows over the tracks with **Retry**; a failed refresh keeps the bars and shows **Couldn't refresh** above them.
+While records load, every band shows placeholder bars. Paging keeps the bars that still belong on screen, runs a thin bar along the top, and shows a cached range at once; the next and previous ranges load ahead at idle time. A range with nothing in it shows a small note over the tracks: **Nothing scheduled in** the range, with a **Next** button to the next record's date, or **No tasks match** (in the collection's own label) with **Clear search** or **Clear filters**. A collection with no records yet keeps its date header and shows one light row, **No tasks yet · New**. **New** there and in the toolbar opens a one-day record on today, or on the middle day shown when today is out of view, so it lands on the timeline; a click on a track creates one on the day clicked. **New** in other views leaves the dates empty. A failed load shows over the tracks with **Retry**; a failed refresh keeps the bars and shows **Couldn't refresh** above them.
 
 ## Dates and time zones
 

@@ -20,6 +20,11 @@
     border-radius: 9999px;
     color: var(--color-text-secondary);
     background: transparent;
+    cursor: pointer;
+  }
+
+  .fb-attachments__add:disabled {
+    cursor: default;
   }
 
   .fb-attachments__add:hover {

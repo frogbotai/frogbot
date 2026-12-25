@@ -39,9 +39,18 @@ const LOOPBACK_HOST = /^(?:(?:[a-z\d-]+\.)*localhost|127(?:\.\d{1,3}){3}|\[::1\]
 
 const LOOPBACK_ADDRESS = /^(?:127(?:\.\d{1,3}){3}|::1|::ffff:127(?:\.\d{1,3}){3})$/i;
 
-/** `admin.autoLogin` when the CLI runs this server on this computer, otherwise `false`. */
+function canSignInLocally(config: SanitizedConfig): boolean {
+  const collection = config.collections.find(({ slug }) => slug === config.admin.user);
+
+  return !collection?.auth?.disableLocalStrategy || coordinatesSessions(collection);
+}
+
+/**
+ * `admin.autoLogin` when the CLI runs this server on this computer and the admin collection can use
+ * it, otherwise `false`.
+ */
 export function localSignInConfig(config: SanitizedConfig): LocalSignInConfig {
-  if (process.env[LOCAL_SIGN_IN_ENV] !== '1') return false;
+  if (process.env[LOCAL_SIGN_IN_ENV] !== '1' || !canSignInLocally(config)) return false;
 
   return (config.custom?.frogbot?.autoLogin as LocalSignInConfig | undefined) ?? false;
 }
@@ -91,7 +100,7 @@ async function findLocalUser(
 
 /**
  * Where the login view sends a visitor to be signed in, or nothing: when the CLI didn't run this
- * server, `admin.autoLogin` is `false`, the request isn't {@link fromThisComputer}, the browser signed
+ * server, `admin.autoLogin` is `false`, the admin collection can't use it, the request isn't {@link fromThisComputer}, the browser signed
  * out, or there is no user yet.
  */
 export async function localSignInPath({

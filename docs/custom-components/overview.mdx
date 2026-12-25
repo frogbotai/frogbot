@@ -303,7 +303,7 @@ A raw `<button>` takes one class: `fb-slide-up-1` for an action, `fb-slide-right
 
 ### Tooltips
 
-Wrap any element in `Tooltip` to label it on hover and keyboard focus. It looks like the admin's own tooltips, follows the theme, and moves to the opposite side when there isn't room:
+Wrap any element in `Tooltip` to label it on hover and keyboard focus. It looks like the admin's own tooltips, follows the theme, and moves to the opposite side when there isn't room, sliding along it to stay in view. Pass `fallbackSide` to keep it centered on the element instead: when it can't center on `side`, it moves to `fallbackSide`.
 
 ```tsx
 'use client'
@@ -326,6 +326,7 @@ The child must accept a ref and pass on hover and focus events, as buttons, link
 | `label` | `ReactNode` | Required | The tooltip's text or content. |
 | `children` | `ReactElement` | Required | The element the tooltip describes. |
 | `side` | `'top' \| 'right' \| 'bottom' \| 'left'` | `'top'` | The side the tooltip prefers. |
+| `fallbackSide` | `'top' \| 'right' \| 'bottom' \| 'left'` | — | Keeps the tooltip centered: where it can't center on `side`, it shows centered on this side instead of sliding off-center. |
 | `delay` | `number` | `500` | Milliseconds to wait on hover before showing. |
 | `open` | `boolean` | — | Shows or hides the tooltip yourself, instead of on hover and focus. |
 | `disabled` | `boolean` | `false` | Never shows the tooltip, keeping `children` as they are. |

@@ -200,8 +200,11 @@
 
   .fb-app-sidebar__logo {
     height: 40px;
-    margin-inline-start: 3px;
     width: 40px;
+  }
+
+  .fb-app-sidebar--collapsed .fb-app-sidebar__logo {
+    margin-inline: auto;
   }
 
   .fb-app-sidebar__logo > *,
@@ -241,6 +244,11 @@
     overflow-x: hidden;
     overflow-y: auto;
     padding-inline-end: 4px;
+  }
+
+  .fb-app-sidebar__slot {
+    flex: 0 0 auto;
+    min-width: 0;
   }
 
   .fb-app-sidebar__group {

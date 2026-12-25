@@ -3,7 +3,22 @@ import { z } from 'zod';
 import { notionAuth } from './config.js';
 import { notionList } from './schemas.js';
 
-type QueryValue = boolean | number | string | undefined;
+type QueryValue = boolean | number | string | string[] | undefined;
+
+/** The Notion API version every request sends. */
+export const notionVersion = '2026-12-01';
+
+/** A failed Notion API request, with the HTTP status and Notion's error code. */
+export class NotionApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: string | undefined,
+  ) {
+    super(message);
+    this.name = 'NotionApiError';
+  }
+}
 
 export type NotionClient = ReturnType<typeof createNotionClient>;
 
@@ -32,14 +47,15 @@ export function createNotionClient({ auth }: { auth: unknown }) {
     const url = new URL(`https://api.notion.com/v1${path}`);
 
     Object.entries(query ?? {}).forEach(([key, value]) => {
-      if (value !== undefined) url.searchParams.set(key, String(value));
+      if (Array.isArray(value)) value.forEach((item) => url.searchParams.append(key, item));
+      else if (value !== undefined) url.searchParams.set(key, String(value));
     });
 
     const response = await fetch(url, {
       method,
       headers: {
         authorization: `Bearer ${accessToken}`,
-        'notion-version': '2022-02-22',
+        'notion-version': notionVersion,
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -56,10 +72,15 @@ export function createNotionClient({ auth }: { auth: unknown }) {
     const value: unknown = await response.json();
 
     if (!response.ok) {
-      const detail = z.object({ message: z.string().optional() }).passthrough().safeParse(value);
+      const detail = z
+        .object({ message: z.string().optional(), code: z.string().optional() })
+        .passthrough()
+        .safeParse(value);
 
-      throw new Error(
+      throw new NotionApiError(
         `Notion request failed (${response.status}): ${detail.success ? (detail.data.message ?? response.statusText) : response.statusText}`,
+        response.status,
+        detail.data?.code,
       );
     }
 
@@ -82,7 +103,13 @@ export function createNotionClient({ auth }: { auth: unknown }) {
 
     do {
       const value = body
-        ? await request({ method: 'POST', path, body: { ...body, start_cursor: cursor }, signal })
+        ? await request({
+            method: 'POST',
+            path,
+            query,
+            body: { ...body, start_cursor: cursor },
+            signal,
+          })
         : await request({ path, query: { ...query, start_cursor: cursor }, signal });
 
       const page = notionList.parse(value);

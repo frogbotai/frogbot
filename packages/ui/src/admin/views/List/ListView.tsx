@@ -1,7 +1,7 @@
 import { getTranslation } from '@payloadcms/translations';
 import { getClientConfig } from '@payloadcms/ui/utilities/getClientConfig';
 import { LIST_DEFAULT_LIMIT } from 'frogbot';
-import { getSummaryKind, SUMMARY_OPERATIONS } from 'frogbot/internal';
+import { getSummaryKind, publishesChanges, SUMMARY_OPERATIONS } from 'frogbot/internal';
 import type {
   AdminViewServerProps,
   ListViewServerProps,
@@ -21,6 +21,7 @@ import {
   resolveCollectionViews,
   type RuntimeCollectionView,
 } from '../collectionViews.js';
+import { deleteAccess } from '../deleteAccess.js';
 import { buildFrameSlots } from '../frame.js';
 import { selectPath } from '../groups/resolve.js';
 import { redirectRecordParam } from '../panel/redirectRecord.js';
@@ -49,6 +50,7 @@ import { ListFrameClient, type ListFrameSummary } from './ListFrame.client.js';
 import { isCollectionRoot, isDrawer, renderFirstView, renderListRoute } from './rootView.js';
 import { withRowIds } from './rowIds.js';
 import { readSummaryChoices, type SummaryColumn } from './summary/summary.js';
+import { titleLinks } from './titleLink.js';
 
 type Row = Record<string, unknown>;
 
@@ -236,8 +238,15 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
     searchParams,
     server,
     user,
-    ...clientProps
+    ...payloadProps
   } = props;
+
+  const access = deleteAccess({ ...payloadProps, trash: collectionConfig.trash });
+  const clientProps = {
+    ...payloadProps,
+    hasDeletePermission: access.hasDeletePermission,
+    hasTrashPermission: access.hasTrashPermission,
+  };
 
   const isPage = Array.isArray((params as { segments?: unknown } | undefined)?.segments);
   if (!isPage || clientProps.viewType === 'hierarchy') return <DefaultListView {...clientProps} />;
@@ -353,6 +362,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       grouped = await renderGroupedTable({
         baseFilter: clientProps.baseFilter,
         canCreate: clientProps.hasCreatePermission,
+        access,
         clientCollectionConfig: getClientConfig({
           config: payload.config,
           i18n,
@@ -430,7 +440,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
     adminRoute: payload.config.routes.admin,
     collectionConfig,
     hasCreatePermission: clientProps.hasCreatePermission,
-    hasDeletePermission: Boolean(clientProps.hasDeletePermission),
+    hasDeletePermission: clientProps.hasDeletePermission,
     i18n,
     importMap: payload.importMap,
     runtime,
@@ -511,6 +521,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       Description={clientProps.Description ?? slots.Description}
       doneEditable={doneEditable}
       doneIds={doneIds}
+      live={publishesChanges(collectionConfig)}
       droppedFilter={droppedFilter}
       empty={empty}
       grid={grid}
@@ -522,7 +533,12 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       listMenuItems={clientProps.listMenuItems}
       listProps={{
         ...clientProps,
-        Table: grouped?.Table ?? withRowIds(clientProps.Table, navigationLabel),
+        Table:
+          grouped?.Table ??
+          withRowIds(clientProps.Table, {
+            navigationLabel,
+            title: titleLinks({ collectionConfig, req, viewType: clientProps.viewType }),
+          }),
       }}
       pagedGroups={grouped?.pagedGroups}
       adjusted={adjusted}

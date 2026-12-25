@@ -1,6 +1,6 @@
 import { act, render, renderHook } from '@testing-library/react';
 import type { ClientCollectionConfig } from 'payload';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ViewRecordsStatus } from '../../../../../packages/ui/src/admin/views/records/useViewRecords';
@@ -12,9 +12,21 @@ import {
   type ViewSlots,
   ViewSlotsContext,
 } from '../../../../../packages/ui/src/admin/views/states/ViewSlots';
+import {
+  ViewEmpty,
+  type ViewEmptyProps,
+  ViewError,
+  type ViewErrorProps,
+} from '../../../../../packages/ui/src/admin/views/states/ViewStates';
+
+const listQuery = vi.hoisted(() => ({ query: {} as Record<string, unknown> }));
 
 vi.mock('@payloadcms/ui', () => ({
-  useListQuery: () => ({ hasActiveFilters: false, query: {}, refineListData: vi.fn() }),
+  useListQuery: () => ({
+    hasActiveFilters: false,
+    query: listQuery.query,
+    refineListData: vi.fn(),
+  }),
   useTranslation: () => ({ i18n: { language: 'en' } }),
 }));
 
@@ -28,7 +40,12 @@ const renderStates = (status: ViewRecordsStatus, slots: ViewSlots = {}) =>
       useViewStates({
         collectionConfig,
         isEmpty: true,
-        records: { data: current === 'ready' ? [] : undefined, retry: vi.fn(), status: current },
+        records: {
+          data: current === 'ready' ? [] : undefined,
+          error: current === 'error' ? new Error('Something went wrong.') : undefined,
+          retry: vi.fn(),
+          status: current,
+        },
         variant: 'block',
       }),
     {
@@ -42,6 +59,7 @@ const renderStates = (status: ViewRecordsStatus, slots: ViewSlots = {}) =>
 describe('useViewStates', () => {
   afterEach(() => {
     vi.useRealTimers();
+    listQuery.query = {};
   });
 
   it('draws the skeleton after the delay, with nothing over the records', async () => {
@@ -79,6 +97,36 @@ describe('useViewStates', () => {
     const { getByText } = render(<>{result.current.overlay}</>);
 
     expect(result.current.covering).toBe(false);
+    expect(result.current.blank).toBe(false);
     expect(getByText('Nothing here yet')).toBeTruthy();
+  });
+
+  it('draws nothing for a view with no records yet, so its own canvas is the empty state', () => {
+    const { result } = renderStates('ready');
+
+    expect(result.current.overlay).toBeUndefined();
+    expect(result.current.covering).toBe(false);
+    expect(result.current.blank).toBe(true);
+  });
+
+  it('draws a search that finds nothing as the pill, whatever the variant', () => {
+    listQuery.query = { search: 'zzz' };
+
+    const { result } = renderStates('ready');
+    const overlay = result.current.overlay as ReactElement<ViewEmptyProps>;
+
+    expect(overlay.type).toBe(ViewEmpty);
+    expect(overlay.props.variant).toBe('pill');
+    expect(overlay.props.action?.label).toBe('Clear search');
+    expect(result.current.blank).toBe(false);
+  });
+
+  it('keeps a failed first load as the block with Retry', () => {
+    const { result } = renderStates('error');
+    const overlay = result.current.overlay as ReactElement<ViewErrorProps>;
+
+    expect(result.current.covering).toBe(true);
+    expect(overlay.type).toBe(ViewError);
+    expect(overlay.props.variant).toBe('block');
   });
 });

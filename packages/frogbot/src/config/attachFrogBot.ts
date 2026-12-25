@@ -37,3 +37,13 @@ export function attachRegisteredFrogBot(req: PayloadRequest): FrogBotRequest {
 
   return attachFrogBotInstance(req, entry.frogbot);
 }
+
+/**
+ * Attaches the registered FrogBot to `req` when there is one. Before FrogBot starts, as under
+ * `frogbot migrate`, nothing is registered and `req` is left as it is.
+ */
+export function attachRegisteredFrogBotIfStarted(req: PayloadRequest): void {
+  if (getFrogBotInstanceEntry(unwrapSessionPayload(req.payload)) || hasFrogBot(req)) {
+    attachRegisteredFrogBot(req);
+  }
+}

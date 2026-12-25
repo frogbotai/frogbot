@@ -196,13 +196,13 @@ export interface Config {
     collections: CollectionsWidget;
     'collection-query': CollectionQueryWidget;
     activity: ActivityWidget;
-    'upload-dropzone': UploadDropzoneWidget;
   };
   user: User;
   jobs: {
     tasks: {
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
       'drive-text': TaskDriveText;
+      'drive-adopt': TaskDriveAdopt;
       'drive-purge': TaskDrivePurge;
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
       'frogbot-cleanup-kv': TaskFrogBotCleanupKv;
@@ -264,14 +264,18 @@ export interface User {
         | 'openai/gpt-6-astra'
         | 'openai/gpt-6-astra-healthcare'
         | 'openai/gpt-6-luna'
+        | 'openai/gpt-6-luna-healthcare'
         | 'openai/gpt-6-sol'
         | 'openai/gpt-6.1-sol'
         | 'openai/gpt-6.1-sol-healthcare'
         | 'openai/gpt-6.1-terra'
+        | 'openai/gpt-6.1-terra-healthcare'
         | 'openai/gpt-6.2-astra'
         | 'openai/gpt-6.2-astra-healthcare'
         | 'openai/gpt-6.2-sol'
         | 'openai/gpt-6.2-sol-healthcare'
+        | 'openai/gpt-6.3-astra'
+        | 'openai/gpt-6.3-astra-healthcare'
         | 'openai/text-embedding-3-large'
         | 'openai/text-embedding-3-small'
         | 'openai/text-embedding-ada-002'
@@ -336,6 +340,7 @@ export interface File {
   viewers?: (number | User)[] | null;
   editors?: (number | User)[] | null;
   everyone?: ('view' | 'edit') | null;
+  driveStamped?: boolean | null;
   _h_folders?: (number | null) | Folder;
   createdBy?: {
     relationTo: 'users';
@@ -383,6 +388,7 @@ export interface Folder {
   viewers?: (number | User)[] | null;
   editors?: (number | User)[] | null;
   everyone?: ('view' | 'edit') | null;
+  driveStamped?: boolean | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -417,7 +423,7 @@ export interface PluginAiPolicySpend {
 export interface DriveMark {
   id: number;
   user: number | User;
-  kind: 'file' | 'folder';
+  kind: 'file' | 'folder' | 'artifact';
   item: string;
   starred?: boolean | null;
   openedAt?: string | null;
@@ -562,12 +568,19 @@ export interface FrogBotChatArtifact {
     | number
     | boolean
     | null;
-  chat: number | Chat;
+  chat?: (number | null) | Chat;
   revision?: number | null;
   updatedBy?: ('agent' | 'person') | null;
   assets?: (number | FrogBotChatAsset)[] | null;
+  _h_folders?: (number | null) | Folder;
+  owner?: (number | null) | User;
+  viewers?: (number | User)[] | null;
+  editors?: (number | User)[] | null;
+  everyone?: ('view' | 'edit') | null;
+  driveStamped?: boolean | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -689,6 +702,7 @@ export interface FilesSelect {
   viewers?: boolean;
   editors?: boolean;
   everyone?: boolean;
+  driveStamped?: boolean;
   _h_folders?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
@@ -743,6 +757,7 @@ export interface FoldersSelect {
   viewers?: boolean;
   editors?: boolean;
   everyone?: boolean;
+  driveStamped?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -885,8 +900,15 @@ export interface FrogBotChatArtifactsSelect {
   revision?: boolean;
   updatedBy?: boolean;
   assets?: boolean;
+  _h_folders?: boolean;
+  owner?: boolean;
+  viewers?: boolean;
+  editors?: boolean;
+  everyone?: boolean;
+  driveStamped?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
+  deletedAt?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -960,7 +982,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'users' | 'files' | 'folders' | 'chats' | 'usage-logs';
+    relatedCollection: 'users' | 'folders' | 'chats' | 'usage-logs';
     where?:
       | {
           [k: string]: unknown;
@@ -984,19 +1006,9 @@ export interface CollectionQueryWidget {
 export interface ActivityWidget {
   data?: {
     excludedCollections?:
-      ('users' | 'files' | 'folders' | 'chats' | 'usage-logs')[] | null;
+      ('users' | 'folders' | 'chats' | 'usage-logs')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "upload-dropzone_widget".
- */
-export interface UploadDropzoneWidget {
-  data?: {
-    excludedCollections?: 'files'[] | null;
-  };
-  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1021,6 +1033,19 @@ export interface TaskDriveText {
       | number
       | boolean
       | null;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskDrive-adopt".
+ */
+export interface TaskDriveAdopt {
+  input: {
+    collection: string;
+    owned?: number | null;
+    toFirstUser?: number | null;
+    named?: number | null;
   };
   output?: unknown;
 }
@@ -1173,14 +1198,18 @@ declare module 'frogbot' {
       | 'openai/gpt-6-astra'
       | 'openai/gpt-6-astra-healthcare'
       | 'openai/gpt-6-luna'
+      | 'openai/gpt-6-luna-healthcare'
       | 'openai/gpt-6-sol'
       | 'openai/gpt-6.1-sol'
       | 'openai/gpt-6.1-sol-healthcare'
       | 'openai/gpt-6.1-terra'
+      | 'openai/gpt-6.1-terra-healthcare'
       | 'openai/gpt-6.2-astra'
       | 'openai/gpt-6.2-astra-healthcare'
       | 'openai/gpt-6.2-sol'
       | 'openai/gpt-6.2-sol-healthcare'
+      | 'openai/gpt-6.3-astra'
+      | 'openai/gpt-6.3-astra-healthcare'
       | 'openai/text-embedding-3-large'
       | 'openai/text-embedding-3-small'
       | 'openai/text-embedding-ada-002'

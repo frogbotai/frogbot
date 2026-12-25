@@ -69,7 +69,7 @@ Run `frogbot up` and read the URL it prints. Then create the first login:
 npx frogbot users create you@example.com --set name=You
 ```
 
-It prints the database, then `Password: <password>` once. The person doesn't need it on this computer: an app that `frogbot up` or `frogbot dev` runs signs them in as this user when they open the link. Keep the password for them to save, for signing in anywhere else.
+It prints the database, then `Password: <password>` once. This is the person's dev login. The person doesn't need the password on this computer: the template's config already has `admin: { autoLogin: {} }`, so an app that `frogbot up` or `frogbot dev` runs signs them in as this user when they open the link. Keep the password for them to save: removing that line shows the login page, where this email and password sign in, as they do anywhere else.
 
 - Use the person's email if you know it, else `you@example.com`. Pass each required field of the auth collection with `--set <field>=<value>`; the templates' users need a `name`. If it names a missing field, add it and run again.
 - Never write a password yourself, in a script, a seed or a config. The command makes a new random one for each app, so no two FrogBot apps share a login someone could guess.

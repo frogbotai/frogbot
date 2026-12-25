@@ -183,6 +183,21 @@ describe('DeepResearchCard', () => {
     expect(openPanel).toHaveBeenCalledTimes(1);
   });
 
+  it('says a report was cut off, and still offers it', async () => {
+    runs.push({
+      title: 'How far frogs jump',
+      status: 'done',
+      sources: 2,
+      markdown: '# Frogs',
+      cutOff: true,
+    });
+
+    render(<DeepResearchCard part={started} openPanel={vi.fn()} />);
+
+    expect(await screen.findByText('Report cut off')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open report' })).toBeTruthy();
+  });
+
   it('shows the report in the side panel, with progress until it is written', async () => {
     runs.push(
       { title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 },

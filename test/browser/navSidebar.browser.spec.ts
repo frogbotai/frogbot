@@ -54,11 +54,17 @@ test.describe('open sidebar (602, 604)', () => {
     await open(page, tasksPath);
 
     const style = (name: string) =>
-      navLink(page, name).evaluate((link) => ({
-        icon: getComputedStyle(link.querySelector('.fb-nav-item__icon')!).color,
-        text: getComputedStyle(link).color,
-        weight: getComputedStyle(link).fontWeight,
-      }));
+      navLink(page, name).evaluate(async (link) => {
+        await Promise.all(
+          link.getAnimations({ subtree: true }).map((animation) => animation.finished),
+        );
+
+        return {
+          icon: getComputedStyle(link.querySelector('.fb-nav-item__icon')!).color,
+          text: getComputedStyle(link).color,
+          weight: getComputedStyle(link).fontWeight,
+        };
+      });
 
     const tasks = await style('Tasks');
     const projects = await style('Projects');

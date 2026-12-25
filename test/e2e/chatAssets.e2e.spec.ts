@@ -27,6 +27,8 @@ import {
   usersSlug,
 } from './fixtures/chat-assets/shared.js';
 
+const noticeRule = expect.stringMatching(/^Only an <instructions-updated token="[^"]+"> message/);
+
 const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 type User = { id: number | string; token: string };
@@ -293,6 +295,7 @@ describe('chat assets HTTP e2e', () => {
       expect(provider.requests[0]).toMatchObject({ model: modelId });
       expect(provider.requests[0]?.messages).toEqual([
         { role: 'system', content: instructions },
+        { role: 'system', content: noticeRule },
         {
           role: 'user',
           content: [
@@ -347,7 +350,9 @@ describe('chat assets HTTP e2e', () => {
       const generatedAsset = toolPart!.output as Asset;
       const secondRequest = provider.requests[1];
 
-      expect(secondRequest.messages.slice(0, 2)).toEqual(provider.requests[0].messages);
+      expect(secondRequest.messages.slice(0, provider.requests[0].messages.length)).toEqual(
+        provider.requests[0].messages,
+      );
       expect(secondRequest.messages.at(-2)).toMatchObject({
         role: 'assistant',
         tool_calls: [
@@ -462,7 +467,7 @@ describe('chat assets HTTP e2e', () => {
       mimeType: DOCX_TYPE,
       text: reportText,
     });
-    expect(provider.requests[0]?.messages[1]).toEqual({
+    expect(provider.requests[0]?.messages.at(-1)).toEqual({
       role: 'user',
       content: [
         { type: 'text', text: prompt },

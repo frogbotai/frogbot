@@ -180,7 +180,6 @@ export function createFormLinksCollection({
         admin: {
           position: 'sidebar',
           date: { pickerAppearance: 'dayAndTime' },
-          description: 'Set to revoke the link. A revoked link stays revoked.',
         },
         hooks: { beforeChange: [({ previousValue, value }) => previousValue ?? value] },
       },

@@ -81,7 +81,7 @@ test('tapping a row opens the record, and a long press selects it instead', asyn
   const second = await rows(page).nth(1).boundingBox();
 
   await longPress(page, second!.x + second!.width - 40, second!.y + second!.height / 2);
-  await expect(page.getByText('1 selected')).toBeVisible();
+  await expect(page.getByRole('toolbar', { name: '1 selected' })).toBeVisible();
   await expect(page).not.toHaveURL(/record=/);
 
   await grid(page).locator('.cell-_select input:checked').click();

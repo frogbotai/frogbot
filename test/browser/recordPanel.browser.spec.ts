@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page, type Route, test } from '@playwright/test';
 
+import { caretToEnd } from './__helpers/caret';
+import { pressPayloadHotkey } from './__helpers/hotkey';
 import { prepareView } from './__helpers/viewShots';
 import { la, timezoneId, todayDate } from './fixtures/crm/shared';
 
@@ -179,7 +181,7 @@ test('saves with Save and Cmd-S, and the card changes only when it saves', async
   await expect(page.locator('.frog-board__card', { hasText: `${a.title} edited` })).toHaveCount(1);
 
   await panelTitle(page).fill(`${a.title} again`);
-  await page.keyboard.press('ControlOrMeta+s');
+  await pressPayloadHotkey(page, 's');
   await expect(page.locator('.frog-board__card', { hasText: `${a.title} again` })).toHaveCount(1);
 
   await page.reload();
@@ -242,7 +244,7 @@ test('j and k step through records in view order, guarded like Esc', async ({ pa
   await expect(panelTitle(page)).toHaveValue(b.title);
   expect(await page.evaluate(() => history.length)).toBe(historyLength);
 
-  await panelTitle(page).press('End');
+  await caretToEnd(panelTitle(page));
   await panelTitle(page).press('j');
   await expect(panelTitle(page)).toHaveValue(`${b.title}j`);
   expect(recordParam(page)).toBe(String(b.id));

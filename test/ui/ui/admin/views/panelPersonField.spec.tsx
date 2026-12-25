@@ -2,9 +2,11 @@ import { act, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { useFieldLabelFor } from '../../../../../packages/ui/src/admin/fields/FieldDescriptionLabel/labelFor.client.js';
 import { PanelPersonField } from '../../../../../packages/ui/src/admin/views/panel/PanelPersonField.client.js';
 
 const state = {
+  Label: undefined as ReactNode,
   filterOptions: undefined as Record<string, unknown> | undefined,
   title: 'name',
   value: undefined as unknown,
@@ -14,6 +16,15 @@ const select: { onInputChange?: (term: string) => void; onMenuOpen?: () => void 
 
 vi.mock('@payloadcms/ui', () => ({
   FieldError: () => null,
+  RenderCustomComponent: ({
+    CustomComponent,
+    Fallback,
+  }: {
+    CustomComponent?: ReactNode;
+    Fallback: ReactNode;
+  }) => CustomComponent || Fallback,
+  useFormFields: (selector: (fields: [Record<string, unknown>]) => unknown) =>
+    selector([{ owner: { customComponents: { Label: state.Label } } }]),
   FieldLabel: ({ label }: { label: ReactNode }) => <label>{label}</label>,
   ReactSelect: ({
     formatOptionLabel,
@@ -85,7 +96,12 @@ async function settle() {
 afterEach(() => {
   vi.unstubAllGlobals();
   state.filterOptions = undefined;
+  state.Label = undefined;
 });
+
+function LabelProbe() {
+  return <span data-testid="label-for">{useFieldLabelFor()}</span>;
+}
 
 const everyone = [
   { email: 'me@example.com', id: 'me', name: 'Me Myself', role: 'staff' },
@@ -99,6 +115,17 @@ const searchesFor = (fetchMock: ReturnType<typeof serve>) =>
     .filter((url) => url.includes('limit=10'));
 
 describe('PanelPersonField', () => {
+  it("draws the field's Label component, such as a description button, pointed at its input", async () => {
+    state.value = null;
+    state.Label = <LabelProbe />;
+    serve(() => []);
+    render(<PanelPersonField field={field} path="owner" />);
+    await settle();
+
+    expect(screen.getByTestId('label-for').textContent).toBe('field-owner-input');
+    expect(screen.queryByText('Owner')).toBeNull();
+  });
+
   it('reads "No <label>" when empty, and the field\'s own placeholder wins', async () => {
     state.value = null;
     serve(() => []);

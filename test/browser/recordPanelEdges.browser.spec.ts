@@ -127,6 +127,33 @@ test('an autosave cut off by going offline saves once the browser is back online
   await expect(header(page).locator('.fb-record-panel-header__marker')).toHaveText('Saved');
 });
 
+test('a read-only sidebar group renders whole, level with the property labels', async ({
+  page,
+}) => {
+  const id = await create(page, 'briefs', 'Grouped brief', {
+    _status: 'published',
+    compliance: { approved: true, reviewer: 'Dana' },
+  });
+
+  await page.goto(`/collections/briefs?record=${id}`);
+  await expect(title(page)).toHaveValue('Grouped brief');
+
+  const group = panel(page).locator('#field-compliance');
+  const properties = panel(page).locator('.fb-record-panel-properties');
+
+  await expect(group).toBeVisible();
+  await expect(group).toContainText('Checked by legal before release.');
+  await expect(properties.locator('#field-compliance')).toHaveCount(0);
+  await expect(properties.locator('#field-owner')).toHaveCount(1);
+  await expect(group).toContainText('Dana');
+  await expect(group.getByRole('textbox')).toHaveCount(0);
+
+  const groupBox = (await group.boundingBox())!;
+  const gridBox = (await properties.boundingBox())!;
+
+  expect(Math.abs(groupBox.x - gridBox.x)).toBeLessThanOrEqual(1);
+});
+
 test('offline, the header cannot change the record', async ({ page, context }) => {
   const id = await create(page, 'briefs', 'Offline brief', { _status: 'published' });
 

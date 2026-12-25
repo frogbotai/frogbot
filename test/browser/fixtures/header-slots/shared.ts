@@ -19,6 +19,8 @@ export const slots = {
   noResults: 'no results',
   beforeNav: 'before nav',
   afterNav: 'after nav',
+  beforeNavSlot: 'before nav slot',
+  afterNavSlot: 'after nav slot',
   beforeAccountMenu: 'before account menu',
   afterAccountMenu: 'after account menu',
 } as const;

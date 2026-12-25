@@ -171,6 +171,14 @@ describe('ToolCard', () => {
     expect(screen.getByText('Details')).toBeTruthy();
   });
 
+  it('gives the summary its own text direction', () => {
+    const { container } = render(
+      <ToolCard icon="image" status="done" title="Generate image" subtitle="צפרדע עצים ירוקה" />,
+    );
+
+    expect(container.querySelector('.fb-tool-card__subtitle')?.getAttribute('dir')).toBe('auto');
+  });
+
   it('renders inside a provider like any other part', () => {
     render(
       <ChatProvider adapter={adapter}>

@@ -211,10 +211,10 @@ describe('MoneyField', () => {
     expect(container.querySelector('.money-field__value')).toBeNull();
   });
 
-  it('shows no amount for an empty read-only value', () => {
+  it('shows a dash for an empty read-only value', () => {
     const { container } = renderField({ readOnly: true });
 
-    expect(container.querySelector('.money-field__value')?.textContent).toBe('');
+    expect(container.querySelector('.money-field__value')?.textContent).toBe('—');
     expect(container.querySelector('input')).toBeNull();
   });
 });

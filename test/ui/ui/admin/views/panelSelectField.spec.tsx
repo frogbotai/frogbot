@@ -24,6 +24,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@payloadcms/ui', () => ({
   FieldError: () => null,
+  RenderCustomComponent: ({ Fallback }: { Fallback: ReactNode }) => Fallback,
+  useFormFields: () => undefined,
   FieldLabel: ({ label }: { label: string }) => <label>{label}</label>,
   ReactSelect: (props: SelectProps) => {
     mocks.select = props;

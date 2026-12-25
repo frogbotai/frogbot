@@ -15,7 +15,6 @@ import { type ComponentType, useEffect, useMemo, useState } from 'react';
 
 import type { WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
-import { OptionPill } from '../../../components/option-pill.js';
 import {
   formatTimelineRange,
   getTimelineRange,
@@ -24,24 +23,22 @@ import {
   type TimelineMode,
   todayKey,
 } from '../../../timeline/core.js';
-import { createTimelineRange, type TimelineCreateRange } from '../../../timeline/create.js';
+import type { TimelineCreateRange } from '../../../timeline/create.js';
 import { fitRange } from '../../../timeline/fit.js';
-import { Timeline, type TimelineBand } from '../../../timeline/Timeline.js';
+import { Timeline } from '../../../timeline/Timeline.js';
 import { pickOptionColor } from '../../fields/optionColor.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { getModeLabels, getRangeWhere, resolveEventColor } from '../Calendar/data.js';
-import { getDatePath, getPath, mergePaths, setPath, toCellData } from '../cells.js';
+import { getDatePath, getPath, mergePaths, setPath } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { type Translate } from '../notify.js';
-import {
-  toggleRecord,
-  useRecordPanel,
-  useRecordPanelEvents,
-} from '../panel/RecordPanelProvider.client.js';
+import { keepSource, useOverlaidRows } from '../panel/panelOverlay.client.js';
+import { toggleRecord, useRecordPanel } from '../panel/RecordPanelProvider.client.js';
 import { getViewCardColumns, getViewPreferenceKey, patchPreference } from '../preferences.js';
 import { findRecords } from '../records/findRecords.js';
 import { useRecordLabels } from '../records/recordLabels.js';
+import { usePanelSavedRows } from '../records/savedDoc.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
@@ -50,8 +47,10 @@ import { useViewStates } from '../states/useViewStates.js';
 import { timelineUndoTarget } from '../undo/undoTarget.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { getBandControlsKey, useProvideBandControls } from './bandControls.js';
+import { getTimelineBands } from './bandList.js';
 import { toggleBand } from './bands.js';
 import { BarField, BarHoverCard, formatBarDates, TimelineBarBody } from './BarHoverCard.js';
+import { TimelineEmptyRow, useTimelineCreateDefaults } from './createDefaults.client.js';
 import { getUpcomingQuery, toFitItem } from './fit.js';
 import { useTimelineOpening } from './useTimelineOpening.js';
 import { useTimelineTray } from './useTimelineTray.js';
@@ -191,13 +190,13 @@ export function TimelineViewClient({
       ? undefined
       : resolveEventColor({ optionColors, value });
 
-  const normalizeRow = (row: Record<string, unknown>): TimelineRow => ({
+  const normalizeRow = keepSource((row: Record<string, unknown>): TimelineRow => ({
     ...row,
     color: color ? barColor(getPath(row, color)) : undefined,
     end: getDatePath(row, end),
     id: String(row.id),
     start: getDatePath(row, start),
-  });
+  }));
 
   const toRange = (value: string, zone: string): RecordRange => {
     const visible = getTimelineRange({ compact: phone, date: value, mode, timeZone: zone });
@@ -236,17 +235,26 @@ export function TimelineViewClient({
     timeZone: timeZone ?? undefined,
   });
 
-  const rows = records.data?.rows ?? [];
+  const loadedRows = useMemo(() => records.data?.rows ?? [], [records.data?.rows]);
+  const rows = useOverlaidRows(collectionSlug, loadedRows, normalizeRow);
   const shown = timeZone ? getTimelineRange({ compact: phone, date, mode, timeZone }) : undefined;
-  const middle = Math.floor((shown?.days.length ?? 0) / 2);
-  const centre = shown && createTimelineRange({ first: middle, last: middle }, shown, dateOnly);
+  const createDefaults = useTimelineCreateDefaults({
+    canCreate,
+    compact: phone,
+    date,
+    dateOnly,
+    end,
+    mode,
+    start,
+    timeZone,
+  });
+
   const states = useViewStates({
     collectionConfig,
     isEmpty: records.isEmpty,
     next: records.data?.next
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
-    onCreate: canCreate && centre ? () => createAt(centre, '') : undefined,
     rangeLabel: shown ? `in ${formatTimelineRange(shown, i18n.language)}` : undefined,
     ranged: records.data?.hasAny,
     records,
@@ -262,23 +270,7 @@ export function TimelineViewClient({
     rows,
   });
 
-  useRecordPanelEvents((event) => {
-    if (event.type === 'closed') return;
-
-    if (event.type === 'deleted') {
-      setRows((current) => current.filter((item) => item.id !== String(event.id)));
-
-      return;
-    }
-
-    const saved = normalizeRow(event.doc);
-
-    setRows((current) =>
-      current.some((item) => item.id === saved.id)
-        ? current.map((item) => (item.id === saved.id ? saved : item))
-        : [...current, saved],
-    );
-  });
+  usePanelSavedRows({ collectionSlug, normalize: normalizeRow, rows: loadedRows, setRows });
 
   const getBand = (row: TimelineRow) => {
     if (!groupBy) return '';
@@ -287,36 +279,7 @@ export function TimelineViewClient({
     return getGroupValueKey(Array.isArray(value) ? value[0] : value);
   };
 
-  const getBands = (): TimelineBand[] | undefined => {
-    if (!groupBy) return undefined;
-    const listed: TimelineBand[] = (groups ?? []).map((group) => ({
-      key: group.key,
-      label: group.color ? <OptionPill color={group.color}>{group.label}</OptionPill> : group.label,
-      name: group.label,
-    }));
-
-    const known = new Set(listed.map((band) => band.key));
-    const extra: TimelineBand[] = [];
-
-    for (const row of rows) {
-      const key = getBand(row);
-      if (known.has(key)) continue;
-      known.add(key);
-      const value = toCellData(getPath(row, groupBy));
-
-      const name = key === '' ? noValueLabel : String(value);
-
-      extra.push({ key, label: name, name });
-    }
-
-    return [
-      ...listed,
-      ...extra.filter(({ key }) => key !== ''),
-      ...extra.filter(({ key }) => key === ''),
-    ];
-  };
-
-  const bands = getBands();
+  const bands = getTimelineBands({ getBand, groupBy, groups, noValueLabel, rows });
 
   const bandData = (band: string) => {
     const value = groups?.find((group) => group.key === band)?.value;
@@ -491,6 +454,14 @@ export function TimelineViewClient({
             date={date}
             dateOnly={dateOnly}
             dropping={tray.dropping}
+            empty={
+              states.blank ? (
+                <TimelineEmptyRow
+                  onNew={createDefaults && (() => panel.create(createDefaults()))}
+                  plural={labels(collectionSlug).plural}
+                />
+              ) : undefined
+            }
             getBand={getBand}
             getLabel={titleOf}
             isDone={useAsDone ? (row) => isRecordDone(row, useAsDone) : undefined}

@@ -563,7 +563,11 @@ describe('OAuth token and account transport', () => {
 
     const tokens = await refreshOAuthTokens({ ...fixture, tokens: current });
 
-    expect(refresh).toHaveBeenCalledWith({ tokens: current, req: fixture.req });
+    expect(refresh).toHaveBeenCalledWith({
+      tokens: current,
+      req: fixture.req,
+      app: { clientId: 'client', clientSecret: 'secret' },
+    });
     expect(tokens).toEqual({ access_token: 'custom', refresh_token: 'refresh', vendor: true });
     expect(oauthTokenMetadata({ tokens, scopes: ['read'] })).toEqual({
       scopes: ['read'],

@@ -7,6 +7,7 @@ import { rowRecordId } from '../panel/recordSteps.js';
 import { DoneRecordsProvider } from '../records/DoneRecords.client.js';
 import { CellEditing } from './cellEdit/CellEditing.client.js';
 import { CellToggleProvider } from './cellEdit/CellToggle.client.js';
+import { useRangeSelect } from './grid/useRangeSelect.js';
 import { ListDoneChecks } from './ListDoneChecks.client.js';
 
 function useRecordRows(doneIds: string[] | undefined) {
@@ -69,6 +70,8 @@ export function RecordRows({
   cellValues?: Record<string, Record<string, unknown>>;
 }) {
   const ref = useRecordRows(doneIds);
+
+  useRangeSelect(ref);
   const key = doneIds?.join('\n') ?? '';
   const done = useMemo(() => new Set(key ? key.split('\n') : []), [key]);
 

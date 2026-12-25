@@ -192,6 +192,7 @@ export {
   type RecordChipProps,
 } from './components/entity-chip.js';
 export { Fact, FactList, type FactListProps, type FactProps } from './components/fact-list.js';
+export { GlowSpinner, type GlowSpinnerProps } from './components/glow-spinner.js';
 export { Input } from './components/input.js';
 export { Label } from './components/label.js';
 export { List, ListItem, type ListItemProps, type ListProps } from './components/list.js';
@@ -252,8 +253,10 @@ export {
   type SidePanelContextValue,
   type SidePanelEntry,
   type SidePanelGuard,
+  type SidePanelGuardOptions,
   SidePanelHost,
   type SidePanelOpenOptions,
+  type SidePanelOpenResult,
   SidePanelProvider,
   useSidePanel,
   useSidePanelLayer,

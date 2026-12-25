@@ -2,11 +2,11 @@
 
 import { type ReactNode, useId } from 'react';
 
+import { GlowSpinner } from '../components/glow-spinner.js';
 import { Tooltip } from '../components/tooltip.js';
 import CloseIcon from '../icons/icons/CloseIcon.js';
 import FileIcon from '../icons/icons/FileIcon.js';
 import InfoCircleIcon from '../icons/icons/InfoCircleIcon.js';
-import LoadingIcon from '../icons/icons/LoadingIcon.js';
 import RefreshIcon from '../icons/icons/RefreshIcon.js';
 
 export type AttachmentCardState =
@@ -62,13 +62,7 @@ function largeFileHint(bytes: number): string {
 }
 
 function Spinner({ name }: { name: string }) {
-  return (
-    <LoadingIcon
-      role="img"
-      aria-label={`Uploading ${name}`}
-      className="fb-attachment-card__spinner"
-    />
-  );
+  return <GlowSpinner label={`Uploading ${name}`} />;
 }
 
 function UploadOverlay({ name }: { name: string }) {

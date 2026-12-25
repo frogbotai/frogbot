@@ -21,16 +21,13 @@ describe('tool-card.css', () => {
     const properties = new Set(spinnerRules.flatMap((rule) => rule.properties));
 
     expect(spinnerRules.length).toBeGreaterThan(0);
-    expect([...properties].sort()).toEqual(['height', 'inset', 'margin', 'width']);
+    expect([...properties].sort()).toEqual(['--fb-glow-spinner-size', 'margin']);
   });
 
-  it('keeps the ring, its centre and its halo on the one-line step, at the smaller size', () => {
-    const selectors = spinnerRules.map((rule) => rule.selector);
-
-    expect(selectors).toContain('.fb-tool-card--line .fb-tool-card__spinner');
-    expect(selectors).toContain('.fb-tool-card--line .fb-tool-card__spinner::before');
-    expect(selectors).toContain(
-      '.fb-tool-card--line .fb-tool-card__spinner .fb-glow-spinner__ring::after',
-    );
+  it("shrinks the one-line step's spinner through its size, so the ring and halo scale with it", () => {
+    expect(spinnerRules.map((rule) => rule.selector)).toEqual([
+      '.fb-tool-card__spinner',
+      '.fb-tool-card--line .fb-tool-card__spinner',
+    ]);
   });
 });

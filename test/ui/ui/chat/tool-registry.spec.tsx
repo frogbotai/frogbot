@@ -122,6 +122,64 @@ describe('tool registry', () => {
     );
   });
 
+  it('folds each long input value to one line of 48 characters, and opens to all of it', () => {
+    const prompt = `A watercolor tree frog\n\n  on a broad green leaf, ${'soft morning light, '.repeat(20)}`;
+    const { container } = render(
+      <ToolPart
+        part={{
+          type: 'dynamic-tool',
+          toolName: 'generate_image',
+          toolCallId: '1',
+          state: 'output-available',
+          input: { prompt, aspectRatio: '16:9' },
+          output: 'ok',
+        }}
+      />,
+    );
+
+    expect(container.querySelector('.fb-tool-card__subtitle')?.textContent).toBe(
+      'Prompt: A watercolor tree frog on a broad green leaf, s… · Aspect ratio: 16:9',
+    );
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(
+      JSON.parse(container.querySelector('.fb-tool-part__body pre')?.textContent ?? ''),
+    ).toEqual({ prompt, aspectRatio: '16:9' });
+  });
+
+  it('keeps a 48-character value whole and never splits a character', () => {
+    const { container, rerender } = render(
+      <ToolPart
+        part={{
+          type: 'dynamic-tool',
+          toolName: 'search',
+          toolCallId: '1',
+          state: 'input-available',
+          input: { query: 'f'.repeat(48) },
+        }}
+      />,
+    );
+
+    expect(container.querySelector('.fb-tool-card__subtitle')?.textContent).toBe('f'.repeat(48));
+
+    rerender(
+      <ToolPart
+        part={{
+          type: 'dynamic-tool',
+          toolName: 'search',
+          toolCallId: '1',
+          state: 'input-available',
+          input: { query: '🐸'.repeat(60) },
+        }}
+      />,
+    );
+
+    expect(container.querySelector('.fb-tool-card__subtitle')?.textContent).toBe(
+      `${'🐸'.repeat(47)}…`,
+    );
+  });
+
   it.each(['input-streaming', 'input-available'] as const)('shows a spinner while %s', (state) => {
     render(
       <ToolPart

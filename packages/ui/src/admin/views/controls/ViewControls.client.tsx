@@ -42,6 +42,8 @@ export type ViewControlsProps = React.ComponentProps<typeof ListControls> & {
   /** False on views that don't group, such as the calendar. */
   enableGroupBy?: boolean;
   manualSortField?: string;
+  /** The bulk selection, drawn over the toolbar row in its place while it renders anything. */
+  selection?: ReactNode;
   /** The view's own sort and grouping, which the clear buttons return to. */
   viewDefaults?: ViewDefaults;
 };
@@ -130,6 +132,7 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
   displayOptions,
   enableGroupBy = true,
   manualSortField,
+  selection,
   viewDefaults,
   ...props
 }) => {
@@ -145,6 +148,7 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
   const [sortExpanded, setSortExpanded] = useState(false);
   const [whereOpen, setWhereOpen] = useState(false);
   const [actions, setActions] = useState<HTMLElement | null>(null);
+  const [row, setRow] = useState<HTMLElement | null>(null);
   const { query, refineListData } = useListQuery();
   const { i18n } = useTranslation();
   const t = i18n.t as Translate;
@@ -177,6 +181,14 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
     group: () => void refineListData({ groupBy: viewDefaults?.groupBy ?? '', page: 1 }),
     sort: () => void refineListData({ page: 1, sort: viewDefaults?.sort || manualSortField || '' }),
   };
+
+  useLayoutEffect(() => {
+    setRow(
+      wrapperRef.current?.querySelector<HTMLElement>(
+        phone ? '.fb-phone-tools' : '.list-controls__search-row',
+      ) ?? null,
+    );
+  }, [phone]);
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -312,6 +324,13 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
             </>,
             actions,
             'view-controls-clear',
+          )
+        : null}
+      {selection && row
+        ? createPortal(
+            <div className={`${baseClass}__selection`}>{selection}</div>,
+            row,
+            'view-controls-selection',
           )
         : null}
       {props.enableFilters !== false && whereOpen ? (

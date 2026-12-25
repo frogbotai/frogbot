@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -136,6 +136,42 @@ const planNotice = {
 };
 
 describe('ModelSelector', () => {
+  it('shows Select effort on hover and focus of a model with effort levels, and not while open', async () => {
+    const user = userEvent.setup();
+
+    render(<Harness />);
+
+    await user.hover(trigger());
+
+    expect((await screen.findByRole('tooltip', {}, { timeout: 2000 })).textContent).toBe(
+      'Select effort',
+    );
+
+    await user.click(trigger());
+
+    expect(screen.getByRole('slider', { name: 'Reasoning' })).toBeTruthy();
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(trigger()));
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    await user.unhover(trigger());
+    act(() => trigger().blur());
+    act(() => trigger().focus());
+
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Select effort');
+  });
+
+  it('shows no effort tooltip for a model without effort levels', () => {
+    render(<Harness initialModel={plain.id} />);
+
+    act(() => trigger().focus());
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
   it("shows a provider's notice and link under that provider's group only", async () => {
     const user = userEvent.setup();
 

@@ -349,6 +349,7 @@ const extractFromHtml = defineAction({
 export const createTextHelper = definePiece({
   slug: 'text-helper',
   label: 'Text Helper',
+  icon: 'note',
   admin: { description: 'Tools for text processing', group: 'Core' },
   actions: [
     concatText,
