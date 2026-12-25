@@ -401,10 +401,8 @@ export function RecordPanelProvider({
   const reset = useCallback(() => go({ mode: 'closed' }), [go]);
 
   const reloadIn = useCallback(
-    (id: number | string, collection: string, updatedAt?: string) => {
-      const form = formRef.current;
-
-      if (form?.modified || (updatedAt && form?.updatedAt && form.updatedAt >= updatedAt)) return;
+    (id: number | string, collection: string) => {
+      if (formRef.current?.modified) return;
 
       rerender(String(id), collection);
     },
@@ -412,7 +410,7 @@ export function RecordPanelProvider({
   );
 
   const reload = useCallback(
-    (id: number | string, updatedAt?: string) => reloadIn(id, collectionSlug, updatedAt),
+    (id: number | string) => reloadIn(id, collectionSlug),
     [collectionSlug, reloadIn],
   );
 
