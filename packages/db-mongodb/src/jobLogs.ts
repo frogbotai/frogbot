@@ -1,5 +1,5 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb';
-import type { JobLogOperations } from 'frogbot/jobs';
+import type { JobLogOperations } from 'frogbot/internal';
 
 import { getJobModel } from './jobModel.js';
 import { getSession } from './session.js';

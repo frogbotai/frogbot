@@ -55,6 +55,9 @@ export type {
 } from '../database/keptSchema.js';
 export { keepLiveSchema, keptSummary } from '../database/keptSchema.js';
 export { wrapFieldRequestFunctions } from '../fields/config/wrapRequestFunctions.js';
+export type { JobLogDatabase, JobLogOperations } from '../jobs/log.js';
+export { jobLogOperations } from '../jobs/log.js';
+export { isJobClaim, unleased, yieldHeldKeys } from '../jobs/run.js';
 export { convertRowIDs, installRowIDConversion } from '../migrations/rowIDs.js';
 export { pieceInstanceDefinition } from '../pieces/definePiece.js';
 export {

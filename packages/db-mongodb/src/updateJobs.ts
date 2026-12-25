@@ -1,6 +1,6 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb';
 import { transform } from '@payloadcms/db-mongodb/internal';
-import { isJobClaim, unleased, yieldHeldKeys } from 'frogbot/jobs';
+import { isJobClaim, unleased, yieldHeldKeys } from 'frogbot/internal';
 
 import { getJobModel, transformJobUpdate } from './jobModel.js';
 import { getSession } from './session.js';
