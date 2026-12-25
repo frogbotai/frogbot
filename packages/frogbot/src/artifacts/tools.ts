@@ -11,7 +11,7 @@ import { ARTIFACT_AGENT_CONTEXT_KEY, CHAT_ARTIFACTS_SLUG } from './collection.js
 import { artifactIdOf } from './pointer.js';
 import type { AnyArtifactKind, ArtifactConflict, ArtifactDocument, ArtifactKind } from './types.js';
 
-const ARTIFACT_CARD = '@frogbotai/ui/chat/artifacts#ArtifactToolCard';
+const ARTIFACT_TOOL_CARD = '@frogbotai/ui/chat/artifacts#ArtifactToolCard';
 
 export const ARTIFACT_TOOL_SLUGS = [
   'artifact_create',
@@ -54,7 +54,7 @@ function toResult(doc: ArtifactDocument): ArtifactToolResult {
   return { id: doc.id, kind: doc.kind, title: doc.title ?? null, revision: doc.revision };
 }
 
-async function findArtifact(ctx: ToolCtx, pointer: DocID): Promise<ArtifactDocument> {
+async function readChatArtifact(ctx: ToolCtx, pointer: DocID): Promise<ArtifactDocument> {
   const chatId = chatOf(ctx);
   const id = artifactIdOf(pointer);
 
@@ -192,7 +192,7 @@ export async function updateChatArtifact<TContent extends z.ZodType>(
     update: (content: z.output<TContent>) => z.input<TContent> | Promise<z.input<TContent>>;
   },
 ): Promise<ArtifactToolResult | ArtifactConflict> {
-  const doc = await findArtifact(ctx, id);
+  const doc = await readChatArtifact(ctx, id);
 
   if (doc.kind !== kind.slug) {
     throw new Error(`Artifact ${doc.id} is a '${doc.kind}' artifact, not '${kind.slug}'.`);
@@ -236,7 +236,7 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
     {
       slug: 'artifact_create',
       label: 'Artifact: Create',
-      component: ARTIFACT_CARD,
+      component: ARTIFACT_TOOL_CARD,
       ownRow: true,
       description:
         'Create an artifact in this chat. It opens in the panel beside the chat, where the person can edit it too.',
@@ -267,7 +267,7 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
     {
       slug: 'artifact_list',
       label: 'Artifact: List',
-      component: ARTIFACT_CARD,
+      component: ARTIFACT_TOOL_CARD,
       ownRow: true,
       description:
         'List the artifacts in this chat, newest first: id, kind, title, revision and who saved last.',
@@ -293,14 +293,14 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
     {
       slug: 'artifact_read',
       label: 'Artifact: Read',
-      component: ARTIFACT_CARD,
+      component: ARTIFACT_TOOL_CARD,
       ownRow: true,
       description:
         "Read an artifact's latest content and revision. Read before writing when the person may have edited it.",
       inputSchema: z.object({ id: idInput }),
       annotations: { readOnlyHint: true, openWorldHint: false },
       execute: async ({ id }: { id: DocID }, ctx) => {
-        const doc = await findArtifact(ctx, id);
+        const doc = await readChatArtifact(ctx, id);
         const kind = kinds.find((candidate) => candidate.slug === doc.kind);
 
         return {
@@ -313,7 +313,7 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
     {
       slug: 'artifact_write',
       label: 'Artifact: Write',
-      component: ARTIFACT_CARD,
+      component: ARTIFACT_TOOL_CARD,
       ownRow: true,
       description: "Replace an artifact's whole content. Pass the revision you last read or wrote.",
       inputSchema: z.object({
@@ -332,7 +332,7 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
         }: { id: DocID; baseRevision: number; title?: string; content: unknown },
         ctx,
       ) => {
-        const doc = await findArtifact(ctx, id);
+        const doc = await readChatArtifact(ctx, id);
 
         return changeArtifact(ctx, kindOf(kinds, doc.kind), doc, {
           baseRevision,
@@ -348,7 +348,7 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
   tools.push({
     slug: 'artifact_edit',
     label: 'Artifact: Edit',
-    component: ARTIFACT_CARD,
+    component: ARTIFACT_TOOL_CARD,
     ownRow: true,
     description: `Find and replace text in a ${textKinds.map(({ slug }) => slug).join(' or ')} artifact. \`find\` must match exactly once unless \`all\` is true.`,
     inputSchema: z.object({
@@ -367,7 +367,7 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
       }: { id: DocID; baseRevision: number; find: string; replace: string; all?: boolean },
       ctx,
     ) => {
-      const doc = await findArtifact(ctx, id);
+      const doc = await readChatArtifact(ctx, id);
       const kind = kindOf(kinds, doc.kind);
       const text = doc.content;
 

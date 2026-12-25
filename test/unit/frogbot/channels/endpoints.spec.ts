@@ -3,14 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildChannelGatewayEndpoints } from '../../../../packages/frogbot/src/channels/endpoints.js';
 
 const mocks = vi.hoisted(() => ({
-  host: {
-    hasGatewayAdapters: vi.fn(),
-    runGatewayListener: vi.fn(),
-  },
+  gateway: { hasAdapters: vi.fn(), listen: vi.fn() },
 }));
 
 vi.mock('../../../../packages/frogbot/src/channels/host.js', () => ({
-  getChannelHost: () => mocks.host,
+  getChannelHost: () => ({ gateway: mocks.gateway }),
 }));
 
 const endpoint = buildChannelGatewayEndpoints()[0];
@@ -30,8 +27,8 @@ describe('channel gateway cron endpoint', () => {
     vi.stubEnv('FROGBOT_CHANNELS_CRON_SECRET', 'cron-secret');
     vi.stubEnv('FROGBOT_CHANNELS_CRON_DURATION_MS', '900000');
 
-    mocks.host.hasGatewayAdapters.mockReset().mockReturnValue(true);
-    mocks.host.runGatewayListener.mockReset().mockResolvedValue(true);
+    mocks.gateway.hasAdapters.mockReset().mockReturnValue(true);
+    mocks.gateway.listen.mockReset().mockResolvedValue(true);
   });
 
   it.each([
@@ -42,11 +39,11 @@ describe('channel gateway cron endpoint', () => {
     const response = await endpoint.handler(request(secret) as never);
 
     expect(response.status).toBe(status);
-    expect(mocks.host.runGatewayListener.mock.calls).toEqual(calls);
+    expect(mocks.gateway.listen.mock.calls).toEqual(calls);
   });
 
   it('reports an overlapping lease without starting another listener', async () => {
-    mocks.host.runGatewayListener.mockResolvedValue(false);
+    mocks.gateway.listen.mockResolvedValue(false);
 
     const response = await endpoint.handler(request('cron-secret') as never);
 
@@ -55,11 +52,11 @@ describe('channel gateway cron endpoint', () => {
   });
 
   it('does no listener work for HTTP-only channels', async () => {
-    mocks.host.hasGatewayAdapters.mockReturnValue(false);
+    mocks.gateway.hasAdapters.mockReturnValue(false);
 
     const response = await endpoint.handler(request('cron-secret') as never);
 
     expect(response.status).toBe(200);
-    expect(mocks.host.runGatewayListener).not.toHaveBeenCalled();
+    expect(mocks.gateway.listen).not.toHaveBeenCalled();
   });
 });

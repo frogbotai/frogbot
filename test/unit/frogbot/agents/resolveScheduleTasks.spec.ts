@@ -56,6 +56,26 @@ describe('agent schedule tasks', () => {
     expect(() => everyToCron(every)).toThrow('raw cron expression'),
   );
 
+  it('uses cron when every is present but undefined', () => {
+    const jobs = resolveScheduleTasks({
+      agents: [
+        {
+          ...baseAgent,
+          triggers: [
+            {
+              type: 'schedule',
+              slug: 'hourly',
+              schedule: { cron: '0 * * * *', every: undefined },
+              prompt: 'Run',
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(task(jobs).schedule).toMatchObject([{ cron: '0 * * * *' }]);
+  });
+
   it('preserves user jobs and creates stable isolated schedules', async () => {
     const userTask = { slug: 'user-task', handler: vi.fn() } as TaskConfig;
     const userAutoRun = { queue: 'user', cron: '0 * * * *' };

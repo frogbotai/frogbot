@@ -5,7 +5,7 @@ import {
   dropForeignReasoning,
   reasoningAuthor,
   stepReasoning,
-} from '../../../../packages/frogbot/src/uploads/foreignReasoning.js';
+} from '../../../../../packages/frogbot/src/chat/modelInput/foreignReasoning.js';
 import {
   asked,
   reasoningSent,
