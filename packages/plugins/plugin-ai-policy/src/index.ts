@@ -3,7 +3,6 @@ import {
   definePlugin,
   type FrogBotConfig,
   getConfiguredModelIds,
-  type Plugin,
 } from 'frogbot';
 
 import { createPolicyAccess } from './access.js';
@@ -29,10 +28,7 @@ declare module 'frogbot' {
   }
 }
 
-function resolveAuthCollection(
-  config: Parameters<Plugin>[0],
-  options: AIPolicyPluginOptions,
-): string {
+function resolveAuthCollection(config: FrogBotConfig, options: AIPolicyPluginOptions): string {
   if (options.authCollection) return options.authCollection;
 
   const authSlugs = config.collections
@@ -76,10 +72,15 @@ function resolvePeriod(timeZone: unknown): Period {
   }
 }
 
-const aiPolicy = definePlugin<AIPolicyPluginOptions>({
+/**
+ * Adds per-user model allowlists, monthly budgets and spend counters to the auth collection,
+ * enforced through `ai.access` and AI hooks. With `apiKeysPlugin()` on the same auth collection,
+ * each API key also gets a model list and monthly cap that narrow its owner's.
+ */
+export const aiPolicyPlugin = definePlugin<AIPolicyPluginOptions | undefined>({
   slug: 'plugin-ai-policy',
   order: 10,
-  plugin: ({ config, options, plugins }) => {
+  plugin: ({ config, options = {}, plugins }) => {
     if (!config.ai) throw new Error('[plugin-ai-policy] AI configuration is required.');
 
     const authCollection = resolveAuthCollection(config, options);
@@ -156,12 +157,3 @@ const aiPolicy = definePlugin<AIPolicyPluginOptions>({
     };
   },
 });
-
-/**
- * Adds per-user model allowlists, monthly budgets and spend counters to the auth collection,
- * enforced through `ai.access` and AI hooks. With `apiKeysPlugin()` on the same auth collection,
- * each API key also gets a model list and monthly cap that narrow its owner's.
- */
-export function aiPolicyPlugin(options: AIPolicyPluginOptions = {}): Plugin {
-  return aiPolicy(options);
-}
