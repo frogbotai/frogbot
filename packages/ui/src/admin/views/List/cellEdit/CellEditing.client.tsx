@@ -110,7 +110,6 @@ export function CellEditing({
   const [settling, setSettling] = useState<ActiveCell[]>([]);
   const [titleCells, setTitleCells] = useState<HTMLTableCellElement[]>([]);
   const [refreshing, refreshNow] = useRefreshNow();
-  const refreshSeen = useRef(false);
   const handleRef = useRef<RecordPanelCellEdit | null>(null);
   const activeRef = useRef(active);
   const panelRef = useRef(panel);
@@ -324,15 +323,7 @@ export function CellEditing({
   }, [commit, containerRef, queueKey, start]);
 
   useEffect(() => {
-    if (refreshing) {
-      refreshSeen.current = true;
-
-      return;
-    }
-
-    if (!refreshSeen.current) return;
-    refreshSeen.current = false;
-    setSettling([]);
+    if (!refreshing) setSettling([]);
   }, [refreshing]);
 
   const refresh = useCallback(

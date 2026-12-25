@@ -107,7 +107,6 @@ export function CollectionViewFrame(props: CollectionViewFrameProps) {
 function useLoadingTab(pathname: string) {
   const { isTransitioning } = useRouteTransition();
   const [tab, setTab] = useState<ViewTab>();
-  const seen = useRef(false);
   const skeleton = useDelayedFlag(Boolean(tab?.columns) && isTransitioning, PROGRESS_DELAY);
 
   useEffect(() => {
@@ -115,11 +114,7 @@ function useLoadingTab(pathname: string) {
   }, [pathname]);
 
   useEffect(() => {
-    if (isTransitioning) seen.current = true;
-    else if (seen.current) {
-      seen.current = false;
-      setTab(undefined);
-    }
+    if (!isTransitioning) setTab(undefined);
   }, [isTransitioning]);
 
   return { skeleton: skeleton && Boolean(tab?.columns), start: setTab, tab };

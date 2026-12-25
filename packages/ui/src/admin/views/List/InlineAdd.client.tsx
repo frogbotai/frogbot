@@ -225,7 +225,6 @@ export function InlineAddRows({
   const [refreshing, refreshNow] = useRefreshNow();
   const queue = useRef<Promise<void>>(Promise.resolve());
   const nextId = useRef(0);
-  const seen = useRef(false);
   const rowRef = useRef<HTMLTableRowElement>(null);
   const collection = getEntityConfig({ collectionSlug });
   const label = getTranslation(collection?.labels?.singular ?? collectionSlug, i18n).toLowerCase();
@@ -238,15 +237,7 @@ export function InlineAddRows({
   }, [openSignal]);
 
   useEffect(() => {
-    if (refreshing) {
-      seen.current = true;
-
-      return;
-    }
-
-    if (!seen.current) return;
-    seen.current = false;
-    setDrafts((current) => current.filter((draft) => !draft.saved));
+    if (!refreshing) setDrafts((current) => current.filter((draft) => !draft.saved));
   }, [refreshing]);
 
   const patch = (id: number, value: Partial<Draft>) =>
