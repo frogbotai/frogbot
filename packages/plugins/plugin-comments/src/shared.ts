@@ -1,5 +1,15 @@
+/** An agent's answer comment: who answered, where its chat is, and how far it got. */
+export type CommentAgent = {
+  /** The admin path of the agent's chat, once it has one. */
+  link?: string;
+  name: string;
+  status: 'done' | 'failed' | 'needs-you' | 'working';
+};
+
 /** A comment as the list shows it. */
 export type CommentItem = {
+  /** Set when an agent answered with this comment; the author is the person who asked. */
+  agent?: CommentAgent;
   /** The author's photo from `avatarField()`. */
   authorAvatarURL?: string;
   authorEmail?: string;
@@ -49,6 +59,27 @@ function authorName(author: unknown, titleField: string | undefined): string {
   return email ? email.trim().split('@')[0] : `#${doc.id}`;
 }
 
+const STATUSES = new Set<unknown>(['done', 'failed', 'needs-you', 'working']);
+
+function agentOf(value: unknown): CommentAgent | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+
+  const { link, name, slug, status } = value as Record<string, unknown>;
+
+  if (typeof slug !== 'string' || !slug || !STATUSES.has(status)) return undefined;
+
+  return {
+    ...(typeof link === 'string' && link ? { link } : {}),
+    name: typeof name === 'string' && name.trim() ? name : slug,
+    status: status as CommentAgent['status'],
+  };
+}
+
+/** Whether any comment is an agent answer still on its way, so the list keeps reloading. */
+export function hasPendingAnswer(comments: readonly CommentItem[]): boolean {
+  return comments.some(({ agent }) => agent?.status === 'working' || agent?.status === 'needs-you');
+}
+
 /** Turns a comment read at depth 1 into what the list shows. */
 export function toCommentItem(doc: Doc, titleField: string | undefined): CommentItem {
   const author = doc.author;
@@ -59,13 +90,14 @@ export function toCommentItem(doc: Doc, titleField: string | undefined): Comment
   const loaded = author && typeof author === 'object' ? (author as Doc) : undefined;
 
   return {
+    ...(agentOf(doc.agent) ? { agent: agentOf(doc.agent) } : {}),
     authorAvatarURL: typeof loaded?.avatarURL === 'string' ? loaded.avatarURL : undefined,
     authorEmail: typeof loaded?.email === 'string' ? loaded.email : undefined,
     authorId: loaded ? loaded.id : (author as number | string | undefined),
     authorName: authorName(author, titleField),
     body: doc.body,
     createdAt: String(doc.createdAt),
-    edited: updated - created > 1000,
+    edited: !agentOf(doc.agent) && updated - created > 1000,
     id: doc.id,
   };
 }

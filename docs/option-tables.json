@@ -1430,6 +1430,11 @@
     "type": "import('@frogbotai/plugin-notifications').NotificationsPluginOptions"
   },
   {
+    "page": "plugins/mentions",
+    "heading": "Options",
+    "type": "import('@frogbotai/plugin-mentions').MentionsPluginOptions"
+  },
+  {
     "page": "plugins/comments",
     "heading": "Options",
     "type": "import('@frogbotai/plugin-comments').CommentsPluginOptions"
