@@ -2,7 +2,13 @@ import type { DocID, FrogBot, FrogBotRequest, Where } from 'frogbot';
 import { FROGBOT_QUEUE } from 'frogbot';
 import { updateColumns } from 'frogbot/internal';
 
-import { ADOPT_TASK, type DriveRuntime, existingUsers, relationId } from './runtime.js';
+import {
+  ADOPT_TASK,
+  type DriveRuntime,
+  existingUsers,
+  patchVersions,
+  relationId,
+} from './runtime.js';
 
 const PAGE = 500;
 
@@ -89,36 +95,6 @@ function fixOf(
   return { data, counts };
 }
 
-async function ownVersions(
-  req: FrogBotRequest,
-  collection: string,
-  id: DocID,
-  owner: unknown,
-): Promise<void> {
-  if (owner === undefined) return;
-
-  const { docs } = await req.frogbot.db.findVersions({
-    collection,
-    where: { parent: { equals: id } },
-    pagination: false,
-    req,
-  });
-
-  for (const row of docs as {
-    id: DocID;
-    updatedAt: string;
-    version: Record<string, unknown>;
-  }[]) {
-    await req.frogbot.db.updateVersion({
-      collection,
-      id: row.id,
-      versionData: { version: { ...row.version, owner }, updatedAt: row.updatedAt },
-      req,
-      returning: false,
-    });
-  }
-}
-
 /**
  * Fixes one page of a Drive collection's items that existed before Drive: an owner from
  * `createdBy`, then `updatedBy`, when it is one of Drive's users that still exists, otherwise the
@@ -177,7 +153,9 @@ export async function adoptPage(
       data: fix.data,
     });
 
-    if (isFile) await ownVersions(req, collection, doc.id, fix.data.owner);
+    if (isFile && fix.data.owner !== undefined) {
+      await patchVersions(req, collection, doc.id, () => ({ owner: fix.data.owner }));
+    }
 
     counts.owned += fix.counts.owned;
     counts.toFirstUser += fix.counts.toFirstUser;

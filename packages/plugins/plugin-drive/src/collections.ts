@@ -18,6 +18,7 @@ import {
   type DriveItemDoc,
   type DriveRuntime,
   parentOf,
+  patchVersions,
   relationId,
   sharingOf,
   TEXT_TASK,
@@ -162,35 +163,18 @@ function sharingKey(
 async function syncVersions(
   runtime: DriveRuntime,
   req: FrogBotRequest,
-  doc: Record<string, unknown>,
+  doc: DriveItemDoc,
 ): Promise<void> {
   const sharing = {
     ...sharingOf(doc),
     [runtime.folderField]: parentOf(runtime, doc) ?? null,
   };
 
-  const { docs } = await req.frogbot.db.findVersions({
-    collection: runtime.filesSlug,
-    where: { parent: { equals: doc.id } },
-    pagination: false,
-    req,
-  });
+  const current = sharingKey(runtime, doc);
 
-  for (const row of docs as {
-    id: DocID;
-    updatedAt: string;
-    version: Record<string, unknown>;
-  }[]) {
-    if (sharingKey(runtime, row.version) === sharingKey(runtime, doc)) continue;
-
-    await req.frogbot.db.updateVersion({
-      collection: runtime.filesSlug,
-      id: row.id,
-      versionData: { version: { ...row.version, ...sharing }, updatedAt: row.updatedAt },
-      req,
-      returning: false,
-    });
-  }
+  await patchVersions(req, runtime.filesSlug, doc.id, (version) =>
+    sharingKey(runtime, version) === current ? undefined : sharing,
+  );
 }
 
 function ownerOf(

@@ -225,6 +225,42 @@ export async function writeEach(
   }
 }
 
+/**
+ * Rewrites fields on a row's saved versions, keeping each one's `updatedAt`. A version `patch`
+ * returns nothing for stays as it is.
+ */
+export async function patchVersions(
+  req: FrogBotRequest,
+  collection: string,
+  parent: DocID,
+  patch: (version: Record<string, unknown>) => Record<string, unknown> | undefined,
+): Promise<void> {
+  const { docs } = await req.frogbot.db.findVersions({
+    collection,
+    where: { parent: { equals: parent } },
+    pagination: false,
+    req,
+  });
+
+  for (const row of docs as {
+    id: DocID;
+    updatedAt: string;
+    version: Record<string, unknown>;
+  }[]) {
+    const change = patch(row.version);
+
+    if (!change) continue;
+
+    await req.frogbot.db.updateVersion({
+      collection,
+      id: row.id,
+      versionData: { version: { ...row.version, ...change }, updatedAt: row.updatedAt },
+      req,
+      returning: false,
+    });
+  }
+}
+
 /** Reads one item with every field, trash included, skipping access. */
 export async function loadItem(
   runtime: DriveRuntime,
