@@ -3,6 +3,7 @@ import type { GoogleEmbeddingModelOptions, GoogleLanguageModelOptions } from '@a
 import type { BeforeUpstreamHook } from '../../hooks.js';
 import { calculateReasoningBudgetFromEffort } from '../../utils/params.js';
 import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
+import { embedDimensions } from '../embedDimensions.js';
 import { reasoningForEffort } from '../reasoning.js';
 
 const ANSWER_RESERVE_TOKENS = 1024;
@@ -16,8 +17,8 @@ const MIN_BUDGET_TOKENS = 1024;
  * thinking text. Level and on/off models get the model picker's preset for the effort:
  * `thinkingLevel` on Gemini 3 and later, where `none` sends the lowest level because thinking
  * can't be turned off, and `thinkingLevel` `minimal` or `high` on Gemma, which rejects a budget.
- * Budget models (Gemini 2.5, and Gemini IDs the catalog lacks) get a budget sized from the effort
- * and `maxOutputTokens`, within the catalog's limits and leaving 1,024 tokens for the answer, since
+ * Budget models (Gemini 2.5, and Gemini IDs the catalog lacks) get a budget, even where the catalog
+ * also lists levels for them. It is sized from the effort and `maxOutputTokens`, within the catalog's limits and leaving 1,024 tokens for the answer, since
  * Gemini counts thinking against `maxOutputTokens`. When there isn't room for a budget Gemini
  * accepts, it sends none rather than one Gemini rejects. `none` turns a budget model's thinking
  * off. The
@@ -40,14 +41,17 @@ export function geminiThinkingBudget(namespace: string): BeforeUpstreamHook {
     if (typeof effort !== 'string') return;
 
     const id = args.model.startsWith(`${namespace}/`) ? args.model : `${namespace}/${args.model}`;
-    const options = DEFAULT_MODEL_CATALOG.get(id)?.capabilities.reasoningOptions ?? [];
+    const entry = DEFAULT_MODEL_CATALOG.get(args.model) ?? DEFAULT_MODEL_CATALOG.get(id);
+    const options = entry?.capabilities.reasoningOptions ?? [];
     const budget = options.find((option) => option.type === 'budget_tokens');
-    const levels = options.find((option) => option.type === 'effort')?.values ?? [];
+    const effortOption = options.find((option) => option.type === 'effort');
+    const levels = budget ? [] : (effortOption?.values ?? []);
+
     const applied =
       effort === 'none' && levels.length > 0 && !levels.includes('none') ? 'minimal' : effort;
 
     const preset =
-      budget && effort !== 'none' ? undefined : reasoningForEffort(id, applied)?.[namespace];
+      budget && effort !== 'none' ? undefined : reasoningForEffort(id, applied, entry)?.[namespace];
 
     if (preset) {
       args.providerOptions[namespace] = { ...(args.providerOptions[namespace] ?? {}), ...preset };
@@ -75,20 +79,10 @@ export function geminiThinkingBudget(namespace: string): BeforeUpstreamHook {
   };
 }
 
-export const googleEmbedDimensions: BeforeUpstreamHook = (args) => {
-  if (args.operation !== 'embeddings') return;
-
-  const unknown = args.providerOptions.unknown;
-  const dimensions = unknown?.dimensions;
-  if (typeof dimensions !== 'number') return;
-
-  args.providerOptions.google = {
-    ...(args.providerOptions.google ?? {}),
-    ...({ outputDimensionality: dimensions } satisfies GoogleEmbeddingModelOptions),
-  };
-
-  delete unknown.dimensions;
-};
+export const googleEmbedDimensions = embedDimensions(
+  'google',
+  (dimensions) => ({ outputDimensionality: dimensions }) satisfies GoogleEmbeddingModelOptions,
+);
 
 export const googleBeforeUpstream: BeforeUpstreamHook[] = [
   geminiThinkingBudget('google'),

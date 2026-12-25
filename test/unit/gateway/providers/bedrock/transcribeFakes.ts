@@ -125,7 +125,12 @@ export function decodeSent(socket: FakeSocket) {
 export const PCM = { type: 'audio/pcm', rate: 16000 };
 
 export function transcription(provider: AIProvider, modelName: string) {
-  const resolved = requireTranscriptionModel({ provider, providerName: 'bedrock', modelName });
+  const resolved = requireTranscriptionModel({
+    instance: provider,
+    modelName,
+    providerName: 'bedrock',
+  });
+
   if (resolved.specificationVersion !== 'v4' || !resolved.doStream) {
     throw new Error('bedrock/transcribe must stream.');
   }

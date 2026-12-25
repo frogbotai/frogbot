@@ -25,15 +25,17 @@ import {
 } from './statusMaps.js';
 import { unwrapRetryError } from './unwrapRetryError.js';
 
-/** OpenAI's documented `error.type` values. */
-export type OpenAIErrorType =
-  | 'invalid_request_error'
-  | 'authentication_error'
-  | 'permission_error'
-  | 'not_found_error'
-  | 'rate_limit_error'
-  | 'server_error'
-  | 'api_error';
+const OPENAI_ERROR_TYPES = [
+  'invalid_request_error',
+  'authentication_error',
+  'permission_error',
+  'not_found_error',
+  'rate_limit_error',
+  'server_error',
+  'api_error',
+] as const;
+
+export type OpenAIErrorType = (typeof OPENAI_ERROR_TYPES)[number];
 
 export type OpenAIErrorEnvelope = {
   error: {
@@ -204,20 +206,8 @@ function hasContentPolicySignal(args: { status: number; code: unknown; message: 
   return /content[ _-]?policy|safety system|safety policy/i.test(args.message);
 }
 
-function normalizeType(type: unknown, fallback: OpenAIErrorType): OpenAIErrorType {
-  if (typeof type !== 'string') return fallback;
-  switch (type) {
-    case 'invalid_request_error':
-    case 'authentication_error':
-    case 'permission_error':
-    case 'not_found_error':
-    case 'rate_limit_error':
-    case 'server_error':
-    case 'api_error':
-      return type;
-    default:
-      return fallback;
-  }
+export function asOpenAIErrorType(type: unknown, fallback: OpenAIErrorType): OpenAIErrorType {
+  return OPENAI_ERROR_TYPES.find((known) => known === type) ?? fallback;
 }
 
 function htmlBodyMessage(body: string | undefined, status: number | undefined): string | undefined {
@@ -264,13 +254,10 @@ function toOpenAIErrorResponseUnmasked(err: unknown): {
     return envelope(message, 'server_error', openAICodeForStatus(504), null, 504);
   }
 
-  if (APICallError.isInstance(err)) {
-    return fromAPICallError(err);
-  }
+  const cause = unwrapRetryError(err);
 
-  if (AIGatewayError.isInstance(err)) {
-    return fromAIGatewayError(err);
-  }
+  if (APICallError.isInstance(cause)) return fromAPICallError(cause);
+  if (AIGatewayError.isInstance(cause)) return fromAIGatewayError(cause);
 
   if (isWrappedAIGatewayAuthError(err)) {
     return envelope(
@@ -282,19 +269,7 @@ function toOpenAIErrorResponseUnmasked(err: unknown): {
     );
   }
 
-  if (RetryError.isInstance(err)) {
-    const cause = unwrapRetryError(err);
-
-    if (APICallError.isInstance(cause)) {
-      return fromAPICallError(cause);
-    }
-
-    if (AIGatewayError.isInstance(cause)) {
-      return fromAIGatewayError(cause);
-    }
-
-    return envelope(err.message, 'server_error', null, null, 502);
-  }
+  if (RetryError.isInstance(err)) return envelope(err.message, 'server_error', null, null, 502);
 
   if (NoSuchModelError.isInstance(err)) {
     return envelope(err.message, 'not_found_error', 'model_not_found', 'model', 404);
@@ -328,27 +303,16 @@ function toOpenAIErrorResponseUnmasked(err: unknown): {
     );
   }
 
-  const classified = classifyAiSdkError(err);
-  if (classified) {
-    const message = err instanceof Error && err.message ? err.message : 'Internal server error';
-    if (classified.bucket === 'client') {
+  const message = err instanceof Error ? err.message : '';
+
+  switch (classifyAiSdkError(err)) {
+    case 'client':
       return envelope(message, 'invalid_request_error', openAICodeForStatus(422), null, 422);
-    }
-
-    if (classified.bucket === 'upstream') {
+    case 'upstream':
       return envelope(message, 'server_error', openAICodeForStatus(502), null, 502);
-    }
-
-    return envelope(message, 'server_error', null, null, 500);
+    default:
+      return envelope(message, 'server_error', null, null, 500);
   }
-
-  if (AISDKError.isInstance(err)) {
-    return envelope(err.message, 'server_error', null, null, 500);
-  }
-
-  const message = err instanceof Error && err.message ? err.message : 'Internal server error';
-
-  return envelope(message, 'server_error', null, null, 500);
 }
 
 function maskOpenAIResponse(
@@ -440,7 +404,7 @@ function fromAPICallError(err: APICallError): {
       body: {
         error: {
           message: upstreamMessage,
-          type: normalizeType(looseBody.error.type, statusToOpenAIType(status)),
+          type: asOpenAIErrorType(looseBody.error.type, statusToOpenAIType(status)),
           code: normalizeCode(upstreamCode) ?? openAICodeForStatus(status),
           param: normalizeParam(looseBody.error.param),
         },
@@ -588,31 +552,16 @@ function toAnthropicErrorResponseUnmasked(err: unknown): {
     return anthropicEnvelope(message, 'timeout_error', 504);
   }
 
-  if (APICallError.isInstance(err)) {
-    return fromAnthropicAPICallError(err);
-  }
+  const cause = unwrapRetryError(err);
 
-  if (AIGatewayError.isInstance(err)) {
-    return fromAnthropicAIGatewayError(err);
-  }
+  if (APICallError.isInstance(cause)) return fromAnthropicAPICallError(cause);
+  if (AIGatewayError.isInstance(cause)) return fromAnthropicAIGatewayError(cause);
 
   if (isWrappedAIGatewayAuthError(err)) {
     return anthropicEnvelope(AI_GATEWAY_AUTH_MESSAGE, 'authentication_error', 401);
   }
 
-  if (RetryError.isInstance(err)) {
-    const cause = unwrapRetryError(err);
-
-    if (APICallError.isInstance(cause)) {
-      return fromAnthropicAPICallError(cause);
-    }
-
-    if (AIGatewayError.isInstance(cause)) {
-      return fromAnthropicAIGatewayError(cause);
-    }
-
-    return anthropicEnvelope(err.message, 'api_error', 502);
-  }
+  if (RetryError.isInstance(err)) return anthropicEnvelope(err.message, 'api_error', 502);
 
   if (NoSuchModelError.isInstance(err)) {
     return anthropicEnvelope(err.message, 'not_found_error', 404);
@@ -634,27 +583,16 @@ function toAnthropicErrorResponseUnmasked(err: unknown): {
     );
   }
 
-  const classified = classifyAiSdkError(err);
-  if (classified) {
-    const message = err instanceof Error && err.message ? err.message : 'Internal server error';
-    if (classified.bucket === 'client') {
+  const message = err instanceof Error ? err.message : '';
+
+  switch (classifyAiSdkError(err)) {
+    case 'client':
       return anthropicEnvelope(message, 'invalid_request_error', 422);
-    }
-
-    if (classified.bucket === 'upstream') {
+    case 'upstream':
       return anthropicEnvelope(message, 'api_error', 502);
-    }
-
-    return anthropicEnvelope(message, 'api_error', 500);
+    default:
+      return anthropicEnvelope(message, 'api_error', 500);
   }
-
-  if (AISDKError.isInstance(err)) {
-    return anthropicEnvelope(err.message, 'api_error', 500);
-  }
-
-  const message = err instanceof Error && err.message ? err.message : 'Internal server error';
-
-  return anthropicEnvelope(message, 'api_error', 500);
 }
 
 function maskAnthropicResponse(

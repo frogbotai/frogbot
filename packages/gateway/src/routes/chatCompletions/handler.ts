@@ -1,3 +1,4 @@
+import type { ReasoningFilePart, ReasoningPart } from '@ai-sdk/provider-utils';
 import {
   type Attributes,
   type Context as OtelContext,
@@ -6,8 +7,8 @@ import {
 import { generateText, type JSONValue, streamText } from 'ai';
 import { Hono } from 'hono';
 
-import { isClientAbort } from '../../errors/clientAbort.js';
-import { toContentfulStatus, toOpenAIErrorResponse } from '../../errors/envelope.js';
+import { toOpenAIErrorResponse } from '../../errors/envelope.js';
+import { openAIErrorHandler } from '../../errors/errorHandler.js';
 import { RequestValidationError } from '../../errors/gatewayError.js';
 import { maybeMaskMessage } from '../../errors/maskMessage.js';
 import { headersForError } from '../../errors/normalizeAiSdkError.js';
@@ -52,9 +53,7 @@ import {
   parsePromptCachingOptions,
 } from '../../utils/params.js';
 import { parseJsonBody } from '../../utils/parseJsonBody.js';
-import { createRepairToolCall } from '../../utils/repairToolCall.js';
 import { ensureRequestId } from '../../utils/requestId.js';
-import { GATEWAY_PACKAGE_VERSION } from '../../version.js';
 import { type ChatCompletionRequest, parseChatCompletionRequest } from './schema.js';
 import {
   isStrictChatOutput,
@@ -169,9 +168,7 @@ export function chatCompletionsRoute(ctx: ChatCompletionsRouteContext) {
         ? { unknown: unknownOpts }
         : {};
 
-      const headers = prepareForwardHeaders(c.req.raw.headers, {
-        userAgent: `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`,
-      });
+      const headers = prepareForwardHeaders(c.req.raw.headers);
 
       const upstreamArgs = {
         ...base,
@@ -202,7 +199,6 @@ export function chatCompletionsRoute(ctx: ChatCompletionsRouteContext) {
         providerOptions,
         abortSignal: upstream.signal,
         headers: Object.fromEntries(headers),
-        experimental_repairToolCall: createRepairToolCall(),
         telemetry: ctx.telemetry?.forRequest(context),
         ...params,
       };
@@ -245,19 +241,7 @@ export function chatCompletionsRoute(ctx: ChatCompletionsRouteContext) {
         );
 
         const peeked = await peekStream(sseStream);
-        if (!peeked) {
-          if (upstream.timedOut()) {
-            throw upstreamTimeoutError();
-          }
-
-          return createSseResponse(
-            toSseStream(new ReadableStream<string>(), {
-              appendDone: true,
-              onDone: lifecycle.onStreamDone,
-            }),
-            { requestId },
-          );
-        }
+        if (upstream.timedOut()) throw upstreamTimeoutError();
 
         const firstError = firstOpenAIStreamErrorEnvelope(peeked.first);
         if (firstError) {
@@ -334,18 +318,12 @@ export function chatCompletionsRoute(ctx: ChatCompletionsRouteContext) {
         { isolate: true, logger },
       );
 
-      const reasoningDetails = extractReasoningDetails(result.finalStep?.reasoning);
+      const reasoningDetails = extractReasoningDetails(result.finalStep.reasoning);
 
       const response = toOpenAIResponse({
         text: result.text,
         finishReason: result.finishReason,
-        usage: {
-          promptTokens: result.usage.inputTokens ?? 0,
-          completionTokens: result.usage.outputTokens ?? 0,
-          totalTokens: result.usage.totalTokens ?? 0,
-          inputTokenDetails: result.usage.inputTokenDetails,
-          outputTokenDetails: result.usage.outputTokenDetails,
-        },
+        usage: result.usage,
         response: result.response,
         toolCalls: result.toolCalls.map((tc) => ({
           toolCallId: tc.toolCallId,
@@ -391,21 +369,7 @@ export function chatCompletionsRoute(ctx: ChatCompletionsRouteContext) {
     }
   });
 
-  app.onError((err, c) => {
-    if (isClientAbort(err, c.req.raw.signal)) {
-      return new Response(null, { status: 499 });
-    }
-
-    const requestId = ensureRequestId(c.req.raw);
-    c.header('x-request-id', requestId);
-    const { body, status } = toOpenAIErrorResponse(err, { requestId });
-
-    for (const [k, v] of Object.entries(headersForError(err, status))) {
-      c.header(k, v);
-    }
-
-    return c.json(body, toContentfulStatus(status));
-  });
+  app.onError(openAIErrorHandler);
 
   return app;
 }
@@ -423,29 +387,20 @@ export function buildLanguageParams(body: ChatCompletionRequest): LanguageParams
   };
 }
 
-/** Extracts cross-provider reasoning details from the final step, if present. */
+/** The final step's reasoning parts as OpenRouter-style `reasoning_details`. */
 export function extractReasoningDetails(
-  reasoning: Array<{ type: string; text?: string }> | undefined,
+  reasoning: Array<ReasoningPart | ReasoningFilePart>,
 ): ReasoningDetail[] {
-  const details: ReasoningDetail[] = [];
-
-  for (const part of reasoning ?? []) {
-    if (part.type !== 'reasoning' || typeof part.text !== 'string') {
-      continue;
-    }
-
-    details.push(
+  return reasoning
+    .filter((part) => part.type === 'reasoning')
+    .map((part, index) =>
       toReasoningDetail({
         text: part.text,
-        providerMetadata: (part as { providerMetadata?: Record<string, Record<string, unknown>> })
-          .providerMetadata,
+        providerMetadata: part.providerOptions,
         id: `reasoning-${crypto.randomUUID()}`,
-        index: details.length,
+        index,
       }),
     );
-  }
-
-  return details;
 }
 
 function rejectUnsupportedChatParams(body: Record<string, unknown>) {
