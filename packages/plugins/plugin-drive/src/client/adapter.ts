@@ -6,7 +6,6 @@ import type {
   DriveEntry,
   DriveItem,
   DriveLevel,
-  DriveMovePreview,
   DriveSharing,
   DriveTypeFilter,
   DriveView,
@@ -96,8 +95,6 @@ export type DriveAdapter = {
     id: string | number,
     input: { content: unknown; revision: number },
   ) => Promise<{ revision: number; content: unknown }>;
-  /** Files an existing chat artifact into a Drive folder in place. */
-  fileArtifact?: (id: string | number, folder: string | null) => Promise<DriveEntry>;
   upload: (
     file: File,
     parent: string | undefined,
@@ -105,7 +102,6 @@ export type DriveAdapter = {
   ) => Promise<DriveUploaded>;
   rename: (item: DriveItem, name: string) => Promise<void>;
   move: (items: DriveItem[], to: string | null) => Promise<void>;
-  movePreview: (items: DriveItem[], to: string | null) => Promise<DriveMovePreview>;
   trash: (items: DriveItem[]) => Promise<void>;
   remove: (items: DriveItem[]) => Promise<void>;
   restore: (items: DriveItem[]) => Promise<void>;
@@ -364,14 +360,6 @@ export function createRestDriveAdapter({
         content: updated.content,
       };
     },
-    fileArtifact: async (id, folder) => {
-      const { entry } = await post<{ entry: DriveEntry }>('/drive/artifacts/file', {
-        id,
-        folder,
-      });
-
-      return entry;
-    },
     upload: async (file, parent, onProgress) => {
       const { folderField } = await config();
       const url = `${base}/${await collection('file')}`;
@@ -424,7 +412,6 @@ export function createRestDriveAdapter({
     move: async (items, to) => {
       await post('/drive/move', { items, to });
     },
-    movePreview: (items, to) => post<DriveMovePreview>('/drive/move-preview', { items, to }),
     trash: async (items) => {
       await post('/drive/purge', { items, mode: 'trash' });
     },

@@ -1,4 +1,4 @@
-import type { DocID, Endpoint } from 'frogbot';
+import type { Endpoint } from 'frogbot';
 
 import { starterContentForKind } from '../artifacts.js';
 import { driveError } from '../errors.js';
@@ -65,63 +65,6 @@ export function createArtifactEndpoint(runtime: DriveRuntime): Endpoint {
         })) as Record<string, unknown>;
 
         return Response.json({ entry: toDriveEntry(runtime, 'artifact', doc) }, { status: 201 });
-      } catch (error) {
-        return failure(req, error);
-      }
-    },
-  };
-}
-
-/**
- * `POST /api/drive/artifacts/file`: files an existing artifact into `folder` (or the Drive root
- * when `folder` is `null`) in place, keeping its live link and sharing instead of saving a copy.
- */
-export function fileArtifactEndpoint(runtime: DriveRuntime): Endpoint {
-  return {
-    path: '/drive/artifacts/file',
-    method: 'post',
-    handler: async (req) => {
-      try {
-        requireUser(req);
-
-        if (!runtime.artifactsSlug) {
-          throw driveError('drive.invalid', 'Artifacts are not enabled in this app.');
-        }
-
-        const body = await readBody(req);
-        const id: DocID | undefined = isDocID(body.id) ? body.id : undefined;
-        const folder =
-          body.folder === null || body.folder === undefined
-            ? null
-            : isDocID(body.folder)
-              ? body.folder
-              : undefined;
-
-        if (id === undefined || folder === undefined) {
-          throw driveError(
-            'drive.invalid',
-            '`id` is an artifact id and `folder` is a folder id or null.',
-          );
-        }
-
-        await req.frogbot.findByID({
-          collection: runtime.artifactsSlug,
-          id,
-          depth: 0,
-          overrideAccess: false,
-          req,
-        });
-
-        const doc = (await req.frogbot.update({
-          collection: runtime.artifactsSlug,
-          id,
-          data: { [runtime.folderField]: folder },
-          depth: 0,
-          overrideAccess: false,
-          req,
-        })) as Record<string, unknown>;
-
-        return Response.json({ entry: toDriveEntry(runtime, 'artifact', doc) });
       } catch (error) {
         return failure(req, error);
       }

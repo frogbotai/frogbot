@@ -4,7 +4,7 @@ import { defaultNavItems, definePlugin, FROGBOT_QUEUE } from 'frogbot';
 import { adoptKey, queueAdopt, runAdopt } from './adopt.js';
 import { withDrive } from './collections.js';
 import { withDriveArtifacts } from './driveArtifacts.js';
-import { createArtifactEndpoint, fileArtifactEndpoint } from './endpoints/artifacts.js';
+import { createArtifactEndpoint } from './endpoints/artifacts.js';
 import { browseEndpoint } from './endpoints/browse.js';
 import { configEndpoint } from './endpoints/config.js';
 import { renameEndpoint, restoreVersionEndpoint, shareEndpoint } from './endpoints/manage.js';
@@ -234,7 +234,6 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
         configEndpoint(runtime),
         browseEndpoint(runtime),
         createArtifactEndpoint(runtime),
-        fileArtifactEndpoint(runtime),
         markEndpoint(runtime),
         moveEndpoint(runtime),
         movePreviewEndpoint(runtime),
