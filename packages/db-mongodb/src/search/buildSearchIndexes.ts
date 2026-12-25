@@ -1,12 +1,8 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb';
 import type { SearchIndexDescriptor } from 'frogbot/search';
 
-import {
-  getIDFieldType,
-  getSearchFields,
-  getSearchLocales,
-  getSearchPath,
-} from './getSearchPath.js';
+import { getFields } from '../collection.js';
+import { getIDFieldType, getSearchLocales, getSearchPath } from './getSearchPath.js';
 import type { SearchFieldType, SearchIndex, SearchIndexDefinition } from './types.js';
 
 type FieldMapping = Record<string, unknown>;
@@ -33,7 +29,7 @@ function getFilterFields({
   index: SearchIndexDescriptor;
   versions: boolean;
 }): Map<string, SearchFieldType> {
-  const fields = getSearchFields({ adapter, collection, versions });
+  const fields = getFields({ adapter, collection, versions });
   const filters = new Map<string, SearchFieldType>();
 
   if (versions) filters.set('latest', 'boolean');
@@ -77,7 +73,7 @@ function getPaths({
   path: string;
   versions: boolean;
 }): string[] {
-  const fields = getSearchFields({ adapter, collection, versions });
+  const fields = getFields({ adapter, collection, versions });
 
   const paths = getSearchLocales(adapter).map(
     (locale) => getSearchPath({ adapter, collection, fields, locale, path, versions }).path,

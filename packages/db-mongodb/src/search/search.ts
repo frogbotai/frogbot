@@ -9,9 +9,9 @@ import type {
 } from 'frogbot/search';
 import { searchNotReady } from 'frogbot/search';
 
+import { getFields, getModel } from '../collection.js';
 import { getSearchIndexes } from './getSearchIndexes.js';
-import { getSearchModel } from './getSearchModel.js';
-import { getSearchFields, getSearchPath } from './getSearchPath.js';
+import { getSearchPath } from './getSearchPath.js';
 import { isDraftSearch } from './isDraftSearch.js';
 import { buildHybridPipeline } from './pipelines/buildHybridPipeline.js';
 import { buildSearchStage } from './pipelines/buildSearchStage.js';
@@ -152,8 +152,8 @@ export const search: AdapterSearch = async ({
 
   if (filter === false) return { ranking, rows: [] };
 
-  const Model = getSearchModel({ adapter, collection, versions });
-  const fields = getSearchFields({ adapter, collection, versions });
+  const Model = getModel({ adapter, collection, versions });
+  const fields = getFields({ adapter, collection, versions });
   const idPath = versions ? 'parent' : '_id';
 
   const getPath = (path: string) =>

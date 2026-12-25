@@ -1,7 +1,8 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb';
 import type { JobLogOperations } from 'frogbot/jobs';
 
-import { getJobModel, getJobSession } from './jobModel.js';
+import { getJobModel } from './jobModel.js';
+import { getSession } from './session.js';
 
 export async function pruneJobLogs({
   adapter,
@@ -16,7 +17,7 @@ export async function pruneJobLogs({
     where: { id: { equals: id } },
   });
 
-  const session = await getJobSession({ adapter, req });
+  const session = await getSession({ adapter, req });
 
   await Model.updateOne(
     { $and: [query, { completedAt: null }, { hasError: { $ne: true } }] },

@@ -1,12 +1,12 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb';
 import { isSearchUnavailable, searchUnavailable } from 'frogbot/search';
 
+import type { CollectionModel } from '../collection.js';
+import { getModel } from '../collection.js';
 import { createSearchSetupError } from './createSearchSetupError.js';
 import type { SearchIndexInfo } from './findSearchIndex.js';
 import { findSearchIndex } from './findSearchIndex.js';
 import { getSearchIndexes } from './getSearchIndexes.js';
-import type { SearchModel } from './getSearchModel.js';
-import { getSearchModel } from './getSearchModel.js';
 import { isSearchIndexDefinitionEqual } from './isSearchIndexDefinitionEqual.js';
 import type { SearchIndex } from './types.js';
 
@@ -20,7 +20,7 @@ async function findCurrentSearchIndex({
   name,
 }: {
   dropped: boolean;
-  Model: SearchModel;
+  Model: CollectionModel;
   name: string;
 }): Promise<SearchIndexInfo | undefined> {
   const started = Date.now();
@@ -48,7 +48,7 @@ async function ensureSearchIndex({
   dropped: boolean;
   searchIndex: SearchIndex;
 }): Promise<void> {
-  const Model = getSearchModel({
+  const Model = getModel({
     adapter,
     collection: searchIndex.collection,
     versions: searchIndex.versions,
