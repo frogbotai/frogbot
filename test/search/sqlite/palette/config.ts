@@ -49,6 +49,30 @@ const Media: CollectionConfig = {
   ],
 };
 
+const Covers: CollectionConfig = {
+  slug: 'covers',
+  access: tenantAccess,
+  defaultPopulate: { alt: true },
+  upload: { staticDir: `${staticDir}/covers` },
+  fields: [
+    { name: 'alt', type: 'text' },
+    { name: 'tenant', type: 'text' },
+  ],
+};
+
+const Posts: CollectionConfig = {
+  slug: 'posts',
+  access: tenantAccess,
+  admin: { useAsTitle: 'name' },
+  fields: [
+    { name: 'name', type: 'text' },
+    { name: 'note', type: 'text' },
+    { name: 'tenant', type: 'text' },
+    { name: 'hero', type: 'upload', relationTo: 'covers' },
+  ],
+  search: { content: { lexical: { fields: ['name'] } } },
+};
+
 const Deals: CollectionConfig = {
   slug: 'deals',
   access: tenantAccess,
@@ -73,5 +97,5 @@ export default buildConfig({
   secret: 'palette-sqlite-test',
   db: sqliteAdapter({ client: { url: `file:${databasePath}` }, transactionOptions: {} }),
   typescript: { autoGenerate: false },
-  collections: [Users, Companies, Media, Deals],
+  collections: [Users, Companies, Media, Covers, Deals, Posts],
 });

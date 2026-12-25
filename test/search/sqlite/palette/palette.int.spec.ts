@@ -26,7 +26,7 @@ const png = Buffer.from(
 describe('Cmd+K subtitles and images over REST', () => {
   let booted: BootedFrogBot;
   let authorization: string;
-  let ids: Record<'aspen' | 'deleted' | 'harbor' | 'otherTenant', number>;
+  let ids: Record<'aspen' | 'deleted' | 'harbor' | 'otherTenant' | 'post', number>;
 
   const create = (collection: string, data: Record<string, unknown>, extra = {}) =>
     booted.frogbot.create({
@@ -86,9 +86,9 @@ describe('Cmd+K subtitles and images over REST', () => {
     const company = (name: string, tenant = 'a') =>
       create('companies', { code: `${name}-code`, name, tenant });
 
-    const image = (name: string, tenant: string) =>
+    const image = (name: string, tenant: string, collection = 'media') =>
       create(
-        'media',
+        collection,
         { alt: name, tenant },
         { file: { data: png, mimetype: 'image/png', name: `${name}.png`, size: png.length } },
       );
@@ -116,6 +116,14 @@ describe('Cmd+K subtitles and images over REST', () => {
         })
       ).id,
       otherTenant: (await deal({ company: other.id, logo: logoB.id, region: 'North' })).id,
+      post: (
+        await create('posts', {
+          hero: (await image('hero', 'a', 'covers')).id,
+          name: 'Renewal',
+          note: 'unrelated',
+          tenant: 'a',
+        })
+      ).id,
     };
 
     await booted.frogbot.delete({ collection: 'companies', id: gone.id, overrideAccess: true });
@@ -174,4 +182,33 @@ describe('Cmd+K subtitles and images over REST', () => {
       expect(results[ids.aspen]?.thumbnailURL).toBeUndefined();
     },
   );
+
+  it.each([
+    ['"contains"', { index: undefined }],
+    ['the search index', { searchFields: ['note'] }],
+  ])('shows an image whose upload collection sets defaultPopulate on %s', async (_, overrides) => {
+    const config = booted.payload.config.collections.find(({ slug }) => slug === 'posts')!;
+    const thumbnail = getPaletteThumbnail({
+      collection: config,
+      collections: booted.payload.config.collections,
+    });
+
+    expect(thumbnail).toMatchObject({ field: 'hero', upload: false });
+
+    const results = await search({
+      index: 'content',
+      label: 'Posts',
+      searchFields: ['name'],
+      slug: 'posts',
+      thumbnail,
+      titleField: 'name',
+      ...overrides,
+    });
+
+    expect(results[ids.post]).toEqual({
+      id: ids.post,
+      thumbnailURL: expect.stringMatching(/hero\.png$/) as string,
+      title: 'Renewal',
+    });
+  });
 });

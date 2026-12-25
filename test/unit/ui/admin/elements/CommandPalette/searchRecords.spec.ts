@@ -145,6 +145,18 @@ describe('buildRecordRequests with subtitles and thumbnails', () => {
     const requests = buildRecordRequests({ apiRoute: '/api', collection: pages, text: 'pricing' });
 
     expect(requests).toHaveLength(1);
+    expect(
+      JSON.parse(
+        buildRecordRequests({
+          apiRoute: '/api',
+          collection: { ...pages, index: 'content' },
+          text: 'pricing',
+        })[1].init.body as string,
+      ),
+    ).toMatchObject({
+      depth: 1,
+      populate: { media: { mimeType: true, thumbnailURL: true, url: true } },
+    });
     expect(Object.fromEntries(new URLSearchParams(requests[0].url.split('?')[1]))).toEqual({
       depth: '1',
       limit: '5',

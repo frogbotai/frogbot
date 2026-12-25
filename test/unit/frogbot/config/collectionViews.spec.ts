@@ -685,9 +685,13 @@ describe('collection views', () => {
 
   it('passes useAsSubtitle to the client config and out of Payload admin', () => {
     const useAsSubtitle = ['companyName', 'address.region', 'email', 'amount', 'notes'];
-    const admin = compileCollectionViews({
-      collection: { slug: 'deals', fields: dealFields, admin: { useAsSubtitle } },
-    });
+    const deals: CollectionConfig = { slug: 'deals', fields: dealFields, admin: { useAsSubtitle } };
+    const companies: CollectionConfig = {
+      slug: 'companies',
+      fields: [{ name: 'name', type: 'text' }],
+    };
+
+    const admin = compileCollectionViews({ collection: deals, collections: [deals, companies] });
 
     expect(admin?.custom?.frogbot.useAsSubtitle).toEqual(useAsSubtitle);
     expect(admin).not.toHaveProperty('useAsSubtitle');
