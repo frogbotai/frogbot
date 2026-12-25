@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { Skeleton } from '../../../components/skeleton.js';
 import CloseIcon from '../../../icons/icons/CloseIcon.js';
 import MoreVerticalIcon from '../../../icons/icons/MoreVerticalIcon.js';
-import { groupTrayRows, trayLabel } from './unscheduled.js';
+import { groupTrayRows, trayCount } from './unscheduled.js';
 import type { TrayDrag } from './useTrayDrag.js';
 
 const SKELETON_ROWS = 5;
@@ -85,11 +85,7 @@ export function UnscheduledTray<T extends { id: string }>({
   );
 
   return (
-    <aside
-      aria-label={title}
-      className={`frog-tray${collapsed ? ' frog-tray--collapsed' : ''}`}
-      data-collapsed={collapsed || undefined}
-    >
+    <aside aria-label={title} className={`frog-tray${collapsed ? ' frog-tray--collapsed' : ''}`}>
       <header className="frog-tray__header">
         <strong>{title}</strong>
         <button
@@ -166,11 +162,11 @@ export function UnscheduledButton({
   onToggle: () => void;
   open: boolean;
 }) {
-  const label = trayLabel(count) ?? (open ? 'Unscheduled' : undefined);
+  const shown = trayCount(count);
 
-  if (!label) return null;
+  if (!shown && !open) return null;
 
-  const word = 'Unscheduled';
+  const label = shown ? `Unscheduled ${shown}` : 'Unscheduled';
 
   return (
     <button
@@ -181,8 +177,8 @@ export function UnscheduledButton({
       title={label}
       type="button"
     >
-      <span className="frog-tray-toggle__word">{word}</span>
-      {label.slice(word.length)}
+      <span className="frog-tray-toggle__word">Unscheduled</span>
+      {shown ? ` ${shown}` : null}
     </button>
   );
 }

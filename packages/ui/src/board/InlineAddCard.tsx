@@ -18,7 +18,6 @@ export type InlineAddField = {
 /** Props for a card typed straight into a board column. */
 export type InlineAddCardProps = {
   error?: string;
-  label?: string;
   onCancel: () => void;
   onChange: (value: string) => void;
   onOpenForm?: () => void;
@@ -40,7 +39,6 @@ export type InlineAddCardProps = {
  */
 export function InlineAddCard({
   error,
-  label = 'Card title',
   onCancel,
   onChange,
   onOpenForm,
@@ -99,7 +97,7 @@ export function InlineAddCard({
     >
       <input
         aria-invalid={Boolean(error)}
-        aria-label={label}
+        aria-label="Card title"
         className="frog-board__inline-input"
         onChange={(event) => onChange(event.target.value)}
         placeholder="Write a title"
