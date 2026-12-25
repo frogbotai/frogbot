@@ -206,6 +206,19 @@ describe('OAuth linking endpoints', () => {
     );
   });
 
+  it.each(['control', '//evil.test', '/\\evil.test'])(
+    'names an admin route of %j as a setup error when no returnTo is given',
+    async (admin) => {
+      const f = fixture();
+      f.config.routes.admin = admin;
+
+      const response = await routed(() => f.endpoints[0].handler(f.request()));
+
+      await expect(response.json()).resolves.toMatchObject({ code: 'oauth.configuration' });
+      expect(f.values.size).toBe(0);
+    },
+  );
+
   it.each([
     '/elsewhere?tab=connections#linked',
     'https://app.test/elsewhere?tab=connections#linked',

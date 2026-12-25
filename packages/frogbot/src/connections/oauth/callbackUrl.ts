@@ -4,6 +4,22 @@ import { frogbotError } from '../../errors/catalog.js';
 import type { FrogBotRequest } from '../../types/request.js';
 
 /**
+ * A route setting as the start of a path, without a trailing slash. Throws `oauth.configuration` when it can't start one.
+ */
+export function routePrefix(route: string): string {
+  const prefix = route.replace(/\/+$/, '');
+
+  if (
+    prefix &&
+    (!prefix.startsWith('/') || prefix.startsWith('//') || /[\\\p{Cc}?#]/u.test(prefix))
+  ) {
+    throw frogbotError('oauth.configuration');
+  }
+
+  return prefix;
+}
+
+/**
  * The address a provider sends people back to: `path` and `callback` under the API route, on the app's `serverURL` or
  * the request's own origin. Throws `oauth.configuration` when either setting can't be part of a plain address.
  */
@@ -29,15 +45,7 @@ export function oauthCallbackURL({
     throw frogbotError('oauth.configuration');
   }
 
-  const prefix = config.routes.api.replace(/\/+$/, '');
+  const callback = [routePrefix(config.routes.api), ...path.map(encodeURIComponent), 'callback'];
 
-  if (
-    prefix &&
-    (!prefix.startsWith('/') || prefix.startsWith('//') || /[\\\p{Cc}?#]/u.test(prefix))
-  ) {
-    throw frogbotError('oauth.configuration');
-  }
-
-  return new URL([prefix, ...path.map(encodeURIComponent), 'callback'].join('/'), server.origin)
-    .href;
+  return new URL(callback.join('/'), server.origin).href;
 }

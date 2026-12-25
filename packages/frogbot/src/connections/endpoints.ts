@@ -6,7 +6,7 @@ import { pieceInstanceDefinition } from '../pieces/definePiece.js';
 import { isPieceSignIn } from '../pieces/oauth.js';
 import type { PieceInstance } from '../pieces/types.js';
 import type { FrogBotRequest } from '../types/request.js';
-import { oauthCallbackURL } from './oauth/callbackUrl.js';
+import { oauthCallbackURL, routePrefix } from './oauth/callbackUrl.js';
 import { isOAuthError } from './oauth/error.js';
 import { saveOAuthConnection } from './oauth/save.js';
 import { consumeOAuthState, createOAuthState, requireReturnTo } from './oauth/state.js';
@@ -99,8 +99,7 @@ export function buildConnectionOAuthEndpoints({
         const params = new URL(req.url!).searchParams;
         if (params.getAll('returnTo').length > 1) throw frogbotError('oauth.state');
         const returnTo =
-          params.get('returnTo') ??
-          `${config.routes.admin.replace(/\/+$/, '')}/settings/connections`;
+          params.get('returnTo') ?? `${routePrefix(config.routes.admin)}/settings/connections`;
 
         const recipe = pieceInstanceDefinition(entry.piece).oauth;
         if (params.getAll('reconnect').length > 1) throw frogbotError('oauth.state');
