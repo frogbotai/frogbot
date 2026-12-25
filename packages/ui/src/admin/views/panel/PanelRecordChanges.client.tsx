@@ -16,6 +16,7 @@ import type { Data, FormState } from 'payload';
 import { deepCopyObjectSimpleWithoutReactComponents, formatAdminURL } from 'payload/shared';
 import { useEffect, useRef } from 'react';
 
+import { getPath } from '../cells.js';
 import { useRecordChanges } from '../records/useRecordChanges.js';
 
 /** Docs loaded from a save elsewhere, which the panel doesn't announce as its own save. */
@@ -34,18 +35,6 @@ function ownerPath(path: string): string {
 
 const under = (path: string, owner: string) => path === owner || path.startsWith(`${owner}.`);
 
-function savedAt(saved: Data | undefined, path: string): unknown {
-  return path
-    .split('.')
-    .reduce<unknown>(
-      (value, segment) =>
-        value && typeof value === 'object'
-          ? (value as Record<string, unknown>)[segment]
-          : undefined,
-      saved,
-    );
-}
-
 const rowIds = (rows: unknown) =>
   Array.isArray(rows)
     ? rows.map((row) => (row && typeof row === 'object' && 'id' in row ? String(row.id) : ''))
@@ -62,7 +51,7 @@ export function keepTyping(current: FormState, incoming: FormState, saved?: Data
     if ('initialValue' in field && !same(field.value, field.initialValue)) return [ownerPath(path)];
     if (!saved || !Array.isArray(field.rows)) return [];
 
-    const held = savedAt(saved, path);
+    const held = getPath(saved, path);
 
     return Array.isArray(held) && !same(rowIds(field.rows), rowIds(held)) ? [path] : [];
   });
