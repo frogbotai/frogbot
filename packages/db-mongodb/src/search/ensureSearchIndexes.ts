@@ -74,9 +74,7 @@ async function ensureSearchIndex({
 
   if (existing.type !== searchIndex.type) {
     throw searchUnavailable({
-      collection: searchIndex.collection,
-      index: searchIndex.index,
-      mode: searchIndex.mode,
+      ...searchIndex,
       reason: 'setup-failed',
       detail: `Search index '${searchIndex.name}' already exists with type '${existing.type}'.`,
     });
@@ -89,9 +87,7 @@ async function ensureSearchIndex({
 
   if (current && existing.status === 'FAILED') {
     throw searchUnavailable({
-      collection: searchIndex.collection,
-      index: searchIndex.index,
-      mode: searchIndex.mode,
+      ...searchIndex,
       reason: 'setup-failed',
       detail: `Search index '${searchIndex.name}' failed to build. Drop it after fixing the cause so it is recreated.`,
     });
