@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildPaletteModel,
+  getPaletteThumbnail,
   getReadGuardedPaths,
 } from '../../../../../../packages/ui/src/admin/elements/CommandPalette/buildPaletteModel';
 
@@ -244,6 +245,82 @@ describe('buildPaletteModel', () => {
     });
 
     expect(result.rows.find(({ label }) => label === 'Members')?.group).toBe('Réglages');
+  });
+});
+
+describe('buildPaletteModel subtitles', () => {
+  it("passes useAsSubtitle from the client config, and nothing when it's unset", () => {
+    const withSubtitle = config();
+
+    withSubtitle.collections.push(
+      collection('deals', {
+        admin: {
+          custom: { frogbot: { useAsSubtitle: ['companyName', 'region'] } },
+          useAsTitle: 'name',
+        },
+      }) as never,
+    );
+
+    const result = buildPaletteModel({
+      config: withSubtitle,
+      i18n,
+      permissions: permissionsFor({ ...permissions.collections, deals: { read: true } }),
+      visibleEntities: {
+        ...visibleEntities,
+        collections: [...visibleEntities.collections, 'deals'],
+      },
+    });
+
+    expect(result.collections.find(({ slug }) => slug === 'deals')).toEqual({
+      label: 'Deals',
+      searchFields: ['name'],
+      slug: 'deals',
+      subtitleFields: ['companyName', 'region'],
+      titleField: 'name',
+    });
+  });
+});
+
+describe('getPaletteThumbnail', () => {
+  const media = {
+    ...collection('media'),
+    flattenedFields: [],
+    upload: { variants: [] },
+  };
+
+  const pages = (useAsThumbnail?: string) => ({
+    ...collection('pages'),
+    admin: { useAsThumbnail },
+    flattenedFields: [
+      { name: 'title', type: 'text' },
+      { name: 'hero', relationTo: 'media', type: 'upload' },
+      { name: 'banner', relationTo: 'media', type: 'upload' },
+    ],
+  });
+
+  const collections = [media, pages()] as never[];
+
+  it("selects an upload collection's own file", () => {
+    expect(getPaletteThumbnail({ collection: media as never, collections })).toEqual({
+      select: { filename: true, mimeType: true, thumbnailURL: true, url: true },
+      upload: true,
+    });
+  });
+
+  it.each([
+    ['the default first upload field', 'hero'],
+    ['an explicit useAsThumbnail', 'banner'],
+  ])('selects and populates %s', (_, field) => {
+    expect(getPaletteThumbnail({ collection: pages(field) as never, collections })).toEqual({
+      field,
+      populate: { media: { filename: true, mimeType: true, thumbnailURL: true, url: true } },
+      select: { [field]: true },
+      upload: false,
+    });
+  });
+
+  it('gives none to a collection without an upload field', () => {
+    expect(getPaletteThumbnail({ collection: pages() as never, collections })).toBeUndefined();
   });
 });
 

@@ -20,6 +20,8 @@ import type { CollectionConfig } from '../collections/config/types.js';
 import type { Field, TabAsField } from '../fields/config/types.js';
 import { flattenTopLevelFields } from '../seams/config.js';
 import { getFieldNodes } from '../search/getEligibleFields.js';
+import { resolveFieldPath } from './fieldPath.js';
+import { validateUseAsSubtitle } from './useAsSubtitle.js';
 
 const DEFAULT_VIEW: CollectionView = { type: 'list' };
 
@@ -109,21 +111,6 @@ export const BOARD_ORDER_FIELD = '_order';
 /** Whether a collection has a board view, and so needs Payload's `orderable`. */
 export function hasBoardView(collection: CollectionConfig): boolean {
   return (collection.admin?.views ?? [DEFAULT_VIEW]).some((view) => view.type === 'board');
-}
-
-function resolveFieldPath(fields: Field[], path: string): (Field | TabAsField)[] | undefined {
-  const [name, ...rest] = path.split('.');
-  const field = flattenTopLevelFields(fields).find(
-    (candidate) => 'name' in candidate && candidate.name === name,
-  );
-
-  if (!field) return undefined;
-  if (rest.length === 0) return [field];
-  if (field.type !== 'group' && field.type !== 'tab') return undefined;
-
-  const inner = resolveFieldPath(field.fields, rest.join('.'));
-
-  return inner && [field, ...inner];
 }
 
 function resolveDoneField(fields: Field[], path: string): Field | TabAsField | undefined {
@@ -408,6 +395,7 @@ export function compileCollectionViews({
   });
 
   validateUseAsDone(collection);
+  validateUseAsSubtitle(collection);
   validatePanel(collection);
 
   const collectionPagination = (source as { pagination?: PaginationConfig } | undefined)
@@ -508,6 +496,7 @@ export function compileCollectionViews({
     components: authoredComponents,
     panel,
     useAsDone,
+    useAsSubtitle,
     views: _views,
     ...adminSource
   } = source ?? {};
@@ -593,6 +582,7 @@ export function compileCollectionViews({
                 width: panel?.width ?? PANEL_WIDTH.default,
               },
         ...(useAsDone ? { useAsDone } : {}),
+        ...(useAsSubtitle?.length ? { useAsSubtitle } : {}),
         views: metadata,
       },
     },

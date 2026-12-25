@@ -180,6 +180,15 @@ export type CollectionAdminConfig = Omit<
    * Not set (default): the collection has no done state.
    */
   useAsDone?: string;
+  /**
+   * Fields shown, in order and joined with ` · `, as a second line under each record's title in
+   * Cmd+K search results. Each is a text, textarea, email or number field, top level or a dot path
+   * into a group. For a related record's value, list a virtual path field such as
+   * `{ name: 'companyName', type: 'text', virtual: 'company.name' }`.
+   * The config check fails at startup on any other entry.
+   * Not set (default): results show the title only.
+   */
+  useAsSubtitle?: string[];
   views?: CollectionView[];
 };
 

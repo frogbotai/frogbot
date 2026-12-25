@@ -15,6 +15,7 @@ import { Shortcut } from '../../../components/shortcut.js';
 import { useNavAdapter } from '../../../nav/adapter.js';
 import type { PaletteModel } from './buildPaletteModel.js';
 import { filterRows } from './fuzzyMatch.js';
+import { RecordRow } from './recordRow.js';
 import { type RecordResult, searchCollection } from './searchRecords.js';
 
 export type RecordPaletteProps = PaletteModel;
@@ -134,7 +135,7 @@ export function RecordPalette({ collections, rows }: RecordPaletteProps) {
   }));
 
   const recordGroups: CommandMenuGroup[] = text
-    ? collections.flatMap(({ label, slug }) => {
+    ? collections.flatMap(({ label, slug, thumbnail }) => {
         const state = search.results[slug];
 
         if (!state || state === 'failed') return [];
@@ -153,7 +154,16 @@ export function RecordPalette({ collections, rows }: RecordPaletteProps) {
 
               targets.set(id, { path });
 
-              return { id, label: record.title };
+              return {
+                id,
+                label: (
+                  <RecordRow
+                    icon={thumbnail?.icon}
+                    record={record}
+                    withThumbnail={Boolean(thumbnail)}
+                  />
+                ),
+              };
             }),
             label,
             loading: state === 'loading',

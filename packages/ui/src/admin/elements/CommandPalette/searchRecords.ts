@@ -1,5 +1,7 @@
 import * as qs from 'qs-esm';
 
+import { getCardThumbnailURL } from '../../views/cards/thumbnail.js';
+import { getPath } from '../../views/cells.js';
 import type { PaletteCollection } from './buildPaletteModel.js';
 
 export const RECORD_LIMIT = 5;
@@ -12,8 +14,15 @@ export type RecordRequest = {
 
 export type RecordResult = {
   id: number | string;
+  /** `admin.useAsSubtitle`'s values, joined; unset when every value is empty or repeats the title. */
+  subtitle?: string;
+  /** The record's image URL, for a collection with a thumbnail; unset when it has none. */
+  thumbnailURL?: string;
   title: string;
 };
+
+const SUBTITLE_SEPARATOR = ' · ';
+const LIST_SEPARATOR = ', ';
 
 export type BuildRecordRequestsProps = {
   apiRoute: string;
@@ -39,14 +48,21 @@ export function buildRecordRequests({
   if (!query) return [];
 
   const base = `${apiRoute.replace(/\/+$/, '')}/${encodeURIComponent(collection.slug)}`;
-  const select = { [collection.titleField]: true };
+  const select = {
+    ...collection.thumbnail?.select,
+    ...Object.fromEntries(collection.subtitleFields?.map((field) => [field, true]) ?? []),
+    [collection.titleField]: true,
+  };
+
+  const depth = collection.thumbnail ? 1 : 0;
 
   const contains: RecordRequest = {
     init: { method: 'GET' },
     kind: 'contains',
     url: `${base}?${qs.stringify({
-      depth: 0,
+      depth,
       limit: RECORD_LIMIT,
+      ...(collection.thumbnail?.populate ? { populate: collection.thumbnail.populate } : {}),
       select,
       where: { or: collection.searchFields.map((field) => ({ [field]: { like: query } })) },
     })}`,
@@ -59,6 +75,7 @@ export function buildRecordRequests({
     {
       init: {
         body: JSON.stringify({
+          ...(depth ? { depth } : {}),
           index: collection.index,
           limit: RECORD_LIMIT,
           query: { text: query },
@@ -87,11 +104,51 @@ async function fetchDocs(
   return request.kind === 'index' ? (body.hits ?? []).map(({ doc }) => doc) : (body.docs ?? []);
 }
 
-function toResult(doc: RecordDoc, titleField: string): RecordResult {
-  const value = doc[titleField];
-  const title = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+function toText(value: unknown): string {
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : '';
+  if (Array.isArray(value)) return value.map(toText).filter(Boolean).join(LIST_SEPARATOR);
 
-  return { id: doc.id, title: title || String(doc.id) };
+  return '';
+}
+
+/**
+ * A record's second line: each field's text, in order, joined with ` · `; an array's items join
+ * with `, `. Empty values add nothing, and a line that repeats the title is dropped.
+ */
+export function formatSubtitle(
+  doc: Record<string, unknown>,
+  fields: readonly string[],
+  title: string,
+): string | undefined {
+  const subtitle = fields
+    .map((field) => toText(getPath(doc, field)))
+    .filter(Boolean)
+    .join(SUBTITLE_SEPARATOR);
+
+  if (!subtitle || subtitle.toLowerCase() === title.trim().toLowerCase()) return undefined;
+
+  return subtitle;
+}
+
+function toResult(doc: RecordDoc, collection: PaletteCollection): RecordResult {
+  const value = doc[collection.titleField];
+  const text = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  const title = text || String(doc.id);
+  const subtitle = collection.subtitleFields
+    ? formatSubtitle(doc, collection.subtitleFields, title)
+    : undefined;
+
+  const thumbnailURL = collection.thumbnail
+    ? getCardThumbnailURL(doc, { ...collection.thumbnail, fit: 'cover' })
+    : undefined;
+
+  return {
+    id: doc.id,
+    ...(subtitle ? { subtitle } : {}),
+    ...(thumbnailURL ? { thumbnailURL } : {}),
+    title,
+  };
 }
 
 /**
@@ -126,7 +183,7 @@ export async function searchCollection({
       const key = String(doc.id);
 
       if (results.size < RECORD_LIMIT && !results.has(key)) {
-        results.set(key, toResult(doc, props.collection.titleField));
+        results.set(key, toResult(doc, props.collection));
       }
     }
   }

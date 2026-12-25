@@ -35,6 +35,7 @@ vi.mock('@payloadcms/ui', async () => {
 
   return {
     commandPaletteSlug: 'command-palette',
+    DocumentIcon: () => <svg data-testid="document-icon" />,
     useConfig: () => ({ config: { routes: { admin: '/admin', api: '/api' } } }),
     useModal: () => ({
       closeModal: (slug: string) => {
@@ -95,10 +96,10 @@ function defaultReplies(url: string): Reply {
   return { status: 500 };
 }
 
-function renderPalette() {
+function renderPalette(palette: PaletteModel = model) {
   return render(
     <NavAdapterProvider navigate={navigate}>
-      <RecordPalette {...model} />
+      <RecordPalette {...palette} />
     </NavAdapterProvider>,
   );
 }
@@ -318,5 +319,104 @@ describe('RecordPalette', () => {
     await settle();
 
     expect(screen.getByRole('status').textContent).toBe('commandPalette:noResults');
+  });
+
+  describe('subtitles and thumbnails', () => {
+    const detailed: PaletteModel = {
+      collections: [
+        {
+          label: 'Deals',
+          searchFields: ['name'],
+          slug: 'deals',
+          subtitleFields: ['companyName', 'region'],
+          titleField: 'name',
+        },
+        {
+          label: 'Pages',
+          searchFields: ['title'],
+          slug: 'pages',
+          thumbnail: {
+            field: 'hero',
+            icon: <svg data-testid="pages-icon" />,
+            select: { hero: true },
+            upload: false,
+          },
+          titleField: 'title',
+        },
+      ],
+      rows: [],
+    };
+
+    beforeEach(() => {
+      replies = (url) =>
+        url.startsWith('/api/deals?')
+          ? {
+              body: {
+                docs: [
+                  { companyName: 'Harbor', id: 'd1', name: 'Renewal', region: 'West region' },
+                  { companyName: 'Aspen', id: 'd2', name: 'Renewal', region: 'East region' },
+                ],
+              },
+            }
+          : {
+              body: {
+                docs: [
+                  { hero: { mimeType: 'image/png', url: '/hero.png' }, id: 'p1', title: 'Pricing' },
+                  { hero: null, id: 'p2', title: 'Pricing' },
+                ],
+              },
+            };
+    });
+
+    it('names each option title then subtitle, and Enter opens the highlighted id', async () => {
+      renderPalette(detailed);
+      openPayload();
+      type('renewal');
+      await settle();
+
+      const deals = within(screen.getByRole('group', { name: 'Deals' })).getAllByRole('option');
+
+      expect(deals.map((option) => option.textContent)).toEqual([
+        'Renewal Harbor · West region',
+        'Renewal Aspen · East region',
+      ]);
+      expect(screen.getByRole('option', { name: 'Renewal Aspen · East region' })).toBe(deals[1]);
+      expect(deals[1].querySelector('.fb-record-row__subtitle')?.getAttribute('title')).toBe(
+        'Aspen · East region',
+      );
+      expect(deals[1].querySelector('.fb-record-palette__match')).toBeNull();
+
+      fireEvent.keyDown(input(), { key: 'ArrowDown' });
+
+      expect(activeLabel()).toBe('Renewal Aspen · East region');
+
+      fireEvent.keyDown(input(), { key: 'Enter' });
+
+      expect(navigate).toHaveBeenCalledWith('/admin/collections/deals/d2');
+    });
+
+    it('shows a decorative image beside each row, or the collection icon', async () => {
+      renderPalette(detailed);
+      openPayload();
+      type('pricing');
+      await settle();
+
+      const [withImage, withoutImage] = within(
+        screen.getByRole('group', { name: 'Pages' }),
+      ).getAllByRole('option');
+
+      const image = withImage.querySelector('img');
+
+      expect(withImage.textContent).toBe('Pricing');
+      expect(image?.getAttribute('alt')).toBe('');
+      expect(image?.getAttribute('loading')).toBe('lazy');
+      expect(image?.getAttribute('src')).toBe('/hero.png');
+      expect(within(withoutImage).getByTestId('pages-icon')).not.toBeNull();
+
+      fireEvent.error(image as HTMLImageElement);
+
+      expect(withImage.querySelector('img')).toBeNull();
+      expect(within(withImage).getByTestId('pages-icon')).not.toBeNull();
+    });
   });
 });

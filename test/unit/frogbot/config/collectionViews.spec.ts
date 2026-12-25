@@ -669,6 +669,71 @@ describe('collection views', () => {
     expect(admin?.custom?.frogbot.useAsDone).toBe('done');
   });
 
+  const dealFields: CollectionConfig['fields'] = [
+    { name: 'name', type: 'text' },
+    { name: 'email', type: 'email' },
+    { name: 'amount', type: 'number' },
+    { name: 'notes', type: 'textarea' },
+    { name: 'address', type: 'group', fields: [{ name: 'region', type: 'text' }] },
+    { name: 'company', type: 'relationship', relationTo: 'companies' },
+    { name: 'logo', type: 'upload', relationTo: 'media' },
+    { name: 'companyName', type: 'text', virtual: 'company.name' },
+    { name: 'computed', type: 'text', virtual: true },
+    { name: 'stage', type: 'select', options: ['open'] },
+    { name: 'lines', type: 'array', fields: [{ name: 'label', type: 'text' }] },
+  ];
+
+  it('passes useAsSubtitle to the client config and out of Payload admin', () => {
+    const useAsSubtitle = ['companyName', 'address.region', 'email', 'amount', 'notes'];
+    const admin = compileCollectionViews({
+      collection: { slug: 'deals', fields: dealFields, admin: { useAsSubtitle } },
+    });
+
+    expect(admin?.custom?.frogbot.useAsSubtitle).toEqual(useAsSubtitle);
+    expect(admin).not.toHaveProperty('useAsSubtitle');
+    expect(
+      compileCollectionViews({ collection: { slug: 'deals', fields: dealFields } })?.custom
+        ?.frogbot,
+    ).not.toHaveProperty('useAsSubtitle');
+  });
+
+  it.each([
+    ['a missing field', 'owner'],
+    ['a relationship', 'company'],
+    ['an upload', 'logo'],
+    ['a path through a relationship', 'company.name'],
+    ['a computed virtual field', 'computed'],
+    ['a select', 'stage'],
+    ['a field inside an array', 'lines.label'],
+    ['an empty path', ''],
+  ])('rejects useAsSubtitle naming %s', (_, entry) => {
+    expect(() =>
+      compileCollectionViews({
+        collection: {
+          slug: 'deals',
+          fields: dealFields,
+          admin: { useAsSubtitle: ['name', entry] },
+        },
+      }),
+    ).toThrow(
+      new RegExp(
+        `Collection "deals" admin.useAsSubtitle entry "${entry.replace('.', '\\.')}" can't be shown as a subtitle\\..*https://docs\\.frogbot\\.ai/admin/admin-navigation#subtitles-and-images`,
+      ),
+    );
+  });
+
+  it('rejects useAsSubtitle that is not an array', () => {
+    expect(() =>
+      compileCollectionViews({
+        collection: {
+          slug: 'deals',
+          fields: dealFields,
+          admin: { useAsSubtitle: 'name' as never },
+        },
+      }),
+    ).toThrow(InvalidConfiguration);
+  });
+
   it('sends panel settings to the client config and keeps them out of Payload admin', () => {
     const admin = compileCollectionViews({
       collection: {
