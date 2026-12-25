@@ -1,4 +1,5 @@
-import { definePlugin, type Field, FROGBOT_QUEUE, type JobsConfig, type Plugin } from 'frogbot';
+import { definePlugin, type Field, type Plugin } from 'frogbot';
+import { retentionTask } from 'frogbot/jobs';
 
 import { createCapturesCollection } from './collection.js';
 import { exportCapturesCommand } from './commands/exportCaptures.js';
@@ -68,45 +69,10 @@ const aiCapture = definePlugin<CaptureResolvedOptions>({
         : collection,
     );
 
-    const retention = options.retention;
-    const task: NonNullable<JobsConfig['tasks']>[number] | undefined = retention
-      ? {
-          slug: `frogbot-prune-${collectionSlug}`,
-          interfaceName: `TaskFrogBot-prune-${collectionSlug}`,
-          schedule: [{ cron: retention.cron ?? '0 0 * * *', queue: FROGBOT_QUEUE }],
-          handler: async ({ req }) => {
-            const cutoff = new Date(Date.now() - retention.days * 86_400_000).toISOString();
-
-            while (true) {
-              const result = await req.frogbot.find({
-                collection: collectionSlug,
-                where: { requestedAt: { less_than: cutoff } },
-                limit: 100,
-                sort: 'requestedAt',
-                depth: 0,
-                overrideAccess: true,
-                req,
-              });
-
-              if (!result.docs.length) break;
-
-              for (const doc of result.docs as { id: string | number; blobKey: string }[]) {
-                await storage.delete(doc.blobKey);
-
-                await req.frogbot.delete({
-                  collection: collectionSlug,
-                  id: doc.id,
-                  depth: 0,
-                  overrideAccess: true,
-                  req,
-                });
-              }
-            }
-
-            return { output: {} };
-          },
-        }
-      : undefined;
+    const { retention } = options;
+    const prune = retention
+      ? [retentionTask({ collection: collectionSlug, dateField: 'requestedAt', retention })]
+      : [];
 
     return {
       ...config,
@@ -118,8 +84,11 @@ const aiCapture = definePlugin<CaptureResolvedOptions>({
           'export:training-data': exportTrainingDataCommand,
         },
       },
-      collections: [...collections, createCapturesCollection(collectionSlug, options.access)],
-      jobs: task ? { ...config.jobs, tasks: [...(config.jobs?.tasks ?? []), task] } : config.jobs,
+      collections: [
+        ...collections,
+        createCapturesCollection({ slug: collectionSlug, access: options.access, storage }),
+      ],
+      jobs: { ...config.jobs, tasks: [...(config.jobs?.tasks ?? []), ...prune] },
       ai: {
         ...config.ai,
         hooks: {
@@ -149,13 +118,6 @@ export function aiCapturePlugin(options: AICapturePluginOptions = {}): Plugin {
   validateRate(sampleRate, 'sampleRate');
   if (!Number.isInteger(maxBodyBytes) || maxBodyBytes < 1) {
     throw new Error('[plugin-ai-capture] maxBodyBytes must be a positive integer.');
-  }
-
-  if (
-    options.retention &&
-    (!Number.isInteger(options.retention.days) || options.retention.days < 1)
-  ) {
-    throw new Error('[plugin-ai-capture] retention.days must be a positive integer.');
   }
 
   return aiCapture({

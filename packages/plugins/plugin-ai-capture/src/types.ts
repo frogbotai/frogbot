@@ -1,4 +1,5 @@
 import type { Access } from 'frogbot';
+import type { Retention } from 'frogbot/jobs';
 
 export type CaptureStorage = {
   put(key: string, bytes: Uint8Array): Promise<void>;
@@ -31,7 +32,7 @@ export type AICapturePluginOptions = {
   enabled?: boolean;
   storage?: CaptureStorage;
   storageRoot?: string;
-  retention?: false | { days: number; cron?: string };
+  retention?: false | Retention;
   sampleRate?: number;
   maxBodyBytes?: number;
   collectionSlug?: string;

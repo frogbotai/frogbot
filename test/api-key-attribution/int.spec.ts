@@ -260,4 +260,37 @@ describe('API key attribution on usage rows and captures', () => {
     expect(records.map((record) => record.requestId)).toEqual([keyedRequest]);
     expect(records[0]?.apiKey).toBe(String(key.id));
   });
+
+  it("deletes a capture's stored file with its row, and keeps the row when the file stays", async () => {
+    const headers = { Authorization: `JWT ${sessionToken}` };
+    const captures = [
+      await findOne('captures', await complete(headers)),
+      await findOne('captures', await complete(headers)),
+    ];
+
+    vi.spyOn(captureBlobs, 'delete').mockImplementationOnce(() => {
+      throw new Error('storage down');
+    });
+
+    const { docs, errors } = await booted.frogbot.delete({
+      collection: 'captures',
+      where: { id: { in: captures.map(({ id }) => id) } },
+      overrideAccess: true,
+    });
+
+    expect(docs).toHaveLength(1);
+    expect(errors).toEqual([expect.objectContaining({ message: 'storage down' })]);
+
+    const stored = captures.filter(({ blobKey }) => captureBlobs.has(blobKey));
+
+    expect(stored.map(({ id }) => id)).toEqual([errors[0].id]);
+
+    await booted.frogbot.delete({
+      collection: 'captures',
+      id: errors[0].id,
+      overrideAccess: true,
+    });
+
+    expect(captureBlobs.has(stored[0].blobKey)).toBe(false);
+  });
 });

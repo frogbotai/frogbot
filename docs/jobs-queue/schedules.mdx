@@ -40,6 +40,33 @@ Add `schedule` to a task or workflow:
 
 A task or workflow can have several schedules, each with its own `cron` and `queue`.
 
+## Delete old records on a schedule
+
+`retentionTask` builds the task that keeps a collection from growing forever. This one deletes login events older than 90 days, at midnight:
+
+```ts
+import { buildConfig } from 'frogbot'
+import { retentionTask } from 'frogbot/jobs'
+
+export default buildConfig({
+  // ...
+  jobs: {
+    tasks: [
+      retentionTask({
+        collection: 'login-events',
+        dateField: 'createdAt',
+        retention: { days: 90 },
+      }),
+    ],
+  },
+})
+```
+
+- `dateField` is the date that says how old a record is.
+- `retention.cron` picks another time, such as `'0 2 * * *'`.
+- The task is named `frogbot-prune-<collection>` and runs on the `frogbot` queue, so [FrogBot's runner](#frogbots-runner) runs it without extra setup.
+- Each run deletes 100 records at a time, oldest first, and fails if a record can't be deleted.
+
 ## Handle schedules
 
 Use one of these, covering the schedule's queue:

@@ -1,6 +1,18 @@
 import type { Access, CollectionConfig } from 'frogbot';
 
-export function createCapturesCollection(slug: string, access?: Access): CollectionConfig {
+import type { CaptureStorage } from './types.js';
+
+type CapturesCollectionProps = {
+  slug: string;
+  storage: CaptureStorage;
+  access?: Access;
+};
+
+export function createCapturesCollection({
+  slug,
+  storage,
+  access,
+}: CapturesCollectionProps): CollectionConfig {
   const immutable = () => false;
 
   return {
@@ -18,6 +30,22 @@ export function createCapturesCollection(slug: string, access?: Access): Collect
         {
           type: 'list',
           defaultFields: ['requestId', 'operation', 'model', 'status', 'requestedAt'],
+        },
+      ],
+    },
+    hooks: {
+      beforeDelete: [
+        async ({ id, req }) => {
+          const { blobKey } = await req.frogbot.findByID({
+            collection: slug,
+            id,
+            select: { blobKey: true },
+            depth: 0,
+            overrideAccess: true,
+            req,
+          });
+
+          await storage.delete(blobKey as string);
         },
       ],
     },

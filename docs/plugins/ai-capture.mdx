@@ -58,7 +58,9 @@ Capture writes run out of band. A storage or index failure is logged but does no
 Set `retention: { days, cron? }` to register the pruning task `frogbot-prune-<collectionSlug>`. If you omit `retention`, captures are retained until you delete them.
 
 - **Schedule.** The task runs at midnight daily unless you set `cron`, on the `frogbot` queue, so FrogBot's runner prunes without extra setup.
-- **Each run** deletes captures whose `requestedAt` is older than `days`, 100 at a time. It deletes each blob before its index row. A storage or delete error fails the job.
+- **Each run** deletes captures whose `requestedAt` is older than `days`, 100 at a time, and fails the job if any capture can't be deleted.
+
+Deleting a capture, from this task or your own code, deletes its blob first. When the blob can't be deleted, its index row stays.
 
 ## Export
 

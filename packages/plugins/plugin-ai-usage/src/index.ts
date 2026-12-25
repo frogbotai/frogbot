@@ -3,13 +3,11 @@ import {
   type AccessResult,
   definePlugin,
   type Endpoint,
-  FROGBOT_QUEUE,
-  type FrogBotConfig,
   frogbotError,
   type FrogBotRequest,
-  type Plugin,
   type ProblemField,
 } from 'frogbot';
+import { type Retention, retentionTask } from 'frogbot/jobs';
 
 export type UsageReportGroup = 'apiKey' | 'day' | 'model' | 'user';
 
@@ -36,7 +34,7 @@ export type UsageReport = {
 
 export type AIUsagePluginOptions = {
   access?: Access;
-  retention?: false | { days: number; cron?: string };
+  retention?: false | Retention;
 };
 
 declare module 'frogbot' {
@@ -215,18 +213,13 @@ function buildReportEndpoint({ slug, groups, access }: ReportEndpointOptions): E
   };
 }
 
-const aiUsage = definePlugin<AIUsagePluginOptions>({
+export const aiUsagePlugin = definePlugin<AIUsagePluginOptions | undefined>({
   slug: 'plugin-ai-usage',
-  plugin: ({ config, options, plugins }) => {
+  plugin: ({ config, options = {}, plugins }) => {
     if (!config.ai) throw new Error('[plugin-ai-usage] AI configuration is required.');
 
     const existing = config.collections.find((collection) => collection.usageLog === true);
     const usage = existing ?? { slug: 'usage-logs', usageLog: true as const, fields: [] };
-    const collections = existing
-      ? config.collections.map((collection) =>
-          collection === existing ? { ...collection, admin: { ...collection.admin } } : collection,
-        )
-      : [...config.collections, { ...usage, admin: {} }];
 
     const groups = new Set<UsageReportGroup>(['day', 'model', 'user']);
     if (
@@ -236,49 +229,15 @@ const aiUsage = definePlugin<AIUsagePluginOptions>({
       groups.add('apiKey');
     }
 
-    const retention = options.retention;
-    const task: NonNullable<NonNullable<FrogBotConfig['jobs']>['tasks']>[number] | undefined =
-      retention
-        ? {
-            slug: `frogbot-prune-${usage.slug}`,
-            interfaceName: `TaskFrogBot-prune-${usage.slug}`,
-            schedule: [{ cron: retention.cron ?? '0 0 * * *', queue: FROGBOT_QUEUE }],
-            handler: async ({ req }) => {
-              const cutoff = new Date(Date.now() - retention.days * 86_400_000).toISOString();
-
-              while (true) {
-                const { docs } = await req.frogbot.find({
-                  collection: usage.slug,
-                  where: { requestedAt: { less_than: cutoff } },
-                  limit: 100,
-                  sort: 'requestedAt',
-                  depth: 0,
-                  overrideAccess: true,
-                  req,
-                });
-
-                if (!docs.length) break;
-
-                const { errors } = await req.frogbot.delete({
-                  collection: usage.slug,
-                  where: { id: { in: docs.map((doc) => doc.id) } },
-                  depth: 0,
-                  overrideAccess: true,
-                  req,
-                });
-
-                if (errors.length) throw new Error(errors[0].message);
-              }
-
-              return { output: {} };
-            },
-          }
-        : undefined;
+    const { retention } = options;
+    const prune = retention
+      ? [retentionTask({ collection: usage.slug, dateField: 'requestedAt', retention })]
+      : [];
 
     return {
       ...config,
-      collections,
-      jobs: task ? { ...config.jobs, tasks: [...(config.jobs?.tasks ?? []), task] } : config.jobs,
+      collections: existing ? config.collections : [...config.collections, usage],
+      jobs: { ...config.jobs, tasks: [...(config.jobs?.tasks ?? []), ...prune] },
       endpoints: [
         ...(config.endpoints ?? []),
         buildReportEndpoint({
@@ -298,14 +257,3 @@ const aiUsage = definePlugin<AIUsagePluginOptions>({
     };
   },
 });
-
-export function aiUsagePlugin(options: AIUsagePluginOptions = {}): Plugin {
-  if (
-    options.retention &&
-    (!Number.isInteger(options.retention.days) || options.retention.days < 1)
-  ) {
-    throw new Error('[plugin-ai-usage] retention.days must be a positive integer.');
-  }
-
-  return aiUsage(options);
-}

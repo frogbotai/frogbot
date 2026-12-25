@@ -1,4 +1,5 @@
 import type { CollectionConfig, Field, FrogBotRequest } from 'frogbot';
+import type { Retention } from 'frogbot/jobs';
 
 import type { AuditChanges } from './diff.js';
 
@@ -55,7 +56,7 @@ export type AuditLogPluginOptions = {
   entry?: AuditEntryFn;
   ipAddress?: boolean;
   trustProxy?: boolean;
-  retention?: false | { days: number; cron?: string };
+  retention?: false | Retention;
   snapshot?: AuditSnapshot;
 };
 
