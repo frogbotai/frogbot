@@ -51,6 +51,7 @@ const clackPrompts: DeployPrompts = {
         required: false,
       }),
     ),
+  text: async (message) => answered<string>(await p.text({ message })),
 };
 
 function openBrowser(url: string): void {

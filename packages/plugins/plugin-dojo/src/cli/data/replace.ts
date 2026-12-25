@@ -1,21 +1,9 @@
-import * as p from '@clack/prompts';
 import type { DeployConfig } from 'frogbot';
 
 import { ShareError } from '../error.js';
 import type { DojoIO } from '../io.js';
 import type { DataInventory } from './inventory.js';
 import { describeData, takeInventory } from './inventory.js';
-
-/** Asks for typed text: `io.prompts.text` when the terminal gives one, else the real prompt. */
-export type TextPrompt = (message: string) => Promise<string>;
-
-const clackText: TextPrompt = async (message) => {
-  const answer = await p.text({ message });
-
-  if (typeof answer === 'symbol') throw new ShareError('Cancelled.');
-
-  return answer;
-};
 
 export const replaceMessages = {
   editor: "Only this app's Admins can replace its live data.",
@@ -64,8 +52,7 @@ export async function askReplace({
 
   let confirmed = false;
   try {
-    const text = (io.prompts as { text?: TextPrompt }).text ?? clackText;
-    const answer = await text(
+    const answer = await io.prompts.text(
       `This replaces all of ${slug}'s live data with this computer's (${describeData(inventory)}). Anything written live since will be lost. Type ${slug} to confirm:`,
     );
 
