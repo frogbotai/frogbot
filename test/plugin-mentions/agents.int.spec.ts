@@ -205,6 +205,27 @@ describe('mentions plugin: agents', () => {
     await booted.frogbot.jobs.run({ overrideAccess: true, queue: 'frogbot' });
   }
 
+  async function saveWithKey(
+    collection: string,
+    data: Record<string, unknown>,
+    apiKey: Record<string, unknown> = {},
+  ): Promise<void> {
+    const ana = await booted.frogbot.findByID({
+      collection: 'users',
+      id: users.ana.id,
+      overrideAccess: true,
+    });
+
+    const user = { ...ana, _strategy: 'api-key', apiKey, apiKeyId: 1, collection: 'users' };
+
+    await booted.frogbot.create({
+      collection,
+      data,
+      overrideAccess: false,
+      req: await booted.frogbot.createRequest({ user }),
+    });
+  }
+
   const sentText = () => JSON.stringify(model.requests.at(-1)?.messages ?? []);
 
   it('runs a chip in a field as a new chat with the paragraph, a pointer and the rest quoted', async () => {
@@ -344,34 +365,47 @@ describe('mentions plugin: agents', () => {
   it("runs with the limits of the API key that saved, not its owner's full access", async () => {
     model.respond({ text: 'Hello.' });
 
-    const ana = await booted.frogbot.findByID({
-      collection: 'users',
-      id: users.ana.id,
-      overrideAccess: true,
+    const deal = () => ({
+      _status: 'published',
+      name: 'Lumen',
+      notes: rich(paragraph('Hi ', assistant())),
     });
 
-    const saveWithKey = async (apiKey: { agents: boolean }) => {
-      const user = { ...ana, _strategy: 'api-key', apiKey, apiKeyId: 1, collection: 'users' };
+    await saveWithKey('deals', deal(), { agents: false });
 
-      await booted.frogbot.create({
-        collection: 'deals',
-        data: { _status: 'published', name: 'Lumen', notes: rich(paragraph('Hi ', assistant())) },
-        overrideAccess: false,
-        req: await booted.frogbot.createRequest({ user }),
-      });
+    expect(await wakeJobs()).toHaveLength(1);
 
-      expect(await wakeJobs()).toHaveLength(1);
-
-      await runJobs();
-    };
-
-    await saveWithKey({ agents: false });
+    await runJobs();
 
     expect(await chats()).toHaveLength(0);
 
-    await saveWithKey({ agents: true });
+    await saveWithKey('deals', deal(), { agents: true });
+    await runJobs();
 
     expect(await chats()).toHaveLength(1);
+  });
+
+  it("gives a comment saved with an API key its own chat, not its owner's earlier one", async () => {
+    model.respond({ text: 'Friday.' }, { text: 'Noon.' });
+
+    const deal = await save('ana', 'deals', { _status: 'published', name: 'Lumen' });
+
+    const comment = (question: string) => ({
+      body: rich(paragraph(assistant(), question)),
+      collection: 'deals',
+      documentId: String(deal.id),
+    });
+
+    await save('ana', 'comments', comment(' when do we ship?'));
+    await runJobs();
+    await saveWithKey('comments', comment(' what time?'));
+    await runJobs();
+
+    const [first, second] = await answers(deal.id);
+
+    expect(plain(second)).toBe('Noon.');
+    expect(second.agent.chat).not.toBe(first.agent.chat);
+    expect(sentText()).not.toContain('when do we ship?');
   });
 
   it('wakes no agent for saves made inside a run it started', async () => {

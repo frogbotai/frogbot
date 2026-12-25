@@ -180,7 +180,7 @@ export async function wakeAgent(args: {
   }
 
   const continued =
-    input.answer !== undefined && config.commentsSlug
+    input.answer !== undefined && config.commentsSlug && !input.credential.apiKeyId
       ? await threadChat({
           answer: input.answer,
           chatsSlug: chatConfig.chatsSlug,

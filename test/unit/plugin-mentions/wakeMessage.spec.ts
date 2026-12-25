@@ -70,6 +70,19 @@ describe('wakeMessage', () => {
     expect(message).toMatch(/```text\nSide text\.\n\nBetween\.\n\nColumn\.\n```/);
   });
 
+  it('quotes the rich text of an inline block that sits in the request', () => {
+    const note = { fields: { note: rich(paragraph(text('Fine print.'))) }, type: 'inlineBlock' };
+    const message = wake(rich(paragraph(text('Read '), note, chip)))!;
+
+    expect(message).toMatch(/```text\nFine print\.\n```/);
+  });
+
+  it('takes no JSON field of a block for rich text', () => {
+    const message = wake(rich(paragraph(text('Hi '), chip), block({ root: { children: 'src' } })))!;
+
+    expect(message).not.toContain('```');
+  });
+
   it("leaves out the text of records a block's fields point at", () => {
     const deal = { createdAt: '2026-01-01', notes: rich(paragraph(text('Another record.'))) };
     const message = wake(rich(block(rich(paragraph(text('Hi '), chip)), { deal })))!;

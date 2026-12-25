@@ -6,7 +6,7 @@ export const WORKING_TEXT = 'Working on it…';
 
 type Id = number | string;
 
-type Root = { root: { children?: unknown[] } & Record<string, unknown> };
+type Root = { root: { children: unknown[] } & Record<string, unknown> };
 
 function isRichText(value: unknown): value is Root {
   return Boolean(
@@ -14,7 +14,9 @@ function isRichText(value: unknown): value is Root {
     typeof value === 'object' &&
     'root' in value &&
     value.root &&
-    typeof value.root === 'object',
+    typeof value.root === 'object' &&
+    'children' in value.root &&
+    Array.isArray(value.root.children),
   );
 }
 
@@ -61,14 +63,14 @@ function richTexts(fields: unknown): Root[] {
   return Object.values(fields).flatMap(richTexts);
 }
 
+const isBlock = (node: Node) => node.type === 'block' || node.type === 'inlineBlock';
+
 function restOf(children: unknown[], request: Node): unknown[] {
-  return children.flatMap((child) => {
-    if (child === request) return [];
+  return (children as Node[]).flatMap((node) => {
+    if (node === request) return restOf((node.children as Node[]).filter(isBlock), request);
 
-    const node = child as Node;
-
-    if (node.type === 'block' || node.type === 'inlineBlock') {
-      return richTexts(node.fields).flatMap(({ root }) => restOf(root.children ?? [], request));
+    if (isBlock(node)) {
+      return richTexts(node.fields).flatMap(({ root }) => restOf(root.children, request));
     }
 
     return [node.children ? { ...node, children: restOf(node.children, request) } : node];
@@ -100,7 +102,7 @@ export function wakeMessage(args: {
 
   if (!request) return undefined;
 
-  const quoted = plain(value, restOf(value.root.children ?? [], request));
+  const quoted = plain(value, restOf(value.root.children, request));
 
   const lines = [
     plain(value, [request]),
