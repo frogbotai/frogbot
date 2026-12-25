@@ -1,5 +1,5 @@
 import type { CollectionConfig, Endpoint } from 'frogbot';
-import { buildConfig } from 'frogbot';
+import { buildConfig, frogbotError, readJSONObject } from 'frogbot';
 
 import { createCoreConfig } from './core-context.js';
 
@@ -24,29 +24,21 @@ export const searchEndpoint: Endpoint = {
   path: '/search',
   method: 'post',
   handler: async (req) => {
-    if (!req.url || !req.json) {
-      return Response.json({ error: 'Invalid search request' }, { status: 400 });
-    }
-
-    const url = new URL(req.url);
+    const url = new URL(req.url!);
     const limit = Number(url.searchParams.get('limit') ?? 10);
 
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-      return Response.json({ error: 'Invalid search request' }, { status: 400 });
+      throw frogbotError('request.invalid', {
+        detail: '`limit` must be a whole number from 1 to 100.',
+        fields: [{ path: 'limit', message: 'Must be a whole number from 1 to 100.' }],
+      });
     }
 
-    const body: unknown = await req.json();
+    const { query } = await readJSONObject(req);
 
-    if (
-      typeof body !== 'object' ||
-      body === null ||
-      Array.isArray(body) ||
-      ('query' in body && typeof body.query !== 'string')
-    ) {
-      return Response.json({ error: 'Invalid search body' }, { status: 400 });
+    if (query !== undefined && typeof query !== 'string') {
+      throw frogbotError('request.invalid', '`query` must be a string.');
     }
-
-    const query = 'query' in body && typeof body.query === 'string' ? body.query : undefined;
 
     const result = await req.frogbot.find({
       collection: 'posts',
@@ -79,9 +71,7 @@ export const accountEndpoint: Endpoint = {
   path: '/account',
   method: 'get',
   handler: (req) => {
-    if (!req.user) {
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    if (!req.user) throw frogbotError('auth.unauthenticated');
 
     return Response.json({ user: req.user });
   },

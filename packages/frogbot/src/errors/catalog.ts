@@ -44,6 +44,7 @@ const requestErrors = {
     causes: [
       'The body has a syntax error, such as a trailing comma or single quotes.',
       'The body was sent as form data or plain text.',
+      "There is no body, or it's JSON but not an object, such as an array.",
     ],
     fix: ['Send `JSON.stringify(body)` with `Content-Type: application/json`.'],
   },
