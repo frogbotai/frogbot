@@ -2,11 +2,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { SlidesArtifact } from '../../../packages/plugins/plugin-slides/src/client/SlidesArtifact';
-import {
-  isSlideSkipped,
-  slidesArtifact,
-  type SlidesDeck,
-} from '../../../packages/plugins/plugin-slides/src/index';
+import { slidesArtifact, type SlidesDeck } from '../../../packages/plugins/plugin-slides/src/index';
+import { isSlideSkipped } from '../../../packages/plugins/plugin-slides/src/schema';
 
 function setup({ readOnly = false, locked = false, skipped = false } = {}) {
   const content = slidesArtifact.defaultContent();

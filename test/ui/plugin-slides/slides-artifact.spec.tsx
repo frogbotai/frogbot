@@ -8,10 +8,8 @@ import { PresentMode } from '../../../packages/plugins/plugin-slides/src/client/
 import { SlideCanvas } from '../../../packages/plugins/plugin-slides/src/client/SlideCanvas';
 import { SlidesArtifact } from '../../../packages/plugins/plugin-slides/src/client/SlidesArtifact';
 import { buildSlideSvg } from '../../../packages/plugins/plugin-slides/src/export';
-import {
-  createStarterDeck,
-  type SlidesDeck,
-} from '../../../packages/plugins/plugin-slides/src/index';
+import type { SlidesDeck } from '../../../packages/plugins/plugin-slides/src/index';
+import { createStarterDeck } from '../../../packages/plugins/plugin-slides/src/layouts';
 import type {
   ArtifactAction,
   ArtifactViewBase,

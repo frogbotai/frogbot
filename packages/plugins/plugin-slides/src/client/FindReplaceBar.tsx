@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { sanitizeSlideHtml } from '../sanitizer.js';
 import type { SlidesDeck } from '../schema.js';
 
-export type FindMatch = {
+type FindMatch = {
   slideIndex: number;
   slideId: string;
   occurrences: number;

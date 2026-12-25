@@ -7,15 +7,15 @@ import { useEffect, useId, useRef, useState } from 'react';
 import {
   exportDeckToHtml,
   exportDeckToPdf,
-  exportDeckToPptx,
   type ExportResult,
   exportSlideToPng,
   parseSlideRange,
   selectExportSlides,
 } from '../export.js';
+import { exportDeckToPptx } from '../export-pptx.js';
 import { extractSpeakerNotes, isSlideSkipped, type SlidesDeck } from '../schema.js';
 
-export type ExportFormat = 'pptx-current' | 'pptx-basic' | 'pdf' | 'html' | 'png';
+type ExportFormat = 'pptx-current' | 'pptx-basic' | 'pdf' | 'html' | 'png';
 
 export type ExportDialogProps = {
   deck: SlidesDeck;

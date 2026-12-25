@@ -75,21 +75,6 @@ export function elementPathFrom(section: Element, target: Element): ElementPath 
   return current === section ? indices.join('/') : null;
 }
 
-/** Returns true if the element or any ancestor has `data-locked`. */
-export function isElementLocked(section: Element, path: ElementPath): boolean {
-  const el = resolveElementByPath(section, path);
-  if (!el) return false;
-
-  let cur: Element | null = el;
-
-  while (cur && cur !== section) {
-    if (cur.hasAttribute('data-locked')) return true;
-    cur = cur.parentElement;
-  }
-
-  return false;
-}
-
 /** Patches inline HTML of an editable text element (preserving its tag, classes, and attributes). */
 export function patchElementInnerHtml(
   slideHtml: string,

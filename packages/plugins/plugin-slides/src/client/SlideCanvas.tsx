@@ -28,8 +28,6 @@ import { beginDragMove, beginResize, beginRotate } from './canvas-interactions.j
 import { TextFormatToolbar } from './TextFormatToolbar.js';
 import { useInlineEdit } from './useInlineEdit.js';
 
-export type { SelectedElementInfo } from './canvas-geometry.js';
-
 const loadedFontHrefs = new Set<string>();
 
 /** Ensures Google Fonts declared in `deck.faces` are loaded once in `<head>`. */
@@ -67,8 +65,6 @@ export type SlideCanvasProps = {
   faces?: Record<string, SlideFace>;
   size?: SlideSize;
   mode: 'thumbnail' | 'edit' | 'present';
-  /** Manual zoom multiplier (undefined = fit container automatically). */
-  zoom?: number;
   selectedPath?: ElementPath | null;
   onSelectPath?: (path: ElementPath | null, info: SelectedElementInfo | null) => void;
   onChangeHtml?: (nextHtml: string) => void;
@@ -76,7 +72,6 @@ export type SlideCanvasProps = {
   revealedSteps?: number;
   /** Optional click handler for Present mode advancing. */
   onStageClick?: () => void;
-  className?: string;
 };
 
 /** Scaled 1920×1080 or 1440×1080 slide renderer supporting thumbnail, present, and WYSIWYG edit modes. */
@@ -86,19 +81,17 @@ export function SlideCanvas({
   faces,
   size = '16:9',
   mode,
-  zoom,
   selectedPath = null,
   onSelectPath,
   onChangeHtml,
   revealedSteps,
   onStageClick,
-  className,
 }: SlideCanvasProps) {
   const scopeId = useId().replace(/:/g, '');
   const scopeClass = `fb-slide-scope-${scopeId}`;
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const [fitScale, setFitScale] = useState(0.5);
+  const [scale, setScale] = useState(0.5);
   const [selectedRect, setSelectedRect] = useState<CanvasRect | null>(null);
   const [hoverRect, setHoverRect] = useState<CanvasRect | null>(null);
   const { editingPath, startInlineEdit, commitInlineEdit, bumpInlineFontSize, alignText } =
@@ -107,7 +100,6 @@ export function SlideCanvas({
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
 
   const { width, height } = slideDimensions(size);
-  const scale = zoom !== undefined ? zoom : fitScale;
 
   useDeckFonts(faces);
 
@@ -120,9 +112,9 @@ export function SlideCanvas({
       const rect = node.getBoundingClientRect();
 
       if (rect.width > 0 && rect.height > 0) {
-        setFitScale(Math.min(rect.width / width, rect.height / height));
+        setScale(Math.min(rect.width / width, rect.height / height));
       } else if (rect.width > 0) {
-        setFitScale(rect.width / width);
+        setScale(rect.width / width);
       }
     };
 
@@ -409,7 +401,7 @@ export function SlideCanvas({
 
   return (
     <div
-      className={`fb-slides-canvas-host ${className ?? ''}`}
+      className="fb-slides-canvas-host"
       data-mode={mode}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) commitInlineEdit();

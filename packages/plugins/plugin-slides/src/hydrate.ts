@@ -1,5 +1,3 @@
-import { sanitizeInlineStyle } from './css-scope.js';
-import { decodeEntities, escapeAttr } from './html-entities.js';
 import { slideIconSvgMarkup } from './icons.js';
 import { ALLOWED_SHAPE_KINDS, type SlideShapeKind } from './sanitizer.js';
 
@@ -47,11 +45,11 @@ export function renderConnectorSvg(attrs: {
   head?: string;
   headStart?: string;
   headEnd?: string;
-  strokeWidth?: number;
+  strokeWidth: number;
   dashed?: boolean;
   markerId: string;
 }): { svg: string; left: number; top: number; width: number; height: number } {
-  const pad = Math.max(16, (attrs.strokeWidth ?? 3) * 4);
+  const pad = Math.max(16, attrs.strokeWidth * 4);
   const minX = Math.min(attrs.x1, attrs.x2) - pad;
   const minY = Math.min(attrs.y1, attrs.y2) - pad;
   const maxX = Math.max(attrs.x1, attrs.x2) + pad;
@@ -80,7 +78,7 @@ export function renderConnectorSvg(attrs: {
 
   const startStyle = attrs.headStart ?? (attrs.head === 'both' ? 'filled' : 'none');
   const endStyle = attrs.headEnd ?? (attrs.head === 'none' ? 'none' : 'filled');
-  const sw = Math.min(32, Math.max(1, attrs.strokeWidth ?? 3));
+  const sw = Math.min(32, Math.max(1, attrs.strokeWidth));
   const defs: string[] = [];
 
   if (endStyle !== 'none') {
@@ -118,15 +116,6 @@ export function renderConnectorSvg(attrs: {
   };
 }
 
-function readAttr(attrs: string, name: string): string | undefined {
-  const re = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i');
-  const match = re.exec(attrs);
-
-  const value = match?.[1] ?? match?.[2];
-
-  return value === undefined ? undefined : decodeEntities(value);
-}
-
 const EMBED_POLICY =
   "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:;\">";
 
@@ -136,107 +125,19 @@ function buildEmbedSrcdoc(rawDoc: string): string {
   return `<!doctype html>${EMBED_POLICY}${body}${rawDoc}`;
 }
 
-/**
- * Hydrates `<x-shape>`, `<x-icon>`, `<x-connector>`, and `<x-embed>` in a sanitized HTML string
- * so server-side exports (HTML, PDF, PNG) and string renders work identically without a live DOM.
- */
-export function hydrateSlideHtmlString(sanitizedHtml: string, scopeId = 'slide'): string {
-  let connectorIdx = 0;
-
-  let out = sanitizedHtml.replace(
-    /<x-shape\b([^>]*)>[\s\S]*?<\/x-shape>/gi,
-    (_full, attrs: string) => {
-      const rawKind = (readAttr(attrs, 'kind') ?? 'rect').toLowerCase();
-      const kind: SlideShapeKind = ALLOWED_SHAPE_SET.has(rawKind)
-        ? (rawKind as SlideShapeKind)
-        : 'rect';
-
-      const rawStyle = readAttr(attrs, 'style') ?? '';
-      const bgMatch = /(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/i.exec(rawStyle);
-      const fill = bgMatch?.[1]?.trim() || 'currentColor';
-      const strippedStyle = rawStyle
-        .replace(/(?:^|;)\s*background(?:-color)?\s*:[^;]+/gi, '')
-        .trim();
-
-      const mergedStyle = `${strippedStyle ? `${strippedStyle}; ` : ''}display:block; --shape-fill:${fill}`;
-      const attrsWithoutStyle = attrs.replace(/(?:^|\s)style\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
-
-      return `<x-shape${attrsWithoutStyle} style="${escapeAttr(sanitizeInlineStyle(mergedStyle))}">${renderShapeSvg(kind)}</x-shape>`;
-    },
-  );
-
-  out = out.replace(/<x-icon\b([^>]*)>[\s\S]*?<\/x-icon>/gi, (_full, attrs: string) => {
-    const name = readAttr(attrs, 'name') ?? 'Star';
-
-    return `<x-icon${attrs}>${slideIconSvgMarkup(name)}</x-icon>`;
-  });
-
-  out = out.replace(/<x-connector\b([^>]*)>[\s\S]*?<\/x-connector>/gi, (_full, attrs: string) => {
-    const idx = connectorIdx;
-
-    connectorIdx += 1;
-
-    const x1Str = readAttr(attrs, 'x1');
-    const y1Str = readAttr(attrs, 'y1');
-    const x2Str = readAttr(attrs, 'x2');
-    const y2Str = readAttr(attrs, 'y2');
-    const rawStyle = readAttr(attrs, 'style') ?? '';
-    const swMatch = /border-width\s*:\s*([0-9.]+)/i.exec(rawStyle);
-    const strokeWidth = swMatch ? Number.parseFloat(swMatch[1]) : 3;
-    const dashed = /border-style\s*:\s*dashed/i.test(rawStyle);
-
-    if (x1Str !== undefined && y1Str !== undefined && x2Str !== undefined && y2Str !== undefined) {
-      const rendered = renderConnectorSvg({
-        x1: parseNum(x1Str),
-        y1: parseNum(y1Str),
-        x2: parseNum(x2Str),
-        y2: parseNum(y2Str),
-        route: readAttr(attrs, 'route') ?? 'straight',
-        head: readAttr(attrs, 'head') ?? 'end',
-        headStart: readAttr(attrs, 'head-start'),
-        headEnd: readAttr(attrs, 'head-end'),
-        strokeWidth,
-        dashed,
-        markerId: `fb-conn-${scopeId}-${idx}`,
-      });
-
-      const attrsWithoutStyle = attrs.replace(/(?:^|\s)style\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
-      const style = `${rawStyle ? `${rawStyle}; ` : ''}position:absolute; left:${rendered.left}px; top:${rendered.top}px; width:${rendered.width}px; height:${rendered.height}px; border:none; display:block`;
-
-      return `<x-connector${attrsWithoutStyle} style="${escapeAttr(style)}">${rendered.svg}</x-connector>`;
-    }
-
-    const rendered = renderConnectorSvg({
-      x1: 0,
-      y1: 12,
-      x2: 96,
-      y2: 12,
-      route: 'straight',
-      head: readAttr(attrs, 'head') ?? 'end',
-      headStart: readAttr(attrs, 'head-start'),
-      headEnd: readAttr(attrs, 'head-end'),
-      strokeWidth,
-      dashed,
-      markerId: `fb-conn-flow-${scopeId}-${idx}`,
-    });
-
-    return `<x-connector${attrs}>${rendered.svg}</x-connector>`;
-  });
-
-  out = out.replace(/<x-embed\b([^>]*)>[\s\S]*?<\/x-embed>/gi, (_full, attrs: string) => {
-    const srcdoc = buildEmbedSrcdoc(readAttr(attrs, 'data-embed-srcdoc') ?? '');
-
-    return `<x-embed${attrs}><iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="Slide embed" srcdoc="${escapeAttr(srcdoc)}" style="width:100%;height:100%;border:0;pointer-events:none"></iframe></x-embed>`;
-  });
-
-  return out;
-}
+const hydrated = new WeakSet<Element>();
 
 /**
  * Hydrates `<x-shape>`, `<x-icon>`, `<x-connector>`, and `<x-embed>` inside a rendered slide DOM
  * element so custom slide primitives render crisply without needing custom Web Component globals.
  */
 export function hydrateSlideCustomElements(container: HTMLElement, scopeId: string): void {
+  const section = container.querySelector('section');
+
+  if (!section || hydrated.has(section)) return;
+
+  hydrated.add(section);
+
   const shapes = container.querySelectorAll('x-shape');
 
   shapes.forEach((el) => {
@@ -246,19 +147,14 @@ export function hydrateSlideCustomElements(container: HTMLElement, scopeId: stri
       ? (rawKind as SlideShapeKind)
       : 'rect';
 
-    const computed = typeof window !== 'undefined' ? window.getComputedStyle(htmlEl) : undefined;
-    const bg =
-      htmlEl.style.background ||
-      htmlEl.style.backgroundColor ||
-      computed?.backgroundColor ||
-      '#6366f1';
+    const computed = window.getComputedStyle(htmlEl);
+    const fill = computed.backgroundColor;
+    const stroke = computed.borderTopColor;
+    const strokeWidth = parseNum(htmlEl.style.borderWidth || computed.borderTopWidth);
 
-    const borderColor = htmlEl.style.borderColor || computed?.borderTopColor || 'none';
-    const borderWidth = parseNum(htmlEl.style.borderWidth || computed?.borderTopWidth || '0', 0);
-
-    htmlEl.style.setProperty('--shape-fill', bg === 'rgba(0, 0, 0, 0)' ? 'currentColor' : bg);
-    htmlEl.style.setProperty('--shape-stroke', borderWidth > 0 ? borderColor : 'none');
-    htmlEl.style.setProperty('--shape-stroke-w', `${borderWidth}px`);
+    htmlEl.style.setProperty('--shape-fill', fill === 'rgba(0, 0, 0, 0)' ? 'currentColor' : fill);
+    htmlEl.style.setProperty('--shape-stroke', strokeWidth > 0 ? stroke : 'none');
+    htmlEl.style.setProperty('--shape-stroke-w', `${strokeWidth}px`);
     htmlEl.style.background = 'transparent';
     htmlEl.style.border = 'none';
     htmlEl.style.display = htmlEl.style.display || 'block';
@@ -287,9 +183,9 @@ export function hydrateSlideCustomElements(container: HTMLElement, scopeId: stri
       htmlEl.hasAttribute('x2') &&
       htmlEl.hasAttribute('y2');
 
-    const computed = typeof window !== 'undefined' ? window.getComputedStyle(htmlEl) : undefined;
-    const strokeWidth = parseNum(htmlEl.style.borderWidth || computed?.borderTopWidth || '3', 3);
-    const dashed = (htmlEl.style.borderStyle || computed?.borderTopStyle) === 'dashed';
+    const computed = window.getComputedStyle(htmlEl);
+    const strokeWidth = parseNum(htmlEl.style.borderWidth || computed.borderTopWidth) || 3;
+    const dashed = (htmlEl.style.borderStyle || computed.borderTopStyle) === 'dashed';
 
     if (hasCoords) {
       const rendered = renderConnectorSvg({

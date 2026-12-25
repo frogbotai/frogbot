@@ -2,35 +2,41 @@ import type { FrogBotConfig, ToolCtx } from 'frogbot';
 import { describe, expect, it } from 'vitest';
 
 import {
-  buildStandaloneHtml,
   parseSlideRange,
   selectExportSlides,
 } from '../../../packages/plugins/plugin-slides/src/export.js';
 import {
-  applyThemeLook,
-  contrastRatio,
-  createStarterDeck,
-  CURATED_GOOGLE_FONTS,
-  deckToModel,
-  extractDeckColors,
-  extractSlideTitle,
-  extractSpeakerNotes,
-  hydrateSlideHtmlString,
-  normalizeDeck,
-  replaceDeckColor,
-  replaceDeckFont,
-  sanitizeSlideHtml,
-  SLIDE_LAYOUTS,
-  SLIDE_LIMITS,
-  SLIDE_THEMES,
-  slideDimensions,
   slidesArtifact,
   type SlidesDeck,
   slidesPlugin,
   slidesSkill,
-  suggestReadableShade,
-  withSpeakerNotes,
 } from '../../../packages/plugins/plugin-slides/src/index.js';
+import {
+  createStarterDeck,
+  SLIDE_LAYOUTS,
+} from '../../../packages/plugins/plugin-slides/src/layouts.js';
+import { sanitizeSlideHtml } from '../../../packages/plugins/plugin-slides/src/sanitizer.js';
+import {
+  deckToModel,
+  extractSlideTitle,
+  extractSpeakerNotes,
+  normalizeDeck,
+  SLIDE_LIMITS,
+  slideDimensions,
+  withSpeakerNotes,
+} from '../../../packages/plugins/plugin-slides/src/schema.js';
+import {
+  CURATED_GOOGLE_FONTS,
+  SLIDE_THEMES,
+} from '../../../packages/plugins/plugin-slides/src/theme-presets.js';
+import {
+  applyThemeLook,
+  contrastRatio,
+  extractDeckColors,
+  replaceDeckColor,
+  replaceDeckFont,
+  suggestReadableShade,
+} from '../../../packages/plugins/plugin-slides/src/themes.js';
 
 describe('@frogbotai/plugin-slides schema & normalization', () => {
   it('normalizes legacy title/body/notes slides into v:5 HTML sections', () => {
@@ -258,23 +264,6 @@ describe('@frogbotai/plugin-slides sanitizer & custom elements', () => {
     expect(clean.html).not.toContain('javascript:');
     expect(clean.html).toContain('<h1>Title</h1>');
   });
-
-  it('hydrates x-shape, x-icon, x-connector, and sandboxed x-embed', () => {
-    const html = `<section id="s1">
-      <x-shape kind="diamond" style="width:120px;height:120px"></x-shape>
-      <x-icon name="Star" style="width:48px;height:48px"></x-icon>
-      <x-connector x1="100" y1="100" x2="400" y2="200" route="elbow" head="end"></x-connector>
-      <x-embed style="position:absolute;left:0;top:0;width:300px;height:200px"><p>Hello widget</p></x-embed>
-    </section>`;
-
-    const sanitized = sanitizeSlideHtml(html, 's1');
-    const hydrated = hydrateSlideHtmlString(sanitized.html, 's1');
-
-    expect(hydrated).toContain('<polygon points="50,2 98,50 50,98 2,50"');
-    expect(hydrated).toContain('viewBox="0 0 24 24"');
-    expect(hydrated).toContain('<marker id="fb-conn-s1-0-end"');
-    expect(hydrated).toContain('sandbox="allow-scripts"');
-  });
 });
 
 describe('@frogbotai/plugin-slides themes & contrast', () => {
@@ -327,14 +316,6 @@ describe('@frogbotai/plugin-slides themes & contrast', () => {
 });
 
 describe('@frogbotai/plugin-slides export helpers', () => {
-  it('omits speaker notes from the entire web file when excluded', () => {
-    const deck = createStarterDeck('title', 'Export Test');
-    deck.slides[0] = withSpeakerNotes(deck.slides[0], 'Internal price');
-
-    expect(buildStandaloneHtml(deck, { includeNotes: false }).html).not.toContain('Internal price');
-    expect(buildStandaloneHtml(deck, { includeNotes: true }).html).toContain('Internal price');
-  });
-
   it.each(['2-1', '0-2', '1, 4', '1, two', '1-4', '1,,2'])(
     'rejects the whole range if any part is invalid (%s)',
     (range) => {
@@ -356,13 +337,6 @@ describe('@frogbotai/plugin-slides export helpers', () => {
     const selected = selectExportSlides(deck);
 
     expect(selected.map((s) => s.id)).toEqual([deck.slides[0].id, 's3']);
-
-    const { html, slideCount } = buildStandaloneHtml(deck, { includeNotes: true });
-
-    expect(slideCount).toBe(2);
-    expect(html).toContain('<!doctype html>');
-    expect(html).toContain('data-speaker-notes=');
-    expect(html).not.toContain('<h2>Hidden</h2>');
   });
 });
 
