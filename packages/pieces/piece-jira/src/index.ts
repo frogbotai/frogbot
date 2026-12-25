@@ -45,53 +45,6 @@ import { issueUpdated } from './triggers/issueUpdated.js';
 import { priorityCreated } from './triggers/priorityCreated.js';
 import { projectCreated } from './triggers/projectCreated.js';
 
-export const jiraActions = [
-  'createIssue',
-  'updateIssue',
-  'getIssue',
-  'searchIssues',
-  'assignIssue',
-  'transitionIssue',
-  'findUser',
-  'addComment',
-  'updateComment',
-  'deleteComment',
-  'listComments',
-  'addAttachment',
-  'getAttachment',
-  'addWatcher',
-  'linkIssues',
-  'markdownToAdf',
-  'downloadAttachment',
-  'listProjects',
-  'listIssueTypes',
-  'listStatuses',
-  'listPriorities',
-  'listFields',
-  'listIssueLinkTypes',
-  'listUsers',
-  'listVersions',
-  'listComponents',
-  'listBoards',
-  'listSprints',
-  'listWorklogs',
-  'listWatchers',
-  'listChangelogs',
-  'customApiCall',
-] as const;
-
-export const jiraTriggers = [
-  'issueCreated',
-  'issueUpdated',
-  'issueStatusChanged',
-  'commentAdded',
-  'issueAssigned',
-  'attachmentAdded',
-  'issueTypeCreated',
-  'projectCreated',
-  'priorityCreated',
-] as const;
-
 export const jiraScopes = {
   offline_access: 'offline_access',
   'read:jira-work': 'read:jira-work',

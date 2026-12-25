@@ -30,7 +30,7 @@ export interface MessagePartProps {
 
 export function MessagePart({ fallback, part, renderData, role }: MessagePartProps) {
   const known = part as UIMessagePart<UIDataTypes, UITools>;
-  if (isTextUIPart(known)) return <TextPart part={known} role={role} />;
+  if (isTextUIPart(known)) return <TextPart part={known} />;
   if (isReasoningUIPart(known)) return <ReasoningPart part={known} />;
   if (isToolUIPart(known)) return <ToolPart part={known} />;
   if (part.type === 'data-mention' || part.type === 'data-panel-context') return null;

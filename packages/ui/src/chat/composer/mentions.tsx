@@ -5,11 +5,11 @@ import { $getSelection, $isRangeSelection, $isTextNode } from 'lexical';
 
 import { type MentionItem, type MentionSource, useComposerEditor } from './context.js';
 import { $createMentionNode } from './mention-node.js';
-import { ComposerMenu, type ComposerMenuItem } from './menu.js';
+import { type TypeaheadItem, TypeaheadMenu } from './menu.js';
 
 const MENTION = /(?:^|\s)@([^\s@]*)$/;
 
-type MentionMenuItem = ComposerMenuItem & { source: MentionSource; item: MentionItem };
+type MentionMenuItem = TypeaheadItem & { source: MentionSource; item: MentionItem };
 
 async function searchSources(
   sources: readonly MentionSource[],
@@ -40,7 +40,7 @@ export function MentionsPlugin() {
   const context = useComposerEditor();
 
   return (
-    <ComposerMenu<MentionMenuItem>
+    <TypeaheadMenu<MentionMenuItem>
       label="Mentions"
       match={({ before }) =>
         context.current.mentionSources?.length ? (MENTION.exec(before)?.[1] ?? null) : null

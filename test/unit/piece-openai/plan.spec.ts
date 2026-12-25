@@ -11,11 +11,9 @@ import { z } from 'zod';
 vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
 import { pieceInstanceDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
-import {
-  createChatGPTMiddleware,
-  createOpenAI,
-  PLAN_FALLBACK_MODELS,
-} from '../../../packages/pieces/piece-openai/src/index.js';
+import { createChatGPTMiddleware } from '../../../packages/pieces/piece-openai/src/chatgpt/middleware.js';
+import { PLAN_FALLBACK_MODELS } from '../../../packages/pieces/piece-openai/src/chatgpt/models.js';
+import { createOpenAI } from '../../../packages/pieces/piece-openai/src/index.js';
 import {
   eventStream,
   failedEvent,

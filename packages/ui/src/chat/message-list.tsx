@@ -19,6 +19,7 @@ import { SourceList } from './source-list.js';
 import { LiveContext } from './use-paced-text.js';
 import type { TurnClock } from './use-turn-clock.js';
 import { onUserScroll, prefersReducedMotion } from './user-scroll.js';
+import { useWaitingDecisions, WAITING_SELECTOR } from './waiting-decisions.js';
 import { WorkingIndicator } from './working.js';
 
 export interface MessageListProps extends HTMLAttributes<HTMLDivElement> {
@@ -39,10 +40,32 @@ function detached(scroller: HTMLElement) {
 
   if (!last) return false;
 
-  const band =
-    scroller.getBoundingClientRect().top + scroller.clientHeight - composerHeight(scroller);
+  return last.getBoundingClientRect().bottom - band(scroller).bottom > 48;
+}
 
-  return last.getBoundingClientRect().bottom - band > 48;
+function band(scroller: HTMLElement) {
+  const top = scroller.getBoundingClientRect().top;
+
+  return { top, bottom: top + scroller.clientHeight - composerHeight(scroller) };
+}
+
+function waitingCard(scroller: HTMLElement) {
+  return scroller.querySelector<HTMLElement>(WAITING_SELECTOR);
+}
+
+function waitingAway(scroller: HTMLElement) {
+  const card = waitingCard(scroller);
+
+  if (!card) return false;
+
+  const view = band(scroller);
+  const rect = card.getBoundingClientRect();
+
+  return rect.bottom <= view.top || rect.top >= view.bottom;
+}
+
+function waitingLabel(count: number) {
+  return count > 1 ? `${count} waiting for your answer` : 'Waiting for your answer';
 }
 
 function blurJump(button: HTMLElement | null, scroller: HTMLElement | null) {
@@ -76,6 +99,8 @@ export function MessageList({
   const moving = useRef<number | null>(null);
   const seen = useRef<{ first?: string; last?: string }>(undefined);
   const [showJump, setShowJump] = useState(false);
+  const [cardAway, setCardAway] = useState(false);
+  const waitingCount = useWaitingDecisions().inline.size;
   const [pinned, setPinned] = useState<string | null>(null);
   const pinnedRef = useRef(pinned);
   const wasPending = useRef(pending);
@@ -95,6 +120,8 @@ export function MessageList({
     if (!scroller || !content) return;
 
     const measure = () => {
+      setCardAway(waitingAway(scroller));
+
       if (moving.current !== null) return;
 
       const away = detached(scroller);
@@ -221,6 +248,46 @@ export function MessageList({
     scroller.scrollTop = scroller.scrollHeight;
   }, [messages]);
 
+  useLayoutEffect(() => {
+    const scroller = ref.current;
+
+    setCardAway(scroller ? waitingAway(scroller) : false);
+  }, [messages, waitingCount]);
+
+  const waiting = waitingCount > 0 && cardAway;
+  const shown = showJump || waiting;
+
+  const jumpToLatest = () => {
+    const scroller = ref.current;
+
+    follow.current = pending;
+    moving.current = null;
+    setPinned(null);
+    blurJump(jumpRef.current, scroller);
+    setShowJump(false);
+
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  };
+
+  const jumpToWaiting = () => {
+    const scroller = ref.current;
+    const card = scroller && waitingCard(scroller);
+
+    if (!scroller || !card) return;
+
+    const offset = parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0;
+
+    follow.current = false;
+    setPinned(null);
+
+    moving.current = glide(
+      scroller,
+      scroller.scrollTop + card.getBoundingClientRect().top - band(scroller).top - offset,
+    );
+
+    card.focus({ preventScroll: true });
+  };
+
   const pin = (id: string | null) => {
     setPinned(id);
 
@@ -263,22 +330,19 @@ export function MessageList({
       <button
         ref={jumpRef}
         type="button"
-        aria-label="Jump to latest"
+        aria-label={waiting ? waitingLabel(waitingCount) : 'Jump to latest'}
         className="fb-message-list__jump fb-slide-down-1"
-        data-shown={showJump || undefined}
-        inert={!showJump}
-        onClick={() => {
-          const scroller = ref.current;
-
-          follow.current = pending;
-          moving.current = null;
-          setPinned(null);
-          blurJump(jumpRef.current, scroller);
-          setShowJump(false);
-
-          if (scroller) scroller.scrollTop = scroller.scrollHeight;
-        }}
+        data-shown={shown || undefined}
+        data-waiting={waiting || undefined}
+        inert={!shown}
+        onClick={waiting ? jumpToWaiting : jumpToLatest}
       >
+        {waiting && (
+          <>
+            <span aria-hidden="true" className="fb-message-list__jump-dot" />
+            <span className="fb-message-list__jump-label">{waitingLabel(waitingCount)}</span>
+          </>
+        )}
         <ArrowDownIcon className="fb-message-list__jump-icon" />
       </button>
       <MessageScrubber messages={messages} pinned={pinned} scrollerRef={ref} onPin={pin} />

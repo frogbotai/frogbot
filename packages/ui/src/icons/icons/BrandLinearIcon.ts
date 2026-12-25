@@ -11,6 +11,6 @@ export const brandLinearIcon: IconNode = [
   ],
 ];
 
-const BrandLinearIcon = createLucideIcon('BrandLinearIcon', brandLinearIcon, 0, '0 0 24 24');
+const BrandLinearIcon = createLucideIcon('BrandLinearIcon', brandLinearIcon, 0);
 
 export default BrandLinearIcon;

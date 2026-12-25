@@ -210,13 +210,7 @@ function Fixture() {
           </section>
 
           <section data-section="composer" style={{ paddingTop: 12 }}>
-            <Composer
-              adapter={adapter}
-              onSubmit={noop}
-              placeholder="Ask a question"
-              stopContent="Stop"
-              submitContent="Send"
-            />
+            <Composer adapter={adapter} onSubmit={noop} placeholder="Ask a question" />
           </section>
         </div>
       </ChatProvider>

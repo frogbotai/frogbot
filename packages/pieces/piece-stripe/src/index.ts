@@ -1,7 +1,7 @@
 import { definePiece, type PieceDefinition } from 'frogbot/pieces';
 import type { z } from 'zod';
 
-import { stripeActionDefinitions } from './actions.js';
+import { stripeActionDefinitions } from './actions/index.js';
 import { createStripeClient } from './client.js';
 import { stripeAuth } from './config.js';
 import { stripeTriggerDefinitions } from './triggers.js';
@@ -23,30 +23,6 @@ type StripeTypes = {
     };
   };
 };
-
-export const stripeActions = [
-  'createCustomer',
-  'createInvoice',
-  'searchCustomers',
-  'searchSubscriptions',
-  'getCustomer',
-  'updateCustomer',
-  'createPaymentIntent',
-  'createProduct',
-  'createPrice',
-  'createSubscription',
-  'cancelSubscription',
-  'getInvoice',
-  'getPayout',
-  'createRefund',
-  'createPaymentLink',
-  'deactivatePaymentLink',
-  'getPaymentIntent',
-  'findInvoice',
-  'customApiCall',
-] as const;
-export const stripeTriggers = stripeTriggerDefinitions.map(({ slug }) => slug);
-export const stripeScopes = [] as const;
 
 export const createStripe = definePiece({
   slug: 'stripe',

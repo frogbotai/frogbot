@@ -1,23 +1,13 @@
 import { z } from 'zod';
 
-import {
-  correctedFormat,
-  dayjs,
-  formatSchema,
-  parseTime,
-  timeSchema,
-  timeZoneSchema,
-} from '../date.js';
+import { clockInput, correctedFormat, dayjs, parseTime } from '../date.js';
 import { defineAction } from '../define.js';
 
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const input = z.object({
   weekday: z.number().int().min(0).max(6).meta({ label: 'Weekday' }),
-  time: timeSchema,
-  currentTime: z.boolean().default(false).meta({ label: 'Use Current Time' }),
-  timeFormat: formatSchema.meta({ label: 'To Time Format' }),
-  timeZone: timeZoneSchema,
+  ...clockInput,
 });
 
 export const nextDayOfWeek = defineAction({

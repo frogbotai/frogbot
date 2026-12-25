@@ -1,5 +1,4 @@
 import type { Access, AccessResult, FrogBotRequest, Where } from 'frogbot';
-import { getPayloadConfig, toPayloadRequest } from 'frogbot/internal';
 
 export const FORM_LINKS_SLUG = 'form-links';
 
@@ -29,10 +28,8 @@ export function isLinkCreate(req: Pick<FrogBotRequest, 'context'>): boolean {
 export type RecordGrant = { collection: string; ids?: string[] };
 
 /** The collection's `access.update` as Payload runs it, with its default when there is none. */
-export async function updateRule(req: FrogBotRequest, slug: string) {
-  const config = await getPayloadConfig(req.frogbot.config);
-
-  return config.collections.find((collection) => collection.slug === slug)?.access.update;
+export function updateRule(req: FrogBotRequest, slug: string) {
+  return req.frogbot.collections[slug]?.config.access.update;
 }
 
 async function matchingIds(req: FrogBotRequest, slug: string, where: Where): Promise<string[]> {
@@ -55,10 +52,8 @@ export async function canUpdateRecord(
   slug: string,
   id: number | string,
 ): Promise<boolean> {
-  const rule = await updateRule(req, slug);
-  const result: AccessResult = rule
-    ? await rule({ req: toPayloadRequest(req), id, slug })
-    : Boolean(req.user);
+  const rule = updateRule(req, slug);
+  const result: AccessResult = rule ? await rule({ req, id, slug }) : Boolean(req.user);
 
   if (result === true) return true;
   if (!result) return false;
@@ -73,10 +68,8 @@ export async function recordGrants(req: FrogBotRequest, slugs: string[]): Promis
   const grants: RecordGrant[] = [];
 
   for (const slug of slugs) {
-    const rule = await updateRule(req, slug);
-    const result: AccessResult = rule
-      ? await rule({ req: toPayloadRequest(req), slug })
-      : Boolean(req.user);
+    const rule = updateRule(req, slug);
+    const result: AccessResult = rule ? await rule({ req, slug }) : Boolean(req.user);
 
     if (result === true) grants.push({ collection: slug });
     else if (result) grants.push({ collection: slug, ids: await matchingIds(req, slug, result) });

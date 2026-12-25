@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from '../../../packages/frogbot/src/config/build.js';
 import { aiPolicyPlugin } from '../../../packages/plugins/plugin-ai-policy/src/index.js';
+import {
+  KeyBudgetDescription,
+  KeyModelsDescription,
+} from '../../../packages/plugins/plugin-ai-policy/src/rsc.js';
 import { apiKeysPlugin } from '../../../packages/plugins/plugin-api-keys/src/index.js';
 
 type AnyField = Record<string, any>;
@@ -325,5 +329,32 @@ describe('aiPolicyPlugin key limits', () => {
       ),
     ).rejects.toThrow('The configured budget has been exhausted.');
     await expect(run(user({ monthlyBudget: 25, spendThisPeriodUSD: 10 }))).resolves.toBeUndefined();
+  });
+});
+
+describe('aiPolicyPlugin key descriptions', () => {
+  const props = (req: unknown): Parameters<typeof KeyModelsDescription>[0] => ({
+    authCollection: 'users',
+    data: { owner: 1 },
+    req: req as Parameters<typeof KeyModelsDescription>[0]['req'],
+    titleField: 'name',
+  });
+
+  it("name the key's owner, read with req.frogbot", async () => {
+    const req = request();
+    const models = await KeyModelsDescription(props(req));
+    const budget = await KeyBudgetDescription(props(req));
+
+    expect(models.props.text).toBe("Leave empty to use all of Ada's models.");
+    expect(budget.props.text).toContain('Ada');
+    expect(req.frogbot.findByID).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: 'users', id: 1, req }),
+    );
+  });
+
+  it('fall back to "the owner" when the request has no frogbot', async () => {
+    const models = await KeyModelsDescription({ ...props(request()), req: {} });
+
+    expect(models.props.text).toBe("Leave empty to use all of the owner's models.");
   });
 });

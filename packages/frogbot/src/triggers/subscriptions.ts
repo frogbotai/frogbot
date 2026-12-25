@@ -246,38 +246,19 @@ async function enableSubscription(
 
   const { runtime, trigger } = lifecycle(instance, subscriber.trigger.trigger.slug);
   const parsedInput = parseSubscriptionInput({ schema: trigger.input, input });
-  const inputHash = hash(input);
+  const declared = {
+    agent: subscriber.agentSlug,
+    piece: instance.piece,
+    instance: instance.slug,
+    trigger: trigger.slug,
+    input,
+    inputHash: hash(input),
+    state: null,
+    cleanupPending: false,
+    enablePending: false,
+  };
 
-  if (trigger.type === 'polling') {
-    if (
-      prior &&
-      !prior.webhookUrl &&
-      prior.piece === instance.piece &&
-      prior.inputHash === inputHash
-    ) {
-      return prior;
-    }
-
-    if (prior) await cleanup(triggers, { subscription: prior, signal });
-
-    return write(triggers, {
-      id: prior?.id,
-      data: {
-        agent: subscriber.agentSlug,
-        piece: instance.piece,
-        instance: instance.slug,
-        trigger: trigger.slug,
-        input,
-        inputHash,
-        state: null,
-        webhookUrl: null,
-        status: 'active',
-        cleanupPending: false,
-        enablePending: false,
-      },
-      signal,
-    });
-  }
+  if (trigger.type === 'polling') return enablePolling(triggers, { declared, prior, signal });
 
   const url = (id: Subscription['id']) =>
     `${baseURL}/${encodeURIComponent(instance.slug)}/${encodeURIComponent(String(id))}`;
@@ -285,8 +266,8 @@ async function enableSubscription(
   if (
     prior?.status === 'active' &&
     !prior.cleanupPending &&
-    prior.piece === instance.piece &&
-    prior.inputHash === inputHash &&
+    prior.piece === declared.piece &&
+    prior.inputHash === declared.inputHash &&
     prior.webhookUrl === url(prior.id)
   ) {
     return prior;
@@ -296,18 +277,7 @@ async function enableSubscription(
 
   let subscription = await write(triggers, {
     id: prior?.id,
-    data: {
-      agent: subscriber.agentSlug,
-      piece: instance.piece,
-      instance: instance.slug,
-      trigger: trigger.slug,
-      input,
-      inputHash,
-      state: null,
-      status: 'error',
-      cleanupPending: false,
-      enablePending: false,
-    },
+    data: { ...declared, status: 'error' },
     signal,
   });
 
@@ -322,9 +292,10 @@ async function enableSubscription(
 
   const context = {
     input: parsedInput,
-    client: client,
+    client,
     options: runtime.options,
     req,
+    signal: req.signal ?? undefined,
   };
 
   const attempt = randomUUID();
@@ -368,6 +339,36 @@ async function enableSubscription(
 
     throw error;
   }
+}
+
+async function enablePolling(
+  triggers: TriggerState,
+  {
+    declared,
+    prior,
+    signal,
+  }: {
+    declared: Omit<Subscription, 'id' | 'status'>;
+    prior?: Subscription;
+    signal: AbortSignal;
+  },
+): Promise<Subscription> {
+  if (
+    prior &&
+    !prior.webhookUrl &&
+    prior.piece === declared.piece &&
+    prior.inputHash === declared.inputHash
+  ) {
+    return prior;
+  }
+
+  if (prior) await cleanup(triggers, { subscription: prior, signal });
+
+  return write(triggers, {
+    id: prior?.id,
+    data: { ...declared, webhookUrl: null, status: 'active' },
+    signal,
+  });
 }
 
 function assertResolved(subscription: Subscription): void {
@@ -479,13 +480,7 @@ async function recoverAttempt(
 
 async function cleanup(
   triggers: TriggerState,
-  {
-    subscription,
-    signal,
-  }: {
-    subscription: Subscription;
-    signal: AbortSignal;
-  },
+  { subscription, signal }: { subscription: Subscription; signal: AbortSignal },
 ): Promise<void> {
   assertResolved(subscription);
 
@@ -536,6 +531,7 @@ async function cleanup(
     client,
     options: runtime.options,
     req,
+    signal: req.signal ?? undefined,
   });
 
   signal.throwIfAborted();
@@ -543,13 +539,7 @@ async function cleanup(
 
 async function disableSubscription(
   triggers: TriggerState,
-  {
-    subscription,
-    signal,
-  }: {
-    subscription: Subscription;
-    signal: AbortSignal;
-  },
+  { subscription, signal }: { subscription: Subscription; signal: AbortSignal },
 ): Promise<void> {
   await cleanup(triggers, { subscription, signal });
 

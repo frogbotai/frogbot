@@ -22,11 +22,7 @@ function badLink(message: string): FigmaError {
   return new FigmaError({ reason: 'bad-request', message });
 }
 
-/**
- * A node id as the API takes it. Links write `1:2` as `1-2`, and an instance's child
- * `I1:2;3:4` as `I1-2;3-4`.
- */
-export function normalizeNodeId(value: string): string {
+function normalizeNodeId(value: string): string {
   const id = value.trim().replace(/(\d+)-(\d+)/g, '$1:$2');
 
   if (!NODE_ID.test(id)) {
@@ -96,4 +92,28 @@ export function resolveTarget({ link, nodeId }: { link: string; nodeId?: string 
   }
 
   return { fileKey: target.fileKey, nodeId: id };
+}
+
+/**
+ * The nodes to read: the given ids without repeats, or the node the link points at. Throws when
+ * there is neither.
+ */
+export function nodeTargets({ link, nodeIds }: { link: string; nodeIds?: string[] }): {
+  fileKey: string;
+  ids: string[];
+} {
+  const target = parseFigmaLink(link);
+  const ids = nodeIds
+    ? [...new Set(nodeIds.map(normalizeNodeId))]
+    : target.nodeId
+      ? [target.nodeId]
+      : [];
+
+  if (ids.length === 0) {
+    throw badLink(
+      'The link has no node-id. Pass nodeIds, or use findFrame to list the frames first.',
+    );
+  }
+
+  return { fileKey: target.fileKey, ids };
 }

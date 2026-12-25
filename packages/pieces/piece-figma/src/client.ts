@@ -1,4 +1,3 @@
-import type { FrogBotRequest } from 'frogbot';
 import { z } from 'zod';
 
 export const FIGMA_API = 'https://api.figma.com';
@@ -7,7 +6,6 @@ export const FIGMA_DOCS = 'https://docs.frogbot.ai/pieces/figma';
 /** A Figma access token: a personal access token by default, or a sign-in's OAuth token. */
 export const figmaAuth = z.object({
   accessToken: z.string().min(1).meta({ secret: true }),
-  refreshToken: z.string().min(1).optional().meta({ secret: true }),
   /** `oauth` sends the token as `Authorization: Bearer`; a personal token goes in `X-Figma-Token`. */
   tokenType: z.enum(['personal', 'oauth']).optional(),
 });
@@ -23,24 +21,13 @@ export type FigmaErrorReason =
   | 'not-found'
   | 'render-failed'
   | 'rate-limited'
-  | 'seat-limit'
+  | 'monthly-limit'
   | 'download-failed'
   | 'failed';
 
-const anchors: Record<FigmaErrorReason, string> = {
-  'bad-request': 'bad-request',
-  'no-access': 'no-access',
-  'not-found': 'not-found',
-  'render-failed': 'render-failed',
-  'rate-limited': 'rate-limited',
-  'seat-limit': 'monthly-limit',
-  'download-failed': 'download-failed',
-  failed: 'errors',
-};
-
 /** The docs heading that says how to fix an error. */
 export function figmaDocsLink(reason: FigmaErrorReason): string {
-  return `${FIGMA_DOCS}#${anchors[reason]}`;
+  return `${FIGMA_DOCS}#${reason}`;
 }
 
 /** A Figma failure, with what to do and the docs heading that explains it. */
@@ -101,7 +88,7 @@ function rateLimitError(headers: Headers, tier: FigmaTier): FigmaError {
 
   if (monthly) {
     return new FigmaError({
-      reason: 'seat-limit',
+      reason: 'monthly-limit',
       status: 429,
       message: `Figma's monthly limit for this account is used up${plan ? ` (${plan})` : ''}. Reading files often needs a Full or Dev seat${upgrade ? `: ${upgrade}` : ''}. Otherwise retry in ${waitText(wait)}.`,
     });
@@ -316,10 +303,4 @@ function tooLarge(): FigmaError {
 
 export function createFigmaClient({ auth }: { auth: unknown }): FigmaClient {
   return new FigmaClient(figmaAuth.parse(auth));
-}
-
-export function requestSignal(req: FrogBotRequest): AbortSignal | undefined {
-  req.signal?.throwIfAborted();
-
-  return req.signal ?? undefined;
 }

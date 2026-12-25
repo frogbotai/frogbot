@@ -1,8 +1,9 @@
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { type HubSpotClient, signal } from '../client.js';
+import type { HubSpotClient } from '../client.js';
 import { recordId } from '../config.js';
+import { findContactId } from '../contacts.js';
 import { defineAction } from '../define.js';
 import { contactListOptions } from './options.js';
 
@@ -26,24 +27,28 @@ const output = z.object({
   recordIdsMissing: z.array(z.string()),
 });
 
-const found = z.object({ results: z.array(z.object({ id: z.string() })) });
+type Membership = {
+  client: HubSpotClient;
+  input: z.output<typeof input>;
+  signal?: AbortSignal;
+};
 
-async function contactId(client: HubSpotClient, email: string, abort?: AbortSignal) {
-  const result = await client.request(found, {
-    method: 'POST',
-    path: '/crm/v3/objects/contacts/search',
-    body: {
-      limit: 1,
-      filterGroups: [{ filters: [{ propertyName: 'email', operator: 'EQ', value: email }] }],
-    },
-    signal: abort,
+async function changeMembership(
+  { client, input: { listId, email }, signal }: Membership,
+  change: 'add' | 'remove',
+) {
+  const contactId = await findContactId(client, email, signal);
+
+  if (!contactId) throw new Error(`No contact with email '${email}' was found.`);
+
+  const result = await client.request(membershipUpdate, {
+    method: 'PUT',
+    path: `/crm/v3/lists/${listId}/memberships/${change}`,
+    body: [contactId],
+    signal,
   });
 
-  const contact = result.results[0];
-
-  if (!contact) throw new Error(`No contact with email '${email}' was found.`);
-
-  return contact.id;
+  return { contactId, ...result };
 }
 
 export const addContactToList = defineAction({
@@ -62,17 +67,7 @@ export const addContactToList = defineAction({
   output,
   idempotent: false,
   options: { listId: contactListOptions },
-  async run({ client, input: values, req }) {
-    const id = await contactId(client, values.email, signal(req));
-    const result = await client.request(membershipUpdate, {
-      method: 'PUT',
-      path: `/crm/v3/lists/${values.listId}/memberships/add`,
-      body: [id],
-      signal: signal(req),
-    });
-
-    return { contactId: id, ...result };
-  },
+  run: (args) => changeMembership(args, 'add'),
 });
 
 export const removeContactFromList = defineAction({
@@ -92,21 +87,15 @@ export const removeContactFromList = defineAction({
   output,
   idempotent: false,
   options: { listId: contactListOptions },
-  async run({ client, input: values, req }) {
-    const id = await contactId(client, values.email, signal(req));
-    const result = await client.request(membershipUpdate, {
-      method: 'PUT',
-      path: `/crm/v3/lists/${values.listId}/memberships/remove`,
-      body: [id],
-      signal: signal(req),
-    });
+  async run(args) {
+    const result = await changeMembership(args, 'remove');
 
     if (result.recordIdsRemoved.length === 0) {
       throw new Error(
-        `Contact with email '${values.email}' wasn't a member of list with id '${values.listId}'.`,
+        `Contact with email '${args.input.email}' wasn't a member of list with id '${args.input.listId}'.`,
       );
     }
 
-    return { contactId: id, ...result };
+    return result;
   },
 });

@@ -1,19 +1,11 @@
 import { filesCollectionSlug } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { identifier } from '../config.js';
 import { definePollingTrigger } from '../define.js';
-import { saveAttachment, savedFile } from '../files.js';
+import { graphAttachment, saveAttachments, savedAttachment } from '../files.js';
 import { message, messagePath } from '../mail.js';
 import { pollFolder } from './poll.js';
-
-const fileAttachment = z.object({
-  id: z.string(),
-  name: z.string().nullish(),
-  contentType: z.string().nullish(),
-  contentBytes: z.string().nullish(),
-});
 
 export const newAttachment = definePollingTrigger({
   slug: 'newAttachment',
@@ -24,13 +16,13 @@ export const newAttachment = definePollingTrigger({
   input: z.object({
     folderId: identifier.default('inbox'),
   }),
-  output: message.extend({ attachments: z.array(savedFile.extend({ attachmentId: z.string() })) }),
-  async run({ client, input, cursor, req }) {
+  output: message.extend({ attachments: z.array(savedAttachment) }),
+  async run({ client, input, cursor, req, signal }) {
     const result = await pollFolder(client, {
       folderId: input.folderId,
       cursor,
       filter: 'hasAttachments eq true',
-      signal: signal(req),
+      signal,
     });
 
     if (result.messages.length > 0) filesCollectionSlug(req, 'Microsoft Outlook');
@@ -40,24 +32,11 @@ export const newAttachment = definePollingTrigger({
     for (const item of result.messages) {
       const found = await client.list(
         `${messagePath(client.mailbox, item.id)}/attachments`,
-        fileAttachment,
-        { signal: signal(req) },
+        graphAttachment,
+        { signal },
       );
 
-      const attachments = [];
-
-      for (const attachment of found) {
-        if (!attachment.contentBytes) continue;
-
-        attachments.push({
-          attachmentId: attachment.id,
-          ...(await saveAttachment(
-            req,
-            { ...attachment, contentBytes: attachment.contentBytes },
-            false,
-          )),
-        });
-      }
+      const attachments = await saveAttachments(req, found, true);
 
       if (attachments.length > 0) events.push({ ...item, attachments });
     }

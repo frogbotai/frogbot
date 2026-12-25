@@ -28,7 +28,6 @@ import type {
   ChannelPieceInstance,
   PieceAction,
   PieceInstance,
-  PieceResult,
   PieceTriggerReference,
 } from '../pieces/types.js';
 import type { SkillConfig } from '../skills/types.js';
@@ -82,7 +81,7 @@ export type AgentPieceTrigger<TTrigger extends PieceTriggerReference = PieceTrig
         handler(args: {
           event: TTrigger extends { output: infer TOutput extends z.ZodType }
             ? z.output<TOutput>
-            : PieceResult;
+            : unknown;
           agent: AgentInstance;
           req: FrogBotRequest;
         }): Promise<void> | void;
