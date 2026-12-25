@@ -45,10 +45,8 @@ function packageTestResolver() {
 }
 
 export default defineConfig({
-  plugins: [packageTestResolver()],
   test: {
     watch: false,
-    retry: process.env.CI ? 2 : 0,
     projects: [
       {
         plugins: [packageTestResolver()],
