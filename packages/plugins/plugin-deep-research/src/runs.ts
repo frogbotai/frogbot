@@ -35,8 +35,12 @@ const own =
   ({ req }: Viewer): Where =>
     req.user?.collection === users ? { user: { equals: req.user.id } } : { id: { exists: false } };
 
+function isGoing(status: unknown): boolean {
+  return status === 'queued' || status === 'running';
+}
+
 function stale(doc: { status?: unknown; updatedAt?: unknown }, now = Date.now()): boolean {
-  if (doc.status !== 'queued' && doc.status !== 'running') return false;
+  if (!isGoing(doc.status)) return false;
   const updated = typeof doc.updatedAt === 'string' ? Date.parse(doc.updatedAt) : Number.NaN;
 
   return Number.isFinite(updated) && now - updated > STALE_MS;
@@ -154,48 +158,28 @@ function saveToFiles(settings: { folder: string; store: FileStore }): Endpoint {
   };
 }
 
-const cancel: Endpoint = {
-  method: 'post',
-  path: '/:id/cancel',
-  handler: async (req) => {
-    const run = await ownRun(req, 'stop');
+function changeWhileGoing(name: string, action: string, data: Record<string, unknown>): Endpoint {
+  return {
+    method: 'post',
+    path: `/:id/${name}`,
+    handler: async (req) => {
+      const run = await ownRun(req, action);
 
-    if (run.status !== 'queued' && run.status !== 'running') {
-      return Response.json({ id: run.id, status: run.status });
-    }
+      const { status } = isGoing(run.status)
+        ? await req.frogbot.update({
+            collection: RUNS_SLUG,
+            id: run.id,
+            data,
+            depth: 0,
+            overrideAccess: true,
+            req,
+          })
+        : run;
 
-    await req.frogbot.update({
-      collection: RUNS_SLUG,
-      id: run.id,
-      data: { status: 'cancelled', topics: [] },
-      overrideAccess: true,
-      req,
-    });
-
-    return Response.json({ id: run.id, status: 'cancelled' });
-  },
-};
-
-const finish: Endpoint = {
-  method: 'post',
-  path: '/:id/finish',
-  handler: async (req) => {
-    const run = await ownRun(req, 'finish');
-    if (run.status !== 'queued' && run.status !== 'running') {
-      return Response.json({ id: run.id, status: run.status });
-    }
-
-    await req.frogbot.update({
-      collection: RUNS_SLUG,
-      id: run.id,
-      data: { finishNow: true },
-      overrideAccess: true,
-      req,
-    });
-
-    return Response.json({ id: run.id, status: run.status });
-  },
-};
+      return Response.json({ id: run.id, status });
+    },
+  };
+}
 
 const FRESH = {
   status: 'queued',
@@ -268,7 +252,12 @@ export function runsCollection({
     admin: { hidden: true, useAsTitle: 'title' },
     custom: { [CUSTOM_KEY]: { folder, maxActiveRuns, users } satisfies DeepResearchSettings },
     access: { create: () => false, read: own(users), update: () => false, delete: own(users) },
-    endpoints: [cancel, finish, retry(maxActiveRuns), saveToFiles({ folder, store })],
+    endpoints: [
+      changeWhileGoing('cancel', 'stop', { status: 'cancelled', topics: [] }),
+      changeWhileGoing('finish', 'finish', { finishNow: true }),
+      retry(maxActiveRuns),
+      saveToFiles({ folder, store }),
+    ],
     hooks: { afterRead: [failStale, retryNote], afterChange: [settleNote] },
     fields: [
       { name: 'title', type: 'text', required: true },
