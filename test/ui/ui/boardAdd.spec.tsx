@@ -480,7 +480,7 @@ describe('BoardView: the required fields a new card asks for', () => {
     type: 'relationship',
   };
 
-  async function openCard(...asked: { name: string }[]) {
+  async function openCard(...asked: { label?: false | string; name: string }[]) {
     const calls = stubFetch();
     const user = userEvent.setup();
     const { container } = renderBoard({
