@@ -2,11 +2,11 @@ import type { Noun, VerbFlag, VerbInput } from '../command.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, dojoList, segment } from '../dojo.js';
 import { ShareError } from '../error.js';
-import { dojoProgram, done } from '../io.js';
+import { done } from '../io.js';
 import { findWorkspace, inWorkspace, workspaceFlag } from '../workspaces.js';
 import { intoFlag, recipient, sendHandover, toFlag, withPayLink } from './handovers.js';
 import { count, relationId, whereEquals } from './resolve.js';
-import { namingPurge, purgeApps, purgeNotice, purgeTrashFlag, trashedApps } from './trash.js';
+import { deleteWithPurge, purgedLine, purgeTrashFlag } from './trash.js';
 
 type Project = {
   id: string | number;
@@ -178,40 +178,29 @@ export const projects: Noun = {
       confirm: true,
       run: async (input) => {
         const project = await findProject(input);
-        const purging = input.values['purge-trash'] === true;
-        const program = dojoProgram(input.io.program);
 
-        if (purging && project.isDefault) {
+        if (input.values['purge-trash'] === true && project.isDefault) {
           throw new ShareError(
             `${project.name} is the workspace's default project, which Dojo never deletes, so nothing was deleted.`,
             2,
           );
         }
 
-        const trashed = purging
-          ? await trashedApps(input.dojo(), 'project', project.id, project.name, program)
-          : [];
-
-        await input.confirm(
-          `Delete the project ${project.name} (${project.id}) for good?${purgeNotice(trashed)}`,
-        );
-
-        await purgeApps(input.dojo(), trashed);
-
-        await namingPurge(purging ? trashed.map(({ slug: app }) => app) : undefined, program, () =>
-          dojoJSON(input.dojo(), `/api/projects/${segment(project.id)}`, {
-            method: 'DELETE',
-            what: `Dojo couldn't delete ${project.name}`,
-            needs: adminNeeded,
-          }),
-        );
-
-        const purged = trashed.map(({ slug }) => slug);
+        const purged = await deleteWithPurge(input, {
+          field: 'project',
+          id: project.id,
+          name: project.name,
+          question: `Delete the project ${project.name} (${project.id}) for good?`,
+          send: () =>
+            dojoJSON(input.dojo(), `/api/projects/${segment(project.id)}`, {
+              method: 'DELETE',
+              what: `Dojo couldn't delete ${project.name}`,
+              needs: adminNeeded,
+            }),
+        });
 
         done(input.io, { deleted: shown(project), purged }, [
-          ...(purged.length
-            ? [`[frogbot] Deleted for good from Trash: ${purged.join(', ')}.`]
-            : []),
+          ...purgedLine(purged),
           `[frogbot] Deleted the project ${project.name}.`,
         ]);
       },

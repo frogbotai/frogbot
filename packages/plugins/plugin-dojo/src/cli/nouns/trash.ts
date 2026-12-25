@@ -1,11 +1,11 @@
-import type { VerbFlag } from '../command.js';
+import type { VerbFlag, VerbInput } from '../command.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, dojoList, segment } from '../dojo.js';
 import { ShareError } from '../error.js';
+import { dojoProgram } from '../io.js';
 import { count, whereEquals } from './resolve.js';
 
-/** An app in Trash, as `GET /api/apps?trash=true` lists it. */
-export type TrashedApp = { id: string | number; name: string; slug: string };
+type TrashedApp = { id: string | number; name: string; slug: string };
 
 /** `--purge-trash` on a delete that Dojo refuses while apps in Trash remain. */
 export const purgeTrashFlag = (what: 'workspace' | 'project'): VerbFlag => ({
@@ -13,11 +13,7 @@ export const purgeTrashFlag = (what: 'workspace' | 'project'): VerbFlag => ({
   help: `First delete this ${what}'s apps in Trash for good. Apps outside Trash still block the delete.`,
 });
 
-/**
- * The apps in Trash whose `field` is `id`, the ones `--purge-trash` deletes. Apps outside Trash still block the delete,
- * so they are refused here, before anything is deleted for good.
- */
-export async function trashedApps(
+async function trashedApps(
   dojo: DojoClient,
   field: 'workspace' | 'project',
   id: string | number,
@@ -41,15 +37,13 @@ export async function trashedApps(
   return apps.map(({ id: appId, name: appName, slug }) => ({ id: appId, name: appName, slug }));
 }
 
-/** `2 apps in Trash (a, b) are deleted for good first.`, for the confirmation. */
-export function purgeNotice(apps: TrashedApp[]): string {
+function purgeNotice(apps: TrashedApp[]): string {
   return apps.length
     ? ` ${count(apps.length, 'app')} in Trash (${apps.map(({ slug }) => slug).join(', ')}) ${apps.length === 1 ? 'is' : 'are'} deleted for good first, even if apps you can't see still block the delete.`
     : '';
 }
 
-/** Deletes each app for good, by its name as Dojo asks. */
-export async function purgeApps(dojo: DojoClient, apps: TrashedApp[]): Promise<void> {
+async function purgeApps(dojo: DojoClient, apps: TrashedApp[]): Promise<void> {
   for (const [index, app] of apps.entries()) {
     await purgeOne(dojo, app).catch((error: unknown) => {
       const gone = apps.slice(0, index).map(({ slug }) => slug);
@@ -72,13 +66,7 @@ async function purgeOne(dojo: DojoClient, app: TrashedApp): Promise<void> {
   });
 }
 
-/**
- * Sends a delete. After a purge (`purged` holds the slugs, possibly none), any refusal names what was already
- * deleted for good, in its text and its `purged`. A refusal because apps remain (409) also names the next step:
- * without `--purge-trash` that is the flag; after a purge the apps left are ones the caller can't see, so it names
- * who can move them.
- */
-export async function namingPurge<T>(
+async function namingPurge<T>(
   purged: string[] | undefined,
   program: string,
   send: () => Promise<T>,
@@ -102,4 +90,38 @@ export async function namingPurge<T>(
 
     throw error.withNote(next, { purged: purged?.length ? purged : undefined });
   }
+}
+
+/** Deletes a workspace or project after asking. With `--purge-trash`, deletes its trashed apps for good first. */
+export async function deleteWithPurge(
+  { io, dojo, confirm, values }: VerbInput,
+  {
+    field,
+    id,
+    name,
+    question,
+    send,
+  }: {
+    field: 'workspace' | 'project';
+    id: string | number;
+    name: string;
+    question: string;
+    send: () => Promise<unknown>;
+  },
+): Promise<string[]> {
+  const purging = values['purge-trash'] === true;
+  const program = dojoProgram(io.program);
+  const apps = purging ? await trashedApps(dojo(), field, id, name, program) : [];
+  const purged = apps.map(({ slug }) => slug);
+
+  await confirm(`${question}${purgeNotice(apps)}`);
+  await purgeApps(dojo(), apps);
+  await namingPurge(purging ? purged : undefined, program, send);
+
+  return purged;
+}
+
+/** The output line that names what `--purge-trash` deleted for good. */
+export function purgedLine(purged: string[]): string[] {
+  return purged.length ? [`[frogbot] Deleted for good from Trash: ${purged.join(', ')}.`] : [];
 }
