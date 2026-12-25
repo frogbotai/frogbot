@@ -32,6 +32,7 @@ const subpaths = [
   './chat/artifacts',
   './forms',
   './forms/rules',
+  './shared',
   './lexical',
   './admin',
   './admin/shared',
