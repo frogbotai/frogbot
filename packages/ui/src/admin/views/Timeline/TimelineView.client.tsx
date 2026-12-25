@@ -7,7 +7,6 @@ import {
   usePathname,
   useRouter,
   useSearchParams,
-  useServerFunctions,
   useTableColumns,
   useTranslation,
 } from '@payloadcms/ui';
@@ -28,16 +27,15 @@ import {
 import type { TimelineCreateRange } from '../../../timeline/create.js';
 import { fitRange } from '../../../timeline/fit.js';
 import { Timeline } from '../../../timeline/Timeline.js';
-import { pickOptionColor } from '../../fields/optionColor.js';
+import { pickOptionColor, resolveEventColor } from '../../fields/optionColor.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
-import { getModeLabels, getRangeWhere, resolveEventColor } from '../Calendar/data.js';
 import { getDatePath, getPath, mergePaths, setPath } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { useTranslate } from '../notify.js';
 import { keepSource, useOverlaidRows } from '../panel/panelOverlay.client.js';
 import { toggleRecord, useRecordPanel } from '../panel/RecordPanelProvider.client.js';
-import { getViewCardColumns, getViewPreferenceKey, patchPreference } from '../preferences.js';
+import { getViewCardColumns } from '../preferences.js';
 import { findRecords } from '../records/findRecords.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { usePanelSavedRows } from '../records/savedDoc.js';
@@ -48,6 +46,8 @@ import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { timelineUndoTarget } from '../undo/undoTarget.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
+import { getModeLabels } from '../viewModes.js';
+import { usePatchViewPreference } from '../viewPreference.client.js';
 import { getBandControlsKey, useProvideBandControls } from './bandControls.js';
 import { getTimelineBands } from './bandList.js';
 import { toggleBand } from './bands.js';
@@ -150,7 +150,7 @@ export function TimelineViewClient({
   const undo = useUndoableChange();
   const t = useTranslate();
   const timeZone = useBrowserTimeZone();
-  const { serverFunction } = useServerFunctions();
+  const remember = usePatchViewPreference(collectionSlug, viewSlug);
   const savedBands = JSON.stringify([initialCollapsed, initialBandWidth ?? null]);
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [bandWidth, setBandWidth] = useState(initialBandWidth);
@@ -167,13 +167,6 @@ export function TimelineViewClient({
     setCollapsed(saved);
     setBandWidth(width ?? undefined);
   }, [savedBands]);
-
-  const remember = (patch: Record<string, unknown>) =>
-    void patchPreference({
-      key: getViewPreferenceKey(collectionSlug, viewSlug),
-      patch,
-      serverFunction,
-    });
 
   const fold = (next: string[]) => {
     setCollapsed(next);
@@ -213,6 +206,7 @@ export function TimelineViewClient({
 
   const records = useRangeRecords({
     collectionSlug,
+    end,
     filter,
     limit: LIMIT,
     neighbours: timeZone
@@ -222,7 +216,6 @@ export function TimelineViewClient({
       : [],
     normalize: normalizeRow,
     range: timeZone ? toRange(date, timeZone) : undefined,
-    rangeWhere: (range) => getRangeWhere({ end, endOnly: true, range, start }),
     searchIndex,
     sort,
     start,

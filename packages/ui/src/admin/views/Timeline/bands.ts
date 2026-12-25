@@ -1,10 +1,11 @@
 import { clampBandWidth } from '../../../timeline/bandWidth.js';
-import type { CalendarPreferenceValue } from '../Calendar/data.js';
 
 /** What a timeline remembers per user and view: its date and zoom, folded bands and band column width. */
-export type TimelinePreferenceValue = CalendarPreferenceValue & {
+export type TimelinePreferenceValue = {
   bandWidth?: number;
   collapsed?: string[];
+  date?: string;
+  mode?: string;
   /** The Unscheduled tray already opened itself once, so it never does again. */
   unscheduledShown?: boolean;
 };

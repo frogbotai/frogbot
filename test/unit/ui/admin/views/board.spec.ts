@@ -4,15 +4,10 @@ import { aiField } from '../../../../../packages/frogbot/src/fields/baseFields/a
 import {
   buildBoardReorderBody,
   describeBoardSort,
-  getBoardGroupBy,
-  isBoardOrderField,
-  parseSort,
-  resolveBoardGroupBy,
   resolveBoardSort,
-  serializeSort,
-  syncSortRows,
 } from '../../../../../packages/ui/src/admin/views/Board/data.js';
 import { getPath, setPath } from '../../../../../packages/ui/src/admin/views/cells.js';
+import { parseSort } from '../../../../../packages/ui/src/admin/views/controls/sort.js';
 import {
   buildGroupWhere,
   getGroupKey,
@@ -27,12 +22,6 @@ import {
 } from '../../../../../packages/ui/src/admin/views/preferences.js';
 
 describe('collection board', () => {
-  it('identifies hidden order fields for sort-option filtering', () => {
-    expect(isBoardOrderField('_order')).toBe(true);
-    expect(isBoardOrderField('_order_by_stage')).toBe(true);
-    expect(isBoardOrderField('priority')).toBe(false);
-  });
-
   it('builds Payload reorder requests from positional neighbours', () => {
     expect(
       buildBoardReorderBody({
@@ -261,43 +250,6 @@ describe('collection board', () => {
     expect(resolveGroupField(fields, 'status')).toBeUndefined();
   });
 
-  it('strips direction only from the selected field path', () => {
-    expect(getBoardGroupBy('-workflow.stage')).toBe('workflow.stage');
-    expect(getBoardGroupBy('workflow.stage')).toBe('workflow.stage');
-  });
-
-  it('resolves groupBy from the URL, then board configuration', () => {
-    expect(
-      resolveBoardGroupBy({
-        configuredGroupBy: 'configured',
-        hasQueryGroupBy: true,
-        queryGroupBy: '-query',
-      }),
-    ).toBe('-query');
-    expect(resolveBoardGroupBy({ configuredGroupBy: 'configured', hasQueryGroupBy: false })).toBe(
-      'configured',
-    );
-    expect(
-      resolveBoardGroupBy({
-        configuredGroupBy: 'configured',
-        hasQueryGroupBy: true,
-        queryGroupBy: '',
-      }),
-    ).toBe('');
-  });
-
-  it('parses and serializes board sort rows', () => {
-    const rows = [
-      { direction: 'asc' as const, field: 'stage' },
-      { direction: 'desc' as const, field: 'priority' },
-    ];
-
-    expect(parseSort('stage,-priority')).toEqual(rows);
-    expect(parseSort(['stage', '-priority'])).toEqual(rows);
-    expect(parseSort('')).toEqual([]);
-    expect(serializeSort(rows)).toBe('stage,-priority');
-  });
-
   it('says how a sorted board is sorted: one field with its direction, or how many', () => {
     const label = (field: string) => ({ due: 'Due date' })[field] ?? field;
 
@@ -305,17 +257,6 @@ describe('collection board', () => {
     expect(describeBoardSort(parseSort('-due'), label)).toBe('Sorted by Due date ↓');
     expect(describeBoardSort(parseSort('due,-title'), label)).toBe('Sorted by 2 fields');
     expect(describeBoardSort([], label)).toBeUndefined();
-  });
-
-  it('synchronizes external sort while preserving unsaved empty rows', () => {
-    const empty = { direction: 'asc' as const, field: '' };
-    const rows = [{ direction: 'asc' as const, field: 'stage' }, empty];
-
-    expect(syncSortRows(rows, 'stage')).toBe(rows);
-    expect(syncSortRows(rows, '-priority')).toEqual([
-      { direction: 'desc', field: 'priority' },
-      empty,
-    ]);
   });
 
   it('resolves sort from the URL, then board configuration, then the manual order', () => {

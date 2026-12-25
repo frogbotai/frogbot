@@ -19,6 +19,7 @@ import { getVisibleRange, shownDays, stepCalendarDate } from '../../../calendar/
 import { type WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { useWidth } from '../../../calendar/useWidth.js';
+import { resolveEventColor } from '../../fields/optionColor.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { getPath, mergePaths, setPath } from '../cells.js';
 import { useNotify, useTranslate } from '../notify.js';
@@ -33,21 +34,16 @@ import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { calendarUndoTarget } from '../undo/undoTarget.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
+import { getModeLabels } from '../viewModes.js';
+import { usePatchViewPreference } from '../viewPreference.client.js';
 import { useViewWidth } from '../viewWidth.js';
 import {
   CalendarDocumentEvent,
   type CalendarEventProps,
   type Row,
 } from './CalendarEvent.client.js';
-import { useSaveCalendarPreference } from './CalendarPreference.client.js';
 import { useCalendarCreateDefaults } from './createDefaults.client.js';
-import {
-  anchoredDate,
-  endOnlyRange,
-  getModeLabels,
-  getRangeWhere,
-  resolveEventColor,
-} from './data.js';
+import { anchoredDate, endOnlyRange } from './data.js';
 import { useCalendarTray } from './useCalendarTray.js';
 
 const LIMIT = 1000;
@@ -215,6 +211,7 @@ export function CalendarViewClient({
 
   const records = useRangeRecords({
     collectionSlug,
+    end,
     filter,
     limit: LIMIT,
     neighbours:
@@ -228,7 +225,6 @@ export function CalendarViewClient({
         : [],
     normalize: normalizeRow,
     range: timeZone && box.width ? toRange(visibleDate, timeZone) : undefined,
-    rangeWhere: (range) => getRangeWhere({ end, endOnly: true, range, start }),
     searchIndex,
     start,
   });
@@ -302,7 +298,7 @@ export function CalendarViewClient({
   const [allDayExpanded, setAllDayExpanded] = useState(initialAllDayExpanded ?? false);
   const [pending, setPending] = useState<{ end: string; start: string } | null>(null);
   const [zoom, setZoom] = useState(initialZoom ?? 0);
-  const savePreference = useSaveCalendarPreference(collectionSlug, viewSlug);
+  const savePreference = usePatchViewPreference(collectionSlug, viewSlug);
 
   const openStart = rows.find((row) => row.id === panel.openId)?.start;
 

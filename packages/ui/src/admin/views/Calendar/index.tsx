@@ -4,24 +4,19 @@ import { getFromImportMap, transformColumnsToSearchParams } from 'payload/shared
 import type { ComponentType } from 'react';
 
 import { pickLexicalIndex } from '../../elements/CommandPalette/buildPaletteModel.js';
+import { isDateOnly } from '../../fields/formatRecordDate.js';
 import { getOptionColors } from '../../fields/optionColor.js';
 import { getActiveViewSlug, resolveCollectionViews, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
 import { canUpdateField } from '../fieldPermissions.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
+import { pickModes, resolveViewMode } from '../viewModes.js';
+import { RememberRange } from '../viewPreference.client.js';
 import { resolveViewSetup } from '../viewSetup.js';
 import { resolveWeekStart } from '../weekStart.js';
 import type { CalendarEventProps } from './CalendarEvent.client.js';
-import { CalendarPreference } from './CalendarPreference.client.js';
 import { CalendarViewClient } from './CalendarView.client.js';
-import {
-  CALENDAR_MODES,
-  type CalendarPreferenceValue,
-  isDateOnly,
-  pickModes,
-  resolveCalendarMode,
-  sanitizeCalendarHours,
-} from './data.js';
+import { CALENDAR_MODES, type CalendarPreferenceValue, sanitizeCalendarHours } from './data.js';
 
 export async function CalendarView(input: AdminViewServerProps) {
   const props = await withPageProps(input);
@@ -54,9 +49,9 @@ export async function CalendarView(input: AdminViewServerProps) {
 
   const preferenceValue = setup.preference as CalendarPreferenceValue | undefined;
   const modes = pickModes(calendar.modes, CALENDAR_MODES);
-  const mode = resolveCalendarMode({
-    configuredModes: modes,
+  const mode = resolveViewMode({
     defaultMode: calendar.defaultMode,
+    modes,
     preferenceMode: preferenceValue?.mode,
     queryMode,
   });
@@ -147,7 +142,7 @@ export async function CalendarView(input: AdminViewServerProps) {
       view={calendar}
       views={views}
     >
-      <CalendarPreference
+      <RememberRange
         collectionSlug={collectionSlug}
         mode={queryMode === undefined ? undefined : mode}
         viewSlug={calendar.slug}

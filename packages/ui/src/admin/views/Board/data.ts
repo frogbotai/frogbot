@@ -1,27 +1,6 @@
 import type { OrderableEndpointBody } from 'payload';
 
-export function getBoardGroupBy(groupBy?: string): string | undefined {
-  return groupBy?.replace(/^-/, '') || undefined;
-}
-
-export type SortRow = {
-  direction: 'asc' | 'desc';
-  field: string;
-};
-
-export function isBoardOrderField(field: string): boolean {
-  return field.startsWith('_order');
-}
-
-export function parseSort(sort?: string | string[]): SortRow[] {
-  return (Array.isArray(sort) ? sort.join(',') : (sort ?? ''))
-    .split(',')
-    .filter(Boolean)
-    .map((value) => ({
-      direction: value.startsWith('-') ? 'desc' : 'asc',
-      field: value.replace(/^-/, ''),
-    }));
-}
+import type { SortRow } from '../controls/sort.js';
 
 /**
  * What a sorted board says while a card is dragged: "Sorted by Due date ↑", or "Sorted by 2
@@ -36,18 +15,6 @@ export function describeBoardSort(
   if (rows.length > 1) return `Sorted by ${rows.length} fields`;
 
   return `Sorted by ${labelOf(first.field)} ${first.direction === 'desc' ? '↓' : '↑'}`;
-}
-
-export function serializeSort(rows: SortRow[]): string {
-  return rows.map(({ direction, field }) => `${direction === 'desc' ? '-' : ''}${field}`).join(',');
-}
-
-export function syncSortRows(rows: SortRow[], sort?: string | string[]): SortRow[] {
-  const nextRows = parseSort(sort);
-
-  return serializeSort(rows.filter(({ field }) => field)) === serializeSort(nextRows)
-    ? rows
-    : [...nextRows, ...rows.filter(({ field }) => !field)];
 }
 
 /** The board's sort: the query's, else the view's `defaultSort`, else its manual order. */
@@ -97,20 +64,6 @@ export function placeAfter<T extends { id: number | string }>(
   const index = after === undefined ? -1 : rest.findIndex((candidate) => candidate.id === after);
 
   return [...rest.slice(0, index + 1), row, ...rest.slice(index + 1)];
-}
-
-export function resolveBoardGroupBy({
-  configuredGroupBy,
-  hasQueryGroupBy,
-  queryGroupBy,
-}: {
-  configuredGroupBy?: string;
-  hasQueryGroupBy: boolean;
-  queryGroupBy?: string;
-}): string {
-  if (hasQueryGroupBy) return queryGroupBy ?? '';
-
-  return configuredGroupBy ?? '';
 }
 
 export type BoardPreferenceValue = {

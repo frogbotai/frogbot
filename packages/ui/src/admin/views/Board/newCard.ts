@@ -2,10 +2,11 @@ import { getTranslation } from '@payloadcms/translations';
 import type { ClientField } from 'payload';
 
 import { mergePaths, setPath } from '../cells.js';
+import { parseSort } from '../controls/sort.js';
 import { resolveFieldAtPath } from '../fieldPath.js';
 import { pinnedValues } from '../groups/keys.js';
 import type { InlineAddPick } from '../inlineAdd/InlineAddPicker.client.js';
-import { describeBoardSort, parseSort } from './data.js';
+import { describeBoardSort } from './data.js';
 import type { BoardInlineAdd } from './inlineAdd.js';
 
 const SYSTEM = new Set(['createdAt', 'id', 'updatedAt']);

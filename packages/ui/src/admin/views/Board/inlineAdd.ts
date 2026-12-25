@@ -1,11 +1,7 @@
-import type {
-  Field,
-  SanitizedCollectionConfig,
-  SanitizedCollectionPermission,
-  SanitizedFieldsPermissions,
-} from 'payload';
+import type { Field, SanitizedCollectionConfig, SanitizedCollectionPermission } from 'payload';
 import { fieldAffectsData, fieldIsVirtual, flattenTopLevelFields } from 'payload/shared';
 
+import { canCreateField } from '../fieldPermissions.js';
 import { resolveGroupField } from '../groups/resolve.js';
 import { collectRequired, type RequiredField } from '../inlineAdd/requiredFields.js';
 
@@ -20,22 +16,6 @@ export type BoardInlineAdd = {
    */
   required: RequiredField[];
 };
-
-/** Whether field permissions let the user set the field at a path on create. */
-export function canCreateField(
-  fields: SanitizedFieldsPermissions | undefined,
-  path: string[],
-): boolean {
-  if (fields === undefined || fields === true) return true;
-
-  const [name, ...rest] = path;
-  const permission = fields[name];
-
-  if (permission === true) return true;
-  if (!permission?.create) return false;
-
-  return rest.length === 0 || canCreateField(permission.fields, rest);
-}
 
 /**
  * Decides on the server, where defaults and hooks are visible, whether "+ Add" can type a card in

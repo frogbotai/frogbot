@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getRangeWhere } from '../../../packages/ui/src/admin/views/Calendar/data.js';
+import { getRangeWhere } from '../../../packages/ui/src/admin/views/records/rangeWhere.js';
 import {
   centerTimelineDate,
   formatTimelineRange,
@@ -463,23 +463,7 @@ describe('timeline resize edge cases', () => {
 describe('range query', () => {
   const range = { end: '2026-06-28T00:00:00.000Z', start: '2026-06-14T00:00:00.000Z' };
 
-  it('keeps the calendar query for records with a start', () => {
-    expect(getRangeWhere({ end: 'endsAt', range, start: 'startsAt' })).toEqual({
-      and: [
-        { startsAt: { less_than_equal: range.end } },
-        {
-          or: [
-            { endsAt: { greater_than_equal: range.start } },
-            {
-              and: [
-                { endsAt: { exists: false } },
-                { startsAt: { greater_than_equal: range.start } },
-              ],
-            },
-          ],
-        },
-      ],
-    });
+  it('loads starts inside the range when records have no end', () => {
     expect(getRangeWhere({ range, start: 'startsAt' })).toEqual({
       and: [
         { startsAt: { less_than_equal: range.end } },
@@ -488,8 +472,8 @@ describe('range query', () => {
     });
   });
 
-  it('adds end-only records inside the range for the timeline, in one flat or', () => {
-    expect(getRangeWhere({ end: 'endsAt', endOnly: true, range, start: 'startsAt' })).toEqual({
+  it('adds end-only records inside the range, in one flat or', () => {
+    expect(getRangeWhere({ end: 'endsAt', range, start: 'startsAt' })).toEqual({
       or: [
         {
           and: [

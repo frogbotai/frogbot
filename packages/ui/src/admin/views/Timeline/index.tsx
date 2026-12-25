@@ -5,21 +5,21 @@ import type { ComponentType } from 'react';
 
 import { TIMELINE_MODES, TIMELINE_ZOOMS, type TimelineMode } from '../../../timeline/core.js';
 import { pickLexicalIndex } from '../../elements/CommandPalette/buildPaletteModel.js';
+import { isDateOnly } from '../../fields/formatRecordDate.js';
 import { getOptionColors } from '../../fields/optionColor.js';
-import { resolveBoardGroupBy } from '../Board/data.js';
-import { CalendarPreference } from '../Calendar/CalendarPreference.client.js';
-import {
-  isDateOnly,
-  pickModes,
-  resolveCalendarDate,
-  resolveCalendarMode,
-} from '../Calendar/data.js';
 import { getActiveViewSlug, resolveCollectionViews, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
 import { canUpdateField } from '../fieldPermissions.js';
 import { getCollapsedKey } from '../groups/keys.js';
-import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
+import {
+  groupByPath,
+  resolveGroupBy,
+  resolveGroupField,
+  resolveGroups,
+} from '../groups/resolve.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
+import { pickModes, resolveViewMode } from '../viewModes.js';
+import { RememberRange } from '../viewPreference.client.js';
 import { isQueryError, resolveViewSetup } from '../viewSetup.js';
 import { resolveWeekStart } from '../weekStart.js';
 import { getTimelineBandState, type TimelinePreferenceValue } from './bands.js';
@@ -64,9 +64,9 @@ export async function TimelineView(input: AdminViewServerProps) {
 
   const startField = fieldAt(timeline.start);
 
-  const chosenMode = resolveCalendarMode({
-    configuredModes: modes,
+  const chosenMode = resolveViewMode({
     defaultMode: defaultMode === 'auto' ? undefined : defaultMode,
+    modes,
     preferenceMode: preferenceValue?.mode,
     queryMode,
   });
@@ -103,19 +103,11 @@ export async function TimelineView(input: AdminViewServerProps) {
   const date =
     plan.date && fitted
       ? fitted.date
-      : resolveCalendarDate({
-          preferenceDate: preferenceValue?.date,
-          queryDate,
-          today: new Date().toISOString().slice(0, 10),
-        });
+      : queryDate || preferenceValue?.date || new Date().toISOString().slice(0, 10);
 
-  const query = setup.query as { groupBy?: unknown };
-  const groupBy =
-    resolveBoardGroupBy({
-      configuredGroupBy: timeline.groupBy,
-      hasQueryGroupBy: Object.prototype.hasOwnProperty.call(query, 'groupBy'),
-      queryGroupBy: typeof query.groupBy === 'string' ? query.groupBy : undefined,
-    }).replace(/^-/, '') || undefined;
+  const groupBy = groupByPath(
+    resolveGroupBy({ configuredGroupBy: timeline.groupBy, query: setup.query }),
+  );
 
   const groupField = groupBy ? resolveGroupField(collectionConfig.fields, groupBy) : undefined;
   const groups = groupField
@@ -187,7 +179,7 @@ export async function TimelineView(input: AdminViewServerProps) {
       view={timeline}
       views={views}
     >
-      <CalendarPreference
+      <RememberRange
         collectionSlug={collectionSlug}
         date={queryDate === undefined ? undefined : date}
         mode={modes.includes(queryMode as TimelineMode) ? mode : undefined}

@@ -14,18 +14,17 @@ import { CollectionViewShell } from '../CollectionViewShell.js';
 import { deleteAccess } from '../deleteAccess.js';
 import { canUpdateField } from '../fieldPermissions.js';
 import { getCollapsedKey } from '../groups/keys.js';
-import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
+import {
+  groupByPath,
+  resolveGroupBy,
+  resolveGroupField,
+  resolveGroups,
+} from '../groups/resolve.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
 import { canTrash } from '../trashAccess.js';
 import { resolveViewSetup } from '../viewSetup.js';
 import { BoardViewClient, type BoardViewClientProps } from './BoardView.client.js';
-import {
-  type BoardPreferenceValue,
-  getBoardColumnState,
-  getBoardGroupBy,
-  resolveBoardGroupBy,
-  resolveBoardSort,
-} from './data.js';
+import { type BoardPreferenceValue, getBoardColumnState, resolveBoardSort } from './data.js';
 import { getInlineAdd } from './inlineAdd.js';
 
 export async function BoardView(input: AdminViewServerProps) {
@@ -50,9 +49,7 @@ export async function BoardView(input: AdminViewServerProps) {
     viewSlug: board.slug,
   });
 
-  const query = setup.query as { columns?: unknown; groupBy?: unknown; sort?: unknown };
-  const hasQueryGroupBy = Object.prototype.hasOwnProperty.call(query, 'groupBy');
-  const queryGroupBy = typeof query.groupBy === 'string' ? query.groupBy : undefined;
+  const query = setup.query as { columns?: unknown; sort?: unknown };
   const querySort =
     typeof query.sort === 'string' ||
     (Array.isArray(query.sort) && query.sort.every((value) => typeof value === 'string'))
@@ -66,10 +63,9 @@ export async function BoardView(input: AdminViewServerProps) {
 
   const preferenceValue = setup.preference as BoardPreferenceValue | undefined;
 
-  const selectedGroupBy = resolveBoardGroupBy({
+  const selectedGroupBy = resolveGroupBy({
     configuredGroupBy: board.groupBy,
-    hasQueryGroupBy,
-    queryGroupBy,
+    query: setup.query,
   });
 
   const selectedSort = resolveBoardSort({
@@ -78,7 +74,7 @@ export async function BoardView(input: AdminViewServerProps) {
     querySort,
   });
 
-  const groupBy = getBoardGroupBy(selectedGroupBy);
+  const groupBy = groupByPath(selectedGroupBy);
   const permissions = initPageResult.permissions.collections?.[collectionSlug];
   const clientCollectionConfig = clientConfig.collections.find(
     ({ slug }) => slug === collectionSlug,

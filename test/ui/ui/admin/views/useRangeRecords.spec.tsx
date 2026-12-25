@@ -33,12 +33,12 @@ const renderRange = (range: RecordRange, neighbours: RecordRange[] = []) =>
   renderHook(() =>
     useRangeRecords<Row>({
       collectionSlug: 'tasks',
+      end: 'endsAt',
       limit: 100,
       neighbours,
       normalize: (doc) =>
         ({ ...doc, end: doc.endsAt, id: String(doc.id), start: doc.dueAt }) as Row,
       range,
-      rangeWhere: () => ({ id: { exists: true } }),
       start: 'dueAt',
     }),
   );
@@ -123,7 +123,6 @@ describe('useRangeRecords', () => {
         limit: 100,
         normalize: (doc) => ({ ...doc, id: String(doc.id), start: doc.dueAt }) as Row,
         range: week('2026-08-23T00:00:00.000Z', '2026-08-30T00:00:00.000Z'),
-        rangeWhere: () => ({ id: { exists: true } }),
         sort: '-priority',
         start: 'dueAt',
       }),

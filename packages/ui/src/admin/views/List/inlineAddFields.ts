@@ -15,9 +15,9 @@ import {
 } from 'payload/shared';
 
 import { isEmptyValue } from '../../fields/kind.js';
-import { canCreateField } from '../Board/inlineAdd.js';
 import { getPath, mergePaths, setPath } from '../cells.js';
 import { resolveFieldAtPath } from '../fieldPath.js';
+import { canCreateField } from '../fieldPermissions.js';
 import { newRecordData, type WhereDefaultField } from '../groups/whereDefaults.js';
 import { collectRequired, isPickable } from '../inlineAdd/requiredFields.js';
 

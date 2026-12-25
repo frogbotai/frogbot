@@ -56,8 +56,8 @@ vi.mock('../../../../../packages/ui/src/admin/views/CollectionViewShell.js', () 
   CollectionViewShell: () => null,
 }));
 
-vi.mock('../../../../../packages/ui/src/admin/views/Calendar/CalendarPreference.client.js', () => ({
-  CalendarPreference: () => null,
+vi.mock('../../../../../packages/ui/src/admin/views/viewPreference.client.js', () => ({
+  RememberRange: () => null,
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/Timeline/TimelineView.client.js', () => ({

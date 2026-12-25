@@ -1,5 +1,6 @@
 import { TZDate } from '@date-fns/tz';
 import { format, type Locale } from 'date-fns';
+import type { FlattenedField } from 'payload';
 
 import { hourCycleFor, plainSpaces, type WeekDay } from '../../calendar/core/locale.js';
 
@@ -83,8 +84,12 @@ export function savedTimeZone(field: RecordDateField, row: unknown): string | un
   return typeof zone === 'string' && zone ? zone : undefined;
 }
 
-function isDateOnly(field: RecordDateField): boolean {
-  const appearance = field.admin?.date?.pickerAppearance;
+/**
+ * A date field set to pick only a day or a month: Payload stores its values at 12:00 UTC. A plain
+ * date field can hold any instant, such as `createdAt` or a hook's timestamp, so it counts as timed.
+ */
+export function isDateOnly(field: FlattenedField | RecordDateField | undefined): boolean {
+  const appearance = (field as RecordDateField | undefined)?.admin?.date?.pickerAppearance;
 
   return appearance === 'dayOnly' || appearance === 'monthOnly';
 }

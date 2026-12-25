@@ -12,9 +12,9 @@ import type {
 import { combineWhereConstraints, mergeListSearchAndWhere } from 'payload/shared';
 import { isValidElement, type ReactNode } from 'react';
 
-import { canCreateField } from '../Board/inlineAdd.js';
 import { setPath } from '../cells.js';
 import type { DeleteAccess } from '../deleteAccess.js';
+import { canCreateField } from '../fieldPermissions.js';
 import { buildGroupWhere } from '../groups/keys.js';
 import { type CountedGroup, getGroupLimit, layoutGroups } from '../groups/layout.js';
 import {
