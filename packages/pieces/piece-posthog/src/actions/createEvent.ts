@@ -33,21 +33,15 @@ export const createEvent = defineAction({
   output,
   idempotent: false,
   async run({ input, client }) {
-    const response = await client.request({
-      method: 'POST',
-      path: '/capture/',
-      body: {
-        event: input.event,
-        type: input.eventType,
-        api_key: client.personalApiKey,
-        messageId: input.messageId,
-        context: input.context ?? {},
-        properties: input.properties ?? {},
-        distinct_id: input.distinctId,
-        category: input.category,
-      },
-    });
-
-    return response.body as z.output<typeof output>;
+    return (await client.post('/capture/', {
+      event: input.event,
+      type: input.eventType,
+      api_key: client.personalApiKey,
+      messageId: input.messageId,
+      context: input.context ?? {},
+      properties: input.properties ?? {},
+      distinct_id: input.distinctId,
+      category: input.category,
+    })) as z.output<typeof output>;
   },
 });
