@@ -7,20 +7,12 @@ import { toPayloadRequest } from '../seams/request.js';
 import type { CollectionSlug } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { getWherePaths } from '../utilities/getWherePaths.js';
-import {
-  describeSearchIndex,
-  searchFilterUnsupported,
-  searchInvalid,
-  searchNotReady,
-} from './errors.js';
+import { describeSearchIndex, searchFilterUnsupported, searchInvalid } from './errors.js';
 import { getFieldNodes, type SearchFieldNode } from './getEligibleFields.js';
 import { resolveSearchPredicate, visibilityClauses } from './predicates.js';
 import { assertSearchCapability, getSearchAdapter } from './runtime.js';
 import { defaultCandidates } from './sanitize.js';
 import type {
-  SearchComponentRanking,
-  SearchHitComponent,
-  SearchHitComponents,
   SearchIndexDescriptor,
   SearchManyCollection,
   SearchManyCollectionResult,
@@ -29,7 +21,6 @@ import type {
   SearchMode,
   SearchOptions,
   SearchQuery,
-  SearchRanking,
   SearchResult,
 } from './types.js';
 
@@ -55,47 +46,6 @@ const searchManyCollectionKeys = new Set<string>([
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function isComponentRanking(value: unknown): value is SearchComponentRanking {
-  return (
-    isRecord(value) &&
-    typeof value.method === 'string' &&
-    typeof value.higherIsBetter === 'boolean' &&
-    typeof value.approximate === 'boolean'
-  );
-}
-
-function getComponentRanking({
-  approximate,
-  higherIsBetter,
-  method,
-}: SearchComponentRanking): SearchComponentRanking {
-  return { method, higherIsBetter, approximate };
-}
-
-function isHitComponent(value: unknown): value is SearchHitComponent {
-  return (
-    isRecord(value) &&
-    typeof value.rank === 'number' &&
-    Number.isSafeInteger(value.rank) &&
-    value.rank >= 1 &&
-    typeof value.score === 'number' &&
-    Number.isFinite(value.score)
-  );
-}
-
-function isHitComponents(value: unknown): value is SearchHitComponents {
-  return (
-    isRecord(value) &&
-    (value.lexical === null || isHitComponent(value.lexical)) &&
-    (value.vector === null || isHitComponent(value.vector)) &&
-    (value.lexical !== null || value.vector !== null)
-  );
-}
-
-function getHitComponent(component: SearchHitComponent | null): SearchHitComponent | null {
-  return component && { rank: component.rank, score: component.score };
 }
 
 function getRankedPaths(index: SearchIndexDescriptor, mode: SearchMode): string[] {
@@ -309,7 +259,7 @@ async function runSearch<T extends CollectionSlug>(
     mode,
   });
 
-  const result = await adapter!.search({
+  const { ranking, rows } = await adapter!.search({
     candidates,
     collection: collection.slug,
     db: payload.db,
@@ -324,57 +274,9 @@ async function runSearch<T extends CollectionSlug>(
     where,
   });
 
-  const invalidResult = () => searchNotReady(`${label} returned an invalid ranked result.`);
+  if (!rows.length) return { mode, ranking, hits: [] };
 
-  if (
-    !result ||
-    !Array.isArray(result.rows) ||
-    result.rows.length > limit ||
-    !isComponentRanking(result.ranking) ||
-    (mode === 'hybrid' &&
-      (!isRecord(result.ranking.components) ||
-        !isComponentRanking(result.ranking.components.lexical) ||
-        !isComponentRanking(result.ranking.components.vector)))
-  ) {
-    throw invalidResult();
-  }
-
-  const { approximate, higherIsBetter, method } = result.ranking;
-
-  const ranking: SearchRanking = {
-    method,
-    higherIsBetter,
-    approximate,
-    ...(mode === 'hybrid'
-      ? {
-          components: {
-            lexical: getComponentRanking(result.ranking.components!.lexical),
-            vector: getComponentRanking(result.ranking.components!.vector),
-          },
-        }
-      : {}),
-  };
-
-  const seen = new Set<string>();
-
-  for (const row of result.rows) {
-    if (
-      !row ||
-      (typeof row.id !== 'number' && typeof row.id !== 'string') ||
-      seen.has(String(row.id)) ||
-      typeof row.score !== 'number' ||
-      !Number.isFinite(row.score) ||
-      (mode === 'hybrid' && !isHitComponents(row.components))
-    ) {
-      throw invalidResult();
-    }
-
-    seen.add(String(row.id));
-  }
-
-  if (!result.rows.length) return { mode, ranking, hits: [] };
-
-  const ids: Where = { id: { in: result.rows.map(({ id }) => id) } };
+  const ids: Where = { id: { in: rows.map(({ id }) => id) } };
   const { docs } = await payload.find({
     collection: options.collection,
     where: {
@@ -382,7 +284,7 @@ async function runSearch<T extends CollectionSlug>(
         ? [where, ids]
         : [...(options.where ? [options.where] : []), ...visibilityClauses(collection, draft), ids],
     },
-    limit: result.rows.length,
+    limit: rows.length,
     pagination: false,
     depth,
     draft,
@@ -396,23 +298,10 @@ async function runSearch<T extends CollectionSlug>(
 
   const docsByID = new Map(docs.map((doc) => [String(doc.id), doc]));
 
-  const hits = result.rows.flatMap(({ components, id, score }) => {
+  const hits = rows.flatMap(({ id, ...hit }) => {
     const doc = docsByID.get(String(id));
 
-    if (!doc) return [];
-
-    return [
-      mode === 'hybrid'
-        ? {
-            doc,
-            score,
-            components: {
-              lexical: getHitComponent(components!.lexical),
-              vector: getHitComponent(components!.vector),
-            },
-          }
-        : { doc, score },
-    ];
+    return doc ? [{ doc, ...hit }] : [];
   });
 
   return { mode, ranking, hits };
