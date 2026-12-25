@@ -55,12 +55,6 @@ function isRenderableSchema(schema: ConnectionSchema | boolean): boolean {
 function resolveEntries(
   config: FrogBotConfig,
 ): Pick<SanitizedConnectionsConfig, 'apps' | 'entries'> {
-  if ('credentialSources' in config) {
-    throw new Error(
-      '[frogbot] `credentialSources` is no longer supported. Configure `connections` entries.',
-    );
-  }
-
   if (config.connections !== undefined && !Array.isArray(config.connections)) {
     throw new Error('[frogbot] `connections` must be an array of connection entries.');
   }
@@ -188,12 +182,6 @@ export function resolveConnectionsCollections(config: FrogBotConfig): {
   collections: CollectionConfig[];
   connections: SanitizedConnectionsConfig;
 } {
-  if (config.collections.some((collection) => 'connections' in collection)) {
-    throw new Error(
-      '[frogbot] The collection `connections` marker is no longer supported. Configure root `connections` entries.',
-    );
-  }
-
   const { entries, apps } = resolveEntries(config);
   const enabled = Object.keys(entries).length > 0 || Object.keys(apps).length > 0;
   const encryption = createCredentialEncryption({ secret: config.secret });

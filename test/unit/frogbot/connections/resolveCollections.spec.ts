@@ -69,16 +69,6 @@ describe('resolveConnectionsCollections', () => {
     expect(result.collections).toBe(input.collections);
   });
 
-  it('rejects adoption markers', () => {
-    expect(() =>
-      resolveConnectionsCollections(
-        config({
-          collections: [{ slug: 'accounts', connections: true, fields: [] } as CollectionConfig],
-        }),
-      ),
-    ).toThrow('marker is no longer supported');
-  });
-
   it.each([{ oauth: true }, { secret: true }, { oauth: true, secret: true }])(
     'normalizes enabled methods %j',
     (methods) => {
