@@ -34,6 +34,11 @@ export type TurnContext = {
   notices?: PromptSections;
   /** The recalled memories, as their rendered lines. A line is sent again only while the run can read its scope. */
   recalled?: { id: string; scopeId: string; line: string }[];
+  /**
+   * The chat repo's root instructions and skill list, fenced. It is sent only while its baseline is the chat's, so a new
+   * baseline, after a compaction or any other rebuild, reads the repo again.
+   */
+  repo?: { text: string };
 };
 
 /** What decides which parts of a stored turn context are sent. */
@@ -87,12 +92,12 @@ export function turnContextText(
   message?: string,
 ): string | undefined {
   const changed = message === undefined ? undefined : stale?.get(message);
+  const current = baseline !== undefined && context.baseline === baseline;
+
+  const repo = current && context.repo ? [context.repo.text] : [];
 
   const notices =
-    baseline !== undefined &&
-    context.baseline === baseline &&
-    context.notices &&
-    Object.keys(context.notices).length > 0
+    current && context.notices && Object.keys(context.notices).length > 0
       ? [noticeText(context.notices, baseline)]
       : [];
 
@@ -100,7 +105,7 @@ export function turnContextText(
     readable.has(scopeId) && !changed?.has(id) ? [line] : [],
   );
 
-  const blocks = [...notices, ...(lines.length === 0 ? [] : [savedMemories(lines)])];
+  const blocks = [...repo, ...notices, ...(lines.length === 0 ? [] : [savedMemories(lines)])];
 
   return blocks.length === 0 ? undefined : blocks.join('\n\n');
 }

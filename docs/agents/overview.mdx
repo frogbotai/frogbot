@@ -40,6 +40,7 @@ export const supportAgent: AgentConfig = {
 | `asks` | `string[]` | — | Agents this agent may consult. Gives it the `ask_agent` tool. Each slug must name another configured agent that isn't `mode: 'primary'`. See [Consult other agents](#consult-other-agents). |
 | `channels` | `ChannelPieceInstance[]` | — | Channel-capable piece instances, such as [Slack](/pieces/slack), that the agent answers in. Each instance needs factory `auth` and can belong to only one agent. |
 | `skills` | `SkillConfig[]` | — | Playbooks the agent loads on demand. See [Add skills](#add-skills). |
+| `repoContext` | `boolean` | `true` | For an agent with coding tools, shows it the chat repo's `AGENTS.md` (or `CLAUDE.md`) and skills, and a folder's own `AGENTS.md` when it reads there. `false` reads none of it. See [Repo instructions and skills](/vm/repo-context). |
 | `artifacts` | `ArtifactKind[]` | — | Kinds of [artifacts](/chat/artifacts) the agent creates and edits with the person in the chat's side panel. The `general` preset has `[documentArtifact, pageArtifact]`. |
 | `memory` | `boolean` | `false` | Gives the agent the memory tools and its pinned memories in the prompt. Needs the root `memory` adapter. See [Memory](/memory/overview#agents). |
 | `environment` | `string \| ({ req }) => AgentEnvironmentValue \| Promise<AgentEnvironmentValue>` | — | The [environment](/vm/environments) the VM of each chat with this agent starts from: a name, or a function of the run's `req` that returns a name or an environment object with a `name`. |
