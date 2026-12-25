@@ -46,15 +46,6 @@ type StoredMessage = {
   settlements?: Record<string, { outcome: string; actor: unknown }>;
 };
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 describe('chat turns: client tools, settlement, and queued messages', () => {
   let booted: BootedFrogBot;
   let model: StubChatModel;
@@ -492,7 +483,7 @@ describe('chat turns: client tools, settlement, and queued messages', () => {
 
   it('two concurrent posts on one chat produce one run and one queued message', async () => {
     const first = await post(`/agents/${questionAgentSlug}`, { prompt: 'Start.' });
-    const hold = deferred();
+    const hold = Promise.withResolvers<void>();
 
     model.respond({ text: 'Slow reply.', hold: hold.promise }, { text: 'Queued reply.' });
 
@@ -549,7 +540,7 @@ describe('chat turns: client tools, settlement, and queued messages', () => {
 
   it('a steer message joins the running turn at the next step boundary', async () => {
     const first = await post(`/agents/${questionAgentSlug}`, { prompt: 'Start.' });
-    const hold = deferred();
+    const hold = Promise.withResolvers<void>();
 
     model.respond(
       {
@@ -613,7 +604,7 @@ describe('chat turns: client tools, settlement, and queued messages', () => {
 
   it('a queued message runs with the model and reasoning option it was sent with', async () => {
     const first = await post(`/agents/${questionAgentSlug}`, { prompt: 'Start.' });
-    const hold = deferred();
+    const hold = Promise.withResolvers<void>();
 
     model.respond({ text: 'Slow reply.', hold: hold.promise }, { text: 'Queued reply.' });
 
@@ -650,7 +641,7 @@ describe('chat turns: client tools, settlement, and queued messages', () => {
 
   it('a steer message switches the model and reasoning option from the next step', async () => {
     const first = await post(`/agents/${questionAgentSlug}`, { prompt: 'Start.' });
-    const hold = deferred();
+    const hold = Promise.withResolvers<void>();
 
     model.respond(
       {

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useBoardRecords } from '../../../../../packages/ui/src/admin/views/Board/useBoardRecords';
 import { VIEW_RETRY_DELAY } from '../../../../../packages/ui/src/admin/views/records/useViewRecords';
+import { FakeEventSource, stubEventSource } from '../../../../__helpers/shared/fakeEventSource.js';
 
 vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({
@@ -183,25 +184,6 @@ describe('useBoardRecords', () => {
 describe('useBoardRecords with live changes', () => {
   type LiveRow = Row & { updatedAt: string };
 
-  class FakeEventSource {
-    static all: FakeEventSource[] = [];
-    listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
-
-    constructor(public url: string) {
-      FakeEventSource.all.push(this);
-    }
-
-    addEventListener(type: string, listener: (event: MessageEvent<string>) => void) {
-      this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
-    }
-
-    close() {}
-
-    emit(type: string, data = '') {
-      this.listeners.get(type)?.forEach((listener) => listener({ data } as MessageEvent<string>));
-    }
-  }
-
   const liveColumns = [
     { key: 'string:backlog', label: 'Backlog', value: 'backlog' },
     { key: 'string:done', label: 'Done', value: 'done' },
@@ -239,9 +221,8 @@ describe('useBoardRecords with live changes', () => {
     );
 
   beforeEach(() => {
-    FakeEventSource.all = [];
     requests = [];
-    vi.stubGlobal('EventSource', FakeEventSource);
+    stubEventSource();
 
     vi.stubGlobal(
       'fetch',

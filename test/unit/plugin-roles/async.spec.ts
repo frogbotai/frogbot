@@ -24,15 +24,6 @@ function config(extra: Partial<FrogBotConfig> = {}): FrogBotConfig {
   };
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 async function requestFactory(resolveRoles?: RoleResolver, extra: Partial<FrogBotConfig> = {}) {
   const sanitized = await rolesPlugin({ roles: ['finance', 'member'], resolveRoles })(
     config(extra),
@@ -79,7 +70,7 @@ describe('async resolver', () => {
   });
 
   it('runs once per user object, across child requests and concurrent callers', async () => {
-    const gate = deferred<string[]>();
+    const gate = Promise.withResolvers<string[]>();
     const resolveRoles = vi.fn(() => gate.promise);
     const { request } = await requestFactory(resolveRoles);
     const user = { id: 'u1' };
@@ -122,7 +113,7 @@ describe('async resolver', () => {
   });
 
   it('shares one rejection between concurrent callers, and getRoles rejects', async () => {
-    const gate = deferred<string[]>();
+    const gate = Promise.withResolvers<string[]>();
     const resolveRoles = vi.fn(() => gate.promise.then(() => Promise.reject(new Error('down'))));
     const { request } = await requestFactory(resolveRoles);
     const req = request({ id: 'u1' });

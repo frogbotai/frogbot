@@ -9,7 +9,7 @@ import {
   sweepWaitpoints,
 } from '../../packages/frogbot/dist/jobs/waitpoints/operations.js';
 import type { Waitpoint } from '../../packages/frogbot/dist/jobs/waitpoints/types.js';
-import { adapterName, bootJobsFixture, deferred, type FrogBotJob, timestamp } from './fixture.js';
+import { adapterName, bootJobsFixture, type FrogBotJob, timestamp } from './fixture.js';
 
 let fixture: Awaited<ReturnType<typeof bootJobsFixture>>;
 let handler: WorkflowHandler;
@@ -70,8 +70,8 @@ async function readWaitpoints() {
 
 function gateHolderRead(
   payload: Payload,
-  entered: ReturnType<typeof deferred>,
-  release: ReturnType<typeof deferred>,
+  entered: PromiseWithResolvers<void>,
+  release: PromiseWithResolvers<void>,
 ) {
   const find = payload.db.find.bind(payload.db);
 
@@ -101,8 +101,8 @@ function targetsJob(args: { id?: number | string; where?: Where }, id: number | 
 function crashCompletion(
   payload: Payload,
   id: number | string,
-  entered: ReturnType<typeof deferred>,
-  release: ReturnType<typeof deferred>,
+  entered: PromiseWithResolvers<void>,
+  release: PromiseWithResolvers<void>,
 ) {
   const updateJobs = payload.db.updateJobs.bind(payload.db);
 
@@ -121,8 +121,8 @@ function crashCompletion(
 
 describe(`reservation races: ${adapterName}`, () => {
   it('lease recovery replays a closed expiry after a crash before completion', async () => {
-    const entered = deferred();
-    const release = deferred();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     const notify = vi.fn();
     const results: unknown[] = [];
     const now = Date.now();
@@ -215,8 +215,8 @@ describe(`reservation races: ${adapterName}`, () => {
   });
 
   it('cancellation during onWait remains terminal after the callback finishes', async () => {
-    const entered = deferred();
-    const release = deferred();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     const jobId = randomUUID();
     let token = '';
 
@@ -270,8 +270,8 @@ describe(`reservation races: ${adapterName}`, () => {
   });
 
   it('cancellation during a pause preserves completed task logs', async () => {
-    const entered = deferred();
-    const release = deferred();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     const marker = randomUUID();
 
     releases.push(release.resolve);
@@ -372,8 +372,8 @@ describe(`reservation races: ${adapterName}`, () => {
   });
 
   it('consuming a wait during a blocked wake preserves the next wait deadline', async () => {
-    const entered = deferred();
-    const release = deferred();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     const now = Date.now();
     const until = new Date(now + 120_000).toISOString();
 
@@ -471,8 +471,8 @@ describe(`reservation races: ${adapterName}`, () => {
   it.runIf(adapterName === 'sqlite')(
     'deletion and id reuse during a wake never changes the replacement deadline',
     async () => {
-      const entered = deferred();
-      const release = deferred();
+      const entered = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
 
       releases.push(release.resolve);
 

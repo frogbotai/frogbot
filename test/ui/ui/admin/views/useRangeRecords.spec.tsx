@@ -5,6 +5,7 @@ import {
   type RecordRange,
   useRangeRecords,
 } from '../../../../../packages/ui/src/admin/views/records/useRangeRecords';
+import { FakeEventSource, stubEventSource } from '../../../../__helpers/shared/fakeEventSource.js';
 
 vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({
@@ -135,25 +136,6 @@ describe('useRangeRecords', () => {
 });
 
 describe('useRangeRecords with live changes', () => {
-  class FakeEventSource {
-    static all: FakeEventSource[] = [];
-    listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
-
-    constructor(public url: string) {
-      FakeEventSource.all.push(this);
-    }
-
-    addEventListener(type: string, listener: (event: MessageEvent<string>) => void) {
-      this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
-    }
-
-    close() {}
-
-    emit(type: string, data = '') {
-      this.listeners.get(type)?.forEach((listener) => listener({ data } as MessageEvent<string>));
-    }
-  }
-
   type Doc = { dueAt: string; id: number; title: string; updatedAt: string };
 
   let server: Doc[];
@@ -167,9 +149,8 @@ describe('useRangeRecords with live changes', () => {
   });
 
   beforeEach(() => {
-    FakeEventSource.all = [];
     idRequests = [];
-    vi.stubGlobal('EventSource', FakeEventSource);
+    stubEventSource();
 
     vi.stubGlobal(
       'fetch',

@@ -41,35 +41,19 @@ The int, gateway-integration, e2e and browser runs and `pnpm check test-types` e
 
 ```
 test/
-├── __helpers/shared/           # boot harness, REST client, seeders
-│   ├── bootFrogBot.ts          # boots a frogbot HTTP server + DB
-│   ├── buildTestConfig.ts      # shared config builder (db, secret, defaults)
-│   ├── FrogBotRESTClient.ts    # fetch wrapper bound to the booted port
-│   ├── db/                     # adapter registry + codegen
-│   │   └── dbAdapters.ts       # maps FROGBOT_DATABASE to adapter imports
-│   ├── storage/                # storage contract suite + skip helpers
-│   │   ├── storageContractSuite.ts
-│   │   └── skipIfUnreachable.ts
-│   └── clearAndSeed/           # truncate + named scenarios
-├── database/                   # db adapter contract suite (CRUD)
-├── storage/                    # storage adapter suites
-│   ├── s3/
-│   ├── gcs/
-│   ├── azure/
-│   ├── vercel-blob/
-│   ├── local/
-│   └── r2/                     # todo — no local emulator
-├── kv/                         # KV adapter suite (Redis)
-├── email/                      # piece-backed email suite (mocked fetch)
-├── collections-rest/           # CRUD, pagination, filtering, 404s
-├── auth/                       # login, tokens, access control
-├── config/                     # buildConfig validation, edge cases
-├── plugins/                    # plugin lifecycle, mutation, errors
-├── e2e/                        # end-to-end specs (*.e2e.spec.ts)
+├── __helpers/shared/           # boot harness, REST client, seeders, stub providers
+├── unit/                       # unit specs, one folder per package (`pnpm test:unit`)
+├── ui/                         # React specs in happy-dom (`pnpm test:ui`)
+├── browser/                    # Playwright specs and their fixture apps (`pnpm test:browser`)
+├── e2e/                        # end-to-end specs (`pnpm test:e2e`)
+├── types/                      # type-level checks, compiled but never run
+├── <feature>/                  # one integration suite per core feature: auth, chat, jobs, kv, ...
+├── <package>/                  # one integration suite per package: plugin-roles, storage-s3, ...
+├── template-<name>/            # one integration suite per template
 │
-│   Each suite contains:
+│   Each integration suite contains:
 │   ├── config.ts               # default export of buildTestConfig(...)
-│   ├── frogbot-types.ts        # committed generated types (per-suite)
+│   ├── frogbot-types.ts        # committed generated types
 │   ├── shared.ts               # slug + fixture constants
 │   └── int.spec.ts             # tests (run by `pnpm test:int`)
 │
@@ -77,6 +61,11 @@ test/
 ├── vitest.setup.ts             # generates adapter file + TCP probes
 └── package.json                # frogbot-test-suite (workspace package)
 ```
+
+Two rules name a suite's folder:
+
+- A package's suite has the package folder's name, so `packages/plugins/plugin-roles` is tested in `test/plugin-roles`.
+- A second config for the same feature is a subfolder of its suite, such as `test/plugin-roles/memberships`.
 
 ## Principles
 

@@ -11,6 +11,11 @@ import {
   useLiveRefresh,
 } from '../../../../../packages/ui/src/admin/views/records/useLiveRefresh';
 import { useChangeHold } from '../../../../../packages/ui/src/hooks/use-change-hold';
+import {
+  FakeEventSource,
+  openSources,
+  stubEventSource,
+} from '../../../../__helpers/shared/fakeEventSource.js';
 
 const routerRefresh = vi.fn();
 
@@ -23,32 +28,10 @@ vi.mock('@payloadcms/ui', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
-class FakeEventSource {
-  static all: FakeEventSource[] = [];
-  closed = false;
-  listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
-
-  constructor(public url: string) {
-    FakeEventSource.all.push(this);
-  }
-
-  addEventListener(type: string, listener: (event: MessageEvent<string>) => void) {
-    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
-  }
-
-  close() {
-    this.closed = true;
-  }
-
-  emit(type: string, data = '') {
-    this.listeners.get(type)?.forEach((listener) => listener({ data } as MessageEvent<string>));
-  }
-}
-
 type Row = { id: string; updatedAt: string };
 
 const at = (minute: number) => `2026-12-14T00:0${minute}:00.000Z`;
-const latestOpen = () => FakeEventSource.all.filter((source) => !source.closed).at(-1);
+const latestOpen = () => openSources().at(-1);
 const push = (collection: string, ids: (number | string)[], minute = 2) =>
   act(() =>
     latestOpen()?.emit(
@@ -70,8 +53,7 @@ describe('useLiveRecords', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    FakeEventSource.all = [];
-    vi.stubGlobal('EventSource', FakeEventSource);
+    stubEventSource();
     fetches = [];
     batches = [];
   });

@@ -26,15 +26,6 @@ const password = 'frogbot-int-password';
 
 const OVER = { prompt_tokens: 3_700, completion_tokens: 5 };
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 const questionInput = {
   questions: [
     {
@@ -597,7 +588,7 @@ describe('chat compaction', () => {
 
     it('a steer sent while the summary runs joins the next step after the checkpoint', async () => {
       const chatId = await longChat();
-      const hold = deferred();
+      const hold = Promise.withResolvers<void>();
 
       model.respondSummary({ text: defaultSummary, hold: hold.promise });
 
@@ -634,7 +625,7 @@ describe('chat compaction', () => {
       model.respond({ text: 'Frogs sing to attract mates.' });
 
       const { chatId } = (await turn('Why do frogs sing?')).body;
-      const hold = deferred();
+      const hold = Promise.withResolvers<void>();
 
       model.respond(
         {
@@ -673,7 +664,7 @@ describe('chat compaction', () => {
 
     it('a message queued behind a compacting turn runs from the checkpoint', async () => {
       const chatId = await longChat();
-      const hold = deferred();
+      const hold = Promise.withResolvers<void>();
 
       model.respond({ text: 'At night.', hold: hold.promise }, { text: 'In spring.' });
 

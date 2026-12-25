@@ -14,6 +14,7 @@ import {
   cardDeadline,
   cardMovedToList,
 } from '../../../packages/pieces/piece-trello/src/triggers.js';
+import { json } from '../pieces/fetchRecorder.js';
 
 const auth = {
   username: 'trello-key',
@@ -28,13 +29,6 @@ const req = () =>
     },
     user: null,
   }) as never;
-
-function json(value: unknown, status = 200) {
-  return new Response(JSON.stringify(value), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
 
 function webhookRequest(delivery: unknown, webhookUrl: string, valid = true) {
   const body = JSON.stringify(delivery);

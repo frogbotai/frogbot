@@ -3,9 +3,9 @@ import { fileURLToPath } from 'node:url';
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
-import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
-import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
+import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
+import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
+import { clearAndSeed } from '../../__helpers/shared/clearAndSeed/index.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -44,7 +44,7 @@ describe('a revoked API key on collections added after apiKeysPlugin', () => {
   };
 
   beforeAll(async () => {
-    booted = await bootFrogBot(dirname, 'api-keys-all-collections');
+    booted = await bootFrogBot(dirname, 'plugin-api-keys-all-collections');
   });
 
   afterAll(async () => {

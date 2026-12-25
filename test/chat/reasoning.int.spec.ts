@@ -48,15 +48,6 @@ type StoredMessage = {
 
 type CustomModel = { id: string; reasoningOptions?: unknown };
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 describe('chat reasoning selection', () => {
   let booted: BootedFrogBot;
   let model: StubChatModel;
@@ -246,7 +237,7 @@ describe('chat reasoning selection', () => {
   });
 
   it('a steer to a model without options drops the earlier reasoning option', async () => {
-    const hold = deferred();
+    const hold = Promise.withResolvers<void>();
 
     model.respond(
       {
@@ -319,7 +310,7 @@ describe('chat reasoning selection', () => {
   });
 
   it('a queued choice withdrawn before it runs is not replaced and does not block the chat', async () => {
-    const hold = deferred();
+    const hold = Promise.withResolvers<void>();
 
     model.respond({ text: 'Slow reply.', hold: hold.promise });
 

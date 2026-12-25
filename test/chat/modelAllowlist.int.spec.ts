@@ -53,22 +53,13 @@ type StoredMessage = {
   usage?: { model?: string; inputTokens?: number; outputTokens?: number; totalTokens?: number };
 };
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 describe('per-user agent model allowlists', () => {
   let booted: BootedFrogBot;
   let model: StubChatModel;
   let samId: Awaited<ReturnType<typeof loginHeaders>>['id'];
   let sam: Record<string, string>;
   let cookie: Record<string, string>;
-  let hold: ReturnType<typeof deferred> | undefined;
+  let hold: PromiseWithResolvers<void> | undefined;
   let running: Promise<unknown> | undefined;
 
   beforeAll(async () => {
@@ -382,7 +373,7 @@ describe('per-user agent model allowlists', () => {
   });
 
   it('a steer naming a blocked model gets 403 while the turn runs on', async () => {
-    hold = deferred();
+    hold = Promise.withResolvers<void>();
 
     model.respond({ text: 'Done.', hold: hold.promise });
 
@@ -417,7 +408,7 @@ describe('per-user agent model allowlists', () => {
   });
 
   it('a stored steer with a blocked model fails the next step with selection-unavailable', async () => {
-    hold = deferred();
+    hold = Promise.withResolvers<void>();
 
     model.respond({
       toolCalls: [{ id: 'call-lookup', name: 'lookup', input: { topic: 'paint' } }],

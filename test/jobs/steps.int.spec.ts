@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import type { WorkflowHandler } from '../../packages/frogbot/dist/jobs/types.js';
-import { adapterName, bootJobsFixture, deferred, type FrogBotJob } from './fixture.js';
+import { adapterName, bootJobsFixture, type FrogBotJob } from './fixture.js';
 
 let fixture: Awaited<ReturnType<typeof bootJobsFixture>>;
 let handler: WorkflowHandler;
@@ -254,7 +254,7 @@ describe(`durable foreach and parallel: ${adapterName}`, () => {
   });
 
   it('concurrency 2 never runs more than 2 and refills as each finishes', async () => {
-    const lastStarted = deferred();
+    const lastStarted = Promise.withResolvers<void>();
     let active = 0;
     let peak = 0;
 
@@ -282,7 +282,7 @@ describe(`durable foreach and parallel: ${adapterName}`, () => {
   });
 
   it('running items save before the failure is written and do not rerun', async () => {
-    const failed = deferred();
+    const failed = Promise.withResolvers<void>();
     let failures = 0;
 
     const { id, job } = await start(async ({ foreach }) => {
@@ -320,7 +320,7 @@ describe(`durable foreach and parallel: ${adapterName}`, () => {
   });
 
   it('parallel returns outputs by branch name and settles siblings before failing', async () => {
-    const failed = deferred();
+    const failed = Promise.withResolvers<void>();
     let failures = 0;
     let outputs: unknown;
 

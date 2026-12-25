@@ -35,15 +35,6 @@ function outcome(run: Promise<void>): Promise<unknown> {
   );
 }
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 function makePayload() {
   return {
     config: { collections: [] },
@@ -304,8 +295,8 @@ describe('jobs:run lifecycle', () => {
   });
 
   it('skips overlapping ticks across scheduling and job execution', async () => {
-    const scheduling = deferred();
-    const running = deferred();
+    const scheduling = Promise.withResolvers<void>();
+    const running = Promise.withResolvers<void>();
 
     mocks.payload.jobs.handleSchedules.mockImplementation(() => scheduling.promise);
     mocks.payload.jobs.run.mockImplementation(() => running.promise);
@@ -331,7 +322,7 @@ describe('jobs:run lifecycle', () => {
   });
 
   it.each(['SIGINT', 'SIGTERM'] as const)('drains active jobs on %s', async (shutdownSignal) => {
-    const running = deferred();
+    const running = Promise.withResolvers<void>();
 
     mocks.payload.jobs.run.mockImplementation(() => running.promise);
 
@@ -353,7 +344,7 @@ describe('jobs:run lifecycle', () => {
   });
 
   it('drains scheduling on signal without starting another batch', async () => {
-    const scheduling = deferred();
+    const scheduling = Promise.withResolvers<void>();
 
     mocks.payload.jobs.handleSchedules.mockImplementation(() => scheduling.promise);
 
@@ -403,7 +394,7 @@ describe('jobs:run lifecycle', () => {
   });
 
   it('waits for initialization to settle when signalled during boot', async () => {
-    const initializing = deferred();
+    const initializing = Promise.withResolvers<void>();
 
     mocks.payload.init.mockImplementation(() => initializing.promise);
 
@@ -423,7 +414,7 @@ describe('jobs:run lifecycle', () => {
   });
 
   it('drains application initialization before closing the database', async () => {
-    const initializing = deferred();
+    const initializing = Promise.withResolvers<void>();
 
     onInit.mockImplementation(() => initializing.promise);
 
@@ -445,7 +436,7 @@ describe('jobs:run lifecycle', () => {
   });
 
   it('does not open a database after a signal received while loading configuration', async () => {
-    const loading = deferred();
+    const loading = Promise.withResolvers<void>();
 
     mocks.loadConfig.mockImplementation(async () => {
       await loading.promise;
@@ -486,7 +477,7 @@ describe('jobs:run lifecycle', () => {
   });
 
   it('keeps signal handlers installed until cleanup finishes and reports cleanup failure', async () => {
-    const destroying = deferred();
+    const destroying = Promise.withResolvers<void>();
 
     mocks.payload.destroy.mockImplementation(async () => {
       await destroying.promise;

@@ -12,25 +12,12 @@ const columns = [
   { key: 'done', label: 'Done' },
 ];
 
-function deferred() {
-  let resolve = () => {};
-
-  let reject = (_error: unknown) => {};
-
-  const promise = new Promise<void>((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-
-  return { promise, reject, resolve };
-}
-
 const dropOn = (id: string, over: string) =>
   ({ active: { id }, over: { id: over } }) as unknown as DragEndEvent;
 
 describe('a dropped card stays put while its save runs', () => {
   it('keeps the card in its new column when the rows refetch mid-save', async () => {
-    const save = deferred();
+    const save = Promise.withResolvers<void>();
     const rows: Card[] = [{ id: 'a', status: 'todo' }];
     const { rerender, result } = renderHook(
       ({ current }: { current: Card[] }) =>
@@ -68,7 +55,7 @@ describe('a dropped card stays put while its save runs', () => {
   });
 
   it('returns the card to its column when its save fails', async () => {
-    const save = deferred();
+    const save = Promise.withResolvers<void>();
     const rows: Card[] = [{ id: 'a', status: 'todo' }];
     const { result } = renderHook(() =>
       useBoard({
@@ -99,7 +86,7 @@ describe('a moved calendar event keeps its slot until its own save settles', () 
   const event = { end: '2026-09-07T11:00:00.000Z', id: 'e', start: '2026-09-07T10:00:00.000Z' };
 
   it('ignores a refetch that still carries the old times', async () => {
-    const save = deferred();
+    const save = Promise.withResolvers<void>();
     const { rerender, result } = renderHook(
       ({ events }: { events: (typeof event)[] }) =>
         useCalendar({
@@ -132,8 +119,8 @@ describe('a moved calendar event keeps its slot until its own save settles', () 
   });
 
   it('keeps the second of two quick changes when the first save lands', async () => {
-    const first = deferred();
-    const second = deferred();
+    const first = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
     const saves = [first.promise, second.promise];
     const events = [event];
     const { result } = renderHook(() =>

@@ -7,6 +7,11 @@ import {
   type RecordChangesEvent,
   useRecordChanges,
 } from '../../../../packages/ui/src/admin/views/records/useRecordChanges';
+import {
+  FakeEventSource,
+  openSources,
+  stubEventSource,
+} from '../../../__helpers/shared/fakeEventSource.js';
 
 vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({
@@ -17,32 +22,6 @@ vi.mock('@payloadcms/ui', () => ({
   }),
 }));
 
-class FakeEventSource {
-  static all: FakeEventSource[] = [];
-  closed = false;
-  listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
-
-  constructor(
-    public url: string,
-    public init?: EventSourceInit,
-  ) {
-    FakeEventSource.all.push(this);
-  }
-
-  addEventListener(type: string, listener: (event: MessageEvent<string>) => void) {
-    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
-  }
-
-  close() {
-    this.closed = true;
-  }
-
-  emit(type: string, data = '') {
-    this.listeners.get(type)?.forEach((listener) => listener({ data } as MessageEvent<string>));
-  }
-}
-
-const open = () => FakeEventSource.all.filter((source) => !source.closed);
 const change = (collection: string, id: number) => ({
   collection,
   id,
@@ -60,9 +39,8 @@ const setVisibility = (state: DocumentVisibilityState) => {
 describe('useRecordChanges', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    FakeEventSource.all = [];
     visibility = 'visible';
-    vi.stubGlobal('EventSource', FakeEventSource);
+    stubEventSource();
     vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
   });
 
@@ -84,28 +62,31 @@ describe('useRecordChanges', () => {
       useRecordChanges({ collections: ['projects'], onChange: (event) => projects.push(event) }),
     );
 
-    act(() => open().forEach((source) => source.emit('open')));
+    act(() => openSources().forEach((source) => source.emit('open')));
 
-    expect(open()).toHaveLength(1);
-    expect(open()[0]?.url).toBe('/api/frogbot/changes?collections=projects,tasks');
-    expect(open()[0]?.init).toEqual({ withCredentials: true });
+    expect(openSources()).toHaveLength(1);
+    expect(openSources()[0]?.url).toBe('/api/frogbot/changes?collections=projects,tasks');
+    expect(openSources()[0]?.init).toEqual({ withCredentials: true });
 
     act(() =>
-      open()[0]?.emit('changes', JSON.stringify([change('tasks', 1), change('projects', 2)])),
+      openSources()[0]?.emit(
+        'changes',
+        JSON.stringify([change('tasks', 1), change('projects', 2)]),
+      ),
     );
 
     expect(tasks).toEqual([{ changes: [change('tasks', 1)], resync: false }]);
     expect(projects).toEqual([{ changes: [change('projects', 2)], resync: false }]);
 
     second.unmount();
-    act(() => open().at(-1)?.emit('open'));
+    act(() => openSources().at(-1)?.emit('open'));
 
-    expect(open()).toHaveLength(1);
-    expect(open()[0]?.url).toBe('/api/frogbot/changes?collections=tasks');
+    expect(openSources()).toHaveLength(1);
+    expect(openSources()[0]?.url).toBe('/api/frogbot/changes?collections=tasks');
 
     first.unmount();
 
-    expect(open()).toHaveLength(0);
+    expect(openSources()).toHaveLength(0);
   });
 
   it('leaves out a collection that publishes nothing, so it never breaks the shared stream', () => {
@@ -113,14 +94,14 @@ describe('useRecordChanges', () => {
       useRecordChanges({ collections: ['usage-logs'], onChange: () => undefined }),
     );
 
-    expect(open()).toHaveLength(0);
+    expect(openSources()).toHaveLength(0);
 
     const tasks = renderHook(() =>
       useRecordChanges({ collections: ['tasks', 'usage-logs'], onChange: () => undefined }),
     );
 
-    expect(open()).toHaveLength(1);
-    expect(open()[0]?.url).toBe('/api/frogbot/changes?collections=tasks');
+    expect(openSources()).toHaveLength(1);
+    expect(openSources()[0]?.url).toBe('/api/frogbot/changes?collections=tasks');
 
     logs.unmount();
     tasks.unmount();
@@ -135,7 +116,7 @@ describe('useRecordChanges', () => {
     act(() => FakeEventSource.all[0]?.emit('open'));
     act(() => FakeEventSource.all[0]?.emit('error'));
 
-    expect(open()).toHaveLength(0);
+    expect(openSources()).toHaveLength(0);
 
     act(() => {
       vi.advanceTimersByTime(RECONNECT_FIRST - 1);
@@ -186,7 +167,7 @@ describe('useRecordChanges', () => {
       vi.advanceTimersByTime(HIDDEN_CLOSE - 1);
     });
 
-    expect(open()).toHaveLength(1);
+    expect(openSources()).toHaveLength(1);
 
     act(() => setVisibility('visible'));
     act(() => setVisibility('hidden'));
@@ -195,13 +176,13 @@ describe('useRecordChanges', () => {
       vi.advanceTimersByTime(HIDDEN_CLOSE);
     });
 
-    expect(open()).toHaveLength(0);
+    expect(openSources()).toHaveLength(0);
 
     act(() => setVisibility('visible'));
 
-    expect(open()).toHaveLength(1);
+    expect(openSources()).toHaveLength(1);
 
-    act(() => open()[0]?.emit('open'));
+    act(() => openSources()[0]?.emit('open'));
 
     expect(events).toEqual([{ changes: [], resync: true }]);
 
@@ -215,13 +196,13 @@ describe('useRecordChanges', () => {
       useRecordChanges({ collections: ['tasks'], onChange: () => undefined }),
     );
 
-    expect(open()).toHaveLength(1);
+    expect(openSources()).toHaveLength(1);
 
     act(() => {
       vi.advanceTimersByTime(HIDDEN_CLOSE);
     });
 
-    expect(open()).toHaveLength(0);
+    expect(openSources()).toHaveLength(0);
 
     unmount();
   });

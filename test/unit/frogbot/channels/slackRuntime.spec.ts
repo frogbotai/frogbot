@@ -6,7 +6,7 @@ import { text } from 'node:stream/consumers';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { createSlackAdapter } from '../../../../packages/pieces/piece-slack/node_modules/@chat-adapter/slack/dist/index.js';
-import { channelFixture, deferred } from './helpers.js';
+import { channelFixture } from './helpers.js';
 
 const signingSecret = 'test-signing-secret';
 const apiCalls: string[] = [];
@@ -86,7 +86,7 @@ describe('installed Slack adapter channel runtime', () => {
 
   it('verifies a signed delivery, waits for enqueue, and posts from a deserialized thread', async () => {
     const current = fixture();
-    const held = deferred();
+    const held = Promise.withResolvers<void>();
 
     current.queue.mockImplementation(async ({ input }) => {
       await held.promise;
@@ -194,7 +194,7 @@ describe('installed Slack adapter channel runtime', () => {
   it('keeps distinct messages in the same thread while another enqueue is pending', async () => {
     const current = fixture();
     const other = fixture(current);
-    const held = deferred();
+    const held = Promise.withResolvers<void>();
 
     current.queue.mockImplementationOnce(async ({ input }) => {
       await held.promise;

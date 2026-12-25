@@ -27,7 +27,7 @@ import { definePiece } from '../../../../packages/frogbot/src/pieces/definePiece
 import type { Plugin } from '../../../../packages/frogbot/src/plugin.js';
 import { question } from '../../../../packages/frogbot/src/tools/question.js';
 import { isMissingFileHandler } from '../../../../packages/frogbot/src/uploads/missingFile.js';
-import { makeRequest } from './request.js';
+import { makeRequest } from '../../../__helpers/shared/makeRequest.js';
 
 vi.mock('payload', async (importOriginal) => ({
   ...(await importOriginal<typeof PayloadModule>()),

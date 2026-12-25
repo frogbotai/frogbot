@@ -56,7 +56,7 @@ describe('spend follows the read access of its user or key', () => {
     });
 
   beforeAll(async () => {
-    booted = await bootFrogBot(dirname, 'ai-policy-access');
+    booted = await bootFrogBot(dirname, 'plugin-ai-policy');
     await clearAndSeed(booted.frogbot, 'empty');
 
     alice = await member('alice@tenant-a.local', 'a');

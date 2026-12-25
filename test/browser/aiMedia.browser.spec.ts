@@ -1,59 +1,33 @@
-import { once } from 'node:events';
-import { createServer, type Server } from 'node:http';
-
 import { expect, type Locator, test } from '@playwright/test';
 
 import { startStubChatModel, type StubChatModel } from '../__helpers/shared/StubChatModel';
+import {
+  startStubImageProvider,
+  type StubImageProvider,
+} from '../__helpers/shared/StubImageProvider';
 import { composerInput, fillComposer } from './__helpers/composer';
 import { chatsSlug, imagePort, modelPort } from './fixtures/ai-media/shared';
 
-const PNG =
+const WIDE_PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAUAAAACgCAIAAADywSLLAAADW0lEQVR42u3T2Y2UBxCF0QmHIAiRZzCLwWBWs9jgjX03FBBKJYF4Gw1SC2t6uv7795FOBFX3OzhbDYQ6cAIQMDAR8LlqIJSAQcDASMA/VQOhBAwCBkYCPl8NhBIwCBgYCfhCNRBKwCBgYCTgi9VAKAGDgIGRgC9VA6EEDAIGRgL+uRoIJWAQMDAS8OVqIJSAQcDASMBXqoFQAgYBAyMB/1INhBIwCBgYCfhqNRBKwCBgYCTga9VAKAGDgIGRgH+tBkIJGAQMjAR8vRoIJWAQMDAS8I1qIJSAQcDASMA3q4FQAgYBAyMB36oGQgmY/+3UmdPb4pgCJiZXSW8/4NvVcNiOi93MOzYTMIuLVswCZj3dKnlTwHeq2Teh3X7PKwUsXRkLGOnKeCTg36pZt9Wne9i+PVfA0pWxgJGujEcCvlvNmuj2iHW/W8Dq1bCAka6MRwK+V006cf6g9b1ewOrVsICRroxHAr5fTSIRHtM6ZiBg9WpYwKhXwyMBP6gmi+q2KH0MAlavhgWMejU8EvDv1USQ2YkKXYWABYyAUa+GRwL+o5qFk9bOxG1DwAJGwKhXwyMBP6xmyRS1Y1nzELCAETDq1fBIwI+qWSwtjQhaiIAFjIARsIBHAv6zmmUS0qCUkQhYwAgYAQt4JOC/qlkmFQ1KGYmABYyAEbCARwL+u5plUtGglJEIWMOk1itgARMe8D/VLJaWRgQtRMACRsBoWL0jAf9bzZIpasey5iFgASNgNKzekYAfV7NwutqZuG0IWMOk1itgDRNc77eAn1QTQWMnKnQVAtYwp3MnIWANqzd4DwdPq8kiuS1KH4OABSxgAaNh9Y4E/KyaRPI7pnXMQMAaVq+AkbF0RwJ+Xk06Wf6g9b1ewBpWr4CRsXRHAn5RzZrI9Yh1v1vAMpaugJGxdEcCflnNuu1Vuvv2XAHLWLoCRsbSHQn4VTX7ZjXpeqWAlaxbAaNk3Y4E/LoaDltUtN6xmYBZVs8OLmBiknbM4wb8phoIJWAQMDAS8NtqIJSAQcDASMDvqoFQAgYBAyMBv68GQgkYBAyMBPxfNRBKwCBgYCTgD9VAKAGDgIGRgD9WA6EEDAIGRgKuaiCUgEHAwEjAn6qBUAIGAQMjAX+uBkIJGAQMjAT8pRoI9RVMHpUxYfRHKQAAAABJRU5ErkJggg==';
 
 const prompt = 'A wide photo of a frog on a leaf, with space on the left for a headline';
 
 let chat: StubChatModel;
-let images: Server;
-let imageCalls = 0;
-let hold: Promise<void> = Promise.resolve();
+let images: StubImageProvider;
 
 test.setTimeout(120_000);
 
 test.beforeAll(async () => {
   chat = await startStubChatModel(modelPort);
 
-  images = createServer((req, res) => {
-    const chunks: Buffer[] = [];
-
-    req.on('data', (chunk: Buffer) => chunks.push(chunk));
-
-    req.on('end', () => {
-      imageCalls++;
-
-      const { n = 1 } = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { n?: number };
-
-      void hold.then(() => {
-        res.writeHead(200, { 'content-type': 'application/json' });
-
-        res.end(
-          JSON.stringify({
-            created: 1,
-            data: Array.from({ length: n }, () => ({ b64_json: PNG })),
-          }),
-        );
-      });
-    });
-  });
-
-  images.listen(imagePort, '127.0.0.1');
-  await once(images, 'listening');
+  images = await startStubImageProvider(imagePort, WIDE_PNG);
 });
 
 test.beforeEach(async ({ context, page }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   chat.reset();
-  imageCalls = 0;
-  hold = Promise.resolve();
+  images.reset();
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
   await page.goto(`/collections/${chatsSlug}/create`);
   await expect(composerInput(page)).toBeVisible();
@@ -61,7 +35,7 @@ test.beforeEach(async ({ context, page }) => {
 
 test.afterAll(async () => {
   await chat.close();
-  await new Promise<void>((resolve) => images.close(() => resolve()));
+  await images.close();
 });
 
 async function opened(card: Locator) {
@@ -77,7 +51,7 @@ test('shows the image on the step with the prompt under it, and opens it beside 
 }) => {
   let release = () => undefined as void;
 
-  hold = new Promise<void>((resolve) => {
+  images.hold = new Promise<void>((resolve) => {
     release = resolve;
   });
 
@@ -123,7 +97,7 @@ test('shows the image on the step with the prompt under it, and opens it beside 
   await expect
     .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
     .toBe(320);
-  expect(imageCalls).toBe(1);
+  expect(images.calls).toHaveLength(1);
   await expect(page).not.toHaveURL(/panel=/);
 
   await card.getByRole('button', { name: 'Copy prompt' }).click();
@@ -141,7 +115,7 @@ test('shows the image on the step with the prompt under it, and opens it beside 
 
   await expect(page).toHaveURL(/panel=asset/);
   await expect(page.getByRole('toolbar', { name: 'Image' })).toContainText('320 × 160');
-  expect(imageCalls).toBe(1);
+  expect(images.calls).toHaveLength(1);
 
   await page.getByRole('button', { name: 'More options' }).last().click();
   await expect(page.getByRole('menuitem', { name: 'Download image' })).toBeVisible();
@@ -168,7 +142,7 @@ test('shows the image on the step with the prompt under it, and opens it beside 
   ).toBeVisible();
   await expect(composerInput(page)).toBeFocused();
   expect(await assets()).toBe(stored);
-  expect(imageCalls).toBe(1);
+  expect(images.calls).toHaveLength(1);
 });
 
 test('shows several candidates as one large image and a rail to pick from', async ({ page }) => {
@@ -207,7 +181,7 @@ test('shows several candidates as one large image and a rail to pick from', asyn
   await expect(first).toHaveAttribute('aria-pressed', 'true');
   await expect(first).toBeFocused();
   await card.screenshot({ path: test.info().outputPath('two-candidates.png') });
-  expect(imageCalls).toBe(1);
+  expect(images.calls).toHaveLength(1);
 });
 
 test('shows why a generation failed', async ({ page }) => {
@@ -233,7 +207,7 @@ test('shows why a generation failed', async ({ page }) => {
   await expect(card.locator('.fb-tool-card__title')).toHaveText('Failed: Generate image');
   await opened(card);
   await expect(card.getByRole('alert')).toContainText('Image generation failed');
-  expect(imageCalls).toBe(0);
+  expect(images.calls).toHaveLength(0);
 
   chat.respond({ text: 'Trying again.' });
   await card.getByRole('alert').getByRole('button', { name: 'Try again' }).click();

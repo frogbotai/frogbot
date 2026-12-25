@@ -11,17 +11,6 @@ import {
 
 type Props = { key: string; load: (signal: AbortSignal) => Promise<string[]> };
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-
-  return { promise, reject, resolve };
-}
-
 const renderRecords = (initialProps: Props) =>
   renderHook(
     (props: Props) => useViewRecords<string[]>({ ...props, placeholder: (previous) => previous }),
@@ -34,7 +23,7 @@ describe('useViewRecords', () => {
   });
 
   it('loads, then keeps the old records on screen while a new key refetches', async () => {
-    const second = deferred<string[]>();
+    const second = Promise.withResolvers<string[]>();
     const { rerender, result } = renderRecords({
       key: 'a',
       load: () => Promise.resolve(['one']),
@@ -71,7 +60,7 @@ describe('useViewRecords', () => {
   });
 
   it('never reports an aborted load, so a stale request leaves no error', async () => {
-    const first = deferred<string[]>();
+    const first = Promise.withResolvers<string[]>();
     const { rerender, result } = renderRecords({
       key: 'a',
       load: (signal) => {
