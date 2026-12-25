@@ -178,11 +178,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       # Runs beside the setup below instead of after it, so it can't use node_modules. The runner
-      # already has everything Chromium needs; only the other browsers fetch system packages, from
+      # already has everything Chromium and Firefox need. Only WebKit fetches system packages, from
       # an Ubuntu mirror that sometimes takes ten minutes.
       - id: browsers
         background: true
-        run: npx --yes "playwright@$(node -p "require('./package.json').devDependencies['@playwright/test']")" install --no-shell ${{ matrix.browsers != 'chromium' && '--with-deps' || '' }} ${{ matrix.browsers }}
+        run: npx --yes "playwright@$(node -p "require('./package.json').devDependencies['@playwright/test']")" install --no-shell ${{ contains(matrix.browsers, 'webkit') && '--with-deps' || '' }} ${{ matrix.browsers }}
       - uses: ./.github/actions/setup
       # buildFixtures.mjs skips a fixture whose stamp matches its inputs (its files, the
       # lockfile and the built packages), so a restored older build is safe: only stale
