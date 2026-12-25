@@ -1,7 +1,31 @@
 'use client';
 
+import type { ReactNode } from 'react';
+
 import { Button } from '../components/button.js';
 import BranchIcon from '../icons/icons/BranchIcon.js';
+
+function ComposerNotice({
+  children,
+  className,
+  description,
+  title,
+}: {
+  children?: ReactNode;
+  className?: string;
+  description: string;
+  title: string;
+}) {
+  return (
+    <div className={`fb-composer-notice${className ? ` ${className}` : ''}`}>
+      <div className="fb-composer-notice__text">
+        <p className="fb-composer-notice__title">{title}</p>
+        <p className="fb-composer-notice__description">{description}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
 
 export type ChannelConversationNoticeProps = {
   channelLabel: string;
@@ -17,25 +41,22 @@ export function ChannelConversationNotice({
   onBranch,
 }: ChannelConversationNoticeProps) {
   return (
-    <div className={noticeClassName(className)}>
-      <div className="fb-channel-notice__text">
-        <p className="fb-channel-notice__title">This conversation happens in {channelLabel}.</p>
-        <p className="fb-channel-notice__description">
-          Continue it there, or branch it into a new chat.
-        </p>
-      </div>
+    <ComposerNotice
+      className={className}
+      title={`This conversation happens in ${channelLabel}.`}
+      description="Continue it there, or branch it into a new chat."
+    >
       {onBranch && (
         <Button type="button" variant="secondary" size="sm" disabled={branching} onClick={onBranch}>
-          <BranchIcon className="fb-channel-notice__icon" />
+          <BranchIcon className="fb-composer-notice__icon" />
           Branch
         </Button>
       )}
-    </div>
+    </ComposerNotice>
   );
 }
 
 export type AgentUnavailableNoticeProps = {
-  className?: string;
   /** Where New chat goes. Without it, the notice offers no New chat link. */
   newChatHref?: string;
   /**
@@ -46,27 +67,16 @@ export type AgentUnavailableNoticeProps = {
   onNewChat?: () => void;
 };
 
-function noticeClassName(className: string | undefined) {
-  return className ? `fb-channel-notice ${className}` : 'fb-channel-notice';
-}
-
 /**
  * Replaces the composer on a chat whose agent the person can no longer chat with: the agent is
  * now `mode: 'subagent'`, was removed, or is no longer accessible to them.
  */
-export function AgentUnavailableNotice({
-  className,
-  newChatHref,
-  onNewChat,
-}: AgentUnavailableNoticeProps) {
+export function AgentUnavailableNotice({ newChatHref, onNewChat }: AgentUnavailableNoticeProps) {
   return (
-    <div className={noticeClassName(className)}>
-      <div className="fb-channel-notice__text">
-        <p className="fb-channel-notice__title">This chat is read-only.</p>
-        <p className="fb-channel-notice__description">
-          Its agent isn&apos;t available to you anymore. Start a new chat to keep going.
-        </p>
-      </div>
+    <ComposerNotice
+      title="This chat is read-only."
+      description="Its agent isn't available to you anymore. Start a new chat to keep going."
+    >
       {newChatHref ? (
         <Button asChild variant="secondary" size="sm">
           <a
@@ -92,24 +102,16 @@ export function AgentUnavailableNotice({
           </a>
         </Button>
       ) : null}
-    </div>
+    </ComposerNotice>
   );
 }
 
-export type NoAgentsNoticeProps = {
-  className?: string;
-};
-
 /** Replaces the composer on New chat when the person may chat with no agent. */
-export function NoAgentsNotice({ className }: NoAgentsNoticeProps) {
+export function NoAgentsNotice() {
   return (
-    <div className={noticeClassName(className)}>
-      <div className="fb-channel-notice__text">
-        <p className="fb-channel-notice__title">No agents are available to you yet.</p>
-        <p className="fb-channel-notice__description">
-          Ask an admin to give you access to an agent, then come back to start a chat.
-        </p>
-      </div>
-    </div>
+    <ComposerNotice
+      title="No agents are available to you yet."
+      description="Ask an admin to give you access to an agent, then come back to start a chat."
+    />
   );
 }

@@ -13,13 +13,10 @@ import {
   type AgentSelectorProps,
 } from '../../../chat/agent-selector.js';
 import type { ArtifactKinds } from '../../../chat/artifacts/types.js';
-import {
-  AgentUnavailableNotice,
-  NoAgentsNotice,
-} from '../../../chat/channel-conversation-notice.js';
 import type { ChatProps } from '../../../chat/chat.js';
 import { Chat } from '../../../chat/chat.js';
 import { CompactionPart } from '../../../chat/compaction-part.js';
+import { AgentUnavailableNotice, NoAgentsNotice } from '../../../chat/composer-notice.js';
 import type { DataRenderer } from '../../../chat/data-part.js';
 import { ModelSelector, type ModelSelectorProps } from '../../../chat/model-selector.js';
 import type { FileViewer } from '../../../chat/panel/file-viewers.js';
