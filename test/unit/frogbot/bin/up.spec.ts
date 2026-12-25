@@ -312,9 +312,10 @@ describe('frogbot up', () => {
       return child as unknown as ChildProcess;
     };
 
-    await expect(up([], { log, spawnSupervisor })).rejects.toThrow(
-      `[frogbot] up failed:\nbuild failed (exit 1)\nType error: nope\n\n[frogbot] still watching ${dir} at http://127.0.0.1:9698; it rebuilds on your next change (\`frogbot down\` to stop)`,
-    );
+    await expect(up([], { log, spawnSupervisor })).rejects.toMatchObject({
+      code: 'BUILD_FAILED',
+      message: `[frogbot] up failed:\nbuild failed (exit 1)\nType error: nope\n\n[frogbot] still watching ${dir} at http://127.0.0.1:9698; it rebuilds on your next change (\`frogbot down\` to stop)`,
+    });
     expect(unref).toHaveBeenCalled();
   });
 

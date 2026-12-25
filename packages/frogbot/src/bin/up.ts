@@ -1,8 +1,9 @@
-import { spawn } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 
 import nextEnvImport from '@next/env';
 
+import type { SyncSchema } from '../database/types.js';
 import { commandUsage } from './help.js';
 import { CliError, usageError } from './json.js';
 import { findNextConfig } from './runNext.js';
@@ -106,6 +107,15 @@ const upResult = (registration: Registration): UpResult => ({
   state: registration.state,
   log: registration.log,
 });
+
+function reportUp(registration: Registration, log: (line: string) => void): UpResult {
+  const mode = registration.mode === 'dev' ? ' in dev mode, hot reloading' : '';
+
+  log(`[frogbot] ${registration.dir} is up at ${registration.url}${mode}`);
+  log(`[frogbot] log: ${registration.log}`);
+
+  return upResult(registration);
+}
 
 export type UpOptions = { port?: number | 'auto'; autostart: boolean; dev: boolean };
 
@@ -215,7 +225,7 @@ async function schemaStep(): Promise<void> {
   const { loadConfig } = await import('../config/load.js');
   const config = await loadConfig({ cwd: process.cwd(), mode: 'runtime' });
   const { syncSchema } = (await config._internal.payloadConfig).db as {
-    syncSchema?: import('../database/types.js').SyncSchema; // eslint-disable-line @typescript-eslint/consistent-type-imports -- a type-only use in a lazily loaded path
+    syncSchema?: SyncSchema;
   };
 
   const result = syncSchema
@@ -237,10 +247,7 @@ async function schemaStep(): Promise<void> {
 
 type Deps = {
   log?: (line: string) => void;
-  spawnSupervisor?: (
-    dir: string,
-    env: NodeJS.ProcessEnv,
-  ) => import('node:child_process').ChildProcess; // eslint-disable-line @typescript-eslint/consistent-type-imports -- matches spawn's return
+  spawnSupervisor?: (dir: string, env: NodeJS.ProcessEnv) => ChildProcess;
   install?: typeof installLaunchAgent;
   uninstall?: typeof uninstallLaunchAgent;
   platform?: NodeJS.Platform;
@@ -254,6 +261,100 @@ const defaultSpawn = (dir: string, env: NodeJS.ProcessEnv) =>
     windowsHide: true,
     stdio: ['ignore', 'ignore', 'pipe'],
   });
+
+type Start = {
+  failed: () => string | undefined;
+  release: () => void;
+  undo: () => Promise<void>;
+};
+
+function startDetached(child: ChildProcess): Start {
+  let stderr = '';
+  let exit: string | undefined;
+
+  child.stderr?.on('data', (chunk: Buffer) => {
+    stderr = (stderr + String(chunk)).slice(-STDERR_LIMIT);
+  });
+
+  child.once('exit', (code, signal) => {
+    exit = signal ?? `exit ${code}`;
+  });
+
+  child.once('error', (error) => {
+    exit = error.message;
+  });
+
+  const release = () => {
+    child.stderr?.destroy();
+    child.unref();
+  };
+
+  return {
+    failed: () => {
+      if (stderr.includes(BOOT_FAILED)) return stderr.trim();
+
+      return exit === undefined ? undefined : stderr.trim() || `the supervisor stopped (${exit})`;
+    },
+    release,
+    undo: () => Promise.resolve(release()),
+  };
+}
+
+async function startAtLogin({
+  id,
+  dir,
+  file,
+  env,
+  install,
+  uninstall,
+}: {
+  id: string;
+  dir: string;
+  file: string;
+  env: NodeJS.ProcessEnv;
+  install: typeof installLaunchAgent;
+  uninstall: typeof uninstallLaunchAgent;
+}): Promise<Start> {
+  const { launchdLog } = appPaths(dir);
+  const from = sizeOf(launchdLog);
+  const keep = (key: string) =>
+    (key.startsWith('FROGBOT_') && key !== 'FROGBOT_SERVICE_PORT') ||
+    ['PATH', 'XDG_STATE_HOME', 'NODE_OPTIONS'].includes(key);
+
+  const variables = Object.fromEntries(
+    Object.entries(env).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string' && keep(entry[0]),
+    ),
+  );
+
+  const started = Date.now();
+
+  await install({
+    id,
+    dir,
+    node: process.execPath,
+    bin: launchAgentBin(dir, frogbotBin),
+    log: launchdLog,
+    env: variables,
+  });
+
+  return {
+    failed: () => {
+      const text = readTail(launchdLog, from);
+
+      if (text.includes(BOOT_FAILED)) return text;
+      if (!readRegistration(file) && Date.now() - started > LAUNCHD_REGISTER_MS) {
+        return text || 'launchd did not start the supervisor';
+      }
+
+      return undefined;
+    },
+    release: () => {},
+    undo: async () => {
+      await uninstall(id);
+    },
+  };
+}
 
 /**
  * `frogbot up [--port <n>] [--dev] [--autostart]`: starts the app's supervisor in the background, waits until
@@ -315,109 +416,28 @@ export async function up(args: string[] = [], deps: Deps = {}): Promise<UpResult
     ...(options.dev && { FROGBOT_SERVICE_MODE: 'dev' }),
   };
 
-  let failed: () => string | undefined;
-  let release = () => {};
-
-  let cleanup = async () => {};
-
-  if (options.autostart) {
-    const from = sizeOf(paths.launchdLog);
-    const keep = (key: string) =>
-      (key.startsWith('FROGBOT_') && key !== 'FROGBOT_SERVICE_PORT') ||
-      ['PATH', 'XDG_STATE_HOME', 'NODE_OPTIONS'].includes(key);
-
-    const variables = Object.fromEntries(
-      Object.entries(env).filter(
-        (entry): entry is [string, string] => typeof entry[1] === 'string' && keep(entry[0]),
-      ),
-    );
-
-    const started = Date.now();
-
-    await install({
-      id,
-      dir,
-      node: process.execPath,
-      bin: launchAgentBin(dir, frogbotBin),
-      log: paths.launchdLog,
-      env: variables,
-    });
-
-    failed = () => {
-      const text = readTail(paths.launchdLog, from);
-
-      if (text.includes(BOOT_FAILED)) return text;
-      if (!readRegistration(file) && Date.now() - started > LAUNCHD_REGISTER_MS) {
-        return text || 'launchd did not start the supervisor';
-      }
-
-      return undefined;
-    };
-
-    cleanup = async () => {
-      await uninstall(id);
-    };
-  } else {
-    const child = spawnSupervisor(dir, env);
-    let stderr = '';
-    let exit: string | undefined;
-
-    child.stderr?.on('data', (chunk: Buffer) => {
-      stderr = (stderr + String(chunk)).slice(-STDERR_LIMIT);
-    });
-
-    child.once('exit', (code, signal) => {
-      exit = signal ?? `exit ${code}`;
-    });
-
-    child.once('error', (error) => {
-      exit = error.message;
-    });
-
-    failed = () => {
-      if (stderr.includes(BOOT_FAILED)) return stderr.trim();
-
-      return exit === undefined ? undefined : stderr.trim() || `the supervisor stopped (${exit})`;
-    };
-
-    release = () => {
-      child.stderr?.destroy();
-      child.unref();
-    };
-
-    cleanup = () => Promise.resolve(release());
-  }
+  const start = options.autostart
+    ? await startAtLogin({ id, dir, file, env, install, uninstall })
+    : startDetached(spawnSupervisor(dir, env));
 
   try {
-    await waitUntilUp(file, failed);
+    await waitUntilUp(file, start.failed);
   } catch (error) {
-    const left = readRegistration(file);
+    const left = stillUp(file);
 
-    if (left && isAlive(left.pid)) {
-      release();
-      throw withLogTail(
-        error,
-        paths.log,
-        `[frogbot] still watching ${dir} at ${left.url}; it rebuilds on your next change (\`frogbot down\` to stop)`,
-      );
-    }
+    if (left) start.release();
+    else await start.undo();
 
-    await cleanup();
-    throw withLogTail(error, paths.log);
+    throw upFailed(error, paths.log, left);
   }
 
-  release();
+  start.release();
 
-  const registration = readRegistration(file)!;
+  const result = reportUp(readRegistration(file)!, log);
 
-  log(
-    `[frogbot] ${registration.dir} is up at ${registration.url}${options.dev ? ' in dev mode, hot reloading' : ''}`,
-  );
-
-  log(`[frogbot] log: ${registration.log}`);
   if (options.autostart) log(`[frogbot] starts at login: ${launchAgentFile(id)}`);
 
-  return upResult(registration);
+  return result;
 }
 
 async function keepRunning(
@@ -511,21 +531,10 @@ async function awaitFirstBuild(
       return undefined;
     });
   } catch (error) {
-    const left = readRegistration(file);
-    const after =
-      left && isAlive(left.pid)
-        ? `[frogbot] still watching ${found.dir} at ${left.url}; it rebuilds on your next change (\`frogbot down\` to stop)`
-        : undefined;
-
-    throw new CliError(withLogTail(error, found.log, after).message, { code: 'BUILD_FAILED' });
+    throw upFailed(error, found.log, stillUp(file));
   }
 
-  const registration = readRegistration(file) ?? found;
-
-  log(`[frogbot] ${registration.dir} is up at ${registration.url}`);
-  log(`[frogbot] log: ${registration.log}`);
-
-  return upResult(registration);
+  return reportUp(readRegistration(file) ?? found, log);
 }
 
 async function waitFor(
@@ -566,14 +575,24 @@ async function waitUntilUp(file: string, failed: () => string | undefined): Prom
   }
 }
 
-function withLogTail(error: unknown, logFile: string, after?: string): Error {
+function stillUp(file: string): Registration | undefined {
+  const found = readRegistration(file);
+
+  return found && isAlive(found.pid) ? found : undefined;
+}
+
+function upFailed(error: unknown, logFile: string, left?: Registration): CliError {
   const message = (error instanceof Error ? error.message : String(error))
     .replaceAll(BOOT_FAILED, '')
     .trim();
 
   const tail = readTail(logFile).split('\n').slice(-20).join('\n');
+  const lastLines = tail && !message.includes(tail) ? `\n\nLast lines of ${logFile}:\n${tail}` : '';
+  const watching = left
+    ? `\n\n[frogbot] still watching ${left.dir} at ${left.url}; it rebuilds on your next change (\`frogbot down\` to stop)`
+    : '';
 
-  return new Error(
-    `[frogbot] up failed:\n${message}${tail && !message.includes(tail) ? `\n\nLast lines of ${logFile}:\n${tail}` : ''}${after ? `\n\n${after}` : ''}`,
-  );
+  return new CliError(`[frogbot] up failed:\n${message}${lastLines}${watching}`, {
+    code: left ? 'BUILD_FAILED' : undefined,
+  });
 }
