@@ -7,13 +7,15 @@ import {
 } from '@frogbotai/richtext-lexical/plaintext';
 import { toPayloadRequest } from 'frogbot/internal';
 import { isValidElement, type ReactElement } from 'react';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RecordComments } from '../../packages/plugins/plugin-comments/src/rsc/RecordComments.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
 import type { User } from './frogbot-types.js';
+
+vi.mock('@frogbotai/ui/admin/rsc', () => ({ RenderServerComponent: () => null }));
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 

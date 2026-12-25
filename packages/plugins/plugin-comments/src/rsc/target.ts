@@ -1,10 +1,15 @@
+import type { RenderServerComponent } from '@frogbotai/ui/admin/rsc';
+
 import { commentsCustomKey } from '../fields/comments.js';
 import type { CommentsTarget } from '../shared.js';
 import type { CommentsConfig } from '../types.js';
 
+type RenderArgs = Parameters<typeof RenderServerComponent>[0];
+
 export type Doc = Record<string, unknown> & { id: number | string };
 
-export type AvatarSetting = 'default' | 'gravatar' | { Component: unknown } | undefined;
+export type AvatarSetting =
+  'default' | 'gravatar' | { Component: RenderArgs['Component'] } | undefined;
 
 /** The parts of `req.frogbot` the comments components read. */
 export type CommentsFrogBot = {
@@ -35,7 +40,7 @@ export type CommentsFrogBot = {
  */
 export type CommentsAvatars = {
   config: { admin?: { avatar?: AvatarSetting } };
-  importMap?: unknown;
+  importMap: RenderArgs['importMap'];
 };
 
 /** The request the comments components read with: `req.frogbot` and the signed-in user. */

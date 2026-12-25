@@ -48,7 +48,7 @@ const payload = {
 };
 
 describe('RecordComments', () => {
-  it("renders a custom admin.avatar component for each author and the viewer, without Payload's renderComponent", async () => {
+  it('renders a custom admin.avatar component for each author and the viewer', async () => {
     const node = await RecordComments({
       collection: 'deals',
       id: 3,
