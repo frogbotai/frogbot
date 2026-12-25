@@ -466,6 +466,12 @@ FROGBOT_BROWSER_DEV=1 pnpm test:browser --project blank                        #
 
 Pass `--project` to narrow a run: a spec path alone still builds and starts every server. `FROGBOT_BROWSER_DEV=1` is for debugging: it runs `next dev`, one project at a time, and the Firefox and WebKit projects reuse their Chromium project's server. `next dev` clears the fixture's production build, so the next normal run rebuilds it. Production builds minify CSS and prefetch links, so assert computed values rather than source text.
 
+In CI, `test/browser/shardByDuration.ts` splits a project over machines by the seconds each file takes in `test/browser/durations.json`, and splits a file longer than an even share into its tests. A file that isn't listed counts as average. When one machine of a project runs much longer than the others, record the times again from a few green `browser` runs:
+
+```sh
+node scripts/browser-durations.mjs <run id> <run id> <run id>
+```
+
 ## Live tests (real credentials)
 
 Live tests call real providers and services with your own keys. They run locally, and in the `live` workflow when you start it (below). `pnpm bump` starts Docker Desktop if needed, starts the Docker services (`pnpm docker:start`) and runs every project except unit and UI, which CI runs on every PR, with live suites on and at most 4 workers (`RUN_E2E=1 pnpm vitest run --project int --project e2e ... --maxWorkers=4`), then the Postgres and MongoDB adapter suites (`pnpm test:int:pg` and `pnpm test:int:mongo` with `test/database`, `test/search/*` and `test/kv/mongo-native.int.spec.ts`). Before the services it runs the UI packaging checks (`scripts/test-ui-package.mjs`, `scripts/test-ui-next.mjs`). `pnpm release` only builds and publishes.
