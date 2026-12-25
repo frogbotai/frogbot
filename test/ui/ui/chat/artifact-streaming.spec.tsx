@@ -172,7 +172,7 @@ describe('artifacts streaming into the panel', () => {
     );
   });
 
-  it('never takes the panel from the person: the card offers Open instead', async () => {
+  it('never takes the panel from the person: the card opens it instead', async () => {
     const user = userEvent.setup();
     const { adapter } = makeAdapter(stored, () => ({ saved: stored }));
 
@@ -194,7 +194,7 @@ describe('artifacts streaming into the panel', () => {
 
     expect(panel.entry?.id).toBe('companies/42');
 
-    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await user.click(screen.getByRole('button', { name: /^Open Writing/ }));
 
     expect(panel.entry).toMatchObject({ kind: 'artifact', id: 'a1' });
   });

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DeepResearchCard } from '../../../packages/plugins/plugin-deep-research/src/client/DeepResearchCard.js';
@@ -155,10 +156,21 @@ describe('DeepResearchCard', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('stops a running run from its card', async () => {
+  it('has no Stop on the card, and stops a running run from its panel', async () => {
     runs.push({ title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 });
 
-    render(<DeepResearchCard part={started} />);
+    const { container } = render(
+      <>
+        <DeepResearchCard part={started} />
+        <DeepResearchCard part={started} placement="panel" />
+      </>,
+    );
+
+    const card = container.querySelector<HTMLElement>('.fb-deep-research__card')!;
+
+    await within(card).findByText('Searching: frogs');
+
+    expect(within(card).queryByRole('button', { name: 'Stop' })).toBeNull();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
     fireEvent.click(screen.getByRole('button', { name: 'Stop and discard' }));
@@ -172,15 +184,78 @@ describe('DeepResearchCard', () => {
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
   });
 
-  it('opens the finished report beside the chat from its card', async () => {
+  it('opens the finished report beside the chat by clicking its card', async () => {
     runs.push({ title: 'How far frogs jump', status: 'done', sources: 2, markdown: '# Frogs' });
     const openPanel = vi.fn();
 
     render(<DeepResearchCard part={started} openPanel={openPanel} />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Open report' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Open How far frogs jump',
+        description: 'Done 2 sources',
+      }),
+    );
 
     expect(openPanel).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Open report' })).toBeNull();
+  });
+
+  it('opens a running run by keyboard, with its status read out and only the card to press', async () => {
+    runs.push({ title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 });
+    const openPanel = vi.fn();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    const { container } = render(<DeepResearchCard part={started} openPanel={openPanel} />);
+
+    const open = await screen.findByRole('button', {
+      name: 'Open How far frogs jump',
+      description: 'Running 1 source',
+    });
+
+    expect(screen.getAllByRole('button')).toEqual([open]);
+    expect(container.querySelectorAll('.fb-glow-spinner')).toHaveLength(1);
+
+    await user.tab();
+
+    expect(document.activeElement).toBe(open);
+
+    await user.keyboard('{Enter}');
+
+    expect(openPanel).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no open button while its run is already open in the panel', async () => {
+    runs.push({ title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 });
+
+    render(<DeepResearchCard part={started} />);
+
+    await screen.findByText('Searching: frogs');
+
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it.each([
+    ['failed', { status: 'failed', error: 'The searches found nothing to learn from.' }],
+    ['stopped', { status: 'cancelled' }],
+  ])('has no open button once its run has %s', async (_, run) => {
+    runs.push({ title: 'How far frogs jump', ...run });
+
+    const { container } = render(<DeepResearchCard part={started} openPanel={vi.fn()} />);
+
+    await waitFor(() => expect(container.querySelector('[data-status="running"]')).toBeNull());
+
+    expect(screen.queryByRole('button', { name: /^Open/ })).toBeNull();
+  });
+
+  it('has no open button once its run is gone', async () => {
+    fetchMock.mockImplementationOnce(() => Promise.resolve(new Response('{}', { status: 404 })));
+
+    render(<DeepResearchCard part={started} openPanel={vi.fn()} />);
+
+    await screen.findByText("This run isn't available. You may be signed out, or it was deleted.");
+
+    expect(screen.queryByRole('button', { name: /^Open/ })).toBeNull();
   });
 
   it('says a report was cut off, and still offers it', async () => {
@@ -195,7 +270,7 @@ describe('DeepResearchCard', () => {
     render(<DeepResearchCard part={started} openPanel={vi.fn()} />);
 
     expect(await screen.findByText('Report cut off')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open report' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open How far frogs jump' })).toBeTruthy();
   });
 
   it('shows the report in the side panel, with progress until it is written', async () => {
@@ -277,27 +352,21 @@ describe('DeepResearchCard', () => {
     },
   );
 
-  it('asks "Stop this research?" on the card and its panel at once', async () => {
+  it('asks "Stop this research?" in the panel, with a rainbow spinner while it runs', async () => {
     runs.push({ title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 });
 
-    render(
-      <>
-        <DeepResearchCard part={started} />
-        <DeepResearchCard part={started} placement="panel" />
-      </>,
-    );
+    const { container } = render(<DeepResearchCard part={started} placement="panel" />);
 
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Stop' })).toHaveLength(2));
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Stop' })[0]);
+    expect(screen.getByText('Stop this research?')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Write report now' })).toBeTruthy();
+    expect(container.querySelector('.fb-deep-research__status .fb-glow-spinner')).toBeTruthy();
 
-    expect(screen.getAllByText('Stop this research?')).toHaveLength(2);
-    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
-
-    fireEvent.click(screen.getAllByRole('button', { name: 'Keep researching' })[1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Keep researching' }));
 
     expect(screen.queryByText('Stop this research?')).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'Stop' })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy();
   });
 
   it('keeps the source count beside a long title whole, wrapping it under the title instead', () => {
@@ -397,7 +466,7 @@ describe('DeepResearchCard', () => {
   it('writes the report early instead of stopping, when the person picks it', async () => {
     runs.push({ title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 });
 
-    render(<DeepResearchCard part={started} />);
+    render(<DeepResearchCard part={started} placement="panel" />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
     fireEvent.click(screen.getByRole('button', { name: 'Write report now' }));
@@ -431,8 +500,9 @@ describe('DeepResearchCard', () => {
     });
   });
 
-  it('notifies a person who allowed it when the run finishes in a hidden tab', async () => {
+  it('never asks for notification permission, and shows no notification when a run finishes', async () => {
     const shown: string[] = [];
+    const requestPermission = vi.fn(() => Promise.resolve('granted'));
 
     vi.stubGlobal(
       'Notification',
@@ -440,7 +510,7 @@ describe('DeepResearchCard', () => {
         function Notification(title: string) {
           shown.push(title);
         },
-        { permission: 'granted' },
+        { permission: 'default', requestPermission },
       ),
     );
 
@@ -451,13 +521,22 @@ describe('DeepResearchCard', () => {
       { title: 'How far frogs jump', status: 'done', sources: 1, markdown: '# Frogs' },
     );
 
-    render(<DeepResearchCard part={started} />);
+    render(
+      <>
+        <DeepResearchCard part={started} openPanel={vi.fn()} />
+        <DeepResearchCard part={started} placement="panel" />
+      </>,
+    );
 
     await screen.findByText('Searching: frogs');
+
+    expect(screen.queryByRole('button', { name: /Notify/ })).toBeNull();
+
     await vi.advanceTimersByTimeAsync(3000);
     await screen.findByText('1 source');
 
-    expect(shown).toEqual(['Research report is ready']);
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(shown).toEqual([]);
 
     hidden.mockRestore();
   });

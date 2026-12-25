@@ -54,14 +54,6 @@ function set(entry: Entry, patch: Partial<RunView>) {
   for (const listener of entry.listeners) listener();
 }
 
-function notifyDone(before: Run | undefined, after: Run) {
-  if (after.status !== 'done' || !before || ENDED.has(before.status)) return;
-  if (typeof document === 'undefined' || !document.hidden) return;
-  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-
-  new Notification('Research report is ready', { body: after.title });
-}
-
 async function poll(entry: Entry) {
   entry.timer = undefined;
   const generation = entry.generation;
@@ -87,7 +79,6 @@ async function poll(entry: Entry) {
 
     const run = (await response.json()) as Run;
     if (!current()) return;
-    notifyDone(entry.view.run, run);
     entry.delay = POLL_MS;
     set(entry, { run, reconnecting: undefined });
     if (ENDED.has(run.status)) return;

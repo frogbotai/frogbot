@@ -43,9 +43,9 @@ The app needs an upload collection marked `file: true`, for **Save to Files** an
 
 1. **Ask first.** The agent asks 1 to 3 short questions with the [question tool](/chat/questions), unless the request is already specific.
 2. **Start.** `deep_research` saves the run and queues the `deep-research` job, then returns at once. The person can keep chatting or close the tab.
-3. **Watch it work.** The tool's card shows how many sources the run has found and what it's searching. **Open** shows the queries and the latest sources in the side panel. **Notify me when it's done** asks the browser to show a notification when the report is ready while the tab is in the background.
-4. **Stop or finish early.** **Stop** asks first: **Write report now** stops searching and writes the report from what the run found, and **Stop and discard** ends the run. A stopped or failed run offers **Try again**, which runs the same question again.
-5. **Read the report.** When the run finishes, **Open report** shows it in the side panel, with **Copy**, **Download .md** and **Save to Files**, which then becomes **Open in Files**. The `deep_research` result in the chat becomes a [short note](#the-done-note) the agent reads on its next turn, and `read_research` reads the whole report.
+3. **Watch it work.** The tool's card shows how many sources the run has found and what it's searching. Click the card, or Tab to it and press Enter, to open the side panel with the queries and the latest sources.
+4. **Stop or finish early.** **Stop** is in the side panel, not on the card, and asks first: **Write report now** stops searching and writes the report from what the run found, and **Stop and discard** ends the run. A stopped or failed run has nothing to open: its card shows why it ended and offers **Try again**, which runs the same question again.
+5. **Read the report.** When the run finishes, click the card to read the report in the side panel, with **Copy**, **Download .md** and **Save to Files**, which then becomes **Open in Files**. The `deep_research` result in the chat becomes a [short note](#the-done-note) the agent reads on its next turn, and `read_research` reads the whole report.
 
 | Step | What happens |
 | --- | --- |
@@ -114,7 +114,7 @@ deepResearchPlugin({ search })
 
 ### The done note
 
-When a run started in a chat ends, however it ends (the job, **Stop** on the card, or a run gone stale), its `deep_research` result in the chat is replaced. The agent isn't woken: it reads the note on its next turn, and never gets the full report pushed into its context.
+When a run started in a chat ends, however it ends (the job, **Stop** in the side panel, or a run gone stale), its `deep_research` result in the chat is replaced. The agent isn't woken: it reads the note on its next turn, and never gets the full report pushed into its context.
 
 ```json
 {

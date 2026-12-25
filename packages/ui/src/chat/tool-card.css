@@ -31,6 +31,29 @@
     cursor: pointer;
   }
 
+  .fb-tool-card__open:hover .fb-tool-card__title {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .fb-tool-card__open:focus-visible {
+    border-radius: var(--fb-radius-sm);
+    outline: 2px solid var(--accessibility-focus-color);
+    outline-offset: 2px;
+  }
+
+  .fb-tool-card__sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
   .fb-tool-card__icon {
     display: flex;
     flex-shrink: 0;
