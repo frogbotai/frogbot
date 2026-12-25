@@ -65,7 +65,10 @@ export function createVMDriverAPI(
   ): AsyncGenerator<VMExecEvent, void, undefined> {
     const { call, rest } = split(args);
     const { execId = randomUUID(), signal, ...start } = rest;
-    const driver = await driverOf(call, 'write', start.tty ? 'pty' : undefined);
+    const driver = await untilAborted(
+      driverOf(call, 'write', start.tty ? 'pty' : undefined),
+      signal,
+    );
 
     signal?.throwIfAborted();
 
