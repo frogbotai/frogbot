@@ -55,6 +55,48 @@
     text-overflow: ellipsis;
   }
 
+  .fb-command-menu__media {
+    display: flex;
+    width: 2rem;
+    height: 2rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    color: var(--color-text-secondary);
+    background: var(--color-bg-hover);
+    border-radius: var(--fb-radius-sm);
+  }
+
+  .fb-command-menu__media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .fb-command-menu__media svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  .fb-command-menu__text {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+  }
+
+  .fb-command-menu__description {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--color-text-secondary);
+    font-size: var(--fb-text-xs);
+    line-height: var(--fb-text-xs--line-height);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
   .fb-command-menu__item--active {
     color: var(--color-text);
     background-color: var(--color-bg-hover);

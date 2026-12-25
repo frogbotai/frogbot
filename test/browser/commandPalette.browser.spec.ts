@@ -240,7 +240,7 @@ test.describe('subtitles and images', () => {
       ).toBeVisible();
 
       const aspen = dialog.getByRole('option', { name: `Renewal Aspen · ${longNotes}` });
-      const subtitle = aspen.locator('.fb-record-row__subtitle');
+      const subtitle = aspen.locator('.fb-command-menu__description');
 
       await expect(subtitle).toHaveAttribute('title', `Aspen · ${longNotes}`);
 
@@ -263,10 +263,10 @@ test.describe('subtitles and images', () => {
       await expect(
         approvals
           .getByRole('option', { name: 'Renewal plan' })
-          .locator('.fb-record-row__thumbnail svg'),
+          .locator('.fb-command-menu__media svg'),
       ).toBeVisible();
 
-      const box = await withPhoto.locator('.fb-record-row__thumbnail').boundingBox();
+      const box = await withPhoto.locator('.fb-command-menu__media').boundingBox();
 
       expect(box).toMatchObject({ height: 32, width: 32 });
 

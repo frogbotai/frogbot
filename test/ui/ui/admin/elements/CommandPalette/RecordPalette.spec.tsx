@@ -381,7 +381,7 @@ describe('RecordPalette', () => {
         'Renewal Aspen · East region',
       ]);
       expect(screen.getByRole('option', { name: 'Renewal Aspen · East region' })).toBe(deals[1]);
-      expect(deals[1].querySelector('.fb-record-row__subtitle')?.getAttribute('title')).toBe(
+      expect(deals[1].querySelector('.fb-command-menu__description')?.getAttribute('title')).toBe(
         'Aspen · East region',
       );
       expect(deals[1].querySelector('.fb-record-palette__match')).toBeNull();

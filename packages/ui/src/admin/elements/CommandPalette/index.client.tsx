@@ -1,6 +1,12 @@
 'use client';
 
-import { commandPaletteSlug, useConfig, useModal, useTranslation } from '@payloadcms/ui';
+import {
+  commandPaletteSlug,
+  DocumentIcon,
+  useConfig,
+  useModal,
+  useTranslation,
+} from '@payloadcms/ui';
 import { formatAdminURL } from 'payload/shared';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
@@ -15,7 +21,6 @@ import { Shortcut } from '../../../components/shortcut.js';
 import { useNavAdapter } from '../../../nav/adapter.js';
 import type { PaletteModel } from './buildPaletteModel.js';
 import { filterRows } from './fuzzyMatch.js';
-import { RecordRow } from './recordRow.js';
 import { type RecordResult, searchCollection } from './searchRecords.js';
 
 export type RecordPaletteProps = PaletteModel;
@@ -28,6 +33,14 @@ type Target = { createPath?: string; path: string };
 
 const SEARCH_DELAY_MS = 200;
 const NO_SEARCH: RecordSearch = { id: 0, results: {} };
+
+function RecordThumbnail({ icon, url }: { icon?: ReactNode; url?: string }) {
+  const [failedURL, setFailedURL] = useState<string>();
+
+  if (!url || url === failedURL) return icon ?? <DocumentIcon />;
+
+  return <img alt="" loading="lazy" src={url} onError={() => setFailedURL(url)} />;
+}
 
 function highlight(label: string, indices: number[] | undefined): ReactNode {
   if (!indices?.length) return label;
@@ -155,14 +168,14 @@ export function RecordPalette({ collections, rows }: RecordPaletteProps) {
               targets.set(id, { path });
 
               return {
+                ...(record.subtitle ? { description: record.subtitle } : {}),
                 id,
-                label: (
-                  <RecordRow
-                    icon={thumbnail?.icon}
-                    record={record}
-                    withThumbnail={Boolean(thumbnail)}
-                  />
-                ),
+                label: record.title,
+                ...(thumbnail
+                  ? {
+                      media: <RecordThumbnail icon={thumbnail.icon} url={record.thumbnailURL} />,
+                    }
+                  : {}),
               };
             }),
             label,

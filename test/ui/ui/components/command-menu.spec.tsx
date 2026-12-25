@@ -42,6 +42,42 @@ const activeLabel = () =>
   document.getElementById(input().getAttribute('aria-activedescendant') ?? '')?.textContent;
 
 describe('CommandMenu', () => {
+  it('shows an item description under its label and media before both', () => {
+    render(
+      <Harness
+        groups={[
+          {
+            id: 'deals',
+            items: [
+              {
+                description: 'Harbor · West region',
+                id: 'deal-1',
+                label: 'Renewal',
+                media: <img alt="" src="/harbor.png" />,
+              },
+              { id: 'deal-2', label: 'Renewal' },
+            ],
+          },
+        ]}
+      />,
+    );
+
+    const [withDescription, plain] = screen.getAllByRole('option');
+    const description = withDescription.querySelector('.fb-command-menu__description');
+
+    expect(screen.getByRole('option', { name: 'Renewal Harbor · West region' })).toBe(
+      withDescription,
+    );
+    expect(description?.getAttribute('title')).toBe('Harbor · West region');
+    expect(
+      withDescription.querySelector('.fb-command-menu__media')?.getAttribute('aria-hidden'),
+    ).toBe('true');
+    expect(withDescription.firstElementChild?.classList.contains('fb-command-menu__media')).toBe(
+      true,
+    );
+    expect(plain.querySelector('.fb-command-menu__text, .fb-command-menu__media')).toBeNull();
+  });
+
   it('renders a combobox that controls a listbox of grouped options', () => {
     render(<Harness />);
 
