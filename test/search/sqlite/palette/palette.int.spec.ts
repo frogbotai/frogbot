@@ -107,7 +107,14 @@ describe('Cmd+K subtitles and images over REST', () => {
     ids = {
       aspen: (await deal({ company: aspen.id, region: 'East region' })).id,
       deleted: (await deal({ company: gone.id, region: '' })).id,
-      harbor: (await deal({ company: harbor.id, logo: logoA.id, region: 'West region' })).id,
+      harbor: (
+        await deal({
+          company: harbor.id,
+          logo: logoA.id,
+          meta: { stage: 'Negotiation' },
+          region: 'West region',
+        })
+      ).id,
       otherTenant: (await deal({ company: other.id, logo: logoB.id, region: 'North' })).id,
     };
 
@@ -129,7 +136,11 @@ describe('Cmd+K subtitles and images over REST', () => {
     expect(results).toEqual({
       [ids.aspen]: { id: ids.aspen, subtitle: 'Aspen · East region', title: 'Renewal' },
       [ids.deleted]: { id: ids.deleted, title: 'Renewal' },
-      [ids.harbor]: { id: ids.harbor, subtitle: 'Harbor · West region', title: 'Renewal' },
+      [ids.harbor]: {
+        id: ids.harbor,
+        subtitle: 'Harbor · West region · Negotiation',
+        title: 'Renewal',
+      },
       [ids.otherTenant]: { id: ids.otherTenant, subtitle: 'North', title: 'Renewal' },
     });
   });
@@ -151,7 +162,7 @@ describe('Cmd+K subtitles and images over REST', () => {
 
       expect(results[ids.harbor]).toEqual({
         id: ids.harbor,
-        subtitle: 'Harbor · West region',
+        subtitle: 'Harbor · West region · Negotiation',
         thumbnailURL: expect.stringMatching(/harbor\.png$/) as string,
         title: 'Renewal',
       });

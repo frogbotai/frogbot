@@ -128,7 +128,7 @@ describe('buildRecordRequests with subtitles and thumbnails', () => {
     expect(Object.fromEntries(new URLSearchParams(contains.url.split('?')[1]))).toEqual({
       depth: '0',
       limit: '5',
-      'select[address.region]': 'true',
+      'select[address][region]': 'true',
       'select[companyName]': 'true',
       'select[name]': 'true',
       'where[or][0][name][like]': 'renewal',
@@ -137,7 +137,7 @@ describe('buildRecordRequests with subtitles and thumbnails', () => {
       index: 'content',
       limit: 5,
       query: { text: 'renewal' },
-      select: { 'address.region': true, companyName: true, name: true },
+      select: { address: { region: true }, companyName: true, name: true },
     });
   });
 

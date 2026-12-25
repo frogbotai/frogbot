@@ -52,11 +52,15 @@ const Media: CollectionConfig = {
 const Deals: CollectionConfig = {
   slug: 'deals',
   access: tenantAccess,
-  admin: { useAsTitle: 'name', useAsSubtitle: ['companyName', 'companyCode', 'region'] },
+  admin: {
+    useAsTitle: 'name',
+    useAsSubtitle: ['companyName', 'companyCode', 'region', 'meta.stage'],
+  },
   fields: [
     { name: 'name', type: 'text' },
     { name: 'region', type: 'text' },
     { name: 'tenant', type: 'text' },
+    { name: 'meta', type: 'group', fields: [{ name: 'stage', type: 'text' }] },
     { name: 'company', type: 'relationship', relationTo: 'companies' },
     { name: 'logo', type: 'upload', relationTo: 'media' },
     { name: 'companyName', type: 'text', virtual: 'company.name' },
