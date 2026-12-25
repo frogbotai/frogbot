@@ -255,12 +255,12 @@ export function CalendarViewClient({
 
   const states = useViewStates({
     collectionConfig,
+    hasAny: records.data?.hasAny,
     isEmpty: records.isEmpty,
     next: records.data?.next
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
     rangeLabel: days === 3 ? 'in these 3 days' : `this ${mode}`,
-    ranged: records.data?.hasAny,
     records,
     timeZone: timeZone ?? undefined,
     variant: 'pill',

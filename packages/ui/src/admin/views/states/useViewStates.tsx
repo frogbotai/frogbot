@@ -20,10 +20,10 @@ export const PROGRESS_DELAY = 150;
 
 export type UseViewStatesProps = {
   collectionConfig: ClientCollectionConfig;
+  /** Whether the collection has records outside the range on screen. Views without a range leave it out. */
+  hasAny?: boolean;
   /** For an empty range: the next record's date and how to go there. */
   next?: { date: string; go: () => void };
-  /** For an empty range with no next record: whether the collection has any record at all. */
-  ranged?: boolean;
   /** The range in words, such as `this week`. */
   rangeLabel?: string;
   records: { data?: unknown; error?: Error; retry: () => void; status: ViewRecordsStatus };
@@ -79,10 +79,10 @@ export type ViewStates = {
 /** The loading, empty and error states a view shows for its records. */
 export function useViewStates({
   collectionConfig,
+  hasAny,
   isEmpty,
   next,
   rangeLabel,
-  ranged,
   records,
   timeZone,
   variant,
@@ -95,7 +95,7 @@ export function useViewStates({
   const plural = getTranslation(collectionConfig.labels.plural, i18n).toLowerCase();
   const search = typeof query.search === 'string' ? query.search : undefined;
   const hasData = records.data !== undefined;
-  const reason = getEmptyReason({ hasFilters: hasActiveFilters, ranged, search });
+  const reason = getEmptyReason({ hasAny, hasFilters: hasActiveFilters, search });
 
   const clear = useClearQuery();
 

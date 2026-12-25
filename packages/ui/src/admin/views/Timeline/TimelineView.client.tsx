@@ -244,12 +244,12 @@ export function TimelineViewClient({
 
   const states = useViewStates({
     collectionConfig,
+    hasAny: records.data?.hasAny,
     isEmpty: records.isEmpty,
     next: records.data?.next
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
     rangeLabel: shown ? `in ${formatTimelineRange(shown, i18n.language)}` : undefined,
-    ranged: records.data?.hasAny,
     records,
     timeZone: timeZone ?? undefined,
     variant: 'pill',
