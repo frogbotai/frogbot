@@ -38,6 +38,7 @@ import { buildSearchQueries } from '../search/graphQL.js';
 import type { SearchCollection } from '../search/types.js';
 import { withLocalizedRowRepair } from '../versions/repairLocalizedRows.js';
 import { defaultLogger } from './logger.js';
+import { rootDefaults } from './rootValues.js';
 import type { AutonumberEntry, AutonumberKeyDeclaration } from './sanitized.js';
 import { resolveSourceDir } from './sourceDir.js';
 import { frogbotTranslations } from './translations.js';
@@ -220,10 +221,7 @@ export function buildPayloadConfig({
     ...(config.localization !== undefined
       ? { localization: wrapLocalization(config.localization, attachFrogBot) }
       : {}),
-    routes: {
-      ...config.routes,
-      admin: config.routes?.admin ?? '/',
-    },
+    routes: { ...config.routes, ...rootDefaults(config).routes },
     telemetry: false,
   };
 
@@ -314,7 +312,7 @@ export function buildPayloadConfig({
     autoGenerate: false,
   };
 
-  out.cookiePrefix = config.cookiePrefix ?? 'frogbot';
+  out.cookiePrefix = rootDefaults(config).cookiePrefix;
 
   const { admin } = config;
   const settings = sanitizeSettings(config.settings);

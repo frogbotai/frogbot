@@ -71,7 +71,7 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `SendButton` | `ComponentType` | Send, Stop and Queue | Replaces the send, stop and queue buttons. |
 | `dockSlot` | `ReactNode` | — | Cards docked above the composer, such as a permission request. See [Dock](#dock). |
 | `dockBlocking` | `boolean` | `false` | Hides the composer while `dockSlot` needs an answer. The draft is kept. |
-| `onBeforeSubmit` | `(prompt: ComposerSubmission) => boolean \| Promise<boolean>` | — | Called before each message is sent, with `{ text, mentions, attachments }`. Return `true` to handle it yourself, such as a typed command. See [Typed commands](#typed-commands). |
+| `onBeforeSubmit` | `(prompt: ComposerSubmission) => boolean \| Promise<boolean>` | — | Called before each message is sent, with `{ text, mentions, attachments }`, except one queued while a reply runs or a question or approval waits. Return `true` to handle it yourself, such as a typed command. See [Typed commands](#typed-commands). |
 | `placeholder` | `string` | — | Text shown in the empty composer, such as `Ask anything`. |
 | `submitContent` | `ReactNode` | `'Send'` | Accessible label for the send button. |
 | `stopContent` | `ReactNode` | `'Stop'` | Accessible label for the stop button. |
@@ -91,9 +91,9 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 
 The dock sits between the queued messages and the composer. It holds requests that need the user before the chat can go on.
 
-- **Client tool calls dock on their own.** A waiting client tool call with a registered renderer, such as a [question](/chat/questions#answer-in-the-chat-ui), docks there and hides the composer until it is answered or dismissed. It then shows in the conversation as usual.
-- **Your own cards go in `dockSlot`.** They show below any docked call. Set `dockBlocking` while they wait for an answer.
+- **Your own cards go in `dockSlot`.** Set `dockBlocking` while they wait for an answer.
 - **The composer stays mounted while hidden,** so its text and attachments come back with it.
+- **Tool calls dock only when their tool asks.** A [question](/chat/questions#answer-in-the-chat-ui) or a [tool approval](/chat/tool-approval) waits in the conversation, where the agent asked. See [Waiting decisions](#waiting-decisions). A tool with `position: 'composer'` docks its waiting card instead and hides the composer until it's answered; see [Show it in the composer](/chat/tool-approval#show-it-in-the-composer).
 
 `ChatDock` gives a docked card FrogBot's look: an optional `header`, the body, and an optional `footer` with a top border for actions.
 
@@ -121,6 +121,16 @@ import { Chat, ChatDock } from '@frogbotai/ui/chat'
 />
 ```
 
+## Waiting decisions
+
+While a question or an approval waits, its card stays in the conversation and the composer stays usable:
+
+- **A send queues.** It shows in the Queued list and runs after the turn resumes, in order. It never answers the question or approves the tool. Only the card's own controls do.
+- **The placeholder says so.** It reads "Answer above, or add a follow-up" until the last waiting call settles, then your `placeholder` returns.
+- **Esc never declines.** In the composer it does nothing to the card. Inside the card it moves focus back to the composer.
+- **A way back.** Scrolled away from the card, the jump-to-latest button becomes a pill, "Waiting for your answer" ("2 waiting for your answer" for more). It scrolls to the first waiting card and focuses the card itself, not a button on it.
+- **A new card takes no focus,** so typing in the composer is never interrupted.
+
 ## Typed commands
 
 Register `/` commands with [`commands`](/chat/ui-registries#composer-commands) on `ChatProvider`: typing `/` opens a menu of them, and `/id rest` runs one that takes arguments. For anything else, use `onBeforeSubmit`.
@@ -139,7 +149,7 @@ Register `/` commands with [`commands`](/chat/ui-registries#composer-commands) o
 | Returns `false` | The message is sent as usual. |
 | Throws or rejects | Nothing is sent, and the chat shows `Command failed: <message>`. |
 
-`onBeforeSubmit` isn't called in two cases. A registered command that matches runs first. A send made while a reply runs is [queued](#queued-messages).
+`onBeforeSubmit` isn't called in two cases. A registered command that matches runs first. A send made while a reply runs, or while a question or approval waits, is [queued](#queued-messages).
 
 ```tsx
 const [pickerOpen, setPickerOpen] = useState(false)

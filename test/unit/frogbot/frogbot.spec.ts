@@ -132,6 +132,15 @@ function makeConfig(): FrogBotSanitizedConfig {
     ],
     secret: 'test-secret-min-32-chars-long-for-jwt',
     custom: {},
+    blocks: [],
+    cookiePrefix: 'frogbot',
+    routes: {
+      admin: '/',
+      api: '/api',
+      graphQL: '/graphql',
+      graphQLPlayground: '/graphql-playground',
+    },
+    serverURL: '',
     chat: { enabled: false },
     cli: { commands: {}, deployTargets: {} },
     connections: {
