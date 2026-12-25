@@ -4,8 +4,12 @@ import {
   HeadingFeature,
   lexicalEditor,
   lexicalHTMLField,
+  MentionFeature,
 } from '@frogbotai/richtext-lexical';
-import type { HTMLConvertersFunctionAsync } from '@frogbotai/richtext-lexical/html-async';
+import {
+  type HTMLConvertersFunctionAsync,
+  MentionHTMLConverter,
+} from '@frogbotai/richtext-lexical/html-async';
 import type { CollectionConfig } from 'frogbot';
 import type { BlockJSX } from 'payload';
 
@@ -92,6 +96,7 @@ const Users: CollectionConfig = {
 
 export const Articles: CollectionConfig = {
   slug: articlesSlug,
+  admin: { useAsTitle: 'title' },
   access: openAccess,
   fields: [
     { name: 'title', type: 'text', required: true },
@@ -111,6 +116,25 @@ export const Articles: CollectionConfig = {
       type: 'richText',
       editor: lexicalEditor({ features: () => [HeadingFeature()] }),
     },
+    {
+      name: 'notes',
+      type: 'richText',
+      editor: lexicalEditor({
+        features: ({ defaultFeatures }) => [
+          ...defaultFeatures,
+          MentionFeature({
+            // @ts-expect-error -- this app configures no agents, so `AgentSlug` rejects the slug; the tests cover the save-time check
+            agents: ['assistant'],
+            relationTo: [usersSlug, restrictedNotesSlug, articlesSlug],
+          }),
+        ],
+      }),
+    },
+    lexicalHTMLField({
+      converters: ({ defaultConverters }) => ({ ...defaultConverters, ...MentionHTMLConverter }),
+      htmlFieldName: 'notesHTML',
+      lexicalFieldName: 'notes',
+    }),
   ],
 };
 
@@ -145,6 +169,7 @@ const HTMLArticles: CollectionConfig = {
 
 const RestrictedNotes: CollectionConfig = {
   slug: restrictedNotesSlug,
+  admin: { useAsTitle: 'title' },
   access: {
     create: () => true,
     read: ({ req }) => Boolean(req.user),
