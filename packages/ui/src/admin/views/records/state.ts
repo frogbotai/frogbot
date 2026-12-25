@@ -9,6 +9,13 @@ export function getUseAsDone(collectionConfig: ClientCollectionConfig): string |
   return typeof frogbot?.useAsDone === 'string' ? frogbot.useAsDone : undefined;
 }
 
+/** Whether the collection's records have VMs that are deleted with them, as chats do when the app has a `vm`. */
+export function hasVMs(collectionConfig: ClientCollectionConfig | undefined): boolean {
+  const frogbot = collectionConfig?.admin?.custom?.frogbot as { vms?: unknown } | undefined;
+
+  return frogbot?.vms === true;
+}
+
 export function isRecordDone(row: Record<string, unknown>, useAsDone: string | undefined): boolean {
   return useAsDone ? getPath(row, useAsDone) === true : false;
 }

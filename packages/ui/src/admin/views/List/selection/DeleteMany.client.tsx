@@ -3,7 +3,6 @@
 import { getTranslation, type TFunction } from '@payloadcms/translations';
 import {
   CheckboxInput,
-  ConfirmationModal,
   toast,
   Translation,
   useConfig,
@@ -12,13 +11,15 @@ import {
   useTranslation,
 } from '@payloadcms/ui';
 import { requests } from '@payloadcms/ui/shared';
-import type { ViewTypes, Where } from 'payload';
+import type { ClientCollectionConfig, ViewTypes, Where } from 'payload';
 import { formatAdminURL, mergeListSearchAndWhere } from 'payload/shared';
 import * as qs from 'qs-esm';
 import { Fragment, useCallback, useState } from 'react';
 
 import { useNotify } from '../../notify.js';
+import { ConfirmDelete } from '../../records/ConfirmDelete.client.js';
 import { useRecordLabels } from '../../records/recordLabels.js';
+import { hasVMs } from '../../records/state.js';
 import { readBulkResult } from './bulkResult.js';
 import { ListSelectionButton } from './ListSelectionBar.js';
 
@@ -46,6 +47,33 @@ export type DeleteManyProps = {
   viewType?: ViewTypes;
   where?: Where;
 };
+
+/** Matches the selected records of one collection. */
+function selectionQuery({
+  collectionConfig,
+  search = '',
+  selections,
+  viewType,
+  where,
+}: Pick<DeleteManyProps, 'search' | 'selections' | 'viewType' | 'where'> & {
+  collectionConfig: ClientCollectionConfig;
+}): { trash?: boolean; where: Where } {
+  const { all, ids = [] } = selections[collectionConfig.slug] ?? {};
+  const inTrash = viewType === 'trash' ? [{ deletedAt: { exists: true } }] : [];
+  const everything =
+    where && Object.keys(selections).length === 1 ? where : { id: { not_equals: '' } };
+
+  const selected = all ? everything : { id: { in: ids } };
+
+  return {
+    where: mergeListSearchAndWhere({
+      collectionConfig,
+      search,
+      where: { and: [selected, ...inTrash] },
+    }),
+    ...(viewType === 'trash' ? { trash: true } : {}),
+  };
+}
 
 /**
  * Payload's bulk delete, counting only the records the server returns as changed and showing one
@@ -81,41 +109,12 @@ export function DeleteMany({
   const confirmManyDeleteDrawerSlug = `${modalPrefix ? `${modalPrefix}-` : ''}confirm-delete-many-docs`;
 
   const handleDelete = useCallback(async () => {
-    const deletingOneCollection = Object.keys(selections).length === 1;
     const result: DeleteManyResult = {};
 
-    for (const [relationTo, { all, ids = [] }] of Object.entries(selections)) {
+    for (const relationTo of Object.keys(selections)) {
       const collectionConfig = collections.find(({ slug }) => slug === relationTo);
 
       if (!collectionConfig) continue;
-
-      let whereConstraint: Where;
-
-      if (all) {
-        if (deletingOneCollection && where) {
-          whereConstraint =
-            viewType === 'trash'
-              ? {
-                  and: [
-                    ...(Array.isArray(where.and) ? where.and : [where]),
-                    { deletedAt: { exists: true } },
-                  ],
-                }
-              : where;
-        } else {
-          whereConstraint =
-            viewType === 'trash'
-              ? { and: [{ id: { not_equals: '' } }, { deletedAt: { exists: true } }] }
-              : { id: { not_equals: '' } };
-        }
-      } else {
-        whereConstraint = {
-          and: [
-            { id: { in: ids } },
-            ...(viewType === 'trash' ? [{ deletedAt: { exists: true } }] : []),
-          ],
-        };
-      }
 
       const url = formatAdminURL({
         apiRoute: api,
@@ -124,12 +123,7 @@ export function DeleteMany({
             limit: 0,
             locale,
             select: {},
-            where: mergeListSearchAndWhere({
-              collectionConfig,
-              search: search ?? '',
-              where: whereConstraint,
-            }),
-            ...(viewType === 'trash' ? { trash: true } : {}),
+            ...selectionQuery({ collectionConfig, search, selections, viewType, where }),
           },
           { addQueryPrefix: true },
         )}`,
@@ -232,6 +226,10 @@ export function DeleteMany({
   const canTrash = Boolean(trash) && hasTrashPermission;
   const permanent = viewType === 'trash' || !canTrash || (hasDeletePermission && deletePermanently);
 
+  const withVMs = collections.find(
+    (collection) => collection.slug in selections && hasVMs(collection),
+  );
+
   const open = () => {
     setDeletePermanently(false);
     openModal(confirmManyDeleteDrawerSlug);
@@ -246,7 +244,7 @@ export function DeleteMany({
       >
         {t('general:delete')}
       </ListSelectionButton>
-      <ConfirmationModal
+      <ConfirmDelete
         body={
           <Fragment>
             <p>
@@ -284,6 +282,12 @@ export function DeleteMany({
         heading={t('general:confirmDeletion')}
         modalSlug={confirmManyDeleteDrawerSlug}
         onConfirm={handleDelete}
+        permanent={permanent}
+        vmQuery={
+          withVMs
+            ? selectionQuery({ collectionConfig: withVMs, search, selections, viewType, where })
+            : undefined
+        }
       />
     </Fragment>
   );

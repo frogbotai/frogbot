@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from '../components/dialog.js';
 import type { ChatDocument, ChatPlatformAdapter, ChatVMWork } from './adapter.js';
-import { describeVMWork, losesWork } from './unsaved-work.js';
+import { UnsavedWorkAlert } from './unsaved-work-alert.js';
 import { emitChatMutation } from './use-chats.js';
 
 export type DeleteChatDialogProps = {
@@ -30,31 +30,6 @@ function reasonOf(error: unknown): string {
   return error instanceof Error && !(error instanceof TypeError) && error.message
     ? error.message
     : 'That didn’t work. Check your connection and try again.';
-}
-
-function VMWork({ vms }: { vms: ChatVMWork[] | 'failed' }) {
-  if (vms === 'failed') {
-    return (
-      <Alert variant="warning">
-        <AlertDescription>
-          We couldn’t check whether this chat has a VM with uncommitted files or unpushed commits.
-          If it has, they will be deleted too.
-        </AlertDescription>
-      </Alert>
-    );
-  }
-
-  if (vms.length === 0) return null;
-
-  return (
-    <Alert variant={vms.some(losesWork) ? 'warning' : 'default'}>
-      <AlertDescription>
-        {vms.map((entry) => (
-          <p key={entry.vm.id}>{describeVMWork(entry)}</p>
-        ))}
-      </AlertDescription>
-    </Alert>
-  );
 }
 
 /**
@@ -147,7 +122,7 @@ export function DeleteChatDialog({
             Checking for unsaved work…
           </p>
         )}
-        {permanent && vms && <VMWork vms={vms} />}
+        {permanent && vms && <UnsavedWorkAlert vms={vms} />}
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>

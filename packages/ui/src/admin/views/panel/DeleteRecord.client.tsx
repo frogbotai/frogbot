@@ -2,7 +2,6 @@
 
 import { getTranslation } from '@payloadcms/translations';
 import {
-  ConfirmationModal,
   useConfig,
   useDocumentInfo,
   useDocumentTitle,
@@ -12,8 +11,10 @@ import {
 import { formatAdminURL } from 'payload/shared';
 
 import { useNotify } from '../notify.js';
+import { ConfirmDelete } from '../records/ConfirmDelete.client.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { SaveRecordError } from '../records/saveRecordError.js';
+import { hasVMs } from '../records/state.js';
 
 function Emphasized({ text }: { text: string }) {
   const [before, rest = ''] = text.split('<1>');
@@ -83,7 +84,7 @@ export function DeleteRecord({
   };
 
   return (
-    <ConfirmationModal
+    <ConfirmDelete
       body={
         <Emphasized
           text={t('general:aboutToPermanentlyDelete', { label, title: title || String(id) })}
@@ -93,6 +94,10 @@ export function DeleteRecord({
       heading={t('general:confirmDeletion')}
       modalSlug={modalSlug}
       onConfirm={confirm}
+      permanent
+      vmQuery={
+        hasVMs(collectionConfig) ? { trash: true, where: { id: { equals: id } } } : undefined
+      }
     />
   );
 }

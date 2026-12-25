@@ -120,7 +120,7 @@ describe('DeleteChatDialog', () => {
 
     fail();
 
-    await screen.findByText(/We couldn’t check whether this chat has a VM/);
+    await screen.findByText(/We couldn’t check for uncommitted files or unpushed commits/);
 
     expect(button('Delete permanently').disabled).toBe(false);
   });

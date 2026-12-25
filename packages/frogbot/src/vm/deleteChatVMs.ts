@@ -28,6 +28,13 @@ function withHooks(collection: CollectionConfig): CollectionConfig {
 
   return {
     ...collection,
+    admin: {
+      ...collection.admin,
+      custom: {
+        ...collection.admin?.custom,
+        frogbot: { ...collection.admin?.custom?.frogbot, vms: true },
+      },
+    },
     hooks: {
       ...collection.hooks,
       beforeChange: [
