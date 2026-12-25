@@ -43,6 +43,18 @@ const result = await frogbot.kv.lock('report:123', 30_000, async ({ signal }) =>
 });
 ```
 
+A held lock throws `kv.lock-held` at once. Pass `wait` to keep trying for that many milliseconds first; the callback still runs once. Don't write a retry loop around `lock`.
+
+```ts
+const takeOne = async () => {
+  const stock = (await frogbot.kv.get<number>('stock:123')) ?? 0;
+
+  await frogbot.kv.set('stock:123', stock - 1);
+};
+
+await frogbot.kv.lock('stock:123:lock', 30_000, takeOne, { wait: 5_000 });
+```
+
 `acquireLock` returns an opaque `{ key, token }` owner or `null` on contention. `extendLock` and `releaseLock` return false for expired, missing, or wrong-owner locks. `lock` manages acquisition, renewal, release, and an abort signal; it may throw `kv.lock-held` or `kv.lease-lost`; check with `isFrogBotError(error, 'kv.lock-held')`.
 
 Ownership checks prevent a stale owner from extending or releasing a successor's lease. They do not make an arbitrary sequence of reads and writes into a transaction. Use adapter-specific database transactions when a larger operation needs transactional guarantees.

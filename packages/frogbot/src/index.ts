@@ -516,6 +516,7 @@ export type {
   KVAtomicAdapter,
   KVLock,
   KVLockCallback,
+  KVLockOptions,
   KVMessageHandler,
   KVPubSubAdapter,
   KVSetOptions,

@@ -4,6 +4,11 @@ export const kvAtomic = Symbol.for('frogbot.kv.atomic');
 
 export type KVSetOptions = { ttl?: number };
 
+export type KVLockOptions = {
+  /** Milliseconds to wait for a held lock before throwing `kv.lock-held`. Defaults to `0`. */
+  wait?: number;
+};
+
 export type KVLock = { readonly key: string; readonly token: string };
 
 export type KVLockCallback<T> = (args: { signal: AbortSignal }) => Promise<T> | T;
@@ -22,7 +27,7 @@ export interface KVDatabaseAdapter extends KVAtomicAdapter {
 
 export interface KV extends Omit<KVAtomicAdapter, typeof kvAtomic> {
   acquireLock(key: string, ttl: number): Promise<KVLock | null>;
-  lock<T>(key: string, ttl: number, fn: KVLockCallback<T>): Promise<T>;
+  lock<T>(key: string, ttl: number, fn: KVLockCallback<T>, options?: KVLockOptions): Promise<T>;
 }
 
 export const kvPubSub = Symbol.for('frogbot.kv.pubsub');

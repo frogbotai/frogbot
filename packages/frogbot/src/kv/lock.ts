@@ -7,11 +7,13 @@ export async function runKVLock<T>({
   key,
   ttl,
   fn,
+  wait = 0,
 }: {
   kv: Pick<KV, 'acquireLock' | 'extendLock' | 'releaseLock'>;
   key: string;
   ttl: number;
   fn: KVLockCallback<T>;
+  wait?: number;
 }): Promise<T> {
   validateKVTTL(ttl);
 
@@ -115,20 +117,31 @@ export async function runKVLock<T>({
 
     const acquisition = (async () => {
       try {
-        lock = (await kv.acquireLock(key, ttl)) ?? undefined;
-        if (!checkDeadline()) {
-          if (lock) void releaseLock(lock);
+        const giveUp = performance.now() + wait;
 
-          return false;
+        for (;;) {
+          lock = (await kv.acquireLock(key, ttl)) ?? undefined;
+          if (!checkDeadline()) {
+            if (lock) void releaseLock(lock);
+
+            return false;
+          }
+
+          if (lock) return true;
+
+          if (!(performance.now() < giveUp)) {
+            recordError(kvLockHeld());
+
+            return false;
+          }
+
+          clearTimeout(watchdog);
+
+          await new Promise((resolve) => setTimeout(resolve, 25 + Math.random() * 50));
+
+          deadline = performance.now() + ttl;
+          watchDeadline();
         }
-
-        if (!lock) {
-          recordError(kvLockHeld());
-
-          return false;
-        }
-
-        return true;
       } catch (error) {
         recordError(error);
         checkDeadline();
