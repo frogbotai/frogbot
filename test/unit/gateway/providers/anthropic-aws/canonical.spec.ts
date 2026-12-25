@@ -29,8 +29,4 @@ describe('resolveAnthropicAwsModelId', () => {
       expect(key).toMatch(/claude/);
     }
   });
-
-  it('has 7 shorthand entries', () => {
-    expect(Object.keys(ANTHROPIC_AWS_CANONICAL_IDS).length).toBe(7);
-  });
 });

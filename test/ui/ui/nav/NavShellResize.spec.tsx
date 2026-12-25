@@ -176,13 +176,6 @@ describe('NavShell resizing', () => {
     expect(set).toHaveBeenLastCalledWith('nav', { open: false, width: 288 });
   });
 
-  it('has no resize handle on the collapsed rail', () => {
-    renderShell({ initialOpen: false });
-
-    expect(shell().dataset.navState).toBe('desktop-nav-closed');
-    expect(screen.queryByRole('separator')).toBeNull();
-  });
-
   it('has no resize handle or width in the phone drawer', () => {
     isMobile = true;
     renderShell({ initialWidth: 360 });

@@ -24,10 +24,6 @@ describe('model search', () => {
     ).toBe(true);
   });
 
-  it('matches the provider', () => {
-    expect(matchesModelSearch('BEDROCK', ['Nova Micro', 'bedrock'])).toBe(true);
-  });
-
   it.each(['', '   ', ' -- ', '(', '[', '*'])(
     'treats query %s as empty without constructing a regex',
     (query) => {

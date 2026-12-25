@@ -27,7 +27,7 @@ import { type InlineAddPick, InlineAddPicker } from '../inlineAdd/InlineAddPicke
 import { sentence, useTranslate } from '../notify.js';
 import { useRecordPanel } from '../panel/recordPanelContext.client.js';
 import { useRecordLabels } from '../records/recordLabels.js';
-import { useRefreshNow } from '../records/useLiveRefresh.js';
+import { usePageRefresh } from '../records/useLiveRefresh.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { headerAccessor } from './grid/grid.js';
 import type { InlineAddSetup } from './inlineAddFields.js';
@@ -201,6 +201,7 @@ export function InlineAddRows({
   const { i18n } = useTranslation();
   const t = useTranslate();
   const locale = useLocale();
+  const refreshPage = usePageRefresh();
   const panel = useRecordPanel();
   const undo = useUndoableChange();
   const labels = useRecordLabels();
@@ -213,7 +214,6 @@ export function InlineAddRows({
   const [invalid, setInvalid] = useState(false);
   const [picks, setPicks] = useState<Record<string, InlineAddPick>>({});
   const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [refreshing, refreshNow] = useRefreshNow();
   const queue = useRef<Promise<void>>(Promise.resolve());
   const nextId = useRef(0);
   const rowRef = useRef<HTMLTableRowElement>(null);
@@ -226,10 +226,6 @@ export function InlineAddRows({
     focus.current = true;
     setOpen(true);
   }, [openSignal]);
-
-  useEffect(() => {
-    if (!refreshing) setDrafts((current) => current.filter((draft) => !draft.saved));
-  }, [refreshing]);
 
   const patch = (id: number, value: Partial<Draft>) =>
     setDrafts((current) =>
@@ -262,7 +258,10 @@ export function InlineAddRows({
         const { id } = body.doc;
 
         patch(draft.id, { saved: true });
-        refreshNow();
+
+        void refreshPage().then(() =>
+          setDrafts((current) => current.filter((item) => item.id !== draft.id)),
+        );
 
         if (!deleteMode) return;
 
@@ -271,7 +270,7 @@ export function InlineAddRows({
             undo.remove({
               collectionSlug,
               id,
-              onReverted: refreshNow,
+              onReverted: () => void refreshPage(),
               trash: deleteMode === 'trash',
             }),
           ],

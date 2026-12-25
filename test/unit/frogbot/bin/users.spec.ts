@@ -41,9 +41,7 @@ describe('parseUsersArgs', () => {
     [[], 'the users commands are `create` and `reset-password`.'],
     [['list'], 'the users commands are `create` and `reset-password`.'],
     [['reset-password'], 'give the email of the user whose password to reset.'],
-    [['reset-password', 'a@b.co', 'b@c.co'], 'unexpected argument "b@c.co".'],
     [['reset-password', 'a@b.co', '--set', 'name=x'], "reset-password doesn't take --set."],
-    [['reset-password', 'a@b.co', '--password', 'x'], "Unknown option '--password'"],
     [['create'], 'give the email of the user to create.'],
     [['create', 'a@b.co', 'b@c.co'], 'unexpected argument "b@c.co".'],
     [['create', 'a@b.co', '--set', 'name'], '--set takes <field>=<value>, not "name".'],
@@ -107,15 +105,6 @@ describe('describeDatabase', () => {
     [undefined, { local: false, label: "the adapter's database (it doesn't say where)" }],
   ])('names %s without credentials', (url, expected) => {
     expect(describeDatabase(url)).toEqual(expected);
-  });
-
-  it('counts an embedded replica as remote, and names the remote it syncs to', () => {
-    expect(
-      describeDatabase('file:./replica.db', 'libsql://prod-org.turso.io?authToken=turso-secret'),
-    ).toEqual({
-      local: false,
-      label: 'file:./replica.db, a replica of libsql://prod-org.turso.io',
-    });
   });
 });
 

@@ -46,6 +46,10 @@
     height: 100%;
   }
 
+  .step-nav__item:has(> .fb-chat-title-slot) {
+    border-block: 0;
+  }
+
   .template-default:has(.fb-nav-shell) {
     --frogbot-nav-width: var(--frogbot-nav-open-width, 17rem);
     grid-template-columns: auto minmax(0, 1fr);

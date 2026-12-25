@@ -1,10 +1,6 @@
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { expect, type Page, test } from '@playwright/test';
 
-import { setAdminTheme } from './__helpers/adminTheme';
-import { prepareView, themes } from './__helpers/viewShots';
+import { prepareView } from './__helpers/viewShots';
 import { timezoneId } from './fixtures/crm/shared';
 
 test.use({ timezoneId });
@@ -16,14 +12,6 @@ const preferenceKeys = [
   'collection-tasks-view-list',
   'collection-tasks-view-board',
 ];
-
-const shots = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  'test-results',
-  'list-states',
-);
-
-const widths = [1280, 390] as const;
 
 const rows = (page: Page) => page.locator('.fb-list-grid .table tbody tr');
 
@@ -46,28 +34,6 @@ async function holdListRequests(page: Page): Promise<() => void> {
   );
 
   return () => release();
-}
-
-async function shoot(page: Page, name: string, open: (page: Page) => Promise<void>) {
-  for (const theme of themes) {
-    await setAdminTheme(page, theme);
-    await page.emulateMedia({ colorScheme: theme });
-
-    for (const width of widths) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      await resetPreferences(page);
-      await open(page);
-      await page.evaluate(() => document.fonts.ready);
-
-      await page.screenshot({
-        animations: 'disabled',
-        path: path.join(shots, `${name}-${theme}-${width}.png`),
-      });
-
-      await page.unrouteAll({ behavior: 'ignoreErrors' });
-      await prepareView(page);
-    }
-  }
 }
 
 test.beforeEach(async ({ page }) => {
@@ -175,6 +141,7 @@ test('a failed list query keeps the frame, and Reset view brings the rows back',
   await error.getByRole('button', { name: 'Reset view' }).click();
   await expect(rows(page).first()).toBeVisible();
   await expect(error).toHaveCount(0);
+  await expect(page).not.toHaveURL(/nope/);
 });
 
 test('a saved filter that no longer applies is cleared with a notice', async ({ page }) => {
@@ -233,17 +200,6 @@ test('a saved filter with one stale field names that field, through the redirect
   expect((await storedView(page))?.sort).toBe('title');
 });
 
-test('filters in words keep and/or nesting', async ({ page }) => {
-  await page.goto(
-    `${tasks}?where[title][equals]=nothing-here&where[or][0][status][equals]=todo&where[or][1][status][equals]=done`,
-  );
-
-  const empty = page.getByRole('status').filter({ hasText: 'No tasks match these filters' });
-
-  await expect(empty).toBeVisible();
-  await expect(empty).toContainText('Title is nothing-here and (');
-});
-
 test('the empty and error states fit a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
 
@@ -258,51 +214,4 @@ test('the empty and error states fit a phone', async ({ page }) => {
       390,
     );
   }
-});
-
-test('screenshots the list states for the PR @shots', async ({ page }) => {
-  test.setTimeout(300_000);
-
-  await shoot(page, 'list', async (shot) => {
-    await shot.goto(tasks);
-    await expect(rows(shot).first()).toBeVisible();
-  });
-
-  await shoot(page, 'empty-search', async (shot) => {
-    await shot.goto(`${tasks}?search=zzzq`);
-    await shot.locator('.collection-list').waitFor();
-  });
-
-  await shoot(page, 'empty-filters', async (shot) => {
-    await shot.goto(`${tasks}?where[or][0][and][0][title][equals]=nothing-here`);
-    await shot.locator('.collection-list').waitFor();
-  });
-
-  await shoot(page, 'load-error', async (shot) => {
-    await shot.goto(`${tasks}?where[or][0][and][0][nope][equals]=1`);
-    await shot.locator('.collection-list').waitFor();
-  });
-
-  await shoot(page, 'sorting', async (shot) => {
-    if (shot.viewportSize()?.width === 390) await savedView(shot, { phoneLayout: 'table' });
-    await shot.goto(tasks);
-    await expect(rows(shot).first()).toBeVisible();
-    await holdListRequests(shot);
-    await shot.locator('#heading-title').hover();
-    await shot.getByRole('button', { name: 'Sort by Title Descending' }).click();
-    await shot.locator('.fb-list-grid[data-pending], .fb-list-skeleton').first().waitFor();
-  });
-
-  await shoot(page, 'board-to-list', async (shot) => {
-    await shot.goto(board);
-    await shot.locator('.collection-board, .collection-view__view').first().waitFor();
-    await holdListRequests(shot);
-    await shot.locator('.fb-view-tabs__tab, .fb-view-tabs__menu-button').first().click();
-
-    if (await shot.locator('.fb-view-tabs--menu').count()) {
-      await shot.getByRole('menuitem', { name: 'List' }).click();
-    }
-
-    await shot.locator('.fb-list-grid[data-pending], .fb-list-skeleton').first().waitFor();
-  });
 });

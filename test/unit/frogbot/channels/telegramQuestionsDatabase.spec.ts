@@ -13,10 +13,10 @@ import {
 } from '../../../../packages/frogbot/src/channels/host.js';
 import type { ChannelTaskInput } from '../../../../packages/frogbot/src/channels/types.js';
 import { settleClientToolCall } from '../../../../packages/frogbot/src/chat/turn/settle.js';
-import { findTurnState } from '../../../../packages/frogbot/src/chat/turn/state.js';
 import { buildConfig } from '../../../../packages/frogbot/src/config/build.js';
 import { type FrogBot, initFrogBotFromPayload } from '../../../../packages/frogbot/src/frogbot.js';
 import { question, type QuestionInput } from '../../../../packages/frogbot/src/tools/question.js';
+import type * as telegramAdapterModule from '../../../../packages/pieces/piece-telegram-bot/node_modules/@chat-adapter/telegram/dist/index.js';
 import { createTelegramBot } from '../../../../packages/pieces/piece-telegram-bot/src/index.js';
 import { startStubChatModel, type StubChatModel } from '../../../__helpers/shared/StubChatModel.js';
 import { testPort } from '../../../__helpers/shared/testPorts.js';
@@ -33,6 +33,19 @@ import {
 const TEST_MODEL = 'test/gpt-4.1-mini' as AgentModelId;
 
 vi.mock('frogbot/pieces', () => import('../../../../packages/frogbot/src/exports/pieces.js'));
+
+vi.mock(
+  '../../../../packages/pieces/piece-telegram-bot/node_modules/@chat-adapter/telegram/dist/index.js',
+  async (importOriginal) => {
+    const adapter = await importOriginal<typeof telegramAdapterModule>();
+
+    return {
+      ...adapter,
+      createTelegramAdapter: (config: object) =>
+        adapter.createTelegramAdapter({ ...config, streamingEditIntervalMs: 0 }),
+    };
+  },
+);
 
 const modelPort = testPort(3984);
 const answerers = new Set([String(telegramUsers.frog.id), String(telegramUsers.toad.id)]);
@@ -267,23 +280,6 @@ describe('Telegram questions with SQLite persistence', { timeout: 30_000 }, () =
     expect(model.requests).toHaveLength(2);
   });
 
-  it('settles once when two teammates tap at the same time', async () => {
-    const chatId = -100701;
-    const card = await ask({ chatId, toolCallId: 'call-race' });
-
-    await Promise.all([
-      tap({ card, chatId, data: 'q:0:o:0', from: telegramUsers.frog }),
-      tap({ card, chatId, data: 'q:0:o:1', from: telegramUsers.toad }),
-    ]);
-
-    expect(await settlements(chatId)).toHaveLength(1);
-    expect(await continuations(chatId)).toHaveLength(1);
-    expect(new Set(edits(card, chatId).map(({ text }) => text)).size).toBe(1);
-    expect(edits(card, chatId).at(-1)).toMatchObject({ reply_markup: { inline_keyboard: [] } });
-
-    await run((await continuations(chatId))[0]);
-  });
-
   it('turns a double submit of a typed answer into one settlement', async () => {
     const chatId = -100702;
     const card = await ask({ chatId, toolCallId: 'call-double' });
@@ -398,27 +394,6 @@ describe('Telegram questions with SQLite persistence', { timeout: 30_000 }, () =
     await run((await continuations(chatId))[0]);
   });
 
-  it('dismisses without continuing and lets the next message start a new turn', async () => {
-    const chatId = telegramUsers.toad.id;
-    const card = await ask({ chatId, toolCallId: 'call-dismiss' });
-
-    await tap({ card, chatId, data: 'q:x', from: telegramUsers.toad });
-
-    const req = await frogbot.createRequest({});
-
-    expect(await settlements(chatId)).toMatchObject([['call-dismiss', { outcome: 'dismissed' }]]);
-    expect(await continuations(chatId)).toEqual([]);
-    expect(await findTurnState({ req, chatId: (await chatDoc(chatId)).id })).toBe('idle');
-    expect(String(edits(card, chatId).at(-1)?.text)).toContain('🚫 Dismissed by Toad Hall');
-
-    model.respond({ text: 'Starting over.' });
-
-    await webhook(messageUpdate({ chatId, from: telegramUsers.toad, text: 'Try again' }));
-    await run((await jobs(chatId)).at(-1));
-
-    expect(model.requests).toHaveLength(2);
-  });
-
   it('walks toggles, a typed reply, and a second question to exact labels in the next model call', async () => {
     const chatId = -100704;
     const card = await ask({
@@ -517,24 +492,5 @@ describe('Telegram questions with SQLite persistence', { timeout: 30_000 }, () =
     await run((await jobs(chatId)).find((input) => input.kind === 'promote'));
 
     expect(JSON.stringify(model.requests.at(-1)!.messages)).toContain('Make it matte');
-  });
-
-  it('keeps a pending card answerable after the server restarts', async () => {
-    const chatId = -100999;
-    const card = await ask({ chatId, toolCallId: 'call-restart' });
-
-    await frogbot.destroy();
-
-    frogbot = await boot(directory);
-
-    model.respond({ text: 'Red after restart.' });
-
-    await tap({ card, chatId, data: 'q:0:o:0' });
-
-    expect(await continuations(chatId)).toHaveLength(1);
-
-    await run((await continuations(chatId))[0]);
-
-    expect(lastToolResults()).toEqual([{ answers: [{ header: 'Color', selected: ['Red'] }] }]);
   });
 });

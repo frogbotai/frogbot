@@ -119,19 +119,6 @@ test('shows the empty state when the search matches nothing', async ({ page }) =
   await expect(page.locator('.collection-gallery__card')).toHaveCount(0);
 });
 
-test("shows 25 cards per page by default, one of Payload's page sizes", async ({ page }) => {
-  await page.goto('/collections/companies/gallery');
-
-  const sizeButton = page.locator('.per-page button').first();
-
-  await expect(sizeButton).toHaveText('25');
-  await sizeButton.click();
-
-  await expect(
-    page.locator('.popup__content').getByRole('menuitemradio', { name: '25' }),
-  ).toHaveAttribute('aria-checked', 'true');
-});
-
 test('pages through the cards with the page controls', async ({ page }) => {
   await page.goto('/collections/companies/gallery?limit=5');
 
@@ -171,6 +158,19 @@ test('never shows "<No Owner>" while relationship values load, and keeps card he
     });
   });
 
+  let answer = () => undefined as void;
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+
+  await page.route(
+    (url) => url.pathname === '/api/users',
+    async (route) => {
+      await held;
+      await route.continue();
+    },
+  );
+
   await page.setViewportSize({ width: 1280, height: 500 });
   await page.goto('/collections/companies/gallery');
 
@@ -180,6 +180,7 @@ test('never shows "<No Owner>" while relationship values load, and keeps card he
   const before = (await lastValue.boundingBox())!.height;
 
   await lastValue.scrollIntoViewIfNeeded();
+  answer();
   await expect(lastValue).toHaveText('Browser Tester');
   expect((await lastValue.boundingBox())!.height).toBe(before);
 

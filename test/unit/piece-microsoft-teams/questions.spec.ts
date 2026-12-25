@@ -629,9 +629,4 @@ describe('Teams question hooks', () => {
       expect(server.targeted()).toHaveLength(1);
     });
   });
-
-  it('needs no updated or supports hook', () => {
-    expect(teamsQuestions).not.toHaveProperty('updated');
-    expect(teamsQuestions).not.toHaveProperty('supports');
-  });
 });

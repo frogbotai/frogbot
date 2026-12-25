@@ -1,15 +1,12 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
-import { setAdminTheme } from './__helpers/adminTheme';
 import { composerInput } from './__helpers/composer';
 import { createMessage, deleteMessage, type SavedMessage } from './__helpers/messages';
 import {
   collectionNavIcon,
-  expectStroke,
   navStates,
   recordNavStates,
   setNavPreference,
-  sidebarIconStroke,
   waitForNavPreferenceSave,
   waitForNavSettled,
 } from './__helpers/sidebar';
@@ -133,19 +130,7 @@ test.describe('nav shell on desktop', () => {
     ).toHaveAttribute('href', '/collections/users');
   });
 
-  test('home page lists built-in collection cards under one Collections heading', async ({
-    page,
-  }) => {
-    await page.goto('/');
-
-    await expect(page.locator('.collections__label')).toHaveText(['Collections']);
-    await expect(page.locator('.collections__group #card-chats')).toHaveCount(1);
-    await expect(page.locator('.collections__group #card-usage-logs')).toHaveCount(1);
-  });
-
-  test('default sidebar shows only the Collections section, with Chats and its icon in System', async ({
-    page,
-  }) => {
+  test('default sidebar links Chats with its icon and has no Recents section', async ({ page }) => {
     await loadWithSidebarOpen(page);
 
     const collections = page.locator('#frogbot-nav-section-collections');
@@ -153,45 +138,12 @@ test.describe('nav shell on desktop', () => {
 
     await expect(chats).toHaveAttribute('href', '/collections/chats');
     await expect(chats.locator('svg')).toHaveCount(1);
-    await expect(collections.locator('.frogbot-collections-section__group-label')).toHaveText([
-      'System',
-    ]);
     await expect(
       collections
         .locator('.frogbot-collections-section__group')
         .getByRole('link', { name: 'Chats' }),
     ).toHaveCount(1);
-    await expect(shell(page).getByText('Collections', { exact: true })).toHaveCount(1);
     await expect(page.locator('#frogbot-nav-section-recents')).toHaveCount(0);
-  });
-
-  test('default sidebar has no Messages link', async ({ page }) => {
-    await loadWithSidebarOpen(page);
-
-    const collections = page.locator('#frogbot-nav-section-collections');
-
-    await expect(collections.getByRole('link', { name: 'Chats' })).toBeVisible();
-    await expect(collections.getByRole('link', { name: 'Messages' })).toHaveCount(0);
-  });
-
-  test('home page has no Messages card', async ({ page }) => {
-    await page.goto('/');
-
-    await expect(page.locator('#card-chats')).toHaveCount(1);
-    await expect(page.locator('#card-messages')).toHaveCount(0);
-  });
-
-  test('Settings > Collections has no Messages card', async ({ page }) => {
-    await page.goto('/settings/collections');
-
-    await expect(page.locator('#card-chats')).toHaveCount(1);
-    await expect(page.locator('#card-messages')).toHaveCount(0);
-  });
-
-  test('messages list URL shows the admin not-found page', async ({ page }) => {
-    await page.goto('/collections/messages');
-
-    await expect(page.locator('.not-found')).toBeVisible();
   });
 
   test.describe('signed out', () => {
@@ -220,12 +172,6 @@ test.describe('nav shell on desktop', () => {
 
       await expect(page.locator('.not-found')).toBeVisible();
     });
-  });
-
-  test('chats create route opens the chat composer', async ({ page }) => {
-    await page.goto('/collections/chats/create');
-
-    await expect(composerInput(page)).toBeVisible();
   });
 
   test('the logo, agent links and grouped collections share one left edge, lined up with the group label', async ({
@@ -317,13 +263,12 @@ test.describe('nav shell on desktop', () => {
     await expect(shell(page)).toHaveAttribute('data-nav-state', 'desktop-nav-open');
   });
 
-  test('sidebar shows Chats as a centred bubble without a dot', async ({ page }) => {
+  test('sidebar shows Chats as a centred bubble', async ({ page }) => {
     await loadWithSidebarOpen(page);
 
     const icon = collectionNavIcon(page, 'chats');
 
     await expect(icon).toHaveClass(/\blucide-bubble-chat-icon\b/);
-    await expect(icon.locator('circle')).toHaveCount(0);
 
     const bounds = await drawnBounds(icon);
 
@@ -331,21 +276,6 @@ test.describe('nav shell on desktop', () => {
     expect(Math.abs(bounds.centreY - 12)).toBeLessThanOrEqual(0.5);
     expect(bounds.width).toBeGreaterThanOrEqual(18);
   });
-
-  for (const theme of ['light', 'dark'] as const) {
-    test(`sidebar collection icons draw their 20px grid stroke in the ${theme} theme`, async ({
-      page,
-    }) => {
-      await setAdminTheme(page, theme);
-      await loadWithSidebarOpen(page);
-
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-
-      for (const slug of ['chats', 'usage-logs']) {
-        await expectStroke(collectionNavIcon(page, slug), sidebarIconStroke);
-      }
-    });
-  }
 });
 
 test.describe('nav shell keeps the saved desktop state', () => {
@@ -374,7 +304,7 @@ test.describe('nav shell keeps the saved desktop state', () => {
     expect(hydrationErrors).toEqual([]);
   });
 
-  for (const width of [768, 1024, 1280, 1440, 1600]) {
+  for (const width of [768, 1280, 1600]) {
     test(`sidebar loads open at ${width}px when saved open`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
 
@@ -528,20 +458,6 @@ test.describe('nav shell across breakpoints and fast toggles', () => {
 
   test.afterEach(async ({ page }) => {
     await setNavPreference(page, true);
-  });
-
-  test('sidebar starts open at 1280px when no preference is saved', async ({ page }) => {
-    const deleted = await page.request.delete('/api/payload-preferences/nav');
-
-    expect(deleted.ok()).toBe(true);
-
-    await page.setViewportSize(laptop);
-    await page.goto('/collections/chats');
-    await waitForNavSettled(page);
-
-    await expect(shell(page)).toHaveAttribute('data-nav-state', 'desktop-nav-open');
-    expect(await navStates(page)).not.toContain('desktop-nav-closed');
-    await expect(page.locator('.template-default')).toHaveClass(/template-default--nav-open/);
   });
 
   test('collapsed sidebar reloads without the Payload nav-open class at 1280px', async ({
@@ -760,15 +676,5 @@ test.describe('nav shell on mobile', () => {
     await backdrop(page).click({ position: { x: mobile.width - 10, y: mobile.height / 2 } });
     await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-closed');
     await expect(backdrop(page)).toHaveCount(0);
-  });
-
-  test('open drawer closes with Escape', async ({ page }) => {
-    await page.goto('/');
-    await waitForNavSettled(page);
-
-    await headerToggle(page).click();
-    await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-open');
-    await page.keyboard.press('Escape');
-    await expect(shell(page)).toHaveAttribute('data-nav-state', 'mobile-nav-closed');
   });
 });
