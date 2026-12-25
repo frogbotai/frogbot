@@ -4,8 +4,9 @@ import { Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { DojoClient } from '../dojo.js';
-import { segment } from '../dojo.js';
-import { dojoStop, ShareError } from '../error.js';
+import { dojoJSON, segment } from '../dojo.js';
+import { DojoStop, dojoStop } from '../error.js';
+import { formatBytes } from '../format.js';
 import type { DojoIO } from '../io.js';
 import type { DataFile, DataInventory } from './inventory.js';
 
@@ -94,25 +95,20 @@ async function uploadBatch({
   retryDelays: number[];
   replace: boolean;
 }): Promise<void> {
-  const response = await dojo.request(base, () => ({
+  const { objects: replies } = await dojoJSON<{ objects: Reply[] }>(dojo, base, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
+    body: {
       objects: batch.map(({ key, size }) => ({ key, size })),
       ...(replace && { replace }),
-    }),
-  }));
+    },
+    what: "Couldn't start the data upload",
+  });
 
-  if (!response.ok) {
-    throw await dojoStop(response, "Couldn't start the data upload");
-  }
-
-  const { objects: replies } = (await response.json()) as { objects: Reply[] };
   const byKey = new Map(replies.map((reply) => [reply.key, reply]));
   const tasks = batch.flatMap((object) => {
     const reply = byKey.get(object.key);
 
-    if (!reply) throw new ShareError(`Dojo didn't answer for ${object.key}.`);
+    if (!reply) throw new DojoStop(`Dojo didn't answer for ${object.key}.`);
 
     return plan(object, reply, progress);
   });
@@ -181,7 +177,7 @@ function plan(object: DataFile, reply: Reply, progress: UploadProgress): Task[] 
   const { uploadId, partSize, parts } = reply;
 
   if (parts.length !== Math.ceil(object.size / partSize)) {
-    throw new ShareError(`Dojo signed the wrong number of parts for ${object.key}.`);
+    throw new DojoStop(`Dojo signed the wrong number of parts for ${object.key}.`);
   }
 
   const upload: Upload = { key: object.key, uploadId, parts: [] };
@@ -268,7 +264,7 @@ async function sendWithRetries(
     const delay = retryDelays[attempt];
 
     if (delay === undefined) {
-      throw new ShareError(
+      throw new DojoStop(
         `Couldn't upload ${what}: ${reason}. Run frogbot deploy again to resume; finished files are skipped.`,
       );
     }
@@ -307,21 +303,4 @@ function uploadProgress(io: UploadDataProps['io'], total: number): UploadProgres
       if (io.isTTY) io.stdout.write('\n');
     },
   };
-}
-
-/** `13.4 GB`, in powers of 1,000 like the archive summary. */
-export function formatBytes(bytes: number): string {
-  const units = ['KB', 'MB', 'GB', 'TB'];
-
-  if (bytes < 1_000) return `${bytes} B`;
-
-  let value = bytes / 1_000;
-  let unit = 0;
-
-  while (value >= 999.95 && unit < units.length - 1) {
-    value /= 1_000;
-    unit += 1;
-  }
-
-  return `${value.toFixed(1)} ${units[unit]}`;
 }

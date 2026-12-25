@@ -15,7 +15,7 @@ Open [http://localhost:3000](http://localhost:3000), create the first user, then
 ## How It Works
 
 - [`src/slides/kind.ts`](./src/slides/kind.ts) is the kind: its slug, the zod schema every write is checked against, the agent's instructions, and `toModel`, which turns the deck into the text the agent reads.
-- [`src/slides/SlidesPanel.tsx`](./src/slides/SlidesPanel.tsx) is the editor. It gets the artifact view props from `@frogbotai/ui/chat/artifacts`, reads partial content while the agent streams, saves with `setContent`, adds **Present** to the panel's ••• menu with `setActions`, and names the current slide in the composer chip with `setPanelContext`.
+- [`src/slides/SlidesPanel.tsx`](./src/slides/SlidesPanel.tsx) is the editor. It gets the artifact view props from `@frogbotai/ui/chat/artifacts`, reads partial content while the agent streams, saves with `setContent`, adds **Present** to the panel's ••• menu with `setActions`, and tells the agent which slide is open with `setPanelContext`.
 - [`src/frogbot.config.ts`](./src/frogbot.config.ts) gives the `general` agent the kind beside the built-in `document` and `page` kinds. Run `pnpm generate:importmap` after changing component paths.
 
 Docs: [Build your own panel](https://docs.frogbot.ai/chat/build-your-own-panel).

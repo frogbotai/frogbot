@@ -35,9 +35,6 @@ export type Revenue = {
   invoices: number;
 };
 
-const numberOr0 = (value: unknown) =>
-  typeof value === 'number' && Number.isFinite(value) ? value : 0;
-
 /**
  * What the studio billed and was paid, read with the person's own access, in 30-day periods that
  * end today, so the newest period is never a half-finished month.
@@ -85,7 +82,7 @@ export async function revenue({
   let overdueCount = 0;
 
   for (const invoice of docs) {
-    const total = numberOr0(invoice.total);
+    const total = invoice.total ?? 0;
     const settled = invoice.status === 'paid';
     const issuedIn = period(invoice.issueDate);
     const paidIn = settled ? period(invoice.paidAt) : undefined;
