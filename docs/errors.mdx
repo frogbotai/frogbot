@@ -427,6 +427,46 @@ The file's contents couldn't be read.
 
 **Read more:** [Chat persistence › Chat assets](/chat/overview#chat-assets)
 
+### <code id="chat.undo-conflict">chat.undo-conflict</code>
+
+`409` · Not retryable
+
+The field changed since the agent edited it, so Undo left it as it is.
+
+**What to do:** `data.reason` says why: `changed` (with `data.current`), `deleted` or `unreadable`. Edit the record by hand to set another value.
+
+**Common causes**
+
+- Someone saved another value in the field after the agent did.
+- The record was deleted.
+- The signed-in user can't read the field any more.
+
+**To fix**
+
+1. Open the record and set the value you want by hand.
+
+**Read more:** [Undo an agent's edit › Conflicts](/chat/undo#conflicts)
+
+### <code id="chat.undo-forged">chat.undo-forged</code>
+
+`400` · Not retryable
+
+This change wasn't saved by the app, or was edited after it was saved.
+
+**What to do:** Undo only a change an agent made in this chat. A copied or edited change is refused.
+
+**Read more:** [Undo an agent's edit › Refused](/chat/undo#refused)
+
+### <code id="chat.undo-unavailable">chat.undo-unavailable</code>
+
+`404` · Not retryable
+
+This change is no longer available.
+
+**What to do:** Its message, tool call or change is gone, so it can't be undone from the chat. Edit the record instead.
+
+**Read more:** [Undo an agent's edit › No longer available](/chat/undo#no-longer-available)
+
 ### <code id="connection.ambiguous">connection.ambiguous</code>
 
 `409` · Not retryable

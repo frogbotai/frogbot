@@ -1,0 +1,86 @@
+---
+title: "Undo an agent's edit"
+sidebarTitle: "Undo an edit"
+description: "Set back one field an agent changed, and keep every other edit made since."
+keywords: ["undo", "update_records", "revert", "conflict", "changes"]
+---
+
+When an agent changes a record with `update_records`, the chat can set back one field at a time. The agent moves a deal's close date to Dec 18 and its stage to Proposal; the stage is right and the date is wrong. Undo on the date sets it back to Dec 16. The stage, the record's other fields and the notes a teammate added since stay as they are.
+
+## Which changes can be undone
+
+`update_records` returns `changes` when it saves one record by `id` in a chat:
+
+- On a collection with drafts, a draft save. A published save returns none, because undo never publishes.
+- On a collection without drafts, any save.
+- One change per field the call sent whose saved value differs from the one before: `text`, `textarea`, `email`, `number`, `date`, `select`, `radio` and `checkbox`. A field with `hasMany`, and arrays, blocks, groups, rich text, relationships and uploads, return none.
+- A `where` edit of many records returns none.
+
+```json
+{
+  "docs": [{ "id": 7, "closeDate": "2026-12-18T00:00:00.000Z", "stage": "proposal" }],
+  "errors": [],
+  "changes": [
+    {
+      "id": "0b6f…",
+      "collection": "deals",
+      "recordId": 7,
+      "field": "closeDate",
+      "old": "2026-12-16T00:00:00.000Z",
+      "new": "2026-12-18T00:00:00.000Z",
+      "updatedAt": "2026-12-24T10:02:11.000Z",
+      "state": "undoable",
+      "signature": "9c1e…"
+    }
+  ]
+}
+```
+
+The old value is read as the run's user just before the save. `signature` is an HMAC with the app's `secret` over the chat, the call, the record, the field, its locale and both values. A message's parts can be edited by the chat's own user, so the signature is what stops a client from making up a value to write.
+
+There is no expiry: a change can be undone while its message exists and the field still holds what the agent saved.
+
+## Undo over HTTP
+
+```http
+POST /api/frogbot/chat/undo
+Content-Type: application/json
+
+{ "chatId": 3, "messageId": "msg_81…", "changeId": "0b6f…" }
+```
+
+The body names the change and nothing else; the value written is the one stored in the call's output. The request needs a signed-in user who can write the chat. Undo then saves the old value to that field only, as that user, with an ordinary update: access, validation, hooks and draft rules run as for any save, a collection with drafts gets a new draft, and nothing is published. The write shows in the [audit log](/plugins/audit-log) like any other when that plugin is on, and works the same without it.
+
+On success the change becomes `state: 'undone'` in the stored tool output, so the chat shows it after a reload and the model reads it on the next turn. The response is `{ "change": { …, "state": "undone" } }`. Asking again, or two requests at once, writes once; the later ones answer with the same undone change.
+
+### Conflicts
+
+Undo writes only when the field still holds the value the agent saved: the latest draft on a collection with drafts. Otherwise it writes nothing and answers `409` with [`chat.undo-conflict`](/errors#chat-undo-conflict). `data.reason` says why:
+
+| `reason` | What happened | `data.current` |
+| --- | --- | --- |
+| `changed` | Someone saved another value since | The value it holds now |
+| `deleted` | The record is gone | none |
+| `unreadable` | The user can no longer read the field | none |
+
+The check and the write run in one transaction with the record locked, using [`ifUnchanged`](/local-api/overview#update-only-if-unchanged), so a teammate's save that lands at the same moment is a conflict, not a lost edit. Without database transactions (SQLite's default, MongoDB without a replica set) they are two steps, and a save in between can be overwritten. There is no "undo anyway": edit the record by hand to set any other value.
+
+### Refused
+
+- [`chat.undo-forged`](/errors#chat-undo-forged): the stored change doesn't match its signature, because it was edited, copied from another chat or call, or the chat was [branched](/chat/ui-chat#message-actions) after the edit.
+- `auth.forbidden`: the user can't update the record or the field. The change stays undoable.
+- A failed validation or a hook that throws answers with that error. The field and the change stay as they were.
+
+### No longer available
+
+[`chat.undo-unavailable`](/errors#chat-undo-unavailable): the message, its `update_records` call, or the change in it no longer exists, for example after the message was deleted. Edit the record instead.
+
+## Change how it looks
+
+A tool's card is drawn by its `component`. To hide the Undo rows, or draw them another way, set your own `component` on `update_records`:
+
+```ts
+import { updateRecords } from 'frogbot/tools'
+
+const update = { ...updateRecords({ collections: ['deals'] }), component: './chat/DealEdits#DealEdits' }
+```

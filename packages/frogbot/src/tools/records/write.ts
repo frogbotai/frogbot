@@ -5,6 +5,7 @@ import type { CollectionSlug } from '../../types/generated.js';
 import type { Where } from '../../types/payload.js';
 import { isRecord } from '../../utilities/isRecord.js';
 import type { Tool, ToolCtx } from '../types.js';
+import { type RecordChange, recordChanges } from './changes.js';
 import {
   collectionOf,
   dataSchema,
@@ -104,19 +105,60 @@ type RecordError = { id: number | string; message: string };
 
 type Target = { collection: CollectionSlug; id?: number | string; where?: Record<string, unknown> };
 
+type UpdateResult = { docs: RecordDoc[]; errors: RecordError[]; changes?: RecordChange[] };
+
 async function update(
   ctx: ToolCtx,
   { id, where, ...args }: Target & { data: Record<string, unknown>; draft?: boolean },
-): Promise<{ docs: RecordDoc[]; errors: RecordError[] }> {
+): Promise<UpdateResult> {
   const shared = { ...args, depth: 0, req: ctx.req, overrideAccess: ctx.overrideAccess };
 
-  if (id !== undefined) {
-    return { docs: [await ctx.req.frogbot.update({ ...shared, id })], errors: [] };
+  if (id === undefined) {
+    const result = await ctx.req.frogbot.update({ ...shared, where: where as Where });
+
+    return { docs: result.docs, errors: result.errors.map(errorOf) };
   }
 
-  const result = await ctx.req.frogbot.update({ ...shared, where: where as Where });
+  const before = undoable(ctx, args) ? await readBefore(ctx, args.collection, id) : undefined;
+  const doc = await ctx.req.frogbot.update({ ...shared, id });
+  const changes = before
+    ? recordChanges({ ctx, collection: args.collection, data: args.data, before, after: doc })
+    : [];
 
-  return { docs: result.docs, errors: result.errors.map(errorOf) };
+  return { docs: [doc], errors: [], ...(changes.length ? { changes } : {}) };
+}
+
+function hasDrafts(ctx: ToolCtx, collection: CollectionSlug): boolean {
+  return Boolean(
+    toPayloadRequest(ctx.req).payload.collections[collection]?.config.versions?.drafts,
+  );
+}
+
+function undoable(
+  ctx: ToolCtx,
+  { collection, data }: { collection: CollectionSlug; data: Record<string, unknown> },
+) {
+  return (
+    ctx.agent.chatId !== undefined &&
+    Boolean(ctx.agent.toolCallId) &&
+    (!hasDrafts(ctx, collection) || savesDraft(data))
+  );
+}
+
+function readBefore(ctx: ToolCtx, collection: CollectionSlug, id: number | string) {
+  return ctx.req.frogbot
+    .findByID({
+      collection,
+      id,
+      depth: 0,
+      draft: hasDrafts(ctx, collection),
+      req: ctx.req,
+      overrideAccess: ctx.overrideAccess,
+    })
+    .then(
+      (doc) => doc,
+      () => undefined,
+    );
 }
 
 function errorOf({ id, message }: RecordError): RecordError {
@@ -137,12 +179,14 @@ function updateInputOf(collection: Setup['collection']) {
 /**
  * The `update_records` tool: changes only the fields it is sent, on one record by `id` or on every
  * record a `where` matches, in the listed collections, as the run's user. Returns the saved
- * records, listing them as sources, and an error for each match the user may not change. Asks a
+ * records, listing them as sources, and an error for each match the user may not change. In a chat,
+ * an update by `id` that saves a draft (or any save, without drafts) also returns `changes`: one
+ * signed `RecordChange` per plain field it changed, which the chat can undo one at a time. Asks a
  * person first unless `approval` says otherwise.
  */
 export function updateRecords(
   options: RecordToolOptions,
-): Tool<ReturnType<typeof updateInputOf>, { docs: RecordDoc[]; errors: RecordError[] }> {
+): Tool<ReturnType<typeof updateInputOf>, UpdateResult> {
   const { name, listed, collection } = setup('updateRecords', options);
 
   return {

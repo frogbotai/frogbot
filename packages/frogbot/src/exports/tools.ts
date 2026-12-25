@@ -19,6 +19,7 @@ export type {
   ToolApprovalResult,
 } from '../tools/approval.js';
 export { question, QuestionInput, QuestionOutput } from '../tools/question.js';
+export type { RecordChange } from '../tools/records/changes.js';
 export type {
   DescribedCollection,
   DescribedField,

@@ -5,6 +5,7 @@ import type { FrogBotRequest } from '../types/request.js';
 import { branchChat } from './branchChat.js';
 import { compactChat } from './compaction/compactChat.js';
 import { suggestChatTitleForChat } from './title.js';
+import { undoChange } from './undoChange.js';
 
 export function buildChatEndpoints(): Endpoint[] {
   return [
@@ -38,6 +39,43 @@ export function buildChatEndpoints(): Endpoint[] {
       },
     },
     {
+      path: '/frogbot/chat/undo',
+      method: 'post',
+      handler: async (req: FrogBotRequest) => {
+        if (!req.user) throw frogbotError('auth.unauthenticated');
+        const body = (await req.json?.().catch(() => null)) as {
+          chatId?: DocID;
+          messageId?: DocID;
+          changeId?: string;
+        } | null;
+
+        if (
+          body === null ||
+          !isID(body.chatId) ||
+          !isID(body.messageId) ||
+          typeof body.changeId !== 'string'
+        ) {
+          throw frogbotError('request.invalid', {
+            detail: '`chatId`, `messageId` and `changeId` are required.',
+            fields: [
+              { path: 'chatId', message: 'is required' },
+              { path: 'messageId', message: 'is required' },
+              { path: 'changeId', message: 'is required' },
+            ],
+          });
+        }
+
+        return Response.json(
+          await undoChange({
+            req,
+            chatId: body.chatId,
+            messageId: body.messageId,
+            changeId: body.changeId,
+          }),
+        );
+      },
+    },
+    {
       path: '/frogbot/chat/compact',
       method: 'post',
       handler: async (req: FrogBotRequest) => {
@@ -66,6 +104,10 @@ export function buildChatEndpoints(): Endpoint[] {
       },
     },
   ];
+}
+
+function isID(value: unknown): value is DocID {
+  return typeof value === 'string' || typeof value === 'number';
 }
 
 function chatIdRequired() {

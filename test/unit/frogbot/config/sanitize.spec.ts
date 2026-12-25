@@ -5260,6 +5260,7 @@ describe('frogbot sanitize', () => {
         'get /agents/:slug/authorizations',
         'get /agents',
         'post /frogbot/chat/branch',
+        'post /frogbot/chat/undo',
         'post /frogbot/chat/compact',
         'post /frogbot/chat/suggest-title',
       ]);

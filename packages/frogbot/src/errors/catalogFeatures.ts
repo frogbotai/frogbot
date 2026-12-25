@@ -214,3 +214,30 @@ export const searchErrors = {
     docs: '/queries/aggregate',
   },
 } satisfies Record<string, ErrorDefinition>;
+
+export const undoErrors = {
+  'chat.undo-unavailable': {
+    status: 404,
+    title: 'This change is no longer available.',
+    hint: "Its message, tool call or change is gone, so it can't be undone from the chat. Edit the record instead.",
+    docs: '/chat/undo#no-longer-available',
+  },
+  'chat.undo-forged': {
+    status: 400,
+    title: "This change wasn't saved by the app, or was edited after it was saved.",
+    hint: 'Undo only a change an agent made in this chat. A copied or edited change is refused.',
+    docs: '/chat/undo#refused',
+  },
+  'chat.undo-conflict': {
+    status: 409,
+    title: 'The field changed since the agent edited it, so Undo left it as it is.',
+    hint: '`data.reason` says why: `changed` (with `data.current`), `deleted` or `unreadable`. Edit the record by hand to set another value.',
+    docs: '/chat/undo#conflicts',
+    causes: [
+      'Someone saved another value in the field after the agent did.',
+      'The record was deleted.',
+      "The signed-in user can't read the field any more.",
+    ],
+    fix: ['Open the record and set the value you want by hand.'],
+  },
+} satisfies Record<string, ErrorDefinition>;

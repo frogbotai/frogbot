@@ -1,6 +1,6 @@
 import type { AgentErrorCode, TurnErrorCode } from '@frogbotai/protocol';
 
-import { aiErrors, memoryErrors, searchErrors } from './catalogFeatures.js';
+import { aiErrors, memoryErrors, searchErrors, undoErrors } from './catalogFeatures.js';
 import { connectionErrors, runtimeErrors } from './catalogRuntime.js';
 import { defineErrors, type ErrorDefinition } from './FrogBotError.js';
 
@@ -416,6 +416,7 @@ export const frogbotError = defineErrors({
   ...aiErrors,
   ...memoryErrors,
   ...searchErrors,
+  ...undoErrors,
   ...connectionErrors,
   ...runtimeErrors,
 });
