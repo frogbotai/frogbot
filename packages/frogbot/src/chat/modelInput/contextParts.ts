@@ -1,8 +1,13 @@
 import type { PanelContextPartData } from '@frogbotai/protocol';
 
-import { artifactIdOf, artifactPointer } from '../artifacts/pointer.js';
-import { cutIndex, limitText } from './office/limitText.js';
-import { type FilePointerRole, formatPointer, looksLikePointer, parsePointer } from './pointer.js';
+import { artifactIdOf, artifactPointer } from '../../artifacts/pointer.js';
+import { cutIndex, limitText } from '../../uploads/office/limitText.js';
+import {
+  type FilePointerRole,
+  formatPointer,
+  looksLikePointer,
+  parsePointer,
+} from '../../uploads/pointer.js';
 
 const MAX_ID = 256;
 const MAX_NAME = 64;

@@ -4,7 +4,7 @@ import {
   mentionText,
   pageContextText,
   panelContextText,
-} from '../../../../packages/frogbot/src/uploads/contextParts.js';
+} from '../../../../../packages/frogbot/src/chat/modelInput/contextParts.js';
 
 const page = (content: string) =>
   pageContextText({ title: 'Docs', url: 'https://example.com/a', content });

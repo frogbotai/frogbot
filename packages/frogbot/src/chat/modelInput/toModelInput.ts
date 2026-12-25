@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 
 import type { ModelMessage, ToolResultPart, UserContent } from 'ai';
 
-import type { ModelModality } from '../ai/types.js';
-import type { AttachmentKind, AttachmentMediaKind } from './attachmentParts.js';
+import type { ModelModality } from '../../ai/types.js';
+import type { AttachmentKind, AttachmentMediaKind } from '../../uploads/attachmentParts.js';
 import {
   attachmentKind,
   decodeText,
@@ -15,7 +15,7 @@ import {
   textAttachment,
   unreadableMarker,
   unsupportedMarker,
-} from './attachmentParts.js';
+} from '../../uploads/attachmentParts.js';
 
 export type AttachmentHashes = Map<string | Uint8Array | ArrayBuffer, string>;
 

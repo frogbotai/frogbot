@@ -1,12 +1,12 @@
 import type { ModelMessage, TextPart, ToolSet, UIMessage } from 'ai';
 import { convertToModelMessages } from 'ai';
 
-import { resolveModelInputs } from '../ai/modelInputs.js';
-import { resolveModel } from '../ai/resolve.js';
-import { frogbotError } from '../errors/catalog.js';
-import { mcpReplayTools } from '../mcp/tools.js';
-import type { FrogBotRequest } from '../types/request.js';
-import type { AttachmentKind } from './attachmentParts.js';
+import { resolveModelInputs } from '../../ai/modelInputs.js';
+import { resolveModel } from '../../ai/resolve.js';
+import { frogbotError } from '../../errors/catalog.js';
+import { mcpReplayTools } from '../../mcp/tools.js';
+import type { FrogBotRequest } from '../../types/request.js';
+import type { AttachmentKind } from '../../uploads/attachmentParts.js';
 import {
   attachmentKind,
   attachmentLine,
@@ -16,22 +16,22 @@ import {
   textAttachment,
   unavailableMarker,
   unreadableFileMarker,
-} from './attachmentParts.js';
-import { mentionText, pageContextText, panelContextText } from './contextParts.js';
-import { dropForeignReasoning } from './foreignReasoning.js';
-import { type OfficeKind, officeKind, officeText } from './office/officeText.js';
-import { OfficeFileError } from './office/zipGuard.js';
-import { formatPointer } from './pointer.js';
+} from '../../uploads/attachmentParts.js';
+import { type OfficeKind, officeKind, officeText } from '../../uploads/office/officeText.js';
+import { OfficeFileError } from '../../uploads/office/zipGuard.js';
+import { formatPointer } from '../../uploads/pointer.js';
 import {
   type StoredCollection,
   storedCollection,
   type StoredFileReader,
   storedFileReader,
-} from './storedFile.js';
+} from '../../uploads/storedFile.js';
+import type { ToolFileCache } from '../../uploads/toolFiles.js';
+import { loadToolFiles } from '../../uploads/toolFiles.js';
+import { mentionText, pageContextText, panelContextText } from './contextParts.js';
+import { dropForeignReasoning } from './foreignReasoning.js';
 import type { AttachmentSlot } from './toModelInput.js';
 import { boundMedia, markRepeated } from './toModelInput.js';
-import type { ToolFileCache } from './toolFiles.js';
-import { loadToolFiles } from './toolFiles.js';
 
 export type AgentModelMessagesProps = {
   req: FrogBotRequest;
