@@ -17,15 +17,21 @@ import { configEndpoint } from './endpoints/config.js';
 import { renameEndpoint, restoreVersionEndpoint, shareEndpoint } from './endpoints/manage.js';
 import { moveEndpoint, movePreviewEndpoint } from './endpoints/move.js';
 import { markEndpoint, marksCollection } from './marks.js';
-import { ADOPT_TASK, type DriveRuntime, MARKS_SLUG, PURGE_TASK, TEXT_TASK } from './runtime.js';
+import {
+  ADOPT_TASK,
+  CUSTOM_KEY,
+  type DriveRuntime,
+  MARKS_SLUG,
+  PURGE_TASK,
+  TEXT_TASK,
+} from './runtime.js';
 import { runText } from './text.js';
-import { driveTools } from './tools.js';
 import { purgeEndpoint, purgeExpired, restoreEndpoint } from './trash.js';
 import type { DrivePluginOptions } from './types.js';
 
 export { driveError } from './errors.js';
 export { extractText } from './text.js';
-export { READ_CHARS } from './tools.js';
+export { driveTools, READ_CHARS } from './tools.js';
 export { TRASH_DAYS } from './trash.js';
 export type {
   DriveArtifactKindInfo,
@@ -96,9 +102,9 @@ function foldersCollection(slug: string): CollectionConfig {
  * and adds owners, sharing with viewers, editors and everyone signed in that flows down from
  * folders, file versions, a sha256 per upload and extracted text for search. Its rules are ANDed
  * with the collections' own `access`. It adds a Drive page to the admin, Save to Drive and `@`
- * Drive files to the admin chat, the `drive_search`, `drive_read` and `drive_save` tools, a daily
- * job that empties the trash of items trashed over 30 days ago, and a job on its first start that
- * gives items saved before Drive an owner and a name.
+ * Drive files to the admin chat, a daily job that empties the trash of items trashed over 30 days
+ * ago, and a job on its first start that gives items saved before Drive an owner and a name. List
+ * `driveTools` in `tools` to let agents search, read and save files.
  */
 export const drivePlugin = definePlugin<DrivePluginOptions | undefined>({
   slug: 'plugin-drive',
@@ -241,7 +247,7 @@ export const drivePlugin = definePlugin<DrivePluginOptions | undefined>({
             },
           }
         : {}),
-      tools: [...(config.tools ?? []), ...(options.tools === false ? [] : driveTools(runtime))],
+      custom: { ...config.custom, [CUSTOM_KEY]: runtime },
       endpoints: [
         ...(config.endpoints ?? []),
         configEndpoint(runtime),

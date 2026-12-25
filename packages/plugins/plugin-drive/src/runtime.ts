@@ -41,6 +41,9 @@ export type DriveRuntime = {
 
 export type DriveOperation = 'create' | 'read' | 'update' | 'delete';
 
+/** Where the plugin keeps its runtime under the app config's `custom`. */
+export const CUSTOM_KEY = 'plugin-drive';
+
 export const ADOPT_TASK = 'drive-adopt';
 
 export const MARKS_SLUG = 'drive-marks';

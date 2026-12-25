@@ -48,8 +48,6 @@ export type DrivePluginOptions = {
    * so **Drive** is the single front door for files and folders. Defaults to `true`.
    */
   hideFilesCollection?: boolean;
-  /** `false` leaves out the `drive_search`, `drive_read` and `drive_save` agent tools. */
-  tools?: false;
   /**
    * When the `drive-purge` job deletes items trashed over 30 days ago, as a cron expression.
    * Defaults to daily at 03:17.

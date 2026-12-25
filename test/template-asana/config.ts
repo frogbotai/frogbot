@@ -1,7 +1,7 @@
 import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
 import { auditLogPlugin } from '@frogbotai/plugin-audit-log';
 import { commentsPlugin } from '@frogbotai/plugin-comments';
-import { drivePlugin } from '@frogbotai/plugin-drive';
+import { drivePlugin, driveTools } from '@frogbotai/plugin-drive';
 import { importExportPlugin } from '@frogbotai/plugin-import-export';
 
 import { Files } from '../../templates/asana/src/collections/Files.js';
@@ -23,6 +23,7 @@ export default await buildTestConfig({
       path: brokenSeedPath,
     },
   ],
+  tools: [...driveTools],
   ai: { defaultModel: 'openai/gpt-5.4-mini', providers: { openai: true } },
   plugins: [
     aiPolicyPlugin(),

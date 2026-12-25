@@ -1,7 +1,7 @@
 import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
 import { auditLogPlugin } from '@frogbotai/plugin-audit-log';
 import { commentsPlugin } from '@frogbotai/plugin-comments';
-import { drivePlugin } from '@frogbotai/plugin-drive';
+import { drivePlugin, driveTools } from '@frogbotai/plugin-drive';
 import { importExportPlugin } from '@frogbotai/plugin-import-export';
 import { notificationsPlugin } from '@frogbotai/plugin-notifications';
 import { lexicalEditor } from '@frogbotai/richtext-lexical';
@@ -65,6 +65,7 @@ export const agencyTestConfig = ({
       },
     ],
     jobs: { tasks: [markOverdueTask] },
+    tools: [...driveTools],
     ai: { defaultModel: 'openai/gpt-5.4-mini', providers: { openai: true } },
     agents: [assistant, general()],
     memory: databaseMemory({ access: memoryAccess }),

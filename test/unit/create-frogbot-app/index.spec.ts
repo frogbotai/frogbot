@@ -69,7 +69,7 @@ describe('scaffold', () => {
     const config = fs.readFileSync(path.join(options.dest, 'src', 'frogbot.config.ts'), 'utf8');
 
     expect(config).toContain("import { todoTools } from 'frogbot/tools'");
-    expect(config).toContain('tools: [...todoTools]');
+    expect(config).toContain('tools: [...todoTools, ...driveTools]');
     expect(fs.existsSync(path.join(options.dest, 'app'))).toBe(false);
 
     const readme = fs.readFileSync(path.join(options.dest, 'README.md'), 'utf8');

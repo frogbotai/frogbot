@@ -6,7 +6,7 @@ keywords: ["drive", "files", "folders", "sharing", "versions", "search", "trash"
 
 The Drive plugin turns the app's [files collection](/upload/files) into a drive. Every file and folder gets an owner, the people it is shared with, and a version history, and Drive keeps the text of Word, Excel, PowerPoint, PDF and text files so [search](/search/overview) finds a file by its words. Drive's rules are joined with the collections' own `access`: a person needs both to read or change a file.
 
-It adds a **Drive** page to the admin, Save to Drive and `@` Drive files to the admin chat, and three agent tools.
+It adds a **Drive** page to the admin, and Save to Drive and `@` Drive files to the admin chat. It also exports three [agent tools](#agent-tools).
 
 ## Installation
 
@@ -44,7 +44,6 @@ Drive adopts the collection marked `file: true` and the collection with `folders
 | `userHasAccessToAll`  | Decides whether the request's user skips Drive's rule on every file, folder and artifact, from `{ req }`, and may be async. The collections' own `access` still applies. Unset, nobody does. |
 | `admin`               | `false` leaves out the Drive page, its sidebar link, and Save to Drive and `@` files in the admin chat.                                                                          |
 | `hideFilesCollection` | Hides the raw `file: true` collection from the admin sidebar and command palette when Drive's admin page is enabled, so **Drive** is the single front door. Its edit and upload pages still open by URL. Defaults to `true`.                      |
-| `tools`               | `false` leaves out the `drive_search`, `drive_read` and `drive_save` agent tools.                                                                                                |
 | `purgeCron`           | When the `drive-purge` job empties the trash, as a cron expression. Defaults to `'17 3 * * *'`, daily at 03:17.                                                                  |
 
 ## The Drive page
@@ -86,7 +85,7 @@ Uploads go through the server. A custom adapter that leaves out `preferences` op
 
 ## Chat
 
-In the admin chat, **Save to Drive** replaces Save to Files. A document's ••• menu and an open attachment's ••• menu ask for a folder, then save a copy the person owns there. Typing `@` lists Drive files by name, or the person's recent files, and the agent gets the file's pointer, such as `file:12`, to read with `drive_read`.
+In the admin chat, **Save to Drive** replaces Save to Files. A document's ••• menu and an open attachment's ••• menu ask for a folder, then save a copy the person owns there. Typing `@` lists Drive files by name, or the person's recent files, and the agent gets the file's pointer, such as `file:12`, to read with [`drive_read`](#agent-tools).
 
 Drive adds the chat features through `ChatExtensionsProvider` from `@frogbotai/ui/chat`. Use it to add the same to a chat outside the admin:
 
@@ -100,7 +99,20 @@ import { DriveChatProvider } from '@frogbotai/plugin-drive/client'
 
 ## Agent tools
 
-Drive adds three tools to every agent. Each runs with the person's access, even on a run that skips access, so an agent never reaches a file the person can't.
+`driveTools` holds three tools. List them in the root `tools` for every agent, in one agent's `tools`, or in [`mcpPlugin({ tools })`](/plugins/mcp#tools) to serve them over MCP:
+
+```ts
+import { drivePlugin, driveTools } from '@frogbotai/plugin-drive'
+import { buildConfig } from 'frogbot'
+
+export default buildConfig({
+  // ...
+  tools: [...driveTools],
+  plugins: [drivePlugin()],
+})
+```
+
+Each tool runs with the person's access, even on a run that skips access, so an agent never reaches a file the person can't.
 
 | Tool           | Input                         | Does                                                                                                                                                       |
 | -------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
