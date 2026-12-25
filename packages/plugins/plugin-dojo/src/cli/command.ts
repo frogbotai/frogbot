@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 
 import type { DojoClient } from './dojo.js';
 import { createDojo } from './dojo.js';
-import { ShareError } from './error.js';
+import { DojoStop } from './error.js';
 import type { DojoIO } from './io.js';
 import { linkPath, readLink } from './link.js';
 import { findApp } from './nouns/resolve.js';
@@ -10,7 +10,6 @@ import { findApp } from './nouns/resolve.js';
 /** A flag of one verb, as `node:util` `parseArgs` takes it, with its help line. */
 export type VerbFlag = {
   type: 'string' | 'boolean';
-  multiple?: boolean;
   /** The value's placeholder in help: `--role <role>`. */
   value?: string;
   help: string;
@@ -20,7 +19,11 @@ export type VerbFlag = {
 export type VerbInput = {
   io: DojoIO;
   positionals: string[];
-  values: Record<string, string | boolean | (string | boolean)[] | undefined>;
+  /** Whether the first positional is the folder's app, put there because the app was left out. */
+  linked: boolean;
+  values: Record<string, string | boolean | undefined>;
+  /** A string flag's value, or undefined when it wasn't given. */
+  text: (flag: string) => string | undefined;
   /** One client for the whole command, made on first use. */
   dojo: () => DojoClient;
   /** Asks with a terminal and stops on "no"; passes with `--yes`; stops with exit 2 without either. */
@@ -49,16 +52,8 @@ export type Verb = {
   run: (input: VerbInput) => Promise<number | void>;
 };
 
-/**
- * A verb that reads its own positionals, like `pull`. Its arguments are checked against `flags` first, the table
- * its help comes from, so a flag it reads but doesn't declare is refused instead of missing from `--help`.
- */
-export type RawVerb = Omit<Verb, 'run' | 'confirm'> & {
-  raw: (args: string[], io: DojoIO) => Promise<number>;
-};
-
 /** A noun's verbs: `apps` → `list`, `delete`, … */
-export type Noun = { summary: string; verbs: Record<string, Verb | RawVerb> };
+export type Noun = { summary: string; verbs: Record<string, Verb> };
 
 /** `--yes`, which every destructive verb gets. */
 export const yesFlag: VerbFlag = {
@@ -74,10 +69,10 @@ const waitFlag: VerbFlag = {
 };
 
 /** A verb's flags as help lists them, with `--yes` on destructive verbs and `--json` and `--wait` on all. */
-export function verbFlags(verb: Verb | RawVerb): Record<string, VerbFlag> {
+export function verbFlags(verb: Verb): Record<string, VerbFlag> {
   return {
     ...verb.flags,
-    ...('confirm' in verb && verb.confirm && { yes: yesFlag }),
+    ...(verb.confirm && { yes: yesFlag }),
     json: jsonFlag,
     wait: waitFlag,
   };
@@ -86,18 +81,18 @@ export function verbFlags(verb: Verb | RawVerb): Record<string, VerbFlag> {
 function flagUsage(name: string, flag: VerbFlag): string {
   const value = flag.type === 'string' ? ` <${flag.value ?? name}>` : '';
 
-  return `[--${name}${value}]${flag.multiple ? '...' : ''}`;
+  return `[--${name}${value}]`;
 }
 
 /** `frogbot dojo apps delete <app> [--yes] [--json]`. */
-export function verbUsage(program: string, name: string, verb: Verb | RawVerb): string {
+export function verbUsage(program: string, name: string, verb: Verb): string {
   const flags = Object.entries(verbFlags(verb)).map(([flag, spec]) => flagUsage(flag, spec));
 
   return [`${program} ${name}`, verb.args, ...flags].filter(Boolean).join(' ');
 }
 
 /** The verb's usage, summary and flags, for `--help`. */
-export function verbHelp(program: string, name: string, verb: Verb | RawVerb): string[] {
+export function verbHelp(program: string, name: string, verb: Verb): string[] {
   const flags = Object.entries(verbFlags(verb)).map(([flag, spec]) => {
     const value = spec.type === 'string' ? ` <${spec.value ?? flag}>` : '';
 
@@ -118,7 +113,7 @@ export async function linkedApp(
   const link = await readLink(io.cwd);
 
   if (!link) {
-    throw new ShareError(
+    throw new DojoStop(
       `No app here: there's no ${linkPath}. Run this in a folder you deployed with frogbot deploy, or name the app. ${usage}`,
       2,
     );
@@ -172,24 +167,20 @@ function arity(args: string | undefined): { min: number; max: number; names: str
   return { min: required.length, max: variadic ? Infinity : parts.length, names: required };
 }
 
-/** Parses `args` against the verb's flags, the same table its help lists; an undeclared flag is a usage error. */
-export function parseVerbArgs(verb: Verb | RawVerb, args: string[], usage: string) {
+function parseVerbArgs(verb: Verb, args: string[], usage: string) {
   const { json: _json, wait: _wait, ...options } = verbFlags(verb);
 
   try {
     return parseArgs({
       args,
       options: Object.fromEntries(
-        Object.entries(options).map(([name, { type, multiple }]) => [
-          name,
-          { type, ...(multiple && { multiple }) },
-        ]),
+        Object.entries(options).map(([name, { type }]) => [name, { type }]),
       ),
       allowPositionals: true,
       strict: true,
     });
   } catch (error) {
-    throw new ShareError(`${(error as Error).message} Usage: ${usage}`, 2);
+    throw new DojoStop(`${(error as Error).message} Usage: ${usage}`, 2);
   }
 }
 
@@ -202,22 +193,28 @@ export async function runVerb(
 ): Promise<number> {
   const { positionals: given, values } = parseVerbArgs(verb, args, usage);
   const { min, max, names } = arity(verb.args);
-  const named =
-    verb.args?.startsWith('[app]') && verb.flags?.app && typeof values.app === 'string'
-      ? values.app
-      : undefined;
+
+  const text = (flag: string) => {
+    const value = values[flag];
+
+    return typeof value === 'string' ? value : undefined;
+  };
+
+  const named = verb.args?.startsWith('[app]') && verb.flags?.app ? text('app') : undefined;
 
   const positionals =
     named === undefined ? await withApp(verb, given, io, usage) : [named, ...given];
 
+  const linked = named === undefined && positionals !== given;
+
   if (positionals.length < min || positionals.length > max) {
-    throw new ShareError(`Usage: ${usage}`, 2);
+    throw new DojoStop(`Usage: ${usage}`, 2);
   }
 
   const blank = positionals.slice(0, min).findIndex((value) => value.trim() === '');
 
   if (blank !== -1) {
-    throw new ShareError(`${names[blank]} can't be blank. Usage: ${usage}`, 2);
+    throw new DojoStop(`${names[blank]} can't be blank. Usage: ${usage}`, 2);
   }
 
   let client: DojoClient | undefined;
@@ -225,22 +222,21 @@ export async function runVerb(
 
   const refuseWithoutTerminal = () => {
     if (!confirmed && !io.isTTY) {
-      throw new ShareError(
-        `There's no terminal to confirm in: rerun with --yes. Usage: ${usage}`,
-        2,
-      );
+      throw new DojoStop(`There's no terminal to confirm in: rerun with --yes. Usage: ${usage}`, 2);
     }
   };
 
   const input: VerbInput = {
     io,
     positionals,
+    linked,
     values,
+    text,
     dojo: () => (client ??= createDojo(io)),
     confirm: async (message) => {
       refuseWithoutTerminal();
 
-      if (!confirmed && !(await io.prompts.confirm(message))) throw new ShareError('Cancelled.');
+      if (!confirmed && !(await io.prompts.confirm(message))) throw new DojoStop('Cancelled.');
     },
   };
 
@@ -248,7 +244,7 @@ export async function runVerb(
 
   if (typeof verb.confirm === 'function') {
     if (positionals !== given && !confirmed) {
-      positionals[0] = (await findApp(input.dojo(), positionals[0] ?? '')).slug;
+      positionals[0] = (await findApp(input.dojo(), positionals[0] ?? '', { linked })).slug;
     }
 
     await input.confirm(verb.confirm(input));

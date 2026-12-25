@@ -1,13 +1,13 @@
 import { parseArgs } from 'node:util';
 
-import { ShareError } from './error.js';
+import { DojoStop } from './error.js';
 
 /**
  * The `dojo` target's flags: what `parseArgs` takes and what the usage line shows, from one table so they can't
  * drift; `parseArgs` ignores `value` and `shown`. `shown` replaces the usage text of a flag that has forms, like
  * `--data | --no-data`.
  */
-export const shareOptions = {
+export const deployOptions = {
   app: { type: 'string', value: 'slug or id' },
   data: { type: 'boolean', shown: '--data | --no-data | --replace-data' },
   'replace-data': { type: 'boolean', default: false, shown: '' },
@@ -21,23 +21,23 @@ export const shareOptions = {
   wait: { type: 'boolean', default: false },
 } as const;
 
-function shownFlag(name: string, option: (typeof shareOptions)[keyof typeof shareOptions]) {
+function shownFlag(name: string, option: (typeof deployOptions)[keyof typeof deployOptions]) {
   const text =
     'shown' in option ? option.shown : `--${name}${'value' in option ? ` <${option.value}>` : ''}`;
 
   return text ? `[${text}]${'multiple' in option ? '...' : ''}` : '';
 }
 
-/** The `dojo` target's own flags, for `frogbot deploy --help`: every flag `parseShareArgs` accepts. */
-export const shareUsage = Object.entries(shareOptions)
+/** The `dojo` target's own flags, for `frogbot deploy --help`: every flag `parseDeployArgs` accepts. */
+export const deployUsage = Object.entries(deployOptions)
   .map(([name, option]) => shownFlag(name, option))
   .filter(Boolean)
   .join(' ');
 
-const usage = (program: string) => `Usage: ${program} deploy [dojo] ${shareUsage}`;
+const usage = (program: string) => `Usage: ${program} deploy [dojo] ${deployUsage}`;
 
 /** The `dojo` deploy target's own flags. */
-export type ShareFlags = {
+export type DojoDeployFlags = {
   app?: string;
   data?: boolean;
   replaceData: boolean;
@@ -54,19 +54,19 @@ export type ShareFlags = {
 };
 
 /** Parses the `dojo` target's flags; a bad one stops with the usage line and exit code 2. */
-export function parseShareArgs(argv: string[], program: string): ShareFlags {
+export function parseDeployArgs(argv: string[], program: string): DojoDeployFlags {
   let parsed;
 
   try {
     parsed = parseArgs({
       args: argv,
-      options: shareOptions,
+      options: deployOptions,
       allowNegative: true,
       strict: true,
       tokens: true,
     });
   } catch (error) {
-    throw new ShareError(`${(error as Error).message} ${usage(program)}`, 2);
+    throw new DojoStop(`${(error as Error).message} ${usage(program)}`, 2);
   }
 
   const dataFlags = new Set(
@@ -76,29 +76,26 @@ export function parseShareArgs(argv: string[], program: string): ShareFlags {
   );
 
   if (dataFlags.size > 1) {
-    throw new ShareError(`Use --data or --no-data, not both. ${usage(program)}`, 2);
+    throw new DojoStop(`Use --data or --no-data, not both. ${usage(program)}`, 2);
   }
 
   const { values } = parsed;
 
   if (values['replace-data'] && values.data === false) {
-    throw new ShareError(`Use --replace-data or --no-data, not both. ${usage(program)}`, 2);
+    throw new DojoStop(`Use --replace-data or --no-data, not both. ${usage(program)}`, 2);
   }
 
   if (values.confirm !== undefined && !values['replace-data']) {
-    throw new ShareError(
-      `--confirm answers --replace-data; use them together. ${usage(program)}`,
-      2,
-    );
+    throw new DojoStop(`--confirm answers --replace-data; use them together. ${usage(program)}`, 2);
   }
 
   if (values.app !== undefined && !values.app.trim()) {
-    throw new ShareError(`--app needs an app's slug or id. ${usage(program)}`, 2);
+    throw new DojoStop(`--app needs an app's slug or id. ${usage(program)}`, 2);
   }
 
   if (values.app !== undefined && (values.workspace !== undefined || values.name !== undefined)) {
-    throw new ShareError(
-      `--app shares to an app that already exists; --workspace and --name are for a new one. ${usage(program)}`,
+    throw new DojoStop(
+      `--app deploys to an app that already exists; --workspace and --name are for a new one. ${usage(program)}`,
       2,
     );
   }
