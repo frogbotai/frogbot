@@ -254,6 +254,31 @@ describe('withFrogBot', () => {
     });
   });
 
+  it.each([
+    [
+      "leaves the other build's types out of a shared tsconfig's list",
+      { include: ['${configDir}/src/**/*.ts', '${configDir}/.next/types/**/*.ts'] },
+      ['../../src/**/*.ts'],
+    ],
+    ['type-checks only the files a tsconfig names', { files: ['src/index.ts'] }, []],
+  ])('%s', (_title, shared, own) => {
+    const root = createFixtureRoot();
+
+    vi.spyOn(process, 'cwd').mockReturnValue(root);
+    vi.stubEnv('FROGBOT_DIST_DIR', '.frogbot/builds/b');
+    writeFileSync(join(root, 'tsconfig.base.json'), JSON.stringify(shared));
+    writeFileSync(join(root, 'tsconfig.json'), '{ "extends": "./tsconfig.base.json" }\n');
+
+    withFrogBot({});
+
+    const written = readFileSync(join(root, '.frogbot/builds/b.tsconfig.json'), 'utf8');
+
+    expect(JSON.parse(written)).toEqual({
+      extends: '../../tsconfig.json',
+      include: [...own, 'b/types/**/*.ts', 'b/dev/types/**/*.ts'],
+    });
+  });
+
   describe('in development on workspace TypeScript sources', () => {
     function createSourceApp(entry = 'src/index.ts'): string {
       const root = createFixtureRoot();

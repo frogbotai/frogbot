@@ -1,11 +1,11 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 
 import { parseTsconfig } from 'get-tsconfig';
 
 const toPosix = (path: string) => path.replaceAll('\\', '/');
 
-const generatedTypes = (entry: string) => /^(?:\.\/)?(?:\.next|\.frogbot\/builds)\//.test(entry);
+const generatedTypes = /^(?:\.next|\.frogbot\/builds)\//;
 
 /**
  * Writes `<distDir>.tsconfig.json` beside the build folder: the app's tsconfig, with only this build's
@@ -21,20 +21,20 @@ export function writeSlotTsconfig(
 
   if (!existsSync(root)) return undefined;
 
-  const { include = ['**/*'] } = parseTsconfig(root);
+  const { files, include } = parseTsconfig(root);
+  const folder = dirname(root);
   const dir = join(cwd, dirname(distDir));
   const slot = basename(distDir);
   const file = join(dir, `${slot}.tsconfig.json`);
-  const fromFile = (entry: string) =>
-    isAbsolute(entry) ? entry : toPosix(relative(dir, join(dirname(root), entry)));
+
+  const own = (include ?? (files ? [] : ['**/*']))
+    .map((entry) => resolve(folder, entry))
+    .filter((path) => !generatedTypes.test(toPosix(relative(folder, path))))
+    .map((path) => toPosix(relative(dir, path)));
 
   const tsconfig = {
     extends: toPosix(relative(dir, root)),
-    include: [
-      ...include.filter((entry) => !generatedTypes(entry)).map(fromFile),
-      `${slot}/types/**/*.ts`,
-      `${slot}/dev/types/**/*.ts`,
-    ],
+    include: [...own, `${slot}/types/**/*.ts`, `${slot}/dev/types/**/*.ts`],
   };
 
   mkdirSync(dir, { recursive: true });
