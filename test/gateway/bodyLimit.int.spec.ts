@@ -68,4 +68,21 @@ describe('gateway integration — request body size cap (G31)', () => {
 
     expect(res.status).toBe(413);
   });
+
+  it.each([
+    ['/v1/chat/completions', 'application/json'],
+    ['/v1/audio/transcriptions', 'multipart/form-data; boundary=cap'],
+  ])('rejects a streamed body over the cap on %s', async (path, contentType) => {
+    const app = makeAppWithMockProvider('groq', 1024);
+    const body = new Blob(['z'.repeat(4 * 1024)]).stream();
+
+    const res = await app.request(`http://localhost${path}`, {
+      method: 'POST',
+      headers: { 'content-type': contentType },
+      body,
+      duplex: 'half',
+    } as RequestInit);
+
+    expect(res.status).toBe(413);
+  });
 });

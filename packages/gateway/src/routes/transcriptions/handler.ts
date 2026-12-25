@@ -30,7 +30,7 @@ import {
 import { createUpstreamSignal } from '../../shared/upstreamTimeout.js';
 import { prepareForwardHeaders } from '../../utils/headers.js';
 import { ensureRequestId } from '../../utils/requestId.js';
-import { withStreamBodyLimit } from '../../utils/streamBodyLimit.js';
+import { limitRequestBody } from '../../utils/streamBodyLimit.js';
 import { parseTranscriptionRequest } from './schema.js';
 import { toOpenAITranscriptionResponse, toTranscribeParams } from './translators/index.js';
 
@@ -76,25 +76,7 @@ export function transcriptionsRoute(ctx: TranscriptionsRouteContext) {
       });
 
       const maxBodyBytes = ctx.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
-      const contentLengthHeader = c.req.header('content-length');
-      const contentLength = contentLengthHeader == null ? undefined : Number(contentLengthHeader);
-      if (contentLength != null && (!Number.isFinite(contentLength) || contentLength < 0)) {
-        throw new RequestValidationError({
-          message: 'Invalid Content-Length header',
-          param: 'content-length',
-        });
-      }
-
-      if (contentLength != null && contentLength > maxBodyBytes) {
-        throw new BodyTooLargeError({
-          message: `Request body exceeds ${maxBodyBytes} bytes`,
-          param: 'content-length',
-        });
-      }
-
-      const request =
-        contentLength == null ? withStreamBodyLimit(c.req.raw, maxBodyBytes) : c.req.raw;
-
+      const request = limitRequestBody(c.req.raw, maxBodyBytes);
       const body = parseTranscriptionRequest(
         normalizeMultipartBody(await parseMultipartBody(request)),
       );
@@ -250,7 +232,10 @@ async function parseMultipartBody(request: Request) {
   } catch (err) {
     if (isGatewayError(err)) throw err;
 
-    return {};
+    throw new RequestValidationError({
+      message: 'Request body is not valid multipart form data',
+      param: '(body)',
+    });
   }
 
   const body: Record<string, unknown> = {};
