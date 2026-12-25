@@ -37,6 +37,19 @@ export type SearchCollectionProps = BuildRecordRequestsProps & {
 
 type RecordDoc = Record<string, unknown> & { id: number | string };
 
+type SelectTree = { [key: string]: boolean | SelectTree };
+
+function addSelectPath(select: SelectTree, path: string): SelectTree {
+  const [key = '', ...rest] = path.split('.');
+  const current = select[key];
+
+  select[key] = rest.length
+    ? addSelectPath(typeof current === 'object' ? current : {}, rest.join('.'))
+    : true;
+
+  return select;
+}
+
 /** Builds a collection's "contains" request and, when it has a lexical index, its index request. */
 export function buildRecordRequests({
   apiRoute,
@@ -48,11 +61,10 @@ export function buildRecordRequests({
   if (!query) return [];
 
   const base = `${apiRoute.replace(/\/+$/, '')}/${encodeURIComponent(collection.slug)}`;
-  const select = {
-    ...collection.thumbnail?.select,
-    ...Object.fromEntries(collection.subtitleFields?.map((field) => [field, true]) ?? []),
-    [collection.titleField]: true,
-  };
+  const select = [...(collection.subtitleFields ?? []), collection.titleField].reduce(
+    addSelectPath,
+    structuredClone(collection.thumbnail?.select ?? {}),
+  );
 
   const depth = collection.thumbnail ? 1 : 0;
 
