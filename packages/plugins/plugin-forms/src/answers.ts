@@ -18,9 +18,13 @@ type Checked = { value: unknown } | { expected: string };
 
 type RuleState = { answers: Record<string, unknown>; shown: Set<string> };
 
-/** The answers to keep and the ones ignored, or every wrong-typed answer to a shown question. */
-export type PickedSubmission =
-  { errors: FormFieldError[] } | { data: Record<string, unknown>; ignored: FormIgnoredAnswer[] };
+/**
+ * The questions the visitor saw, with the answers to keep and the ones ignored, or every wrong-typed
+ * answer to a shown question.
+ */
+export type PickedSubmission = { shown: Set<string> } & (
+  { errors: FormFieldError[] } | { data: Record<string, unknown>; ignored: FormIgnoredAnswer[] }
+);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -152,20 +156,6 @@ function written(value: unknown): string {
 }
 
 /**
- * The questions the visitor saw, by the same rules the page runs, from their well-typed answers
- * over `stored`. A question whose field is required is always shown, even if a saved rule says
- * otherwise.
- */
-export function shownQuestions(
-  form: FormDocument,
-  target: FormTarget,
-  body: unknown,
-  stored: Record<string, unknown> = {},
-): Set<string> {
-  return ruleState(form, target, body, stored).shown;
-}
-
-/**
  * Checks the answers against the form. A wrong-typed answer to a shown question is an
  * `invalid_answer` error. Otherwise it keeps the answers to shown questions and the form's declared
  * parameters, and lists every other non-empty answer in `ignored`: a hidden question's with the
@@ -182,6 +172,7 @@ export function pickSubmission(
   const answers = bodyAnswers(body);
   const questions = questionsOf(form, target);
   const state = ruleState(form, target, body, stored);
+  const { shown } = state;
   const data: Record<string, unknown> = {};
   const ignored: FormIgnoredAnswer[] = [];
   const errors: FormFieldError[] = [];
@@ -192,7 +183,7 @@ export function pickSubmission(
 
     const checked = checkAnswer(field, answers[name]);
 
-    if (!state.shown.has(name)) {
+    if (!shown.has(name)) {
       if (!unanswered(answers[name])) {
         ignored.push({ field: name, reason: hiddenReason(question, questions, state) });
       }
@@ -207,7 +198,7 @@ export function pickSubmission(
     } else data[name] = checked.value;
   }
 
-  if (errors.length) return { errors };
+  if (errors.length) return { shown, errors };
 
   const asked = new Set(questions.map(({ name }) => name));
 
@@ -217,7 +208,7 @@ export function pickSubmission(
     }
   }
 
-  if (edit) return { data, ignored };
+  if (edit) return { shown, data, ignored };
 
   const params = isRecord(body) && isRecord(body.params) ? body.params : {};
 
@@ -227,5 +218,5 @@ export function pickSubmission(
     if (typeof value === 'string' && value) data[field] = value.slice(0, PARAM_MAX_LENGTH);
   }
 
-  return { data, ignored };
+  return { shown, data, ignored };
 }
