@@ -2,12 +2,12 @@ import type { Noun, Verb, VerbFlag } from '../command.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, segment } from '../dojo.js';
 import { ShareError } from '../error.js';
+import { count } from '../format.js';
 import type { DojoIO } from '../io.js';
 import { dojoProgram, done } from '../io.js';
 import { withPayLink } from '../payment.js';
 import type { Workspace } from '../workspaces.js';
 import { findWorkspace, listWorkspaces } from '../workspaces.js';
-import { count } from './resolve.js';
 
 type Level = 'use' | 'editor' | 'owner';
 

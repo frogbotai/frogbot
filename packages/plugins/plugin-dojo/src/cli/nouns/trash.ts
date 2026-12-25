@@ -2,8 +2,9 @@ import type { VerbFlag, VerbInput } from '../command.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, dojoList, segment } from '../dojo.js';
 import { ShareError } from '../error.js';
+import { count } from '../format.js';
 import { dojoProgram } from '../io.js';
-import { count, whereEquals } from './resolve.js';
+import { whereEquals } from './resolve.js';
 
 type TrashedApp = { id: string | number; name: string; slug: string };
 

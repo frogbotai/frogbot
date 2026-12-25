@@ -1,6 +1,7 @@
 import type { Noun } from '../command.js';
 import { dojoJSON, segment } from '../dojo.js';
 import { ShareError } from '../error.js';
+import { count } from '../format.js';
 import { done } from '../io.js';
 import type { Workspace } from '../workspaces.js';
 import { inWorkspace, workspaceFlag } from '../workspaces.js';
@@ -38,7 +39,7 @@ export const billing: Noun = {
         };
 
         done(input.io, status, [
-          `${slug}: ${status.plan ?? 'no plan'}${status.status ? ` (${status.status})` : ''}, ${status.paidApps} paid ${status.paidApps === 1 ? 'app' : 'apps'}`,
+          `${slug}: ${status.plan ?? 'no plan'}${status.status ? ` (${status.status})` : ''}, ${count(status.paidApps, 'paid app')}`,
           ...(status.plan
             ? []
             : [`Choose a plan at ${input.dojo().url}/billing/upgrade?workspace=${id}`]),

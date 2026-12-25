@@ -13,7 +13,7 @@ import { askData } from './data/ask.js';
 import type { DataInventory } from './data/inventory.js';
 import { describeData, takeInventory } from './data/inventory.js';
 import { askReplace, replaceMessages } from './data/replace.js';
-import { formatBytes, uploadData } from './data/upload.js';
+import { uploadData } from './data/upload.js';
 import type { BuildStatus, DojoClient } from './dojo.js';
 import { createDojo, followBuild, segment } from './dojo.js';
 import type { EnvKey } from './envKeys.js';
@@ -22,6 +22,7 @@ import { dojoStop, ShareError } from './error.js';
 import { shareFiles } from './files.js';
 import type { ShareFlags } from './flags.js';
 import { parseShareArgs } from './flags.js';
+import { count, formatBytes } from './format.js';
 import type { DojoIO } from './io.js';
 import { dojoProgram, say } from './io.js';
 import type { ComparedKeys, LiveKeys } from './keys.js';
@@ -126,7 +127,7 @@ async function share(context: DeployContext): Promise<Record<string, unknown>> {
     if (packed.symlinks.length > 0) {
       say(
         io,
-        `[frogbot] Skipped ${packed.symlinks.length} ${packed.symlinks.length === 1 ? 'symlink' : 'symlinks'}: ${packed.symlinks.join(', ')}`,
+        `[frogbot] Skipped ${count(packed.symlinks.length, 'symlink')}: ${packed.symlinks.join(', ')}`,
       );
     }
 
@@ -304,7 +305,7 @@ function leftOut(io: DeployIO, { leftFolders, leftNames }: DataInventory): void 
   if (leftNames.length > 0) {
     say(
       io,
-      `[frogbot] Left out ${leftNames.length} ${leftNames.length === 1 ? 'file' : 'files'} whose names Dojo can't store: ${leftNames.map(visible).join(', ')}`,
+      `[frogbot] Left out ${count(leftNames.length, 'file')} whose names Dojo can't store: ${leftNames.map(visible).join(', ')}`,
     );
   }
 }

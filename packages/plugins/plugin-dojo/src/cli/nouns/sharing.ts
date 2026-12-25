@@ -1,8 +1,9 @@
 import type { Noun } from '../command.js';
 import { dojoJSON, segment } from '../dojo.js';
 import { ShareError } from '../error.js';
+import { count } from '../format.js';
 import { done } from '../io.js';
-import { count, findApp, whereEquals } from './resolve.js';
+import { findApp, whereEquals } from './resolve.js';
 
 type Share = { id: string | number; email: string; level: string; invited: boolean; you: boolean };
 

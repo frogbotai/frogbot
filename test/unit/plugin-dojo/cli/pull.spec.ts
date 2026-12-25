@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { writeToken } from '../../../../packages/plugins/plugin-dojo/src/cli/auth.js';
 import { runDojo } from '../../../../packages/plugins/plugin-dojo/src/cli/commands.js';
-import { formatBytes } from '../../../../packages/plugins/plugin-dojo/src/cli/data/upload.js';
+import { formatBytes } from '../../../../packages/plugins/plugin-dojo/src/cli/format.js';
 import { startFakeDojo } from './fakeDojo.js';
 import { tempDir, testIO, writeFiles } from './helpers.js';
 

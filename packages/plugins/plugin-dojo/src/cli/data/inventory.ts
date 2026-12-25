@@ -11,6 +11,7 @@ import { formatLabels } from 'payload/shared';
 import toSnakeCase from 'to-snake-case';
 
 import { inside, neverShared } from '../files.js';
+import { count } from '../format.js';
 
 const laptopTables = [
   'payload_jobs',
@@ -136,7 +137,7 @@ export async function takeInventory({
 export function describeData({ counts, fileCount }: Pick<DataInventory, 'counts' | 'fileCount'>) {
   return [
     ...counts.map(({ count, label }) => `${count} ${label}`),
-    ...(fileCount > 0 ? [`${fileCount} ${fileCount === 1 ? 'file' : 'files'}`] : []),
+    ...(fileCount > 0 ? [count(fileCount, 'file')] : []),
   ].join(', ');
 }
 

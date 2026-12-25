@@ -5,13 +5,13 @@ import { pipeline } from 'node:stream/promises';
 import type { ReadableStream } from 'node:stream/web';
 
 import type { Verb } from '../command.js';
-import { formatBytes } from '../data/upload.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, segment } from '../dojo.js';
 import { dojoStop, ShareError } from '../error.js';
+import { count, formatBytes } from '../format.js';
 import { dojoProgram, done } from '../io.js';
 import { waitForPayment, whenPaid } from '../payment.js';
-import { count, findApp } from './resolve.js';
+import { findApp } from './resolve.js';
 
 const adminNeeded = 'owner access to the app';
 const editorNeeded = 'editor or owner access to the app';

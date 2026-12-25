@@ -2,8 +2,9 @@ import type { Noun } from '../command.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, segment } from '../dojo.js';
 import { ShareError } from '../error.js';
+import { count } from '../format.js';
 import { done } from '../io.js';
-import { count, findApp } from './resolve.js';
+import { findApp } from './resolve.js';
 
 type AppKey = { name: string; last4: string; source: string; setBy: string | null; setAt: string };
 

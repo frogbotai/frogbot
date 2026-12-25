@@ -10,11 +10,11 @@ import { x } from 'tar';
 
 import type { VerbInput } from './command.js';
 import { unzipTo, ZipError } from './data/unzip.js';
-import { formatBytes } from './data/upload.js';
 import { takeUploadFolders } from './data/uploadFolders.js';
 import type { DojoClient } from './dojo.js';
 import { dojoJSON, segment } from './dojo.js';
 import { dojoMessage, dojoStop, ShareError } from './error.js';
+import { count, formatBytes } from './format.js';
 import { done, say } from './io.js';
 import { writeLink } from './link.js';
 import { findApp } from './nouns/resolve.js';
@@ -127,7 +127,7 @@ async function liveSecret(dojo: DojoClient, id: string | number): Promise<string
 type PulledData = { databaseBytes: number; files: number };
 
 const describePulled = ({ databaseBytes, files }: PulledData) =>
-  `the database (${formatBytes(databaseBytes)}) and ${files} ${files === 1 ? 'file' : 'files'}`;
+  `the database (${formatBytes(databaseBytes)}) and ${count(files, 'file')}`;
 
 async function pullData(
   dojo: DojoClient,

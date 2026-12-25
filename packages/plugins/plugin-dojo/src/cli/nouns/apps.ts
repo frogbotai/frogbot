@@ -2,13 +2,14 @@ import { createRefusal, toSlug } from '../appSlug.js';
 import type { Noun } from '../command.js';
 import { dojoJSON, dojoList, segment } from '../dojo.js';
 import { ShareError } from '../error.js';
+import { count } from '../format.js';
 import { dojoProgram, done } from '../io.js';
 import { whenPaid, withPayLink } from '../payment.js';
 import { findWorkspace, inWorkspace, workspaceFlag } from '../workspaces.js';
 import { appActions } from './appActions.js';
 import { intoFlag, recipient, sendHandover, toFlag } from './handovers.js';
 import { resolveProject } from './projects.js';
-import { appAddress, count, findApp, relationId, whereEquals } from './resolve.js';
+import { appAddress, findApp, relationId, whereEquals } from './resolve.js';
 import { findTemplate } from './templates.js';
 
 type App = {

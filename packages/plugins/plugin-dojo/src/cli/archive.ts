@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { Pack } from 'tar';
 
 import { ShareError } from './error.js';
+import { count, formatBytes } from './format.js';
 
 /** Dojo's limit on the source archive, in bytes. */
 export const sourceLimit = 100_000_000;
@@ -56,7 +57,7 @@ export async function createArchive({
     );
   }
 
-  const summary = `Uploading ${files.length} ${files.length === 1 ? 'file' : 'files'} (${formatSize(bytes)})`;
+  const summary = `Uploading ${count(files.length, 'file')} (${formatBytes(bytes)})`;
 
   return { path, bytes, summary, remove };
 }
@@ -78,10 +79,4 @@ function pack({ root, files, path }: { root: string; files: string[]; path: stri
   packer.end();
 
   return done;
-}
-
-function formatSize(bytes: number): string {
-  return bytes < 1_000_000
-    ? `${(bytes / 1_000).toFixed(1)} KB`
-    : `${(bytes / 1_000_000).toFixed(1)} MB`;
 }

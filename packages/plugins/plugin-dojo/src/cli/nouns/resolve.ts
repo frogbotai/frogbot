@@ -78,8 +78,3 @@ export function appAddress(slug: string): string {
 export function whereEquals(field: string, value: string | number): string {
   return `where[${field}][equals]=${encodeURIComponent(String(value))}`;
 }
-
-/** `1 app`, `2 apps`. */
-export function count(n: number, one: string, many = `${one}s`): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
