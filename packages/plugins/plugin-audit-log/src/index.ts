@@ -1,4 +1,5 @@
-import { definePlugin, FROGBOT_QUEUE, type FrogBotConfig, type Plugin } from 'frogbot';
+import { definePlugin, type Plugin, resolveUserSlug } from 'frogbot';
+import { retentionTask } from 'frogbot/jobs';
 
 import { createAuditLogCollection, defaultAuditSlug } from './collection.js';
 import { activityField, auditLogCustomKey } from './fields/activity.js';
@@ -8,7 +9,6 @@ import type { AuditCollectionSelection, AuditLogPluginOptions } from './types.js
 export { computeChanges } from './diff.js';
 export { activityField };
 export type {
-  AuditCollectionOverrides,
   AuditCollectionSelection,
   AuditEntry,
   AuditEntryArgs,
@@ -25,17 +25,6 @@ declare module 'frogbot' {
   interface RegisteredPlugins {
     'plugin-audit-log': AuditLogResolvedOptions;
   }
-}
-
-function userSlug(config: FrogBotConfig): string {
-  const authSlugs = config.collections
-    .filter((collection) => collection.auth !== undefined && collection.auth !== false)
-    .map((collection) => collection.slug);
-
-  if (authSlugs.length === 0) return 'users';
-  if (authSlugs.length === 1) return authSlugs[0];
-  if (config.admin?.user && authSlugs.includes(config.admin.user)) return config.admin.user;
-  throw new Error('[plugin-audit-log] Set admin.user when multiple auth collections exist.');
 }
 
 function selected(slug: string, selection: AuditCollectionSelection | undefined): boolean {
@@ -67,7 +56,6 @@ const auditLog = definePlugin<AuditLogResolvedOptions>({
         collectionSlug: collection.slug,
         entry: options.entry,
         blocks: config.blocks ?? [],
-        fields: collection.fields,
         ipAddress: options.ipAddress ?? false,
         operations,
         snapshot: options.snapshot ?? 'never',
@@ -93,63 +81,21 @@ const auditLog = definePlugin<AuditLogResolvedOptions>({
     });
 
     const auditCollection = createAuditLogCollection({
-      userSlug: userSlug(config),
+      userSlug: resolveUserSlug(config),
       overrides: options.overrides ?? {},
       ipAddress: options.ipAddress ?? false,
     });
 
-    const custom = { ...config.custom, [auditLogCustomKey]: { auditSlug } };
-
-    if (!options.retention) {
-      return { ...config, collections: [...collections, auditCollection], custom };
-    }
-
-    const retention = options.retention;
-    const task: NonNullable<NonNullable<FrogBotConfig['jobs']>['tasks']>[number] = {
-      slug: `frogbot-prune-${auditSlug}`,
-      interfaceName: `TaskFrogBot-prune-${auditSlug}`,
-      schedule: [
-        {
-          cron: retention.cron ?? '0 0 * * *',
-          queue: FROGBOT_QUEUE,
-        },
-      ],
-      handler: async ({ req }) => {
-        const cutoff = new Date(Date.now() - retention.days * 86_400_000).toISOString();
-
-        while (true) {
-          const { docs } = await req.frogbot.find({
-            collection: auditSlug,
-            where: { timestamp: { less_than: cutoff } },
-            limit: 100,
-            sort: 'timestamp',
-            depth: 0,
-            overrideAccess: true,
-            req,
-          });
-
-          if (!docs.length) break;
-
-          const { errors } = await req.frogbot.delete({
-            collection: auditSlug,
-            where: { id: { in: docs.map((doc) => doc.id) } },
-            depth: 0,
-            overrideAccess: true,
-            req,
-          });
-
-          if (errors.length) throw new Error(errors[0].message);
-        }
-
-        return { output: {} };
-      },
-    };
+    const { retention } = options;
+    const prune = retention
+      ? [retentionTask({ collection: auditSlug, dateField: 'timestamp', retention })]
+      : [];
 
     return {
       ...config,
       collections: [...collections, auditCollection],
-      custom,
-      jobs: { ...config.jobs, tasks: [...(config.jobs?.tasks ?? []), task] },
+      custom: { ...config.custom, [auditLogCustomKey]: { auditSlug } },
+      jobs: { ...config.jobs, tasks: [...(config.jobs?.tasks ?? []), ...prune] },
     };
   },
 });
@@ -164,13 +110,6 @@ export function auditLogPlugin(options: AuditLogPluginOptions = {}): Plugin {
   if (!resolved.auditSlug) throw new Error('[plugin-audit-log] overrides.slug cannot be empty.');
   if (resolved.operations.length === 0) {
     throw new Error('[plugin-audit-log] operations cannot be empty.');
-  }
-
-  if (
-    options.retention &&
-    (!Number.isInteger(options.retention.days) || options.retention.days < 1)
-  ) {
-    throw new Error('[plugin-audit-log] retention.days must be a positive integer.');
   }
 
   return auditLog(resolved);

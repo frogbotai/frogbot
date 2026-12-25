@@ -1,0 +1,194 @@
+.fb-slides-modal.fb-dialog__content {
+  display: flex;
+  flex-direction: column;
+  background: var(--slides-bg);
+  color: var(--slides-fg);
+  gap: 0;
+  padding: 0;
+  max-height: 90dvh;
+  max-width: 29rem;
+  width: calc(100% - 2rem);
+  overflow: hidden;
+}
+
+.fb-slides-modal__header {
+  align-items: center;
+  border-bottom: 1px solid var(--slides-border);
+  display: flex;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+}
+
+.fb-slides-modal__header h2 {
+  font-size: 0.95rem;
+  margin: 0;
+}
+
+.fb-slides-modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+.fb-slides-modal__notice {
+  background: color-mix(in srgb, var(--slides-accent) 12%, var(--slides-bg));
+  border-radius: 8px;
+  font-size: 0.78rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+}
+
+.fb-slides-modal input[type="radio"],
+.fb-slides-modal input[type="checkbox"] {
+  accent-color: var(--slides-accent);
+}
+
+.fb-slides-modal label:has(input:disabled),
+.fb-slides-modal__footer button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.fb-slides-export-formats {
+  border: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+}
+
+.fb-slides-export-formats legend {
+  color: var(--slides-muted-fg);
+  font-size: 0.72rem;
+  font-weight: 700;
+  margin-bottom: 0.35rem;
+  text-transform: uppercase;
+}
+
+.fb-slides-export-formats label {
+  align-items: flex-start;
+  border: 1px solid var(--slides-border);
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.55rem 0.7rem;
+}
+
+.fb-slides-export-formats label.is-selected {
+  background: color-mix(in srgb, var(--slides-accent) 8%, var(--slides-bg));
+  border-color: var(--slides-accent);
+}
+
+.fb-slides-export-formats span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fb-slides-export-formats strong {
+  font-size: 0.8rem;
+}
+
+.fb-slides-export-formats small {
+  color: var(--slides-muted-fg);
+  font-size: 0.72rem;
+}
+
+.fb-slides-export-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.fb-slides-range-input {
+  background: var(--slides-surface);
+  border: 1px solid var(--slides-border);
+  border-radius: 6px;
+  color: var(--slides-fg);
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  scroll-margin-block: 0.75rem;
+}
+
+.fb-slides-modal__error {
+  color: var(--destructive);
+  font-size: 0.78rem;
+  margin: 0;
+}
+
+.fb-slides-modal__result {
+  background: var(--slides-surface);
+  border: 1px solid var(--slides-border);
+  border-radius: 8px;
+  font-size: 0.78rem;
+  padding: 0.6rem 0.75rem;
+}
+
+.fb-slides-modal__result p {
+  margin: 0;
+}
+
+.fb-slides-modal__warnings {
+  color: var(--slides-muted-fg);
+  font-size: 0.72rem;
+  margin: 0.45rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.fb-slides-modal__footer {
+  border-top: 1px solid var(--slides-border);
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  padding: 0.7rem 1rem;
+}
+
+.fb-slides-modal__footer > :is([role="status"], [role="alert"]) {
+  flex-basis: 100%;
+  margin: 0;
+  max-height: 20dvh;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+}
+
+.fb-slides-modal__footer button {
+  background: var(--slides-surface);
+  border: 1px solid var(--slides-border);
+  border-radius: 7px;
+  color: var(--slides-fg);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 500;
+  padding: 0.4rem 0.85rem;
+}
+
+.fb-slides-modal__footer button.is-primary {
+  background: var(--slides-accent);
+  border-color: var(--slides-accent);
+  color: var(--slides-accent-fg);
+}
+
+.fb-slides-modal__footer button:enabled:hover {
+  background: var(--slides-muted);
+}
+
+.fb-slides-modal__footer button.is-primary:enabled:hover {
+  background: color-mix(in srgb, var(--slides-accent), var(--slides-fg) 12%);
+}
+
+@media (max-height: 720px) {
+  .fb-slides-export-formats label {
+    padding-block: 0.35rem;
+  }
+  .fb-slides-modal__body {
+    gap: 0.625rem;
+    padding-block: 0.625rem;
+  }
+}

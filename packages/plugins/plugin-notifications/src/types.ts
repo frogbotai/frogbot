@@ -1,14 +1,9 @@
-import type { CollectionConfig, Field, FrogBotRequest } from 'frogbot';
-
-/** Overrides for the notifications collection, in Payload's collection-override shape. */
-export type NotificationsCollectionOverrides = Partial<Omit<CollectionConfig, 'fields'>> & {
-  fields?: (args: { defaultFields: Field[] }) => Field[];
-};
+import type { CollectionOverrides, FrogBotRequest } from 'frogbot';
 
 export type NotificationsPluginOptions = {
   /** Adds the bell to the admin header. Set `false` to place your own entry point. Default `true`. */
   bell?: boolean;
-  overrides?: NotificationsCollectionOverrides;
+  overrides?: CollectionOverrides;
 };
 
 /** The fields `notify()` knows. */

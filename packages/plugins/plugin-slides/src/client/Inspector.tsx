@@ -1,5 +1,7 @@
 'use client';
 
+import './Inspector.css';
+
 import { patchElementStyles } from '../html-patch.js';
 import { SLIDE_LAYOUTS, type SlideLayoutId } from '../layouts.js';
 import {
@@ -34,7 +36,6 @@ export type InspectorProps = {
   onClose: () => void;
 };
 
-/** Right-side Slide Inspector combining slide/element Properties and deck-wide Theme controls. */
 export function Inspector({
   tab,
   onTabChange,

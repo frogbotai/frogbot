@@ -23,10 +23,11 @@ import {
 import type { JSONFieldClientProps } from 'payload';
 import { useEffect, useRef, useState } from 'react';
 
-import type {
-  ImportColumn,
-  ImportColumnMap,
-  ImportColumnsFieldClientProps,
+import {
+  type ImportColumn,
+  type ImportColumnMap,
+  type ImportColumnsFieldClientProps,
+  toColumn,
 } from '../columns/columnMap.js';
 import type { ImportTarget } from '../columns/suggest.js';
 import type { ImportColumnsResponse } from '../endpoints/importColumns.js';
@@ -261,21 +262,10 @@ function ColumnRow({
   function choose(field: string) {
     const chosen = targets.find((candidate) => candidate.field === field);
 
-    if (field === skip || !chosen) {
-      onChange({ header: column.header, field: field === skip ? null : field });
-
-      return;
-    }
-
     onChange(
-      chosen.relationship
-        ? {
-            header: column.header,
-            field,
-            matchBy: chosen.relationship.defaultMatchBy,
-            createMissing: false,
-          }
-        : { header: column.header, field },
+      chosen
+        ? toColumn(column.header, chosen)
+        : { header: column.header, field: field === skip ? null : field },
     );
   }
 

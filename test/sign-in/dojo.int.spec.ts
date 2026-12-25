@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { serve } from '@hono/node-server';
-import { buildConfig, type FrogBotInstance } from 'frogbot';
+import { buildConfig } from 'frogbot';
 import { FrogBot } from 'frogbot/test';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,7 +18,7 @@ const CLIENT_SECRET = 'dojo-oauth-secret';
 type Person = { sub: string; email: string; name?: string; email_verified?: boolean };
 
 describe(`Sign in with Dojo [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let app: ReturnType<typeof serve>;
   let stub: ReturnType<typeof serve>;
   let baseURL: string;

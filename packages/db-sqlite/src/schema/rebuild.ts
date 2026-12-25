@@ -1,19 +1,23 @@
-import { columnList, createIndex, dropIndex } from './guard.js';
+import {
+  columnList,
+  createIndex,
+  createNew,
+  dropIndex,
+  dropTable,
+  newTable,
+  quotedName,
+} from './guard.js';
 import type { LiveSchema } from './live.js';
 
 /** A column of the schema a push is building; `hasDefault` means an SQL DEFAULT, not a JavaScript one. */
 export type NewColumn = { name: string; notNull: boolean; hasDefault: boolean };
 
-const quoted = String.raw`[\`"]?([^\`"\s;(]+)[\`"]?`;
-
 const copy = new RegExp(
-  String.raw`^(\s*INSERT\s+INTO\s+[\`"]?__new_([^\`"\s;(]+)[\`"]?\s*)\(([^)]*)\)(\s*SELECT\s+)([\s\S]*?)(\s+FROM\s+${quoted}\s*;?\s*)$`,
+  String.raw`^(\s*INSERT\s+INTO\s+${newTable}\s*)\(([^)]*)\)(\s*SELECT\s+)([\s\S]*?)(\s+FROM\s+${quotedName}\s*;?\s*)$`,
   'i',
 );
 
-const createNew = /^\s*CREATE\s+TABLE\s+[`"]?__new_([^`"\s;(]+)/i;
-const dropTable = new RegExp(String.raw`^\s*DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?${quoted}`, 'i');
-const deleteFrom = new RegExp(String.raw`^\s*DELETE\s+FROM\s+${quoted}\s*;?\s*$`, 'i');
+const deleteEveryRow = new RegExp(String.raw`^\s*DELETE\s+FROM\s+${quotedName}\s*;?\s*$`, 'i');
 
 /**
  * Trims each drizzle-kit rebuild copy (`INSERT INTO __new_<t>(…) SELECT … FROM <t>`) to the columns the
@@ -70,7 +74,7 @@ export function keepDefaultedRows(
   const kept: string[] = [];
 
   for (const statement of statements) {
-    const deleted = deleteFrom.exec(statement)?.[1];
+    const deleted = deleteEveryRow.exec(statement)?.[1];
 
     if (deleted !== undefined && defaulted(deleted)) {
       emptied.add(deleted);

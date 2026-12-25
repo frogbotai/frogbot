@@ -84,7 +84,7 @@ export default await buildTestConfig({
   plugins: [
     apiKeysPlugin({
       authCollection: 'accounts',
-      collectionSlug: 'credentials',
+      overrides: { slug: 'credentials' },
       tokenPrefix: 'test',
       headerNames: ['x-service-key'],
     }),

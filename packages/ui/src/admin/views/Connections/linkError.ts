@@ -1,11 +1,11 @@
+import { serverMessage } from '../../utilities/serverMessage.js';
+
 /** The message for a failed link request; the server's own text when it sends one. */
 export async function linkError(response: Response): Promise<string> {
   if (response.status === 400 || response.status === 422 || response.status === 502) {
-    const body: unknown = await response.json().catch(() => undefined);
-    const message = (body as { errors?: { message?: unknown }[] } | undefined)?.errors?.[0]
-      ?.message;
+    const message = serverMessage(await response.json().catch(() => undefined));
 
-    if (typeof message === 'string') return message;
+    if (message) return message;
   }
 
   if (response.status === 401) return 'Your session has expired. Sign in and try again.';

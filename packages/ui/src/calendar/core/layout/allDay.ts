@@ -26,8 +26,6 @@ export type WeekRowLayout = {
 export const DAY_ROW_PITCH = 22;
 export const DAY_BAR_HEIGHT = 20;
 
-const MINUTES_PER_HOUR = 60;
-
 /** Start day, then longer first, then id, so twins never swap between renders. */
 export function compareDayItems(a: DayItem, b: DayItem): number {
   return (
@@ -41,9 +39,8 @@ const overlaps = (a: DayItem, b: DayItem) => a.first <= b.last && b.first <= a.l
 
 /**
  * Packs items into rows once, on their real dates, so a bar keeps its row every week it appears
- * in and "next week" never reshuffles. Own code from the saas-views `allday/VERDICT.md`
- * recommended rule (owner-approved 2026-12-07) and upgrade 108, restating logic-specs §3: each
- * item takes the lowest row no overlapping item already holds; inclusive ends overlap.
+ * in and "next week" never reshuffles: each item takes the lowest row no overlapping item already
+ * holds; inclusive ends overlap.
  */
 export function packRows(items: DayItem[]): Map<string, number> {
   const sorted = [...items].sort(compareDayItems);
@@ -169,16 +166,4 @@ export function layoutWeekRow(
 /** The all-day row's height in px: 4 px of padding plus a 22 px pitch per row, at least 26 px. */
 export function allDayHeight(rows: number, { cap = 4, expanded = false } = {}): number {
   return Math.max(26, 4 + DAY_ROW_PITCH * (expanded ? rows : Math.min(rows, cap)));
-}
-
-/**
- * Whether a timed event belongs in the all-day row: about a day or more of real time, read
- * through daylight-saving changes (logic-specs §13). `elapsedMinutes` is the real duration;
- * `reachesNextDay` is whether the end is at or past the start's wall-clock time on the next day.
- */
-export function isMultiDay(elapsedMinutes: number, reachesNextDay: boolean): boolean {
-  return (
-    elapsedMinutes >= 25 * MINUTES_PER_HOUR - 1 ||
-    (elapsedMinutes >= 23 * MINUTES_PER_HOUR - 1 && reachesNextDay)
-  );
 }

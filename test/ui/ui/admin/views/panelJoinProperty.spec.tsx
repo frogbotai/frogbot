@@ -52,7 +52,7 @@ vi.mock('@payloadcms/ui', () => {
   };
 });
 
-vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
+vi.mock('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanel: () => ({
     collectionSlug: 'todos',
     create: vi.fn(),

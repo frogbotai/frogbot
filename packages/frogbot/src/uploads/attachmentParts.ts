@@ -113,7 +113,7 @@ function isUntyped(type: string): boolean {
   return !type || type === 'application/octet-stream';
 }
 
-function certainKind({ mediaType, filename }: AttachmentFile): 'image' | 'pdf' | undefined {
+export function certainKind({ mediaType, filename }: AttachmentFile): 'image' | 'pdf' | undefined {
   const type = normalizeType(mediaType);
 
   if (type === 'image' || IMAGE_TYPES.has(type)) return 'image';
@@ -149,10 +149,6 @@ export function looksLikeText(bytes: Uint8Array): boolean {
   }
 
   return control / sample.length <= 0.3;
-}
-
-export function kindIsCertain(file: AttachmentFile): boolean {
-  return certainKind(file) !== undefined;
 }
 
 export function attachmentKind({

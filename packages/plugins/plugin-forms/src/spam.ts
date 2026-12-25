@@ -1,6 +1,5 @@
 import type { FrogBot } from 'frogbot';
 
-import { withLock } from './closing.js';
 import type { FormsPluginOptions, FormsTurnstileOptions } from './types.js';
 
 /** The hidden input's name. It looks like nothing a browser would autofill. */
@@ -75,7 +74,7 @@ export async function takeRateLimit(
 ): Promise<RateLimitResult> {
   const { key, remaining } = rateWindow(ip, window, now);
 
-  return withLock(frogbot, `plugin-forms:rate-lock:${ip}`, async () => {
+  const take = async (): Promise<RateLimitResult> => {
     const stored = await frogbot.kv.get(key);
     const count = typeof stored === 'number' ? stored : 0;
 
@@ -84,7 +83,9 @@ export async function takeRateLimit(
     await frogbot.kv.set(key, count + 1, { ttl: remaining });
 
     return { allowed: true };
-  });
+  };
+
+  return frogbot.kv.lock(`plugin-forms:rate-lock:${ip}`, 30_000, take, { wait: 5_000 });
 }
 
 /** Whether `ip` has used up the current window, without counting this request. */

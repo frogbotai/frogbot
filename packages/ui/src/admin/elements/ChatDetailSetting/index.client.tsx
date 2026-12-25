@@ -1,15 +1,11 @@
 'use client';
 
 import type { ChatDetail } from '@frogbotai/protocol';
-import {
-  FieldDescription,
-  FieldLabel,
-  ReactSelect,
-  usePreferences,
-  useTranslation,
-} from '@payloadcms/ui';
+import { FieldDescription, FieldLabel, ReactSelect, usePreferences } from '@payloadcms/ui';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+
+import { useTranslate } from '../../views/notify.js';
 
 const CHAT_DETAIL_PREFERENCE = 'chat-detail';
 
@@ -49,8 +45,7 @@ function useSettingsSlot(pathname: string) {
 
 function ChatDetailSelect() {
   const { getPreference, setPreference } = usePreferences();
-  const { i18n } = useTranslation();
-  const t = (key: string) => i18n.t(key as Parameters<typeof i18n.t>[0]);
+  const t = useTranslate();
   const [value, setValue] = useState<ChatDetailPick>();
 
   useEffect(() => {

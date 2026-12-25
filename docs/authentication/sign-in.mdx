@@ -327,11 +327,11 @@ The [two-factor plugin](/plugins/two-factor) asks for a code from an authenticat
 Any other second step, such as accepting terms, can use the same pair, but not together with two-factor sign-in. See [Limits](/plugins/two-factor#limits).
 
 ```ts
-import { twoFactor } from '@frogbotai/plugin-two-factor'
+import { twoFactorPlugin } from '@frogbotai/plugin-two-factor'
 
 export default buildConfig({
   collections: [Users],
-  plugins: [twoFactor({ issuer: 'Acme', require: ({ user }) => user.role === 'admin' })],
+  plugins: [twoFactorPlugin({ issuer: 'Acme', require: ({ user }) => user.role === 'admin' })],
 })
 ```
 

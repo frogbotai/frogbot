@@ -1,6 +1,11 @@
 'use client';
 
-import { type RefObject, useEffect, useLayoutEffect, useState } from 'react';
+import { type RefObject, useCallback, useLayoutEffect, useState } from 'react';
+
+import { useRowsChange } from './useRowsChange.js';
+
+/** Payload's list table, without the copy it draws under the pointer while a row is dragged. */
+export const LIST_TABLE = '.table:not(.table--drag-preview)';
 
 const ORDER = ['more', 'add', 'subtotal'] as const;
 
@@ -58,22 +63,13 @@ export function useContainerTable(
 ): HTMLTableElement | null {
   const [table, setTable] = useState<HTMLTableElement | null>(null);
 
-  useEffect(() => {
-    const container = containerRef.current;
-
-    if (!container) return;
-
-    const update = () =>
-      setTable(container.querySelector<HTMLTableElement>('.table:not(.table--drag-preview) table'));
-
-    update();
-
-    const observer = new MutationObserver(update);
-
-    observer.observe(container, { childList: true, subtree: true });
-
-    return () => observer.disconnect();
-  }, [containerRef]);
+  useRowsChange(
+    containerRef,
+    useCallback(
+      (container) => setTable(container.querySelector<HTMLTableElement>(`${LIST_TABLE} table`)),
+      [],
+    ),
+  );
 
   return table;
 }

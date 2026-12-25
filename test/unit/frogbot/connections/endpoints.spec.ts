@@ -206,6 +206,19 @@ describe('OAuth linking endpoints', () => {
     );
   });
 
+  it.each(['control', '//evil.test', '/\\evil.test'])(
+    'names an admin route of %j as a setup error when no returnTo is given',
+    async (admin) => {
+      const f = fixture();
+      f.config.routes.admin = admin;
+
+      const response = await routed(() => f.endpoints[0].handler(f.request()));
+
+      await expect(response.json()).resolves.toMatchObject({ code: 'oauth.configuration' });
+      expect(f.values.size).toBe(0);
+    },
+  );
+
   it.each([
     '/elsewhere?tab=connections#linked',
     'https://app.test/elsewhere?tab=connections#linked',
@@ -257,19 +270,25 @@ describe('OAuth linking endpoints', () => {
     expect(f.values.size).toBe(0);
   });
 
-  it('supports root admin and API routes and a request-origin fallback', async () => {
-    const f = fixture();
-    Object.assign(f.config, { serverURL: '', routes: { api: '/', admin: '/' } });
-    const flow = await f.start();
+  it.each([
+    ['/', '/settings/connections'],
+    ['/control/', '/control/settings/connections'],
+  ])(
+    'returns to the settings of an admin at %s, on the request origin',
+    async (admin, settings) => {
+      const f = fixture();
+      Object.assign(f.config, { serverURL: '', routes: { api: '/', admin } });
+      const flow = await f.start();
 
-    expect(flow.provider.searchParams.get('redirect_uri')).toBe(
-      'https://app.test/connections/example/callback',
-    );
+      expect(flow.provider.searchParams.get('redirect_uri')).toBe(
+        'https://app.test/connections/example/callback',
+      );
 
-    const response = await routed(() => f.endpoints[1].handler(f.request(flow)));
+      const response = await routed(() => f.endpoints[1].handler(f.request(flow)));
 
-    expect(await continuedTo(response)).toBe('/settings/connections');
-  });
+      expect(await continuedTo(response)).toBe(settings);
+    },
+  );
 
   it('allows a browser-bound cross-site callback without req.user and rejects replay', async () => {
     const f = fixture();

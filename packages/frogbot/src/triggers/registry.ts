@@ -1,7 +1,9 @@
-import { assertCron, resolveScheduleCron } from '../agents/resolveScheduleTasks.js';
+import { resolveScheduleCron } from '../agents/resolveScheduleTasks.js';
 import type { AgentConfig, AgentPieceTrigger } from '../agents/types.js';
+import { assertCron } from '../jobs/assertCron.js';
 import { pieceInstanceRuntime, pieceTriggerInstance } from '../pieces/definePiece.js';
 import type { PieceInstance, PieceTriggerReference } from '../pieces/types.js';
+import { parseTriggerInput } from './input.js';
 import type { IngressRegistry } from './types.js';
 
 const DEFAULT_POLL_CRON = '*/5 * * * *';
@@ -40,7 +42,6 @@ export function buildIngressRegistry({
   agents,
 }: {
   agents?: readonly AgentConfig[];
-  instances?: readonly PieceInstance[];
 }): IngressRegistry {
   const registry: IngressRegistry = Object.create(null);
   const mounts = new Map<
@@ -102,13 +103,7 @@ export function buildIngressRegistry({
 
       let input: unknown;
       try {
-        const schema = trigger.trigger.input;
-        if (trigger.input === undefined) {
-          const result = schema.safeParse(undefined);
-          input = result.success ? result.data : schema.parse({});
-        } else {
-          input = schema.parse(trigger.input);
-        }
+        input = parseTriggerInput(trigger.trigger.input, trigger.input);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         throw new Error(

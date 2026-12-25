@@ -1,3 +1,5 @@
+import type { Where } from 'payload';
+
 import type { Access, CollectionAccess } from '../../collections/config/types.js';
 import type { CollectionConfig } from '../../collections/config/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
@@ -10,20 +12,26 @@ import { type RunPart, summarizeRuns, summaryTools } from '../turn/summaries.js'
 
 export const MESSAGE_USAGE_CONTEXT_KEY = 'frogbotMessageUsage';
 
-export type StoredMessageUsage = Record<string, unknown> & {
+/** Matches the messages that are part of the chat, leaving out the ones still queued to send. */
+export const SENT_MESSAGES: Where = { status: { not_equals: 'queued' } };
+
+export type MessageUsage = {
   inputTokens?: number;
   outputTokens?: number;
   totalTokens?: number;
   reasoningTokens?: number;
   cachedInputTokens?: number;
+  /** The prompt tokens of the reply's last step; the other counts add up every step. */
   lastStepInputTokens?: number;
+  model?: string;
+  provider?: string;
 };
 
 export function mergeUsage(
-  previous: StoredMessageUsage | null | undefined,
-  next: StoredMessageUsage,
-): StoredMessageUsage {
-  const merged: StoredMessageUsage = { ...previous, ...next };
+  previous: MessageUsage | null | undefined,
+  next: MessageUsage,
+): MessageUsage {
+  const merged: MessageUsage = { ...previous, ...next };
 
   for (const key of [
     'inputTokens',
@@ -32,10 +40,8 @@ export function mergeUsage(
     'reasoningTokens',
     'cachedInputTokens',
   ] as const) {
-    const value = (previous?.[key] ?? 0) + (next[key] ?? 0);
-
-    if (value !== 0 || previous?.[key] !== undefined || next[key] !== undefined) {
-      merged[key] = value;
+    if (previous?.[key] !== undefined || next[key] !== undefined) {
+      merged[key] = (previous?.[key] ?? 0) + (next[key] ?? 0);
     }
   }
 
@@ -168,8 +174,8 @@ export function defaultMessagesCollection({
     hooks: {
       beforeChange: [
         ({ context, data, originalDoc }) => {
-          const usage = context[MESSAGE_USAGE_CONTEXT_KEY] as StoredMessageUsage | undefined;
-          if (usage) data.usage = mergeUsage(originalDoc?.usage as StoredMessageUsage, usage);
+          const usage = context[MESSAGE_USAGE_CONTEXT_KEY] as MessageUsage | undefined;
+          if (usage) data.usage = mergeUsage(originalDoc?.usage as MessageUsage, usage);
 
           if ('parts' in data) {
             data.text = messageText({ role: data.role ?? originalDoc?.role, parts: data.parts });

@@ -4,7 +4,7 @@ import type {
   AuthStrategyFunction,
   AuthStrategyFunctionArgs,
   AuthStrategyResult,
-  FrogBotInstance,
+  FrogBot,
   FrogBotRequest,
   TypedUser,
 } from 'frogbot';
@@ -12,7 +12,7 @@ import { expectTypeOf } from 'vitest';
 
 import type { User } from './.generated/frogbot-types.js';
 
-expectTypeOf<AuthStrategyFunctionArgs['frogbot']>().toEqualTypeOf<FrogBotInstance>();
+expectTypeOf<AuthStrategyFunctionArgs['frogbot']>().toEqualTypeOf<FrogBot>();
 expectTypeOf<AuthStrategyFunctionArgs['req']>().toEqualTypeOf<FrogBotRequest | undefined>();
 expectTypeOf<Extract<'payload', keyof AuthStrategyFunctionArgs>>().toEqualTypeOf<never>();
 
@@ -26,7 +26,7 @@ expectTypeOf<NonNullable<AuthConfig['strategies']>>().toEqualTypeOf<AuthStrategy
 export const headerToken: AuthStrategy = {
   name: 'header-token',
   authenticate: async ({ frogbot, headers, req }) => {
-    expectTypeOf(frogbot).toEqualTypeOf<FrogBotInstance>();
+    expectTypeOf(frogbot).toEqualTypeOf<FrogBot>();
     expectTypeOf(req).toEqualTypeOf<FrogBotRequest | undefined>();
 
     const { docs } = await frogbot.find({
@@ -49,6 +49,6 @@ export const synchronousStrategy: AuthStrategy = {
   authenticate: () => ({ user: null }),
 };
 
-export async function authenticateWithoutRequest(frogbot: FrogBotInstance) {
+export async function authenticateWithoutRequest(frogbot: FrogBot) {
   return headerToken.authenticate({ frogbot, headers: new Headers() });
 }
