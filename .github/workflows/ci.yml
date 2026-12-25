@@ -16,7 +16,7 @@ permissions:
 # hands them to the rest as the `packages` artifact, so no job repeats the 4-minute build.
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -24,7 +24,7 @@ jobs:
 
   ci:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -38,7 +38,7 @@ jobs:
 
   unit:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -52,7 +52,7 @@ jobs:
 
   ui:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -68,7 +68,7 @@ jobs:
   # `pnpm check` leaves out because it takes about 10 minutes.
   typed-lint:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -80,7 +80,7 @@ jobs:
   # errors with the baseline, exactly as `pnpm check test-types` does on one machine.
   test-types-shard:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -100,7 +100,7 @@ jobs:
 
   test-types:
     needs: test-types-shard
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
@@ -118,7 +118,7 @@ jobs:
   tests:
     if: always()
     needs: [build, ci, unit, ui, typed-lint, test-types-shard, test-types]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 5
     steps:
       - run: '[ "${{ !contains(needs.*.result, ''failure'') && !contains(needs.*.result, ''cancelled'') && !contains(needs.*.result, ''skipped'') }}" = true ]'
