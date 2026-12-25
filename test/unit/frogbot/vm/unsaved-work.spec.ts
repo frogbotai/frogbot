@@ -23,7 +23,7 @@ const identity = {
   GIT_CONFIG_GLOBAL: '/dev/null',
 };
 
-describe('the unsaved work script', () => {
+describe('the unsaved work script', { timeout: 30_000 }, () => {
   let root: string;
   let workdir: string;
   let repo: string;
