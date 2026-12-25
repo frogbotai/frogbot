@@ -3,6 +3,7 @@ import { getFromImportMap } from 'payload/shared';
 import type { ComponentType } from 'react';
 
 import { TIMELINE_MODES, TIMELINE_ZOOMS, type TimelineMode } from '../../../timeline/core.js';
+import { fitRange } from '../../../timeline/fit.js';
 import { pickLexicalIndex } from '../../elements/CommandPalette/buildPaletteModel.js';
 import { isDateOnly } from '../../fields/formatRecordDate.js';
 import { getOptionColors } from '../../fields/optionColor.js';
@@ -22,7 +23,7 @@ import { RememberRange } from '../viewPreference.client.js';
 import { isQueryError, resolveViewSetup } from '../viewSetup.js';
 import { resolveWeekStart } from '../weekStart.js';
 import { getTimelineBandState, type TimelinePreferenceValue } from './bands.js';
-import { fitTimeline, fitTimelineFallback, planTimelineFit } from './fit.js';
+import { fitTimeline, planTimelineFit } from './fit.js';
 import { type TimelineRow, TimelineViewClient } from './TimelineView.client.js';
 
 export async function TimelineView(input: AdminViewServerProps) {
@@ -75,6 +76,7 @@ export async function TimelineView(input: AdminViewServerProps) {
     queryMode,
   });
 
+  const today = new Date().toISOString().slice(0, 10);
   const fitMode = plan.mode ? undefined : chosenMode;
   const fitted =
     plan.date || plan.mode
@@ -87,18 +89,16 @@ export async function TimelineView(input: AdminViewServerProps) {
           modes,
           req,
           start: timeline.start,
+          today,
         }).catch((error: unknown) => {
           if (!isQueryError(error)) throw error;
 
-          return fitTimelineFallback({ mode: fitMode, modes });
+          return fitRange({ items: [], mode: fitMode, modes, today });
         })
       : undefined;
 
   const mode = plan.mode && fitted ? fitted.mode : chosenMode;
-  const date =
-    plan.date && fitted
-      ? fitted.date
-      : queryDate || preferenceValue?.date || new Date().toISOString().slice(0, 10);
+  const date = plan.date && fitted ? fitted.date : queryDate || preferenceValue?.date || today;
 
   const groupBy = groupByPath(
     resolveGroupBy({ configuredGroupBy: timeline.groupBy, query: setup.query }),
