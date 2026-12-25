@@ -30,8 +30,6 @@ import {
 
 const TEST_MODEL = 'test/gpt-4.1-mini' as AgentModelId;
 
-vi.mock('frogbot/pieces', () => import('../../../../packages/frogbot/src/exports/pieces.js'));
-
 const webhookSecret = 'linear-questions-database-secret';
 const modelPort = testPort(3987);
 const frog = { id: 'linear-frog', name: 'Frog', email: 'frog@example.com' };

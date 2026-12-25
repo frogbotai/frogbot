@@ -13,8 +13,6 @@ import {
   type TeamsServer,
 } from '../frogbot/channels/teamsFixtures.js';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 const call = {
   toolCallId: 'call-1',
   toolName: 'question',

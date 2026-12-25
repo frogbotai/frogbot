@@ -1,12 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
-vi.mock(
-  '@frogbotai/piece-google',
-  () => import('../../../packages/pieces/piece-google/src/index.js'),
-);
-
 import {
   callRawRequest,
   type RawRequestRow,

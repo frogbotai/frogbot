@@ -10,8 +10,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { sqliteAdapter } from '../../../packages/db-sqlite/src/index.js';
 import { resolveJobsConfig } from '../../../packages/frogbot/src/jobs/config.js';
 
-vi.mock('frogbot/internal', () => import('../../../packages/frogbot/src/exports/internal.js'));
-
 const payload = new BasePayload();
 
 const statements: string[] = [];

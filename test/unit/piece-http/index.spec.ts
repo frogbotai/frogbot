@@ -8,8 +8,6 @@ import { isPrivateAddress } from '../../../packages/pieces/piece-http/src/addres
 import { createHttp } from '../../../packages/pieces/piece-http/src/index.js';
 import { privateAddresses, publicAddresses } from '../../__helpers/shared/privateAddresses.js';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 const lookups = vi.hoisted(() => ({ rebind: false, calls: 0 }));
 
 vi.mock('node:dns/promises', async (original) => {

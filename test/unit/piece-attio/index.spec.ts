@@ -2,8 +2,6 @@ import { createHmac } from 'node:crypto';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { attioActions, createAttio } from '../../../packages/pieces/piece-attio/src/index.js';
 
 const auth = { accessToken: 'attio-token' };

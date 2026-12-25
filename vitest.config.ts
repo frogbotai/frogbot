@@ -1,10 +1,49 @@
-import { existsSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import { defineConfig } from 'vitest/config';
 
 const packageRoots = ['packages', 'packages/plugins', 'packages/pieces'];
+
+function resolveFromPackage(source: string, importer: string) {
+  const parts = relative(process.cwd(), importer).split(sep);
+  let root =
+    parts[0] === 'test' && ['ui', 'unit'].includes(parts[1]) && parts[2]
+      ? packageRoots
+          .map((path) => join(path, parts[2]))
+          .find((path) => existsSync(join(path, 'package.json')))
+      : undefined;
+
+  let current = dirname(importer);
+
+  while (!root && current.startsWith(process.cwd())) {
+    if (existsSync(join(current, 'package.json'))) root = current;
+    current = dirname(current);
+  }
+
+  if (!root) return;
+  try {
+    return createRequire(resolve(root, 'package.json')).resolve(source);
+  } catch {
+    return;
+  }
+}
+
+function workspaceSource() {
+  return {
+    name: 'workspace-source',
+    enforce: 'pre' as const,
+    resolveId(source: string, importer?: string) {
+      if (!importer || !/^(frogbot|@frogbotai\/[^/]+)(\/|$)/.test(source)) return;
+
+      const file = resolveFromPackage(source, importer);
+      const path = file?.replace('/dist/', '/src/').replace(/\.js$/, '');
+
+      return [`${path}.ts`, `${path}.tsx`].find((candidate) => existsSync(candidate));
+    },
+  };
+}
 
 function packageTestResolver() {
   return {
@@ -19,43 +58,40 @@ function packageTestResolver() {
         return;
       }
 
-      const parts = relative(process.cwd(), importer).split(sep);
-      let root =
-        parts[0] === 'test' && ['ui', 'unit'].includes(parts[1]) && parts[2]
-          ? packageRoots
-              .map((path) => join(path, parts[2]))
-              .find((path) => existsSync(join(path, 'package.json')))
-          : undefined;
-
-      let current = dirname(importer);
-
-      while (!root && current.startsWith(process.cwd())) {
-        if (existsSync(join(current, 'package.json'))) root = current;
-        current = dirname(current);
-      }
-
-      if (!root) return;
-      try {
-        return createRequire(resolve(root, 'package.json')).resolve(source);
-      } catch {
-        return;
-      }
+      return resolveFromPackage(source, importer);
     },
   };
 }
+
+const replacesModules = globSync('test/unit/**/*.spec.ts').filter((file) =>
+  /\bvi\.(mock|doMock|resetModules)\(/.test(readFileSync(file, 'utf8')),
+);
+
+const createFirstUser = /@payloadcms\/ui\/dist\/views\/CreateFirstUser\//;
 
 export default defineConfig({
   test: {
     watch: false,
     projects: [
       {
-        plugins: [packageTestResolver()],
+        plugins: [workspaceSource(), packageTestResolver()],
         test: {
           name: 'unit',
           include: ['test/unit/**/*.spec.ts'],
-          exclude: ['**/node_modules/**', '**/dist/**', '**/.next/**'],
+          exclude: ['**/node_modules/**', '**/dist/**', '**/.next/**', ...replacesModules],
           environment: 'node',
-          server: { deps: { inline: [/@payloadcms\/ui\/dist\/views\/CreateFirstUser\//] } },
+          isolate: false,
+          setupFiles: ['./test/unit/setup.ts'],
+          server: { deps: { inline: [createFirstUser] } },
+        },
+      },
+      {
+        plugins: [workspaceSource(), packageTestResolver()],
+        test: {
+          name: 'unit-isolated',
+          include: replacesModules,
+          environment: 'node',
+          server: { deps: { inline: [createFirstUser] } },
         },
       },
       {

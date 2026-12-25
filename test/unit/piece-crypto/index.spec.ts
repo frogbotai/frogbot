@@ -7,8 +7,6 @@ vi.mock('../../../packages/frogbot/src/getFrogBot.js', () => ({
   createDefaultRequest: vi.fn(),
 }));
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { createCrypto } from '../../../packages/pieces/piece-crypto/src/index.js';
 
 const crypto = createCrypto();

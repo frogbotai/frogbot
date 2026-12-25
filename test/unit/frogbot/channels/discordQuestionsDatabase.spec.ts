@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { BasePayload } from 'payload';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { sqliteAdapter } from '../../../../packages/db-sqlite/src/index.js';
 import type { AgentModelId } from '../../../../packages/frogbot/src/agents/types.js';
@@ -37,8 +37,6 @@ import {
 } from './discordFixtures.js';
 
 const TEST_MODEL = 'test/gpt-4.1-mini' as AgentModelId;
-
-vi.mock('frogbot/pieces', () => import('../../../../packages/frogbot/src/exports/pieces.js'));
 
 const modelPort = testPort(3983);
 const allowed = ['U1', 'U2', 'U3'];
