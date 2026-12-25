@@ -161,10 +161,10 @@ function useHost(): Refresh {
 
   const refresh = useCallback(() => {
     const { known, router } = latest.current;
-    const { pathname, search } = window.location;
+    const { search } = window.location;
 
     if (new URLSearchParams(search).toString() === known) router.refresh();
-    else void router.replace(`${pathname}${search}`, { scroll: false });
+    else void router.replace(search || '?', { scroll: false });
   }, []);
 
   latest.current = { known, router };

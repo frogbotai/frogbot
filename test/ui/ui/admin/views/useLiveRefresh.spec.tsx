@@ -50,7 +50,7 @@ describe('useLiveRefresh', () => {
     unmount();
   });
 
-  it('keeps query params Next.js has not heard of, by navigating to the URL on screen', () => {
+  it('keeps query params Next.js has not heard of, by navigating to the query on screen, which gets no second basePath', () => {
     window.history.replaceState(null, '', '/collections/tasks?search=a%20b&limit=50');
     known.search = 'search=a+b';
 
@@ -59,9 +59,7 @@ describe('useLiveRefresh', () => {
     act(() => void result.current());
 
     expect(refresh).not.toHaveBeenCalled();
-    expect(replace).toHaveBeenCalledExactlyOnceWith('/collections/tasks?search=a%20b&limit=50', {
-      scroll: false,
-    });
+    expect(replace).toHaveBeenCalledExactlyOnceWith('?search=a%20b&limit=50', { scroll: false });
 
     unmount();
     window.history.replaceState(null, '', '/');
