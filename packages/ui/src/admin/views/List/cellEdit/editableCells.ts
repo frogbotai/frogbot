@@ -1,6 +1,5 @@
 import { isId } from 'frogbot/internal';
 import type { Field, PayloadRequest, SanitizedCollectionConfig, Where } from 'payload';
-import { flattenTopLevelFields } from 'payload/shared';
 
 import { getPath } from '../../cells.js';
 import { type AnyField, readField, resolveFieldAtPath } from '../../fieldPath.js';
@@ -146,17 +145,10 @@ export function readCellValues({
  * condition reads sibling values the row doesn't hold, so such a cell keeps loading its record.
  */
 export function isUnconditional(fields: Field[], path: string): boolean {
-  let level: Field[] = fields;
+  const found = resolveFieldAtPath(fields, path);
 
-  for (const part of path.split('.')) {
-    const field = (flattenTopLevelFields(level) as Field[]).find(
-      (item) => 'name' in item && item.name === part,
-    );
-
-    if (!field || field.admin?.condition) return false;
-
-    level = 'fields' in field ? field.fields : [];
-  }
-
-  return true;
+  return (
+    found !== undefined &&
+    [...found.parents, readField(found.field)].every(({ admin }) => !admin?.condition)
+  );
 }

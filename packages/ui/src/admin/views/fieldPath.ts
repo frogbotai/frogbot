@@ -4,11 +4,16 @@ export type AnyField = { type: string };
 /** The parts of a field the cell-edit rule reads. */
 export type FieldLookup = {
   access?: { update?: unknown };
-  admin?: { disabled?: boolean | { field?: boolean }; hidden?: boolean; readOnly?: boolean };
+  admin?: {
+    condition?: unknown;
+    disabled?: boolean | { field?: boolean };
+    hidden?: boolean;
+    readOnly?: boolean;
+  };
   fields?: AnyField[];
   hidden?: boolean;
   name?: string;
-  tabs?: Array<{ fields: AnyField[]; name?: string }>;
+  tabs?: Array<FieldLookup & { fields: AnyField[] }>;
   virtual?: boolean | string;
 };
 
@@ -17,9 +22,9 @@ export function readField(field: AnyField): FieldLookup {
   return field as FieldLookup;
 }
 
-type Step<TField> = ({ field: TField } | { tab: { fields: AnyField[]; name: string } }) & {
-  containers: FieldLookup[];
-};
+type Step<TField> = (
+  { field: TField } | { tab: FieldLookup & { fields: AnyField[]; name: string } }
+) & { containers: FieldLookup[] };
 
 /**
  * A field found by dot path. `parents` are the groups and tabs above it, named ones with a
@@ -39,7 +44,7 @@ function findStep<TField extends AnyField>(
     if (fieldName === name) return { containers: [], field };
 
     for (const tab of field.type === 'tabs' ? (tabs ?? []) : []) {
-      if (tab.name === name) return { containers: [lookup], tab: { fields: tab.fields, name } };
+      if (tab.name === name) return { containers: [lookup], tab: { ...tab, name } };
 
       const found = tab.name ? undefined : findStep(tab.fields as TField[], name);
 
