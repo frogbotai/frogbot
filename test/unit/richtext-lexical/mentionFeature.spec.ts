@@ -26,7 +26,7 @@ import { editorConfigFactory } from '@payloadcms/richtext-lexical';
 import type { SanitizedConfig } from 'payload';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 const config = {
   admin: { user: 'people' },
@@ -149,6 +149,30 @@ describe('MentionFeature', () => {
         { auth: false, avatarFields: [], label: 'posts', slug: 'posts', titleField: 'id' },
       ],
     });
+  });
+
+  it("looks names up in the app's default locale when every locale is read", async () => {
+    const { features } = editorConfigFactory.fromFeatures({
+      config: { ...config, localization: { defaultLocale: 'es' } } as unknown as SanitizedConfig,
+      features: [MentionFeature()],
+    });
+
+    const load = vi.fn((_key: string) => Promise.resolve({ id: 7, name: 'Samuel' }));
+    const node = mention(7, 'Sam');
+    const populationPromises: Promise<void>[] = [];
+
+    for (const hook of features.nodeHooks?.afterRead?.get('mention') ?? []) {
+      await hook({
+        node,
+        populationPromises,
+        req: { locale: 'all', payloadDataLoader: { load } },
+      } as unknown as Parameters<typeof hook>[0]);
+    }
+
+    await Promise.all(populationPromises);
+
+    expect(load.mock.calls[0]?.[0]).toContain('"es"');
+    expect(node.label).toBe('Samuel');
   });
 
   it('rejects a collection that does not exist', () => {
