@@ -1,7 +1,10 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { viewRecordIds } from '../../../../../packages/ui/src/admin/views/panel/recordSteps.js';
+import {
+  adjacentRecord,
+  viewRecordIds,
+} from '../../../../../packages/ui/src/admin/views/panel/recordSteps.js';
 
 describe('viewRecordIds', () => {
   it('follows data-record-order over DOM order, and counts a multi-day record once', () => {
@@ -26,5 +29,22 @@ describe('viewRecordIds', () => {
     );
 
     expect(viewRecordIds(container)).toEqual(['b', 'a']);
+  });
+
+  it('stops a step at a group whose rows are still to load, instead of skipping it', () => {
+    const { container } = render(
+      <div>
+        <div data-record-id="a" />
+        <div data-rows-pending="" />
+        <div data-rows-pending="" />
+        <div data-record-id="b" />
+      </div>,
+    );
+
+    const ids = viewRecordIds(container);
+
+    expect(ids).toEqual(['a', '', '', 'b']);
+    expect(adjacentRecord(ids, 'a', 1)).toBe('');
+    expect(adjacentRecord(ids, 'b', -1)).toBe('');
   });
 });

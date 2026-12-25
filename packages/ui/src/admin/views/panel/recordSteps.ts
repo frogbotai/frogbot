@@ -1,4 +1,5 @@
 const RECORDS = '.table tbody > tr, [data-record-id]';
+const UNLOADED = '[data-rows-pending]';
 
 /** The record id of a list row, from its `data-id` or the hidden id cell. */
 export function rowRecordId(row: HTMLElement): string | undefined {
@@ -9,14 +10,18 @@ export function rowRecordId(row: HTMLElement): string | undefined {
  * The ids of the records a view shows, once each, in the order it shows them: list rows top to
  * bottom, board columns left to right and their cards top to bottom. A view whose DOM order isn't
  * its reading order, such as the calendar, sets `data-record-order` on each record. Records
- * inside `skip`, the panel itself, don't count.
+ * inside `skip`, the panel itself, don't count. An empty id stands for records still to load, so
+ * a step onto them waits instead of skipping them.
  */
 export function viewRecordIds(view: Element, skip?: Element | null): string[] {
-  const orders = new Map<string, number>();
+  const orders = new Map<string | symbol, number>();
 
-  for (const element of view.querySelectorAll<HTMLElement>(RECORDS)) {
+  for (const element of view.querySelectorAll<HTMLElement>(`${RECORDS}, ${UNLOADED}`)) {
     if (skip?.contains(element)) continue;
-    const id = element.dataset.recordId ?? rowRecordId(element);
+    const id = element.matches(UNLOADED)
+      ? Symbol('unloaded')
+      : (element.dataset.recordId ?? rowRecordId(element));
+
     if (!id || orders.has(id)) continue;
 
     const order = Number(element.dataset.recordOrder);
@@ -24,7 +29,7 @@ export function viewRecordIds(view: Element, skip?: Element | null): string[] {
     orders.set(id, Number.isFinite(order) && element.dataset.recordOrder ? order : orders.size);
   }
 
-  return [...orders].sort((a, b) => a[1] - b[1]).map(([id]) => id);
+  return [...orders].sort((a, b) => a[1] - b[1]).map(([id]) => (typeof id === 'string' ? id : ''));
 }
 
 /** The element of the record `id` in the view, outside `skip`: its card, chip, bar or list row. */

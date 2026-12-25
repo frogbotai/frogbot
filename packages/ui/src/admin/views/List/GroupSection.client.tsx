@@ -13,7 +13,7 @@ import {
 } from '@payloadcms/ui';
 import type { OptionColor } from 'frogbot';
 import type { PaginatedDocs, ViewTypes, Where } from 'payload';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { OptionPill } from '../../../components/option-pill.js';
 import { useDelayedFlag } from '../../../hooks/use-delayed-flag.js';
@@ -24,6 +24,7 @@ import { onPreferenceReset } from '../preferences.js';
 import { useRefreshNow } from '../records/useLiveRefresh.js';
 import { PROGRESS_DELAY } from '../states/useViewStates.js';
 import { GroupLoadMore } from './GroupLoadMore.client.js';
+import { useLoadedGroup } from './GroupRows.client.js';
 import { InlineAddRows } from './InlineAdd.client.js';
 import type { InlineAddSetup } from './inlineAddFields.js';
 import { ListSkeleton } from './ListSkeleton.js';
@@ -40,7 +41,7 @@ export type GroupSectionProps = {
   collectionSlug: string;
   color?: OptionColor;
   count: number;
-  /** The group's page of rows; absent while collapsed or empty. */
+  /** The group's page of rows; absent when it's collapsed or empty, or its rows load later. */
   data?: PaginatedDocs;
   groupKey: string;
   /** The group's "+ Add" row; absent when the list adds no rows inline. */
@@ -53,6 +54,7 @@ export type GroupSectionProps = {
   /** How many more rows "Load more" asks for: the list's page size. */
   step: number;
   tableId: string;
+  value: unknown;
   viewType?: ViewTypes;
   where: Where;
 };
@@ -62,7 +64,8 @@ export type GroupSectionProps = {
  * the label, the count, the group's selection and page controls, and "+ Add" prefilled with the
  * group's value. An expanded group ends with an add row that saves in place; the header's "+ Add"
  * opens it, or the create form while the group is collapsed or adds nothing inline. Collapsing
- * is saved per user per view. Selecting across pages is off, because
+ * is saved per user per view. A group the page left out keeps the height of its rows until they
+ * show, so the list doesn't jump. Selecting across pages is off, because
  * Payload's bulk delete would drop the group's filter and delete matching rows in every group.
  */
 export function GroupSection({
@@ -81,13 +84,12 @@ export function GroupSection({
   prefill,
   step,
   tableId,
+  value,
   viewType,
   where,
 }: GroupSectionProps) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
-  const [opening, loadRows] = useRefreshNow();
   const [, refreshNow] = useRefreshNow();
-  const skeleton = useDelayedFlag(opening, PROGRESS_DELAY);
   const { setPreference } = usePreferences();
   const { getEntityConfig } = useConfig();
   const [CreateDrawer, , drawer] = useDocumentDrawer({ collectionSlug });
@@ -95,6 +97,17 @@ export function GroupSection({
   const contentId = `${tableId}-content`;
   const contentRef = useRef<HTMLDivElement>(null);
   const [openSignal, setOpenSignal] = useState(0);
+  const loadsLater = !data && !collapsed && count > 0;
+  const loaded = useLoadedGroup({
+    active: loadsLater,
+    containerRef: contentRef,
+    group: { key: groupKey, label, value },
+  });
+
+  const page = data ?? loaded.data;
+  const table = loaded.Table ?? children;
+  const skeleton = useDelayedFlag(loadsLater && !table, PROGRESS_DELAY);
+  const docs = page?.docs ?? [];
 
   useEffect(() => onPreferenceReset(preferenceKey, () => setCollapsed(false)), [preferenceKey]);
 
@@ -107,11 +120,7 @@ export function GroupSection({
       ...current,
       collapsed: toggleCollapsed(current?.collapsed, groupKey, next),
     }));
-
-    if (!next && !children && count > 0) loadRows();
   };
-
-  const docs = data?.docs ?? [];
 
   return (
     <TableSection
@@ -125,7 +134,7 @@ export function GroupSection({
         .join(' ')}
       data-group-id={groupKey}
     >
-      <SelectionProvider docs={docs} totalDocs={data?.totalDocs ?? 0}>
+      <SelectionProvider docs={docs} totalDocs={page?.totalDocs ?? 0}>
         <TableSection.Header className={`${baseClass}__header`}>
           <button
             aria-controls={contentId}
@@ -141,7 +150,7 @@ export function GroupSection({
             {color ? <OptionPill color={color}>{label}</OptionPill> : label}
             <span className={`${baseClass}__count`}>{count}</span>
           </h4>
-          {!collapsed && docs.length > 0 ? (
+          {!collapsed && count > 0 ? (
             <ListSelection
               collectionConfig={collectionConfig}
               hasDeletePermission={access.hasDeletePermission}
@@ -170,20 +179,33 @@ export function GroupSection({
             </Button>
           ) : null}
         </TableSection.Header>
-        {!collapsed && (children || (inlineAdd && count === 0)) ? (
+        {!collapsed && (table || loadsLater || (inlineAdd && count === 0)) ? (
           <TableSection.Content>
-            <div id={contentId} ref={contentRef}>
-              {children}
-              {data ? (
+            <div
+              aria-busy={loaded.loading || undefined}
+              className={`${baseClass}__content`}
+              data-rows-pending={loadsLater && !loaded.Table ? '' : undefined}
+              id={contentId}
+              ref={contentRef}
+              style={
+                {
+                  '--fb-group-height': loaded.height && `${loaded.height}px`,
+                  '--fb-group-rows': Math.min(count, step),
+                } as CSSProperties
+              }
+            >
+              {table}
+              {skeleton ? <ListSkeleton header={false} rows={Math.min(3, count)} /> : null}
+              {table && count > 0 ? (
                 <GroupLoadMore
                   containerRef={contentRef}
                   groupKey={groupKey}
-                  shown={data.docs.length}
+                  shown={page?.docs.length ?? Math.min(count, step)}
                   step={step}
-                  total={data.totalDocs}
+                  total={page?.totalDocs ?? count}
                 />
               ) : null}
-              {inlineAdd ? (
+              {inlineAdd && (table || count === 0) ? (
                 <InlineAddRows
                   autoOpen={count === 0}
                   collectionSlug={collectionSlug}
@@ -193,12 +215,6 @@ export function GroupSection({
                   setup={inlineAdd}
                 />
               ) : null}
-            </div>
-          </TableSection.Content>
-        ) : !collapsed && skeleton ? (
-          <TableSection.Content>
-            <div id={contentId}>
-              <ListSkeleton header={false} rows={Math.min(3, count)} />
             </div>
           </TableSection.Content>
         ) : (

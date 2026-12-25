@@ -48,6 +48,27 @@ export function layoutGroups({
   };
 }
 
+/**
+ * The keys of the groups a list shows with their rows: groups in order until `limit` rows are
+ * reached, and every `pinned` one. The rows of the others load as they come near the screen.
+ */
+export function pickFirstGroups(
+  groups: { key: string; pinned: boolean; rows: number }[],
+  limit: number,
+): Set<string> {
+  const keys = new Set<string>();
+  let rows = 0;
+
+  for (const group of groups) {
+    if (rows >= limit && !group.pinned) continue;
+
+    keys.add(group.key);
+    rows += group.rows;
+  }
+
+  return keys;
+}
+
 /** Adds or removes one key from a list of collapsed group keys, dropping anything malformed. */
 export function toggleCollapsed(collapsed: unknown, key: string, on: boolean): string[] {
   const keys = Array.isArray(collapsed)

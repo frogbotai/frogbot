@@ -49,6 +49,7 @@ vi.mock('@payloadcms/ui', () => {
     usePreferences: () => ({ setPreference, syncPreference: () => undefined }),
     useRouter: () => ({ refresh: panelEvents.refresh }),
     useSearchParams: () => new URLSearchParams(window.location.search),
+    useServerFunctions: () => ({ serverFunction: vi.fn() }),
     useRouteTransition: () => ({ isTransitioning: false }),
     useSelection: () => ({ count: 0, toggleAll: () => undefined }),
     useTranslation: () => ({ i18n: { language: 'en', t: (k: string) => k } }),

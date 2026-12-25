@@ -101,6 +101,7 @@ const props: Omit<GroupSectionProps, 'count'> = {
   prefill: { status: 'todo' },
   step: 50,
   tableId: 't',
+  value: 'todo',
   viewType: 'list',
   where: {},
 };
@@ -207,6 +208,23 @@ describe('empty group add row', () => {
     });
 
     expect(screen.getByRole('button', { name: 'Choose priority' })).toBeTruthy();
+  });
+});
+
+describe('a group whose rows load later', () => {
+  it('keeps the height of its rows and its true count, with the add row at the end', () => {
+    const { container } = render(
+      <GroupSection {...props} count={120}>
+        {table}
+      </GroupSection>,
+    );
+
+    const content = container.querySelector<HTMLElement>('[data-rows-pending]')!;
+
+    expect(content.getAttribute('aria-busy')).toBe('true');
+    expect(content.style.getPropertyValue('--fb-group-rows')).toBe('50');
+    expect(screen.getByRole('heading').textContent).toBe('To do120');
+    expect(screen.queryByRole('button', { name: 'Load 50 more · 70 left' })).not.toBeNull();
   });
 });
 
