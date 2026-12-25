@@ -1,6 +1,7 @@
 import {
   type Access,
   type AccessResult,
+  type AggregateValue,
   definePlugin,
   type Endpoint,
   frogbotError,
@@ -45,16 +46,18 @@ declare module 'frogbot' {
 
 type UsageTotals = UsageReport['totals'];
 
-const METRICS = [
-  'requestCount',
-  'inputTokens',
-  'outputTokens',
-  'cachedInputTokens',
-  'cacheWriteTokens',
-  'reasoningTokens',
-  'totalTokens',
-  'costUSD',
-] as const satisfies readonly (keyof UsageTotals)[];
+const METRICS = {
+  requestCount: { count: true },
+  inputTokens: { sum: 'inputTokens' },
+  outputTokens: { sum: 'outputTokens' },
+  cachedInputTokens: { sum: 'cachedInputTokens' },
+  cacheWriteTokens: { sum: 'cacheWriteTokens' },
+  reasoningTokens: { sum: 'reasoningTokens' },
+  totalTokens: { sum: 'totalTokens' },
+  costUSD: { sum: 'costUSD' },
+} as const satisfies Record<keyof UsageTotals, AggregateValue>;
+
+const metricNames = Object.keys(METRICS) as (keyof UsageTotals)[];
 
 const loggedIn: Access = ({ req }) => Boolean(req.user);
 
@@ -92,20 +95,11 @@ function groupValue(value: unknown, groupBy: UsageReportGroup) {
 }
 
 function emptyTotals(): UsageTotals {
-  return {
-    requestCount: 0,
-    inputTokens: 0,
-    outputTokens: 0,
-    cachedInputTokens: 0,
-    cacheWriteTokens: 0,
-    reasoningTokens: 0,
-    totalTokens: 0,
-    costUSD: 0,
-  };
+  return Object.fromEntries(metricNames.map((name) => [name, 0])) as UsageTotals;
 }
 
 function addTotals(target: UsageTotals, source: UsageTotals): void {
-  for (const metric of METRICS) target[metric] += source[metric];
+  for (const name of metricNames) target[name] += source[name];
 }
 
 function parseRequest(req: FrogBotRequest, groups: ReadonlySet<UsageReportGroup>) {
@@ -163,16 +157,7 @@ function buildReportEndpoint({ slug, groups, access }: ReportEndpointOptions): E
       const result = await req.frogbot.aggregate({
         collection: slug,
         groupBy: query.groupBy === 'day' ? { field: 'requestedAt', by: 'day' } : query.groupBy,
-        values: {
-          requestCount: { count: true },
-          inputTokens: { sum: 'inputTokens' },
-          outputTokens: { sum: 'outputTokens' },
-          cachedInputTokens: { sum: 'cachedInputTokens' },
-          cacheWriteTokens: { sum: 'cacheWriteTokens' },
-          reasoningTokens: { sum: 'reasoningTokens' },
-          totalTokens: { sum: 'totalTokens' },
-          costUSD: { sum: 'costUSD' },
-        },
+        values: METRICS,
         where: {
           and: [
             { requestedAt: { greater_than_equal: query.from } },
