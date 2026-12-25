@@ -1,7 +1,7 @@
-import { nameTaken, toSlug } from '../appSlug.js';
+import { createRefusal, toSlug } from '../appSlug.js';
 import type { Noun } from '../command.js';
 import { dojoJSON, dojoList, segment } from '../dojo.js';
-import { dojoError, dojoStop, ShareError } from '../error.js';
+import { ShareError } from '../error.js';
 import { dojoProgram, done } from '../io.js';
 import { whenPaid } from '../payment.js';
 import { findWorkspace } from '../workspaces.js';
@@ -137,21 +137,7 @@ export const apps: Noun = {
           ),
         );
 
-        if (!created.ok) {
-          const stop = await dojoStop(created.clone(), "Dojo couldn't create the app");
-
-          if (
-            created.status === 409 ||
-            nameTaken(created.status, (await dojoError(created)).body)
-          ) {
-            throw new ShareError(`The name "${appSlug}" is taken on Dojo. Choose another.`, 1, {
-              code: 'name_taken',
-              status: created.status,
-            });
-          }
-
-          throw stop;
-        }
+        if (!created.ok) throw await createRefusal(created, appSlug, 'Choose another.');
 
         if (template) {
           const { app, deploymentId } = (await created.json()) as {

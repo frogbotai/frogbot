@@ -5,7 +5,7 @@ import { basename, join, resolve } from 'node:path';
 import type { DeployContext, DeployIO, PreflightIssue } from 'frogbot';
 import { DeployError } from 'frogbot/internal';
 
-import { nameTaken, toSlug } from './appSlug.js';
+import { createRefusal, toSlug } from './appSlug.js';
 import type { ShareArchive } from './archive.js';
 import { createArchive } from './archive.js';
 import { authPath } from './auth.js';
@@ -18,7 +18,7 @@ import type { DojoClient } from './dojo.js';
 import { createDojo, followBuild, segment } from './dojo.js';
 import type { EnvKey } from './envKeys.js';
 import { databaseKey, envKeys, readEnvFiles } from './envKeys.js';
-import { dojoError, dojoStop, ShareError } from './error.js';
+import { dojoStop, ShareError } from './error.js';
 import { shareFiles } from './files.js';
 import type { ShareFlags } from './flags.js';
 import { parseShareArgs } from './flags.js';
@@ -347,21 +347,10 @@ async function createApp({
   );
 
   if (!created.ok) {
-    const stop = await dojoStop(
-      created.clone(),
-      "Dojo couldn't create the app",
-      created.status === 409 ? ' Rerun with --name <another name>.' : '',
-    );
+    const advice = 'Rerun with --name <another name>.';
+    const stop = await createRefusal(created, slug, advice);
 
-    if (nameTaken(created.status, (await dojoError(created)).body)) {
-      throw new ShareError(
-        `The name "${slug}" is taken on Dojo. Rerun with --name <another name>.`,
-        1,
-        { code: 'name_taken', status: created.status },
-      );
-    }
-
-    throw stop;
+    throw stop.status === 409 && stop.code !== 'name_taken' ? stop.withNote(advice) : stop;
   }
 
   const { doc } = (await created.json()) as { doc: { id: string | number; slug: string } };
