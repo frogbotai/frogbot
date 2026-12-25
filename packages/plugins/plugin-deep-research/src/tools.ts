@@ -29,21 +29,12 @@ export type DeepResearchStarted = {
   filesCollection?: string;
 };
 
-function isSettings(value: unknown): value is DeepResearchSettings {
-  if (!value || typeof value !== 'object') return false;
-  const settings = value as Partial<DeepResearchSettings>;
-
-  return (
-    typeof settings.folder === 'string' &&
-    typeof settings.maxActiveRuns === 'number' &&
-    typeof settings.users === 'string'
-  );
-}
-
 /** The plugin's settings from the runs collection's `custom`, or the error that the plugin isn't installed. */
 export function settings(ctx: ToolCtx, slug: string): DeepResearchSettings {
-  const own: unknown = ctx.req.frogbot.collections[RUNS_SLUG]?.config.custom[CUSTOM_KEY];
-  if (!isSettings(own)) throw new Error(`${slug} needs deepResearchPlugin() in plugins.`);
+  const own = ctx.req.frogbot.collections[RUNS_SLUG]?.config.custom[CUSTOM_KEY] as
+    DeepResearchSettings | undefined;
+
+  if (!own) throw new Error(`${slug} needs deepResearchPlugin() in plugins.`);
 
   return own;
 }
