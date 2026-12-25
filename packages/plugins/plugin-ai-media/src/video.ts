@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { checkReferences, saveTarget } from './files.js';
 import { referenceSchema } from './image.js';
 import { cancelVideoJob, readVideoJob, startVideoJob, videoCredential } from './job.js';
-import { remember } from './registry.js';
+import { destinations } from './registry.js';
 import type {
   GenerateVideoInput,
   GenerateVideoResult,
@@ -126,7 +126,7 @@ export function generateVideoTool(options: VideoToolsOptions): GenerateVideoTool
     },
   };
 
-  remember(tool, destination);
+  if (destination) destinations.set(tool, destination);
 
   return tool;
 }

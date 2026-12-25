@@ -9,7 +9,7 @@ import {
   type SaveTarget,
   saveTarget,
 } from './files.js';
-import { remember } from './registry.js';
+import { destinations } from './registry.js';
 import type {
   GenerateImageInput,
   GenerateImageResult,
@@ -191,7 +191,7 @@ export function imageTools(options: ImageToolsOptions): [GenerateImageTool] {
         : [],
   };
 
-  remember(tool, destination);
+  if (destination) destinations.set(tool, destination);
 
   return [tool];
 }

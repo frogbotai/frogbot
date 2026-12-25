@@ -2,7 +2,7 @@ import { definePlugin, type FrogBotConfig, type Plugin } from 'frogbot';
 
 import { videoEndpoints } from './endpoints.js';
 import { videoWorkflow } from './job.js';
-import { mediaTool } from './registry.js';
+import { destinations } from './registry.js';
 
 export { type ChooseMediaInput, type ChooseMediaOutput, mediaGallery } from './gallery.js';
 export { type GenerateImageTool, imageTools } from './image.js';
@@ -43,7 +43,7 @@ function fail(message: string): never {
 function checkDestinations(config: FrogBotConfig): void {
   for (const agent of config.agents ?? []) {
     for (const tool of agent.tools ?? []) {
-      const slug = mediaTool(tool)?.destination?.collection;
+      const slug = destinations.get(tool)?.collection;
       if (!slug) continue;
 
       const collection = config.collections.find((entry) => entry.slug === slug);
