@@ -17,11 +17,11 @@ export type ConnectionPiece = {
   slug: string;
   label: string;
   oauth: boolean;
-  secret: boolean;
   scopes?: string[];
   /** Names the OAuth method, in place of "OAuth". */
   oauthLabel?: string;
   icon?: string;
+  /** The static credential form, absent when the entry only allows OAuth. */
   secretSchema?: ConnectionField;
 };
 

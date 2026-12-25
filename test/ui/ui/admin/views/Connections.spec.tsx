@@ -22,8 +22,8 @@ vi.mock('frogbot', () => ({ getCachedFrogBot }));
 vi.mock('@payloadcms/ui', () => ({ useStepNav: () => ({ setStepNav }) }));
 
 const pieces: ConnectionPiece[] = [
-  { slug: 'mail', label: 'Mail', oauth: true, secret: true, secretSchema: { type: 'string' } },
-  { slug: 'static', label: 'Static', oauth: false, secret: true, secretSchema: { type: 'string' } },
+  { slug: 'mail', label: 'Mail', oauth: true, secretSchema: { type: 'string' } },
+  { slug: 'static', label: 'Static', oauth: false, secretSchema: { type: 'string' } },
 ];
 
 const row = {
@@ -455,6 +455,28 @@ describe('linked accounts', () => {
       expect(await screen.findByRole('dialog')).toBeTruthy();
       expect(screen.getByText('Connect to Static')).toBeTruthy();
       expect(screen.getByLabelText('Credential')).toBeTruthy();
+    });
+
+    it('reconnects a key through OAuth once the service allows only OAuth', async () => {
+      render(
+        <ConnectionsViewClient
+          {...props}
+          pieces={[{ slug: 'mail', label: 'Mail', oauth: true }]}
+          initialConnections={[{ ...row, method: 'secret' }]}
+        />,
+      );
+
+      fireEvent.click(within(await openMenu('Work')).getByRole('menuitem', { name: 'Reconnect' }));
+
+      const button = await screen.findByRole('button', { name: 'Continue with Mail' });
+
+      expect(button).toHaveProperty('disabled', false);
+
+      fireEvent.click(button);
+
+      expect(assign).toHaveBeenCalledWith(
+        `/custom-api/connections/mail/authorize?${new URLSearchParams({ returnTo: props.returnTo })}`,
+      );
     });
 
     it('shows an error and keeps the list when setting a default fails', async () => {

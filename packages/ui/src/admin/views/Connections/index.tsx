@@ -16,7 +16,6 @@ import type { ConnectionItem, ConnectionPiece, ConnectionSlot } from './types.js
 function projectPiece({
   piece,
   oauth,
-  secret,
   scopes,
   oauthLabel,
   secretSchema,
@@ -26,11 +25,10 @@ function projectPiece({
     slug: piece.piece,
     label: piece.piece.replace(/[-_]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
     oauth,
-    secret,
     ...(scopes ? { scopes } : {}),
     ...(oauthLabel ? { oauthLabel } : {}),
     ...(icon ? { icon } : {}),
-    ...(secret && secretSchema ? { secretSchema: projectConnectionSchema(secretSchema) } : {}),
+    ...(secretSchema ? { secretSchema: projectConnectionSchema(secretSchema) } : {}),
   };
 }
 

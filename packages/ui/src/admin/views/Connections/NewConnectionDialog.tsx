@@ -104,7 +104,7 @@ export function NewConnectionDialog({
                     <span className="frogbot-connections__muted">
                       {[
                         piece.oauth && (piece.oauthLabel ?? 'OAuth'),
-                        piece.secret && 'Static credentials',
+                        piece.secretSchema && 'Static credentials',
                       ]
                         .filter(Boolean)
                         .join(' · ')}
