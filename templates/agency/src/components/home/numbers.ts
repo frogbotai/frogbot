@@ -1,19 +1,12 @@
 import type { FrogBotRequest, Where } from 'frogbot';
 import { formatMoney } from 'frogbot/fields';
 
-import { calendarDay, storedDay } from '../../days';
+import { calendarDay, dayStart, weekOf } from '../../days';
 
 const DAY = 86_400_000;
 
 /** How many days of hours the trend line on Home covers. */
 export const TREND_DAYS = 14;
-
-/** The Monday of the week `date` falls in, as a calendar day. */
-export const startOfWeek = (date: Date) => {
-  const day = calendarDay(date);
-
-  return new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * DAY);
-};
 
 /** Seconds as `6h 30m`, or `6h` on the hour. */
 export const hoursLabel = (seconds: number) => {
@@ -60,7 +53,7 @@ export async function homeNumbers({
 }): Promise<HomeNumbers> {
   const user = req.user?.id;
   const midnight = calendarDay(today);
-  const week = startOfWeek(today);
+  const week = calendarDay(weekOf(today).start);
   const lastWeek = new Date(week.getTime() - 7 * DAY);
   const trendFrom = new Date(midnight.getTime() - (TREND_DAYS - 1) * DAY);
   const mine: Where[] = [
@@ -105,7 +98,7 @@ export async function homeNumbers({
   let lastWeekToDateSeconds = 0;
 
   for (const entry of time.docs) {
-    const at = storedDay(entry.date);
+    const at = dayStart(entry.date);
     const seconds = numberOr0(entry.duration);
     const index = Math.round((at - trendFrom.getTime()) / DAY);
 

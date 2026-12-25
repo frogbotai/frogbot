@@ -7,7 +7,7 @@ import type {
 } from 'frogbot';
 import { APIError } from 'frogbot';
 
-import { day } from '../seed/dates';
+import { dayOf, storedDay } from '../days';
 import { fromSamples } from './context';
 
 /** On `context` only while the pay link hook writes the link, so nothing else can change it. */
@@ -295,7 +295,7 @@ export async function markInvoicePaid({
   await req.frogbot.update({
     collection: 'invoices',
     id: invoice.id,
-    data: { status: 'paid', paidAt: day(today, 0) },
+    data: { status: 'paid', paidAt: storedDay(dayOf(today)) },
     depth: 0,
     overrideAccess: true,
     req,

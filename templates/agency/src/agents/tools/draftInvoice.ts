@@ -2,13 +2,14 @@ import { setTimeout } from 'node:timers/promises';
 
 import { allow } from '@frogbotai/plugin-roles';
 import { isFrogBotError, type Tool, type ToolCtx } from 'frogbot';
-import { formatMoney } from 'frogbot/fields';
+import { formatDuration, formatMoney } from 'frogbot/fields';
 import { z } from 'zod';
 
+import { dayOf } from '../../days';
 import type { Client, Project, TimeEntry } from '../../frogbot-types';
 import { totalOf } from '../../hooks/invoices';
 import { findAll, findOne, idOf, totalSeconds } from './lookup';
-import { dayOf, hoursAndMinutes, hoursOf } from './time';
+import { hoursOf } from './time';
 
 const input = z.object({
   client: z.string().min(1).describe("The client's name or id."),
@@ -271,7 +272,7 @@ async function bill(
     reference: invoice.reference,
     client: preview.client.name,
     lines: preview.lines,
-    hours: hoursAndMinutes(preview.seconds),
+    hours: formatDuration({ value: preview.seconds, format: 'h:mm' }),
     total: invoice.total ?? preview.total,
     entries: preview.entries.length,
   };

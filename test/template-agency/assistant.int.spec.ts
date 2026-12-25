@@ -11,7 +11,7 @@ import { draftInvoice } from '../../templates/agency/src/agents/tools/draftInvoi
 import { logTime } from '../../templates/agency/src/agents/tools/logTime.js';
 import { myWeek } from '../../templates/agency/src/agents/tools/myWeek.js';
 import { projectSummary } from '../../templates/agency/src/agents/tools/projectSummary.js';
-import { dayOf, storedDay, weekOf } from '../../templates/agency/src/agents/tools/time.js';
+import { dayOf, storedDay, weekOf } from '../../templates/agency/src/days.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
