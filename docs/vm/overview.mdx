@@ -131,7 +131,7 @@ A VM is `{ id, owner, contextRefs, environment, machine, binding, state, stateRe
 | `running` | Booted. Commands and files work. |
 | `paused` | Frozen by `pause`. |
 | `stopped` | Made or stopped, not running. Commands and files throw `vm.not-running`. |
-| `failed` | Its machine couldn't be made or branched, or the host reports it failed or unreachable. `inspect` again once the host is back; if it stays failed, delete it and create a new one. |
+| `failed` | Its machine couldn't be made or branched, or the host reports it failed. `inspect` again once the host is back; if it stays failed, delete it and create a new one. |
 | `lost` | The adapter can't find its machine anymore. |
 
 VMs live in a hidden `vms` collection with no REST or GraphQL access. Use `frogbot.vm`, which checks access.
@@ -302,7 +302,7 @@ An adapter is an object of type `VMAdapter` from `frogbot/vm`. Core saves the VM
 | --- | --- |
 | `create({ vmId, labels, machine })` | Makes a machine from [`machine`](#machines) and returns `{ binding }`, any JSON your adapter needs to find it again. `machine.network` is always set and includes the credentials' hosts. Put `labels` on the machine. |
 | `lookup({ vmId, labels })` | Optional. Finds the machine an earlier `create` made, by its labels, or returns `null`. |
-| `inspect(ref)` | Returns `{ state, reason? }`, which core saves. |
+| `inspect(ref)` | Returns `{ state, reason? }`, which core saves. Answer `lost` only when the host says the machine doesn't exist. |
 | `start({ ...ref, branchable?, credentials, network? })` | Boots the machine with these credential values. `network` replaces what it may reach. Throw `vm.running` if the machine must be stopped for that, or `vm.unsupported` if it can't change. |
 | `stop(ref)` | Stops it. |
 | `destroy({ vmId, binding })` | Deletes it. Succeeds when `binding` is `null` or the machine is already gone. |
@@ -325,9 +325,11 @@ Declare what the backend can do. A call that needs a missing capability throws `
 | `watch` | `boolean` | — | `files.watch` works. |
 | `credentials` | `'env' \| 'host'` | — | `host` keeps credential values outside the VM; `env` puts them in it as plain env vars. |
 
+**Tell a lost machine from an unreachable server.** FrogBot replaces a machine that `inspect` calls `lost`, and its files are gone with it. When the server doesn't answer, throw `vm.unreachable` instead: nothing is replaced, and the person is told to try again.
+
 **Map the backend's own names here.** `machine` holds FrogBot's fields only, so your adapter turns `size.memoryMb` or `network` into whatever its backend calls them. Throw `vm.unsupported` for one it can't give, never ignore it.
 
-The driver's errors are `FrogBotError`s from `frogbotError`: `vm.not-found`, `vm.not-a-directory`, `vm.is-a-directory`, `vm.conflict` and `vm.not-running`, as in [Errors](#errors).
+The driver's errors are `FrogBotError`s from `frogbotError`: `vm.unreachable`, `vm.not-found`, `vm.not-a-directory`, `vm.is-a-directory`, `vm.conflict` and `vm.not-running`, as in [Errors](#errors).
 
 ### An adapter for a placement service
 
@@ -346,6 +348,8 @@ async function call(method: string, path: string, body?: unknown) {
     method,
     headers: { ...headers, 'content-type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  }).catch((cause: unknown) => {
+    throw frogbotError('vm.unreachable', { cause })
   })
   if (response.status === 404) return null
   if (!response.ok) throw new Error(`placement ${response.status}`)
