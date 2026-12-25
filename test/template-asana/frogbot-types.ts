@@ -1221,6 +1221,7 @@ export interface CollectionQueryWidget {
       | 'projects'
       | 'tasks'
       | 'users'
+      | 'files'
       | 'exports'
       | 'imports'
       | 'audit-logs'
@@ -1254,6 +1255,7 @@ export interface ActivityWidget {
           | 'projects'
           | 'tasks'
           | 'users'
+          | 'files'
           | 'exports'
           | 'imports'
           | 'audit-logs'
@@ -1271,7 +1273,7 @@ export interface ActivityWidget {
  */
 export interface UploadDropzoneWidget {
   data?: {
-    excludedCollections?: ('exports' | 'imports')[] | null;
+    excludedCollections?: ('files' | 'exports' | 'imports')[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
