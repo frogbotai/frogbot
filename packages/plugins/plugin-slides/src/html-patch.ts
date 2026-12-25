@@ -1,3 +1,5 @@
+import { escapeAttr } from './html-entities.js';
+import type { SlideIconName } from './icons.js';
 import type { SlideShapeKind } from './sanitizer.js';
 import type { SlideTransition } from './schema.js';
 
@@ -14,22 +16,6 @@ import type { SlideTransition } from './schema.js';
  */
 
 export type ElementPath = string;
-
-function parseSection(html: string): { doc: Document; section: HTMLElement } | null {
-  if (typeof DOMParser === 'undefined') return null;
-
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(html, 'text/html');
-  const section = doc.body.querySelector('section');
-
-  if (!section) return null;
-
-  return { doc, section };
-}
-
-function serializeSection(section: HTMLElement): string {
-  return section.outerHTML;
-}
 
 function selectableChildren(parent: Element): HTMLElement[] {
   return Array.from(parent.children).filter(
@@ -53,6 +39,19 @@ export function resolveElementByPath(section: Element, path: ElementPath): HTMLE
   }
 
   return current as HTMLElement;
+}
+
+function findElement(
+  slideHtml: string,
+  path: ElementPath,
+): { section: HTMLElement; el: HTMLElement } | null {
+  const section = new DOMParser().parseFromString(slideHtml, 'text/html').querySelector('section');
+
+  if (!section) return null;
+
+  const el = resolveElementByPath(section, path);
+
+  return el && { section, el };
 }
 
 /** Computes the child-index path from `<section>` to a descendant element. */
@@ -81,15 +80,13 @@ export function patchElementInnerHtml(
   path: ElementPath,
   innerHtml: string,
 ): string {
-  const parsed = parseSection(slideHtml);
-  if (!parsed) return slideHtml;
+  const found = findElement(slideHtml, path);
 
-  const target = resolveElementByPath(parsed.section, path);
-  if (!target || target.closest('[data-locked]')) return slideHtml;
+  if (!found || found.el.closest('[data-locked]')) return slideHtml;
 
-  target.innerHTML = innerHtml;
+  found.el.innerHTML = innerHtml;
 
-  return serializeSection(parsed.section);
+  return found.section.outerHTML;
 }
 
 /** Patches one or more CSS style properties on a target element (or `<section>` when `path === ""`). */
@@ -98,24 +95,17 @@ export function patchElementStyles(
   path: ElementPath,
   styles: Record<string, string | null>,
 ): string {
-  const parsed = parseSection(slideHtml);
-  if (!parsed) return slideHtml;
+  const found = findElement(slideHtml, path);
 
-  const target = resolveElementByPath(parsed.section, path);
-  if (!target) return slideHtml;
-  if (path && target.closest('[data-locked]')) return slideHtml;
+  if (!found || (path && found.el.closest('[data-locked]'))) return slideHtml;
 
   for (const [prop, value] of Object.entries(styles)) {
-    const kebab = prop.includes('-') ? prop : prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
+    const kebab = prop.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 
-    if (value === null || value === '') {
-      target.style.removeProperty(kebab);
-    } else {
-      target.style.setProperty(kebab, value);
-    }
+    found.el.style.setProperty(kebab, value);
   }
 
-  return serializeSection(parsed.section);
+  return found.section.outerHTML;
 }
 
 /** Patches HTML attributes on a target element (e.g. `data-locked`, `data-transition`, `kind`, `name`). */
@@ -124,18 +114,16 @@ export function patchElementAttributes(
   path: ElementPath,
   attrs: Record<string, string | null>,
 ): string {
-  const parsed = parseSection(slideHtml);
-  if (!parsed) return slideHtml;
+  const found = findElement(slideHtml, path);
 
-  const target = resolveElementByPath(parsed.section, path);
-  if (!target) return slideHtml;
+  if (!found) return slideHtml;
 
   for (const [name, value] of Object.entries(attrs)) {
-    if (value === null) target.removeAttribute(name);
-    else target.setAttribute(name, value);
+    if (value === null) found.el.removeAttribute(name);
+    else found.el.setAttribute(name, value);
   }
 
-  return serializeSection(parsed.section);
+  return found.section.outerHTML;
 }
 
 /** Updates a slide's `<section data-transition="...">` attribute cleanly. */
@@ -147,31 +135,24 @@ export function patchSlideTransition(slideHtml: string, transition: SlideTransit
 
 /** Toggles `data-locked` on a target element. */
 export function toggleElementLock(slideHtml: string, path: ElementPath): string {
-  const parsed = parseSection(slideHtml);
-  if (!parsed) return slideHtml;
+  const found = findElement(slideHtml, path);
 
-  const target = resolveElementByPath(parsed.section, path);
-  if (!target || target === parsed.section) return slideHtml;
+  if (!path || !found) return slideHtml;
 
-  if (target.hasAttribute('data-locked')) target.removeAttribute('data-locked');
-  else target.setAttribute('data-locked', '');
+  found.el.toggleAttribute('data-locked');
 
-  return serializeSection(parsed.section);
+  return found.section.outerHTML;
 }
 
 /** Deletes an element by path (unless locked). */
 export function deleteElementAtPath(slideHtml: string, path: ElementPath): string {
-  if (!path) return slideHtml;
+  const found = findElement(slideHtml, path);
 
-  const parsed = parseSection(slideHtml);
-  if (!parsed) return slideHtml;
+  if (!path || !found || found.el.closest('[data-locked]')) return slideHtml;
 
-  const target = resolveElementByPath(parsed.section, path);
-  if (!target || target === parsed.section || target.closest('[data-locked]')) return slideHtml;
+  found.el.remove();
 
-  target.remove();
-
-  return serializeSection(parsed.section);
+  return found.section.outerHTML;
 }
 
 /** Duplicates an element right after itself (offsetting by +24px when pinned). Returns updated HTML + new path. */
@@ -179,36 +160,28 @@ export function duplicateElementAtPath(
   slideHtml: string,
   path: ElementPath,
 ): { html: string; newPath: ElementPath | null } {
-  if (!path) return { html: slideHtml, newPath: null };
+  const found = findElement(slideHtml, path);
 
-  const parsed = parseSection(slideHtml);
-  if (!parsed) return { html: slideHtml, newPath: null };
-
-  const target = resolveElementByPath(parsed.section, path);
-  if (
-    !target ||
-    target === parsed.section ||
-    !target.parentElement ||
-    target.parentElement.closest('[data-locked]')
-  ) {
+  if (!path || !found || found.el.parentElement?.closest('[data-locked]')) {
     return { html: slideHtml, newPath: null };
   }
 
-  const clone = target.cloneNode(true) as HTMLElement;
+  const clone = found.el.cloneNode(true) as HTMLElement;
+
   clone.removeAttribute('id');
   clone.removeAttribute('data-locked');
 
   if (clone.style.position === 'absolute') {
     const left = Number.parseFloat(clone.style.left || '0');
     const top = Number.parseFloat(clone.style.top || '0');
+
     if (Number.isFinite(left)) clone.style.left = `${Math.round(left + 24)}px`;
     if (Number.isFinite(top)) clone.style.top = `${Math.round(top + 24)}px`;
   }
 
-  target.after(clone);
-  const newPath = elementPathFrom(parsed.section, clone);
+  found.el.after(clone);
 
-  return { html: serializeSection(parsed.section), newPath };
+  return { html: found.section.outerHTML, newPath: elementPathFrom(found.section, clone) };
 }
 
 export type ZOrderDirection = 'front' | 'forward' | 'backward' | 'back';
@@ -224,211 +197,88 @@ export function reorderElementZOrder(
 ): { html: string; newPath: ElementPath | null } {
   if (!path) return { html: slideHtml, newPath: null };
 
-  const parsed = parseSection(slideHtml);
-  if (!parsed) return { html: slideHtml, newPath: null };
+  const found = findElement(slideHtml, path);
 
-  const target = resolveElementByPath(parsed.section, path);
-  if (
-    !target ||
-    target === parsed.section ||
-    !target.parentElement ||
-    target.closest('[data-locked]')
-  ) {
-    return { html: slideHtml, newPath: path };
-  }
+  if (!found || found.el.closest('[data-locked]')) return { html: slideHtml, newPath: path };
 
-  const parent = target.parentElement;
-  const siblings = selectableChildren(parent);
-  const index = siblings.indexOf(target);
+  const { section, el } = found;
+  const siblings = selectableChildren(el.parentElement ?? section);
+  const index = siblings.indexOf(el);
 
-  if (index === -1 || siblings.length < 2) return { html: slideHtml, newPath: path };
+  if (direction === 'front') siblings[siblings.length - 1].after(el);
+  else if (direction === 'back') siblings[0].before(el);
+  else if (direction === 'forward') siblings[index + 1]?.after(el);
+  else siblings[index - 1]?.before(el);
 
-  const aside = parent === parsed.section ? parsed.section.querySelector(':scope > aside') : null;
-
-  if (direction === 'front') {
-    if (aside) parent.insertBefore(target, aside);
-    else parent.appendChild(target);
-  } else if (direction === 'back') {
-    parent.insertBefore(target, siblings[0]);
-  } else if (direction === 'forward' && index < siblings.length - 1) {
-    siblings[index + 1].after(target);
-  } else if (direction === 'backward' && index > 0) {
-    parent.insertBefore(target, siblings[index - 1]);
-  }
-
-  const newPath = elementPathFrom(parsed.section, target);
-
-  return { html: serializeSection(parsed.section), newPath };
+  return { html: section.outerHTML, newPath: elementPathFrom(section, el) };
 }
 
 export type InsertElementSpec =
-  | { kind: 'text'; text?: string; x?: number; y?: number }
-  | { kind: 'shape'; shape: SlideShapeKind; fill?: string; x?: number; y?: number }
-  | { kind: 'icon'; iconName: string; color?: string; x?: number; y?: number }
-  | { kind: 'table'; rows?: number; cols?: number; x?: number; y?: number }
-  | {
-      kind: 'connector';
-      route?: 'straight' | 'elbow' | 'hv' | 'vh';
-      x1?: number;
-      y1?: number;
-      x2?: number;
-      y2?: number;
-    }
-  | {
-      kind: 'image';
-      src: string;
-      alt?: string;
-      width?: number;
-      height?: number;
-      x?: number;
-      y?: number;
-    };
+  | { kind: 'connector' | 'table' | 'text' }
+  | { kind: 'shape'; shape: SlideShapeKind }
+  | { kind: 'icon'; iconName: SlideIconName }
+  | { kind: 'image'; src: string; alt: string };
+
+function shapeSize(shape: SlideShapeKind): string {
+  if (shape === 'line') return 'width:420px; height:12px';
+
+  return shape.startsWith('arrow-') ? 'width:240px; height:120px' : 'width:260px; height:180px';
+}
+
+function tableMarkup(): string {
+  const columns = [1, 2, 3];
+  const header = columns.map(
+    (col) =>
+      `<th style="text-align:left; padding:18px 24px; background:#141821; color:#ffffff; font-weight:600">Column ${col}</th>`,
+  );
+
+  const rows = [1, 2, 3].map((row) => {
+    const cells = columns.map(
+      (col) =>
+        `<td style="padding:18px 24px; border-top:1px solid #e2e5ec; background:#ffffff; color:#141821">Row ${row}, Col ${col}</td>`,
+    );
+
+    return `<tr>${cells.join('')}</tr>`;
+  });
+
+  return `<table class="slide-table" style="position:absolute; left:240px; top:300px; width:calc(100% - 480px); font-size:28px; border-collapse:collapse"><thead><tr>${header.join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+}
+
+function elementMarkup(spec: InsertElementSpec): string {
+  switch (spec.kind) {
+    case 'text':
+      return '<p data-text="" style="position:absolute; left:560px; top:440px; width:640px; font-size:36px; line-height:1.35; margin:0">Double-click to edit text</p>';
+    case 'shape':
+      return `<x-shape kind="${spec.shape}" style="position:absolute; left:820px; top:450px; ${shapeSize(spec.shape)}; background:#2563eb"></x-shape>`;
+    case 'icon':
+      return `<x-icon name="${spec.iconName}" style="position:absolute; left:900px; top:480px; width:96px; height:96px; color:#2563eb"></x-icon>`;
+    case 'table':
+      return tableMarkup();
+    case 'connector':
+      return '<x-connector x1="640" y1="540" x2="1280" y2="540" route="straight" head="end" style="color:#2563eb; border-width:4px"></x-connector>';
+    case 'image':
+      return `<img src="${escapeAttr(spec.src)}" alt="${escapeAttr(spec.alt)}" style="position:absolute; left:480px; top:240px; width:960px; height:540px; object-fit:cover; border-radius:16px">`;
+  }
+}
 
 /** Inserts a new element into the slide `<section>` (before trailing `<aside>` notes) and returns its path. */
 export function insertElementIntoSlide(
   slideHtml: string,
   spec: InsertElementSpec,
 ): { html: string; newPath: ElementPath | null } {
-  const parsed = parseSection(slideHtml);
-  if (!parsed) return { html: slideHtml, newPath: null };
+  const found = findElement(slideHtml, '');
 
-  const { doc, section } = parsed;
-  let el: HTMLElement;
+  if (!found) return { html: slideHtml, newPath: null };
 
-  switch (spec.kind) {
-    case 'text': {
-      el = doc.createElement('p');
-      el.setAttribute('data-text', '');
-      el.textContent = spec.text ?? 'Double-click to edit text';
-
-      el.setAttribute(
-        'style',
-        `position:absolute; left:${Math.round(spec.x ?? 560)}px; top:${Math.round(spec.y ?? 440)}px; width:640px; font-size:36px; line-height:1.35; margin:0`,
-      );
-
-      break;
-    }
-
-    case 'shape': {
-      el = doc.createElement('x-shape');
-      el.setAttribute('kind', spec.shape);
-
-      const isLine = spec.shape === 'line';
-      const w = isLine ? 420 : spec.shape.startsWith('arrow-') ? 240 : 260;
-      const h = isLine ? 12 : spec.shape.startsWith('arrow-') ? 120 : 180;
-
-      el.setAttribute(
-        'style',
-        `position:absolute; left:${Math.round(spec.x ?? 820)}px; top:${Math.round(spec.y ?? 450)}px; width:${w}px; height:${h}px; background:${spec.fill ?? '#2563eb'}`,
-      );
-
-      break;
-    }
-
-    case 'icon': {
-      el = doc.createElement('x-icon');
-      el.setAttribute('name', spec.iconName);
-
-      el.setAttribute(
-        'style',
-        `position:absolute; left:${Math.round(spec.x ?? 900)}px; top:${Math.round(spec.y ?? 480)}px; width:96px; height:96px; color:${spec.color ?? '#2563eb'}`,
-      );
-
-      break;
-    }
-
-    case 'table': {
-      const rows = Math.max(2, Math.min(20, spec.rows ?? 4));
-      const cols = Math.max(2, Math.min(10, spec.cols ?? 3));
-
-      el = doc.createElement('table');
-      el.className = 'slide-table';
-
-      el.setAttribute(
-        'style',
-        `position:absolute; left:${Math.round(spec.x ?? 240)}px; top:${Math.round(spec.y ?? 300)}px; width:1440px; font-size:28px; border-collapse:collapse`,
-      );
-
-      const thead = doc.createElement('thead');
-      const headerRow = doc.createElement('tr');
-
-      for (let c = 0; c < cols; c += 1) {
-        const th = doc.createElement('th');
-
-        th.textContent = `Column ${c + 1}`;
-
-        th.setAttribute(
-          'style',
-          'text-align:left; padding:18px 24px; background:#141821; color:#ffffff; font-weight:600',
-        );
-
-        headerRow.appendChild(th);
-      }
-
-      thead.appendChild(headerRow);
-      el.appendChild(thead);
-
-      const tbody = doc.createElement('tbody');
-
-      for (let r = 1; r < rows; r += 1) {
-        const tr = doc.createElement('tr');
-
-        for (let c = 0; c < cols; c += 1) {
-          const td = doc.createElement('td');
-
-          td.textContent = `Row ${r}, Col ${c + 1}`;
-
-          td.setAttribute(
-            'style',
-            'padding:18px 24px; border-top:1px solid #e2e5ec; background:#ffffff; color:#141821',
-          );
-
-          tr.appendChild(td);
-        }
-
-        tbody.appendChild(tr);
-      }
-
-      el.appendChild(tbody);
-
-      break;
-    }
-
-    case 'connector': {
-      el = doc.createElement('x-connector');
-      el.setAttribute('x1', String(Math.round(spec.x1 ?? 640)));
-      el.setAttribute('y1', String(Math.round(spec.y1 ?? 540)));
-      el.setAttribute('x2', String(Math.round(spec.x2 ?? 1280)));
-      el.setAttribute('y2', String(Math.round(spec.y2 ?? 540)));
-      el.setAttribute('route', spec.route ?? 'straight');
-      el.setAttribute('head', 'end');
-      el.setAttribute('style', 'color:#2563eb; border-width:4px');
-
-      break;
-    }
-
-    case 'image': {
-      el = doc.createElement('img');
-      el.setAttribute('src', spec.src);
-      el.setAttribute('alt', spec.alt ?? 'Slide image');
-
-      el.setAttribute(
-        'style',
-        `position:absolute; left:${Math.round(spec.x ?? 480)}px; top:${Math.round(spec.y ?? 240)}px; width:${Math.round(spec.width ?? 960)}px; height:${Math.round(spec.height ?? 540)}px; object-fit:cover; border-radius:16px`,
-      );
-
-      break;
-    }
-  }
-
+  const { section } = found;
   const aside = section.querySelector(':scope > aside');
 
-  if (aside) section.insertBefore(el, aside);
-  else section.appendChild(el);
+  if (aside) aside.insertAdjacentHTML('beforebegin', elementMarkup(spec));
+  else section.insertAdjacentHTML('beforeend', elementMarkup(spec));
 
-  const newPath = elementPathFrom(section, el);
+  const el = aside ? aside.previousElementSibling : section.lastElementChild;
 
-  return { html: serializeSection(section), newPath };
+  return { html: section.outerHTML, newPath: el && elementPathFrom(section, el) };
 }
 
 /** Mutates a `<table>` element (add/remove row or column). */
@@ -437,17 +287,14 @@ export function mutateTableElement(
   path: ElementPath,
   action: 'add-row' | 'delete-row' | 'add-col' | 'delete-col',
 ): string {
-  const parsed = parseSection(slideHtml);
+  const found = findElement(slideHtml, path);
 
-  if (!parsed) return slideHtml;
-
-  const target = resolveElementByPath(parsed.section, path);
-
-  if (!target || target.tagName.toLowerCase() !== 'table' || target.closest('[data-locked]')) {
+  if (!found || found.el.tagName !== 'TABLE' || found.el.closest('[data-locked]')) {
     return slideHtml;
   }
 
-  const rows = Array.from(target.querySelectorAll('tr'));
+  const table = found.el;
+  const rows = Array.from(table.querySelectorAll('tr'));
 
   if (rows.length === 0) return slideHtml;
 
@@ -457,7 +304,7 @@ export function mutateTableElement(
 
     Array.from(clone.cells).forEach((cell, idx) => {
       if (cell.tagName.toLowerCase() === 'th') {
-        const td = parsed.doc.createElement('td');
+        const td = document.createElement('td');
 
         td.textContent = `Value ${idx + 1}`;
         cell.replaceWith(td);
@@ -466,7 +313,7 @@ export function mutateTableElement(
       }
     });
 
-    const tbody = target.querySelector('tbody') ?? target;
+    const tbody = table.querySelector('tbody') ?? table;
 
     tbody.appendChild(clone);
   } else if (action === 'delete-row' && rows.length > 1) {
@@ -476,7 +323,7 @@ export function mutateTableElement(
       const lastCell = row.cells[row.cells.length - 1];
       const cell = lastCell
         ? (lastCell.cloneNode(true) as HTMLElement)
-        : parsed.doc.createElement(rowIdx === 0 ? 'th' : 'td');
+        : document.createElement(rowIdx === 0 ? 'th' : 'td');
 
       cell.textContent = rowIdx === 0 ? `Column ${row.cells.length + 1}` : 'Value';
       row.appendChild(cell);
@@ -491,5 +338,5 @@ export function mutateTableElement(
     }
   }
 
-  return serializeSection(parsed.section);
+  return found.section.outerHTML;
 }

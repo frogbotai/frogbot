@@ -66,7 +66,7 @@ export function InsertToolbar({ onInsert, onUpload, onAsk, selected }: InsertToo
         <button
           className="fb-slide-up-1"
           aria-label="Table"
-          onClick={() => insert({ kind: 'table', rows: 4, cols: 3 })}
+          onClick={() => insert({ kind: 'table' })}
           type="button"
         >
           <TableIcon aria-hidden size={18} />
@@ -106,7 +106,7 @@ export function InsertToolbar({ onInsert, onUpload, onAsk, selected }: InsertToo
           </div>
           <button
             className="fb-slide-right-1"
-            onClick={() => insert({ kind: 'connector', route: 'straight' })}
+            onClick={() => insert({ kind: 'connector' })}
             type="button"
           >
             Connector arrow
