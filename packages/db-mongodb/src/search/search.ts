@@ -1,4 +1,3 @@
-import type { MongooseAdapter } from '@payloadcms/db-mongodb';
 import type {
   AdapterSearch,
   SearchHitComponent,
@@ -7,7 +6,7 @@ import type {
 } from 'frogbot/search';
 import { buildSearchRanking, searchNotReady } from 'frogbot/search';
 
-import { getFields, getModel } from '../collection.js';
+import { asMongooseAdapter, getFields, getModel } from '../collection.js';
 import { getSearchIndexes } from './getSearchIndexes.js';
 import { getSearchPath } from './getSearchPath.js';
 import { isDraftSearch } from './isDraftSearch.js';
@@ -89,7 +88,7 @@ export const search: AdapterSearch = async ({
   query,
   where,
 }) => {
-  const adapter = db as MongooseAdapter;
+  const adapter = asMongooseAdapter(db);
   const { localization } = adapter.payload.config;
   const locale = requestedLocale ?? (localization ? localization.defaultLocale : undefined);
   const versions = isDraftSearch({ adapter, collection, draft });

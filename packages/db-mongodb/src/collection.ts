@@ -4,6 +4,12 @@ import { buildVersionCollectionFields } from 'payload';
 
 export type CollectionModel = MongooseAdapter['collections'][string];
 
+/**
+ * The adapter an aggregate or search runs on, typed as the Mongoose one it is. Every installed adapter adds its own
+ * fields to Payload's `DatabaseAdapter`, so that type alone doesn't fit Mongoose's.
+ */
+export const asMongooseAdapter = (db: object) => db as MongooseAdapter;
+
 /** The Mongoose model a collection's documents live in, or its versions'. */
 export function getModel({
   adapter,

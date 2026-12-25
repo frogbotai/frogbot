@@ -1,7 +1,6 @@
-import type { MongooseAdapter } from '@payloadcms/db-mongodb';
 import type { AdapterAggregate, AggregateSortDescriptor } from 'frogbot/aggregate';
 
-import { getFields, getModel } from '../collection.js';
+import { asMongooseAdapter, getFields, getModel } from '../collection.js';
 import { getSession } from '../session.js';
 import { resolvePath } from './resolvePath.js';
 
@@ -48,7 +47,7 @@ export const aggregate: AdapterAggregate = async ({
   versions = false,
   where,
 }) => {
-  const adapter = db as MongooseAdapter;
+  const adapter = asMongooseAdapter(db);
   const target = { adapter, collection, versions };
   const Model = getModel(target);
   const fields = getFields(target);

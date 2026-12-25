@@ -1,15 +1,14 @@
-import type { MongooseAdapter } from '@payloadcms/db-mongodb';
 import type { SearchReadiness } from 'frogbot/search';
 import { searchNotReady } from 'frogbot/search';
 
-import { getModel } from '../collection.js';
+import { asMongooseAdapter, getModel } from '../collection.js';
 import { createSearchSetupError } from './createSearchSetupError.js';
 import { findSearchIndex } from './findSearchIndex.js';
 import { getSearchIndexes } from './getSearchIndexes.js';
 import { isDraftSearch } from './isDraftSearch.js';
 
 export const readiness: SearchReadiness = async ({ collection, db, draft, index, mode }) => {
-  const adapter = db as MongooseAdapter;
+  const adapter = asMongooseAdapter(db);
   const versions = isDraftSearch({ adapter, collection, draft });
 
   const searchIndexes = getSearchIndexes(adapter).filter(
