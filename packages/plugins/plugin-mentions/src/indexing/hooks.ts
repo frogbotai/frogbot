@@ -5,6 +5,8 @@ import type {
   Where,
 } from 'frogbot';
 
+import { queueWakes } from '../agents/queue.js';
+import { idFor } from '../idFor.js';
 import { notifyPeople } from '../people.js';
 import type { MentionsConfig } from '../types.js';
 import { scanDocument } from './scan.js';
@@ -38,12 +40,10 @@ export function originOf(
   if (typeof target !== 'string' || !config.sources.includes(target)) return null;
   if (typeof documentId !== 'string' && typeof documentId !== 'number') return null;
 
-  const { collections, db } = req.frogbot;
-  const idField = collections[target]?.config.flattenedFields.find(({ name }) => name === 'id');
-  const idType = idField?.type ?? db.defaultIDType;
-  const value = idType === 'number' ? Number(documentId) : String(documentId);
-
-  return { comment: doc.id, source: { relationTo: target, value } };
+  return {
+    comment: doc.id,
+    source: { relationTo: target, value: idFor(req, target, documentId) },
+  };
 }
 
 async function setTrashed(
@@ -107,8 +107,9 @@ function sourceWhere(collection: string, id: Id): Where {
 
 /**
  * Re-indexes the mentions in the rich text this save wrote, then notifies the people it newly
- * mentions. Trashing a record hides its rows, and restoring it shows them again, drafts
- * included. Otherwise drafts and autosaves index nothing: the publish does.
+ * mentions and queues a chat turn for each agent it newly mentions. Trashing a record hides its
+ * rows, and restoring it shows them again, drafts included. Otherwise drafts and autosaves index
+ * nothing: the publish does.
  */
 export function indexMentions(config: MentionsConfig): CollectionAfterChangeHook {
   return async ({ collection, context, data, doc, previousDoc, req }) => {
@@ -161,6 +162,7 @@ export function indexMentions(config: MentionsConfig): CollectionAfterChangeHook
 
     if (fresh.length) {
       await notifyPeople({ fresh, origin, req, sourceDoc: { ...before, ...saved } });
+      await queueWakes({ config, context, fresh, locale, origin, req });
     }
 
     return doc;

@@ -34,7 +34,10 @@ const config: FrogBotConfig = {
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [
       ...defaultFeatures,
-      MentionFeature({ relationTo: ['users', 'companies', 'deals'] }),
+      MentionFeature({
+        agents: ['assistant'],
+        relationTo: ['users', 'companies', 'deals'],
+      }),
     ],
   }),
   collections: [Companies, Contacts, Deals, Activities, Tasks, Users, Media],

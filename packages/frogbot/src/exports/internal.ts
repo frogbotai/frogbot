@@ -25,6 +25,7 @@ export { loadEnv } from '../bin/loadEnv.js';
 export { publishesChanges } from '../changes/hooks.js';
 export { PERSON_CHATS } from '../chat/collections/chats.js';
 export { toolErrorText } from '../chat/toolErrorText.js';
+export { findTurnState } from '../chat/turn/state.js';
 export type { CascadeDeleteProps } from '../collections/config/cascadeDelete.js';
 export { cascadeDelete } from '../collections/config/cascadeDelete.js';
 export { isInternalCollection } from '../collections/config/internal.js';
