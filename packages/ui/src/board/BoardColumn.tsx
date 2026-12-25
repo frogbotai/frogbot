@@ -213,7 +213,7 @@ function OpenColumn<T>({
   }, [flashIndex, virtualizer]);
 
   const isEmpty = rows.length === 0;
-  const loading = status === 'loading' && isEmpty && count !== 0;
+  const loading = status === 'loading' && count !== 0;
   const waiting = status === 'pending' || status === 'refreshing';
   const failed = status === 'error' && isEmpty;
 
@@ -339,11 +339,6 @@ function OpenColumn<T>({
       ) : null}
       <div className="frog-board__column-scroll" ref={parent}>
         {start}
-        {loading
-          ? Array.from({ length: Math.min(count ?? 3, SKELETON_CARDS) }, (_, index) => (
-              <SkeletonCard key={index} />
-            ))
-          : null}
         {failed ? <div className="frog-board__column-error">{error}</div> : null}
         {isEmpty && !slot && !loading && !failed && !waiting && !blocked ? (
           <div className="frog-board__empty">{emptyLabel}</div>
@@ -376,6 +371,11 @@ function OpenColumn<T>({
             />
           ) : null}
         </div>
+        {loading
+          ? Array.from({ length: Math.min(count ?? 3, SKELETON_CARDS) }, (_, index) => (
+              <SkeletonCard key={index} />
+            ))
+          : null}
         {status === 'loading-more' ? <SkeletonCard /> : null}
         {end}
       </div>

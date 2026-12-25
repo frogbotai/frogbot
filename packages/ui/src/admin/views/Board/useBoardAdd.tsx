@@ -125,7 +125,7 @@ export function useBoardAdd({
       const top = draft.position === 'top';
       const previous = latestRows.current.find((row) => after !== undefined && row.id === after);
 
-      const target =
+      let target =
         previous ??
         latestRows.current.find(
           (row) => getGroupValueKey(getPath(row, groupBy)) === draft.columnKey && row.id !== doc.id,
@@ -136,6 +136,8 @@ export function useBoardAdd({
 
       totals.adjust(draft.columnKey, 1, doc);
       offerRemove(doc);
+
+      if (top && isManual) target ??= await records.findFirst(draft.columnKey, doc.id);
 
       if (top && isManual && target) await reorder(doc, target, !!previous).catch(() => undefined);
 

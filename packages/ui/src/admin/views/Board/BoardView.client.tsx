@@ -30,6 +30,7 @@ import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { BoardDocumentCard, type BoardRow } from './BoardDocumentCard.js';
 import { ColumnTotalsProvider } from './ColumnTotals.client.js';
 import type { BoardInlineAdd } from './inlineAdd.js';
+import { findNearColumns, useNearColumns } from './nearColumns.js';
 import { boardSortLabel, groupLabels } from './newCard.js';
 import { useBoardAdd } from './useBoardAdd.js';
 import { useBoardColumnState } from './useBoardColumnState.js';
@@ -108,16 +109,25 @@ export function BoardViewClient(props: BoardViewClientProps) {
       ? META_CARD_HEIGHT
       : TITLE_CARD_HEIGHT) + (hasCardImage(props.thumbnail) ? CARD_IMAGE_HEIGHT : 0);
 
+  const view = useRef<HTMLDivElement>(null);
+  const totals = useBoardTotals({
+    api: config.routes.api,
+    collectionSlug: props.collectionSlug,
+    groupBy: props.groupBy,
+  });
+
   const records = useBoardRecords({
     collectionSlug: props.collectionSlug,
     columns: props.columns,
     filter: props.filter,
     groupBy: props.groupBy,
     limit: props.limit,
+    near: () => findNearColumns(view.current),
     onLiveChange: () => void refreshTotals().catch(() => undefined),
     onLoad: (where) => void totals.refresh({ where }).catch(() => undefined),
     populate: props.populate,
     searchIndex: props.searchIndex,
+    totals: totals.totals,
   });
 
   const { fetchColumn } = records;
@@ -129,12 +139,6 @@ export function BoardViewClient(props: BoardViewClientProps) {
   const undo = useUndoableChange();
   const { i18n } = useTranslation();
   const t = useTranslate();
-  const totals = useBoardTotals({
-    api: config.routes.api,
-    collectionSlug: props.collectionSlug,
-    groupBy: props.groupBy,
-  });
-
   const { groupLabel, noValueLabel } = groupLabels(collectionConfig.fields, props.groupBy, i18n);
 
   const sortLabel = isManual
@@ -153,6 +157,8 @@ export function BoardViewClient(props: BoardViewClientProps) {
     initial: props.columnState,
     viewSlug: props.viewSlug,
   });
+
+  useNearColumns(view, records.openColumns, [boardColumns, props.columns, states.covering]);
 
   const groupKey = (row: BoardRow) => getGroupValueKey(getPath(row, props.groupBy));
 
@@ -215,7 +221,8 @@ export function BoardViewClient(props: BoardViewClientProps) {
       records.upsertRow(doc);
     }
 
-    const target = before ?? after;
+    let target = before ?? after;
+    if (isManual && from !== to) target ??= await records.findFirst(to ?? '', row.id);
     if (isManual && target) await reorder(row, target, Boolean(before)).catch(refreshAndThrow);
 
     await Promise.all([
@@ -335,7 +342,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
         populate={props.populate}
       >
         <ColumnTotalsProvider value={{ register: totals.register, values: totals.values }}>
-          <div className="collection-board">
+          <div className="collection-board" ref={view}>
             {states.status}
             {states.overlay}
             {states.covering ? null : (
