@@ -1,66 +1,52 @@
 import type { FrogBotRequest } from 'frogbot';
-import { createPieceFile, pieceFileId, readPieceFile } from 'frogbot/pieces';
-import { lookup } from 'mime-types';
-import { z } from 'zod';
+import { createPieceFile, readPieceFile, type SavedPieceFile } from 'frogbot/pieces';
+import convertHeic from 'heic-convert';
+import sharp, { type Sharp } from 'sharp';
 
-export const imageFile = pieceFileId;
-
-export const savedImage = z.object({
-  id: z.union([z.string().min(1), z.number()]),
-  name: z.string().min(1),
-  mimeType: z.string().min(1),
-  size: z.number().int().nonnegative(),
-  url: z.string().min(1).optional(),
-});
-
-export type LoadedImage = {
-  data: Buffer;
-  name: string;
-  extension?: string;
-  mimeType: string;
+const formats: Record<string, [extension: string, mimeType: string]> = {
+  jpeg: ['jpg', 'image/jpeg'],
+  png: ['png', 'image/png'],
+  webp: ['webp', 'image/webp'],
+  gif: ['gif', 'image/gif'],
+  tiff: ['tiff', 'image/tiff'],
+  heif: ['avif', 'image/avif'],
 };
 
-export async function loadImage(
-  req: FrogBotRequest,
-  id: string | number,
-  overrideAccess: boolean,
-): Promise<LoadedImage> {
-  const file = await readPieceFile(req, 'Image Helper', { id, overrideAccess });
-  const name = file.filename;
-  const extension = name.includes('.') ? name.split('.').pop()?.toLowerCase() : undefined;
-  const mimeType =
-    typeof file.doc.mimeType === 'string'
-      ? file.doc.mimeType
-      : (extension && lookup(extension)) || 'application/octet-stream';
-
-  return { data: file.data, name, extension, mimeType };
-}
-
-export async function saveImage({
+/** Opens a stored image, turned upright. A HEIC photo becomes a PNG, because sharp can't decode it. */
+export async function openImage({
   req,
-  data,
-  name,
-  mimeType,
+  id,
   overrideAccess,
 }: {
   req: FrogBotRequest;
-  data: Buffer;
-  name: string;
-  mimeType: string;
+  id: string | number;
   overrideAccess: boolean;
-}) {
-  req.signal?.throwIfAborted();
+}): Promise<{ image: Sharp; mimeType: string }> {
+  const { data, mimeType } = await readPieceFile(req, 'Image Helper', { id, overrideAccess });
+  const source = ['image/heic', 'image/heif'].includes(mimeType)
+    ? Buffer.from(await convertHeic({ buffer: data, format: 'PNG' }))
+    : data;
 
-  const doc = await createPieceFile(req, 'Image Helper', {
-    file: { data, name, mimetype: mimeType, size: data.length },
+  return { image: sharp(source).autoOrient(), mimeType };
+}
+
+/** Saves an image in the format it was opened in, unless the caller converted it. */
+export async function saveImage({
+  req,
+  overrideAccess,
+  image,
+  name = 'image',
+}: {
+  req: FrogBotRequest;
+  overrideAccess: boolean;
+  image: Sharp;
+  name?: string;
+}): Promise<SavedPieceFile> {
+  const { data, info } = await image.toBuffer({ resolveWithObject: true });
+  const [extension, mimeType] = formats[info.format];
+
+  return createPieceFile(req, 'Image Helper', {
     overrideAccess,
+    file: { data, mimeType, name: `${name}.${extension}` },
   });
-
-  return {
-    id: doc.id,
-    name,
-    mimeType,
-    size: data.length,
-    url: typeof doc.url === 'string' ? doc.url : undefined,
-  };
 }
