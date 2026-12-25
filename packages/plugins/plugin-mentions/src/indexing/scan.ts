@@ -69,7 +69,8 @@ function clip(text: string): string {
 /**
  * The plain text of the top-level block holding the chip `own`, such as its paragraph. Agent
  * chips show their names; record chips, the chip's own included, show `@…`, since the reader of
- * the row may not be able to read those records.
+ * the row may not be able to read those records. Empty for a chip inside a block, since the block's
+ * fields can have read access of their own.
  */
 export function excerptAt(value: unknown, own: Mention): string {
   if (!isRichText(value)) return '';

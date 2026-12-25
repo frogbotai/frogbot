@@ -60,7 +60,7 @@ Each chip is one row, so two `@Lumen Labs` in the same note are two rows. A save
 - **Blocks**: chips in the rich text of blocks and inline blocks count, with the block's path in `fieldPath`, for example `sections.0.body`.
 - **Removing a chip** hides its row. If the same chip comes back, by undo or paste, the row shows again.
 - **Deleting** the record that holds the text, or the record a chip names, deletes the rows. Moving the record to the trash hides them until it's restored.
-- **Excerpt**: the paragraph around the chip, up to 140 characters. Record chips in it, the row's own included, show as `@…`, since the viewer may not be able to read those records; agent chips keep their names. A field with its own `access.read` stores no excerpt.
+- **Excerpt**: the paragraph around the chip, up to 140 characters. Record chips in it, the row's own included, show as `@…`, since the viewer may not be able to read those records; agent chips keep their names. A field with its own `access.read`, and a chip inside a block in the text, store no excerpt.
 - **Agents**: an agent chip is stored with the agent's slug in `agent`, and runs the agent, as below.
 
 A chip fires once, ever. Saving the same text again, pasting a chip copied from another record, or giving an id to a chip saved before chips had ids notifies nobody.
