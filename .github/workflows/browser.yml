@@ -1,18 +1,11 @@
 name: browser
 
-# Playwright tests build a production Next.js app per fixture first (about 2 minutes
-# each, about 7 GB at peak), so they run nightly on main and on PRs labeled `browser`,
-# not on every push. Each job builds only its own fixtures and runs one slice of the tests,
-# so no machine runs more than a few minutes of them.
+# TEMPORARY, on this branch only: runs every suite 10 times to measure flakes. Reverted before the PR.
 on:
-  schedule:
-    - cron: '0 8 * * *'
   workflow_dispatch:
-  pull_request:
-    types: [opened, synchronize, reopened, labeled]
 
 concurrency:
-  group: browser-${{ github.ref }}
+  group: ten-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -20,23 +13,175 @@ permissions:
 
 jobs:
   build:
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'browser')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/build-packages
 
+  vitest:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include:
+          - { name: 'unit-1', args: '--project unit --project gateway-unit --shard=1/8' }
+          - { name: 'unit-2', args: '--project unit --project gateway-unit --shard=2/8' }
+          - { name: 'unit-3', args: '--project unit --project gateway-unit --shard=3/8' }
+          - { name: 'unit-4', args: '--project unit --project gateway-unit --shard=4/8' }
+          - { name: 'unit-5', args: '--project unit --project gateway-unit --shard=5/8' }
+          - { name: 'unit-6', args: '--project unit --project gateway-unit --shard=6/8' }
+          - { name: 'unit-7', args: '--project unit --project gateway-unit --shard=7/8' }
+          - { name: 'unit-8', args: '--project unit --project gateway-unit --shard=8/8' }
+          - { name: 'ui-1', args: '--project ui --shard=1/3' }
+          - { name: 'ui-2', args: '--project ui --shard=2/3' }
+          - { name: 'ui-3', args: '--project ui --shard=3/3' }
+          - { name: 'int-1', args: '--project int --shard=1/12' }
+          - { name: 'int-2', args: '--project int --shard=2/12' }
+          - { name: 'int-3', args: '--project int --shard=3/12' }
+          - { name: 'int-4', args: '--project int --shard=4/12' }
+          - { name: 'int-5', args: '--project int --shard=5/12' }
+          - { name: 'int-6', args: '--project int --shard=6/12' }
+          - { name: 'int-7', args: '--project int --shard=7/12' }
+          - { name: 'int-8', args: '--project int --shard=8/12' }
+          - { name: 'int-9', args: '--project int --shard=9/12' }
+          - { name: 'int-10', args: '--project int --shard=10/12' }
+          - { name: 'int-11', args: '--project int --shard=11/12' }
+          - { name: 'int-12', args: '--project int --shard=12/12' }
+          - { name: 'gateway-int', args: '--project gateway-integration --project gateway-golden' }
+    name: ten (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - run: for try in 1 2 3; do pnpm docker:start && exit 0; done; exit 1
+      - env:
+          CI: ''
+          NAME: ${{ matrix.name }}
+          ARGS: ${{ matrix.args }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          for r in $(seq 1 10); do
+            s=$(date +%s); code=0
+            eval "timeout 1200 pnpm exec vitest run $ARGS --reporter=json --outputFile=$RUNNER_TEMP/out/$NAME-$r.json" > "$RUNNER_TEMP/out/$NAME-$r.log" 2>&1 || code=$?
+            echo "$NAME $r exit=$code secs=$(( $(date +%s)-s ))" | tee -a "$RUNNER_TEMP/out/$NAME.tsv"
+          done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ten-${{ matrix.name }}
+          path: ${{ runner.temp }}/out
+          retention-days: 7
+
+  e2e:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - {
+              name: 'scaffold-agency',
+              args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/agency via|branding gate'",
+            }
+          - {
+              name: 'scaffold-asana',
+              args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/asana via'",
+            }
+          - {
+              name: 'scaffold-blank',
+              args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/blank via'",
+            }
+          - {
+              name: 'scaffold-crm',
+              args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/crm via'",
+            }
+          - {
+              name: 'scaffold-gateway',
+              args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/gateway via'",
+            }
+          - { name: 'service', args: '--project e2e test/e2e/service.e2e.spec.ts' }
+          - {
+              name: 'create-uploads',
+              args: "--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t 'uploaded files'",
+            }
+          - {
+              name: 'create-sqlite-none',
+              args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''sqlite-none''"',
+            }
+          - {
+              name: 'create-sqlite-zen',
+              args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''sqlite-zen''"',
+            }
+          - {
+              name: 'create-postgres-none',
+              args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''postgres-none''"',
+            }
+          - {
+              name: 'create-mongodb-none',
+              args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''mongodb-none''"',
+            }
+          - {
+              name: 'create-asana-sqlite-none',
+              args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''asana-sqlite-none''"',
+            }
+          - {
+              name: 'create-rest',
+              args: "--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t '^(?!.*(builds the complete|uploaded files))'",
+            }
+          - {
+              name: 'e2e-1',
+              args: '--project e2e --shard=1/4 test/e2e/channelQuestions.e2e.spec.ts test/e2e/chatAssets.e2e.spec.ts test/e2e/coldRest.e2e.spec.ts test/e2e/discordQuestions.e2e.spec.ts test/e2e/docsFences.e2e.spec.ts test/e2e/docsReferences.e2e.spec.ts test/e2e/frogbotRun.e2e.spec.ts test/e2e/githubQuestions.e2e.spec.ts test/e2e/graphql.e2e.spec.ts test/e2e/linearQuestions.e2e.spec.ts test/e2e/nativePiece.e2e.spec.ts test/e2e/nextClientBuild.e2e.spec.ts test/e2e/platformPlugin.e2e.spec.ts test/e2e/pluginWrappersBuild.e2e.spec.ts test/e2e/sdkPackaging.e2e.spec.ts test/e2e/skill-distribution/skillDistribution.e2e.spec.ts test/e2e/skill-distribution/skillHosting.e2e.spec.ts test/e2e/teamsQuestions.e2e.spec.ts test/e2e/telegramQuestions.e2e.spec.ts test/e2e/toolCalling.e2e.spec.ts test/e2e/webSearch.e2e.spec.ts',
+            }
+          - {
+              name: 'e2e-2',
+              args: '--project e2e --shard=2/4 test/e2e/channelQuestions.e2e.spec.ts test/e2e/chatAssets.e2e.spec.ts test/e2e/coldRest.e2e.spec.ts test/e2e/discordQuestions.e2e.spec.ts test/e2e/docsFences.e2e.spec.ts test/e2e/docsReferences.e2e.spec.ts test/e2e/frogbotRun.e2e.spec.ts test/e2e/githubQuestions.e2e.spec.ts test/e2e/graphql.e2e.spec.ts test/e2e/linearQuestions.e2e.spec.ts test/e2e/nativePiece.e2e.spec.ts test/e2e/nextClientBuild.e2e.spec.ts test/e2e/platformPlugin.e2e.spec.ts test/e2e/pluginWrappersBuild.e2e.spec.ts test/e2e/sdkPackaging.e2e.spec.ts test/e2e/skill-distribution/skillDistribution.e2e.spec.ts test/e2e/skill-distribution/skillHosting.e2e.spec.ts test/e2e/teamsQuestions.e2e.spec.ts test/e2e/telegramQuestions.e2e.spec.ts test/e2e/toolCalling.e2e.spec.ts test/e2e/webSearch.e2e.spec.ts',
+            }
+          - {
+              name: 'e2e-3',
+              args: '--project e2e --shard=3/4 test/e2e/channelQuestions.e2e.spec.ts test/e2e/chatAssets.e2e.spec.ts test/e2e/coldRest.e2e.spec.ts test/e2e/discordQuestions.e2e.spec.ts test/e2e/docsFences.e2e.spec.ts test/e2e/docsReferences.e2e.spec.ts test/e2e/frogbotRun.e2e.spec.ts test/e2e/githubQuestions.e2e.spec.ts test/e2e/graphql.e2e.spec.ts test/e2e/linearQuestions.e2e.spec.ts test/e2e/nativePiece.e2e.spec.ts test/e2e/nextClientBuild.e2e.spec.ts test/e2e/platformPlugin.e2e.spec.ts test/e2e/pluginWrappersBuild.e2e.spec.ts test/e2e/sdkPackaging.e2e.spec.ts test/e2e/skill-distribution/skillDistribution.e2e.spec.ts test/e2e/skill-distribution/skillHosting.e2e.spec.ts test/e2e/teamsQuestions.e2e.spec.ts test/e2e/telegramQuestions.e2e.spec.ts test/e2e/toolCalling.e2e.spec.ts test/e2e/webSearch.e2e.spec.ts',
+            }
+          - {
+              name: 'e2e-4',
+              args: '--project e2e --shard=4/4 test/e2e/channelQuestions.e2e.spec.ts test/e2e/chatAssets.e2e.spec.ts test/e2e/coldRest.e2e.spec.ts test/e2e/discordQuestions.e2e.spec.ts test/e2e/docsFences.e2e.spec.ts test/e2e/docsReferences.e2e.spec.ts test/e2e/frogbotRun.e2e.spec.ts test/e2e/githubQuestions.e2e.spec.ts test/e2e/graphql.e2e.spec.ts test/e2e/linearQuestions.e2e.spec.ts test/e2e/nativePiece.e2e.spec.ts test/e2e/nextClientBuild.e2e.spec.ts test/e2e/platformPlugin.e2e.spec.ts test/e2e/pluginWrappersBuild.e2e.spec.ts test/e2e/sdkPackaging.e2e.spec.ts test/e2e/skill-distribution/skillDistribution.e2e.spec.ts test/e2e/skill-distribution/skillHosting.e2e.spec.ts test/e2e/teamsQuestions.e2e.spec.ts test/e2e/telegramQuestions.e2e.spec.ts test/e2e/toolCalling.e2e.spec.ts test/e2e/webSearch.e2e.spec.ts',
+            }
+    name: ten (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - run: for try in 1 2 3; do pnpm docker:start && exit 0; done; exit 1
+      - env:
+          CI: ''
+          NAME: ${{ matrix.name }}
+          ARGS: ${{ matrix.args }}
+          RUN_E2E: '1'
+          RUN_COMPILER_CHECKS: '1'
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          for r in $(seq 1 10); do
+            s=$(date +%s); code=0
+            eval "timeout 1200 pnpm exec vitest run $ARGS --reporter=json --outputFile=$RUNNER_TEMP/out/$NAME-$r.json" > "$RUNNER_TEMP/out/$NAME-$r.log" 2>&1 || code=$?
+            echo "$NAME $r exit=$code secs=$(( $(date +%s)-s ))" | tee -a "$RUNNER_TEMP/out/$NAME.tsv"
+          done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ten-${{ matrix.name }}
+          path: ${{ runner.temp }}/out
+          retention-days: 7
+
   browser:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 200
     strategy:
       fail-fast: false
+      max-parallel: 16
       matrix:
-        # Shards split by file, so a shard is never shorter than its biggest file. A project
-        # that depends on another (chat-assets-webkit after chat-assets) runs the whole chain in
-        # every shard, so chains stay in one job. Shard only lone projects.
         include:
           - group: question
             shard: 1/8
@@ -174,7 +319,7 @@ jobs:
             shard: 1/1
             projects: --project chat-assets --project chat-assets-firefox --project chat-assets-webkit
             browsers: chromium firefox webkit
-    name: browser (${{ matrix.group }} ${{ matrix.shard }})
+    name: ten-browser (${{ matrix.group }} ${{ matrix.shard }})
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
@@ -194,19 +339,18 @@ jobs:
             !test/e2e/fixtures/*/.next/cache
           key: browser-fixtures-${{ runner.os }}-${{ matrix.group }}-${{ github.sha }}
           restore-keys: browser-fixtures-${{ runner.os }}-${{ matrix.group }}-
-      - run: pnpm test:browser ${{ matrix.projects }} --shard=${{ matrix.shard }}
-      - id: stamps
-        if: ${{ !cancelled() }}
-        run: echo "hash=${{ hashFiles('templates/*/.next/frogbot-browser/stamp.json', 'test/browser/fixtures/*/.next/frogbot-browser/stamp.json', 'test/e2e/fixtures/*/.next/frogbot-browser/stamp.json') }}" >> "$GITHUB_OUTPUT"
-      # Saved under the stamps' hash, so a run that rebuilt nothing saves nothing.
-      - if: ${{ !cancelled() && steps.stamps.outputs.hash != '' && !endsWith(steps.fixtures.outputs.cache-matched-key, steps.stamps.outputs.hash) }}
-        uses: actions/cache/save@v4
-        with:
-          path: *fixtures
-          key: browser-fixtures-${{ runner.os }}-${{ matrix.group }}-${{ steps.stamps.outputs.hash }}
-      - if: failure()
+      - env:
+          NAME: ${{ matrix.group }}-${{ strategy.job-index }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          for r in $(seq 1 10); do
+            s=$(date +%s); code=0
+            PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/out/$NAME-$r.json" timeout 1800 pnpm test:browser ${{ matrix.projects }} --shard=${{ matrix.shard }} --reporter=json --trace off > "$RUNNER_TEMP/out/$NAME-$r.log" 2>&1 || code=$?
+            echo "$NAME $r exit=$code secs=$(( $(date +%s)-s ))" | tee -a "$RUNNER_TEMP/out/$NAME.tsv"
+          done
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-${{ matrix.group }}-${{ strategy.job-index }}-results
-          path: test/browser/test-results
+          name: ten-browser-${{ matrix.group }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/out
           retention-days: 7
