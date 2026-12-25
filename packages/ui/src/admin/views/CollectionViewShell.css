@@ -37,13 +37,14 @@
    * grouped list scrolls the view, and each group's table keeps its own sideways scroll. The list
    * takes what the window leaves under the app header, whatever that header's height.
    */
-  @media (min-width: 769px) and (min-height: 480px) {
+  @media (min-width: 768px) and (min-height: 480px) {
     .template-default__wrap:has(> .collection-view--list) {
       height: 100dvh;
     }
 
     .collection-view--list {
       flex: 1 1 0;
+      margin-bottom: 0;
       min-height: 0;
     }
 
@@ -167,5 +168,14 @@
     flex: none;
     gap: var(--spacer-2);
     margin-inline-start: auto;
+  }
+
+  .collection-view__notice {
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: 5px;
+    color: var(--color-text-secondary);
+    margin-bottom: 12px;
+    padding: 8px 12px;
   }
 }

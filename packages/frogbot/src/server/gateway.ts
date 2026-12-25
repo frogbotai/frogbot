@@ -1,4 +1,4 @@
-import { resolveModelAlias } from '@frogbotai/gateway';
+import { type Gateway, resolveModelAlias } from '@frogbotai/gateway';
 import {
   isGatewayError,
   type StatusError,
@@ -34,19 +34,23 @@ function decodedPath(pathname: string): string | undefined {
   }
 }
 
-function methodForPath(pathname: string): AIMethod | undefined {
-  if (
-    /\/(?:chat\/completions|messages(?:\/count_tokens)?|responses|images\/generations|audio\/speech|videos\/generations)$/.test(
-      pathname,
-    )
-  ) {
-    return 'generateText';
-  }
+const ROUTE_METHODS: Record<keyof Gateway['routes'], AIMethod | undefined> = {
+  '/chat/completions': 'generateText',
+  '/messages': 'generateText',
+  '/messages/count_tokens': 'generateText',
+  '/responses': 'generateText',
+  '/images/generations': 'generateImage',
+  '/audio/speech': 'generateSpeech',
+  '/videos/generations': 'generateVideo',
+  '/embeddings': 'embed',
+  '/audio/transcriptions': 'transcribe',
+  '/rerank': 'rerank',
+  '/evaluate': 'evaluate',
+  '/models': undefined,
+};
 
-  if (/\/embeddings$/.test(pathname)) return 'embed';
-  if (/\/audio\/transcriptions$/.test(pathname)) return 'transcribe';
-  if (/\/rerank$/.test(pathname)) return 'rerank';
-  if (/\/evaluate$/.test(pathname)) return 'evaluate';
+function methodForPath(pathname: string): AIMethod | undefined {
+  return Object.entries(ROUTE_METHODS).find(([route]) => pathname.endsWith(route))?.[1];
 }
 
 type ErrorFormat = 'openai' | 'anthropic';

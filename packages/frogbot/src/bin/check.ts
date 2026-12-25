@@ -5,7 +5,7 @@ import { collectionsWithoutIcon } from '../admin/icons.js';
 import { ConfigIssueError } from '../config/issue.js';
 import { loadConfig, resolveConfigDir } from '../config/load.js';
 import { writeGeneratedTypes } from '../typegen/index.js';
-import { formatCliError } from './formatCliError.js';
+import { cliErrorMessage } from './formatCliError.js';
 import { generateImportMap } from './generateImportMap/index.js';
 import { logToStderr } from './json.js';
 import {
@@ -23,10 +23,6 @@ const prefix = '[frogbot] ';
 const iconDocs = 'https://docs.frogbot.ai/admin/admin-navigation#collection-icons-and-placement';
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
-
-function stripPrefix(message: string): string {
-  return message.startsWith(prefix) ? message.slice(prefix.length) : message;
-}
 
 function findIssueError(error: unknown): ConfigIssueError | undefined {
   const seen = new Set<unknown>();
@@ -49,8 +45,12 @@ async function collectIssues(cwd: string): Promise<CheckResult> {
     return {
       issues: [
         issue
-          ? { code: issue.code, path: issue.path, message: stripPrefix(issue.message) }
-          : { code: 'CONFIG_INVALID', message: stripPrefix(formatCliError(error)) },
+          ? {
+              code: issue.code,
+              path: issue.path,
+              message: issue.message.replace(/^\[frogbot\] /, ''),
+            }
+          : { code: 'CONFIG_INVALID', message: cliErrorMessage(error) },
       ],
       warnings: [],
     };

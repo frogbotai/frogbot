@@ -96,7 +96,7 @@ With it, `commentsField()` in the panel shows only the list, and a comment poste
 
 Comments, the `@` menu and mentions name people the way the rest of the admin does:
 
-- **Name**: the users collection's `admin.useAsTitle`, then their email. Set `useAsTitle: 'name'` on a users collection with a name field to show names rather than emails.
+- **Name**: the users collection's `admin.useAsTitle`. When that is empty or an email address, comments and their notifications show the part of the email before the @, and the `@` menu shows the whole email. Set `useAsTitle: 'name'` on a users collection with a name field to show names.
 - **Picture**: the person's photo when the users collection lists [`avatarField()`](/fields/avatar), as everywhere else in the admin. A person without one is drawn as the app's [`admin.avatar`](/admin/overview) says, with no extra setting.
   - `'default'` (the default) shows initials.
   - `'gravatar'` shows each person's Gravatar, or their initials when they have none.
@@ -201,4 +201,4 @@ export async function DealSummary({ id, req }) {
 | --- | --- | --- | --- |
 | `collections` | `string[] \| Record<string, { editor?: CommentsEditor } \| true>` | None | Collections that get a comments field at the end of their fields, with an optional editor each. Collections that place `commentsField()` need no entry. |
 | `editor` | `CommentsEditor` | The app's `editor` | The editor for every collection's comments. `MentionFeature()` is added when it's missing. |
-| `overrides` | `Partial<CollectionConfig>` with `fields?: ({ defaultFields }) => Field[]` | None | Changes the comments collection: `slug` (default `'comments'`), `access`, `admin`, `hooks`, `fields` and any other collection key. |
+| `overrides` | `CollectionOverrides` | None | Changes the comments collection: `slug` (default `'comments'`), `access`, `admin`, `hooks`, `fields` and any other collection key. `fields` must keep the plugin's own. |

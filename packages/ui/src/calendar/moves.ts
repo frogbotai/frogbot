@@ -2,7 +2,7 @@ import { TZDate } from '@date-fns/tz';
 import type { DragEndEvent, DragMoveEvent } from '@dnd-kit/core';
 import { addDays } from 'date-fns';
 
-import { type CalendarEvent, dayKey, snapWall } from './core/index.js';
+import { type CalendarEvent, dateOnlyValue, dayKey, daysBetween, snapWall } from './core/index.js';
 import type {
   CalendarChange,
   CalendarDropData,
@@ -34,12 +34,12 @@ export function resolveCalendarDrop(
   return point && data?.slotAt ? data.slotAt(point.x, point.y) : null;
 }
 
-export function sameInstant(a: string, b: string): boolean {
-  return Date.parse(a) === Date.parse(b);
-}
-
-function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+/** Whether a range is the one the event already has; an event without an end ends at its start. */
+export function sameRange(range: { end: string; start: string }, event: CalendarEvent): boolean {
+  return (
+    Date.parse(range.start) === Date.parse(event.start) &&
+    Date.parse(range.end) === Date.parse(event.end ?? event.start)
+  );
 }
 
 export function moveCalendarEvent<T extends CalendarEvent>(
@@ -58,7 +58,7 @@ export function moveCalendarEvent<T extends CalendarEvent>(
   const shift = (value: string) =>
     new Date(addDays(new TZDate(Date.parse(value), timeZone), days).getTime()).toISOString();
 
-  const noon = (value: string) => `${dayKey(value, timeZone)}T12:00:00.000Z`;
+  const noon = (value: string) => dateOnlyValue(dayKey(value, timeZone));
   const start = dateOnly ? noon(shift(event.start)) : shift(event.start);
   if (!event.end) return { end: start, event, start };
   const end = endDateOnly ? noon(shift(event.end)) : shift(event.end);

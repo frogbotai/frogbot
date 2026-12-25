@@ -1,12 +1,8 @@
 import {
   BlocksFeature as upstreamBlocksFeature,
   type BlocksFeatureProps as UpstreamBlocksFeatureProps,
-  type LexicalBlockClientProps as PayloadLexicalBlockClientProps,
-  type LexicalBlockLabelClientProps as PayloadLexicalBlockLabelClientProps,
   type LexicalBlockLabelServerProps as PayloadLexicalBlockLabelServerProps,
   type LexicalBlockServerProps as PayloadLexicalBlockServerProps,
-  type LexicalInlineBlockClientProps as PayloadLexicalInlineBlockClientProps,
-  type LexicalInlineBlockLabelClientProps as PayloadLexicalInlineBlockLabelClientProps,
   type LexicalInlineBlockLabelServerProps as PayloadLexicalInlineBlockLabelServerProps,
   type LexicalInlineBlockServerProps as PayloadLexicalInlineBlockServerProps,
 } from '@payloadcms/richtext-lexical';
@@ -40,14 +36,6 @@ export const BlocksFeature = (props?: BlocksFeatureProps) =>
     blocks: adaptBlocks(props?.blocks),
     inlineBlocks: adaptBlocks(props?.inlineBlocks),
   });
-
-export type LexicalBlockClientProps = PayloadLexicalBlockClientProps;
-
-export type LexicalBlockLabelClientProps = PayloadLexicalBlockLabelClientProps;
-
-export type LexicalInlineBlockClientProps = PayloadLexicalInlineBlockClientProps;
-
-export type LexicalInlineBlockLabelClientProps = PayloadLexicalInlineBlockLabelClientProps;
 
 export type LexicalBlockServerProps = Omit<PayloadLexicalBlockServerProps, 'payload' | 'req'> & {
   req: FrogBotRequest;

@@ -1,4 +1,4 @@
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import type { MemoryAdapter } from 'frogbot/memory';
 import { databaseMemory } from 'frogbot/memory';
 import { branchChat, compactChat } from 'frogbot/test';
@@ -94,7 +94,7 @@ describe('agent context pipeline', () => {
     providers: { anthropic: { apiKey: 'test-anthropic-key' } },
   });
 
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let user: Awaited<ReturnType<typeof harness.createUser>>;
   let anthropic: ReturnType<typeof useAnthropic>;
   let sequence = 0;
@@ -259,7 +259,7 @@ describe('memory adapter context hooks', () => {
     providers: { anthropic: { apiKey: 'test-anthropic-key' } },
   });
 
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let anthropic: ReturnType<typeof useAnthropic>;
 
   beforeAll(async () => {
@@ -315,7 +315,7 @@ describe('a memory adapter whose context() returns nothing', () => {
     providers: { anthropic: { apiKey: 'test-anthropic-key' } },
   });
 
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let anthropic: ReturnType<typeof useAnthropic>;
 
   beforeAll(async () => {

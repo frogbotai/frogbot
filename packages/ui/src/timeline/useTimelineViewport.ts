@@ -7,9 +7,9 @@ import { stepScroll, type TimelineViewport } from './window.js';
 const UNMEASURED: TimelineViewport = { height: 0, label: 0, left: 0, top: 0, width: 0 };
 
 /**
- * The scroll box's size and scroll position in 100px steps, read once per frame while it scrolls
- * or resizes, so a scroll inside one step renders nothing. `onScroll` runs on every scroll, such
- * as closing a hover card. The band column is measured where its first track starts, read again
+ * The scroll box's size and scroll position in `SCROLL_STEP` steps, read once per frame while it
+ * scrolls or resizes, so a scroll inside one step renders nothing. `onScroll` runs on every scroll,
+ * such as closing a hover card. The band column is measured where its first track starts, read again
  * when `labelWidth` changes.
  */
 export function useTimelineViewport(
@@ -114,7 +114,7 @@ export function spaceBelow(element: HTMLElement): number {
 /**
  * Keeps `--frog-timeline-top` on the scroll box at its distance from the top of the page, and
  * `--frog-timeline-below` at the space the page keeps below it, so a phone's timeline can fill the
- * screen and the page itself doesn't scroll (314). They are read after every render, so a notice
+ * screen and the page itself doesn't scroll. They are read after every render, so a notice
  * or banner that appears around the timeline is followed.
  */
 export function useFillHeight(scroller: RefObject<HTMLElement | null>): void {

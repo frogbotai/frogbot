@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import type { AgentModelId, FrogBotInstance } from 'frogbot';
+import type { AgentModelId } from 'frogbot';
 import { buildConfig } from 'frogbot';
 import { FrogBot } from 'frogbot/test';
 import { question } from 'frogbot/tools';
@@ -33,7 +33,7 @@ const modelPort = testPort(4096);
 type ToolMessage = { role: string; content?: unknown };
 
 describe.skipIf(!RUN_E2E)('Teams questions e2e — signed webhooks to a persisted reply', () => {
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let model: StubChatModel;
   let server: Awaited<ReturnType<typeof startPieceServer>>;
   let teams: TeamsServer;

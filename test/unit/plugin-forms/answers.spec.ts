@@ -37,10 +37,36 @@ const form = { slug: 'signup', steps: [{ questions }] } as FormDocument;
 
 const invalid = (field: string, message: string) => ({ field, message, code: 'invalid_answer' });
 
+const pick = (...args: Parameters<typeof pickSubmission>) => {
+  const { shown: _shown, ...picked } = pickSubmission(...args);
+
+  return picked;
+};
+
 describe('pickSubmission', () => {
+  it('says which questions the visitor saw, a required one always, even with errors', () => {
+    const ruled = {
+      slug: 'signup',
+      steps: [
+        {
+          questions: [
+            { field: 'subscribe' },
+            { field: 'email', rules: [{ question: 'subscribe', operator: 'hasValue' }] },
+            { field: 'reason', rules: [{ question: 'subscribe', operator: 'hasValue' }] },
+          ],
+        },
+      ],
+    } as FormDocument;
+
+    const shown = (data: Record<string, unknown>) => pickSubmission(ruled, target, { data }).shown;
+
+    expect(shown({ subscribe: false })).toEqual(new Set(['subscribe', 'email']));
+    expect(shown({ subscribe: true, email: 5 })).toEqual(new Set(['subscribe', 'email', 'reason']));
+  });
+
   it('refuses each wrong-typed answer to a shown question, naming what it got and what is allowed', () => {
     expect(
-      pickSubmission(form, target, {
+      pick(form, target, {
         data: { email: 5, subscribe: 'yes', age: 'forty', topics: [1] },
       }),
     ).toEqual({
@@ -54,19 +80,19 @@ describe('pickSubmission', () => {
   });
 
   it('names the source question, not the question its rule hid, for the issue example', () => {
-    expect(
-      pickSubmission(form, target, { data: { subscribe: 'true', age: 'forty', reason: 'hi' } }),
-    ).toEqual({
-      errors: [
-        invalid('subscribe', 'subscribe: expected a boolean, got "true".'),
-        invalid('age', 'age: expected a number or numeric string, got "forty".'),
-      ],
-    });
+    expect(pick(form, target, { data: { subscribe: 'true', age: 'forty', reason: 'hi' } })).toEqual(
+      {
+        errors: [
+          invalid('subscribe', 'subscribe: expected a boolean, got "true".'),
+          invalid('age', 'age: expected a number or numeric string, got "forty".'),
+        ],
+      },
+    );
   });
 
   it('keeps well-typed answers and reads a numeric string as a number', () => {
     expect(
-      pickSubmission(form, target, {
+      pick(form, target, {
         data: { email: 'a@b.co', subscribe: true, age: ' 42 ', topics: ['news'], reason: 'hi' },
       }),
     ).toEqual({
@@ -77,7 +103,7 @@ describe('pickSubmission', () => {
 
   it('treats null, undefined and an empty string as no answer, not a wrong type', () => {
     expect(
-      pickSubmission(form, target, {
+      pick(form, target, {
         data: { email: 'a@b.co', subscribe: null, age: '', topics: undefined, nope: '' },
       }),
     ).toEqual({ data: { email: 'a@b.co' }, ignored: [] });
@@ -85,7 +111,7 @@ describe('pickSubmission', () => {
 
   it('ignores a hidden answer, wrong-typed or not, and names the rule that hid it', () => {
     expect(
-      pickSubmission(form, target, {
+      pick(form, target, {
         data: { email: 'a@b.co', subscribe: false, reason: 42, note: 'later' },
       }),
     ).toEqual({
@@ -127,7 +153,7 @@ describe('pickSubmission', () => {
     } as FormDocument;
 
     expect(
-      pickSubmission(many, target, {
+      pick(many, target, {
         data: { email: 'a@b.co', subscribe: false, age: 5, reason: 'x', note: 'y' },
       }),
     ).toEqual({
@@ -140,9 +166,7 @@ describe('pickSubmission', () => {
   });
 
   it('lists answers to names that are not questions on the form', () => {
-    expect(
-      pickSubmission(form, target, { data: { email: 'a@b.co', emial: 'x', secret: 's' } }),
-    ).toEqual({
+    expect(pick(form, target, { data: { email: 'a@b.co', emial: 'x', secret: 's' } })).toEqual({
       data: { email: 'a@b.co' },
       ignored: [
         { field: 'emial', reason: 'not a question on this form' },
@@ -157,7 +181,7 @@ describe('pickSubmission', () => {
       steps: [{ questions: [{ field: 'email' }, { field: 'gone' }] }],
     } as FormDocument;
 
-    expect(pickSubmission(stale, target, { data: { email: 'a@b.co', gone: 'x' } })).toEqual({
+    expect(pick(stale, target, { data: { email: 'a@b.co', gone: 'x' } })).toEqual({
       data: { email: 'a@b.co' },
       ignored: [{ field: 'gone', reason: 'not a question on this form' }],
     });
@@ -179,7 +203,7 @@ describe('pickSubmission', () => {
     } as FormDocument;
 
     expect(
-      pickSubmission(hidden, target, {
+      pick(hidden, target, {
         data: { email: 'a@b.co', age: 5, topics: [], subscribe: false, extra: [] },
       }),
     ).toEqual({
@@ -189,7 +213,7 @@ describe('pickSubmission', () => {
   });
 
   it('cuts a long value in the message', () => {
-    const result = pickSubmission(form, target, { data: { age: 'x'.repeat(300) } });
+    const result = pick(form, target, { data: { age: 'x'.repeat(300) } });
 
     expect(result).toEqual({
       errors: [
@@ -200,7 +224,7 @@ describe('pickSubmission', () => {
 
   it('clears an emptied answer on an edit and refuses a wrong-typed one', () => {
     expect(
-      pickSubmission(
+      pick(
         form,
         target,
         { data: { age: null, reason: '' } },
@@ -211,7 +235,7 @@ describe('pickSubmission', () => {
       ),
     ).toEqual({ data: { age: null, reason: null }, ignored: [] });
 
-    expect(pickSubmission(form, target, { data: { age: 'old' } }, { edit: true })).toEqual({
+    expect(pick(form, target, { data: { age: 'old' } }, { edit: true })).toEqual({
       errors: [invalid('age', 'age: expected a number or numeric string, got "old".')],
     });
   });

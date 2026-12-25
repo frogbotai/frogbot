@@ -1,4 +1,4 @@
-import { twoFactor } from '@frogbotai/plugin-two-factor';
+import { twoFactorPlugin } from '@frogbotai/plugin-two-factor';
 import { serve } from '@hono/node-server';
 import { type CollectionBeforeSignInHook, definePiece, finishSignIn } from 'frogbot';
 import { z } from 'zod';
@@ -116,7 +116,7 @@ export default await buildTestConfig({
   ],
   connections: [{ piece: method, oauth: true }],
   plugins: [
-    twoFactor({
+    twoFactorPlugin({
       issuer: 'Acme',
       require: ({ user }) => policy.requireAdmins && user.role === 'admin',
       canEnable: ({ user }) => user.noTwoFactor !== true,

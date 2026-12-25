@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { kvLockHeld } from '../../../../packages/frogbot/src/kv/errors.js';
+import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
 import { runKVLock } from '../../../../packages/frogbot/src/kv/lock.js';
 import type { KVLock } from '../../../../packages/frogbot/src/kv/types.js';
 
@@ -120,7 +120,7 @@ describe('runKVLock', () => {
 
   it('passes on a held lock inside the callback without running the callback again', async () => {
     const kv = createKV();
-    const error = kvLockHeld();
+    const error = frogbotError('kv.lock-held');
     const fn = vi.fn().mockRejectedValue(error);
 
     await expect(runKVLock({ kv, key: 'job', ttl: 300, fn, wait: 1_000 })).rejects.toBe(error);
