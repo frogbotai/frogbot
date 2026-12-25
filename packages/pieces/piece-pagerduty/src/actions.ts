@@ -1,4 +1,4 @@
-import { quoted } from 'frogbot/pieces';
+import { quoted, times } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction, defineCustomApiCall } from './define.js';
@@ -123,10 +123,7 @@ const listIncidentsOutput = z
 export const listIncidents = defineAction({
   slug: 'listIncidents',
   label: { en: 'List incidents' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'listed PagerDuty incidents'
-      : `listed PagerDuty incidents ${calls.length} times`,
+  summary: times('listed PagerDuty incidents'),
   description: 'List PagerDuty incidents with optional filters and pagination.',
   input: listIncidentsInput,
   output: listIncidentsOutput,
