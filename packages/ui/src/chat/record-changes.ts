@@ -54,6 +54,7 @@ function isRecordChange(value: unknown): value is RecordChange {
     typeof value.title === 'string' &&
     typeof value.status === 'string' &&
     STATUSES.has(value.status) &&
+    (value.message === undefined || typeof value.message === 'string') &&
     Array.isArray(value.fields) &&
     value.fields.every(isField)
   );

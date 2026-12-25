@@ -256,6 +256,7 @@ describe('record change card', () => {
         title: 'Harbor',
         fields: [{ path: 'x', label: 'X', before: { a: 1 } as never, after: 'b' }],
       }),
+      change({ id: 2, title: 'Aspen', status: 'failed', message: { a: 1 } as never }),
     ]);
 
     fireEvent.click(screen.getByRole('button', { name: /update_records/ }));
