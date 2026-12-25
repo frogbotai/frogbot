@@ -3,6 +3,7 @@ import type { GoogleEmbeddingModelOptions, GoogleLanguageModelOptions } from '@a
 import type { BeforeUpstreamHook } from '../../hooks.js';
 import { calculateReasoningBudgetFromEffort } from '../../utils/params.js';
 import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
+import { embedDimensions } from '../embedDimensions.js';
 import { reasoningForEffort } from '../reasoning.js';
 
 const ANSWER_RESERVE_TOKENS = 1024;
@@ -78,20 +79,10 @@ export function geminiThinkingBudget(namespace: string): BeforeUpstreamHook {
   };
 }
 
-export const googleEmbedDimensions: BeforeUpstreamHook = (args) => {
-  if (args.operation !== 'embeddings') return;
-
-  const unknown = args.providerOptions.unknown;
-  const dimensions = unknown?.dimensions;
-  if (typeof dimensions !== 'number') return;
-
-  args.providerOptions.google = {
-    ...(args.providerOptions.google ?? {}),
-    ...({ outputDimensionality: dimensions } satisfies GoogleEmbeddingModelOptions),
-  };
-
-  delete unknown.dimensions;
-};
+export const googleEmbedDimensions = embedDimensions(
+  'google',
+  (dimensions) => ({ outputDimensionality: dimensions }) satisfies GoogleEmbeddingModelOptions,
+);
 
 export const googleBeforeUpstream: BeforeUpstreamHook[] = [
   geminiThinkingBudget('google'),

@@ -51,7 +51,6 @@ export function embeddingsRoute(ctx: EmbeddingsRouteContext) {
 
     let base: OperationBase<typeof operation> | undefined;
     let phase: HookPhase = 'beforeOperation';
-    let finishReason: string | undefined;
     let usage: HookUsage | undefined;
     let operationError: unknown;
     let hooks: Hooks = ctx.hooks ?? {};
@@ -135,7 +134,7 @@ export function embeddingsRoute(ctx: EmbeddingsRouteContext) {
 
       await runHooks(
         hooks.afterUpstream,
-        { ...base, phase, finishReason, usage, response: upstreamResponses },
+        { ...base, phase, usage, response: upstreamResponses },
         { isolate: true, logger },
       );
 
@@ -165,7 +164,6 @@ export function embeddingsRoute(ctx: EmbeddingsRouteContext) {
           {
             ...base,
             phase: 'afterOperation',
-            finishReason,
             usage,
             durationMs: Date.now() - startedAt,
             error: operationError,

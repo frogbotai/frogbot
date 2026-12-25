@@ -1,5 +1,6 @@
 import type { AmazonBedrockProviderSettings } from '@ai-sdk/amazon-bedrock';
 import { createBedrockMantle } from '@ai-sdk/amazon-bedrock/mantle';
+import { convertUint8ArrayToBase64 } from '@ai-sdk/provider-utils';
 
 import { readEnv } from '../../shared/runtimeDetection.js';
 import {
@@ -12,17 +13,6 @@ import {
   type TokenCounter,
 } from '../countTokens.js';
 import { baseModelId } from './regions.js';
-
-function toBase64(text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  let binary = '';
-
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-
-  return btoa(binary);
-}
 
 /**
  * Bedrock's counter for Claude models: `CountTokens` on `bedrock-runtime`, then Anthropic's
@@ -48,12 +38,16 @@ export function bedrockTokenCounter(args: {
       ...countFields(count.body, ['messages', 'system', 'tools', 'tool_choice', 'thinking']),
     };
 
+    const encodedBody = convertUint8ArrayToBase64(
+      new TextEncoder().encode(JSON.stringify(invokeBody)),
+    );
+
     try {
       const result = await postCount({
         connection: runtime,
         url: `${runtime.baseUrl?.()}/model/${encodeURIComponent(modelId)}/count-tokens`,
         headers: await connectionHeaders(runtime, {}),
-        body: { input: { invokeModel: { body: toBase64(JSON.stringify(invokeBody)) } } },
+        body: { input: { invokeModel: { body: encodedBody } } },
         signal: count.signal,
       });
 

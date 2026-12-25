@@ -8,6 +8,7 @@ import { estimatePromptTokens } from '../../shared/estimatePromptTokens.js';
 import { calculateReasoningBudgetFromEffort } from '../../utils/params.js';
 import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
 import type { ModelContext } from '../catalog.js';
+import { embedDimensions } from '../embedDimensions.js';
 import { claudeAdaptiveEffort, claudeInfo, reasoningForEffort } from '../reasoning.js';
 import type { OptionKeys } from '../types.js';
 import { bedrockOutputLimit } from './outputLimit.js';
@@ -93,27 +94,23 @@ export const bedrockCachePoint: BeforeUpstreamHook = (args) => {
  * (per @ai-sdk/amazon-bedrock amazon-bedrock-embedding-model.ts). Written under
  * the `bedrock` namespace, which the shipped SDK reads (with `amazonBedrock`).
  */
-export const bedrockEmbedDimensions: BeforeUpstreamHook = (args) => {
-  if (args.operation !== 'embeddings') return;
-
-  const unknown = args.providerOptions.unknown;
-  const dimensions = unknown?.dimensions;
-  if (typeof dimensions !== 'number') return;
-
-  const modelId = args.model.split('/').pop() ?? '';
+export const bedrockEmbedDimensions = embedDimensions('bedrock', (dimensions, model) => {
+  const modelId = model.split('/').pop() ?? '';
   const isNova = modelId.startsWith('amazon.nova-') && modelId.includes('embed');
   const isCohere = modelId.includes('cohere.embed-');
 
-  const options = isNova
-    ? ({ embeddingDimension: dimensions } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>)
-    : isCohere
-      ? ({ outputDimension: dimensions } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>)
-      : ({ dimensions } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>);
+  if (isNova) {
+    return {
+      embeddingDimension: dimensions,
+    } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>;
+  }
 
-  args.providerOptions.bedrock = { ...(args.providerOptions.bedrock ?? {}), ...options };
+  if (isCohere) {
+    return { outputDimension: dimensions } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>;
+  }
 
-  delete unknown.dimensions;
-};
+  return { dimensions } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>;
+});
 
 function converseNamespace(providerOptions: Record<string, unknown>): 'amazonBedrock' | 'bedrock' {
   return providerOptions['amazonBedrock'] ? 'amazonBedrock' : 'bedrock';

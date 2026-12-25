@@ -529,7 +529,7 @@ export function reasoningForEffort(
     outputLimit: entry?.context.output,
   });
 
-  const exact = variants.find((variant) => variant.key === (effort === 'none' ? 'none' : effort));
+  const exact = variants.find((variant) => variant.key === effort);
   if (exact || effort === 'none') return exact?.providerOptions;
 
   const levels = variants.filter((variant) => variant.key !== 'none');
