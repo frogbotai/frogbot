@@ -28,12 +28,11 @@ import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvid
 import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { usePanelSavedRows } from '../records/savedDoc.js';
-import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
+import { useMoveRecord } from '../records/useMoveRecord.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { calendarUndoTarget } from '../undo/undoTarget.js';
-import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { getModeLabels } from '../viewModes.js';
 import { usePatchViewPreference } from '../viewPreference.client.js';
 import { useViewWidth } from '../viewWidth.js';
@@ -109,7 +108,6 @@ export function CalendarViewClient({
   const { i18n } = useTranslation();
   const t = useTranslate();
   const labels = useRecordLabels();
-  const undo = useUndoableChange();
   const { columns } = useTableColumns();
   const pathname = usePathname();
   const router = useRouter();
@@ -121,7 +119,7 @@ export function CalendarViewClient({
   );
 
   const panel = useRecordPanel();
-  const saveRecord = useSaveRecord();
+  const move = useMoveRecord({ collectionSlug, view: `calendar:${collectionSlug}` });
   const viewWidth = useViewWidth();
   const [autoDay, setAutoDay] = useState<boolean>();
 
@@ -229,7 +227,7 @@ export function CalendarViewClient({
     start,
   });
 
-  const { setRows } = records;
+  const { applySaved, setRows } = records;
   const loadedRows = useMemo(() => records.data?.rows ?? [], [records.data?.rows]);
   const rows = useOverlaidRows(collectionSlug, loadedRows, normalizeRow);
   const events = useMemo(
@@ -308,28 +306,6 @@ export function CalendarViewClient({
     else if (panel.state.mode === 'edit' && openStart) setAnchor(openStart);
   }, [openStart, panel.state.mode]);
 
-  const apply = (doc: SavedDoc) => {
-    const saved = normalizeRow(doc);
-
-    setRows((current) =>
-      current.map((item) => (item.id === saved.id ? { ...item, ...saved } : item)),
-    );
-  };
-
-  const request = (
-    kind: 'moved' | 'resized',
-    row: Row,
-    nextStart: string,
-    nextEnd: string,
-  ): Promise<SavedDoc> =>
-    saveRecord({
-      collectionSlug,
-      depth: 1,
-      id: row.id,
-      patch: mergePaths(setPath(start, nextStart), ...(end ? [setPath(end, nextEnd)] : [])),
-      retry: () => void change(kind, row, nextStart, nextEnd).catch(() => undefined),
-    });
-
   const when = (value: string) =>
     new Intl.DateTimeFormat(i18n.language, {
       day: 'numeric',
@@ -345,50 +321,28 @@ export function CalendarViewClient({
     nextStart: string,
     nextEnd: string,
   ): Promise<void> => {
-    const before = mergePaths(
-      setPath(start, getPath(row, start) ?? null),
-      ...(end ? [setPath(end, getPath(row, end) ?? null)] : []),
-    );
-
-    const doc = await request(kind, row, nextStart, nextEnd);
-
-    apply(doc);
-
-    const title = titleOf(row);
-
-    const { plural } = labels(collectionSlug);
-    const target = calendarUndoTarget({
-      dateOnly: Boolean(dateOnly),
-      end: end ? nextEnd : undefined,
-      locale: i18n.language,
-      start: nextStart,
-      timeZone: timeZone ?? undefined,
-    });
-
-    undo.offer({
-      changes: [
-        undo.record({
-          before,
-          collectionSlug,
-          id: row.id,
-          onReverted: apply,
-          save: { depth: 1 },
-          since: typeof doc.updatedAt === 'string' ? doc.updatedAt : undefined,
-        }),
-      ],
+    await move({
+      before: mergePaths(
+        setPath(start, getPath(row, start) ?? null),
+        ...(end ? [setPath(end, getPath(row, end) ?? null)] : []),
+      ),
+      id: row.id,
       kind,
-      label: (count) =>
-        count > 1
-          ? t(kind === 'moved' ? 'frogbot:toastMovedMany' : 'frogbot:toastResizedMany', {
-              count,
-              objects: plural,
-            })
-          : t(kind === 'moved' ? 'frogbot:toastMoved' : 'frogbot:toastResized', { target, title }),
+      onSaved: applySaved,
       onUndone: () => {
         navigate('date', row.start);
         panel.open(row.id);
       },
-      view: `calendar:${collectionSlug}`,
+      patch: mergePaths(setPath(start, nextStart), ...(end ? [setPath(end, nextEnd)] : [])),
+      target: () =>
+        calendarUndoTarget({
+          dateOnly: Boolean(dateOnly),
+          end: end ? nextEnd : undefined,
+          locale: i18n.language,
+          start: nextStart,
+          timeZone: timeZone ?? undefined,
+        }),
+      title: titleOf(row),
     });
   };
 
@@ -396,7 +350,7 @@ export function CalendarViewClient({
     formatDocTitle({ collectionConfig, data: row, dateFormat: config.admin.dateFormat, i18n });
 
   const tray = useCalendarTray({
-    apply,
+    apply: applySaved,
     canUpdate: canUpdate && !startRequired,
     collectionSlug,
     dateOnly,

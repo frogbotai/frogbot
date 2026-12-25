@@ -383,3 +383,46 @@ A custom view marks each record's element with `data-record-id`, so a click on i
 
 `open(id, { focus: 'title' })` opens a record with its title selected, as a double click does.
 
+A view that moves records, such as by dragging, saves each move with `useMoveRecord`. It saves the changed fields, hands you the saved record to put on screen, and shows the toast the board, calendar and timeline show, such as **Moved Fix login to Friday · Undo**:
+
+```tsx
+'use client'
+
+import { type SavedDoc, useMoveRecord } from '@frogbotai/ui/admin'
+import { useState } from 'react'
+
+export function WeekPlan({ initial }: { initial: SavedDoc[] }) {
+  const [tasks, setTasks] = useState(initial)
+  const move = useMoveRecord({ collectionSlug: 'tasks', view: 'week-plan' })
+
+  const moveTo = (task: SavedDoc, day: string) =>
+    move({
+      id: task.id,
+      title: String(task.title),
+      before: { day: task.day ?? null },
+      patch: { day },
+      target: () => day,
+      onSaved: (doc) =>
+        setTasks((current) => current.map((item) => (item.id === doc.id ? doc : item))),
+    }).catch(() => undefined)
+
+  return <ul>{/* a task dropped on a day calls moveTo(task, 'Friday') */}</ul>
+}
+```
+
+`view` is any name for your view: moves merge into one toast, such as **3 tasks moved · Undo**, only within one `view`. A failed save shows the server's message with **Retry** and rejects, so a view that moved the record on screen before saving puts it back in `catch`. The function `useMoveRecord` returns takes:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `id` | `number \| string` | required | The record to move. |
+| `title` | `string` | required | The record's title, as the toast names it. |
+| `patch` | `Record<string, unknown>` | required | The fields to save, as the nested object a REST `PATCH` takes. |
+| `before` | `Record<string, unknown>` | required | What those fields held, which Undo saves back. Use `null` for an empty one. |
+| `target` | `(doc) => string` | required | Where the record went, as the toast names it. |
+| `onSaved` | `(doc) => void` | required | Puts the saved record on screen. `doc` is at depth 1, and hooks may have changed other fields too. |
+| `onReverted` | `(doc) => void` | `onSaved` | Puts the record Undo saved back on screen. |
+| `onUndone` | `() => void` | none | Runs after a successful Undo, such as to scroll back to the record. |
+| `kind` | `'moved' \| 'resized' \| 'scheduled'` | `'moved'` | Picks the toast's words. Each kind has its own toast. |
+| `retry` | `() => void` | the same move again | What **Retry** runs. |
+
+For any other change, use the two hooks it is made of: `useSaveRecord` saves a record's changed fields and reports a failure, and `useUndoableChange` offers the Undo toast.

@@ -5,16 +5,14 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { isEmptyValue } from '../../fields/kind.js';
 import { getPath, mergePaths, setPath } from '../cells.js';
-import { useTranslate } from '../notify.js';
 import {
   toggleRecord,
   useRecordPanel,
   useRecordPanelEvents,
 } from '../panel/RecordPanelProvider.client.js';
-import { useRecordLabels } from '../records/recordLabels.js';
-import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
+import type { SavedDoc } from '../records/saveRecord.js';
+import { useMoveRecord } from '../records/useMoveRecord.js';
 import { BarField } from '../Timeline/BarHoverCard.js';
-import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { TrayDragPill, UnscheduledButton, UnscheduledTray } from './UnscheduledTray.js';
 import { type TrayDrag, useTrayDrag } from './useTrayDrag.js';
 import { useUnscheduled } from './useUnscheduled.js';
@@ -86,11 +84,8 @@ export function useScheduleTray<T extends ScheduleRow & Record<string, unknown>>
   /** Reloads the count and rows, such as after a save elsewhere. */
   refresh: () => void;
 } {
-  const t = useTranslate();
   const panel = useRecordPanel();
-  const saveRecord = useSaveRecord();
-  const labels = useRecordLabels();
-  const undo = useUndoableChange();
+  const move = useMoveRecord({ collectionSlug, view });
   const tray = useUnscheduled({
     collectionSlug,
     enabled: canUpdate,
@@ -155,39 +150,19 @@ export function useScheduleTray<T extends ScheduleRow & Record<string, unknown>>
       normalizeRow(mergePaths(item, patch)),
     ]);
 
-    const doc = await saveRecord({
-      collectionSlug,
-      depth: 1,
+    await move({
+      before,
       id: item.id,
+      kind: 'scheduled',
+      onReverted: unschedule,
+      onSaved: apply,
       patch,
       retry: () => void schedule(item, target).catch(() => undefined),
+      target: (doc) => describe(normalizeRow(doc)),
+      title: titleOf(item),
     }).catch((error: unknown) => {
       unschedule(item);
       throw error;
-    });
-
-    apply(doc);
-
-    undo.offer({
-      changes: [
-        undo.record({
-          before,
-          collectionSlug,
-          id: item.id,
-          onReverted: unschedule,
-          save: { depth: 1 },
-          since: typeof doc.updatedAt === 'string' ? doc.updatedAt : undefined,
-        }),
-      ],
-      kind: 'scheduled',
-      label: (count) =>
-        count > 1
-          ? t('frogbot:toastScheduledMany', { count, objects: labels(collectionSlug).plural })
-          : t('frogbot:toastScheduled', {
-              target: describe(normalizeRow(doc)),
-              title: titleOf(item),
-            }),
-      view,
     });
   };
 

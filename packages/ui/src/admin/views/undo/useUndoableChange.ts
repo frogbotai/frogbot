@@ -123,8 +123,7 @@ export type UndoRemoveProps = {
  * the per-record save queue, so an early Undo waits behind the change's own save; a trashed
  * record's `before` is `{ deletedAt: null }` with `save: { extraQuery: { trash: true } }`.
  * `remove` builds the undo of a create or duplicate: the new record goes to trash where the
- * collection has trash, and is deleted otherwise. The ⌘Z binding
- * is parked with the keyboard engine; the toast's button is the way to undo.
+ * collection has trash, and is deleted otherwise.
  */
 export function useUndoableChange() {
   const { config } = useConfig();

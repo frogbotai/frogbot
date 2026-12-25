@@ -1955,6 +1955,11 @@
     "type": "import('frogbot').RecordPanelComponents"
   },
   {
+    "page": "admin/record-panel",
+    "heading": "Records in a custom view",
+    "type": "import('@frogbotai/ui/admin').MoveRecordProps"
+  },
+  {
     "page": "chat/side-panel",
     "heading": "File viewers",
     "type": "import('frogbot').ChatFileViewerConfig"

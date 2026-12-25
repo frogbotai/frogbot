@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { getPath, setPath } from '../cells.js';
 import { findRecords } from './findRecords.js';
 import { getRangeWhere } from './rangeWhere.js';
+import type { SavedDoc } from './saveRecord.js';
 import { useLiveRecords } from './useLiveRecords.js';
 import { useViewRecords, type ViewRecords } from './useViewRecords.js';
 import { buildViewSearchWhere } from './viewSearch.js';
@@ -58,6 +59,8 @@ export type UseRangeRecordsProps<T extends Dated> = {
 };
 
 export type RangeRecordsResult<T extends Dated> = ViewRecords<RangeRecords<T>> & {
+  /** Puts a document a save answered with into its loaded row. */
+  applySaved: (doc: SavedDoc) => void;
   /** Whether no loaded row touches the visible range. */
   isEmpty: boolean;
   setRows: (update: (rows: T[]) => T[]) => void;
@@ -217,6 +220,12 @@ export function useRangeRecords<T extends Dated>({
     [setData],
   );
 
+  const applySaved = (doc: SavedDoc) => {
+    const saved = normalize(doc);
+
+    setRows((current) => current.map((row) => (row.id === saved.id ? { ...row, ...saved } : row)));
+  };
+
   const shownKey = useRef({ key: viewKey, ready: status === 'ready' });
   const fetchedFor = useRef<string | undefined>(undefined);
   const missed = useRef(false);
@@ -295,5 +304,5 @@ export function useRangeRecords<T extends Dated>({
   const shown = range ? (range.visible ?? range) : undefined;
   const isEmpty = !shown || !(records.data?.rows ?? []).some((row) => overlaps(row, shown));
 
-  return { ...records, isEmpty, setRows };
+  return { ...records, applySaved, isEmpty, setRows };
 }

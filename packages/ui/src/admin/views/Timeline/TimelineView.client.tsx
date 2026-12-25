@@ -39,13 +39,12 @@ import { getViewCardColumns } from '../preferences.js';
 import { findRecords } from '../records/findRecords.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { usePanelSavedRows } from '../records/savedDoc.js';
-import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
+import { useMoveRecord } from '../records/useMoveRecord.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { timelineUndoTarget } from '../undo/undoTarget.js';
-import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { getModeLabels } from '../viewModes.js';
 import { usePatchViewPreference } from '../viewPreference.client.js';
 import { getBandControlsKey, useProvideBandControls } from './bandControls.js';
@@ -145,9 +144,8 @@ export function TimelineViewClient({
   const collectionConfig = getEntityConfig({ collectionSlug });
   const useAsDone = getUseAsDone(collectionConfig);
   const panel = useRecordPanel();
-  const saveRecord = useSaveRecord();
+  const move = useMoveRecord({ collectionSlug, view: `timeline:${collectionSlug}` });
   const labels = useRecordLabels();
-  const undo = useUndoableChange();
   const t = useTranslate();
   const timeZone = useBrowserTimeZone();
   const remember = usePatchViewPreference(collectionSlug, viewSlug);
@@ -221,7 +219,7 @@ export function TimelineViewClient({
     start,
   });
 
-  const { setRows } = records;
+  const { applySaved, setRows } = records;
   const titleOf = (row: TimelineRow) =>
     formatDocTitle({ collectionConfig, data: row, dateFormat: config.admin.dateFormat, i18n });
 
@@ -334,68 +332,31 @@ export function TimelineViewClient({
     navigate('mode', next.mode, { date: next.date });
   };
 
-  const apply = (doc: SavedDoc) => {
-    const saved = normalizeRow(doc);
-
-    setRows((current) => current.map((row) => (row.id === saved.id ? { ...row, ...saved } : row)));
-  };
-
   const save =
     (kind: 'moved' | 'resized') =>
     async (change: { end?: string; item: TimelineRow; start?: string }): Promise<void> => {
       const { item } = change;
-      const before = mergePaths(
-        ...(change.start === undefined ? [] : [setPath(start, getPath(item, start) ?? null)]),
-        ...(end && change.end !== undefined ? [setPath(end, getPath(item, end) ?? null)] : []),
-      );
 
-      const doc = await saveRecord({
-        collectionSlug,
-        depth: 1,
+      await move({
+        before: mergePaths(
+          ...(change.start === undefined ? [] : [setPath(start, getPath(item, start) ?? null)]),
+          ...(end && change.end !== undefined ? [setPath(end, getPath(item, end) ?? null)] : []),
+        ),
         id: item.id,
+        kind,
+        onSaved: applySaved,
         patch: mergePaths(
           ...(change.start === undefined ? [] : [setPath(start, change.start)]),
           ...(end && change.end !== undefined ? [setPath(end, change.end)] : []),
         ),
-        retry: () => void save(kind)(change).catch(() => undefined),
-      });
-
-      apply(doc);
-
-      const target = timelineUndoTarget(normalizeRow(doc), {
-        dateOnly,
-        locale: i18n.language,
-        timeZone,
-      });
-
-      undo.offer({
-        changes: [
-          undo.record({
-            before,
-            collectionSlug,
-            id: item.id,
-            onReverted: apply,
-            save: { depth: 1 },
-            since: typeof doc.updatedAt === 'string' ? doc.updatedAt : undefined,
-          }),
-        ],
-        kind,
-        label: (count) =>
-          count > 1
-            ? t(kind === 'moved' ? 'frogbot:toastMovedMany' : 'frogbot:toastResizedMany', {
-                count,
-                objects: labels(collectionSlug).plural,
-              })
-            : t(kind === 'moved' ? 'frogbot:toastMoved' : 'frogbot:toastResized', {
-                target,
-                title: titleOf(item),
-              }),
-        view: `timeline:${collectionSlug}`,
+        target: (doc) =>
+          timelineUndoTarget(normalizeRow(doc), { dateOnly, locale: i18n.language, timeZone }),
+        title: titleOf(item),
       });
     };
 
   const tray = useTimelineTray({
-    apply,
+    apply: applySaved,
     bandData,
     bands,
     canGroup,

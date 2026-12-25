@@ -70,11 +70,20 @@ export {
   useRecordPanelEvents,
 } from '../views/panel/RecordPanelProvider.client.js';
 export { useOnline } from '../views/panel/useOnline.js';
+export type { SavePatch } from '../views/records/saveQueue.js';
+export { type SavedDoc, type SaveRecordProps, useSaveRecord } from '../views/records/saveRecord.js';
+export { type MoveRecordProps, useMoveRecord } from '../views/records/useMoveRecord.js';
 export {
   type RecordChangesEvent,
   useRecordChanges,
   type UseRecordChangesProps,
 } from '../views/records/useRecordChanges.js';
+export type { UndoOffer } from '../views/undo/undoToasts.js';
+export {
+  type UndoRecordProps,
+  type UndoRemoveProps,
+  useUndoableChange,
+} from '../views/undo/useUndoableChange.js';
 export { PHONE_VIEW_WIDTH, useViewWidth, type ViewWidth } from '../views/viewWidth.js';
 export type { FieldType } from '@payloadcms/ui';
 export type { Options } from '@payloadcms/ui';
