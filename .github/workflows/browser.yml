@@ -180,7 +180,7 @@ jobs:
       # Runs beside the setup below instead of after it, so it can't use node_modules.
       - id: browsers
         background: true
-        run: npx --yes "playwright@$(node -p "require('./package.json').devDependencies['@playwright/test']")" install --with-deps --only-shell ${{ matrix.browsers }}
+        run: npx --yes "playwright@$(node -p "require('./package.json').devDependencies['@playwright/test']")" install --with-deps --no-shell ${{ matrix.browsers }}
       - uses: ./.github/actions/setup
       # buildFixtures.mjs skips a fixture whose stamp matches its inputs (its files, the
       # lockfile and the built packages), so a restored older build is safe: only stale
