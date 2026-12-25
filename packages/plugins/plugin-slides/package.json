@@ -1,0 +1,61 @@
+{
+  "name": "@frogbotai/plugin-slides",
+  "version": "0.46.2",
+  "description": "Interactive 16:9 and 4:3 slide deck artifact plugin for FrogBot agents: live visual editor, themes, speaker notes, fullscreen presenter, and PPTX/PDF/HTML/PNG export.",
+  "license": "MIT",
+  "author": "Colby Gilbert",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/frogbotai/frogbot.git",
+    "directory": "packages/plugins/plugin-slides"
+  },
+  "homepage": "https://github.com/frogbotai/frogbot#readme",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./client": {
+      "import": "./dist/client.js",
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "build": "node ../../../scripts/build-package.mjs --assets css",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=24.22.3"
+  },
+  "peerDependencies": {
+    "@frogbotai/ui": "workspace:*",
+    "frogbot": "workspace:*",
+    "react": "^19.0.1 || ^19.1.2 || ^19.2.1"
+  },
+  "devDependencies": {
+    "@frogbotai/ui": "workspace:*",
+    "@types/react": "19.2.14",
+    "frogbot": "workspace:*",
+    "react": "catalog:",
+    "typescript": "catalog:"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "pptxgenjs": "^3.12.0",
+    "zod": "^4.3.6"
+  }
+}

@@ -57,6 +57,7 @@ export const resendScopes = [] as const;
 export const createResend = definePiece({
   slug: 'resend',
   label: 'Resend',
+  icon: 'brand-resend',
   admin: { description: 'Send email and manage Resend resources', group: 'Communication' },
   auth: resendAuth,
   options: resendOptions,

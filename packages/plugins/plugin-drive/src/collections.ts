@@ -52,7 +52,7 @@ function shareAccess(runtime: DriveRuntime, kind: DriveItemKind): FieldAccess {
 
 const SYSTEM_ONLY: FieldAccess = () => false;
 
-function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
+export function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
   const access = shareAccess(runtime, kind);
 
   return [
@@ -216,7 +216,11 @@ async function refuseFolderWithContents(
 ): Promise<void> {
   if (req.context[PURGE_CONTEXT_KEY] === true) return;
 
-  for (const slug of [runtime.foldersSlug, runtime.filesSlug]) {
+  for (const slug of [
+    runtime.foldersSlug,
+    runtime.filesSlug,
+    ...(runtime.artifactsSlug ? [runtime.artifactsSlug] : []),
+  ]) {
     const { totalDocs } = await req.frogbot.count({
       collection: slug,
       where: { [runtime.folderField]: { equals: folder } },
@@ -264,7 +268,7 @@ function assertFree(slug: string, fields: Field[], names: string[]): void {
   }
 }
 
-function numericParent<T extends Record<string, unknown> | undefined>(
+export function numericParent<T extends Record<string, unknown> | undefined>(
   runtime: DriveRuntime,
   req: FrogBotRequest,
   data: T,
@@ -301,6 +305,9 @@ export function withDrive(
 
   return {
     ...collection,
+    ...(kind === 'file' && runtime.hideFilesCollection
+      ? { admin: { ...collection.admin, group: false as const } }
+      : {}),
     trash: true,
     ...(kind === 'file' ? { versions: collection.versions ?? true } : {}),
     access: { ...collection.access, ...access },

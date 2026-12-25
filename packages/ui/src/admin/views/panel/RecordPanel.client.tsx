@@ -53,7 +53,14 @@ const baseClass = 'fb-record-panel';
  * records and keep the open one in sight. A related record of another collection renders with
  * its own collection's panel, at the width saved for the view's collection.
  */
-export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement | null> }) {
+export function RecordPanel({
+  onMissing,
+  viewRef,
+}: {
+  /** Runs when the record turns out missing, trashed or unreadable to the person. */
+  onMissing?: () => void;
+  viewRef: React.RefObject<HTMLElement | null>;
+}) {
   const panel = useRecordPanel();
   const { collectionSlug, embedded, settings, state } = panel;
   const { getEntityConfig } = useConfig();
@@ -233,6 +240,16 @@ export function RecordPanel({ viewRef }: { viewRef: React.RefObject<HTMLElement 
 
     return () => controller.abort();
   }, [embedded, recordKey, requestKey, retries]);
+
+  const onMissingRef = useRef(onMissing);
+
+  useEffect(() => {
+    onMissingRef.current = onMissing;
+  });
+
+  useEffect(() => {
+    if (error && error.record === recordKey && error.kind !== 'load') onMissingRef.current?.();
+  }, [error, recordKey]);
 
   useEffect(() => {
     if (!mostRecentUpdate || handledUpdate.current === mostRecentUpdate) return;

@@ -21,6 +21,8 @@ export type ToolActions = {
   aborted?: boolean;
   /** The names people see for tools, by tool slug, from the agent's manifest entry. */
   toolLabels?: Readonly<Record<string, string>>;
+  /** The icons of piece tools, by tool slug, from the agent's manifest entry. Cards draw them for the tool's own icon. */
+  toolIcons?: Readonly<Record<string, string>>;
   /** Sends a message as the person, such as a panel's "Ask agent to fix"; unset while the agent is busy. */
   ask?: (text: string) => void;
   /** Moves focus to the chat's message box, such as a panel's "Ask" on a selection. */

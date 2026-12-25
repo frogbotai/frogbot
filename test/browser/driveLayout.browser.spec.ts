@@ -12,7 +12,7 @@ test('Drive reopens in the layout and panel tab the person last picked', async (
 
   await page.request.delete('/api/payload-preferences/frogbot:drive');
   await page.goto('/drive');
-  await page.getByRole('button', { name: 'Show as grid' }).click();
+  await page.getByRole('button', { name: 'Show as list' }).click();
   await page.getByText(name, { exact: true }).first().click();
 
   const panel = page.getByRole('complementary', { name: 'Drive panel' });
@@ -20,8 +20,8 @@ test('Drive reopens in the layout and panel tab the person last picked', async (
   await panel.getByRole('tab', { name: 'Details' }).click();
   await page.reload();
 
-  await expect(page.getByRole('button', { name: 'Show as list' })).toBeVisible();
-  await expect(page.locator('.fb-drive__grid')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show as grid' })).toBeVisible();
+  await expect(page.locator('.fb-drive__list')).toBeVisible();
 
   await page.getByText(name, { exact: true }).first().click();
 

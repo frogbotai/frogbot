@@ -24,6 +24,7 @@ export function useLinkedRecord({
   formRef,
   jump,
   linked,
+  livePreview,
   record,
   recordParam,
   stateRef,
@@ -37,6 +38,8 @@ export function useLinkedRecord({
   formRef: RefObject<RecordPanelForm | undefined>;
   jump: (next: RecordPanelState) => void;
   linked: ReturnType<typeof readLinkedRecord>;
+  /** The embedded panel's next record starts in Live Preview, as the first one does. */
+  livePreview: boolean;
   record: string | undefined;
   recordParam: string | undefined;
   stateRef: RefObject<RecordPanelState>;
@@ -73,8 +76,13 @@ export function useLinkedRecord({
       return;
     }
 
-    jump({ collection: collectionSlug, id: record, mode: 'edit' });
-  }, [collectionSlug, embedded, jump, record, stateRef]);
+    jump({
+      collection: collectionSlug,
+      id: record,
+      mode: 'edit',
+      ...(livePreview ? { preview: true } : {}),
+    });
+  }, [collectionSlug, embedded, jump, livePreview, record, stateRef]);
 
   useEffect(() => {
     if (!enabled || embedded) return;

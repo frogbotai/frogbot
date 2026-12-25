@@ -24,6 +24,8 @@ type Kind = 'files' | 'folders';
 const runtime: DriveRuntime = {
   filesSlug: 'files',
   foldersSlug: 'folders',
+  artifactKinds: [],
+  hideFilesCollection: false,
   folderField: '_h_folders',
   usersSlug: 'users',
   access: {},

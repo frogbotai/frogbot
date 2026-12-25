@@ -51,6 +51,7 @@ export const stripeScopes = [] as const;
 export const createStripe = definePiece({
   slug: 'stripe',
   label: 'Stripe',
+  icon: 'brand-stripe',
   admin: {
     description: 'Process payments and manage Stripe billing resources',
     group: 'Payments',

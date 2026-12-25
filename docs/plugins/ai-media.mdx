@@ -17,7 +17,7 @@ pnpm add @frogbotai/plugin-ai-media
 List `aiMediaPlugin()` in `plugins`, which adds the video job and checks each tool's `destination` when the config loads, and the tools in an agent's `tools`. Nothing is added to an agent you don't list it on.
 
 ```ts
-import { aiMediaPlugin, imageTools, videoTools } from '@frogbotai/plugin-ai-media'
+import { aiMediaPlugin, imageTools, mediaGallery, videoTools } from '@frogbotai/plugin-ai-media'
 import { buildConfig } from 'frogbot'
 
 export default buildConfig({
@@ -36,6 +36,7 @@ export default buildConfig({
         }),
         ...videoTools({ models: ['xai/grok-imagine-video'] }),
       ],
+      artifacts: [mediaGallery],
     },
   ],
 })
@@ -111,3 +112,17 @@ The job runs on the `frogbot-ai-media` queue, which [FrogBot's runner](/jobs-que
 ### In the chat
 
 While the clip is made, the step reads "Creating video" and the card shows a placeholder of the requested shape (16:9 by default) with a progress bar counted from when the job was queued, so reopening the chat picks up where it was. **Cancel** in the placeholder stops the job. Then the card shows the clip's first frame, with the prompt under it and **Copy prompt** and **Download** beside the prompt; clicking the clip opens it beside the chat, where it plays. A failed job shows "Video generation failed" or "Video generation timed out" in the clip's place, with the provider's message and **Try again**; a cancelled one shows "Video generation cancelled". Once the save has started the clip is already paid for, so a cancel that lands then leaves it to finish and the card reads "Saving video", then shows the clip. The card reads the job and the file as the person viewing the chat.
+
+## Comparing and choosing
+
+List `mediaGallery` in an agent's [`artifacts`](/chat/artifacts) to let a person compare candidates and pick one. It is an artifact kind with the slug `media-gallery`, whose content is `{ items }`, each `{ collection, id, alt, pointer? }` as a media tool returned it. The agent creates one after a call returns two or more files. It opens beside the chat as any new artifact does, and never takes a panel that already shows something, so an open record editor keeps its unsaved changes. The gallery shows one file large with a rail of the others, or, under **Compare**, every file side by side. It loads each file as the person viewing it.
+
+The gallery brings the `choose_media` tool. The agent calls it with `{ items, question? }` and waits, as it does for [`question`](/chat/questions): the call's card sits above the message box with the candidates side by side and **Use this** under each, and an open gallery of the same files shows **Use this** too. The call survives a reload. Pressing **Use this** answers it with the chosen file's `{ collection, id }`, which is one of the items offered; after that the card shows the pick and its buttons are gone. To change the pick, the person tells the agent. The plugin never applies the choice: the agent decides what to do with it, for example pass it to `generate_video` as a reference, which costs nothing more for the image.
+
+```text
+"Make two wide photos. Let me pick one. Now turn that one into a short clip."
+generate_image { n: 2, aspectRatio: '16:9' }      → files 1 and 2
+artifact_create { kind: 'media-gallery', ... }    → the gallery opens beside the chat
+choose_media { items: [1, 2] }                    → the person presses Use this on 2
+generate_video { references: [2] }                → one new paid call, for the clip
+```

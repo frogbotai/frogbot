@@ -27,6 +27,33 @@ const PAGE = 200;
 
 const DELETING = 'frogbotDeletingChats';
 
+function detachedKey(chat: DocID): string {
+  return `frogbotDetachedAssets:${chat}`;
+}
+
+/** Keep references from detached content only for the duration of this chat's deletion. */
+export function keepDetachedAssets(
+  req: FrogBotRequest,
+  chat: DocID,
+  doc: Record<string, unknown>,
+): void {
+  const refs = (req.context[detachedKey(chat)] ??= new Set<string>()) as Set<string>;
+
+  for (const asset of listOf(doc.assets)) {
+    const id = docID(asset);
+
+    if (id !== undefined) refs.add(String(id));
+  }
+
+  for (const id of referencedAssets(doc.content)) refs.add(id);
+
+  const content = JSON.stringify(doc.content) ?? '';
+
+  for (const [, url] of content.matchAll(/["'(\s]((?:https?:\/)?\/[^\s"'<>\\()]+)/g)) {
+    refs.add(url);
+  }
+}
+
 function deletingChats(req: FrogBotRequest): Set<string> {
   const current = req.context[DELETING];
 
@@ -41,8 +68,8 @@ function deletingChats(req: FrogBotRequest): Set<string> {
 /**
  * Deletes a chat's assets and their stored files when the chat is deleted for good. An asset that
  * another chat of the same person still references, in a message or in a document of `sources`,
- * moves to that chat instead, so it keeps its files. It must run first in the chats collection's
- * `beforeDelete`, before any hook that deletes the chat's messages, or a bulk delete strands assets.
+ * moves to that chat instead. A detached artifact keeps its uploads with their original owners.
+ * Run after detaching artifacts and before deleting messages, or a bulk delete strands assets.
  */
 export function deleteChatAssets({
   chatsSlug,
@@ -59,10 +86,13 @@ export function deleteChatAssets({
     const deleting = deletingChats(req);
     deleting.add(String(id));
 
+    const detached = req.context[detachedKey(id)] as Set<string> | undefined;
+    delete req.context[detachedKey(id)];
+
     const { docs } = await req.frogbot.find({
       collection: assetsSlug,
       where: { chat: { equals: id } },
-      select: { createdAt: true },
+      select: { createdAt: true, ...(detached ? { url: true, filename: true } : {}) },
       depth: 0,
       pagination: false,
       req,
@@ -90,6 +120,21 @@ export function deleteChatAssets({
         req,
         overrideAccess: true,
       });
+    }
+
+    if (detached) {
+      for (const asset of docs) {
+        if (kept.has(asset.id)) continue;
+        if (!detached.has(String(asset.id)) && !detached.has(String(asset.url))) continue;
+
+        await req.frogbot.db.updateOne({
+          collection: assetsSlug,
+          id: asset.id,
+          data: { chat: null },
+          req: toPayloadRequest(req),
+          returning: false,
+        });
+      }
     }
 
     const result = await pagedDelete(toPayloadRequest(req).payload)({

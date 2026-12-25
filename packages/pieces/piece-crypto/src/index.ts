@@ -11,6 +11,7 @@ import { hashText } from './actions/hashText.js';
 export const createCrypto = definePiece({
   slug: 'crypto',
   label: 'Crypto',
+  icon: 'lock',
   admin: { description: 'Hash, sign, encode, encrypt, and generate secure values', group: 'Core' },
   actions: [
     hashText,

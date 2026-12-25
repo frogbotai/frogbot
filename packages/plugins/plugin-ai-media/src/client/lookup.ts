@@ -15,18 +15,20 @@ class LookupError extends Error {
   }
 }
 
-async function lookupURL(path: string, signal?: AbortSignal): Promise<string> {
+type Found = { url: string; type?: string };
+
+async function lookupFile(path: string, signal?: AbortSignal): Promise<Found> {
   for (let attempt = 0; ; attempt++) {
     try {
       const response = await fetch(path, { credentials: 'include', signal });
 
       if (!response.ok) throw new LookupError(response.status >= 500 || response.status === 429);
 
-      const doc = (await response.json()) as { url?: unknown };
+      const doc = (await response.json()) as { url?: unknown; mimeType?: unknown };
 
       if (typeof doc.url !== 'string') throw new LookupError(false);
 
-      return doc.url;
+      return { url: doc.url, ...(typeof doc.mimeType === 'string' ? { type: doc.mimeType } : {}) };
     } catch (error) {
       const retry = error instanceof LookupError ? error.retry : !signal?.aborted;
 
@@ -39,20 +41,27 @@ async function lookupURL(path: string, signal?: AbortSignal): Promise<string> {
 
 export type Named = Pick<File, 'collection' | 'id'>;
 
-export function useLookup(): (file: Named, signal?: AbortSignal) => Promise<string> {
+function useLookupFile(): (file: Named, signal?: AbortSignal) => Promise<Found> {
   const { config } = useConfig();
 
   return ({ collection, id }, signal) =>
-    lookupURL(
+    lookupFile(
       `${config.serverURL}${config.routes.api}/${encodeURIComponent(collection)}/${encodeURIComponent(String(id))}?depth=0`,
       signal,
     );
 }
 
-export type Loaded = { key: string; url?: string; failed?: boolean };
+export function useLookup(): (file: Named, signal?: AbortSignal) => Promise<string> {
+  const lookup = useLookupFile();
+
+  return (file, signal) => lookup(file, signal).then(({ url }) => url);
+}
+
+/** A file's URL once found, and its media type where the record has one, such as `video/mp4`. */
+export type Loaded = { key: string; url?: string; type?: string; failed?: boolean };
 
 export function useFileURL({ collection, id }: Named): Loaded {
-  const lookup = useLookup();
+  const lookup = useLookupFile();
   const key = `${collection}/${id}`;
   const [loaded, setLoaded] = useState<Loaded>({ key });
   const lookupRef = useRef(lookup);
@@ -65,7 +74,7 @@ export function useFileURL({ collection, id }: Named): Loaded {
     const controller = new AbortController();
 
     lookupRef.current({ collection, id }, controller.signal).then(
-      (url) => setLoaded({ key, url }),
+      (found) => setLoaded({ key, ...found }),
       () => {
         if (!controller.signal.aborted) setLoaded({ key, failed: true });
       },

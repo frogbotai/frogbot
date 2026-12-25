@@ -82,7 +82,7 @@ export function frameStyle(aspect: number): CSSProperties {
   return { aspectRatio: String(aspect), maxWidth };
 }
 
-function FileImage({ file, className }: { file: File; className: string }) {
+export function FileImage({ file, className }: { file: File; className: string }) {
   const loaded = useFileURL(file);
   const [attempt, setAttempt] = useState(0);
 
@@ -116,10 +116,11 @@ export function useOpen(file: File | undefined): (() => void) | undefined {
 
   const asset = file.pointer && ASSET.exec(file.pointer)?.[1];
 
-  if (asset) return () => panel.open(fileEntry({ id: asset, name: file.filename }));
+  if (asset) return () => void panel.open(fileEntry({ id: asset, name: file.filename }));
 
   return provider?.recordPanel
-    ? () => panel.open(recordEntry({ collection: file.collection, id: file.id, label: file.alt }))
+    ? () =>
+        void panel.open(recordEntry({ collection: file.collection, id: file.id, label: file.alt }))
     : undefined;
 }
 
