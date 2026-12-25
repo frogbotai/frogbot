@@ -125,7 +125,7 @@ A provider's `models` list decides what the app can use, while an [agent's `mode
 | `smallModel` | `ModelId` | A recent low-cost model from the active model's provider | Model or router slug for internal utility calls such as naming chats. Must be a configured chat model. See [Choose a utility model](#choose-a-utility-model). |
 | `compaction` | `AICompactionConfig` | `{ auto: true, keep: 15_000 }` | How long chats are summarized to fit the model's context window. See [Compaction options](#compaction-options) and [Compaction](/chat/turns#compaction). |
 | `transcriptionModel` | `ModelId` | — | Model or router slug the chat composer's microphone uses for speech-to-text. Must be a configured transcription model. Unset: no microphone. A model that [streams](#live-dictation) shows words as they are spoken. See [Voice input](/chat/ui-chat#voice-input). |
-| `transcriptionLanguage` | `string` | — | Language the chat microphone sends with `transcriptionModel`, as the vendor writes it, such as `en` or `es-US`. Unset: the vendor detects it. |
+| `transcriptionLanguage` | `string` | — | Language the chat microphone sends with `transcriptionModel`, and the one [`streamTranscribe`](#live-dictation) uses when a call names none, as the vendor writes it, such as `en` or `es-US`. Unset: the vendor detects it. |
 | `speechModel` | `ModelId` | — | Model or router slug that reads AI replies aloud in chat, for example `groq/canopylabs/orpheus-v1-english`. Must be a configured speech model. Unset: no read aloud button. See [Read aloud](/chat/ui-chat#read-aloud). |
 | `speechVoice` | `string` | The provider's default voice | Voice name passed to `speechModel`, such as `nova` for OpenAI. |
 | `hooks` | `AIHooks` | No hooks | Lifecycle hooks for every operation. See [Observe calls](#observe-calls). |
@@ -181,11 +181,11 @@ Pass `true` to use bearer tokens or the AWS default credential chain, or an obje
 ai: {
   providers: { bedrock: { region: 'us-east-1', vocabularyName: 'acme-terms' } },
   transcriptionModel: 'bedrock/transcribe',
-  transcriptionLanguage: 'es-US', // the mic's language; unset, Amazon gets 'en-US'
+  transcriptionLanguage: 'es-US', // unset, Amazon gets 'en-US'
 },
 ```
 
-Amazon takes one language per dictation: the call's `language` (the chat microphone sends `transcriptionLanguage`), else `en-US`. The usage row counts the seconds of audio sent, silence included. It doesn't count Amazon's 15-second minimum per stream, so a short dictation costs more on the AWS bill than in usage. It signs with AWS keys, so an entry that has only a Bedrock API key (`AWS_BEARER_TOKEN_BEDROCK`) also needs `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` or a `credentialProvider`; otherwise the microphone shows "Transcription is unavailable". The keys need `transcribe:StartStreamTranscriptionWebSocket`.
+Amazon takes one language per dictation: the call's `language`, else `transcriptionLanguage`, else `en-US`. The usage row counts the seconds of audio sent, silence included. It doesn't count Amazon's 15-second minimum per stream, so a short dictation costs more on the AWS bill than in usage. It signs with AWS keys, so an entry that has only a Bedrock API key (`AWS_BEARER_TOKEN_BEDROCK`) also needs `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` or a `credentialProvider`; otherwise the microphone shows "Transcription is unavailable". The keys need `transcribe:StartStreamTranscriptionWebSocket`.
 
 ### Vertex provider options
 
@@ -421,13 +421,13 @@ for await (const part of result.fullStream) {
 }
 ```
 
-Only a model whose catalog entry says it streams can: today `openai/gpt-realtime-whisper` and [`bedrock/transcribe`](#amazon-transcribe). Any other model rejects, and the [live route](#call-over-http) answers `422` with code `model_cannot_stream`. The chat microphone uses this path on its own when `transcriptionModel` can stream, and records a clip for `transcribe` otherwise.
+The model's provider decides what can stream: any transcription model you configure works if its provider streams it, such as `openai/gpt-realtime-whisper` and [`bedrock/transcribe`](#amazon-transcribe). A model that only takes a recorded clip rejects with the AI SDK's `UnsupportedFunctionalityError`, and the [live route](#call-over-http) answers `422` with code `model_cannot_stream`. The chat microphone uses this path on its own when the model catalog says `transcriptionModel` streams, and records a clip for `transcribe` otherwise.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `audio` | `ReadableStream<Uint8Array \| string>` | Required | Audio chunks as they are recorded: bytes, or base64 strings. Ending the stream asks for the last words. |
 | `inputAudioFormat` | `{ type: string; rate?: number }` | Required | The chunks' format, such as `{ type: 'audio/pcm', rate: 24000 }`. OpenAI's live models take 24 kHz PCM. |
-| `language` | `string` | — | As on `transcribe`. |
+| `language` | `string` | `ai.transcriptionLanguage` | As on `transcribe`. |
 | `providerOptions` | `Record<string, unknown>` | — | Provider-specific options keyed by provider name. |
 | `abortSignal` | `AbortSignal` | — | Cancels the call. |
 

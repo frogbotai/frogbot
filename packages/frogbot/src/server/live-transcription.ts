@@ -22,7 +22,7 @@ export type LiveTranscriptionErrorCode = 'unavailable' | 'not-allowed' | 'no-spe
 
 const LIVE_PATH = /\/audio\/transcriptions\/live(?:\/([^/]+)(\/end)?)?$/;
 const IDLE_MS = 10_000;
-const MAX_CHUNK_BYTES = 256 * 1024;
+const MAX_BODY_BYTES = 256 * 1024;
 
 type LiveSession = {
   owner: string;
@@ -56,12 +56,20 @@ function liveErrorCode(error: unknown): LiveTranscriptionErrorCode {
   return 'failed';
 }
 
+function parseOpenBody(bytes: Buffer) {
+  try {
+    return JSON.parse(bytes.toString('utf8')) as {
+      model?: unknown;
+      language?: unknown;
+      sampleRate?: unknown;
+    } | null;
+  } catch {
+    return null;
+  }
+}
+
 async function readOpenBody(request: Request) {
-  const body = (await request.json().catch(() => null)) as {
-    model?: unknown;
-    language?: unknown;
-    sampleRate?: unknown;
-  } | null;
+  const body = parseOpenBody(await readBody(request, 'Request body is too large.'));
 
   if (typeof body?.model !== 'string' || !body.model) {
     throw new RequestValidationError({ message: '`model` must be a model ID.', param: 'model' });
@@ -90,15 +98,15 @@ async function readOpenBody(request: Request) {
   return { model: body.model, sampleRate, language: body.language };
 }
 
-async function readChunk(request: Request): Promise<Uint8Array> {
+async function readBody(request: Request, tooLarge: string): Promise<Buffer> {
   const parts: Uint8Array[] = [];
   let bytes = 0;
 
   for await (const part of request.body ?? []) {
     bytes += part.byteLength;
 
-    if (bytes > MAX_CHUNK_BYTES) {
-      throw new BodyTooLargeError({ message: 'Audio chunk is too large.', param: 'body' });
+    if (bytes > MAX_BODY_BYTES) {
+      throw new BodyTooLargeError({ message: tooLarge, param: 'body' });
     }
 
     parts.push(part);
@@ -278,7 +286,7 @@ export async function sendLiveAudio({
     return new Response(null, { status: 204 });
   }
 
-  const chunk = await readChunk(request);
+  const chunk = await readBody(request, 'Audio chunk is too large.');
 
   if (chunk.byteLength > 0) session.write(chunk);
 

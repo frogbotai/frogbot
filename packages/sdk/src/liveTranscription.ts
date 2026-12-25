@@ -29,6 +29,7 @@ type Send = (path: string, init: RequestInit & { json?: unknown }) => Promise<Re
 const LIVE_PATH = '/v1/audio/transcriptions/live';
 const SEND_EVERY_MS = 250;
 const MAX_BODY_BYTES = 256 * 1024;
+const REASON_WAIT_MS = 1000;
 
 function concat(chunks: Uint8Array[]): Uint8Array {
   const out = new Uint8Array(chunks.reduce((size, chunk) => size + chunk.byteLength, 0));
@@ -185,9 +186,14 @@ export async function* liveTranscription(
           path: `${LIVE_PATH}/${encodeURIComponent(id)}`,
           signal: controller.signal,
         }).catch((error: unknown) => {
-          if (controller.signal.aborted) return;
-          failure = new AILiveTranscriptionError('failed', { cause: error });
-          controller.abort(failure);
+          const giveUp = () => {
+            if (controller.signal.aborted) return;
+            failure = new AILiveTranscriptionError('failed', { cause: error });
+            controller.abort(failure);
+          };
+
+          if ((error as { status?: unknown }).status === 404) setTimeout(giveUp, REASON_WAIT_MS);
+          else giveUp();
         });
       }
 

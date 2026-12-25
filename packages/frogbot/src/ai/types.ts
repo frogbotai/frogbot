@@ -253,7 +253,7 @@ export type AIConfig = {
   /** How long chats are summarized to fit the model's context window. */
   compaction?: AICompactionConfig;
   transcriptionModel?: ModelId;
-  /** Language the chat mic sends with `transcriptionModel`, as the vendor writes it (`en`, `es-US`). Unset: the vendor detects it. */
+  /** Language the chat mic sends, and `streamTranscribe` uses when a call names none, as the vendor writes it (`en`, `es-US`). Unset: the vendor detects it. */
   transcriptionLanguage?: string;
   /** Text-to-speech model for reading AI replies aloud. Unset: no read aloud. */
   speechModel?: ModelId;

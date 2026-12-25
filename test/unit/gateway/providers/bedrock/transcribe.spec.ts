@@ -455,6 +455,22 @@ describe('bedrock provider transcription', () => {
     expect(url.searchParams.get('X-Amz-Security-Token')).toBe('env-session-token');
   });
 
+  it('reports a connection Amazon refuses as an access error, so the mic says it is unavailable', async () => {
+    const result = await model().doStream({ audio: audio([]), inputAudioFormat: PCM });
+    const parts = collect(result.stream);
+    const socket = FakeSocket.last!;
+
+    socket.readyState = 3;
+    socket.onerror?.({ type: 'error' });
+    socket.onclose?.({ code: 1006, reason: '' });
+
+    await expect(parts).rejects.toMatchObject({
+      name: 'AI_APICallError',
+      statusCode: 403,
+      message: expect.stringContaining('https://docs.frogbot.ai/ai/overview#amazon-transcribe'),
+    });
+  });
+
   it('refuses a Bedrock API key alone, which cannot sign Transcribe', async () => {
     vi.stubEnv('AWS_ACCESS_KEY_ID', '');
     vi.stubEnv('AWS_SECRET_ACCESS_KEY', '');
@@ -462,7 +478,11 @@ describe('bedrock provider transcription', () => {
 
     await expect(
       transcription(provider, 'transcribe').doStream({ audio: audio([]), inputAudioFormat: PCM }),
-    ).rejects.toSatisfy(LoadAPIKeyError.isInstance);
+    ).rejects.toSatisfy(
+      (error: unknown) =>
+        LoadAPIKeyError.isInstance(error) &&
+        error.message.includes('https://docs.frogbot.ai/ai/overview#amazon-transcribe'),
+    );
   });
 
   it('is in the catalog as a streaming transcription model priced per audio minute', () => {

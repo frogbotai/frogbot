@@ -24,6 +24,8 @@ import { presignTranscribeUrl, type TranscribeCredentials, transcribeEndpoint } 
 /** The language Amazon gets when the call names none. */
 export const DEFAULT_TRANSCRIBE_LANGUAGE = 'en-US';
 
+const DOCS = 'https://docs.frogbot.ai/ai/overview#amazon-transcribe';
+
 const MIN_SAMPLE_RATE = 8000;
 const BYTES_PER_SAMPLE = 2;
 const MAX_SAMPLE_RATE = 48000;
@@ -158,7 +160,7 @@ export class BedrockTranscribeModel implements TranscriptionModelV4 {
       credentials = await this.settings.credentials();
     } catch (error) {
       throw new LoadAPIKeyError({
-        message: `Amazon Transcribe needs AWS credentials: ${error instanceof Error ? error.message : String(error)}`,
+        message: `Amazon Transcribe needs AWS credentials: ${error instanceof Error ? error.message : String(error)} See ${DOCS}`,
       });
     }
 
@@ -196,9 +198,18 @@ function openStream(args: {
     start(controller) {
       let socket: WebSocketLike | undefined;
       let reader: ReadableStreamDefaultReader<Uint8Array | string> | undefined;
+      let opened = false;
       let inputEnded = false;
       let bytesSent = 0;
       const finals: { text: string; startSecond: number; endSecond: number }[] = [];
+
+      const refused = () =>
+        new APICallError({
+          message: `Amazon Transcribe refused the connection or couldn't be reached. Check the AWS keys, their permission to stream, and the region. See ${DOCS}`,
+          url: endpoint,
+          requestBodyValues: query,
+          statusCode: 403,
+        });
 
       const onAbort = () => fail(options.abortSignal?.reason ?? new Error('Aborted.'));
 
@@ -340,17 +351,18 @@ function openStream(args: {
 
       options.abortSignal?.addEventListener('abort', onAbort, { once: true });
 
-      const opened = new WebSocketImpl(url) as WebSocketLike & { binaryType?: string };
-      opened.binaryType = 'arraybuffer';
-      socket = opened;
+      const connection = new WebSocketImpl(url) as WebSocketLike & { binaryType?: string };
+      connection.binaryType = 'arraybuffer';
+      socket = connection;
 
-      opened.onopen = () => {
+      connection.onopen = () => {
         if (finished) return;
+        opened = true;
         controller.enqueue({ type: 'stream-start', warnings: [] });
-        void sendAudio(opened).catch(fail);
+        void sendAudio(connection).catch(fail);
       };
 
-      opened.onmessage = (event) => {
+      connection.onmessage = (event) => {
         try {
           onMessage(event.data);
         } catch (error) {
@@ -358,10 +370,18 @@ function openStream(args: {
         }
       };
 
-      opened.onerror = () => fail(new Error('Amazon Transcribe WebSocket error.'));
+      connection.onerror = () =>
+        fail(opened ? new Error('Amazon Transcribe WebSocket error.') : refused());
 
-      opened.onclose = (event) => {
+      connection.onclose = (event) => {
         if (finished) return;
+
+        if (!opened) {
+          fail(refused());
+
+          return;
+        }
+
         const { code, reason } = (event ?? {}) as { code?: number; reason?: string };
         if (inputEnded && (code == null || code === 1000)) {
           finish();

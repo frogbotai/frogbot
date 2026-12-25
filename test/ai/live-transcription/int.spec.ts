@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { AILiveTranscriptionError, createFrogBotSDK } from '@frogbotai/sdk';
+import { UnsupportedFunctionalityError } from 'ai';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot';
@@ -71,6 +72,15 @@ describe('live transcription', () => {
       method: 'POST',
       headers: { Authorization: tokens['owner@frogbot.local'] },
       body,
+    });
+  }
+
+  function spoken() {
+    return new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(chunk);
+        controller.close();
+      },
     });
   }
 
@@ -344,15 +354,46 @@ describe('live transcription', () => {
     await billedRow();
   }, 20_000);
 
-  it('rejects the Local API call for a model that can only transcribe a clip', async () => {
+  it("rejects the Local API call for a model that can only transcribe a clip, with the AI SDK's error", async () => {
     await expect(
       booted.frogbot.streamTranscribe({
         model: 'openai/gpt-4o-mini-transcribe',
         audio: new ReadableStream({ start: (controller) => controller.close() }),
         inputAudioFormat: { type: 'audio/pcm', rate: sampleRate },
       }),
-    ).rejects.toMatchObject({ code: 'model_cannot_stream' });
+    ).rejects.toSatisfy(UnsupportedFunctionalityError.isInstance);
   });
+
+  it("sends the config's language when a call names none, and the call's when it does", async () => {
+    for (const language of [undefined, 'fr']) {
+      const result = await booted.frogbot.streamTranscribe({
+        model,
+        audio: spoken(),
+        inputAudioFormat: { type: 'audio/pcm', rate: sampleRate },
+        ...(language && { language }),
+      });
+
+      await result.text;
+    }
+
+    expect(JSON.stringify(realtime.sessions[0])).toContain('"language":"en"');
+    expect(JSON.stringify(realtime.sessions[1])).toContain('"language":"fr"');
+  });
+
+  it('refuses an oversized request before the whole body arrives', async () => {
+    const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+    const writer = writable.getWriter();
+    const response = fetch(`${booted.baseUrl}/api/v1/audio/transcriptions/live`, {
+      method: 'POST',
+      headers: { Authorization: tokens['owner@frogbot.local'] },
+      body: readable,
+      duplex: 'half',
+    } as RequestInit);
+
+    await writer.write(new Uint8Array(300 * 1024));
+
+    expect((await response).status).toBe(413);
+  }, 5_000);
 
   it('answers 403, not 422, to a refused caller asking for a clip-only model', async () => {
     setTranscribeAllowed(false);
