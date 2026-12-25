@@ -1,8 +1,9 @@
 'use client';
 
 import { getToolName } from 'ai';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId } from 'react';
 
+import { ReadMore } from '../components/read-more.js';
 import { StatusBadge, type StatusTone } from '../components/status-badge.js';
 import type { RecordChange, RecordChangeField } from './record-changes.js';
 import { useRecordLink } from './source-part.js';
@@ -35,55 +36,6 @@ export function changeCounts(changes: readonly RecordChange[]): string {
   }).join(' · ');
 }
 
-function ClippedValue({ as: Value, value }: { as: 'del' | 'ins'; value: string }) {
-  const ref = useRef<HTMLModElement>(null);
-  const id = useId();
-  const [clipped, setClipped] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-
-  useLayoutEffect(() => {
-    const element = ref.current;
-
-    if (!element || expanded) return;
-
-    const measure = () => setClipped(element.scrollHeight > element.clientHeight + 1);
-
-    measure();
-
-    if (typeof ResizeObserver === 'undefined') return;
-
-    const observer = new ResizeObserver(measure);
-
-    observer.observe(element);
-
-    return () => observer.disconnect();
-  }, [expanded, value]);
-
-  return (
-    <>
-      <Value
-        ref={ref}
-        id={id}
-        dir="auto"
-        className={`fb-record-change__value${expanded ? '' : ' fb-record-change__value--clipped'}`}
-      >
-        {value}
-      </Value>
-      {(clipped || expanded) && (
-        <button
-          type="button"
-          className="fb-record-change__more fb-slide-none"
-          aria-controls={id}
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? 'Show less' : 'Show all'}
-        </button>
-      )}
-    </>
-  );
-}
-
 function FieldRow({ field }: { field: RecordChangeField }) {
   const hidden = field.denied || (!('before' in field) && !('after' in field));
 
@@ -99,10 +51,18 @@ function FieldRow({ field }: { field: RecordChangeField }) {
       ) : (
         <>
           <td className="fb-record-change__before">
-            {field.before ? <ClippedValue as="del" value={field.before} /> : null}
+            {field.before ? (
+              <ReadMore className="fb-record-change__value">
+                <del dir="auto">{field.before}</del>
+              </ReadMore>
+            ) : null}
           </td>
           <td className="fb-record-change__after">
-            {field.after ? <ClippedValue as="ins" value={field.after} /> : null}
+            {field.after ? (
+              <ReadMore className="fb-record-change__value">
+                <ins dir="auto">{field.after}</ins>
+              </ReadMore>
+            ) : null}
           </td>
         </>
       )}

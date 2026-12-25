@@ -94,41 +94,24 @@
   }
 
   .fb-record-change__value {
-    display: block;
-    text-decoration: none;
+    --fb-read-more-lines: var(--fb-change-clip-lines);
+  }
+
+  .fb-record-change__value .fb-read-more__text {
+    font-size: inherit;
+    line-height: inherit;
     white-space: pre-wrap;
   }
 
-  .fb-record-change__value--clipped {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: var(--fb-change-clip-lines);
-    line-clamp: var(--fb-change-clip-lines);
-  }
-
-  del.fb-record-change__value {
+  .fb-record-change__value del {
     color: var(--color-text-secondary);
     text-decoration-line: line-through;
   }
 
-  ins.fb-record-change__value {
+  .fb-record-change__value ins {
     color: var(--color-text);
     font-weight: 600;
-  }
-
-  .fb-record-change__more {
-    padding: 0;
-    color: var(--color-text-success);
-    font: inherit;
-    font-size: var(--fb-text-xs);
-    cursor: pointer;
-    background: none;
-    border: 0;
-  }
-
-  .fb-record-change__more:hover {
-    text-decoration-line: underline;
+    text-decoration: none;
   }
 
   .fb-record-change__note {

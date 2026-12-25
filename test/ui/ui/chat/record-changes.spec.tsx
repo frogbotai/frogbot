@@ -72,7 +72,7 @@ function mockClipping() {
   Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
     configurable: true,
     get(this: HTMLElement) {
-      return this.classList.contains('fb-record-change__value--clipped') &&
+      return this.classList.contains('fb-read-more__text--clamped') &&
         (this.textContent?.length ?? 0) > 40
         ? 200
         : 0;
@@ -199,18 +199,18 @@ describe('record change card', () => {
 
     openCard();
 
-    const toggle = screen.getByRole('button', { name: 'Show all' });
+    const toggle = screen.getByRole('button', { name: 'Show more' });
     const value = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
 
-    expect(screen.getAllByRole('button', { name: 'Show all' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Show more' })).toHaveLength(1);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(value?.className).toContain('fb-record-change__value--clipped');
+    expect(value?.className).toContain('fb-read-more__text--clamped');
 
     fireEvent.click(toggle);
 
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(toggle.textContent).toBe('Show less');
-    expect(value?.className).not.toContain('fb-record-change__value--clipped');
+    expect(value?.className).not.toContain('fb-read-more__text--clamped');
   });
 
   it('shows each call’s own changes on its own card', () => {
