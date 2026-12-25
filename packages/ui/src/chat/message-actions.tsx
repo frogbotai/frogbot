@@ -4,7 +4,6 @@ import { Tooltip } from '../components/tooltip.js';
 import BranchIcon from '../icons/icons/BranchIcon.js';
 import CopyIcon from '../icons/icons/CopyIcon.js';
 import PencilIcon from '../icons/icons/PencilIcon.js';
-import RefreshIcon from '../icons/icons/RefreshIcon.js';
 import StopIcon from '../icons/icons/StopIcon.js';
 import VolumeIcon from '../icons/icons/VolumeIcon.js';
 import { copyMarkdown } from './copy-markdown.js';
@@ -14,7 +13,6 @@ export interface MessageActionsProps {
   onBranch?: () => void;
   onCopy?: () => void;
   onEdit?: () => void;
-  onRegenerate?: () => void;
   readAloud?: ReadAloudMessageActionProps;
   text?: string;
   timestamp?: Date | number | string;
@@ -137,7 +135,6 @@ export function MessageActions({
   onBranch,
   onCopy,
   onEdit,
-  onRegenerate,
   readAloud,
   text,
   timestamp,
@@ -152,12 +149,6 @@ export function MessageActions({
       {readAloud && <ReadAloudMessageAction {...readAloud} />}
       {onEdit && <EditMessageAction onEdit={onEdit} />}
       {onBranch && <BranchMessageAction onBranch={onBranch} />}
-
-      {onRegenerate && (
-        <Action label="Regenerate" onClick={onRegenerate}>
-          <RefreshIcon className="fb-message-actions__icon" />
-        </Action>
-      )}
       {timestampPlacement === 'end' && time}
     </div>
   );

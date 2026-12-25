@@ -6,19 +6,13 @@ import type { ReactNode } from 'react';
 import type { ChatDocument, ChatPlatformAdapter } from './adapter.js';
 import { ChatHistoryActions } from './chat-history-actions.js';
 
-export function deriveChatTitle(
-  messages: UIMessage[],
-  fallback: string,
-  maxLength?: number,
-): string {
+export function deriveChatTitle(messages: UIMessage[], fallback: string): string {
   const text = messages
     .find((message) => message.role === 'user')
     ?.parts.find((part) => part.type === 'text')
     ?.text.trim();
 
-  if (!text) return fallback;
-
-  return maxLength && text.length > maxLength ? `${text.slice(0, maxLength - 1).trimEnd()}…` : text;
+  return text || fallback;
 }
 
 export type ChatHistoryProps = {

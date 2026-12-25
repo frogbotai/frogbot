@@ -163,17 +163,12 @@ const [pickerOpen, setPickerOpen] = useState(false)
 />
 ```
 
-`matchesModelSearch`, `normalizeModelSearch` and `compactModelSearch` are the model list's search, so `/model sonnet` can pick the model the list would show first:
+`matchesModelSearch` is the model list's search, so `/model sonnet` can pick the model the list would show first:
 
 ```ts
-import { compactModelSearch, matchesModelSearch, normalizeModelSearch } from '@frogbotai/ui/chat'
+import { matchesModelSearch } from '@frogbotai/ui/chat'
 
-const values = [model.name, model.id].map((value) => ({
-  normalized: normalizeModelSearch(value),
-  compact: compactModelSearch(value),
-}))
-
-matchesModelSearch('sonnet', values) // true for "Claude Sonnet"
+matchesModelSearch('sonnet', [model.name, model.id]) // true for "Claude Sonnet"
 ```
 
 ## Queued messages
@@ -639,7 +634,6 @@ import { PageContextButton } from '@frogbotai/ui/chat'
 | `removePageContext` | `(tabId: number) => void` | Required | Called when a selected tab is toggled off. |
 | `selectedTabIds` | `Set<number>` | Required | IDs of the tabs currently attached. |
 | `isLoading` | `boolean` | Required | Disables the button while `true`. |
-| `isCompact` | `boolean` | `false` | Uses the compact trigger icon. |
 
 The host remains responsible for reading tab content and creating `data-page-context` parts. The button only lists and toggles tab IDs.
 

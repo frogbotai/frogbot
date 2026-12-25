@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '../../../components/button.js';
+import { useThrottled } from '../../../hooks/use-throttled.js';
 import { copyText } from '../../../lib/copy-text.js';
 import { downloadBlob } from '../../../lib/download-blob.js';
 import { CodeBlock } from '../../code-block.js';
@@ -67,26 +68,6 @@ function useTheme(ref: React.RefObject<HTMLElement | null>) {
   }, [ref]);
 
   return theme;
-}
-
-function useThrottled<T>(value: T, active: boolean): T {
-  const [shown, setShown] = useState(value);
-  const latest = useRef(value);
-  const stale = value !== shown;
-
-  useEffect(() => {
-    latest.current = value;
-  });
-
-  useEffect(() => {
-    if (!stale) return;
-
-    const timer = setTimeout(() => setShown(latest.current), active ? STREAM_REFRESH_MS : 0);
-
-    return () => clearTimeout(timer);
-  }, [active, shown, stale]);
-
-  return active ? shown : value;
 }
 
 function clip(text: string, length: number): string {
@@ -197,7 +178,9 @@ export function PageArtifact({
   const root = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const theme = useTheme(root);
-  const html = useThrottled(typeof content === 'string' ? content : '', streaming);
+  const page = typeof content === 'string' ? content : '';
+  const throttled = useThrottled(page, STREAM_REFRESH_MS);
+  const html = streaming ? throttled : page;
   const [nonce] = useState(previewNonce);
   const [errors, setErrors] = useState<readonly string[]>([]);
   const [problem, setProblem] = useState<PageProblem>();

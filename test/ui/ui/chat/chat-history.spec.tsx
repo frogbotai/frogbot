@@ -31,7 +31,7 @@ describe('provider-free chat shell', () => {
     expect(onChatChange).toHaveBeenCalledWith(2);
   });
 
-  it('derives the full first user message and supports an explicit limit', () => {
+  it('derives the full first user message', () => {
     const messages = [
       { id: '1', role: 'assistant' as const, parts: [{ type: 'text' as const, text: 'Ignore' }] },
       {
@@ -42,7 +42,6 @@ describe('provider-free chat shell', () => {
     ];
 
     expect(deriveChatTitle(messages, 'Fallback')).toBe('A title that is too long');
-    expect(deriveChatTitle(messages, 'Fallback', 12)).toBe('A title tha…');
     expect(deriveChatTitle([], 'Fallback')).toBe('Fallback');
   });
 

@@ -31,7 +31,8 @@ export type SidePanelEntry = {
   /** Content held in memory for an entry that can't be loaded again by id, such as pasted text. Such entries stay out of the URL. */
   data?: unknown;
   /**
-   * How its content shows it this time, for example `preview` for a record the agent saved. It
+   * How its content shows it this time, for example `preview` for a record the agent opened with
+   * `open_record`. It
    * stays out of the URL, so a reload shows the content's own default.
    */
   view?: string;

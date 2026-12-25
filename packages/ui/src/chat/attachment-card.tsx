@@ -82,13 +82,13 @@ function TextPreview({
   name: string;
   onOpen?: () => void;
   state: AttachmentCardState;
-  text?: string;
+  text: string;
 }) {
   const snippet = (
-    <span className="fb-attachment-card__snippet">{text?.slice(0, PREVIEW_CHARACTERS)}</span>
+    <span className="fb-attachment-card__snippet">{text.slice(0, PREVIEW_CHARACTERS)}</span>
   );
 
-  if (state !== 'text' || text === undefined || !onOpen) {
+  if (state !== 'text' || !onOpen) {
     return (
       <div className="fb-attachment-card__body">
         {snippet}
@@ -251,7 +251,6 @@ export function AttachmentCard({
   const quiet = state === 'loading' || state === 'unavailable';
   const large = !problem && !quiet && isLargeFile(size);
   const hint = large ? largeFileHint(size) : undefined;
-  const hasText = Boolean(text?.trim());
 
   const label = [name, typeLabel, STATE_WORDS[state]].filter(Boolean).join(', ');
   const describedBy = problem ? `${headingId} ${reasonId}` : hint ? hintId : undefined;
@@ -300,7 +299,7 @@ export function AttachmentCard({
         <LoadingPreview />
       ) : state === 'unavailable' ? (
         <UnavailablePreview name={name} />
-      ) : (state === 'text' || text !== undefined) && hasText ? (
+      ) : text?.trim() ? (
         <TextPreview name={name} onOpen={onOpen} state={state} text={text} />
       ) : (
         <MediaPreview

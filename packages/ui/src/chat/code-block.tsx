@@ -4,6 +4,7 @@ import type { CSSProperties, HTMLAttributes } from 'react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { Tooltip } from '../components/tooltip.js';
+import { useThrottled } from '../hooks/use-throttled.js';
 import CheckIcon from '../icons/icons/CheckIcon.js';
 import CopyIcon from '../icons/icons/CopyIcon.js';
 import { copyText } from '../lib/copy-text.js';
@@ -15,7 +16,6 @@ export interface CodeBlockProps extends HTMLAttributes<HTMLDivElement> {
   code: string;
   /** The fence's language, such as `ts`. Unknown or missing languages render as plain text. */
   language?: string;
-  role?: 'user' | 'assistant' | 'system';
 }
 
 interface Highlighted {
@@ -31,25 +31,6 @@ const ITALIC = 1;
 const BOLD = 2;
 const UNDERLINE = 4;
 const STRIKETHROUGH = 8;
-
-function useThrottled<T>(value: T, ms: number) {
-  const [throttled, setThrottled] = useState(value);
-  const last = useRef(0);
-
-  useEffect(() => {
-    const timer = setTimeout(
-      () => {
-        last.current = Date.now();
-        setThrottled(value);
-      },
-      Math.max(0, last.current + ms - Date.now()),
-    );
-
-    return () => clearTimeout(timer);
-  }, [value, ms]);
-
-  return throttled;
-}
 
 function tokenStyle(color: string | undefined, fontStyle = 0): CSSProperties {
   const lines = [fontStyle & UNDERLINE && 'underline', fontStyle & STRIKETHROUGH && 'line-through'];
@@ -105,13 +86,7 @@ function useHighlighted(code: string, language: string | undefined) {
  * A fenced code block: its language, a copy button and the code, highlighted
  * once its grammar loads. While a reply streams, the new text shows plain until it is highlighted.
  */
-export function CodeBlock({
-  className,
-  code,
-  language,
-  role = 'assistant',
-  ...props
-}: CodeBlockProps) {
+export function CodeBlock({ className, code, language, ...props }: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const highlighted = useHighlighted(code, language);
@@ -125,12 +100,12 @@ export function CodeBlock({
     setCopied(true);
   };
 
-  const classes = ['fb-code-block', role === 'user' ? 'fb-code-block--user' : '', className]
-    .filter(Boolean)
-    .join(' ');
-
   return (
-    <div className={classes} data-language={language} {...props}>
+    <div
+      className={`fb-code-block${className ? ` ${className}` : ''}`}
+      data-language={language}
+      {...props}
+    >
       {language ? <div className="fb-code-block__language">{language}</div> : null}
       <Tooltip label={copied ? 'Copied' : 'Copy code'} side="top">
         <button

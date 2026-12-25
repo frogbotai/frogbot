@@ -48,16 +48,3 @@ export function messageDocumentToUIMessage(message: MessageDocument): UIMessage 
     ...(metadata == null ? {} : { metadata }),
   };
 }
-
-export function uiMessageToDocument(
-  message: UIMessage,
-  chat: string | number,
-): MessageDocument & { chat: string | number } {
-  return {
-    id: String(message.id),
-    chat,
-    role: message.role,
-    parts: message.parts,
-    ...(message.metadata == null ? {} : { metadata: message.metadata }),
-  };
-}

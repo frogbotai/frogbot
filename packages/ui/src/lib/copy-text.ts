@@ -1,10 +1,6 @@
 const FOCUS_TRAP = 'dialog, [role="dialog"], [role="menu"]';
 
-/**
- * Copies `text` with a hidden textarea, for browsers without the async clipboard. An open dialog or
- * menu takes focus back from anything outside it, so the textarea goes inside the one in use.
- */
-export function copyWithTextarea(text: string): boolean {
+function copyWithTextarea(text: string): boolean {
   const focused = document.activeElement;
   const textarea = document.createElement('textarea');
   textarea.value = text;

@@ -111,14 +111,9 @@ export { MessagePart } from '../chat/message-part.js';
 export type { ChatDetailState, MessagePartsProps } from '../chat/message-parts.js';
 export { ChatDetailContext, MessageParts } from '../chat/message-parts.js';
 export type { MessageDocument } from '../chat/messages.js';
-export { messageDocumentToUIMessage, uiMessageToDocument } from '../chat/messages.js';
+export { messageDocumentToUIMessage } from '../chat/messages.js';
 export { MicControl } from '../chat/mic-control.js';
-export type { ModelSearchValue } from '../chat/model-search.js';
-export {
-  compactModelSearch,
-  matchesModelSearch,
-  normalizeModelSearch,
-} from '../chat/model-search.js';
+export { matchesModelSearch } from '../chat/model-search.js';
 export type {
   ModelSelectorModel,
   ModelSelectorProps,
