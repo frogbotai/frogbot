@@ -28,7 +28,9 @@ async function deployWith(args: string[], target: string[]) {
   return {
     code,
     paths: fake.paths(),
-    stdout: io.stdout().map((line) => line.replaceAll(fake.url, '<dojo>')),
+    stdout: io
+      .stdout()
+      .map((line) => line.replaceAll(fake.url, '<dojo>').replace(/\(\d+ B\)$/, '(<size>)')),
   };
 }
 
