@@ -1,4 +1,3 @@
-import type { UIMessage } from 'ai';
 import { generateId } from 'ai';
 import { commitTransaction, initTransaction, killTransaction, NotFound } from 'payload';
 
@@ -15,8 +14,9 @@ import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { relationID } from '../utilities/relationID.js';
 import { MESSAGE_USAGE_CONTEXT_KEY } from './collections/messages.js';
+import type { ChatDocument } from './findChat.js';
 import { placeholderChatTitle } from './title.js';
-import { repairInterruptedParts } from './turn/messages.js';
+import { findSentMessages, repairInterruptedParts } from './turn/messages.js';
 
 export type BranchChatProps = {
   req: FrogBotRequest;
@@ -26,24 +26,6 @@ export type BranchChatProps = {
 
 export type BranchChatResult = {
   chatId: DocID;
-};
-
-type ChatDocument = {
-  id: DocID;
-  title?: string | null;
-  user?: { id: DocID } | DocID | null;
-  agent?: string | null;
-};
-
-type MessageDocument = {
-  id: DocID;
-  role: 'assistant' | 'system' | 'user';
-  parts: Array<Record<string, unknown>>;
-  metadata?: unknown;
-  model?: string | null;
-  reasoning?: string | null;
-  usage?: unknown;
-  createdAt: string;
 };
 
 /** Starts the id of every message `branchChat` copies into a new chat. */
@@ -113,17 +95,7 @@ export async function branchChat({
     );
   }
 
-  const sourceMessages = await req.frogbot.find({
-    collection: config.messagesSlug,
-    where: { and: [{ chat: { equals: source.id } }, { status: { not_equals: 'queued' } }] },
-    sort: ['createdAt', 'id'],
-    pagination: false,
-    depth: 0,
-    req,
-    overrideAccess: false,
-  });
-
-  const sourceDocs = sourceMessages.docs as MessageDocument[];
+  const sourceDocs = await findSentMessages({ req, chatId: source.id, overrideAccess: false });
   const selectedIndex = sourceDocs.findIndex((message) => String(message.id) === String(messageId));
   if (selectedIndex === -1) throw new NotFound(req.t);
   const messages = sourceDocs.slice(0, selectedIndex + 1);
@@ -172,11 +144,7 @@ export async function branchChat({
           id: `${idPrefix}-${String(index).padStart(width, '0')}`,
           chat: chat.id,
           role: message.role,
-          parts: (
-            repairInterruptedParts(message.parts as UIMessage['parts']) as Array<
-              Record<string, unknown>
-            >
-          ).map(remap),
+          parts: repairInterruptedParts(message.parts).map(remap),
           metadata: message.metadata,
           [TURN_CONTEXT_FIELD]: contexts.get(String(message.id)) ?? null,
           model: message.model ?? null,

@@ -329,10 +329,15 @@ export class ConnectionStore {
     return this.withLock({ ...holderKey(key), fn: (locked) => locked.setDefault(id) });
   }
 
+  /** Runs `fn` while holding the owner's lock for the piece, waiting up to `wait` milliseconds for it. */
   async withLock<T>({
     fn,
+    wait,
     ...input
-  }: ConnectionStoreKey & { fn: (locked: ConnectionStoreLock) => Promise<T> }): Promise<T> {
+  }: ConnectionStoreKey & {
+    fn: (locked: ConnectionStoreLock) => Promise<T>;
+    wait?: number;
+  }): Promise<T> {
     const state = storeState(this);
     const { frogbot } = state;
 
@@ -340,7 +345,7 @@ export class ConnectionStore {
     const { slug, entry } = assertKey(state, key);
     const lockKey = `connections:${JSON.stringify([slug, ...connectionHolderKey(key), key.piece])}`;
 
-    return frogbot.kv.lock(lockKey, 30_000, async ({ signal }) => {
+    const run = async ({ signal }: { signal: AbortSignal }) => {
       let open = true;
       const check = () => {
         signal.throwIfAborted();
@@ -504,6 +509,8 @@ export class ConnectionStore {
       } finally {
         open = false;
       }
-    });
+    };
+
+    return frogbot.kv.lock(lockKey, 30_000, run, { wait });
   }
 }

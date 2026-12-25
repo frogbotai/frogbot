@@ -1,37 +1,37 @@
 import type { ModelMessage, TextPart, ToolSet, UIMessage } from 'ai';
 import { convertToModelMessages } from 'ai';
 
-import { resolveModelInputs } from '../ai/modelInputs.js';
-import { resolveModel } from '../ai/resolve.js';
-import { frogbotError } from '../errors/catalog.js';
-import { mcpReplayTools } from '../mcp/tools.js';
-import type { FrogBotRequest } from '../types/request.js';
-import type { AttachmentKind } from './attachmentParts.js';
+import { resolveModelInputs } from '../../ai/modelInputs.js';
+import { resolveModel } from '../../ai/resolve.js';
+import { frogbotError } from '../../errors/catalog.js';
+import { mcpReplayTools } from '../../mcp/tools.js';
+import type { FrogBotRequest } from '../../types/request.js';
 import {
   attachmentKind,
   attachmentLine,
+  certainKind,
   decodeText,
-  kindIsCertain,
   sentMediaType,
   textAttachment,
   unavailableMarker,
   unreadableFileMarker,
-} from './attachmentParts.js';
-import { mentionText, pageContextText, panelContextText } from './contextParts.js';
-import { dropForeignReasoning } from './foreignReasoning.js';
-import { type OfficeKind, officeKind, officeText } from './office/officeText.js';
-import { OfficeFileError } from './office/zipGuard.js';
-import { formatPointer } from './pointer.js';
+} from '../../uploads/attachmentParts.js';
+import { type OfficeKind, officeKind, officeText } from '../../uploads/office/officeText.js';
+import { OfficeFileError } from '../../uploads/office/zipGuard.js';
+import { formatPointer } from '../../uploads/pointer.js';
+import { fileReadError } from '../../uploads/readPointer.js';
 import {
   type StoredCollection,
   storedCollection,
   type StoredFileReader,
   storedFileReader,
-} from './storedFile.js';
+} from '../../uploads/storedFile.js';
+import type { ToolFileCache } from '../../uploads/toolFiles.js';
+import { loadToolFiles } from '../../uploads/toolFiles.js';
+import { mentionText, pageContextText, panelContextText } from './contextParts.js';
+import { dropForeignReasoning } from './foreignReasoning.js';
 import type { AttachmentSlot } from './toModelInput.js';
 import { boundMedia, markRepeated } from './toModelInput.js';
-import type { ToolFileCache } from './toolFiles.js';
-import { loadToolFiles } from './toolFiles.js';
 
 export type AgentModelMessagesProps = {
   req: FrogBotRequest;
@@ -291,13 +291,7 @@ async function findAsset({
       showHiddenFields: true,
     });
   } catch (error) {
-    const denied = getStatus(error) === 403;
-
-    return {
-      error: denied
-        ? frogbotError('chat.file-forbidden', `Access denied for file '${part.id}'.`)
-        : frogbotError('chat.file-not-found', `File '${part.id}' not found.`),
-    };
+    return { error: fileReadError(error, String(part.id)) };
   }
 
   const { filename, mimeType } = doc;
@@ -346,10 +340,6 @@ async function linkAsset({
 
     if (!current.chat) throw error;
   }
-}
-
-function certainKind(file: { mediaType: string; filename: string }): AttachmentKind | undefined {
-  return kindIsCertain(file) ? attachmentKind(file) : undefined;
 }
 
 function assetSlot({ doc, filename }: { doc: LoadedAsset; filename: string }): AttachmentSlot {
@@ -460,13 +450,4 @@ function isFileReference(part: unknown): part is FileReferencePart {
     'id' in part &&
     (typeof part.id === 'string' || typeof part.id === 'number')
   );
-}
-
-function getStatus(error: unknown): number {
-  if (!error || typeof error !== 'object') return 404;
-
-  const status =
-    'status' in error ? error.status : 'statusCode' in error ? error.statusCode : undefined;
-
-  return status === 403 ? 403 : 404;
 }

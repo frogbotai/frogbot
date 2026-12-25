@@ -5,7 +5,7 @@ import { getChannelHost } from './host.js';
 import { CHANNEL_QUESTION_UPDATE_TASK_SLUG, CHANNEL_TASK_SLUG } from './queueChannelTask.js';
 import type { ChannelTaskInput } from './types.js';
 
-type ChannelTask = {
+type ChannelTaskIO = {
   input: ChannelTaskInput;
   output: Record<string, never>;
 };
@@ -16,7 +16,7 @@ const QUESTION_UPDATE_RETRIES = {
 };
 
 export function resolveChannelTask(jobs?: JobsConfig): JobsConfig {
-  const handler: TaskConfig<ChannelTask>['handler'] = async ({ input, req }) => {
+  const handler: TaskConfig<ChannelTaskIO>['handler'] = async ({ input, req }) => {
     const frogbot = getFrogBotInstance(req.payload);
 
     const host = frogbot ? getChannelHost(frogbot) : undefined;
@@ -30,7 +30,7 @@ export function resolveChannelTask(jobs?: JobsConfig): JobsConfig {
     return { output: {} };
   };
 
-  const tasks: TaskConfig<ChannelTask>[] = [
+  const tasks: TaskConfig<ChannelTaskIO>[] = [
     { slug: CHANNEL_TASK_SLUG, interfaceName: 'TaskFrogBotRunChannelMessage', handler },
     {
       slug: CHANNEL_QUESTION_UPDATE_TASK_SLUG,

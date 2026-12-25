@@ -1,7 +1,7 @@
 import type { ModelMessage, UIMessage } from 'ai';
 
-import type { FrogBotRequest } from '../../../../packages/frogbot/src/types/request.js';
-import { toAgentModelMessages } from '../../../../packages/frogbot/src/uploads/toAgentModelMessages.js';
+import { toAgentModelMessages } from '../../../../../packages/frogbot/src/chat/modelInput/toAgentModelMessages.js';
+import type { FrogBotRequest } from '../../../../../packages/frogbot/src/types/request.js';
 
 type UIPart = UIMessage['parts'][number];
 

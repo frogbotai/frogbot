@@ -2432,18 +2432,6 @@
           "notNull": true,
           "default": false
         },
-        "dispatch_owner": {
-          "name": "dispatch_owner",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "dispatch_lease_until": {
-          "name": "dispatch_lease_until",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -4256,6 +4244,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "b15dc811-578a-459b-ae52-5145796a3cc1",
+  "id": "943e359e-ca8b-4041-8b8d-9cd11aef60a3",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

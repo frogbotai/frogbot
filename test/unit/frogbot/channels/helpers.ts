@@ -80,8 +80,12 @@ export function createMemoryKV() {
       return Promise.resolve(true);
     }),
     lock: vi.fn(
-      <T>(key: string, ttl: number, fn: Parameters<KV['lock']>[2]) =>
-        runKVLock({ kv, key, ttl, fn }) as Promise<T>,
+      <T>(
+        key: string,
+        ttl: number,
+        fn: Parameters<KV['lock']>[2],
+        options?: Parameters<KV['lock']>[3],
+      ) => runKVLock({ kv, key, ttl, fn, ...options }) as Promise<T>,
     ),
   };
 

@@ -3,20 +3,9 @@ import type { LanguageModelUsage, UIMessage } from 'ai';
 import { toHookUsage } from '../ai/hooks.js';
 import type { DocID } from '../collections/config/types.js';
 import type { FrogBotRequest } from '../types/request.js';
+import type { MessageUsage } from './collections/messages.js';
 import { generateChatTitle } from './title.js';
 import { messagesConfig, persistTurnMessage } from './turn/messages.js';
-
-export type MessageUsage = {
-  inputTokens?: number;
-  outputTokens?: number;
-  totalTokens?: number;
-  reasoningTokens?: number;
-  cachedInputTokens?: number;
-  /** The prompt tokens of the reply's last step; the other counts add up every step. */
-  lastStepInputTokens?: number;
-  model?: string;
-  provider?: string;
-};
 
 export type PersistAssistantMessageProps = {
   req: FrogBotRequest;
