@@ -1,5 +1,4 @@
-import { attachRegisteredFrogBot } from 'frogbot/internal';
-import type { ArrayFieldServerProps } from 'payload';
+import type { ArrayFieldServerProps, FrogBotRequest } from 'frogbot';
 
 import { FORMS_SLUG, RUNTIME_KEY } from '../collection.js';
 import type { FormFieldInfo } from '../definition.js';
@@ -8,14 +7,12 @@ import { listQuestionFields } from '../questions.js';
 import { FormBuilder } from './FormBuilder.js';
 
 /** Each target collection's question fields, as the save check sees them for this request. */
-export async function builderFields(
-  props: Pick<ArrayFieldServerProps, 'payload' | 'req'>,
-): Promise<Record<string, FormFieldInfo[]>> {
-  const collection = props.payload.config.collections.find(({ slug }) => slug === FORMS_SLUG);
-  const runtime = collection?.custom?.[RUNTIME_KEY] as FormsRuntime | undefined;
+export async function builderFields(req: FrogBotRequest): Promise<Record<string, FormFieldInfo[]>> {
+  const runtime = req.frogbot.collections[FORMS_SLUG]?.config.custom?.[RUNTIME_KEY] as
+    FormsRuntime | undefined;
+
   if (!runtime) return {};
 
-  const req = attachRegisteredFrogBot(props.req);
   const lists = await Promise.all(
     [...runtime.targets.values()].map(
       async (target) =>
@@ -33,7 +30,7 @@ export async function FormBuilderField(props: ArrayFieldServerProps) {
   return (
     <FormBuilder
       field={clientField}
-      fields={await builderFields(props)}
+      fields={await builderFields(props.req)}
       path={path}
       permissions={permissions}
       readOnly={readOnly}
