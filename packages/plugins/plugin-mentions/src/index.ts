@@ -94,6 +94,7 @@ const mentions = definePlugin<MentionsPluginOptions>({
 
     const custom: MentionsConfig = {
       ...(comments ? { commentsSlug: comments.commentsSlug } : {}),
+      localized: Boolean(config.localization),
       slug,
       sources,
       targets: app.map((collection) => collection.slug),

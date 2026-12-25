@@ -1,5 +1,10 @@
-import { type Endpoint, type FrogBotConfig, frogbotError, type FrogBotRequest } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
+import {
+  type Endpoint,
+  executeAccess,
+  type FrogBotConfig,
+  frogbotError,
+  type FrogBotRequest,
+} from 'frogbot';
 
 import { mentionsError } from './errors.js';
 import { originOf } from './indexing/hooks.js';
@@ -20,9 +25,7 @@ const PAGE = 100;
 
 /** The plugin's config from the request's app config. */
 export function mentionsConfig(req: FrogBotRequest): MentionsConfig {
-  const custom = toPayloadRequest(req).payload.config.custom as Record<string, unknown> | undefined;
-
-  return custom?.[mentionsCustomKey] as MentionsConfig;
+  return req.frogbot.config.custom[mentionsCustomKey] as MentionsConfig;
 }
 
 type Doc = Record<string, unknown> & { id: number | string };
@@ -57,14 +60,13 @@ function trashedSources(req: FrogBotRequest) {
 
 async function backfill(req: FrogBotRequest): Promise<{ indexed: number }> {
   const config = mentionsConfig(req);
-  const payload = toPayloadRequest(req).payload;
-  const locale = payload.config.localization ? 'all' : null;
+  const locale = config.localized ? 'all' : null;
   const slugs = [...config.sources, ...(config.commentsSlug ? [config.commentsSlug] : [])];
   const isTrashed = trashedSources(req);
   let indexed = 0;
 
   for (const slug of slugs) {
-    const collection = payload.collections[slug]?.config;
+    const collection = req.frogbot.collections[slug]?.config;
 
     if (!collection) continue;
 
@@ -98,7 +100,7 @@ async function backfill(req: FrogBotRequest): Promise<{ indexed: number }> {
           origin,
           req,
           scanned: scanDocument({
-            blocks: payload.config.blocks,
+            blocks: req.frogbot.config.blocks,
             data,
             fields: collection.fields,
             locale,
@@ -150,12 +152,11 @@ async function openJobs(req: FrogBotRequest): Promise<Doc[]> {
 }
 
 async function allowed(req: FrogBotRequest, slug: string, action: 'delete' | 'update') {
-  const payloadReq = toPayloadRequest(req);
-  const access = payloadReq.payload.collections[slug]?.config.access[action];
+  const access = req.frogbot.collections[slug]?.config.access[action];
 
   if (!access) return false;
 
-  return (await access({ req: payloadReq } as Parameters<typeof access>[0])) === true;
+  return (await executeAccess({ disableErrors: true, req, slug }, access)) === true;
 }
 
 /**
