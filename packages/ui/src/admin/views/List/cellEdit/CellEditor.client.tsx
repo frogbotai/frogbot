@@ -247,7 +247,7 @@ function CellEditorFields({
     setCell(cell);
 
     const focusField = () => {
-      if (menu) return true;
+      if (menu || settling) return true;
 
       const target = root.querySelector<HTMLElement>(FOCUSABLE);
 
@@ -278,7 +278,7 @@ function CellEditorFields({
       cell.removeAttribute('data-cell-editing');
       cell.removeAttribute('data-cell-error');
     };
-  }, [initialText, menu]);
+  }, [initialText, menu, settling]);
 
   useEffect(() => {
     cell?.toggleAttribute('data-cell-error', Boolean(error));
