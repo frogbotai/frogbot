@@ -53,6 +53,7 @@ export {
   type SlideLayoutDefinition,
   type SlideLayoutId,
 } from './layouts.js';
+export { SLIDE_LIMITS } from './limits.js';
 export {
   ALLOWED_HTML_TAGS,
   ALLOWED_SHAPE_KINDS,
@@ -74,7 +75,6 @@ export {
   resolveSlideTransition,
   SLIDE_DIMENSIONS,
   SLIDE_ID_PATTERN,
-  SLIDE_LIMITS,
   slideDimensions,
   type SlideFace,
   slideFaceSchema,

@@ -13,3 +13,7 @@ declare module 'css-tree/walker' {
 
   export default walker;
 }
+
+declare module 'css-tree/tokenizer' {
+  export { tokenize, tokenTypes } from 'css-tree';
+}

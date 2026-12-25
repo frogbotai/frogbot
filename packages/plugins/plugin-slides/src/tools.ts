@@ -7,12 +7,12 @@ import {
 } from 'frogbot';
 import { z } from 'zod';
 
+import { SLIDE_LIMITS } from './limits.js';
 import { sanitizeSlideHtml } from './sanitizer.js';
 import {
   extractSpeakerNotes,
   normalizeDeck,
   readAside,
-  SLIDE_LIMITS,
   slideFaceSchema,
   slideSectionSchema,
   slideSizeSchema,
@@ -59,7 +59,7 @@ const upsertSlideInputSchema = z.object({
 function cleanSlideHtml(html: string, slideId: string): string {
   const slide = sanitizeSlideHtml(html, slideId);
 
-  if (!slide.html) throw new Error(slide.holdReason);
+  if (slide.held) throw new Error(slide.holdReason);
 
   return slide.html;
 }

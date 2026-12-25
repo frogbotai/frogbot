@@ -3,8 +3,8 @@ import { type DefaultTreeAdapterTypes, html as parse5Html } from 'parse5';
 import { loadsFile, sanitizeInlineStyle } from './css-scope.js';
 import { escapeAttr, escapeText } from './html-entities.js';
 import { resolveSlideIconName } from './icons.js';
+import { SLIDE_LIMITS } from './limits.js';
 import { PARSE_LIMIT_REASON, parseSlide, readText } from './parse-slide.js';
-import { SLIDE_LIMITS } from './schema.js';
 
 export const ALLOWED_SHAPE_KINDS = [
   'rect',

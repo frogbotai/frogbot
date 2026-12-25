@@ -213,18 +213,25 @@ describe('@frogbotai/plugin-slides agent edits', () => {
     },
   );
 
-  it('tells the agent when a slide is too big to clean, and keeps the old one', async () => {
-    const deep = `<section id="s1">${'<span>'.repeat(120)}Old</section>`;
+  it.each([
+    ['tags nested too deep', '<span>'.repeat(120), 'levels deep'],
+    ['too many elements', '<p>a</p>'.repeat(201), '202 elements'],
+    ['an unknown shape', '<x-shape kind="blob"></x-shape>', 'kind="blob"'],
+  ])(
+    'tells the agent about a slide with %s, and keeps the old one',
+    async (_name, body, reason) => {
+      const html = `<section id="s1">${body}Old</section>`;
 
-    await expect(editSlide(deep, 'Old', 'New')).rejects.toThrow('levels deep');
-    await expect(
-      runTool(
-        'slides_upsert',
-        { html: '<section id="s1"><h1>Old</h1></section>' },
-        { slides: [{ id: 's1', html: deep }] },
-      ),
-    ).rejects.toThrow('levels deep');
-  });
+      await expect(editSlide(html, 'Old', 'New')).rejects.toThrow(reason);
+      await expect(
+        runTool(
+          'slides_upsert',
+          { html: '<section id="s1"><h1>Old</h1></section>' },
+          { slides: [{ id: 's1', html }] },
+        ),
+      ).rejects.toThrow(reason);
+    },
+  );
 
   it('preserves notes stored only in metadata during an unrelated edit', async () => {
     const slide = await editSlide(

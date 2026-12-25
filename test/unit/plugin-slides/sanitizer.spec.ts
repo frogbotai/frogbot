@@ -159,6 +159,10 @@ describe('sanitizeSlideHtml', () => {
     ['open embeds', '<x-embed '.repeat(22_000)],
     ['stray end tags', `<svg>${'<g>'.repeat(4_900)}${'</z>'.repeat(46_000)}`],
     ['line breaks between table rows', `<table>${'<br>'.repeat(49_000)}`],
+    [
+      'a tag with many attributes',
+      `<p ${Array.from({ length: 30_000 }, (_, at) => `a${at}`).join(' ')}>`,
+    ],
     ['styles with brackets left open', '<p style="((((((">a</p><p style="())(">b</p>'],
   ])('answers quickly for a slide of %s', (_name, html) => {
     expect(() => runInTime(() => sanitizeSlideHtml(html))).not.toThrow();
@@ -171,6 +175,11 @@ describe('sanitizeSlideHtml', () => {
     ['deep tags', '<span>'.repeat(101), 'levels deep'],
     ['too many tags', '<br>'.repeat(5_001), 'over 5000 tags'],
     ['too many comments', '<!-->'.repeat(5_001), 'over 5000 tags'],
+    [
+      'a tag with too many attributes',
+      `<p ${Array.from({ length: 201 }, (_, at) => `data-a${at}`).join(' ')}>a</p>`,
+      'over 200 attributes',
+    ],
     ['text that grows past the size limit', '>'.repeat(60_000), 'size limit'],
   ])('holds a slide with %s', (_name, inner, reason) => {
     const slide = sanitizeSlideHtml(`<section>${inner}</section>`);

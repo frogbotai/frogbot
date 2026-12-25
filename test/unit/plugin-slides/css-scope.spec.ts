@@ -26,7 +26,7 @@ describe('scopeDeckCss', () => {
     ['@media (prefers-reduced-motion: reduce) { p { top: 0 } }', ''],
     ['.a { width: if(style(--a): 1px; else: 2px); top: 0 }', '.s .a { top:0; }'],
     [
-      '@import "a"; @property --a { inherits: false } @supports (top: 0) { p { top: 0 } } p { top: 1px }',
+      '@import "a"; @property --a { inherits: false } @layer a { p { top: 0 } } p { top: 1px }',
       '.s p { top:1px; }',
     ],
   ])('scopes %s', (css, scoped) => {
@@ -91,6 +91,32 @@ describe('scopeDeckCss', () => {
   ])('answers quickly for %.12s', (css) => {
     expect(() => runInTime(() => scope(css))).not.toThrow();
   });
+
+  it('keeps every nested rule of a large deck', () => {
+    const css = '.a{ h2{color:red} }'.repeat(1_200);
+
+    expect(scope(css).match(/h2:where\(\.s, \.s \*\) \{ color:red; \}/g)).toHaveLength(1_200);
+  });
+
+  it('drops only the rule with too many mistakes', () => {
+    const typos = '.v { colr red }'.repeat(1_100);
+    const broken = `.v { ${'colr; '.repeat(1_100)} color: red }`;
+
+    expect(scope(`${typos} ${broken} .card { top: 0 }`)).toMatch(/\.s \.card \{ top:0; \}$/);
+    expect(scope(broken)).toBe('');
+  });
+
+  it.each(['@container (width > 100px)', '@media print', '@supports (display:grid)'])(
+    'scopes the rules in %s, nested or not',
+    (condition) => {
+      expect(scope(`${condition} { .a { top: 0 } }`)).toMatch(
+        /^@\w+ [^{]+\{ \.s \.a \{ top:0; \} \}$/,
+      );
+      expect(scope(`.a { ${condition} { top: 0 } }`)).toMatch(
+        /^\.s \.a \{ @\w+ [^{]+\{ top:0; \} \}$/,
+      );
+    },
+  );
 
   it('reads a stray bracket the same after CSS with many open brackets', () => {
     const css = '.b { width: calc(1px)) } .c { top: 0 }';

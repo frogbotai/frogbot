@@ -12,17 +12,21 @@ import type {
 } from 'css-tree';
 import generate from 'css-tree/generator';
 import parse from 'css-tree/parser';
+import { tokenize, tokenTypes } from 'css-tree/tokenizer';
 import walk from 'css-tree/walker';
 
-import { SLIDE_LIMITS } from './schema.js';
+import { SLIDE_LIMITS } from './limits.js';
 
 const LOCAL_URL = /^(?:#|\/_blob\/|\/api\/|data:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml))/i;
 
 const URL_FUNCTIONS = new Set(['-webkit-image-set', 'image', 'image-set', 'src', 'url']);
 
-const MAX_MISTAKES = 1_000;
-
-const MAX_NESTING = 10;
+const CLOSERS = new Map([
+  [tokenTypes.Function, tokenTypes.RightParenthesis],
+  [tokenTypes.LeftParenthesis, tokenTypes.RightParenthesis],
+  [tokenTypes.LeftSquareBracket, tokenTypes.RightSquareBracket],
+  [tokenTypes.LeftCurlyBracket, tokenTypes.RightCurlyBracket],
+]);
 
 class OverLimit extends Error {}
 
@@ -55,7 +59,7 @@ function parseCss(css: string, context: ParseOptions['context']): CssNode {
     onParseError() {
       mistakes += 1;
 
-      if (mistakes > MAX_MISTAKES) throw new OverLimit();
+      if (mistakes > SLIDE_LIMITS.maxCssMistakesPerRule) throw new OverLimit();
     },
   });
 }
@@ -155,8 +159,10 @@ function writeAtRule({ name, prelude, block }: Atrule, scope: string, nesting: n
     case 'keyframes':
     case '-webkit-keyframes':
       return `@${name} ${condition} { ${nodes.map((node) => writeKeyframe(node, scope)).join(' ')} }`;
+    case 'container':
     case 'media':
     case 'starting-style':
+    case 'supports':
       return /prefers-reduced-motion:\s*reduce/i.test(condition)
         ? ''
         : `@${name} ${condition} { ${writeNodes(nodes, scope, nesting)} }`;
@@ -172,7 +178,7 @@ function writeNode(node: CssNode, scope: string, nesting: number): string {
     case 'Declaration':
       return walk.find(node, isUnreadable) ? '' : `${generate(node)};`;
     case 'Raw':
-      return nesting > 0 && nesting <= MAX_NESTING
+      return nesting > 0 && nesting <= SLIDE_LIMITS.maxCssNesting
         ? writeNodes(readNestedRules(node), scope, nesting)
         : '';
     case 'Rule':
@@ -189,9 +195,31 @@ function writeNodes(nodes: CssNode[], scope: string, nesting: number): string {
     .join(nesting > 0 ? ' ' : '\n');
 }
 
-function scopeRules(css: string, scope: string): string {
+function splitRules(css: string): string[] {
+  const rules: string[] = [];
+  const closers: number[] = [];
+  let start = 0;
+
+  tokenize(css, (type, _start, end) => {
+    const closer = CLOSERS.get(type);
+
+    if (closer) closers.push(closer);
+    if (type !== closers.at(-1)) return;
+
+    closers.pop();
+
+    if (type === tokenTypes.RightCurlyBracket && closers.length === 0) {
+      rules.push(css.slice(start, end));
+      start = end;
+    }
+  });
+
+  return [...rules, css.slice(start)];
+}
+
+function scopeRule(rule: string, scope: string): string {
   try {
-    return writeNodes(readNodes(css, 'stylesheet'), scope, 0);
+    return writeNodes(readNodes(rule, 'stylesheet'), scope, 0);
   } catch (error) {
     if (error instanceof OverLimit || error instanceof RangeError) return '';
 
@@ -202,8 +230,9 @@ function scopeRules(css: string, scope: string): string {
 /**
  * Cleans deck CSS and scopes it to a slide container, so its rules reach nothing around the slide.
  *
- * - The CSS is parsed and written again from the rules and declarations the parser understood. CSS
+ * - The CSS is parsed and written again from the rules and declarations the parser understood. A rule
  *   that is nested or broken past a limit is left out.
+ * - Rules are parsed one at a time, because the parser reads the whole text again for each mistake.
  * - A nested rule such as `a:hover { … }` starts like a declaration, so what can't be read as one is
  *   read again as rules.
  * - Nested selectors are limited to elements inside the scope. A prefix can't do that, because `&`
@@ -214,11 +243,14 @@ function scopeRules(css: string, scope: string): string {
  *   can't impose a layout on the deck.
  */
 export function scopeDeckCss(rawCss: string | undefined, scope: string): string {
-  const css = (rawCss ?? '').slice(0, SLIDE_LIMITS.maxDeckCssLength);
+  const rules = splitRules((rawCss ?? '').slice(0, SLIDE_LIMITS.maxDeckCssLength))
+    .map((rule) => scopeRule(rule, scope))
+    .filter(Boolean)
+    .join('\n');
 
   return `${scope} { font: 16px/normal system-ui, sans-serif; letter-spacing: normal; white-space: normal; text-align: left; }
 ${scope} :where(div[class], header[class], footer[class], section[class]) { all: revert; box-sizing: border-box; display: block; }
-${scopeRules(css, scope)}`.replace(/<\/(?=style)/gi, '<\\/');
+${rules}`.replace(/<\/(?=style)/gi, '<\\/');
 }
 
 /**

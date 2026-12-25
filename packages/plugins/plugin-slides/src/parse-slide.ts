@@ -3,8 +3,11 @@ import {
   type DefaultTreeAdapterTypes,
   Parser,
   type Token,
+  Tokenizer,
   TokenizerMode,
 } from 'parse5';
+
+import { SLIDE_LIMITS } from './limits.js';
 
 export type SlideElement = DefaultTreeAdapterTypes.Element;
 
@@ -12,15 +15,27 @@ type SlideNode = DefaultTreeAdapterTypes.ChildNode;
 
 type SlideParent = DefaultTreeAdapterTypes.ParentNode;
 
-const MAX_TAGS = 5_000;
+const { maxAttributesPerTag, maxTagNesting, maxTagsPerSlide } = SLIDE_LIMITS;
 
-const MAX_DEPTH = 100;
-
-export const PARSE_LIMIT_REASON = `Slide has over ${MAX_TAGS} tags, or nests them over ${MAX_DEPTH} levels deep.`;
+export const PARSE_LIMIT_REASON = `Slide has over ${maxTagsPerSlide} tags, nests them over ${maxTagNesting} levels deep, or has a tag with over ${maxAttributesPerTag} attributes.`;
 
 class OverLimit extends Error {}
 
+class SlideTokenizer extends Tokenizer {
+  protected override _leaveAttrName(): void {
+    super._leaveAttrName();
+
+    const token = this.currentToken;
+
+    if (token && 'attrs' in token && token.attrs.length > maxAttributesPerTag) {
+      throw new OverLimit();
+    }
+  }
+}
+
 class SlideParser extends Parser<DefaultTreeAdapterMap> {
+  override tokenizer = new SlideTokenizer(this.options, this);
+
   private elements = 0;
 
   private tags = 0;
@@ -28,14 +43,16 @@ class SlideParser extends Parser<DefaultTreeAdapterMap> {
   private countTag(): void {
     this.tags += 1;
 
-    if (this.tags > MAX_TAGS) throw new OverLimit();
+    if (this.tags > maxTagsPerSlide) throw new OverLimit();
   }
 
   override onItemPush(...item: Parameters<Parser<DefaultTreeAdapterMap>['onItemPush']>): void {
     super.onItemPush(...item);
     this.elements += 1;
 
-    if (this.elements > MAX_TAGS || this.openElements.stackTop > MAX_DEPTH) throw new OverLimit();
+    if (this.elements > maxTagsPerSlide || this.openElements.stackTop > maxTagNesting) {
+      throw new OverLimit();
+    }
   }
 
   override onComment(token: Token.CommentToken): void {

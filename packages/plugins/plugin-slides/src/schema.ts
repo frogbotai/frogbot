@@ -1,30 +1,13 @@
 import { z } from 'zod';
 
 import { escapeText } from './html-entities.js';
+import { SLIDE_LIMITS } from './limits.js';
 import { findElements, parseSlide, readText, type SlideElement } from './parse-slide.js';
 
 /** Slide canvas dimensions matching Claude Desktop 19.39161.1 Slides. */
 export const SLIDE_DIMENSIONS = {
   '16:9': { width: 1920, height: 1080, margin: 128 },
   '4:3': { width: 1440, height: 1080, margin: 128 },
-} as const;
-
-export const SLIDE_LIMITS = {
-  maxSlides: 500,
-  maxFaces: 32,
-  maxNotesLength: 4_000,
-  maxSlideHtmlLength: 200_000,
-  maxDeckCssLength: 100_000,
-  maxElementsPerSlide: 200,
-  maxDivNesting: 15,
-  maxPinnedPerHost: 24,
-  maxTableRows: 100,
-  maxTableCols: 64,
-  maxSvgBytes: 52_000,
-  maxEmbedBytes: 16_000,
-  maxEmbedsPerSlide: 8,
-  maxTextChars: 20_000,
-  maxDistinctColors: 512,
 } as const;
 
 export const SLIDE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
