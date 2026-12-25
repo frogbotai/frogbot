@@ -43,6 +43,7 @@ vi.mock('@payloadcms/ui', () => {
     }),
     useListDrawerContext: () => ({ isInDrawer: false }),
     useListQuery: () => state,
+    useLocale: () => undefined,
     useModal: () => ({ oneModalIsOpen: false }),
     usePathname: () => '/admin/collections/tasks',
     toast,
