@@ -325,13 +325,7 @@ export function chatCompletionsRoute(ctx: ChatCompletionsRouteContext) {
       const response = toOpenAIResponse({
         text: result.text,
         finishReason: result.finishReason,
-        usage: {
-          promptTokens: result.usage.inputTokens ?? 0,
-          completionTokens: result.usage.outputTokens ?? 0,
-          totalTokens: result.usage.totalTokens ?? 0,
-          inputTokenDetails: result.usage.inputTokenDetails,
-          outputTokenDetails: result.usage.outputTokenDetails,
-        },
+        usage: result.usage,
         response: result.response,
         toolCalls: result.toolCalls.map((tc) => ({
           toolCallId: tc.toolCallId,
