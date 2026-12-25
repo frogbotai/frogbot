@@ -263,6 +263,10 @@ export type VMAdapter = {
     labels: VMLabels;
     signal?: AbortSignal;
   }) => Promise<{ binding: VMBinding } | null>;
+  /**
+   * The machine's state now. Answer `lost` only when the host says the machine doesn't exist, because FrogBot then
+   * replaces it. Throw `vm.unreachable` when the host doesn't answer.
+   */
   inspect: (args: VMRef) => Promise<{ state: VMState; reason?: string }>;
   /**
    * Boots the machine. `branchable` keeps it ready for `branch`. `network` replaces what the machine may reach; an
