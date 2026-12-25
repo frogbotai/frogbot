@@ -11,7 +11,7 @@ import { formatCliError } from './formatCliError.js';
 import { generateImportMap } from './generateImportMap.js';
 import { generatePieceTypesCommand } from './generatePieceTypes.js';
 import { generateTypes } from './generateTypes.js';
-import { asksForHelp, commandDocs, commandHelp } from './help.js';
+import { asksForHelp, commandHelp, commandUsage } from './help.js';
 import { jobsRun } from './jobsRun.js';
 import {
   CliError,
@@ -43,7 +43,8 @@ export type Command = {
     loaded: LoadedConfig,
     json: boolean,
   ) => Promise<Record<string, unknown> | void> | Record<string, unknown> | void;
-  help: string | ((args: string[], loaded: LoadedConfig) => Promise<string>);
+  /** What `--help` prints, for a command whose help isn't in `commandDocs`. */
+  help?: (args: string[], loaded: LoadedConfig) => Promise<string>;
   /** `true`: `frogbot` reads `--json` and prints the one result; `own`: the command prints it itself. Without it, `--json` is a usage error. */
   json?: true | 'own';
   /** Exit once it resolves, because it leaves database handles open. */
@@ -52,23 +53,21 @@ export type Command = {
 
 const runMigrate: Command = {
   run: (args, command) => migrate([command, ...args]),
-  help: commandHelp.migrate,
   json: true,
   exit: true,
 };
 
 /** The built-in commands, keyed by name. */
 export const commands: Record<string, Command> = {
-  start: { run: (args) => start(args), help: commandHelp.start },
-  dev: { run: (args) => dev(args), help: commandHelp.dev },
-  up: { run: (args) => up(args), help: commandHelp.up, json: true },
-  down: { run: (args) => down(args), help: commandHelp.down, json: true },
-  status: { run: (args) => status(args), help: commandHelp.status, json: true },
-  run: { run: (args) => runScript(args), help: commandHelp.run },
-  check: { run: (args) => check(args), help: commandHelp.check, json: 'own' },
+  start: { run: (args) => start(args) },
+  dev: { run: (args) => dev(args) },
+  up: { run: (args) => up(args), json: true },
+  down: { run: (args) => down(args), json: true },
+  status: { run: (args) => status(args), json: true },
+  run: { run: (args) => runScript(args) },
+  check: { run: (args) => check(args), json: 'own' },
   users: {
     run: (args, _command, loaded, json) => users(args, { ...loaded, json }),
-    help: commandHelp.users,
     json: true,
   },
   deploy: {
@@ -82,38 +81,30 @@ export const commands: Record<string, Command> = {
   },
   'generate:types': {
     run: (args) => {
-      if (args.length) {
-        throw usageError(`[frogbot] usage: frogbot ${commandDocs['generate:types'].usage}`);
-      }
+      if (args.length) throw usageError(commandUsage('generate:types'));
 
       return generateTypes();
     },
-    help: commandHelp['generate:types'],
     json: true,
   },
   'generate:piece-types': {
     run: (args) => generatePieceTypesCommand(args),
-    help: commandHelp['generate:piece-types'],
     json: true,
   },
   'generate:importmap': {
     run: (args) => {
-      if (args.length) {
-        throw usageError(`[frogbot] usage: frogbot ${commandDocs['generate:importmap'].usage}`);
-      }
+      if (args.length) throw usageError(commandUsage('generate:importmap'));
 
       return generateImportMap();
     },
-    help: commandHelp['generate:importmap'],
     json: true,
   },
   'jobs:run': {
     run: (args) => jobsRun(args),
-    help: commandHelp['jobs:run'],
     json: true,
     exit: true,
   },
-  'channels:run': { run: () => channelsRun(), help: commandHelp['channels:run'] },
+  'channels:run': { run: () => channelsRun() },
   migrate: runMigrate,
   'migrate:create': runMigrate,
   'migrate:down': runMigrate,
@@ -263,8 +254,7 @@ export async function bin() {
   }
 
   if (handler && !appCommand && asksForHelp(command, args)) {
-    const { help } = handler;
-    const text = typeof help === 'string' ? help : await help(args, { config, loadError });
+    const text = handler.help ? await handler.help(args, loaded) : commandHelp(command);
 
     printHelp(command, text, appCommands, asksJson);
 

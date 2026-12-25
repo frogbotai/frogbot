@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:
 
 import nextEnvImport from '@next/env';
 
-import { upUsage } from './help.js';
+import { commandUsage } from './help.js';
 import { CliError, usageError } from './json.js';
 import { findNextConfig } from './runNext.js';
 import {
@@ -120,7 +120,7 @@ export function parseUpArgs(args: string[]): UpOptions {
     else if (arg === '--port' || arg === '-p') options.port = parsePort(args[++i]);
     else if (arg.startsWith('--port=')) options.port = parsePort(arg.slice('--port='.length));
     else {
-      throw usageError(`${upUsage}; "${arg}" isn't one of them`);
+      throw usageError(`${commandUsage('up')}; "${arg}" isn't one of them`);
     }
   }
 

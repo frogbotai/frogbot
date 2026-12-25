@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  jobsRunUsage,
-  parseJobsRunOptions,
-} from '../../../../packages/frogbot/src/bin/jobsRunOptions.js';
+import { commandHelp } from '../../../../packages/frogbot/src/bin/help.js';
+import { parseJobsRunOptions } from '../../../../packages/frogbot/src/bin/jobsRunOptions.js';
 
 describe('jobs:run options', () => {
   it('defaults to ten jobs from the default queue every minute without scheduling', () => {
@@ -15,8 +13,8 @@ describe('jobs:run options', () => {
       handleSchedules: false,
     });
 
-    expect(jobsRunUsage).toContain('every minute');
-    expect(jobsRunUsage).toContain('default: 10; 0 runs no jobs');
+    expect(commandHelp('jobs:run')).toContain('every minute');
+    expect(commandHelp('jobs:run')).toContain('default: 10; 0 runs no jobs');
   });
 
   it('parses separate and equals values and scheduler-only mode', () => {

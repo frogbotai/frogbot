@@ -1,3 +1,4 @@
+import { commandUsage } from './help.js';
 import { usageError } from './json.js';
 import { isAlive, listRegistrations, type Registration } from './service/registration.js';
 import { leftServer } from './service/stop.js';
@@ -61,7 +62,7 @@ export function formatTable(rows: string[][]): string {
 
 /** `frogbot status`: prints a table of every app `up` started, and resolves to them for `--json`. */
 export function status(args: string[] = []): { apps: Record<string, unknown>[] } {
-  if (args.length) throw usageError('[frogbot] usage: frogbot status [--json]');
+  if (args.length) throw usageError(commandUsage('status'));
 
   const registrations = listRegistrations();
   const rows = statusRows(registrations);

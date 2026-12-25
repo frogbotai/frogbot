@@ -8,22 +8,6 @@ export type JobsRunOptions = {
   handleSchedules: boolean;
 };
 
-export const jobsRunUsage = `[frogbot] usage: frogbot jobs:run [options]
-
-options:
-  --cron <expression>   tick schedule (default: "* * * * *", every minute)
-  --limit <number>      nonnegative integer batch size (default: 10; 0 runs no jobs)
-  --queue <name>        queue to process and schedule (default: default)
-  --all-queues         process and schedule all queues; excludes --queue
-  --handle-schedules   enqueue scheduled jobs before running each batch (default: off)
-  --json               one result object on stdout when the worker stops
-  --help, -h           show this help
-
-The first tick runs at the next cron match, in the process's local timezone.
-Overlapping ticks are skipped. Tick failures drain and exit 1.
-SIGINT/SIGTERM stop new work, drain the active batch and heartbeat, then exit 0.
-Scheduler-only: frogbot jobs:run --handle-schedules --all-queues --limit 0`;
-
 export function parseJobsRunOptions(args: string[]): JobsRunOptions {
   const options: JobsRunOptions = {
     cron: '* * * * *',

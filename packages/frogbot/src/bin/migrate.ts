@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 import { loadConfig } from '../config/load.js';
 import { isFrogBotError } from '../errors/FrogBotError.js';
 import { formatCliError } from './formatCliError.js';
-import { migrateUsage } from './help.js';
+import { commandHelp } from './help.js';
 import { CliError, usageError } from './json.js';
 import { assertFrogBotPredefined, rewriteMigrationFile } from './migrationFile.js';
 
@@ -76,7 +76,7 @@ export async function migrate(args: string[]): Promise<Record<string, unknown>> 
   const command = args[0];
 
   if (!command || !(COMMANDS as readonly string[]).includes(command)) {
-    throw usageError(`[frogbot] unknown command: ${command}\n\n${migrateUsage}`);
+    throw usageError(`[frogbot] unknown command: ${command}\n\n${commandHelp('migrate')}`);
   }
 
   const { flags, positional } = parseFlags(command, args.slice(1));

@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { downUsage } from './help.js';
+import { commandDocs } from './help.js';
 import { usageError } from './json.js';
 import { uninstallLaunchAgent } from './service/launchAgent.js';
 import { appDir, appPaths, registrationFile, serviceId } from './service/paths.js';
@@ -22,7 +22,7 @@ export async function down(
 
   if (option || args.length > 1) {
     throw usageError(
-      `[frogbot] ${option ? `unknown option ${option}` : 'too many folders'}; ${downUsage.replace('[frogbot] ', '')}`,
+      `[frogbot] ${option ? `unknown option ${option}` : 'too many folders'}; usage: frogbot ${commandDocs.down.usage}`,
     );
   }
 

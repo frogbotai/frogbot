@@ -6,8 +6,9 @@ import { isFrogBotError } from '../errors/FrogBotError.js';
 import type { FrogBot } from '../frogbot.js';
 import { toPayloadRequest } from '../seams/request.js';
 import { formatCliError } from './formatCliError.js';
+import { commandHelp } from './help.js';
 import type { JobsRunOptions } from './jobsRunOptions.js';
-import { jobsRunUsage, parseJobsRunOptions } from './jobsRunOptions.js';
+import { parseJobsRunOptions } from './jobsRunOptions.js';
 import { CliError } from './json.js';
 
 /** `frogbot jobs:run`: runs jobs on a cron until SIGINT or SIGTERM, or a failure, which it throws once drained. */
@@ -18,7 +19,7 @@ export async function jobsRun(args: string[]): Promise<void> {
     options = parseJobsRunOptions(args);
   } catch (error) {
     console.error(formatCliError(error, 'jobs:run'));
-    console.error(jobsRunUsage);
+    console.error(commandHelp('jobs:run'));
 
     throw new CliError(formatCliError(error, 'jobs:run'), { exitCode: 2, reported: true });
   }
