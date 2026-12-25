@@ -3,14 +3,10 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import type {
-  Noun,
-  RawVerb,
-  Verb,
-} from '../../../../packages/plugins/plugin-dojo/src/cli/command.js';
+import type { Noun, Verb } from '../../../../packages/plugins/plugin-dojo/src/cli/command.js';
 import { dojoCommands } from '../../../../packages/plugins/plugin-dojo/src/cli/commands.js';
 
-type Commands = Record<string, Verb | RawVerb | Noun>;
+type Commands = Record<string, Verb | Noun>;
 
 const skillFiles = ['skills/frogbot/SKILL.md', 'skills/frogbot/reference/DOJO.md'];
 

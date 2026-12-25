@@ -9,8 +9,8 @@ export const needsPayment = 4;
 /** What a person has to do before the command can carry on, for `--json`. */
 export type NeededStep = { needs: 'sign-in' | 'payment'; link?: string; userCode?: string };
 
-/** What a `ShareError` adds to the `--json` result besides its message. */
-export type ShareErrorDetails = Partial<NeededStep> & {
+/** What a `DojoStop` adds to the `--json` result besides its message. */
+export type DojoStopDetails = Partial<NeededStep> & {
   /** Stable, for scripts reading `--json`: `DOJO_UNREACHABLE`, or Dojo's own `payment_required`. */
   code?: string;
   /** The HTTP status of Dojo's refusal. */
@@ -23,7 +23,7 @@ export type ShareErrorDetails = Partial<NeededStep> & {
   cause?: unknown;
 };
 
-const defaultCodes: Record<ShareError['exitCode'], string> = {
+const defaultCodes: Record<DojoStop['exitCode'], string> = {
   1: 'FAILED',
   2: 'USAGE_ERROR',
   [needsSignIn]: 'SIGN_IN_REQUIRED',
@@ -31,7 +31,7 @@ const defaultCodes: Record<ShareError['exitCode'], string> = {
 };
 
 /** A known `frogbot deploy` or `frogbot dojo` stop: printed as one `[frogbot]` line, exiting with `exitCode`. */
-export class ShareError extends Error {
+export class DojoStop extends Error {
   exitCode: 1 | 2 | typeof needsSignIn | typeof needsPayment;
   /** The `--json` result's `code`: the details' code, or one for the exit code (`FAILED`, `USAGE_ERROR`, `SIGN_IN_REQUIRED`, `payment_required`). */
   code: string;
@@ -44,21 +44,11 @@ export class ShareError extends Error {
 
   constructor(
     message: string,
-    exitCode: ShareError['exitCode'] = 1,
-    {
-      code,
-      status,
-      url,
-      deploymentId,
-      purged,
-      cause,
-      needs,
-      link,
-      userCode,
-    }: ShareErrorDetails = {},
+    exitCode: DojoStop['exitCode'] = 1,
+    { code, status, url, deploymentId, purged, cause, needs, link, userCode }: DojoStopDetails = {},
   ) {
     super(message, cause === undefined ? undefined : { cause });
-    this.name = 'ShareError';
+    this.name = 'DojoStop';
     this.exitCode = exitCode;
     this.code = code ?? defaultCodes[exitCode];
     this.status = status;
@@ -66,6 +56,22 @@ export class ShareError extends Error {
     this.deploymentId = deploymentId;
     this.purged = purged;
     this.step = needs && { needs, link, userCode };
+  }
+
+  /** The same stop with a sentence added. */
+  withNote(note: string, details: DojoStopDetails = {}): DojoStop {
+    const { code, status, url, deploymentId, purged, step } = this;
+
+    return new DojoStop(`${this.message} ${note}`, this.exitCode, {
+      code,
+      status,
+      url,
+      deploymentId,
+      purged,
+      ...step,
+      cause: this,
+      ...details,
+    });
   }
 
   /** The fields `--json` prints besides `code` and `error`. */
@@ -83,10 +89,10 @@ export class ShareError extends Error {
 }
 
 /** The stop for a request that never reached Dojo, naming `FROGBOT_DOJO_URL` when it set the address. */
-export function unreachableStop(url: string, env: DeployEnv, cause?: unknown): ShareError {
+export function unreachableStop(url: string, env: DeployEnv, cause?: unknown): DojoStop {
   const from = env.FROGBOT_DOJO_URL ? ' (set by FROGBOT_DOJO_URL)' : '';
 
-  return new ShareError(
+  return new DojoStop(
     `Couldn't reach Dojo at ${url}${from}. Check the URL or your network and rerun.`,
     1,
     { code: 'DOJO_UNREACHABLE', cause },
@@ -125,11 +131,11 @@ export async function dojoMessage(response: Response): Promise<string> {
 }
 
 /** The stop for a failed reply: `<lead>: <Dojo's words><after>`, carrying its status and Dojo's `code` and `url`. */
-export async function dojoStop(response: Response, lead?: string, after = ''): Promise<ShareError> {
+export async function dojoStop(response: Response, lead?: string, after = ''): Promise<DojoStop> {
   const { body, message } = await dojoError(response);
   const data = body?.errors?.find((error) => error.data?.code)?.data;
 
-  return new ShareError(`${lead ? `${lead}: ` : ''}${message}${after}`, 1, {
+  return new DojoStop(`${lead ? `${lead}: ` : ''}${message}${after}`, 1, {
     status: response.status,
     ...(typeof data?.code === 'string' && { code: data.code }),
     ...(typeof data?.url === 'string' && { url: data.url }),
@@ -159,13 +165,13 @@ type StopIO = {
 /**
  * Ends a command that stopped: one `[frogbot]` line on stderr and, with `--json`, one
  * `{ ok: false, code, error }` value on stdout. Returns the exit code. Without `--json`, an error that
- * isn't a `ShareError` is thrown on for the CLI to print.
+ * isn't a `DojoStop` is thrown on for the CLI to print.
  */
 export async function reportStop(io: StopIO, error: unknown): Promise<number> {
   const result = (value: Record<string, unknown>) =>
     io.json?.write(`${JSON.stringify({ ok: false, ...value }, null, 2)}\n`);
 
-  if (error instanceof ShareError) {
+  if (error instanceof DojoStop) {
     io.stderr.write(`[frogbot] ${error.message}\n`);
     result({ code: error.code, error: error.message, ...error.fields });
 

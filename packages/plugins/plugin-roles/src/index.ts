@@ -21,6 +21,7 @@ import { normalizeRoles } from './types.js';
 type RolesTypeTransform = NonNullable<NonNullable<FrogBotConfig['typescript']>['schema']>[number];
 
 export { allow } from './allow.js';
+export { firstUserIsAdmin } from './firstUserIsAdmin.js';
 export type { RolesFromClaim, RolesFromClaims } from './fromClaims.js';
 export { getRoles, hasRole, isLoggedIn, ownRows, rolesOf, viaApiKey } from './predicates.js';
 export type {

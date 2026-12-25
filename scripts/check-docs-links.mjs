@@ -12,57 +12,7 @@ const repoFiles = ['CONTRIBUTING.md', 'CLAUDE.md']
   .filter((file) => fs.existsSync(file));
 
 const configFile = path.join(root, 'docs.json');
-const generalRoots = new Set([
-  'access-control',
-  'admin',
-  'ai',
-  'authentication',
-  'chat',
-  'configuration',
-  'connections',
-  'custom-components',
-  'database',
-  'deployment',
-  'email',
-  'fields',
-  'gateway',
-  'getting-started',
-  'graphql',
-  'hooks',
-  'jobs-queue',
-  'local-api',
-  'live-preview',
-  'mcp',
-  'memory',
-  'pieces',
-  'plugins',
-  'queries',
-  'rest-api',
-  'rich-text',
-  'search',
-  'skills',
-  'trash',
-  'troubleshooting',
-  'typescript',
-  'upload',
-  'versions',
-]);
-
-const generalPages = new Set(['index', 'agents/overview', 'agents/record-tools', 'errors']);
-const owners = [
-  { tab: 'General', roots: generalRoots, pages: generalPages, required: true, onlyOwn: true },
-  { tab: 'Dojo', roots: new Set(['dojo']), pages: new Set() },
-];
-
 const failures = [];
-
-function pageId(file) {
-  return path
-    .relative(root, file)
-    .split(path.sep)
-    .join('/')
-    .replace(/\.mdx$/, '');
-}
 
 function flattenPages(items, pages = []) {
   for (const item of items ?? []) {
@@ -71,23 +21,6 @@ function flattenPages(items, pages = []) {
   }
 
   return pages;
-}
-
-function* walk(directory) {
-  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-    if (entry.name === '.mintlify' || entry.name === 'snippets') continue;
-
-    const file = path.join(directory, entry.name);
-
-    if (entry.isDirectory()) yield* walk(file);
-    else if (entry.name.endsWith('.mdx')) yield file;
-  }
-}
-
-function ownerOf(id) {
-  const [directory] = id.split('/');
-
-  return owners.find(({ pages, roots }) => pages.has(id) || roots.has(directory))?.tab;
 }
 
 const anchorsByFile = new Map();
@@ -185,88 +118,61 @@ try {
   process.exit(1);
 }
 
-const tabs = config.navigation?.tabs ?? [];
-const navByTab = new Map(tabs.map((tab) => [tab.tab, flattenPages(tab.groups)]));
+const tabOf = new Map();
 
-for (const { tab, required } of owners) {
-  if (required && !navByTab.has(tab)) failures.push(`docs.json: missing ${tab} tab`);
-}
-
-function listedElsewhere(id, tab) {
-  return [...navByTab].some(([name, pages]) => name !== tab && pages.includes(id));
-}
-
-const allFiles = [...walk(root)];
-const scanned = new Map();
-const ownedIds = new Set();
-
-for (const { tab, onlyOwn } of owners) {
-  const navCounts = new Map();
-
-  for (const id of navByTab.get(tab) ?? []) navCounts.set(id, (navCounts.get(id) ?? 0) + 1);
-
-  for (const [id, count] of navCounts) {
-    if (count > 1) failures.push(`docs.json: duplicate ${tab} page: ${id}`);
-    const owner = ownerOf(id);
-
-    if ((owner ? owner !== tab : onlyOwn) || listedElsewhere(id, tab)) {
-      failures.push(`docs.json: non-${tab} page: ${id}`);
-    }
+for (const { tab, groups } of config.navigation?.tabs ?? []) {
+  for (const id of flattenPages(groups)) {
+    if (tabOf.has(id)) failures.push(`docs.json: ${id} is listed twice`);
 
     if (!fs.existsSync(path.join(root, `${id}.mdx`))) {
-      failures.push(`docs.json: missing ${tab} page: ${id}`);
+      failures.push(`docs.json: missing page: ${id}`);
     }
+
+    if (id.startsWith('dojo/') && tab !== 'Dojo') {
+      failures.push(`docs.json: ${id} belongs in the Dojo tab`);
+    }
+
+    tabOf.set(id, tab);
   }
-
-  const files = allFiles.filter((file) => {
-    const id = pageId(file);
-
-    return ownerOf(id) === tab && !listedElsewhere(id, tab);
-  });
-
-  for (const file of files) {
-    const id = pageId(file);
-
-    ownedIds.add(id);
-    if (!navCounts.has(id)) failures.push(`docs.json: unlisted ${tab} page: ${id}`);
-  }
-
-  scanned.set(tab, files);
 }
 
-for (const [tab, files] of scanned) {
-  const sameTab = new Set(
-    (navByTab.get(tab) ?? []).filter((id) => fs.existsSync(path.join(root, `${id}.mdx`))),
-  );
+function canLink(from, to) {
+  if (!tabOf.has(to)) return false;
 
-  for (const file of files) {
-    const id = pageId(file);
-    const source = fs.readFileSync(file, 'utf8');
+  return tabOf.get(from) !== 'General' || tabOf.get(to) === 'General' || to.startsWith('dojo/');
+}
 
-    for (const { image, line, target } of extractTargets(source)) {
-      const normalized = normalizeTarget(target, id);
+const pages = fs
+  .globSync('**/*.mdx', { cwd: root, exclude: ['snippets/**'] })
+  .map((file) => file.replace(/\.mdx$/, ''))
+  .sort();
 
-      if (!normalized) continue;
+for (const id of pages) {
+  const file = path.join(root, `${id}.mdx`);
 
-      if (normalized.escaped) {
-        report(file, line, target);
-        continue;
-      }
+  if (!tabOf.has(id)) failures.push(`docs.json: unlisted page: ${id}`);
 
-      if (image) {
-        if (!fs.existsSync(normalized.path) || fs.statSync(normalized.path).isDirectory()) {
-          report(file, line, target);
-        }
+  for (const { image, line, target } of extractTargets(fs.readFileSync(file, 'utf8'))) {
+    const normalized = normalizeTarget(target, id);
 
-        continue;
-      }
+    if (!normalized) continue;
 
-      let destination = normalized.id;
-
-      if (ownedIds.has(`${destination}/index`)) destination = `${destination}/index`;
-
-      if (!ownedIds.has(destination) && !sameTab.has(destination)) report(file, line, target);
+    if (normalized.escaped) {
+      report(file, line, target);
+      continue;
     }
+
+    if (image) {
+      if (!fs.existsSync(normalized.path) || fs.statSync(normalized.path).isDirectory()) {
+        report(file, line, target);
+      }
+
+      continue;
+    }
+
+    const index = `${normalized.id}/index`;
+
+    if (!canLink(id, tabOf.has(index) ? index : normalized.id)) report(file, line, target);
   }
 }
 
@@ -306,6 +212,6 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-const counts = [...scanned].map(([tab, files]) => `${files.length} ${tab} pages`).join(', ');
-
-console.log(`[check-docs-links] OK - ${counts} and ${repoFiles.length} repo files scanned.`);
+console.log(
+  `[check-docs-links] OK - ${pages.length} pages and ${repoFiles.length} repo files scanned.`,
+);

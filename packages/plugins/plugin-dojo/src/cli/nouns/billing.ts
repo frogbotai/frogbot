@@ -1,9 +1,10 @@
-import type { Noun, VerbInput } from '../command.js';
+import type { Noun } from '../command.js';
 import { dojoJSON, segment } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
+import { count } from '../format.js';
 import { done } from '../io.js';
 import type { Workspace } from '../workspaces.js';
-import { findWorkspace } from '../workspaces.js';
+import { inWorkspace, workspaceFlag } from '../workspaces.js';
 import { dollars } from './appActions.js';
 
 type Plan = Workspace & {
@@ -15,22 +16,6 @@ type Plan = Workspace & {
   aiAutoRecharge?: boolean | null;
 };
 
-const workspaceFlag = {
-  workspace: {
-    type: 'string' as const,
-    value: 'slug',
-    help: 'The workspace. Needed when you are in more than one.',
-  },
-};
-
-async function workspace({ io, dojo, values }: VerbInput): Promise<Workspace> {
-  return findWorkspace({
-    dojo: dojo(),
-    io,
-    slug: typeof values.workspace === 'string' ? values.workspace : undefined,
-  });
-}
-
 /** `billing status | manage | ai | add-funds`. Paying happens in the browser: `manage` and `add-funds` print the link. */
 export const billing: Noun = {
   summary:
@@ -38,9 +23,9 @@ export const billing: Noun = {
   verbs: {
     status: {
       summary: "Show a workspace's plan, status and paid apps.",
-      flags: workspaceFlag,
+      flags: { workspace: workspaceFlag },
       run: async (input) => {
-        const { id, slug } = await workspace(input);
+        const { id, slug } = await inWorkspace(input);
         const plan = await dojoJSON<Plan>(input.dojo(), `/api/workspaces/${segment(id)}?depth=0`, {
           what: `Couldn't read the plan of ${slug}`,
         });
@@ -54,7 +39,7 @@ export const billing: Noun = {
         };
 
         done(input.io, status, [
-          `${slug}: ${status.plan ?? 'no plan'}${status.status ? ` (${status.status})` : ''}, ${status.paidApps} paid ${status.paidApps === 1 ? 'app' : 'apps'}`,
+          `${slug}: ${status.plan ?? 'no plan'}${status.status ? ` (${status.status})` : ''}, ${count(status.paidApps, 'paid app')}`,
           ...(status.plan
             ? []
             : [`Choose a plan at ${input.dojo().url}/billing/upgrade?workspace=${id}`]),
@@ -63,9 +48,9 @@ export const billing: Noun = {
     },
     manage: {
       summary: 'Print the link to change the card, see invoices or cancel.',
-      flags: workspaceFlag,
+      flags: { workspace: workspaceFlag },
       run: async (input) => {
-        const { id, slug } = await workspace(input);
+        const { id, slug } = await inWorkspace(input);
         const { url } = await dojoJSON<{ url: string }>(input.dojo(), '/api/billing/portal', {
           method: 'POST',
           body: { workspace: String(id) },
@@ -80,9 +65,9 @@ export const billing: Noun = {
     },
     ai: {
       summary: "Show a workspace's AI balance and whether auto-recharge is on.",
-      flags: workspaceFlag,
+      flags: { workspace: workspaceFlag },
       run: async (input) => {
-        const { id, slug } = await workspace(input);
+        const { id, slug } = await inWorkspace(input);
         const read = await dojoJSON<Plan>(input.dojo(), `/api/workspaces/${segment(id)}?depth=0`, {
           what: `Couldn't read the AI balance of ${slug}`,
         });
@@ -106,7 +91,7 @@ export const billing: Noun = {
     'add-funds': {
       summary: 'Print the link that adds AI funds to a workspace, for a person to pay at.',
       flags: {
-        ...workspaceFlag,
+        workspace: workspaceFlag,
         amount: {
           type: 'string',
           value: 'dollars',
@@ -117,10 +102,10 @@ export const billing: Noun = {
         const amount = Number(input.values.amount ?? '20');
 
         if (!Number.isInteger(amount) || amount < 10 || amount > 1000) {
-          throw new ShareError(`Give --amount as whole dollars from 10 to 1000, such as 20.`, 2);
+          throw new DojoStop(`Give --amount as whole dollars from 10 to 1000, such as 20.`, 2);
         }
 
-        const { id, slug } = await workspace(input);
+        const { id, slug } = await inWorkspace(input);
         const { url } = await dojoJSON<{ url: string }>(input.dojo(), '/api/billing/ai-checkout', {
           method: 'POST',
           body: { workspace: String(id), amount },

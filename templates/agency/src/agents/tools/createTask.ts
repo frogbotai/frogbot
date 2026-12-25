@@ -1,8 +1,9 @@
 import type { Tool } from 'frogbot';
 import { z } from 'zod';
 
+import { storedDay } from '../../days';
 import { findOne, findPerson } from './lookup';
-import { daySchema, storedDay } from './time';
+import { daySchema } from './time';
 
 const day = daySchema.describe('A day as YYYY-MM-DD.');
 

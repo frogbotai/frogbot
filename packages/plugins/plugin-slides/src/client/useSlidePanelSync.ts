@@ -29,7 +29,7 @@ export type UseSlidePanelSyncOptions = {
   onToggleSource: () => void;
 };
 
-/** Keeps FrogBot's side-panel action bar, ••• menu, and composer context chip synced with the active slide. */
+/** Keeps FrogBot's side-panel action bar, ••• menu, and what the panel sends with the next message synced with the active slide. */
 export function useSlidePanelSync({
   slideCount,
   hasVisibleSlides,

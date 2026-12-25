@@ -4,7 +4,7 @@ import { setTimeout } from 'node:timers/promises';
 import * as p from '@clack/prompts';
 import type { DeployIO, DeployPrompts } from 'frogbot';
 
-import { ShareError } from './error.js';
+import { DojoStop } from './error.js';
 
 /**
  * What the Dojo commands use from the terminal: core's `DeployIO` without what only `frogbot deploy`
@@ -33,7 +33,7 @@ function answered<T>(value: T | symbol): T {
   if (typeof value === 'symbol') {
     p.cancel('Cancelled.');
 
-    throw new ShareError('Cancelled.');
+    throw new DojoStop('Cancelled.');
   }
 
   return value;
@@ -51,6 +51,7 @@ const clackPrompts: DeployPrompts = {
         required: false,
       }),
     ),
+  text: async (message) => answered<string>(await p.text({ message })),
 };
 
 function openBrowser(url: string): void {
