@@ -142,11 +142,6 @@ export const commandDocs: Record<string, CommandDoc> = {
     summary: "Write a piece's action and trigger types",
     usage: 'generate:piece-types <module> --export <factory> --output <file> [--check] [--json]',
   },
-  'pieces:port': {
-    group: 'Contributing',
-    summary: 'Prepare a piece package in the FrogBot repository for porting',
-    usage: 'pieces:port <slug> [--json]',
-  },
 };
 
 /** What `frogbot <command> --help` prints for each built-in but `deploy`, whose targets come from the config. */
@@ -184,10 +179,6 @@ export const commandHelp: Record<string, string> = {
   'generate:piece-types': line(
     commandDocs['generate:piece-types'].usage,
     "Writes the TypeScript types for a piece's actions and triggers.\n  --check  fail instead of writing when the file is out of date\n  --json   one result object on stdout",
-  ),
-  'pieces:port': line(
-    commandDocs['pieces:port'].usage,
-    'Prepares a piece package in the FrogBot repository for porting.',
   ),
   'generate:importmap': line(
     commandDocs['generate:importmap'].usage,

@@ -37,7 +37,7 @@ Run
 
 ## JSON output
 
-Every command that finishes takes `--json`: `status`, `up`, `down`, `check`, `deploy`, `users create`, `users reset-password`, every `migrate` command, `generate:types`, `generate:importmap`, `generate:piece-types`, `pieces:port` and `jobs:run` (once the worker stops). With it, stdout holds exactly one JSON object, on success and on failure, and everything else, including your config's and the database's logs, goes to stderr:
+Every command that finishes takes `--json`: `status`, `up`, `down`, `check`, `deploy`, `users create`, `users reset-password`, every `migrate` command, `generate:types`, `generate:importmap`, `generate:piece-types` and `jobs:run` (once the worker stops). With it, stdout holds exactly one JSON object, on success and on failure, and everything else, including your config's and the database's logs, goes to stderr:
 
 ```json
 { "command": "up", "success": true, "folder": "/apps/crm", "url": "http://127.0.0.1:3000", "mode": "production", "state": "running", "log": "/apps/crm/.frogbot/service.log" }
@@ -78,7 +78,6 @@ A failure carries `ok: false`, with `success: false` kept for older scripts. Whe
 | `generate:types` | — | Writes `frogbot-types.ts` from your config. See [Generating types](/typescript/generating-types). |
 | `generate:importmap` | — | Writes the admin import map for the custom components your config references. See [Custom components](/custom-components/overview). |
 | `generate:piece-types` | `<module>`, `--export`, `--output`, `--check` | Writes the TypeScript types for a piece's actions and triggers. See [Generate piece types](#generate-piece-types). |
-| `pieces:port` | `<slug>` | Prepares a piece package in the FrogBot repository for porting. See [Port a piece](#port-a-piece). |
 | `jobs:run` | `--cron`, `--limit`, `--queue`, `--all-queues`, `--handle-schedules` | Runs a long-lived jobs worker without Next.js. See [Workers](/jobs-queue/workers). |
 | `channels:run` | — | Holds chat-channel gateway connections, such as Discord's, in their own process. See [Discord](/pieces/discord). |
 | `migrate` | `--yes` | Applies pending database migrations. See [Migrations](/database/migrations). |
@@ -657,15 +656,3 @@ Loads a piece factory and writes the TypeScript input/output types for its actio
 | `--export` | export name | Required | Name of the piece factory export, such as `createResend`. |
 | `--output` | file path | Required | File to write (left untouched when content is unchanged). |
 | `--check` | flag | off | Exits with `Piece types are stale` instead of writing when out of date (for CI). |
-
-## Port a piece
-
-```bash
-frogbot pieces:port google-sheets
-```
-
-Contributor command run from the root of the FrogBot repository. Moves `packages/pieces/piece-<slug>` and `test/unit/piece-<slug>` to `.legacy` folders, then scaffolds a native piece package and test skeleton.
-
-| Argument | Type | Default | Description |
-| --- | --- | --- | --- |
-| `<slug>` | lowercase letters, numbers, and single dashes | Required | Piece slug, such as `google-sheets`. |

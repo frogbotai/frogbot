@@ -26,7 +26,6 @@ import {
 import { loadEnv } from './loadEnv.js';
 import { migrate } from './migrate.js';
 import { commandHelpJson, overview, overviewJson, version } from './overview.js';
-import { piecesPort } from './piecesPort.js';
 import { runScript } from './run.js';
 import { start } from './start.js';
 import { status } from './status.js';
@@ -95,11 +94,6 @@ export const commands: Record<string, Command> = {
   'generate:piece-types': {
     run: (args) => generatePieceTypesCommand(args),
     help: commandHelp['generate:piece-types'],
-    json: true,
-  },
-  'pieces:port': {
-    run: (args) => piecesPort(args),
-    help: commandHelp['pieces:port'],
     json: true,
   },
   'generate:importmap': {
