@@ -5,10 +5,10 @@ import { fileURLToPath } from 'node:url';
 import type { ImportColumn } from '@frogbotai/plugin-import-export';
 import { ImportLookupError, resolveRelationship } from '@frogbotai/plugin-import-export';
 import type { FrogBotRequest } from 'frogbot';
-import { toFrogBotRequest } from 'frogbot/internal';
 import { createPayloadRequest } from 'payload';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { toFrogBotRequest } from '../../packages/frogbot/src/seams/request.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';

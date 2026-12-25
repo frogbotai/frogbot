@@ -257,19 +257,25 @@ describe('OAuth linking endpoints', () => {
     expect(f.values.size).toBe(0);
   });
 
-  it('supports root admin and API routes and a request-origin fallback', async () => {
-    const f = fixture();
-    Object.assign(f.config, { serverURL: '', routes: { api: '/', admin: '/' } });
-    const flow = await f.start();
+  it.each([
+    ['/', '/settings/connections'],
+    ['/control/', '/control/settings/connections'],
+  ])(
+    'returns to the settings of an admin at %s, on the request origin',
+    async (admin, settings) => {
+      const f = fixture();
+      Object.assign(f.config, { serverURL: '', routes: { api: '/', admin } });
+      const flow = await f.start();
 
-    expect(flow.provider.searchParams.get('redirect_uri')).toBe(
-      'https://app.test/connections/example/callback',
-    );
+      expect(flow.provider.searchParams.get('redirect_uri')).toBe(
+        'https://app.test/connections/example/callback',
+      );
 
-    const response = await routed(() => f.endpoints[1].handler(f.request(flow)));
+      const response = await routed(() => f.endpoints[1].handler(f.request(flow)));
 
-    expect(await continuedTo(response)).toBe('/settings/connections');
-  });
+      expect(await continuedTo(response)).toBe(settings);
+    },
+  );
 
   it('allows a browser-bound cross-site callback without req.user and rejects replay', async () => {
     const f = fixture();

@@ -1,5 +1,3 @@
-import { formatAdminURL } from 'payload/shared';
-
 import { continueLook, continuePage } from '../auth/signIn/continuePage.js';
 import type { Endpoint } from '../endpoints/types.js';
 import { frogbotError, type FrogBotErrorCode } from '../errors/catalog.js';
@@ -102,7 +100,7 @@ export function buildConnectionOAuthEndpoints({
         if (params.getAll('returnTo').length > 1) throw frogbotError('oauth.state');
         const returnTo =
           params.get('returnTo') ??
-          formatAdminURL({ adminRoute: config.routes.admin, path: '/settings/connections' });
+          `${config.routes.admin.replace(/\/+$/, '')}/settings/connections`;
 
         const recipe = pieceInstanceDefinition(entry.piece).oauth;
         if (params.getAll('reconnect').length > 1) throw frogbotError('oauth.state');
