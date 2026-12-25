@@ -324,6 +324,7 @@ describe('resolveChatCollections', () => {
         slug: 'report',
         label: 'Report',
         component: '/Report',
+        instructions: 'Write a report.',
         content: z.object({}),
       };
 
