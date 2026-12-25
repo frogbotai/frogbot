@@ -123,7 +123,7 @@ export function movePreviewEndpoint(runtime: DriveRuntime): Endpoint {
         if (!(await canEditFolder(runtime, req, to))) throw driveError('drive.forbidden');
       }
 
-      const cache = new Map<string, DriveItemDoc | undefined>();
+      const cache = new Map<string, DriveItemDoc | null>();
       const above = await ancestors(runtime, req, to ?? undefined, cache);
       const gains = new Map<string, DocID>();
       const loses = new Map<string, DocID>();

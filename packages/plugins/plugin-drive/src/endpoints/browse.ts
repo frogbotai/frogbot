@@ -9,6 +9,7 @@ import { markedItems, marksFor } from '../marks.js';
 import {
   activeKinds,
   collectionOf,
+  type DriveItemDoc,
   type DriveRuntime,
   editableItems,
   parentOf,
@@ -403,20 +404,19 @@ async function breadcrumb(
   while (current !== undefined && !seen.has(String(current))) {
     seen.add(String(current));
 
-    const doc = (await req.frogbot
-      .findByID({
-        collection: runtime.foldersSlug,
-        id: current,
-        depth: 0,
-        trash: true,
-        overrideAccess: false,
-        req,
-      })
-      .catch(() => undefined)) as Record<string, unknown> | undefined;
+    const doc: DriveItemDoc | null = await req.frogbot.findByID({
+      collection: runtime.foldersSlug,
+      id: current,
+      depth: 0,
+      trash: true,
+      disableErrors: true,
+      overrideAccess: false,
+      req,
+    });
 
     if (!doc) break;
 
-    trail.unshift({ id: doc.id as DocID, name: String(doc.name ?? '') });
+    trail.unshift({ id: doc.id, name: String(doc.name ?? '') });
     current = parentOf(runtime, doc);
   }
 

@@ -261,23 +261,22 @@ export async function patchVersions(
   }
 }
 
-/** Reads one item with every field, trash included, skipping access. */
+/** Reads one item with every field, trash included, skipping access, or null when it is missing. */
 export async function loadItem(
   runtime: DriveRuntime,
   req: FrogBotRequest,
   { kind, id }: { kind: DriveItemKind; id: DocID },
-): Promise<DriveItemDoc | undefined> {
-  return req.frogbot
-    .findByID({
-      collection: collectionOf(runtime, kind),
-      id,
-      depth: 0,
-      trash: true,
-      showHiddenFields: true,
-      overrideAccess: true,
-      req,
-    })
-    .catch(() => undefined);
+): Promise<DriveItemDoc | null> {
+  return req.frogbot.findByID({
+    collection: collectionOf(runtime, kind),
+    id,
+    depth: 0,
+    trash: true,
+    showHiddenFields: true,
+    disableErrors: true,
+    overrideAccess: true,
+    req,
+  });
 }
 
 /** The folder `from` and the folders above it, nearest first, trash included. */
@@ -285,7 +284,7 @@ export async function ancestors(
   runtime: DriveRuntime,
   req: FrogBotRequest,
   from: DocID | undefined,
-  cache = new Map<string, DriveItemDoc | undefined>(),
+  cache = new Map<string, DriveItemDoc | null>(),
 ): Promise<DriveItemDoc[]> {
   const chain: DriveItemDoc[] = [];
   let current = from;
