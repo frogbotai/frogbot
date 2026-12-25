@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { definePollingTrigger } from '../define.js';
 import { comment } from '../records.js';
 import { jqlInput, pollIssues } from './poll.js';
@@ -17,7 +16,7 @@ export const commentAdded = definePollingTrigger({
     issue: z.object({ id: z.string(), key: z.string(), summary: z.string().optional() }),
     comment,
   }),
-  async run({ client, input, cursor, req }) {
+  async run({ client, input, cursor, signal }) {
     return pollIssues(client, {
       cursor,
       input,
@@ -36,7 +35,7 @@ export const commentAdded = definePollingTrigger({
           event: { issue: parent, comment: entry },
         }));
       },
-      signal: signal(req),
+      signal,
     });
   },
 });

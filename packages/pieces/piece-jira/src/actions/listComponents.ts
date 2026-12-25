@@ -1,6 +1,6 @@
+import { times } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { identifier } from '../config.js';
 import { defineAction } from '../define.js';
 import { listOutput, offsetPage, pageInput } from '../pagination.js';
@@ -19,20 +19,19 @@ const item = z
 export const listComponents = defineAction({
   slug: 'listComponents',
   label: { en: 'List components' },
-  summary: ({ calls }) =>
-    calls.length === 1 ? 'listed Jira components' : `listed Jira components ${calls.length} times`,
+  summary: times('listed Jira components'),
   description: "List one page of a project's components.",
   input: z.object({ projectId: identifier, ...pageInput }),
   output: listOutput(item),
   idempotent: true,
   options: { projectId: projectOptions },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return offsetPage(client, item, {
       path: `/project/${encodeURIComponent(input.projectId)}/component`,
       key: 'values',
       limit: input.limit,
       cursor: input.cursor,
-      signal: signal(req),
+      signal,
     });
   },
 });

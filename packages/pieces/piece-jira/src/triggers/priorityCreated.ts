@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { definePollingTrigger } from '../define.js';
 import { allValues } from '../pagination.js';
 import { newById } from './poll.js';
@@ -16,10 +15,7 @@ export const priorityCreated = definePollingTrigger({
   schedule: '*/5 * * * *',
   input: z.object({}),
   output: priority,
-  async run({ client, cursor, req }) {
-    return newById(
-      cursor,
-      await allValues(client, priority, { path: '/priority/search', signal: signal(req) }),
-    );
+  async run({ client, cursor, signal }) {
+    return newById(cursor, await allValues(client, priority, { path: '/priority/search', signal }));
   },
 });

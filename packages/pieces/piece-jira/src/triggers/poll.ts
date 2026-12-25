@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { JiraClient } from '../client.js';
+import { sanitizeJql } from '../jql.js';
 import { changeHistory, issue } from '../records.js';
 
 /** How far back each issue poll looks past the previous one, for Jira's search index lag. */
@@ -19,13 +20,9 @@ export const jqlInput = {
     .meta({ description: "Run the JQL through Jira's sanitizer first." }),
 };
 
-/**
- * The previous poll's time, and the `id:epoch` keys of events already emitted inside the
- * lookback, so an issue seen again with changed fields isn't emitted twice.
- */
-export type SinceCursor = { since: number; seen: string[] };
-
 const sinceCursor = z.object({ since: z.number(), seen: z.array(z.string()) });
+
+type SinceCursor = z.output<typeof sinceCursor>;
 
 export const polledIssue = issue.extend({
   changelog: z
@@ -48,20 +45,16 @@ function stripOrderBy(jql: string) {
   return jql.replace(/\s+order\s+by\s+[^"']*$/i, '').trim();
 }
 
-async function userScope(client: JiraClient, jql: string, sanitize: boolean, signal?: AbortSignal) {
-  if (!sanitize) return jql;
-
-  const result = await client.request(
-    z.object({ queries: z.array(z.object({ sanitizedQuery: z.string().nullish() })) }),
-    {
-      method: 'POST',
-      path: '/jql/sanitize',
-      body: { queries: [{ query: jql }] },
-      signal,
-    },
+/**
+ * Each change to one field, with the history entry it belongs to. Jira names a field by id, by
+ * name, or both.
+ */
+export function changesTo(changelog: PolledIssue['changelog'], field: string) {
+  return (changelog?.histories ?? []).flatMap((history) =>
+    history.items
+      .filter((change) => change.fieldId === field || change.field.toLowerCase() === field)
+      .map((change) => ({ change, history })),
   );
-
-  return result.queries[0]?.sanitizedQuery ?? jql;
 }
 
 /**
@@ -90,11 +83,15 @@ export async function pollIssues<T>(
   const { since, seen } = parsed.data;
   const floor = since - lookback;
   const window = `-${Math.max(Math.ceil((now - floor) / 60_000), 1)}m`;
-  const jql = args.input.jql?.trim()
-    ? `(${await userScope(client, stripOrderBy(args.input.jql), args.input.sanitizeJql, args.signal)})`
-    : undefined;
+  const own = args.input.jql?.trim() ? stripOrderBy(args.input.jql) : undefined;
+  const scoped = own && args.input.sanitizeJql ? await sanitizeJql(client, own, args.signal) : own;
 
-  const conditions = [jql, args.scope?.(window), `${args.timeField} >= ${window}`].filter(Boolean);
+  const conditions = [
+    scoped && `(${scoped})`,
+    args.scope?.(window),
+    `${args.timeField} >= ${window}`,
+  ].filter(Boolean);
+
   const issues: PolledIssue[] = [];
   let nextPageToken: string | undefined;
   let truncated = false;
@@ -148,9 +145,6 @@ export async function pollIssues<T>(
     },
   };
 }
-
-/** The highest numeric id seen. */
-export type MaxIdCursor = { maxId: number };
 
 const maxIdCursor = z.object({ maxId: z.number() });
 

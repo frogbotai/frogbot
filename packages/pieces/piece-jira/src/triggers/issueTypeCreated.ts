@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { identifier } from '../config.js';
 import { definePollingTrigger } from '../define.js';
 import { newById } from './poll.js';
@@ -21,11 +20,11 @@ export const issueTypeCreated = definePollingTrigger({
   schedule: '*/5 * * * *',
   input: z.object({ projectId: identifier.meta({ label: 'Project' }) }),
   output: issueType,
-  async run({ client, input, cursor, req }) {
+  async run({ client, input, cursor, signal }) {
     const types = await client.request(z.array(issueType), {
       path: '/issuetype/project',
       query: { projectId: input.projectId },
-      signal: signal(req),
+      signal,
     });
 
     return newById(cursor, types);

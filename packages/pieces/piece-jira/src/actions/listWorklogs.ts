@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { aboutIssue, issueKey } from '../config.js';
 import { defineAction } from '../define.js';
 import { listOutput, offsetPage, pageInput } from '../pagination.js';
@@ -22,24 +21,20 @@ export const listWorklogs = defineAction({
   label: { en: 'List worklogs' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? aboutIssue(
-          calls[0].input.issueKey,
-          (key) => `listed worklogs for Jira issue ${key}`,
-          'listed worklogs for a Jira issue',
-        )
+      ? aboutIssue(calls[0].input.issueKey, 'listed worklogs for')
       : `listed Jira worklogs ${calls.length} times`,
   description: "List one page of an issue's worklogs.",
   input: z.object({ issueKey, ...pageInput }),
   output: listOutput(item),
   idempotent: true,
   options: { issueKey: issueOptions },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return offsetPage(client, item, {
       path: issuePath(input.issueKey, '/worklog'),
       key: 'worklogs',
       limit: input.limit,
       cursor: input.cursor,
-      signal: signal(req),
+      signal,
     });
   },
 });

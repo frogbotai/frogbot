@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
 import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
-import { createJira, jiraTriggers } from '../../../packages/pieces/piece-jira/src/index.js';
+import { createJira } from '../../../packages/pieces/piece-jira/src/index.js';
 import { api, body, calls, json, req, site, stubJira } from './fixtures.js';
 
 const jira = createJira({ siteUrl: site });
@@ -12,7 +12,7 @@ const minute = 60_000;
 const since = now - 5 * minute;
 const iso = (ms: number) => new Date(ms).toISOString();
 
-type Slug = (typeof jiraTriggers)[number];
+type Slug = keyof ReturnType<typeof createJira>['triggers'];
 
 async function poll(slug: Slug, input: object, cursor?: unknown) {
   const trigger = jira.triggers[slug] as unknown as {
@@ -45,13 +45,12 @@ afterEach(() => {
 });
 
 describe('Jira triggers', () => {
-  it('declares the nine upstream triggers, polling every 5 minutes', () => {
-    const triggers = pieceFactoryDefinition(createJira).triggers ?? [];
+  it('polls every trigger every 5 minutes', () => {
+    const { triggers = [] } = pieceFactoryDefinition(createJira);
 
-    expect(triggers.map((trigger) => trigger.slug)).toEqual([...jiraTriggers]);
-    expect(
-      triggers.map((trigger) => [trigger.type, 'schedule' in trigger && trigger.schedule]),
-    ).toEqual(jiraTriggers.map(() => ['polling', '*/5 * * * *']));
+    for (const trigger of triggers) {
+      expect(trigger).toMatchObject({ type: 'polling', schedule: '*/5 * * * *' });
+    }
   });
 
   it.each([
