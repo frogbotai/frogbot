@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import { describe, expect, it, onTestFinished } from 'vitest';
 
+import { fullOnlyChecks } from '../../../scripts/check.mjs';
 import {
   baselineTotal,
   compareBaseline,
@@ -30,6 +31,10 @@ const output = [
 ].join('\n');
 
 describe('check test-types', () => {
+  it('runs only in pnpm check --full', () => {
+    expect(fullOnlyChecks()).toContain('test-types');
+  });
+
   it('gives every program to exactly one shard', () => {
     const programs = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
     const shards = [1, 2, 3].map((index) => shardPrograms(programs, { index, total: 3 }));
@@ -184,6 +189,12 @@ describe('check test-types', () => {
     expect(poolSize({ cores: 14, memoryMB: 49_152 })).toBe(6);
     expect(poolSize({ cores: 4, memoryMB: 131_072 })).toBe(4);
     expect(poolSize({ cores: 8, memoryMB: 4_096 })).toBe(1);
+  });
+
+  it('passes when the errors match the baseline exactly', () => {
+    const counts = countErrors(parseTsc(output).errors);
+
+    expect(compareBaseline({ counts, baseline: counts })).toEqual({ over: [], dropped: [] });
   });
 
   it('fails on a new error and prints every error of that file and code', () => {

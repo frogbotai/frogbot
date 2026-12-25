@@ -137,9 +137,11 @@ describe('agency template assistant', () => {
       attendees: [member],
     });
 
+    const today = dayOf(new Date());
+
     await create('time-entries', {
       description: 'Map fixes',
-      date: daysFromToday(0),
+      date: storedDay(today),
       person: member,
       project: freight,
       duration: 7200,
@@ -147,7 +149,7 @@ describe('agency template assistant', () => {
 
     await create('time-entries', {
       description: 'Review',
-      date: daysFromToday(0),
+      date: storedDay(today),
       person: people.manager.id,
       project: freight,
       duration: 5400,
@@ -155,7 +157,7 @@ describe('agency template assistant', () => {
 
     await create('time-entries', {
       description: 'Internal sync',
-      date: daysFromToday(0),
+      date: storedDay(today),
       person: member,
       project: freight,
       duration: 1800,
@@ -566,7 +568,7 @@ describe('agency template assistant', () => {
         collection: 'time-entries',
         data: {
           description: 'Logo',
-          date: daysFromToday(0),
+          date: storedDay(dayOf(new Date())),
           person: people.member.id,
           project: rebrand.id,
           duration: 3600,
