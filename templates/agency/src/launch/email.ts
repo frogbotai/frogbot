@@ -4,6 +4,7 @@ import type {
   TaskConfig,
 } from 'frogbot';
 import { FROGBOT_QUEUE } from 'frogbot';
+import { formatMoney } from 'frogbot/fields';
 
 import { relationId } from '../hooks/tasks';
 import { fromSamples } from './context';
@@ -150,11 +151,6 @@ export const emailNotification =
     return doc;
   };
 
-const usd = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-});
-
 const longDay = new Intl.DateTimeFormat('en-US', {
   dateStyle: 'long',
   timeZone: 'UTC',
@@ -177,9 +173,7 @@ export function invoiceEmail({
   to: string;
 }): EmailMessage {
   const reference = String(invoice.reference ?? 'Invoice');
-  const total = usd.format(
-    typeof invoice.total === 'number' ? invoice.total : 0,
-  );
+  const total = formatMoney({ value: invoice.total ?? 0 });
 
   const due = invoice.dueDate
     ? ` It is due on ${longDay.format(new Date(String(invoice.dueDate)))}.`

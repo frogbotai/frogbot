@@ -2,9 +2,11 @@ import { setTimeout } from 'node:timers/promises';
 
 import { allow } from '@frogbotai/plugin-roles';
 import { isFrogBotError, type Tool, type ToolCtx } from 'frogbot';
+import { formatMoney } from 'frogbot/fields';
 import { z } from 'zod';
 
 import type { Client, Project, TimeEntry } from '../../frogbot-types';
+import { totalOf } from '../../hooks/invoices';
 import { findAll, findOne, idOf, totalSeconds } from './lookup';
 import { dayOf, hoursAndMinutes, hoursOf } from './time';
 
@@ -45,11 +47,6 @@ type Drafted = {
   total: number;
   entries: number;
 };
-
-const usd = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-});
 
 /**
  * Runs `fn` while holding the client's drafting lock, waiting up to 10 seconds for another draft
@@ -148,10 +145,7 @@ async function draft(
     lines,
     entries: entries.map((entry) => entry.id),
     seconds,
-    total: lines.reduce(
-      (total, line) => total + Math.round(line.hours * line.rate * 100) / 100,
-      0,
-    ),
+    total: totalOf(lines),
   };
 }
 
@@ -188,7 +182,7 @@ export const draftInvoice: Tool<typeof input, Drafted | { error: string }> = {
 
     return {
       mode: 'required',
-      reason: `Draft an invoice for ${preview.client.name}: ${hoursOf(preview.seconds)} hours on ${projects}, ${usd.format(preview.total)}.`,
+      reason: `Draft an invoice for ${preview.client.name}: ${hoursOf(preview.seconds)} hours on ${projects}, ${formatMoney({ value: preview.total })}.`,
     };
   },
   execute: async (args, ctx) => {

@@ -1,4 +1,5 @@
 import type { FrogBotRequest, Where } from 'frogbot';
+import { formatMoney } from 'frogbot/fields';
 
 import { calendarDay, storedDay } from '../../days';
 
@@ -24,12 +25,7 @@ export const hoursLabel = (seconds: number) => {
 };
 
 /** Whole dollars, for headline numbers: `$48,000`. */
-export const dollars = (value: number) =>
-  new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  }).format(value);
+export const dollars = (value: number) => formatMoney({ value, precision: 0 });
 
 const numberOr0 = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) ? value : 0;
