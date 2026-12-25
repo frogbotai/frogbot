@@ -394,6 +394,7 @@ Inside one transaction (the caller's when `req` has one), the update locks the d
 - Values compare as stored JSON: a `Date` matches its ISO string, and `null` matches a field that was never set. A dotted path such as `address.city` reaches into a group. A localized field compares the `locale` the update writes.
 - A missing document throws the same not-found error as any update by `id`.
 - It works on an update by `id` only, and needs a transaction, so it can't be combined with `where` or `disableTransaction`.
+- A hook that saves the same document during a guarded update must pass `req`, so the save joins its transaction. A save without `req` waits for the guarded update to finish, which never happens.
 
 No other save to the document can land between the check and the write: on Postgres the guarded update holds the document's lock until it ends, and every other update by `id` waits for that lock before it reads (ordinary saves share it, so they never wait on each other); on SQLite with transactions the transaction holds the database's write lock; on MongoDB with transactions (a replica set) the later of two overlapping writes fails, and a guarded update that loses throws `doc.conflict`. A save that waited runs after the guarded update, so its value is the one that stays.
 
