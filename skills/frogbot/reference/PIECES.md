@@ -177,6 +177,6 @@ Disabling a missing ID is a no-op. Cleanup failures reject and retain the ledger
 
 ### Delivery and workers
 
-Configure `webhook.verify` for provider authentication; a failed check returns `401` before events are queued. Each emitted event requires `{ dedupeKey, data }`; agent handlers receive `data` and `req.context.trigger` with the agent, instance, and trigger slugs. Dedupe lasts 24 hours per recipient. Enqueue and dedupe persistence are separate, so handler side effects must tolerate duplicate delivery. The generated trigger task does not configure automatic handler retries.
+Configure `webhook.verify` for provider authentication; a failed check returns `401` before events are queued. Check a signature with `hmacMatches({ secret, body, signature, encoding })` from `frogbot/pieces`. Each emitted event requires `{ dedupeKey, data }`; without a delivery ID from the provider, use `payloadDedupeKey(payload)`. Agent handlers receive `data` and `req.context.trigger` with the agent, instance, and trigger slugs. Dedupe lasts 24 hours per recipient. Enqueue and dedupe persistence are separate, so handler side effects must tolerate duplicate delivery. The generated trigger task does not configure automatic handler retries.
 
 Mounted triggers add an all-queues autorun entry every minute. For dedicated workers, use the execution guard and queue coverage described in [Jobs](https://raw.githubusercontent.com/frogbotai/frogbot/main/skills/frogbot/reference/JOBS.md#run-workers).

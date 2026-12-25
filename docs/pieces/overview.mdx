@@ -118,7 +118,7 @@ Configure only the tools an agent needs. About 20 to 40 tools per agent is a pra
 
 ## Network access
 
-The HTTP and GraphQL pieces can request arbitrary URLs without an allowlist. Only assign them to trusted agents and treat access to private network addresses and cloud metadata endpoints as an intentional SSRF risk.
+The HTTP and GraphQL pieces can request any public URL without an allowlist, so only assign them to agents you trust. They refuse private network addresses and cloud metadata endpoints unless you create them with [`allowPrivateNetwork: true`](/pieces/index#read-web-pages-with-the-http-piece).
 
 ## File output
 

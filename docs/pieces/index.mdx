@@ -15,10 +15,10 @@ Install the package for your integration and create an instance with its factory
 | Google | `@frogbotai/piece-google` | `createGoogle` | Identity-only OAuth for [sign-in](/authentication/sign-in); no actions. |
 | Okta | `@frogbotai/piece-okta` | `createOkta` | Identity-only OIDC for [sign-in](/authentication/sign-in#enable-okta-or-any-openid-connect-provider); no actions. |
 | OpenID Connect | `@frogbotai/piece-oidc` | `createOidc` | Identity-only [sign-in](/authentication/sign-in#enable-okta-or-any-openid-connect-provider) with any OIDC provider; no actions. |
-| Google Sheets | `@frogbotai/piece-google-sheets` | `createGoogleSheets` | OAuth app or `{ accessToken, refreshToken? }`. |
-| Google Drive | `@frogbotai/piece-google-drive` | `createGoogleDrive` | OAuth app or `{ accessToken, refreshToken? }`. |
-| Google Calendar | `@frogbotai/piece-google-calendar` | `createGoogleCalendar` | OAuth app or `{ accessToken, refreshToken? }`. |
-| Gmail | `@frogbotai/piece-gmail` | `createGmail` | OAuth app or `{ accessToken, refreshToken? }`. |
+| Google Sheets | `@frogbotai/piece-google-sheets` | `createGoogleSheets` | OAuth app or `{ accessToken }`. |
+| Google Drive | `@frogbotai/piece-google-drive` | `createGoogleDrive` | OAuth app or `{ accessToken }`. |
+| Google Calendar | `@frogbotai/piece-google-calendar` | `createGoogleCalendar` | OAuth app or `{ accessToken }`. |
+| Gmail | `@frogbotai/piece-gmail` | `createGmail` | OAuth app or `{ accessToken }`. |
 | Jira | `@frogbotai/piece-jira` | `createJira` | OAuth app, `{ email, apiToken }`, or `{ accessToken }`, for one `siteUrl`. |
 | Linear | `@frogbotai/piece-linear` | `createLinear` | OAuth app, `{ apiKey }`, or `{ accessToken }`. |
 | OpenAI | `@frogbotai/piece-openai` | `createOpenAI` | Each user's own `{ apiKey }` or [ChatGPT plan](/pieces/openai#continue-with-chatgpt) through a [connection](/pieces/openai); runs their AI calls. No actions. |
@@ -33,9 +33,10 @@ Install the package for your integration and create an instance with its factory
 | --- | --- | --- | --- |
 | `slug` | `string` | `'google-sheets'`, `'google-drive'`, `'google-calendar'`, or `'gmail'` | Instance slug. It prefixes tool slugs, such as `google-sheets_appendRow`. |
 | `auth.accessToken` | `string` | Required with `auth` | A Google OAuth access token with the product's scopes. |
-| `auth.refreshToken` | `string` | — | Accepted with the access token. FrogBot refreshes only tokens stored by OAuth [connections](/connections/overview), so keep a factory `accessToken` current yourself. |
 | `oauth` | `OAuthApp` | — | Your Google OAuth app, usually `google.oauth`. Enables `oauth: true` connection entries. |
 | `scopes` | Scope names, or `({ defaultScopes }) => names` | The product's default scopes | OAuth scopes for this instance, such as `({ defaultScopes }) => [...defaultScopes, 'gmail.labels']`. The identity scopes are always requested. See [Choose OAuth scopes](/connections/overview#choose-oauth-scopes). |
+
+FrogBot refreshes tokens stored by OAuth [connections](/connections/overview). Keep a factory `accessToken` current yourself.
 
 `createGoogle` accepts `slug` (default `'google'`), `oauth` for [sign-in](/authentication/sign-in), and `auth: { accessToken }`. It has no actions, so its `auth` is not used for API calls. See [factory options](/pieces/overview#factory-options) for the shared options. Asana, Jira, Linear, Resend and Zendesk options are on the [Asana](/pieces/asana#connect-asana), [Jira](/pieces/jira#connect-jira), [Linear](/pieces/linear#connect-an-agent), [Email](/email/overview#configure-resend) and [Zendesk](/pieces/zendesk#connect-zendesk) pages.
 
@@ -90,15 +91,15 @@ See the complete [product connection example](/connections/overview#configure-li
 
 Sheets, Drive, and Calendar provide 52 actions in total. Select action properties directly in an agent's `tools` array, such as `[googleSheets.findRows, googleDrive.getFile, googleCalendar.listEvents]`.
 
-| Piece | Actions | Examples | Exported action-name list |
-| --- | --- | --- | --- |
-| Sheets | 27 | `appendRow`, `insertRow`, `updateRow`, `findRows`, `getRows`, `createWorksheet`, `readRange`, `exportWorksheet` | `googleSheetsActions` |
-| Drive | 16 | `createFolder`, `uploadFile`, `downloadFile`, `getFile`, `listFiles`, `searchFiles`, `createPermission`, `trashFile` | `googleDriveActions` |
-| Calendar | 9 | `createEvent`, `createQuickEvent`, `updateEvent`, `listEvents`, `getEvent`, `findFreeBusyPeriods`, `addAttendees` | `googleCalendarActions` |
+| Piece | Actions | Examples |
+| --- | --- | --- |
+| Sheets | 27 | `appendRow`, `insertRow`, `updateRow`, `findRows`, `getRows`, `createWorksheet`, `readRange`, `exportWorksheet` |
+| Drive | 16 | `createFolder`, `uploadFile`, `downloadFile`, `getFile`, `listFiles`, `searchFiles`, `createPermission`, `trashFile` |
+| Calendar | 9 | `createEvent`, `createQuickEvent`, `updateEvent`, `listEvents`, `getEvent`, `findFreeBusyPeriods`, `addAttendees` |
 
-Import each action-name list from its product package for the complete inventory. All three also expose `customApiCall`.
+Every action is a property on the piece instance, so your editor lists them all. All three also have `customApiCall`.
 
-Actions are callable properties on each piece instance. Tool slugs use the instance slug and action name, such as `google-sheets_appendRow`.
+Tool slugs use the instance slug and action name, such as `google-sheets_appendRow`.
 
 - Sheets `appendRow` appends to the table; `insertRow` inserts after `afterRow` (default `1`, just below the header). Row writes use `spreadsheetId`, numeric `sheetId`, and `values` as an ordered array or column-letter object; `updateRow` also requires a one-based `row`.
 - Drive `getFile` returns metadata. `downloadFile` saves a FrogBot file and returns its reference, not extracted text. `uploadFile` accepts `file: { fileId, name? }` referring to an accessible FrogBot file.
@@ -183,7 +184,7 @@ It returns `{ url, status, contentType, title?, favicon?, truncated, totalCharac
 A long page comes back in parts. `totalCharacters` is the length of the converted page, `nextOffset` is set when more of it follows, and `truncated` is `true` when `nextOffset` is set or the page was over 5 MB. A page over 5 MB returns what was read, its first 5 MB. Each part ends at a line break near the limit and never inside a character, and inline `data:image` URIs are removed before counting, so one embedded image can't fill the part.
 
 <Warning>
-`fetchPage` and `sendRequest` refuse private addresses: `localhost`, private networks such as `10.0.0.0/8` and `192.168.0.0/16`, link-local addresses including the cloud metadata address `169.254.169.254`, and their IPv6 equivalents. They check every address a host name resolves to and connect only to a checked address, on every redirect. An agent runs on your server, so without this check anyone who can prompt it could read your internal network. To call your own internal services, create the piece with `createHttp({ allowPrivateNetwork: true })` and give it only to agents and automations you trust.
+The HTTP piece's `fetchPage` and `sendRequest` and the GraphQL piece's `sendRequest` refuse private addresses: `localhost`, private networks such as `10.0.0.0/8` and `192.168.0.0/16`, link-local addresses including the cloud metadata address `169.254.169.254`, and their IPv6 equivalents. They check every address a host name resolves to and connect only to a checked address, on every redirect. The GraphQL piece doesn't follow redirects. An agent runs on your server, so without this check anyone who can prompt it could read your internal network. To call your own internal services, create the piece with `createHttp({ allowPrivateNetwork: true })` or `createGraphql({ allowPrivateNetwork: true })` and give it only to agents and automations you trust.
 
 The check makes its own connections, so while it is on, these requests skip your app's global dispatcher (`setGlobalDispatcher`) and any HTTP proxy, including one set with `NODE_USE_ENV_PROXY`. With `allowPrivateNetwork: true`, they go through them as plain `fetch` does.
 </Warning>
