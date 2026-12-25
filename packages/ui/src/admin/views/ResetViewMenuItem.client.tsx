@@ -10,7 +10,11 @@ import {
 } from '@payloadcms/ui';
 import { formatAdminURL } from 'payload/shared';
 
-import { getGroupsPreferenceKey, getViewPreferenceKey } from './preferences.js';
+import {
+  emitPreferencesReset,
+  getGroupsPreferenceKey,
+  getViewPreferenceKey,
+} from './preferences.js';
 import { usePageRefresh } from './records/useLiveRefresh.js';
 
 export type ResetViewProps = {
@@ -53,6 +57,8 @@ export function useResetView({ collectionSlug, resetListPreference, viewSlug }: 
     );
 
     for (const key of keys) syncPreference(key, undefined);
+
+    emitPreferencesReset(keys);
 
     await refreshPage(() => {
       const params = new URLSearchParams(window.location.search).keys();

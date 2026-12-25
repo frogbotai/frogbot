@@ -23,6 +23,9 @@ vi.mock('@payloadcms/ui', () => ({
 const { ResetViewButton } =
   await import('../../../../../packages/ui/src/admin/views/ResetViewMenuItem.client.js');
 
+const { getGroupsPreferenceKey, onPreferenceReset } =
+  await import('../../../../../packages/ui/src/admin/views/preferences.js');
+
 describe('Reset view', () => {
   beforeEach(() => {
     vi.stubGlobal(
@@ -39,11 +42,17 @@ describe('Reset view', () => {
   it("clears everything the list and the URL hold, except the person's search", async () => {
     window.history.replaceState(null, '', '?mode=week&search=frog&where[title][equals]=nope');
 
+    const openGroups = vi.fn();
+    const stop = onPreferenceReset(getGroupsPreferenceKey('tasks', 'list'), openGroups);
+
     render(<ResetViewButton collectionSlug="tasks" resetListPreference viewSlug="list" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset view' }));
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
 
+    stop();
+
+    expect(openGroups).toHaveBeenCalledOnce();
     expect(mocks.refine).toHaveBeenCalledExactlyOnceWith(
       { mode: undefined, sort: undefined, where: undefined },
       false,

@@ -7,6 +7,7 @@ import {
   type GroupSectionProps,
 } from '../../../../../packages/ui/src/admin/views/List/GroupSection.client.js';
 import { InlineAddRows } from '../../../../../packages/ui/src/admin/views/List/InlineAdd.client.js';
+import { emitPreferencesReset } from '../../../../../packages/ui/src/admin/views/preferences.js';
 
 const selection = vi.hoisted(() => ({ props: [] as Record<string, unknown>[] }));
 
@@ -111,6 +112,23 @@ const table = (
     </table>
   </div>
 );
+
+it('opens a collapsed group when its view is reset, also when the server never saw it collapsed', () => {
+  render(
+    <GroupSection {...props} count={1}>
+      {table}
+    </GroupSection>,
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse To do' }));
+  act(() => emitPreferencesReset(['another-view']));
+
+  expect(screen.queryByText('First')).toBeNull();
+
+  act(() => emitPreferencesReset(['k']));
+
+  expect(screen.getByText('First')).toBeTruthy();
+});
 
 describe('empty group add row', () => {
   it('keeps the caret in the add row after the first record lands in the group', async () => {
