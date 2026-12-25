@@ -76,14 +76,6 @@ function imageInput(models: readonly string[]) {
 /** The `generate_image` tool. */
 export type GenerateImageTool = Tool<ReturnType<typeof imageInput>, GenerateImageResult>;
 
-function checkModel(models: readonly string[], model: string): void {
-  if (!models.includes(model)) {
-    throw new Error(
-      `Model "${model}" isn't one this tool may use. Use one of: ${models.join(', ')}.`,
-    );
-  }
-}
-
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -157,12 +149,10 @@ export function imageTools(options: ImageToolsOptions): [GenerateImageTool] {
     description:
       'Make images with an image model and save them. The person sees them on this call’s card at once, so don’t describe or link them. To offer alternatives, set `n`. Each saved file comes back with its `collection` and `id`: pass those as `references` to edit or vary it, or to another media tool. A file the person attached is a reference by its pointer, such as asset:12. Each call is a new paid generation, so don’t call it again for an image you already have.',
     inputSchema: imageInput(models),
-    ...(access ? { access } : {}),
-    ...(approval === undefined ? {} : { approval }),
+    access,
+    approval,
     execute: async (input, ctx) => {
       const model = input.model ?? models[0];
-      checkModel(models, model);
-
       const call = input as GenerateImageInput;
       const target = await saveTarget(ctx, destination, call);
       const images = await readReferences(ctx, input.references ?? [], 'image');
