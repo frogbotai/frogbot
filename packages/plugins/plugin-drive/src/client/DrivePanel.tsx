@@ -21,6 +21,7 @@ import type {
 } from '@frogbotai/ui/chat/artifacts';
 import { type ComponentType, useCallback, useEffect, useState } from 'react';
 
+import { isDriveKind } from '../constants.js';
 import type { DriveItem } from '../types.js';
 import { type DriveAdapter, type DriveDetails, DriveRequestError } from './adapter.js';
 import { DriveLoading } from './DriveLoading.js';
@@ -33,15 +34,7 @@ type PanelFile = { blob: Blob; mediaType: string; name: string; url: string };
 
 /** The Drive item a panel entry names, from `file:12`, `folder:7` or `artifact:4` in `?panel=`. */
 export function panelItem(entry: { kind: string; id: string } | undefined): DriveItem | undefined {
-  if (
-    !entry ||
-    (entry.kind !== 'file' && entry.kind !== 'folder' && entry.kind !== 'artifact') ||
-    !entry.id
-  ) {
-    return undefined;
-  }
-
-  return { kind: entry.kind, id: entry.id };
+  return entry?.id && isDriveKind(entry.kind) ? { kind: entry.kind, id: entry.id } : undefined;
 }
 
 function usePreview(
@@ -96,9 +89,9 @@ function usePreview(
 /** A tab to show when the panel opens an item: Share opens straight on `sharing`. */
 export type DrivePanelTab = { key: string; tab: DrivePanelTabName };
 
-export type DrivePanelTabName = 'preview' | 'details' | 'sharing';
+export const TAB_NAMES = ['preview', 'details', 'sharing'] as const;
 
-const TAB_NAMES: readonly DrivePanelTabName[] = ['preview', 'details', 'sharing'];
+export type DrivePanelTabName = (typeof TAB_NAMES)[number];
 
 const SAVE_LABELS: Partial<Record<ArtifactSaveStatus, string>> = {
   unsaved: 'Unsaved',

@@ -7,6 +7,7 @@ import type {
   DriveItem,
   DriveLevel,
   DriveSharing,
+  DriveSort,
   DriveTypeFilter,
   DriveView,
 } from '../types.js';
@@ -19,7 +20,7 @@ export type DriveLocation = {
   view?: DriveView;
   type?: DriveTypeFilter;
   q?: string;
-  sort?: 'name' | '-name' | 'updatedAt' | '-updatedAt';
+  sort?: DriveSort;
 };
 
 /** A person Drive can share with, labelled by their name or email, or "Unknown" once deleted. */

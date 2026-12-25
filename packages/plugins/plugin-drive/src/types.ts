@@ -1,5 +1,7 @@
 import type { DocID, FrogBotRequest } from 'frogbot';
 
+import type { DRIVE_KINDS, DRIVE_SORTS, DRIVE_VIEWS } from './constants.js';
+
 /** What sharing allows: `view` reads, `edit` also renames, moves, shares and uploads new versions. */
 export type DriveLevel = 'view' | 'edit';
 
@@ -17,7 +19,7 @@ export type DriveSharing = {
 };
 
 /** The kinds of item Drive holds. */
-export type DriveItemKind = 'file' | 'folder' | 'artifact';
+export type DriveItemKind = (typeof DRIVE_KINDS)[number];
 
 /** A file, folder or artifact, as Drive's endpoints name one. */
 export type DriveItem = { kind: DriveItemKind; id: DocID };
@@ -64,7 +66,10 @@ export type DrivePluginOptions = {
  * - `starred`: starred items
  * - `trash`: what you own in the trash
  */
-export type DriveView = 'all' | 'yours' | 'shared' | 'recent' | 'starred' | 'trash';
+export type DriveView = (typeof DRIVE_VIEWS)[number];
+
+/** How a listing is sorted: by name or by when it last changed, `-` for descending. */
+export type DriveSort = (typeof DRIVE_SORTS)[number];
 
 /** Type filter values accepted by `GET /api/drive/browse?type=`. */
 export type DriveTypeFilter = 'all' | 'file' | 'image' | 'pdf' | 'artifact' | `artifact:${string}`;

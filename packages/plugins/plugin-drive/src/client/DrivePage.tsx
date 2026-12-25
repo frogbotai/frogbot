@@ -26,10 +26,10 @@ import type {
   DriveView,
 } from '../types.js';
 import type { DriveAdapter, DriveLocation } from './adapter.js';
-import { DRIVE_VIEWS, DriveHeader } from './DriveHeader.js';
+import { DriveHeader, VIEW_LABELS } from './DriveHeader.js';
 import { type DriveItemAction, DriveItems, DriveSelection } from './DriveItems.js';
 import { DriveLoading } from './DriveLoading.js';
-import { DrivePanel, type DrivePanelTab, type DrivePanelTabName } from './DrivePanel.js';
+import { DrivePanel, type DrivePanelTab, type DrivePanelTabName, TAB_NAMES } from './DrivePanel.js';
 import { FolderPicker } from './FolderPicker.js';
 import { itemKey, toItem } from './format.js';
 import { NameDialog } from './NameDialog.js';
@@ -43,12 +43,11 @@ function readPreference(value: unknown): DrivePreference {
   if (!value || typeof value !== 'object') return {};
 
   const { layout, panelTab } = value as Record<string, unknown>;
+  const tab = TAB_NAMES.find((name) => name === panelTab);
 
   return {
     ...(layout === 'grid' || layout === 'list' ? { layout } : {}),
-    ...(panelTab === 'preview' || panelTab === 'details' || panelTab === 'sharing'
-      ? { panelTab }
-      : {}),
+    ...(tab ? { panelTab: tab } : {}),
   };
 }
 
@@ -64,9 +63,7 @@ export type DrivePageProps = {
 };
 
 function viewTitle(view: DriveView): string {
-  if (view === 'all') return 'Drive';
-
-  return DRIVE_VIEWS.find((entry) => entry.view === view)?.label ?? 'Drive';
+  return view === 'all' ? 'Drive' : VIEW_LABELS[view];
 }
 
 function pluralLabel(label: string): string {

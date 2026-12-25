@@ -3,6 +3,7 @@ import type { Where } from 'payload';
 
 import { ownerFilter } from '../access.js';
 import { extractArtifactPreview } from '../artifacts.js';
+import { DRIVE_KINDS, DRIVE_SORTS, DRIVE_VIEWS, isDriveKind, isDriveType } from '../constants.js';
 import { driveError } from '../errors.js';
 import { markedItems, marksFor } from '../marks.js';
 import {
@@ -13,7 +14,7 @@ import {
   parentOf,
   relationId,
 } from '../runtime.js';
-import type { DriveBrowseResult, DriveEntry, DriveItemKind, DriveView } from '../types.js';
+import type { DriveBrowseResult, DriveEntry, DriveItemKind } from '../types.js';
 import { failure, isDocID, isRecord, requireUser } from './shared.js';
 
 export const BROWSE_PAGE = 50;
@@ -25,10 +26,6 @@ type SortKey = 'name' | 'updatedAt';
 type Cursor = { kind: DriveItemKind; value: string; id: DocID };
 
 type Order = { key: SortKey; descending: boolean };
-
-const SORTS = new Set(['name', '-name', 'updatedAt', '-updatedAt']);
-
-const VIEWS = new Set<string>(['all', 'yours', 'shared', 'recent', 'starred', 'trash']);
 
 type Row = { kind: DriveItemKind; doc: Record<string, unknown> };
 
@@ -44,7 +41,7 @@ function decodeCursor(value: string | null): Cursor | undefined {
 
     if (
       isRecord(parsed) &&
-      (parsed.kind === 'file' || parsed.kind === 'folder' || parsed.kind === 'artifact') &&
+      isDriveKind(parsed.kind) &&
       typeof parsed.value === 'string' &&
       isDocID(parsed.id)
     ) {
@@ -228,21 +225,6 @@ function typeClause(kind: DriveItemKind, type: string | null): Where | false | u
   return undefined;
 }
 
-function validType(value: string | null): boolean {
-  if (
-    !value ||
-    value === 'all' ||
-    value === 'file' ||
-    value === 'image' ||
-    value === 'pdf' ||
-    value === 'artifact'
-  ) {
-    return true;
-  }
-
-  return /^artifact:[a-z0-9][a-z0-9_-]{0,63}$/i.test(value);
-}
-
 async function trashTops(runtime: DriveRuntime, req: FrogBotRequest, rows: Row[]): Promise<Row[]> {
   const parents = [
     ...new Set(rows.map(({ doc }) => parentOf(runtime, doc)).filter((id) => id !== undefined)),
@@ -304,8 +286,6 @@ async function breadcrumb(
   return trail;
 }
 
-const KIND_ORDER: readonly DriveItemKind[] = ['folder', 'file', 'artifact'];
-
 /**
  * `GET /api/drive/browse`: a folder's child folders, files and artifacts as one sorted page of up
  * to 50, with the breadcrumb of the folders above it the person can open.
@@ -325,28 +305,28 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
         const params = req.searchParams;
         const folderParam = params.get('folder');
         const folder = folderParam ? folderParam : undefined;
-        const sort = params.get('sort') ?? 'name';
+        const sort = DRIVE_SORTS.find((name) => name === (params.get('sort') ?? 'name'));
         const q = params.get('q')?.trim().slice(0, 200) ?? '';
         const viewParam = params.get('view');
+        const view = DRIVE_VIEWS.find((name) => name === viewParam);
         const only = params.get('kind');
         const typeParam = params.get('type');
 
-        if (only !== null && only !== 'file' && only !== 'folder' && only !== 'artifact') {
+        if (only !== null && !isDriveKind(only)) {
           throw driveError('drive.invalid', 'Kind file, folder or artifact.');
         }
 
-        if (viewParam !== null && !VIEWS.has(viewParam)) {
+        if (viewParam !== null && !view) {
           throw driveError('drive.invalid', 'View all, yours, shared, recent, starred or trash.');
         }
 
-        if (!validType(typeParam)) {
+        if (typeParam && !isDriveType(typeParam)) {
           throw driveError(
             'drive.invalid',
             'Type all, file, image, pdf, artifact or artifact:<slug>.',
           );
         }
 
-        const view = (viewParam ?? undefined) as DriveView | undefined;
         const trash = view === 'trash';
         const me = (req.user as { id: DocID }).id;
 
@@ -365,7 +345,7 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
           ? Math.min(Math.max(requested, 1), BROWSE_PAGE)
           : BROWSE_PAGE;
 
-        if (!SORTS.has(sort)) {
+        if (!sort) {
           throw driveError('drive.invalid', 'Sort by name, -name, updatedAt or -updatedAt.');
         }
 
@@ -433,12 +413,12 @@ export function browseEndpoint(runtime: DriveRuntime): Endpoint {
 
         const fetchRows = async (from: Cursor | undefined, count: number): Promise<Row[]> => {
           const rows: Row[] = [];
-          const startIdx = from ? KIND_ORDER.indexOf(from.kind) : 0;
+          const startIdx = from ? DRIVE_KINDS.indexOf(from.kind) : 0;
 
           for (const kind of kindsToQuery) {
             if (rows.length >= count) break;
 
-            if (KIND_ORDER.indexOf(kind) < startIdx) continue;
+            if (DRIVE_KINDS.indexOf(kind) < startIdx) continue;
 
             const base = scope(kind);
 
