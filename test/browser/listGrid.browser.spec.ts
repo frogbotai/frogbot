@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
+import { forgetViewSetup } from './__helpers/viewSetup';
 import { prepareView, shootView } from './__helpers/viewShots';
 import { timezoneId } from './fixtures/crm/shared';
 
@@ -133,6 +134,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.afterEach(async ({ page }) => {
+  await page.goto('about:blank');
+
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 
   await resetPreferences(page);
@@ -699,7 +702,6 @@ test('a failed preference save never erases the saved sort, filters and summary'
 });
 
 test.describe('tasks columns', () => {
-  const tasksKeys = ['collection-tasks', 'collection-tasks-view-list'];
   const long = `Fit ${'a very long task title that keeps going '.repeat(8)}`.slice(0, 300);
   const priorityWidths = (page: Page) =>
     page
@@ -707,7 +709,7 @@ test.describe('tasks columns', () => {
       .evaluateAll((headers) => headers.map((th) => Math.round(th.getBoundingClientRect().width)));
 
   test.beforeEach(async ({ page }) => {
-    for (const key of tasksKeys) await page.request.delete(`/api/payload-preferences/${key}`);
+    await forgetViewSetup(page, 'tasks');
 
     const response = await page.request.post('/api/tasks', {
       data: { priority: 'high', title: long },
@@ -719,7 +721,7 @@ test.describe('tasks columns', () => {
   });
 
   test.afterEach(async ({ page }) => {
-    for (const key of tasksKeys) await page.request.delete(`/api/payload-preferences/${key}`);
+    await forgetViewSetup(page, 'tasks');
   });
 
   test('fits the default columns at 1600, fades the edge when they overflow', async ({ page }) => {
