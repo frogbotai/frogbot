@@ -5,9 +5,8 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../../components/button.js';
 import { downloadBlob } from '../../../lib/download-blob.js';
 import { CodeBlock } from '../../code-block.js';
-import { saveFileLabel, useChatExtensions } from '../../extensions.js';
 import { ViewerLoading } from '../../panel/viewers/notice.js';
-import { useChatProvider } from '../../provider.js';
+import { useSaveFile } from '../../use-save-file.js';
 import type { ArtifactActionContext, ArtifactViewProps } from '../types.js';
 import {
   PAGE_BLANK_MESSAGE,
@@ -194,7 +193,6 @@ export function PageArtifact({
   setActions,
   streaming,
 }: ArtifactViewProps<string>) {
-  const provider = useChatProvider();
   const root = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const theme = useTheme(root);
@@ -206,8 +204,7 @@ export function PageArtifact({
   const [run, setRun] = useState(0);
   const [loadedRun, setLoadedRun] = useState<number>();
   const srcdoc = usePageDocument(html, streaming, theme, nonce);
-  const saveFile = provider?.manifest?.files ? provider.adapter.saveFile : undefined;
-  const saveLabel = saveFileLabel(useChatExtensions());
+  const { label: saveLabel, notice, save } = useSaveFile();
   const empty = !streaming && html.trim() === '';
   const live = srcdoc !== undefined && !streaming && !empty && !source;
 
@@ -242,17 +239,16 @@ export function PageArtifact({
         label: 'Download .html',
         onSelect: (context) => downloadBlob(htmlFile(context), fileName(context.title)),
       },
-      ...(saveFile
+      ...(save
         ? [
             {
               label: saveLabel,
-              onSelect: (context: ArtifactActionContext<string>) =>
-                void saveFile(htmlFile(context)),
+              onSelect: (context: ArtifactActionContext<string>) => save(htmlFile(context)),
             },
           ]
         : []),
     ]);
-  }, [saveFile, saveLabel, setActions, source, streaming]);
+  }, [save, saveLabel, setActions, source, streaming]);
 
   useEffect(() => {
     setErrors([]);
@@ -364,6 +360,11 @@ export function PageArtifact({
 
   return (
     <div className="fb-page" ref={root}>
+      {notice ? (
+        <p className="fb-chat-panel__saved" role="status">
+          {notice}
+        </p>
+      ) : null}
       {bar}
       {source ? (
         <div className="fb-page__source">

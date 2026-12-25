@@ -12,8 +12,8 @@ import {
 import { downloadBlob } from '../../lib/download-blob.js';
 import type { ChatPlatformAdapter } from '../adapter.js';
 import { ArtifactPanel } from '../artifacts/artifact-panel.js';
-import { isAbort, saveFileLabel, useChatExtensions } from '../extensions.js';
 import { useChatProvider } from '../provider.js';
+import { useSaveFile } from '../use-save-file.js';
 import { canCopyImage, copyImage } from './copy-image.js';
 import { coreFileViewers } from './core-viewers.js';
 import {
@@ -85,9 +85,8 @@ export function ChatPanel() {
   const entry = panel?.entry;
   const nav = useChatPanelNav();
   const sheet = useSidePanelSheet();
-  const saveLabel = saveFileLabel(useChatExtensions());
-  const [saving, setSaving] = useState<{ id: string; state: 'saving' | 'saved' | 'failed' }>();
-  const [copied, setCopied] = useState<{ id: string; state: 'copied' | 'failed' }>();
+  const { label: saveLabel, notice, save } = useSaveFile();
+  const [copied, setCopied] = useState<{ id: string; text: string }>();
   const adapter = provider?.adapter;
   const loaded = usePanelFile(
     adapter && entry?.kind === 'asset' ? entry.id : undefined,
@@ -123,7 +122,7 @@ export function ChatPanel() {
 
   const file = loaded?.file;
   const viewers = [...(provider?.fileViewers ?? []), ...coreFileViewers];
-  const saveFile = provider?.manifest?.files ? provider.adapter.saveFile : undefined;
+  const status = copied?.id === entry.id ? copied.text : notice;
 
   const menu =
     nav.opened || file ? (
@@ -139,25 +138,19 @@ export function ChatPanel() {
               const id = entry.id;
 
               copyImage(file.blob).then(
-                () => setCopied({ id, state: 'copied' }),
-                () => setCopied({ id, state: 'failed' }),
+                () => setCopied({ id, text: 'Copied image.' }),
+                () => setCopied({ id, text: 'Failed to copy image.' }),
               );
             }}
           >
             Copy image
           </SidePanelMenuItem>
         ) : null}
-        {file && saveFile ? (
+        {file && save ? (
           <SidePanelMenuItem
             onSelect={() => {
-              const id = entry.id;
-
-              setSaving({ id, state: 'saving' });
-
-              saveFile(new File([file.blob], file.name, { type: file.mediaType })).then(
-                () => setSaving({ id, state: 'saved' }),
-                (error: unknown) => setSaving(isAbort(error) ? undefined : { id, state: 'failed' }),
-              );
+              setCopied(undefined);
+              save(new File([file.blob], file.name, { type: file.mediaType }));
             }}
           >
             {saveLabel}
@@ -178,18 +171,9 @@ export function ChatPanel() {
         onExpand={sheet ? undefined : () => panel.setExpanded(!panel.expanded)}
         title={file?.name ?? entry.label}
       />
-      {file && saving?.id === entry.id ? (
+      {file && status ? (
         <p className="fb-chat-panel__saved" role="status">
-          {saving.state === 'saving'
-            ? `Saving ${file.name}…`
-            : saving.state === 'saved'
-              ? `Saved ${file.name}.`
-              : `Couldn't save ${file.name}.`}
-        </p>
-      ) : null}
-      {file && copied?.id === entry.id ? (
-        <p className="fb-chat-panel__saved" role="status">
-          {copied.state === 'copied' ? 'Copied image.' : 'Failed to copy image.'}
+          {status}
         </p>
       ) : null}
       <div className="fb-chat-panel__body">

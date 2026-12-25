@@ -70,8 +70,6 @@ export { DataPart } from '../chat/data-part.js';
 export {
   type ChatExtensions,
   ChatExtensionsProvider,
-  isAbort,
-  saveFileLabel,
   useChatExtensions,
 } from '../chat/extensions.js';
 export { FilePart } from '../chat/file-part.js';
@@ -181,6 +179,7 @@ export {
   useChatDocument,
   useChats,
 } from '../chat/use-chats.js';
+export { useSaveFile } from '../chat/use-save-file.js';
 export type { TranscriptionStatus, TranscriptionUpdate } from '../chat/use-transcription.js';
 export { useTranscription } from '../chat/use-transcription.js';
 export type { TurnClock } from '../chat/use-turn-clock.js';

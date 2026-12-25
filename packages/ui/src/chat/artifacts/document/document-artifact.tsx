@@ -4,14 +4,11 @@ import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useState }
 
 import { useSidePanel } from '../../../components/side-panel-host.js';
 import { downloadBlob } from '../../../lib/download-blob.js';
-import { isAbort, saveFileLabel, useChatExtensions } from '../../extensions.js';
 import { Markdown } from '../../markdown.js';
 import { recordEntry } from '../../panel/entries.js';
-import { useChatProvider } from '../../provider.js';
+import { useSaveFile } from '../../use-save-file.js';
 import type { ArtifactActionContext, ArtifactViewProps } from '../types.js';
 import { DocumentEditor } from './document-editor.js';
-
-const SAVED_NOTICE_MS = 4000;
 
 function markdownOf(content: unknown): string {
   return typeof content === 'string' ? content : '';
@@ -48,13 +45,10 @@ export function DocumentArtifact({
   setPanelContext,
   streaming,
 }: ArtifactViewProps<string>) {
-  const provider = useChatProvider();
   const panel = useSidePanel();
   const [source, setSource] = useState(false);
-  const [saved, setSaved] = useState<'saving' | 'saved' | 'failed'>();
   const markdown = markdownOf(content);
-  const saveFile = provider?.manifest?.files ? provider.adapter.saveFile : undefined;
-  const saveLabel = saveFileLabel(useChatExtensions());
+  const { label: saveLabel, notice, save } = useSaveFile();
 
   useEffect(() => {
     setActions([
@@ -63,31 +57,16 @@ export function DocumentArtifact({
         label: 'Download markdown',
         onSelect: (context) => downloadBlob(fileOf(context), fileName(context.title)),
       },
-      ...(saveFile
+      ...(save
         ? [
             {
               label: saveLabel,
-              onSelect: (context: ArtifactActionContext<string>) => {
-                setSaved('saving');
-
-                saveFile(fileOf(context)).then(
-                  () => setSaved('saved'),
-                  (error: unknown) => setSaved(isAbort(error) ? undefined : 'failed'),
-                );
-              },
+              onSelect: (context: ArtifactActionContext<string>) => save(fileOf(context)),
             },
           ]
         : []),
     ]);
-  }, [saveFile, saveLabel, setActions, source]);
-
-  useEffect(() => {
-    if (saved !== 'saved' && saved !== 'failed') return;
-
-    const timer = setTimeout(() => setSaved(undefined), SAVED_NOTICE_MS);
-
-    return () => clearTimeout(timer);
-  }, [saved]);
+  }, [save, saveLabel, setActions, source]);
 
   const onSelection = useCallback(
     (selection: string | undefined) => setPanelContext(selection ? { selection } : undefined),
@@ -116,13 +95,9 @@ export function DocumentArtifact({
       onClick={openRecord}
       onKeyDown={openRecord}
     >
-      {saved ? (
+      {notice ? (
         <p className="fb-document__saved" role="status">
-          {saved === 'saving'
-            ? 'Saving to Files…'
-            : saved === 'saved'
-              ? 'Saved to Files.'
-              : "Couldn't save to Files."}
+          {notice}
         </p>
       ) : null}
       {streaming ? (
