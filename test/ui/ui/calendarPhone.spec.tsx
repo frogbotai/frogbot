@@ -2,7 +2,7 @@ import { act, fireEvent, render, renderHook, screen, within } from '@testing-lib
 import { describe, expect, it, vi } from 'vitest';
 
 import { Calendar } from '../../../packages/ui/src/calendar/Calendar.js';
-import { CALENDAR_SENSORS } from '../../../packages/ui/src/calendar/TimeGrid.js';
+import { CALENDAR_SENSORS } from '../../../packages/ui/src/calendar/CalendarDnd.js';
 import { useBrowserTimeZone } from '../../../packages/ui/src/calendar/useBrowserTimeZone.js';
 
 const gridDay = (name: string) =>

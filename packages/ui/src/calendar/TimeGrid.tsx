@@ -1,16 +1,6 @@
 'use client';
 
 import { TZDate } from '@date-fns/tz';
-import {
-  DndContext,
-  DragOverlay,
-  MouseSensor,
-  pointerWithin,
-  rectIntersection,
-  TouchSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
 import { format } from 'date-fns';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -18,6 +8,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Skeleton } from '../components/skeleton.js';
 import { useNow } from '../hooks/use-now.js';
 import { AllDayRow } from './AllDayRow.js';
+import { CalendarDnd } from './CalendarDnd.js';
 import { DEFAULT_DURATION, DEFAULT_SNAP } from './core/gesture.js';
 import { type CalendarEvent, dayKey, getRangeDays, toDayItems, zoneLabel } from './core/index.js';
 import { allDayHeight, layoutWeekRow, packRows } from './core/layout/allDay.js';
@@ -30,9 +21,9 @@ import {
 } from './core/layout/scroll.js';
 import { formatEventTime, hourCycleFor, plainSpaces } from './core/locale.js';
 import { DayColumn } from './DayColumn.js';
-import { type CalendarEventLayout, EventChip } from './EventChip.js';
+import type { CalendarEventLayout } from './EventChip.js';
 import { SKELETON_HOURS } from './skeleton.js';
-import { BarResizePill, useBarResize } from './useBarResize.js';
+import { useBarResize } from './useBarResize.js';
 import {
   type CalendarCreate,
   hasEnded,
@@ -79,15 +70,6 @@ const NARROW_TIMES_PX = 44;
 const NARROW_CALENDAR_PX = 600;
 const NARROW_GUTTER_PX = 480;
 const NARROW_DAY_NAME_PX = 72;
-
-/**
- * The grid's drag sensors: a mouse drag starts after 5 px; a finger must rest on a chip for
- * 400 ms (6 px slack) to lift it, so a swipe scrolls the grid instead (121 rule 5).
- */
-export const CALENDAR_SENSORS = {
-  mouse: { activationConstraint: { distance: 5 } },
-  touch: { activationConstraint: { delay: 400, tolerance: 6 } },
-} as const;
 const DEFAULT_COLUMN_PX = 200;
 const MAX_SCROLL_TRIES = 30;
 
@@ -111,11 +93,6 @@ function hourLabel(hour: number, locale: string) {
 
 export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   const calendar = useCalendar(props);
-  const sensors = useSensors(
-    useSensor(MouseSensor, CALENDAR_SENSORS.mouse),
-    useSensor(TouchSensor, CALENDAR_SENSORS.touch),
-  );
-
   const dayCount = props.mode === 'day' ? 1 : (props.days ?? 7);
   const days = getRangeDays(calendar.range, dayCount);
   const locale = props.locale ?? 'en-US';
@@ -128,7 +105,6 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
     ? { end: Date.parse(props.pending.end), start: Date.parse(props.pending.start) }
     : null;
 
-  const active = calendar.activeEvent;
   const columns = useSize('width', DEFAULT_COLUMN_PX * dayCount);
   const columnPx = columns.size / dayCount;
   const scroll = useSize('height', 0);
@@ -295,13 +271,11 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   };
 
   return (
-    <DndContext
-      autoScroll={false}
-      collisionDetection={(args) =>
-        pointerWithin(args).length ? pointerWithin(args) : rectIntersection(args)
-      }
-      sensors={sensors}
-      {...edges.handlers}
+    <CalendarDnd
+      active={calendar.overTime ? null : calendar.activeEvent}
+      handlers={edges.handlers}
+      renderEvent={props.renderEvent}
+      resizeLabel={bars.label}
     >
       <div
         className={`frog-calendar__time-grid${calendar.overTime ? ' frog-calendar__time-grid--moving' : ''}`}
@@ -461,19 +435,6 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
           ) : null}
         </div>
       </div>
-      <DragOverlay>
-        {active && !calendar.overTime ? (
-          <div className="frog-calendar__overlay">
-            <EventChip
-              disabled
-              dragId={`overlay:${active.id}`}
-              event={active}
-              renderEvent={props.renderEvent}
-            />
-          </div>
-        ) : null}
-      </DragOverlay>
-      <BarResizePill label={bars.label} />
-    </DndContext>
+    </CalendarDnd>
   );
 }
