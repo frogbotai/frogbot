@@ -14,6 +14,7 @@ import { createConnection } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs as parseFlags } from 'node:util';
 
 import { checkCommitMessage, TYPES } from './commit-msg.mjs';
 import {
@@ -100,6 +101,16 @@ const FOUND_USAGE = `pnpm ticket found [--repo ${FINDING_REPOS.join('|')}] [--so
 const USAGE =
   'usage: pnpm ticket new <slug> [--repo <repo>] [--type <type>] | new <n> [--type <type>] | new --issue <repo>#<n> [--type <type>] | land <n> | status [--batch <n>] | stats [--batch <n>] | found [--repo <repo>] [--source <command>] [--noticed] (row on stdin) | decisions (owner replies on stdin) | verify [--list]';
 
+const FLAGS = {
+  type: { type: 'string' },
+  batch: { type: 'string' },
+  source: { type: 'string' },
+  repo: { type: 'string' },
+  issue: { type: 'string' },
+  list: { type: 'boolean' },
+  noticed: { type: 'boolean' },
+};
+
 const HEADER = /(?:^|\s·\s)Batch:/;
 
 const DEPENDS = /^\d+(?:\s*,\s*\d+)*$/;
@@ -145,43 +156,16 @@ function number(text) {
 
 export function parseArgs(argv) {
   const [command, ...rest] = argv[0] === '--' ? argv.slice(1) : argv;
-  const options = { command };
-  const positional = [];
+  let parsed;
 
-  for (let index = 0; index < rest.length; index++) {
-    const arg = rest[index];
-
-    if (arg === '--list') {
-      options.list = true;
-      continue;
-    }
-
-    if (arg === '--noticed') {
-      options.noticed = true;
-      continue;
-    }
-
-    const flag = {
-      '--type': 'type',
-      '--batch': 'batch',
-      '--source': 'source',
-      '--repo': 'repo',
-      '--issue': 'issue',
-    }[arg];
-
-    if (!flag) {
-      if (arg.startsWith('-')) return { error: `unknown argument "${arg}"` };
-
-      positional.push(arg);
-      continue;
-    }
-
-    const value = rest[++index];
-
-    if (value === undefined) return { error: `${arg} needs a value` };
-
-    options[flag] = value;
+  try {
+    parsed = parseFlags({ args: rest, options: FLAGS, allowPositionals: true });
+  } catch (error) {
+    return { error: error.message };
   }
+
+  const options = { command, ...parsed.values };
+  const positional = parsed.positionals;
 
   const allowed = {
     new: { ticket: false, flags: ['type', 'repo', 'issue'], optional: true },
