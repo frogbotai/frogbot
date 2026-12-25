@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Button } from '../../../components/button.js';
 import { GlowSpinner } from '../../../components/glow-spinner.js';
 import DownloadIcon from '../../../icons/icons/DownloadIcon.js';
+import { downloadBlob } from '../../../lib/download-blob.js';
 import type { PanelFile } from '../file-viewers.js';
 
 /** One mebibyte, the unit the built-in viewers' byte caps are set in. */
@@ -24,15 +25,6 @@ export function formatBytes(bytes: number): string {
   const rounded = size >= 10 || Number.isInteger(size) ? Math.round(size) : size.toFixed(1);
 
   return `${rounded} ${unit}`;
-}
-
-/** Saves the panel's file under its own name. */
-export function downloadFile(file: PanelFile) {
-  const link = document.createElement('a');
-
-  link.href = file.url;
-  link.download = file.name;
-  link.click();
 }
 
 /** The line under a viewer that says what it left out, or why it can't show the file. */
@@ -56,7 +48,12 @@ export function ViewerNotice({ action, children }: { action?: ReactNode; childre
 /** A Download button for a notice, for a file the panel won't show in full. */
 export function ViewerDownload({ file }: { file: PanelFile }) {
   return (
-    <Button onClick={() => downloadFile(file)} size="sm" type="button" variant="outline">
+    <Button
+      onClick={() => downloadBlob(file.blob, file.name)}
+      size="sm"
+      type="button"
+      variant="outline"
+    >
       <DownloadIcon aria-hidden size={16} />
       Download
     </Button>

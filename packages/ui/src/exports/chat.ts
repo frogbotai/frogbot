@@ -145,6 +145,7 @@ export type {
 export { fileMediaType, matchFileViewer } from '../chat/panel/file-viewers.js';
 export { type ChatPanelNav, useChatPanelNav } from '../chat/panel/panel-nav.js';
 export { toolEntry } from '../chat/panel/tool-views.js';
+export { usePanelFile } from '../chat/panel/use-panel-file.js';
 export { pcmChunks, preparePcmChunks } from '../chat/pcm-chunks.js';
 export type { ChatProviderValue } from '../chat/provider.js';
 export { ChatProvider, useChatProvider } from '../chat/provider.js';

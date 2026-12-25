@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '../../../components/button.js';
+import { downloadBlob } from '../../../lib/download-blob.js';
 import { CodeBlock } from '../../code-block.js';
 import { saveFileLabel, useChatExtensions } from '../../extensions.js';
 import { ViewerLoading } from '../../panel/viewers/notice.js';
@@ -136,16 +137,6 @@ function htmlFile({ content, title }: ArtifactActionContext<string>): File {
   });
 }
 
-function download(file: File) {
-  const url = URL.createObjectURL(file);
-  const link = document.createElement('a');
-
-  link.href = url;
-  link.download = file.name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
 function usePageDocument(
   html: string,
   streaming: boolean,
@@ -247,7 +238,10 @@ export function PageArtifact({
       },
       { label: source ? 'Preview' : 'View source', onSelect: () => setSource((shown) => !shown) },
       { label: 'Reload', disabled: streaming, onSelect: () => setRun((count) => count + 1) },
-      { label: 'Download .html', onSelect: (context) => download(htmlFile(context)) },
+      {
+        label: 'Download .html',
+        onSelect: (context) => downloadBlob(htmlFile(context), fileName(context.title)),
+      },
       ...(saveFile
         ? [
             {

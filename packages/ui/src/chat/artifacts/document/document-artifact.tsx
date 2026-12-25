@@ -3,6 +3,7 @@
 import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useState } from 'react';
 
 import { useSidePanel } from '../../../components/side-panel-host.js';
+import { downloadBlob } from '../../../lib/download-blob.js';
 import { isAbort, saveFileLabel, useChatExtensions } from '../../extensions.js';
 import { Markdown } from '../../markdown.js';
 import { recordEntry } from '../../panel/entries.js';
@@ -33,16 +34,6 @@ function fileName(title: string | null): string {
   return `${base}.md`;
 }
 
-function download(file: File) {
-  const url = URL.createObjectURL(file);
-  const link = document.createElement('a');
-
-  link.href = url;
-  link.download = file.name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
 /**
  * The built-in `document` kind: markdown shown in a GitHub-flavored markdown editor, rendered as
  * plain markdown while the agent streams it. The ••• menu toggles a Source view and downloads it,
@@ -68,7 +59,10 @@ export function DocumentArtifact({
   useEffect(() => {
     setActions([
       { label: source ? 'Rich text' : 'Source', onSelect: () => setSource((shown) => !shown) },
-      { label: 'Download markdown', onSelect: (context) => download(fileOf(context)) },
+      {
+        label: 'Download markdown',
+        onSelect: (context) => downloadBlob(fileOf(context), fileName(context.title)),
+      },
       ...(saveFile
         ? [
             {

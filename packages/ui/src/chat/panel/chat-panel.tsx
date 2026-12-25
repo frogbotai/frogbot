@@ -1,6 +1,6 @@
 'use client';
 
-import { type ComponentType, useEffect, useRef, useState } from 'react';
+import { type ComponentType, useEffect, useState } from 'react';
 
 import { DropdownMenuSeparator } from '../../components/dropdown-menu.js';
 import { SidePanelBar, SidePanelMenuItem } from '../../components/side-panel-bar.js';
@@ -9,6 +9,7 @@ import {
   useSidePanel,
   useSidePanelSheet,
 } from '../../components/side-panel-host.js';
+import { downloadBlob } from '../../lib/download-blob.js';
 import type { ChatPlatformAdapter } from '../adapter.js';
 import { ArtifactPanel } from '../artifacts/artifact-panel.js';
 import { isAbort, saveFileLabel, useChatExtensions } from '../extensions.js';
@@ -22,10 +23,10 @@ import {
   recordFromEntry,
 } from './entries.js';
 import { FileView } from './file-view.js';
-import { fileMediaType, type PanelFile } from './file-viewers.js';
 import { useChatPanelNav } from './panel-nav.js';
 import { ToolPanel } from './tool-panel.js';
-import { downloadFile, ViewerLoading, ViewerNotice } from './viewers/notice.js';
+import { usePanelFile } from './use-panel-file.js';
+import { ViewerLoading, ViewerNotice } from './viewers/notice.js';
 
 const OFFICE_NAME = /\.(?:docx|pptx|xlsx)$/i;
 
@@ -66,55 +67,6 @@ async function loadFile(
   return { blob: stored.blob, mediaType: stored.mediaType, name };
 }
 
-function usePanelFile(
-  entry: SidePanelEntry | undefined,
-  adapter: ChatPlatformAdapter | undefined,
-  rename: (entry: SidePanelEntry, name: string) => void,
-) {
-  const latest = useRef({ entry, rename });
-  const key = entry?.kind === 'asset' ? `${entry.id}` : undefined;
-  const [state, setState] = useState<{ key: string; file?: PanelFile; failed?: true }>();
-
-  useEffect(() => {
-    latest.current = { entry, rename };
-  });
-
-  useEffect(() => {
-    const current = latest.current.entry;
-
-    if (key === undefined || !current || !adapter) return;
-
-    const controller = new AbortController();
-    let url: string | undefined;
-
-    void loadFile(current, adapter, controller.signal)
-      .then(async ({ blob, mediaType, name }) => {
-        const head = new Uint8Array(await blob.slice(0, 4096).arrayBuffer());
-
-        if (controller.signal.aborted) return;
-
-        url = URL.createObjectURL(blob);
-
-        setState({
-          key,
-          file: { blob, mediaType: fileMediaType({ head, mediaType, name }), name, url },
-        });
-
-        if (name !== current.label) latest.current.rename(current, name);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ key, failed: true });
-      });
-
-    return () => {
-      controller.abort();
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [adapter, key]);
-
-  return state && state.key === key ? state : undefined;
-}
-
 function CloseUnknown({ close }: { close: () => void }) {
   useEffect(() => close(), [close]);
 
@@ -136,9 +88,23 @@ export function ChatPanel() {
   const saveLabel = saveFileLabel(useChatExtensions());
   const [saving, setSaving] = useState<{ id: string; state: 'saving' | 'saved' | 'failed' }>();
   const [copied, setCopied] = useState<{ id: string; state: 'copied' | 'failed' }>();
-  const loaded = usePanelFile(entry, provider?.adapter, (named, label) =>
-    panel?.open({ ...named, label }),
+  const adapter = provider?.adapter;
+  const loaded = usePanelFile(
+    adapter && entry?.kind === 'asset' ? entry.id : undefined,
+    async (signal) => {
+      if (!adapter || !entry) throw new Error('File unavailable');
+
+      return loadFile(entry, adapter, signal);
+    },
   );
+
+  const loadedName = loaded?.file?.name;
+
+  useEffect(() => {
+    if (panel && entry && loadedName !== undefined && loadedName !== entry.label) {
+      void panel.open({ ...entry, label: loadedName });
+    }
+  }, [entry, loadedName, panel]);
 
   if (!panel || !entry) return null;
 
@@ -163,7 +129,7 @@ export function ChatPanel() {
     nav.opened || file ? (
       <>
         {file ? (
-          <SidePanelMenuItem onSelect={() => downloadFile(file)}>
+          <SidePanelMenuItem onSelect={() => downloadBlob(file.blob, file.name)}>
             {file.mediaType.startsWith('image/') ? 'Download image' : 'Download'}
           </SidePanelMenuItem>
         ) : null}
