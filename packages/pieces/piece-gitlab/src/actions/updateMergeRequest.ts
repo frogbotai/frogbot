@@ -32,7 +32,7 @@ export const updateMergeRequest = defineAction({
   }),
   output: mergeRequest,
   idempotent: true,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(
       `${projectPath(input.project)}/merge_requests/${input.mergeRequestIid}`,
       mergeRequest,
@@ -49,6 +49,7 @@ export const updateMergeRequest = defineAction({
           assignee_ids: input.assigneeIds,
           reviewer_ids: input.reviewerIds,
         },
+        signal,
       },
     ),
 });

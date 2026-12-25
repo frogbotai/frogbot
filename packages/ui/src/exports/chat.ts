@@ -44,11 +44,15 @@ export type {
   ComposerAttachInput,
   ComposerHandle,
   ComposerProps,
-  ComposerQueued,
-  ComposerSubmission,
 } from '../chat/composer/composer.js';
 export { Composer } from '../chat/composer/composer.js';
-export type { ComposerCommand, MentionItem, MentionSource } from '../chat/composer/context.js';
+export type {
+  ComposerCommand,
+  ComposerQueued,
+  ComposerSubmission,
+  MentionItem,
+  MentionSource,
+} from '../chat/composer/context.js';
 export type { ComposerControls, ComposerMenuItemProps } from '../chat/composer/controls.js';
 export {
   ComposerMenuItem,
@@ -70,8 +74,6 @@ export { DataPart } from '../chat/data-part.js';
 export {
   type ChatExtensions,
   ChatExtensionsProvider,
-  isAbort,
-  saveFileLabel,
   useChatExtensions,
 } from '../chat/extensions.js';
 export { FilePart } from '../chat/file-part.js';
@@ -109,14 +111,9 @@ export { MessagePart } from '../chat/message-part.js';
 export type { ChatDetailState, MessagePartsProps } from '../chat/message-parts.js';
 export { ChatDetailContext, MessageParts } from '../chat/message-parts.js';
 export type { MessageDocument } from '../chat/messages.js';
-export { messageDocumentToUIMessage, uiMessageToDocument } from '../chat/messages.js';
+export { messageDocumentToUIMessage } from '../chat/messages.js';
 export { MicControl } from '../chat/mic-control.js';
-export type { ModelSearchValue } from '../chat/model-search.js';
-export {
-  compactModelSearch,
-  matchesModelSearch,
-  normalizeModelSearch,
-} from '../chat/model-search.js';
+export { matchesModelSearch } from '../chat/model-search.js';
 export type {
   ModelSelectorModel,
   ModelSelectorProps,
@@ -145,6 +142,7 @@ export type {
 export { fileMediaType, matchFileViewer } from '../chat/panel/file-viewers.js';
 export { type ChatPanelNav, useChatPanelNav } from '../chat/panel/panel-nav.js';
 export { toolEntry } from '../chat/panel/tool-views.js';
+export { usePanelFile } from '../chat/panel/use-panel-file.js';
 export { pcmChunks, preparePcmChunks } from '../chat/pcm-chunks.js';
 export type { ChatProviderValue } from '../chat/provider.js';
 export { ChatProvider, useChatProvider } from '../chat/provider.js';
@@ -171,8 +169,8 @@ export { ToolPart } from '../chat/tool-part.js';
 export type { ToolRenderer, ToolRendererProps } from '../chat/tool-registry.js';
 export type { ToolSelectorProps, ToolSelectorTool } from '../chat/tool-selector.js';
 export { ToolSelector } from '../chat/tool-selector.js';
-export type { UseChatOptions } from '../chat/use-chat.js';
-export { useChatMessages } from '../chat/use-chat.js';
+export type { UseChatMessagesOptions } from '../chat/use-chat-messages.js';
+export { useChatMessages } from '../chat/use-chat-messages.js';
 export type { UseChatDocumentOptions, UseChatsOptions } from '../chat/use-chats.js';
 export {
   CHAT_MUTATION_EVENT,
@@ -180,6 +178,7 @@ export {
   useChatDocument,
   useChats,
 } from '../chat/use-chats.js';
+export { useSaveFile } from '../chat/use-save-file.js';
 export type { TranscriptionStatus, TranscriptionUpdate } from '../chat/use-transcription.js';
 export { useTranscription } from '../chat/use-transcription.js';
 export type { TurnClock } from '../chat/use-turn-clock.js';

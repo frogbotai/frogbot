@@ -53,7 +53,7 @@ export type ChatRecordPanelProps = {
   collection: string;
   id: string;
   /**
-   * `'preview'` when the agent opened the record it saved: the panel starts in Live Preview, where
+   * `'preview'` when the agent opened the record with `open_record`: the panel starts in Live Preview, where
    * the collection has it, without changing the person's saved choice of view.
    */
   view?: 'preview';

@@ -9,7 +9,7 @@ import { composerInput, type } from './composerEditor';
 
 const firmwareComposerBaseline = {
   wrapper: 'fb-composer__gradient fb-glow',
-  gradientContainer: 'fb-composer__gradient-container fb-glow__ring',
+  gradientContainer: 'fb-glow__ring',
   panel: 'fb-composer__panel',
   input: 'fb-composer__input',
   submit: 'fb-composer__action fb-composer__submit fb-slide-up-1',
@@ -35,12 +35,10 @@ it("matches the canonical theme foundation on Payload's color tokens", () => {
 });
 
 it('matches the canonical Firmware composer shell', () => {
-  const { container } = render(
-    <Composer onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />,
-  );
+  const { container } = render(<Composer onSubmit={vi.fn()} />);
 
   const wrapper = container.querySelector('.fb-composer__gradient');
-  const gradientContainer = container.querySelector('.fb-composer__gradient-container');
+  const gradientContainer = container.querySelector('.fb-glow__ring');
 
   const panel = gradientContainer?.firstElementChild;
   const input = composerInput();

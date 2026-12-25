@@ -43,6 +43,12 @@ describe('data and boundary parts', () => {
     expect(screen.getByText('72 degrees')).toBeTruthy();
   });
 
+  it('shows text data as it is, without quotes', () => {
+    render(<MessagePart part={{ type: 'data-note', data: 'Sunny, 72 degrees' }} />);
+
+    expect(screen.getByText('Sunny, 72 degrees').className).toBe('fb-data-part');
+  });
+
   it('does not render step boundaries', () => {
     const { container } = render(<MessagePart part={{ type: 'step-start' }} />);
 

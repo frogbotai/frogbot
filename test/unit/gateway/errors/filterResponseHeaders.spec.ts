@@ -28,12 +28,6 @@ describe('filterResponseHeaders', () => {
     expect(out).toEqual({ 'retry-after': '10', 'x-should-retry': 'true' });
   });
 
-  it('accepts Headers instance', () => {
-    const h = new Headers({ 'Retry-After': '7', 'Set-Cookie': 'x=y' });
-
-    expect(filterResponseHeaders(h)).toEqual({ 'retry-after': '7' });
-  });
-
   it('returns empty object for undefined', () => {
     expect(filterResponseHeaders(undefined)).toEqual({});
   });

@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../../../../packages/gateway/src/app.js';
 import type { ProviderRegistry } from '../../../../../packages/gateway/src/providers/registry.js';
-import { forwardResponseParams } from '../../../../../packages/gateway/src/routes/responses/handler.js';
 import { parseResponsesRequest } from '../../../../../packages/gateway/src/routes/responses/schema.js';
+import { toResponsesParams } from '../../../../../packages/gateway/src/routes/responses/translators/toResponsesParams.js';
 import {
   firstCallOptions,
   generateResult,
@@ -388,12 +388,12 @@ describe('responsesRoute passthrough', () => {
   });
 });
 
-describe('forwardResponseParams', () => {
+describe('toResponsesParams', () => {
   const parse = (body: Record<string, unknown>) =>
     parseResponsesRequest({ model: 'x', input: 'hi', ...body });
 
   it('maps Group A cross-provider params to top-level AI SDK options', () => {
-    const { params } = forwardResponseParams(
+    const { params } = toResponsesParams(
       parse({
         temperature: 0.7,
         top_p: 0.9,
@@ -418,19 +418,19 @@ describe('forwardResponseParams', () => {
   });
 
   it('normalizes a string stop into stopSequences array', () => {
-    const { params } = forwardResponseParams(parse({ stop: 'STOP' }), 'openai');
+    const { params } = toResponsesParams(parse({ stop: 'STOP' }), 'openai');
 
     expect(params.stopSequences).toEqual(['STOP']);
   });
 
   it('passes through an array stop as stopSequences', () => {
-    const { params } = forwardResponseParams(parse({ stop: ['STOP', 'END'] }), 'openai');
+    const { params } = toResponsesParams(parse({ stop: ['STOP', 'END'] }), 'openai');
 
     expect(params.stopSequences).toEqual(['STOP', 'END']);
   });
 
   it('gates previous_response_id under providerOptions.openai for openai', () => {
-    const { providerOptions } = forwardResponseParams(
+    const { providerOptions } = toResponsesParams(
       parse({ previous_response_id: 'resp_prev' }),
       'openai',
     );
@@ -439,7 +439,7 @@ describe('forwardResponseParams', () => {
   });
 
   it('drops previous_response_id for non-openai providers', () => {
-    const { providerOptions } = forwardResponseParams(
+    const { providerOptions } = toResponsesParams(
       parse({ previous_response_id: 'resp_prev' }),
       'anthropic',
     );
@@ -448,7 +448,7 @@ describe('forwardResponseParams', () => {
   });
 
   it('maps Group B OpenAI-specific params to providerOptions.openai', () => {
-    const { providerOptions } = forwardResponseParams(
+    const { providerOptions } = toResponsesParams(
       parse({
         previous_response_id: 'resp_prev',
         user: 'user-1',
@@ -483,7 +483,7 @@ describe('forwardResponseParams', () => {
   });
 
   it('omits Group B params entirely for non-openai providers', () => {
-    const { providerOptions } = forwardResponseParams(
+    const { providerOptions } = toResponsesParams(
       parse({ user: 'user-1', store: true, service_tier: 'flex' }),
       'anthropic',
     );
@@ -492,7 +492,7 @@ describe('forwardResponseParams', () => {
   });
 
   it('leaves providerOptions empty when no OpenAI params are present', () => {
-    const { providerOptions } = forwardResponseParams(parse({ temperature: 0.5 }), 'openai');
+    const { providerOptions } = toResponsesParams(parse({ temperature: 0.5 }), 'openai');
 
     expect(providerOptions).toEqual({});
   });

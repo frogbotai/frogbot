@@ -1,4 +1,4 @@
-import { twilioAuth, twilioOptions } from './config.js';
+import { twilioAuth } from './config.js';
 
 type RequestOptions = {
   body?: Record<string, unknown>;
@@ -7,7 +7,7 @@ type RequestOptions = {
   query?: Record<string, unknown>;
   service?: 'api' | 'lookup';
   binary?: boolean;
-  redirect?: RequestRedirect;
+  signal?: AbortSignal;
 };
 
 function checkOrigin(url: URL, base: string) {
@@ -16,11 +16,8 @@ function checkOrigin(url: URL, base: string) {
   }
 }
 
-export function createTwilioClient({ auth, options }: { auth: unknown; options: unknown }) {
+export function createTwilioClient({ auth }: { auth: unknown }) {
   const { username, password } = twilioAuth.parse(auth);
-
-  twilioOptions.parse(options);
-
   const authorization = `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`;
 
   return {
@@ -36,7 +33,7 @@ export function createTwilioClient({ auth, options }: { auth: unknown; options: 
       query,
       service = 'api',
       binary,
-      redirect,
+      signal,
     }: RequestOptions) {
       if (!path.startsWith('/') || path.startsWith('//')) {
         throw new Error('[frogbot] Twilio request paths must be relative to the Twilio API.');
@@ -64,14 +61,8 @@ export function createTwilioClient({ auth, options }: { auth: unknown; options: 
           ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
         },
         body: form,
-        redirect,
+        signal,
       });
-
-      if (redirect === 'manual' && response.status >= 300 && response.status < 400) {
-        throw new Error(
-          `Twilio API redirected (${response.status}) to ${response.headers.get('location')}.`,
-        );
-      }
 
       const result = binary
         ? new Uint8Array(await response.arrayBuffer())

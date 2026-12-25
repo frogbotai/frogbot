@@ -1,16 +1,15 @@
 import type { FrogBotRequest } from 'frogbot';
-import { createPieceFile, filesCollectionSlug, readPieceFile } from 'frogbot/pieces';
-import { z } from 'zod';
+import {
+  createPieceFile,
+  filesCollectionSlug,
+  type pieceFileInput,
+  readPieceFile,
+  type SavedPieceFile,
+} from 'frogbot/pieces';
+import type { z } from 'zod';
 
 import { type GoogleDriveClient, requestOptions } from './client.js';
-import { type DriveFile, fileOutput, folderMimeType, type SavedFile } from './schemas.js';
-
-export const fileReference = z.object({
-  fileId: z.union([z.string().min(1), z.number()]),
-  name: z.string().min(1).optional(),
-});
-
-type FileContent = { data: Buffer; name: string; mimeType: string };
+import { type DriveFile, fileOutput, folderMimeType } from './schemas.js';
 
 export async function loadFile({
   req,
@@ -18,37 +17,15 @@ export async function loadFile({
   overrideAccess,
 }: {
   req: FrogBotRequest;
-  file: z.output<typeof fileReference>;
+  file: z.output<typeof pieceFileInput>;
   overrideAccess: boolean;
-}): Promise<FileContent> {
+}) {
   const content = await readPieceFile(req, 'Google Drive', {
     id: file.fileId,
     overrideAccess,
   });
 
-  return { data: content.data, name: file.name ?? content.filename, mimeType: content.mimeType };
-}
-
-async function saveFile({
-  req,
-  data,
-  name,
-  mimeType,
-  overrideAccess,
-}: FileContent & { req: FrogBotRequest; overrideAccess: boolean }): Promise<SavedFile> {
-  req.signal?.throwIfAborted();
-  const doc = await createPieceFile(req, 'Google Drive', {
-    file: { data, name, mimetype: mimeType, size: data.length },
-    overrideAccess,
-  });
-
-  return {
-    id: doc.id,
-    name,
-    mimeType,
-    size: data.length,
-    url: typeof doc.url === 'string' ? doc.url : undefined,
-  };
+  return { data: content.data, name: file.name || content.filename, mimeType: content.mimeType };
 }
 
 export function contentBytes(data: unknown): Buffer {
@@ -79,6 +56,7 @@ const exportFormats: Record<string, { mimeType: string; extension: string }> = {
 export async function downloadDriveFile({
   client,
   req,
+  signal,
   fileId,
   name,
   includeSharedDrives,
@@ -87,12 +65,13 @@ export async function downloadDriveFile({
 }: {
   client: GoogleDriveClient;
   req: FrogBotRequest;
+  signal?: AbortSignal;
   overrideAccess: boolean;
   fileId: string;
   name?: string;
   includeSharedDrives: boolean;
   metadata?: DriveFile;
-}): Promise<SavedFile> {
+}): Promise<SavedPieceFile> {
   filesCollectionSlug(req, 'Google Drive');
 
   const file =
@@ -105,7 +84,7 @@ export async function downloadDriveFile({
             fields: 'id,name,mimeType',
             supportsAllDrives: includeSharedDrives,
           },
-          requestOptions(req),
+          requestOptions(signal),
         )
       ).data,
     );
@@ -116,14 +95,14 @@ export async function downloadDriveFile({
     ? await client.files.export(
         { fileId, mimeType: format.mimeType },
         {
-          ...requestOptions(req),
+          ...requestOptions(signal),
           responseType: 'arraybuffer',
         },
       )
     : await client.files.get(
         { fileId, alt: 'media', supportsAllDrives: includeSharedDrives },
         {
-          ...requestOptions(req),
+          ...requestOptions(signal),
           responseType: 'arraybuffer',
         },
       );
@@ -131,11 +110,12 @@ export async function downloadDriveFile({
   let filename = name ?? file.name ?? fileId;
   if (format && !filename.toLowerCase().endsWith(format.extension)) filename += format.extension;
 
-  return saveFile({
-    req,
-    data: contentBytes(response.data),
-    name: filename,
-    mimeType: format?.mimeType ?? file.mimeType ?? 'application/octet-stream',
+  return createPieceFile(req, 'Google Drive', {
     overrideAccess,
+    file: {
+      data: contentBytes(response.data),
+      name: filename,
+      mimeType: format?.mimeType ?? file.mimeType ?? undefined,
+    },
   });
 }

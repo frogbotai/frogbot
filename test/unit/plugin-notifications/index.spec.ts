@@ -106,7 +106,7 @@ describe('notificationsPlugin', () => {
 
 describe('notify()', () => {
   it('explains how to install the plugin when it is missing', async () => {
-    const req = { payload: { config: { custom: {} } } } as never;
+    const req = { frogbot: { config: { custom: {} } } } as never;
 
     await expect(notify(req, { title: 'Hi', user: 1 })).rejects.toThrow(/notificationsPlugin\(\)/);
   });

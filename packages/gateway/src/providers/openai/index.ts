@@ -11,20 +11,8 @@ import { withOpenAIQuota } from './quota.js';
 export type OpenAIConfig = Omit<OpenAIProviderSettings, 'fetch'>;
 
 export const openaiProvider = {
-  name: 'openai',
   credentials: [{ apiKey: 'OPENAI_API_KEY' }],
-  /**
-   * Env vars this provider reads. First entry is the credential gate — its
-   * presence enables the provider. Remaining entries are optional overrides.
-   * Listed for documentation / `--help` output; `fromEnv` below is the
-   * load-bearing consumer.
-   */
   envVars: ['OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_ORGANIZATION', 'OPENAI_PROJECT'],
-  /**
-   * Build a config from environment variables. Returns `undefined` when the
-   * primary credential is missing — that signals the CLI to skip this
-   * provider rather than throw.
-   */
   fromEnv: (env) => {
     if (!env.OPENAI_API_KEY) return undefined;
 
@@ -36,4 +24,4 @@ export const openaiProvider = {
     };
   },
   build: (cfg) => withOpenAIQuota(createOpenAI(cfg)),
-} satisfies ProviderDefinition<'openai', OpenAIConfig, OpenAIProvider>;
+} satisfies ProviderDefinition<OpenAIConfig, OpenAIProvider>;

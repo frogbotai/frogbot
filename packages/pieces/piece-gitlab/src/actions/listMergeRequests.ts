@@ -31,7 +31,7 @@ export const listMergeRequests = defineAction({
   }),
   output,
   idempotent: true,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.page(`${projectPath(input.project)}/merge_requests`, mergeRequest, {
       query: {
         state: input.state,
@@ -43,5 +43,6 @@ export const listMergeRequests = defineAction({
         target_branch: input.targetBranch,
         ...pageQuery(input),
       },
+      signal,
     }),
 });

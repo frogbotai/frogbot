@@ -1,26 +1,15 @@
-import { quoted } from 'frogbot/pieces';
+import { quoted, times } from 'frogbot/pieces';
 import { z } from 'zod';
 
+import { query, toBody } from './client.js';
 import { defineAction } from './define.js';
-import {
-  channels,
-  compact,
-  contacts,
-  conversations,
-  handleSource,
-  id,
-  isRecord,
-  links,
-  listOutput,
-  messageFields,
-  objectOutput,
-  query,
-  sendMessageBody,
-  success,
-  successOutput,
-  tags,
-  teammates,
-} from './helpers.js';
+import { messageFields, sendMessageBody } from './message.js';
+import { channels, contacts, conversations, links, tags, teammates } from './options.js';
+import { handleSource, id, listOutput, objectOutput, success, successOutput } from './schemas.js';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return objectOutput.safeParse(value).success;
+}
 
 export const addComment = defineAction({
   slug: 'addComment',
@@ -67,75 +56,99 @@ export const addContactHandle = defineAction({
   },
 });
 
-function conversationCollectionAction<const TSlug extends string>(
-  slug: TSlug,
-  resource: 'links' | 'tags',
-  method: 'POST' | 'DELETE',
-) {
-  const key =
-    resource === 'links' && method === 'DELETE'
-      ? 'links'
-      : resource === 'links'
-        ? 'linkIds'
-        : 'tagIds';
+const conversationLinks = z.object({
+  conversationId: id('Conversation'),
+  linkIds: z.array(z.string()).min(1),
+});
 
-  const input = z.object({ conversationId: id('Conversation'), [key]: z.array(z.string()).min(1) });
+const conversationTags = z.object({
+  conversationId: id('Conversation'),
+  tagIds: z.array(z.string()).min(1),
+});
 
-  const done = method === 'POST' ? `added ${resource} to` : `removed ${resource} from`;
+export const addConversationLinks = defineAction({
+  slug: 'addConversationLinks',
+  label: { en: 'Add conversation links' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'added links to a Front conversation'
+      : `added links to ${calls.length} Front conversations`,
+  description: 'Add conversation links.',
+  input: conversationLinks,
+  output: successOutput,
+  idempotent: true,
+  options: { conversationId: conversations, linkIds: links },
+  async run({ client, input }) {
+    await client.request('POST', `/conversations/${input.conversationId}/links`, {
+      link_ids: input.linkIds,
+    });
 
-  return defineAction({
-    slug,
-    label: { en: `${method === 'POST' ? 'Add' : 'Remove'} conversation ${resource}` },
-    summary: ({ calls }) =>
-      calls.length === 1
-        ? `${done} a Front conversation`
-        : `${done} ${calls.length} Front conversations`,
-    description: `${method === 'POST' ? 'Add' : 'Remove'} conversation ${resource}.`,
-    input,
-    output: method === 'POST' ? successOutput : objectOutput,
-    idempotent: method === 'POST',
-    options: {
-      conversationId: conversations,
-      ...(key === 'linkIds' ? { linkIds: links } : key === 'tagIds' ? { tagIds: tags } : {}),
-    },
-    async run({ client, input }) {
-      const body = {
-        [key === 'linkIds' ? 'link_ids' : key === 'tagIds' ? 'tag_ids' : key]: input[key],
-      };
+    return success(`links added to conversation ${input.conversationId}.`);
+  },
+});
 
-      const response = await client.request(
-        method,
-        `/conversations/${input.conversationId}/${resource}`,
-        body,
-      );
+export const addConversationTags = defineAction({
+  slug: 'addConversationTags',
+  label: { en: 'Add conversation tags' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'added tags to a Front conversation'
+      : `added tags to ${calls.length} Front conversations`,
+  description: 'Add conversation tags.',
+  input: conversationTags,
+  output: successOutput,
+  idempotent: true,
+  options: { conversationId: conversations, tagIds: tags },
+  async run({ client, input }) {
+    await client.request('POST', `/conversations/${input.conversationId}/tags`, {
+      tag_ids: input.tagIds,
+    });
 
-      return method === 'POST'
-        ? success(`${resource} added to conversation ${input.conversationId}.`)
-        : response;
-    },
-  });
-}
+    return success(`tags added to conversation ${input.conversationId}.`);
+  },
+});
 
-export const addConversationLinks = conversationCollectionAction(
-  'addConversationLinks',
-  'links',
-  'POST',
-);
-export const addConversationTags = conversationCollectionAction(
-  'addConversationTags',
-  'tags',
-  'POST',
-);
-export const removeConversationLinks = conversationCollectionAction(
-  'removeConversationLinks',
-  'links',
-  'DELETE',
-);
-export const removeConversationTags = conversationCollectionAction(
-  'removeConversationTags',
-  'tags',
-  'DELETE',
-);
+export const removeConversationLinks = defineAction({
+  slug: 'removeConversationLinks',
+  label: { en: 'Remove conversation links' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'removed links from a Front conversation'
+      : `removed links from ${calls.length} Front conversations`,
+  description: 'Remove conversation links.',
+  input: conversationLinks,
+  output: successOutput,
+  idempotent: true,
+  options: { conversationId: conversations, linkIds: links },
+  async run({ client, input }) {
+    await client.request('DELETE', `/conversations/${input.conversationId}/links`, {
+      link_ids: input.linkIds,
+    });
+
+    return success(`links removed from conversation ${input.conversationId}.`);
+  },
+});
+
+export const removeConversationTags = defineAction({
+  slug: 'removeConversationTags',
+  label: { en: 'Remove conversation tags' },
+  summary: ({ calls }) =>
+    calls.length === 1
+      ? 'removed tags from a Front conversation'
+      : `removed tags from ${calls.length} Front conversations`,
+  description: 'Remove conversation tags.',
+  input: conversationTags,
+  output: successOutput,
+  idempotent: true,
+  options: { conversationId: conversations, tagIds: tags },
+  async run({ client, input }) {
+    await client.request('DELETE', `/conversations/${input.conversationId}/tags`, {
+      tag_ids: input.tagIds,
+    });
+
+    return success(`tags removed from conversation ${input.conversationId}.`);
+  },
+});
 
 export const assignConversation = defineAction({
   slug: 'assignConversation',
@@ -183,12 +196,7 @@ export const createAccount = defineAction({
   }),
   output: objectOutput,
   idempotent: false,
-  run: ({ client, input }) =>
-    client.request('POST', '/accounts', {
-      ...compact(input, ['externalId', 'customFields']),
-      external_id: input.externalId,
-      custom_fields: input.customFields,
-    }),
+  run: ({ client, input }) => client.request('POST', '/accounts', toBody(input)),
 });
 
 export const createContact = defineAction({
@@ -215,14 +223,7 @@ export const createContact = defineAction({
   }),
   output: objectOutput,
   idempotent: false,
-  run: ({ client, input }) =>
-    client.request('POST', '/contacts', {
-      ...compact(input, ['avatarUrl', 'groupNames', 'listNames', 'customFields']),
-      avatar_url: input.avatarUrl,
-      group_names: input.groupNames,
-      list_names: input.listNames,
-      custom_fields: input.customFields,
-    }),
+  run: ({ client, input }) => client.request('POST', '/contacts', toBody(input)),
 });
 
 export const createDraft = defineAction({
@@ -248,17 +249,7 @@ export const createDraft = defineAction({
   output: objectOutput,
   idempotent: false,
   options: { channelId: channels },
-  run: (args) =>
-    sendMessageBody({
-      ...args,
-      path: `/channels/${args.input.channelId}/drafts`,
-      input: {
-        ...args.input,
-        channel_id: args.input.channelId,
-        signature_id: args.input.signatureId,
-        should_add_default_signature: args.input.shouldAddDefaultSignature,
-      },
-    }),
+  run: (args) => sendMessageBody({ ...args, path: `/channels/${args.input.channelId}/drafts` }),
 });
 
 export const createDraftReply = defineAction({
@@ -282,17 +273,7 @@ export const createDraftReply = defineAction({
   idempotent: false,
   options: { conversationId: conversations, authorId: teammates, channelId: channels },
   run: (args) =>
-    sendMessageBody({
-      ...args,
-      path: `/conversations/${args.input.conversationId}/drafts`,
-      input: {
-        ...args.input,
-        author_id: args.input.authorId,
-        channel_id: args.input.channelId,
-        signature_id: args.input.signatureId,
-        should_add_default_signature: args.input.shouldAddDefaultSignature,
-      },
-    }),
+    sendMessageBody({ ...args, path: `/conversations/${args.input.conversationId}/drafts` }),
 });
 
 export const createLink = defineAction({
@@ -310,19 +291,13 @@ export const createLink = defineAction({
   }),
   output: objectOutput,
   idempotent: false,
-  run: ({ client, input }) =>
-    client.request('POST', '/links', {
-      name: input.name,
-      external_url: input.externalUrl,
-      pattern: input.pattern,
-    }),
+  run: ({ client, input }) => client.request('POST', '/links', toBody(input)),
 });
 
 export const listAccounts = defineAction({
   slug: 'listAccounts',
   label: { en: 'List accounts' },
-  summary: ({ calls }) =>
-    calls.length === 1 ? 'listed Front accounts' : `listed Front accounts ${calls.length} times`,
+  summary: times('listed Front accounts'),
   description: 'List accounts with optional filters.',
   input: z.object({
     emailDomain: z.string().optional(),
@@ -460,12 +435,15 @@ export const sendMessage = defineAction({
   output: objectOutput,
   idempotent: false,
   options: { channelId: channels, tagIds: tags },
-  run: (args) =>
-    sendMessageBody({
+  run(args) {
+    const { tagIds, ...input } = args.input;
+
+    return sendMessageBody({
       ...args,
-      path: `/channels/${args.input.channelId}/messages`,
-      input: { ...args.input, channel_id: args.input.channelId, tag_ids: args.input.tagIds },
-    }),
+      path: `/channels/${input.channelId}/messages`,
+      input: { ...input, options: tagIds && { tag_ids: tagIds } },
+    });
+  },
 });
 
 export const sendReply = defineAction({
@@ -484,9 +462,5 @@ export const sendReply = defineAction({
   idempotent: false,
   options: { conversationId: conversations, authorId: teammates, channelId: channels },
   run: (args) =>
-    sendMessageBody({
-      ...args,
-      path: `/conversations/${args.input.conversationId}/messages`,
-      input: { ...args.input, author_id: args.input.authorId, channel_id: args.input.channelId },
-    }),
+    sendMessageBody({ ...args, path: `/conversations/${args.input.conversationId}/messages` }),
 });

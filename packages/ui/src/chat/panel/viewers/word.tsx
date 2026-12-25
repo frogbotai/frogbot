@@ -3,9 +3,14 @@
 import { useMemo } from 'react';
 
 import type { FileViewerProps } from '../file-viewers.js';
-import { ViewerDownload, ViewerLoading, ViewerNotice, ViewerTooLarge } from './notice.js';
+import {
+  officeMessage,
+  ViewerDownloadNotice,
+  ViewerLoading,
+  ViewerNotice,
+  ViewerTooLarge,
+} from './notice.js';
 import { sanitizeOfficeHtml } from './office-html.js';
-import { officeMessage } from './office-zip.js';
 import { useOffice } from './use-office.js';
 
 /**
@@ -26,9 +31,7 @@ export default function WordViewer({ caps, file }: FileViewerProps) {
 
   if (result && 'error' in result) {
     return (
-      <ViewerNotice action={<ViewerDownload file={file} />}>
-        {officeMessage(result.error, 'Word')}
-      </ViewerNotice>
+      <ViewerDownloadNotice file={file}>{officeMessage(result.error, 'Word')}</ViewerDownloadNotice>
     );
   }
 

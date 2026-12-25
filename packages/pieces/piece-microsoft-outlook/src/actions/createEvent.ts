@@ -2,7 +2,6 @@ import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { calendarPath, dateTime, event, graphDateTime } from '../calendar.js';
-import { signal } from '../client.js';
 import { identifier } from '../config.js';
 import { defineAction } from '../define.js';
 import { addresses } from '../mail.js';
@@ -41,7 +40,7 @@ export const createEvent = defineAction({
   }),
   output: event,
   idempotent: false,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const start = graphDateTime(input.start, input.timeZone);
 
     return client.request(`${calendarPath(client.mailbox, input.calendarId)}/events`, event, {
@@ -61,7 +60,7 @@ export const createEvent = defineAction({
             }
           : {}),
       },
-      signal: signal(req),
+      signal,
     });
   },
 });
