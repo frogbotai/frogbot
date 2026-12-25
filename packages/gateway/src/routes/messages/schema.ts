@@ -77,7 +77,7 @@ const documentBlockSchema = z
   })
   .loose();
 
-const unknownUserBlockSchema = z
+const unknownBlockSchema = z
   .object({
     type: z.string(),
   })
@@ -88,16 +88,8 @@ const userContentBlockSchema = z.union([
   imageBlockSchema,
   toolResultBlockSchema,
   documentBlockSchema,
-  unknownUserBlockSchema,
+  unknownBlockSchema,
 ]);
-
-const assistantTextBlockSchema = z
-  .object({
-    type: z.literal('text'),
-    text: z.string(),
-    cache_control: cacheControlSchema.nullish(),
-  })
-  .loose();
 
 const thinkingBlockSchema = z
   .object({
@@ -124,18 +116,12 @@ const toolUseBlockSchema = z
   })
   .loose();
 
-const unknownAssistantBlockSchema = z
-  .object({
-    type: z.string(),
-  })
-  .loose();
-
 const assistantContentBlockSchema = z.union([
-  assistantTextBlockSchema,
+  textBlockSchema,
   thinkingBlockSchema,
   redactedThinkingBlockSchema,
   toolUseBlockSchema,
-  unknownAssistantBlockSchema,
+  unknownBlockSchema,
 ]);
 
 const userMessageSchema = z
@@ -154,15 +140,7 @@ const assistantMessageSchema = z
 
 const messageSchema = z.union([userMessageSchema, assistantMessageSchema]);
 
-const systemTextBlockSchema = z
-  .object({
-    type: z.literal('text'),
-    text: z.string(),
-    cache_control: cacheControlSchema.nullish(),
-  })
-  .loose();
-
-const systemSchema = z.union([z.string(), z.array(systemTextBlockSchema).min(1)]);
+const systemSchema = z.union([z.string(), z.array(textBlockSchema).min(1)]);
 
 const toolInputSchemaSchema = z
   .object({
