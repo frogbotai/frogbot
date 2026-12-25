@@ -1,4 +1,4 @@
-import type { FlattenedField, PayloadRequest } from 'payload';
+import type { FlattenedField, FrogBotRequest } from 'frogbot';
 import { toWords } from 'payload/shared';
 
 import type { ImportColumn } from './columnMap.js';
@@ -42,14 +42,14 @@ const matchByTypes = new Set<FlattenedField['type']>(['email', 'text']);
  * Lists the fields of `collectionSlug` that a column can map to: top-level and group fields of a
  * plain value type, and single-collection relationships with their match-by options.
  */
-export function listImportTargets(req: PayloadRequest, collectionSlug: string): ImportTarget[] {
-  const fields = req.payload.collections[collectionSlug]?.config.flattenedFields ?? [];
+export function listImportTargets(req: FrogBotRequest, collectionSlug: string): ImportTarget[] {
+  const fields = req.frogbot.collections[collectionSlug]?.config.flattenedFields ?? [];
 
   return collectTargets(req, fields, undefined);
 }
 
 function collectTargets(
-  req: PayloadRequest,
+  req: FrogBotRequest,
   fields: FlattenedField[],
   parent: { field: string; label: string } | undefined,
 ): ImportTarget[] {
@@ -78,10 +78,10 @@ function collectTargets(
 }
 
 function relationshipTarget(
-  req: PayloadRequest,
+  req: FrogBotRequest,
   collection: string,
 ): ImportTarget['relationship'] | undefined {
-  const config = req.payload.collections[collection]?.config;
+  const config = req.frogbot.collections[collection]?.config;
 
   if (!config) return undefined;
 
@@ -249,7 +249,7 @@ export function normalize(value: string): string {
   return value.toLowerCase().replaceAll(/[\s_.-]/g, '');
 }
 
-function labelOf(req: PayloadRequest, field: FlattenedField): string {
+function labelOf(req: FrogBotRequest, field: FlattenedField): string {
   const name = 'name' in field ? field.name : '';
   const label = 'label' in field ? field.label : undefined;
 

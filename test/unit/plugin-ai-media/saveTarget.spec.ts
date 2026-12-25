@@ -7,8 +7,10 @@ function ctxWith(config: Record<string, unknown>) {
     overrideAccess: true,
     agent: { chatId: 1 },
     req: {
-      payload: { collections: { media: { config: { slug: 'media', upload: true, ...config } } } },
-      frogbot: { config: { chat: { enabled: true, assetsSlug: 'frogbot-chat-assets' } } },
+      frogbot: {
+        collections: { media: { config: { slug: 'media', upload: true, ...config } } },
+        config: { chat: { enabled: true, assetsSlug: 'frogbot-chat-assets' } },
+      },
     },
   } as never;
 }
