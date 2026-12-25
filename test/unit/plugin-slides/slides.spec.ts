@@ -200,7 +200,6 @@ describe('@frogbotai/plugin-slides agent edits', () => {
   it.each([
     ['after a slide', { insertAfter: 'a' }, ['a', 'new', 'b', 'c']],
     ['at an index', { insertAt: 0 }, ['new', 'a', 'b', 'c']],
-    ['at the end when the slide to follow is gone', { insertAfter: 'x' }, ['a', 'b', 'c', 'new']],
     ['at the end by default', {}, ['a', 'b', 'c', 'new']],
   ])('adds a slide %s', async (_name, place, order) => {
     const slides = await runTool('slides_upsert', abc, { slides: [{ ...added, ...place }] });

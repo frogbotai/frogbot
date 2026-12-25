@@ -16,7 +16,7 @@ import {
 
 const artifact = {
   id: '3',
-  kind: 'slides',
+  kind: 'deck',
   title: 'Launch',
   revision: 1,
   updatedBy: 'agent' as const,
@@ -103,6 +103,15 @@ describe('the slides example kind', () => {
     render(<SlidesPanel {...props({ content: partial, streaming: true })} />);
 
     expect(screen.getByRole('heading', { name: 'Why now' })).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>('Title').readOnly).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add slide' }).disabled).toBe(
+      true,
+    );
+  });
+
+  it('offers no edits when the host is view-only', () => {
+    render(<SlidesPanel {...props()} readOnly />);
+
     expect(screen.getByLabelText<HTMLInputElement>('Title').readOnly).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add slide' }).disabled).toBe(
       true,

@@ -192,7 +192,7 @@ export type {
   TranscribeOpts,
 } from './ai/types.js';
 export type { ArtifactToolResult } from './artifacts/tools.js';
-export { ARTIFACT_TOOL_CARD, updateChatArtifact } from './artifacts/tools.js';
+export { updateChatArtifact } from './artifacts/tools.js';
 export type {
   AnyArtifactKind,
   ArtifactAuthor,

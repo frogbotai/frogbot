@@ -1,0 +1,112 @@
+---
+title: Slides
+description: Let agents write slide decks that people edit, present and export beside the chat.
+keywords: ["slides", "presentation", "deck", "PowerPoint", "artifacts", "agents", "plugins"]
+---
+
+The slides plugin gives your agents a `slides` [artifact kind](/chat/artifacts). The agent writes a deck in HTML and CSS, one slide at a time, and the deck opens in the chat's [side panel](/chat/side-panel) with a visual editor, a Present mode and export to PowerPoint, PDF, a web page or an image.
+
+## Installation
+
+```bash
+pnpm add @frogbotai/plugin-slides
+```
+
+## Configuration
+
+```ts
+import { slidesPlugin } from '@frogbotai/plugin-slides'
+import { buildConfig } from 'frogbot'
+import { general } from 'frogbot/agents'
+
+export default buildConfig({
+  // ...
+  agents: [general()],
+  plugins: [slidesPlugin()],
+})
+```
+
+Every agent gets the kind and the skill, except hidden agents and those with `mode: 'subagent'`. Run `frogbot generate:importmap` after adding the plugin in build-only workflows; `frogbot dev` does it for you.
+
+### Options
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `agents` | Every agent that isn't hidden or a subagent | The slugs of the agents that get slides. `false` adds them to no agent, so you list `slidesArtifact` and `slidesSkill` yourself. |
+| `skill` | `true` | Also adds the `slides` [skill](/agents/overview#add-skills), a design guide the agent loads when it builds a deck. |
+
+### Change what the agent is told
+
+An agent that already lists a kind with the slug `slides` keeps it. Spread `slidesArtifact` to give one agent your own rules:
+
+```ts
+import { slidesArtifact, slidesPlugin } from '@frogbotai/plugin-slides'
+
+const sales: AgentConfig = {
+  slug: 'sales',
+  instructions: '...',
+  artifacts: [
+    {
+      ...slidesArtifact,
+      instructions: `${slidesArtifact.instructions}\n\nUse navy #0b1f3a and the font Inter. End with a pricing slide.`,
+    },
+  ],
+}
+```
+
+Keep the slug, because the plugin's tools only change decks of that kind.
+
+## What the agent can do
+
+The agent creates and reads decks with the [artifact tools](/chat/artifacts). Three more change part of a deck, so it never has to write the whole deck again:
+
+| Tool | What it does |
+| --- | --- |
+| `slides_upsert` | Adds slides, or updates the ones it names by `id`. Also changes the title, size, shared CSS, fonts and cover. |
+| `slides_edit` | Finds and replaces text in one slide, or in the deck's shared CSS. |
+| `slides_reorder` | Moves, copies, deletes and skips slides, and sets their transitions. |
+
+Each takes the `baseRevision` the agent last read. When a person saved in between, the tool changes nothing and returns the latest deck, as [`artifact_write`](/chat/artifacts#revisions) does.
+
+## What people can do
+
+- **Edit** text in place, move and resize elements, add text, pictures, tables, shapes and icons, and change colors and fonts for the whole deck. Undo covers the agent's edits too.
+- **Present** full screen, with step-by-step reveals, transitions and a separate speaker notes window.
+- **Export** to PowerPoint with editable text, PDF, a web page or an image of the current slide. Speaker notes stay out unless the person adds them.
+
+Slides are 1920 × 1080, or 1440 × 1080 in a 4:3 deck. In an app with the [Drive plugin](/plugins/drive), people can also create a deck under **New**.
+
+### Keyboard shortcuts
+
+On a Mac, use ⌘ for Ctrl.
+
+| Keys | In the editor |
+| --- | --- |
+| `Ctrl+Enter` or `F5` | Present from this slide. Add `Shift` to start from the first. |
+| `T`, `Shift+T` | Add a text box or a table |
+| `R`, `Shift+R`, `O`, `D` | Add a rectangle, rounded rectangle, ellipse or diamond |
+| `L`, `Shift+L` | Add a line or an arrow |
+| Arrow keys | Move the selected element by 1 pixel, or by 10 with `Shift`. With nothing selected, change slide. |
+| `Ctrl+↑`, `Ctrl+↓` | Bring forward or send backward. Add `Shift` for all the way. |
+| `Ctrl+D` | Duplicate the selected element or slide |
+| `Ctrl+Z`, `Ctrl+Shift+Z` | Undo or redo |
+| `Ctrl+F` | Find and replace |
+
+| Keys | While presenting |
+| --- | --- |
+| `→`, `Space`, `←` | Next or previous step |
+| A number | Go to that slide |
+| `B`, `W` | Black or white screen |
+| `S`, `F` | Speaker notes window, full screen |
+| `Esc` | Leave |
+
+## Safety
+
+A deck is HTML an agent wrote, so every slide is cleaned before it's drawn or exported. Scripts, event handlers and unknown tags are removed. An `<x-embed>` block runs in a sandboxed frame, apart from your app.
+
+A slide that breaks a limit, such as 200 elements or 200 KB, is shown read-only with the reason and **Ask agent to fix**.
+
+<Note>
+  Decks load their fonts from Google Fonts. With a content security policy, allow
+  `https://fonts.googleapis.com` in `style-src` and `https://fonts.gstatic.com` in `font-src`.
+</Note>

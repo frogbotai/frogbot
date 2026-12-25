@@ -1,10 +1,4 @@
-import {
-  type AnyArtifactKind,
-  ARTIFACT_TOOL_CARD,
-  type ArtifactKind,
-  type ToolCtx,
-  updateChatArtifact,
-} from 'frogbot';
+import { type AnyArtifactKind, type ArtifactKind, type ToolCtx, updateChatArtifact } from 'frogbot';
 import { z } from 'zod';
 
 import { SLIDE_LIMITS } from './limits.js';
@@ -264,8 +258,7 @@ export function createSlidesTools(
     {
       slug: 'slides_upsert',
       label: 'Slides: Upsert',
-      component: ARTIFACT_TOOL_CARD,
-      ownRow: true,
+      artifact: true,
       description:
         'Add new slides or update existing slides by `id` (recommended 2–4 slides per call). Can also update shared `css`, `faces`, `sections`, `size`, `cover`, or `title` without rewriting untouched slides.',
       inputSchema: upsertInput,
@@ -281,8 +274,7 @@ export function createSlidesTools(
     {
       slug: 'slides_edit',
       label: 'Slides: Edit',
-      component: ARTIFACT_TOOL_CARD,
-      ownRow: true,
+      artifact: true,
       description:
         'Find and replace text inside a single slide HTML (by `slideId`) or inside shared `deck.css` (`target: "css"`). Preserves untouched slides and human edits.',
       inputSchema: editInput,
@@ -297,8 +289,7 @@ export function createSlidesTools(
     {
       slug: 'slides_reorder',
       label: 'Slides: Reorder',
-      component: ARTIFACT_TOOL_CARD,
-      ownRow: true,
+      artifact: true,
       description:
         'Reorder slides by passing `order` (array of slide ids), or `deleteIds`, `duplicateId`, `skipIds`, `unskipIds`, or `transitions` without rewriting slide HTML.',
       inputSchema: reorderInput,

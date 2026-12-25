@@ -11,8 +11,7 @@ import { ARTIFACT_AGENT_CONTEXT_KEY, CHAT_ARTIFACTS_SLUG } from './collection.js
 import { artifactIdOf } from './pointer.js';
 import type { AnyArtifactKind, ArtifactConflict, ArtifactDocument, ArtifactKind } from './types.js';
 
-export const ARTIFACT_TOOL_CARD = '@frogbotai/ui/chat/artifacts#ArtifactToolCard';
-const ARTIFACT_CARD = ARTIFACT_TOOL_CARD;
+const ARTIFACT_CARD = '@frogbotai/ui/chat/artifacts#ArtifactToolCard';
 
 export const ARTIFACT_TOOL_SLUGS = [
   'artifact_create',
