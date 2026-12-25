@@ -89,13 +89,19 @@ async function streamChanges(req: FrogBotRequest): Promise<Response> {
 
   write(': connected\n\n');
 
-  unsubscribe = await runtime.subscribe({
-    close,
-    collections,
-    headers: new Headers(headers),
-    send: (changes: RecordChange[]) =>
-      write(`event: changes\ndata: ${JSON.stringify(changes)}\n\n`),
-  });
+  try {
+    unsubscribe = await runtime.subscribe({
+      close,
+      collections,
+      headers: new Headers(headers),
+      send: (changes: RecordChange[]) =>
+        write(`event: changes\ndata: ${JSON.stringify(changes)}\n\n`),
+    });
+  } catch (error) {
+    stop();
+
+    throw error;
+  }
 
   if (req.signal?.aborted) close();
 
