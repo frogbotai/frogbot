@@ -12,80 +12,170 @@ import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { $createMentionNode } from '../node.js';
-import { type MentionFeatureClientProps, personName } from '../shared.js';
+import {
+  type MentionCollection,
+  type MentionData,
+  type MentionFeatureClientProps,
+  personName,
+} from '../shared.js';
 
-const LIMIT = 8;
+const LIMIT = 5;
+const DEBOUNCE_MS = 300;
 const menu = 'slash-menu-popup';
 
-class PersonOption extends MenuOption {
-  email?: string;
-  id: number | string;
-  label: string;
+type Row = Record<string, unknown> & { id: number | string };
+
+type Agent = { hidden?: boolean; label?: string; mode?: string; slug: string };
+
+class MentionOption extends MenuOption {
+  data: MentionData;
+  detail?: string;
+  group: string;
   name?: string;
   person: AvatarUser;
 
-  constructor(person: Person, titleField: string) {
-    super(String(person.id));
+  constructor(args: {
+    data: MentionData;
+    detail?: string;
+    group: string;
+    name?: string;
+    person: AvatarUser;
+  }) {
+    super(`${args.data.kind ?? args.data.relationTo}:${String(args.data.value)}`);
 
-    const title = person[titleField];
-
-    this.id = person.id;
-    this.person = person;
-    this.email = typeof person.email === 'string' ? person.email : undefined;
-    this.name = typeof title === 'string' && title && titleField !== 'email' ? title : undefined;
-    this.label = personName(person, titleField);
+    this.data = args.data;
+    this.detail = args.detail;
+    this.group = args.group;
+    this.name = args.name;
+    this.person = args.person;
   }
 }
 
-type Person = Record<string, unknown> & { id: number | string };
+function recordOption(row: Row, collection: MentionCollection): MentionOption {
+  const title = row[collection.titleField];
+  const email = collection.auth && typeof row.email === 'string' ? row.email : undefined;
+  const label = personName(row, collection.titleField);
+  const named = typeof title === 'string' && title && collection.titleField !== 'email';
 
-type People = { options: PersonOption[]; query: string | null };
+  return new MentionOption({
+    data: { label, relationTo: collection.slug, value: row.id },
+    detail: named ? email : undefined,
+    group: collection.label,
+    name: named ? title : collection.auth ? undefined : label,
+    person: row,
+  });
+}
 
-function searchURL(
-  { api, avatarFields, relationTo, titleField }: Omit<MentionFeatureClientProps, 'avatar'>,
-  query: string,
-) {
+function searchURL(api: string, collection: MentionCollection, query: string): string {
+  const { auth, avatarFields, slug, titleField } = collection;
   const params = new URLSearchParams({ depth: '0', limit: String(LIMIT), sort: titleField });
-  const fields = [...new Set([titleField, 'email'])];
+  const fields = [...new Set([titleField, ...(auth ? ['email'] : [])])];
 
   [...fields, ...avatarFields].forEach((field) => params.set(`select[${field}]`, 'true'));
 
-  if (query) {
+  if (query && titleField === 'id') {
+    params.set('where[id][equals]', query);
+  } else if (query) {
     fields.forEach((field, index) => params.set(`where[or][${index}][${field}][like]`, query));
   }
 
-  return `${api}/${relationTo}?${params}`;
+  return `${api}/${slug}?${params}`;
 }
 
-function usePeople(
-  { api, avatarFields, relationTo, titleField }: MentionFeatureClientProps,
-  query: string | null,
-): People {
-  const picture = avatarFields.join(',');
+async function fetchJSON<T>(url: string, signal: AbortSignal, fallback: T): Promise<T> {
+  const response = await fetch(url, { credentials: 'include', signal });
 
-  const [people, setPeople] = useState<People>({ options: [], query: null });
+  return response.ok ? ((await response.json()) as T) : fallback;
+}
+
+function useDebounced<T>(value: T, delay: number): T {
+  const [debounced, setDebounced] = useState(value);
 
   useEffect(() => {
-    if (query === null) return;
+    const timer = setTimeout(() => setDebounced(value), delay);
+
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+
+  return debounced;
+}
+
+function useAgents(api: string, allowed: string[], open: boolean): Agent[] {
+  const key = allowed.join(',');
+  const [agents, setAgents] = useState<Agent[] | null>(null);
+
+  useEffect(() => {
+    if (!open || agents || !key) return;
 
     const controller = new AbortController();
+    const slugs = key.split(',');
 
-    const fields = picture ? picture.split(',') : [];
+    fetchJSON<{ agents?: Agent[] }>(`${api}/agents`, controller.signal, { agents: [] })
+      .then(({ agents: listed = [] }) =>
+        setAgents(
+          slugs.flatMap((slug) => {
+            const agent = listed.find((candidate) => candidate.slug === slug);
 
-    fetch(searchURL({ api, avatarFields: fields, relationTo, titleField }, query), {
-      credentials: 'include',
-      signal: controller.signal,
-    })
-      .then((response) => (response.ok ? response.json() : { docs: [] }))
-      .then(({ docs }: { docs: Person[] }) =>
-        setPeople({ options: docs.map((doc) => new PersonOption(doc, titleField)), query }),
+            return agent && !agent.hidden && agent.mode !== 'subagent' ? [agent] : [];
+          }),
+        ),
       )
       .catch(() => undefined);
 
     return () => controller.abort();
-  }, [api, picture, query, relationTo, titleField]);
+  }, [agents, api, key, open]);
 
-  return people;
+  return agents ?? [];
+}
+
+type Results = { options: MentionOption[]; query: string | null };
+
+function useOptions(clientProps: MentionFeatureClientProps, query: string | null): Results {
+  const { agents: allowed, api } = clientProps;
+  const collectionsKey = JSON.stringify(clientProps.collections);
+  const searched = useDebounced(query, DEBOUNCE_MS);
+  const agents = useAgents(api, allowed, query !== null);
+  const [records, setRecords] = useState<Results>({ options: [], query: null });
+
+  useEffect(() => {
+    if (searched === null) return;
+
+    const controller = new AbortController();
+    const collections = JSON.parse(collectionsKey) as MentionCollection[];
+
+    Promise.all(
+      collections.map((collection) =>
+        fetchJSON<{ docs?: Row[] }>(searchURL(api, collection, searched), controller.signal, {
+          docs: [],
+        }).then(({ docs = [] }) => docs.map((row) => recordOption(row, collection))),
+      ),
+    )
+      .then((groups) => setRecords({ options: groups.flat(), query: searched }))
+      .catch(() => undefined);
+
+    return () => controller.abort();
+  }, [api, collectionsKey, searched]);
+
+  if (query === null || records.query !== query) return { options: [], query: records.query };
+
+  const needle = query.toLowerCase();
+
+  const agentOptions = agents
+    .filter((agent) =>
+      [agent.label, agent.slug].some((text) => text?.toLowerCase().includes(needle)),
+    )
+    .slice(0, LIMIT)
+    .map(
+      (agent) =>
+        new MentionOption({
+          data: { kind: 'agent', label: agent.label ?? agent.slug, value: agent.slug },
+          group: 'Agents',
+          name: agent.label ?? agent.slug,
+          person: { id: agent.slug },
+        }),
+    );
+
+  return { options: [...agentOptions, ...records.options], query };
 }
 
 function highlight(text: string, query: string): ReactNode {
@@ -102,22 +192,23 @@ function highlight(text: string, query: string): ReactNode {
   );
 }
 
-/** The `@` typeahead: lists people as you type and inserts the one you pick. */
+function emptyText({ agents, collections }: MentionFeatureClientProps): string {
+  return !agents.length && collections.length === 1 && collections[0].auth
+    ? 'No people match'
+    : 'No matches';
+}
+
+/** The `@` typeahead: lists agents, then records by collection, and inserts the one you pick. */
 export function MentionPlugin({ clientProps }: { clientProps: MentionFeatureClientProps }) {
   const [editor] = useLexicalComposerContext();
   const [query, setQuery] = useState<string | null>(null);
-  const people = usePeople(clientProps, query);
+  const results = useOptions(clientProps, query);
   const trigger = useBasicTypeaheadTriggerMatch('@', { minLength: 0 });
 
   const select = useCallback(
-    (option: PersonOption, queryNode: TextNode | null, close: () => void) => {
+    (option: MentionOption, queryNode: TextNode | null, close: () => void) => {
       editor.update(() => {
-        const mention = $createMentionNode({
-          label: option.label,
-          relationTo: clientProps.relationTo,
-          value: option.id,
-        });
-
+        const mention = $createMentionNode(option.data);
         const space = $createTextNode(' ');
 
         if (queryNode) queryNode.replace(mention);
@@ -127,56 +218,68 @@ export function MentionPlugin({ clientProps }: { clientProps: MentionFeatureClie
         close();
       });
     },
-    [clientProps.relationTo, editor],
+    [editor],
   );
 
-  const empty = Boolean(query) && people.query === query && !people.options.length;
+  const options = results.query === query ? results.options : [];
+  const empty = Boolean(query) && results.query === query && !options.length;
+  const grouped = new Set(options.map((option) => option.group)).size > 1;
 
   return (
-    <LexicalTypeaheadMenuPlugin<PersonOption>
+    <LexicalTypeaheadMenuPlugin<MentionOption>
       menuRenderFn={(
         anchor,
-        { options, selectedIndex, selectOptionAndCleanUp, setHighlightedIndex },
+        { options: shown, selectedIndex, selectOptionAndCleanUp, setHighlightedIndex },
         matching,
       ) =>
-        anchor.current && (options.length || empty)
+        anchor.current && (shown.length || empty)
           ? createPortal(
               <div className={`${menu} fb-mention-menu`} role="listbox">
-                <div className={`${menu}__group`}>
-                  {options.map((option, index) => (
-                    <button
-                      aria-selected={selectedIndex === index}
-                      className={`${menu}__item fb-mention-menu__item${selectedIndex === index ? ` ${menu}__item--selected` : ''}`}
-                      key={option.key}
-                      onClick={() => {
-                        setHighlightedIndex(index);
-                        selectOptionAndCleanUp(option);
-                      }}
-                      onMouseEnter={() => setHighlightedIndex(index)}
-                      ref={option.setRefElement}
-                      role="option"
-                      tabIndex={-1}
-                      type="button"
-                    >
-                      <UserAvatar
-                        {...resolveUserAvatar({ avatar: clientProps.avatar, user: option.person })}
-                        name={option.name}
-                        size={20}
-                      />
-                      <span className={`${menu}__item-text fb-mention-menu__name`}>
-                        {highlight(option.label, matching)}
-                      </span>
-                      {option.name && option.email ? (
-                        <span className="fb-mention-menu__email">
-                          {highlight(option.email, matching)}
-                        </span>
-                      ) : null}
-                    </button>
-                  ))}
-                  {options.length ? null : (
-                    <p className="fb-mention-menu__empty">No people match</p>
-                  )}
-                </div>
+                {[...new Set(shown.map((option) => option.group))].map((group) => (
+                  <div className={`${menu}__group`} key={group}>
+                    {grouped ? <div className={`${menu}__group-title`}>{group}</div> : null}
+                    {shown.map((option, index) =>
+                      option.group === group ? (
+                        <button
+                          aria-selected={selectedIndex === index}
+                          className={`${menu}__item fb-mention-menu__item${selectedIndex === index ? ` ${menu}__item--selected` : ''}`}
+                          key={option.key}
+                          onClick={() => {
+                            setHighlightedIndex(index);
+                            selectOptionAndCleanUp(option);
+                          }}
+                          onMouseEnter={() => setHighlightedIndex(index)}
+                          ref={option.setRefElement}
+                          role="option"
+                          tabIndex={-1}
+                          type="button"
+                        >
+                          <UserAvatar
+                            {...resolveUserAvatar({
+                              avatar: clientProps.avatar,
+                              user: option.person,
+                            })}
+                            name={option.name}
+                            size={20}
+                          />
+                          <span className={`${menu}__item-text fb-mention-menu__name`}>
+                            {highlight(option.data.label, matching)}
+                          </span>
+                          {option.detail ? (
+                            <span className="fb-mention-menu__email">
+                              {highlight(option.detail, matching)}
+                            </span>
+                          ) : null}
+                        </button>
+                      ) : null,
+                    )}
+                  </div>
+                ))}
+                {shown.length ? null : (
+                  <div className={`${menu}__group`}>
+                    <p className="fb-mention-menu__empty">{emptyText(clientProps)}</p>
+                  </div>
+                )}
               </div>,
               anchor.current,
             )
@@ -184,7 +287,7 @@ export function MentionPlugin({ clientProps }: { clientProps: MentionFeatureClie
       }
       onQueryChange={setQuery}
       onSelectOption={select}
-      options={people.query === query ? people.options : []}
+      options={options}
       triggerFn={trigger}
     />
   );

@@ -111,7 +111,7 @@ export function UserPhoto({ size = 24, user }: { size?: number; user?: { name?: 
 }
 ```
 
-A mention shows the person's current name whenever the comment is read with `depth`, so a renamed person reads correctly in old comments.
+A mention shows the person's current name whenever the comment is read, so a renamed person reads correctly in old comments.
 
 ## Choosing the editor
 
@@ -147,7 +147,7 @@ Each different editor gets its own hidden rich text field on the comments collec
 | `collection` | The record's collection slug. Can't be changed after create. |
 | `documentId` | The record's id, as text. Can't be changed after create. |
 | `author` | The user who wrote it, set from the signed-in user. |
-| `mentions` | The users the body mentions, filled from its mention nodes on every save. |
+| `mentions` | The users the body mentions, filled from its mention nodes on every save. Chips for other records and for agents are left out. |
 | `body` | The rich text, in the editor of the record's collection. |
 
 ```ts
@@ -175,7 +175,7 @@ Change them with `overrides.access`.
 
 ## Notifications
 
-With the [notifications plugin](/plugins/notifications) installed, a comment notifies each user it newly mentions, once. Editing a comment notifies only the users the edit adds, and a user who can't read the record isn't notified. Without it, mentions are still recorded in `mentions`.
+With the [notifications plugin](/plugins/notifications) installed, a comment notifies each user it newly mentions, once. Editing a comment notifies only the users the edit adds, and a user who can't read the record isn't notified. The notification's excerpt shows mentioned people and agents by name and any other mentioned record as `@…`, since the recipient may not be allowed to read it. Without it, mentions are still recorded in `mentions`.
 
 ## Custom views
 

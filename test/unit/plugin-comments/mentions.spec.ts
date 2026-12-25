@@ -46,14 +46,29 @@ describe('mentionChanges', () => {
 
 describe('excerptOf', () => {
   it('prints mentions as @Name and collapses whitespace', () => {
-    expect(excerptOf(paragraph(mention(2, 'Sam'), text('  can you\ncheck?')))).toBe(
+    expect(excerptOf(paragraph(mention(2, 'Sam'), text('  can you\ncheck?')), 'users')).toBe(
       '@Sam can you check?',
     );
-    expect(excerptOf(null)).toBe('');
+    expect(excerptOf(null, 'users')).toBe('');
+  });
+
+  it("leaves a mentioned record's name out, since the recipient may not be able to read it", () => {
+    const deal = { ...mention(3, 'Ana Plan'), relationTo: 'deals' };
+    const agent = {
+      type: 'mention',
+      version: 1,
+      kind: 'agent',
+      label: 'Assistant',
+      value: 'assistant',
+    };
+
+    expect(
+      excerptOf(paragraph(mention(2, 'Sam'), text(' see '), deal, text(' '), agent), 'users'),
+    ).toBe('@Sam see @… @Assistant');
   });
 
   it('clips long text without splitting an emoji', () => {
-    const long = excerptOf(paragraph(text('😀'.repeat(EXCERPT_LENGTH + 10))));
+    const long = excerptOf(paragraph(text('😀'.repeat(EXCERPT_LENGTH + 10))), 'users');
 
     expect(Array.from(long)).toHaveLength(EXCERPT_LENGTH);
     expect(long.endsWith('😀…')).toBe(true);
