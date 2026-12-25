@@ -137,7 +137,7 @@ Changing a field list, metric, dimensions, or `approximate` produces a rebuild. 
 | `allowIDOnCreate` | `boolean` | `false` | Uses an `id` passed in create data, without a custom ID field. |
 | `transactionOptions` | `SQLiteTransactionConfig \| false` | Transactions off | Options for [transactions](https://orm.drizzle.team/docs/transactions). Transactions are off unless you pass an object, such as `{}`. When a collection sets [`auth.signIn`](/authentication/sign-in) and you leave this unset, FrogBot turns transactions on. See [Transactions](/database/transactions). |
 | `busyTimeout` | `number` | `1000` | Milliseconds to wait when another process holds the database lock. See [Concurrent writes](#concurrent-writes). |
-| `writeLockTimeout` | `number` | `5000` | Milliseconds a write waits for the write or transaction ahead of it in this process before it fails. See [Concurrent writes](#concurrent-writes). |
+| `writeLockTimeout` | `number` | `5000` | Milliseconds a write waits before it fails while the writes and transactions ahead of it in this process run no statement. See [Concurrent writes](#concurrent-writes). |
 | `wal` | `boolean \| { journalSizeLimit?: number; synchronous?: 'EXTRA' \| 'FULL' \| 'NORMAL' \| 'OFF' }` | `true` for a `file:` URL, otherwise `false` | Write-Ahead Logging, for better concurrency. Applies only to `file:` URLs. Pass `false` to use SQLite's rollback journal instead. See [WAL mode](#wal-mode). |
 | `blocksAsJSON` | `boolean` | `false` | Stores blocks in a JSON column instead of relational tables, which can be faster with many blocks. |
 | `localesSuffix` | `string` | `'_locales'` | Suffix for tables that store localized fields. |
@@ -153,7 +153,12 @@ Changing a field list, metric, dimensions, or `approximate` produces a rebuild. 
 
 SQLite allows one writer at a time. Within one process, the adapter queues writes: each write statement, and each transaction from its start to its commit or rollback, waits for the one ahead of it. Reads don't wait, so a read without `req` during an open transaction returns the last committed data at once.
 
-A write that waits longer than `writeLockTimeout` fails with an error saying how long it waited. There are two causes. Most often, code inside a hook wrote through the Local API without passing `req`, so it waited on the very transaction it was part of. Pass `req` so the write joins the transaction:
+In [WAL mode](#wal-mode), a long write such as a bulk edit or an import pauses every few milliseconds, so other requests run while it's working. What they see depends on [transactions](/database/transactions):
+
+- **Off.** Other requests see the records already saved, and can save too. A bulk edit reads its records at the start and writes them back whole, so it overwrites what someone else saves to one of them in the meantime.
+- **On.** Other requests see nothing until the long write commits. Their own writes wait for that, so nothing is overwritten.
+
+A write keeps waiting while the ones ahead of it make progress. When they run no statement for `writeLockTimeout`, it fails with an error saying how long it waited. There are two causes. Most often, code inside a hook wrote through the Local API without passing `req`, so it waited on the very transaction it was part of. Pass `req` so the write joins the transaction:
 
 ```ts
 afterChange: [
@@ -168,7 +173,7 @@ afterChange: [
 ],
 ```
 
-Otherwise a transaction held the lock for longer than `writeLockTimeout`, for example a hook that awaits a slow API call before the write returns. Shorten the transaction, by moving the slow work out of the hook, or raise `writeLockTimeout`.
+Otherwise a transaction held the lock and did nothing for longer than `writeLockTimeout`, for example in a hook that awaits a slow API call before the write returns. Move the slow work out of the hook, or raise `writeLockTimeout`.
 
 If a commit fails, for example on a deferred foreign key, the adapter rolls the transaction back and the operation rejects with the commit error, so nothing reports success without being saved.
 
@@ -514,7 +519,7 @@ You can then verify that they're being used by checking the logs in your Cloudfl
 
 Write-Ahead Logging (WAL) is on by default for `file:` databases. In WAL mode, reads don't wait for a write that's committing, and a large transaction doesn't block reads.
 
-- **Turn it off.** Pass `wal: false` to use SQLite's rollback journal instead. A database that ran in WAL switches back at startup. If another process has the database open then, it stays in WAL and the adapter logs a warning.
+- **Turn it off.** Pass `wal: false` to use SQLite's rollback journal instead. A long write then holds up every other request until it ends. A database that ran in WAL switches back at startup. If another process has the database open then, it stays in WAL and the adapter logs a warning.
 - **Keep the three files together.** WAL keeps two files beside the database, ending in `-wal` and `-shm`. Back up, move, or delete all three together.
 
 ```ts title="Example SQLite Adapter with WAL"
