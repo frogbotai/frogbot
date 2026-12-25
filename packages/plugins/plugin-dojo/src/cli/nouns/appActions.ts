@@ -1,10 +1,8 @@
-import { lstat, open, rm } from 'node:fs/promises';
+import { lstat } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import type { ReadableStream } from 'node:stream/web';
 
 import type { Verb } from '../command.js';
+import { download } from '../data/download.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, segment } from '../dojo.js';
 import { dojoStop, ShareError } from '../error.js';
@@ -77,25 +75,6 @@ async function listTrash(dojo: DojoClient): Promise<TrashedApp[]> {
   });
 
   return apps;
-}
-
-async function download(response: Response, path: string): Promise<number> {
-  const file = await open(path, 'wx', 0o600).catch((error: Error) => {
-    throw new ShareError(`Couldn't create ${path}: ${error.message}`);
-  });
-
-  try {
-    await pipeline(
-      Readable.fromWeb(response.body as ReadableStream<Uint8Array>),
-      file.createWriteStream(),
-    );
-  } catch (error) {
-    await rm(path, { force: true });
-
-    throw new ShareError(`The data download stopped: ${(error as Error).message}`);
-  }
-
-  return (await lstat(path)).size;
 }
 
 /** `apps` verbs beyond the basics: run, stop and keep an app, read its AI spend, Trash and data. */

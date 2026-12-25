@@ -1,5 +1,4 @@
 import { randomBytes } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
 import { lstat, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
@@ -9,6 +8,7 @@ import type { ReadableStream } from 'node:stream/web';
 import { x } from 'tar';
 
 import type { VerbInput } from './command.js';
+import { download } from './data/download.js';
 import { unzipTo, ZipError } from './data/unzip.js';
 import { takeUploadFolders } from './data/uploadFolders.js';
 import type { DojoClient } from './dojo.js';
@@ -144,19 +144,14 @@ async function pullData(
     throw await dojoStop(response, "Couldn't download the app's data");
   }
 
-  const download = await mkdtemp(join(cwd, '.frogbot-data-'));
-  const zip = join(download, 'data.zip');
+  const temp = await mkdtemp(join(cwd, '.frogbot-data-'));
+  const zipPath = join(temp, 'data.zip');
 
   try {
-    await pipeline(
-      Readable.fromWeb(response.body as ReadableStream<Uint8Array>),
-      createWriteStream(zip),
-    ).catch((error: unknown) => {
-      throw new ShareError(`The data download stopped: ${(error as Error).message}`);
-    });
+    await download(response, zipPath);
 
     const unpack = (place: (name: string) => string | undefined) =>
-      unzipTo({ path: zip, folder, place }).catch((error: unknown) => {
+      unzipTo({ path: zipPath, folder, place }).catch((error: unknown) => {
         if (error instanceof ZipError) {
           throw new ShareError(`Couldn't unpack the app's data: ${error.message}.`);
         }
@@ -175,7 +170,7 @@ async function pullData(
 
     return { databaseBytes: database?.size ?? 0, files: files.length };
   } finally {
-    await rm(download, { recursive: true, force: true });
+    await rm(temp, { recursive: true, force: true });
   }
 }
 
