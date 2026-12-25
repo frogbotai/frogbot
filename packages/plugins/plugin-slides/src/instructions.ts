@@ -1,4 +1,7 @@
-import type { SkillConfig } from 'frogbot';
+import type { SkillConfig, SkillResource } from 'frogbot';
+
+import { SLIDE_ICON_NAMES } from './icons.js';
+import { SLIDE_LIMITS } from './schema.js';
 
 /**
  * Concise always-on instructions attached to `slidesArtifact.instructions`.
@@ -27,8 +30,8 @@ const FORMAT_REFERENCE = `# Slide HTML & CSS Format
 - Footer band: ONE pinned 24px row at \`bottom: 64px\`; when present, use \`padding: 128px 128px 160px\` so flow stops at y=920.
 - Stacking: paint order is HTML source order (no \`z-index\`). Put full-bleed pinned backdrops first.
 - Allowed tags: \`section\`, \`h1\`-\`h3\`, \`p\`, \`ul\`, \`ol\`, \`li\`, \`br\`, \`b\`, \`i\`, \`u\`, \`s\`, \`a\` (http/https only), \`span\`, \`div\`, \`img\`, \`table\`/\`thead\`/\`tbody\`/\`tr\`/\`th\`/\`td\`, \`svg\` (<=52 KB, no script/foreignObject/external URLs; use pinned \`<p>\` over SVGs for crisp labels), \`hr\`, \`<x-shape>\`, \`<x-icon>\`, \`<x-connector>\`, \`<x-embed>\` (<=16 KB, <=8/slide), trailing \`<aside>\` for speaker notes.
-- 31 \`<x-icon name="...">\` icons: Activity, Book, Chart, Chat, Check, CheckCircle, Clock, Cloud, Code, Database, Globe, GraduationCap, Home, Key, Lightbulb, Lightning, Link, Lock, PaperPlane, Play, Search, Settings, Star, ThumbsUp, Tool, Trust, Users, Verified, Warning, Wrench, Sparkles.
-- Caps: <=200 elements/slide, <=15 nested \`<div>\`s, <=24 positioned children per host, <=4,000-char speaker notes, <=100x64 tables, <=32 font faces (\`https://fonts.googleapis.com/css2?...\`).
+- ${SLIDE_ICON_NAMES.length} \`<x-icon name="...">\` icons: ${SLIDE_ICON_NAMES.join(', ')}.
+- Caps: <=${SLIDE_LIMITS.maxElementsPerSlide} elements/slide (table cells count), <=${SLIDE_LIMITS.maxDivNesting} nested \`<div>\`s, <=${SLIDE_LIMITS.maxNotesLength}-char speaker notes, <=${SLIDE_LIMITS.maxFaces} font faces (\`https://fonts.googleapis.com/css2?...\`).
 - Never use \`@import\`, \`expression()\`, \`javascript:\`, or \`<script>\` outside \`<x-embed>\`.`;
 
 const LAYOUT_REFERENCE = `# Slide Layout Idioms
@@ -68,6 +71,38 @@ const MOTION_REFERENCE = `# Motion, Fragments & Transitions
 - **Entrance motion**: Use CSS \`@keyframes\` and \`animation\` in \`deck.css\`, animating only \`opacity\`, \`transform\`, \`background-color\`, \`border-color\`, \`filter\`, or \`box-shadow\`. Make the plain rule the finished state (so editor, PDF, and PPTX look right) and put the starting state in \`from\` or \`@starting-style\`. Stage arrivals with \`animation-delay\` so the slide settles within ~1 second.
 - **Click-paced reveals**: Add \`class="fragment"\` (optional \`data-fragment-index="1"\`) to elements that should reveal step-by-step in Present mode. Style hidden state on \`.fragment\` and revealed state on \`.fragment.visible\` / \`.fragment.current-fragment\`.`;
 
+const REFERENCES: SkillResource[] = [
+  {
+    path: 'format.md',
+    description:
+      'Slide HTML/CSS format, canvas dimensions, allowed tags, custom elements, and limits',
+    content: FORMAT_REFERENCE,
+  },
+  {
+    path: 'layout.md',
+    description:
+      'Flow vs. pinned placement, flex/grid idioms, heading stability, and space budgeting',
+    content: LAYOUT_REFERENCE,
+  },
+  {
+    path: 'craft.md',
+    description:
+      'Presentation design craft: outlines, palettes, typography, contrast, and speaker notes',
+    content: CRAFT_REFERENCE,
+  },
+  {
+    path: 'diagrams.md',
+    description: 'Diagrams, connectors, SVG charts with real text labels, and icons',
+    content: DIAGRAMS_REFERENCE,
+  },
+  {
+    path: 'motion.md',
+    description:
+      'Slide transitions (fade/push/magic), entrance keyframes, and reveal.js click fragments',
+    content: MOTION_REFERENCE,
+  },
+];
+
 /**
  * Full on-demand authoring skill (`SkillConfig`) modeled directly on Claude Desktop 19.39161.1's
  * Slides `SKILL.md` and `reference/*.md`.
@@ -76,36 +111,6 @@ export const slidesSkill: SkillConfig = {
   slug: 'slides',
   description:
     'Presentation design and authoring guide for creating, styling, and revising 16:9 / 4:3 HTML/CSS slide decks.',
-  instructions: SLIDES_ARTIFACT_INSTRUCTIONS,
-  resources: [
-    {
-      path: 'format.md',
-      description:
-        'Slide HTML/CSS format, canvas dimensions, allowed tags, custom elements, and limits',
-      content: FORMAT_REFERENCE,
-    },
-    {
-      path: 'layout.md',
-      description:
-        'Flow vs. pinned placement, flex/grid idioms, heading stability, and space budgeting',
-      content: LAYOUT_REFERENCE,
-    },
-    {
-      path: 'craft.md',
-      description:
-        'Presentation design craft: outlines, palettes, typography, contrast, and speaker notes',
-      content: CRAFT_REFERENCE,
-    },
-    {
-      path: 'diagrams.md',
-      description: 'Diagrams, connectors, SVG charts with real text labels, and icons',
-      content: DIAGRAMS_REFERENCE,
-    },
-    {
-      path: 'motion.md',
-      description:
-        'Slide transitions (fade/push/magic), entrance keyframes, and reveal.js click fragments',
-      content: MOTION_REFERENCE,
-    },
-  ],
+  instructions: `Load the reference file for what you are building:\n${REFERENCES.map(({ path, description }) => `- ${path}: ${description}`).join('\n')}`,
+  resources: REFERENCES,
 };

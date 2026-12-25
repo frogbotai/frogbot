@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { versionConflict } from '../../../../packages/frogbot/src/artifacts/collection.js';
-import { artifactTools } from '../../../../packages/frogbot/src/artifacts/tools.js';
+import {
+  artifactTools,
+  updateChatArtifact,
+} from '../../../../packages/frogbot/src/artifacts/tools.js';
 import type { AnyArtifactKind } from '../../../../packages/frogbot/src/artifacts/types.js';
 import type { ToolCtx } from '../../../../packages/frogbot/src/tools/types.js';
 
@@ -54,6 +57,28 @@ describe('artifact tool conflicts', () => {
     expect(
       await tool('artifact_edit')({ id: 7, baseRevision: 2, find: 'raw', replace: 'x' }, ctx),
     ).toMatchObject({ code: 'version_conflict', latestContent: 'compact:17' });
+  });
+
+  it('a stale base revision never calls update', async () => {
+    const update = vi.fn();
+    const ctx = ctxWith(() => Promise.reject(new Error('unreachable')));
+
+    expect(await updateChatArtifact(ctx, deck, { id: 7, baseRevision: 2, update })).toMatchObject({
+      code: 'version_conflict',
+      latestContent: 'compact:17',
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('refuses to update an artifact of another kind', async () => {
+    const update = vi.fn();
+    const ctx = ctxWith(() => Promise.reject(new Error('unreachable')));
+    const notes = { ...deck, slug: 'notes' } as AnyArtifactKind;
+
+    await expect(
+      updateChatArtifact(ctx, notes, { id: 7, baseRevision: 3, update }),
+    ).rejects.toThrow("Artifact 7 is a 'deck' artifact, not 'notes'.");
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('takes an artifact pointer as the id, and refuses another kind of pointer', async () => {

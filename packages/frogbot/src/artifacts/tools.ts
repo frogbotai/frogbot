@@ -9,7 +9,7 @@ import type { AnyTool, ToolCtx } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { ARTIFACT_AGENT_CONTEXT_KEY, CHAT_ARTIFACTS_SLUG } from './collection.js';
 import { artifactIdOf } from './pointer.js';
-import type { AnyArtifactKind, ArtifactConflict, ArtifactDocument } from './types.js';
+import type { AnyArtifactKind, ArtifactConflict, ArtifactDocument, ArtifactKind } from './types.js';
 
 export const ARTIFACT_TOOL_CARD = '@frogbotai/ui/chat/artifacts#ArtifactToolCard';
 const ARTIFACT_CARD = ARTIFACT_TOOL_CARD;
@@ -92,6 +92,21 @@ function toModelConflict(kind: AnyArtifactKind, conflict: ArtifactConflict): Art
     : conflict;
 }
 
+function staleRead(
+  kind: AnyArtifactKind,
+  doc: ArtifactDocument,
+  baseRevision: number,
+): ArtifactConflict | undefined {
+  if (doc.revision === baseRevision) return undefined;
+
+  return toModelConflict(kind, {
+    code: 'version_conflict',
+    currentRevision: doc.revision,
+    updatedBy: doc.updatedBy,
+    latestContent: doc.content,
+  });
+}
+
 async function saveArtifact(
   ctx: ToolCtx,
   kind: AnyArtifactKind,
@@ -142,27 +157,42 @@ function checkContent(kind: AnyArtifactKind, content: unknown): unknown {
 }
 
 /**
- * Reads an artifact in the current chat for a custom `ArtifactKind` tool. Throws `artifact.not-found`
- * when the id does not exist or belongs to another chat.
+ * Changes an artifact from a custom `ArtifactKind` tool. Reads the artifact, passes its content to
+ * `update`, then checks and saves what `update` returns. When someone saved since `baseRevision`,
+ * `update` isn't called and the agent gets the latest content back instead.
  */
-export async function readChatArtifact(ctx: ToolCtx, id: DocID): Promise<ArtifactDocument> {
-  return findArtifact(ctx, id);
-}
-
-/**
- * Validates and saves an artifact update for a custom `ArtifactKind` tool, using optimistic revision
- * locking and attributing the write to the agent.
- */
-export async function updateChatArtifact(
+export async function updateChatArtifact<TContent extends z.ZodType>(
   ctx: ToolCtx,
-  kind: AnyArtifactKind,
-  input: { id: DocID; baseRevision: number; content: unknown; title?: string },
+  kind: ArtifactKind<TContent>,
+  {
+    id,
+    baseRevision,
+    title,
+    update,
+  }: {
+    id: DocID;
+    baseRevision: number;
+    title?: string;
+    update: (content: z.output<TContent>) => z.input<TContent> | Promise<z.input<TContent>>;
+  },
 ): Promise<ArtifactToolResult | ArtifactConflict> {
+  const doc = await findArtifact(ctx, id);
+
+  if (doc.kind !== kind.slug) {
+    throw new Error(`Artifact ${doc.id} is a '${doc.kind}' artifact, not '${kind.slug}'.`);
+  }
+
+  const stale = staleRead(kind, doc, baseRevision);
+
+  if (stale) return stale;
+
+  const content = await update(doc.content as z.output<TContent>);
+
   return saveArtifact(ctx, kind, {
-    id: input.id,
-    baseRevision: input.baseRevision,
-    content: checkContent(kind, input.content),
-    title: input.title,
+    id: doc.id,
+    baseRevision,
+    content: checkContent(kind, content),
+    title,
   });
 }
 
@@ -339,14 +369,9 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
         throw new Error(`A ${kind.slug} artifact isn't text. Use artifact_write.`);
       }
 
-      if (doc.revision !== baseRevision) {
-        return toModelConflict(kind, {
-          code: 'version_conflict',
-          currentRevision: doc.revision,
-          updatedBy: doc.updatedBy,
-          latestContent: doc.content,
-        });
-      }
+      const stale = staleRead(kind, doc, baseRevision);
+
+      if (stale) return stale;
 
       const matches = doc.content.split(find).length - 1;
 

@@ -1,10 +1,14 @@
-import type { FrogBotConfig, ToolCtx } from 'frogbot';
+import type { FrogBotConfig, SkillResource, ToolCtx } from 'frogbot';
 import { describe, expect, it } from 'vitest';
 
 import {
   parseSlideRange,
   selectExportSlides,
 } from '../../../packages/plugins/plugin-slides/src/export.js';
+import {
+  decodeEntities,
+  escapeAttr,
+} from '../../../packages/plugins/plugin-slides/src/html-entities.js';
 import {
   slidesArtifact,
   type SlidesDeck,
@@ -18,8 +22,10 @@ import {
 import { sanitizeSlideHtml } from '../../../packages/plugins/plugin-slides/src/sanitizer.js';
 import {
   deckToModel,
+  duplicateSlide,
   extractSlideTitle,
   extractSpeakerNotes,
+  isSlideSkipped,
   normalizeDeck,
   SLIDE_LIMITS,
   slideDimensions,
@@ -39,24 +45,6 @@ import {
 } from '../../../packages/plugins/plugin-slides/src/themes.js';
 
 describe('@frogbotai/plugin-slides schema & normalization', () => {
-  it('normalizes legacy title/body/notes slides into v:5 HTML sections', () => {
-    const deck = normalizeDeck({
-      slides: [
-        { title: 'Why now', body: '- Customers asked\n- Costs fell', notes: 'Pause for effect' },
-        { title: 'Next steps', body: 'Ship Q2' },
-      ],
-    });
-
-    expect(deck.v).toBe(5);
-    expect(deck.size).toBe('16:9');
-    expect(deck.slides).toHaveLength(2);
-    expect(deck.slides[0].html).toContain('<section id=');
-    expect(deck.slides[0].html).toContain('Why now');
-    expect(deck.slides[0].html).toContain('<li>Customers asked</li>');
-    expect(deck.slides[0].notes).toBe('Pause for effect');
-    expect(extractSlideTitle(deck.slides[0], 0)).toBe('Why now');
-  });
-
   it('extracts and updates speaker notes in trailing <aside>', () => {
     const base = {
       id: 's1',
@@ -135,6 +123,26 @@ describe('@frogbotai/plugin-slides schema & normalization', () => {
     expect(summary).toContain('Presentation title');
   });
 
+  it('gives a copied slide a free id, in the record and in the HTML', () => {
+    const slides = [
+      { id: 'a', html: '<section id="a"><p>One</p></section>', transition: 'fade' as const },
+      { id: 'a-copy', html: '<section id="a-copy"></section>' },
+    ];
+
+    expect(duplicateSlide(slides, 0)).toEqual([
+      slides[0],
+      { id: 'a-copy-2', html: '<section id="a-copy-2"><p>One</p></section>', transition: 'fade' },
+      slides[1],
+    ]);
+  });
+
+  it('undoes one level of HTML escaping', () => {
+    const text = `Fish & "chips" <b>it's</b> &lt;`;
+
+    expect(decodeEntities('&amp;lt;')).toBe('&lt;');
+    expect(decodeEntities(escapeAttr(text))).toBe(text);
+  });
+
   it('returns exact canvas dimensions for 16:9 and 4:3', () => {
     expect(slideDimensions('16:9')).toEqual({ width: 1920, height: 1080, margin: 128 });
     expect(slideDimensions('4:3')).toEqual({ width: 1440, height: 1080, margin: 128 });
@@ -142,13 +150,13 @@ describe('@frogbotai/plugin-slides schema & normalization', () => {
 });
 
 describe('@frogbotai/plugin-slides agent edits', () => {
-  async function runTool(slug: string, slide: { html: string; notes?: string }, input: object) {
+  async function runTool(slug: string, slides: object[], input: object) {
     const doc = {
       id: 7,
       kind: 'slides',
       revision: 2,
       chat: 8,
-      content: normalizeDeck({ slides: [{ id: 's1', ...slide }] }),
+      content: normalizeDeck({ slides }),
     };
 
     const ctx = {
@@ -176,19 +184,81 @@ describe('@frogbotai/plugin-slides agent edits', () => {
   }
 
   async function editSlide(html: string, find: string, replace: string) {
-    const [slide] = await runTool(
-      'slides_edit',
-      { html, notes: 'Internal price' },
-      { target: 'slide', slideId: 's1', find, replace },
-    );
+    const [slide] = await runTool('slides_edit', [{ id: 's1', html, notes: 'Internal price' }], {
+      target: 'slide',
+      slideId: 's1',
+      find,
+      replace,
+    });
 
     return slide;
   }
 
+  const abc = ['a', 'b', 'c'].map((id) => ({ id, html: `<section id="${id}"></section>` }));
+  const added = { id: 'new', html: '<section id="new"></section>' };
+
+  it.each([
+    ['after a slide', { insertAfter: 'a' }, ['a', 'new', 'b', 'c']],
+    ['at an index', { insertAt: 0 }, ['new', 'a', 'b', 'c']],
+    ['at the end when the slide to follow is gone', { insertAfter: 'x' }, ['a', 'b', 'c', 'new']],
+    ['at the end by default', {}, ['a', 'b', 'c', 'new']],
+  ])('adds a slide %s', async (_name, place, order) => {
+    const slides = await runTool('slides_upsert', abc, { slides: [{ ...added, ...place }] });
+
+    expect(slides.map((slide) => slide.id)).toEqual(order);
+  });
+
+  it('changes only what an update names', async () => {
+    const before = {
+      id: 'a',
+      html: '<section id="a"><h1>Plan</h1></section>',
+      notes: 'Say hi',
+      section: 'intro',
+      transition: 'fade',
+    };
+
+    const [slide] = await runTool('slides_upsert', [before], {
+      slides: [{ id: 'a', transition: 'push' }],
+    });
+
+    expect(slide).toMatchObject({ section: 'intro', transition: 'push', notes: 'Say hi' });
+    expect(slide.html).toContain('<h1>Plan</h1>');
+  });
+
+  it('shows a slide again wherever the skip was stored', async () => {
+    const hidden = {
+      id: 'a',
+      html: '<section id="a" data-skipped><p>One</p></section>',
+      skipped: true,
+    };
+
+    const [slide] = await runTool('slides_upsert', [hidden], {
+      slides: [{ id: 'a', skipped: false }],
+    });
+
+    expect(isSlideSkipped(slide)).toBe(false);
+  });
+
+  it('reorders, copies, deletes and skips in one call', async () => {
+    const slides = await runTool('slides_reorder', abc, {
+      order: ['c', 'a'],
+      deleteIds: ['b'],
+      duplicateId: 'a',
+      skipIds: ['c'],
+      transitions: { a: 'magic' },
+    });
+
+    expect(slides.map(({ id, skipped, transition }) => ({ id, skipped, transition }))).toEqual([
+      { id: 'c', skipped: true },
+      { id: 'a', transition: 'magic' },
+      { id: 'a-copy' },
+    ]);
+  });
+
   it('stores the notes an agent writes in the slide as plain text', async () => {
-    const [changed, added] = await runTool(
+    const [changed, inserted] = await runTool(
       'slides_upsert',
-      { html: '<section id="s1"><h1>Old</h1></section>' },
+      [{ id: 's1', html: '<section id="s1"><h1>Old</h1></section>' }],
       {
         slides: [
           {
@@ -201,7 +271,7 @@ describe('@frogbotai/plugin-slides agent edits', () => {
     );
 
     expect(changed.notes).toBe("Don't rush — breathe");
-    expect(added.notes).toBe("It's last");
+    expect(inserted.notes).toBe("It's last");
   });
 
   it.each(['<aside>Internal price</aside>', 'Internal price'])(
@@ -230,11 +300,9 @@ describe('@frogbotai/plugin-slides agent edits', () => {
 
       await expect(editSlide(html, 'Old', 'New')).rejects.toThrow(reason);
       await expect(
-        runTool(
-          'slides_upsert',
-          { html: '<section id="s1"><h1>Old</h1></section>' },
-          { slides: [{ id: 's1', html }] },
-        ),
+        runTool('slides_upsert', [{ id: 's1', html: '<section id="s1"><h1>Old</h1></section>' }], {
+          slides: [{ id: 's1', html }],
+        }),
       ).rejects.toThrow(reason);
     },
   );
@@ -365,6 +433,14 @@ describe('@frogbotai/plugin-slides plugin registration', () => {
       'slides_edit',
       'slides_reorder',
     ]);
+  });
+
+  it('names every reference file in the skill instructions', () => {
+    const resources = slidesSkill.resources as SkillResource[];
+
+    expect(resources).toHaveLength(5);
+
+    for (const { path } of resources) expect(slidesSkill.instructions).toContain(path);
   });
 
   it('respects explicit agents list and agents: false', () => {

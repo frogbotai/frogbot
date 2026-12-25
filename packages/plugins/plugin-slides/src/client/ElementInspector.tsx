@@ -10,8 +10,9 @@ import {
   toggleElementLock,
   type ZOrderDirection,
 } from '../html-patch.js';
-import type { SlideRecord, SlidesDeck } from '../schema.js';
-import { contrastRatio, CURATED_GOOGLE_FONTS, suggestReadableShade } from '../themes.js';
+import { slideDimensions, type SlideRecord, type SlidesDeck } from '../schema.js';
+import { CURATED_GOOGLE_FONTS } from '../theme-presets.js';
+import { contrastRatio, suggestReadableShade } from '../themes.js';
 import { type SelectedElementInfo, selectionName } from './canvas-geometry.js';
 import { ElementTypeControls } from './ElementTypeControls.js';
 import { AlignmentSample } from './TextFormatToolbar.js';
