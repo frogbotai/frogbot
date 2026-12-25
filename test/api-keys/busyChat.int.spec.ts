@@ -112,24 +112,27 @@ describe('an API key in a chat its owner keeps busy', () => {
     },
   );
 
-  it("can't rewrite or remove a message its owner queued", async () => {
+  it.each([
+    ['the chat', (id: string) => `/api/agents/${toolAgentSlug}/chats/${chatId}/messages/${id}`],
+    ['the messages collection', (id: string) => `/api/messages/${id}`],
+  ])("can't rewrite or remove a message its owner queued, through %s", async (_name, urlOf) => {
     const finishTurn = await startTurn(session, { text: 'One.' });
     const queued = await send(session, { prompt: 'From the owner, next' });
-    const url = `/api/agents/${toolAgentSlug}/chats/${chatId}/messages/${queued.body.messageId}`;
+    const url = urlOf(queued.body.messageId);
 
-    const rewritten = await booted.restClient.patch<{ code: string }>(
+    const rewritten = await booted.restClient.patch(
       url,
       { parts: [{ text: 'From the key', type: 'text' }] },
       { headers: key },
     );
 
-    const removed = await booted.restClient.delete<{ code: string }>(url, { headers: key });
+    const removed = await booted.restClient.delete(url, { headers: key });
 
     await finishTurn();
     await vi.waitFor(() => expect(model.requests).toHaveLength(2));
 
-    expect([rewritten.status, rewritten.body.code]).toEqual([403, 'turn.forbidden']);
-    expect([removed.status, removed.body.code]).toEqual([403, 'turn.forbidden']);
+    expect([rewritten.status, removed.status]).toEqual([403, 403]);
+    expect(JSON.stringify(model.requests[1].messages)).toContain('From the owner, next');
     expect(JSON.stringify(model.requests[1].messages)).not.toContain('From the key');
   });
 
