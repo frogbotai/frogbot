@@ -1,3 +1,5 @@
+'use client';
+
 import { createContext } from 'react';
 
 /** One field of a changed record, as core stores it. A value is `null` when empty. */
