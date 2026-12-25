@@ -16,7 +16,7 @@ import {
 import type { FileViewer } from '@frogbotai/ui/chat';
 import type { ArtifactKinds } from '@frogbotai/ui/chat/artifacts';
 import { FolderIcon } from '@frogbotai/ui/icons';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type {
   DriveArtifactKindInfo,
@@ -29,27 +29,12 @@ import type { DriveAdapter, DriveLocation } from './adapter.js';
 import { DriveHeader, VIEW_LABELS } from './DriveHeader.js';
 import { type DriveItemAction, DriveItems, DriveSelection } from './DriveItems.js';
 import { DriveLoading } from './DriveLoading.js';
-import { DrivePanel, type DrivePanelTab, type DrivePanelTabName, TAB_NAMES } from './DrivePanel.js';
+import { DrivePanel, type DrivePanelTab } from './DrivePanel.js';
 import { FolderPicker } from './FolderPicker.js';
 import { itemKey, toItem } from './format.js';
 import { NameDialog } from './NameDialog.js';
 import { readLocation, useDriveList, useUploads, writeLocation } from './use-drive.js';
-
-const PREFERENCE_KEY = 'frogbot:drive';
-
-type DrivePreference = { layout?: 'list' | 'grid'; panelTab?: DrivePanelTabName };
-
-function readPreference(value: unknown): DrivePreference {
-  if (!value || typeof value !== 'object') return {};
-
-  const { layout, panelTab } = value as Record<string, unknown>;
-  const tab = TAB_NAMES.find((name) => name === panelTab);
-
-  return {
-    ...(layout === 'grid' || layout === 'list' ? { layout } : {}),
-    ...(tab ? { panelTab: tab } : {}),
-  };
-}
+import { useDrivePreference } from './use-drive-preference.js';
 
 export type DrivePageProps = {
   adapter: DriveAdapter;
@@ -75,7 +60,7 @@ function pluralLabel(label: string): string {
 function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: DrivePageProps) {
   const panel = useSidePanel();
   const [location, setLocation] = useState<DriveLocation>(() => initialLocation ?? readLocation());
-  const [saved, setSaved] = useState<DrivePreference>({});
+  const { saved, remember } = useDrivePreference(adapter);
   const layout = saved.layout ?? 'grid';
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [renaming, setRenaming] = useState<string>();
@@ -91,7 +76,6 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
   const [user, setUser] = useState<string | number>();
   const [configuredKinds, setConfiguredKinds] = useState<DriveArtifactKindInfo[]>([]);
   const [naming, setNaming] = useState(false);
-  const picked = useRef<DrivePreference>({});
 
   const activeView: DriveView = location.folder ? 'all' : (location.view ?? 'all');
   const effectiveLocation = useMemo<DriveLocation>(
@@ -114,19 +98,6 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
   const activeType: DriveTypeFilter = location.type ?? 'all';
 
   useEffect(() => {
-    adapter.preferences?.get(PREFERENCE_KEY).then(
-      (value) => {
-        const merged = { ...readPreference(value), ...picked.current };
-
-        setSaved(merged);
-
-        if (Object.keys(picked.current).length) {
-          adapter.preferences?.set(PREFERENCE_KEY, merged).catch(() => undefined);
-        }
-      },
-      () => undefined,
-    );
-
     adapter.config().then(
       ({ artifactKinds: kinds, user: id }) => {
         setUser(id);
@@ -134,7 +105,9 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
       },
       () => undefined,
     );
+  }, [adapter]);
 
+  useEffect(() => {
     const pop = () => {
       setLocation(readLocation());
       setSelected(new Set());
@@ -143,16 +116,7 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
     window.addEventListener('popstate', pop);
 
     return () => window.removeEventListener('popstate', pop);
-  }, [adapter]);
-
-  const remember = (next: DrivePreference) => {
-    const value = { ...saved, ...next };
-
-    picked.current = { ...picked.current, ...next };
-
-    setSaved(value);
-    adapter.preferences?.set(PREFERENCE_KEY, value).catch(() => undefined);
-  };
+  }, []);
 
   const go = useCallback((next: DriveLocation, options?: { replace?: boolean }) => {
     writeLocation(next, options);
