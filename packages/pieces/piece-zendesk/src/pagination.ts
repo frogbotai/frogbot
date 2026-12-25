@@ -139,7 +139,7 @@ type ListRequest<T> = {
   item: z.ZodType<T>;
   limit: number;
   cursor?: string;
-  paginated: boolean;
+  paginated?: boolean;
   query?: Record<string, string | number | boolean | undefined>;
   signal?: AbortSignal;
 };
@@ -147,7 +147,7 @@ type ListRequest<T> = {
 /** One page of a cursor-paginated list: `page[size]`/`page[after]` and `meta`. */
 export async function listPage<T>(
   client: ZendeskClient,
-  { path, key, item, limit, cursor, paginated, query, signal }: ListRequest<T>,
+  { path, key, item, limit, cursor, paginated = true, query, signal }: ListRequest<T>,
 ) {
   const body = await client.json({
     path,
@@ -168,4 +168,19 @@ export async function listPage<T>(
       limit,
     },
   };
+}
+
+/** Every page's records, 100 at a time, fetching a page only when the loop asks for it. */
+export async function* listPages<T>(
+  client: ZendeskClient,
+  request: Omit<ListRequest<T>, 'cursor' | 'limit' | 'paginated'>,
+) {
+  let cursor: string | undefined;
+
+  do {
+    const { data, pagination } = await listPage(client, { ...request, limit: 100, cursor });
+
+    yield data;
+    cursor = pagination.nextCursor ?? undefined;
+  } while (cursor);
 }

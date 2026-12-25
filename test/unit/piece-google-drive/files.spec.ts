@@ -114,7 +114,7 @@ describe('Google Drive files through the SDK', () => {
     ).resolves.toEqual({
       id: 'saved',
       url: '/api/files/saved/report.txt',
-      name: 'report.txt',
+      filename: 'report.txt',
       mimeType: 'text/plain',
       size: 4,
     });

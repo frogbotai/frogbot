@@ -109,7 +109,7 @@ describe('Google Drive permissions', () => {
     {
       type: 'file',
       mimeType: 'text/plain',
-      download: expect.objectContaining({ id: 'saved', name: 'report.txt', size: 14 }),
+      download: expect.objectContaining({ id: 'saved', filename: 'report.txt', size: 14 }),
       saved: [Buffer.from('public content')],
     },
   ])(

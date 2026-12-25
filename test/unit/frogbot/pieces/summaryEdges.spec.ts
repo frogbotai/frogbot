@@ -7,7 +7,12 @@ vi.mock(
   () => import('../../../../packages/pieces/piece-google/src/index.js'),
 );
 
-import { bare, host, quoted } from '../../../../packages/frogbot/src/exports/pieces.js';
+vi.mock(
+  '@frogbotai/piece-http',
+  () => import('../../../../packages/pieces/piece-http/src/index.js'),
+);
+
+import { bare, host, quoted, times } from '../../../../packages/frogbot/src/exports/pieces.js';
 import { pieceFactoryDefinition } from '../../../../packages/frogbot/src/pieces/definePiece.js';
 import type { PieceActionDefinition } from '../../../../packages/frogbot/src/pieces/types.js';
 import { createAirtable } from '../../../../packages/pieces/piece-airtable/src/index.js';
@@ -158,6 +163,13 @@ describe('piece summary edge cases', () => {
     expect(bare('  OPS-12 ', (key) => `got ${key}`, 'none')).toBe('got OPS-12');
     expect(bare('  ', (key) => key, 'none')).toBe('none');
     expect(Array.from(bare('a'.repeat(100), (key) => key, 'none'))).toHaveLength(80);
+  });
+
+  it('says how many times a call with no subject ran', () => {
+    const summary = times('listed users');
+
+    expect(summary({ calls: [{}] })).toBe('listed users');
+    expect(summary({ calls: [{}, {}, {}] })).toBe('listed users 3 times');
   });
 
   it('gives a URL’s host without www., and nothing for a URL with no host', () => {

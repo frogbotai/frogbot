@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { isPrivateAddress } from '../../../packages/pieces/piece-http/src/address.js';
 import { createHttp } from '../../../packages/pieces/piece-http/src/index.js';
+import { privateAddresses, publicAddresses } from '../../__helpers/shared/privateAddresses.js';
 
 vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
@@ -130,24 +131,13 @@ describe('private addresses', () => {
     ).rejects.toThrow(/private, loopback or link-local address.*allowPrivateNetwork/s);
   });
 
-  it.each([
-    '::7f00:1',
-    '64:ff9b::7f00:1',
-    '::ffff:0:7f00:1',
-    '2002:7f00:1::',
-    '::ffff:a9fe:a9fe',
-    'fd00::1',
-    'fe80::1',
-  ])('treats %s as private', (address) => {
+  it.each(privateAddresses)('treats %s as private', (address) => {
     expect(isPrivateAddress(address)).toBe(true);
   });
 
-  it.each(['8.8.8.8', '2606:4700:4700::1111', '64:ff9b::808:808', '2002:808:808::'])(
-    'treats %s as public',
-    (address) => {
-      expect(isPrivateAddress(address)).toBe(false);
-    },
-  );
+  it.each(publicAddresses)('treats %s as public', (address) => {
+    expect(isPrivateAddress(address)).toBe(false);
+  });
 
   it('connects only to the address it checked, so a host that rebinds to a private address is never reached', async () => {
     const port = await listen(createServer((_req, res) => res.end('internal secret')));
@@ -378,6 +368,18 @@ describe('fetchPage', () => {
     });
 
     expect(result.title).toBe('Frogs\u2019 guide \u2014 &lt;b&gt; &#39;');
+  });
+
+  it('decodes every entity once in plain text', async () => {
+    const result = await http.fetchPage({
+      input: {
+        url: await serve('<p>Frogs&rsquo; guide &mdash; &amp;lt;b&amp;gt;&nbsp;&nbsp;ok</p>'),
+        format: 'text',
+      },
+      req: {} as never,
+    });
+
+    expect(result.content).toBe('Frogs\u2019 guide \u2014 &lt;b&gt; ok');
   });
 
   it('keeps the title intact when lowercasing would change its length', async () => {

@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-
+import { payloadDedupeKey } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { definePollingTrigger, defineWebhookTrigger } from './define.js';
@@ -63,12 +62,7 @@ function webhookTrigger<const TSlug extends string, TInput extends z.ZodObject>(
 
       const card = cardOutput.parse(await client.getCard(cardId));
 
-      return [
-        {
-          dedupeKey: createHash('sha256').update(JSON.stringify(delivery)).digest('hex'),
-          data: card,
-        },
-      ];
+      return [{ dedupeKey: payloadDedupeKey(delivery), data: card }];
     },
   });
 }

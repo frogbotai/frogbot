@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { PendingCall } from '../../../../packages/frogbot/src/chat/turn/types.js';
 import { question } from '../../../../packages/frogbot/src/tools/question.js';
 import { createGitHubAdapter } from '../../../../packages/pieces/piece-github/node_modules/@chat-adapter/github/dist/index.js';
-import { githubQuestions } from '../../../../packages/pieces/piece-github/src/questions/index.js';
+import { githubQuestions } from '../../../../packages/pieces/piece-github/src/questions.js';
 import {
   assertGithubTraffic,
   type GithubApi,

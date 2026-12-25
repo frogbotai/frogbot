@@ -1275,6 +1275,11 @@
     "type": "import('frogbot/tools').MCPServerToolOptions"
   },
   {
+    "page": "pieces/channel-questions",
+    "heading": "Answer with a comment",
+    "type": "import('frogbot/pieces').CommentHost"
+  },
+  {
     "page": "pieces/discord",
     "heading": "Connect an agent",
     "type": "Parameters<typeof import('@frogbotai/piece-discord').createDiscord>[0]"

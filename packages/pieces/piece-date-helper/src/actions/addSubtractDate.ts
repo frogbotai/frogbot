@@ -50,8 +50,6 @@ export const addSubtractDate = defineAction({
     for (const match of value.expression.matchAll(expressionPattern)) {
       const [text, sign, amount, rawUnit] = match;
 
-      if (!sign || !amount || !rawUnit) continue;
-
       matched += text.replaceAll(/\s/g, '');
 
       const unit = rawUnit.toLowerCase().replace(/s$/, '') as ManipulateType;

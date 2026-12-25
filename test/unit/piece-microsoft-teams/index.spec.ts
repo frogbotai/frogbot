@@ -6,11 +6,13 @@ import { z } from 'zod';
 
 vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
+vi.mock(
+  '@frogbotai/piece-microsoft',
+  () => import('../../../packages/pieces/piece-microsoft/src/index.js'),
+);
+
 import { pieceConformance } from '../../../packages/frogbot/src/pieces/conformance.js';
-import {
-  pieceFactoryDefinition,
-  pieceInstanceTools,
-} from '../../../packages/frogbot/src/pieces/definePiece.js';
+import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import type { FrogBotRequest } from '../../../packages/frogbot/src/types/request.js';
 import {
   createChannel,
@@ -21,9 +23,7 @@ import {
 import {
   createMicrosoftTeams,
   defineMicrosoftTeams,
-  microsoftTeamsActions,
   microsoftTeamsScopes,
-  microsoftTeamsTriggers,
 } from '../../../packages/pieces/piece-microsoft-teams/src/index.js';
 import { microsoftTeamsWebhookEvent } from '../../../packages/pieces/piece-microsoft-teams/src/webhook.js';
 import { conformanceChannelState } from '../frogbot/pieces/channelState.js';
@@ -276,7 +276,7 @@ describe('native Microsoft Teams OAuth', () => {
 
     await piece
       .client({ req: req(stored) })
-      .then((client) => client.request('/v1.0/me', z.object({ id: z.string() })));
+      .then((client) => client.request('/me', z.object({ id: z.string() })));
 
     expect(calls[0]?.url).toBe('https://graph.microsoft.us/v1.0/me');
     expect(calls[0]?.init?.headers).toMatchObject({ authorization: 'Bearer government-token' });
@@ -309,7 +309,7 @@ describe('native Microsoft Teams channel', () => {
 
     const result = await pieceConformance(createMicrosoftTeams, {
       factoryOptions: { auth: botAuth, botUsername: 'frogbot' },
-      actions: microsoftTeamsActions.map((slug) => ({ slug, input: {}, expect: { error: /./ } })),
+      actions: definition.actions.map(({ slug }) => ({ slug, input: {}, expect: { error: /./ } })),
       triggers: definition.triggers?.map(({ slug, type }) => ({ slug, type })),
       oauth: true,
       channel: {
@@ -402,14 +402,8 @@ describe('native Microsoft Teams channel', () => {
 });
 
 describe('native Microsoft Teams actions', () => {
-  it('declares fourteen actions, polling and Activity triggers, and meaningful schemas', () => {
-    const piece = createMicrosoftTeams({ auth });
+  it('declares an object input and an output schema for every action', () => {
     const definition = pieceFactoryDefinition(createMicrosoftTeams);
-
-    expect(pieceInstanceTools(piece)?.map((action) => action.slug)).toEqual(
-      microsoftTeamsActions.map((slug) => `microsoft-teams_${slug}`),
-    );
-    expect(Object.keys(piece.triggers)).toEqual(microsoftTeamsTriggers);
 
     for (const action of definition.actions) {
       expect(z.toJSONSchema(action.input).type).toBe('object');
@@ -529,6 +523,35 @@ describe('native Microsoft Teams actions', () => {
     ]);
 
     expect(calls.filter((call) => call.url.includes('/joinedTeams'))).toHaveLength(2);
+  });
+
+  it('waits for Retry-After and retries when Graph throttles an action', async () => {
+    let throttled = true;
+
+    transport = (url, init) => {
+      if (!throttled) return graphFixture(url, init);
+
+      throttled = false;
+
+      return Promise.resolve(new Response(null, { status: 429, headers: { 'retry-after': '0' } }));
+    };
+
+    await expect(
+      createMicrosoftTeams({ auth }).getChatMessage({
+        input: { chatId: 'chat', messageId: 'message' },
+        req: req(),
+      }),
+    ).resolves.toEqual(message);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("passes the caller's signal to every page of a list", async () => {
+    const client = await createMicrosoftTeams({ auth }).client({ req: req() });
+    const { signal } = new AbortController();
+
+    await client.list('/me/joinedTeams', z.object({ id: z.string() }), { signal });
+
+    expect(calls.map(({ init }) => init?.signal)).toEqual([signal, signal]);
   });
 
   it('handles transcript text/list modes, recording item/list modes, and meeting resolution', async () => {
