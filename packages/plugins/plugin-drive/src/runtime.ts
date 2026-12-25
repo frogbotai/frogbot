@@ -113,6 +113,27 @@ export function driveUser(runtime: DriveRuntime, req: FrogBotRequest): DocID | u
   return (user.collection ?? runtime.usersSlug) === runtime.usersSlug ? user.id : undefined;
 }
 
+/** Which of these user ids still exist, as strings. */
+export async function existingUsers(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  ids: DocID[],
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+
+  const { docs } = await req.frogbot.find({
+    collection: runtime.usersSlug,
+    where: { id: { in: ids } },
+    select: {},
+    pagination: false,
+    depth: 0,
+    overrideAccess: true,
+    req,
+  });
+
+  return new Set(docs.map((doc) => String(doc.id)));
+}
+
 /** Splits `values` into lists of at most `size`, so an `in` query never grows unbounded. */
 export function chunks<T>(values: readonly T[], size = 500): T[][] {
   const out: T[][] = [];

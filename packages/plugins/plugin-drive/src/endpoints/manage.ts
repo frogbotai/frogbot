@@ -1,9 +1,9 @@
-import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
+import type { DocID, Endpoint } from 'frogbot';
 
 import { canAccess } from '../access.js';
 import { RESTORE_CONTEXT_KEY } from '../collections.js';
 import { driveError } from '../errors.js';
-import { collectionOf, type DriveRuntime, sharingOf } from '../runtime.js';
+import { collectionOf, type DriveRuntime, existingUsers, sharingOf } from '../runtime.js';
 import type { DriveSharing } from '../types.js';
 import { asItem, driveEndpoint, isDocID } from './shared.js';
 
@@ -29,29 +29,6 @@ function asSharing(body: Record<string, unknown>): DriveSharing | undefined {
   const editing = new Set(editors.map(String));
 
   return { viewers: viewers.filter((id) => !editing.has(String(id))), editors, everyone };
-}
-
-async function existing(
-  runtime: DriveRuntime,
-  req: FrogBotRequest,
-  ids: DocID[],
-): Promise<Set<string>> {
-  if (ids.length === 0) return new Set();
-
-  const { docs } = await req.frogbot
-    .find({
-      collection: runtime.usersSlug,
-      where: { id: { in: ids } },
-      depth: 0,
-      pagination: false,
-      overrideAccess: true,
-      req,
-    })
-    .catch(() => {
-      throw driveError('drive.invalid', '`viewers` and `editors` list people by id.');
-    });
-
-  return new Set(docs.map((doc) => String(doc.id)));
 }
 
 /**
@@ -97,7 +74,13 @@ export function shareEndpoint(runtime: DriveRuntime): Endpoint {
         throw driveError('drive.invalid', 'Restore it from the trash first.');
       }
 
-      const known = await existing(runtime, req, [...sharing.viewers, ...sharing.editors]);
+      const known = await existingUsers(runtime, req, [
+        ...sharing.viewers,
+        ...sharing.editors,
+      ]).catch(() => {
+        throw driveError('drive.invalid', '`viewers` and `editors` list people by id.');
+      });
+
       const kept = (ids: DocID[]) => ids.filter((id) => known.has(String(id)));
       const doc = await req.frogbot.update({
         collection,

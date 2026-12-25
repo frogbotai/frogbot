@@ -2,7 +2,7 @@ import type { DocID, FrogBot, FrogBotRequest, Where } from 'frogbot';
 import { FROGBOT_QUEUE } from 'frogbot';
 import { updateColumns } from 'frogbot/internal';
 
-import { ADOPT_TASK, type DriveRuntime, relationId } from './runtime.js';
+import { ADOPT_TASK, type DriveRuntime, existingUsers, relationId } from './runtime.js';
 
 const PAGE = 500;
 
@@ -47,26 +47,6 @@ function authorTargets(
       return field?.type === 'relationship' ? [[name, field.relationTo] as const] : [];
     }),
   );
-}
-
-async function existingUsers(
-  runtime: DriveRuntime,
-  req: FrogBotRequest,
-  ids: DocID[],
-): Promise<Set<string>> {
-  if (ids.length === 0) return new Set();
-
-  const { docs } = await req.frogbot.find({
-    collection: runtime.usersSlug,
-    where: { id: { in: ids } },
-    select: {},
-    pagination: false,
-    depth: 0,
-    overrideAccess: true,
-    req,
-  });
-
-  return new Set(docs.map((doc) => String(doc.id)));
 }
 
 async function firstUser(runtime: DriveRuntime, req: FrogBotRequest): Promise<DocID | undefined> {
