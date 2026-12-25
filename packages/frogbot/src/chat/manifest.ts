@@ -1,5 +1,6 @@
 import { listAgents } from '../agents/service.js';
 import { enforceAIAccess } from '../ai/access.js';
+import { canStreamTranscription } from '../ai/catalog.js';
 import { resolveModel } from '../ai/resolve.js';
 import type { AIMethod, ModelId } from '../ai/types.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -46,7 +47,13 @@ export function buildManifestEndpoint() {
 
       const body: ManifestResponse = {
         ai: {
-          transcribe: dictation ? { model: dictation } : false,
+          transcribe: dictation
+            ? {
+                model: dictation,
+                stream: canStreamTranscription(dictation),
+                ...(ai?.transcriptionLanguage && { language: ai.transcriptionLanguage }),
+              }
+            : false,
           speak: speech
             ? { model: speech, ...(ai?.speechVoice && { voice: ai.speechVoice }) }
             : false,

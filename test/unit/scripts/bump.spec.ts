@@ -21,6 +21,11 @@ const scratchRoot = join(repo, 'test/.tmp');
 const pluginPath = '.claude-plugin/plugin.json';
 const marketplacePath = '.claude-plugin/marketplace.json';
 const skillPath = 'skills/frogbot/SKILL.md';
+const versionFiles = {
+  'packages/frogbot/src/version.ts': 'FROGBOT_VERSION',
+  'packages/gateway/src/version.ts': 'GATEWAY_PACKAGE_VERSION',
+};
+
 const metadata = "metadata:\n  author: 'frogbotai'\n  version: '0.24.0'";
 const skill = [
   '---',
@@ -173,6 +178,10 @@ beforeEach(async () => {
     writeJSON(file, { name: names[index], version: '0.24.0', sentinel: file, ...dependencies });
   }
 
+  for (const [file, name] of Object.entries(versionFiles)) {
+    write(file, `export const ${name} = '0.24.0';\n`);
+  }
+
   writeJSON(pluginPath, plugin);
   writeJSON(marketplacePath, marketplace);
   write(skillPath, skill);
@@ -214,6 +223,10 @@ describe('bump', () => {
         peerDependencies: { frogbot: next, '@frogbotai/plugin-test': 'workspace:^' },
         optionalDependencies: { '@frogbotai/piece-test': next, frogbot: 'workspace:~' },
       });
+    }
+
+    for (const [file, name] of Object.entries(versionFiles)) {
+      expect(readFileSync(join(root, file), 'utf8')).toBe(`export const ${name} = '${next}';\n`);
     }
 
     expect(readJSON(pluginPath)).toEqual({ ...plugin, version: next });

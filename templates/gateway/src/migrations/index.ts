@@ -4,7 +4,8 @@ import * as migration_20261208_081716_chat_text_context_and_instructions from '.
 import * as migration_20261212_065636_row_ids from './20261212_065636_row_ids';
 import * as migration_20261214_080700_usage_logs_client_user_id from './20261214_080700_usage_logs_client_user_id';
 import * as migration_20261214_080733_bedrock_glm_5_4 from './20261214_080733_bedrock_glm_5_4';
-import * as migration_20261225_042354_waitpoint_dispatch from './20261225_042354_waitpoint_dispatch';
+import * as migration_20261218_170000_usage_logs_audio_seconds from './20261218_170000_usage_logs_audio_seconds';
+import * as migration_20261225_065928_waitpoint_dispatch from './20261225_065928_waitpoint_dispatch';
 
 export const migrations = [
   {
@@ -38,8 +39,13 @@ export const migrations = [
     name: '20261214_080733_bedrock_glm_5_4',
   },
   {
-    up: migration_20261225_042354_waitpoint_dispatch.up,
-    down: migration_20261225_042354_waitpoint_dispatch.down,
-    name: '20261225_042354_waitpoint_dispatch',
+    up: migration_20261218_170000_usage_logs_audio_seconds.up,
+    down: migration_20261218_170000_usage_logs_audio_seconds.down,
+    name: '20261218_170000_usage_logs_audio_seconds',
+  },
+  {
+    up: migration_20261225_065928_waitpoint_dispatch.up,
+    down: migration_20261225_065928_waitpoint_dispatch.down,
+    name: '20261225_065928_waitpoint_dispatch',
   },
 ];
