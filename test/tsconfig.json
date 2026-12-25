@@ -64,6 +64,7 @@
     "plugin-mcp",
     "plugin-mcp-blocks",
     "plugin-mentions",
+    "plugin-nested-docs",
     "plugin-notifications",
     "plugin-seo",
     "plugin-ai-usage",
