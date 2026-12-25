@@ -31,12 +31,9 @@ describe('MobileNavToggle', () => {
     ).toBe('true');
   });
 
-  it.each(['desktop-nav-open', 'desktop-nav-closed'] as const)(
-    'is absent in the %s state',
-    (navState) => {
-      render(<MobileNavToggle navState={navState} onOpen={vi.fn()} />);
+  it('is absent in a desktop state', () => {
+    render(<MobileNavToggle navState="desktop-nav-open" onOpen={vi.fn()} />);
 
-      expect(screen.queryByRole('button', { name: 'Open navigation' })).toBeNull();
-    },
-  );
+    expect(screen.queryByRole('button', { name: 'Open navigation' })).toBeNull();
+  });
 });

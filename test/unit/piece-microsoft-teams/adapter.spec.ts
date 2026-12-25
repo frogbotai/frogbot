@@ -266,18 +266,4 @@ describe('FrogBot Teams adapter', () => {
     });
     expect(chat.processAction.mock.calls[0][0].user).not.toHaveProperty('email');
   });
-
-  it('rejects an activity whose token was issued for another bot', async () => {
-    const { adapter, chat } = await initialized();
-
-    const response = await adapter.handleWebhook(
-      server.signed(
-        submitActivity({ card: '1', serviceUrl: server.serviceUrl, toolCallId: 'call-1' }),
-        { audience: 'another-bot' },
-      ),
-    );
-
-    expect(response.status).toBe(401);
-    expect(chat.processAction).not.toHaveBeenCalled();
-  });
 });

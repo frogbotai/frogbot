@@ -21,7 +21,7 @@ export const signInMethods = (collection: { custom?: Record<string, unknown> }) 
   return Array.isArray(methods) ? (methods as { icon?: PayloadComponent }[]) : [];
 };
 
-export type ComponentPathMap = (path: string, exportName?: string) => string;
+type ComponentPathMap = (path: string, exportName?: string) => string;
 
 function rewritePath(path: string, exportName?: string): string {
   if (
@@ -121,16 +121,7 @@ function mapRichTextEditor(editor: Record<string, unknown>, walk: Walk): void {
     }
 
     if (resolved.componentImports && typeof resolved.componentImports !== 'function') {
-      if (Array.isArray(resolved.componentImports)) {
-        resolved.componentImports = mapComponent(resolved.componentImports, walk.map);
-      } else if (typeof resolved.componentImports === 'object') {
-        for (const [key, component] of Object.entries(resolved.componentImports)) {
-          (resolved.componentImports as Record<string, unknown>)[key] = mapComponent(
-            component,
-            walk.map,
-          );
-        }
-      }
+      resolved.componentImports = mapComponents(resolved.componentImports, walk.map);
     }
 
     if (!Array.isArray(resolved.nodes)) continue;
@@ -283,6 +274,18 @@ export function mapComponentPaths<T extends Config | SanitizedConfig>(
   }
 
   return config;
+}
+
+/** Points the component paths a wrapped Payload plugin added at the FrogBot package. */
+export function renamePluginComponents<T extends Config | SanitizedConfig>(
+  config: T,
+  name: string,
+): T {
+  const prefix = `@payloadcms/${name}/`;
+
+  return mapComponentPaths(config, (path) =>
+    path.startsWith(prefix) ? path.replace(prefix, `@frogbotai/${name}/`) : path,
+  );
 }
 
 export function rewriteComponentPaths(config: SanitizedConfig): SanitizedConfig {

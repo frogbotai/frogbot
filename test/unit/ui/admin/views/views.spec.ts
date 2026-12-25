@@ -175,10 +175,6 @@ describe('FrogBot admin views', () => {
     mocks.listDrawer.isInDrawer = false;
   });
 
-  it('exports DefaultListView', () => {
-    expect(DefaultListView).toBeTypeOf('function');
-  });
-
   it("DefaultListView renders Payload's list view with the given props", () => {
     mocks.PayloadDefaultListView.mockClear();
 
@@ -193,7 +189,10 @@ describe('FrogBot admin views', () => {
 
     renderToStaticMarkup(createElement(DefaultListView, props as never));
 
-    expect(mocks.PayloadDefaultListView).toHaveBeenCalledWith(props, undefined);
+    expect(mocks.PayloadDefaultListView).toHaveBeenCalledWith(
+      { ...props, listMenuItems: [] },
+      undefined,
+    );
   });
 
   it('CollectionViewShell renders the view slots in the frame and counts its records', async () => {

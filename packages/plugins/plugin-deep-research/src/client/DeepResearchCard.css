@@ -1,19 +1,19 @@
 .fb-deep-research__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--fb-space-2, 8px);
+  gap: var(--spacer-2);
 }
 
 .fb-deep-research__panel {
   display: flex;
   flex-direction: column;
-  gap: var(--fb-space-4, 16px);
-  padding: var(--fb-space-4, 16px) var(--fb-space-6, 24px) var(--fb-space-8, 32px);
+  gap: var(--spacer-3);
+  padding: var(--spacer-3) var(--spacer-4) var(--spacer-5);
 }
 
 .fb-deep-research__status {
   margin: 0;
-  color: var(--fb-muted-foreground, inherit);
+  color: var(--color-text-secondary);
 }
 
 .fb-deep-research__report h2 {
@@ -21,15 +21,15 @@
 }
 
 .fb-deep-research__detail {
-  margin: 0 0 var(--fb-space-2, 8px);
-  color: var(--fb-muted-foreground, inherit);
-  font-size: var(--fb-text-sm, 13px);
+  margin: 0 0 var(--spacer-2);
+  color: var(--color-text-secondary);
+  font-size: var(--fb-text-sm);
   overflow-wrap: anywhere;
 }
 
 .fb-deep-research__confirm {
   align-self: center;
-  font-size: var(--fb-text-sm, 13px);
+  font-size: var(--fb-text-sm);
 }
 
 .fb-deep-research__report {
@@ -37,8 +37,8 @@
 }
 
 .fb-deep-research__section h3 {
-  margin: 0 0 var(--fb-space-2, 8px);
-  font-size: var(--fb-text-sm, 13px);
+  margin: 0 0 var(--spacer-2);
+  font-size: var(--fb-text-sm);
   font-weight: 600;
 }
 
@@ -46,7 +46,7 @@
 .fb-deep-research__feed {
   display: flex;
   flex-direction: column;
-  gap: var(--fb-space-2, 8px);
+  gap: var(--spacer-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -59,8 +59,8 @@
 }
 
 .fb-deep-research__feed span {
-  color: var(--fb-muted-foreground, inherit);
-  font-size: var(--fb-text-xs, 12px);
+  color: var(--color-text-secondary);
+  font-size: var(--fb-text-xs);
 }
 
 /*

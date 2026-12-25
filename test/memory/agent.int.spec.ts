@@ -1,4 +1,4 @@
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import { databaseMemory, type MemoryAdapter } from 'frogbot/memory';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -36,7 +36,7 @@ describe('agent memory', () => {
     memory: () => ({ ...databaseMemory(), afterTurn }),
   });
 
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let model: StubChatModel;
   let sequence = 0;
   let user: User;
@@ -352,7 +352,7 @@ describe('agent memory with a write rule', () => {
       }),
   });
 
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let model: StubChatModel;
   let sequence = 0;
 
@@ -449,7 +449,7 @@ describe('agent memory with a read rule', () => {
       }),
   });
 
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let model: StubChatModel;
 
   async function chat(prompt: string, as: User) {

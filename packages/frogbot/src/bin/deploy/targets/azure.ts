@@ -1,11 +1,11 @@
-import { splitVariables } from '../app.js';
-import { cloudIssues, cloudUsage, readCloudFlags, stringFlag, warnIdleJobs } from '../cloud.js';
+import { parseTargetArgs, splitVariables } from '../app.js';
+import { cloudFlags, cloudIssues, cloudOptions, cloudUsage, warnIdleJobs } from '../cloud.js';
 import { checkLogin, findTool } from '../preflight.js';
 import type { DeployContext, DeployTarget, PreflightIssue } from '../types.js';
 
-const options = { 'resource-group': { type: 'string' } } as const;
+const options = { ...cloudOptions, 'resource-group': { type: 'string' } } as const;
 
-const usage = '[--resource-group <name>]';
+const usage = cloudUsage('[--resource-group <name>]');
 
 const probes = JSON.stringify([
   {
@@ -17,12 +17,13 @@ const probes = JSON.stringify([
 ]);
 
 function flagsOf(context: DeployContext) {
-  const flags = readCloudFlags(context, { target: 'azure', usage, options });
+  const values = parseTargetArgs(context, { target: 'azure', usage, options });
+  const flags = cloudFlags(context, values);
 
   return {
     ...flags,
     location: flags.region ?? 'eastus',
-    group: stringFlag(flags.values, 'resource-group') ?? `${flags.service}-rg`,
+    group: values['resource-group'] ?? `${flags.service}-rg`,
   };
 }
 
@@ -61,7 +62,7 @@ function checkSecretNames(context: DeployContext): PreflightIssue[] {
 /** `frogbot deploy azure`: built in Azure by `az containerapp up --source .`, keys as Container Apps secrets, one replica. */
 export const azureTarget: DeployTarget = {
   describe: 'Deploy to your Azure Container Apps with your az login (built in Azure)',
-  usage: cloudUsage(usage),
+  usage,
   preflight: async (context) => {
     flagsOf(context);
 
@@ -70,13 +71,13 @@ export const azureTarget: DeployTarget = {
       ...checkSecretNames(context),
     ];
 
-    const { command, issue } = await findTool(
+    const { issue } = await findTool(
       context.io,
       ['az'],
       'Install the Azure CLI: https://learn.microsoft.com/cli/azure/install-azure-cli',
     );
 
-    if (!command) return issue ? [issue, ...issues] : issues;
+    if (issue) return [issue, ...issues];
 
     const login = await checkLogin(context.io, 'az', ['account', 'show'], 'az login');
 

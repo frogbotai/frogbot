@@ -272,12 +272,6 @@
     background: var(--color-bg-secondary);
   }
 
-  .fb-drive__item--selected,
-  .fb-drive__item--selected:hover {
-    background: var(--color-bg-selected);
-    border-color: var(--color-border-brand-strong);
-  }
-
   .fb-drive__item--drop {
     background: var(--color-bg-brand-tertiary);
     box-shadow: inset 0 0 0 2px var(--color-border-brand);
@@ -305,6 +299,8 @@
 
   .fb-drive__check {
     display: inline-flex;
+    opacity: 0;
+    pointer-events: none;
   }
 
   .fb-drive__icon {
@@ -474,11 +470,6 @@
     left: 0.625rem;
     background: var(--color-bg);
     border-radius: var(--fb-radius-sm);
-  }
-
-  .fb-drive__check {
-    opacity: 0;
-    pointer-events: none;
   }
 
   .fb-drive__list .fb-drive__check,

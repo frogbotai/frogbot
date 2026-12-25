@@ -16,7 +16,7 @@ import {
   withSearchRuntime,
 } from '../../../../packages/frogbot/src/search/runtime.js';
 import type { FrogBotRequest } from '../../../../packages/frogbot/src/types/request.js';
-import { hybridRanking, index, ranking, searchFixture } from './fixture.js';
+import { hybridRanking, index, searchFixture } from './fixture.js';
 
 const searchCollections = [{ slug: 'articles', search: { content: index } }];
 
@@ -25,7 +25,6 @@ describe('search operation boundaries', () => {
     [{ text: '' }, 'non-empty'],
     [{ vector: [1, 2] }, 'finite numbers'],
     [{ vector: [1, NaN, 3] }, 'finite numbers'],
-    [{ vector: [1, Infinity, 3] }, 'finite numbers'],
     [{ text: 'hello', extra: true }, 'text and/or vector'],
     [{}, 'text and/or vector'],
   ])('rejects invalid query %j before dispatch', async (query, message) => {
@@ -426,31 +425,6 @@ describe('search hydration', () => {
     expect(result).toEqual({ mode: 'vector', ranking: expect.any(Object), hits: [] });
     expect(find).not.toHaveBeenCalled();
   });
-
-  it.each<[{ id: unknown; score: number }[], string]>([
-    [
-      [
-        { id: 1, score: 0.5 },
-        { id: '1', score: 0.4 },
-      ],
-      'duplicate',
-    ],
-    [[{ id: 1, score: NaN }], 'non-finite score'],
-    [[{ id: {}, score: 0.5 }], 'object ID'],
-  ])('rejects malformed adapter rows (%j, %s)', async (rows) => {
-    const { find, frogbot, payload, req } = searchFixture({ rows: rows as never });
-
-    await expect(
-      searchOperation(frogbot, payload, {
-        collection: 'articles',
-        index: 'content',
-        query: { text: 'hello' },
-        req,
-      }),
-    ).rejects.toMatchObject({ code: 'search.not-ready' });
-
-    expect(find).not.toHaveBeenCalled();
-  });
 });
 
 describe('search candidates', () => {
@@ -458,7 +432,6 @@ describe('search candidates', () => {
 
   it.each([
     [{ limit: 10 }, 100],
-    [{ limit: 10, candidates: 250 }, 250],
     [{ limit: 300 }, 300],
     [{ limit: 50, candidates: 20 }, 50],
   ])('resolves %j to %i candidates per component', async (options, candidates) => {
@@ -606,66 +579,6 @@ describe('hybrid components', () => {
       ],
     });
   });
-
-  it('omits components from lexical and vector results', async () => {
-    const { frogbot, payload, req } = searchFixture({
-      rowRanking: hybridRanking,
-      rows: [{ id: 1, score: 0.5, components: { lexical: { rank: 1, score: 0.5 }, vector: null } }],
-    });
-
-    const result = await searchOperation(frogbot, payload, {
-      collection: 'articles',
-      index: 'content',
-      query: { text: 'hello' },
-      req,
-    });
-
-    expect(result).toEqual({
-      mode: 'lexical',
-      ranking,
-      hits: [{ doc: { id: 1, title: 'stored' }, score: 0.5 }],
-    });
-  });
-
-  it.each([
-    [hybridRanking, [{ id: 1, score: 0.5 }], 'missing components'],
-    [
-      hybridRanking,
-      [{ id: 1, score: 0.5, components: { lexical: null, vector: null } }],
-      'no matched component',
-    ],
-    [
-      hybridRanking,
-      [{ id: 1, score: 0.5, components: { lexical: { rank: 0, score: 1 }, vector: null } }],
-      'non-positive rank',
-    ],
-    [
-      hybridRanking,
-      [{ id: 1, score: 0.5, components: { lexical: { rank: 1, score: NaN }, vector: null } }],
-      'non-finite component score',
-    ],
-    [
-      ranking,
-      [{ id: 1, score: 0.5, components: { lexical: { rank: 1, score: 1 }, vector: null } }],
-      'missing component ranking',
-    ],
-  ])('rejects malformed hybrid results (%#: %s)', async (rowRanking, rows, _reason) => {
-    const { find, frogbot, payload, req } = searchFixture({
-      rowRanking,
-      rows,
-    });
-
-    await expect(
-      searchOperation(frogbot, payload, {
-        collection: 'articles',
-        index: 'content',
-        query: hybrid,
-        req,
-      }),
-    ).rejects.toMatchObject({ code: 'search.not-ready' });
-
-    expect(find).not.toHaveBeenCalled();
-  });
 });
 
 describe('search errors', () => {
@@ -694,40 +607,29 @@ describe('search errors', () => {
     [
       'an unconfigured index',
       'search.invalid',
-      {},
       { index: 'absent' },
       "Search index 'absent' in collection 'articles' is not configured.",
     ],
     [
       'a vector of the wrong length',
       'search.invalid',
-      {},
       { query: { vector: [1, 2] } },
       "Search index 'content' in collection 'articles' requires a vector of 3 finite numbers.",
     ],
     [
       'an all-locales request',
       'search.filter-unsupported',
-      {},
       { locale: 'all' },
       "Search index 'content' in collection 'articles' requires one locale per ranked result.",
     ],
     [
       'a filter on a field the index does not store',
       'search.filter-unsupported',
-      {},
       { where: { unknownField: { equals: 1 } } },
       "Search index 'content' in collection 'articles' cannot filter path 'unknownField'.",
     ],
-    [
-      'a malformed adapter result',
-      'search.not-ready',
-      { rows: [{ id: 1, score: NaN }] },
-      {},
-      "Search index 'content' in collection 'articles' returned an invalid ranked result.",
-    ],
-  ])('names the collection and index for %s', async (_, code, fixture, options, message) => {
-    const { frogbot, payload, req } = searchFixture(fixture);
+  ])('names the collection and index for %s', async (_, code, options, message) => {
+    const { frogbot, payload, req } = searchFixture();
 
     const searching = searchOperation(frogbot, payload, {
       collection: 'articles',

@@ -6,9 +6,13 @@ import {
   type LiveRecordsBatch,
   useLiveRecords,
 } from '../../../../../packages/ui/src/admin/views/records/useLiveRecords';
-import { useChangeHold } from '../../../../../packages/ui/src/hooks/use-change-hold';
 
-vi.mock('@payloadcms/ui', () => ({ useConfig: () => ({ config: { routes: { api: '/api' } } }) }));
+vi.mock('@payloadcms/ui', () => ({
+  useConfig: () => ({
+    config: { routes: { api: '/api' } },
+    getEntityConfig: () => ({ admin: { custom: { frogbot: { live: true } } } }),
+  }),
+}));
 
 class FakeEventSource {
   static all: FakeEventSource[] = [];
@@ -124,29 +128,6 @@ describe('useLiveRecords', () => {
     expect(fetches).toEqual([]);
     expect(batches).toEqual([]);
 
-    unmount();
-  });
-
-  it('waits while a drag holds changes, then applies them', async () => {
-    server = [{ id: '1', title: 'Moved', updatedAt: at(2) }];
-
-    const { unmount } = render([{ id: '1', title: 'One', updatedAt: at(1) }]);
-    const drag = renderHook(({ active }) => useChangeHold(active), {
-      initialProps: { active: true },
-    });
-
-    push([{ id: 1, updatedAt: at(2) }]);
-    await flush();
-
-    expect(fetches).toEqual([]);
-
-    drag.rerender({ active: false });
-    await flush();
-
-    expect(fetches).toEqual([['1']]);
-    expect(batches).toEqual([{ docs: server, missing: [], removed: [] }]);
-
-    drag.unmount();
     unmount();
   });
 

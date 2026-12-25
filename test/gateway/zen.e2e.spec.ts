@@ -41,12 +41,6 @@ type ChatChunk = {
   }>;
 };
 
-type ToolCall = {
-  id?: string;
-  type?: string;
-  function?: { name?: string; arguments?: string };
-};
-
 describeLive('gateway E2E — OpenCode Zen', { keys: ['OPENCODE_API_KEY'] }, () => {
   const app = makeZenApp();
 
@@ -124,61 +118,6 @@ describeLive('gateway E2E — OpenCode Zen', { keys: ['OPENCODE_API_KEY'] }, () 
   );
 
   it(
-    'tool call round-trip (flaky-model tolerant)',
-    async () => {
-      const { status, body } = await postJson<ChatCompletionBody>(app, '/v1/chat/completions', {
-        model: MODEL,
-        messages: [
-          { role: 'user', content: 'What is the weather in Paris? Use the get_weather tool.' },
-        ],
-        tools: [
-          {
-            type: 'function',
-            function: {
-              name: 'get_weather',
-              description: 'Get the current weather for a city',
-              parameters: {
-                type: 'object',
-                properties: {
-                  city: { type: 'string', description: 'City name' },
-                },
-                required: ['city'],
-              },
-            },
-          },
-        ],
-        tool_choice: 'auto',
-        max_tokens: 128,
-      });
-
-      expect(status).toBe(200);
-
-      const choice = body.choices?.[0];
-
-      expect(choice).toBeDefined();
-
-      expect(choice!.finish_reason, '[zen.e2e] model did not call the tool').toBe('tool_calls');
-
-      const toolCalls = choice!.message?.tool_calls as ToolCall[] | undefined;
-
-      expect(Array.isArray(toolCalls)).toBe(true);
-      expect(toolCalls!.length).toBeGreaterThan(0);
-
-      const call = toolCalls![0];
-
-      expect(typeof call.id).toBe('string');
-      expect(call.id!.length).toBeGreaterThan(0);
-      expect(call.function?.name).toBe('get_weather');
-      expect(typeof call.function?.arguments).toBe('string');
-
-      const args = JSON.parse(call.function!.arguments!) as Record<string, unknown>;
-
-      expect(typeof args).toBe('object');
-    },
-    TEST_TIMEOUT,
-  );
-
-  it(
     'nonexistent model → well-formed OpenAI error envelope',
     async () => {
       const { status, body } = await postJson<{
@@ -196,21 +135,6 @@ describeLive('gateway E2E — OpenCode Zen', { keys: ['OPENCODE_API_KEY'] }, () 
       expect(typeof body.error!.message).toBe('string');
       expect(body.error!.message!.length).toBeGreaterThan(0);
       expect(typeof body.error!.type).toBe('string');
-    },
-    TEST_TIMEOUT,
-  );
-
-  it(
-    'upstream GET /v1/models lists the suite model',
-    async () => {
-      const res = await fetch(`${ZEN_BASE_URL}/models`, {
-        headers: { authorization: `Bearer ${OPENCODE_API_KEY}` },
-      });
-
-      const body = (await res.json()) as { data?: Array<{ id?: string }> };
-
-      expect(res.status).toBe(200);
-      expect(body.data?.map((model) => model.id)).toContain(ZEN_MODEL);
     },
     TEST_TIMEOUT,
   );

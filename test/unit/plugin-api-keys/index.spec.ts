@@ -1,5 +1,5 @@
-import type { FrogBotConfig, Plugin } from 'frogbot';
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import type { FrogBotConfig } from 'frogbot';
+import { describe, expect, it } from 'vitest';
 
 import { buildConfig } from '../../../packages/frogbot/src/config/build.js';
 import { apiKeysPlugin } from '../../../packages/plugins/plugin-api-keys/src/index.js';
@@ -13,8 +13,6 @@ const db = {} as FrogBotConfig['db'];
 describe('apiKeysPlugin', () => {
   it('provides a FrogBot plugin with zero configuration', async () => {
     const plugin = apiKeysPlugin();
-
-    expectTypeOf(plugin).toMatchTypeOf<Plugin>();
 
     const config = {
       secret: 'test',
@@ -38,7 +36,7 @@ describe('apiKeysPlugin', () => {
 
   it('leaves existing settings unchanged with a custom collection slug', async () => {
     const existing = { label: 'Usage', path: 'usage', Component: '@app/Usage' };
-    const result = await apiKeysPlugin({ collectionSlug: 'credentials' })({
+    const result = await apiKeysPlugin({ overrides: { slug: 'credentials' } })({
       secret: 'test',
       db,
       settings: [existing],
@@ -127,7 +125,7 @@ describe('apiKeysPlugin', () => {
       },
     } as FrogBotConfig;
 
-    const result = await apiKeysPlugin({ collectionSlug: 'credentials' })(config);
+    const result = await apiKeysPlugin({ overrides: { slug: 'credentials' } })(config);
     const marked = result.collections.filter((collection) => collection.usageLog === true);
     const field = marked[0]?.fields.find((item) => 'name' in item && item.name === 'apiKey');
     const hooks = result.ai?.hooks?.beforeOperation ?? [];
@@ -230,7 +228,7 @@ describe('apiKeysPlugin', () => {
     expect(context).toEqual({});
   });
 
-  it.each([null, {}])('does not attribute an API key id of %j', async (apiKeyId) => {
+  it('does not attribute an object API key id', async () => {
     const config = {
       secret: 'test',
       db,
@@ -239,7 +237,7 @@ describe('apiKeysPlugin', () => {
     } as FrogBotConfig;
 
     const result = await apiKeysPlugin()(config);
-    const req = { user: { id: 1, _strategy: 'api-key', apiKeyId } };
+    const req = { user: { id: 1, _strategy: 'api-key', apiKeyId: {} } };
     const context = {};
 
     await result.ai?.hooks?.beforeOperation?.at(-1)?.({ req, context } as never);
@@ -252,7 +250,7 @@ describe('apiKeysPlugin', () => {
       secret: 'test',
       db: { defaultIDType: 'number' } as never,
       collections: [{ slug: 'users', auth: true, fields: [] }],
-      plugins: [apiKeysPlugin({ collection: { admin: { icon: 'key-rund' as never } } })],
+      plugins: [apiKeysPlugin({ overrides: { admin: { icon: 'key-rund' as never } } })],
     } as FrogBotConfig;
 
     await expect(buildConfig(config)).rejects.toThrowError(

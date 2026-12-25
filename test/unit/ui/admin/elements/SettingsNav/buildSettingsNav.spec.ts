@@ -85,15 +85,18 @@ describe('buildSettingsNav', () => {
     });
   });
 
-  it('leaves out Settings collections the user cannot read and admin.hidden ones', async () => {
+  it('leaves out admin.hidden Settings collections', async () => {
     const model = await buildSettingsNav({
       config: makeConfig({ collections: [users, apiKeys] }),
-      permissions: permissionsFor({ 'api-keys': true, users: false }),
+      permissions: permissionsFor({ 'api-keys': true, users: true }),
       req,
       visibleEntities: { collections: ['users'], globals: [] },
     });
 
-    expect(model.items.map(({ href }) => href)).toEqual(['/admin/settings/collections']);
+    expect(model.items.map(({ href }) => href)).toEqual([
+      '/admin/settings/collections',
+      '/admin/collections/users',
+    ]);
   });
 
   it('has no Settings collections when the app replaces the Settings view', async () => {

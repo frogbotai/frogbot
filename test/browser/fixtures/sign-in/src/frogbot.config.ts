@@ -1,5 +1,5 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import { twoFactor } from '@frogbotai/plugin-two-factor';
+import { twoFactorPlugin } from '@frogbotai/plugin-two-factor';
 import { buildConfig, definePiece } from 'frogbot';
 import { z } from 'zod';
 
@@ -61,7 +61,7 @@ export default buildConfig({
   typescript: { autoGenerate: false },
   admin: { avatar: 'default', importMap: { autoGenerate: false } },
   plugins: [
-    twoFactor({
+    twoFactorPlugin({
       issuer: 'Sign-in Lab',
       canReset: ({ req }) => Boolean(req.user),
       require: ({ user }) =>

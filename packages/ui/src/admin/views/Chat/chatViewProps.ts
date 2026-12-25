@@ -1,13 +1,11 @@
 import { RenderServerComponent } from '@payloadcms/ui/elements/RenderServerComponent';
-import { type ChatFileViewerConfig, messagesToUIMessages } from 'frogbot';
-import type { DocumentViewServerProps, PayloadComponent } from 'payload';
+import { type FrogBotComponent, messagesToUIMessages, type RootAdminConfig } from 'frogbot';
+import type { BuiltChatComponents } from 'frogbot/internal';
+import type { DocumentViewServerProps } from 'payload';
 import { getFromImportMap } from 'payload/shared';
 import type { ComponentType } from 'react';
 
 import type { ChatDocument } from '../../../chat/adapter.js';
-import type { ArtifactKinds, ArtifactViewProps } from '../../../chat/artifacts/types.js';
-import type { ChatProps, MessageActionsSlotProps } from '../../../chat/chat.js';
-import type { GreetingProps } from '../../../chat/greeting.js';
 import { messageSummaries } from '../../../chat/messages.js';
 import type { FileViewer, FileViewerProps } from '../../../chat/panel/file-viewers.js';
 import type { ToolRenderer, ToolRendererProps } from '../../../chat/tool-registry.js';
@@ -17,6 +15,7 @@ import type {
   ChatViewSlot,
   ChatViewSlots,
 } from './ChatView.client.js';
+import { resolveArtifactKinds } from './resolveArtifactKinds.js';
 
 const DEFAULT_FAVICON_URL = 'https://www.google.com/s2/favicons?domain={host}&sz=32';
 
@@ -44,32 +43,10 @@ type ChatViewPropsArgs = Pick<DocumentViewServerProps, 'payload' | 'user'>;
 export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
   const adminComponents = payload.config?.admin?.components;
   const chatComponents = (
-    adminComponents as typeof adminComponents & {
-      chat?: {
-        AddMenu?: PayloadComponent;
-        afterAddMenu?: PayloadComponent[];
-        AgentPicker?: PayloadComponent;
-        artifactKinds?: Record<string, { Component: PayloadComponent }>;
-        AssistantMessageActions?: PayloadComponent;
-        beforeModelPicker?: PayloadComponent[];
-        Chat?: PayloadComponent;
-        ChatTitle?: PayloadComponent;
-        composerMenuItems?: PayloadComponent[];
-        MicButton?: PayloadComponent;
-        ModelPicker?: PayloadComponent;
-        SendButton?: PayloadComponent;
-        fileViewers?: ChatFileViewerConfig[];
-        Greeting?: PayloadComponent;
-        toolComponents?: Record<string, Record<string, PayloadComponent>>;
-        toolPanels?: Record<string, Record<string, true | 'auto'>>;
-        UserMessageActions?: PayloadComponent;
-      };
-    }
+    adminComponents as typeof adminComponents & { chat?: BuiltChatComponents }
   )?.chat;
 
-  const resolveChatComponent = <TProps extends object>(
-    component: NonNullable<typeof chatComponents>['Chat'],
-  ) =>
+  const resolveChatComponent = <TProps extends object>(component: FrogBotComponent | undefined) =>
     component
       ? getFromImportMap<ComponentType<TProps>>({
           importMap: payload.importMap,
@@ -78,32 +55,20 @@ export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
         })
       : undefined;
 
-  const ChatComponent = resolveChatComponent<ChatProps>(chatComponents?.Chat);
-  const GreetingComponent = resolveChatComponent<GreetingProps>(chatComponents?.Greeting);
-  const UserMessageActions = resolveChatComponent<MessageActionsSlotProps>(
-    chatComponents?.UserMessageActions,
-  );
-
-  const AssistantMessageActions = resolveChatComponent<MessageActionsSlotProps>(
-    chatComponents?.AssistantMessageActions,
-  );
-
-  const toolRenderersByAgent = Object.fromEntries(
-    Object.entries(chatComponents?.toolComponents ?? {}).map(([agent, components]) => [
-      agent,
-      Object.entries(components).map(([kind, component]) => {
-        const panel = chatComponents?.toolPanels?.[agent]?.[kind];
-
-        return {
+  const toolRenderersByAgent =
+    chatComponents?.toolComponents &&
+    Object.fromEntries(
+      Object.entries(chatComponents.toolComponents).map(([agent, components]) => [
+        agent,
+        Object.entries(components).map(([kind, component]) => ({
           kind,
+          panel: chatComponents.toolPanels?.[agent]?.[kind],
           render: resolveChatComponent<ToolRendererProps>(component),
-          ...(panel ? { panel } : {}),
-        };
-      }) as ToolRenderer[],
-    ]),
-  );
+        })) as ToolRenderer[],
+      ]),
+    );
 
-  const fileViewers = (chatComponents?.fileViewers ?? []).flatMap(
+  const fileViewers = chatComponents?.fileViewers?.flatMap(
     ({ caps, Component, mime }): FileViewer[] => {
       const component = resolveChatComponent<FileViewerProps>(Component);
 
@@ -113,35 +78,12 @@ export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
         );
       }
 
-      return component ? [{ ...(caps ? { caps } : {}), component, mime }] : [];
+      return component ? [{ caps, component, mime }] : [];
     },
   );
 
-  const artifactKinds: ArtifactKinds = Object.fromEntries(
-    Object.entries(chatComponents?.artifactKinds ?? {}).flatMap(([slug, { Component }]) => {
-      const component = resolveChatComponent<ArtifactViewProps<never>>(Component);
-
-      return component ? [[slug, component]] : [];
-    }),
-  );
-
-  const clientProps = (component: NonNullable<typeof chatComponents>['Chat']) =>
-    component && typeof component === 'object' ? component.clientProps : undefined;
-
-  const faviconUrl = (
-    payload.config?.admin as { chat?: { faviconUrl?: string | false } } | undefined
-  )?.chat?.faviconUrl;
-
-  const graphicsIcon = adminComponents?.graphics?.Icon;
-  const graphicsLogo = adminComponents?.graphics?.Logo;
-  const chatUser = user as { firstName?: unknown; name?: unknown } | undefined;
-  const chatComponentProps = clientProps(chatComponents?.Chat);
-  const greetingProps = clientProps(chatComponents?.Greeting);
-  const userMessageActionsProps = clientProps(chatComponents?.UserMessageActions);
-  const assistantMessageActionsProps = clientProps(chatComponents?.AssistantMessageActions);
-
   const slot = <TProps extends object>(
-    component: PayloadComponent | undefined,
+    component: FrogBotComponent | undefined,
     name: string,
   ): ChatViewSlot<TProps> | undefined => {
     if (!component) return undefined;
@@ -156,60 +98,57 @@ export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
       return undefined;
     }
 
-    const props = clientProps(component);
-
-    return props ? { Component, clientProps: props } : { Component };
+    return {
+      Component,
+      clientProps: typeof component === 'object' ? component.clientProps : undefined,
+    };
   };
 
-  const slotList = (components: PayloadComponent[] | undefined, name: string) =>
+  const slotList = (components: FrogBotComponent[] | undefined, name: string) =>
     (components ?? []).flatMap((component) => {
       const resolved = slot(component, name);
 
       return resolved ? [resolved] : [];
     });
 
-  const slots: ChatViewSlots = Object.fromEntries(
-    Object.entries({
-      AddMenu: slot(chatComponents?.AddMenu, 'AddMenu'),
-      afterAddMenu: slotList(chatComponents?.afterAddMenu, 'afterAddMenu'),
-      AgentPicker: slot(chatComponents?.AgentPicker, 'AgentPicker'),
-      beforeModelPicker: slotList(chatComponents?.beforeModelPicker, 'beforeModelPicker'),
-      ChatTitle: slot(chatComponents?.ChatTitle, 'ChatTitle'),
-      composerMenuItems: slotList(chatComponents?.composerMenuItems, 'composerMenuItems'),
-      MicButton: slot(chatComponents?.MicButton, 'MicButton'),
-      ModelPicker: slot(chatComponents?.ModelPicker, 'ModelPicker'),
-      SendButton: slot(chatComponents?.SendButton, 'SendButton'),
-    }).filter(([, value]) => (Array.isArray(value) ? value.length > 0 : value !== undefined)),
-  );
-
-  const componentProps = {
-    ...(ChatComponent ? { ChatComponent } : {}),
-    ...(GreetingComponent ? { GreetingComponent } : {}),
-    ...(faviconUrl === false ? {} : { faviconTemplate: faviconUrl ?? DEFAULT_FAVICON_URL }),
-    ...(fileViewers.length > 0 ? { fileViewers } : {}),
-    ...(Object.keys(artifactKinds).length > 0 ? { artifactKinds } : {}),
-    ...(UserMessageActions ? { UserMessageActions } : {}),
-    ...(AssistantMessageActions ? { AssistantMessageActions } : {}),
-    ...(Object.keys(toolRenderersByAgent).length > 0 ? { toolRenderersByAgent } : {}),
-    ...(chatComponentProps ? { chatComponentProps } : {}),
-    ...(greetingProps ? { greetingProps } : {}),
-    ...(graphicsIcon
-      ? { icon: RenderServerComponent({ Component: graphicsIcon, importMap: payload.importMap }) }
-      : {}),
-    ...(graphicsLogo
-      ? { logo: RenderServerComponent({ Component: graphicsLogo, importMap: payload.importMap }) }
-      : {}),
-    ...(userMessageActionsProps ? { userMessageActionsProps } : {}),
-    ...(typeof chatUser?.name === 'string'
-      ? { userName: chatUser.name }
-      : typeof chatUser?.firstName === 'string'
-        ? { userName: chatUser.firstName }
-        : {}),
-    ...(assistantMessageActionsProps ? { assistantMessageActionsProps } : {}),
-    ...(Object.keys(slots).length > 0 ? { slots } : {}),
+  const slots: ChatViewSlots | undefined = chatComponents && {
+    AddMenu: slot(chatComponents.AddMenu, 'AddMenu'),
+    afterAddMenu: slotList(chatComponents.afterAddMenu, 'afterAddMenu'),
+    AgentPicker: slot(chatComponents.AgentPicker, 'AgentPicker'),
+    AssistantMessageActions: slot(
+      chatComponents.AssistantMessageActions,
+      'AssistantMessageActions',
+    ),
+    beforeModelPicker: slotList(chatComponents.beforeModelPicker, 'beforeModelPicker'),
+    Chat: slot(chatComponents.Chat, 'Chat'),
+    ChatTitle: slot(chatComponents.ChatTitle, 'ChatTitle'),
+    composerMenuItems: slotList(chatComponents.composerMenuItems, 'composerMenuItems'),
+    Greeting: slot(chatComponents.Greeting, 'Greeting'),
+    MicButton: slot(chatComponents.MicButton, 'MicButton'),
+    ModelPicker: slot(chatComponents.ModelPicker, 'ModelPicker'),
+    SendButton: slot(chatComponents.SendButton, 'SendButton'),
+    UserMessageActions: slot(chatComponents.UserMessageActions, 'UserMessageActions'),
   };
 
-  return componentProps satisfies Partial<ChatViewClientProps>;
+  const faviconUrl = (payload.config?.admin as RootAdminConfig | undefined)?.chat?.faviconUrl;
+  const graphicsIcon = adminComponents?.graphics?.Icon;
+  const graphicsLogo = adminComponents?.graphics?.Logo;
+  const chatUser = user as { firstName?: unknown; name?: unknown } | undefined;
+
+  return {
+    artifactKinds: chatComponents?.artifactKinds && resolveArtifactKinds(payload),
+    faviconTemplate: faviconUrl === false ? undefined : (faviconUrl ?? DEFAULT_FAVICON_URL),
+    fileViewers,
+    icon:
+      graphicsIcon &&
+      RenderServerComponent({ Component: graphicsIcon, importMap: payload.importMap }),
+    logo:
+      graphicsLogo &&
+      RenderServerComponent({ Component: graphicsLogo, importMap: payload.importMap }),
+    slots,
+    toolRenderersByAgent,
+    userName: [chatUser?.name, chatUser?.firstName].find((name) => typeof name === 'string'),
+  } satisfies Partial<ChatViewClientProps>;
 }
 
 /** An open chat's messages, and the model and effort its latest turn used. */

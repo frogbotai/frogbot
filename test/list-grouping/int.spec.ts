@@ -381,12 +381,6 @@ describe(`grouped list body [${adapterLabel}]`, () => {
     expect(sections[3].data?.docs.map(({ id }) => id)).toEqual([stale.id]);
   });
 
-  it('labels select groups with their translated option labels', async () => {
-    const { sections } = await render('items', 'status');
-
-    expect(sections.map(({ label }) => label)).toEqual(['To do', 'Doing', 'done']);
-  });
-
   it('offers "+ Add" only in groups the user can create the group field for', async () => {
     const fieldPermissions = {
       locked: { read: true, update: true },

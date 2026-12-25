@@ -1,9 +1,9 @@
 import type { Field, FrogBotRequest } from 'frogbot';
 import { describe, expect, it } from 'vitest';
 
+import { checkForm } from '../../../packages/plugins/plugin-forms/src/checkForm.js';
 import { buildDefinition } from '../../../packages/plugins/plugin-forms/src/definition.js';
 import {
-  checkForm,
   collectFields,
   describeFields,
   type FormTarget,

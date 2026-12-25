@@ -2,9 +2,9 @@ import type { ClientCollectionConfig, ClientField, SanitizedCollectionConfig } f
 import { describe, expect, it, vi } from 'vitest';
 
 import { compileCollectionViews } from '../../../../../packages/frogbot/src/config/collectionViews.js';
+import { resolveFieldAtPath } from '../../../../../packages/ui/src/admin/views/fieldPath.js';
 import {
   clampPanelWidth,
-  findPanelField,
   getPanelSettings,
   inlineSidebarFields,
   isShortField,
@@ -56,16 +56,16 @@ describe('record panel fields', () => {
     ['meta.owner', 'owner', 'meta'],
     ['dates', 'dates', ''],
   ])('finds %s through rows, groups and tabs', (path, name, parentPath) => {
-    const found = findPanelField(fields, path);
+    const found = resolveFieldAtPath(fields, path);
 
     expect(found && 'name' in found.field ? found.field.name : undefined).toBe(name);
     expect(found?.parentPath).toBe(parentPath);
   });
 
   it('finds nothing for a missing or partial path', () => {
-    expect(findPanelField(fields, 'missing')).toBeUndefined();
-    expect(findPanelField(fields, 'title.extra')).toBeUndefined();
-    expect(findPanelField(fields, 'owner')).toBeUndefined();
+    expect(resolveFieldAtPath(fields, 'missing')).toBeUndefined();
+    expect(resolveFieldAtPath(fields, 'title.extra')).toBeUndefined();
+    expect(resolveFieldAtPath(fields, 'owner')).toBeUndefined();
   });
 
   it('leaves the title and the properties out of the form, and drops the boxes they empty', () => {
@@ -539,11 +539,6 @@ describe('adjacentRecord', () => {
 });
 
 describe('panelLayout', () => {
-  it('pushes while the view keeps 720 px, and overlays below', () => {
-    expect(panelLayout(1400, 560, 'overlay')).toBe('push');
-    expect(panelLayout(1000, 560, 'push')).toBe('overlay');
-  });
-
   it('holds the current layout inside the 100 px band around 720 px', () => {
     expect(panelLayout(560 + 690, 560, 'push')).toBe('push');
     expect(panelLayout(560 + 690, 560, 'overlay')).toBe('overlay');

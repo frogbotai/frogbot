@@ -8,9 +8,9 @@ import {
 
 describe('getEmptyReason', () => {
   it('says search first, then filters, then the range, then nothing yet', () => {
-    expect(getEmptyReason({ hasFilters: true, ranged: true, search: 'xyz' })).toBe('search');
-    expect(getEmptyReason({ hasFilters: true, ranged: true, search: '  ' })).toBe('filters');
-    expect(getEmptyReason({ hasFilters: false, ranged: true })).toBe('range');
+    expect(getEmptyReason({ hasAny: true, hasFilters: true, search: 'xyz' })).toBe('search');
+    expect(getEmptyReason({ hasAny: true, hasFilters: true, search: '  ' })).toBe('filters');
+    expect(getEmptyReason({ hasAny: true, hasFilters: false })).toBe('range');
     expect(getEmptyReason({ hasFilters: false })).toBe('none');
   });
 });

@@ -10,17 +10,18 @@ import {
   useConfig,
   useDocumentDrawer,
   usePreferences,
-  useRouter,
 } from '@payloadcms/ui';
 import type { OptionColor } from 'frogbot';
 import type { PaginatedDocs, ViewTypes, Where } from 'payload';
-import { type ReactNode, useRef, useState, useTransition } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { OptionPill } from '../../../components/option-pill.js';
+import { useDelayedFlag } from '../../../hooks/use-delayed-flag.js';
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
 import type { DeleteAccess } from '../deleteAccess.js';
 import { toggleCollapsed } from '../groups/layout.js';
-import { useDelayedFlag } from '../records/useViewRecords.js';
+import { onPreferenceReset } from '../preferences.js';
+import { useRefreshNow } from '../records/useLiveRefresh.js';
 import { PROGRESS_DELAY } from '../states/useViewStates.js';
 import { GroupLoadMore } from './GroupLoadMore.client.js';
 import { InlineAddRows } from './InlineAdd.client.js';
@@ -84,16 +85,18 @@ export function GroupSection({
   where,
 }: GroupSectionProps) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
-  const [opening, startOpening] = useTransition();
+  const [opening, loadRows] = useRefreshNow();
+  const [, refreshNow] = useRefreshNow();
   const skeleton = useDelayedFlag(opening, PROGRESS_DELAY);
   const { setPreference } = usePreferences();
   const { getEntityConfig } = useConfig();
-  const router = useRouter();
   const [CreateDrawer, , drawer] = useDocumentDrawer({ collectionSlug });
   const collectionConfig = getEntityConfig({ collectionSlug });
   const contentId = `${tableId}-content`;
   const contentRef = useRef<HTMLDivElement>(null);
   const [openSignal, setOpenSignal] = useState(0);
+
+  useEffect(() => onPreferenceReset(preferenceKey, () => setCollapsed(false)), [preferenceKey]);
 
   const toggle = async () => {
     const next = !collapsed;
@@ -105,7 +108,7 @@ export function GroupSection({
       collapsed: toggleCollapsed(current?.collapsed, groupKey, next),
     }));
 
-    if (!next && !children && count > 0) startOpening(() => router.refresh());
+    if (!next && !children && count > 0) loadRows();
   };
 
   const docs = data?.docs ?? [];
@@ -208,7 +211,7 @@ export function GroupSection({
           redirectAfterCreate={false}
           onSave={() => {
             drawer.closeDrawer();
-            router.refresh();
+            refreshNow();
           }}
         />
       ) : null}

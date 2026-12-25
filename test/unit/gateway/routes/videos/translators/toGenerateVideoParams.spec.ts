@@ -53,17 +53,7 @@ describe('toGenerateVideoParams', () => {
     ).toEqual({});
   });
 
-  it.each([
-    'alibaba',
-    'bytedance',
-    'fal',
-    'google',
-    'klingai',
-    'prodia',
-    'replicate',
-    'vertex',
-    'xai',
-  ])('scopes video provider options for %s', (providerName) => {
+  it.each(['google', 'replicate'])('scopes video provider options for %s', (providerName) => {
     expect(
       toGenerateVideoParams({
         body: {

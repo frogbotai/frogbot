@@ -13,10 +13,9 @@ vi.mock('@payloadcms/ui/rsc', () => ({
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/collectionViews.js', () => ({
-  getActiveViewSlug: () => 'timeline',
-  resolveCollectionViews: () =>
+  findActiveView: () =>
     Promise.resolve({
-      runtime: [{ end: 'due', slug: 'timeline', start: 'start', type: 'timeline' }],
+      view: { end: 'due', slug: 'timeline', start: 'start', type: 'timeline' },
       views: [{ slug: 'timeline', type: 'timeline' }],
     }),
   withPageProps: () =>
@@ -56,8 +55,8 @@ vi.mock('../../../../../packages/ui/src/admin/views/CollectionViewShell.js', () 
   CollectionViewShell: () => null,
 }));
 
-vi.mock('../../../../../packages/ui/src/admin/views/Calendar/CalendarPreference.client.js', () => ({
-  CalendarPreference: () => null,
+vi.mock('../../../../../packages/ui/src/admin/views/viewPreference.client.js', () => ({
+  RememberRange: () => null,
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/Timeline/TimelineView.client.js', () => ({

@@ -546,6 +546,9 @@ importers:
       read-excel-file:
         specifier: 9.3.10
         version: 9.3.10
+      semver:
+        specifier: ^7.8.5
+        version: 7.8.5
       to-snake-case:
         specifier: 1.0.0
         version: 1.0.0
@@ -565,6 +568,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.12.3
+      '@types/semver':
+        specifier: ^7.7.1
+        version: 7.8.0
       '@types/to-snake-case':
         specifier: 1.0.0
         version: 1.0.0
@@ -865,6 +871,9 @@ importers:
       '@payloadcms/ui':
         specifier: 'catalog:'
         version: 4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      get-tsconfig:
+        specifier: 4.14.0
+        version: 4.14.0
     devDependencies:
       '@testing-library/react':
         specifier: ^16.3.0
@@ -1117,6 +1126,9 @@ importers:
       '@octokit/auth-app':
         specifier: ^8.2.0
         version: 8.3.1
+      chat:
+        specifier: ^4.45.0
+        version: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -1132,6 +1144,9 @@ importers:
     dependencies:
       '@chat-adapter/gitlab':
         specifier: 4.45.0
+        version: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
+      chat:
+        specifier: ^4.45.0
         version: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       zod:
         specifier: ^4.3.6
@@ -1336,6 +1351,9 @@ importers:
       '@linear/sdk':
         specifier: ^92.0.0
         version: 92.0.0(graphql@16.14.2)
+      chat:
+        specifier: ^4.45.0
+        version: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -1397,6 +1415,9 @@ importers:
       '@frogbotai/piece-microsoft':
         specifier: workspace:*
         version: link:../piece-microsoft
+      chat:
+        specifier: ^4.45.0
+        version: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -1452,6 +1473,9 @@ importers:
       '@frogbotai/piece-oidc':
         specifier: workspace:*
         version: link:../piece-oidc
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
     devDependencies:
       frogbot:
         specifier: workspace:*
@@ -1583,6 +1607,9 @@ importers:
       '@chat-adapter/slack':
         specifier: ^4.45.0
         version: 4.45.0(ai@7.0.181(zod@4.4.3))(bufferutil@4.1.0)(zod@4.4.3)
+      chat:
+        specifier: ^4.45.0
+        version: 4.45.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -2102,6 +2129,9 @@ importers:
       '@frogbotai/ui':
         specifier: workspace:*
         version: link:../../ui
+      '@payloadcms/translations':
+        specifier: 'catalog:'
+        version: 4.0.0-beta.14
       '@types/react':
         specifier: 19.2.14
         version: 19.2.14
@@ -8095,6 +8125,9 @@ packages:
 
   '@types/retry@0.12.0':
     resolution: {integrity: sha512-wWKOClTTiizcZhXnPY4wikVAwmdYHp8q6DmC+EJUzAMsycb7HB32Kh9RN4+0gExjmPmZSAQjgURXIGATPegAvA==}
+
+  '@types/semver@7.8.0':
+    resolution: {integrity: sha512-1mAINjtQCXXeLkJ9ehXkwOcBpqtLxiVtKhpUf83DdRNdQKV0iXZpaHYqRr7nj+wvxuJzoAmAwXI+sCNMv1CzLQ==}
 
   '@types/shimmer@1.2.0':
     resolution: {integrity: sha512-UE7oxhQLLd9gub6JKIAhDq06T0F6FnztwMNRvYgjeQSBeMc1ZG/tA47EwfduvkuQS8apbkM/lpLpWsaCeYsXVg==}
@@ -17535,6 +17568,8 @@ snapshots:
       form-data: 2.5.6
 
   '@types/retry@0.12.0': {}
+
+  '@types/semver@7.8.0': {}
 
   '@types/shimmer@1.2.0': {}
 

@@ -26,10 +26,12 @@ export default buildTestConfig({
   plugins: [
     formsPlugin({
       collections: [leadsSlug, ticketsSlug, ticketFilesSlug],
-      access: {
-        read: ({ req }) => (req.user ? true : { slug: { not_equals: staffFormSlug } }),
-        create: ({ req }) => Boolean(req.user) && req.user?.name !== viewerName,
-        update: ({ req }) => Boolean(req.user) && req.user?.name !== viewerName,
+      formOverrides: {
+        access: {
+          read: ({ req }) => (req.user ? true : { slug: { not_equals: staffFormSlug } }),
+          create: ({ req }) => Boolean(req.user) && req.user?.name !== viewerName,
+          update: ({ req }) => Boolean(req.user) && req.user?.name !== viewerName,
+        },
       },
     }),
   ],

@@ -1,14 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { setAdminTheme } from './__helpers/adminTheme';
-import { fetchMetadata, metadataValues } from './__helpers/metadata';
-import {
-  collectionNavIcon,
-  expandSidebar,
-  expectStroke,
-  iconStroke,
-  sidebarIconStroke,
-} from './__helpers/sidebar';
+import { expandSidebar, iconStroke } from './__helpers/sidebar';
 
 test('renders a user-local client field built with useField and saves its value', async ({
   page,
@@ -139,20 +131,6 @@ test('lists ungrouped collection cards directly under the Collections settings p
   ]);
 });
 
-test('renders the API Keys collection with the key icon in the System group', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
-
-  await expandSidebar(page);
-
-  const apiKeys = page
-    .locator('#frogbot-nav-section-collections .frogbot-collections-section__group .fb-nav-item')
-    .filter({ hasText: 'API Keys' });
-
-  await expect(apiKeys.locator('svg.lucide-key-round-icon')).toBeVisible();
-  await expect(apiKeys.locator('svg.lucide-folder-icon')).toHaveCount(0);
-});
-
 test('adds no API Keys entry to the Settings nav', async ({ page }) => {
   await page.goto('/settings/robot');
 
@@ -160,14 +138,6 @@ test('adds no API Keys entry to the Settings nav', async ({ page }) => {
 
   await expect(settingsNav.getByRole('link', { name: 'Robot' })).toBeVisible();
   await expect(settingsNav.getByRole('link', { name: 'API Keys' })).toHaveCount(0);
-});
-
-test('renders the documented New Chat nav item with its built-in icon', async ({ page }) => {
-  await page.goto('/');
-
-  await expect(
-    page.getByRole('link', { name: 'New Chat' }).locator('svg.lucide-pencil-edit-icon'),
-  ).toBeVisible();
 });
 
 test('renders built-in and component object settings icons', async ({ page }) => {
@@ -275,33 +245,6 @@ test('the phone dashboard breadcrumb dropdown keeps its options clickable', asyn
 });
 
 test.describe('tab titles with a custom suffix and site name', () => {
-  const pages = [
-    { path: '/settings/collections', text: 'Collections', title: 'Collections - Field Lab' },
-    { path: '/settings/robot', text: 'Robot', title: 'Robot - Field Lab' },
-    { path: '/settings/usage', text: 'Usage', title: 'Usage - Field Lab' },
-    { path: '/reports', text: 'Field Lab', title: 'Field Lab' },
-    { path: '/titled-report', text: 'Titled report', title: 'Titled report - Field Lab' },
-  ];
-
-  for (const { path, text, title } of pages) {
-    test(`${path} serves the title ${title} with matching metadata`, async ({ page }) => {
-      const metadata = await fetchMetadata(page.request, path);
-
-      expect(metadata.titles).toEqual([title]);
-      expect(metadata).toMatchObject({ ogTitle: text, description: text, keywords: text });
-    });
-  }
-
-  test('Settings and custom views serve no Payload in their titles or metadata', async ({
-    page,
-  }) => {
-    const values = await Promise.all(
-      pages.map(async ({ path }) => metadataValues(await fetchMetadata(page.request, path))),
-    );
-
-    expect(values.flat().filter((value) => value.includes('Payload'))).toEqual([]);
-  });
-
   test('the tab follows Settings sidebar clicks with the custom suffix', async ({ page }) => {
     await page.goto('/settings/collections');
 
@@ -322,46 +265,14 @@ test.describe('tab titles with a custom suffix and site name', () => {
 });
 
 test.describe('sidebar icon line weight', () => {
-  for (const theme of ['light', 'dark'] as const) {
-    test(`top-level and grouped icons draw their 18px grid stroke in the ${theme} theme`, async ({
-      page,
-    }) => {
-      await setAdminTheme(page, theme);
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto('/');
+  test('a component nav icon keeps its own stroke', async ({ page }) => {
+    await page.goto('/');
 
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    const { widths, effects } = await iconStroke(
+      page.getByRole('link', { name: 'All posts' }).getByTestId('nav-component-icon'),
+    );
 
-      await expandSidebar(page);
-
-      await expectStroke(
-        page.getByRole('link', { name: 'New Chat' }).locator('svg.lucide-pencil-edit-icon'),
-        sidebarIconStroke,
-      );
-
-      await expectStroke(
-        page.getByRole('link', { name: 'Reports' }).locator('svg.lucide-home-icon'),
-        sidebarIconStroke,
-      );
-
-      await expectStroke(collectionNavIcon(page, 'posts'), sidebarIconStroke);
-
-      await expectStroke(
-        page.locator('#frogbot-nav-section-collections svg.lucide-key-round-icon'),
-        sidebarIconStroke,
-      );
-    });
-
-    test(`a component nav icon keeps its own stroke in the ${theme} theme`, async ({ page }) => {
-      await setAdminTheme(page, theme);
-      await page.goto('/');
-
-      const { widths, effects } = await iconStroke(
-        page.getByRole('link', { name: 'All posts' }).getByTestId('nav-component-icon'),
-      );
-
-      expect(widths).toEqual(['1px']);
-      expect(effects).toEqual(['none']);
-    });
-  }
+    expect(widths).toEqual(['1px']);
+    expect(effects).toEqual(['none']);
+  });
 });

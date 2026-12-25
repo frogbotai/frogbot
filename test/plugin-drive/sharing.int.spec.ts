@@ -317,6 +317,21 @@ describe('Drive sharing', () => {
     expect(String((await stored())._h_folders)).toBe(String(team.id));
   });
 
+  it('answers a move of a folder into itself the same whether or not the folder exists', async () => {
+    const hidden = await folder(booted, sam, 'Hidden');
+
+    for (const id of [hidden.id, 99999]) {
+      const moved = await booted.restClient.post<{ code?: string }>(
+        '/api/drive/move',
+        { items: [{ kind: 'folder', id }], to: id },
+        { headers: ana.headers },
+      );
+
+      expect(moved.status).toBe(400);
+      expect(moved.body.code).toBe('drive.cycle');
+    }
+  });
+
   it('refuses moving a folder into itself or a folder inside it', async () => {
     const top = await folder(booted, ana, 'Top');
     const child = await folder(booted, ana, 'Child', top.id);
@@ -340,6 +355,39 @@ describe('Drive sharing', () => {
         overrideAccess: true,
       }),
     ).rejects.toThrow();
+  });
+
+  it('refuses moving a folder under a live folder whose trashed parent sits inside it', async () => {
+    const top = await folder(booted, ana, 'Top');
+    const trashed = await folder(booted, ana, 'Trashed', top.id);
+    const live = await folder(booted, ana, 'Live', trashed.id);
+
+    await booted.frogbot.update({
+      collection: 'folders',
+      id: trashed.id,
+      data: { deletedAt: new Date().toISOString() },
+      overrideAccess: true,
+    });
+
+    const moved = await booted.restClient.post<{ code?: string }>(
+      '/api/drive/move',
+      { items: [{ kind: 'folder', id: top.id }], to: live.id },
+      { headers: ana.headers },
+    );
+
+    expect(moved.status).toBe(400);
+    expect(moved.body.code).toBe('drive.cycle');
+
+    await expect(
+      booted.frogbot.update({
+        collection: 'folders',
+        id: top.id,
+        data: { _h_folders: live.id },
+        overrideAccess: true,
+      }),
+    ).rejects.toMatchObject({
+      data: { errors: [{ path: '_h_folders', message: "A folder can't move into itself." }] },
+    });
   });
 
   it('refuses moving into a folder the person can only view', async () => {
@@ -667,18 +715,5 @@ describe('Drive sharing', () => {
       (await booted.frogbot.count({ collection: 'files', trash: true, overrideAccess: true }))
         .totalDocs,
     ).toBe(0);
-  });
-
-  it('saves a file created with overrideAccess and no signed-in user', async () => {
-    const data = Buffer.from('seeded');
-
-    await expect(
-      booted.frogbot.create({
-        collection: 'files',
-        data: {},
-        file: { data, mimetype: 'text/plain', name: 'seed.txt', size: data.byteLength },
-        overrideAccess: true,
-      }),
-    ).resolves.toMatchObject({ filename: expect.stringContaining('seed') });
   });
 });

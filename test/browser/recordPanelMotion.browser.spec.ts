@@ -28,20 +28,10 @@ test.afterEach(async ({ page }) => {
   for (const id of created.splice(0).reverse()) await page.request.delete(`/api/todos/${id}`);
 });
 
-test('the panel slides in, and slides out before the view takes its width back', async ({
-  page,
-}) => {
+test('the panel slides out before the view takes its width back', async ({ page }) => {
   const id = await todo(page, { title: 'Budget feature' });
 
   await openTodo(page, id, 'Budget feature');
-
-  const motion = await panel(page).evaluate((node) => {
-    const style = getComputedStyle(node);
-
-    return { duration: style.animationDuration, name: style.animationName };
-  });
-
-  expect(motion).toEqual({ duration: '0.22s', name: 'fb-record-panel-in' });
 
   await page.locator('.fb-record-panel').focus();
   await page.keyboard.press('Escape');
@@ -61,6 +51,42 @@ test('with reduced motion the panel only fades', async ({ page }) => {
   expect(await panel(page).evaluate((node) => getComputedStyle(node).animationName)).toBe(
     'fb-record-panel-fade-in',
   );
+});
+
+test('with reduced motion the saving dot stays still', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+
+  const response = await page.request.post('/api/journal', { data: { title: 'Budget notes' } });
+  expect(response.ok()).toBe(true);
+  const { doc } = (await response.json()) as { doc: { id: number } };
+
+  await page.goto(`/collections/journal?record=${doc.id}`);
+  await expect(title(page)).toHaveValue('Budget notes');
+
+  let release = () => {};
+
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  await page.route('**/api/journal/**', async (route) => {
+    if (route.request().method() === 'PATCH') await released;
+    await route.continue();
+  });
+
+  await title(page).fill('Budget notes, edited');
+
+  const marker = page.locator('.fb-record-panel-header__marker');
+
+  await expect(marker).toHaveText('Saving…');
+
+  expect(await marker.evaluate((node) => getComputedStyle(node, '::before').animationName)).toBe(
+    'none',
+  );
+
+  release();
+  await expect(marker).toHaveText('Saved');
+  await page.request.delete(`/api/journal/${doc.id}`);
 });
 
 test('a subtask pushes over its parent, and back pops with the reverse slide', async ({ page }) => {

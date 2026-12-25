@@ -70,9 +70,10 @@ describe('board column totals', () => {
 
   it('reads collapsed and hidden keys from a preference, dropping malformed ones', () => {
     expect(getBoardColumnState(undefined)).toEqual({ collapsed: [], hidden: [] });
-    expect(
-      getBoardColumnState({ collapsed: ['a', 1 as never], hidden: 'b' as never, groupBy: 'x' }),
-    ).toEqual({ collapsed: ['a'], hidden: [] });
+    expect(getBoardColumnState({ collapsed: ['a', 1 as never], hidden: 'b' as never })).toEqual({
+      collapsed: ['a'],
+      hidden: [],
+    });
   });
 
   it("collapses the configured columns until the person's own choice, even an empty one", () => {

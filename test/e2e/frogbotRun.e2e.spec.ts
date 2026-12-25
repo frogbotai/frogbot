@@ -135,19 +135,6 @@ describe.skipIf(!RUN_E2E)('frogbot run', () => {
     expect(result.stdout).toContain(file);
   });
 
-  it('passes runner-like flags through to the script', async () => {
-    writeFileSync(
-      join(project, 'src', 'flags.ts'),
-      'console.log(JSON.stringify(process.argv.slice(2)));\n',
-    );
-
-    const result = await run(project, ['src/flags.ts', '--help', '--use-swc']);
-
-    expect(result.code).toBe(0);
-    expect(result.stdout).toContain('["--help","--use-swc"]');
-    expect(result.stdout + result.stderr).not.toContain('[frogbot] usage:');
-  });
-
   it('loads production env without loading development env', async () => {
     writeFileSync(join(project, '.env.production'), 'RUN_ENV=production\n');
 

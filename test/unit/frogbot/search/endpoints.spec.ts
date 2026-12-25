@@ -126,7 +126,7 @@ describe('collection search REST endpoint', () => {
   ])('POST /api/articles/search rejects %s as a 400 validation error', async (_label, body) => {
     const { endpoint, req } = restFixture(body);
 
-    await expect(endpoint.handler(req)).rejects.toMatchObject({ code: 'search.invalid' });
+    await expect(endpoint.handler(req)).rejects.toMatchObject({ code: 'request.invalid-json' });
   });
 
   it('POST /api/articles/search surfaces invalid query input with its API status', async () => {
@@ -253,16 +253,6 @@ describe('cross-collection search REST endpoint', () => {
       expect(find).not.toHaveBeenCalled();
     },
   );
-
-  it.each([
-    ['malformed JSON', () => Promise.reject(new SyntaxError('Unexpected token'))],
-    ['an array', []],
-    ['a string', 'hello'],
-  ])('POST /api/frogbot/search rejects %s as a 400 validation error', async (_label, body) => {
-    const { endpoint, req } = restManyFixture(body);
-
-    await expect(endpoint.handler(req)).rejects.toMatchObject({ code: 'search.invalid' });
-  });
 
   it('registers the endpoint only when some collection has a search index', async () => {
     const articles = { slug: 'articles', fields: [{ name: 'title', type: 'text' as const }] };

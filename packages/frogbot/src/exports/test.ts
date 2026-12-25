@@ -11,6 +11,5 @@ export type { FrogBotSanitizedConfig } from '../config/sanitized.js';
 export { compareAndSet, updateIfVersion } from '../database/compareAndSet.js';
 export { ensureAutonumbers } from '../fields/baseFields/autonumber/counter.js';
 export type { InitOptions } from '../frogbot.js';
-export type { FrogBot as FrogBotInstance } from '../frogbot.js';
 export { FrogBot, getFrogBotPayload } from '../frogbot.js';
 export { getFrogBot, resetFrogBotCache } from '../getFrogBot.js';

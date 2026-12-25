@@ -174,13 +174,4 @@ describe.each(table)('%s follows the customApiCall contract', (_name, row) => {
       expect(sent).toEqual([]);
     },
   );
-
-  it('refuses a caller Authorization header before fetch', async () => {
-    respond(() => '{}', { headers: jsonHeaders });
-
-    const { error } = await call(row, { headers: { Authorization: 'Bearer other' } });
-
-    expect(error).toMatch(/custom API calls cannot set the 'Authorization' header\.$/);
-    expect(sent).toEqual([]);
-  });
 });

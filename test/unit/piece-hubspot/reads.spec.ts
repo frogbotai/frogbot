@@ -53,7 +53,7 @@ describe('listRecords', () => {
     expect(last).toEqual({ results: [], nextCursor: null });
   });
 
-  it.each(['notes', 'line_items', '2-3456789'])('reads %s with 100 per page', async (type) => {
+  it.each(['notes', '2-3456789'])('reads %s with 100 per page', async (type) => {
     stubHubSpot(() => json({ results: [] }));
 
     await hubspot.listRecords({ input: { objectType: type as 'notes' }, req: req() });

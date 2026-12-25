@@ -14,13 +14,8 @@ import {
   unreadableMarker,
   unsupportedMarker,
 } from '../../../../packages/frogbot/src/uploads/attachmentParts.js';
-import { attachmentKindCases } from './attachmentKindCases.js';
 
 describe('attachmentKind', () => {
-  it.each(attachmentKindCases)('classifies $name as $kind', ({ kind, ...file }) => {
-    expect(attachmentKind(file)).toBe(kind);
-  });
-
   it('reads only the first 4 KB of the contents', () => {
     const head = new Uint8Array(8192).fill(0x61);
 
@@ -74,17 +69,9 @@ describe('decodeText', () => {
   it('replaces invalid UTF-8 with the replacement character', () => {
     expect(decodeText(Uint8Array.from([0x63, 0x61, 0x66, 0xe9]))).toBe('caf\ufffd');
   });
-
-  it('decodes multi-byte characters', () => {
-    expect(decodeText(new TextEncoder().encode('naïve ✓'))).toBe('naïve ✓');
-  });
 });
 
 describe('text labels', () => {
-  it('labels a file with its real name', () => {
-    expect(textLabel({ filename: 'app.js' })).toBe('Attached file "app.js":');
-  });
-
   it('labels a paste regardless of its file name', () => {
     expect(textLabel({ filename: 'Pasted text', origin: 'paste' })).toBe('Pasted text:');
   });

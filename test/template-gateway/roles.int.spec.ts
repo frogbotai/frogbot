@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { CollectionSlug, FrogBotInstance } from 'frogbot';
+import type { CollectionSlug, FrogBot } from 'frogbot';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -17,7 +17,7 @@ type User = Doc & { collection: 'users'; email: string; roles: string[] };
 
 describe('gateway template roles and keys', () => {
   let booted: BootedFrogBot;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   beforeAll(async () => {
     booted = await bootFrogBot(dirname, 'template-gateway-roles');

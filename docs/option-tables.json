@@ -1975,6 +1975,21 @@
     "type": "import('frogbot').RecordPanelComponents"
   },
   {
+    "page": "admin/record-panel",
+    "heading": "Records in a custom view",
+    "type": "import('@frogbotai/ui/admin').MoveRecordProps"
+  },
+  {
+    "page": "admin/record-panel",
+    "heading": "Save any other change",
+    "type": "import('@frogbotai/ui/admin').SaveRecordProps"
+  },
+  {
+    "page": "admin/record-panel",
+    "heading": "Offer Undo",
+    "type": "import('@frogbotai/ui/admin').UndoOffer"
+  },
+  {
     "page": "chat/side-panel",
     "heading": "File viewers",
     "type": "import('frogbot').ChatFileViewerConfig"

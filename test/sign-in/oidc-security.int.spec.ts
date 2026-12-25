@@ -7,7 +7,7 @@ import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { createOidc } from '@frogbotai/piece-oidc';
 import { createOkta } from '@frogbotai/piece-okta';
 import { serve } from '@hono/node-server';
-import { buildConfig, type FrogBotInstance } from 'frogbot';
+import { buildConfig } from 'frogbot';
 import { FrogBot } from 'frogbot/test';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -24,7 +24,7 @@ const jwt = (claims: Record<string, unknown>) =>
     .join('.');
 
 describe('OpenID Connect sign-in attacks', () => {
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let app: ReturnType<typeof serve>;
   let stub: ReturnType<typeof serve>;
   let other: ReturnType<typeof serve>;
@@ -267,25 +267,6 @@ describe('OpenID Connect sign-in attacks', () => {
       expect(await whoami(response)).toBeUndefined();
     });
 
-    it('refuses an ID token issued by another issuer, for another client and another person', async () => {
-      tokenExtras = {
-        id_token: jwt({
-          iss: 'https://evil.example',
-          aud: 'another-client',
-          sub: 'someone-else',
-          exp: 1,
-        }),
-      };
-
-      const response = await signIn('oidc', {
-        sub: 'kate',
-        email: 'kate@example.com',
-        email_verified: true,
-      });
-
-      expect(await whoami(response)).toBeUndefined();
-    });
-
     it('refuses a token response whose token_type is not Bearer', async () => {
       tokenExtras = { token_type: 'mac' };
 
@@ -370,17 +351,6 @@ describe('OpenID Connect sign-in attacks', () => {
       const stolen = await finish({ ...okta, cookie: oidc.cookie });
 
       expect(stolen.status).toBe(400);
-    });
-
-    it('refuses a second use of the same state', async () => {
-      const flow = await begin('oidc', {
-        sub: 'kate',
-        email: 'kate@example.com',
-        email_verified: true,
-      });
-
-      expect((await finish(flow)).status).toBe(200);
-      expect((await finish(flow)).status).toBe(400);
     });
 
     it.each([

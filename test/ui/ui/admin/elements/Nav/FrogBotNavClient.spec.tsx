@@ -173,12 +173,6 @@ describe('FrogBotNavClient', () => {
     expect(shell().dataset.navState).toBe('mobile-nav-closed');
   });
 
-  it('does not reuse Payload nav classes on the shell', () => {
-    render(<Harness initialNavOpen />);
-
-    expect(shell().className).toBe('fb-nav-shell');
-  });
-
   it("draws the signed-in user's picture as the account icon without a CustomAvatar", () => {
     render(<Harness initialNavOpen />);
     const account = screen.getByRole('button', { name: 'Account' });

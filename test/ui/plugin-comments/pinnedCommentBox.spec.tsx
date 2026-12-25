@@ -16,7 +16,6 @@ vi.mock('../../../packages/plugins/plugin-comments/src/client/CommentBox.js', ()
 
     return <div data-testid="box" />;
   },
-  errorOf: () => Promise.resolve(''),
 }));
 
 vi.mock('../../../packages/plugins/plugin-comments/src/client/CommentList.js', () => ({

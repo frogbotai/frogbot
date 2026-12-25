@@ -16,7 +16,7 @@ import {
 import type { FileViewer } from '@frogbotai/ui/chat';
 import type { ArtifactKinds } from '@frogbotai/ui/chat/artifacts';
 import { FolderIcon } from '@frogbotai/ui/icons';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type {
   DriveArtifactKindInfo,
@@ -26,7 +26,7 @@ import type {
   DriveView,
 } from '../types.js';
 import type { DriveAdapter, DriveLocation } from './adapter.js';
-import { DRIVE_VIEWS, DriveHeader } from './DriveHeader.js';
+import { DriveHeader, VIEW_LABELS } from './DriveHeader.js';
 import { type DriveItemAction, DriveItems, DriveSelection } from './DriveItems.js';
 import { DriveLoading } from './DriveLoading.js';
 import { DrivePanel, type DrivePanelTab, type DrivePanelTabName } from './DrivePanel.js';
@@ -34,23 +34,7 @@ import { FolderPicker } from './FolderPicker.js';
 import { itemKey, toItem } from './format.js';
 import { NameDialog } from './NameDialog.js';
 import { readLocation, useDriveList, useUploads, writeLocation } from './use-drive.js';
-
-const PREFERENCE_KEY = 'frogbot:drive';
-
-type DrivePreference = { layout?: 'list' | 'grid'; panelTab?: DrivePanelTabName };
-
-function readPreference(value: unknown): DrivePreference {
-  if (!value || typeof value !== 'object') return {};
-
-  const { layout, panelTab } = value as Record<string, unknown>;
-
-  return {
-    ...(layout === 'grid' || layout === 'list' ? { layout } : {}),
-    ...(panelTab === 'preview' || panelTab === 'details' || panelTab === 'sharing'
-      ? { panelTab }
-      : {}),
-  };
-}
+import { useDrivePreference } from './use-drive-preference.js';
 
 export type DrivePageProps = {
   adapter: DriveAdapter;
@@ -64,9 +48,7 @@ export type DrivePageProps = {
 };
 
 function viewTitle(view: DriveView): string {
-  if (view === 'all') return 'Drive';
-
-  return DRIVE_VIEWS.find((entry) => entry.view === view)?.label ?? 'Drive';
+  return view === 'all' ? 'Drive' : VIEW_LABELS[view];
 }
 
 function pluralLabel(label: string): string {
@@ -78,7 +60,7 @@ function pluralLabel(label: string): string {
 function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: DrivePageProps) {
   const panel = useSidePanel();
   const [location, setLocation] = useState<DriveLocation>(() => initialLocation ?? readLocation());
-  const [saved, setSaved] = useState<DrivePreference>({});
+  const { saved, remember } = useDrivePreference(adapter);
   const layout = saved.layout ?? 'grid';
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [renaming, setRenaming] = useState<string>();
@@ -94,18 +76,10 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
   const [user, setUser] = useState<string | number>();
   const [configuredKinds, setConfiguredKinds] = useState<DriveArtifactKindInfo[]>([]);
   const [naming, setNaming] = useState(false);
-  const picked = useRef<DrivePreference>({});
 
   const activeView: DriveView = location.folder ? 'all' : (location.view ?? 'all');
-  const effectiveLocation = useMemo<DriveLocation>(
-    () => ({
-      ...location,
-      ...(location.folder ? {} : { view: activeView }),
-    }),
-    [activeView, location],
-  );
-
-  const list = useDriveList(adapter, effectiveLocation);
+  const listed: DriveLocation = location.folder ? location : { ...location, view: activeView };
+  const list = useDriveList(adapter, listed);
   const uploads = useUploads(adapter, {
     onUploaded: list.reload,
     onNotice: (text) => setNotice({ text, tone: 'default' }),
@@ -117,19 +91,6 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
   const activeType: DriveTypeFilter = location.type ?? 'all';
 
   useEffect(() => {
-    adapter.preferences?.get(PREFERENCE_KEY).then(
-      (value) => {
-        const merged = { ...readPreference(value), ...picked.current };
-
-        setSaved(merged);
-
-        if (Object.keys(picked.current).length) {
-          adapter.preferences?.set(PREFERENCE_KEY, merged).catch(() => undefined);
-        }
-      },
-      () => undefined,
-    );
-
     adapter.config().then(
       ({ artifactKinds: kinds, user: id }) => {
         setUser(id);
@@ -137,7 +98,9 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
       },
       () => undefined,
     );
+  }, [adapter]);
 
+  useEffect(() => {
     const pop = () => {
       setLocation(readLocation());
       setSelected(new Set());
@@ -146,41 +109,38 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
     window.addEventListener('popstate', pop);
 
     return () => window.removeEventListener('popstate', pop);
-  }, [adapter]);
+  }, []);
 
-  const remember = (next: DrivePreference) => {
-    const value = { ...saved, ...next };
-
-    picked.current = { ...picked.current, ...next };
-
-    setSaved(value);
-    adapter.preferences?.set(PREFERENCE_KEY, value).catch(() => undefined);
-  };
-
-  const go = useCallback((next: DriveLocation, options?: { replace?: boolean }) => {
+  const go = (next: DriveLocation, options?: { replace?: boolean }) => {
     writeLocation(next, options);
     setLocation(next);
     setSelected(new Set());
-  }, []);
+  };
 
-  const run = useCallback(
-    async (task: () => Promise<unknown>, done?: string, undo?: () => Promise<unknown>) => {
-      try {
-        await task();
+  const run = async (
+    task: () => Promise<unknown>,
+    done?: string,
+    undo?: () => Promise<unknown>,
+  ) => {
+    try {
+      await task();
 
-        if (done) setNotice({ text: done, tone: 'default', ...(undo ? { undo } : {}) });
-      } catch (failed) {
-        setNotice({
-          text: failed instanceof Error ? failed.message : 'Something went wrong.',
-          tone: 'destructive',
-        });
-      } finally {
-        setSelected(new Set());
-        list.reload();
-      }
-    },
-    [list],
-  );
+      if (done) setNotice({ text: done, tone: 'default', ...(undo ? { undo } : {}) });
+    } catch (failed) {
+      setNotice({
+        text: failed instanceof Error ? failed.message : 'Something went wrong.',
+        tone: 'destructive',
+      });
+    } finally {
+      setSelected(new Set());
+      list.reload();
+    }
+  };
+
+  const show = (entry: DriveEntry, tab?: DrivePanelTabName) => {
+    setPanelTab(tab ? { key: itemKey(entry), tab } : undefined);
+    void panel?.open({ kind: entry.kind, id: String(entry.id), label: entry.name });
+  };
 
   const open = (entry: DriveEntry) => {
     if (entry.kind === 'folder' && !inTrash) {
@@ -189,9 +149,7 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
       return;
     }
 
-    void panel?.open({ kind: entry.kind, id: String(entry.id), label: entry.name });
-
-    setPanelTab(undefined);
+    show(entry);
   };
 
   const trash = (entries: DriveEntry[]) => {
@@ -261,13 +219,7 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
 
     return [
       openItem,
-      {
-        label: 'Share',
-        onSelect: () => {
-          setPanelTab({ key: itemKey(entry), tab: 'sharing' });
-          void panel?.open({ kind: entry.kind, id: String(entry.id), label: entry.name });
-        },
-      },
+      { label: 'Share', onSelect: () => show(entry, 'sharing') },
       { label: 'Rename', onSelect: () => setRenaming(itemKey(entry)) },
       { label: 'Move to…', onSelect: () => setMoving([item]) },
       star,
@@ -282,11 +234,6 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
 
   const chosen = list.items.filter((entry) => selected.has(itemKey(entry)));
 
-  const creatableKinds = useMemo(
-    () => configuredKinds.filter((kind) => kind.canCreate),
-    [configuredKinds],
-  );
-
   const newArtifact = (kind: DriveArtifactKindInfo) => {
     if (!adapter.createArtifact) return;
 
@@ -296,8 +243,7 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
         folder: parent ?? null,
       });
 
-      setPanelTab({ key: itemKey(entry), tab: 'preview' });
-      void panel?.open({ kind: 'artifact', id: String(entry.id), label: entry.name });
+      show(entry, 'preview');
     });
   };
 
@@ -308,48 +254,40 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
         parent,
       );
 
-      void panel?.open({ kind: 'file', id: String(entry.id), label: entry.name });
+      show(entry);
     });
 
-  const typeChips = useMemo<{ value: DriveTypeFilter; label: string }[]>(() => {
-    const chips: { value: DriveTypeFilter; label: string }[] = [{ value: 'all', label: 'All' }];
+  const typeChips: { value: DriveTypeFilter; label: string }[] = [
+    { value: 'all', label: 'All' },
+    ...configuredKinds.map((kind) => ({
+      value: `artifact:${kind.slug}` as const,
+      label: pluralLabel(kind.label),
+    })),
+    { value: 'image', label: 'Images' },
+    { value: 'pdf', label: 'PDFs' },
+    { value: 'file', label: 'Files' },
+  ];
 
-    for (const kind of configuredKinds) {
-      chips.push({ value: `artifact:${kind.slug}`, label: pluralLabel(kind.label) });
-    }
-
-    chips.push(
-      { value: 'image', label: 'Images' },
-      { value: 'pdf', label: 'PDFs' },
-      { value: 'file', label: 'Files' },
-    );
-
-    return chips;
-  }, [configuredKinds]);
-
-  const crumbs = useMemo(
-    () => [
-      {
-        key: 'root',
-        label: location.folder ? 'Drive' : viewTitle(activeView),
-        title: location.folder ? 'Drive' : viewTitle(activeView),
-        onSelect: () =>
-          go({
-            ...(activeView === 'all' ? {} : { view: activeView }),
-            ...(location.sort ? { sort: location.sort } : {}),
-          }),
-      },
-      ...(location.folder
-        ? list.breadcrumb.map((crumb) => ({
-            key: String(crumb.id),
-            label: crumb.name,
-            title: crumb.name,
-            onSelect: () => go({ folder: String(crumb.id), sort: location.sort }),
-          }))
-        : []),
-    ],
-    [activeView, go, list.breadcrumb, location.folder, location.sort],
-  );
+  const crumbs = [
+    {
+      key: 'root',
+      label: location.folder ? 'Drive' : viewTitle(activeView),
+      title: location.folder ? 'Drive' : viewTitle(activeView),
+      onSelect: () =>
+        go({
+          ...(activeView === 'all' ? {} : { view: activeView }),
+          ...(location.sort ? { sort: location.sort } : {}),
+        }),
+    },
+    ...(location.folder
+      ? list.breadcrumb.map((crumb) => ({
+          key: String(crumb.id),
+          label: crumb.name,
+          title: crumb.name,
+          onSelect: () => go({ folder: String(crumb.id), sort: location.sort }),
+        }))
+      : []),
+  ];
 
   const onSearch = (q: string) => {
     go({ ...location, q: q || undefined }, { replace: Boolean(location.q) && Boolean(q) });
@@ -363,7 +301,7 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
           activeView={activeView}
           canCreateArtifact={Boolean(adapter.createArtifact)}
           canWrite={canWrite}
-          creatableKinds={creatableKinds}
+          creatableKinds={configuredKinds.filter((kind) => kind.canCreate)}
           crumbs={crumbs}
           inTrash={inTrash}
           layout={layout}
@@ -451,7 +389,7 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
             />
           ) : !list.loaded ? (
             <DriveLoading className="fb-drive__loading" />
-          ) : list.loaded && list.items.length === 0 ? (
+          ) : list.items.length === 0 ? (
             <EmptyState
               description={
                 inTrash

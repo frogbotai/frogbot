@@ -34,17 +34,6 @@
     white-space: nowrap;
   }
 
-  .fb-panel-person__menu .rs__option {
-    background: none;
-    color: var(--color-text);
-    min-height: 32px;
-    padding: var(--spacer-1) var(--spacer-2);
-  }
-
-  .fb-panel-person__menu .rs__option--is-focused {
-    background: var(--color-bg-hover);
-  }
-
   .fb-panel-person__wrap {
     align-items: center;
     display: flex;
@@ -62,6 +51,9 @@
     color: var(--color-text-tertiary);
     display: flex;
     gap: var(--spacer-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .fb-panel-person .rs__placeholder::before {
@@ -97,15 +89,47 @@
     outline-offset: var(--accessibility-outline-offset);
   }
 
-  .fb-panel-person .rs__placeholder {
+  @media (pointer: coarse) {
+    .fb-panel-person__me {
+      min-height: 44px;
+    }
+  }
+
+  /* Option pills: the value at rest, and every option in the picker with a check on the current one. */
+  .fb-panel-select__option {
+    align-items: center;
+    display: flex;
+    gap: var(--spacer-2);
+    min-width: 0;
+  }
+
+  .fb-panel-select__option .fb-option-pill {
+    min-height: 22px;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  @media (pointer: coarse) {
-    .fb-panel-person__me {
-      min-height: 44px;
-    }
+  .fb-panel-select__check {
+    color: var(--color-icon-secondary);
+    flex: none;
+    margin-left: auto;
+  }
+
+  .fb-panel-select .rs__single-value {
+    max-width: none;
+  }
+
+  :is(.fb-panel-person__menu, .fb-panel-select__menu) .rs__option {
+    background: none;
+    color: var(--color-text);
+    min-height: 32px;
+    padding: var(--spacer-1) var(--spacer-2);
+  }
+
+  :is(.fb-panel-person__menu, .fb-panel-select__menu) .rs__option--is-focused,
+  .fb-panel-select__menu .rs__option--is-selected.rs__option--is-focused {
+    background: var(--color-bg-hover);
   }
 }

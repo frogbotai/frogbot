@@ -43,7 +43,7 @@ import {
 } from 'payload/shared';
 
 import type { FieldAccess } from '../../collections/config/types.js';
-import type { FrogBotArgs, FrogBotRequest } from '../../types/request.js';
+import type { FrogBotArgs, FrogBotCallback, FrogBotRequest } from '../../types/request.js';
 
 export interface FieldHookArgs<
   TData extends TypeWithID = PayloadDocument,
@@ -107,16 +107,14 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 
 type RetypedKey = 'access' | 'defaultValue' | 'filterOptions' | 'hooks' | 'validate';
 
-type SwapReqArg<F> = F extends (args: infer A) => infer R ? (args: FrogBotArgs<A>) => R : F;
-
 type KeySlot<T, K extends PropertyKey, S> = K extends keyof T ? S : unknown;
 
 type RequestSlots<T> = KeySlot<
   T,
   'defaultValue',
-  { defaultValue?: SwapReqArg<T['defaultValue' & keyof T]> }
+  { defaultValue?: FrogBotCallback<T['defaultValue' & keyof T]> }
 > &
-  KeySlot<T, 'filterOptions', { filterOptions?: SwapReqArg<T['filterOptions' & keyof T]> }>;
+  KeySlot<T, 'filterOptions', { filterOptions?: FrogBotCallback<T['filterOptions' & keyof T]> }>;
 
 type ValidatorFieldConfig<T> = Omit<T, RetypedKey> & RequestSlots<T>;
 

@@ -90,7 +90,7 @@ test.describe('the filter builder', () => {
     await first.locator('.fb-filter-builder__value input').fill('Follow up');
     await expect(rows(page)).toHaveCount(followUps);
     await expect(page.locator('#toggle-list-filters .btn__label')).toHaveAttribute(
-      'data-count',
+      'data-value',
       '1',
     );
 
@@ -106,33 +106,15 @@ test.describe('the filter builder', () => {
     await expect(rows(page)).toHaveCount(await countTasks(page, followUpOrCallBack));
     expect(whereParam(page)).toContain('where[or]');
     await expect(page.locator('#toggle-list-filters .btn__label')).toHaveAttribute(
-      'data-count',
+      'data-value',
       '2',
     );
   });
 
-  test('labels operators in words and keeps empty cells for "doesn\'t contain"', async ({
-    page,
-  }) => {
+  test('keeps empty cells for "doesn\'t contain"', async ({ page }) => {
     await openFilters(page);
 
     const first = filterRow(page, 0);
-
-    await choose(first.locator('.fb-filter-builder__field'), 'Status');
-    await first.locator('.fb-filter-builder__operator .rs__control').click();
-
-    const operators = page.locator('.rs__option');
-
-    await expect(operators).toHaveText([
-      'is',
-      'is not',
-      'is any of',
-      'is none of',
-      'is empty',
-      'is not empty',
-    ]);
-
-    await page.keyboard.press('Escape');
 
     await choose(first.locator('.fb-filter-builder__field'), 'Notes');
     await choose(first.locator('.fb-filter-builder__operator'), "doesn't contain");

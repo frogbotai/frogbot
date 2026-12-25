@@ -1,5 +1,5 @@
 import type { CollectionConfig, FrogBotConfig, OnInit } from 'frogbot';
-import { firstUser } from 'frogbot';
+import { newUser } from 'frogbot';
 
 type ValidationErrors = { data?: { errors?: { path?: string; message?: string }[] } };
 
@@ -34,7 +34,7 @@ export function withDojoFirstUser(
 
       if (docs.length > 0) return;
 
-      await frogbot.create(firstUser({ collection, email }).create);
+      await frogbot.create(newUser({ collection, email }).create);
 
       frogbot.logger.info(`[plugin-dojo] Added ${email} as the first user.`);
     } catch (error) {

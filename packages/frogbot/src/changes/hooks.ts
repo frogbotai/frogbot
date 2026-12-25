@@ -50,11 +50,22 @@ export function publishesChanges(collection: Pick<PayloadCollectionConfig, 'cust
   return !isInternalCollection(collection) && !collection.slug.startsWith('payload-');
 }
 
+/**
+ * Makes an app collection publish its changes, and marks it `live` in `admin.custom.frogbot` so the
+ * admin's views know they can subscribe to it.
+ */
 export function withChangeHooks(collection: PayloadCollectionConfig): PayloadCollectionConfig {
   if (!publishesChanges(collection)) return collection;
 
   return {
     ...collection,
+    admin: {
+      ...collection.admin,
+      custom: {
+        ...collection.admin?.custom,
+        frogbot: { ...collection.admin?.custom?.frogbot, live: true },
+      },
+    },
     hooks: {
       ...collection.hooks,
       afterChange: [...(collection.hooks?.afterChange ?? []), publishChange],

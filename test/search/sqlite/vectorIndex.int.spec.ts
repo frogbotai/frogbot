@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url';
 
 import type { SQLiteAdapter } from '@frogbotai/db-sqlite';
 import { sql } from '@frogbotai/db-sqlite';
-import type { FrogBotInstance } from 'frogbot';
 import { FrogBot, getFrogBotPayload } from 'frogbot/test';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -36,7 +35,7 @@ function random(seed: number): () => number {
 }
 
 describe('SQLite approximate vector search', () => {
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let db: SQLiteAdapter;
 
   beforeAll(async () => {

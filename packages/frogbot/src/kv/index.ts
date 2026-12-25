@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { KVAdapter } from 'payload';
 
-import { kvUnsupported } from './errors.js';
+import { frogbotError } from '../errors/catalog.js';
 import { runKVLock } from './lock.js';
 import type { KV, KVAtomicAdapter, KVPubSubAdapter } from './types.js';
 import { kvAtomic, kvPubSub } from './types.js';
@@ -10,7 +10,7 @@ import { validateKVTTL } from './validateTTL.js';
 
 export function createKV({ adapter }: { adapter: KVAdapter }): KV {
   const atomic = (): KVAtomicAdapter => {
-    if (!(kvAtomic in adapter) || adapter[kvAtomic] !== true) throw kvUnsupported();
+    if (!(kvAtomic in adapter) || adapter[kvAtomic] !== true) throw frogbotError('kv.unsupported');
 
     return adapter as KVAtomicAdapter;
   };

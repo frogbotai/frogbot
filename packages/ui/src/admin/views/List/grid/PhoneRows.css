@@ -80,7 +80,6 @@
       inset: 0;
     }
 
-    .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-title] .fb-cell-rename,
     .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-title] [aria-label="Rename"] {
       display: none;
     }
@@ -204,23 +203,6 @@
 
     .fb-list-grid[data-phone-rows] .table tfoot > tr > td[colspan] {
       flex: 1 1 100%;
-    }
-
-    .fb-list-group__header .table-section__header-inner {
-      flex-wrap: wrap;
-    }
-
-    .fb-list-group__header .fb-list-selection {
-      position: static;
-      flex-basis: 100%;
-      order: 1;
-    }
-
-    .fb-list-group__header {
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      background: var(--color-bg);
     }
   }
 }

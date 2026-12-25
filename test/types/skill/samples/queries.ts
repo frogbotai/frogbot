@@ -1,6 +1,6 @@
 import type {
   CollectionAfterChangeHook,
-  FrogBotInstance,
+  FrogBot,
   FrogBotRequest,
   SelectType,
   Where,
@@ -79,7 +79,7 @@ export const select = {
   meta: { featured: true },
 } satisfies SelectType;
 
-export async function findPosts(frogbot: FrogBotInstance) {
+export async function findPosts(frogbot: FrogBot) {
   const posts = await frogbot.find({
     collection: 'posts',
     overrideAccess: true,
@@ -98,7 +98,7 @@ export async function accessControl({
   frogbot,
   currentUser,
 }: {
-  frogbot: FrogBotInstance;
+  frogbot: FrogBot;
   currentUser: FrogBotRequest['user'];
 }) {
   const posts = await frogbot.find({
