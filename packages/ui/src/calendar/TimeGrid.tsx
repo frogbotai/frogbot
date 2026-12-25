@@ -307,13 +307,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
       {...edges.handlers}
     >
       <div
-        className={[
-          'frog-calendar__time-grid',
-          dayCount === 1 && 'frog-calendar__time-grid--day',
-          calendar.overTime && 'frog-calendar__time-grid--moving',
-        ]
-          .filter(Boolean)
-          .join(' ')}
+        className={`frog-calendar__time-grid${calendar.overTime ? ' frog-calendar__time-grid--moving' : ''}`}
         onKeyDown={onKeyDown}
         style={
           {
