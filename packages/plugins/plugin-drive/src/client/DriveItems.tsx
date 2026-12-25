@@ -339,14 +339,13 @@ export function DriveItems({
 
   const row = (entry: DriveEntry, extraClass?: string) => {
     const key = itemKey(entry);
-    const isSelected = selected.has(key);
 
     return {
       key,
-      'aria-selected': isSelected,
+      'aria-selected': selected.has(key),
       className: `fb-drive__item${extraClass ? ` ${extraClass}` : ''}${
-        isSelected ? ' fb-drive__item--selected' : ''
-      }${dropTarget === key ? ' fb-drive__item--drop' : ''}`,
+        dropTarget === key ? ' fb-drive__item--drop' : ''
+      }`,
       'data-key': key,
       draggable: canDrag(entry),
       onClick: (event: MouseEvent) => click(event, entry),
