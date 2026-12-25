@@ -26,8 +26,8 @@ import {
   type Input,
   isFile,
   Placeholder,
-  useOpen,
 } from './MediaCard.js';
+import { useOpen } from './open.js';
 
 type Status = 'queued' | 'running' | 'saving' | 'done' | 'cancelled' | 'failed';
 

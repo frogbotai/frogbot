@@ -78,7 +78,7 @@ A provider call is sent once: a failed one is not retried, since each attempt ca
 
 While the images are made, the step reads "Creating image" (or "Creating 2 images", or "Editing image" when the call has references), and the card shows a placeholder of the requested shape with a progress bar along its bottom edge. Then it shows the image itself, with the prompt as small text under it and **Copy prompt** and **Download** beside the prompt. Square and tall images are at most 25rem wide, images up to 2:1 at most 30rem, and wider ones fill the column; nothing is cropped. Several images show as one large image and a rail of thumbnails: click one, or use the arrow keys, Home and End, to show it.
 
-Clicking an image opens it beside the chat, where the panel's menu also has **Download image** and **Copy image**. **Edit** on the image attaches it to the next message and focuses the message box, so "make the sky darker" edits it. The card loads each image as the person viewing the chat, trying a failed load twice more, so someone who can't read the file sees "Image unavailable".
+Clicking an image opens it beside the chat, where the panel's menu also has **Download image** and **Copy image**. **Edit** on the image attaches it to the next message and focuses the message box, so "make the sky darker" edits it. The card loads each image as the person viewing the chat, trying a failed load twice more, so someone who can't read the file sees "Unavailable".
 
 A failed call shows "Image generation failed", "Image generation timed out" or "Image generation stopped" in the image's place, with the provider's message and **Try again**, which asks the agent to try again. A retry is a new paid generation, so nothing retries by itself.
 

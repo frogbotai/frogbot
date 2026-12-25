@@ -2,9 +2,8 @@
 
 import './MediaCard.css';
 
-import { Button, useSidePanel } from '@frogbotai/ui';
+import { Button } from '@frogbotai/ui';
 import { toast } from '@frogbotai/ui/admin';
-import { fileEntry, recordEntry, useChatProvider } from '@frogbotai/ui/chat';
 import {
   ToolActionsContext,
   ToolCard,
@@ -23,7 +22,9 @@ import {
   useState,
 } from 'react';
 
-import { fileBlob, MAX_LOAD_RETRIES, useFileURL, useLookup } from './lookup.js';
+import { FileMedia } from './FileMedia.js';
+import { fileBlob, useLookup } from './lookup.js';
+import { assetId, useOpen } from './open.js';
 import { useProgress } from './progress.js';
 
 export type File = {
@@ -44,7 +45,6 @@ export type Input = {
   references?: unknown[];
 };
 
-const ASSET = /^asset:(.+)$/;
 const COPIED_MS = 2000;
 
 export function isFile(value: unknown): value is File {
@@ -82,48 +82,6 @@ export function frameStyle(aspect: number): CSSProperties {
   return { aspectRatio: String(aspect), maxWidth };
 }
 
-export function FileImage({ file, className }: { file: File; className: string }) {
-  const loaded = useFileURL(file);
-  const [attempt, setAttempt] = useState(0);
-
-  if (loaded.failed || attempt > MAX_LOAD_RETRIES) {
-    return <span className="fb-media-card__missing">Image unavailable</span>;
-  }
-
-  if (!loaded.url) return null;
-
-  const src =
-    attempt === 0
-      ? loaded.url
-      : `${loaded.url}${loaded.url.includes('?') ? '&' : '?'}retry=${attempt}`;
-
-  return (
-    <img
-      key={src}
-      className={className}
-      src={src}
-      alt={file.alt}
-      onError={() => setAttempt((count) => count + 1)}
-    />
-  );
-}
-
-export function useOpen(file: File | undefined): (() => void) | undefined {
-  const panel = useSidePanel();
-  const provider = useChatProvider();
-
-  if (!file || !panel) return undefined;
-
-  const asset = file.pointer && ASSET.exec(file.pointer)?.[1];
-
-  if (asset) return () => void panel.open(fileEntry({ id: asset, name: file.filename }));
-
-  return provider?.recordPanel
-    ? () =>
-        void panel.open(recordEntry({ collection: file.collection, id: file.id, label: file.alt }))
-    : undefined;
-}
-
 const IMAGE_TYPES: Record<string, string> = {
   gif: 'image/gif',
   jpeg: 'image/jpeg',
@@ -143,7 +101,7 @@ function useEdit(file: File): (() => void) | undefined {
 
   if (!attach) return undefined;
 
-  const stored = file.pointer && ASSET.test(file.pointer);
+  const stored = assetId(file.pointer);
   const fail = () => toast.error('Couldn’t attach the image to your message.');
 
   return () => {
@@ -175,7 +133,7 @@ function useEdit(file: File): (() => void) | undefined {
 function Shown({ file, input, label }: { file: File; input: Input; label: string }) {
   const open = useOpen(file);
   const edit = useEdit(file);
-  const image = <FileImage className="fb-media-card__image" file={file} />;
+  const image = <FileMedia alt={file.alt} className="fb-media-card__image" file={file} />;
 
   return (
     <div className="fb-media-card__frame" style={frameStyle(aspectOf(input, file))}>
@@ -337,7 +295,7 @@ function Gallery({
             onClick={() => onSelect(index)}
             onKeyDown={onKeyDown}
           >
-            <FileImage className="fb-media-card__thumb-image" file={file} />
+            <FileMedia alt="" className="fb-media-card__thumb-image" file={file} />
           </button>
         ))}
       </div>

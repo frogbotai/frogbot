@@ -42,16 +42,14 @@ describe('generate_image card', () => {
       fireEvent.error(container.querySelector('.fb-media-card__main img')!);
     }
 
-    expect(container.querySelector('.fb-media-card__main')!.textContent).toContain(
-      'Image unavailable',
-    );
+    expect(container.querySelector('.fb-media-card__main')!.textContent).toContain('Unavailable');
 
     fireEvent.click(screen.getByRole('button', { name: 'Show generated image 2' }));
 
     await waitFor(() => expect(container.querySelector('.fb-media-card__main img')).not.toBeNull());
   });
 
-  it('tries a failed file lookup again instead of showing "Image unavailable"', async () => {
+  it('tries a failed file lookup again instead of showing "Unavailable"', async () => {
     let first = true;
 
     vi.stubGlobal(
@@ -79,7 +77,7 @@ describe('generate_image card', () => {
 
     await waitFor(() => expect(container.querySelector('img')).not.toBeNull(), { timeout: 3000 });
 
-    expect(container.textContent).not.toContain('Image unavailable');
+    expect(container.textContent).not.toContain('Unavailable');
   });
 
   it('shows a failure in the image’s place, with the prompt under it', () => {
