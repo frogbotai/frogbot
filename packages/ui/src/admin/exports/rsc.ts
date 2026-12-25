@@ -15,6 +15,7 @@ export {
   type FieldDescriptionLabelProps,
   NoFieldDescription,
 } from '../fields/FieldDescriptionLabel/index.js';
+export { type FieldPlacementProps, soleInTab } from '../fields/soleInTab.js';
 export { ViewerTimeProvider, type ViewerTimeProviderProps } from '../fields/ViewerTime/index.js';
 export { FrogBotIcon } from '../graphics/FrogBotIcon.js';
 export { FrogBotLogo } from '../graphics/FrogBotLogo.js';

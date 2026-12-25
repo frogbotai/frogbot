@@ -1,8 +1,8 @@
 import {
   type CollectionConfig,
+  type CollectionOverrides,
   definePlugin,
   getConfiguredModelIds,
-  type Plugin,
   resolveUserSlug,
 } from 'frogbot';
 
@@ -21,6 +21,11 @@ export type AIPolicyPluginOptions = {
    * over at local midnight on the 1st. Default: `UTC`.
    */
   timeZone?: string;
+  /**
+   * Changes to the hidden `plugin-ai-policy-spend` collection, which counts each person's and key's
+   * spend this month. By default whoever can read a person or key reads its counter.
+   */
+  spendOverrides?: Omit<CollectionOverrides, 'slug'>;
 };
 
 declare module 'frogbot' {
@@ -43,10 +48,15 @@ function resolvePeriod(timeZone: unknown): Period {
   }
 }
 
-const aiPolicy = definePlugin<AIPolicyPluginOptions>({
+/**
+ * Adds per-user model allowlists, monthly budgets and spend counters to the auth collection,
+ * enforced through `ai.access` and AI hooks. With `apiKeysPlugin()` on the same auth collection,
+ * each API key also gets a model list and monthly cap that narrow its owner's.
+ */
+export const aiPolicyPlugin = definePlugin<AIPolicyPluginOptions | undefined>({
   slug: 'plugin-ai-policy',
   order: 10,
-  plugin: ({ config, options, plugins }) => {
+  plugin: ({ config, options = {}, plugins }) => {
     if (!config.ai) throw new Error('[plugin-ai-policy] AI configuration is required.');
 
     const authCollection = options.authCollection ?? resolveUserSlug(config);
@@ -113,7 +123,11 @@ const aiPolicy = definePlugin<AIPolicyPluginOptions>({
           return collection;
         }),
         ...(auth ? [] : [fallback]),
-        createSpendCounters({ authCollection, keysCollection }),
+        createSpendCounters({
+          authCollection,
+          keysCollection,
+          overrides: options.spendOverrides ?? {},
+        }),
       ],
       ...(keysCollection && {
         admin: {
@@ -131,12 +145,3 @@ const aiPolicy = definePlugin<AIPolicyPluginOptions>({
     };
   },
 });
-
-/**
- * Adds per-user model allowlists, monthly budgets and spend counters to the auth collection,
- * enforced through `ai.access` and AI hooks. With `apiKeysPlugin()` on the same auth collection,
- * each API key also gets a model list and monthly cap that narrow its owner's.
- */
-export function aiPolicyPlugin(options: AIPolicyPluginOptions = {}): Plugin {
-  return aiPolicy(options);
-}

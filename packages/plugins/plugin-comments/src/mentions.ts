@@ -2,6 +2,8 @@ import { mentionText, type SerializedMentionNode } from '@frogbotai/richtext-lex
 import { convertLexicalToPlaintext } from '@frogbotai/richtext-lexical/plaintext';
 import type { CollectionAfterChangeHook, FrogBotRequest } from 'frogbot';
 
+import { authorName } from './shared.js';
+
 type Id = number | string;
 
 type Doc = Record<string, unknown> & { id: Id };
@@ -94,14 +96,6 @@ function asUser(req: FrogBotRequest, user: unknown): FrogBotRequest {
   });
 }
 
-function nameOf(user: Doc | undefined, titleField: string | undefined): string {
-  for (const value of [titleField && user?.[titleField], user?.email]) {
-    if (typeof value === 'string' && value) return value;
-  }
-
-  return 'Someone';
-}
-
 /**
  * With plugin-notifications installed, notifies the users this save added to `notified`, once per
  * comment. A user who can't read the commented record isn't notified, so the excerpt never
@@ -139,7 +133,7 @@ export function notifyMentions(userSlug: string): CollectionAfterChangeHook {
     const admin = req.frogbot.config.routes.admin;
     const link = `${admin === '/' ? '' : admin}/collections/${collection}/${documentId}`;
     const excerpt = excerptOf(saved[saved.bodyField as string], userSlug);
-    const title = `${nameOf(author, titleField)} mentioned you in a comment`;
+    const title = `${authorName(author, titleField)} mentioned you in a comment`;
 
     for (const id of fresh) {
       const person = byId.get(id);

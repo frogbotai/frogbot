@@ -7,6 +7,7 @@ import type {
   FormQuestion,
   FormQuestionConfig,
   FormQuestionType,
+  FormRule,
 } from './types.js';
 
 export const DEFAULT_CONFIRMATION = 'Thanks, your response has been sent.';
@@ -84,6 +85,13 @@ function rows<T>(value: T[] | null | undefined): T[] {
   return Array.isArray(value) ? value : [];
 }
 
+/** A question's saved rules as the rule checker reads them. */
+export function toRules(rules: FormQuestionConfig['rules']): FormRule[] {
+  return rows(rules).map(({ question, operator, value }) =>
+    operator === 'hasValue' ? { question, operator } : { question, operator, value: value ?? '' },
+  );
+}
+
 function buildQuestion(
   config: FormQuestionConfig,
   field: UsableFieldInfo,
@@ -104,11 +112,7 @@ function buildQuestion(
   if (field.options) question.options = field.options;
   if (field.hasMany) question.hasMany = true;
 
-  const rules = rows(config.rules).map(({ question: source, operator, value }) =>
-    operator === 'hasValue'
-      ? { question: source, operator }
-      : { question: source, operator, value: value ?? '' },
-  );
+  const rules = toRules(config.rules);
 
   if (rules.length && !field.required) {
     question.rules = rules;

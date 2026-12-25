@@ -1,3 +1,5 @@
+export type { Retention, RetentionTaskProps } from '../jobs/retention.js';
+export { retentionTask } from '../jobs/retention.js';
 export type {
   JobQueueArgs,
   Jobs,

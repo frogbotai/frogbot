@@ -1,6 +1,15 @@
-import type { CollectionConfig, DocID, Endpoint, FrogBotRequest } from 'frogbot';
+import type {
+  CollectionConfig,
+  CollectionOverrides,
+  DocID,
+  Endpoint,
+  Field,
+  FrogBotRequest,
+} from 'frogbot';
+import { overrideFields } from 'frogbot/internal';
 
-import { asItem, failure, readBody, requireUser } from './endpoints/shared.js';
+import { DRIVE_KINDS, isDriveKind } from './constants.js';
+import { asItem, driveEndpoint } from './endpoints/shared.js';
 import { driveError } from './errors.js';
 import { collectionOf, type DriveRuntime, MARKS_SLUG } from './runtime.js';
 import type { DriveItem, DriveItemKind } from './types.js';
@@ -19,12 +28,9 @@ export type DriveMark = {
 export const MARK_SCAN = 200;
 
 function toMark(doc: Record<string, unknown>): DriveMark {
-  const kind: DriveItemKind =
-    doc.kind === 'folder' ? 'folder' : doc.kind === 'artifact' ? 'artifact' : 'file';
-
   return {
     id: doc.id as DocID,
-    kind,
+    kind: isDriveKind(doc.kind) ? doc.kind : 'file',
     item: String(doc.item),
     starred: doc.starred === true,
     openedAt: typeof doc.openedAt === 'string' ? doc.openedAt : null,
@@ -40,31 +46,43 @@ function userId(req: FrogBotRequest): DocID {
   return id;
 }
 
+function defaultFields({ usersSlug }: DriveRuntime): Field[] {
+  return [
+    { name: 'user', type: 'relationship', relationTo: usersSlug, required: true, index: true },
+    { name: 'kind', type: 'select', options: ['file', 'folder', 'artifact'], required: true },
+    { name: 'item', type: 'text', required: true, index: true },
+    { name: 'starred', type: 'checkbox', defaultValue: false, index: true },
+    { name: 'openedAt', type: 'date', index: true },
+  ];
+}
+
 /** The hidden per-person collection behind Starred and Recent. Only Drive's endpoints write it. */
-export function marksCollection(runtime: DriveRuntime): CollectionConfig {
+export function marksCollection(
+  runtime: DriveRuntime,
+  { fields, ...overrides }: Omit<CollectionOverrides, 'slug'>,
+): CollectionConfig {
   const own = ({ req }: { req: FrogBotRequest }) =>
     req.user ? { user: { equals: (req.user as { id: DocID }).id } } : false;
 
   return {
-    slug: MARKS_SLUG,
-    admin: { hidden: true },
-    access: { create: () => false, read: own, update: () => false, delete: own },
-    custom: { frogbot: { internal: true } },
     graphQL: false,
-    indexes: [{ fields: ['user', 'kind', 'item'], unique: true }],
-    fields: [
-      {
-        name: 'user',
-        type: 'relationship',
-        relationTo: runtime.usersSlug,
-        required: true,
-        index: true,
-      },
-      { name: 'kind', type: 'select', options: ['file', 'folder', 'artifact'], required: true },
-      { name: 'item', type: 'text', required: true, index: true },
-      { name: 'starred', type: 'checkbox', defaultValue: false, index: true },
-      { name: 'openedAt', type: 'date', index: true },
-    ],
+    ...overrides,
+    slug: MARKS_SLUG,
+    custom: { frogbot: { internal: true }, ...overrides.custom },
+    admin: { hidden: true, ...overrides.admin },
+    access: {
+      create: () => false,
+      read: own,
+      update: () => false,
+      delete: own,
+      ...overrides.access,
+    },
+    indexes: [{ fields: ['user', 'kind', 'item'], unique: true }, ...(overrides.indexes ?? [])],
+    fields: overrideFields({
+      option: '[plugin-drive] markOverrides',
+      defaultFields: defaultFields(runtime),
+      fields,
+    }),
   };
 }
 
@@ -117,7 +135,7 @@ export async function markedItems(
 
 /** Removes every person's marks on items deleted for good. */
 export async function forgetMarks(req: FrogBotRequest, items: readonly DriveItem[]): Promise<void> {
-  for (const kind of ['file', 'folder', 'artifact'] as const) {
+  for (const kind of DRIVE_KINDS) {
     const ids = items.filter((item) => item.kind === kind).map(({ id }) => String(id));
 
     if (ids.length === 0) continue;
@@ -169,58 +187,50 @@ async function saveMark(
  * they opened it (`opened: true`), which puts it at the top of Recent. Needs read access.
  */
 export function markEndpoint(runtime: DriveRuntime): Endpoint {
-  return {
+  return driveEndpoint({
     path: '/drive/mark',
-    method: 'post',
-    handler: async (req) => {
-      try {
-        requireUser(req);
+    run: async (req, body) => {
+      const item = asItem(body.item);
+      const starred = body.starred;
+      const opened = body.opened === true;
 
-        const body = await readBody(req);
-        const item = asItem(body.item);
-        const starred = body.starred;
-        const opened = body.opened === true;
-
-        if (
-          !item ||
-          (typeof starred !== 'boolean' && starred !== undefined) ||
-          (!opened && starred === undefined)
-        ) {
-          throw driveError(
-            'drive.invalid',
-            '`item` is `{ kind, id }`, with `starred` (true or false) or `opened: true`.',
-          );
-        }
-
-        await req.frogbot.findByID({
-          collection: collectionOf(runtime, item.kind),
-          id: item.id,
-          depth: 0,
-          overrideAccess: false,
-          req,
-        });
-
-        const user = userId(req);
-        const data = {
-          ...(starred === undefined ? {} : { starred }),
-          ...(opened ? { openedAt: new Date().toISOString() } : {}),
-        };
-
-        const mark = await saveMark(
-          req,
-          item,
-          { user, kind: item.kind, item: String(item.id) },
-          data,
+      if (
+        !item ||
+        (typeof starred !== 'boolean' && starred !== undefined) ||
+        (!opened && starred === undefined)
+      ) {
+        throw driveError(
+          'drive.invalid',
+          '`item` is `{ kind, id }`, with `starred` (true or false) or `opened: true`.',
         );
-
-        return Response.json({
-          item,
-          starred: mark.starred === true,
-          openedAt: mark.openedAt ?? null,
-        });
-      } catch (error) {
-        return failure(req, error);
       }
+
+      await req.frogbot.findByID({
+        collection: collectionOf(runtime, item.kind),
+        id: item.id,
+        depth: 0,
+        overrideAccess: false,
+        req,
+      });
+
+      const user = userId(req);
+      const data = {
+        ...(starred === undefined ? {} : { starred }),
+        ...(opened ? { openedAt: new Date().toISOString() } : {}),
+      };
+
+      const mark = await saveMark(
+        req,
+        item,
+        { user, kind: item.kind, item: String(item.id) },
+        data,
+      );
+
+      return Response.json({
+        item,
+        starred: mark.starred === true,
+        openedAt: mark.openedAt ?? null,
+      });
     },
-  };
+  });
 }

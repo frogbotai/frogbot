@@ -13,7 +13,7 @@ export type SamlIdentityProvider = {
   certificates: string[];
 };
 
-/** Options for one `saml()` instance. */
+/** Options for one `samlPlugin()` instance. */
 export type SamlPluginOptions = {
   /** The auth collection people sign in to. */
   collection: string;
@@ -28,9 +28,9 @@ export type SamlPluginOptions = {
   subject?: SamlSource;
 };
 
-const fail = (message: string): never => {
+function fail(message: string): never {
   throw new Error(`[plugin-saml] ${message}`);
-};
+}
 
 const localHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -48,7 +48,7 @@ function checkSource(name: string, source: unknown): void {
     fail(`\`${name}\` must be { from: 'nameID' } or { attribute: '<name>' }.`);
   }
 
-  const keys = Object.keys(source as object);
+  const keys = Object.keys(source);
   const value = source as Record<string, unknown>;
   const nameID = keys.length === 1 && value.from === 'nameID';
   const attribute =
@@ -60,15 +60,10 @@ function checkSource(name: string, source: unknown): void {
 }
 
 function checkURL(name: string, value: unknown): void {
-  let url: URL | undefined;
+  const url = URL.parse(String(value));
+  if (!url) fail(`\`${name}\` must be a URL.`);
 
-  try {
-    url = new URL(String(value));
-  } catch {
-    fail(`\`${name}\` must be a URL.`);
-  }
-
-  if (!url || !isSecureURL(url) || url.username || url.password || url.hash) {
+  if (!isSecureURL(url) || url.username || url.password || url.hash) {
     fail(
       `\`${name}\` must be an https URL (http only on localhost), with no credentials or fragment.`,
     );
@@ -90,17 +85,17 @@ export function validateOptions(options: SamlPluginOptions): void {
 
   const idp = options.idp as Partial<SamlIdentityProvider> | undefined;
   if (!idp || typeof idp !== 'object') fail('`idp` is required.');
-  if (typeof idp?.entityId !== 'string' || !idp.entityId.trim()) {
+  if (typeof idp.entityId !== 'string' || !idp.entityId.trim()) {
     fail('`idp.entityId` is required.');
   }
 
-  checkURL('idp.ssoUrl', idp?.ssoUrl);
+  checkURL('idp.ssoUrl', idp.ssoUrl);
 
-  if (!Array.isArray(idp?.certificates) || !idp.certificates.length) {
+  if (!Array.isArray(idp.certificates) || !idp.certificates.length) {
     fail('`idp.certificates` must list at least one PEM certificate.');
   }
 
-  for (const pem of idp?.certificates ?? []) {
+  for (const pem of idp.certificates) {
     try {
       if (typeof pem !== 'string' || !pem.includes('-----BEGIN CERTIFICATE-----')) {
         throw new Error();
@@ -110,10 +105,6 @@ export function validateOptions(options: SamlPluginOptions): void {
     } catch {
       fail('`idp.certificates` must hold PEM certificates (-----BEGIN CERTIFICATE-----).');
     }
-  }
-
-  if (options.email === undefined) {
-    fail("`email` is required: { from: 'nameID' } or { attribute: 'email' }.");
   }
 
   checkSource('email', options.email);
