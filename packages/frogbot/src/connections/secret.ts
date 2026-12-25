@@ -44,16 +44,15 @@ export function buildSecretEndpoints({
 
       if (!entry?.secret) throw notFound();
 
-      const { auth: schema, label, provider } = pieceInstanceDefinition(entry.piece);
+      const definition = pieceInstanceDefinition(entry.piece);
+      const { label, provider } = definition;
+      const schema = definition.auth!;
+
       let input: unknown;
       try {
         input = await req.json!();
       } catch {
         throw frogbotError('request.invalid-json');
-      }
-
-      if (!schema) {
-        throw frogbotError('connection.no-credentials', `${label} takes no key.`);
       }
 
       let parsed;
