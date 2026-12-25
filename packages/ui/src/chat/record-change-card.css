@@ -2,6 +2,7 @@
   .fb-record-change-list {
     display: flex;
     flex-direction: column;
+    container-type: inline-size;
   }
 
   .fb-record-change {
@@ -55,45 +56,6 @@
     text-decoration-color: currentColor;
   }
 
-  .fb-record-change__status {
-    display: inline-flex;
-    padding: 0 0.5rem;
-    align-items: center;
-    gap: 0.375rem;
-    font-size: var(--fb-text-xs);
-    font-weight: 500;
-    line-height: 1.25rem;
-    border-radius: 9999px;
-  }
-
-  .fb-record-change__status::before {
-    width: 0.375rem;
-    height: 0.375rem;
-    content: "";
-    background: currentColor;
-    border-radius: 9999px;
-  }
-
-  .fb-record-change__status--saved {
-    color: var(--color-text-success);
-    background: var(--color-bg-success-tertiary);
-  }
-
-  .fb-record-change__status--draft {
-    color: var(--color-text-brand);
-    background: var(--color-bg-info);
-  }
-
-  .fb-record-change__status--unchanged {
-    color: var(--color-text-secondary);
-    background: var(--color-bg);
-  }
-
-  .fb-record-change__status--failed {
-    color: var(--color-text-danger);
-    background: var(--color-bg-danger-tertiary);
-  }
-
   .fb-record-change__table {
     width: 100%;
     border-collapse: collapse;
@@ -118,7 +80,14 @@
 
   .fb-record-change__table thead th:first-child,
   .fb-record-change__label {
-    width: max(7rem, 18%);
+    width: 18%;
+  }
+
+  @container (width < 30rem) {
+    .fb-record-change__table thead th:first-child,
+    .fb-record-change__label {
+      width: 34%;
+    }
   }
 
   .fb-record-change__label {

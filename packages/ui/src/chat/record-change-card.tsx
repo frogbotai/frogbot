@@ -3,6 +3,7 @@
 import { getToolName } from 'ai';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 
+import { StatusBadge, type StatusTone } from '../components/status-badge.js';
 import type { RecordChange, RecordChangeField } from './record-changes.js';
 import { useRecordLink } from './source-part.js';
 import { useToolActions } from './tool-actions.js';
@@ -14,6 +15,13 @@ const STATUS_LABEL: Record<RecordChange['status'], string> = {
   draft: 'Draft saved',
   unchanged: 'Unchanged',
   failed: 'Failed',
+};
+
+const STATUS_TONE: Record<RecordChange['status'], StatusTone> = {
+  saved: 'success',
+  draft: 'info',
+  unchanged: 'neutral',
+  failed: 'danger',
 };
 
 const COUNT_ORDER: readonly RecordChange['status'][] = ['saved', 'draft', 'unchanged', 'failed'];
@@ -132,9 +140,7 @@ function RecordGroup({ change }: { change: RecordChange }) {
     <section className="fb-record-change" data-status={change.status} aria-labelledby={headingId}>
       <h4 id={headingId} className="fb-record-change__heading">
         <RecordHeading change={change} />
-        <span className={`fb-record-change__status fb-record-change__status--${change.status}`}>
-          {STATUS_LABEL[change.status]}
-        </span>
+        <StatusBadge tone={STATUS_TONE[change.status]}>{STATUS_LABEL[change.status]}</StatusBadge>
       </h4>
       {change.unavailable ? (
         <p className="fb-record-change__note">No longer available</p>
