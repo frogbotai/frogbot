@@ -425,4 +425,78 @@ export function WeekPlan({ initial }: { initial: SavedDoc[] }) {
 | `kind` | `'moved' \| 'resized' \| 'scheduled'` | `'moved'` | Picks the toast's words. Each kind has its own toast. |
 | `retry` | `() => void` | the same move again | What **Retry** runs. |
 
-For any other change, use the two hooks it is made of: `useSaveRecord` saves a record's changed fields and reports a failure, and `useUndoableChange` offers the Undo toast.
+### Save any other change
+
+`useMoveRecord` is made of two hooks you can use on their own. `useSaveRecord` saves a record's changed fields and reports a failure, and `useUndoableChange` offers the Undo toast:
+
+```tsx
+'use client'
+
+import { type SavedDoc, useSaveRecord, useUndoableChange } from '@frogbotai/ui/admin'
+
+export function ArchiveButton({ onSaved, task }: { onSaved: (doc: SavedDoc) => void; task: SavedDoc }) {
+  const saveRecord = useSaveRecord()
+  const undo = useUndoableChange()
+
+  const archive = async () => {
+    const saved = await saveRecord({
+      collectionSlug: 'tasks',
+      id: task.id,
+      patch: { archived: true },
+    })
+
+    onSaved(saved)
+
+    undo.offer({
+      changes: [
+        undo.record({
+          before: { archived: false },
+          collectionSlug: 'tasks',
+          id: task.id,
+          onReverted: onSaved,
+        }),
+      ],
+      kind: 'edited',
+      label: (count) => (count > 1 ? `${count} tasks archived` : 'Task archived'),
+      view: 'week-plan',
+    })
+  }
+
+  return (
+    <button onClick={() => void archive().catch(() => undefined)} type="button">
+      Archive
+    </button>
+  )
+}
+```
+
+Two saves of one record never run at the same time, and the latest change wins. The function `useSaveRecord` returns takes:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `collectionSlug` | `string` | required | The record's collection. |
+| `id` | `number \| string` | required | The record to save. |
+| `patch` | `Record<string, unknown>` | required | The fields to save, as the nested object a REST `PATCH` takes. |
+| `depth` | `number` | `0` | How deep to fill in relationships on the saved record you get back. |
+| `populate` | `PopulateType` | none | Which fields those relationships come back with. |
+| `extraQuery` | `Record<string, unknown>` | none | More query parameters, such as `{ locale: 'de' }`. |
+| `retry` | `() => void` | none | What **Retry** on the failure toast runs. Without it, the toast has no **Retry**. |
+| `quiet` | `boolean` | `false` | Shows no toast on failure, for a view that reports it itself. The save still rejects. |
+
+### Offer Undo
+
+`useUndoableChange` returns three functions. `offer` shows the toast, and the other two build the `changes` it takes:
+
+- `undo.record({ collectionSlug, id, before })` saves the `before` values back. Pass `since`, the record's `updatedAt` after your save, to refuse when someone changed the record in the meantime.
+- `undo.remove({ collectionSlug, id, trash })` removes a record you just created. With `trash: true` it moves the record to the trash instead of deleting it.
+
+Both take an `onReverted` to update your view. `offer` takes:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `changes` | `UndoChange[]` | required | What Undo reverts, built with `undo.record` or `undo.remove`. |
+| `kind` | `'added' \| 'completed' \| 'deleted' \| 'duplicated' \| 'edited' \| 'moved' \| 'resized' \| 'scheduled'` | required | What happened. Changes of one kind in one `view` share a toast, which counts them. |
+| `label` | `(count) => string` | required | The toast's words for that many records. |
+| `view` | `string` | required | Any name for your view. |
+| `extra` | `{ label, run }` | none | A second button beside Undo. |
+| `onUndone` | `() => void` | none | Runs after a successful Undo. |
