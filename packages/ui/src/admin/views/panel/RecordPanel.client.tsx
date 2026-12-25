@@ -97,10 +97,12 @@ export function RecordPanel({
   );
 
   const serverFunctionRef = useRef(serverFunction);
+  const onMissingRef = useRef(onMissing);
 
   useEffect(() => {
     panelRef.current = panel;
     serverFunctionRef.current = serverFunction;
+    onMissingRef.current = onMissing;
   });
 
   const recordKey =
@@ -113,18 +115,12 @@ export function RecordPanel({
   const requestKey = state.mode === 'edit' ? `${recordKey}:${state.version ?? 0}` : recordKey;
   const shownRecord = content?.record;
   const titleFocus = useTitleFocusRequests(recordKey, state.mode, recordCollection);
+  const { request: requestTitle } = titleFocus;
   const { titleFocus: focusRequest } = panel;
-  const requestTitle = useRef(titleFocus.request);
 
   useEffect(() => {
-    requestTitle.current = titleFocus.request;
-  });
-
-  useEffect(() => {
-    if (focusRequest) {
-      requestTitle.current(`edit:${focusRequest.collection}:${focusRequest.id}`, true);
-    }
-  }, [focusRequest]);
+    if (focusRequest) requestTitle(`edit:${focusRequest.collection}:${focusRequest.id}`, true);
+  }, [focusRequest, requestTitle]);
 
   const creating = state.mode === 'create' || recordKey === createdKey;
   const typingAhead = creating && shownRecord !== recordKey;
@@ -241,12 +237,6 @@ export function RecordPanel({
     return () => controller.abort();
   }, [embedded, recordKey, requestKey, retries]);
 
-  const onMissingRef = useRef(onMissing);
-
-  useEffect(() => {
-    onMissingRef.current = onMissing;
-  });
-
   useEffect(() => {
     if (error && error.record === recordKey && error.kind !== 'load') onMissingRef.current?.();
   }, [error, recordKey]);
@@ -311,14 +301,9 @@ export function RecordPanel({
   }, [content]);
 
   usePinnedTop(asideRef, shown && !panel.embedded);
-  const modalStateRef = useRef(modalState);
-
-  useEffect(() => {
-    modalStateRef.current = modalState;
-  }, [modalState]);
 
   const isLayerOpen = (event: KeyboardEvent) => {
-    if (Object.values(modalStateRef.current).some((modal) => modal?.isOpen)) return true;
+    if (Object.values(modalState).some((modal) => modal?.isOpen)) return true;
     const target = event.target as Element | null;
 
     return Boolean(target?.closest('.rs__menu, .react-datepicker')) || isInsideOpenModal(target);
@@ -445,7 +430,7 @@ export function RecordPanel({
     if (!isPlainKey(event) || event.shiftKey || isTyping(event.target)) return;
     if (isInOpenMenu(event.target) || isLayerOpen(event)) return;
     event.preventDefault();
-    titleFocus.request(recordKey, true);
+    requestTitle(recordKey, true);
   };
 
   useEffect(() => {

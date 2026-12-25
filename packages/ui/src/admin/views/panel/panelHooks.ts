@@ -1,7 +1,7 @@
 'use client';
 
 import { usePreferences } from '@payloadcms/ui';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { clampPanelWidth, getPanelPreferenceKey } from './config.js';
 import { claimMatches, type TitleFocus } from './titleFocus.js';
@@ -43,10 +43,10 @@ export function useTitleFocusRequests(recordKey: string, mode: string, collectio
     if (mode === 'create') ref.current = { key: recordKey, select: false, text: '' };
   }, [mode, recordKey]);
 
-  const request = (key: string, select: boolean) => {
+  const request = useCallback((key: string, select: boolean) => {
     ref.current = { key, select, text: '' };
     setTick((last) => last + 1);
-  };
+  }, []);
 
   const value = useMemo<TitleFocus>(
     () => ({
