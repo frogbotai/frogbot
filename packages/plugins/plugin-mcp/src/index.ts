@@ -1,10 +1,10 @@
 import { isApiKeyStrategy } from '@frogbotai/plugin-api-keys';
 import type { MCPPluginConfig } from '@payloadcms/plugin-mcp';
 import { mcpPlugin as payloadMcpPlugin } from '@payloadcms/plugin-mcp';
-import { definePlugin, type Plugin } from 'frogbot';
+import { definePlugin, type FrogBotConfig, type OnInit, type Plugin } from 'frogbot';
 import type { Config as PayloadConfig } from 'payload';
 
-import { authorizeMcp } from './access.js';
+import { type ApiKeySignIn, authorizeMcp } from './access.js';
 import { bindBlockTools } from './blocks/tools.js';
 import type { AUTH_TOOLS, COLLECTION_TOOLS, McpTool } from './tools.js';
 import { toPayloadTools } from './tools.js';
@@ -57,27 +57,8 @@ export function mcpPlugin(options: McpPluginOptions = {}): Plugin {
   return definePlugin<McpPluginOptions>({
     slug: 'plugin-mcp',
     order: 10,
-    plugin: ({ config, plugins }) => {
-      const apiKeys = plugins['plugin-api-keys'];
-
-      if (!apiKeys) {
-        throw new Error(
-          '[plugin-mcp] mcpPlugin needs apiKeysPlugin(). Add apiKeysPlugin() to plugins.',
-        );
-      }
-
-      const { authCollection } = apiKeys.options;
-      const auth = config.collections.find(
-        (collection) => collection.slug === authCollection,
-      )?.auth;
-
-      const strategy = (typeof auth === 'object' ? (auth.strategies ?? []) : []).find(
-        isApiKeyStrategy,
-      );
-
-      if (!strategy) {
-        throw new Error(`[plugin-mcp] The API key strategy is missing from '${authCollection}'.`);
-      }
+    plugin: ({ config }) => {
+      const apiKeys = findApiKeys(config);
 
       return {
         ...config,
@@ -99,8 +80,7 @@ export function mcpPlugin(options: McpPluginOptions = {}): Plugin {
             tools: payloadTools,
             overrideGetAuthorizedMCP: ({ pluginConfig, req }) =>
               authorizeMcp({
-                collection: authCollection,
-                strategy,
+                apiKeys,
                 pluginConfig,
                 req,
                 resourceMetadataURL: metadataURL,
@@ -108,10 +88,29 @@ export function mcpPlugin(options: McpPluginOptions = {}): Plugin {
           }),
           Object.assign(withOwnAuthorizeView, { order: PAYLOAD_MCP_ORDER + 1 }),
         ],
+        ...(!apiKeys && {
+          onInit: [...(config.onInit === undefined ? [] : [config.onInit].flat()), warnNoApiKeys],
+        }),
       };
     },
   })(options);
 }
+
+function findApiKeys({ collections }: FrogBotConfig): ApiKeySignIn | undefined {
+  for (const { slug, auth } of collections) {
+    const strategy = typeof auth === 'object' && auth.strategies?.find(isApiKeyStrategy);
+
+    if (strategy) return { collection: slug, strategy };
+  }
+
+  return undefined;
+}
+
+const warnNoApiKeys: OnInit = (frogbot) => {
+  frogbot.logger.warn(
+    "[plugin-mcp] apiKeysPlugin() is not in plugins, so MCP clients can sign in only through your app's own auth strategies.",
+  );
+};
 
 const authorizeView = {
   payload: '@payloadcms/plugin-mcp/rsc#MCPAuthorizeView',

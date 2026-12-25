@@ -15,7 +15,7 @@ pnpm add @frogbotai/plugin-mcp @frogbotai/plugin-api-keys
 
 ## Configure
 
-Add `mcpPlugin()` and `apiKeysPlugin()` to the plugin array, in any order. MCP needs `apiKeysPlugin()` and fails at startup without it. It runs with `order: 10`.
+Add `mcpPlugin()` and `apiKeysPlugin()` to the plugin array, in any order. Keys are the usual way in, but not a requirement: without `apiKeysPlugin()` the app logs one warning at startup, and clients sign in only through [your own auth strategies](#sign-in-with-your-own-oauth-server). MCP runs with `order: 10`.
 
 ```ts
 import { apiKeysPlugin } from '@frogbotai/plugin-api-keys'
@@ -39,7 +39,7 @@ Authorization: Bearer fb_...
 
 A request signs in this way:
 
-1. The API key is tried first.
+1. The API key is tried first, when the app has `apiKeysPlugin()`.
 2. Without a valid key, the request goes through the same sign-in as the rest of the app: every [auth strategy](/authentication/custom-strategies) on your auth collections, and the built-in login token. The first one that returns a user signs the request in. A strategy that throws is logged and skipped.
 3. When nobody signs in, the response is `401`. For a revoked or expired key, it says which and when, with the same message and challenge as REST ([Revoked and expired keys](/plugins/api-keys#revoked-and-expired-keys)).
 
