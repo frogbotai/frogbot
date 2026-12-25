@@ -268,11 +268,11 @@ export async function verifyInputs(
   return { built, files, packages, vitest, related, browser, checks: discoverChecks() };
 }
 
-function duration(ms) {
+export function duration(ms) {
   return ms < 10_000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms / 1000)}s`;
 }
 
-function runCommand(log, args, cwd) {
+export function runCommand(log, args, cwd) {
   appendFileSync(log, `\n$ ${args.join(' ')}  (${cwd})\n`);
 
   const start = statSync(log).size;
