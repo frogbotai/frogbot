@@ -27,7 +27,6 @@ import { createUpstreamSignal } from '../../shared/upstreamTimeout.js';
 import { prepareForwardHeaders } from '../../utils/headers.js';
 import { parseJsonBody } from '../../utils/parseJsonBody.js';
 import { ensureRequestId } from '../../utils/requestId.js';
-import { GATEWAY_PACKAGE_VERSION } from '../../version.js';
 import { parseEvaluateRequest } from './schema.js';
 
 export type EvaluateRouteContext = ProviderModelPolicy & {
@@ -105,9 +104,7 @@ export function evaluateRoute(ctx: EvaluateRouteContext) {
       phase = 'beforeUpstream';
 
       const providerOptions = body.providerOptions ?? {};
-      const headers = prepareForwardHeaders(c.req.raw.headers, {
-        userAgent: `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`,
-      });
+      const headers = prepareForwardHeaders(c.req.raw.headers);
 
       await runHooks(hooks.beforeUpstream, {
         ...base,

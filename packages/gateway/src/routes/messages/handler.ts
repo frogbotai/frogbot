@@ -45,7 +45,6 @@ import { prepareForwardHeaders } from '../../utils/headers.js';
 import { forwardLanguageParams, forwardMessageProviderOptions } from '../../utils/params.js';
 import { parseJsonBody } from '../../utils/parseJsonBody.js';
 import { ensureRequestId } from '../../utils/requestId.js';
-import { GATEWAY_PACKAGE_VERSION } from '../../version.js';
 import { parseMessagesRequest } from './schema.js';
 import type { AnthropicMessage, AnthropicSystemParam } from './translators/index.js';
 import {
@@ -137,9 +136,7 @@ export function messagesRoute(ctx: MessagesRouteContext) {
         logger,
       });
 
-      const headers = prepareForwardHeaders(c.req.raw.headers, {
-        userAgent: `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`,
-      });
+      const headers = prepareForwardHeaders(c.req.raw.headers);
 
       const tools = toAISDKTools(body.tools);
       const toolChoice = toAISDKToolChoice(body.tool_choice);

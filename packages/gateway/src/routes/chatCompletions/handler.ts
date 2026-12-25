@@ -55,7 +55,6 @@ import {
 import { parseJsonBody } from '../../utils/parseJsonBody.js';
 import { createRepairToolCall } from '../../utils/repairToolCall.js';
 import { ensureRequestId } from '../../utils/requestId.js';
-import { GATEWAY_PACKAGE_VERSION } from '../../version.js';
 import { type ChatCompletionRequest, parseChatCompletionRequest } from './schema.js';
 import {
   isStrictChatOutput,
@@ -170,9 +169,7 @@ export function chatCompletionsRoute(ctx: ChatCompletionsRouteContext) {
         ? { unknown: unknownOpts }
         : {};
 
-      const headers = prepareForwardHeaders(c.req.raw.headers, {
-        userAgent: `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`,
-      });
+      const headers = prepareForwardHeaders(c.req.raw.headers);
 
       const upstreamArgs = {
         ...base,

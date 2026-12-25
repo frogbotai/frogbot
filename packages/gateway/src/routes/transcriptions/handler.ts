@@ -31,7 +31,6 @@ import { createUpstreamSignal } from '../../shared/upstreamTimeout.js';
 import { prepareForwardHeaders } from '../../utils/headers.js';
 import { ensureRequestId } from '../../utils/requestId.js';
 import { withStreamBodyLimit } from '../../utils/streamBodyLimit.js';
-import { GATEWAY_PACKAGE_VERSION } from '../../version.js';
 import { parseTranscriptionRequest } from './schema.js';
 import { toOpenAITranscriptionResponse, toTranscribeParams } from './translators/index.js';
 
@@ -147,9 +146,7 @@ export function transcriptionsRoute(ctx: TranscriptionsRouteContext) {
         providerName: resolved.providerName,
       });
 
-      const headers = prepareForwardHeaders(c.req.raw.headers, {
-        userAgent: `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`,
-      });
+      const headers = prepareForwardHeaders(c.req.raw.headers);
 
       await runHooks(hooks.beforeUpstream, {
         ...base,

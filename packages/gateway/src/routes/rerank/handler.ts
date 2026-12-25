@@ -25,7 +25,6 @@ import { createUpstreamSignal } from '../../shared/upstreamTimeout.js';
 import { prepareForwardHeaders } from '../../utils/headers.js';
 import { parseJsonBody } from '../../utils/parseJsonBody.js';
 import { ensureRequestId } from '../../utils/requestId.js';
-import { GATEWAY_PACKAGE_VERSION } from '../../version.js';
 import { parseRerankRequest } from './schema.js';
 import { toOpenAIRerankResponse, toRerankParams } from './translators/index.js';
 
@@ -103,9 +102,7 @@ export function rerankRoute(ctx: RerankRouteContext) {
       phase = 'beforeUpstream';
 
       const { providerOptions, ...rerankParams } = toRerankParams(body);
-      const headers = prepareForwardHeaders(c.req.raw.headers, {
-        userAgent: `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`,
-      });
+      const headers = prepareForwardHeaders(c.req.raw.headers);
 
       await runHooks(hooks.beforeUpstream, {
         ...base,

@@ -45,7 +45,6 @@ import { prepareForwardHeaders } from '../../utils/headers.js';
 import { collectPassthroughParams, forwardLanguageParams } from '../../utils/params.js';
 import { parseJsonBody } from '../../utils/parseJsonBody.js';
 import { ensureRequestId } from '../../utils/requestId.js';
-import { GATEWAY_PACKAGE_VERSION } from '../../version.js';
 import { withInstructionsCache } from './instructionsCache.js';
 import { parseResponsesRequest, type ResponsesRequest, responsesRequestSchema } from './schema.js';
 import {
@@ -143,9 +142,7 @@ export function responsesRoute(ctx: ResponsesRouteContext) {
       );
 
       const { params, providerOptions } = forwardResponseParams(body, resolved.providerName);
-      const headers = prepareForwardHeaders(c.req.raw.headers, {
-        userAgent: `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`,
-      });
+      const headers = prepareForwardHeaders(c.req.raw.headers);
 
       const upstreamArgs = {
         ...base,
