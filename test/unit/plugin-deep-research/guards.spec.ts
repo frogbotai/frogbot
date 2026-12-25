@@ -62,8 +62,7 @@ async function runJob(
       config: { chat: { enabled: false } },
       create,
       createRequest: () => Promise.resolve(req),
-      find: ({ collection }: { collection: string }) =>
-        Promise.resolve({ docs: collection === 'deep-research-runs' ? [run] : [] }),
+      find: () => Promise.resolve({ docs: [] }),
       findByID: () => Promise.resolve(run),
       generateText,
       logger: { warn: () => undefined, error: () => undefined },

@@ -57,6 +57,22 @@ const failStale: CollectionAfterReadHook = ({ doc, req }) => {
   return { ...doc, status: 'failed', error: STALE_ERROR, topics: [] };
 };
 
+/** A run at depth 0, or null when it's gone or this request can't read it. */
+export async function findRun(
+  req: FrogBotRequest,
+  id: number | string,
+  { overrideAccess }: { overrideAccess: boolean },
+) {
+  return req.frogbot.findByID({
+    collection: RUNS_SLUG,
+    id,
+    depth: 0,
+    disableErrors: true,
+    overrideAccess,
+    req,
+  });
+}
+
 async function ownRun(req: FrogBotRequest, action: string) {
   if (!req.user) throw frogbotError('auth.unauthenticated', `Sign in to ${action} a research run.`);
   const id = req.routeParams?.id;
@@ -64,16 +80,7 @@ async function ownRun(req: FrogBotRequest, action: string) {
     throw frogbotError('request.invalid', 'The run id is missing.');
   }
 
-  const found = await req.frogbot.find({
-    collection: RUNS_SLUG,
-    where: { id: { equals: id } },
-    limit: 1,
-    depth: 0,
-    overrideAccess: false,
-    req,
-  });
-
-  const run = found.docs[0];
+  const run = await findRun(req, id, { overrideAccess: false });
   if (!run) {
     throw frogbotError('doc.not-found', `No deep research run "${id}" that you can read.`);
   }
