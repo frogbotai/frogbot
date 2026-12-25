@@ -1,6 +1,6 @@
 import type { Noun } from '../command.js';
 import { dojoJSON, dojoList, segment } from '../dojo.js';
-import { dojoStop, ShareError } from '../error.js';
+import { DojoStop, dojoStop } from '../error.js';
 import { dojoProgram, done } from '../io.js';
 
 type ApiKey = {
@@ -101,7 +101,7 @@ export const apiKeys: Noun = {
         const keep = values['no-cascade'] === true;
 
         if (keep && values.cascade === true) {
-          throw new ShareError('Pass --cascade or --no-cascade, not both.', 2);
+          throw new DojoStop('Pass --cascade or --no-cascade, not both.', 2);
         }
 
         await confirm(

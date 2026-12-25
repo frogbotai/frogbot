@@ -63,7 +63,7 @@ test/
 ├── auth/                       # login, tokens, access control
 ├── config/                     # buildConfig validation, edge cases
 ├── plugins/                    # plugin lifecycle, mutation, errors
-├── e2e/                        # Playwright specs (*.e2e.spec.ts)
+├── e2e/                        # end-to-end specs (*.e2e.spec.ts)
 │
 │   Each suite contains:
 │   ├── config.ts               # default export of buildTestConfig(...)
@@ -95,7 +95,6 @@ test/
    keeps test boot clean.
 7. **Adapters via `@frogbotai/*` packages.** Never import `@payloadcms/db-*`
    directly in tests. Use `@frogbotai/db-mongodb` (or future adapters).
-   Version is enforced by `pnpm test:versions`.
 8. **Graceful local skipping.** Tests that require Docker services skip with a
    clear message if the service is unreachable locally.
 9. **Per-suite DB isolation.** Each suite gets a unique database name
@@ -121,7 +120,7 @@ test/
 
 | Variable                   | Values                          | Default      | Description                                                                                                                                                      |
 | -------------------------- | ------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `FROGBOT_DATABASE`         | `mongodb`, `postgres`, `sqlite` | `mongodb`    | Which DB adapter to use                                                                                                                                          |
+| `FROGBOT_DATABASE`         | `mongodb`, `postgres`, `sqlite` | `sqlite`     | Which DB adapter to use                                                                                                                                          |
 | `FROGBOT_SEARCH_DRIVER`    | `postgres`, `vercel-postgres`   | `postgres`   | Driver for `test/search/postgres/`; `vercel-postgres` runs through a local WebSocket proxy                                                                       |
 | `FROGBOT_TEST_TOOLS`       | directory path                  | unset        | Directory that resolves `ws` for the Vercel Postgres proxy                                                                                                       |
 | `FROGBOT_TEST_PORT_OFFSET` | non-negative integer            | per checkout | Added to every fixed test port (`testPort` moves a port `fetch` blocks up by 20000); non-zero also suffixes Postgres and Mongo test databases with `_wt<offset>` |
@@ -427,11 +426,13 @@ Fully mocked — no real API calls. Resend tests mock `global.fetch`, Nodemailer
 
 ## Where to add a test
 
-| Kind                                     | Location                     | Pattern                            |
-| ---------------------------------------- | ---------------------------- | ---------------------------------- |
-| Unit (pure logic, colocated with source) | `packages/**` or `apps/**`   | `*.spec.ts`                        |
-| Integration (boot frogbot, hit REST)     | `test/<feature>/int.spec.ts` | one suite dir per feature          |
-| End-to-end (Playwright browser)          | `test/e2e/**/*.e2e.spec.ts`  | promote `test.skip` to `test(...)` |
+| Kind                                  | Location                     | Pattern                        |
+| ------------------------------------- | ---------------------------- | ------------------------------ |
+| Unit (pure logic)                     | `test/unit/**`               | `*.spec.ts`                    |
+| Unit (React components)               | `test/ui/**`                 | `*.spec.tsx`                   |
+| Integration (boot frogbot, hit REST)  | `test/<feature>/int.spec.ts` | one suite dir per feature      |
+| End-to-end (processes, CLI, packages) | `test/e2e/**`                | `*.e2e.spec.ts`, run by Vitest |
+| Browser (Playwright)                  | `test/browser/**`            | `*.browser.spec.ts`            |
 
 ## Running
 
@@ -439,12 +440,12 @@ Fully mocked — no real API calls. Resend tests mock `global.fetch`, Nodemailer
 pnpm generate:types              # regenerate frogbot-types.ts for ALL suites
 pnpm generate:types database     # regenerate for a single suite
 pnpm test                        # unit + int
-pnpm test:unit                   # colocated *.spec.ts under packages/ + apps/
+pnpm test:unit                   # test/unit/**/*.spec.ts
 pnpm test:int                    # test/**/*int.spec.ts
 pnpm test:int:mongo              # int with MongoDB adapter
 pnpm test:int:pg                 # int with Postgres adapter
 pnpm test:int:sqlite             # int with SQLite adapter
-pnpm test:e2e                    # Playwright
+pnpm test:e2e                    # test/e2e/**/*.e2e.spec.ts
 pnpm docker:clean                # tear down all containers + volumes
 ```
 
@@ -465,6 +466,12 @@ FROGBOT_BROWSER_DEV=1 pnpm test:browser --project blank                        #
 ```
 
 Pass `--project` to narrow a run: a spec path alone still builds and starts every server. `FROGBOT_BROWSER_DEV=1` is for debugging: it runs `next dev`, one project at a time, and the Firefox and WebKit projects reuse their Chromium project's server. `next dev` clears the fixture's production build, so the next normal run rebuilds it. Production builds minify CSS and prefetch links, so assert computed values rather than source text.
+
+In CI, `test/browser/shardByDuration.ts` splits a project over machines by the seconds each file takes in `test/browser/durations.json`, and splits a file longer than an even share into its tests. A file that isn't listed counts as average. When one machine of a project runs much longer than the others, record the times again from a few green `browser` runs:
+
+```sh
+node scripts/browser-durations.mjs <run id> <run id> <run id>
+```
 
 ## Live tests (real credentials)
 

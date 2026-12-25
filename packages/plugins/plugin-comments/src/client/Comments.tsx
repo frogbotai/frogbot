@@ -5,10 +5,18 @@ import './Comments.css';
 import { PanelSection, toast, useConfig } from '@frogbotai/ui/admin';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
-import { type CommentItem, commentsQuery, type CommentsTarget, toCommentItem } from '../shared.js';
+import {
+  type CommentItem,
+  commentsQuery,
+  type CommentsTarget,
+  hasPendingAnswer,
+  toCommentItem,
+} from '../shared.js';
 import { CommentBox, errorOf } from './CommentBox.js';
 import { CommentList } from './CommentList.js';
 import { hasPinnedPosts, onPosted, pinnedKey, usePinnedBox } from './pinned.js';
+
+const ANSWER_POLL_MS = 5000;
 
 /** Props for `Comments`. */
 export type CommentsProps = {
@@ -24,7 +32,8 @@ export type CommentsProps = {
 };
 
 /**
- * A record's comment list and box. Reloads the list after a comment is added, edited or deleted.
+ * A record's comment list and box. Reloads the list after a comment is added, edited or deleted,
+ * and every few seconds while an agent's answer is still on its way.
  * While a `PinnedCommentBox` for the record shows in the panel footer, it leaves out its own box
  * and reloads when the pinned box posts.
  */
@@ -59,6 +68,16 @@ export function Comments({
 
     return onPosted(key, () => void reload());
   }, [key, reload]);
+
+  const pending = hasPendingAnswer(comments);
+
+  useEffect(() => {
+    if (!pending) return;
+
+    const timer = setInterval(() => void reload(), ANSWER_POLL_MS);
+
+    return () => clearInterval(timer);
+  }, [pending, reload]);
 
   const remove = async (id: CommentItem['id']) => {
     const response = await fetch(`${api}/${id}`, { credentials: 'include', method: 'DELETE' });

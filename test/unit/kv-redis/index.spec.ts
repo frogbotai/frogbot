@@ -69,7 +69,7 @@ describe('@frogbotai/kv-redis', () => {
 
     expect(construct).not.toHaveBeenCalled();
     expect(factory.init({ payload: {} as never })).toBeInstanceOf(RedisKVAdapter);
-    expect(construct).toHaveBeenCalledExactlyOnceWith('payload-kv:', 'redis://environment:6379');
+    expect(construct).toHaveBeenCalledExactlyOnceWith('frogbot-kv:', 'redis://environment:6379');
   });
 
   it('preserves explicit options including an empty prefix', () => {

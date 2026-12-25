@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { testDatabaseName } from '../__helpers/shared/testPorts.js';
 
-/** The app folder `share` would run in: its database and upload folders, outside the repo. */
+/** The app folder `deploy` would run in: its database and upload folders, outside the repo. */
 export const appRoot = path.join(os.tmpdir(), testDatabaseName('frogbot-share-data'));
 export const databasePath = path.join(appRoot, 'frogbot.db');
 

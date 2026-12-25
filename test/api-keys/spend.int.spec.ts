@@ -2,7 +2,9 @@ import { createServer, type Server } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { isStepCount, type Tool } from 'frogbot';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -16,9 +18,17 @@ const callCost = 3;
 const calls = 30;
 const adapterName = process.env.FROGBOT_DATABASE ?? 'sqlite';
 
+const lookup: Tool = {
+  slug: 'lookup',
+  description: 'Look something up.',
+  inputSchema: z.object({}),
+  execute: () => 'Found it.',
+};
+
 describe('recording spend under parallel gateway calls', () => {
   let booted: BootedFrogBot;
   let upstream: Server;
+  const nextReplies: ('fail' | 'call-tool')[] = [];
 
   beforeAll(async () => {
     upstream = createServer((request, response) => {
@@ -28,6 +38,20 @@ describe('recording spend under parallel gateway calls', () => {
 
       request.on('end', () => {
         const { model } = JSON.parse(body) as { model: string };
+        const next = nextReplies.shift();
+
+        if (next === 'fail') {
+          response.writeHead(503, { 'content-type': 'application/json', 'retry-after-ms': '1' });
+          response.end(JSON.stringify({ error: { message: 'Overloaded' } }));
+
+          return;
+        }
+
+        const toolCall = {
+          id: 'call-1',
+          type: 'function',
+          function: { name: 'lookup', arguments: '{}' },
+        };
 
         response.writeHead(200, { 'content-type': 'application/json' });
 
@@ -38,7 +62,17 @@ describe('recording spend under parallel gateway calls', () => {
             model,
             object: 'chat.completion',
             choices: [
-              { index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' },
+              next === 'call-tool'
+                ? {
+                    index: 0,
+                    message: { role: 'assistant', content: null, tool_calls: [toolCall] },
+                    finish_reason: 'tool_calls',
+                  }
+                : {
+                    index: 0,
+                    message: { role: 'assistant', content: 'ok' },
+                    finish_reason: 'stop',
+                  },
             ],
             usage: {
               prompt_tokens: 1_000_000,
@@ -328,6 +362,50 @@ describe('recording spend under parallel gateway calls', () => {
       amount: callCost,
       period: thisMonth(),
     });
+  });
+
+  it.each([
+    { name: 'succeeds on its second try', replies: ['fail'], result: 'ok', cost: callCost },
+    {
+      name: 'fails after a step that was billed',
+      replies: ['call-tool', 'fail'],
+      maxRetries: 0,
+      result: 'failed',
+      cost: callCost,
+    },
+    {
+      name: 'fails before anything was billed',
+      replies: ['fail'],
+      maxRetries: 0,
+      result: 'failed',
+      cost: 0,
+    },
+  ] as const)('counts what the provider billed when a call $name', async (scenario) => {
+    const owner = await createAccount(`spend-${scenario.name.replaceAll(' ', '-')}@frogbot.local`);
+    const account = await read('accounts', owner.id);
+    const req = await booted.frogbot.createRequest({
+      user: { ...account, collection: 'accounts' } as never,
+    });
+
+    nextReplies.push(...scenario.replies);
+
+    const result = await booted.frogbot
+      .generateText({
+        model: 'spend/priced',
+        prompt: 'Hi',
+        req,
+        tools: [lookup],
+        stopWhen: isStepCount(2),
+        ...('maxRetries' in scenario && { maxRetries: scenario.maxRetries }),
+      })
+      .then(
+        () => 'ok',
+        () => 'failed',
+      );
+
+    expect(result).toBe(scenario.result);
+    expect(nextReplies).toEqual([]);
+    expect((await counterOf('accounts', owner.id))?.amount).toBe(scenario.cost);
   });
 
   it.skipIf(adapterName === 'sqlite')(

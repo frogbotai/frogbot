@@ -23,6 +23,8 @@ export type FreshMention = {
   chipId: string;
   excerpt: string;
   fieldPath: string;
+  /** The chip's stored name. */
+  label: string;
   target?: { relationTo: string; value: Id };
 };
 
@@ -195,6 +197,7 @@ export async function syncRows(args: {
         chipId,
         excerpt: mention.excerpt,
         fieldPath: field.fieldPath,
+        label: mention.label,
         locale: field.locale,
         seenBefore: legacy.has(key),
         ...(target ? { target } : {}),
