@@ -355,6 +355,29 @@ describe('PanelRecordChanges', () => {
     expect(mocks.setData).toHaveBeenCalledWith(saved);
   });
 
+  it("loads a save from elsewhere that arrived in one event with the panel's own", async () => {
+    mocks.processing = true;
+
+    const view = render(<PanelRecordChanges />);
+    const own = '2026-12-14T08:30:00.000Z';
+
+    await hear({
+      changes: [...change(own).changes, ...change('2026-12-14T09:00:00.000Z').changes],
+      resync: false,
+    });
+
+    mocks.processing = false;
+    mocks.data = { ...mocks.data, updatedAt: own };
+
+    await act(async () => {
+      view.rerender(<PanelRecordChanges />);
+
+      for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+    });
+
+    expect(mocks.setData).toHaveBeenCalledWith(saved);
+  });
+
   it('reloads after a resync, and only applies a record newer than the one held', async () => {
     render(<PanelRecordChanges />);
 
