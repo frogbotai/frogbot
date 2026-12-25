@@ -9,11 +9,8 @@ import type { CollectionView } from '../../admin/views/types.js';
 import { buildAggregateEndpoints } from '../../aggregate/endpoints.js';
 import { sessionAgeHooks } from '../../auth/sessionAge.js';
 import { buildSignInEndpoints } from '../../auth/signIn/endpoints.js';
-import {
-  assertSignInCollection,
-  enablesSignIn,
-  validateSignIn,
-} from '../../auth/signIn/validate.js';
+import { isSignInCollection } from '../../auth/signIn/isSignInCollection.js';
+import { assertSignInCollection, validateSignIn } from '../../auth/signIn/validate.js';
 import { compileCollectionViews, hasBoardView } from '../../config/collectionViews.js';
 import {
   type AttachFrogBot,
@@ -288,7 +285,7 @@ export function sanitizeCollection(
 ): PayloadCollectionConfig {
   warnQueryPresets(c);
   const signIn = validateSignIn(c);
-  const pluginSignIn = !signIn.length && enablesSignIn(c);
+  const pluginSignIn = !signIn.length && isSignInCollection(c);
   if (pluginSignIn) assertSignInCollection(c);
   const takesSignIn = signIn.length > 0 || pluginSignIn;
 
@@ -354,7 +351,6 @@ export function sanitizeCollection(
 
   const existingCustom = (c.custom ?? {}) as Record<string, unknown>;
   const {
-    auth: _auth,
     collectionViews: _collectionViews,
     panel: _panel,
     search: _search,
@@ -367,7 +363,6 @@ export function sanitizeCollection(
     ...existingCustom,
     frogbot: {
       ...existingFrogBot,
-      auth,
       collectionViews,
       ...(c.admin?.components?.panel ? { panel: c.admin.components.panel } : {}),
       ...(search ? { search } : {}),

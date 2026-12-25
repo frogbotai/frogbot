@@ -314,8 +314,6 @@ export type Collection = {
   slug: string;
   /** The collection's config after startup: fields, flattened fields, versions, upload, access, labels. */
   config: SanitizedCollectionConfig;
-  /** True if this collection was authored with auth enabled. */
-  auth: boolean;
   /** The field that names a record, from `admin.useAsTitle`; `id` when unset. */
   useAsTitle: string;
   search?: SearchIndexDescriptors;
