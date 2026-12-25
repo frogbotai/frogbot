@@ -76,7 +76,7 @@ describe('collection calendar', () => {
   });
 });
 
-describe('end-only records on the calendar (116 rule 8)', () => {
+describe('end-only records on the calendar', () => {
   it('a timed end at local midnight lands on the day the timeline gives it', () => {
     const end = '2026-06-12T07:00:00.000Z';
     const LA = 'America/Los_Angeles';

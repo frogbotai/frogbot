@@ -2,12 +2,12 @@
 
 import './InlineAddPicker.css';
 
-import { getTranslation } from '@payloadcms/translations';
 import { useTranslation } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
 import { useEffect, useState } from 'react';
 
 import { OptionPill } from '../../../components/option-pill.js';
+import { fieldLabel } from '../../fields/fieldLabel.js';
 import { formatRecordDate, type RecordDateField } from '../../fields/formatRecordDate.js';
 import { isEmptyValue } from '../../fields/kind.js';
 import { getOptionColor } from '../../fields/optionColor.js';
@@ -20,12 +20,6 @@ import { OptionMenu } from '../List/cellEdit/OptionMenu.client.js';
 export type InlineAddPick = { label?: string; value: unknown };
 
 const baseClass = 'fb-inline-add__picker';
-
-function fieldLabel(field: ClientField, path: string, i18n: Parameters<typeof getTranslation>[1]) {
-  const { label, name } = field as { label?: Record<string, string> | string; name?: string };
-
-  return getTranslation(label ?? name ?? path, i18n);
-}
 
 function useReturnFocus(button: HTMLButtonElement | null, open: boolean) {
   useEffect(() => {

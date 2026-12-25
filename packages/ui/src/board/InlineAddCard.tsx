@@ -66,7 +66,9 @@ export function InlineAddCard({
       event.preventDefault();
       onCancel();
     } else if (event.key === 'Enter') {
-      if (event.target instanceof HTMLButtonElement) return;
+      const button = event.target instanceof HTMLButtonElement && event.target;
+
+      if (button && !(ready && button.hasAttribute('aria-haspopup'))) return;
       event.preventDefault();
 
       if (!value.trim() && event.target === input.current) onCancel();

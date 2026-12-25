@@ -6,7 +6,7 @@ import {
   unscheduledWhere,
 } from '../../../packages/ui/src/admin/views/unscheduled/unscheduled.js';
 
-describe('unscheduled tray (116, 308)', () => {
+describe('unscheduled tray', () => {
   it('counts records with no start, and no end when the view has one', () => {
     expect(unscheduledWhere({ start: 'startDate' })).toEqual({
       or: [{ startDate: { exists: false } }, { startDate: { equals: null } }],

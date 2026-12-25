@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { getInlineAdd } from '../../../../../packages/ui/src/admin/views/Board/inlineAdd.js';
 import {
+  boardSortLabel,
   pinnedCardValues,
   planNewCard,
 } from '../../../../../packages/ui/src/admin/views/Board/newCard.js';
@@ -124,5 +125,25 @@ describe('getInlineAdd + planNewCard', () => {
 
     expect(add.required).toEqual([{ path: 'details.code', pickable: true }]);
     expect(planNewCard(add, {})).toEqual({ inline: true, pickers: ['details.code'] });
+  });
+});
+
+describe('boardSortLabel', () => {
+  const fields = [
+    { name: 'customer', label: 'Customer', relationTo: 'customers', type: 'relationship' },
+    { name: 'items', fields: [{ name: 'due', label: 'Due date', type: 'date' }], type: 'array' },
+    { name: 'meta', fields: [{ name: 'code', label: false, type: 'text' }], type: 'group' },
+  ] as ClientField[];
+
+  const i18n = { language: 'en', t: (key: string) => key } as never;
+
+  it.each([
+    ['customer', 'Customer'],
+    ['customer.name', 'Customer'],
+    ['items.due', 'Due date'],
+    ['meta.code', 'meta.code'],
+    ['gone', 'gone'],
+  ])('names a sort by %s', (path, label) => {
+    expect(boardSortLabel(fields, path, i18n)).toBe(`Sorted by ${label} ↑`);
   });
 });

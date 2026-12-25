@@ -96,7 +96,7 @@ describe('timeline range', () => {
     ).toBe('14. Juni – 4. Juli 2026');
   });
 
-  it('a phone header gets the short label, without the year or a repeated month (314 rule 2)', () => {
+  it('a phone header gets the short label, without the year or a repeated month', () => {
     const week = getTimelineRange({ compact: true, date: '2026-09-06', mode: 'day' });
     const short = (range: ReturnType<typeof getTimelineRange>) =>
       formatTimelineRange(range, 'en-US', true).replace(/\s/g, ' ');

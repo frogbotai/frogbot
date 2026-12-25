@@ -291,7 +291,7 @@ describe('timeline tray drop and undo', () => {
   });
 });
 
-describe("a tray row's first card field (116, 308)", () => {
+describe("a tray row's first card field", () => {
   const field = {
     accessor: 'assignee',
     field: { name: 'assignee', relationTo: 'users', type: 'relationship' } as ClientField,

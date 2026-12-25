@@ -321,6 +321,7 @@ export function InlineAddRows({
     }
 
     setInvalid(false);
+    setPicks({});
     nextId.current += 1;
 
     const draft: Draft = { data, id: nextId.current };

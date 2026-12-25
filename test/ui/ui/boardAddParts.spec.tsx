@@ -65,7 +65,7 @@ describe('blocked columns', () => {
   });
 });
 
-describe('header "+" and menu (214, 215)', () => {
+describe('header "+" and menu', () => {
   it('expands a collapsed strip before adding at the top', () => {
     const onAdd = vi.fn();
     const onColumnStateChange = vi.fn();

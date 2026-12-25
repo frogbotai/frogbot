@@ -96,7 +96,7 @@ describe('edge auto-scroll loop', () => {
   });
 });
 
-describe('side-edge paging (115 rule 4)', () => {
+describe('side-edge paging', () => {
   it('pages after 600 ms at a side, then every 700 ms, and never off the calendar', () => {
     vi.useFakeTimers();
     const area = document.createElement('div');
@@ -143,7 +143,7 @@ describe('side-edge paging (115 rule 4)', () => {
   });
 });
 
-describe('paging over the header arrows (115 rule 4)', () => {
+describe('paging over the header arrows', () => {
   it("pages while a drag is held over this calendar's › or ‹, not another calendar's", () => {
     vi.useFakeTimers();
     const calendar = document.createElement('div');

@@ -1,9 +1,10 @@
 import { getTranslation } from '@payloadcms/translations';
 import type { ClientField } from 'payload';
 
+import { fieldLabel } from '../../fields/fieldLabel.js';
 import { mergePaths, setPath } from '../cells.js';
 import { parseSort } from '../controls/sort.js';
-import { resolveFieldAtPath } from '../fieldPath.js';
+import { resolveFieldAtPath, resolveSortField } from '../fieldPath.js';
 import { pinnedValues } from '../groups/keys.js';
 import type { InlineAddPick } from '../inlineAdd/InlineAddPicker.client.js';
 import { describeBoardSort } from './data.js';
@@ -12,16 +13,6 @@ import type { BoardInlineAdd } from './inlineAdd.js';
 const SYSTEM = new Set(['createdAt', 'id', 'updatedAt']);
 
 type I18n = Parameters<typeof getTranslation>[1];
-
-function labelText(label: unknown, fallback: string, i18n: I18n): string {
-  const text = label ? getTranslation(label as string, i18n) : undefined;
-
-  return typeof text === 'string' && text ? text : fallback;
-}
-
-function fieldLabel(field: ClientField | undefined, path: string, i18n: I18n): string {
-  return labelText(field && 'label' in field ? field.label : undefined, path, i18n);
-}
 
 /**
  * A new card's document: the filter's pinned values, then the picked ones, then the column's
@@ -109,14 +100,12 @@ export function groupLabels(
   i18n: I18n,
 ): { groupLabel: string; noValueLabel: string } {
   const field = resolveFieldAtPath(fields, groupBy)?.field;
+  const placeholder =
+    field?.admin && 'placeholder' in field.admin ? (field.admin.placeholder as string) : undefined;
 
   return {
     groupLabel: fieldLabel(field, groupBy, i18n),
-    noValueLabel: labelText(
-      field?.admin && 'placeholder' in field.admin ? field.admin.placeholder : undefined,
-      'Uncategorized',
-      i18n,
-    ),
+    noValueLabel: placeholder ? getTranslation(placeholder, i18n) : 'Uncategorized',
   };
 }
 
@@ -127,6 +116,6 @@ export function boardSortLabel(
   i18n: I18n,
 ): string | undefined {
   return describeBoardSort(parseSort(sort), (path) =>
-    fieldLabel(resolveFieldAtPath(fields, path)?.field, path, i18n),
+    fieldLabel(resolveSortField(fields, path), path, i18n),
   );
 }

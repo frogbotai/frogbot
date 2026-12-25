@@ -19,7 +19,7 @@ test.afterAll(async ({ request }) => {
   await request.post('/api/payload-preferences/nav', { data: { value: { open: true } } });
 });
 
-test.describe('open sidebar (602, 604)', () => {
+test.describe('open sidebar', () => {
   test.use({ viewport: { width: 1600, height: 1000 } });
 
   test('is 272px wide with 32px rows and a 1px gap', async ({ page }) => {

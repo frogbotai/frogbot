@@ -608,7 +608,7 @@ describe('timeline UI', () => {
   });
 });
 
-describe('timeline bands and windowing (312, 313)', () => {
+describe('timeline bands and windowing', () => {
   it('folds a band to a strip of its bars, keeps its count, and unfolds from the strip', () => {
     const onToggleBand = vi.fn();
     const { container } = renderTimeline({ collapsed: ['web'], onToggleBand });

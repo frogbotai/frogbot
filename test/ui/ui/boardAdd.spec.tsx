@@ -470,6 +470,7 @@ describe('BoardView: the required fields a new card asks for', () => {
     vi.unstubAllGlobals();
   });
 
+  const code = { name: 'code', required: true, type: 'text' };
   const due = { name: 'due', label: 'Due', required: true, type: 'date' };
   const project = {
     name: 'project',
@@ -582,9 +583,32 @@ describe('BoardView: the required fields a new card asks for', () => {
     expect(posts(calls)[0].body).toMatchObject({ project: 5, title: 'First' });
     expect(await screen.findByRole('button', { name: 'Project: Website' })).toBeTruthy();
   });
+
+  it('saves on Enter right after the last field is picked', async () => {
+    const { calls, user } = await openCard(project);
+
+    await user.type(title(), 'First');
+    await user.tab();
+    await user.keyboard('{Enter}');
+    await user.click(await screen.findByRole('option', { name: 'Website' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Project: Website' }));
+
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(posts(calls)).toHaveLength(1));
+
+    expect(posts(calls)[0].body).toMatchObject({ project: 5, title: 'First' });
+  });
+
+  it('names a field with `label: false` after its path', async () => {
+    await openCard({ ...project, label: false }, { ...code, label: false });
+
+    expect(screen.getByRole('button', { name: 'Choose project' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'code' })).toBeTruthy();
+  });
 });
 
-describe('BoardView: more top adds and totals (214, 215)', () => {
+describe('BoardView: more top adds and totals', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     panelCreate.mockReset();

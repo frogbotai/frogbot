@@ -405,6 +405,5 @@ export function useCalendar<T extends CalendarEvent>({
     refreshMove,
     range,
     resizable,
-    setMode: onSetMode,
   };
 }

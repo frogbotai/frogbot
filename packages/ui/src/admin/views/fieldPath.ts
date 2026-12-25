@@ -92,3 +92,23 @@ export function resolveFieldAtPath<TField extends AnyField>(
       }
     : undefined;
 }
+
+/**
+ * The field that names a sort by a dot path: the one at the path, in an array too, or the
+ * relationship the path goes through, such as `customer` for `customer.name`.
+ */
+export function resolveSortField<TField extends AnyField>(
+  fields: readonly TField[],
+  path: string,
+): TField | undefined {
+  const [name, ...rest] = path.split('.');
+  const step = findStep(fields, name);
+
+  if (!step) return undefined;
+
+  const children = 'tab' in step ? step.tab.fields : readField(step.field).fields;
+
+  if (rest.length && children) return resolveSortField(children as TField[], rest.join('.'));
+
+  return 'field' in step ? step.field : undefined;
+}

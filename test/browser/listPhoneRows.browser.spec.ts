@@ -185,6 +185,7 @@ test('at exactly 768px the list is still the table, with its title frozen', asyn
   await expect(
     rows(page).first().locator('td:not(.cell-_select):not(.cell-_dragHandle)').first(),
   ).toHaveCSS('position', 'sticky');
+  await expect(page.locator('.collection-view--list')).toHaveCSS('margin-bottom', '0px');
 });
 
 test('line 2 shows a value in full while the line has room, and ends one that does not fit with an ellipsis', async ({

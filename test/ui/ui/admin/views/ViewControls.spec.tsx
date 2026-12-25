@@ -151,6 +151,24 @@ describe('ViewControls', () => {
     expect(screen.getByText('Sort').dataset.value).toBe('Due date');
   });
 
+  it('names the relationship a sort goes through', () => {
+    const customer = {
+      name: 'customer',
+      label: 'Customer',
+      relationTo: 'customers',
+      type: 'relationship',
+    };
+
+    mocks.query = { sort: '-customer.name' };
+
+    renderControls({
+      collectionConfig: { ...collectionConfig, fields: [customer] },
+      enableSort: true,
+    });
+
+    expect(screen.getByText('Sort').dataset.value).toBe('Customer');
+  });
+
   it("puts the view's toolbar and the Display menu in Payload's controls row, and leaves out Payload's Columns", () => {
     renderControls({ beforeActions: [<button key="t">Tool</button>], enableColumns: true });
 

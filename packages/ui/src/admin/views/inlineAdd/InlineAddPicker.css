@@ -34,6 +34,13 @@
     outline: var(--accessibility-outline);
   }
 
+  @media (pointer: fine) {
+    .frog-board__pickers .fb-inline-add__picker {
+      line-height: 26px;
+      min-height: 28px;
+    }
+  }
+
   @media (pointer: coarse) {
     .fb-inline-add__picker {
       min-height: 44px;

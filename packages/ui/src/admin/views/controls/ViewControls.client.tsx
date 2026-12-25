@@ -2,7 +2,6 @@
 
 import './ViewControls.css';
 
-import { getTranslation } from '@payloadcms/translations';
 import {
   AnimateHeight,
   ListControls,
@@ -18,7 +17,8 @@ import { filterIcon } from '../../../icons/icons/FilterIcon.js';
 import { layersIcon } from '../../../icons/icons/LayersIcon.js';
 import { transferIcon } from '../../../icons/icons/TransferIcon.js';
 import XIcon from '../../../icons/icons/XIcon.js';
-import { resolveFieldAtPath } from '../fieldPath.js';
+import { fieldLabel } from '../../fields/fieldLabel.js';
+import { resolveSortField } from '../fieldPath.js';
 import { useTranslate } from '../notify.js';
 import { DisplayControl } from './DisplayControl.client.js';
 import { FilterBuilder, useFilterFields } from './FilterBuilder.client.js';
@@ -142,16 +142,9 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
     sort: enableSort ? query?.sort : undefined,
   });
 
-  const sortField = state.sort
-    ? resolveFieldAtPath(collectionConfig.fields, state.sort)?.field
-    : undefined;
-
-  const translated =
-    sortField && 'label' in sortField && sortField.label
-      ? getTranslation(sortField.label as Parameters<typeof getTranslation>[0], i18n)
-      : undefined;
-
-  const sortLabel = typeof translated === 'string' ? translated : state.sort;
+  const sortLabel =
+    state.sort &&
+    fieldLabel(resolveSortField(collectionConfig.fields, state.sort), state.sort, i18n);
 
   const clear = {
     filters: () => void refineListData({ page: 1, where: {} }),

@@ -373,7 +373,7 @@ const widthQuery = (width: number) => (query: string) => {
   };
 };
 
-describe('timeline create edges (309, 310, 314)', () => {
+describe('timeline create edges', () => {
   it('a click near the range end still creates the mode’s default length', () => {
     const onCreate = vi.fn();
     const { container } = renderTimeline({ onCreate });

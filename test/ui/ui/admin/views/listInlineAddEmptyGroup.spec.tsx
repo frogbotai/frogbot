@@ -54,7 +54,7 @@ vi.mock('@payloadcms/ui', () => {
     useListQuery: () => ({ refineListData: vi.fn() }),
     useLocale: () => ({ code: 'en' }),
     usePreferences: () => ({ setPreference: vi.fn() }),
-    useRouter: () => ({ refresh: routerRefresh }),
+    useRouter: () => ({ refresh: replace, replace }),
     useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
   };
 });
@@ -74,7 +74,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.cli
   useRecordPanel: () => ({ create: vi.fn() }),
 }));
 
-const routerRefresh = vi.hoisted(() => vi.fn());
+const replace = vi.hoisted(() => vi.fn());
 const undoRemove = vi.hoisted(() => vi.fn((_: unknown) => ({})));
 
 vi.mock('../../../../../packages/ui/src/admin/views/undo/useUndoableChange.js', () => ({
@@ -154,7 +154,7 @@ describe('empty group add row', () => {
     expect(next?.value).toBe('Sec');
   });
 
-  it('saves a pick, and keeps it by name for the next record once the group has a table', async () => {
+  it('saves a pick, and asks again for the next record once the group has a table', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() =>
@@ -187,7 +187,7 @@ describe('empty group add row', () => {
       await Promise.resolve();
     });
 
-    expect(screen.getByRole('button', { name: 'Priority: High' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose priority' })).toBeTruthy();
   });
 });
 
@@ -242,7 +242,7 @@ describe("a group's selection", () => {
 
 describe('an inline add and the live update it causes', () => {
   it('refreshes the page one at a time', async () => {
-    routerRefresh.mockClear();
+    replace.mockClear();
 
     vi.stubGlobal(
       'fetch',
@@ -253,7 +253,7 @@ describe('an inline add and the live update it causes', () => {
 
     let land = () => {};
 
-    routerRefresh.mockReturnValueOnce(
+    replace.mockReturnValueOnce(
       new Promise<void>((resolve) => {
         land = resolve;
       }),
@@ -267,7 +267,7 @@ describe('an inline add and the live update it causes', () => {
 
     fireEvent.change(input, { target: { value: 'First' } });
     fireEvent.keyDown(input, { key: 'Enter' });
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
 
     vi.useFakeTimers();
 
@@ -278,10 +278,10 @@ describe('an inline add and the live update it causes', () => {
 
     vi.useRealTimers();
 
-    expect(routerRefresh).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledTimes(1);
 
     act(() => land());
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(2));
 
     live.unmount();
   });
@@ -321,7 +321,7 @@ describe('Undo of an inline add', () => {
 
   it('offers no Undo when the user may neither trash nor delete the record', async () => {
     undoRemove.mockClear();
-    routerRefresh.mockClear();
+    replace.mockClear();
 
     vi.stubGlobal(
       'fetch',
@@ -343,7 +343,7 @@ describe('Undo of an inline add', () => {
     fireEvent.change(input, { target: { value: 'First' } });
     fireEvent.keyDown(input, { key: 'Enter' });
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled());
+    await waitFor(() => expect(replace).toHaveBeenCalled());
 
     expect(undoRemove).not.toHaveBeenCalled();
   });

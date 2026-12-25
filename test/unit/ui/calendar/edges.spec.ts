@@ -104,7 +104,7 @@ describe('resizeDays', () => {
     ).toEqual({ end: late.end, start: '2026-12-09T05:00:00.000Z' });
   });
 
-  describe('date-only floor (128 rules 3 and 4)', () => {
+  describe('date-only floor', () => {
     const bar = { end: '2026-12-09T12:00:00.000Z', start: '2026-12-07T12:00:00.000Z' };
     const options = { dateOnly: true, endDateOnly: true, timeZone: 'America/New_York' };
 
