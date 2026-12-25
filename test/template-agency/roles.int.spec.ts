@@ -16,6 +16,11 @@ type Doc = { id: number | string; [key: string]: unknown };
 
 type User = Doc & { collection: 'users'; roles: string[] };
 
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 describe('agency template roles', () => {
   let booted: BootedFrogBot;
   let frogbot: FrogBotInstance;
@@ -78,6 +83,15 @@ describe('agency template roles', () => {
         (frogbot.update as (args: object) => Promise<Doc>)({ collection, id, data, ...options }),
       delete: (collection: CollectionSlug, id: Doc['id']) =>
         (frogbot.delete as (args: object) => Promise<Doc>)({ collection, id, ...options }),
+      upload: (name: string) =>
+        (frogbot.create as (args: object) => Promise<Doc>)({
+          collection: 'files',
+          data: {},
+          file: { data: PNG, mimetype: 'image/png', name, size: PNG.length },
+          ...options,
+        }),
+      read: (collection: CollectionSlug, id: Doc['id']) =>
+        (frogbot.findByID as (args: object) => Promise<Doc>)({ collection, id, ...options }),
       count: async (collection: CollectionSlug) =>
         (await frogbot.count({ collection, ...options })).totalDocs,
     };
@@ -187,6 +201,24 @@ describe('agency template roles', () => {
     const billed = await as(manager).update('time-entries', entry.id, { invoice: invoice.id });
 
     expect(billed.invoice).toBe(invoice.id);
+  });
+
+  it('lets a member open a file another member uploaded', async () => {
+    const { member, other } = await team();
+    const file = await as(member).upload('wireframe.png');
+
+    await expect(as(other).read('files', file.id)).resolves.toMatchObject({
+      filename: 'wireframe.png',
+    });
+  });
+
+  it('shows a member’s profile photo to their teammates', async () => {
+    const { member, other } = await team();
+    const photo = await as(member).upload('photo.png');
+
+    await as(member).update('users', member.id, { avatar: photo.id });
+
+    expect((await as(other).read('users', member.id)).avatarURL).toBe(photo.url);
   });
 
   async function login(email: string) {

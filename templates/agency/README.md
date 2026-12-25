@@ -136,7 +136,7 @@ another role.
 | Manager | Everything in the app, including deals and invoices; sets who logged a time entry and its invoice; reads the audit log                                                        |
 | Member  | Reads and edits projects, tasks, meetings, clients, updates and playbooks. Can't see deals or invoices. Logs, edits and deletes only their own time, and deletes nothing else |
 
-Everyone can edit their own name, email and password.
+Everyone can edit their own name, photo, email and password.
 
 Files follow [Drive](https://docs.frogbot.ai/plugins/drive): each person owns what they upload, and
 everyone signed in can view a new upload, so teammates can open task attachments. The owner changes

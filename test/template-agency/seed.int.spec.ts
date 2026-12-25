@@ -148,6 +148,26 @@ describe('agency template sample records', () => {
     }
   });
 
+  it('shares the sample Drive folders with a plain member', async () => {
+    await signUp();
+
+    const member = await booted.frogbot.create({
+      collection: 'users',
+      data: { email: 'member@example.com', name: 'Member', password: 'frogbot-test' },
+      overrideAccess: true,
+    });
+
+    await seed({ req: await booted.frogbot.createRequest(), today });
+
+    const { totalDocs } = await booted.frogbot.count({
+      collection: 'folders',
+      user: { ...member, collection: 'users' },
+      overrideAccess: false,
+    });
+
+    expect(totalDocs).toBe(4);
+  });
+
   it('saves the three studio-wide facts as pinned team memories', async () => {
     await signUp();
     await seed({ req: await booted.frogbot.createRequest(), today });

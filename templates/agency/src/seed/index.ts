@@ -197,7 +197,7 @@ async function addSample({
   for (const folder of FOLDERS) {
     const folderID = await create('folders', {
       name: folder.name,
-      grants: [{ to: 'everyone', level: 'view' }],
+      everyone: 'view',
     });
 
     for (const name of folder.files) {
