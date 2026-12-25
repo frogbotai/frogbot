@@ -68,7 +68,6 @@ const auditLog = definePlugin<AuditLogResolvedOptions>({
         collectionSlug: collection.slug,
         entry: options.entry,
         blocks: config.blocks ?? [],
-        fields: collection.fields,
         ipAddress: options.ipAddress ?? false,
         operations,
         snapshot: options.snapshot ?? 'never',

@@ -65,7 +65,6 @@ export type AuditHookOptions = {
   collectionSlug: string;
   entry: AuditEntryFn | undefined;
   blocks: readonly unknown[];
-  fields: readonly unknown[];
   ipAddress: boolean;
   operations: ReadonlySet<AuditOperation>;
   snapshot: AuditSnapshot;
