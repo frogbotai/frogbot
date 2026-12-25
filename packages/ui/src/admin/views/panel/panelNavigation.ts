@@ -196,31 +196,6 @@ export async function liveParent(
   return 'none';
 }
 
-const noop = () => undefined;
-
-/** The record panel outside a collection view, which does nothing. */
-export const CLOSED: RecordPanelContextValue = {
-  back: noop,
-  close: noop,
-  collectionSlug: '',
-  create: noop,
-  embedded: false,
-  enabled: false,
-  expand: noop,
-  guard: (action) => action(),
-  lastNav: 'switch',
-  notify: noop,
-  open: noop,
-  recordParam: String,
-  reload: noop,
-  reset: noop,
-  setForm: noop,
-  settings: false,
-  state: { mode: 'closed' },
-  subscribe: () => noop,
-  switchTo: noop,
-};
-
 const DOUBLE_CLICK_MS = 300;
 
 let pendingClose: ReturnType<typeof setTimeout> | undefined;
