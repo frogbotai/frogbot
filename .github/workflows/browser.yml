@@ -1,356 +1,65 @@
 name: browser
 
-# TEMPORARY, on this branch only: runs every suite 10 times to measure flakes. Reverted before the PR.
+# TEMPORARY, on this branch only: prints the results of the ten-times run. Reverted before the PR.
 on:
   workflow_dispatch:
-
-concurrency:
-  group: ten-${{ github.ref }}
-  cancel-in-progress: true
+    inputs:
+      run:
+        required: true
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  build:
+  collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/build-packages
-
-  vitest:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 200
-    strategy:
-      fail-fast: false
-      max-parallel: 10
-      matrix:
-        include:
-          - { name: 'unit-1', args: '--project unit --project gateway-unit --shard=1/8' }
-          - { name: 'unit-2', args: '--project unit --project gateway-unit --shard=2/8' }
-          - { name: 'unit-3', args: '--project unit --project gateway-unit --shard=3/8' }
-          - { name: 'unit-4', args: '--project unit --project gateway-unit --shard=4/8' }
-          - { name: 'unit-5', args: '--project unit --project gateway-unit --shard=5/8' }
-          - { name: 'unit-6', args: '--project unit --project gateway-unit --shard=6/8' }
-          - { name: 'unit-7', args: '--project unit --project gateway-unit --shard=7/8' }
-          - { name: 'unit-8', args: '--project unit --project gateway-unit --shard=8/8' }
-          - { name: 'ui-1', args: '--project ui --shard=1/3' }
-          - { name: 'ui-2', args: '--project ui --shard=2/3' }
-          - { name: 'ui-3', args: '--project ui --shard=3/3' }
-          - { name: 'int-1', args: '--project int --shard=1/12' }
-          - { name: 'int-2', args: '--project int --shard=2/12' }
-          - { name: 'int-3', args: '--project int --shard=3/12' }
-          - { name: 'int-4', args: '--project int --shard=4/12' }
-          - { name: 'int-5', args: '--project int --shard=5/12' }
-          - { name: 'int-6', args: '--project int --shard=6/12' }
-          - { name: 'int-7', args: '--project int --shard=7/12' }
-          - { name: 'int-8', args: '--project int --shard=8/12' }
-          - { name: 'int-9', args: '--project int --shard=9/12' }
-          - { name: 'int-10', args: '--project int --shard=10/12' }
-          - { name: 'int-11', args: '--project int --shard=11/12' }
-          - { name: 'int-12', args: '--project int --shard=12/12' }
-          - { name: 'gateway-int', args: '--project gateway-integration --project gateway-golden' }
-    name: ten (${{ matrix.name }})
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup
-      - run: for try in 1 2 3; do pnpm docker:start && exit 0; done; exit 1
-      - env:
-          CI: ''
-          NAME: ${{ matrix.name }}
-          ARGS: ${{ matrix.args }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/out"
-          for r in $(seq 1 10); do
-            s=$(date +%s); code=0
-            eval "timeout 1200 pnpm exec vitest run $ARGS --reporter=json --outputFile=$RUNNER_TEMP/out/$NAME-$r.json" > "$RUNNER_TEMP/out/$NAME-$r.log" 2>&1 || code=$?
-            echo "$NAME $r exit=$code secs=$(( $(date +%s)-s ))" | tee -a "$RUNNER_TEMP/out/$NAME.tsv"
-          done
-      - if: always()
-        uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: ten-${{ matrix.name }}
-          path: ${{ runner.temp }}/out
-          retention-days: 7
-
-  e2e:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 200
-    strategy:
-      fail-fast: false
-      max-parallel: 8
-      matrix:
-        include:
-          - {
-              name: 'scaffold-agency',
-              args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/agency via|branding gate'",
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+          pattern: ten-*
+          path: out
+      - run: |
+          cat > /tmp/c.mjs <<'JS'
+          import { readdirSync, readFileSync, existsSync } from 'node:fs';
+          import { gzipSync } from 'node:zlib';
+          const T = {}, bad = [];
+          const add = (key, round, status, ms, msg) => {
+            const t = (T[key] ??= { r: {}, d: [] });
+            t.r[round] = (t.r[round] ? t.r[round] + '+' : '') + status;
+            t.d.push(Math.round(ms));
+            if (msg) (t.m ??= []).length < 3 && t.m.push(round + ': ' + msg.replace(/\u001b\[[0-9;]*m/g, '').slice(0, 1500));
+          };
+          for (const a of readdirSync('out')) for (const f of readdirSync('out/' + a)) {
+            if (!f.endsWith('.json')) continue;
+            const round = f.match(/-(\d+)\.json$/)?.[1];
+            let j;
+            try { j = JSON.parse(readFileSync(`out/${a}/${f}`, 'utf8')); } catch (e) { bad.push([a, f, String(e).slice(0, 100)]); continue; }
+            if (j.testResults) for (const s of j.testResults) {
+              const file = s.name.replace(/^.*?\/test\//, 'test/');
+              if (s.status === 'failed' && !s.assertionResults.length) add(file + ' :: (file)', round, 'F', 0, s.message ?? '');
+              for (const t of s.assertionResults) add(`${file} :: ${t.fullName}`, round, t.status === 'passed' ? 'P' : t.status === 'failed' ? 'F' : 'S', t.duration ?? 0, t.status === 'failed' ? t.failureMessages.join('\n') : '');
             }
-          - {
-              name: 'scaffold-asana',
-              args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/asana via'",
+            if (j.suites) {
+              const walk = (s, path) => {
+                for (const c of s.suites ?? []) walk(c, [...path, c.title]);
+                for (const sp of s.specs ?? []) for (const t of sp.tests) {
+                  const st = { expected: 'P', unexpected: 'F', flaky: 'K', skipped: 'S' }[t.status];
+                  const f1 = t.results.find((r) => r.status !== 'passed' && r.status !== 'skipped');
+                  add(`test/browser/${sp.file} :: [${t.projectName}] ${[...path.slice(1), sp.title].join(' > ')}`, round, st, t.results.at(-1)?.duration ?? 0, f1 ? (f1.error?.message ?? '') + '\n' + (f1.error?.snippet ?? '') : '');
+                }
+              };
+              for (const s of j.suites) walk(s, [s.title]);
             }
-          - {
-              name: 'scaffold-blank',
-              args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/blank via'",
-            }
-          - {
-              name: 'scaffold-crm',
-              args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/crm via'",
-            }
-          - {
-              name: 'scaffold-gateway',
-              args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/gateway via'",
-            }
-          - { name: 'service', args: '--project e2e test/e2e/service.e2e.spec.ts' }
-          - {
-              name: 'create-uploads',
-              args: "--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t 'uploaded files'",
-            }
-          - {
-              name: 'create-sqlite-none',
-              args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''sqlite-none''"',
-            }
-          - {
-              name: 'create-sqlite-zen',
-              args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''sqlite-zen''"',
-            }
-          - {
-              name: 'create-postgres-none',
-              args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''postgres-none''"',
-            }
-          - {
-              name: 'create-mongodb-none',
-              args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''mongodb-none''"',
-            }
-          - {
-              name: 'create-asana-sqlite-none',
-              args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''asana-sqlite-none''"',
-            }
-          - {
-              name: 'create-rest',
-              args: "--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t '^(?!.*(builds the complete|uploaded files))'",
-            }
-          - {
-              name: 'e2e-1',
-              args: '--project e2e --shard=1/4 test/e2e/channelQuestions.e2e.spec.ts test/e2e/chatAssets.e2e.spec.ts test/e2e/coldRest.e2e.spec.ts test/e2e/discordQuestions.e2e.spec.ts test/e2e/docsFences.e2e.spec.ts test/e2e/docsReferences.e2e.spec.ts test/e2e/frogbotRun.e2e.spec.ts test/e2e/githubQuestions.e2e.spec.ts test/e2e/graphql.e2e.spec.ts test/e2e/linearQuestions.e2e.spec.ts test/e2e/nativePiece.e2e.spec.ts test/e2e/nextClientBuild.e2e.spec.ts test/e2e/platformPlugin.e2e.spec.ts test/e2e/pluginWrappersBuild.e2e.spec.ts test/e2e/sdkPackaging.e2e.spec.ts test/e2e/skill-distribution/skillDistribution.e2e.spec.ts test/e2e/skill-distribution/skillHosting.e2e.spec.ts test/e2e/teamsQuestions.e2e.spec.ts test/e2e/telegramQuestions.e2e.spec.ts test/e2e/toolCalling.e2e.spec.ts test/e2e/webSearch.e2e.spec.ts',
-            }
-          - {
-              name: 'e2e-2',
-              args: '--project e2e --shard=2/4 test/e2e/channelQuestions.e2e.spec.ts test/e2e/chatAssets.e2e.spec.ts test/e2e/coldRest.e2e.spec.ts test/e2e/discordQuestions.e2e.spec.ts test/e2e/docsFences.e2e.spec.ts test/e2e/docsReferences.e2e.spec.ts test/e2e/frogbotRun.e2e.spec.ts test/e2e/githubQuestions.e2e.spec.ts test/e2e/graphql.e2e.spec.ts test/e2e/linearQuestions.e2e.spec.ts test/e2e/nativePiece.e2e.spec.ts test/e2e/nextClientBuild.e2e.spec.ts test/e2e/platformPlugin.e2e.spec.ts test/e2e/pluginWrappersBuild.e2e.spec.ts test/e2e/sdkPackaging.e2e.spec.ts test/e2e/skill-distribution/skillDistribution.e2e.spec.ts test/e2e/skill-distribution/skillHosting.e2e.spec.ts test/e2e/teamsQuestions.e2e.spec.ts test/e2e/telegramQuestions.e2e.spec.ts test/e2e/toolCalling.e2e.spec.ts test/e2e/webSearch.e2e.spec.ts',
-            }
-          - {
-              name: 'e2e-3',
-              args: '--project e2e --shard=3/4 test/e2e/channelQuestions.e2e.spec.ts test/e2e/chatAssets.e2e.spec.ts test/e2e/coldRest.e2e.spec.ts test/e2e/discordQuestions.e2e.spec.ts test/e2e/docsFences.e2e.spec.ts test/e2e/docsReferences.e2e.spec.ts test/e2e/frogbotRun.e2e.spec.ts test/e2e/githubQuestions.e2e.spec.ts test/e2e/graphql.e2e.spec.ts test/e2e/linearQuestions.e2e.spec.ts test/e2e/nativePiece.e2e.spec.ts test/e2e/nextClientBuild.e2e.spec.ts test/e2e/platformPlugin.e2e.spec.ts test/e2e/pluginWrappersBuild.e2e.spec.ts test/e2e/sdkPackaging.e2e.spec.ts test/e2e/skill-distribution/skillDistribution.e2e.spec.ts test/e2e/skill-distribution/skillHosting.e2e.spec.ts test/e2e/teamsQuestions.e2e.spec.ts test/e2e/telegramQuestions.e2e.spec.ts test/e2e/toolCalling.e2e.spec.ts test/e2e/webSearch.e2e.spec.ts',
-            }
-          - {
-              name: 'e2e-4',
-              args: '--project e2e --shard=4/4 test/e2e/channelQuestions.e2e.spec.ts test/e2e/chatAssets.e2e.spec.ts test/e2e/coldRest.e2e.spec.ts test/e2e/discordQuestions.e2e.spec.ts test/e2e/docsFences.e2e.spec.ts test/e2e/docsReferences.e2e.spec.ts test/e2e/frogbotRun.e2e.spec.ts test/e2e/githubQuestions.e2e.spec.ts test/e2e/graphql.e2e.spec.ts test/e2e/linearQuestions.e2e.spec.ts test/e2e/nativePiece.e2e.spec.ts test/e2e/nextClientBuild.e2e.spec.ts test/e2e/platformPlugin.e2e.spec.ts test/e2e/pluginWrappersBuild.e2e.spec.ts test/e2e/sdkPackaging.e2e.spec.ts test/e2e/skill-distribution/skillDistribution.e2e.spec.ts test/e2e/skill-distribution/skillHosting.e2e.spec.ts test/e2e/teamsQuestions.e2e.spec.ts test/e2e/telegramQuestions.e2e.spec.ts test/e2e/toolCalling.e2e.spec.ts test/e2e/webSearch.e2e.spec.ts',
-            }
-    name: ten (${{ matrix.name }})
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup
-      - run: for try in 1 2 3; do pnpm docker:start && exit 0; done; exit 1
-      - env:
-          CI: ''
-          NAME: ${{ matrix.name }}
-          ARGS: ${{ matrix.args }}
-          RUN_E2E: '1'
-          RUN_COMPILER_CHECKS: '1'
-        run: |
-          mkdir -p "$RUNNER_TEMP/out"
-          for r in $(seq 1 10); do
-            s=$(date +%s); code=0
-            eval "timeout 1200 pnpm exec vitest run $ARGS --reporter=json --outputFile=$RUNNER_TEMP/out/$NAME-$r.json" > "$RUNNER_TEMP/out/$NAME-$r.log" 2>&1 || code=$?
-            echo "$NAME $r exit=$code secs=$(( $(date +%s)-s ))" | tee -a "$RUNNER_TEMP/out/$NAME.tsv"
-          done
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ten-${{ matrix.name }}
-          path: ${{ runner.temp }}/out
-          retention-days: 7
-
-  browser:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 200
-    strategy:
-      fail-fast: false
-      max-parallel: 16
-      matrix:
-        include:
-          - group: question
-            shard: 1/8
-            projects: --project question
-            browsers: chromium
-          - group: question
-            shard: 2/8
-            projects: --project question
-            browsers: chromium
-          - group: question
-            shard: 3/8
-            projects: --project question
-            browsers: chromium
-          - group: question
-            shard: 4/8
-            projects: --project question
-            browsers: chromium
-          - group: question
-            shard: 5/8
-            projects: --project question
-            browsers: chromium
-          - group: question
-            shard: 6/8
-            projects: --project question
-            browsers: chromium
-          - group: question
-            shard: 7/8
-            projects: --project question
-            browsers: chromium
-          - group: question
-            shard: 8/8
-            projects: --project question
-            browsers: chromium
-          - group: crm
-            shard: 1/4
-            projects: --project crm
-            browsers: chromium
-          - group: crm
-            shard: 2/4
-            projects: --project crm
-            browsers: chromium
-          - group: crm
-            shard: 3/4
-            projects: --project crm
-            browsers: chromium
-          - group: crm
-            shard: 4/4
-            projects: --project crm
-            browsers: chromium
-          - group: custom-field
-            shard: 1/3
-            projects: --project custom-field
-            browsers: chromium
-          - group: custom-field
-            shard: 2/3
-            projects: --project custom-field
-            browsers: chromium
-          - group: custom-field
-            shard: 3/3
-            projects: --project custom-field
-            browsers: chromium
-          - group: blank
-            shard: 1/3
-            projects: --project blank
-            browsers: chromium
-          - group: blank
-            shard: 2/3
-            projects: --project blank
-            browsers: chromium
-          - group: blank
-            shard: 3/3
-            projects: --project blank
-            browsers: chromium
-          - group: asana
-            shard: 1/2
-            projects: --project asana
-            browsers: chromium
-          - group: asana
-            shard: 2/2
-            projects: --project asana
-            browsers: chromium
-          - group: dojo
-            shard: 1/1
-            projects: --project dojo
-            browsers: chromium
-          - group: agency
-            shard: 1/1
-            projects: --project agency
-            browsers: chromium
-          - group: research-forms
-            shard: 1/1
-            projects: --project ai-media --project deep-research --project forms
-            browsers: chromium
-          - group: plugins
-            shard: 1/1
-            projects: --project rich-text --project live-preview --project plugin-seo --project plugin-import-export --project header-slots --project multi-tenant
-            browsers: chromium
-          - group: sign-in
-            shard: 1/1
-            projects: --project sign-in-two-factor --project linked-accounts --project sign-in-passwords --project sign-in-only --project first-user-blank --project first-user-fields --project roles-synced
-            browsers: chromium
-          - group: saml
-            shard: 1/1
-            projects: --project saml --project saml-firefox --project saml-webkit
-            browsers: chromium firefox webkit
-          - group: question-firefox
-            shard: 1/2
-            projects: --project question-firefox
-            browsers: chromium firefox
-          - group: question-firefox
-            shard: 2/2
-            projects: --project question-firefox
-            browsers: chromium firefox
-          - group: question-webkit
-            shard: 1/4
-            projects: --project question-webkit
-            browsers: chromium webkit
-          - group: question-webkit
-            shard: 2/4
-            projects: --project question-webkit
-            browsers: chromium webkit
-          - group: question-webkit
-            shard: 3/4
-            projects: --project question-webkit
-            browsers: chromium webkit
-          - group: question-webkit
-            shard: 4/4
-            projects: --project question-webkit
-            browsers: chromium webkit
-          - group: custom-field-cross
-            shard: 1/1
-            projects: --project custom-field-firefox --project custom-field-webkit
-            browsers: chromium firefox webkit
-          - group: chat-assets
-            shard: 1/1
-            projects: --project chat-assets --project chat-assets-firefox --project chat-assets-webkit
-            browsers: chromium firefox webkit
-    name: ten-browser (${{ matrix.group }} ${{ matrix.shard }})
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup
-      - run: pnpm exec playwright install --with-deps ${{ matrix.browsers }}
-      # buildFixtures.mjs skips a fixture whose stamp matches its inputs (its files, the
-      # lockfile and the built packages), so a restored older build is safe: only stale
-      # fixtures rebuild. Next's own cache is left out: it is about 1 GB a fixture.
-      - id: fixtures
-        uses: actions/cache/restore@v4
-        with:
-          path: &fixtures |
-            templates/*/.next
-            test/browser/fixtures/*/.next
-            test/e2e/fixtures/*/.next
-            !templates/*/.next/cache
-            !test/browser/fixtures/*/.next/cache
-            !test/e2e/fixtures/*/.next/cache
-          key: browser-fixtures-${{ runner.os }}-${{ matrix.group }}-${{ github.sha }}
-          restore-keys: browser-fixtures-${{ runner.os }}-${{ matrix.group }}-
-      - env:
-          NAME: ${{ matrix.group }}-${{ strategy.job-index }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/out"
-          for r in $(seq 1 10); do
-            s=$(date +%s); code=0
-            PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/out/$NAME-$r.json" timeout 1800 pnpm test:browser ${{ matrix.projects }} --shard=${{ matrix.shard }} --reporter=json --trace off > "$RUNNER_TEMP/out/$NAME-$r.log" 2>&1 || code=$?
-            echo "$NAME $r exit=$code secs=$(( $(date +%s)-s ))" | tee -a "$RUNNER_TEMP/out/$NAME.tsv"
-          done
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ten-browser-${{ matrix.group }}-${{ strategy.job-index }}
-          path: ${{ runner.temp }}/out
-          retention-days: 7
+          }
+          const o = {};
+          for (const [k, t] of Object.entries(T)) { const d = t.d.sort((a, b) => a - b); const st = Object.values(t.r); o[k] = { n: st.length, ms: d[d.length >> 1], ...(st.some((s) => s !== 'P') ? { r: t.r } : {}), ...(t.m ? { m: t.m } : {}) }; }
+          const b = gzipSync(JSON.stringify({ bad, tests: o })).toString('base64');
+          for (let i = 0; i < b.length; i += 6000) console.log('@@' + b.slice(i, i + 6000));
+          console.log('tests', Object.keys(o).length, 'bad', bad.length);
+          JS
+          node /tmp/c.mjs
