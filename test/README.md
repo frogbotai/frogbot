@@ -33,7 +33,7 @@ pnpm test:int
 pnpm test:int test/kv/int.spec.ts test/storage/int.spec.ts test/storage-s3/int.spec.ts test/storage-gcs/int.spec.ts test/storage-azure/int.spec.ts test/storage-vercel-blob/int.spec.ts
 ```
 
-Unit specs share a process, one file after another, so FrogBot's dependencies load once instead of once per file. Each file still gets a fresh copy of our own modules, and `test/unit/setup.ts` puts timers, globals and environment variables back after it. A spec that calls `vi.mock`, `vi.doMock` or `vi.resetModules` runs in a process of its own (the `unit-isolated` project); `vitest.config.ts` finds those by itself. They are the slow ones, so pass a fake in where you can. An import of `frogbot` or `@frogbotai/*` in a unit spec loads that package's source, so it doesn't need a mock that points there.
+Unit specs share a process, one file after another, so FrogBot's dependencies load once instead of once per file. Each file still gets a fresh copy of our own modules, and `test/unit/setup.ts` puts timers, globals and environment variables back after it. It also hides the methods that a library adds to arrays and strings, because `for...in` in another library would pick them up. A spec that calls `vi.mock`, `vi.doMock` or `vi.resetModules` runs in a process of its own (the `unit-isolated` project); `vitest.config.ts` finds those by itself. They are the slow ones, so pass a fake in where you can. An import of `frogbot` or `@frogbotai/*` in a unit spec loads that package's source, so it doesn't need a mock that points there.
 
 The int, gateway-integration, e2e and browser runs and `pnpm check test-types` each hold one of 3 machine-wide slots (`scripts/lib/slot.mjs`), so parallel worktrees wait for a free one instead of running more at once.
 
