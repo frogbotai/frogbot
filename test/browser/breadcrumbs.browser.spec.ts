@@ -401,6 +401,58 @@ test('saving a new task labels its edit page with the task title', async ({ page
 test('a new chat label follows the placeholder, generated, and renamed titles', async ({
   page,
 }) => {
+  const diag: string[] = [];
+  const now = () => Date.now() % 1_000_000;
+
+  page.on('request', (r) => {
+    if (/\/api\/(chats|frogbot\/chat\/suggest)/.test(r.url())) {
+      diag.push(`${now()} > ${r.method()} ${r.url().slice(21, 60)} ${r.postData() ?? ''}`);
+    }
+  });
+
+  page.on('requestfailed', (r) =>
+    diag.push(`${now()} ! ${r.method()} ${r.url().slice(21, 60)} ${r.failure()?.errorText}`),
+  );
+
+  page.on('response', (r) => {
+    if (/\/api\/(chats|frogbot\/chat\/suggest)/.test(r.url())) {
+      void r.text().then(
+        (t) =>
+          diag.push(
+            `${now()} < ${r.status()} ${r.request().method()} ${r.url().slice(21, 60)} ${t.slice(0, 0)}${(/"title":"[^"]*"/.exec(t) ?? [t.slice(0, 60)])[0]}`,
+          ),
+        () => {},
+      );
+    }
+  });
+
+  await page.addInitScript(() => {
+    const w = window as unknown as { zz: string[] };
+    w.zz = [];
+
+    for (const type of [
+      'focusin',
+      'focusout',
+      'select',
+      'input',
+      'pointerdown',
+      'pointerup',
+      'click',
+      'keydown',
+    ]) {
+      window.addEventListener(
+        type,
+        (e) => {
+          const el = e.target as HTMLInputElement;
+          w.zz.push(
+            `${Date.now() % 1_000_000} ${type} ${el.tagName} ${(el.getAttribute?.('aria-label') ?? el.textContent ?? '').slice(0, 24)} ${el.value ?? ''}`,
+          );
+        },
+        true,
+      );
+    }
+  });
+
   const reply = held();
   const title = held();
   const chatDocument = held();
@@ -467,7 +519,16 @@ test('a new chat label follows the placeholder, generated, and renamed titles', 
   await page.getByRole('textbox', { name: 'Chat title' }).fill(renamedTitle);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
 
-  await expect(recents(page).getByRole('link', { name: renamedTitle, exact: true })).toBeVisible();
+  await expect(recents(page).getByRole('link', { name: renamedTitle, exact: true }))
+    .toBeVisible()
+    .catch(async (error) => {
+      const events = await page.evaluate(() =>
+        (window as unknown as { zz: string[] }).zz.slice(-45),
+      );
+      console.log(`DIAG\n${diag.slice(-24).join('\n')}\n--\n${events.join('\n')}\nEND`);
+      throw error;
+    });
+
   await expectChatLabel(page, renamedTitle);
   await expectNoReload(page);
 
