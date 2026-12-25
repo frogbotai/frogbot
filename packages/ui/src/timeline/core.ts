@@ -169,45 +169,28 @@ export function todayKey(timeZone: string, now = Date.now()): string {
   return format(new TZDate(now, timeZone), 'yyyy-MM-dd');
 }
 
-const labelFormats = new Map<string, { long: Intl.DateTimeFormat; short: Intl.DateTimeFormat }>();
-
-function getLabelFormats(locale: string) {
-  let formats = labelFormats.get(locale);
-
-  if (!formats) {
-    const options = { day: 'numeric', month: 'short', timeZone: 'UTC' } as const;
-
-    formats = {
-      long: new Intl.DateTimeFormat(locale, { ...options, year: 'numeric' }),
-      short: new Intl.DateTimeFormat(locale, options),
-    };
-
-    labelFormats.set(locale, formats);
-  }
-
-  return formats;
-}
-
 /**
- * The header label for a range, such as `Jun 14 – Jun 27, 2026`, in the given locale. `short` drops
- * the year and repeated month, `Jun 14 – 27`, for a phone's one-row header (314 rule 2).
+ * The header label for a range, such as `Jun 14 – Jun 27, 2026`, in the given locale. `compact`
+ * drops the year and repeated month, `Jun 14 – 27`, for a phone's one-row header (314 rule 2).
  */
-export function formatTimelineRange(range: TimelineRange, locale = 'en-US', short = false): string {
+export function formatTimelineRange(
+  range: TimelineRange,
+  locale = 'en-US',
+  compact = false,
+): string {
   const first = range.days[0];
   const last = range.days.at(-1) ?? first;
+  const from = new Date(`${first}T12:00:00Z`);
+  const to = new Date(`${last}T12:00:00Z`);
+  const options = { day: 'numeric', month: 'short', timeZone: 'UTC' } as const;
+  const short = new Intl.DateTimeFormat(locale, options);
 
-  if (short) {
-    return new Intl.DateTimeFormat(locale, {
-      day: 'numeric',
-      month: 'short',
-      timeZone: 'UTC',
-    }).formatRange(new Date(`${first}T12:00:00Z`), new Date(`${last}T12:00:00Z`));
-  }
+  if (compact) return short.formatRange(from, to);
 
-  const formats = getLabelFormats(locale);
-  const from = formats[first.slice(0, 4) === last.slice(0, 4) ? 'short' : 'long'];
+  const long = new Intl.DateTimeFormat(locale, { ...options, year: 'numeric' });
+  const start = first.slice(0, 4) === last.slice(0, 4) ? short : long;
 
-  return `${from.format(new Date(`${first}T12:00:00Z`))} – ${formats.long.format(new Date(`${last}T12:00:00Z`))}`;
+  return `${start.format(from)} – ${long.format(to)}`;
 }
 
 /**

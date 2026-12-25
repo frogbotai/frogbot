@@ -65,18 +65,13 @@ export function createTimelineRange(
   };
 }
 
-const spanFormats = new Map<string, Intl.DateTimeFormat>();
-
 /** A day key as "Dec 9" in `locale`. */
 export function formatDayKey(key: string, locale = 'en-US'): string {
-  let format = spanFormats.get(locale);
-
-  if (!format) {
-    format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
-    spanFormats.set(locale, format);
-  }
-
-  return format.format(new Date(`${key}T12:00:00Z`));
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(`${key}T12:00:00Z`));
 }
 
 /** A span of the range's days as "Dec 9 – Dec 13", or "Dec 9" for one day. */
