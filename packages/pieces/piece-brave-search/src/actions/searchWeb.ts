@@ -44,11 +44,11 @@ export const searchWeb = defineAction({
   output,
   idempotent: true,
   component: '@frogbotai/ui/chat#WebSearchToolRender',
-  async run({ client, input: values, req }) {
+  async run({ client, input: values, signal }) {
     const response = await client.request({
       path: '/web/search',
       query: { q: values.query, count: values.count },
-      signal: req.signal ?? undefined,
+      signal,
     });
 
     return response.body as z.output<typeof output>;
