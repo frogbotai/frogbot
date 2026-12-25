@@ -1,4 +1,4 @@
-import { addDataAndFileToRequest, type Endpoint, headersWithCors } from 'frogbot';
+import { addDataAndFileToRequest, type Endpoint, headersWithCors, safeReturnTo } from 'frogbot';
 import { registerFirstUserOperation } from 'payload';
 import { generatePayloadCookie } from 'payload/shared';
 
@@ -7,7 +7,6 @@ import {
   payloadAuth,
   readUser,
   routes,
-  safeReturnTo,
   type TwoFactorContext,
   writeUser,
 } from './context.js';

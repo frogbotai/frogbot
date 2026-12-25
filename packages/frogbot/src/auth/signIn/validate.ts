@@ -1,19 +1,12 @@
 import type { SanitizedCollectionConfig } from 'payload';
 
 import type { CollectionConfig } from '../../collections/config/types.js';
-import { safeReturnTo } from '../../connections/oauth/state.js';
 import { isPieceInstance, pieceInstanceDefinition } from '../../pieces/definePiece.js';
 import type { SignInMethod } from '../../pieces/types.js';
+import { safeReturnTo } from '../safeReturnTo.js';
 
-const isSitePath = (value: string) => {
-  try {
-    safeReturnTo(value, 'https://site.invalid');
-
-    return value.startsWith('/');
-  } catch {
-    return false;
-  }
-};
+const isSitePath = (value: string) =>
+  value.startsWith('/') && safeReturnTo(value, 'https://site.invalid') !== null;
 
 export function assertSignInCollection(collection: CollectionConfig): void {
   const auth = collection.auth;

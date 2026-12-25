@@ -207,6 +207,7 @@ export { executeAccess } from './auth/executeAccess.js';
 export type { NewUser, NewUserArgs } from './auth/newUser.js';
 export { newUser } from './auth/newUser.js';
 export { resolveUserSlug } from './auth/resolveUserSlug.js';
+export { safeReturnTo } from './auth/safeReturnTo.js';
 export type { CompleteSignInArgs } from './auth/signIn/complete.js';
 export { completeSignIn } from './auth/signIn/complete.js';
 export type { FinishSignInArgs } from './auth/signIn/finish.js';

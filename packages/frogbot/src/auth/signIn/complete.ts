@@ -1,6 +1,6 @@
 import type { TypeWithID } from 'payload';
 
-import { safeReturnTo } from '../../connections/oauth/state.js';
+import { requireReturnTo } from '../../connections/oauth/state.js';
 import { parseSignInClaims } from '../../pieces/claims.js';
 import type { SignInClaims } from '../../pieces/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
@@ -102,7 +102,7 @@ export async function completeSignIn({
   }
 
   const claims = parseSignInClaims(sent, { method, req });
-  const returnTo = safeReturnTo(requested, config.serverURL || new URL(req.url!).origin);
+  const returnTo = requireReturnTo(requested, config.serverURL || new URL(req.url!).origin);
   const { id: userId, created } = await resolveSignInIdentity({ req, collectionSlug, email });
   const hooks =
     req.frogbot.config.collections.find(({ slug }) => slug === collectionSlug)?.beforeSignIn ?? [];

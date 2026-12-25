@@ -11,7 +11,7 @@ import type { FrogBotRequest } from '../types/request.js';
 import { oauthCallbackURL } from './oauth/callbackUrl.js';
 import { isOAuthError } from './oauth/error.js';
 import { saveOAuthConnection } from './oauth/save.js';
-import { consumeOAuthState, createOAuthState, safeReturnTo } from './oauth/state.js';
+import { consumeOAuthState, createOAuthState, requireReturnTo } from './oauth/state.js';
 import { exchangeOAuthCode } from './oauth/tokens.js';
 import { requireUser, routeParam } from './request.js';
 import { connectionEntry } from './store.js';
@@ -124,7 +124,7 @@ export function buildConnectionOAuthEndpoints({
             app === undefined ? { owner: { id: user.id, collection: userSlug } } : { app };
 
           const piece = entry.piece;
-          const absolute = new URL(safeReturnTo(returnTo, origin), origin).href;
+          const absolute = new URL(requireReturnTo(returnTo, origin), origin).href;
           let location: string;
 
           try {

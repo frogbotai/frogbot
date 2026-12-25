@@ -1,4 +1,4 @@
-import { completeSignIn, type Endpoint, type FrogBotRequest } from 'frogbot';
+import { completeSignIn, type Endpoint, type FrogBotRequest, safeReturnTo } from 'frogbot';
 import { signInFailureResponse } from 'frogbot/internal';
 
 import { precheckResponse } from './assertion.js';
@@ -27,25 +27,6 @@ const redirect = (location: string, headers: Headers) => {
 
   return new Response(null, { status: 303, headers });
 };
-
-/** `value` as a path on `origin`; throws `saml.flow` for anything else. */
-export function safeReturnTo(value: string, origin: string): string {
-  const url = URL.parse(value, origin);
-  if (
-    !url ||
-    !value ||
-    value !== value.trim() ||
-    /[\\\p{Cc}]/u.test(value) ||
-    url.origin !== origin ||
-    url.pathname.startsWith('//') ||
-    url.username ||
-    url.password
-  ) {
-    throw samlError('saml.flow');
-  }
-
-  return `${url.pathname}${url.search}${url.hash}`;
-}
 
 /** The body as text, refusing more than `MAX_BODY` bytes before reading or while streaming. */
 export async function readCappedBody(req: FrogBotRequest): Promise<string> {
@@ -129,6 +110,8 @@ export function samlEndpoints(
             params.get('returnTo') ?? defaultReturnTo(urls),
             urls.origin,
           );
+
+          if (returnTo === null) throw samlError('saml.flow');
 
           const { flow, setCookie } = await createFlow({ req, urls, collection, slug, returnTo });
           const location = await serviceProvider({
