@@ -14,17 +14,7 @@ import {
   sharingOf,
 } from '../runtime.js';
 import type { DriveItem, DriveLevel, DriveMovePreview } from '../types.js';
-import { asItems, driveEndpoint, isDocID } from './shared.js';
-
-function target(body: Record<string, unknown>): DocID | null {
-  if (body.to === null || body.to === undefined) return null;
-
-  if (!isDocID(body.to)) {
-    throw driveError('drive.invalid', '`to` is a folder id, or null for the root.');
-  }
-
-  return body.to;
-}
+import { asItems, driveEndpoint, folderTarget } from './shared.js';
 
 function items(body: Record<string, unknown>): DriveItem[] {
   const parsed = asItems(body.items);
@@ -89,7 +79,7 @@ export function moveEndpoint(runtime: DriveRuntime): Endpoint {
     transaction: true,
     run: async (req, body) => {
       const moving = items(body);
-      const to = target(body);
+      const to = folderTarget(body.to, 'to');
 
       const above = to === null ? [] : await ancestors(runtime, req, to);
       const into = new Set(above.map(({ id }) => String(id)));
@@ -125,7 +115,7 @@ export function movePreviewEndpoint(runtime: DriveRuntime): Endpoint {
     path: '/drive/move-preview',
     run: async (req, body) => {
       const moving = items(body);
-      const to = target(body);
+      const to = folderTarget(body.to, 'to');
 
       if (to !== null) {
         await readable(runtime, req, { kind: 'folder', id: to });

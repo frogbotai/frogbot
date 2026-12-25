@@ -2,9 +2,9 @@ import type { Endpoint } from 'frogbot';
 
 import { starterContentForKind } from '../artifacts.js';
 import { driveError } from '../errors.js';
-import type { DriveRuntime } from '../runtime.js';
+import { collectionOf, type DriveRuntime } from '../runtime.js';
 import { toDriveEntry } from './browse.js';
-import { driveEndpoint, isDocID } from './shared.js';
+import { driveEndpoint, folderTarget } from './shared.js';
 
 const MAX_TITLE = 200;
 
@@ -16,10 +16,7 @@ export function createArtifactEndpoint(runtime: DriveRuntime): Endpoint {
   return driveEndpoint({
     path: '/drive/artifacts',
     run: async (req, body) => {
-      if (!runtime.artifactsSlug) {
-        throw driveError('drive.invalid', 'Artifacts are not enabled in this app.');
-      }
-
+      const collection = collectionOf(runtime, 'artifact');
       const kindSlug = typeof body.kind === 'string' ? body.kind.trim() : '';
       const kind = runtime.artifactKinds.find((candidate) => candidate.slug === kindSlug);
 
@@ -35,19 +32,10 @@ export function createArtifactEndpoint(runtime: DriveRuntime): Endpoint {
 
       const rawTitle = typeof body.title === 'string' ? body.title.trim() : '';
       const title = (rawTitle || `Untitled ${kind.label.toLowerCase()}`).slice(0, MAX_TITLE);
-      const folder =
-        body.folder === null || body.folder === undefined
-          ? null
-          : isDocID(body.folder)
-            ? body.folder
-            : undefined;
-
-      if (folder === undefined) {
-        throw driveError('drive.invalid', '`folder` is a folder id, or null for the root.');
-      }
+      const folder = folderTarget(body.folder, 'folder');
 
       const doc = (await req.frogbot.create({
-        collection: runtime.artifactsSlug,
+        collection,
         data: {
           kind: kind.slug,
           title,

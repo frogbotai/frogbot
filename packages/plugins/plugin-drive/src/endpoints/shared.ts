@@ -37,6 +37,17 @@ export function asItems(value: unknown): DriveItem[] | undefined {
   return items.every((item) => item !== undefined) ? items : undefined;
 }
 
+/** The folder a body field names, or null for the root. */
+export function folderTarget(value: unknown, name: string): DocID | null {
+  if (value === null || value === undefined) return null;
+
+  if (!isDocID(value)) {
+    throw driveError('drive.invalid', `\`${name}\` is a folder id, or null for the root.`);
+  }
+
+  return value;
+}
+
 async function readBody(req: FrogBotRequest): Promise<Record<string, unknown>> {
   await addDataAndFileToRequest(req);
 
