@@ -18,13 +18,13 @@ import type { TimelineCreateDraft } from './useTimelineCreate.js';
 export function TimelineGhost({
   dayWidth,
   kind,
-  row = 0,
+  row,
   span,
 }: {
   dayWidth: number;
   kind: 'draw' | 'hover' | 'origin' | 'placeholder';
   /** The row the outline sits in, from the top of the track. */
-  row?: number;
+  row: number;
   span: TimelineSpan;
 }) {
   return (

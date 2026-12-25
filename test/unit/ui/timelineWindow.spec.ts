@@ -4,7 +4,8 @@ import {
   getTimelineBandState,
   toggleBand,
 } from '../../../packages/ui/src/admin/views/Timeline/bands.js';
-import { bandHeight, clampBandWidth } from '../../../packages/ui/src/timeline/Timeline.js';
+import { clampBandWidth } from '../../../packages/ui/src/timeline/bandWidth.js';
+import { bandHeight } from '../../../packages/ui/src/timeline/trackGeometry.js';
 import { isInWindow, stepScroll, visibleWindow } from '../../../packages/ui/src/timeline/window.js';
 
 describe('timeline visible window (313)', () => {

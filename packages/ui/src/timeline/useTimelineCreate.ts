@@ -25,11 +25,11 @@ const HOVER_MODES: TimelineMode[] = ['day', 'week'];
  * Click-and-drag create on empty track space. Hovering at day or week shows the mode's default
  * length under the pointer; a click creates that length, a drag draws whole days, and Escape
  * cancels. A touch never draws: a tap creates and a swipe scrolls. Without `onCreate` it does
- * nothing. `press` returns false when the press wasn't on empty track; `placeholderRow` is the
- * row the last create was pressed on, where its placeholder sits while the form is open.
+ * nothing. `placeholderRow` is the row the last create was pressed on, where its placeholder sits
+ * while the form is open.
  */
 export function useTimelineCreate({
-  busy = false,
+  busy,
   dateOnly,
   dayWidth,
   mode,
@@ -38,7 +38,7 @@ export function useTimelineCreate({
   scroller,
 }: {
   /** A bar is being dragged, so the track shows no create cue. */
-  busy?: boolean;
+  busy: boolean;
   dateOnly?: TimelineDateOnly;
   dayWidth: number;
   mode: TimelineMode;
@@ -66,7 +66,7 @@ export function useTimelineCreate({
   const lastRow = useRef(0);
   const draw = useRef<(clientX: number) => void>(() => {});
   const edge = useEdgeAutoScroll({
-    area: () => visibleTrack(scroller?.current ?? null),
+    area: () => visibleTrack(scroller.current),
     axis: 'x',
     onFrame: (pointer) => draw.current(pointer.x),
     scroller,
@@ -135,8 +135,8 @@ export function useTimelineCreate({
   };
 
   const press = (band: string, pointer: PointerEvent<HTMLElement>, before?: () => void) => {
-    if (!onCreate || pointer.button !== 0 || pointer.shiftKey || dayWidth <= 0) return false;
-    if (busy || busyAtPress.current || onBar(pointer)) return false;
+    if (!onCreate || pointer.button !== 0 || pointer.shiftKey || dayWidth <= 0) return;
+    if (busy || busyAtPress.current || onBar(pointer)) return;
 
     const track = pointer.currentTarget;
     const touch = pointer.pointerType === 'touch';
@@ -191,11 +191,7 @@ export function useTimelineCreate({
       press: pointer,
       startsDrag: sidewaysDrag(touch),
     });
-
-    return true;
   };
 
-  const placeholderRow = () => lastRow.current;
-
-  return { draft, hover, leave, placeholderRow, press };
+  return { draft, hover, leave, placeholderRow: lastRow.current, press };
 }

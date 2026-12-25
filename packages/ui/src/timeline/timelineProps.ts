@@ -13,7 +13,7 @@ export type TimelineBand = {
   name?: string;
 };
 
-export type TimelineProps<T extends TimelineItem> = UseTimelineProps<T> & {
+export type TimelineProps<T extends TimelineItem> = Omit<UseTimelineProps<T>, 'scroller'> & {
   /** At the right of the header, after the mode buttons, such as the Unscheduled button. */
   actions?: ReactNode;
   /** Beside the tracks on the right, which narrow to make room, such as the Unscheduled tray. */

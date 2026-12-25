@@ -63,9 +63,7 @@ import {
 import { useFillHeight, useTimelineViewport } from './useTimelineViewport.js';
 import { isBarInWindow, isInWindow, visibleWindow } from './window.js';
 
-export { BAND_WIDTH, clampBandWidth } from './bandWidth.js';
 export type { TimelineBand, TimelineProps } from './timelineProps.js';
-export { bandHeight, getSkeletonBars } from './trackGeometry.js';
 
 const WEEKEND_MIN_DAY = 6;
 const SINGLE_BAND: TimelineBand[] = [{ key: '' }];
@@ -162,7 +160,7 @@ export function Timeline<T extends TimelineItem>({
     hasAside: Boolean(renderAside),
     isDone,
     items: timeline.rest,
-    mode: mode,
+    mode,
     ordered,
     range,
   });
@@ -499,7 +497,7 @@ export function Timeline<T extends TimelineItem>({
                           locale={locale}
                           placeholder={
                             placed && placeholder?.band === band.key
-                              ? { row: create.placeholderRow(), span: placed }
+                              ? { row: create.placeholderRow, span: placed }
                               : undefined
                           }
                           range={range}
