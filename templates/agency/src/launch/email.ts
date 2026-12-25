@@ -4,9 +4,10 @@ import type {
   TaskConfig,
 } from 'frogbot';
 import { FROGBOT_QUEUE } from 'frogbot';
+import { formatMoney } from 'frogbot/fields';
 
+import { loadingSamples } from '../hooks/rules';
 import { relationId } from '../hooks/tasks';
-import { fromSamples } from './context';
 
 /** The task that sends one email. Hooks queue it, so a slow or failing send never holds a save. */
 export const EMAIL_TASK = 'send-email';
@@ -107,27 +108,21 @@ export const emailNotification =
   }: {
     serverURL: string | undefined;
   }): CollectionAfterChangeHook =>
-  async ({ context, doc, operation, req }) => {
+  async ({ doc, operation, req }) => {
     const userId = relationId(doc.user);
 
-    if (
-      operation !== 'create' ||
-      fromSamples(req, context) ||
-      userId === undefined
-    ) {
+    if (operation !== 'create' || loadingSamples(req) || userId === undefined) {
       return doc;
     }
 
-    const {
-      docs: [user],
-    } = await req.frogbot.find({
+    const user = await req.frogbot.findByID({
       collection: 'users',
+      id: userId,
       depth: 0,
-      limit: 1,
+      disableErrors: true,
       overrideAccess: true,
       req,
       select: { email: true },
-      where: { id: { equals: userId } },
     });
 
     if (!user?.email) return doc;
@@ -149,11 +144,6 @@ export const emailNotification =
 
     return doc;
   };
-
-const usd = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-});
 
 const longDay = new Intl.DateTimeFormat('en-US', {
   dateStyle: 'long',
@@ -177,9 +167,7 @@ export function invoiceEmail({
   to: string;
 }): EmailMessage {
   const reference = String(invoice.reference ?? 'Invoice');
-  const total = usd.format(
-    typeof invoice.total === 'number' ? invoice.total : 0,
-  );
+  const total = formatMoney({ value: invoice.total ?? 0 });
 
   const due = invoice.dueDate
     ? ` It is due on ${longDay.format(new Date(String(invoice.dueDate)))}.`
@@ -220,29 +208,27 @@ export function emailSentInvoice({
 }: {
   sender: string;
 }): CollectionAfterChangeHook {
-  return async ({ context, doc, previousDoc, req }) => {
+  return async ({ doc, previousDoc, req }) => {
     const clientId = relationId(doc.client);
 
     if (
       doc.status !== 'sent' ||
       previousDoc?.status === 'sent' ||
       previousDoc?.status === 'overdue' ||
-      fromSamples(req, context) ||
+      loadingSamples(req) ||
       clientId === undefined
     ) {
       return doc;
     }
 
-    const {
-      docs: [client],
-    } = await req.frogbot.find({
+    const client = await req.frogbot.findByID({
       collection: 'clients',
+      id: clientId,
       depth: 0,
-      limit: 1,
+      disableErrors: true,
       overrideAccess: true,
       req,
       select: { billingEmail: true },
-      where: { id: { equals: clientId } },
     });
 
     if (!client?.billingEmail) return doc;

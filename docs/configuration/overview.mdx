@@ -129,7 +129,7 @@ export default buildConfig({
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `redisURL` | `string` | `process.env.REDIS_URL` | Redis connection URL. Startup fails when neither is set. |
-| `keyPrefix` | `string` | `'payload-kv:'` | Prefix added to every key stored in Redis. |
+| `keyPrefix` | `string` | `'frogbot-kv:'` | Prefix added to every key stored in Redis, and to lock and live-update channel names. Changing it starts every stored value from empty, so change it on all servers at once. |
 
 ---
 

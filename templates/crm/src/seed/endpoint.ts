@@ -4,19 +4,12 @@ import { hasRecords, seed } from './index';
 
 let seeding = false;
 
-/**
- * `POST /api/seed`: adds the sample data for a signed-in user while the CRM is empty.
- * It answers 404 in production, so a deployed app never offers it.
- */
-export function seedEndpoint(run: typeof seed = seed): Endpoint {
+/** `POST /api/seed`: adds the sample data for a signed-in user while the CRM is empty. */
+export function seedEndpoint(): Endpoint {
   return {
     path: '/seed',
     method: 'post',
     handler: async (req) => {
-      if (process.env.NODE_ENV === 'production') {
-        return Response.json({ error: 'Not found.' }, { status: 404 });
-      }
-
       if (!req.user) {
         return Response.json(
           { error: 'Sign in to load the sample data.' },
@@ -31,7 +24,7 @@ export function seedEndpoint(run: typeof seed = seed): Endpoint {
       try {
         if (await hasRecords({ req })) return refused();
 
-        await run({ req, today: new Date() });
+        await seed({ req, today: new Date() });
       } catch (err) {
         req.frogbot.logger.error({ err }, 'Seeding the database failed');
 

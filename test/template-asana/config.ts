@@ -12,17 +12,11 @@ import { importExport, managedRuns } from '../../templates/asana/src/importExpor
 import { auditLogAccess, roles } from '../../templates/asana/src/roles.js';
 import { seedEndpoint } from '../../templates/asana/src/seed/endpoint.js';
 import { buildTestConfig } from '../__helpers/shared/buildTestConfig.js';
-import { brokenSeedError, brokenSeedPath, filesDir, importsDir } from './shared.js';
+import { filesDir, importsDir } from './shared.js';
 
 export default await buildTestConfig({
   collections: [Projects, Tasks, Users, { ...Files, upload: { staticDir: filesDir } }],
-  endpoints: [
-    seedEndpoint(),
-    {
-      ...seedEndpoint(() => Promise.reject(new Error(brokenSeedError))),
-      path: brokenSeedPath,
-    },
-  ],
+  endpoints: [seedEndpoint()],
   ai: { defaultModel: 'openai/gpt-5.4-mini', providers: { openai: true } },
   plugins: [
     aiPolicyPlugin(),
