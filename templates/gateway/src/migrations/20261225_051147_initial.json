@@ -178,8 +178,14 @@
         },
         "id": {
           "name": "id",
-          "type": "varchar",
+          "type": "serial",
           "primaryKey": true,
+          "notNull": true
+        },
+        "_uuid": {
+          "name": "_uuid",
+          "type": "varchar",
+          "primaryKey": false,
           "notNull": true
         },
         "created_at": {
@@ -252,6 +258,27 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "users_sessions_parent_uuid_idx": {
+          "name": "users_sessions_parent_uuid_idx",
+          "columns": [
+            {
+              "expression": "_parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "_uuid",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -673,6 +700,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "client_user_id": {
+          "name": "client_user_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "requested_at": {
           "name": "requested_at",
           "type": "timestamp(3) with time zone",
@@ -775,6 +808,21 @@
           "columns": [
             {
               "expression": "model",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_logs_client_user_id_idx": {
+          "name": "usage_logs_client_user_id_idx",
+          "columns": [
+            {
+              "expression": "client_user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1431,6 +1479,12 @@
           "notNull": false,
           "default": false
         },
+        "instructions": {
+          "name": "instructions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "todos": {
           "name": "todos",
           "type": "jsonb",
@@ -1686,6 +1740,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "text": {
+          "name": "text",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "enum_messages_status",
@@ -1721,6 +1781,12 @@
         },
         "settlements": {
           "name": "settlements",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "context": {
+          "name": "context",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -2615,7 +2681,7 @@
         },
         "id": {
           "name": "id",
-          "type": "varchar",
+          "type": "serial",
           "primaryKey": true,
           "notNull": true
         },
@@ -2681,6 +2747,12 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
+        },
+        "_uuid": {
+          "name": "_uuid",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2710,6 +2782,27 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payload_jobs_log_parent_uuid_idx": {
+          "name": "payload_jobs_log_parent_uuid_idx",
+          "columns": [
+            {
+              "expression": "_parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "_uuid",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -4029,7 +4122,7 @@
         "bedrock/us.amazon.nova-lite-v1:0",
         "bedrock/us.anthropic.claude-haiku-5-5",
         "bedrock/us.anthropic.claude-sonnet-5-5",
-        "bedrock/zai.glm-5",
+        "bedrock/us.zai.glm-5.4",
         "openai/gpt-5.4-mini",
         "openai/gpt-5.5"
       ]
@@ -4066,7 +4159,7 @@
         "bedrock/us.amazon.nova-lite-v1:0",
         "bedrock/us.anthropic.claude-haiku-5-5",
         "bedrock/us.anthropic.claude-sonnet-5-5",
-        "bedrock/zai.glm-5",
+        "bedrock/us.zai.glm-5.4",
         "openai/gpt-5.4-mini",
         "openai/gpt-5.5"
       ]
@@ -4157,6 +4250,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "1a98723a-a46e-4e61-9d94-802e3c8fd929",
+  "id": "7e6d30ec-ad29-45a7-b320-1398f79196a2",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
