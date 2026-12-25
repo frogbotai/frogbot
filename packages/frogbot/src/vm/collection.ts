@@ -33,6 +33,7 @@ export function vmsCollection(): CollectionConfig {
       { name: 'contextRefs', type: 'text', hasMany: true, index: true, defaultValue: [] },
       { name: 'environment', type: 'text' },
       { name: 'machine', type: 'json' },
+      { name: 'branchOf', type: 'text' },
       { name: 'binding', type: 'json' },
       {
         name: 'state',
