@@ -85,10 +85,12 @@ export async function fileBlob(
   lookup: ReturnType<typeof useLookup>,
   file: MediaFile,
 ): Promise<Blob> {
-  const { url } = await lookup(file);
+  const { url, type } = await lookup(file);
   const response = await fetch(url, { credentials: 'include' });
 
   if (!response.ok) throw new Error(`The file answered ${response.status}.`);
 
-  return response.blob();
+  const blob = await response.blob();
+
+  return type ? blob.slice(0, blob.size, type) : blob;
 }

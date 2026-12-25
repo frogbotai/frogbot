@@ -32,7 +32,7 @@ function customAvatars(
       RenderServerComponent({
         clientProps: { size: 24, user },
         Component: setting.Component,
-        importMap: payload.importMap,
+        importMap: payload.importMap ?? {},
         key: id,
       }),
     ]),

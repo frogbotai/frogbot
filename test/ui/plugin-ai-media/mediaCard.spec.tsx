@@ -145,4 +145,42 @@ describe('generate_image card', () => {
       ]),
     );
   });
+
+  it('attaches a collection file to edit with the type its record has', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((path: string) =>
+        Promise.resolve(
+          path === '/files/frog.webp'
+            ? new Response(new Uint8Array([1, 2, 3]))
+            : new Response(JSON.stringify({ url: '/files/frog.webp', mimeType: 'image/webp' })),
+        ),
+      ),
+    );
+
+    const attachFiles = vi.fn((_files: File[]) => Promise.resolve(true));
+    const part = {
+      type: 'tool-generate_image',
+      toolCallId: 'c1',
+      state: 'output-available',
+      input: { prompt: 'A frog' },
+      output: { files: [{ id: 12, collection: 'media', filename: 'frog.webp', alt: 'A frog' }] },
+    };
+
+    render(
+      <ToolActionsContext value={{ attachFiles } as never}>
+        <MediaCard part={part as never} />
+      </ToolActionsContext>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit A frog' }));
+
+    await waitFor(() => expect(attachFiles).toHaveBeenCalled());
+
+    expect(attachFiles.mock.calls[0]?.[0][0]).toMatchObject({
+      name: 'frog.webp',
+      type: 'image/webp',
+      size: 3,
+    });
+  });
 });

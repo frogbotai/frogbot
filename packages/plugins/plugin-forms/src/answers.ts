@@ -155,7 +155,8 @@ function written(value: unknown): string {
  * parameters, and lists every other non-empty answer in `ignored`: a hidden question's with the
  * rules that hid it, a name that is no question on the form as such. For an edit (`edit`), there are
  * no parameters, an emptied answer clears its field, and rules also read the record's `stored`
- * answers that the body leaves out. Upload answers are left to the file checks.
+ * answers that the body leaves out. A required question is always shown, whatever its saved rules
+ * say. Upload answers are left to the file checks.
  */
 export function pickSubmission(
   form: FormDocument,
