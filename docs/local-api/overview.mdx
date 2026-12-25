@@ -388,17 +388,21 @@ await frogbot.update({
 })
 ```
 
-Inside one transaction (the caller's when `req` has one), the update locks the document, reads it as the caller, and compares each listed field. A field that holds another value, or that the caller can't read (even when you expect `null`), throws `doc.conflict` with `data.field`, `data.expected` and, when the caller can read it, `data.current`, and nothing is written. Otherwise the ordinary update runs, with its hooks, validation, access and drafts.
+Inside one transaction (the caller's when `req` has one), the update locks the document, reads it as the caller, and compares each listed field. A field that holds another value, or that the caller can't read because of its read access or `hidden` (even when you expect `null`), throws `doc.conflict` with `data.field`, `data.expected` and, when the caller can read it, `data.current`, and nothing is written. Otherwise the ordinary update runs, with its hooks, validation, access and drafts.
 
 - On a collection with drafts, the fields are compared on the latest draft, which is what a draft save changes.
-- Values compare as stored JSON: a `Date` matches its ISO string, and `null` matches a field that was never set. A dotted path such as `address.city` reaches into a group. A localized field compares the `locale` the update writes.
+- Values compare as stored JSON: a `Date` matches its ISO string, and `null` matches a field that was never set. A dotted path such as `address.city` reaches into a group. A localized field compares the `locale` the update writes, without falling back to another locale.
 - A missing document throws the same not-found error as any update by `id`.
 - It works on an update by `id` only, and needs a transaction, so it can't be combined with `where` or `disableTransaction`.
-- A hook that saves the same document during a guarded update must pass `req`, so the save joins its transaction. A save without `req` waits for the guarded update to finish, which never happens.
+- A hook that saves the same document during a guarded update must pass `req`, so the save joins its transaction. On Postgres, a save without `req` waits for the guarded update and fails with `doc.conflict` after 5 seconds.
 
-No other save to the document can land between the check and the write: on Postgres the guarded update holds the document's lock until it ends, and every other update by `id` waits for that lock before it reads (ordinary saves share it, so they never wait on each other); on SQLite with transactions the transaction holds the database's write lock; on MongoDB with transactions (a replica set) the later of two overlapping writes fails, and a guarded update that loses throws `doc.conflict`. A save that waited runs after the guarded update, so its value is the one that stays.
+With transactions, no other save to the document can land between the check and the write:
 
-Without transactions the check and the write are two steps, and a save in between can still be overwritten. SQLite turns transactions on with [`transactionOptions`](/database/sqlite#options) (or `auth.signIn`), MongoDB needs a replica set, and Cloudflare D1 has none.
+- **Postgres.** The guarded update holds the document's lock until it ends. Every update and delete, by `id` or by `where`, takes the same lock before it reads: ordinary saves share it, so they never wait on each other, only on a guarded update. A save that waited runs after the guarded update, so its value is the one that stays. A save without a transaction (`disableTransaction`) waits for a guarded update that already holds the lock, but doesn't hold the lock itself. No save waits longer than 5 seconds: after that it throws `doc.conflict`, so a hook that saves the same document without `req` ends with an error instead of hanging.
+- **SQLite with transactions.** The transaction holds the database's write lock.
+- **MongoDB with transactions** (a replica set). The later of two overlapping writes fails, and a guarded update that loses throws `doc.conflict`.
+
+Without transactions the check and the write are two steps, and a save in between can still be overwritten. That covers Postgres and SQLite with transactions turned off, MongoDB without a replica set, and Cloudflare D1, which has none. SQLite turns transactions on with [`transactionOptions`](/database/sqlite#options) (or `auth.signIn`).
 
 ### Update Many#collection-update-many
 

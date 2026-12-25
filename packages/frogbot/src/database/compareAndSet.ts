@@ -1,5 +1,5 @@
 import { buildQuery, type DrizzleAdapter } from '@payloadcms/drizzle';
-import { is, type SQL, sql } from 'drizzle-orm';
+import { is, type SQL } from 'drizzle-orm';
 import { PgDatabase } from 'drizzle-orm/pg-core';
 import type { BaseSQLiteDatabase, SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { DatabaseAdapter, FlattenedField, PayloadRequest, Where } from 'payload';
@@ -7,7 +7,7 @@ import toSnakeCase from 'to-snake-case';
 
 import type { DocID } from '../collections/config/types.js';
 import type { FrogBotRequest } from '../types/request.js';
-import { assertDrizzleAdapter, isDrizzleAdapter } from './guards.js';
+import { assertDrizzleAdapter } from './guards.js';
 
 export type CompareAndSetProps = {
   req: FrogBotRequest | PayloadRequest;
@@ -160,44 +160,6 @@ export async function updateIfVersion({
     where: { and: [{ id: { equals: id } }, { version: { equals: version } }] },
     data: { ...data, version: version + 1 },
   });
-}
-
-export type LockDocumentProps = {
-  req: FrogBotRequest | PayloadRequest;
-  collection: string;
-  id: DocID;
-  /** Ordinary saves share the lock; a guarded update takes it alone. */
-  shared: boolean;
-};
-
-/**
- * On Postgres, takes a transaction-scoped advisory lock on one document. Shared holders never wait
- * on each other, so ordinary saves, including one a hook starts without `req`, run as before; an
- * exclusive holder waits for every shared one and blocks new ones until its transaction ends. Other
- * databases need none: SQLite's transaction holds the database's write lock, and a MongoDB
- * transaction that writes a document another one changed since it began fails with a write conflict.
- */
-export async function lockDocument({
-  req,
-  collection,
-  id,
-  shared,
-}: LockDocumentProps): Promise<void> {
-  const database = getDatabase(req);
-
-  if (!isDrizzleAdapter(database)) return;
-
-  const db = await sessionDatabase(database, req);
-
-  if (!is(db, PgDatabase)) return;
-
-  const key = `frogbot:${collection}:${String(id)}`;
-
-  await db.execute(
-    shared
-      ? sql`select pg_advisory_xact_lock_shared(hashtextextended(${key}, 0))`
-      : sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`,
-  );
 }
 
 async function updateSQLite({

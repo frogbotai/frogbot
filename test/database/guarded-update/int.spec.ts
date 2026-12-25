@@ -507,6 +507,19 @@ describe('update with ifUnchanged', () => {
     ).rejects.toMatchObject({ code: 'request.invalid' });
   });
 
+  it('types ifUnchanged keys from the collection fields', () => {
+    const typo = () =>
+      booted.frogbot.update({
+        collection: dealsSlug,
+        id: 1,
+        data: { closeDate: DEC_16 },
+        // @ts-expect-error -- `closeDat` isn't a field of deals.
+        ifUnchanged: { closeDat: DEC_18 },
+      });
+
+    expect(typo).toBeTypeOf('function');
+  });
+
   it('refuses ifUnchanged with disableTransaction', async () => {
     const id = await seed(tasksSlug);
 

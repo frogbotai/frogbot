@@ -174,6 +174,7 @@ const docErrors = {
     causes: [
       'Someone saved another value in a field `ifUnchanged` lists.',
       'Another save changed the document while this update ran.',
+      'Another save held the document for more than 5 seconds.',
     ],
     fix: ['Read the document again, then decide whether the update still applies.'],
   },

@@ -1,15 +1,15 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import type { CollectionBeforeOperationHook, Payload } from 'payload';
+import type { FlattenedField, Payload, PayloadRequest, SanitizedCollectionConfig } from 'payload';
 import { commitTransaction, createPayloadRequest, initTransaction, killTransaction } from 'payload';
 
-import type { UpdateArgs } from '../collections/config/types.js';
+import type { DocID, UpdateArgs } from '../collections/config/types.js';
 import { attachRegisteredFrogBot } from '../config/attachFrogBot.js';
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBotLocalAPI } from '../localAPI.js';
 import { toFrogBotLocalAPI, toPayloadRequest } from '../seams/request.js';
 import type { CollectionSlug } from '../types/generated.js';
-import { lockDocument } from './compareAndSet.js';
+import { lockDocuments } from './documentLock.js';
 
 type Update = FrogBotLocalAPI['update'];
 
@@ -44,9 +44,10 @@ export function guardedUpdate(payload: Payload, update: Update): Update {
     const ownsTransaction = await initTransaction(payloadReq);
 
     try {
-      const drafts = Boolean(payload.collections[rest.collection]?.config.versions?.drafts);
+      const { config } = payload.collections[rest.collection] ?? {};
+      const drafts = Boolean(config?.versions?.drafts);
 
-      await lockDocument({ req, collection: rest.collection, id: rest.id, shared: false });
+      await lockDocuments({ req, collection: rest.collection, ids: [rest.id], shared: false });
 
       const read = (overrideAccess: boolean | undefined): Promise<Record<string, unknown>> =>
         local.findByID({
@@ -55,6 +56,7 @@ export function guardedUpdate(payload: Payload, update: Update): Update {
           depth: 0,
           draft: drafts,
           locale: rest.locale,
+          fallbackLocale: 'none',
           overrideAccess,
           user: rest.user,
           trash: rest.trash,
@@ -63,13 +65,19 @@ export function guardedUpdate(payload: Payload, update: Update): Update {
 
       const current = await read(rest.overrideAccess);
       const paths = Object.entries(ifUnchanged);
-      const hidden = paths.some(([path]) => valueAt(current, path) === undefined);
-      const stored = hidden && !rest.overrideAccess ? await read(true) : current;
+      const fields = config?.flattenedFields ?? [];
+      const guarded =
+        !rest.overrideAccess &&
+        paths.some(([path]) =>
+          fieldsOn(fields, path).some((field) => field.hidden || field.access?.read),
+        );
+
+      const stored = guarded ? await read(true) : current;
 
       for (const [path, expected] of paths) {
         const value = valueAt(current, path);
 
-        if (value === undefined && valueAt(stored, path) !== undefined) {
+        if (guarded && config && !(await canRead({ config, path, doc: stored, req: payloadReq }))) {
           throw frogbotError('doc.conflict', {
             detail: `'${path}' can't be read by this caller, so \`ifUnchanged\` can't check it.`,
             data: { field: path, expected: normalize(expected) },
@@ -113,6 +121,67 @@ function valueAt(doc: Record<string, unknown>, path: string): unknown {
   return value;
 }
 
+function fieldsOn(fields: FlattenedField[], path: string): FlattenedField[] {
+  const chain: FlattenedField[] = [];
+  let level = fields;
+
+  for (const key of path.split('.')) {
+    const field = level.find((candidate) => candidate.name === key);
+
+    if (!field) {
+      if (/^\d+$/.test(key)) continue;
+      break;
+    }
+
+    chain.push(field);
+    level = 'flattenedFields' in field ? field.flattenedFields : [];
+  }
+
+  return chain;
+}
+
+async function canRead({
+  config,
+  path,
+  doc,
+  req,
+}: {
+  config: SanitizedCollectionConfig;
+  path: string;
+  doc: Record<string, unknown>;
+  req: PayloadRequest;
+}): Promise<boolean> {
+  let siblingData: unknown = doc;
+
+  for (const field of fieldsOn(config.flattenedFields, path)) {
+    const read = field.access?.read;
+
+    if (field.hidden) return false;
+    const sibling =
+      siblingData !== null && typeof siblingData === 'object'
+        ? (siblingData as Record<string, unknown>)
+        : {};
+
+    if (
+      read &&
+      !(await read({
+        collection: config,
+        id: doc.id as DocID,
+        data: doc,
+        doc,
+        req,
+        siblingData: sibling,
+      }))
+    ) {
+      return false;
+    }
+
+    siblingData = sibling[field.name];
+  }
+
+  return true;
+}
+
 function normalize(value: unknown): unknown {
   if (value === undefined) return null;
 
@@ -126,24 +195,3 @@ function isWriteConflict(error: unknown): boolean {
 
   return false;
 }
-
-/**
- * On Postgres, an update by `id` takes its document's shared lock before it reads, so it waits for a
- * guarded update between its check and its write. Without it, a draft save that read first would
- * finish second with an earlier timestamp, and Payload would order its draft before the guarded one.
- */
-export const lockSave: CollectionBeforeOperationHook = async ({
-  args,
-  collection,
-  operation,
-  req,
-}) => {
-  const id: unknown = args && 'id' in args ? args.id : undefined;
-
-  if (operation !== 'update' || (typeof id !== 'string' && typeof id !== 'number')) return args;
-  if (req.payload.db.name !== 'postgres' || !(await req.transactionID)) return args;
-
-  await lockDocument({ req, collection: collection.slug, id, shared: true });
-
-  return args;
-};
