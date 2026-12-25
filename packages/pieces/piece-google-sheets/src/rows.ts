@@ -1,30 +1,30 @@
-import { quoted } from 'frogbot/pieces';
+import { quoted, times } from 'frogbot/pieces';
 import { z } from 'zod';
 
+import { batch, requestOptions, type SheetsArgs, worksheet } from './client.js';
+import { cells, columnIndex, sheetRange } from './columns.js';
 import { defineAction } from './define.js';
+import { mapRow, readHeaders, readRows, readSheet } from './readRows.js';
 import {
-  batch,
   batchOutput,
-  cells,
-  mapRows,
   readInput,
-  readRows,
-  readValues,
-  requestOptions,
   rowNumber,
   rowOutput,
   rowValues,
   sheetInput,
-  sheetRange,
-  type SheetsArgs,
-  updatedRow,
   updateOutput,
   valueInputOption,
-  worksheet,
-} from './shared.js';
+} from './schemas.js';
 
 const writeInput = sheetInput.extend({ values: rowValues, valueInputOption });
 const writeOutput = z.object({ row: rowNumber, updates: updateOutput });
+
+function updatedRow(range: string | null | undefined) {
+  const match = range?.match(/![A-Z]+(\d+)(?::|$)/);
+  if (!match) throw new Error('Google Sheets did not return an updated row range.');
+
+  return Number(match[1]);
+}
 
 async function appendValues(args: SheetsArgs<z.output<typeof writeInput>>) {
   const sheet = await worksheet(args);
@@ -35,7 +35,7 @@ async function appendValues(args: SheetsArgs<z.output<typeof writeInput>>) {
       valueInputOption: args.input.valueInputOption,
       requestBody: { majorDimension: 'ROWS', values: [cells(args.input.values)] },
     },
-    requestOptions(args.req),
+    requestOptions(args.signal),
   );
 
   return {
@@ -98,7 +98,7 @@ export const insertRow = defineAction({
         valueInputOption: args.input.valueInputOption,
         requestBody: { majorDimension: 'ROWS', values: [cells(args.input.values)] },
       },
-      requestOptions(args.req),
+      requestOptions(args.signal),
     );
 
     return { row, updates: updateOutput.parse(data) };
@@ -126,7 +126,7 @@ export const updateRow = defineAction({
         valueInputOption: args.input.valueInputOption,
         requestBody: { majorDimension: 'ROWS', values: [cells(args.input.values, true)] },
       },
-      requestOptions(args.req),
+      requestOptions(args.signal),
     );
 
     return { row: args.input.row, updates: updateOutput.parse(data) };
@@ -181,7 +181,7 @@ export const updateRows = defineAction({
           })),
         },
       },
-      requestOptions(args.req),
+      requestOptions(args.signal),
     );
 
     return updatesOutput.parse(data);
@@ -230,10 +230,7 @@ const deleteRowsInput = sheetInput.extend({ selection: rowSelection });
 export const deleteRows = defineAction({
   slug: 'deleteRows',
   label: { en: 'Delete rows' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'deleted rows from Google Sheets'
-      : `deleted rows from Google Sheets ${calls.length} times`,
+  summary: times('deleted rows from Google Sheets'),
   description: 'Delete a row range or distinct row numbers in descending order.',
   input: deleteRowsInput,
   output: z.object({
@@ -283,42 +280,22 @@ const searchInput = readInput.extend({
 });
 
 async function searchRows(args: SheetsArgs<z.output<typeof searchInput>>) {
-  const rows = await readRows(
-    { ...args, input: { ...args.input, useHeaderNames: false } },
-    args.input.startRow,
-  );
-
   const { input } = args;
-  const matches = rows
-    .filter(
-      ({ values }) =>
-        input.searchValue === '' ||
-        (input.exactMatch
-          ? values[input.column] === input.searchValue
-          : values[input.column]?.toLowerCase().includes(input.searchValue.toLowerCase())),
-    )
-    .slice(0, input.limit);
+  const { values, headers } = await readSheet(args, input.startRow);
+  const column = columnIndex(input.column);
+  const matches = (row: unknown[]) => {
+    const value = String(row[column] ?? '');
 
-  if (!input.useHeaderNames || !matches.length) return matches;
-  const sheet = await worksheet(args);
-  const headers =
-    (
-      await readValues({
-        ...args,
-        spreadsheetId: input.spreadsheetId,
-        range: sheetRange(sheet.title!, `${input.headerRow}:${input.headerRow}`),
-      })
-    )[0] ?? [];
+    return input.exactMatch
+      ? value === input.searchValue
+      : value.toLowerCase().includes(input.searchValue.toLowerCase());
+  };
 
-  return matches.map(
-    (row) =>
-      mapRows({
-        values: [Object.values(row.values)],
-        startRow: row.row,
-        headers,
-        useHeaderNames: true,
-      })[0],
-  );
+  return values
+    .map((row, index) => ({ row: input.startRow + index, values: row }))
+    .filter((row) => input.searchValue === '' || matches(row.values))
+    .slice(0, input.limit)
+    .map((row) => mapRow({ ...row, headers, useHeaderNames: input.useHeaderNames }));
 }
 
 export const findRows = defineAction({
@@ -365,28 +342,19 @@ export const findOrCreateRow = defineAction({
   async run(args) {
     const [found] = await searchRows({ ...args, input: { ...args.input, limit: 1 } });
     if (found) return { ...found, found: true, created: false };
-    const result = await appendValues(args);
-    let headers: unknown[] = [];
-    if (args.input.useHeaderNames) {
-      const sheet = await worksheet(args);
-
-      headers =
-        (
-          await readValues({
-            ...args,
-            spreadsheetId: args.input.spreadsheetId,
-            range: sheetRange(sheet.title!, `${args.input.headerRow}:${args.input.headerRow}`),
-          })
-        )[0] ?? [];
-    }
+    const { input } = args;
+    const { row } = await appendValues(args);
+    const headers = input.useHeaderNames
+      ? await readHeaders(args, (await worksheet(args)).title!)
+      : [];
 
     return {
-      ...mapRows({
-        values: [cells(args.input.values)],
-        startRow: result.row,
+      ...mapRow({
+        row,
+        values: cells(input.values),
         headers,
-        useHeaderNames: args.input.useHeaderNames,
-      })[0],
+        useHeaderNames: input.useHeaderNames,
+      }),
       found: false,
       created: true,
     };
@@ -419,10 +387,7 @@ const getRowsInput = readInput.extend({ skipHeaders: z.boolean().default(false) 
 export const getRows = defineAction({
   slug: 'getRows',
   label: { en: 'Get rows' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'got rows from Google Sheets'
-      : `got rows from Google Sheets ${calls.length} times`,
+  summary: times('got rows from Google Sheets'),
   description: 'Read all populated rows, optionally skipping the header and preceding rows.',
   input: getRowsInput,
   output: z.array(rowOutput),

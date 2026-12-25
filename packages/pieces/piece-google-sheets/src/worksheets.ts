@@ -1,22 +1,12 @@
-import { quoted } from 'frogbot/pieces';
+import { quoted, times } from 'frogbot/pieces';
 import type { sheets_v4 } from 'googleapis';
 import { z } from 'zod';
 
+import { batch, requestOptions, type SheetsArgs, worksheet } from './client.js';
+import { columnLabel, sheetRange } from './columns.js';
 import { defineAction } from './define.js';
-import {
-  batch,
-  batchOutput,
-  columnLabel,
-  readValues,
-  requestOptions,
-  rowNumber,
-  sheetInput,
-  sheetRange,
-  type SheetsArgs,
-  updateOutput,
-  worksheet,
-  worksheetOutput,
-} from './shared.js';
+import { readHeaders } from './readRows.js';
+import { batchOutput, rowNumber, sheetInput, updateOutput, worksheetOutput } from './schemas.js';
 
 const createSpreadsheetInput = z.object({
   title: z.string().min(1),
@@ -48,7 +38,7 @@ export const createSpreadsheet = defineAction({
   input: createSpreadsheetInput,
   output: spreadsheetOutput,
   idempotent: false,
-  async run({ client, req, input }) {
+  async run({ client, signal, input }) {
     return spreadsheetOutput.parse(
       (
         await client.drive.files.create(
@@ -61,7 +51,7 @@ export const createSpreadsheet = defineAction({
               parents: input.folderId ? [input.folderId] : undefined,
             },
           },
-          requestOptions(req),
+          requestOptions(signal),
         )
       ).data,
     );
@@ -89,7 +79,7 @@ async function addWorksheet(args: SheetsArgs<z.output<typeof createInput>>) {
         valueInputOption: 'RAW',
         requestBody: { majorDimension: 'ROWS', values: [args.input.headers] },
       },
-      requestOptions(args.req),
+      requestOptions(args.signal),
     );
   }
 
@@ -131,7 +121,7 @@ export const findOrCreateWorksheet = defineAction({
   async run(args) {
     const { data } = await args.client.sheets.spreadsheets.get(
       { spreadsheetId: args.input.spreadsheetId, fields: 'sheets.properties' },
-      requestOptions(args.req),
+      requestOptions(args.signal),
     );
 
     const found = data.sheets?.find(
@@ -178,7 +168,7 @@ export const clearWorksheet = defineAction({
           spreadsheetId: args.input.spreadsheetId,
           range: sheetRange(sheet.title!, `A${start}:ZZZ`),
         },
-        requestOptions(args.req),
+        requestOptions(args.signal),
       )
     ).data;
   },
@@ -193,10 +183,7 @@ const rangeInput = sheetInput
 export const clearRows = defineAction({
   slug: 'clearRows',
   label: { en: 'Clear rows' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'cleared rows in Google Sheets'
-      : `cleared rows in Google Sheets ${calls.length} times`,
+  summary: times('cleared rows in Google Sheets'),
   description: 'Clear values in a row range without deleting rows or formatting.',
   input: rangeInput,
   output: clearOutput,
@@ -213,7 +200,7 @@ export const clearRows = defineAction({
             `${args.input.startRow}:${args.input.endRow ?? args.input.startRow}`,
           ),
         },
-        requestOptions(args.req),
+        requestOptions(args.signal),
       )
     ).data;
   },
@@ -292,10 +279,7 @@ function rgb(hex: string) {
 export const formatRows = defineAction({
   slug: 'formatRows',
   label: { en: 'Format rows' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'formatted rows in Google Sheets'
-      : `formatted rows in Google Sheets ${calls.length} times`,
+  summary: times('formatted rows in Google Sheets'),
   description:
     'Apply selected row formatting using HEX colors, leaving unspecified formatting untouched.',
   input: formatInput,
@@ -357,7 +341,7 @@ export const copyWorksheet = defineAction({
   input: copyInput,
   output: worksheetOutput,
   idempotent: false,
-  async run({ client, req, input }) {
+  async run({ client, signal, input }) {
     return worksheetOutput.parse(
       (
         await client.sheets.spreadsheets.sheets.copyTo(
@@ -366,7 +350,7 @@ export const copyWorksheet = defineAction({
             sheetId: input.sheetId,
             requestBody: { destinationSpreadsheetId: input.destinationSpreadsheetId },
           },
-          requestOptions(req),
+          requestOptions(signal),
         )
       ).data,
     );
@@ -399,15 +383,7 @@ export const createColumn = defineAction({
     const index =
       args.input.index && args.input.index > 0
         ? args.input.index - 1
-        : (
-            (
-              await readValues({
-                ...args,
-                spreadsheetId: args.input.spreadsheetId,
-                range: sheetRange(sheet.title!, `${args.input.headerRow}:${args.input.headerRow}`),
-              })
-            )[0] ?? []
-          ).length;
+        : (await readHeaders(args, sheet.title!)).length;
 
     const column = columnLabel(index);
     const count = sheet.gridProperties?.columnCount;
@@ -435,7 +411,7 @@ export const createColumn = defineAction({
         valueInputOption: 'USER_ENTERED',
         requestBody: { values: [[args.input.name]] },
       },
-      requestOptions(args.req),
+      requestOptions(args.signal),
     );
 
     return { column, index: index + 1, updates: updateOutput.parse(data) };
