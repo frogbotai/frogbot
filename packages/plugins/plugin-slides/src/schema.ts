@@ -1,28 +1,13 @@
 import { z } from 'zod';
 
+import { escapeText } from './html-entities.js';
+import { SLIDE_LIMITS } from './limits.js';
+import { findElements, parseSlide, readText, type SlideElement } from './parse-slide.js';
+
 /** Slide canvas dimensions matching Claude Desktop 19.39161.1 Slides. */
 export const SLIDE_DIMENSIONS = {
   '16:9': { width: 1920, height: 1080, margin: 128 },
   '4:3': { width: 1440, height: 1080, margin: 128 },
-} as const;
-
-export const SLIDE_LIMITS = {
-  maxSlides: 500,
-  maxFaces: 32,
-  maxNotesLength: 4_000,
-  maxSlideHtmlLength: 200_000,
-  maxDeckCssLength: 100_000,
-  maxElementsPerSlide: 200,
-  maxDivNesting: 15,
-  maxPinnedPerHost: 24,
-  maxTableRows: 100,
-  maxTableCols: 64,
-  maxTableCells: 4_000,
-  maxSvgBytes: 52_000,
-  maxEmbedBytes: 16_000,
-  maxEmbedsPerSlide: 8,
-  maxTextChars: 20_000,
-  maxDistinctColors: 512,
 } as const;
 
 export const SLIDE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -143,58 +128,39 @@ export function uniqueSlideId(existing: readonly string[], preferred = 'slide'):
   return `${base}-${Date.now().toString(36)}`;
 }
 
-const ASIDE_REGEX = /<aside\b[^>]*>([\s\S]*?)<\/aside>\s*(?=<\/section>\s*$)/i;
+function findAside(html: string): SlideElement | undefined {
+  const slide = parseSlide(html);
 
-function decodeBasicEntities(value: string): string {
-  return value
-    .replace(/&ldquo;/g, '“')
-    .replace(/&rdquo;/g, '”')
-    .replace(/&lsquo;/g, '‘')
-    .replace(/&rsquo;/g, '’')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&#160;|&nbsp;/g, ' ');
+  return slide && findElements(slide, ['aside']).at(-1);
 }
 
-function escapeHtmlText(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** Reads the speaker notes in a slide's last `<aside>`, or `undefined` when it has none. */
+export function readAside(html: string): string | undefined {
+  const aside = findAside(html);
+
+  return aside && readText(aside).trim().slice(0, SLIDE_LIMITS.maxNotesLength);
 }
 
-/** Extracts trailing `<aside>` speaker notes from slide HTML, falling back to `slide.notes`. */
+/** Returns `slide.notes`, or the notes in the slide's `<aside>`. */
 export function extractSpeakerNotes(slide: Pick<SlideRecord, 'html' | 'notes'>): string {
-  if (typeof slide.notes === 'string' && slide.notes.length > 0) return slide.notes;
-
-  const match = ASIDE_REGEX.exec(slide.html);
-
-  if (!match) return '';
-
-  return decodeBasicEntities(match[1].replace(/<[^>]+>/g, '')).trim();
+  return slide.notes || readAside(slide.html) || '';
 }
 
-/** Updates speaker notes both on the record and synced with the trailing `<aside>` inside `<section>`. */
+/** Writes speaker notes both on the record and in the slide's `<aside>`. */
 export function withSpeakerNotes(slide: SlideRecord, notes: string): SlideRecord {
   const trimmed = notes.slice(0, SLIDE_LIMITS.maxNotesLength);
-  let html = slide.html;
+  const written = trimmed ? `<aside>${escapeText(trimmed)}</aside>` : '';
+  const aside = findAside(slide.html)?.sourceCodeLocation;
+  const sectionEnd = slide.html.search(/<\/section>\s*$/i);
+  let { html } = slide;
 
-  if (ASIDE_REGEX.test(html)) {
-    html = trimmed
-      ? html.replace(ASIDE_REGEX, `<aside>${escapeHtmlText(trimmed)}</aside>`)
-      : html.replace(ASIDE_REGEX, '');
-  } else if (trimmed && /<\/section>\s*$/i.test(html)) {
-    html = html.replace(
-      /<\/section>\s*$/i,
-      `\n<aside>${escapeHtmlText(trimmed)}</aside>\n</section>`,
-    );
+  if (aside) {
+    html = html.slice(0, aside.startOffset) + written + html.slice(aside.endOffset);
+  } else if (written && sectionEnd !== -1) {
+    html = `${html.slice(0, sectionEnd)}\n${written}\n${html.slice(sectionEnd)}`;
   }
 
-  return {
-    ...slide,
-    html,
-    ...(trimmed ? { notes: trimmed } : { notes: undefined }),
-  };
+  return { ...slide, html, notes: trimmed || undefined };
 }
 
 /** Reads `data-transition` or `slide.transition` consistently. */
@@ -228,23 +194,12 @@ export function unskipSlide(slide: SlideRecord): SlideRecord {
 
 /** Extracts a short readable title from a slide's HTML (first h1/h2/h3 or first paragraph). */
 export function extractSlideTitle(slide: Pick<SlideRecord, 'id' | 'html'>, index?: number): string {
-  const withoutAside = slide.html.replace(ASIDE_REGEX, '');
-  const heading = /<h[1-3]\b[^>]*>([\s\S]*?)<\/h[1-3]>/i.exec(withoutAside);
+  const parsed = parseSlide(slide.html);
+  const [heading] = parsed ? findElements(parsed, ['h1', 'h2', 'h3']) : [];
+  const [paragraph] = parsed ? findElements(parsed, ['p']) : [];
 
-  if (heading) {
-    const text = decodeBasicEntities(heading[1].replace(/<[^>]+>/g, ' '))
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    if (text) return text.slice(0, 80);
-  }
-
-  const para = /<p\b[^>]*>([\s\S]*?)<\/p>/i.exec(withoutAside);
-
-  if (para) {
-    const text = decodeBasicEntities(para[1].replace(/<[^>]+>/g, ' '))
-      .replace(/\s+/g, ' ')
-      .trim();
+  for (const element of [heading, paragraph]) {
+    const text = element ? readText(element, ' ').replace(/\s+/g, ' ').trim() : '';
 
     if (text) return text.slice(0, 80);
   }
@@ -268,12 +223,12 @@ function legacySlideToHtml(id: string, item: LegacySlide): string {
     .filter(Boolean);
 
   const items = lines.length
-    ? `\n  <ul style="font-size:34px; line-height:1.5; color:#334155; display:flex; flex-direction:column; gap:18px; padding-left:40px; margin:0">\n${lines.map((line) => `    <li>${escapeHtmlText(line)}</li>`).join('\n')}\n  </ul>`
+    ? `\n  <ul style="font-size:34px; line-height:1.5; color:#334155; display:flex; flex-direction:column; gap:18px; padding-left:40px; margin:0">\n${lines.map((line) => `    <li>${escapeText(line)}</li>`).join('\n')}\n  </ul>`
     : '';
 
-  const aside = notes ? `\n  <aside>${escapeHtmlText(notes)}</aside>` : '';
+  const aside = notes ? `\n  <aside>${escapeText(notes)}</aside>` : '';
 
-  return `<section id="${escapeHtmlText(id)}" style="background:#f8fafc; color:#0f172a; padding:128px; display:flex; flex-direction:column; gap:40px">\n  <h2 style="font-size:64px; font-weight:600; line-height:1.1; margin:0">${escapeHtmlText(title || 'Untitled')}</h2>${items}${aside}\n</section>`;
+  return `<section id="${escapeText(id)}" style="background:#f8fafc; color:#0f172a; padding:128px; display:flex; flex-direction:column; gap:40px">\n  <h2 style="font-size:64px; font-weight:600; line-height:1.1; margin:0">${escapeText(title || 'Untitled')}</h2>${items}${aside}\n</section>`;
 }
 
 /**
