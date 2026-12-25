@@ -22,19 +22,8 @@ export function readUsers(value: unknown): UserDoc[] {
   );
 }
 
-function Person({
-  ownFile,
-  size,
-  user,
-  userTitle,
-}: {
-  ownFile: boolean;
-  size: number;
-  user: UserDoc;
-  userTitle: string;
-}) {
-  const fileURL = ownFile ? (text(user.thumbnailURL) ?? text(user.url)) : undefined;
-  const picture = useUserAvatar()({ ...user, avatarURL: text(user.avatarURL) ?? fileURL });
+function Person({ size, user, userTitle }: { size: number; user: UserDoc; userTitle: string }) {
+  const picture = useUserAvatar()(user);
   const name = text(user[userTitle]);
   const email = text(user.email);
   const label = name ?? email ?? String(user.id ?? '');
@@ -58,8 +47,8 @@ function Person({
 
 /**
  * The people in a relationship to the users collection, at 22px: their `avatarField()` photo,
- * else their own file when the users collection is an upload collection, else their colored
- * initials, with the name and email on hover. Several overlap, three at most, then "+2".
+ * else their colored initials, with the name and email on hover. Several overlap, three at most,
+ * then "+2".
  */
 export function AssigneeAvatars({
   field: path,
@@ -83,19 +72,12 @@ export function AssigneeAvatars({
 
   const usersConfig = getEntityConfig({ collectionSlug: userSlug });
   const userTitle = usersConfig?.admin?.useAsTitle || 'email';
-  const ownFile = Boolean(usersConfig?.upload);
   const rest = users.length - SHOWN;
 
   return (
     <span className="fb-card__avatars" data-field={path}>
       {users.slice(0, rest > 0 ? SHOWN : users.length).map((user, index) => (
-        <Person
-          key={String(user.id ?? index)}
-          ownFile={ownFile}
-          size={size}
-          user={user}
-          userTitle={userTitle}
-        />
+        <Person key={String(user.id ?? index)} size={size} user={user} userTitle={userTitle} />
       ))}
       {rest > 0 ? <span className="fb-card__avatars-more">+{rest}</span> : null}
     </span>
