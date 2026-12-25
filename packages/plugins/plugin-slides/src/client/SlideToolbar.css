@@ -1,0 +1,62 @@
+.fb-slides-toolbar {
+  flex: none;
+  justify-content: flex-start;
+  padding: 0.25rem 0.75rem;
+}
+
+.fb-slides-toolbar__group {
+  margin-left: auto;
+}
+
+.fb-slides-toolbar button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.fb-slides-undo {
+  transform: scaleX(-1);
+}
+
+.fb-slides-view {
+  min-width: 13rem;
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow-y: auto;
+}
+
+.fb-slides-view .fb-dropdown-menu__item span {
+  margin-left: auto;
+}
+
+.fb-slides-layout-popover {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.fb-slides-layout-popover button {
+  flex-direction: column;
+  padding: 0.375rem;
+  font-size: 0.75rem;
+}
+
+.fb-slides-layout-preview {
+  width: 100%;
+  border: 1px solid var(--slides-border);
+  border-radius: 0.25rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+@container (max-width: 25rem) {
+  .fb-slides-toolbar {
+    padding-inline: 0.25rem;
+  }
+
+  .fb-slides-toolbar button {
+    padding-inline: 0.25rem;
+  }
+
+  .fb-slides-toolbar button[aria-label="Add slide"] span {
+    display: none;
+  }
+}

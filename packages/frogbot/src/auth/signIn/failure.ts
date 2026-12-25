@@ -1,10 +1,10 @@
 import type { SanitizedConfig } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 
-import { safeReturnTo } from '../../connections/oauth/state.js';
 import { problemResponse } from '../../errors/afterError.js';
 import { toFrogBotError } from '../../errors/toProblem.js';
 import type { FrogBotRequest } from '../../types/request.js';
+import { safeReturnTo } from '../safeReturnTo.js';
 import { failurePage } from './continuePage.js';
 
 /** The reasons a browser is told a sign-in failed, each with its translation key. The admin login page shows the one its `?error=` names, and nothing for any other value. */
@@ -59,14 +59,10 @@ async function errorDestination({
   ].map((path) => formatAdminURL({ adminRoute: config.routes.admin, path }));
 
   for (const candidate of candidates) {
-    if (candidate === undefined) continue;
-    let url: URL;
-    try {
-      url = new URL(safeReturnTo(candidate, origin), origin);
-    } catch {
-      continue;
-    }
+    const returnTo = candidate === undefined ? null : safeReturnTo(candidate, origin);
+    if (returnTo === null) continue;
 
+    const url = new URL(returnTo, origin);
     const path = url.pathname.replace(/(.)\/+$/, '$1');
     let { pathname } = url;
 

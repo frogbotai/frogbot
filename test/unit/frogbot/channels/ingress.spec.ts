@@ -71,7 +71,7 @@ describe('ChannelHost ingress-only lifecycle', () => {
     await initialize();
 
     expect(factory).not.toHaveBeenCalled();
-    expect(getChannelHost(frogbot as never)!.hasGatewayAdapters()).toBe(false);
+    expect(getChannelHost(frogbot as never)!.gateway.hasAdapters()).toBe(false);
   });
 
   it.each([false, true])('initializes once, channel = %s', async (conversational) => {
@@ -171,7 +171,7 @@ describe('ChannelHost ingress-only lifecycle', () => {
 
     const host = getChannelHost(result.frogbot as never)!;
 
-    expect(host.hasGatewayAdapters()).toBe(true);
+    expect(host.gateway.hasAdapters()).toBe(true);
 
     await started.promise;
 

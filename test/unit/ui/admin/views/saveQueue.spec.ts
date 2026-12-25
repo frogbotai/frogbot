@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { mergeColumnPages } from '../../../../../packages/ui/src/admin/views/Board/data.js';
+import { mergePaths } from '../../../../../packages/ui/src/admin/views/cells.js';
 import {
   createSaveQueue,
-  mergePatch,
   type SavePatch,
 } from '../../../../../packages/ui/src/admin/views/records/saveQueue.js';
 
@@ -27,9 +27,26 @@ describe('createSaveQueue', () => {
     const queue = createSaveQueue<Doc>();
     const api = server();
 
-    const first = queue.save({ key: 'tasks:1', patch: { start: 'a' }, send: api.send });
-    const second = queue.save({ key: 'tasks:1', patch: { start: 'b' }, send: api.send });
-    const third = queue.save({ key: 'tasks:1', patch: { start: 'c' }, send: api.send });
+    const first = queue.save({
+      key: 'tasks:1',
+      patch: { start: 'a' },
+      send: api.send,
+      sentAs: 'PATCH',
+    });
+
+    const second = queue.save({
+      key: 'tasks:1',
+      patch: { start: 'b' },
+      send: api.send,
+      sentAs: 'PATCH',
+    });
+
+    const third = queue.save({
+      key: 'tasks:1',
+      patch: { start: 'c' },
+      send: api.send,
+      sentAs: 'PATCH',
+    });
 
     expect(api.sent).toEqual([{ start: 'a' }]);
 
@@ -52,8 +69,8 @@ describe('createSaveQueue', () => {
     const queue = createSaveQueue<Doc>();
     const api = server();
 
-    void queue.save({ key: 'tasks:1', patch: { a: 1 }, send: api.send });
-    void queue.save({ key: 'tasks:2', patch: { a: 2 }, send: api.send });
+    void queue.save({ key: 'tasks:1', patch: { a: 1 }, send: api.send, sentAs: 'PATCH' });
+    void queue.save({ key: 'tasks:2', patch: { a: 2 }, send: api.send, sentAs: 'PATCH' });
 
     expect(api.sent).toEqual([{ a: 1 }, { a: 2 }]);
     expect(queue.pending()).toBe(2);
@@ -63,10 +80,16 @@ describe('createSaveQueue', () => {
     const queue = createSaveQueue<Doc>();
     const api = server();
 
-    const first = queue.save({ key: 'k', patch: { done: true }, send: api.send });
+    const first = queue.save({ key: 'k', patch: { done: true }, send: api.send, sentAs: 'PATCH' });
 
-    void queue.save({ key: 'k', patch: { dates: { start: 'x' } }, send: api.send });
-    void queue.save({ key: 'k', patch: { dates: { end: 'y' } }, send: api.send });
+    void queue.save({
+      key: 'k',
+      patch: { dates: { start: 'x' } },
+      send: api.send,
+      sentAs: 'PATCH',
+    });
+
+    void queue.save({ key: 'k', patch: { dates: { end: 'y' } }, send: api.send, sentAs: 'PATCH' });
 
     api.answers[0]?.resolve({ id: 'k' });
     await first;
@@ -78,8 +101,8 @@ describe('createSaveQueue', () => {
     const queue = createSaveQueue<Doc>();
     const api = server();
 
-    const first = queue.save({ key: 'k', patch: { a: 1 }, send: api.send });
-    const second = queue.save({ key: 'k', patch: { a: 2 }, send: api.send });
+    const first = queue.save({ key: 'k', patch: { a: 1 }, send: api.send, sentAs: 'PATCH' });
+    const second = queue.save({ key: 'k', patch: { a: 2 }, send: api.send, sentAs: 'PATCH' });
 
     api.answers[0]?.reject(new Error('Nope'));
 
@@ -96,7 +119,7 @@ describe('createSaveQueue', () => {
 
     queue.subscribe(() => counts.push(queue.pending()));
 
-    const saved = queue.save({ key: 'k', patch: {}, send: api.send });
+    const saved = queue.save({ key: 'k', patch: {}, send: api.send, sentAs: 'PATCH' });
 
     api.answers[0]?.resolve({ id: 'k' });
     await saved;
@@ -105,9 +128,9 @@ describe('createSaveQueue', () => {
   });
 });
 
-describe('mergePatch', () => {
+describe('mergePaths', () => {
   it('merges nested groups and replaces every other value', () => {
-    expect(mergePatch({ a: { b: 1, c: 2 }, list: [1] }, { a: { c: 3 }, list: [2] })).toEqual({
+    expect(mergePaths({ a: { b: 1, c: 2 }, list: [1] }, { a: { c: 3 }, list: [2] })).toEqual({
       a: { b: 1, c: 3 },
       list: [2],
     });

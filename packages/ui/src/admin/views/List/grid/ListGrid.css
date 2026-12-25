@@ -327,7 +327,7 @@
     box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent);
   }
 
-  @media (min-width: 769px) {
+  @media (min-width: 768px) {
     .fb-list-grid
       .table
       tr

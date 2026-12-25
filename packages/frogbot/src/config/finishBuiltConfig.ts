@@ -2,6 +2,7 @@ import type { SanitizedConfig } from 'payload';
 
 import { coordinateAuthEndpoints } from '../auth/endpoints.js';
 import { markLocalSignOut } from '../auth/localSignIn.js';
+import { isSignInCollection } from '../auth/signIn/isSignInCollection.js';
 import { validateSignInFields } from '../auth/signIn/validate.js';
 import { wrapCollectionAccess } from '../collections/config/sanitize.js';
 import { withBuiltInCells } from '../fields/config/builtInCells.js';
@@ -15,7 +16,7 @@ import type { AttachFrogBot } from './wrapRequest.js';
  */
 export function finishBuiltConfig(built: SanitizedConfig, attachFrogBot: AttachFrogBot): void {
   for (const collection of built.collections) {
-    if (collection.custom?.frogbot?.signInCollection) validateSignInFields(collection);
+    if (isSignInCollection(collection)) validateSignInFields(collection);
     wrapCollectionAccess(collection, attachFrogBot);
     withBuiltInCells(collection);
     coordinateAuthEndpoints({ collection, attachFrogBot });

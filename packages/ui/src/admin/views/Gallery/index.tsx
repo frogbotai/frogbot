@@ -1,4 +1,3 @@
-import { getColumns, renderTable } from '@payloadcms/ui/rsc';
 import type {
   AdminViewServerProps,
   CustomComponent,
@@ -16,10 +15,11 @@ import type { ComponentType } from 'react';
 
 import { renderNavIcon } from '../../elements/Nav/renderNavIcon.js';
 import { getCardThumbnailPopulate, resolveCardThumbnail } from '../cards/thumbnail.js';
-import { getActiveViewSlug, resolveCollectionViews, withPageProps } from '../collectionViews.js';
+import { findActiveView, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
 import { canUpdateField } from '../fieldPermissions.js';
-import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
+import { getUseAsDone } from '../records/state.js';
+import { buildViewColumns } from '../viewColumns.js';
 import { isQueryError, resolveViewSetup } from '../viewSetup.js';
 import {
   GalleryPageControls,
@@ -45,13 +45,10 @@ export async function GalleryView(input: AdminViewServerProps) {
     props;
 
   if (!collectionConfig || !collectionSlug) return null;
-  const { runtime, views } = await resolveCollectionViews(props);
-  const activeSlug = getActiveViewSlug(props) ?? runtime[0]?.slug;
-  const gallery = runtime.find(
-    ({ slug }) => slug === activeSlug && views.some((item) => item.slug === slug),
-  );
+  const active = await findActiveView(props, 'gallery');
+  if (!active) return props.server.notFound();
 
-  if (!gallery || gallery.type !== 'gallery') return props.server.notFound();
+  const { view: gallery, views } = active;
   const { req } = initPageResult;
   const defaultLimit = gallery.pagination?.defaultLimit ?? DEFAULT_LIMIT;
   const setup = await resolveViewSetup({
@@ -63,11 +60,6 @@ export async function GalleryView(input: AdminViewServerProps) {
   });
 
   const query = setup.query as Record<string, unknown>;
-  const queryColumns =
-    typeof query.columns === 'string' || Array.isArray(query.columns)
-      ? (query.columns as ViewColumnsSource)
-      : undefined;
-
   const limit = toNumber(query.limit) ?? defaultLimit;
   const page = toNumber(query.page) ?? 1;
   const sort =
@@ -77,34 +69,12 @@ export async function GalleryView(input: AdminViewServerProps) {
       : gallery.defaultSort;
 
   const permissions = initPageResult.permissions.collections?.[collectionSlug];
-  const clientCollectionConfig = clientConfig.collections.find(
-    ({ slug }) => slug === collectionSlug,
-  );
-
-  const cardColumns = getColumns({
+  const { columns: cardColumns, columnState } = buildViewColumns({
     clientConfig,
-    collectionConfig: clientCollectionConfig,
-    collectionSlug,
-    columns: resolveViewColumnPreferences({
-      defaultFields: gallery.defaultFields,
-      queryColumns,
-      useAsTitle: collectionConfig.admin.useAsTitle,
-    }),
-    i18n: req.i18n,
-    permissions: initPageResult.permissions,
-  });
-
-  const { columnState } = renderTable({
-    clientCollectionConfig,
     collectionConfig,
-    columns: cardColumns,
-    enableRowSelections: false,
-    fieldPermissions: permissions?.fields,
-    i18n: req.i18n,
-    orderableFieldName: '',
-    payload,
-    req,
-    useAsTitle: collectionConfig.admin.useAsTitle,
+    defaultFields: gallery.defaultFields,
+    initPageResult,
+    query: setup.query,
   });
 
   const thumbnail = resolveCardThumbnail({ collectionConfig, view: gallery });
@@ -147,8 +117,7 @@ export async function GalleryView(input: AdminViewServerProps) {
       };
     });
 
-  const useAsDone = (collectionConfig.admin.custom?.frogbot as { useAsDone?: string } | undefined)
-    ?.useAsDone;
+  const useAsDone = getUseAsDone(collectionConfig);
 
   const Card = gallery.components?.Card
     ? getFromImportMap<NonNullable<GalleryViewClientProps['Card']>>({

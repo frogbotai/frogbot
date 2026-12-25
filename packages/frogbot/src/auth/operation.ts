@@ -8,12 +8,11 @@ import {
   initTransaction,
   type Payload,
   type PayloadRequest,
-  type SanitizedCollectionConfig,
   type User,
 } from 'payload';
 
+import { frogbotError } from '../errors/catalog.js';
 import { isFrogBotError } from '../errors/FrogBotError.js';
-import { kvLockHeld } from '../kv/errors.js';
 import { runKVLock } from '../kv/lock.js';
 import type { KV, KVLockCallback } from '../kv/types.js';
 import { toPayloadRequest } from '../seams/request.js';
@@ -166,14 +165,14 @@ async function withSessionLock<T>({
 
   for (;;) {
     const remaining = deadline - Date.now();
-    if (remaining <= 0) throw kvLockHeld();
+    if (remaining <= 0) throw frogbotError('kv.lock-held');
     const wait = new AbortController();
     let occupied: unknown;
     try {
       occupied = await Promise.race([
         kv.get(key),
         setTimeout(remaining, undefined, { signal: wait.signal, ref: false }).then(() => {
-          throw kvLockHeld();
+          throw frogbotError('kv.lock-held');
         }),
       ]);
     } finally {
@@ -234,13 +233,13 @@ async function withSessionLock<T>({
   }
 }
 
-export async function rollbackSessionTransaction(req: PayloadRequest): Promise<void> {
+async function rollbackSessionTransaction(req: PayloadRequest): Promise<void> {
   const transactionID = await req.transactionID;
   if (transactionID) await req.payload.db.rollbackTransaction(transactionID);
   delete req.transactionID;
 }
 
-export async function requireSessionTransaction(req: PayloadRequest): Promise<void> {
+async function requireSessionTransaction(req: PayloadRequest): Promise<void> {
   const transactionID = await req.transactionID;
   if (
     !transactionID ||
@@ -250,6 +249,40 @@ export async function requireSessionTransaction(req: PayloadRequest): Promise<vo
     throw new Error(
       'Coordinated sessions require an active SQLite, PostgreSQL, or MongoDB transaction.',
     );
+  }
+}
+
+/** Runs `work` in a session transaction on `req`, committing or undoing it here unless the caller already opened one. */
+export async function inSessionTransaction<T>({
+  req,
+  signal,
+  work,
+}: {
+  req: PayloadRequest;
+  signal: AbortSignal;
+  work: () => Promise<T>;
+}): Promise<T> {
+  signal.throwIfAborted();
+  const shouldCommit = await initTransaction(req);
+
+  try {
+    await requireSessionTransaction(req);
+    signal.throwIfAborted();
+
+    const result = await work();
+
+    signal.throwIfAborted();
+    if (shouldCommit) await commitTransaction(req);
+
+    return result;
+  } catch (error) {
+    try {
+      if (shouldCommit) await rollbackSessionTransaction(req);
+    } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], 'Session transaction rollback failed.');
+    }
+
+    throw error;
   }
 }
 
@@ -272,19 +305,20 @@ export async function revokeIssuedSession({
     transactionID: hasSessionTransaction({ req, collectionSlug }) ? req.transactionID : undefined,
   };
 
-  signal.throwIfAborted();
-  const shouldCommit = await initTransaction(dbReq);
-  try {
-    await requireSessionTransaction(dbReq);
-    const user = await dbReq.payload.db.findOne<User>({
-      collection: collectionSlug,
-      req: dbReq,
-      select: { sessions: true },
-      where: { id: { equals: userId } },
-    });
+  await inSessionTransaction({
+    req: dbReq,
+    signal,
+    work: async () => {
+      const user = await dbReq.payload.db.findOne<User>({
+        collection: collectionSlug,
+        req: dbReq,
+        select: { sessions: true },
+        where: { id: { equals: userId } },
+      });
 
-    signal.throwIfAborted();
-    if (user?.sessions?.some((session) => session.id === sid)) {
+      signal.throwIfAborted();
+      if (!user?.sessions?.some((session) => session.id === sid)) return;
+
       await dbReq.payload.db.updateOne({
         id: userId,
         collection: collectionSlug,
@@ -292,19 +326,8 @@ export async function revokeIssuedSession({
         req: dbReq,
         returning: false,
       });
-    }
-
-    signal.throwIfAborted();
-    if (shouldCommit) await commitTransaction(dbReq);
-  } catch (error) {
-    try {
-      if (shouldCommit) await rollbackSessionTransaction(dbReq);
-    } catch (cleanupError) {
-      throw new AggregateError([error, cleanupError], 'Session revocation rollback failed.');
-    }
-
-    throw error;
-  }
+    },
+  });
 }
 
 export async function withSessionOperation<T>({
@@ -408,10 +431,6 @@ export const checkSessionLease: CollectionAfterOperationHook = ({ req, result })
 
   return result;
 };
-
-export function coordinatesSessions(collection: SanitizedCollectionConfig | undefined): boolean {
-  return collection?.custom?.frogbot?.signInCollection === true;
-}
 
 export async function withAuthOperation<T>({
   req,

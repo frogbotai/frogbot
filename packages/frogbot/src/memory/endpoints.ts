@@ -1,5 +1,6 @@
 import type { Endpoint } from '../endpoints/types.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { readJSONObject } from '../utilities/request.js';
 import { invalid } from './run.js';
 import type { FrogBotMemory, MemoryCallArgs } from './types.js';
 
@@ -35,17 +36,13 @@ function readQuery(req: FrogBotRequest, keys: string[]): MemoryInput {
 }
 
 async function readBody(req: FrogBotRequest, keys: string[]): Promise<MemoryInput> {
-  const body: unknown = await req.json?.().catch(() => undefined);
-
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    throw invalid('Memory requires a JSON object request body.');
-  }
+  const body = await readJSONObject(req);
 
   for (const name of Object.keys(body)) {
     if (!keys.includes(name)) throw invalid(`Memory does not support the '${name}' option.`);
   }
 
-  return body as MemoryInput;
+  return body;
 }
 
 function endpoint({

@@ -14,28 +14,6 @@ export function getJobModel(adapter: MongooseAdapter): {
   return { fields: collection.config.fields, Model };
 }
 
-export async function getJobSession({
-  adapter,
-  req,
-}: {
-  adapter: MongooseAdapter;
-  req: Parameters<MongooseAdapter['updateJobs']>[0]['req'];
-}): Promise<MongooseAdapter['sessions'][number | string] | undefined> {
-  const transactionID = await req?.transactionID;
-
-  if (!transactionID) return;
-
-  const session = adapter.sessions[transactionID];
-
-  if (session && !session.inTransaction()) {
-    delete adapter.sessions[transactionID];
-
-    return;
-  }
-
-  return session;
-}
-
 export function transformJobUpdate({
   adapter,
   data,

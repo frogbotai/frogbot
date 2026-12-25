@@ -43,10 +43,10 @@ export function parseCalendarDate(date: string, timeZone: string): TZDate {
     : new TZDate(Date.parse(date), timeZone);
 }
 
-/** Below this calendar width, week draws as 3 days from the focused date (121). */
+/** Below this calendar width, week draws as 3 days from the focused date. */
 export const THREE_DAY_PX = 720;
 
-/** Below this calendar width, month draws dots and a list of the picked day (121). */
+/** Below this calendar width, month draws dots and a list of the picked day. */
 export const COMPACT_MONTH_PX = 480;
 
 /**
@@ -68,12 +68,15 @@ export function isCompactMonth(width: number | undefined): boolean {
 
 export function getVisibleRange({
   date,
+  dateOnly = false,
   days,
   mode,
   timeZone = 'UTC',
   weekStartsOn = 0,
 }: {
   date: string;
+  /** Events are dates without a time, so the days are UTC midnights (`getFloatingRange`). */
+  dateOnly?: boolean;
   /** Week only: fewer than 7 days start at `date` itself instead of the week's first day. */
   days?: number;
   mode: CalendarMode;
@@ -83,7 +86,7 @@ export function getVisibleRange({
   const zonedDate = parseCalendarDate(date, timeZone);
   const focused = format(zonedDate, 'yyyy-MM-dd');
   const weekStart = (key: string) =>
-    shiftDay(key, -((new Date(`${key}T00:00:00Z`).getUTCDay() - weekStartsOn + 7) % 7));
+    shiftKey(key, -((new Date(`${key}T00:00:00Z`).getUTCDay() - weekStartsOn + 7) % 7));
 
   const [first, count] =
     mode === 'month'
@@ -97,11 +100,9 @@ export function getVisibleRange({
   const midnight = (key: string) =>
     new TZDate(wallTimeToInstant(key, 0, timeZone), timeZone).toISOString();
 
-  return { end: midnight(shiftDay(first, count)), start: midnight(first), timeZone };
-}
+  const range = { end: midnight(shiftKey(first, count)), start: midnight(first), timeZone };
 
-function shiftDay(key: string, days: number): string {
-  return new Date(Date.parse(`${key}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+  return dateOnly ? getFloatingRange(range) : range;
 }
 
 /** The date one page before or after `date`: a day, a week or a month, by mode. */
@@ -131,6 +132,21 @@ export function stepCalendarDate({
 /** The calendar day of an instant in a time zone, as `yyyy-MM-dd`. */
 export function dayKey(instant: Date | number | string, timeZone: string): string {
   return format(new TZDate(new Date(instant).getTime(), timeZone), 'yyyy-MM-dd');
+}
+
+/** How many days `to` is after `from`. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+}
+
+/** The day `days` after a day. */
+export function shiftKey(key: string, days: number): string {
+  return new Date(Date.parse(`${key}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** What a date-only field stores for a day: 12:00 UTC. */
+export function dateOnlyValue(key: string): string {
+  return `${key}T12:00:00.000Z`;
 }
 
 /**
@@ -226,7 +242,7 @@ const MINUTES_PER_DAY = 1_440;
 const DAY_MS = 86_400_000;
 
 /**
- * The instant of a wall-clock time on a day in a zone (§13 rule 5). A time in a daylight-saving
+ * The instant of a wall-clock time on a day in a zone. A time in a daylight-saving
  * gap moves forward by the gap (02:30 → 03:30 in New York on 8 March), a repeated time takes its
  * first occurrence (01:30 EDT on 1 November), and 1440 minutes is the next midnight.
  */
@@ -254,13 +270,13 @@ export function wallMinutes(instant: number, timeZone: string): number {
   return zoned.getHours() * 60 + zoned.getMinutes() + zoned.getSeconds() / 60;
 }
 
-/** Wall minutes rounded to the nearest step, halves up (§6). */
+/** Wall minutes rounded to the nearest step, halves up. */
 export function snapMinutes(minutes: number, step: number): number {
   return Math.floor(minutes / step + 0.5) * step;
 }
 
 /**
- * An instant snapped to the nearest step of the display zone's wall clock (§6): 10:07 → 10:00 and
+ * An instant snapped to the nearest step of the display zone's wall clock: 10:07 → 10:00 and
  * 10:07:30 → 10:15 at 15, 23:53 → the next midnight, a half-hour zone still snaps to its own :00.
  * It moves by real time when that lands on a step, so 01:20 EST stays EST on the fall-back day.
  */
@@ -279,7 +295,7 @@ export function snapWall(instant: number, timeZone: string, step: number): numbe
 }
 
 /**
- * Where a piece of an event sits in a day column, in wall minutes from 0 to 1440 (§13 rule 4):
+ * Where a piece of an event sits in a day column, in wall minutes from 0 to 1440:
  * a piece that ends at the next midnight ends at 1440, and on a fall-back day a piece whose wall
  * end isn't after its wall start keeps its real length, so both 01:30s draw at 90 and overlap.
  */
@@ -305,7 +321,7 @@ export function segmentMinutes(
 }
 
 /**
- * Whether an event belongs in the all-day row (§13 rule 3): every date-only value; a timed one of
+ * Whether an event belongs in the all-day row: every date-only value; a timed one of
  * 25 h less a minute or more, or of 23 h less a minute that reaches the next day (a short
  * daylight-saving day); or one that starts at midnight and lasts its whole day less a minute.
  */

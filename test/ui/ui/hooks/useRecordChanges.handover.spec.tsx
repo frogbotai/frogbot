@@ -10,7 +10,12 @@ import {
 
 let apiRoute = '/api';
 
-vi.mock('@payloadcms/ui', () => ({ useConfig: () => ({ config: { routes: { api: apiRoute } } }) }));
+vi.mock('@payloadcms/ui', () => ({
+  useConfig: () => ({
+    config: { routes: { api: apiRoute } },
+    getEntityConfig: () => ({ admin: { custom: { frogbot: { live: true } } } }),
+  }),
+}));
 
 class FakeEventSource {
   static all: FakeEventSource[] = [];

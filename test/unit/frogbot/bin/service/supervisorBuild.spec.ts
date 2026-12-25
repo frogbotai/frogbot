@@ -68,7 +68,7 @@ const { readRegistration } =
 const { registrationFile, serviceId } =
   await import('../../../../../packages/frogbot/src/bin/service/paths.js');
 
-const { statusRows } = await import('../../../../../packages/frogbot/src/bin/status.js');
+const { appStatus } = await import('../../../../../packages/frogbot/src/bin/status.js');
 
 const children: ChildProcess[] = [];
 const folders: string[] = [];
@@ -285,7 +285,7 @@ describe('builds under frogbot up', { timeout: 90_000 }, () => {
       advisory: ADVISORY,
       pid: process.pid,
     });
-    expect(statusRows([readRegistration(file)!])[0][3]).toBe('build failed');
+    expect(appStatus(readRegistration(file)!).state).toBe('build failed');
 
     writeFileSync(join(dir, 'src', 'fixed.ts'), 'export {};\n');
 
@@ -293,7 +293,7 @@ describe('builds under frogbot up', { timeout: 90_000 }, () => {
 
     expect(builds).toBe(2);
     expect(boots).toHaveLength(1);
-    expect(statusRows([readRegistration(file)!])[0][3]).toBe('running');
+    expect(appStatus(readRegistration(file)!).state).toBe('running');
     expect(readRegistration(file)?.lastError).toBeUndefined();
     expect(readRegistration(file)?.advisory).toBe(ADVISORY);
   });

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import type { AgentModelId, FrogBotInstance, Where } from 'frogbot';
+import type { AgentModelId, Where } from 'frogbot';
 import { buildConfig } from 'frogbot';
 import { FrogBot } from 'frogbot/test';
 import { question, type QuestionInput } from 'frogbot/tools';
@@ -93,7 +93,7 @@ describe.skipIf(!RUN_E2E)('GitHub questions e2e — webhook to continuation over
   let api: GithubApi;
   let blocked: string[];
   let dataDir: string;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let model: StubChatModel;
   let server: Awaited<ReturnType<typeof startPieceServer>>;
 

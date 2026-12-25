@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 
+import type { GesturePoint } from '../calendar/useGesture.js';
 import type { TimelineEdge, TimelineRange } from './core.js';
 
 /** A bar row's height, the track's padding above and below its rows, and a bar's height, in px. */
@@ -93,3 +94,7 @@ export function visibleTrack(scroller: HTMLElement | null) {
 
   return { bottom: box.bottom, left: box.left + label, right: box.right, top: box.top };
 }
+
+/** Whether a press has moved far enough sideways to be a drag: 4px for a mouse, 8px for a finger. */
+export const sidewaysDrag = (touch: boolean) => (from: GesturePoint, to: GesturePoint) =>
+  Math.abs(to.x - from.x) >= (touch ? 8 : 4);

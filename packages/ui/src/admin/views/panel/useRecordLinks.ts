@@ -3,7 +3,7 @@
 import { useConfig } from '@payloadcms/ui';
 import { type RefObject, useEffect, useRef } from 'react';
 
-import { useCellEditSlot, useRecordPanel } from './RecordPanelProvider.client.js';
+import { useCellEditSlot, useRecordPanel } from './recordPanelContext.client.js';
 import { rowRecordId } from './recordSteps.js';
 
 const INTERACTIVE =

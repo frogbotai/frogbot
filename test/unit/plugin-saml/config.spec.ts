@@ -1,7 +1,10 @@
 import type { CollectionConfig, FrogBotConfig } from 'frogbot';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { saml, type SamlPluginOptions } from '../../../packages/plugins/plugin-saml/src/index.js';
+import {
+  samlPlugin,
+  type SamlPluginOptions,
+} from '../../../packages/plugins/plugin-saml/src/index.js';
 import { createTestKey, IDP_ENTITY_ID } from '../../saml/idp.js';
 
 let certificate = '';
@@ -30,9 +33,9 @@ function withoutEmail(): SamlPluginOptions {
 const configWith = (overrides: Partial<FrogBotConfig> = {}): FrogBotConfig =>
   ({ serverURL: 'https://app.test', collections: [users], ...overrides }) as FrogBotConfig;
 
-const run = async (plugin: SamlPluginOptions, config = configWith()) => saml(plugin)(config);
+const run = async (plugin: SamlPluginOptions, config = configWith()) => samlPlugin(plugin)(config);
 
-describe('saml() config validation', () => {
+describe('samlPlugin() config validation', () => {
   it('adds the endpoints, the sign-in mark and the admin button', async () => {
     const config = await run(options({ subject: { from: 'nameID' } }));
     const collection = config.collections.find(({ slug }) => slug === 'users')!;
@@ -127,7 +130,7 @@ describe('saml() config validation', () => {
         ),
       /idp.certificates/,
     ],
-    ['no email source', () => run(withoutEmail()), /`email` is required/],
+    ['no email source', () => run(withoutEmail()), /`email` must be/],
     [
       'a guessed email source',
       () => run(options({ email: {} as SamlPluginOptions['email'] })),
@@ -205,6 +208,14 @@ describe('saml() config validation', () => {
     [
       'an unnamed tab',
       { type: 'tabs', tabs: [{ label: 'SSO', fields: [{ name: 'samlSubjects', type: 'json' }] }] },
+    ],
+    [
+      'an unnamed group',
+      { type: 'group', label: 'SSO', fields: [{ name: 'samlSubjects', type: 'json' }] },
+    ],
+    [
+      'a tab named samlSubjects',
+      { type: 'tabs', tabs: [{ name: 'samlSubjects', fields: [{ name: 'id', type: 'text' }] }] },
     ],
   ])('throws when the collection nests its own samlSubjects field in %s', async (_, field) => {
     await expect(
