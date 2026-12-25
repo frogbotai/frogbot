@@ -107,7 +107,7 @@ While the CRM is empty, the dashboard shows a **Load sample data** panel. Its bu
 - It creates no login and deletes nothing.
 - It works on a deployed app too, including one on Dojo.
 
-Its `seed({ req, today })` takes the date the sample is arranged around, so a test can pass a fixed date and get the same records every run. Code with no request, such as a test, makes one with `frogbot.createRequest()`.
+Its `seed({ req, today })` takes the date the sample is arranged around, so a test can pass a fixed date and get the same records every run. Code with no request, such as a test, makes one with `frogbot.createRequest({ user })`, and that user owns the records.
 
 ### asana
 

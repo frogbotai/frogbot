@@ -470,7 +470,7 @@ async function addPeople({
   req: FrogBotRequest;
 }): Promise<Map<Person, ID>> {
   const people = new Map<Person, ID>();
-  const me = req.user?.id ?? (await firstUser(req));
+  const me = req.user?.id;
 
   if (me !== undefined) people.set('me', me);
 
@@ -496,19 +496,6 @@ async function addPeople({
   }
 
   return people;
-}
-
-async function firstUser(req: FrogBotRequest): Promise<ID | undefined> {
-  const { docs } = await req.frogbot.find({
-    collection: 'users',
-    depth: 0,
-    limit: 1,
-    sort: 'createdAt',
-    overrideAccess: true,
-    req,
-  });
-
-  return docs[0]?.id;
 }
 
 /**
@@ -545,7 +532,7 @@ async function addNotifications({
       kind: 'update',
       source: 'updates',
     },
-    !req.user || isManager(req.user)
+    isManager(req.user)
       ? {
           title: 'An invoice to Lumen Labs is 10 days overdue',
           link: `/collections/invoices/${links.invoice}`,

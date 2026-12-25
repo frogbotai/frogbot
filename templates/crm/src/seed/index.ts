@@ -57,8 +57,8 @@ export async function hasRecords({
 /**
  * Adds a small sales team's week: companies with logos, contacts, deals, activities
  * and tasks. Every date is an offset from `today`. It creates no login: records are
- * owned by the signed-in user, or the first user. If it fails partway, it deletes the
- * records it added, so the CRM is empty again and the seed can be retried.
+ * owned by the signed-in user. If it fails partway, it deletes the records it added,
+ * so the CRM is empty again and the seed can be retried.
  */
 export async function seed(args: SeedArgs): Promise<SeedResult> {
   const added: Added[] = [];
@@ -91,7 +91,7 @@ async function addSample(
   added: Added[],
 ): Promise<SeedResult> {
   const options = { overrideAccess: true, req };
-  const owner = req.user?.id ?? (await firstUser(req));
+  const owner = req.user?.id;
 
   const result: SeedResult = {
     companies: new Map(),
@@ -200,17 +200,4 @@ async function addSample(
   }
 
   return result;
-}
-
-async function firstUser(req: FrogBotRequest) {
-  const { docs } = await req.frogbot.find({
-    collection: 'users',
-    depth: 0,
-    limit: 1,
-    sort: 'createdAt',
-    overrideAccess: true,
-    req,
-  });
-
-  return docs[0]?.id;
 }

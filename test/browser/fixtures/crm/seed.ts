@@ -19,13 +19,19 @@ rmSync(path.resolve('media'), { recursive: true, force: true });
 
 const frogbot = await getFrogBot({ config });
 
-await frogbot.create({
+const owner = await frogbot.create({
   collection: 'users',
   data: { email: user.email, name: 'Browser Tester', password: user.password },
   overrideAccess: true,
 });
 
-const seeded: Seeded = { ...(await seed({ req: await frogbot.createRequest(), today })), frogbot };
+const seeded: Seeded = {
+  ...(await seed({
+    req: await frogbot.createRequest({ user: { ...owner, collection: 'users' } }),
+    today,
+  })),
+  frogbot,
+};
 
 await seedCompanies(seeded);
 await seedContacts(seeded);

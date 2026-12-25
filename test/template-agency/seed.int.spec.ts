@@ -90,7 +90,10 @@ describe('agency template sample records', () => {
       ownerCredentials,
     );
 
-    return { headers: { Authorization: `JWT ${body.token}` }, id: user.id };
+    return {
+      headers: { Authorization: `JWT ${body.token}` },
+      user: { ...user, collection: 'users' as const },
+    };
   }
 
   async function post(headers?: Record<string, string>, route = '/seed') {
@@ -118,9 +121,9 @@ describe('agency template sample records', () => {
   }
 
   it('fills every collection for the person loading them, with five teammates', async () => {
-    const { id } = await signUp();
+    const { user } = await signUp();
 
-    await seed({ req: await booted.frogbot.createRequest(), today });
+    await seed({ req: await booted.frogbot.createRequest({ user }), today });
 
     expect(await counts()).toEqual(FULL);
 
@@ -131,7 +134,7 @@ describe('agency template sample records', () => {
     });
 
     for (const notification of notifications) {
-      expect(notification.user).toBe(id);
+      expect(notification.user).toBe(user.id);
       expect(notification.link).toMatch(/^\/collections\/(tasks|updates|invoices)\/\w+$/);
     }
 
@@ -149,7 +152,7 @@ describe('agency template sample records', () => {
   });
 
   it('shares the sample Drive folders with a plain member', async () => {
-    await signUp();
+    const { user } = await signUp();
 
     const member = await booted.frogbot.create({
       collection: 'users',
@@ -157,7 +160,7 @@ describe('agency template sample records', () => {
       overrideAccess: true,
     });
 
-    await seed({ req: await booted.frogbot.createRequest(), today });
+    await seed({ req: await booted.frogbot.createRequest({ user }), today });
 
     const { totalDocs } = await booted.frogbot.count({
       collection: 'folders',
@@ -169,8 +172,9 @@ describe('agency template sample records', () => {
   });
 
   it('saves the three studio-wide facts as pinned team memories', async () => {
-    await signUp();
-    await seed({ req: await booted.frogbot.createRequest(), today });
+    const { user } = await signUp();
+
+    await seed({ req: await booted.frogbot.createRequest({ user }), today });
 
     const { docs } = await booted.frogbot.memory.list({ scope: 'team' });
 
@@ -179,8 +183,9 @@ describe('agency template sample records', () => {
   });
 
   it('dates every record from today, so two runs a day apart shift by exactly a day', async () => {
-    await signUp();
-    await seed({ req: await booted.frogbot.createRequest(), today });
+    const { user } = await signUp();
+
+    await seed({ req: await booted.frogbot.createRequest({ user }), today });
 
     const find = () =>
       booted.frogbot.find({
@@ -196,10 +201,11 @@ describe('agency template sample records', () => {
 
     await clearAndSeed(booted.frogbot, 'empty');
     await ensureAutonumbers(booted.frogbot);
-    await signUp();
+
+    const { user: nextDayUser } = await signUp();
 
     await seed({
-      req: await booted.frogbot.createRequest(),
+      req: await booted.frogbot.createRequest({ user: nextDayUser }),
       today: new Date(today.getTime() + DAY),
     });
 
@@ -219,11 +225,11 @@ describe('agency template sample records', () => {
   ])(
     'puts three meetings on today and the overlap on the next working day, from %s',
     async (_, iso, nextWorkingDay) => {
-      await signUp();
+      const { user } = await signUp();
 
       const day = new Date(iso);
 
-      await seed({ req: await booted.frogbot.createRequest(), today: day });
+      await seed({ req: await booted.frogbot.createRequest({ user }), today: day });
 
       const meetingsOn = async (date: Date) => {
         const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -267,8 +273,9 @@ describe('agency template sample records', () => {
   );
 
   it('gives the teammates passwords nobody knows', async () => {
-    await signUp();
-    await seed({ req: await booted.frogbot.createRequest(), today });
+    const { user } = await signUp();
+
+    await seed({ req: await booted.frogbot.createRequest({ user }), today });
 
     const { docs } = await booted.frogbot.find({
       collection: 'users',

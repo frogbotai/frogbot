@@ -48,7 +48,10 @@ describe('crm template seed', () => {
       ownerCredentials,
     );
 
-    return { headers: { Authorization: `JWT ${body.token}` }, id: user.id };
+    return {
+      headers: { Authorization: `JWT ${body.token}` },
+      user: { ...user, collection: 'users' as const },
+    };
   }
 
   async function post(headers?: Record<string, string>, route = '/seed') {
@@ -72,9 +75,9 @@ describe('crm template seed', () => {
   }
 
   it('adds 24 to 40 curated records with a logo for every company, and no QA edge case', async () => {
-    const { id } = await signUp();
+    const { user } = await signUp();
 
-    await seed({ req: await booted.frogbot.createRequest(), today });
+    await seed({ req: await booted.frogbot.createRequest({ user }), today });
 
     const { media, users, ...sample } = await counts();
     const total = Object.values(sample).reduce((sum, count) => sum + count, 0);
@@ -95,7 +98,7 @@ describe('crm template seed', () => {
 
     for (const company of companies.docs) {
       expect(company.logo).toMatchObject({ mimeType: 'image/webp' });
-      expect(company.owner).toMatchObject({ id });
+      expect(company.owner).toMatchObject({ id: user.id });
     }
 
     const titles = await Promise.all(
