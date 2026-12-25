@@ -3,11 +3,10 @@
 import type { ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
 
-import { ConfirmationDialog } from '../components/confirmation-dialog.js';
 import type { ChatDocument, ChatPlatformAdapter } from './adapter.js';
 import { ChatRowActions } from './chat-row-actions.js';
+import { DeleteChatDialog } from './delete-chat-dialog.js';
 import { RenameChatDialog } from './rename-chat-dialog.js';
-import { emitChatMutation } from './use-chats.js';
 
 export type ChatHistoryActionsProps = {
   children: ReactElement<{ children?: ReactNode }>;
@@ -24,26 +23,12 @@ export function ChatHistoryActions({
 }: ChatHistoryActionsProps) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-
-  const remove = async () => {
-    if (!adapter.deleteChat) return;
-
-    setDeleting(true);
-
-    try {
-      await adapter.deleteChat(chat.id);
-      emitChatMutation();
-      onDeleted?.(chat);
-    } finally {
-      setDeleting(false);
-    }
-  };
+  const deletable = Boolean(adapter.trashChat ?? adapter.deleteChat);
 
   return (
     <>
       <ChatRowActions
-        onDelete={adapter.deleteChat ? () => setDeleteOpen(true) : undefined}
+        onDelete={deletable ? () => setDeleteOpen(true) : undefined}
         onExport={
           adapter.exportChat
             ? () => void adapter.exportChat?.(chat.id).catch(() => undefined)
@@ -62,17 +47,13 @@ export function ChatHistoryActions({
           title={chat.title || 'Untitled'}
         />
       )}
-      {adapter.deleteChat && (
-        <ConfirmationDialog
-          description="This permanently deletes the chat and its messages."
-          loadingText="Deleting chat..."
-          onConfirm={() => void remove()}
+      {deletable && (
+        <DeleteChatDialog
+          adapter={adapter}
+          chat={chat}
+          onDeleted={onDeleted}
           onOpenChange={setDeleteOpen}
           open={deleteOpen}
-          primaryButtonText="Delete"
-          secondaryButtonText="Cancel"
-          showLoadingOverlay={deleting}
-          title="Delete chat?"
         />
       )}
     </>

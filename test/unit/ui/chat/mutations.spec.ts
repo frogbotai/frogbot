@@ -16,6 +16,20 @@ describe('chat mutations', () => {
     );
   });
 
+  it('trashes a chat by setting deletedAt', async () => {
+    const fetch = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(Response.json({})));
+
+    await createRestChatAdapter({
+      fetch: fetch as unknown as typeof globalThis.fetch,
+      ...slugs,
+    }).trashChat?.('c1');
+
+    const [url, init] = fetch.mock.calls[0] ?? [];
+
+    expect([url, init?.method]).toEqual(['/api/conversations/c1', 'PATCH']);
+    expect(JSON.parse(String(init?.body))).toEqual({ deletedAt: expect.any(String) });
+  });
+
   it('deletes a chat with one DELETE, leaving its messages to the server', async () => {
     const fetch = vi.fn(() => Promise.resolve(Response.json({})));
 

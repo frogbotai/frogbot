@@ -1,5 +1,7 @@
 import type { SanitizedChatConfig } from '../chat/types.js';
 import type { CollectionConfig, DocID } from '../collections/config/types.js';
+import { frogbotError } from '../errors/catalog.js';
+import { isFrogBotError } from '../errors/FrogBotError.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { vmsOf, vmsUnder } from './chatVMs.js';
 import type { VMAdapter } from './types.js';
@@ -10,7 +12,17 @@ function withHooks(collection: CollectionConfig): CollectionConfig {
 
   async function requireReachable(req: FrogBotRequest, id: DocID): Promise<void> {
     for (const { vm } of await vmsUnder(req, slug, [{ id, title: null }])) {
-      await req.frogbot.vm.inspect({ req, id: vm.id });
+      try {
+        await req.frogbot.vm.inspect({ req, id: vm.id });
+      } catch (cause) {
+        if (!isFrogBotError(cause, 'vm.unreachable')) throw cause;
+
+        throw frogbotError('vm.unreachable', {
+          detail:
+            "The VM server can't be reached, so nothing changed. The chat and its VM's files are still here. Try again once the server is back.",
+          cause,
+        });
+      }
     }
   }
 

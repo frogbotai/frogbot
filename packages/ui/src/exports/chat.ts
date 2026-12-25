@@ -7,6 +7,7 @@ export type {
   ChatPlatformAdapter,
   ChatRequestState,
   ChatTransportOptions,
+  ChatVMWork,
   StoredAttachment,
   ToolCallSettlement,
   UploadedAttachment,
@@ -68,6 +69,8 @@ export type { ChatContextPart } from '../chat/context-parts.js';
 export { copyMarkdown } from '../chat/copy-markdown.js';
 export type { DataPartValue, DataRenderer } from '../chat/data-part.js';
 export { DataPart } from '../chat/data-part.js';
+export type { DeleteChatDialogProps } from '../chat/delete-chat-dialog.js';
+export { DeleteChatDialog } from '../chat/delete-chat-dialog.js';
 export {
   type ChatExtensions,
   ChatExtensionsProvider,

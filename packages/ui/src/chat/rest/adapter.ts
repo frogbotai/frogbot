@@ -13,6 +13,7 @@ import {
   type ChatId,
   type ChatPage,
   type ChatPlatformAdapter,
+  type ChatVMWork,
   type StoredAttachment,
   type ToolCallSettlement,
 } from '../adapter.js';
@@ -226,8 +227,24 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
     },
     renameChat: (chatId, title) => patchChat(chatId, { title }),
     updateChatAgent: (chatId, agent) => patchChat(chatId, { agent }),
+    trashChat: async (chatId) => {
+      await chatRequest(sdk, await chatPath(chatId), {
+        method: 'PATCH',
+        body: JSON.stringify({ deletedAt: new Date().toISOString() }),
+        headers: JSON_HEADERS,
+      });
+    },
     deleteChat: async (chatId) => {
       await chatRequest(sdk, await chatPath(chatId), { method: 'DELETE' });
+    },
+    unsavedWork: async (chatId) => {
+      const params = new URLSearchParams({ 'where[id][equals]': String(chatId), trash: 'true' });
+      const { vms } = await chatRequest<{ vms: ChatVMWork[] }>(
+        sdk,
+        `/frogbot/chat/unsaved-work?${params}`,
+      );
+
+      return vms;
     },
     branchChat: async (chatId, messageId) => {
       const result = await chatRequest<{ chatId: ChatId }>(sdk, '/frogbot/chat/branch', {

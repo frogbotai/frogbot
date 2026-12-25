@@ -82,6 +82,7 @@ const SILENT_TURN_ERRORS = new Set<TurnErrorCode>([
 
 type ChatActions = {
   rename?: (title: string) => Promise<void>;
+  trash?: () => Promise<void>;
   delete?: () => Promise<void>;
 };
 
@@ -849,6 +850,18 @@ function ChatInner({
     setActiveChatId(nextChatId);
   };
 
+  const remove = async ({ id }: ChatDocument, request: () => Promise<void> | undefined) => {
+    await request();
+    emitChatMutation();
+
+    if (String(activeChatId) === String(id)) {
+      clearConversation();
+      setActiveChatId(undefined);
+    }
+
+    chats.refresh();
+  };
+
   const mutate = (chatDocument: ChatDocument): ChatActions => ({
     rename: adapter.renameChat
       ? async (title) => {
@@ -857,18 +870,11 @@ function ChatInner({
           chats.refresh();
         }
       : undefined,
+    trash: adapter.trashChat
+      ? () => remove(chatDocument, () => adapter.trashChat?.(chatDocument.id))
+      : undefined,
     delete: adapter.deleteChat
-      ? async () => {
-          await adapter.deleteChat?.(chatDocument.id);
-          emitChatMutation();
-
-          if (String(activeChatId) === String(chatDocument.id)) {
-            clearConversation();
-            setActiveChatId(undefined);
-          }
-
-          chats.refresh();
-        }
+      ? () => remove(chatDocument, () => adapter.deleteChat?.(chatDocument.id))
       : undefined,
   });
 

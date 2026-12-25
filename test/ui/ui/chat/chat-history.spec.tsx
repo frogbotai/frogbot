@@ -46,24 +46,12 @@ describe('provider-free chat shell', () => {
     expect(deriveChatTitle([], 'Fallback')).toBe('Fallback');
   });
 
-  it('deletes an active chat through confirmation and enters the new-chat state', async () => {
+  it('trashes an active chat through confirmation and enters the new-chat state', async () => {
     const user = userEvent.setup();
     const onNewChat = vi.fn();
-    const request = vi
-      .fn<typeof globalThis.fetch>()
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            docs: [{ id: 'message-1' }],
-            page: 1,
-            totalDocs: 1,
-            totalPages: 1,
-            hasNextPage: false,
-            hasPrevPage: false,
-          }),
-        ),
-      )
-      .mockResolvedValue(new Response(null, { status: 204 }));
+    const request = vi.fn<typeof globalThis.fetch>((url) =>
+      Promise.resolve(Response.json(String(url).includes('unsaved-work') ? { vms: [] } : {})),
+    );
 
     render(
       <ChatHistory
@@ -82,19 +70,23 @@ describe('provider-free chat shell', () => {
 
     await user.click(screen.getByRole('button', { name: 'Chat actions' }));
     await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Move to trash' }));
 
     await vi.waitFor(() => expect(onNewChat).toHaveBeenCalledOnce());
 
     expect(request).toHaveBeenLastCalledWith(
       '/api/chats/chat-1',
-      expect.objectContaining({ method: 'DELETE' }),
+      expect.objectContaining({ method: 'PATCH', body: expect.stringContaining('deletedAt') }),
     );
   });
 
   it('offers only the row actions the adapter supports', async () => {
     const user = userEvent.setup();
-    const { deleteChat: _delete, ...renameOnly } = createRestChatAdapter({
+    const {
+      deleteChat: _delete,
+      trashChat: _trash,
+      ...renameOnly
+    } = createRestChatAdapter({
       fetch: vi.fn<typeof globalThis.fetch>(),
       chatsSlug: 'chats',
       messagesSlug: 'messages',

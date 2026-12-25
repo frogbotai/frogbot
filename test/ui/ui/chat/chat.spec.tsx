@@ -743,7 +743,13 @@ describe('Chat', () => {
   it('hides branch, attach and row actions the adapter does not provide', () => {
     const actions = vi.fn();
 
-    setAdapter(undefined, ['uploadAttachment', 'branchChat', 'renameChat', 'deleteChat']);
+    setAdapter(undefined, [
+      'uploadAttachment',
+      'branchChat',
+      'renameChat',
+      'trashChat',
+      'deleteChat',
+    ]);
 
     state.messages = [
       { id: 'assistant', role: 'assistant', parts: [{ type: 'text', text: 'Hello' }] },

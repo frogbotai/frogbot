@@ -111,6 +111,7 @@
 @import "./chat/question-tool-render.css";
 @import "./chat/part-runs.css";
 @import "./chat/reasoning-part.css";
+@import "./chat/delete-chat-dialog.css";
 @import "./chat/rename-chat-dialog.css";
 @import "./chat/saved-image-card.css";
 @import "./chat/skill-tool-render.css";

@@ -205,7 +205,7 @@ describe("the unsaved work in a chat's VM", () => {
 
     for (const response of [await trash(chat), await remove()]) {
       expect(response.status).toBe(503);
-      expect(JSON.stringify(response.body)).toContain("The VM server can't be reached.");
+      expect(JSON.stringify(response.body)).toContain('so nothing changed');
     }
 
     const kept = await frogbot.findByID({ collection: 'chats', id: chat, overrideAccess: true });
