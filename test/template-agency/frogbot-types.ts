@@ -2252,6 +2252,7 @@ export interface CollectionQueryWidget {
       | 'updates'
       | 'playbooks'
       | 'users'
+      | 'files'
       | 'media'
       | 'exports'
       | 'imports'
@@ -2295,6 +2296,7 @@ export interface ActivityWidget {
           | 'updates'
           | 'playbooks'
           | 'users'
+          | 'files'
           | 'media'
           | 'exports'
           | 'imports'
@@ -2314,7 +2316,7 @@ export interface ActivityWidget {
  */
 export interface UploadDropzoneWidget {
   data?: {
-    excludedCollections?: ('media' | 'exports' | 'imports')[] | null;
+    excludedCollections?: ('files' | 'media' | 'exports' | 'imports')[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
