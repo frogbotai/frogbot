@@ -13,7 +13,7 @@ export const addComment = defineAction({
   input: z.object({ pageId: notionId, commentText: z.string().min(1) }),
   output: notionComment,
   idempotent: false,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const result = await client.request({
       method: 'POST',
       path: '/comments',
@@ -21,7 +21,7 @@ export const addComment = defineAction({
         parent: { page_id: input.pageId },
         rich_text: [{ text: { content: input.commentText } }],
       },
-      signal: req.signal ?? undefined,
+      signal,
     });
 
     return notionComment.parse(result);

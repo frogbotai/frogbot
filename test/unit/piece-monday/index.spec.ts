@@ -2,21 +2,14 @@ import type { FrogBotRequest as PieceRequest } from 'frogbot/pieces';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import {
-  pieceFactoryDefinition,
-  pieceInstanceTools,
-} from '../../../packages/frogbot/src/pieces/definePiece.js';
+import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import type { FrogBotRequest } from '../../../packages/frogbot/src/types/request.js';
 import {
   createItem,
   uploadFileToColumn,
 } from '../../../packages/pieces/piece-monday/src/actions.js';
 import { createMondayClient } from '../../../packages/pieces/piece-monday/src/client.js';
-import {
-  createMonday,
-  mondayActionNames,
-  mondayTriggerNames,
-} from '../../../packages/pieces/piece-monday/src/index.js';
+import { createMonday } from '../../../packages/pieces/piece-monday/src/index.js';
 import { columnUpdated, itemCreated } from '../../../packages/pieces/piece-monday/src/triggers.js';
 
 const auth = { apiToken: 'monday-test-token' };
@@ -125,14 +118,9 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('native Monday', () => {
-  it('declares the full semantic action and trigger contract with secret auth and outputs', () => {
-    const piece = createMonday({ auth });
+  it('declares secret auth, object inputs and an output for every action and trigger', () => {
     const definition = pieceFactoryDefinition(createMonday);
 
-    expect(pieceInstanceTools(piece)?.map((action) => action.slug)).toEqual(
-      mondayActionNames.map((name) => `monday_${name}`),
-    );
-    expect(Object.keys(piece.triggers)).toEqual(mondayTriggerNames);
     expect(z.toJSONSchema(definition.auth!)).toMatchObject({
       properties: { apiToken: { secret: true } },
       required: ['apiToken'],

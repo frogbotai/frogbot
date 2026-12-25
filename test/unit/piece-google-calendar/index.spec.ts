@@ -4,10 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { oauthScopes } from '../../../packages/frogbot/src/connections/oauth/scopes.js';
-import {
-  pieceFactoryDefinition,
-  pieceInstanceTools,
-} from '../../../packages/frogbot/src/pieces/definePiece.js';
+import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { googleOAuth } from '../../../packages/pieces/piece-google/src/index.js';
 import {
   calendars,
@@ -17,7 +14,6 @@ import { createGoogleCalendarClient } from '../../../packages/pieces/piece-googl
 import { googleCalendarAuth } from '../../../packages/pieces/piece-google-calendar/src/config.js';
 import {
   createGoogleCalendar,
-  googleCalendarActions,
   googleCalendarScopes,
 } from '../../../packages/pieces/piece-google-calendar/src/index.js';
 
@@ -77,6 +73,10 @@ function response(data: unknown, config: TransportConfig, status = 200) {
   };
 }
 
+function sentBody({ data }: TransportConfig) {
+  return JSON.parse(JSON.stringify(data));
+}
+
 function route(config: TransportConfig) {
   config.signal?.throwIfAborted();
   const url = String(config.url);
@@ -108,12 +108,12 @@ function route(config: TransportConfig) {
   }
 
   if (url.endsWith('/events') && config.method === 'POST') {
-    return response({ id: 'created123', ...config.data }, config);
+    return response({ id: 'created123', ...sentBody(config) }, config);
   }
 
   if (url.endsWith('/event123')) {
     if (config.method === 'DELETE') return response('', config, 204);
-    if (config.method === 'PATCH') return response({ ...existing, ...config.data }, config);
+    if (config.method === 'PATCH') return response({ ...existing, ...sentBody(config) }, config);
 
     return response(existing, config);
   }
@@ -178,12 +178,9 @@ afterEach(() => {
 });
 
 describe('native Google Calendar', () => {
-  it('declares nine semantic actions, meaningful schemas, shared identity, and secret credentials', () => {
+  it('declares meaningful schemas, shared identity, secret credentials, and no triggers', () => {
     const piece = createGoogleCalendar({ oauth: { clientId: 'client', clientSecret: 'secret' } });
 
-    expect(pieceInstanceTools(piece)?.map((action) => action.slug)).toEqual(
-      googleCalendarActions.map((slug) => `google-calendar_${slug}`),
-    );
     expect(Object.keys(piece.triggers)).toEqual([]);
 
     const definition = pieceFactoryDefinition(createGoogleCalendar);
@@ -196,25 +193,12 @@ describe('native Google Calendar', () => {
     ]);
     expect(
       definition.oauth?.toAuth?.({ tokens: { access_token: 'access', refresh_token: 'refresh' } }),
-    ).toEqual({ accessToken: 'access', refreshToken: 'refresh' });
-    expect(definition.oauth?.toAuth?.({ tokens: { access_token: 'access' } })).toEqual({
-      accessToken: 'access',
-      refreshToken: undefined,
-    });
+    ).toEqual({ accessToken: 'access' });
     expect(definition.auth).toBe(googleCalendarAuth);
     expect(z.toJSONSchema(googleCalendarAuth)).toMatchObject({
-      properties: {
-        accessToken: { secret: true },
-        refreshToken: { secret: true },
-      },
+      properties: { accessToken: { secret: true } },
     });
     expect(() => createGoogleCalendarClient({ auth: {} })).toThrow();
-
-    const client = createGoogleCalendarClient({ auth: { ...auth, refreshToken: 'refresh-test' } });
-
-    expect(client.context._options.auth).toMatchObject({
-      credentials: { access_token: auth.accessToken, refresh_token: 'refresh-test' },
-    });
 
     for (const action of definition.actions) {
       expect(z.toJSONSchema(action.input).type).toBe('object');
@@ -437,7 +421,7 @@ describe('native Google Calendar', () => {
         start: { date: null, dateTime: '2026-09-12T10:15:00Z', timeZone: 'America/New_York' },
       },
     });
-    expect(lastCall().data).not.toHaveProperty('end');
+    expect(sentBody(lastCall())).not.toHaveProperty('end');
     await expect(
       calendar.updateEvent({ input: { ...reference, startDateTime: '2026-09-12T12:00:00Z' }, req }),
     ).rejects.toThrow('End date must be after start date.');
@@ -538,9 +522,9 @@ describe('native Google Calendar', () => {
   });
 
   it('paginates writable calendar choices and tolerates empty calendar/color responses', async () => {
-    const { client, req } = await fixture();
+    const { client } = await fixture();
 
-    expect(await calendars('writer')({ client, req })).toHaveLength(2);
+    expect(await calendars('writer')({ client })).toHaveLength(2);
     expect(transport.mock.calls.map(([config]) => config.params)).toEqual([
       expect.objectContaining({ maxResults: 250, minAccessRole: 'writer' }),
       expect.objectContaining({ pageToken: 'page-two', minAccessRole: 'writer' }),
@@ -548,11 +532,11 @@ describe('native Google Calendar', () => {
 
     transport.mockImplementationOnce((config) => Promise.resolve(response({}, config)));
 
-    expect(await calendars()({ client, req })).toEqual([]);
+    expect(await calendars()({ client })).toEqual([]);
 
     transport.mockImplementationOnce((config) => Promise.resolve(response({}, config)));
 
-    expect(await colors({ client, req })).toEqual([]);
+    expect(await colors({ client })).toEqual([]);
   });
 
   it.each([
@@ -607,20 +591,42 @@ describe('native Google Calendar', () => {
     },
   );
 
+  it("rejects with Google's own refusal instead of trying to refresh the token", async () => {
+    const client = createGoogleCalendarClient({ auth: { ...auth, refreshToken: 'refresh-test' } });
+
+    transport.mockImplementationOnce((config) =>
+      Promise.reject(
+        Object.assign(new Error('Insufficient Permission'), {
+          config,
+          response: response({ reason: 'insufficientPermissions' }, config, 403),
+        }),
+      ),
+    );
+
+    await expect(client.events.get(reference)).rejects.toThrow('Insufficient Permission');
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+
   it('propagates cancellation before calls and between read/write requests', async () => {
     const controller = new AbortController();
     const { calendar, client, req } = await fixture(controller.signal);
     await calendar.getEvent({ input: reference, req });
+    const { signal } = lastCall();
 
-    expect(lastCall().signal).toBe(controller.signal);
+    expect(signal?.aborted).toBe(false);
 
     controller.abort(new Error('Cancelled by caller'));
+
+    expect(signal?.reason).toBe(controller.signal.reason);
+
     transport.mockClear();
 
     await expect(calendar.getEvent({ input: reference, req })).rejects.toThrow(
       'Cancelled by caller',
     );
-    await expect(colors({ client, req })).rejects.toThrow('Cancelled by caller');
+    await expect(colors({ client, signal: controller.signal })).rejects.toThrow(
+      'Cancelled by caller',
+    );
     expect(transport).not.toHaveBeenCalled();
 
     const next = new AbortController();
@@ -641,50 +647,60 @@ describe('native Google Calendar', () => {
     expect(transport).toHaveBeenCalledTimes(1);
   });
 
-  it.each(googleCalendarActions.filter((slug) => slug !== 'customApiCall'))(
-    '%s forwards transport failures and request cancellation',
-    async (slug) => {
-      const inputs = {
-        addAttendees: { ...reference, attendees: ['guest@example.com'] },
-        createQuickEvent: { calendarId: reference.calendarId, text: 'Lunch tomorrow' },
-        createEvent: { calendarId: reference.calendarId, title: 'Meeting', startDateTime: start },
-        listEvents: { calendarId: reference.calendarId },
-        updateEvent: { ...reference, title: 'Updated' },
-        deleteEvent: reference,
-        findFreeBusyPeriods: {
-          calendarIds: [reference.calendarId],
-          startDate: start,
-          endDate: end,
-        },
-        getEvent: reference,
-      };
+  it.each(
+    pieceFactoryDefinition(createGoogleCalendar)
+      .actions.map(({ slug }) => slug)
+      .filter((slug) => slug !== 'customApiCall'),
+  )('%s forwards transport failures and request cancellation', async (slug) => {
+    const inputs: Record<string, unknown> = {
+      addAttendees: { ...reference, attendees: ['guest@example.com'] },
+      createQuickEvent: { calendarId: reference.calendarId, text: 'Lunch tomorrow' },
+      createEvent: { calendarId: reference.calendarId, title: 'Meeting', startDateTime: start },
+      listEvents: { calendarId: reference.calendarId },
+      updateEvent: { ...reference, title: 'Updated' },
+      deleteEvent: reference,
+      findFreeBusyPeriods: {
+        calendarIds: [reference.calendarId],
+        startDate: start,
+        endDate: end,
+      },
+      getEvent: reference,
+    };
 
-      const controller = new AbortController();
-      const { calendar, req } = await fixture(controller.signal);
-      const error = new Error('Provider unavailable');
-      transport.mockRejectedValueOnce(error);
+    const controller = new AbortController();
+    const { calendar, req } = await fixture(controller.signal);
+    const run = calendar[slug as keyof typeof calendar] as (args: {
+      input: unknown;
+      req: typeof req;
+    }) => Promise<unknown>;
 
-      await expect(calendar[slug]({ input: inputs[slug] as never, req })).rejects.toBe(error);
-      expect(lastCall().signal).toBe(controller.signal);
+    const error = new Error('Provider unavailable');
+    transport.mockRejectedValueOnce(error);
 
-      controller.abort(new Error('Caller cancelled'));
-      transport.mockClear();
+    await expect(run({ input: inputs[slug], req })).rejects.toBe(error);
 
-      await expect(calendar[slug]({ input: inputs[slug] as never, req })).rejects.toThrow(
-        'Caller cancelled',
-      );
-      expect(transport).not.toHaveBeenCalled();
-    },
-  );
+    const { signal } = lastCall();
+
+    expect(signal?.aborted).toBe(false);
+
+    controller.abort(new Error('Caller cancelled'));
+
+    expect(signal?.reason).toBe(controller.signal.reason);
+
+    transport.mockClear();
+
+    await expect(run({ input: inputs[slug], req })).rejects.toThrow('Caller cancelled');
+    expect(transport).not.toHaveBeenCalled();
+  });
 
   it('propagates calendar and color option lookup failures', async () => {
-    const { client, req } = await fixture();
+    const { client } = await fixture();
     const error = new Error('Options unavailable');
 
     for (const load of [calendars(), colors]) {
       transport.mockRejectedValueOnce(error);
 
-      await expect(load({ client, req })).rejects.toBe(error);
+      await expect(load({ client })).rejects.toBe(error);
     }
   });
 });

@@ -1,5 +1,5 @@
-import { PDFDocument, StandardFonts } from 'pdf-lib';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { degrees, PDFDocument, PDFPage, StandardFonts } from 'pdf-lib';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@frogbotai/gateway', () => ({ calculateModelCostUSD: vi.fn() }));
 
@@ -111,6 +111,8 @@ beforeEach(async () => {
   );
 });
 
+afterEach(() => vi.restoreAllMocks());
+
 describe('pdf', () => {
   it('registers every upstream action under semantic names', () => {
     const piece = createPdf();
@@ -189,6 +191,68 @@ describe('pdf', () => {
     });
 
     expect((await PDFDocument.load(files.get(image.id as string)!.data)).getPageCount()).toBe(2);
+  });
+});
+
+describe('stamping a rotated page', () => {
+  it.each([
+    { angle: 0, turn: 0, text: { x: 20, y: 370 }, image: { x: 20, y: 320 } },
+    { angle: 90, turn: 90, text: { x: 30, y: 20 }, image: { x: 80, y: 20 } },
+    { angle: 180, turn: 180, text: { x: 180, y: 30 }, image: { x: 180, y: 80 } },
+    { angle: 270, turn: -90, text: { x: 170, y: 380 }, image: { x: 120, y: 380 } },
+    { angle: -90, turn: -90, text: { x: 170, y: 380 }, image: { x: 120, y: 380 } },
+  ])(
+    'draws from the corner a reader sees on a page turned $angle degrees',
+    async ({ angle, turn, ...expected }) => {
+      const document = await PDFDocument.create();
+
+      document.addPage([200, 400]).setRotation(degrees(angle));
+
+      files.set('turned', {
+        data: Buffer.from(await document.save()),
+        filename: 'turned.pdf',
+        mimeType: 'application/pdf',
+      });
+
+      const drawText = vi.spyOn(PDFPage.prototype, 'drawText');
+      const drawImage = vi.spyOn(PDFPage.prototype, 'drawImage');
+      const piece = createPdf();
+      const position = { distanceFromLeft: 20, distanceFromTop: 30 };
+
+      await piece.stampPdfText({
+        input: { file: 'turned', items: [{ ...position, text: 'stamp' }] },
+        req: req as never,
+      });
+
+      await piece.stampPdfImages({
+        input: { file: 'turned', items: [{ ...position, image: 'image', scale: 50 }] },
+        req: req as never,
+      });
+
+      expect(drawText.mock.calls[0]?.[1]).toMatchObject({
+        ...expected.text,
+        rotate: degrees(turn),
+      });
+      expect(drawImage.mock.calls[0]?.[1]).toMatchObject({
+        ...expected.image,
+        width: 50,
+        height: 50,
+        rotate: degrees(turn),
+      });
+    },
+  );
+});
+
+describe('pdf failures', () => {
+  it('keeps the code of a file that was not found', async () => {
+    findByID.mockRejectedValueOnce(Object.assign(new Error('Not Found'), { status: 404 }));
+
+    await expect(
+      createPdf().countPdfPages({ input: { file: 'gone' }, req: req as never }),
+    ).rejects.toMatchObject({
+      code: 'chat.file-not-found',
+      message: "File 'file:gone' not found.",
+    });
   });
 });
 

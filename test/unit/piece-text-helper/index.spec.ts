@@ -1,11 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('frogbot/pieces', async () => {
-  const { createPieceHelpers, definePiece } =
-    await import('../../../packages/frogbot/src/pieces/definePiece.js');
-
-  return { createPieceHelpers, definePiece };
-});
+import { describe, expect, it } from 'vitest';
 
 import { createTextHelper } from '../../../packages/pieces/piece-text-helper/src/index.js';
 

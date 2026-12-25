@@ -42,10 +42,7 @@ const comment = {
   user: { gid: '4', resource_type: 'user' },
 };
 
-function delivery(
-  data: unknown,
-  { key = secret, signal }: { key?: string; signal?: AbortSignal } = {},
-) {
+function delivery(data: unknown, { key = secret }: { key?: string } = {}) {
   const raw = JSON.stringify(data);
 
   return {
@@ -54,7 +51,6 @@ function delivery(
       'x-hook-signature': createHmac('sha256', key).update(raw).digest('hex'),
     }),
     arrayBuffer: () => Promise.resolve(new TextEncoder().encode(raw).buffer),
-    signal,
   } as unknown as FrogBotRequest;
 }
 
@@ -253,7 +249,8 @@ describe('Asana webhook triggers: run', () => {
         input,
         client,
         options: {},
-        req: delivery({ events: [added] }, { signal: controller.signal }),
+        req: delivery({ events: [added] }),
+        signal: controller.signal,
         state,
       }),
     ).rejects.toThrow('Stopped.');

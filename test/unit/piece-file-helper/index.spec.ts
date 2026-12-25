@@ -86,7 +86,13 @@ describe('file-helper', () => {
         req,
         input: { content: '6869', fileName: 'hello.txt', encoding: 'hex' },
       }),
-    ).resolves.toEqual({ id: 'saved-1', filename: 'hello.txt', url: '/api/files/hello.txt' });
+    ).resolves.toEqual({
+      id: 'saved-1',
+      filename: 'hello.txt',
+      mimeType: 'text/plain',
+      size: 2,
+      url: '/api/files/hello.txt',
+    });
     expect(create).toHaveBeenCalledWith({
       collection: 'files',
       data: {},
@@ -168,27 +174,49 @@ describe('file-helper', () => {
       piece.unzipFile({ req: extracted.req, input: { file: 'archive', maxResults: 1 } }),
     ).resolves.toEqual([
       {
-        file: { id: 'saved-1', filename: 'one.txt', url: '/api/files/one.txt' },
+        file: {
+          id: 'saved-1',
+          filename: 'one.txt',
+          mimeType: 'text/plain',
+          size: 3,
+          url: '/api/files/one.txt',
+        },
         filePath: 'folder/one.txt',
       },
     ]);
     expect(extracted.create.mock.calls[0]?.[0].file.data).toEqual(Buffer.from('one'));
   });
 
-  it('enforces ZIP entry limits and required passwords', async () => {
-    const source = fixture();
-    const piece = createFileHelper();
+  it.each(['zipcrypto', 'aes-256'] as const)(
+    'encrypts a ZIP whenever a password is given, with %s',
+    async (encryptionMethod) => {
+      const source = fixture();
+      const piece = createFileHelper();
 
-    await expect(
-      piece.zipFiles({
+      await piece.zipFiles({
         req: source.req,
         input: {
           files: [{ file: 'source' }],
           outputFileName: 'archive.zip',
-          usePassword: true,
+          password: 'secret',
+          encryptionMethod,
         },
-      }),
-    ).rejects.toThrow('password');
+      });
+
+      const { req } = fixture({ bytes: source.create.mock.calls[0]?.[0].file.data as Buffer });
+
+      await expect(piece.unzipFile({ req, input: { file: 'archive' } })).rejects.toThrow(
+        'encrypted entry',
+      );
+      await expect(
+        piece.unzipFile({ req, input: { file: 'archive', password: 'secret' } }),
+      ).resolves.toMatchObject([{ filePath: 'source.txt' }]);
+    },
+  );
+
+  it('enforces ZIP entry limits', async () => {
+    const source = fixture();
+    const piece = createFileHelper();
 
     await piece.zipFiles({
       req: source.req,

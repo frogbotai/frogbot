@@ -8,9 +8,9 @@ vi.mock('../../../packages/frogbot/src/getFrogBot.js', () => ({
 }));
 
 import { pieceActionDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
-import { createGraphql, graphqlActions } from '../../../packages/pieces/piece-graphql/src/index.js';
+import { createGraphql } from '../../../packages/pieces/piece-graphql/src/index.js';
 
-const graphql = createGraphql();
+const graphql = createGraphql({ allowPrivateNetwork: true });
 const servers: ReturnType<typeof createServer>[] = [];
 
 async function listen(server: ReturnType<typeof createServer>) {
@@ -33,7 +33,6 @@ afterEach(() =>
 
 describe('graphql', () => {
   it('exposes the semantic action name', () => {
-    expect(graphqlActions).toEqual(['sendRequest']);
     expect(graphql.sendRequest).toBeTypeOf('function');
 
     const definition = pieceActionDefinition(graphql.sendRequest);
@@ -54,6 +53,26 @@ describe('graphql', () => {
         req: {} as never,
       }),
     ).rejects.toThrow('URL must use HTTP or HTTPS.');
+  });
+
+  it('refuses a private address unless the piece allows it', async () => {
+    let requests = 0;
+
+    const server = createServer((_req, res) => {
+      requests += 1;
+      res.end('{"data":{"frog":"bot"}}');
+    });
+
+    const port = await listen(server);
+
+    await expect(
+      createGraphql().sendRequest({
+        input: { method: 'GET', url: `http://127.0.0.1:${port}/graphql`, query: '{ frog }' },
+        req: {} as never,
+      }),
+    ).rejects.toThrow('private, loopback or link-local address');
+
+    expect(requests).toBe(0);
   });
 
   it('maps a GraphQL request and returns the complete response', async () => {
@@ -104,44 +123,6 @@ describe('graphql', () => {
     });
   });
 
-  it('routes an HTTP request through an authenticated proxy', async () => {
-    const proxy = createServer((req, res) => {
-      const chunks: Buffer[] = [];
-
-      req.on('data', (chunk) => chunks.push(chunk));
-
-      req.on('end', () => {
-        res.writeHead(200, { 'content-type': 'application/json' });
-
-        res.end(
-          JSON.stringify({
-            url: req.url,
-            authorization: req.headers['proxy-authorization'],
-            request: JSON.parse(Buffer.concat(chunks).toString()),
-          }),
-        );
-      });
-    });
-
-    const port = await listen(proxy);
-
-    const result = await graphql.sendRequest({
-      input: {
-        url: 'http://graphql.example/query',
-        query: '{ frog }',
-        useProxy: true,
-        proxySettings: { host: '127.0.0.1', port, username: 'frog', password: 'secret' },
-      },
-      req: {} as never,
-    });
-
-    expect(result.body).toEqual({
-      url: 'http://graphql.example/query',
-      authorization: `Basic ${Buffer.from('frog:secret').toString('base64')}`,
-      request: { query: '{ frog }' },
-    });
-  });
-
   it('encodes GET operations in the URL without a request body', async () => {
     const server = createServer((req, res) => {
       const chunks: Buffer[] = [];
@@ -176,6 +157,38 @@ describe('graphql', () => {
     );
     expect(responseUrl.searchParams.get('variables')).toBe('{"name":"bot"}');
     expect(result.body).toMatchObject({ data: { bytes: 0 } });
+  });
+
+  it('sends one content type, the caller’s own when it has one', async () => {
+    const contentTypes: (string | undefined)[] = [];
+
+    const server = createServer((req, res) => {
+      contentTypes.push(req.headers['content-type']);
+      res.end('{"data":{}}');
+    });
+
+    const url = `http://127.0.0.1:${await listen(server)}`;
+    const headers = { 'Content-Type': 'application/graphql+json' };
+
+    await graphql.sendRequest({ input: { url, query: '{ frog }' }, req: {} as never });
+    await graphql.sendRequest({ input: { url, headers, query: '{ frog }' }, req: {} as never });
+
+    expect(contentTypes).toEqual(['application/json', 'application/graphql+json']);
+  });
+
+  it('gives up on a response that is still arriving after the timeout', async () => {
+    const server = createServer((_req, res) => {
+      res.write('{"data":');
+    });
+
+    const port = await listen(server);
+
+    await expect(
+      graphql.sendRequest({
+        input: { url: `http://127.0.0.1:${port}`, query: '{ frog }', timeout: 0.1 },
+        req: {} as never,
+      }),
+    ).rejects.toThrow('GraphQL request failed: The operation was aborted due to timeout');
   });
 
   it('throws a useful error for a failed response', async () => {

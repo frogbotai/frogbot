@@ -45,7 +45,7 @@
     cursor: default;
   }
 
-  .fb-page-context-button__trigger--open {
+  .fb-page-context-button__trigger[data-state="open"] {
     background-color: var(--color-bg-transparent-hover);
   }
 
@@ -55,17 +55,12 @@
   }
 
   .fb-page-context-button__menu {
-    position: fixed;
-    z-index: 50;
     display: flex;
     width: 400px;
     max-width: calc(100vw - 16px);
     flex-direction: column;
     padding: 1rem 0;
-    border: 1px solid var(--color-border);
     border-radius: var(--fb-radius-lg);
-    background-color: var(--color-bg-elevated);
-    box-shadow: var(--elevation-400-menu-panel);
   }
 
   .fb-page-context-button__header {

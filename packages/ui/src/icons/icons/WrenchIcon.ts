@@ -12,17 +12,9 @@ export const wrenchIcon: IconNode = [
     'path',
     {
       d: 'M10.5 14.5L16.6716 20.6716C17.7761 21.7761 19.567 21.7761 20.6716 20.6716C21.7761 19.567 21.7761 17.7761 20.6716 16.6716L14.5 10.5',
-      strokeLinecap: 'round',
     },
   ],
-  [
-    'path',
-    {
-      d: 'M18.491 18.5H18.5',
-      strokeLinecap: 'round',
-      strokeLinejoin: 'round',
-    },
-  ],
+  ['path', { d: 'M18.491 18.5H18.5' }],
 ];
 
 const WrenchIcon = createLucideIcon('WrenchIcon', wrenchIcon);

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
-import { createJira, jiraActions } from '../../../packages/pieces/piece-jira/src/index.js';
+import { createJira } from '../../../packages/pieces/piece-jira/src/index.js';
 import {
   api,
   basic,
@@ -31,15 +31,12 @@ function sent(call: Call | undefined) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Jira actions', () => {
-  it('registers the upstream actions and a custom API call', () => {
-    const definition = pieceFactoryDefinition(createJira);
-
-    expect(definition).toMatchObject({
+  it('names itself and its admin group', () => {
+    expect(pieceFactoryDefinition(createJira)).toMatchObject({
       slug: 'jira',
       label: 'Jira',
       admin: { group: 'Productivity' },
     });
-    expect(definition.actions.map((action) => action.slug)).toEqual([...jiraActions]);
   });
 
   it('createIssue posts the fields, then reads the new issue', async () => {

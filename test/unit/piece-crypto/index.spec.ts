@@ -16,11 +16,11 @@ import { createCrypto } from '../../../packages/pieces/piece-crypto/src/index.js
 const crypto = createCrypto();
 const req = {} as never;
 
-function fileRequest(findByID: unknown, create: unknown) {
+function fileRequest(findByID: unknown, create: unknown, signal?: AbortSignal) {
   const request: Record<string, unknown> = {
     url: 'https://app.test/action',
     headers: new Headers({ authorization: 'Bearer token', cookie: 'session=private' }),
-    signal: undefined,
+    signal,
     frogbot: {
       config: {
         files: { slug: 'files' },
@@ -153,7 +153,12 @@ describe('crypto', () => {
       req: request,
     });
 
-    expect(result).toEqual({ success: true, filename: 'input.txt.pgp', file: 'encrypted-file' });
+    expect(result).toEqual({
+      id: 'encrypted-file',
+      filename: 'input.txt.pgp',
+      mimeType: 'application/pgp-encrypted',
+      size: create.mock.calls[0]?.[0].file.data.length,
+    });
     expect(findByID).toHaveBeenCalledWith({
       collection: 'files',
       id: 'source-file',
@@ -174,7 +179,7 @@ describe('crypto', () => {
     });
   });
 
-  it('returns an error result when the stored file is unavailable', async () => {
+  it('rejects when the stored file is unavailable', async () => {
     const { publicKey } = await generateKey({
       type: 'ecc',
       curve: 'curve25519Legacy',
@@ -191,11 +196,29 @@ describe('crypto', () => {
           create,
         ),
       }),
-    ).resolves.toEqual({ success: false, error: "File 'file:missing-file' is unavailable." });
+    ).rejects.toThrow("File 'file:missing-file' is unavailable.");
     expect(create).not.toHaveBeenCalled();
   });
 
-  it('returns the upstream error result for encryption failures', async () => {
+  it('rejects with the reason when the run stops while it reads the file', async () => {
+    const controller = new AbortController();
+    const create = vi.fn();
+    const findByID = () => {
+      controller.abort(new Error('Stopped by the person.'));
+
+      return Promise.resolve({ id: 'source-file', filename: 'input.txt' });
+    };
+
+    await expect(
+      crypto.encryptFile({
+        input: { file: 'source-file', publicKey: 'unused' },
+        req: fileRequest(findByID, create, controller.signal),
+      }),
+    ).rejects.toThrow('Stopped by the person.');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('rejects without a files collection', async () => {
     await expect(
       crypto.encryptFile({
         input: { file: 'source-file', publicKey: 'invalid' },
@@ -205,10 +228,6 @@ describe('crypto', () => {
           frogbot: { config: { files: undefined } },
         } as never,
       }),
-    ).resolves.toEqual({
-      success: false,
-      error:
-        '[frogbot] Crypto requires a files collection. Add an upload collection with `file: true`.',
-    });
+    ).rejects.toThrow('requires a files collection');
   });
 });

@@ -103,6 +103,13 @@ describe('GitLab webhook verification', () => {
         ),
       },
     ],
+    [
+      'text after the signature',
+      {
+        ...signed(),
+        'webhook-signature': `${sign('msg_2KWPBgLlAfxdpx2AI54pPJ85f4W', Math.floor(Date.now() / 1000))},junk`,
+      },
+    ],
     ['no webhook-id', { ...signed(), 'webhook-id': '' }],
     ['a wrong secret token', { 'x-gitlab-token': 'gitlab-secret-tokem' }],
     ['no credentials', {}],

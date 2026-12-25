@@ -1,4 +1,4 @@
-import type { FrogBotRequest } from 'frogbot/pieces';
+import { fetchWithRetry } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { asanaAuth } from './config.js';
@@ -18,8 +18,6 @@ export type AsanaRequest = {
 export type AsanaClient = ReturnType<typeof createAsanaClient>;
 
 export const asanaApi = 'https://app.asana.com/api/1.0';
-
-const maxRetries = 3;
 
 const asanaErrorBody = z.object({
   errors: z.array(z.object({ message: z.string().optional() })).optional(),
@@ -64,30 +62,6 @@ async function failure(response: Response) {
   );
 }
 
-function retryDelay(header: string | null) {
-  const seconds = Number(header ?? 1);
-
-  return Number.isFinite(seconds) ? Math.min(Math.max(seconds, 0), 120) * 1000 : 1000;
-}
-
-function wait(ms: number, signal?: AbortSignal) {
-  return new Promise<void>((resolve, reject) => {
-    signal?.throwIfAborted();
-
-    const abort = () => {
-      clearTimeout(timer);
-      reject(signal?.reason instanceof Error ? signal.reason : new Error('Aborted.'));
-    };
-
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', abort);
-      resolve();
-    }, ms);
-
-    signal?.addEventListener('abort', abort, { once: true });
-  });
-}
-
 export function createAsanaClient({ auth }: { auth: unknown }) {
   const authorization = `Bearer ${asanaAuth.parse(auth).accessToken}`;
 
@@ -105,35 +79,23 @@ export function createAsanaClient({ auth }: { auth: unknown }) {
   }
 
   async function json(request: AsanaRequest): Promise<unknown> {
-    const target = url(request);
+    const response = await fetchWithRetry(url(request), {
+      method: request.method ?? 'GET',
+      headers: {
+        authorization,
+        accept: 'application/json',
+        ...(request.body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      body: request.body === undefined ? undefined : JSON.stringify({ data: request.body }),
+      redirect: 'error',
+      signal: request.signal,
+    });
 
-    for (let attempt = 0; ; attempt++) {
-      const result = await fetch(target, {
-        method: request.method ?? 'GET',
-        headers: {
-          authorization,
-          accept: 'application/json',
-          ...(request.body === undefined ? {} : { 'content-type': 'application/json' }),
-        },
-        body: request.body === undefined ? undefined : JSON.stringify({ data: request.body }),
-        redirect: 'error',
-        signal: request.signal,
-      });
+    if (!response.ok) throw await failure(response);
 
-      if (result.ok) {
-        const text = result.status === 204 ? '' : await result.text();
+    const text = response.status === 204 ? '' : await response.text();
 
-        return text ? JSON.parse(text) : undefined;
-      }
-
-      if (result.status === 429 && attempt < maxRetries) {
-        await result.body?.cancel();
-        await wait(retryDelay(result.headers.get('retry-after')), request.signal);
-        continue;
-      }
-
-      throw await failure(result);
-    }
+    return text ? JSON.parse(text) : undefined;
   }
 
   async function data<T>(schema: z.ZodType<T>, request: AsanaRequest): Promise<T> {
@@ -147,10 +109,4 @@ export function createAsanaClient({ auth }: { auth: unknown }) {
       headers.set('authorization', authorization);
     },
   };
-}
-
-export function signal(req: FrogBotRequest) {
-  req.signal?.throwIfAborted();
-
-  return req.signal ?? undefined;
 }

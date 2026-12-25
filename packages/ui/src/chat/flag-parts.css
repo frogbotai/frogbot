@@ -19,6 +19,7 @@
   .fb-flag-part__preview {
     display: -webkit-box;
     overflow: hidden;
+    padding-bottom: 0.75rem;
     white-space: pre-wrap;
     overflow-wrap: break-word;
     font-family: var(--fb-font-mono);
@@ -27,10 +28,6 @@
     opacity: 0.9;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 6;
-  }
-
-  .fb-flag-part__preview--prompt {
-    padding-bottom: 0.75rem;
   }
 
   .fb-flag-part__label {

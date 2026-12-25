@@ -2,12 +2,8 @@ import type { FrogBotRequest } from 'frogbot';
 import { pieceConformance } from 'frogbot/pieces/test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { pieceInstanceTools } from '../../../packages/frogbot/src/pieces/definePiece.js';
-import {
-  airtableActions,
-  airtableTriggers,
-  createAirtable,
-} from '../../../packages/pieces/piece-airtable/src/index.js';
+import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
+import { createAirtable } from '../../../packages/pieces/piece-airtable/src/index.js';
 
 const auth = { personalAccessToken: 'pat-test' };
 const table = {
@@ -129,14 +125,7 @@ afterEach(() => {
 });
 
 describe('native Airtable', () => {
-  it('declares the complete native inventory and validates auth', () => {
-    const { piece } = request();
-
-    expect(pieceInstanceTools(piece)?.map(({ slug }) => slug)).toEqual(
-      airtableActions.map((slug) => `airtable_${slug}`),
-    );
-    expect(airtableActions).toHaveLength(15);
-    expect(Object.keys(piece.triggers)).toEqual(airtableTriggers);
+  it('validates auth', () => {
     expect(() => createAirtable({ auth: { personalAccessToken: '' } })).toThrow();
   });
 
@@ -263,6 +252,38 @@ describe('native Airtable', () => {
     ).rejects.toThrow('[frogbot] Airtable API request failed (422)');
   });
 
+  it('finds the records of every page', async () => {
+    const second = { ...record, id: 'rec2' };
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(response({ records: [record], offset: 'next' }))
+      .mockResolvedValueOnce(response({ records: [second] }));
+
+    vi.stubGlobal('fetch', fetch);
+
+    const { piece, req } = request();
+
+    await expect(
+      piece.findRecords({
+        input: {
+          baseId: 'app1',
+          tableId: 'tbl1',
+          searchField: 'Name',
+          searchValue: 'Alpha',
+          viewId: 'viw1',
+        },
+        req,
+      }),
+    ).resolves.toEqual([record, second]);
+
+    const queries = fetch.mock.calls.map(([url]) => Object.fromEntries(new URL(url).searchParams));
+
+    expect(queries).toEqual([
+      { view: 'viw1', filterByFormula: 'FIND("Alpha",{Name})' },
+      { view: 'viw1', filterByFormula: 'FIND("Alpha",{Name})', offset: 'next' },
+    ]);
+  });
+
   it('rejects malformed record responses', async () => {
     const { piece, req } = request();
 
@@ -316,10 +337,11 @@ describe('native Airtable', () => {
 
   it('runs every dynamic action option callback', async () => {
     const { transport } = installTransport();
+    const { actions } = pieceFactoryDefinition(createAirtable);
 
     await pieceConformance(createAirtable, {
       factoryOptions: { auth },
-      actions: airtableActions.map((slug) => ({ slug, input: {}, expect: { error: /./ } })),
+      actions: actions.map(({ slug }) => ({ slug, input: {}, expect: { error: /./ } })),
       options: [
         {
           action: 'createRecord',

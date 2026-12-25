@@ -3,10 +3,7 @@ import { readFileSync } from 'node:fs';
 import { pieceConformance } from 'frogbot/pieces/test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  pieceFactoryDefinition,
-  pieceInstanceTools,
-} from '../../../packages/frogbot/src/pieces/definePiece.js';
+import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import {
   FigmaClient,
   figmaDocsLink,
@@ -15,7 +12,6 @@ import {
 } from '../../../packages/pieces/piece-figma/src/client.js';
 import {
   createFigma,
-  figmaActions,
   figmaOAuth,
   figmaScopes,
 } from '../../../packages/pieces/piece-figma/src/index.js';
@@ -30,14 +26,11 @@ afterEach(() => {
 });
 
 describe('Figma piece contract', () => {
-  it('lists six actions, two of them read-only, and no triggers', () => {
+  it('marks two actions read-only, describes every one, and has no triggers', () => {
     const definition = pieceFactoryDefinition(createFigma);
-    const tools = pieceInstanceTools(createFigma({ auth: { accessToken: 'token' } }))!;
 
-    expect(definition.actions.map((action) => action.slug)).toEqual(figmaActions);
     expect(definition.triggers ?? []).toEqual([]);
     expect(definition.icon).toBe('brand-figma');
-    expect(tools.map((tool) => tool.slug)).toEqual(figmaActions.map((slug) => `figma_${slug}`));
 
     for (const action of definition.actions.filter((item) => item.slug !== 'customApiCall')) {
       const reads = action.slug === 'findFrame' || action.slug === 'inspectNode';
@@ -61,7 +54,6 @@ describe('Figma piece contract', () => {
     expect('account' in figmaOAuth).toBe(false);
     expect(figmaOAuth.toAuth({ tokens: { access_token: 'figu_x', refresh_token: 'r' } })).toEqual({
       accessToken: 'figu_x',
-      refreshToken: 'r',
       tokenType: 'oauth',
     });
   });
@@ -370,11 +362,11 @@ describe('errors', () => {
       }),
     );
 
-    expect(error.reason).toBe('seat-limit');
+    expect(error.reason).toBe('monthly-limit');
     expect(error.message).toMatch(
       /monthly limit.*Full or Dev seat: https:\/\/www\.figma\.com\/upgrade.*20 days/,
     );
-    expect(error.message).toContain(figmaDocsLink('seat-limit'));
+    expect(error.message).toContain(figmaDocsLink('monthly-limit'));
   });
 
   it('a View or Collab seat out of its monthly calls near the reset still hears about seats', async () => {
@@ -386,7 +378,7 @@ describe('errors', () => {
       }),
     );
 
-    expect(error.reason).toBe('seat-limit');
+    expect(error.reason).toBe('monthly-limit');
     expect(error.message).toMatch(/Full or Dev seat: https:\/\/www\.figma\.com\/upgrade.*12 hours/);
   });
 
@@ -398,7 +390,7 @@ describe('errors', () => {
       'not-found',
       'render-failed',
       'rate-limited',
-      'seat-limit',
+      'monthly-limit',
       'download-failed',
       'failed',
     ];

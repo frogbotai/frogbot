@@ -5,22 +5,17 @@ import type { FrogBotRequest } from 'frogbot';
 import { pieceConformance } from 'frogbot/pieces/test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  pieceFactoryDefinition,
-  pieceInstanceTools,
-} from '../../../packages/frogbot/src/pieces/definePiece.js';
+import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import {
   addRoleToMember,
   sendMessage,
 } from '../../../packages/pieces/piece-discord/src/actions.js';
 import { createDiscordClient } from '../../../packages/pieces/piece-discord/src/client.js';
 import { discordOptions } from '../../../packages/pieces/piece-discord/src/config.js';
-import {
-  createDiscord,
-  discordActions,
-  discordTriggers,
-} from '../../../packages/pieces/piece-discord/src/index.js';
+import { createDiscord } from '../../../packages/pieces/piece-discord/src/index.js';
 import { conformanceChannelState } from '../frogbot/pieces/channelState.js';
+
+const { actions, triggers = [] } = pieceFactoryDefinition(createDiscord);
 
 const req = (auth = { botToken: 'discord_test_token' }) =>
   ({
@@ -46,9 +41,7 @@ function discordPiece() {
 }
 
 function appTrigger(event: string) {
-  const trigger = pieceFactoryDefinition(createDiscord).triggers?.find(
-    (candidate) => candidate.slug === event,
-  );
+  const trigger = triggers.find((candidate) => candidate.slug === event);
 
   if (!trigger || trigger.type !== 'app') throw new Error(`Missing Discord trigger '${event}'.`);
 
@@ -76,8 +69,8 @@ describe('discord', () => {
         applicationId: '123456789',
         publicKey: publicKeyHex,
       },
-      actions: discordActions.map((slug) => ({ slug, input: {}, expect: { error: /./ } })),
-      triggers: discordTriggers.map((slug) => ({ slug, type: 'app' as const })),
+      actions: actions.map(({ slug }) => ({ slug, input: {}, expect: { error: /./ } })),
+      triggers: triggers.map(({ slug }) => ({ slug, type: 'app' as const })),
       channel: {
         adapter: { name: 'discord' },
         identity: {
@@ -260,25 +253,19 @@ describe('discord', () => {
     ]);
   });
 
-  it.each(discordTriggers)('filters %s deliveries without a stable platform key', async (event) => {
-    await expect(
-      appTrigger(event).run({
-        client: {},
-        input: {},
-        options: {},
-        req: { data: { type: event, data: {} } } as never,
-      }),
-    ).resolves.toEqual([]);
-  });
-
-  it('exposes every semantic action and trigger', () => {
-    const discord = createDiscord({ auth: { botToken: 'discord_test_token' } });
-
-    expect(pieceInstanceTools(discord)?.map(({ slug }) => slug)).toEqual(
-      discordActions.map((slug) => `discord_${slug}`),
-    );
-    expect(Object.keys(discord.triggers)).toEqual(discordTriggers);
-  });
+  it.each(triggers.map(({ slug }) => slug))(
+    'filters %s deliveries without a stable platform key',
+    async (event) => {
+      await expect(
+        appTrigger(event).run({
+          client: {},
+          input: {},
+          options: {},
+          req: { data: { type: event, data: {} } } as never,
+        }),
+      ).resolves.toEqual([]);
+    },
+  );
 
   it.each([
     {
@@ -351,6 +338,28 @@ describe('discord', () => {
     const headers = fetch.mock.calls[0]?.[1]?.headers as Headers;
 
     expect(headers.get('authorization')).toBe('Bot discord_test_token');
+  });
+
+  it('sends the audit log reason URL-encoded', async () => {
+    const fetch = vi.fn((_url: string, _init: RequestInit) =>
+      Promise.resolve(json({ id: 'r', name: 'moderator' })),
+    );
+
+    vi.stubGlobal('fetch', fetch);
+
+    const discord = discordPiece();
+    const reason = 'spam — again';
+
+    await discord.banMember({ input: { guildId: 'g', userId: 'u', reason }, req: req() });
+    await discord.unbanMember({ input: { guildId: 'g', userId: 'u', reason }, req: req() });
+    await discord.createRole({ input: { guildId: 'g', name: 'moderator', reason }, req: req() });
+    await discord.deleteRole({ input: { guildId: 'g', roleId: 'r', reason }, req: req() });
+
+    const reasons = fetch.mock.calls.map(([, init]) =>
+      new Headers(init.headers).get('x-audit-log-reason'),
+    );
+
+    expect(reasons).toEqual(Array(4).fill('spam%20%E2%80%94%20again'));
   });
 
   it('sends attachments read from file storage', async () => {

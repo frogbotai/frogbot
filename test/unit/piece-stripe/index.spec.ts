@@ -2,13 +2,8 @@ import { createHmac } from 'node:crypto';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { pieceInstanceTools } from '../../../packages/frogbot/src/pieces/definePiece.js';
-import { stripeActionDefinitions } from '../../../packages/pieces/piece-stripe/src/actions.js';
-import {
-  createStripe,
-  stripeActions,
-  stripeTriggers,
-} from '../../../packages/pieces/piece-stripe/src/index.js';
+import { stripeActionDefinitions } from '../../../packages/pieces/piece-stripe/src/actions/index.js';
+import { createStripe } from '../../../packages/pieces/piece-stripe/src/index.js';
 import { stripeTriggerDefinitions } from '../../../packages/pieces/piece-stripe/src/triggers.js';
 
 const auth = { apiKey: 'sk_test_frog' };
@@ -29,17 +24,6 @@ const response = (body: unknown, status = 200) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe('stripe actions', () => {
-  it('exposes all registered actions and triggers with semantic names', () => {
-    const stripe = createStripe({ auth });
-
-    expect(pieceInstanceTools(stripe)?.map(({ slug }) => slug)).toEqual(
-      stripeActions.map((slug) => `stripe_${slug}`),
-    );
-    expect(Object.keys(stripe.triggers)).toEqual(stripeTriggers);
-    expect(stripeActions).toHaveLength(19);
-    expect(stripeTriggers).toHaveLength(13);
-  });
-
   it.each([
     ['createCustomer', { email: 'frog@example.com', name: 'Frog' }, 'POST', '/v1/customers'],
     ['createInvoice', { customerId: 'cus_1' }, 'POST', '/v1/invoices'],
@@ -73,7 +57,6 @@ describe('stripe actions', () => {
     ],
     ['deactivatePaymentLink', { paymentLinkId: 'plink_1' }, 'POST', '/v1/payment_links/plink_1'],
     ['getPaymentIntent', { paymentIntentId: 'pi_1' }, 'GET', '/v1/payment_intents/pi_1'],
-    ['findInvoice', { invoiceId: 'in_1' }, 'GET', '/v1/invoices/in_1'],
   ] as const)(
     'runs %s through the controlled Stripe transport',
     async (slug, input, method, path) => {
@@ -109,6 +92,41 @@ describe('stripe actions', () => {
     expect(body.get('line_items[0][price]')).toBe('price_1');
     expect(body.get('line_items[0][quantity]')).toBe('2');
     expect(body.get('after_completion[redirect][url]')).toBe('https://example.com/complete');
+  });
+
+  const subscription = (id: string, price: string) => ({
+    id,
+    items: { data: [{ price: { id: price } }] },
+  });
+
+  it('reads on until it has enough subscriptions with the price asked for', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(response({ data: [subscription('sub_1', 'price_2')], has_more: true }))
+      .mockResolvedValueOnce(
+        response({ data: [subscription('sub_2', 'price_1')], has_more: false }),
+      );
+
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(
+      createStripe({ auth }).searchSubscriptions({
+        input: { priceIds: ['price_1'], limit: 1 },
+        req: req(),
+      }),
+    ).resolves.toEqual({ data: [subscription('sub_2', 'price_1')], has_more: false });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect((fetch.mock.calls[1]?.[0] as URL).searchParams.get('starting_after')).toBe('sub_1');
+  });
+
+  it('says there are more subscriptions when it cuts them to the limit', async () => {
+    const found = ['sub_1', 'sub_2', 'sub_3'].map((id) => subscription(id, 'price_1'));
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ data: found, has_more: false })));
+
+    await expect(
+      createStripe({ auth }).searchSubscriptions({ input: { limit: 2 }, req: req() }),
+    ).resolves.toEqual({ data: found.slice(0, 2), has_more: true });
   });
 
   it('keeps Stripe failures useful', async () => {

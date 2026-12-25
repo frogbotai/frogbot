@@ -10,7 +10,6 @@ import {
   pieceFactoryDefinition,
   pieceInstanceTools,
 } from '../../../packages/frogbot/src/pieces/definePiece.js';
-import { loadFile } from '../../../packages/pieces/piece-csv/src/files.js';
 import { createCsv } from '../../../packages/pieces/piece-csv/src/index.js';
 
 const csv = createCsv();
@@ -131,7 +130,7 @@ describe('csv', () => {
   it('reports a file storage cannot read', async () => {
     const { req, findByID } = excelRequest();
 
-    await expect(loadFile(req, 'workbook', false)).rejects.toThrow(
+    await expect(csv.convertExcelToCsv({ input: { fileId: 'workbook' }, req })).rejects.toThrow(
       "File 'file:workbook' is unavailable.",
     );
     expect(findByID).toHaveBeenCalledWith(

@@ -402,7 +402,11 @@ describe('lookups', () => {
 });
 
 describe('uploadFile', () => {
-  it('uploads a FrogBot file as multipart with its folder and access level', async () => {
+  it.each([
+    ['its stored name', { fileId: 'f1' }, 'logo.png'],
+    ['its stored name when the name is blank', { fileId: 'f1', name: '' }, 'logo.png'],
+    ['the name asked for', { fileId: 'f1', name: 'q3.png' }, 'q3.png'],
+  ])('uploads a FrogBot file as multipart under %s', async (_name, source, fileName) => {
     const findByID = vi.fn().mockResolvedValue({
       id: 'f1',
       url: '/api/files/file/logo.png',
@@ -436,9 +440,8 @@ describe('uploadFile', () => {
     const result = await hubspot.uploadFile({
       input: {
         folderId: '12',
-        fileName: 'logo.png',
         accessLevel: 'PRIVATE',
-        file: { fileId: 'f1' },
+        file: source,
       },
       req: request as unknown as FrogBotRequest,
     });
@@ -458,9 +461,9 @@ describe('uploadFile', () => {
     expect(calls[0]?.headers.get('content-type')).toBeNull();
     expect(calls[0]?.headers.get('authorization')).toBe('Bearer hubspot-token');
     expect(form.get('folderId')).toBe('12');
-    expect(form.get('fileName')).toBe('logo.png');
+    expect(form.get('fileName')).toBe(fileName);
     expect(JSON.parse(form.get('options') as string)).toEqual({ access: 'PRIVATE' });
-    expect(file.name).toBe('logo.png');
+    expect(file.name).toBe(fileName);
     expect(file.type).toBe('image/png');
     expect(await file.text()).toBe('png bytes');
     expect(result).toEqual({ id: '300', name: 'logo', access: 'PRIVATE' });

@@ -27,7 +27,7 @@ export const updateIssue = defineAction({
   }),
   output: issue,
   idempotent: true,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(`${projectPath(input.project)}/issues/${input.issueIid}`, issue, {
       method: 'PUT',
       body: {
@@ -41,5 +41,6 @@ export const updateIssue = defineAction({
         confidential: input.confidential,
         due_date: input.dueDate,
       },
+      signal,
     }),
 });

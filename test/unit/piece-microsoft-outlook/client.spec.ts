@@ -4,7 +4,6 @@ import { z } from 'zod';
 import {
   createMicrosoftOutlook,
   defineMicrosoftOutlook,
-  MicrosoftGraphError,
 } from '../../../packages/pieces/piece-microsoft-outlook/src/index.js';
 import { appOnly, calls, delegated, json, req, stubGraph } from './fixtures.js';
 
@@ -45,114 +44,6 @@ describe('Outlook Graph client', () => {
 
     expect(calls[0]?.url).toBe('https://graph.microsoft.com/v1.0/me/messages/m1');
     expect(calls[0]?.headers.get('authorization')).toBe('Bearer user-token');
-  });
-
-  it("retries a 429 three times after Retry-After, then throws Graph's message", async () => {
-    stubGraph(() =>
-      json({ error: { code: 'TooManyRequests', message: 'Slow down.' } }, 429, {
-        'retry-after': '0',
-      }),
-    );
-
-    const error = await (await client()).request('/me/messages', id).catch((caught) => caught);
-
-    expect(calls).toHaveLength(4);
-    expect(error).toBeInstanceOf(MicrosoftGraphError);
-    expect(error).toMatchObject({
-      status: 429,
-      code: 'TooManyRequests',
-      message: 'Microsoft Graph request failed (429 TooManyRequests): Slow down.',
-    });
-  });
-
-  it('succeeds when a 503 clears before the retries run out', async () => {
-    let attempt = 0;
-
-    stubGraph(() =>
-      ++attempt < 3
-        ? json({ error: { code: 'ServiceUnavailable', message: 'Busy.' } }, 503, {
-            'retry-after': '0',
-          })
-        : json({ id: 'message' }),
-    );
-
-    await expect((await client()).request('/me/messages/m1', id)).resolves.toEqual({
-      id: 'message',
-    });
-    expect(calls).toHaveLength(3);
-  });
-
-  it('stops waiting for Retry-After when the request aborts', async () => {
-    vi.useFakeTimers();
-
-    stubGraph(() =>
-      json({ error: { code: 'TooManyRequests', message: 'Slow down.' } }, 429, {
-        'retry-after': '60',
-      }),
-    );
-
-    const controller = new AbortController();
-    const pending = (await client())
-      .request('/me/messages', id, { signal: controller.signal })
-      .catch((caught) => caught);
-
-    await vi.advanceTimersByTimeAsync(1000);
-    controller.abort(new Error('cancelled'));
-
-    await expect(pending).resolves.toMatchObject({ message: 'cancelled' });
-    expect(calls).toHaveLength(1);
-  });
-
-  it('keeps errors that are not throttling, without retrying', async () => {
-    stubGraph(() => json({ error: { code: 'ErrorItemNotFound', message: 'Not found.' } }, 404));
-
-    await expect((await client()).request('/me/messages/x', id)).rejects.toMatchObject({
-      status: 404,
-      code: 'ErrorItemNotFound',
-    });
-    expect(calls).toHaveLength(1);
-  });
-
-  it('refuses URLs off the configured Graph origin, including a US cloud link on commercial', async () => {
-    stubGraph(() => json({ value: [] }));
-
-    const outlook = await client();
-
-    for (const target of [
-      'https://graph.microsoft.us/v1.0/me/messages',
-      'https://evil.test/v1.0/me/messages',
-      'https://user:pass@graph.microsoft.com/v1.0/me/messages',
-      'https://graph.microsoft.com/beta/me/messages',
-      '/../beta/me',
-    ]) {
-      await expect(outlook.page(target, id)).rejects.toThrow(
-        'must stay within the configured cloud',
-      );
-    }
-
-    expect(calls).toHaveLength(0);
-  });
-
-  it('pages through @odata.nextLink and returns null on the last page', async () => {
-    stubGraph((call) =>
-      call.url.includes('skip=1')
-        ? json({ value: [{ id: 'b' }] })
-        : json({
-            value: [{ id: 'a' }],
-            '@odata.nextLink': 'https://graph.microsoft.com/v1.0/me/messages?skip=1',
-          }),
-    );
-
-    const outlook = await client();
-    const first = await outlook.page('/me/messages', id, { query: { $top: 1 } });
-    const last = await outlook.page(first.nextLink!, id);
-
-    expect(first).toEqual({
-      value: [{ id: 'a' }],
-      nextLink: 'https://graph.microsoft.com/v1.0/me/messages?skip=1',
-    });
-    expect(last).toEqual({ value: [{ id: 'b' }], nextLink: null });
-    expect(calls[0]?.url).toBe('https://graph.microsoft.com/v1.0/me/messages?%24top=1');
   });
 
   it('uses the US Government Graph origin for that cloud', async () => {
@@ -211,7 +102,7 @@ describe('Outlook app-only mailbox', () => {
     expect(calls.at(-1)?.headers.get('authorization')).toBe('Bearer app-token-1');
   });
 
-  it('fetches a new token within 5 minutes of expiry', async () => {
+  it('fetches a new token when the old one could expire while a request retries', async () => {
     vi.useFakeTimers();
 
     const route = tokenRoute(3600);
@@ -220,8 +111,11 @@ describe('Outlook app-only mailbox', () => {
     const outlook = await client(appOnly, defineMicrosoftOutlook());
 
     await outlook.request('/users/sales%40acme.com/messages/a', id);
-    vi.advanceTimersByTime(54 * 60 * 1000);
+    vi.advanceTimersByTime(52 * 60 * 1000);
     await outlook.request('/users/sales%40acme.com/messages/b', id);
+
+    expect(calls.at(-1)?.headers.get('authorization')).toBe('Bearer app-token-1');
+
     vi.advanceTimersByTime(2 * 60 * 1000);
     await outlook.request('/users/sales%40acme.com/messages/c', id);
 

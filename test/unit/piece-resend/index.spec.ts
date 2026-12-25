@@ -1,28 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  pieceActionDefinition,
+  pieceFactoryDefinition,
   pieceInstanceTools,
 } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { pieceCapabilities } from '../../../packages/frogbot/src/pieces/types.js';
-import { createResend, resendActions } from '../../../packages/pieces/piece-resend/src/index.js';
+import { createResend } from '../../../packages/pieces/piece-resend/src/index.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('resend', () => {
-  it('exposes all 22 native actions', () => {
-    const resend = createResend({ auth: { apiKey: 'key' } });
-
-    expect(pieceInstanceTools(resend)?.map(({ slug }) => slug)).toEqual(
-      resendActions.map((action) => `resend_${action}`),
-    );
-    expect(resendActions).toHaveLength(22);
-  });
-
   it('classifies retry-safe actions from the upstream contract', () => {
-    const resend = createResend({ auth: { apiKey: 'key' } });
+    const { actions } = pieceFactoryDefinition(createResend);
     const classifications = Object.fromEntries(
-      resendActions.map((slug) => [slug, pieceActionDefinition(resend[slug])?.idempotent]),
+      actions.map(({ slug, idempotent }) => [slug, idempotent]),
     );
 
     expect(classifications).toEqual({
@@ -217,10 +208,9 @@ describe('resend', () => {
       text: 'Body',
     });
 
-    await resend.rescheduleEmail({
-      input: { email_id: 'email', scheduled_at: '2030-01-01T00:00:00Z' },
-      req,
-    });
+    const input = { email_id: 'email', scheduled_at: '2030-01-01T00:00:00Z', priority: 'high' };
+
+    await resend.rescheduleEmail({ input, req });
 
     expect(JSON.parse(fetch.mock.calls[1]?.[1]?.body as string)).toEqual({
       scheduled_at: '2030-01-01T00:00:00Z',
@@ -341,7 +331,7 @@ describe('resend', () => {
     ).resolves.toMatchObject({
       status: 200,
       body: {
-        name: 'output.pdf',
+        filename: 'output.pdf',
         mimeType: 'application/pdf',
         size: 3,
         url: '/api/files/output.pdf',

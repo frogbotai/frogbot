@@ -65,7 +65,6 @@ describe('Outlook OAuth', () => {
     });
     expect(stored).toEqual({
       accessToken: 'access',
-      refreshToken: 'refresh',
       cloud: 'login.microsoftonline.us',
       tenantId: 'contoso.onmicrosoft.com',
     });

@@ -94,6 +94,17 @@ describe('Slack question blocks', () => {
     expect(elements(blocks)[0]).toMatchObject({ type });
   });
 
+  it('cuts a long option label without splitting an emoji', () => {
+    const label = `${'a'.repeat(73)}🐸 and more`;
+    const blocks = questionBlocks(
+      call({ header: 'Color', options: [{ label }, { label: 'Blue' }] }),
+    );
+
+    const [button] = elements(blocks) as Array<{ text: { text: string } }>;
+
+    expect(button.text.text).toBe(`${'a'.repeat(73)}…`);
+  });
+
   it('groups more than 100 options without dropping any', () => {
     const blocks = questionBlocks(call({ header: 'Color', options: options(250) }));
     const select = elements(blocks)[0] as { option_groups: Array<{ options: unknown[] }> };

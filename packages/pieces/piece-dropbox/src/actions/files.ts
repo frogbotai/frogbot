@@ -1,10 +1,16 @@
-import { quoted } from 'frogbot/pieces';
+import {
+  createPieceFile,
+  pieceFileId,
+  quoted,
+  readPieceFile,
+  savedPieceFile,
+} from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { requestSignal } from '../client.js';
+import type { DropboxClient } from '../client.js';
 import { defineAction } from '../define.js';
-import { fileReference, loadFile, responseBytes, saveFile } from '../files.js';
-import { metadata, metadataResult, savedFile } from '../schemas.js';
+import { responseBytes } from '../files.js';
+import { metadata, metadataResult } from '../schemas.js';
 
 const pathInput = z.object({ path: z.string() });
 const transferInput = z.object({
@@ -20,7 +26,32 @@ const uploadOptions = {
   strictConflict: z.boolean().optional(),
 };
 
-const uploadResult = metadata;
+async function upload({
+  client,
+  input,
+  body,
+  signal,
+}: {
+  client: DropboxClient;
+  input: { path: string; autorename: boolean; mute?: boolean; strictConflict?: boolean };
+  body: BodyInit;
+  signal?: AbortSignal;
+}) {
+  const response = await client.content({
+    path: 'files/upload',
+    args: {
+      path: input.path,
+      mode: 'add',
+      autorename: input.autorename,
+      mute: input.mute,
+      strict_conflict: input.strictConflict,
+    },
+    body,
+    signal,
+  });
+
+  return metadata.parse(response.body);
+}
 
 function transfer<const TSlug extends string>(slug: TSlug, operation: string) {
   const kind = slug.endsWith('File') ? 'file' : 'folder';
@@ -42,7 +73,7 @@ function transfer<const TSlug extends string>(slug: TSlug, operation: string) {
     input: transferInput,
     output: metadataResult,
     idempotent: false,
-    async run({ client, input, req }) {
+    async run({ client, input, signal }) {
       return client.rpc(
         `files/${operation}`,
         {
@@ -52,7 +83,7 @@ function transfer<const TSlug extends string>(slug: TSlug, operation: string) {
           allow_ownership_transfer: input.allowOwnershipTransfer,
         },
         metadataResult,
-        requestSignal(req),
+        signal,
       );
     },
   });
@@ -76,13 +107,8 @@ function remove<const TSlug extends string>(slug: TSlug) {
     input: pathInput,
     output: metadataResult,
     idempotent: false,
-    async run({ client, input, req }) {
-      return client.rpc(
-        'files/delete_v2',
-        { path: input.path },
-        metadataResult,
-        requestSignal(req),
-      );
+    async run({ client, input, signal }) {
+      return client.rpc('files/delete_v2', { path: input.path }, metadataResult, signal);
     },
   });
 }
@@ -114,8 +140,8 @@ export const createFolder = defineAction({
   input: createFolderInput,
   output: metadataResult,
   idempotent: false,
-  async run({ client, input, req }) {
-    return client.rpc('files/create_folder_v2', input, metadataResult, requestSignal(req));
+  async run({ client, input, signal }) {
+    return client.rpc('files/create_folder_v2', input, metadataResult, signal);
   },
 });
 
@@ -138,28 +164,15 @@ export const createTextFile = defineAction({
       : `created ${calls.length} Dropbox files`,
   description: 'Create a Dropbox file from text.',
   input: createTextFileInput,
-  output: uploadResult,
+  output: metadata,
   idempotent: false,
-  async run({ client, input, req }) {
-    return client.content({
-      path: 'files/upload',
-      args: {
-        path: input.path,
-        mode: 'add',
-        autorename: input.autorename,
-        mute: input.mute,
-        strict_conflict: input.strictConflict,
-      },
-      body: Buffer.from(input.text, 'utf8'),
-      schema: uploadResult,
-      signal: requestSignal(req),
-    });
-  },
+  run: ({ client, input, signal }) =>
+    upload({ client, input, body: Buffer.from(input.text, 'utf8'), signal }),
 });
 
 const uploadFileInput = z.object({
   path: z.string().min(1),
-  file: fileReference,
+  file: pieceFileId,
   ...uploadOptions,
 });
 
@@ -176,24 +189,12 @@ export const uploadFile = defineAction({
       : `uploaded ${calls.length} files to Dropbox`,
   description: 'Upload a FrogBot file to Dropbox.',
   input: uploadFileInput,
-  output: uploadResult,
+  output: metadata,
   idempotent: false,
-  async run({ client, input, req, overrideAccess }) {
-    const body = await loadFile({ req, file: input.file, overrideAccess });
+  async run({ client, input, req, signal, overrideAccess }) {
+    const { data } = await readPieceFile(req, 'Dropbox', { id: input.file, overrideAccess });
 
-    return client.content({
-      path: 'files/upload',
-      args: {
-        path: input.path,
-        mode: 'add',
-        autorename: input.autorename,
-        mute: input.mute,
-        strict_conflict: input.strictConflict,
-      },
-      body: new Uint8Array(body),
-      schema: uploadResult,
-      signal: requestSignal(req),
-    });
+    return upload({ client, input, body: new Uint8Array(data), signal });
   },
 });
 
@@ -210,23 +211,21 @@ export const downloadFile = defineAction({
       : `downloaded ${calls.length} files from Dropbox`,
   description: 'Download a Dropbox file into FrogBot files.',
   input: pathInput,
-  output: z.object({ file: savedFile }),
+  output: z.object({ file: savedPieceFile }),
   idempotent: true,
-  async run({ client, input, req, overrideAccess }) {
-    const response = await client.request('https://content.dropboxapi.com/2/files/download', {
-      headers: {
-        'content-type': 'application/octet-stream',
-        'dropbox-api-arg': JSON.stringify({ path: input.path }),
-      },
-      signal: requestSignal(req),
+  async run({ client, input, req, signal, overrideAccess }) {
+    const response = await client.content({
+      path: 'files/download',
+      args: { path: input.path },
+      signal,
     });
 
-    const name = input.path.match(/[^/]+$/)?.[0] ?? 'download';
-    const file = await saveFile({
-      req,
-      data: responseBytes(response.body),
-      name,
-      mimeType: response.headers['content-type']?.split(';')[0] ?? 'application/octet-stream',
+    const file = await createPieceFile(req, 'Dropbox', {
+      file: {
+        data: responseBytes(response.body),
+        name: input.path.match(/[^/]+$/)?.[0] ?? 'download',
+        mimeType: response.headers['content-type']?.split(';')[0],
+      },
       overrideAccess,
     });
 
@@ -256,12 +255,7 @@ export const getTemporaryLink = defineAction({
   input: pathInput,
   output: temporaryLink,
   idempotent: true,
-  async run({ client, input, req }) {
-    return client.rpc(
-      'files/get_temporary_link',
-      { path: input.path },
-      temporaryLink,
-      requestSignal(req),
-    );
+  async run({ client, input, signal }) {
+    return client.rpc('files/get_temporary_link', { path: input.path }, temporaryLink, signal);
   },
 });

@@ -444,6 +444,7 @@ describe('toResponseStatus', () => {
     ['content-filter', 'incomplete', { reason: 'content_filter' }],
     ['error', 'failed', null],
     ['other', 'failed', null],
+    ['interrupted', 'failed', null],
   ] as const)('maps %s → %s', (finishReason, status, incompleteDetails) => {
     expect(toResponseStatus(finishReason)).toEqual({ status, incompleteDetails });
   });

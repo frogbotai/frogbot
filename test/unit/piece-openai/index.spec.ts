@@ -5,10 +5,8 @@ import {
   pieceInstanceTools,
 } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { pieceCapabilities } from '../../../packages/frogbot/src/pieces/types.js';
-import {
-  createOpenAI,
-  OpenAIRequestError,
-} from '../../../packages/pieces/piece-openai/src/index.js';
+import { createOpenAI } from '../../../packages/pieces/piece-openai/src/index.js';
+import { OpenAIRequestError } from '../../../packages/pieces/piece-openai/src/models.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();

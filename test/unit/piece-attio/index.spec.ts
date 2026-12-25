@@ -292,6 +292,12 @@ describe('attio', () => {
 
     await definition.onDisable({ client, input: { objectId: 'people' }, state, options: {}, req });
 
+    expect(JSON.parse(fetch.mock.calls[0]?.[1]?.body as string).data.subscriptions).toEqual([
+      {
+        event_type: 'record.created',
+        filter: { $and: [{ field: 'id.object_id', operator: 'equals', value: 'people' }] },
+      },
+    ]);
     expect(state).toEqual({ webhookId: 'webhook', webhookSecret: 'secret' });
     expect(events[0]).toMatchObject({ data: { id: { record_id: 'record' } } });
     expect(fetch.mock.calls[2]?.[0].pathname).toBe('/v2/webhooks/webhook');

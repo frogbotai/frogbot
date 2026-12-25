@@ -278,6 +278,19 @@ describe('Jira token-paged reads', () => {
     expect(result.pagination.nextCursor).toBeNull();
   });
 
+  it('searchIssues sends the original query when Jira cannot sanitize it', async () => {
+    stubJira((call) =>
+      call.url.endsWith('/jql/sanitize')
+        ? json({ queries: [{ sanitizedQuery: null }] })
+        : json({ issues: [], isLast: true }),
+    );
+
+    await jira.searchIssues({ input: { jql: 'assignee = = dana', sanitizeJql: true }, req: req() });
+
+    expect(calls[1]?.url).toBe(`${api}/search/jql`);
+    expect(body(calls[1])).toMatchObject({ jql: 'assignee = = dana' });
+  });
+
   it('listChangelogs posts the keys and continues from nextPageToken', async () => {
     const history = {
       issueId: '10001',

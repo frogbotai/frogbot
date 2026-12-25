@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { pieceInstanceTools } from '../../../packages/frogbot/src/pieces/definePiece.js';
-import { createPosthog, posthogActions } from '../../../packages/pieces/piece-posthog/src/index.js';
+import { createPosthog } from '../../../packages/pieces/piece-posthog/src/index.js';
 
 const auth = { personalApiKey: 'phx_test' };
 const req = {
@@ -14,14 +13,6 @@ const req = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('posthog', () => {
-  it('exposes every upstream action with semantic names', () => {
-    const posthog = createPosthog({ auth });
-
-    expect(pieceInstanceTools(posthog)?.map(({ slug }) => slug)).toEqual(
-      posthogActions.map((slug) => `posthog_${slug}`),
-    );
-  });
-
   it('parses auth before creating the client', async () => {
     const invalidAuth = { personalApiKey: '' };
     const invalidReq = {

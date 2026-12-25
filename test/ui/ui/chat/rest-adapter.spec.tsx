@@ -8,7 +8,7 @@ import { CHAT_MUTATION_EVENT } from '../../../../packages/ui/src/chat/use-chats'
 const apiBase = 'https://frogbot.example/api';
 
 const serverManifest = {
-  ai: { transcribe: { model: 'openai/whisper-1' }, speak: false },
+  ai: { transcribe: { model: 'openai/whisper-1', stream: false }, speak: false },
   chat: {
     enabled: true,
     chatsSlug: 'conversations',

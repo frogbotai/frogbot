@@ -55,15 +55,10 @@ function errorText(error: unknown): string {
   if (!error || typeof error !== 'object') return String(error);
 
   const { responseBody, data, code, message } = error as Record<string, unknown>;
-  let json = '';
 
-  try {
-    json = JSON.stringify(data) ?? '';
-  } catch {
-    json = '';
-  }
-
-  return [responseBody, json, code, message].filter((value) => typeof value === 'string').join(' ');
+  return [responseBody, JSON.stringify(data), code, message]
+    .filter((value) => typeof value === 'string')
+    .join(' ');
 }
 
 function matchPlanError(error: unknown): PlanError | undefined {

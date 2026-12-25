@@ -6,14 +6,9 @@ import {
   pieceActionDefinition,
   pieceFactoryDefinition,
   pieceInstanceRuntime,
-  pieceInstanceTools,
 } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { createCard } from '../../../packages/pieces/piece-trello/src/actions.js';
-import {
-  createTrello,
-  trelloActions,
-  trelloTriggers,
-} from '../../../packages/pieces/piece-trello/src/index.js';
+import { createTrello } from '../../../packages/pieces/piece-trello/src/index.js';
 import {
   cardCreated,
   cardDeadline,
@@ -58,15 +53,6 @@ function webhookRequest(delivery: unknown, webhookUrl: string, valid = true) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('trello', () => {
-  it('exposes the full semantic action and trigger inventory', () => {
-    const trello = createTrello({ auth });
-
-    expect(pieceInstanceTools(trello)?.map(({ slug }) => slug)).toEqual(
-      trelloActions.map((slug) => `trello_${slug}`),
-    );
-    expect(Object.keys(trello.triggers)).toEqual(trelloTriggers);
-  });
-
   it('requires the basic-auth API key and token fields', () => {
     const definition = pieceFactoryDefinition(createTrello);
 

@@ -1,10 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { pieceInstanceTools } from '../../../packages/frogbot/src/pieces/definePiece.js';
-import {
-  createMicrosoftOutlook,
-  microsoftOutlookActions,
-} from '../../../packages/pieces/piece-microsoft-outlook/src/index.js';
+import { createMicrosoftOutlook } from '../../../packages/pieces/piece-microsoft-outlook/src/index.js';
 import { appOnly, body, calls, filesReq, json, req, stubGraph } from './fixtures.js';
 
 const graph = 'https://graph.microsoft.com/v1.0';
@@ -21,12 +17,6 @@ const email = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Outlook mail actions', () => {
-  it('registers every action named in microsoftOutlookActions', () => {
-    expect(pieceInstanceTools(outlook)?.map((tool) => tool.slug)).toEqual(
-      microsoftOutlookActions.map((slug) => `microsoft-outlook_${slug}`),
-    );
-  });
-
   it('sends an email with recipients, body and a FrogBot file attached', async () => {
     const files = filesReq();
 
@@ -232,8 +222,8 @@ describe('Outlook mail actions', () => {
     expect(saved).toEqual([
       {
         attachmentId: 'a1',
-        fileId: 'file-quote.pdf',
-        name: 'quote.pdf',
+        id: 'file-quote.pdf',
+        filename: 'quote.pdf',
         mimeType: 'application/pdf',
         size: 3,
         url: '/api/files/file/quote.pdf',

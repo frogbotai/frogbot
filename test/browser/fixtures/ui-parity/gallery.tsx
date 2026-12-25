@@ -43,15 +43,12 @@ import {
   Shortcut,
   Skeleton,
   Slider,
-  StatusIconWithText,
   Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
   Textarea,
-  TextWithIcon,
-  Toggle,
 } from '../../../../packages/ui/src/index';
 import { AppSidebar } from '../../../../packages/ui/src/nav/AppSidebar';
 import { NavItem } from '../../../../packages/ui/src/nav/NavItem';
@@ -217,11 +214,7 @@ function Gallery({ theme }: { theme: string }) {
         <Label htmlFor="parity-check">Label</Label>
         <Checkbox id="parity-check" defaultChecked />
         <Switch defaultChecked />
-        <Switch variant="square" size="sm" />
-        <Toggle>Toggle</Toggle>
-        <Toggle variant="outline" defaultPressed>
-          Pressed
-        </Toggle>
+        <Switch size="sm" />
         <RadioGroup defaultValue="a">
           <RadioGroupItem value="a" aria-label="A" />
           <RadioGroupItem value="b" aria-label="B" />
@@ -239,8 +232,6 @@ function Gallery({ theme }: { theme: string }) {
           <AvatarFallback>FB</AvatarFallback>
         </Avatar>
         <Skeleton style={{ width: 80, height: 12 }} />
-        <StatusIconWithText icon={ListIcon} text="Status" variant="success" />
-        <TextWithIcon icon={<PlusSignIcon />} text="Text with icon" />
       </section>
       <section>
         <Separator />
@@ -324,8 +315,6 @@ function Gallery({ theme }: { theme: string }) {
         <Composer
           onSubmit={noop}
           placeholder="Ask anything"
-          submitContent="Send"
-          stopContent="Stop"
           afterAddMenu={
             <ComposerSelect
               value="build"
