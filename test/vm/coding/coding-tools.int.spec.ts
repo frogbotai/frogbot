@@ -303,6 +303,7 @@ describe('coding tools: bash', () => {
       overrideAccess: true,
     });
 
+    await expect(run('echo hi')).rejects.toThrow("everything in it that wasn't pushed is gone");
     expect((await run('echo hi')).output).toBe('echo hi\n');
     expect((await chatVMs()).find(({ state }) => state === 'running')?.id).not.toBe(lost.id);
   });

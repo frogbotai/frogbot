@@ -91,6 +91,7 @@ describe("a chat's VM", () => {
     broken.create = false;
     broken.start = false;
     broken.destroy = false;
+    broken.offline = false;
   });
 
   afterEach(() => {
@@ -181,6 +182,71 @@ describe("a chat's VM", () => {
     ]);
   });
 
+  it('replaces a VM whose machine is gone once, and says its files are gone before it runs anything', async () => {
+    const chat = await createChat();
+
+    await run('coder', chat);
+
+    const [made] = await chatVMs(chat);
+
+    expect(made.state).toBe('running');
+
+    await adapter().destroy({ vmId: made.id, binding: made.binding! });
+
+    const lost = { code: 'request.rejected', message: expect.stringContaining("wasn't pushed") };
+    const calls = await Promise.allSettled([run('coder', chat), run('coder', chat)]);
+
+    expect(calls).toEqual([
+      { status: 'rejected', reason: expect.objectContaining(lost) },
+      { status: 'rejected', reason: expect.objectContaining(lost) },
+    ]);
+
+    await expect(run('coder', chat)).resolves.toMatchObject({ exit: 0 });
+
+    const after = await chatVMs(chat);
+
+    expect(after).toHaveLength(2);
+    expect(after.find(({ id }) => id === made.id)).toMatchObject({ state: 'lost' });
+    expect(after.find(({ id }) => id !== made.id)).toMatchObject({
+      environment: 'node-web',
+      state: 'running',
+    });
+  });
+
+  it('still says the files are gone when the machine was lost while the VM was off, and its replacement first fails to boot', async () => {
+    const chat = await createChat();
+
+    await run('coder', chat);
+
+    const [made] = await chatVMs(chat);
+
+    await frogbot.vm.stop({ id: made.id });
+    await adapter().destroy({ vmId: made.id, binding: made.binding! });
+
+    broken.start = true;
+
+    await expect(run('coder', chat)).rejects.toThrow("wasn't pushed");
+
+    broken.start = false;
+
+    await expect(run('coder', chat)).resolves.toMatchObject({ exit: 0 });
+    expect(await chatVMs(chat)).toHaveLength(2);
+  });
+
+  it("never replaces a VM because its server can't be reached", async () => {
+    const chat = await createChat();
+
+    await run('coder', chat);
+    broken.offline = true;
+
+    await expect(run('coder', chat)).rejects.toMatchObject({ code: 'vm.unreachable' });
+
+    broken.offline = false;
+
+    await expect(run('coder', chat)).resolves.toMatchObject({ exit: 0 });
+    expect(await chatVMs(chat)).toHaveLength(1);
+  });
+
   it('makes a new VM when a failed VM has lost its machine', async () => {
     const chat = await createChat();
 
@@ -196,6 +262,8 @@ describe("a chat's VM", () => {
       data: { state: 'failed', stateReason: 'The host is full.' },
       overrideAccess: true,
     });
+
+    await expect(run('coder', chat)).rejects.toThrow("wasn't pushed");
 
     await run('coder', chat);
 
