@@ -25,7 +25,6 @@ import {
   useState,
 } from 'react';
 
-import { Button } from '../components/button.js';
 import { useControlledState } from '../hooks/use-controlled-state.js';
 import {
   ChatAdapterError,
@@ -38,42 +37,37 @@ import { useArtifacts } from './artifacts/context.js';
 import type { ComposerAttachment, ComposerModelInput } from './attachments.js';
 import { ChannelConversationNotice } from './channel-conversation-notice.js';
 import { deriveChatTitle } from './chat-history.js';
+import { ChatMessage } from './chat-message.js';
 import { ChatShell } from './chat-shell.js';
 import { ChatStatus } from './chat-status.js';
 import { todoCards, todoList } from './chat-todos.js';
 import { Composer, type ComposerAttachInput, type ComposerHandle } from './composer/composer.js';
-import type { ComposerCommand, ComposerQueued, ComposerSubmission } from './composer/context.js';
-import { type ComposerMention, composerParts, type ComposerPrompt } from './composer/prompt.js';
+import type { ComposerCommand, ComposerSubmission } from './composer/context.js';
+import { composerParts, type ComposerPrompt } from './composer/prompt.js';
 import type { ChatContextPart } from './context-parts.js';
-import { isFlagPart, renderFlagPart } from './flag-parts.js';
 import { Greeting, type GreetingProps } from './greeting.js';
 import { CUT_OFF_REPLY_ERROR, interruptCalls, watchStreamEnd } from './interrupted.js';
-import { LengthStopNotice, stoppedOnLength } from './length-stop-notice.js';
-import { LinkedRecords } from './linked-records.js';
-import { Message } from './message.js';
-import { MessageActions } from './message-actions.js';
-import { MessageEditor } from './message-editor.js';
 import { MessageList, type MessageListProps } from './message-list.js';
-import { ChatDetailContext, MessageParts } from './message-parts.js';
+import { ChatDetailContext } from './message-parts.js';
 import { ChatPanel } from './panel/chat-panel.js';
 import { usePanelContextParts } from './panel/entries.js';
 import { useToolViews } from './panel/tool-views.js';
 import { hasOwnRow } from './part-runs.js';
 import { useChatProvider } from './provider.js';
-import { SourceList } from './source-list.js';
-import { speechText } from './speech-text.js';
+import { QueuedMessages } from './queued-messages.js';
 import { PinnedTodos, TodoViewContext, useTodoViews } from './todo-list.js';
 import { TodoCardsContext } from './todo-tool-render.js';
 import { type ToolActions, ToolActionsContext } from './tool-actions.js';
 import { ToolPartCard } from './tool-part.js';
-import { resolveToolRenderer, type ToolPartValue, type ToolRenderer } from './tool-registry.js';
+import type { ToolPartValue, ToolRenderer } from './tool-registry.js';
 import { toChatError, turnErrorCode } from './turn-error.js';
 import { useChatMessages } from './use-chat.js';
 import { useChatDetail } from './use-chat-detail.js';
 import { emitChatMutation, useChatDocument, useChats } from './use-chats.js';
-import { useReadAloud } from './use-read-aloud.js';
+import { useMessageReadAloud } from './use-read-aloud.js';
+import { NEW_CHAT_KEY, useSendQueue } from './use-send-queue.js';
 import { useTurnClock } from './use-turn-clock.js';
-import { WAITING_SELECTOR, WaitingDecisionsContext, waitsInComposer } from './waiting-decisions.js';
+import { useWaitingCalls, WAITING_SELECTOR, WaitingDecisionsContext } from './waiting-decisions.js';
 
 const TURN_SYNC_ATTEMPTS = 120;
 const TURN_SYNC_INTERVAL = 1_000;
@@ -87,26 +81,6 @@ type ChatActions = {
   rename?: (title: string) => Promise<void>;
   delete?: () => Promise<void>;
 };
-
-type QueueEntry = {
-  id: string;
-  chatKey: string;
-  queued: ComposerQueued;
-  paused: boolean;
-  steering: boolean;
-};
-
-const NEW_CHAT_KEY = 'new:';
-
-function queuedText(queued: ComposerQueued) {
-  if (queued.kind === 'command') return queued.text;
-
-  const { attachments, prompt } = queued;
-
-  if (prompt.text.trim()) return prompt.text;
-
-  return attachments.length === 1 ? '1 attachment' : `${attachments.length} attachments`;
-}
 
 export type ChatSidebarContext = {
   chats: ChatDocument[];
@@ -199,24 +173,6 @@ function displayModelName({ entry, model }: { entry: AgentManifestEntry; model: 
   const names: Partial<Record<string, string>> | undefined = entry.names;
 
   return names?.[model] ?? model.slice(model.indexOf('/') + 1);
-}
-
-function messageText(message: UIMessage) {
-  return message.parts
-    .filter(
-      (part): part is Extract<(typeof message.parts)[number], { type: 'text' }> =>
-        part.type === 'text',
-    )
-    .map((part) => part.text)
-    .join('\n\n');
-}
-
-function messagePrompt(message: UIMessage): ComposerPrompt {
-  const mentions = message.parts.flatMap((part) =>
-    part.type === 'data-mention' ? [part.data as ComposerMention] : [],
-  );
-
-  return { text: messageText(message), mentions };
 }
 
 export function Chat(props: ChatProps) {
@@ -318,8 +274,9 @@ function ChatInner({
     value: controlledChatId,
   });
 
+  const newChatKey = `${NEW_CHAT_KEY}${agent}`;
   const [runtimeChatId, setRuntimeChatId] = useState(
-    activeChatId === undefined ? `new:${agent}` : String(activeChatId),
+    activeChatId === undefined ? newChatKey : String(activeChatId),
   );
 
   const chatKey = activeChatId === undefined ? runtimeChatId : String(activeChatId);
@@ -351,11 +308,7 @@ function ChatInner({
   const [branching, setBranching] = useState(false);
   const [editingMessageId, setEditingMessageId] = useState<string>();
   const [queued, setQueued] = useState<UIMessage[]>([]);
-  const [entries, setEntryState] = useState<QueueEntry[]>([]);
-  const [running, setRunning] = useState(false);
   const [filled, setFilled] = useState(false);
-  const entriesRef = useRef(entries);
-  const runningRef = useRef(false);
   const stopped = useRef(false);
   const composerHandle = useRef<ComposerHandle>(null);
   const queuedRequest = useRef(false);
@@ -387,6 +340,17 @@ function ChatInner({
   );
 
   const toolViews = useToolViews();
+
+  const queue = useSendQueue({
+    chatKey,
+    composer: composerHandle,
+    send: async (prompt, attachments) => {
+      await artifactStore?.flushAll();
+      await submit(prompt, attachments);
+    },
+    steer: steerMessage,
+    onError: reportComposerError,
+  });
 
   const chat = useChat({
     id: runtimeChatId,
@@ -429,7 +393,7 @@ function ChatInner({
       if (part.type === 'data-steered') {
         const { messageId } = part.data as { messageId: string };
 
-        dropEntries((entry) => entry.id === messageId);
+        queue.drop((entry) => entry.id === messageId);
       }
     },
     onFinish: ({ isAbort, isError, message }) => {
@@ -492,132 +456,51 @@ function ChatInner({
     });
   }
 
-  function setEntries(update: (current: QueueEntry[]) => QueueEntry[]) {
-    entriesRef.current = update(entriesRef.current);
-    setEntryState(entriesRef.current);
-  }
-
-  function dropEntries(match: (entry: QueueEntry) => boolean) {
-    const gone = entriesRef.current.filter(match);
-
-    if (gone.length === 0) return;
-
-    for (const entry of gone) composerHandle.current?.discard(entry.queued);
-
-    setEntries((current) => current.filter((entry) => !match(entry)));
-  }
-
-  function pauseEntries() {
-    setEntries((current) => current.map((entry) => ({ ...entry, paused: true })));
-  }
-
   function endTurn(paused: boolean) {
     stopped.current = false;
-    dropEntries((entry) => entry.steering);
+    queue.drop((entry) => entry.steering);
 
-    if (paused) pauseEntries();
+    if (paused) queue.pause();
   }
 
-  function leaveChat() {
-    dropEntries((entry) => entry.chatKey.startsWith(NEW_CHAT_KEY));
-    pauseEntries();
-  }
-
-  function enqueue(next: ComposerQueued) {
-    setEntries((current) => [
-      ...current,
-      { id: generateId(), chatKey, queued: next, paused: false, steering: false },
-    ]);
-  }
-
-  function reportComposerError(error: Error, source: 'command' | 'dictation' | 'message') {
+  function reportComposerError(
+    error: Error,
+    source: 'command' | 'dictation' | 'message' | 'steer',
+  ) {
     if (source === 'message') failAction(error, 'Message failed');
     else if (source === 'dictation') failAction(error, 'Dictation failed');
+    else if (source === 'steer') failAction(error, 'Failed to steer');
     else failAction(new Error(`Command failed: ${error.message}`), 'Command failed');
   }
 
-  async function runEntry(entry: QueueEntry) {
-    const { queued: next } = entry;
-
-    runningRef.current = true;
-    setRunning(true);
-    setEntries((current) => current.filter(({ id }) => id !== entry.id));
-
-    try {
-      if (next.kind === 'message') {
-        await artifactStore?.flushAll();
-        await submit(next.prompt, next.attachments);
-        composerHandle.current?.discard(next);
-      } else {
-        await next.command.execute(next.input);
-      }
-    } catch (error) {
-      if (next.kind === 'message') {
-        setEntries((current) => [{ ...entry, paused: true }, ...current]);
-      }
-
-      pauseEntries();
-
-      reportComposerError(
-        error instanceof Error ? error : new Error(String(error)),
-        next.kind === 'message' ? 'message' : 'command',
-      );
-    } finally {
-      runningRef.current = false;
-      setRunning(false);
-    }
-  }
-
-  function sendNow(entry: QueueEntry) {
-    if (runningRef.current) return;
-
-    setEntries((current) =>
-      current.map((candidate) =>
-        candidate.chatKey === entry.chatKey ? { ...candidate, paused: false } : candidate,
-      ),
-    );
-
-    void runEntry(entry);
-  }
-
-  function editEntry(entry: QueueEntry) {
-    if (!composerHandle.current?.edit(entry.queued)) return;
-
-    setEntries((current) => current.filter(({ id }) => id !== entry.id));
-  }
-
-  async function steerEntry(entry: QueueEntry) {
-    const chatId = createdChatId.current ?? request.current.chatId;
-    const { queued: next } = entry;
-
-    if (!adapter.steerMessage || chatId === undefined || next.kind !== 'message') return;
-
-    const mark = (steering: boolean) =>
-      setEntries((current) =>
-        current.map((candidate) =>
-          candidate.id === entry.id ? { ...candidate, steering } : candidate,
-        ),
-      );
-
-    mark(true);
-
-    const message: UIMessage = {
-      id: entry.id,
+  function userMessage(
+    id: string,
+    prompt: ComposerPrompt,
+    attachments: ComposerAttachment[],
+  ): UIMessage {
+    return {
+      id,
       role: 'user',
-      parts: [
-        ...composerParts(next.prompt, next.attachments),
-        ...contextParts,
-      ] as UIMessage['parts'],
+      parts: [...composerParts(prompt, attachments), ...contextParts] as UIMessage['parts'],
     };
+  }
 
-    try {
-      const metadata = await adapter.buildMetadata?.(message);
+  async function steerMessage(
+    id: string,
+    prompt: ComposerPrompt,
+    attachments: ComposerAttachment[],
+  ) {
+    const chatId = createdChatId.current ?? request.current.chatId;
 
-      await adapter.steerMessage(chatId, { ...message, metadata });
-    } catch (error) {
-      mark(false);
-      failAction(error, 'Failed to steer');
-    }
+    if (!adapter.steerMessage || chatId === undefined) return false;
+
+    const message = userMessage(id, prompt, attachments);
+
+    const metadata = await adapter.buildMetadata?.(message);
+
+    await adapter.steerMessage(chatId, { ...message, metadata });
+
+    return true;
   }
 
   function failAction(error: unknown, fallback: string) {
@@ -683,21 +566,17 @@ function ChatInner({
 
     turnSync.current?.abort();
 
-    if (!adapter.loadTurnState) {
-      try {
-        await reloadMessages();
-      } catch (error) {
-        failAction(error, 'Failed to reload chat');
-      }
-
-      return;
-    }
-
     const controller = new AbortController();
 
     turnSync.current = controller;
 
     try {
+      if (!adapter.loadTurnState) {
+        await reloadMessages();
+
+        return;
+      }
+
       for (let attempt = 0; attempt < TURN_SYNC_ATTEMPTS; attempt++) {
         if (attempt > 0) {
           await new Promise((resolve) => window.setTimeout(resolve, TURN_SYNC_INTERVAL));
@@ -714,9 +593,7 @@ function ChatInner({
         if (state === 'awaiting' || next.queued.length === 0) return;
       }
     } catch (error) {
-      if (!controller.signal.aborted) {
-        failAction(error, 'Failed to reload chat');
-      }
+      if (!controller.signal.aborted) failAction(error, 'Failed to reload chat');
     }
   }
 
@@ -736,14 +613,9 @@ function ChatInner({
 
     const created = String(createdChatId.current);
 
-    setEntries((current) =>
-      current.map((entry) =>
-        entry.chatKey.startsWith(NEW_CHAT_KEY) ? { ...entry, chatKey: created } : entry,
-      ),
-    );
-
+    queue.moveNewChat(created);
     reportedChatId.current = created;
-    todoView.move(`new:${agent}`, created);
+    todoView.move(newChatKey, created);
     setActiveChatId(createdChatId.current);
     createdChatId.current = undefined;
     chats.refresh();
@@ -752,18 +624,18 @@ function ChatInner({
   }
 
   const clearConversation = () => {
-    leaveChat();
+    queue.leaveChat();
     createdChatId.current = undefined;
     reportedChatId.current = undefined;
     setEditingMessageId(undefined);
     setQueued([]);
-    setRuntimeChatId(`new:${agent}`);
-    todoView.forget(`new:${agent}`);
+    setRuntimeChatId(newChatKey);
+    todoView.forget(newChatKey);
     chat.setMessages([]);
   };
 
-  const latest = useRef({ clearConversation, leaveChat, setActiveChatId });
-  latest.current = { clearConversation, leaveChat, setActiveChatId };
+  const latest = useRef({ clearConversation, leaveChat: queue.leaveChat, setActiveChatId });
+  latest.current = { clearConversation, leaveChat: queue.leaveChat, setActiveChatId };
   const { setMessages } = chat;
 
   useEffect(
@@ -838,7 +710,7 @@ function ChatInner({
   }, [activeChatId, agent]);
 
   const selectChat = (nextChatId: string | number) => {
-    leaveChat();
+    queue.leaveChat();
     setAborted(false);
     setCutOff(undefined);
     setEditingMessageId(undefined);
@@ -875,11 +747,7 @@ function ChatInner({
     setAborted(false);
     setCutOff(undefined);
 
-    const message: UIMessage = {
-      id: '',
-      role: 'user',
-      parts: [...composerParts(prompt, attachments), ...contextParts] as UIMessage['parts'],
-    };
+    const message = userMessage('', prompt, attachments);
 
     const metadata = await adapter.buildMetadata?.(message);
 
@@ -893,7 +761,7 @@ function ChatInner({
   const stop = () => {
     setAborted(true);
     stopped.current = true;
-    pauseEntries();
+    queue.pause();
     void chat.stop();
   };
 
@@ -936,115 +804,41 @@ function ChatInner({
 
   const pending = chat.status === 'submitted' || chat.status === 'streaming';
   const lastMessage = chat.messages.at(-1);
-  const readAloud = useReadAloud({ speak });
-  const { activeId: readAloudId, stop: stopReadAloud } = readAloud;
-  const readAloudStartText = useRef<string | undefined>(undefined);
-  const readAloudMessage = chat.messages.find(({ id }) => id === readAloudId);
-  const readAloudText = readAloudMessage ? messageText(readAloudMessage) : undefined;
-
-  useEffect(() => {
-    stopReadAloud();
-  }, [chatKey, stopReadAloud]);
-
-  useEffect(() => {
-    if (editingMessageId !== undefined || pending) stopReadAloud();
-  }, [editingMessageId, pending, stopReadAloud]);
-
-  useEffect(() => {
-    if (readAloudId !== undefined && readAloudText !== readAloudStartText.current) stopReadAloud();
-  }, [readAloudId, readAloudText, stopReadAloud]);
-
-  const pendingToolCallIds = useMemo(
-    () =>
-      new Set(
-        !pending && lastMessage?.role === 'assistant'
-          ? lastMessage.parts
-              .filter(isToolUIPart)
-              .filter(({ state }) => state === 'input-available')
-              .map(({ toolCallId }) => toolCallId)
-          : [],
-      ),
-    [lastMessage, pending],
-  );
-
-  const approvalToolCallIds = useMemo(
-    () =>
-      new Set(
-        !pending && lastMessage?.role === 'assistant'
-          ? lastMessage.parts
-              .filter(isToolUIPart)
-              .filter(
-                (part) => part.state === 'approval-requested' && part.approval.isAutomatic !== true,
-              )
-              .map(({ toolCallId }) => toolCallId)
-          : [],
-      ),
-    [lastMessage, pending],
-  );
-
-  const waitingCount = pendingToolCallIds.size + approvalToolCallIds.size;
-  const clock = useTurnClock({
+  const readAloud = useMessageReadAloud({
+    speak,
     messages: chat.messages,
+    chatKey,
+    editingId: editingMessageId,
     pending,
-    waiting: waitingCount > 0 && !aborted && chat.status !== 'error',
   });
 
   const agentEntry = agents.find(({ slug }) => slug === agent);
-  const composerTools = agentEntry?.composerTools;
+  const hidden = aborted || chat.status === 'error';
+  const waiting = useWaitingCalls({
+    message: lastMessage,
+    pending,
+    hidden,
+    toolRenderers,
+    composerTools: agentEntry?.composerTools,
+  });
 
-  const waitingParts = useMemo(
-    () =>
-      aborted || chat.status === 'error'
-        ? []
-        : (lastMessage?.parts ?? [])
-            .filter(isToolUIPart)
-            .filter(
-              (part) =>
-                approvalToolCallIds.has(part.toolCallId) ||
-                (pendingToolCallIds.has(part.toolCallId) &&
-                  resolveToolRenderer(toolRenderers, getToolName(part)) !== undefined),
-            ),
-    [aborted, approvalToolCallIds, chat.status, lastMessage, pendingToolCallIds, toolRenderers],
-  );
+  const clock = useTurnClock({
+    messages: chat.messages,
+    pending,
+    waiting: waiting.count > 0 && !hidden,
+  });
 
-  const dockedParts = useMemo(
-    () => waitingParts.filter((part) => waitsInComposer(getToolName(part), composerTools)),
-    [composerTools, waitingParts],
-  );
+  const docked = waiting.dockedParts.length > 0;
+  const answering = docked || waiting.decisions.inline.size > 0;
 
-  const dockedToolCallIds = useMemo(
-    () => new Set(dockedParts.map(({ toolCallId }) => toolCallId)),
-    [dockedParts],
-  );
-
-  const waitingToolCallIds = useMemo(
-    () =>
-      new Set(
-        waitingParts
-          .map(({ toolCallId }) => toolCallId)
-          .filter((toolCallId) => !dockedToolCallIds.has(toolCallId)),
-      ),
-    [dockedToolCallIds, waitingParts],
-  );
-
-  const waitingDecisions = useMemo(
-    () => ({ inline: waitingToolCallIds, docked: dockedToolCallIds }),
-    [dockedToolCallIds, waitingToolCallIds],
-  );
-
-  const docked = dockedParts.length > 0;
-  const waiting = waitingParts.length > 0;
-
-  const visibleEntries = entries.filter((entry) => entry.chatKey === chatKey);
-  const nextEntry = visibleEntries.find(({ paused, steering }) => !paused && !steering);
-  const busy = pending || running || isReadonly || dockBlocking || waiting;
+  const busy = pending || queue.running || isReadonly || dockBlocking || answering;
   const compactCommand: ComposerCommand | undefined =
     adapter.compactChat && activeChatId !== undefined
       ? {
           id: 'compact',
           title: 'Compact',
           description: 'Summarize older messages to make room',
-          disabled: pending || running || isReadonly || waiting,
+          disabled: pending || queue.running || isReadonly || answering,
           execute: compactChat,
         }
       : undefined;
@@ -1053,26 +847,18 @@ function ChatInner({
     ? [...(providerCommands ?? []), compactCommand]
     : providerCommands;
 
-  const drainBlocked = busy || chat.status !== 'ready' || waitingCount > 0;
+  const drainBlocked = busy || chat.status !== 'ready' || waiting.count > 0;
 
   useEffect(() => {
-    if (drainBlocked || !nextEntry || toolOutputAdded.current || runningRef.current) return;
-
-    void runEntry(nextEntry);
+    if (!drainBlocked && !toolOutputAdded.current) queue.runNext();
   });
 
-  const dismissPendingToolCall = async (toolCallId: string) => {
-    const chatId = request.current.chatId;
-
-    if (chatId === undefined || !adapter.dismissToolCall) return;
-
-    setActionError(undefined);
-
+  const settleCall = async (settled: Promise<{ part: ToolPartValue }>, failure: string) => {
     try {
-      const settlement = await adapter.dismissToolCall(agent, chatId, toolCallId);
+      const { part } = await settled;
 
-      if (waitingCount > 1) await reloadMessages();
-      else applyToolPart(settlement.part);
+      if (waiting.count > 1) await reloadMessages();
+      else applyToolPart(part);
 
       if (queued.length > 0) void syncTurn();
     } catch (error) {
@@ -1082,8 +868,18 @@ function ChatInner({
         return;
       }
 
-      failAction(error, 'Failed to dismiss');
+      failAction(error, failure);
     }
+  };
+
+  const dismissPendingToolCall = async (toolCallId: string) => {
+    const chatId = request.current.chatId;
+
+    if (chatId === undefined || !adapter.dismissToolCall) return;
+
+    setActionError(undefined);
+
+    await settleCall(adapter.dismissToolCall(agent, chatId, toolCallId), 'Failed to dismiss');
   };
 
   const answerPendingApproval = async (
@@ -1110,24 +906,10 @@ function ChatInner({
 
     if (chatId === undefined || !adapter.answerApproval) return;
 
-    try {
-      const settlement = await adapter.answerApproval(agent, chatId, toolCallId, {
-        approved: false,
-      });
-
-      if (waitingCount > 1) await reloadMessages();
-      else applyToolPart(settlement.part);
-
-      if (queued.length > 0) void syncTurn();
-    } catch (error) {
-      if (error instanceof ChatAdapterError && error.code === 'conflict') {
-        await recoverTurn();
-
-        return;
-      }
-
-      failAction(error, 'Failed to deny');
-    }
+    await settleCall(
+      adapter.answerApproval(agent, chatId, toolCallId, { approved: false }),
+      'Failed to deny',
+    );
   };
 
   const dockActions: ToolActions = {
@@ -1135,7 +917,7 @@ function ChatInner({
     dismissToolCall: adapter.dismissToolCall ? dismissPendingToolCall : undefined,
     answerApproval: answerPendingApproval,
     denyWithoutReason: Boolean(adapter.answerApproval),
-    pendingToolCallIds,
+    pendingToolCallIds: waiting.pendingToolCallIds,
     isReadonly,
     channelLabel,
     toolLabels: agentEntry?.toolLabels,
@@ -1174,8 +956,8 @@ function ChatInner({
       hasOwnRow(part) ||
       cards.has(part.toolCallId) ||
       (aborted && (part.state === 'input-streaming' || part.state === 'input-available')) ||
-      pendingToolCallIds.has(part.toolCallId) ||
-      approvalToolCallIds.has(part.toolCallId) ||
+      waiting.pendingToolCallIds.has(part.toolCallId) ||
+      waiting.approvalToolCallIds.has(part.toolCallId) ||
       (agentEntry?.ownRowTools?.includes(getToolName(part)) ?? false),
   };
 
@@ -1200,84 +982,35 @@ function ChatInner({
   };
 
   const defaultRenderMessage: MessageListProps['renderMessage'] = (message) => {
-    const text = messageText(message);
     const streaming = pending && message.role === 'assistant' && message.id === lastMessage?.id;
-    const defaultActions = !streaming ? (
-      <MessageActions
-        text={text}
-        timestamp={timestampFor(message)}
-        timestampPlacement={message.role === 'user' ? 'start' : 'end'}
-        onBranch={
-          message.role === 'assistant' &&
-          !pending &&
-          activeChatId !== undefined &&
-          readonlyNotice === undefined &&
-          adapter.branchChat
-            ? () => branchMessage(message)
-            : undefined
-        }
+
+    const branchable =
+      message.role === 'assistant' &&
+      !pending &&
+      activeChatId !== undefined &&
+      readonlyNotice === undefined &&
+      adapter.branchChat;
+
+    return (
+      <ChatMessage
+        key={message.id}
+        message={message}
+        pending={pending}
+        streaming={streaming}
+        timestamp={streaming ? undefined : timestampFor(message)}
+        readAloud={message.role === 'assistant' && !pending && speak ? readAloud : undefined}
+        editing={editingMessageId === message.id}
         onEdit={
           message.role === 'user' && !pending && !isReadonly
             ? () => setEditingMessageId(message.id)
             : undefined
         }
-        readAloud={
-          message.role === 'assistant' && !pending && speak && speechText(text)
-            ? {
-                active: readAloud.activeId === message.id && readAloud.status !== 'idle',
-                error: readAloud.error?.id === message.id ? readAloud.error.message : undefined,
-                onToggle: () => {
-                  readAloudStartText.current = text;
-                  readAloud.toggle(message.id, text);
-                },
-              }
-            : undefined
-        }
+        onEditCancel={() => setEditingMessageId(undefined)}
+        onEditSubmit={(prompt) => editMessage(message, prompt)}
+        onBranch={branchable ? () => branchMessage(message) : undefined}
+        UserMessageActions={UserMessageActions}
+        AssistantMessageActions={AssistantMessageActions}
       />
-    ) : null;
-
-    const MessageActionsSlot =
-      message.role === 'user'
-        ? UserMessageActions
-        : message.role === 'assistant'
-          ? AssistantMessageActions
-          : false;
-
-    const actions =
-      (message.role !== 'user' && message.role !== 'assistant') ||
-      editingMessageId === message.id ||
-      MessageActionsSlot === false ? null : MessageActionsSlot ? (
-        <MessageActionsSlot message={message} pending={pending} defaultActions={defaultActions} />
-      ) : (
-        defaultActions
-      );
-
-    return (
-      <Message
-        key={message.id}
-        role={message.role}
-        actions={actions}
-        className={editingMessageId === message.id ? 'fb-message--editing' : undefined}
-      >
-        {editingMessageId === message.id ? (
-          <MessageEditor
-            initialValue={messagePrompt(message)}
-            onCancel={() => setEditingMessageId(undefined)}
-            onSubmit={(prompt) => editMessage(message, prompt)}
-          />
-        ) : (
-          <LinkedRecords>
-            <MessageParts
-              id={message.id}
-              parts={message.parts}
-              role={message.role}
-              dataRenderer={(part) => (isFlagPart(part) ? renderFlagPart : undefined)}
-            />
-            <SourceList parts={message.parts} />
-            {stoppedOnLength(message) && <LengthStopNotice />}
-          </LinkedRecords>
-        )}
-      </Message>
     );
   };
 
@@ -1312,7 +1045,7 @@ function ChatInner({
               </div>
             ) : (
               <ChatDetailContext value={detailState}>
-                <WaitingDecisionsContext value={waitingDecisions}>
+                <WaitingDecisionsContext value={waiting.decisions}>
                   <MessageList
                     clock={clock}
                     icon={profile?.avatar ? <img src={profile.avatar} alt="" /> : icon}
@@ -1333,78 +1066,21 @@ function ChatInner({
                 errorContent={errorContent}
                 warningContent={warningContent}
               />
-              {queued.length > 0 && (
-                <div className="fb-chat__queued" role="status">
-                  {queued.map((message) => (
-                    <div key={message.id} className="fb-chat__queued-message">
-                      <span className="fb-chat__queued-label">Queued</span>
-                      <span className="fb-chat__queued-text">{messageText(message)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {visibleEntries.length > 0 && (
-                <ul className="fb-chat__queued" aria-label="Queued messages">
-                  {visibleEntries.map((entry) => (
-                    <li
-                      key={entry.id}
-                      className="fb-chat__queued-message"
-                      data-state={entry.steering ? 'steering' : entry.paused ? 'paused' : 'queued'}
-                    >
-                      <span className="fb-chat__queued-label">
-                        {entry.steering ? 'Steering' : entry.paused ? 'Paused' : 'Queued'}
-                      </span>
-                      <span className="fb-chat__queued-text">{queuedText(entry.queued)}</span>
-                      {!entry.steering && (
-                        <span className="fb-chat__queued-actions">
-                          {pending && adapter.steerMessage && entry.queued.kind === 'message' && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => void steerEntry(entry)}
-                            >
-                              Steer
-                            </Button>
-                          )}
-                          {entry.paused && !busy && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => sendNow(entry)}
-                            >
-                              Send now
-                            </Button>
-                          )}
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            disabled={filled}
-                            onClick={() => editEntry(entry)}
-                          >
-                            Edit
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => dropEntries(({ id }) => id === entry.id)}
-                          >
-                            Remove
-                          </Button>
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <QueuedMessages
+                queued={queued}
+                entries={queue.entries}
+                busy={busy}
+                filled={filled}
+                onSteer={pending && adapter.steerMessage ? queue.steer : undefined}
+                onSendNow={queue.sendNow}
+                onEdit={queue.edit}
+                onRemove={(entry) => queue.drop(({ id }) => id === entry.id)}
+              />
               {(docked || Boolean(dockSlot)) && (
                 <div className="fb-chat__dock">
                   {docked && (
                     <ToolActionsContext value={dockActions}>
-                      {dockedParts.map((part) => (
+                      {waiting.dockedParts.map((part) => (
                         <ToolPartCard key={part.toolCallId} part={part} placement="composer" />
                       ))}
                     </ToolActionsContext>
@@ -1435,15 +1111,17 @@ function ChatInner({
                   modelName={modelName}
                   hidden={dockBlocking || docked}
                   pending={pending}
-                  queueing={pending || running || waiting}
+                  queueing={pending || queue.running || answering}
                   onBeforeSubmit={onBeforeSubmit}
                   onError={reportComposerError}
                   onFilledChange={setFilled}
-                  onQueue={enqueue}
+                  onQueue={queue.enqueue}
                   onStop={stop}
                   onSubmit={submit}
                   placeholder={
-                    waitingToolCallIds.size > 0 ? 'Answer above, or add a follow-up' : placeholder
+                    waiting.decisions.inline.size > 0
+                      ? 'Answer above, or add a follow-up'
+                      : placeholder
                   }
                   afterAddMenu={afterAddMenu}
                   beforeModelPicker={beforeModelPicker}

@@ -19,6 +19,17 @@ export function messageSummaries(messages: readonly Pick<MessageDocument, 'summa
   >;
 }
 
+/** A message's text parts, a blank line between them. */
+export function messageText(message: UIMessage) {
+  return message.parts
+    .filter(
+      (part): part is Extract<(typeof message.parts)[number], { type: 'text' }> =>
+        part.type === 'text',
+    )
+    .map((part) => part.text)
+    .join('\n\n');
+}
+
 function withCreatedAt(message: MessageDocument): unknown {
   if (!message.createdAt) return message.metadata;
 
