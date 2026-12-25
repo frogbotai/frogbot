@@ -7,13 +7,10 @@ import type { ChatContext } from '../chat/chatContext.js';
 import { resolveChatContext } from '../chat/chatContext.js';
 import { buildTurnEndpoints } from '../chat/turn/endpoints.js';
 import { allClientTools, streamTurn } from '../chat/turn/streamTurn.js';
-import {
-  describeMessagesError,
-  formatIssuePath,
-  validateChatMessages,
-} from '../chat/validateMessages.js';
+import { describeMessagesError, validateChatMessages } from '../chat/validateMessages.js';
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { formatIssuePath } from '../utilities/formatIssuePath.js';
 import { agentResult } from './responses.js';
 import {
   assertAgentAccess,
