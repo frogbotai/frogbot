@@ -10,6 +10,7 @@ import { FROGBOT_QUEUE, hashUpload, ValidationError } from 'frogbot';
 import { Forbidden } from 'payload';
 
 import { canFileInto, driveAccess } from './access.js';
+import { relationId } from './entry.js';
 import { driveError } from './errors.js';
 import {
   activeKinds,
@@ -19,7 +20,6 @@ import {
   type DriveRuntime,
   parentOf,
   patchVersions,
-  relationId,
   sharingOf,
   TEXT_TASK,
   trimPeople,

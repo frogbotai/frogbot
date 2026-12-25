@@ -1,6 +1,7 @@
 import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
 
 import { canEditFolder } from '../access.js';
+import { relationId } from '../entry.js';
 import { driveError } from '../errors.js';
 import {
   ancestors,
@@ -10,7 +11,6 @@ import {
   type DriveRuntime,
   loadItem,
   parentOf,
-  relationId,
   sharingOf,
 } from '../runtime.js';
 import type { DriveItem, DriveLevel, DriveMovePreview } from '../types.js';

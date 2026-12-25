@@ -1,9 +1,10 @@
 import type { Endpoint } from 'frogbot';
 
-import { starterContentForKind } from '../artifacts.js';
+import { extractArtifactPreview, starterContentForKind } from '../artifacts.js';
+import { toDriveEntry } from '../entry.js';
 import { driveError } from '../errors.js';
 import { collectionOf, type DriveRuntime } from '../runtime.js';
-import { toDriveEntry } from './browse.js';
+import type { DriveEntry } from '../types.js';
 import { driveEndpoint, folderTarget } from './shared.js';
 
 const MAX_TITLE = 200;
@@ -47,7 +48,12 @@ export function createArtifactEndpoint(runtime: DriveRuntime): Endpoint {
         req,
       })) as Record<string, unknown>;
 
-      return Response.json({ entry: toDriveEntry(runtime, 'artifact', doc) }, { status: 201 });
+      const entry: DriveEntry = {
+        ...toDriveEntry('artifact', doc, runtime.folderField),
+        preview: extractArtifactPreview(kind.slug, doc.content),
+      };
+
+      return Response.json({ entry }, { status: 201 });
     },
   });
 }

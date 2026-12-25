@@ -2,13 +2,8 @@ import type { DocID, FrogBot, FrogBotRequest, Where } from 'frogbot';
 import { FROGBOT_QUEUE } from 'frogbot';
 import { updateColumns } from 'frogbot/internal';
 
-import {
-  ADOPT_TASK,
-  type DriveRuntime,
-  existingUsers,
-  patchVersions,
-  relationId,
-} from './runtime.js';
+import { relationId } from './entry.js';
+import { ADOPT_TASK, type DriveRuntime, existingUsers, patchVersions } from './runtime.js';
 
 const PAGE = 500;
 

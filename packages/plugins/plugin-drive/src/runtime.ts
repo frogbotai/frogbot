@@ -7,6 +7,7 @@ import {
 } from 'frogbot';
 
 import { DRIVE_KINDS } from './constants.js';
+import { relationId } from './entry.js';
 import { driveError } from './errors.js';
 import type {
   DriveCanShare,
@@ -57,14 +58,6 @@ export type DriveItemDoc = {
   deletedAt?: string | null;
   [field: string]: unknown;
 };
-
-export function relationId(value: unknown): DocID | undefined {
-  if (typeof value === 'object' && value !== null && 'id' in value) {
-    return relationId(value.id);
-  }
-
-  return typeof value === 'string' || typeof value === 'number' ? value : undefined;
-}
 
 export function collectionOf(runtime: DriveRuntime, kind: DriveItemKind): string {
   if (kind === 'folder') return runtime.foldersSlug;

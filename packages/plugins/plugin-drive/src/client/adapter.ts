@@ -1,5 +1,6 @@
 import type { SanitizedDocumentPermissions } from 'payload';
 
+import { toDriveEntry } from '../entry.js';
 import type {
   DriveBrowseResult,
   DriveClientConfig,
@@ -12,7 +13,7 @@ import type {
   DriveView,
 } from '../types.js';
 import { mayUpdate } from './drive-access.js';
-import { isJson, type Json, person, sharedWith, toEntry } from './drive-entry.js';
+import { isJson, type Json, person, sharedWith } from './drive-entry.js';
 
 /** What the Drive page lists: a folder (the root when `folder` is unset), a view, a type filter, or a search. */
 export type DriveLocation = {
@@ -252,7 +253,7 @@ export function createRestDriveAdapter({
 
       const owner = isJson(found.owner) ? found.owner : undefined;
       const ownerLabel = owner ? (owner.name ?? owner.email) : undefined;
-      const entry = toEntry(item.kind, found, folderField);
+      const entry = toDriveEntry(item.kind, found, folderField);
       const inherited: DriveInheritedSharing[] = [];
       const seen = new Set<string>(item.kind === 'folder' ? [String(item.id)] : []);
       let parent = entry.parent;
@@ -276,7 +277,7 @@ export function createRestDriveAdapter({
 
         if (!above) break;
 
-        const folder = toEntry('folder', above, folderField);
+        const folder = toDriveEntry('folder', above, folderField);
         const sharing = sharedWith(above);
         const folderOwner = person(above.owner);
 
@@ -336,7 +337,7 @@ export function createRestDriveAdapter({
         ...(parent ? { [folderField]: parent } : {}),
       });
 
-      return toEntry('folder', created, folderField);
+      return toDriveEntry('folder', created, folderField);
     },
     createArtifact: async ({ kind, title, folder }) => {
       const { entry } = await post<{ entry: DriveEntry }>('/drive/artifacts', {
@@ -396,7 +397,7 @@ export function createRestDriveAdapter({
       const duplicate = isJson(created.duplicateOf) ? created.duplicateOf : undefined;
 
       return {
-        entry: toEntry('file', created, folderField),
+        entry: toDriveEntry('file', created, folderField),
         ...(duplicate
           ? {
               duplicateOf: {

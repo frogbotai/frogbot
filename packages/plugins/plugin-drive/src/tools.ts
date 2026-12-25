@@ -3,7 +3,8 @@ import { formatPointer, looksLikePointer, parsePointer, readPointer } from 'frog
 import { type AnyTool, fileReadError, pointerCollection } from 'frogbot/internal';
 import { z } from 'zod';
 
-import { type DriveRuntime, relationId } from './runtime.js';
+import { relationId } from './entry.js';
+import type { DriveRuntime } from './runtime.js';
 import { canExtractText, extractText } from './text.js';
 
 /** The most text `drive_read` returns; the model can ask for a later `offset`. */

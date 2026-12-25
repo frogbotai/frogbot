@@ -14,13 +14,8 @@ import type { Where } from 'payload';
 
 import { allowFolderUpdate, canFileInto, driveFilter, ownedBy } from './access.js';
 import { driveFields, numericParent } from './collections.js';
-import {
-  type DriveItemDoc,
-  type DriveRuntime,
-  driveUser,
-  relationId,
-  trimPeople,
-} from './runtime.js';
+import { relationId } from './entry.js';
+import { type DriveItemDoc, type DriveRuntime, driveUser, trimPeople } from './runtime.js';
 
 type AccessResult = boolean | Where;
 

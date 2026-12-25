@@ -4,6 +4,7 @@ import type { Where } from 'payload';
 import { ownerFilter } from '../access.js';
 import { extractArtifactPreview } from '../artifacts.js';
 import { DRIVE_KINDS, DRIVE_SORTS, DRIVE_VIEWS, isDriveKind, isDriveType } from '../constants.js';
+import { toDriveEntry } from '../entry.js';
 import { driveError } from '../errors.js';
 import { markedItems, marksFor } from '../marks.js';
 import {
@@ -13,7 +14,6 @@ import {
   type DriveRuntime,
   editableItems,
   parentOf,
-  relationId,
 } from '../runtime.js';
 import type {
   DriveBrowseResult,
@@ -136,38 +136,6 @@ function cursorOf(order: Order, { kind, doc }: Row): Cursor {
   return { kind, value: String(doc[sortField(order, kind)] ?? ''), id: doc.id as DocID };
 }
 
-export function toDriveEntry(
-  runtime: DriveRuntime,
-  kind: DriveItemKind,
-  doc: Record<string, unknown>,
-): DriveEntry {
-  const rawName = kind === 'artifact' ? doc.title : doc.name;
-
-  return {
-    kind,
-    id: doc.id as DocID,
-    name: String(rawName ?? '').trim() || (kind === 'artifact' ? 'Untitled' : ''),
-    ...(kind === 'file'
-      ? {
-          mimeType: (doc.mimeType as string | null | undefined) ?? null,
-          filesize: (doc.filesize as number | null | undefined) ?? null,
-          ...(typeof doc.url === 'string' ? { url: doc.url } : {}),
-        }
-      : {}),
-    ...(kind === 'artifact'
-      ? {
-          artifactKind: typeof doc.kind === 'string' ? doc.kind : null,
-          artifactChat: relationId(doc.chat) ?? null,
-          preview: extractArtifactPreview(String(doc.kind ?? ''), doc.content),
-        }
-      : {}),
-    owner: relationId(doc.owner) ?? null,
-    parent: parentOf(runtime, doc) ?? null,
-    updatedAt: String(doc.updatedAt ?? ''),
-    deletedAt: (doc.deletedAt as string | null | undefined) ?? null,
-  };
-}
-
 async function entries(
   runtime: DriveRuntime,
   req: FrogBotRequest,
@@ -184,7 +152,10 @@ async function entries(
     const mark = marks.get(key);
 
     return {
-      ...toDriveEntry(runtime, kind, doc),
+      ...toDriveEntry(kind, doc, runtime.folderField),
+      ...(kind === 'artifact'
+        ? { preview: extractArtifactPreview(String(doc.kind ?? ''), doc.content) }
+        : {}),
       canEdit: editable.has(key),
       starred: mark?.starred === true,
       openedAt: mark?.openedAt ?? null,
