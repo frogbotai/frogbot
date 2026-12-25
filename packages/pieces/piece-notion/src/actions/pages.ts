@@ -1,8 +1,9 @@
+import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { notionId } from '../config.js';
 import { defineAction } from '../define.js';
-import { notionList, pageTitle, pagination } from '../schemas.js';
+import { listResult, notionList, pageTitle, pagination } from '../schemas.js';
 
 const listPagesOutput = z.object({
   success: z.literal(true),
@@ -43,9 +44,15 @@ export const listPages = defineAction({
   slug: 'listPages',
   label: { en: 'List pages' },
   summary: ({ calls }) =>
-    calls.length === 1 ? 'listed Notion pages' : `listed Notion pages ${calls.length} times`,
+    calls.length === 1
+      ? quoted(
+          calls[0].input.query,
+          (query) => `searched Notion for ${query}`,
+          'listed Notion pages',
+        )
+      : `listed Notion pages ${calls.length} times`,
   description:
-    'List the pages shared with the connection, newest edit first, with each title and URL. Pass query to match titles.',
+    'Find or list the pages shared with the connection, newest edit first, with each title and URL. Pass query to match titles.',
   input: z.object({
     query: z.string().optional(),
     limit: z.number().min(1).max(100).default(25),
@@ -53,7 +60,7 @@ export const listPages = defineAction({
   }),
   output: listPagesOutput,
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const result = notionList.parse(
       await client.request({
         method: 'POST',
@@ -65,27 +72,22 @@ export const listPages = defineAction({
           page_size: input.limit,
           start_cursor: input.cursor,
         },
-        signal: req.signal ?? undefined,
+        signal,
       }),
     );
 
     const pages = result.results.filter((item) => item.object === 'page');
 
-    return listPagesOutput.parse({
-      success: true,
-      data: pages.map((page) => ({
+    return listResult(
+      pages.map((page) => ({
         id: page.id,
         title: pageTitle(page),
         url: typeof page.url === 'string' ? page.url : null,
         lastEditedTime: typeof page.last_edited_time === 'string' ? page.last_edited_time : null,
       })),
-      pagination: {
-        count: pages.length,
-        hasMore: result.has_more,
-        nextCursor: result.next_cursor,
-        limit: input.limit,
-      },
-    });
+      result,
+      input.limit,
+    );
   },
 });
 
@@ -101,11 +103,11 @@ export const getPageMarkdown = defineAction({
   input: z.object({ pageId: notionId.describe('Page ID or Notion page URL.') }),
   output: pageMarkdown,
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const result = await client.request({
       path: `/pages/${pageIdOf(input.pageId)}/markdown`,
       query: { markdown_version: 'v2' },
-      signal: req.signal ?? undefined,
+      signal,
     });
 
     return pageMarkdown.parse(result);

@@ -38,6 +38,20 @@ export const pagination = z.object({
   limit: z.number(),
 });
 
+/** One page of results, as every list action returns it. */
+export function listResult<T>(data: T[], page: z.output<typeof notionList>, limit: number) {
+  return {
+    success: true as const,
+    data,
+    pagination: {
+      count: data.length,
+      hasMore: page.has_more,
+      nextCursor: page.next_cursor,
+      limit,
+    },
+  };
+}
+
 const titleProperty = z
   .object({ type: z.literal('title'), title: z.array(z.object({ plain_text: z.string() })) })
   .passthrough();

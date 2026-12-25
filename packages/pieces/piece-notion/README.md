@@ -35,8 +35,7 @@ Notion grants access per page at consent time, so the piece requests no scopes a
 | `add_comment`               | None                    | `addComment`          | Requires insert-comment capability.                                                                                                 |
 | `retrieve_database`         | None                    | `retrieveDatabase`    |                                                                                                                                     |
 | `get_page_comments`         | None                    | `getPageComments`     | Requires read-comment capability.                                                                                                   |
-| `find_page`                 | None                    | `findPage`            |                                                                                                                                     |
-| None                        | None                    | `listPages`           | Lists shared pages, newest edit first, as `{ id, title, url, lastEditedTime }`. `query` is optional.                                |
+| `find_page`                 | None                    | `listPages`           | Lists shared pages, newest edit first, as `{ id, title, url, lastEditedTime }`. Pass `query` to match titles.                       |
 | None                        | None                    | `getPageMarkdown`     | Reads a whole page as Notion-flavored markdown (`markdown_version: 'v2'`) and passes `truncated` through. Accepts a page ID or URL. |
 | `custom_api_call`           | None                    | `customApiCall`       | Restricted to relative Notion API paths; credentials cannot be sent to another origin.                                              |
 
@@ -49,8 +48,10 @@ Notion grants access per page at consent time, so the piece requests no scopes a
 | `new_comment`           | `newComment`          | `polling` | Requires read-comment capability.         |
 | `updated_page`          | `updatedPage`         | `polling` | Watches pages shared with the connection. |
 
+Notion rounds times down to the minute, so each poll takes only minutes that are over. A change made in the current minute arrives with the next poll.
+
 All requests use Notion API version `2026-12-01`. Notion only exposes resources explicitly shared with the OAuth connection or internal integration.
 
 ## Databases and data sources
 
-Since API version `2025-09-03`, a Notion database holds one or more data sources, and pages and properties live on the data source. Every `databaseId` input accepts a data source ID, as `listDatabases` returns, or the ID of a database with exactly one data source. `retrieveDatabase` returns the data source with its properties. Database queries and triggers request every property, because version `2026-12-01` returns only the title by default; search results, as `findPage`, `listPages` and `updatedPage` return, carry only the title property.
+Since API version `2025-09-03`, a Notion database holds one or more data sources, and pages and properties live on the data source. Every `databaseId` input accepts a data source ID, as `listDatabases` returns, or the ID of a database with exactly one data source. `retrieveDatabase` returns the data source with its properties. Database queries and triggers request every property, because version `2026-12-01` returns only the title by default; search results, as `listPages` and `updatedPage` return, carry only the title property.
