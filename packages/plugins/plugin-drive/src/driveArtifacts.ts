@@ -12,7 +12,7 @@ import { createFolderField } from 'frogbot';
 import { ARTIFACT_DETACH_CHAT_CONTEXT_KEY, extendChatArtifacts } from 'frogbot/internal';
 import type { Where } from 'payload';
 
-import { allowFolderUpdate, canFileInto, driveFilter, ownedBy } from './access.js';
+import { allowFolderUpdate, canFileInto, driveFilter, ownedBy, targetOf } from './access.js';
 import { driveFields, numericParent } from './collections.js';
 import { relationId } from './entry.js';
 import { type DriveItemDoc, type DriveRuntime, driveUser, trimPeople } from './runtime.js';
@@ -63,7 +63,7 @@ function driveArtifactAccess(
     read: async (args) =>
       either(
         await baseRule('read', args),
-        await driveFilter(runtime, args.req, 'view', 'artifact'),
+        await driveFilter(runtime, args.req, 'view', 'artifact', targetOf(args)),
       ),
     create: async (args) => {
       const data = args.data as Record<string, unknown> | undefined;
@@ -77,7 +77,7 @@ function driveArtifactAccess(
       return Boolean(driveUser(runtime, args.req));
     },
     update: async (args) => {
-      const driveEdit = await driveFilter(runtime, args.req, 'edit', 'artifact');
+      const driveEdit = await driveFilter(runtime, args.req, 'edit', 'artifact', targetOf(args));
       const allowed =
         args.id === undefined ? driveEdit : either(await baseRule('update', args), driveEdit);
 

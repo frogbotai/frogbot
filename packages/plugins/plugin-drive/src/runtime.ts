@@ -138,7 +138,8 @@ export function chunks<T>(values: readonly T[], size = 500): T[][] {
   return out;
 }
 
-async function childIds(
+/** The items of one collection directly inside any of `parents`, trash included. */
+export async function childIds(
   runtime: DriveRuntime,
   req: FrogBotRequest,
   collection: string,
