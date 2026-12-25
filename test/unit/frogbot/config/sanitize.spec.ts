@@ -1941,9 +1941,9 @@ describe('frogbot sanitize', () => {
     const users = (payloadConfig as any).collections.find((c: any) => c.slug === 'users');
     const hooks = users.hooks?.beforeOperation ?? [];
 
-    expect(hooks.length).toBe(2);
+    expect(hooks.length).toBe(3);
 
-    await hooks[1]({ req: {} });
+    await hooks[2]({ req: {} });
 
     expect(existingHook).toHaveBeenCalledOnce();
   });
@@ -3003,7 +3003,7 @@ describe('frogbot sanitize', () => {
     const payloadConfig = await result._internal.payloadConfig;
     const bare = (payloadConfig as any).collections.find((c: any) => c.slug === 'bare');
 
-    expect(bare.hooks?.beforeOperation).toHaveLength(1);
+    expect(bare.hooks?.beforeOperation).toHaveLength(2);
   });
 
   it('handles `endpoints: false` without crashing', () => {
