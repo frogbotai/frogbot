@@ -83,10 +83,10 @@ describe('agency template roles', () => {
         (frogbot.update as (args: object) => Promise<Doc>)({ collection, id, data, ...options }),
       delete: (collection: CollectionSlug, id: Doc['id']) =>
         (frogbot.delete as (args: object) => Promise<Doc>)({ collection, id, ...options }),
-      upload: (name: string) =>
+      upload: (name: string, data: Record<string, unknown> = {}) =>
         (frogbot.create as (args: object) => Promise<Doc>)({
           collection: 'files',
-          data: {},
+          data,
           file: { data: PNG, mimetype: 'image/png', name, size: PNG.length },
           ...options,
         }),
@@ -210,6 +210,18 @@ describe('agency template roles', () => {
     await expect(as(other).read('files', file.id)).resolves.toMatchObject({
       filename: 'wireframe.png',
     });
+  });
+
+  it('keeps a file uploaded into a private folder from teammates', async () => {
+    const { manager, member } = await team();
+    const folder = await as(manager).create('folders', { name: 'Contracts' });
+    const file = await as(manager).upload('contract.png', { _h_folders: folder.id });
+
+    await expect(as(member).read('files', file.id)).rejects.toThrow();
+
+    await as(manager).update('folders', folder.id, { everyone: 'view' });
+
+    await expect(as(member).read('files', file.id)).resolves.toMatchObject({ id: file.id });
   });
 
   it('shows a member’s profile photo to their teammates', async () => {

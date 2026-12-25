@@ -138,9 +138,10 @@ another role.
 
 Everyone can edit their own name, photo, email and password.
 
-Files follow [Drive](https://docs.frogbot.ai/plugins/drive): each person owns what they upload, and
-everyone signed in can view a new upload, so teammates can open task attachments. The owner changes
-that from the Drive page.
+Files follow [Drive](https://docs.frogbot.ai/plugins/drive): each person owns what they upload.
+Everyone signed in can view a new upload, so teammates can open task attachments, unless it goes
+into a folder: then it's shared with whoever the folder is. The owner changes that from the Drive
+page.
 
 <!-- ai -->
 

@@ -333,6 +333,23 @@ describe('asana template roles', () => {
     await expect(as(member).delete('files', file.id)).resolves.toMatchObject({ id: file.id });
   });
 
+  it('keeps a file uploaded into a private folder from the team', async () => {
+    const { manager, member } = await team();
+    const folder = await as(manager).create('folders', { name: 'Reviews' });
+    const data = Buffer.from('review');
+
+    await frogbot.create({
+      collection: 'files',
+      data: { _h_folders: folder.id as number },
+      file: { data, mimetype: 'text/plain', name: 'review.txt', size: data.length },
+      user: manager,
+      overrideAccess: false,
+    });
+
+    expect(await as(manager).count('files')).toBe(1);
+    expect(await as(member).count('files')).toBe(0);
+  });
+
   it('keeps roles and other people’s profiles out of a member’s reach', async () => {
     const { member, other } = await team();
 
