@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 import type { ImportColumn } from '@frogbotai/plugin-import-export';
 import { ImportLookupError, resolveRelationship } from '@frogbotai/plugin-import-export';
-import type { PayloadRequest } from 'payload';
+import type { FrogBotRequest } from 'frogbot';
+import { toFrogBotRequest } from 'frogbot/internal';
 import { createPayloadRequest } from 'payload';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -435,7 +436,7 @@ describe('import column mapping', () => {
   });
 
   describe('resolveRelationship', () => {
-    let req: PayloadRequest;
+    let req: FrogBotRequest;
 
     beforeEach(async () => {
       const user = await booted.payload.findByID({
@@ -444,10 +445,13 @@ describe('import column mapping', () => {
         overrideAccess: true,
       });
 
-      req = await createPayloadRequest({
-        payload: booted.payload,
-        user: { ...user, collection: usersSlug },
-      });
+      req = toFrogBotRequest(
+        await createPayloadRequest({
+          payload: booted.payload,
+          user: { ...user, collection: usersSlug },
+        }),
+        booted.frogbot,
+      );
     });
 
     it('finds a record by a field', async () => {

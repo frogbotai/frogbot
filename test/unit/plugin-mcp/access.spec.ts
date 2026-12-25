@@ -56,6 +56,11 @@ function setup({ revoked = false } = {}) {
     findByID: vi.fn().mockResolvedValue({ id: 'user-1', email: 'test@example.com' }),
     db: { updateOne: vi.fn().mockResolvedValue(undefined) },
     auth: vi.fn().mockResolvedValue({ permissions: {}, user: null }),
+    config: { routes: { api: '/api' } },
+    collections: {
+      posts: { slug: 'posts', config: {} },
+      'api-keys': { slug: 'api-keys', config: { custom: { frogbot: { internal: true } } } },
+    },
   };
 
   const strategy = createApiKeyStrategy({
@@ -69,15 +74,6 @@ function setup({ revoked = false } = {}) {
       headers: new Headers({ authorization: `Bearer ${value}` }),
       responseHeaders,
       frogbot,
-      payload: {
-        config: {
-          routes: { api: '/api' },
-          collections: [
-            { slug: 'posts' },
-            { slug: 'api-keys', custom: { frogbot: { internal: true } } },
-          ],
-        },
-      },
     }) as never;
 
   return { frogbot, request, strategy, token };

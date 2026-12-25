@@ -13,10 +13,9 @@ function UserPhoto({ size, user }: { size?: number; user?: { name?: string } }) 
 
 const author = { id: 7, email: 'sam@example.com', name: 'Sam Lee' };
 
-const payload = {
+const frogbot = {
   collections: { users: { config: { admin: { useAsTitle: 'name' } } } },
   config: {
-    admin: { avatar: { Component: '/components/UserPhoto#UserPhoto' } },
     custom: {
       'plugin-comments': {
         bodies: { deals: 'body_0' },
@@ -38,18 +37,22 @@ const payload = {
       ],
     }),
   findByID: () => Promise.resolve({ id: 3, createdAt: '2026-11-01T00:00:00.000Z' }),
+} as unknown as RecordCommentsProps['req']['frogbot'];
+
+const payload = {
+  config: { admin: { avatar: { Component: '/components/UserPhoto#UserPhoto' } } },
   importMap: {
     '/components/UserPhoto#default': UserPhoto,
     '/components/UserPhoto#UserPhoto': UserPhoto,
   },
-} as unknown as RecordCommentsProps['req']['payload'];
+};
 
 describe('RecordComments', () => {
   it("renders a custom admin.avatar component for each author and the viewer, without Payload's renderComponent", async () => {
     const node = await RecordComments({
       collection: 'deals',
       id: 3,
-      req: { payload, user: { id: 9, name: 'Ana Ruiz' } },
+      req: { frogbot, payload, user: { id: 9, name: 'Ana Ruiz' } },
     });
 
     expect(isValidElement(node)).toBe(true);
@@ -75,7 +78,8 @@ describe('RecordComments', () => {
         collection: 'deals',
         id: 3,
         req: {
-          payload: { ...payload, config: { ...payload.config, admin: { avatar: { Component } } } },
+          frogbot,
+          payload: { ...payload, config: { admin: { avatar: { Component } } } },
           user: { id: 9, name: 'Ana Ruiz' },
         },
       });
