@@ -139,6 +139,20 @@ describe('MoneyField', () => {
     translation.language = 'en';
   });
 
+  it("shares a row like Payload's own fields", () => {
+    const { container } = renderField();
+
+    expect(container.querySelector<HTMLElement>('.field-type')?.style.flex).toBe('1 1 0%');
+  });
+
+  it('keeps a set width in a row', () => {
+    const { container } = renderField({ field: moneyField('USD', { width: '30%' }) });
+    const style = container.querySelector<HTMLElement>('.field-type')?.style;
+
+    expect(style?.getPropertyValue('--field-width')).toBe('30%');
+    expect(style?.flex).toBe('');
+  });
+
   it('shows the currency symbol before a number input', () => {
     field.value = 3.25;
 
