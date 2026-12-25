@@ -238,11 +238,7 @@ export function buildGateway(config: GatewayConfig): Gateway {
         call: { context: base?.context ?? {}, via: 'app' },
       });
 
-      const model = requireVideoModel({
-        provider: resolved.instance,
-        providerName: resolved.providerName,
-        modelName: resolved.modelName,
-      });
+      const model = requireVideoModel(resolved);
 
       return withVideoModelHooks(model, {
         hooks: hooks ?? validated.hooks,
@@ -263,11 +259,7 @@ export function buildGateway(config: GatewayConfig): Gateway {
         call: { context: base?.context ?? {}, via: 'app' },
       });
 
-      const model = requireSpeechModel({
-        provider: resolved.instance,
-        providerName: resolved.providerName,
-        modelName: resolved.modelName,
-      });
+      const model = requireSpeechModel(resolved);
 
       return withSpeechModelHooks(model, {
         hooks: hooks ?? validated.hooks,
@@ -292,11 +284,7 @@ export function buildGateway(config: GatewayConfig): Gateway {
         call: { context: base?.context ?? {}, via: 'app' },
       });
 
-      const model = requireTranscriptionModel({
-        provider: resolved.instance,
-        providerName: resolved.providerName,
-        modelName: resolved.modelName,
-      });
+      const model = requireTranscriptionModel(resolved);
 
       return withTranscriptionModelHooks(model, {
         hooks: hooks ?? validated.hooks,
@@ -317,11 +305,7 @@ export function buildGateway(config: GatewayConfig): Gateway {
         call: { context: base?.context ?? {}, via: 'app' },
       });
 
-      const model = requireRerankingModel({
-        provider: resolved.instance,
-        providerName: resolved.providerName,
-        modelName: resolved.modelName,
-      });
+      const model = requireRerankingModel(resolved);
 
       return withRerankingModelHooks(model, {
         hooks: hooks ?? validated.hooks,
@@ -346,11 +330,7 @@ export function buildGateway(config: GatewayConfig): Gateway {
         call: { context: base?.context ?? {}, via: 'app' },
       });
 
-      const model = requireEvaluationModel({
-        provider: resolved.instance,
-        providerName: resolved.providerName,
-        modelName: resolved.modelName,
-      });
+      const model = requireEvaluationModel(resolved);
 
       return withEvaluationModelHooks(model, {
         hooks: hooks ?? validated.hooks,
@@ -363,20 +343,7 @@ export function buildGateway(config: GatewayConfig): Gateway {
     },
   };
 
-  const app = createApp({
-    registry,
-    catalog,
-    allowlists,
-    aliases: validated.aliases,
-    basePath: validated.basePath,
-    hooks: validated.hooks,
-    maxBodyBytes: validated.maxBodyBytes,
-    upstreamTimeoutMs: validated.upstreamTimeoutMs,
-    tracing: validated.tracing,
-    tracer: validated.tracer,
-    logger,
-    signalLevel: validated.signalLevel,
-  });
+  const app = createApp({ ...validated, registry, catalog, allowlists, logger });
 
   return {
     handler: (request: Request, opts?: { context?: Record<string, unknown> }) =>

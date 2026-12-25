@@ -33,6 +33,15 @@ describe('headersForError', () => {
     expect(headers['x-should-retry']).toBe('true');
   });
 
+  it('reads upstream header names in any case', () => {
+    const err = apiCallError({ statusCode: 429, responseHeaders: { 'Retry-After': '3' } });
+
+    expect(headersForError(err, 429)).toMatchObject({
+      'retry-after': '3',
+      'retry-after-ms': '3000',
+    });
+  });
+
   it('unwraps RetryError to forward the wrapped APICallError responseHeaders', () => {
     const wrapped = apiCallError({ statusCode: 429, responseHeaders: { 'retry-after': '45' } });
     const retryError = new RetryError({

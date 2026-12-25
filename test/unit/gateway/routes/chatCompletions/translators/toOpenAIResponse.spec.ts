@@ -1,11 +1,24 @@
+import type { LanguageModelUsage } from 'ai';
 import { describe, expect, test } from 'vitest';
 
 import { toOpenAIResponse } from '../../../../../../packages/gateway/src/routes/chatCompletions/translators/toOpenAIResponse.js';
 
+const usage: LanguageModelUsage = {
+  inputTokens: 10,
+  inputTokenDetails: {
+    noCacheTokens: undefined,
+    cacheReadTokens: undefined,
+    cacheWriteTokens: undefined,
+  },
+  outputTokens: 5,
+  outputTokenDetails: { textTokens: undefined, reasoningTokens: undefined },
+  totalTokens: 15,
+};
+
 const baseArgs = {
   text: 'Hello',
   finishReason: 'stop',
-  usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 },
+  usage,
   response: { id: 'resp-1', modelId: 'gpt-4', timestamp: new Date('2024-01-01') },
   model: 'gpt-4',
 };
@@ -16,10 +29,8 @@ describe('toOpenAIResponse', () => {
       const result = toOpenAIResponse({
         ...baseArgs,
         usage: {
-          promptTokens: 100,
-          completionTokens: 20,
-          totalTokens: 120,
-          inputTokenDetails: { cacheReadTokens: 60, cacheWriteTokens: 10 },
+          ...usage,
+          inputTokenDetails: { noCacheTokens: 30, cacheReadTokens: 60, cacheWriteTokens: 10 },
         },
       });
 
@@ -32,12 +43,7 @@ describe('toOpenAIResponse', () => {
     test('includes completion_tokens_details when reasoning tokens present', () => {
       const result = toOpenAIResponse({
         ...baseArgs,
-        usage: {
-          promptTokens: 50,
-          completionTokens: 30,
-          totalTokens: 80,
-          outputTokenDetails: { reasoningTokens: 15 },
-        },
+        usage: { ...usage, outputTokenDetails: { textTokens: 15, reasoningTokens: 15 } },
       });
 
       expect(result.usage.completion_tokens_details).toEqual({
@@ -48,8 +54,7 @@ describe('toOpenAIResponse', () => {
     test('omits detail fields when not provided', () => {
       const result = toOpenAIResponse(baseArgs);
 
-      expect(result.usage.prompt_tokens_details).toBeUndefined();
-      expect(result.usage.completion_tokens_details).toBeUndefined();
+      expect(result.usage).toEqual({ prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 });
     });
   });
 
