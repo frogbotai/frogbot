@@ -47,7 +47,7 @@ export function coreBoundaryPatterns({ root = ROOT } = {}) {
 }
 
 export function coreFiles({ root = ROOT } = {}) {
-  return globSync(`${CORE}/**/*.*`, { cwd: root, exclude: SKIPPED })
+  return globSync(`${CORE}/**/*.{ts,tsx,css,json,md}`, { cwd: root, exclude: SKIPPED })
     .sort()
     .map((file) => ({ file, content: readFileSync(path.join(root, file), 'utf8') }));
 }

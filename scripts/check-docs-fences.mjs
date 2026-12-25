@@ -31,7 +31,11 @@ const commandPrefixes = [
   'fish ',
 ];
 
-const files = fs.globSync('**/*.mdx', { cwd: root }).sort();
+const files = fs
+  .readdirSync(root, { recursive: true })
+  .filter((file) => file.endsWith('.mdx'))
+  .sort();
+
 let count = 0;
 
 for (const file of files) {

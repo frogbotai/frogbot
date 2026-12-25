@@ -17,6 +17,8 @@ const forbidden = [
 
 const files = fs.globSync('packages/ui/src/**/*.{ts,tsx,css}');
 
+assert.ok(files.length > 0, 'packages/ui/src has no source files');
+
 for (const file of files) {
   const source = fs.readFileSync(file, 'utf8');
 
