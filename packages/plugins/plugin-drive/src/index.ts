@@ -143,7 +143,6 @@ export const drivePlugin = definePlugin<DrivePluginOptions | undefined>({
         ?.useAsTitle,
       canShare: options.canShare,
       userHasAccessToAll: options.userHasAccessToAll,
-      access: {},
       searchIndex: Object.keys(existingFiles?.search ?? {})[0],
     };
 

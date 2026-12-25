@@ -1,5 +1,4 @@
 import {
-  type Access,
   type AccessResult,
   type AnyArtifactKind,
   type DocID,
@@ -35,8 +34,6 @@ export type DriveRuntime = {
   userTitle?: string;
   canShare?: DriveCanShare;
   userHasAccessToAll?: DriveUserHasAccessToAll;
-  /** Each kind's access as Drive built it: the app's own rule joined with Drive's. */
-  access: Partial<Record<DriveItemKind, Record<DriveOperation, Access>>>;
   /** The files collection's first search index, which `drive_search` uses. */
   searchIndex?: string;
 };

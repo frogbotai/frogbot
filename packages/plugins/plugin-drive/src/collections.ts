@@ -270,9 +270,6 @@ export function withDrive(
   ]);
 
   const hooks = collection.hooks ?? {};
-  const access = driveAccess(runtime, collection.access);
-
-  runtime.access[kind] = access;
 
   return {
     ...collection,
@@ -281,7 +278,7 @@ export function withDrive(
       : {}),
     trash: true,
     ...(kind === 'file' ? { versions: collection.versions ?? true } : {}),
-    access: { ...collection.access, ...access },
+    access: { ...collection.access, ...driveAccess(runtime, collection.access) },
     fields: [
       ...collection.fields,
       ...(kind === 'file' ? fileFields() : []),

@@ -108,14 +108,11 @@ function artifactCollection(
   runtime.artifactKinds = kinds;
 
   const hooks = collection.hooks ?? {};
-  const access = driveArtifactAccess(runtime, collection.access);
-
-  runtime.access.artifact = access;
 
   return {
     ...collection,
     trash: true,
-    access: { ...collection.access, ...access },
+    access: { ...collection.access, ...driveArtifactAccess(runtime, collection.access) },
     fields: [
       ...collection.fields,
       createFolderField({ relationTo: runtime.foldersSlug }),
