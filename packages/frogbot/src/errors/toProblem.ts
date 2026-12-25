@@ -1,7 +1,8 @@
 import type { Problem, ProblemEntry } from '@frogbotai/protocol';
 
 import { frogbotError } from './catalog.js';
-import { ERRORS_DOCS_URL, type FrogBotError, isFrogBotError } from './FrogBotError.js';
+import { ERRORS_DOCS_URL } from './docsUrl.js';
+import { type FrogBotError, isFrogBotError } from './FrogBotError.js';
 import { gatewayFrogBotError, isGatewayError } from './gateway.js';
 import { toFrogBotMessage } from './upstreamMessages.js';
 

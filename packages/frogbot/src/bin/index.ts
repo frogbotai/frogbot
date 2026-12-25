@@ -3,16 +3,8 @@ import { findConfigFile, resolveEnvConfigPath } from '../config/resolveConfigPat
 import type { FrogBotSanitizedConfig } from '../config/sanitized.js';
 import type { CLICommand } from '../config/types.js';
 import type { FrogBot } from '../frogbot.js';
-import { channelsRun } from './channelsRun.js';
-import { check } from './check.js';
-import { dev } from './dev.js';
-import { down } from './down.js';
 import { formatCliError } from './formatCliError.js';
-import { generateImportMap } from './generateImportMap.js';
-import { generatePieceTypesCommand } from './generatePieceTypes.js';
-import { generateTypes } from './generateTypes.js';
 import { asksForHelp, commandHelp, commandUsage } from './help.js';
-import { jobsRun } from './jobsRun.js';
 import {
   CliError,
   exitCodeOf,
@@ -24,13 +16,7 @@ import {
   writeJson,
 } from './json.js';
 import { loadEnv } from './loadEnv.js';
-import { migrate } from './migrate.js';
 import { commandHelpJson, overview, overviewJson, version } from './overview.js';
-import { runScript } from './run.js';
-import { start } from './start.js';
-import { status } from './status.js';
-import { up } from './up.js';
-import { users } from './users.js';
 
 type LoadedConfig = { config?: FrogBotSanitizedConfig; loadError?: unknown };
 
@@ -52,22 +38,23 @@ export type Command = {
 };
 
 const runMigrate: Command = {
-  run: (args, command) => migrate([command, ...args]),
+  run: async (args, command) => (await import('./migrate.js')).migrate([command, ...args]),
   json: true,
   exit: true,
 };
 
 /** The built-in commands, keyed by name. */
 export const commands: Record<string, Command> = {
-  start: { run: (args) => start(args) },
-  dev: { run: (args) => dev(args) },
-  up: { run: (args) => up(args), json: true },
-  down: { run: (args) => down(args), json: true },
-  status: { run: (args) => status(args), json: true },
-  run: { run: (args) => runScript(args) },
-  check: { run: (args) => check(args), json: 'own' },
+  start: { run: async (args) => (await import('./start.js')).start(args) },
+  dev: { run: async (args) => (await import('./dev.js')).dev(args) },
+  up: { run: async (args) => (await import('./up.js')).up(args), json: true },
+  down: { run: async (args) => (await import('./down.js')).down(args), json: true },
+  status: { run: async (args) => (await import('./status.js')).status(args), json: true },
+  run: { run: async (args) => (await import('./run.js')).runScript(args) },
+  check: { run: async (args) => (await import('./check.js')).check(args), json: 'own' },
   users: {
-    run: (args, _command, loaded, json) => users(args, { ...loaded, json }),
+    run: async (args, _command, loaded, json) =>
+      (await import('./users.js')).users(args, { ...loaded, json }),
     json: true,
   },
   deploy: {
@@ -80,31 +67,31 @@ export const commands: Record<string, Command> = {
     json: 'own',
   },
   'generate:types': {
-    run: (args) => {
+    run: async (args) => {
       if (args.length) throw usageError(commandUsage('generate:types'));
 
-      return generateTypes();
+      return (await import('./generateTypes.js')).generateTypes();
     },
     json: true,
   },
   'generate:piece-types': {
-    run: (args) => generatePieceTypesCommand(args),
+    run: async (args) => (await import('./generatePieceTypes.js')).generatePieceTypesCommand(args),
     json: true,
   },
   'generate:importmap': {
-    run: (args) => {
+    run: async (args) => {
       if (args.length) throw usageError(commandUsage('generate:importmap'));
 
-      return generateImportMap();
+      return (await import('./generateImportMap.js')).generateImportMap();
     },
     json: true,
   },
   'jobs:run': {
-    run: (args) => jobsRun(args),
+    run: async (args) => (await import('./jobsRun.js')).jobsRun(args),
     json: true,
     exit: true,
   },
-  'channels:run': { run: () => channelsRun() },
+  'channels:run': { run: async () => (await import('./channelsRun.js')).channelsRun() },
   migrate: runMigrate,
   'migrate:create': runMigrate,
   'migrate:down': runMigrate,
@@ -205,7 +192,7 @@ function printHelp(
 }
 
 async function stop(command: string, error: unknown, json: boolean): Promise<never> {
-  if (json) writeJson(failureJson(command, error));
+  if (json) writeJson(await failureJson(command, error));
   else if (!(error instanceof CliError && error.reported)) console.error(formatCliError(error));
 
   await flush();
@@ -244,7 +231,7 @@ export async function bin() {
     if (asksJson) {
       writeJson({
         ...overviewJson(appCommands),
-        ...(loadError !== undefined && failureJson('help', configError(loadError))),
+        ...(loadError !== undefined && (await failureJson('help', configError(loadError)))),
       });
     } else console.log(overview(appCommands));
 

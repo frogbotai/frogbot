@@ -380,12 +380,12 @@ export { definePlugin } from './definePlugin.js';
 export type { Endpoint, Handler } from './endpoints/types.js';
 export { problemResponse, withUnknownRouteProblem } from './errors/afterError.js';
 export { frogbotError, type FrogBotErrorCode } from './errors/catalog.js';
+export { ERRORS_DOCS_URL } from './errors/docsUrl.js';
 export {
   defineErrors,
   type ErrorDefinition,
   type ErrorDetails,
   type ErrorFactory,
-  ERRORS_DOCS_URL,
   FrogBotError,
   isFrogBotError,
 } from './errors/FrogBotError.js';
