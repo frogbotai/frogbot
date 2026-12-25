@@ -1,10 +1,4 @@
-import {
-  type CollectionConfig,
-  definePlugin,
-  enableSignIn,
-  flattenTopLevelFields,
-  type Plugin,
-} from 'frogbot';
+import { type CollectionConfig, definePlugin, enableSignIn, flattenTopLevelFields } from 'frogbot';
 
 import { samlEndpoints } from './endpoints.js';
 import { isSecureURL, type SamlPluginOptions, validateOptions } from './options.js';
@@ -24,7 +18,23 @@ const buttonsOf = (collection: CollectionConfig): SamlButton[] => {
   return Array.isArray(value) ? (value as SamlButton[]) : [];
 };
 
-const samlPlugin = definePlugin<SamlPluginOptions>({
+/**
+ * SAML 2.0 single sign-on for an auth collection. List it once per identity provider. The login
+ * page shows "Continue with <label>", people are matched by email, and `access.create`,
+ * `beforeSignIn` hooks such as two-factor and the sign-in session apply as for OAuth sign-in.
+ *
+ * @example
+ * plugins: [
+ *   samlPlugin({
+ *     collection: 'users',
+ *     slug: 'okta',
+ *     label: 'Okta',
+ *     idp: { entityId, ssoUrl, certificates: [cert] },
+ *     email: { from: 'nameID' },
+ *   }),
+ * ]
+ */
+export const samlPlugin = definePlugin<SamlPluginOptions>({
   slug: 'plugin-saml',
   plugin: ({ config, options }) => {
     validateOptions(options);
@@ -103,23 +113,3 @@ const samlPlugin = definePlugin<SamlPluginOptions>({
     };
   },
 });
-
-/**
- * SAML 2.0 single sign-on for an auth collection. List it once per identity provider. The login
- * page shows "Continue with <label>", people are matched by email, and `access.create`,
- * `beforeSignIn` hooks such as two-factor and the sign-in session apply as for OAuth sign-in.
- *
- * @example
- * plugins: [
- *   saml({
- *     collection: 'users',
- *     slug: 'okta',
- *     label: 'Okta',
- *     idp: { entityId, ssoUrl, certificates: [cert] },
- *     email: { from: 'nameID' },
- *   }),
- * ]
- */
-export function saml(options: SamlPluginOptions): Plugin {
-  return samlPlugin(options);
-}

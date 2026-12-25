@@ -13,7 +13,7 @@ export type SamlIdentityProvider = {
   certificates: string[];
 };
 
-/** Options for one `saml()` instance. */
+/** Options for one `samlPlugin()` instance. */
 export type SamlPluginOptions = {
   /** The auth collection people sign in to. */
   collection: string;

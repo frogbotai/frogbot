@@ -38,7 +38,7 @@ export type TwoFactorEmail = (
   | { subject: string; text: string; html?: string }
   | Promise<{ subject: string; text: string; html?: string }>;
 
-/** Options for `twoFactor()`. */
+/** Options for `twoFactorPlugin()`. */
 export type TwoFactorPluginOptions = {
   /** The auth collection that gets two-factor sign-in. Defaults to `admin.user`. */
   collection?: string;
@@ -56,7 +56,7 @@ export type TwoFactorPluginOptions = {
   keysURL?: string;
 };
 
-/** `twoFactor` options with defaults filled, read by other plugins through `plugins['plugin-two-factor']`. */
+/** `twoFactorPlugin()` options with defaults filled, read by other plugins through `plugins['plugin-two-factor']`. */
 export type TwoFactorResolvedOptions = Omit<
   Required<TwoFactorPluginOptions>,
   'collection' | 'emails' | 'keysURL'
