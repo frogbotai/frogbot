@@ -11,6 +11,17 @@
   .fb-relationship-cell__empty {
     color: var(--color-text-tertiary);
   }
+  .fb-relationship-cell__sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
   .fb-relationship-cell__action {
     all: unset;
     cursor: pointer;

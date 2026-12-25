@@ -243,6 +243,13 @@ export type UploadField = DescribedField<RetypedField<PayloadUploadField>> & {
    * product photo or a video thumbnail. Either way, clicking it opens it full size.
    */
   preview?: 'large' | 'small';
+  /**
+   * Whether list, board and gallery cells show the file's title beside its thumbnail. Set `false`
+   * when another column already shows that text, such as a video thumbnail next to its title: the
+   * cell then shows only the picture, and keeps the title as its accessible name. A file with no
+   * picture still shows its title. Default `true`.
+   */
+  cellTitle?: boolean;
 };
 
 export type VectorField = Omit<

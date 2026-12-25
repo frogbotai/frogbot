@@ -23,7 +23,8 @@ vi.mock('@payloadcms/ui', async (importOriginal) => {
     DefaultCell: () => createElement('span', null, 'payload-default-cell'),
     Link: ({ children, href }: { children: ReactNode; href: string }) =>
       createElement('a', { href }, children),
-    Thumbnail: () => createElement('img', { alt: '' }),
+    Thumbnail: ({ doc, fileSrc }: { doc: { filename?: string }; fileSrc?: string }) =>
+      createElement('img', { alt: doc.filename, src: fileSrc }),
     useConfig: () => ({
       config: {
         admin: { dateFormat: 'MMMM do yyyy' },
@@ -222,6 +223,77 @@ describe('RelationshipCell', () => {
     expect(container.querySelector('a')?.getAttribute('href')).toBe(
       '/admin/collections/pins/trash/1',
     );
+  });
+});
+
+describe('RelationshipCell upload titles', () => {
+  const thumbnail = {
+    name: 'thumbnail',
+    type: 'upload',
+    label: 'Thumbnail',
+    relationTo: 'media',
+  } as unknown as ClientField;
+
+  const image = { id: 7, mimeType: 'image/png', name: 'Launch video', url: '/media/7.png' };
+
+  function upload(cellTitle?: boolean, props: Partial<DefaultCellComponentProps> = {}) {
+    const field =
+      cellTitle === undefined
+        ? thumbnail
+        : ({ ...thumbnail, admin: { custom: { frogbot: { cellTitle } } } } as ClientField);
+
+    return cell({ field, ...props });
+  }
+
+  it('shows the title beside the thumbnail by default', () => {
+    mocks.documents = { media: { 7: image } };
+    const { container } = upload();
+
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('/media/7.png');
+    expect(container.querySelector('.file__filename')?.textContent).toBe('Launch video');
+    expect(container.querySelector('.fb-relationship-cell__sr-only')).toBeNull();
+  });
+
+  it('shows only the picture with cellTitle: false, keeping the title as its name', () => {
+    mocks.documents = { media: { 7: image } };
+    const { container } = upload(false);
+
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('/media/7.png');
+    expect(container.querySelector('img')?.getAttribute('alt')).toBe('');
+    expect(container.querySelector('.file__filename')).toBeNull();
+    expect(container.querySelector('.fb-relationship-cell__sr-only')?.textContent).toBe(
+      'Launch video',
+    );
+    expect(container.textContent).toBe('Launch video');
+  });
+
+  it('keeps the link and the click with cellTitle: false', () => {
+    mocks.documents = { media: { 7: image } };
+    const onClick = vi.fn();
+    const linked = upload(false, { link: true });
+
+    expect(linked.container.querySelector('a')?.getAttribute('href')).toBe(
+      '/admin/collections/pins/1',
+    );
+    expect(linked.container.querySelector('a')?.textContent).toBe('Launch video');
+
+    const clicked = upload(false, { onClick });
+
+    clicked.container.querySelector('button')?.click();
+
+    expect(onClick).toHaveBeenCalledWith({
+      cellData: 7,
+      collectionSlug: 'pins',
+      rowData: { id: 1 },
+    });
+  });
+
+  it('shows the title of a file with no picture even with cellTitle: false', () => {
+    mocks.documents = { media: { 7: { id: 7, mimeType: 'application/pdf', name: 'Brief' } } };
+    const { container } = upload(false);
+
+    expect(container.querySelector('.file__filename')?.textContent).toBe('Brief');
+    expect(container.querySelector('.fb-relationship-cell__sr-only')).toBeNull();
   });
 });
 

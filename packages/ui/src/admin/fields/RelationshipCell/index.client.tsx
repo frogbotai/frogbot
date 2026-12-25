@@ -54,10 +54,12 @@ function FilePreview({
   collectionConfig,
   doc,
   label,
+  titled,
 }: {
   collectionConfig: ClientCollectionConfig;
   doc: RelatedDoc;
   label: string;
+  titled: boolean;
 }) {
   const mimeType = typeof doc.mimeType === 'string' ? doc.mimeType : undefined;
   const thumbnailURL = typeof doc.thumbnailURL === 'string' ? doc.thumbnailURL : undefined;
@@ -72,19 +74,22 @@ function FilePreview({
       : thumbnailURL;
 
   const uploadConfig = collectionConfig.upload;
+  const imageOnly = !titled && Boolean(fileSrc);
 
   return (
     <div className="file">
       <Thumbnail
         className="file__thumbnail"
         collectionSlug={collectionConfig.slug}
-        doc={{ ...doc, filename: label }}
+        doc={{ ...doc, filename: imageOnly ? '' : label }}
         fileSrc={fileSrc}
         imageCacheTag={uploadConfig?.cacheTags ? (doc.updatedAt as string) : undefined}
         size="small"
         uploadConfig={uploadConfig}
       />
-      <span className="file__filename">{label}</span>
+      <span className={imageOnly ? 'fb-relationship-cell__sr-only' : 'file__filename'}>
+        {label}
+      </span>
     </div>
   );
 }
@@ -155,6 +160,9 @@ export function RelationshipCell(props: RelationshipCellProps) {
     return empty === 'dash' ? <span className="fb-relationship-cell__empty">—</span> : null;
   }
 
+  const titled =
+    (field.admin?.custom?.frogbot as { cellTitle?: unknown } | undefined)?.cellTitle !== false;
+
   const items = values.map(({ relationTo, value }, index) => {
     const doc = documents[relationTo]?.[value] as false | null | RelatedDoc | undefined;
     const title = titleOf({ relationTo, value });
@@ -168,7 +176,7 @@ export function RelationshipCell(props: RelationshipCellProps) {
       title === undefined ? (
         <ShimmerEffect className="fb-relationship-cell__shimmer" />
       ) : field.type === 'upload' && previewAllowed && relatedCollection && doc ? (
-        <FilePreview collectionConfig={relatedCollection} doc={doc} label={title} />
+        <FilePreview collectionConfig={relatedCollection} doc={doc} label={title} titled={titled} />
       ) : (
         title
       );
