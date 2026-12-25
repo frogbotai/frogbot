@@ -33,7 +33,12 @@ type Deal = UndoDeal | UndoAccount;
 
 type DealSlug = typeof dealsSlug | typeof accountsSlug;
 
-type Output = { docs: Record<string, unknown>[]; errors: unknown[]; changes?: RecordChange[] };
+type Output = {
+  docs: Record<string, unknown>[];
+  errors: unknown[];
+  changes?: RecordChange[];
+  fixed?: { field: string; label?: string }[];
+};
 
 describe('undo an agent edit', () => {
   let booted: BootedFrogBot;
@@ -291,6 +296,22 @@ describe('undo an agent edit', () => {
         oldLabel: 'Qualified',
         newLabel: 'Proposal',
       });
+    });
+
+    it('lists the other fields it changed as fixed, leaving out unchanged ones', async () => {
+      const deal = await createDeal();
+      const { output } = await agentEdits({
+        collection: dealsSlug,
+        id: deal.id,
+        data: {
+          stage: 'proposal',
+          closeDate: '2026-12-16T00:00:00.000Z',
+          contact: { name: 'Maya' },
+        },
+      });
+
+      expect(output.changes?.map(({ field }) => field)).toEqual(['stage']);
+      expect(output.fixed).toEqual([{ field: 'contact', label: 'Contact' }]);
     });
 
     it('returns changes on a collection without drafts too', async () => {

@@ -43,14 +43,23 @@ const day = (iso: string) => {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...year });
 };
 
-function call(changes: unknown[] | undefined, data: Record<string, unknown> = {}) {
+function call(
+  changes: unknown[] | undefined,
+  data: Record<string, unknown> = {},
+  fixed?: unknown[],
+) {
   return {
     type: 'dynamic-tool' as const,
     toolName: 'update_records',
     toolCallId: 'call-1',
     state: 'output-available' as const,
     input: { collection: 'deals', id: 1, data },
-    output: { docs: [{ id: 1 }], errors: [], ...(changes ? { changes } : {}) },
+    output: {
+      docs: [{ id: 1 }],
+      errors: [],
+      ...(changes ? { changes } : {}),
+      ...(fixed ? { fixed } : {}),
+    },
   };
 }
 
@@ -248,10 +257,25 @@ describe('UpdateRecordsToolRender', () => {
     expect(screen.queryByRole('button', { name: /^Undo/ })).toBeNull();
   });
 
-  it('shows a field the call sent that can’t be undone, with no Undo', () => {
+  it('leaves out a field the call sent with the value it already had', () => {
     render(
       <ToolActionsContext value={actions({ undoChange: vi.fn() })}>
-        <UpdateRecordsToolRender part={call([stage], { stage: 'proposal', owner: 7 })} />
+        <UpdateRecordsToolRender
+          part={call([stage], { stage: 'proposal', closeDate: '2026-12-16T12:00:00.000Z' })}
+        />
+      </ToolActionsContext>,
+    );
+
+    expect(screen.queryByText("Can't undo")).toBeNull();
+    expect(screen.getByText('1 field changed')).toBeTruthy();
+  });
+
+  it('shows a field the server can’t undo, with no Undo', () => {
+    render(
+      <ToolActionsContext value={actions({ undoChange: vi.fn() })}>
+        <UpdateRecordsToolRender
+          part={call([stage], { stage: 'proposal', owner: 7 }, [{ field: 'owner' }])}
+        />
       </ToolActionsContext>,
     );
 
