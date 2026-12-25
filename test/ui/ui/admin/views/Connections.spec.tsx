@@ -735,17 +735,6 @@ describe('connection input schemas', () => {
       'valid integer',
     );
   });
-
-  it('rejects unsupported shapes instead of silently dropping them', () => {
-    for (const schema of [
-      { type: 'object', additionalProperties: { type: 'string' } },
-      { anyOf: [{ type: 'number' }, { type: 'string' }] },
-      { $ref: '#/definitions/token' },
-      { type: 'array', items: [{ type: 'string' }] },
-    ]) {
-      expect(() => projectConnectionSchema(schema)).toThrow();
-    }
-  });
 });
 
 describe('app accounts', () => {

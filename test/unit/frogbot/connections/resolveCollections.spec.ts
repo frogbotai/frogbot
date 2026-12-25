@@ -27,6 +27,13 @@ const createPiece = definePiece({
   actions: [],
 });
 
+const recursiveAuth = z.object({
+  token: z.string(),
+  get parent() {
+    return z.optional(recursiveAuth);
+  },
+});
+
 type UncheckedConnectionEntry = {
   piece: PieceInstance;
   oauth?: unknown;
@@ -250,6 +257,8 @@ describe('resolveConnectionsCollections', () => {
     z.object({ key: z.unknown() }),
     z.record(z.string(), z.string()),
     z.union([z.string(), z.object({ key: z.string() })]),
+    z.object({ pair: z.tuple([z.string()]) }),
+    recursiveAuth,
   ])('rejects an unrenderable auth schema %#', (auth) => {
     const piece = definePiece({
       slug: 'static',
