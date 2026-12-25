@@ -4,19 +4,13 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
 import { pieceConformance } from '../../../packages/frogbot/src/pieces/conformance.js';
-import {
-  pieceFactoryDefinition,
-  pieceInstanceTools,
-} from '../../../packages/frogbot/src/pieces/definePiece.js';
+import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import type { FrogBotRequest } from '../../../packages/frogbot/src/types/request.js';
-import {
-  createTelegramBot,
-  telegramBotActions,
-  telegramBotTriggers,
-} from '../../../packages/pieces/piece-telegram-bot/src/index.js';
+import { createTelegramBot } from '../../../packages/pieces/piece-telegram-bot/src/index.js';
 import { newUpdate } from '../../../packages/pieces/piece-telegram-bot/src/triggers/newUpdate.js';
 import { conformanceChannelState } from '../frogbot/pieces/channelState.js';
 
+const { actions, triggers = [] } = pieceFactoryDefinition(createTelegramBot);
 const auth = { botToken: 'telegram_test_key' };
 const req = (): PieceRequest =>
   ({
@@ -69,8 +63,8 @@ describe('telegram-bot', () => {
     await expect(
       pieceConformance(createTelegramBot, {
         factoryOptions: { auth, webhookSecret, botUsername: 'frogbot', allowedUserIds: ['42'] },
-        actions: telegramBotActions.map((slug) => ({ slug, input: {}, expect: { error: /./ } })),
-        triggers: telegramBotTriggers.map((slug) => ({ slug, type: 'app' as const })),
+        actions: actions.map(({ slug }) => ({ slug, input: {}, expect: { error: /./ } })),
+        triggers: triggers.map(({ slug }) => ({ slug, type: 'app' as const })),
         channel: {
           adapter: { name: 'telegram' },
           identity: {
@@ -123,15 +117,6 @@ describe('telegram-bot', () => {
         },
       }),
     ).resolves.toBeUndefined();
-  });
-
-  it('exposes every semantic action and trigger', () => {
-    const telegram = createTelegramBot({ auth });
-
-    expect(pieceInstanceTools(telegram)?.map(({ slug }) => slug)).toEqual(
-      telegramBotActions.map((slug) => `telegramBot_${slug}`),
-    );
-    expect(Object.keys(telegram.triggers)).toEqual(telegramBotTriggers);
   });
 
   it.each([
@@ -293,6 +278,31 @@ describe('telegram-bot', () => {
     expect(fetch.mock.calls[1]?.[0]).toBe(
       'https://api.telegram.org/file/bottelegram_test_key/documents/file.txt',
     );
+  });
+
+  it('aborts Telegram requests when the call is cancelled', async () => {
+    const controller = new AbortController();
+    const fetch = vi.fn((url: string, _init: RequestInit) =>
+      Promise.resolve(
+        url.includes('/file/')
+          ? new Response('frog')
+          : response({ file_id: 'file', file_unique_id: 'unique', file_path: 'file.txt' }),
+      ),
+    );
+
+    vi.stubGlobal('fetch', fetch);
+
+    const telegram = createTelegramBot({ auth });
+    const request = { ...req(), signal: controller.signal } as PieceRequest;
+
+    await telegram.sendTextMessage({ input: { chatId: 10, message: 'Hello' }, req: request });
+    await telegram.sendDocument({ input: { chatId: 10, document: 'file-id' }, req: request });
+    await telegram.getChat({ input: { chatId: 10 }, req: request });
+    await telegram.getFile({ input: { fileId: 'file', download: true }, req: request });
+
+    controller.abort();
+
+    expect(fetch.mock.calls.map(([, init]) => init.signal?.aborted)).toEqual(Array(5).fill(true));
   });
 
   it('emits and filters shared webhook updates', async () => {

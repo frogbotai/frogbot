@@ -1,11 +1,10 @@
 import { z } from 'zod';
 
 import { additionalPropertiesToRetrieve } from '../actions/crud.js';
-import { signal } from '../client.js';
 import { recordId } from '../config.js';
 import { definePollingTrigger } from '../define.js';
 import { contacts, retrieve } from '../objects.js';
-import { cursorPage } from '../pagination.js';
+import { allResults } from '../pagination.js';
 import { crmRecord, listMember } from '../records.js';
 import { pollWindow, schedule } from './poll.js';
 
@@ -22,24 +21,13 @@ export const newContactInList = definePollingTrigger({
   schedule,
   input: z.object({ listId: recordId('List ID'), additionalPropertiesToRetrieve }),
   output,
-  run({ client, input, cursor, req }) {
+  run({ client, input, cursor, signal }) {
     return pollWindow(cursor, async (floor) => {
-      const members: z.output<typeof listMember>[] = [];
-      let after: string | undefined;
-
-      for (let page = 0; page < maxPages; page++) {
-        const result = await client.request(cursorPage(listMember), {
-          path: `/crm/v3/lists/${input.listId}/memberships/join-order`,
-          query: { limit: 100, after },
-          signal: signal(req),
-        });
-
-        members.push(...result.results);
-
-        if (result.nextCursor === null) break;
-
-        after = result.nextCursor;
-      }
+      const members = await allResults(client, listMember, {
+        path: `/crm/v3/lists/${input.listId}/memberships/join-order`,
+        maxPages,
+        signal,
+      });
 
       const added = members.filter(
         (member) => Date.parse(member.membershipTimestamp ?? '') > floor,
@@ -56,7 +44,7 @@ export const newContactInList = definePollingTrigger({
             properties: retrieve(contacts, input),
             inputs: batch.map((member) => ({ id: member.recordId })),
           },
-          signal: signal(req),
+          signal,
         });
 
         for (const contact of read.results) {

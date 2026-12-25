@@ -1,4 +1,10 @@
-import type { FieldAccessArgs, FieldHookArgs, TextField, ValidateOptions } from 'frogbot';
+import type {
+  FieldAccessArgs,
+  FieldHookArgs,
+  SanitizedCollectionConfig,
+  TextField,
+  ValidateOptions,
+} from 'frogbot';
 import type {
   BaseValidateOptions,
   FieldAccessArgs as PayloadFieldAccessArgs,
@@ -19,7 +25,13 @@ expectTypeOf<keyof ValidateOptions>().toEqualTypeOf<
   keyof BaseValidateOptions<Data, SiblingData, Value>
 >();
 
-expectTypeOf<keyof FieldAccessArgs>().toEqualTypeOf<keyof PayloadFieldAccessArgs>();
+expectTypeOf<keyof FieldAccessArgs>().toEqualTypeOf<
+  Exclude<keyof PayloadFieldAccessArgs, 'global'>
+>();
+
+expectTypeOf<FieldAccessArgs['collection']>().toEqualTypeOf<
+  SanitizedCollectionConfig | undefined
+>();
 
 expectTypeOf<Omit<FieldHookArgs, 'req' | 'field' | 'siblingFields'>>().toEqualTypeOf<
   Omit<PayloadFieldHookArgs, 'req' | 'field' | 'siblingFields'>
@@ -29,7 +41,9 @@ expectTypeOf<Omit<ValidateOptions<Data, SiblingData, object, Value>, 'req'>>().t
   Omit<BaseValidateOptions<Data, SiblingData, Value>, 'req'>
 >();
 
-expectTypeOf<Omit<FieldAccessArgs, 'req'>>().toEqualTypeOf<Omit<PayloadFieldAccessArgs, 'req'>>();
+expectTypeOf<Omit<FieldAccessArgs, 'req' | 'collection'>>().toEqualTypeOf<
+  Omit<PayloadFieldAccessArgs, 'req' | 'collection' | 'global'>
+>();
 
 expectTypeOf<keyof NonNullable<TextField['hooks']>>().toEqualTypeOf<
   keyof NonNullable<PayloadTextField['hooks']>

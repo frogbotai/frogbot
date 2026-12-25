@@ -4,7 +4,7 @@ import { generatePayloadCookie } from 'payload/shared';
 
 import {
   invalidReturnTo,
-  payloadRequest,
+  payloadAuth,
   readUser,
   routes,
   safeReturnTo,
@@ -25,8 +25,7 @@ export const createFirstRegisterEndpoint = (ctx: TwoFactorContext): Endpoint => 
   handler: async (req) => {
     await addDataAndFileToRequest(req);
 
-    const payloadReq = payloadRequest(req);
-    const collection = payloadReq.payload.collections[ctx.slug];
+    const { req: payloadReq, collection } = payloadAuth(req, ctx.slug);
     const { returnTo: requested, ...data } = (req.data ?? {}) as Record<string, unknown>;
     const { origin, base } = routes(req, ctx.slug);
     const returnTo = typeof requested === 'string' ? safeReturnTo(requested, origin) : undefined;
@@ -68,7 +67,7 @@ export const createFirstRegisterEndpoint = (ctx: TwoFactorContext): Endpoint => 
 
     const cookie = generatePayloadCookie({
       collectionAuthConfig: collection.config.auth,
-      cookiePrefix: payloadReq.payload.config.cookiePrefix,
+      cookiePrefix: req.frogbot.config.cookiePrefix,
       token: result.token!,
     });
 

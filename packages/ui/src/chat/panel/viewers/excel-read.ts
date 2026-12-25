@@ -1,7 +1,7 @@
 import readXlsxFile from 'read-excel-file/universal';
 
-import { formatNumber, readCellStyles, readNumberFormats } from './excel-format.js';
-import { OfficeZipError, readZip, repackZip } from './office-zip.js';
+import { formatNumber } from './excel-format.js';
+import { readZip, repackZip } from './office-zip.js';
 
 const utf8 = new TextDecoder();
 const encoder = new TextEncoder();
@@ -11,6 +11,27 @@ const ROW = /<row\b([^>]*)>/g;
 const CELL = /<c\b[^>]*?\sr="([A-Z]{1,3})(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g;
 const SHEET_ENTRY = /<sheet\b([^>]*)\/?>/g;
 const RELATIONSHIP = /<Relationship\b([^>]*)\/?>/g;
+const NUM_FMT = /<numFmt\b([^>]*)\/?>/g;
+const CELL_XFS = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/;
+const XF = /<xf\b([^>]*?)\/?>/g;
+const CELL_START = /<c\b([^>]*?)\/?>/g;
+
+const BUILT_IN_FORMATS: Record<number, string> = {
+  1: '0',
+  2: '0.00',
+  3: '#,##0',
+  4: '#,##0.00',
+  5: '"$"#,##0_);("$"#,##0)',
+  6: '"$"#,##0_);[Red]("$"#,##0)',
+  7: '"$"#,##0.00_);("$"#,##0.00)',
+  8: '"$"#,##0.00_);[Red]("$"#,##0.00)',
+  9: '0%',
+  10: '0.00%',
+  37: '#,##0_);(#,##0)',
+  38: '#,##0_);[Red](#,##0)',
+  39: '#,##0.00_);(#,##0.00)',
+  40: '#,##0.00_);[Red](#,##0.00)',
+};
 
 /**
  * How a cell reads: `s` text, `n` a number, `b` TRUE or FALSE, `d` a date. One letter per cell,
@@ -29,9 +50,6 @@ export type ExcelSheet = {
   totalRows: number;
   totalColumns: number;
 };
-
-/** What the Excel worker posts back: the workbook's sheets, or that it couldn't read them. */
-export type ExcelResult = { sheets: ExcelSheet[] } | { error: 'invalid' | 'too-large' };
 
 /** The most a sheet keeps: its first `rows` rows and first `columns` columns. */
 export type ExcelLimits = { columns: number; rows: number };
@@ -113,6 +131,42 @@ function decodeXml(value: string): string {
     .replace(/&amp;/g, '&');
 }
 
+function readNumberFormats(styles: string | undefined): (string | undefined)[] {
+  if (!styles) return [];
+
+  const custom = new Map<number, string>();
+
+  for (const [, attributes] of styles.matchAll(NUM_FMT)) {
+    const id = Number(attribute(attributes, 'numFmtId'));
+    const code = attribute(attributes, 'formatCode');
+
+    if (Number.isInteger(id) && code !== undefined) custom.set(id, decodeXml(code));
+  }
+
+  const xfs = CELL_XFS.exec(styles)?.[1] ?? '';
+
+  return Array.from(xfs.matchAll(XF), ([, attributes]) => {
+    const id = Number(attribute(attributes, 'numFmtId') ?? 0);
+
+    return custom.get(id) ?? BUILT_IN_FORMATS[id];
+  });
+}
+
+function readCellStyles(sheet: string): Map<string, number> {
+  const styles = new Map<string, number>();
+
+  for (const [, attributes] of sheet.matchAll(CELL_START)) {
+    const reference = /^([A-Z]{1,3})(\d+)$/.exec(attribute(attributes, 'r') ?? '');
+    const style = Number(attribute(attributes, 's'));
+
+    if (!reference || !Number.isInteger(style) || style <= 0) continue;
+
+    styles.set(`${reference[2]}:${columnNumber(reference[1])}`, style);
+  }
+
+  return styles;
+}
+
 function sheetPaths(files: Record<string, Uint8Array>): Map<string, string> {
   const workbook = files['xl/workbook.xml'];
   const rels = files['xl/_rels/workbook.xml.rels'];
@@ -187,56 +241,55 @@ export function formatCell(value: unknown, format?: string): [text: string, kind
  * cut to that size before it's parsed, and the archive is repacked from exactly the entries the
  * zip guard counted.
  */
-export async function readWorkbook(buffer: ArrayBuffer, limits: ExcelLimits): Promise<ExcelResult> {
-  try {
-    const files = readZip(new Uint8Array(buffer), () => true);
-    const sizes = new Map<string, Omit<Trimmed, 'xml'>>();
-    const cellStyles = new Map<string, Map<string, number>>();
-    const formats = readNumberFormats(
-      files['xl/styles.xml'] ? utf8.decode(files['xl/styles.xml']) : undefined,
-    );
+export async function readWorkbook(
+  buffer: ArrayBuffer,
+  limits: ExcelLimits,
+): Promise<{ sheets: ExcelSheet[] }> {
+  const files = readZip(new Uint8Array(buffer), () => true);
+  const sizes = new Map<string, Omit<Trimmed, 'xml'>>();
+  const cellStyles = new Map<string, Map<string, number>>();
+  const formats = readNumberFormats(
+    files['xl/styles.xml'] ? utf8.decode(files['xl/styles.xml']) : undefined,
+  );
 
-    for (const [name, data] of Object.entries(files)) {
-      if (!SHEET.test(name)) continue;
+  for (const [name, data] of Object.entries(files)) {
+    if (!SHEET.test(name)) continue;
 
-      const { xml, totalColumns, totalRows } = trimSheet(utf8.decode(data), limits);
+    const { xml, totalColumns, totalRows } = trimSheet(utf8.decode(data), limits);
 
-      files[name] = encoder.encode(xml);
-      sizes.set(name, { totalColumns, totalRows });
+    files[name] = encoder.encode(xml);
+    sizes.set(name, { totalColumns, totalRows });
 
-      if (formats.length > 0) cellStyles.set(name, readCellStyles(xml));
-    }
-
-    const paths = sheetPaths(files);
-    const sheets = await readXlsxFile(repackZip(files).buffer);
-
-    return {
-      sheets: sheets.map(({ sheet, data }) => {
-        const path = paths.get(sheet) ?? '';
-        const styled = cellStyles.get(path);
-        const rows = data
-          .slice(0, limits.rows)
-          .map((row, rowIndex) =>
-            row
-              .slice(0, limits.columns)
-              .map((value, column) =>
-                formatCell(value, formats[styled?.get(`${rowIndex + 1}:${column + 1}`) ?? 0]),
-              ),
-          );
-
-        const size = sizes.get(path);
-        const width = Math.max(0, ...data.map((row) => row.length));
-
-        return {
-          name: sheet,
-          rows: rows.map((row) => row.map(([text]) => text)),
-          kinds: rows.map((row) => row.map(([, kind]) => kind).join('')),
-          totalRows: Math.max(size?.totalRows ?? 0, data.length),
-          totalColumns: Math.max(size?.totalColumns ?? 0, width),
-        };
-      }),
-    };
-  } catch (error) {
-    return { error: error instanceof OfficeZipError ? error.reason : 'invalid' };
+    if (formats.length > 0) cellStyles.set(name, readCellStyles(xml));
   }
+
+  const paths = sheetPaths(files);
+  const sheets = await readXlsxFile(repackZip(files).buffer);
+
+  return {
+    sheets: sheets.map(({ sheet, data }) => {
+      const path = paths.get(sheet) ?? '';
+      const styled = cellStyles.get(path);
+      const rows = data
+        .slice(0, limits.rows)
+        .map((row, rowIndex) =>
+          row
+            .slice(0, limits.columns)
+            .map((value, column) =>
+              formatCell(value, formats[styled?.get(`${rowIndex + 1}:${column + 1}`) ?? 0]),
+            ),
+        );
+
+      const size = sizes.get(path);
+      const width = Math.max(0, ...data.map((row) => row.length));
+
+      return {
+        name: sheet,
+        rows: rows.map((row) => row.map(([text]) => text)),
+        kinds: rows.map((row) => row.map(([, kind]) => kind).join('')),
+        totalRows: Math.max(size?.totalRows ?? 0, data.length),
+        totalColumns: Math.max(size?.totalColumns ?? 0, width),
+      };
+    }),
+  };
 }

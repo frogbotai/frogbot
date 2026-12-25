@@ -1,4 +1,4 @@
-import { createElement, forwardRef } from 'react';
+import { createElement, forwardRef, type ReactElement } from 'react';
 
 import defaultAttributes from './defaultAttributes.js';
 import type { IconNode, LucideProps } from './types.js';
@@ -16,6 +16,9 @@ const gridSize = (viewBox: string) => {
 
   return Math.max(Number(width), Number(height));
 };
+
+const draw = ([tag, attrs, children]: IconNode[number], key: number): ReactElement =>
+  createElement(tag, { ...attrs, key }, children?.map(draw));
 
 interface IconComponentProps extends LucideProps {
   iconNode: IconNode;
@@ -56,10 +59,7 @@ const IconBase = forwardRef<SVGSVGElement, IconComponentProps>(
         ...(!children && !hasA11yProp(rest) && { 'aria-hidden': 'true' }),
         ...rest,
       },
-      [
-        ...iconNode.map(([tag, attrs], index) => createElement(tag, { ...attrs, key: index })),
-        ...(Array.isArray(children) ? children : [children]),
-      ],
+      [...iconNode.map(draw), ...(Array.isArray(children) ? children : [children])],
     );
   },
 );

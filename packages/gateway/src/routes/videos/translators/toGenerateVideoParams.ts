@@ -22,10 +22,6 @@ export type ToGenerateVideoParamsArgs = {
 
 export function toGenerateVideoParams(args: ToGenerateVideoParamsArgs): GenerateVideoParams {
   const { body, providerName } = args;
-  const options: Record<string, JSONValue> = {};
-  const pollTimeoutMs = body.poll_timeout_ms ?? body.timeout_ms;
-  if (pollTimeoutMs != null) options.pollTimeoutMs = pollTimeoutMs;
-  if (body.poll_interval_ms != null) options.pollIntervalMs = body.poll_interval_ms;
 
   return {
     prompt: body.prompt,
@@ -40,6 +36,12 @@ export function toGenerateVideoParams(args: ToGenerateVideoParamsArgs): Generate
     ...(body.fps != null && { fps: body.fps }),
     ...(body.seed != null && { seed: body.seed }),
     ...(body.generate_audio != null && { generateAudio: body.generate_audio }),
-    providerOptions: createProviderOptions({ providerName, options }),
+    providerOptions: createProviderOptions({
+      providerName,
+      options: {
+        pollTimeoutMs: body.poll_timeout_ms ?? body.timeout_ms,
+        pollIntervalMs: body.poll_interval_ms,
+      },
+    }),
   };
 }

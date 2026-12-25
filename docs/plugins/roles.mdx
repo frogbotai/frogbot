@@ -242,7 +242,22 @@ beforeSignIn: [
 
 ## Bootstrap access
 
-The plugin does not promote the first user. Bootstrap privileged assignments explicitly with FrogBot's Local API from a seed or migration, with `overrideAccess: true`:
+The plugin doesn't promote anyone by itself. To make the first user an admin, so the person who sets up the app can manage it, list `firstUserIsAdmin` in the users collection's `hooks.beforeChange`:
+
+```ts
+import { firstUserIsAdmin } from '@frogbotai/plugin-roles'
+
+const users = {
+  slug: 'users',
+  auth: true,
+  hooks: { beforeChange: [firstUserIsAdmin] },
+  fields: [],
+}
+```
+
+It gives the first user the `admin` role, whatever roles they were created with, so list `admin` in `roles`. It leaves everyone after them alone.
+
+In any other case, assign privileged roles explicitly with FrogBot's Local API from a seed or migration, with `overrideAccess: true`:
 
 ```ts
 await frogbot.update({

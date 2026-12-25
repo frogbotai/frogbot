@@ -89,3 +89,16 @@ export function visibleQuestions(
 
   return shown;
 }
+
+/** True when the type matches a pattern like `application/pdf` or `image/*`; any type when there are none. */
+export function matchesMimeType(type: string, patterns: string[]): boolean {
+  if (patterns.length === 0) return true;
+
+  const actual = type.toLowerCase();
+
+  return patterns.some((pattern) => {
+    const expected = pattern.toLowerCase();
+
+    return expected.endsWith('/*') ? actual.startsWith(expected.slice(0, -1)) : actual === expected;
+  });
+}

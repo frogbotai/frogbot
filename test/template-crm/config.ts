@@ -1,6 +1,7 @@
 import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
 import { auditLogPlugin } from '@frogbotai/plugin-audit-log';
 import { importExportPlugin } from '@frogbotai/plugin-import-export';
+import { mentionsPlugin } from '@frogbotai/plugin-mentions';
 import { lexicalEditor } from '@frogbotai/richtext-lexical';
 
 import { Activities } from '../../templates/crm/src/collections/Activities.js';
@@ -14,7 +15,7 @@ import { importExport, managedRuns } from '../../templates/crm/src/importExport.
 import { auditLogAccess, roles } from '../../templates/crm/src/roles.js';
 import { seedEndpoint } from '../../templates/crm/src/seed/endpoint.js';
 import { buildTestConfig } from '../__helpers/shared/buildTestConfig.js';
-import { brokenSeedError, brokenSeedPath, importsDir, mediaDir } from './shared.js';
+import { importsDir, mediaDir } from './shared.js';
 
 export default await buildTestConfig({
   editor: lexicalEditor(),
@@ -27,15 +28,10 @@ export default await buildTestConfig({
     Users,
     { ...Media, upload: { staticDir: mediaDir } },
   ],
-  endpoints: [
-    seedEndpoint(),
-    {
-      ...seedEndpoint(() => Promise.reject(new Error(brokenSeedError))),
-      path: brokenSeedPath,
-    },
-  ],
+  endpoints: [seedEndpoint()],
   ai: { defaultModel: 'openai/gpt-5.4-mini', providers: { openai: true } },
   plugins: [
+    mentionsPlugin(),
     aiPolicyPlugin(),
     roles,
     auditLogPlugin({ overrides: { access: auditLogAccess } }),

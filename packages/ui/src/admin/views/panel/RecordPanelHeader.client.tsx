@@ -25,6 +25,7 @@ import {
 import CheckIcon from '../../../icons/icons/CheckIcon.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import EyeIcon from '../../../icons/icons/EyeIcon.js';
+import { copyText } from '../../../lib/copy-text.js';
 import { PanelIconButton } from '../../elements/PanelIconButton/index.client.js';
 import { setPath } from '../cells.js';
 import { deleteAccess } from '../deleteAccess.js';
@@ -294,12 +295,8 @@ export function RecordPanelHeader({ actions, publish }: RecordPanelHeaderProps) 
     const url = new URL(window.location.href);
     url.searchParams.set('record', panel.recordParam(id ?? ''));
 
-    try {
-      await navigator.clipboard.writeText(url.toString());
-      notify.success('frogbot:toastLinkCopied');
-    } catch {
-      notify.error(tr('frogbot:toastCouldNotCopy'));
-    }
+    if (await copyText(url.toString())) notify.success('frogbot:toastLinkCopied');
+    else notify.error(tr('frogbot:toastCouldNotCopy'));
   };
 
   const duplicate = async () => {

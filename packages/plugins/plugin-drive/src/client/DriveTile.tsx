@@ -1,8 +1,9 @@
+import { formatBytes } from '@frogbotai/ui/shared';
 import { type CSSProperties, useState } from 'react';
 
 import { isSlideColor } from '../slideBackground.js';
 import type { DriveEntry } from '../types.js';
-import { fileKind, formatDate, formatSize } from './format.js';
+import { fileKind, formatDate } from './format.js';
 import { EntryIcon } from './icons.js';
 
 function coverColor(background: string | undefined): CSSProperties | undefined {
@@ -92,7 +93,9 @@ export function TileMeta({ entry }: { entry: DriveEntry }) {
         {slides !== undefined ? `${slides} ${slides === 1 ? 'slide' : 'slides'}` : fileKind(entry)}
       </span>
       {entry.kind === 'file' && entry.filesize != null ? (
-        <span className="fb-drive__tile-size">{formatSize(entry.filesize)}</span>
+        <span className="fb-drive__tile-size">
+          {typeof entry.filesize === 'number' ? formatBytes(entry.filesize) : ''}
+        </span>
       ) : null}
       <span>{formatDate(entry.deletedAt ?? entry.updatedAt)}</span>
     </div>

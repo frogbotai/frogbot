@@ -19,7 +19,8 @@ describe('startupBanner', () => {
 
     expect(banner.split('\n').length).toBeLessThan(20);
     expect(banner).toContain('listen: http://localhost:3939');
-    expect(banner).toContain('providers: openai (catalog unknown)');
+    expect(banner).toContain('providers: openai\n');
+    expect(banner).not.toContain('modalities:');
     expect(banner).toContain('hooks: beforeUpstream:1, afterOperation:1');
     expect(banner).toContain('config sources: defaults, env=/tmp/gateway.config.ts');
   });

@@ -30,7 +30,10 @@ import {
   defaultAutonumbersCollection,
 } from '../fields/baseFields/autonumber/collection.js';
 import { getBlockUses, sanitizeVectorFields } from '../fields/config/sanitizeVector.js';
-import { wrapFieldRequestFunctions } from '../fields/config/wrapRequestFunctions.js';
+import {
+  wrapFieldRequestFunctions,
+  wrapRichTextEditor,
+} from '../fields/config/wrapRequestFunctions.js';
 import { buildResumeEndpoints } from '../jobs/endpoints/resume.js';
 import { pieceEmailAdapter } from '../pieces/email.js';
 import { toPayloadConfig, toPayloadFields, toPayloadJobs } from '../seams/config.js';
@@ -214,6 +217,9 @@ export function buildPayloadConfig({
         }
       : {}),
     collections,
+    ...(config.editor
+      ? { editor: wrapRichTextEditor(config.editor) as PayloadConfig['editor'] }
+      : {}),
     hooks: wrapRootHooks(config.hooks, attachFrogBot),
     logger: config.logger ?? defaultLogger(),
     loggingLevels,

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { definePollingTrigger } from '../define.js';
 import { message } from '../mail.js';
 import { fromSender, pollFolder, toRecipient } from './poll.js';
@@ -15,8 +14,8 @@ export const newEmail = definePollingTrigger({
     to: z.email().optional().meta({ description: 'Only emails to or copied to this address.' }),
   }),
   output: message,
-  async run({ client, input, cursor, req }) {
-    const result = await pollFolder(client, { folderId: 'inbox', cursor, signal: signal(req) });
+  async run({ client, input, cursor, signal }) {
+    const result = await pollFolder(client, { folderId: 'inbox', cursor, signal });
 
     return {
       events: result.messages.filter(

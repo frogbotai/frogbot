@@ -1,9 +1,8 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { definePollingTrigger } from '../define.js';
 import { attachment } from '../records.js';
-import { jqlInput, pollIssues } from './poll.js';
+import { changesTo, jqlInput, pollIssues } from './poll.js';
 
 export const attachmentAdded = definePollingTrigger({
   slug: 'attachmentAdded',
@@ -18,7 +17,7 @@ export const attachmentAdded = definePollingTrigger({
     addedBy: z.unknown(),
     addedAt: z.string(),
   }),
-  async run({ client, input, cursor, req }) {
+  async run({ client, input, cursor, signal }) {
     return pollIssues(client, {
       cursor,
       input,
@@ -39,28 +38,23 @@ export const attachmentAdded = definePollingTrigger({
           ]),
         );
 
-        return (changelog?.histories ?? []).flatMap((history) =>
-          history.items
-            .filter(
-              (change) =>
-                (change.fieldId === 'attachment' || change.field === 'Attachment') && change.to,
-            )
-            .map((change) => ({
-              id: change.to!,
-              epoch: Date.parse(history.created),
-              event: {
-                issue: parent,
-                attachment: files.get(change.to!) ?? {
-                  id: change.to!,
-                  ...(change.toString ? { filename: change.toString } : {}),
-                },
-                addedBy: history.author,
-                addedAt: history.created,
+        return changesTo(changelog, 'attachment')
+          .filter(({ change }) => change.to)
+          .map(({ change, history }) => ({
+            id: change.to!,
+            epoch: Date.parse(history.created),
+            event: {
+              issue: parent,
+              attachment: files.get(change.to!) ?? {
+                id: change.to!,
+                ...(change.toString ? { filename: change.toString } : {}),
               },
-            })),
-        );
+              addedBy: history.author,
+              addedAt: history.created,
+            },
+          }));
       },
-      signal: signal(req),
+      signal,
     });
   },
 });

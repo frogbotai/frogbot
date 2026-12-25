@@ -2,7 +2,6 @@ import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { zendeskBody } from '../body.js';
-import { signal } from '../client.js';
 import { zendeskId } from '../config.js';
 import { defineAction } from '../define.js';
 import { organization } from '../records.js';
@@ -50,12 +49,12 @@ export const createOrganization = defineAction({
   input: z.object({ name: z.string().min(1), ...organizationFields }),
   output: organizationOutput,
   idempotent: false,
-  run: ({ client, input, req }) =>
+  run: ({ client, input, signal }) =>
     client.data(organizationOutput, {
       method: 'POST',
       path: '/api/v2/organizations',
       body: { organization: zendeskBody(input) },
-      signal: signal(req),
+      signal,
     }),
 });
 
@@ -79,11 +78,11 @@ export const updateOrganization = defineAction({
   }),
   output: organizationOutput,
   idempotent: true,
-  run: ({ client, input, req }) =>
+  run: ({ client, input: { organizationId, ...fields }, signal }) =>
     client.data(organizationOutput, {
       method: 'PUT',
-      path: `/api/v2/organizations/${input.organizationId}`,
-      body: { organization: zendeskBody(input, ['organizationId']) },
-      signal: signal(req),
+      path: `/api/v2/organizations/${organizationId}`,
+      body: { organization: zendeskBody(fields) },
+      signal,
     }),
 });

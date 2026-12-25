@@ -51,7 +51,7 @@ vi.mock('../../../../packages/ui/src/chat/provider', () => ({
   }),
 }));
 
-vi.mock('../../../../packages/ui/src/chat/use-chat', () => ({
+vi.mock('../../../../packages/ui/src/chat/use-chat-messages', () => ({
   useChatMessages: () => state.history,
 }));
 
@@ -122,8 +122,6 @@ const renderSidebar = (context: ChatSidebarContext) => (
 
 const props = {
   agent: 'support',
-  submitContent: 'Send',
-  stopContent: 'Stop',
   fallbackTitle: 'Untitled',
   emptyContent: 'Empty',
   errorContent: (error: Error) => error.message,
@@ -405,6 +403,7 @@ describe('Chat', () => {
 
     fireEvent.drop(container.querySelector('form') as HTMLFormElement, {
       dataTransfer: {
+        types: ['Files'],
         files: [new File([new Uint8Array([0x89, 0x50])], 'photo.png', { type: 'image/png' })],
       },
     });
@@ -989,7 +988,11 @@ describe('Chat', () => {
   });
 
   it.each([
-    ['stop', 'ready', (): void => void fireEvent.click(screen.getByText('Stop'))],
+    [
+      'stop',
+      'ready',
+      (): void => void fireEvent.click(screen.getByRole('button', { name: 'Stop' })),
+    ],
     ['error', 'error', (): void => undefined],
   ] as const)(
     'ends the turn on %s with a tool still running, so a retry counts from 0s',
@@ -1064,7 +1067,7 @@ describe('Chat', () => {
 
     expect(screen.getByText('Stream failed')).toBeTruthy();
 
-    fireEvent.click(screen.getByText('Stop'));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
 
     expect(state.stop).toHaveBeenCalledOnce();
     expect(screen.getByText('Aborted')).toBeTruthy();

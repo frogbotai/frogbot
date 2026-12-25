@@ -539,6 +539,7 @@ A piece action that names its subject from the input can use the helpers in `fro
 - `quoted` is for free text the user or model wrote, such as a title or a search: it cuts the value to 40 characters with an ellipsis and puts it in curly quotes.
 - `bare` is for an identifier or a host, such as `OPS-12`, `acme/web#12` or `example.com`: unquoted, cut at 80 characters.
 - `host` gives a URL's host without `www.`, never its credentials, path or query string, which can hold tokens. Pass every URL through it. The summaries check feeds each `z.url()` input a URL with a password and a token, and fails a line that shows either.
+- `times` is for a tool whose calls have no subject to name: `summary: times('listed Linear teams')` reads `listed Linear teams`, then `listed Linear teams 3 times`.
 
 Never put an opaque or numeric id, a message body, a query in a query language such as JQL or SOQL, or a raw URL in a line.
 

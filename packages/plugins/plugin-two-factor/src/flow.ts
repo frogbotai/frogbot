@@ -16,7 +16,7 @@ import {
   hasTwoFactor,
   invalidReturnTo,
   passedKey,
-  payloadRequest,
+  payloadAuth,
   readBody,
   readUser,
   routes,
@@ -140,10 +140,10 @@ async function finish({
 }
 
 function accountURL(req: FrogBotRequest, slug: string): string | undefined {
-  const { config } = payloadRequest(req).payload;
+  const { config } = req.frogbot;
   if (slug !== config.admin.user) return undefined;
 
-  return `${config.routes.admin.replace(/\/+$/, '')}${config.admin.routes.account}`;
+  return `${config.routes.admin.replace(/\/+$/, '')}${payloadAuth(req, slug).admin.routes.account}`;
 }
 
 function fail({

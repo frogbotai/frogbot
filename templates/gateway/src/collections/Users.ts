@@ -1,9 +1,9 @@
+import { firstUserIsAdmin } from '@frogbotai/plugin-roles';
 import type { CollectionConfig } from 'frogbot';
 
 import { resetLinkExpiration, sendInvite } from '../invites';
 import {
   aiLimitAccess,
-  firstUserIsAdmin,
   keepAnAdmin,
   keepSignInWithSession,
   userAccess,

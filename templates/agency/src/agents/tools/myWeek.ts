@@ -1,8 +1,9 @@
 import type { Tool, Where } from 'frogbot';
+import { formatDuration } from 'frogbot/fields';
 import { z } from 'zod';
 
+import { dayOf, weekOf } from '../../days';
 import { findAll, totalSeconds } from './lookup';
-import { dayOf, hoursAndMinutes, weekOf } from './time';
 
 const input = z.object({});
 
@@ -102,10 +103,13 @@ export const myWeek: Tool<typeof input, MyWeek | { error: string }> = {
         end,
       })),
       hours: {
-        total: hoursAndMinutes(totalSeconds(entries)),
-        billable: hoursAndMinutes(
-          totalSeconds(entries.filter((entry) => entry.billable !== false)),
-        ),
+        total: formatDuration({ value: totalSeconds(entries), format: 'h:mm' }),
+        billable: formatDuration({
+          value: totalSeconds(
+            entries.filter((entry) => entry.billable !== false),
+          ),
+          format: 'h:mm',
+        }),
       },
     };
   },

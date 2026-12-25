@@ -22,13 +22,13 @@ export const newFolder = definePollingTrigger({
   schedule: '*/5 * * * *',
   input: inputSchema,
   output: folderMetadata,
-  async run({ client, input, cursor, req }) {
+  async run({ client, input, cursor, signal }) {
     if (typeof cursor !== 'string' || !cursor) {
       const initial = await client.rpc(
         'files/list_folder/get_latest_cursor',
         { path: input.path, recursive: input.recursive, include_deleted: false },
         z.object({ cursor: cursorSchema }),
-        req.signal ?? undefined,
+        signal,
       );
 
       return { events: [], cursor: initial.cursor };
@@ -43,7 +43,7 @@ export const newFolder = definePollingTrigger({
         'files/list_folder/continue',
         { cursor: nextCursor },
         pageSchema,
-        req.signal ?? undefined,
+        signal,
       );
 
       for (const entry of page.entries) {

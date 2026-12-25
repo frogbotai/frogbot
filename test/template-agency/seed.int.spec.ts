@@ -10,14 +10,7 @@ import { SAMPLE_COLLECTIONS, seed } from '../../templates/agency/src/seed/index.
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
-import {
-  brokenSeedError,
-  brokenSeedPath,
-  filesDir,
-  importsDir,
-  mediaDir,
-  ownerCredentials,
-} from './shared.js';
+import { filesDir, importsDir, mediaDir, ownerCredentials } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const today = new Date('2026-06-15T12:00:00Z');
@@ -90,15 +83,16 @@ describe('agency template sample records', () => {
       ownerCredentials,
     );
 
-    return { headers: { Authorization: `JWT ${body.token}` }, id: user.id };
+    return {
+      headers: { Authorization: `JWT ${body.token}` },
+      user: { ...user, collection: 'users' as const },
+    };
   }
 
-  async function post(headers?: Record<string, string>, route = '/seed') {
-    return booted.restClient.post<{ error?: string; success?: boolean }>(
-      `/api${route}`,
-      undefined,
-      { headers },
-    );
+  async function post(headers?: Record<string, string>) {
+    return booted.restClient.post<{ error?: string; success?: boolean }>('/api/seed', undefined, {
+      headers,
+    });
   }
 
   async function counts() {
@@ -118,9 +112,9 @@ describe('agency template sample records', () => {
   }
 
   it('fills every collection for the person loading them, with five teammates', async () => {
-    const { id } = await signUp();
+    const { user } = await signUp();
 
-    await seed({ req: await booted.frogbot.createRequest(), today });
+    await seed({ req: await booted.frogbot.createRequest({ user }), today });
 
     expect(await counts()).toEqual(FULL);
 
@@ -131,7 +125,7 @@ describe('agency template sample records', () => {
     });
 
     for (const notification of notifications) {
-      expect(notification.user).toBe(id);
+      expect(notification.user).toBe(user.id);
       expect(notification.link).toMatch(/^\/collections\/(tasks|updates|invoices)\/\w+$/);
     }
 
@@ -148,9 +142,30 @@ describe('agency template sample records', () => {
     }
   });
 
+  it('shares the sample Drive folders with a plain member', async () => {
+    const { user } = await signUp();
+
+    const member = await booted.frogbot.create({
+      collection: 'users',
+      data: { email: 'member@example.com', name: 'Member', password: 'frogbot-test' },
+      overrideAccess: true,
+    });
+
+    await seed({ req: await booted.frogbot.createRequest({ user }), today });
+
+    const { totalDocs } = await booted.frogbot.count({
+      collection: 'folders',
+      user: { ...member, collection: 'users' },
+      overrideAccess: false,
+    });
+
+    expect(totalDocs).toBe(4);
+  });
+
   it('saves the three studio-wide facts as pinned team memories', async () => {
-    await signUp();
-    await seed({ req: await booted.frogbot.createRequest(), today });
+    const { user } = await signUp();
+
+    await seed({ req: await booted.frogbot.createRequest({ user }), today });
 
     const { docs } = await booted.frogbot.memory.list({ scope: 'team' });
 
@@ -159,8 +174,9 @@ describe('agency template sample records', () => {
   });
 
   it('dates every record from today, so two runs a day apart shift by exactly a day', async () => {
-    await signUp();
-    await seed({ req: await booted.frogbot.createRequest(), today });
+    const { user } = await signUp();
+
+    await seed({ req: await booted.frogbot.createRequest({ user }), today });
 
     const find = () =>
       booted.frogbot.find({
@@ -176,10 +192,11 @@ describe('agency template sample records', () => {
 
     await clearAndSeed(booted.frogbot, 'empty');
     await ensureAutonumbers(booted.frogbot);
-    await signUp();
+
+    const { user: nextDayUser } = await signUp();
 
     await seed({
-      req: await booted.frogbot.createRequest(),
+      req: await booted.frogbot.createRequest({ user: nextDayUser }),
       today: new Date(today.getTime() + DAY),
     });
 
@@ -199,11 +216,11 @@ describe('agency template sample records', () => {
   ])(
     'puts three meetings on today and the overlap on the next working day, from %s',
     async (_, iso, nextWorkingDay) => {
-      await signUp();
+      const { user } = await signUp();
 
       const day = new Date(iso);
 
-      await seed({ req: await booted.frogbot.createRequest(), today: day });
+      await seed({ req: await booted.frogbot.createRequest({ user }), today: day });
 
       const meetingsOn = async (date: Date) => {
         const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -247,8 +264,9 @@ describe('agency template sample records', () => {
   );
 
   it('gives the teammates passwords nobody knows', async () => {
-    await signUp();
-    await seed({ req: await booted.frogbot.createRequest(), today });
+    const { user } = await signUp();
+
+    await seed({ req: await booted.frogbot.createRequest({ user }), today });
 
     const { docs } = await booted.frogbot.find({
       collection: 'users',
@@ -350,12 +368,17 @@ describe('agency template sample records', () => {
   it('removes what a failed load added, so the next press loads everything', async () => {
     const { headers } = await signUp();
     const create = booted.frogbot.create.bind(booted.frogbot);
+    const errors = vi.spyOn(booted.frogbot.logger, 'error');
 
     vi.spyOn(booted.frogbot, 'create').mockImplementation((args) =>
       args.collection === 'invoices' ? Promise.reject(new Error('disk full')) : create(args),
     );
 
     expect((await post(headers)).status).toBe(500);
+    expect(errors).toHaveBeenCalledWith(
+      { err: expect.objectContaining({ message: 'disk full' }) },
+      'Loading the sample records failed',
+    );
     expect(await counts()).toEqual(EMPTY);
 
     vi.restoreAllMocks();
@@ -364,18 +387,5 @@ describe('agency template sample records', () => {
 
     expect(retry.status, retry.body.error).toBe(200);
     expect(await counts()).toEqual(FULL);
-  });
-
-  it('logs a failing load and answers 500', async () => {
-    const { headers } = await signUp();
-    const errors = vi.spyOn(booted.frogbot.logger, 'error');
-
-    const response = await post(headers, brokenSeedPath);
-
-    expect(response.status).toBe(500);
-    expect(errors).toHaveBeenCalledWith(
-      { err: expect.objectContaining({ message: brokenSeedError }) },
-      'Loading the sample records failed',
-    );
   });
 });

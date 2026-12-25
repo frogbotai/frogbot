@@ -1,19 +1,18 @@
 'use client';
-import type { Problem } from '@frogbotai/protocol';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '../components/button.js';
-import { fileProblem } from './files.js';
+import { fileProblem, isFiles } from './files.js';
 import { FormQuestion } from './FormQuestion.js';
 import { clearAnswers, loadAnswers, ping, saveAnswers } from './resume.js';
 import { visibleQuestions } from './rules.js';
+import { FAILED, problemFields, sendAnswers } from './submit.js';
 import { useTurnstile } from './turnstile.js';
 import type {
   FormConfirmation,
   FormDefinition,
   FormFieldError,
   FormQuestion as Question,
-  FormSubmitResponse,
   FormValue,
 } from './types.js';
 
@@ -37,7 +36,6 @@ export type FormProps = {
 };
 
 const REQUIRED = 'This field is required.';
-const FAILED = 'Something went wrong. Try again.';
 
 function initialValue(question: Question, values: Record<string, unknown> | undefined): FormValue {
   const { hasMany, type } = question;
@@ -65,73 +63,6 @@ function isEmpty(value: FormValue): boolean {
   if (typeof value === 'boolean') return false;
 
   return Array.isArray(value) ? value.length === 0 : value.trim() === '';
-}
-
-function readParams(names: string[]): Record<string, string> {
-  if (typeof window === 'undefined') return {};
-
-  const search = new URLSearchParams(window.location.search);
-
-  return Object.fromEntries(
-    names.flatMap((name) => {
-      const value = search.get(name);
-
-      return value ? [[name, value]] : [];
-    }),
-  );
-}
-
-function isFiles(value: FormValue | undefined): value is File[] {
-  return Array.isArray(value) && value.some((item) => typeof item !== 'string');
-}
-
-function problemFields(problem: Problem): FormFieldError[] {
-  return problem.errors.flatMap(
-    (entry) =>
-      entry.data?.errors?.map(({ path, message }) => ({
-        ...(path ? { field: path } : {}),
-        message,
-      })) ?? [],
-  );
-}
-
-async function post(
-  url: string,
-  body: unknown,
-  files: [string, File[]][],
-): Promise<FormSubmitResponse> {
-  const attached = files.filter(([, list]) => list.length);
-  let init: RequestInit;
-
-  if (attached.length) {
-    const form = new FormData();
-
-    form.set('_payload', JSON.stringify(body));
-
-    for (const [key, list] of attached) for (const file of list) form.append(key, file);
-
-    init = { method: 'POST', body: form };
-  } else {
-    init = {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    };
-  }
-
-  const response = await fetch(url, init);
-
-  return (
-    ((await response.json().catch(() => undefined)) as FormSubmitResponse | undefined) ?? {
-      code: 'internal',
-      title: FAILED,
-      status: response.status,
-      detail: FAILED,
-      retryable: false,
-      type: '',
-      errors: [],
-    }
-  );
 }
 
 /**
@@ -291,32 +222,14 @@ export function Form({ definition, submitUrl, onSubmitted, eventUrl, className }
     setFormErrors([]);
 
     try {
-      const uploads = new Set(
-        questions.filter(({ type }) => type === 'upload').map(({ key }) => key),
-      );
-
-      const data = Object.fromEntries(
-        Object.entries(values).filter(([key]) => shown.has(key) && !uploads.has(key)),
-      );
-
-      const files = [...uploads]
-        .filter((key) => shown.has(key))
-        .map((key): [string, File[]] => {
-          const value = values[key];
-
-          return [key, isFiles(value) ? value : []];
-        });
-
-      const result = await post(
+      const result = await sendAnswers({
+        definition,
+        shown,
+        trap,
+        turnstile: turnstile.token,
         url,
-        {
-          data,
-          params: readParams(definition.hiddenParams),
-          ...(trap ? { honeypot: trap } : {}),
-          ...(definition.turnstile ? { turnstile: turnstile.token } : {}),
-        },
-        files,
-      );
+        values,
+      });
 
       if ('confirmation' in result) {
         if (resumes) clearAnswers(slug);

@@ -107,7 +107,6 @@ const rateLimited = () =>
   new TelegramApiError({
     method: 'editMessageText',
     code: 429,
-    retryAfter: 3,
     description: 'Too Many Requests: retry after 3',
   });
 

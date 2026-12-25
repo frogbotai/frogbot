@@ -1,5 +1,5 @@
-import type { Noun, RawVerb, Verb } from './command.js';
-import { parseVerbArgs, runVerb, verbFlags, verbHelp, verbUsage } from './command.js';
+import type { Noun, Verb } from './command.js';
+import { runVerb, verbFlags, verbHelp, verbUsage } from './command.js';
 import { reportStop } from './error.js';
 import type { DojoIO } from './io.js';
 import { jsonIO, processIO } from './io.js';
@@ -24,7 +24,7 @@ import { daily } from './short.js';
  * Every Dojo command: the daily ones that act on the folder's app, `login`, `logout` and `whoami`, then one noun per
  * Dojo resource.
  */
-export const dojoCommands: Record<string, Verb | RawVerb | Noun> = {
+export const dojoCommands: Record<string, Verb | Noun> = {
   ...daily,
   ...account,
   workspaces,
@@ -45,7 +45,7 @@ export const dojoCommands: Record<string, Verb | RawVerb | Noun> = {
 
 const helpFlags = new Set(['--help', '-h', 'help']);
 
-const isNoun = (command: Verb | RawVerb | Noun): command is Noun => 'verbs' in command;
+const isNoun = (command: Verb | Noun): command is Noun => 'verbs' in command;
 
 function list(entries: [string, { summary: string }][]): string[] {
   const width = Math.max(...entries.map(([name]) => name.length)) + 2;
@@ -87,7 +87,7 @@ function nounHelp(program: string, name: string, noun: Noun): string[] {
   ];
 }
 
-function verbJSON(program: string, name: string, verb: Verb | RawVerb) {
+function verbJSON(program: string, name: string, verb: Verb) {
   return {
     name,
     summary: verb.summary,
@@ -150,12 +150,7 @@ function usageError(io: DojoIO, message: string, lines: string[], args: string[]
   return 2;
 }
 
-async function runCommand(
-  name: string,
-  verb: Verb | RawVerb,
-  args: string[],
-  io: DojoIO,
-): Promise<number> {
+async function runCommand(name: string, verb: Verb, args: string[], io: DojoIO): Promise<number> {
   const json = args.includes('--json');
 
   if (args.some((arg) => arg === '--help' || arg === '-h')) {
@@ -169,15 +164,7 @@ async function runCommand(
   const out = { ...(json ? jsonIO(io) : io), ...(waits && { waits }) };
 
   try {
-    const usage = verbUsage(io.program, name, verb);
-
-    if ('raw' in verb) {
-      parseVerbArgs(verb, rest, usage);
-
-      return await verb.raw(rest, out);
-    }
-
-    return await runVerb(verb, rest, out, usage);
+    return await runVerb(verb, rest, out, verbUsage(io.program, name, verb));
   } catch (error) {
     return reportStop(out, error);
   }
