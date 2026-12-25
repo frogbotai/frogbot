@@ -177,23 +177,28 @@ jobs:
     name: browser (${{ matrix.group }} ${{ matrix.shard }})
     steps:
       - uses: actions/checkout@v5
+      # Runs beside the setup below instead of after it, so it can't use node_modules.
+      - id: browsers
+        background: true
+        run: npx --yes "playwright@$(node -p "require('./package.json').devDependencies['@playwright/test']")" install --with-deps --only-shell ${{ matrix.browsers }}
       - uses: ./.github/actions/setup
-      - run: pnpm exec playwright install --with-deps ${{ matrix.browsers }}
       # buildFixtures.mjs skips a fixture whose stamp matches its inputs (its files, the
       # lockfile and the built packages), so a restored older build is safe: only stale
-      # fixtures rebuild. Next's own cache is left out: it is about 1 GB a fixture.
+      # fixtures rebuild. Next's own cache is left out: it is about 1 GB a fixture. The cache
+      # action only drops a path its patterns name, so they name what is inside `.next`.
       - id: fixtures
         uses: actions/cache/restore@v4
         with:
           path: &fixtures |
-            templates/*/.next
-            test/browser/fixtures/*/.next
-            test/e2e/fixtures/*/.next
+            templates/*/.next/*
+            test/browser/fixtures/*/.next/*
+            test/e2e/fixtures/*/.next/*
             !templates/*/.next/cache
             !test/browser/fixtures/*/.next/cache
             !test/e2e/fixtures/*/.next/cache
           key: browser-fixtures-${{ runner.os }}-${{ matrix.group }}-${{ github.sha }}
           restore-keys: browser-fixtures-${{ runner.os }}-${{ matrix.group }}-
+      - wait: browsers
       - run: pnpm test:browser ${{ matrix.projects }} --shard=${{ matrix.shard }}
       - id: stamps
         if: ${{ !cancelled() }}
