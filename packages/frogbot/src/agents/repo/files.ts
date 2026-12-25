@@ -20,12 +20,46 @@ function absent(error: unknown): boolean {
   return ABSENT.some((code) => isFrogBotError(error, code));
 }
 
-/** The file's text, or `undefined` when nothing readable is at `path`. */
+/**
+ * The most the server reads of one repo file. A larger file is logged and left out. It guards the server's memory, not
+ * the agent's context: a file under it is sent whole.
+ */
+export const MAX_REPO_FILE_BYTES = 1024 * 1024;
+
+async function boundedText(body: ReadableStream<Uint8Array>): Promise<string | undefined> {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    size += next.value.byteLength;
+
+    if (size > MAX_REPO_FILE_BYTES) {
+      await reader.cancel().catch(() => undefined);
+
+      return undefined;
+    }
+
+    chunks.push(next.value);
+  }
+
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
+/** The file's text, or `undefined` when nothing readable is at `path` or it is over `MAX_REPO_FILE_BYTES`, which is logged. */
 export async function readText(target: RepoTarget, path: string): Promise<string | undefined> {
   try {
-    const { body } = await target.req.frogbot.vm.files.read({ ...target, path });
+    const { stat, body } = await target.req.frogbot.vm.files.read({ ...target, path });
+    const text =
+      stat.size > MAX_REPO_FILE_BYTES
+        ? await body.cancel().then(() => undefined)
+        : await boundedText(body);
 
-    return await new Response(body).text();
+    if (text === undefined) {
+      logSkipped(target.req, `file '${path}'`, new Error('it is larger than 1 MiB.'));
+    }
+
+    return text;
   } catch (error) {
     if (absent(error)) return undefined;
 
@@ -49,14 +83,27 @@ export function sha256(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
-/** `AGENTS.md` in `folder`, else `CLAUDE.md`, or `undefined` when it has neither. */
+async function textOrSkip(target: RepoTarget, path: string): Promise<string | undefined> {
+  try {
+    return await readText(target, path);
+  } catch (error) {
+    logSkipped(target.req, `'${path}'`, error);
+
+    return undefined;
+  }
+}
+
+/**
+ * `AGENTS.md` in `folder`, else `CLAUDE.md`, or `undefined` when it has neither. A file that can't be read is logged
+ * and the next one is tried.
+ */
 export async function instructionsIn(
   target: RepoTarget,
   folder: string,
 ): Promise<RepoFile | undefined> {
   for (const name of INSTRUCTION_FILES) {
     const path = folder ? posix.join(folder, name) : name;
-    const text = await readText(target, path);
+    const text = await textOrSkip(target, path);
 
     if (text !== undefined && text.trim() !== '') return { path, text, sha256: sha256(text) };
   }

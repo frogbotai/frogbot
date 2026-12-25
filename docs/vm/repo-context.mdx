@@ -24,16 +24,18 @@ Everything is read from the VM's files as they are when it reads them, relative 
 | What | From | When |
 | --- | --- | --- |
 | Root instructions | `AGENTS.md`, else `CLAUDE.md`, in the working directory | The first turn whose VM is running, and the first turn after each rebuild of the system prompt |
-| Skill list | `.claude/skills/<id>/SKILL.md`, then `.agents/skills/<id>/SKILL.md` | With the root instructions |
+| Skill list | `.agents/skills/<id>/SKILL.md`, then `.claude/skills/<id>/SKILL.md` | With the root instructions |
 | A folder's own instructions | `AGENTS.md`, else `CLAUDE.md`, in each folder from the one `read` went into up to the working directory | After a `read` there, once per file and version until the next compaction |
 
 A chat's first turn doesn't start a VM. When a tool call creates the VM partway through a turn, the root instructions arrive on the next turn.
 
-Files are sent whole. A large `AGENTS.md` costs context on every turn of the chat, so keep it to what the agent needs.
+Files are sent whole. A large `AGENTS.md` costs context on every turn of the chat, so keep it to what the agent needs. To protect the server's memory, a repo file over 1 MiB is never read: it is logged and left out, and a resource that large can't be loaded.
+
+When `AGENTS.md` can't be read for a reason other than not being there, for example its permissions, the failure is logged and `CLAUDE.md` is read instead. The skills are still sent.
 
 ## Skills
 
-Each folder under `.claude/skills` or `.agents/skills` with a `SKILL.md` is a skill whose id is the folder's name. When both folders have the same id, `.claude/skills` wins, and an app [skill](/agents/overview#add-skills) with the same id wins over both.
+Each folder under `.claude/skills` or `.agents/skills` with a `SKILL.md` is a skill whose id is the folder's name. When both folders have the same id, `.agents/skills` wins, as in OpenCode, and an app [skill](/agents/overview#add-skills) with the same id wins over both.
 
 ```md
 ---
@@ -43,7 +45,7 @@ description: Cut a release and publish the changelog.
 Run `pnpm release`, then ...
 ```
 
-The agent sees each skill's id and `description` with the root instructions, and loads one with `load_skill`; the front matter is left out of what it loads. A skill's other files are its resources, read with `load_skill_resource`. A skill with no `description` is left out of the list sent with the root instructions, but `list_skills` still shows it and `load_skill` loads it. One with `disable-model-invocation: true` is never shown and can't be loaded. A `SKILL.md` that can't be read is logged and skipped, and the other skills and the root instructions are still sent.
+The agent sees each skill's id and `description` with the root instructions, and loads one with `load_skill`; the front matter is left out of what it loads. A skill's other files are its resources, read with `load_skill_resource`. Loading an app skill or its resources never touches the VM; a repo skill starts or resumes a paused or stopped VM, as the coding tools do. A skill with no `description` is left out of the list sent with the root instructions, but `list_skills` still shows it and `load_skill` loads it. One with `disable-model-invocation: true` is never shown and can't be loaded. A `SKILL.md` that can't be read is logged and skipped, and the other skills and the root instructions are still sent.
 
 ## Repo text is the repo's
 

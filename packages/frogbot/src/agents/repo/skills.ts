@@ -11,7 +11,7 @@ import { entriesOf, logSkipped, readText, type RepoTarget } from './files.js';
 import { runningChatVM } from './vm.js';
 
 /** The folders repo skills live in, in the order a clashing id is taken from. */
-export const SKILL_FOLDERS = ['.claude/skills', '.agents/skills'] as const;
+export const SKILL_FOLDERS = ['.agents/skills', '.claude/skills'] as const;
 
 /** A skill from the repo. The model is never offered one whose `disable-model-invocation` is on. */
 export type RepoSkill = { skill: SkillConfig; invocable: boolean };
@@ -48,8 +48,15 @@ function resourcesOf(target: RepoTarget, folder: string): () => Promise<SkillRes
       .filter((path) => path !== 'SKILL.md')
       .map((path) => ({
         path,
-        content: async () =>
-          fenceRepoText((await readText(target, posix.join(folder, path))) ?? ''),
+        content: async () => {
+          const text = await readText(target, posix.join(folder, path));
+
+          if (text === undefined) {
+            throw new Error(`Resource '${path}' is gone, or larger than 1 MiB.`);
+          }
+
+          return fenceRepoText(text);
+        },
       }));
 }
 
@@ -135,7 +142,8 @@ async function folderEntries(target: RepoTarget, folder: string) {
 }
 
 /**
- * The skills in `.claude/skills/<id>/SKILL.md`, then `.agents/skills/<id>/SKILL.md`; the first with an id wins. A skill,
+ * The skills in `.agents/skills/<id>/SKILL.md`, then `.claude/skills/<id>/SKILL.md`; the first with an id wins, as in
+ * OpenCode. A skill,
  * or a folder, that can't be read is logged and skipped. A skill's body and resources come back fenced as repo text.
  */
 export async function repoSkills(target: RepoTarget): Promise<RepoSkill[]> {
@@ -171,8 +179,8 @@ export function offeredSkills(
 
 /**
  * The app's skills, then the skills of the chat's repo that no app skill shares an id with, read once per run. A paused
- * or stopped VM is started first, as the coding tools do. Before the chat has a VM only the app's skills are found, and
- * the repo is read again on the next call.
+ * or stopped VM is started first, as the coding tools do, except for a call that names an app skill, which never touches
+ * the VM. Before the chat has a VM only the app's skills are found, and the repo is read again on the next call.
  */
 export function withRepoSkills(app: readonly SkillConfig[]): SkillLookup {
   const runs = new WeakMap<object, Map<string, Promise<readonly SkillConfig[]>>>();
@@ -185,7 +193,9 @@ export function withRepoSkills(app: readonly SkillConfig[]): SkillLookup {
     return [...app, ...offeredSkills(await repoSkills(target), app)];
   }
 
-  return async (ctx) => {
+  return async (ctx, skill) => {
+    if (skill !== undefined && app.some(({ slug }) => slug === skill)) return app;
+
     const byRun = runs.get(ctx.req) ?? new Map<string, Promise<readonly SkillConfig[]>>();
     const cached = byRun.get(ctx.agent.runId);
 

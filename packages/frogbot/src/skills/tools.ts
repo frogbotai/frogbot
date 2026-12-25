@@ -30,13 +30,17 @@ function available(values: readonly string[]) {
   return values.length > 0 ? values.join(', ') : 'none';
 }
 
-/** The skills a call can use, looked up for each call so a run can add its own. */
+/**
+ * The skills a call can use, looked up for each call so a run can add its own. `skill` is the id a call names, so a
+ * lookup can skip work the other skills need.
+ */
 export type SkillLookup = (
   ctx: ToolCtx,
+  skill?: string,
 ) => readonly SkillConfig[] | Promise<readonly SkillConfig[]>;
 
 async function find(lookup: SkillLookup, skill: string, ctx: ToolCtx): Promise<SkillConfig> {
-  const skills = await lookup(ctx);
+  const skills = await lookup(ctx, skill);
   const match = skills.find(({ slug }) => slug === skill);
 
   if (!match) {
