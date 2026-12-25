@@ -76,20 +76,4 @@
   .frogbot-memory__more {
     align-self: center;
   }
-
-  .frogbot-memory__spinner {
-    animation: frogbot-memory-spin 1s linear infinite;
-  }
-
-  @keyframes frogbot-memory-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .frogbot-memory__spinner {
-      animation: none;
-    }
-  }
 }

@@ -20,7 +20,7 @@ import {
 } from './hooks.js';
 import { type GatewayLogger, resolveLogger } from './observability/logger.js';
 import { otelContextKey } from './observability/tracing.js';
-import { getProviderHooks, mergeHooks } from './providers/middleware.js';
+import { getProviderDefaultHooks, getProviderHooks, mergeHooks } from './providers/middleware.js';
 import type {
   GatewayEmbeddingModel,
   GatewayLanguageModel,
@@ -104,6 +104,7 @@ function createModelHooks(options: ModelHookOptions) {
           presencePenalty: language.params.presencePenalty,
           frequencyPenalty: language.params.frequencyPenalty,
           seed: language.params.seed,
+          reasoning: language.params.reasoning,
         }
       : undefined;
 
@@ -117,29 +118,33 @@ function createModelHooks(options: ModelHookOptions) {
       ? Object.fromEntries(language.params.tools.map((tool) => [tool.name, tool]))
       : undefined;
 
+    const args = {
+      ...base,
+      phase: 'beforeUpstream' as const,
+      messages: language?.params.prompt,
+      system,
+      tools,
+      params,
+      headers,
+      providerOptions,
+      resolvedModel: language?.model,
+    };
+
     try {
-      await runHooks(hooks.beforeUpstream, {
-        ...base,
-        phase: 'beforeUpstream',
-        messages: language?.params.prompt,
-        system,
-        tools,
-        params,
-        headers,
-        providerOptions,
-        resolvedModel: language?.model,
-      });
+      await runHooks(hooks.beforeUpstream, args);
+
+      if (language && params) {
+        forwardMessageProviderOptions(language.params.prompt, options.provider);
+        forwardLanguageParams(providerOptions, options.provider);
+        await runHooks(getProviderDefaultHooks(options.provider), args);
+      }
     } catch (error) {
       await afterError(error, 'beforeUpstream');
       throw error;
     }
 
     callOptions.headers = Object.fromEntries(headers);
-    if (language && params) {
-      Object.assign(language.params, params);
-      forwardMessageProviderOptions(language.params.prompt, options.provider);
-      forwardLanguageParams(providerOptions, options.provider);
-    }
+    if (language && params) Object.assign(language.params, params);
   }
 
   async function afterUpstream(fields: {
@@ -403,14 +408,20 @@ export function withImageModelHooks(model: ImageModelV4, options: ModelHookOptio
   });
 }
 
+type HookedMethod = 'doGenerate' | 'doStart' | 'doRerank' | 'doDecide' | 'doEvaluate';
+
 function withMethodHooks<T extends object>(args: {
-  method: 'doGenerate' | 'doRerank' | 'doDecide' | 'doEvaluate';
+  method: HookedMethod | readonly HookedMethod[];
   model: T;
   options: ModelHookOptions;
 }): T {
+  const methods: readonly unknown[] = Array.isArray(args.method) ? args.method : [args.method];
+
   return new Proxy(args.model, {
     get(target, property, receiver) {
-      if (property !== args.method) return Reflect.get(target, property, receiver);
+      const value: unknown = Reflect.get(target, property, receiver);
+
+      if (!methods.includes(property) || typeof value !== 'function') return value;
 
       return async (callOptions: CallOptions) => {
         const hooks = createModelHooks(args.options);
@@ -441,7 +452,8 @@ function withMethodHooks<T extends object>(args: {
 export const withVideoModelHooks = (
   model: Experimental_VideoModelV4,
   options: ModelHookOptions,
-): Experimental_VideoModelV4 => withMethodHooks({ method: 'doGenerate', model, options });
+): Experimental_VideoModelV4 =>
+  withMethodHooks({ method: ['doGenerate', 'doStart'], model, options });
 
 export const withSpeechModelHooks = (
   model: GatewaySpeechModel,

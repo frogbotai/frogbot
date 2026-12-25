@@ -398,9 +398,9 @@ describe('resolveReasoningVariants — Bedrock', () => {
   it('offers no on/off presets for non-Nova Converse models until their wire shape is measured', () => {
     for (const modelId of [
       'bedrock/deepseek.v3.2',
-      'bedrock/moonshotai.kimi-k2.5',
+      'bedrock/us.moonshotai.kimi-k3',
       'bedrock/qwen.qwen3-32b-v1:0',
-      'bedrock/zai.glm-5',
+      'bedrock/us.zai.glm-5.3',
     ]) {
       expect(keys({ modelId, options: [toggle] }), modelId).toEqual([]);
     }

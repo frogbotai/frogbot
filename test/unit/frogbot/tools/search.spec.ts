@@ -281,7 +281,7 @@ describe('searchTool sources', () => {
       { id: 1, score: 0.4, title: 'First' },
     ];
 
-    expect(await searchTool(base).sources!({ hits }, ctx)).toEqual([
+    expect(await searchTool(base).sources!({ hits }, ctx, { query: 'q' })).toEqual([
       { collection: 'posts', id: 2, title: 'Second' },
     ]);
     expect(find).toHaveBeenCalledWith(
@@ -296,9 +296,9 @@ describe('searchTool sources', () => {
       { id: 'b', score: 0.5, body: 'y' },
     ];
 
-    expect(await searchTool({ ...base, select: { body: true } }).sources!({ hits }, ctx)).toEqual([
-      { collection: 'posts', id: 'b', title: 'Bee' },
-    ]);
+    expect(
+      await searchTool({ ...base, select: { body: true } }).sources!({ hits }, ctx, { query: 'q' }),
+    ).toEqual([{ collection: 'posts', id: 'b', title: 'Bee' }]);
     expect(find).toHaveBeenCalledWith({
       collection: 'posts',
       where: { id: { in: ['a', 'b'] } },
@@ -316,13 +316,16 @@ describe('searchTool sources', () => {
       await searchTool(base).sources!(
         { hits: [{ id: 7, score: 1 }] },
         sourcesCtx({ useAsTitle: 'id', docs: [{ id: 7 }] }).ctx,
+        { query: 'q' },
       ),
     ).toEqual([{ collection: 'posts', id: 7, title: '7' }]);
 
     const { ctx } = sourcesCtx({ docs: [{ id: 3, title: '' }] });
 
     expect(
-      await searchTool(base).sources!({ hits: [{ id: 3, score: 1, title: '' }] }, ctx),
+      await searchTool(base).sources!({ hits: [{ id: 3, score: 1, title: '' }] }, ctx, {
+        query: 'q',
+      }),
     ).toEqual([{ collection: 'posts', id: 3, title: '3' }]);
   });
 
@@ -330,7 +333,7 @@ describe('searchTool sources', () => {
     const { ctx } = sourcesCtx();
     const skipped = 'skipped' as unknown as { hits: SearchToolHit[] };
 
-    expect(await searchTool(base).sources!(skipped, ctx)).toEqual([]);
+    expect(await searchTool(base).sources!(skipped, ctx, { query: 'q' })).toEqual([]);
   });
 
   it('leaves the result the model sees as hits only', async () => {

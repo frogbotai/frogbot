@@ -6,7 +6,9 @@ import {
   summarizeRuns,
 } from '../../../../packages/frogbot/src/chat/turn/summaries.js';
 import { memoryTools } from '../../../../packages/frogbot/src/memory/tools.js';
+import { todoTools } from '../../../../packages/frogbot/src/tools/todos.js';
 import type { AnyTool } from '../../../../packages/frogbot/src/tools/types.js';
+import { todoCards } from '../../../../packages/ui/src/chat/chat-todos.js';
 import {
   hasOwnRow,
   partRuns as clientRuns,
@@ -114,6 +116,49 @@ describe('server and client agree on run keys', () => {
     }).map((r) => clientKey(r.calls));
 
     expect(server).toEqual(['a+1', 'b+1']);
+    expect(client).toEqual(server);
+  });
+
+  it('splits runs at the same to-do calls on both sides: the first plan and a plan after a finished one', () => {
+    const todo = (status: string) => ({ input: { todos: [{ content: 'x', status }] } });
+    const run_command: AnyTool = {
+      ...read,
+      slug: 'run_command',
+      label: 'Run command',
+      summary: undefined,
+    };
+
+    const parts: RunPart[] = [
+      { type: 'text', text: 'Looking' },
+      call('read_page', 'a'),
+      call('read_page', 'b'),
+      call('write_todos', 'W', todo('in_progress')),
+      call('run_command', 'c'),
+      call('write_todos', 'X', todo('completed')),
+      call('read_page', 'd'),
+      call('write_todos', 'Y', todo('in_progress')),
+      call('run_command', 'e'),
+      { type: 'text', text: 'Done' },
+    ];
+
+    const server = Object.keys(
+      summarizeRuns({
+        parts,
+        tools: new Map([...todoTools, read, run_command].map((t) => [t.slug, t as AnyTool])),
+        i18n,
+        logger: { error: vi.fn() } as never,
+      }),
+    );
+
+    const cards = todoCards([{ id: 'm', role: 'assistant', parts: parts as never }]);
+    const client = clientRuns({
+      parts: parts as never,
+      ownRow: (p) => hasOwnRow(p) || cards.has(p.toolCallId),
+    })
+      .map((r) => clientKey(r.calls))
+      .filter(Boolean);
+
+    expect(server).toEqual(['a+2', 'c+3', 'e+1']);
     expect(client).toEqual(server);
   });
 });

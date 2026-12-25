@@ -155,14 +155,18 @@ export interface User {
         | 'openai/gpt-6-astra'
         | 'openai/gpt-6-astra-healthcare'
         | 'openai/gpt-6-luna'
+        | 'openai/gpt-6-luna-healthcare'
         | 'openai/gpt-6-sol'
         | 'openai/gpt-6.1-sol'
         | 'openai/gpt-6.1-sol-healthcare'
         | 'openai/gpt-6.1-terra'
+        | 'openai/gpt-6.1-terra-healthcare'
         | 'openai/gpt-6.2-astra'
         | 'openai/gpt-6.2-astra-healthcare'
         | 'openai/gpt-6.2-sol'
         | 'openai/gpt-6.2-sol-healthcare'
+        | 'openai/gpt-6.3-astra'
+        | 'openai/gpt-6.3-astra-healthcare'
         | 'openai/text-embedding-3-large'
         | 'openai/text-embedding-3-small'
         | 'openai/text-embedding-ada-002'
@@ -240,17 +244,8 @@ export interface ApiKey {
   tokenHash: string;
   lastUsedAt?: string | null;
   revokedAt?: string | null;
-  /**
-   * The key stops working at this time. Empty when it never expires.
-   */
   expiresAt?: string | null;
-  /**
-   * Requests made with this key can mint and rotate keys no broader than it.
-   */
   canMint?: boolean | null;
-  /**
-   * The key that minted this one. Empty when a signed-in session did.
-   */
   mintedBy?: (number | null) | ApiKey;
   /**
    * Decimal amount in USD, in whole units, not minor units such as cents
@@ -274,14 +269,18 @@ export interface ApiKey {
         | 'openai/gpt-6-astra'
         | 'openai/gpt-6-astra-healthcare'
         | 'openai/gpt-6-luna'
+        | 'openai/gpt-6-luna-healthcare'
         | 'openai/gpt-6-sol'
         | 'openai/gpt-6.1-sol'
         | 'openai/gpt-6.1-sol-healthcare'
         | 'openai/gpt-6.1-terra'
+        | 'openai/gpt-6.1-terra-healthcare'
         | 'openai/gpt-6.2-astra'
         | 'openai/gpt-6.2-astra-healthcare'
         | 'openai/gpt-6.2-sol'
         | 'openai/gpt-6.2-sol-healthcare'
+        | 'openai/gpt-6.3-astra'
+        | 'openai/gpt-6.3-astra-healthcare'
         | 'openai/text-embedding-3-large'
         | 'openai/text-embedding-3-small'
         | 'openai/text-embedding-ada-002'
@@ -593,14 +592,18 @@ declare module 'frogbot' {
       | 'openai/gpt-6-astra'
       | 'openai/gpt-6-astra-healthcare'
       | 'openai/gpt-6-luna'
+      | 'openai/gpt-6-luna-healthcare'
       | 'openai/gpt-6-sol'
       | 'openai/gpt-6.1-sol'
       | 'openai/gpt-6.1-sol-healthcare'
       | 'openai/gpt-6.1-terra'
+      | 'openai/gpt-6.1-terra-healthcare'
       | 'openai/gpt-6.2-astra'
       | 'openai/gpt-6.2-astra-healthcare'
       | 'openai/gpt-6.2-sol'
       | 'openai/gpt-6.2-sol-healthcare'
+      | 'openai/gpt-6.3-astra'
+      | 'openai/gpt-6.3-astra-healthcare'
       | 'openai/text-embedding-3-large'
       | 'openai/text-embedding-3-small'
       | 'openai/text-embedding-ada-002'

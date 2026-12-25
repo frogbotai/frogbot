@@ -3,6 +3,7 @@
 import { observeElementRect, useVirtualizer, type Virtualizer } from '@tanstack/react-virtual';
 import { useEffect, useMemo, useState } from 'react';
 
+import { GlowSpinner } from '../../../components/glow-spinner.js';
 import type { FileViewerProps } from '../file-viewers.js';
 import { type CsvRows, parseCsv, sniffDelimiter } from './csv-parse.js';
 import {
@@ -248,7 +249,7 @@ export default function CsvViewer({ caps, file }: FileViewerProps) {
         data-busy={rows.total === undefined ? '' : undefined}
         role="note"
       >
-        {rows.total === undefined ? <span aria-hidden className="fb-file-view__spinner" /> : null}
+        {rows.total === undefined ? <GlowSpinner size={16} /> : null}
         {statusText(rows, columns, loaded?.cut ? caps.bytes : undefined)}
       </p>
       <CsvTable

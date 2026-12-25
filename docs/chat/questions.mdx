@@ -68,7 +68,17 @@ Both types are exported as Zod schemas and TypeScript types: `QuestionInput` and
 
 ## Answer in the chat UI
 
-The admin chat renders questions as a card. While a question waits, the card is docked above the composer, which is hidden until the question is answered or dismissed; the answered card then shows in the conversation. A single single-choice question submits on click. Several questions step through one at a time, and questions that allow it show a text field for a custom answer.
+The admin chat renders questions as a card. The card stays in the conversation where the agent asked, and shows the answer once it is given. The composer stays usable while a question waits: a message sent meanwhile is queued, and never answers the question. A single single-choice question submits on click. Several questions step through one at a time, and questions that allow it show a text field for a custom answer.
+
+To have the person answer before writing anything else, show the card in the composer's place while it waits:
+
+```ts
+import { question } from 'frogbot/tools'
+
+tools: [{ ...question, position: 'composer' }]
+```
+
+The composer comes back, with its draft, once the question is answered. See [Tool approval](/chat/tool-approval#show-it-in-the-composer).
 
 In your own app, register the card with `ChatProvider`.
 
@@ -209,7 +219,7 @@ export const pickFile: ClientTool<typeof pickFileInput, typeof pickFileOutput> =
 }
 ```
 
-A client tool takes the `slug`, `description`, `inputSchema`, and `component` [tool options](/agents/overview#tool-options), plus:
+A client tool takes the `slug`, `description`, `inputSchema`, `component` and `sources` [tool options](/agents/overview#tool-options), plus the options below. Its `sources` gets the answer in place of a result, and runs when the turn goes on, so [`open_record`](/agents/record-tools) lists the record it opened:
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -221,7 +231,7 @@ A client tool takes the `slug`, `description`, `inputSchema`, and `component` [t
 | --- | --- | --- | --- |
 | `kind` | `string` | Required | Groups client tools by the kind of answer they need. Must be non-empty. Interactive chat entry points offer every kind; other entry points withhold the tool. |
 | `access` | `({ req, call }) => boolean \| Promise<boolean>` | Anyone who can continue the chat | Extra check for who may settle a call. Return `false` to reject with `403`. `call` is the pending call, with `toolCallId`, `toolName`, `input`, `messageId`, `chatId`, `agentSlug`, and `createdAt`. |
-| `validate` | `({ input, output }) => true \| string` | — | Check of the parsed output against the stored input. Return `true` to accept or an error message to reject with `400` `turn.invalid-output`. |
+| `validate` | `({ req, input, output }) => true \| string \| Promise<true \| string>` | — | Check of the parsed output against the stored input, with the answering person's `req` for what only the server can check. Return `true` to accept or an error message to reject with `400` `turn.invalid-output`; the call stays pending. [`open_record`](/agents/record-tools) refuses a `shown` answer for a record the person can't read. |
 
 Render the call with a [tool renderer](/chat/ui-registries#answer-client-tools). The renderer receives `addToolOutput` and `dismiss` while the call is waiting.
 

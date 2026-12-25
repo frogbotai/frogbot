@@ -289,6 +289,8 @@ generateImage(opts: GenerateImageOpts)
 generateSpeech(opts: GenerateSpeechOpts)
 transcribe(opts: TranscribeOpts)
 generateVideo(opts: GenerateVideoOpts)
+startVideo(opts: StartVideoOpts)
+getVideoStatus(opts: GetVideoStatusOpts)
 rerank(opts: RerankOpts)
 evaluate(opts: EvaluateOpts)
 ```
@@ -356,11 +358,14 @@ Every options type includes these shared options.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `prompt` | `string` | Required | Description of the image to generate. |
+| `prompt` | `GenerateImagePrompt` | Required | Description of the image to generate, or `{ text, images, mask? }` to edit or follow input images. |
 | `n` | `number` | `1` | Number of images to generate. |
 | `size` | `string` | Provider default | Image size as `'{width}x{height}'`, such as `'1024x1024'`. |
+| `aspectRatio` | `` `${number}:${number}` `` | Provider default | Width to height, such as `'16:9'`. A model that can't take it returns a warning. |
+| `seed` | `number` | — | Seed for repeatable results, where the model takes one. |
 | `providerOptions` | `Record<string, unknown>` | — | Provider-specific options keyed by provider name. |
 | `abortSignal` | `AbortSignal` | — | Cancels the call. |
+| `maxRetries` | `number` | `2` | How many times a failed request is sent again. Each attempt can be billed, so pass `0` where a retry would pay twice. |
 | `headers` | `Record<string, string>` | — | Extra HTTP headers sent to the provider. |
 
 ### Speech options
@@ -384,11 +389,43 @@ Every options type includes these shared options.
 
 ### Video options
 
+`generateVideo` and `startVideo` take the same options.
+
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `prompt` | `string` | Required | Description of the video to generate. |
-| `providerOptions` | `Record<string, unknown>` | — | Provider-specific options keyed by provider name. Use it for settings such as duration or resolution. |
+| `prompt` | `string \| { image, text? }` | Required | Description of the video to generate, or an image to animate with an optional description. |
+| `n` | `number` | `1` | Number of videos to generate. |
+| `aspectRatio` | `` `${number}:${number}` `` \| `'adaptive'` | Provider default | Width to height, such as `'16:9'`. `'adaptive'` follows the input media. |
+| `resolution` | `` `${number}x${number}` `` | Provider default | Size in pixels, such as `'1280x720'`. |
+| `duration` | `number` | Provider default | Length in seconds. |
+| `fps` | `number` | Provider default | Frames per second. |
+| `seed` | `number` | — | Seed for repeatable results, where the model takes one. |
+| `generateAudio` | `boolean` | Provider default | Whether the video has sound. |
+| `frameImages` | `{ image, frameType }[]` | — | Images for the first or last frame. |
+| `inputReferences` | `(DataContent \| { data, mediaType? })[]` | — | Images or videos the video follows. |
+| `providerOptions` | `Record<string, unknown>` | — | Provider-specific options keyed by provider name. |
 | `abortSignal` | `AbortSignal` | — | Cancels the call. |
+| `headers` | `Record<string, string>` | — | Extra HTTP headers sent to the provider. |
+
+A model that can't take an option returns a warning instead of failing.
+
+### Long videos
+
+`generateVideo` holds the call until the video is done, which can take minutes. `startVideo` starts the video and returns at once with `{ operation, warnings }`, where `operation` is the provider's reference to it. It is JSON, so you can store it, for example on a job, and check it later from any process with `getVideoStatus({ model, operation })`.
+
+```ts
+const { operation } = await req.frogbot.startVideo({
+  model: 'xai/grok-imagine-video',
+  prompt: 'A frog jumps into a pond',
+  duration: 6,
+  req,
+})
+
+const status = await req.frogbot.getVideoStatus({ model: 'xai/grok-imagine-video', operation, req })
+// { status: 'pending' } | { status: 'error', error } | { status: 'completed', videos, warnings }
+```
+
+Each check is one call: poll on your own schedule. A completed check returns each video as `{ uint8Array, mediaType }`, downloaded from the provider. Both run the `generate` [access rule](#control-access); `startVideo` is the paid call and runs the gateway's operation hooks, as `generateVideo` does, and a status check doesn't. The model must implement the start and status calls, as the gateway's video providers do. The [AI media plugin](/plugins/ai-media) runs long videos as jobs on these.
 
 ### Rerank options
 
@@ -524,7 +561,7 @@ ai: {
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `generate` | `({ req, model }) => boolean \| Promise<boolean>` | `Boolean(req.user)` | Checked for `generateText`, `streamText`, `generateImage`, `generateSpeech`, and `generateVideo`, and for each agent model offered in chat and the [speech model](/chat/ui-chat#read-aloud) when chat decides whether to offer read aloud. |
+| `generate` | `({ req, model }) => boolean \| Promise<boolean>` | `Boolean(req.user)` | Checked for `generateText`, `streamText`, `generateImage`, `generateSpeech`, `generateVideo`, `startVideo` and `getVideoStatus`, and for each agent model offered in chat and the [speech model](/chat/ui-chat#read-aloud) when chat decides whether to offer read aloud. |
 | `embed` | `({ req, model }) => boolean \| Promise<boolean>` | `Boolean(req.user)` | Checked for `embed` and `embedMany`. |
 | `transcribe` | `({ req, model }) => boolean \| Promise<boolean>` | `Boolean(req.user)` | Checked for `transcribe`, and for the [transcription model](/chat/ui-chat#voice-input) when chat decides whether to show a microphone. |
 | `rerank` | `({ req, model }) => boolean \| Promise<boolean>` | `Boolean(req.user)` | Checked for `rerank`. |

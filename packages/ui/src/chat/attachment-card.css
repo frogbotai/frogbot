@@ -256,14 +256,6 @@
     background-color: color-mix(in srgb, var(--color-bg) 50%, transparent);
   }
 
-  .fb-attachment-card__spinner {
-    flex-shrink: 0;
-    width: 1.25rem;
-    height: 1.25rem;
-    color: var(--color-icon-tertiary);
-    animation: fb-attachment-card-spin 1s linear infinite;
-  }
-
   .fb-attachment-card__tags {
     position: absolute;
     bottom: -0.5rem;
@@ -338,12 +330,6 @@
     .fb-attachment-card__skeleton-block,
     .fb-attachment-card__skeleton-line {
       animation: none;
-    }
-  }
-
-  @keyframes fb-attachment-card-spin {
-    to {
-      transform: rotate(360deg);
     }
   }
 

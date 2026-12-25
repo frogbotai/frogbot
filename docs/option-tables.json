@@ -80,6 +80,11 @@
     "type": "Omit<import('frogbot').RootAdminMetaConfig, 'appIcon' | 'defaultOGImageType' | 'titleSuffix'>"
   },
   {
+    "page": "agents/record-tools",
+    "heading": "Record tool options",
+    "type": "import('frogbot/tools').RecordToolsOptions"
+  },
+  {
     "page": "agents/overview",
     "heading": "Agent options",
     "type": "import('frogbot').AgentConfig"
@@ -467,7 +472,7 @@
   {
     "page": "custom-components/overview",
     "heading": "Tooltips",
-    "type": "Pick<import('@frogbotai/ui').TooltipProps, 'children' | 'contentClassName' | 'delay' | 'disabled' | 'label' | 'open' | 'side'>"
+    "type": "Pick<import('@frogbotai/ui').TooltipProps, 'children' | 'contentClassName' | 'delay' | 'disabled' | 'fallbackSide' | 'label' | 'open' | 'side'>"
   },
   {
     "page": "custom-components/root-components",
@@ -1275,6 +1280,11 @@
     "type": "Parameters<typeof import('@frogbotai/piece-github').createGithub>[0]"
   },
   {
+    "page": "pieces/figma",
+    "heading": "Connect Figma",
+    "type": "Parameters<typeof import('@frogbotai/piece-figma').createFigma>[0]"
+  },
+  {
     "page": "pieces/gitlab",
     "heading": "Connect GitLab",
     "type": "Parameters<typeof import('@frogbotai/piece-gitlab').createGitlab>[0]"
@@ -1395,6 +1405,11 @@
     "type": "import('@frogbotai/plugin-audit-log').AuditLogPluginOptions"
   },
   {
+    "page": "plugins/ai-media",
+    "heading": "Options",
+    "type": "import('@frogbotai/plugin-ai-media').ImageToolsOptions"
+  },
+  {
     "page": "plugins/deep-research",
     "heading": "Options",
     "type": "import('@frogbotai/plugin-deep-research').DeepResearchPluginOptions"
@@ -1473,6 +1488,16 @@
     "page": "plugins/mcp",
     "heading": "Options",
     "type": "import('@frogbotai/plugin-mcp').McpPluginOptions"
+  },
+  {
+    "page": "plugins/multi-tenant",
+    "heading": "Options",
+    "type": "import('@frogbotai/plugin-multi-tenant').MultiTenantPluginOptions"
+  },
+  {
+    "page": "plugins/multi-tenant",
+    "heading": "Collection options",
+    "type": "import('@frogbotai/plugin-multi-tenant').MultiTenantCollectionOptions"
   },
   {
     "page": "plugins/nested-docs",
@@ -1953,5 +1978,10 @@
     "page": "admin/collection-list",
     "heading": "Adding rows",
     "type": "Pick<import('frogbot').ListView, 'inlineAdd'>"
+  },
+  {
+    "page": "admin/live-updates",
+    "heading": "From a React component",
+    "type": "import('@frogbotai/ui/admin').UseRecordChangesProps"
   }
 ]

@@ -457,6 +457,22 @@ describe('frogbot buildConfig', () => {
       expect((await buildConfig(makeConfig())).custom).toEqual({});
     });
 
+    it.each([
+      [{}, 'members'],
+      [{ admin: { user: 'staff' } }, 'staff'],
+    ] as const)('resolves the admin user collection like Payload (%o)', async (admin, expected) => {
+      const config = makeConfig({
+        ...admin,
+        collections: [
+          { slug: 'posts', fields: [] },
+          { slug: 'members', auth: true, fields: [] },
+          { slug: 'staff', auth: true, fields: [] },
+        ],
+      });
+
+      expect((await buildConfig(config)).admin.user).toBe(expected);
+    });
+
     it('moves admin.settings collections out of Payload groups only with the FrogBot Settings view', async () => {
       const collections: CollectionConfig[] = [
         {

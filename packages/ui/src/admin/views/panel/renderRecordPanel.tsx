@@ -1,5 +1,6 @@
 import { PageLocaleProvider } from '@payloadcms/ui';
 import { RenderServerComponent } from '@payloadcms/ui/elements/RenderServerComponent';
+import { getDocumentPermissions } from '@payloadcms/ui/utilities/getDocumentPermissions';
 import { renderDocumentHandler } from '@payloadcms/ui/views/Document/handleServerFunction';
 import {
   canAccessAdmin,
@@ -7,14 +8,21 @@ import {
   type Field,
   type FormState,
   type PayloadComponent,
+  type PayloadRequest,
   type SanitizedCollectionConfig,
   type ServerFunction,
 } from 'payload';
-import { hasAutosaveEnabled, isReactServerComponentOrFunction } from 'payload/shared';
+import {
+  hasAutosaveEnabled,
+  hasDraftsEnabled,
+  isReactServerComponentOrFunction,
+} from 'payload/shared';
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 
 import { getPanelComponents } from './config.js';
 import { PanelJoinField } from './PanelJoinField.client.js';
+import { PanelFieldsBridge } from './panelOverlay.client.js';
+import { PanelRecordChanges } from './PanelRecordChanges.client.js';
 import { PanelRelationshipLinks } from './PanelRelationshipLinks.client.js';
 import { PanelBridge, PanelClientSlot, PanelFooter, PanelHeader } from './PanelSlots.client.js';
 import { PanelUploadField } from './PanelUploadField.client.js';
@@ -31,6 +39,11 @@ export type RenderRecordPanelArgs = {
   embedded?: boolean;
   id?: number | string;
   initialData?: Data;
+  /**
+   * Opens in Live Preview, where the collection has it, for this render only, as when the agent
+   * opened the record. Payload saves the person's choice only when they switch, so it stays.
+   */
+  livePreview?: boolean;
 };
 
 export type RenderRecordPanelResult =
@@ -126,6 +139,33 @@ function withPanelFields(
   return next;
 }
 
+type LivePreviewProps = {
+  children?: ReactNode;
+  isLivePreviewEnabled?: boolean;
+  isLivePreviewing?: boolean;
+  url?: unknown;
+};
+
+function inPreview(node: ReactNode, depth = 0): ReactNode {
+  if (!isValidElement<LivePreviewProps>(node)) return node;
+
+  const { children, isLivePreviewEnabled, url } = node.props;
+
+  if ('isLivePreviewing' in node.props) {
+    return isLivePreviewEnabled && url ? cloneElement(node, { isLivePreviewing: true }) : node;
+  }
+
+  if (depth === 2 || children === undefined) return node;
+
+  return cloneElement(
+    node,
+    undefined,
+    Array.isArray(children)
+      ? children.map((child: ReactNode) => inPreview(child, depth + 1))
+      : inPreview(children, depth + 1),
+  );
+}
+
 function withSlots(
   Document: ReactNode,
   slots: Slots,
@@ -151,6 +191,39 @@ function withSlots(
   });
 }
 
+async function publishButton({
+  collection,
+  data,
+  id,
+  importMap,
+  req,
+  serverProps,
+}: {
+  collection: SanitizedCollectionConfig;
+  data: Data;
+  id?: number | string;
+  importMap: Parameters<typeof RenderServerComponent>[0]['importMap'];
+  req: PayloadRequest;
+  serverProps: Record<string, unknown>;
+}): Promise<ReactNode> {
+  if (!hasDraftsEnabled(collection)) return null;
+
+  const Component = collection.admin.components?.edit?.PublishButton;
+
+  if (!Component) return null;
+
+  const { hasSavePermission } = await getDocumentPermissions({
+    id,
+    collectionConfig: collection,
+    data,
+    req,
+  });
+
+  if (!hasSavePermission) return null;
+
+  return RenderServerComponent({ Component, importMap, key: 'publish', serverProps });
+}
+
 /**
  * Renders the record panel: Payload's own edit view from `renderDocument`, with the panel's
  * header, title, properties and slots placed inside its form through `BeforeFields` and
@@ -162,13 +235,23 @@ function withSlots(
  * button pushes the related record onto the panel's stack (`PanelRelationshipLinks`). A
  * missing or unreadable record comes back as `notFound`, with `trashed` when the reader can still
  * read it in the collection's trash. A new record of an autosave collection comes back as
- * `created`, the id of the draft Payload creates on open.
+ * `created`, the id of the draft Payload creates on open. With `livePreview`, the panel starts in
+ * Live Preview where the collection has it.
  */
 export const renderRecordPanelHandler: ServerFunction<
   RenderRecordPanelArgs,
   Promise<RenderRecordPanelResult>
 > = async (args) => {
-  const { collectionSlug, embedded = false, importMap, initialData, permissions, req } = args;
+  const {
+    collectionSlug,
+    embedded = false,
+    importMap,
+    initialData,
+    livePreview = false,
+    permissions,
+    req,
+  } = args;
+
   let id = args.id;
   const collection = req.payload.collections[collectionSlug]?.config;
 
@@ -265,15 +348,21 @@ export const renderRecordPanelHandler: ServerFunction<
 
   serverProps = { ...serverProps, doc: data };
 
+  const publish = components.Header
+    ? null
+    : await publishButton({ id, collection, data, importMap, req, serverProps });
+
   const BeforeFields = (
     <>
       <PanelBridge />
+      <PanelFieldsBridge />
+      <PanelRecordChanges />
       <PanelRelationshipLinks />
       <PanelHeader>
         {components.Header ? (
           render(components.Header, 'header')
         ) : (
-          <RecordPanelHeader actions={render(components.actions, 'action')} />
+          <RecordPanelHeader actions={render(components.actions, 'action')} publish={publish} />
         )}
       </PanelHeader>
       <RecordPanelTitle />
@@ -302,7 +391,7 @@ export const renderRecordPanelHandler: ServerFunction<
     created,
     data,
     Panel: withSlots(
-      Document,
+      livePreview ? inPreview(Document) : Document,
       { AfterFields, BeforeFields },
       { joins: sameCollectionJoins(collection), uploads: panelUploads(collection) },
       embedded,

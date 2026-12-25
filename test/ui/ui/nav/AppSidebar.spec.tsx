@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -76,6 +76,50 @@ describe('AppSidebar', () => {
     fireEvent.click(newChat);
 
     expect(onNavigate).toHaveBeenCalledWith('/admin/collections/chats/create');
+  });
+
+  it('renders a pending server element in navItems as an element, in its place among the links', () => {
+    render(
+      <AppSidebar
+        {...props}
+        navItems={[
+          { label: 'Chats', path: '/admin/collections/chats' },
+          lazyNode(<button type="button">Search</button>) as ReactElement,
+          { label: 'Users', path: '/admin/collections/users' },
+        ]}
+        open
+      />,
+    );
+
+    const nav = document.querySelector('.fb-app-sidebar__nav')!;
+    const names = [...nav.querySelectorAll('button, a')].map((item) => item.textContent);
+
+    expect(names).toEqual(['Chats', 'Search', 'Users']);
+    expect(screen.getByRole('button', { name: 'Search' }).closest('a')).toBeNull();
+  });
+
+  it('keeps an element item mounted when it goes from pending to ready', () => {
+    const search = (
+      <button key="nav-item-1" type="button">
+        Search
+      </button>
+    );
+
+    const links = (item: ReactElement) => [
+      { label: 'Chats', path: '/admin/collections/chats' },
+      item,
+      { label: 'Users', path: '/admin/collections/users' },
+    ];
+
+    const { rerender } = render(
+      <AppSidebar {...props} navItems={links(lazyNode(search) as ReactElement)} open />,
+    );
+
+    const pending = screen.getByRole('button', { name: 'Search' });
+
+    rerender(<AppSidebar {...props} navItems={links(search)} open />);
+
+    expect(screen.getByRole('button', { name: 'Search' })).toBe(pending);
   });
 
   it('marks only the most specific link across the sidebar, sections included', () => {

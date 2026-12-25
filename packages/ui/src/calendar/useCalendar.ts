@@ -4,6 +4,7 @@ import { TZDate } from '@date-fns/tz';
 import type { DragEndEvent, DragMoveEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core';
 import { useEffect, useRef, useState } from 'react';
 
+import { useChangeHold } from '../hooks/use-change-hold.js';
 import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
 import { DEFAULT_SNAP, moveStart, snapStep } from './core/gesture.js';
 import {
@@ -158,6 +159,8 @@ export function useCalendar<T extends CalendarEvent>({
   weekStartsOn = 0,
 }: UseCalendarProps<T>) {
   const [activeId, setActiveId] = useState<string | null>(null);
+
+  useChangeHold(activeId !== null);
   const [overTime, setOverTime] = useState(false);
   const grab = useRef<number | null>(null);
   const lastMove = useRef<DragMoveEvent | null>(null);

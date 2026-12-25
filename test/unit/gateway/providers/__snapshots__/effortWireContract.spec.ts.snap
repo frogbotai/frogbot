@@ -422,6 +422,44 @@ exports[`reasoning effort wire contract > bedrock/anthropic.claude-haiku-4-5-202
 }
 `;
 
+exports[`reasoning effort wire contract > bedrock/deepseek.v3.2 chat 1`] = `
+{
+  "inferenceConfig": {
+    "maxTokens": 16000,
+  },
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "hi",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "system": [],
+}
+`;
+
+exports[`reasoning effort wire contract > bedrock/deepseek.v3.2 responses 1`] = `
+{
+  "inferenceConfig": {
+    "maxTokens": 16000,
+  },
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "hi",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "system": [],
+}
+`;
+
 exports[`reasoning effort wire contract > bedrock/eu.amazon.nova-2-lite-v1:0 chat 1`] = `
 {
   "additionalModelRequestFields": {
@@ -516,7 +554,7 @@ exports[`reasoning effort wire contract > bedrock/global.amazon.ergo-1.0 respons
 }
 `;
 
-exports[`reasoning effort wire contract > bedrock/global.openai.gpt-6.2-astra chat 1`] = `
+exports[`reasoning effort wire contract > bedrock/global.openai.gpt-6.3-astra chat 1`] = `
 {
   "additionalModelRequestFields": {
     "reasoning": {
@@ -540,7 +578,7 @@ exports[`reasoning effort wire contract > bedrock/global.openai.gpt-6.2-astra ch
 }
 `;
 
-exports[`reasoning effort wire contract > bedrock/global.openai.gpt-6.2-astra responses 1`] = `
+exports[`reasoning effort wire contract > bedrock/global.openai.gpt-6.3-astra responses 1`] = `
 {
   "additionalModelRequestFields": {
     "reasoning": {
@@ -616,7 +654,7 @@ exports[`reasoning effort wire contract > bedrock/google.gemma-4-26b-a4b respons
 }
 `;
 
-exports[`reasoning effort wire contract > bedrock/openai.gpt-6.2-astra chat 1`] = `
+exports[`reasoning effort wire contract > bedrock/openai.gpt-6.3-astra chat 1`] = `
 {
   "include": [
     "reasoning.encrypted_content",
@@ -633,7 +671,7 @@ exports[`reasoning effort wire contract > bedrock/openai.gpt-6.2-astra chat 1`] 
     },
   ],
   "max_output_tokens": 16000,
-  "model": "openai.gpt-6.2-astra",
+  "model": "openai.gpt-6.3-astra",
   "reasoning": {
     "effort": "high",
     "summary": "auto",
@@ -642,7 +680,7 @@ exports[`reasoning effort wire contract > bedrock/openai.gpt-6.2-astra chat 1`] 
 }
 `;
 
-exports[`reasoning effort wire contract > bedrock/openai.gpt-6.2-astra responses 1`] = `
+exports[`reasoning effort wire contract > bedrock/openai.gpt-6.3-astra responses 1`] = `
 {
   "include": [
     "reasoning.encrypted_content",
@@ -659,7 +697,7 @@ exports[`reasoning effort wire contract > bedrock/openai.gpt-6.2-astra responses
     },
   ],
   "max_output_tokens": 16000,
-  "model": "openai.gpt-6.2-astra",
+  "model": "openai.gpt-6.3-astra",
   "reasoning": {
     "effort": "high",
     "summary": "auto",
@@ -816,44 +854,6 @@ exports[`reasoning effort wire contract > bedrock/xai.grok-4.6 responses 1`] = `
 }
 `;
 
-exports[`reasoning effort wire contract > bedrock/zai.glm-5 chat 1`] = `
-{
-  "inferenceConfig": {
-    "maxTokens": 16000,
-  },
-  "messages": [
-    {
-      "content": [
-        {
-          "text": "hi",
-        },
-      ],
-      "role": "user",
-    },
-  ],
-  "system": [],
-}
-`;
-
-exports[`reasoning effort wire contract > bedrock/zai.glm-5 responses 1`] = `
-{
-  "inferenceConfig": {
-    "maxTokens": 16000,
-  },
-  "messages": [
-    {
-      "content": [
-        {
-          "text": "hi",
-        },
-      ],
-      "role": "user",
-    },
-  ],
-  "system": [],
-}
-`;
-
 exports[`reasoning effort wire contract > cerebras/gpt-oss-120b chat 1`] = `
 {
   "max_completion_tokens": 16000,
@@ -884,7 +884,7 @@ exports[`reasoning effort wire contract > cerebras/gpt-oss-120b responses 1`] = 
 }
 `;
 
-exports[`reasoning effort wire contract > cerebras/qwen-3.8-27b chat 1`] = `
+exports[`reasoning effort wire contract > cerebras/inkling-2-small chat 1`] = `
 {
   "max_completion_tokens": 16000,
   "messages": [
@@ -893,13 +893,13 @@ exports[`reasoning effort wire contract > cerebras/qwen-3.8-27b chat 1`] = `
       "role": "user",
     },
   ],
-  "model": "qwen-3.8-27b",
+  "model": "inkling-2-small",
   "reasoning_effort": "high",
   "stream": true,
 }
 `;
 
-exports[`reasoning effort wire contract > cerebras/qwen-3.8-27b responses 1`] = `
+exports[`reasoning effort wire contract > cerebras/inkling-2-small responses 1`] = `
 {
   "max_completion_tokens": 16000,
   "messages": [
@@ -908,7 +908,7 @@ exports[`reasoning effort wire contract > cerebras/qwen-3.8-27b responses 1`] = 
       "role": "user",
     },
   ],
-  "model": "qwen-3.8-27b",
+  "model": "inkling-2-small",
   "reasoning_effort": "high",
   "stream": true,
 }
@@ -1012,6 +1012,36 @@ exports[`reasoning effort wire contract > deepinfra/RadixArk/DaisyRose-27B respo
 }
 `;
 
+exports[`reasoning effort wire contract > deepinfra/deepseek-ai/DeepSeek-V4.1-Flash-1214 chat 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "reasoning_effort": "high",
+  "stream": true,
+}
+`;
+
+exports[`reasoning effort wire contract > deepinfra/deepseek-ai/DeepSeek-V4.1-Flash-1214 responses 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "reasoning_effort": "high",
+  "stream": true,
+}
+`;
+
 exports[`reasoning effort wire contract > deepinfra/google/gemma-4-26B-A4B-it chat 1`] = `
 {
   "max_tokens": 16000,
@@ -1042,7 +1072,7 @@ exports[`reasoning effort wire contract > deepinfra/google/gemma-4-26B-A4B-it re
 }
 `;
 
-exports[`reasoning effort wire contract > deepinfra/inclusionAI/LingSante-3.1-air-VL chat 1`] = `
+exports[`reasoning effort wire contract > deepinfra/inclusionAI/Ling-3.2-flash chat 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1051,13 +1081,13 @@ exports[`reasoning effort wire contract > deepinfra/inclusionAI/LingSante-3.1-ai
       "role": "user",
     },
   ],
-  "model": "inclusionAI/LingSante-3.1-air-VL",
+  "model": "inclusionAI/Ling-3.2-flash",
   "reasoning_effort": "high",
   "stream": true,
 }
 `;
 
-exports[`reasoning effort wire contract > deepinfra/inclusionAI/LingSante-3.1-air-VL responses 1`] = `
+exports[`reasoning effort wire contract > deepinfra/inclusionAI/Ling-3.2-flash responses 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1066,7 +1096,7 @@ exports[`reasoning effort wire contract > deepinfra/inclusionAI/LingSante-3.1-ai
       "role": "user",
     },
   ],
-  "model": "inclusionAI/LingSante-3.1-air-VL",
+  "model": "inclusionAI/Ling-3.2-flash",
   "reasoning_effort": "high",
   "stream": true,
 }
@@ -1102,7 +1132,7 @@ exports[`reasoning effort wire contract > deepinfra/openai/gpt-oss-120b response
 }
 `;
 
-exports[`reasoning effort wire contract > deepinfra/thinkingmachines/Inkling-2-Mini chat 1`] = `
+exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/deepseek-v4p1-flash-1214 chat 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1111,13 +1141,16 @@ exports[`reasoning effort wire contract > deepinfra/thinkingmachines/Inkling-2-M
       "role": "user",
     },
   ],
-  "model": "thinkingmachines/Inkling-2-Mini",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash-1214",
   "reasoning_effort": "high",
   "stream": true,
+  "stream_options": {
+    "include_usage": true,
+  },
 }
 `;
 
-exports[`reasoning effort wire contract > deepinfra/thinkingmachines/Inkling-2-Mini responses 1`] = `
+exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/deepseek-v4p1-flash-1214 responses 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1126,9 +1159,12 @@ exports[`reasoning effort wire contract > deepinfra/thinkingmachines/Inkling-2-M
       "role": "user",
     },
   ],
-  "model": "thinkingmachines/Inkling-2-Mini",
+  "model": "accounts/fireworks/models/deepseek-v4p1-flash-1214",
   "reasoning_effort": "high",
   "stream": true,
+  "stream_options": {
+    "include_usage": true,
+  },
 }
 `;
 
@@ -1204,7 +1240,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/in
 }
 `;
 
-exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/kimi-k3p1-pro chat 1`] = `
+exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b chat 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1213,7 +1249,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/ki
       "role": "user",
     },
   ],
-  "model": "accounts/fireworks/models/kimi-k3p1-pro",
+  "model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
   "reasoning_effort": "high",
   "stream": true,
   "stream_options": {
@@ -1222,7 +1258,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/ki
 }
 `;
 
-exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/kimi-k3p1-pro responses 1`] = `
+exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b responses 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1231,7 +1267,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/ki
       "role": "user",
     },
   ],
-  "model": "accounts/fireworks/models/kimi-k3p1-pro",
+  "model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
   "reasoning_effort": "high",
   "stream": true,
   "stream_options": {
@@ -1240,7 +1276,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/ki
 }
 `;
 
-exports[`reasoning effort wire contract > fireworks/accounts/fireworks/routers/glm-5p3-us chat 1`] = `
+exports[`reasoning effort wire contract > fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-us chat 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1249,7 +1285,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/routers/g
       "role": "user",
     },
   ],
-  "model": "accounts/fireworks/routers/glm-5p3-us",
+  "model": "accounts/fireworks/routers/deepseek-v4p1-flash-1214-us",
   "reasoning_effort": "high",
   "stream": true,
   "stream_options": {
@@ -1258,7 +1294,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/routers/g
 }
 `;
 
-exports[`reasoning effort wire contract > fireworks/accounts/fireworks/routers/glm-5p3-us responses 1`] = `
+exports[`reasoning effort wire contract > fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-us responses 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1267,7 +1303,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/routers/g
       "role": "user",
     },
   ],
-  "model": "accounts/fireworks/routers/glm-5p3-us",
+  "model": "accounts/fireworks/routers/deepseek-v4p1-flash-1214-us",
   "reasoning_effort": "high",
   "stream": true,
   "stream_options": {
@@ -1276,7 +1312,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/routers/g
 }
 `;
 
-exports[`reasoning effort wire contract > fireworks/accounts/fireworks/routers/kimi-k3p1-pro-us chat 1`] = `
+exports[`reasoning effort wire contract > fireworks/accounts/fireworks/routers/glm-5p3-flash-us chat 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1285,7 +1321,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/routers/k
       "role": "user",
     },
   ],
-  "model": "accounts/fireworks/routers/kimi-k3p1-pro-us",
+  "model": "accounts/fireworks/routers/glm-5p3-flash-us",
   "reasoning_effort": "high",
   "stream": true,
   "stream_options": {
@@ -1294,7 +1330,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/routers/k
 }
 `;
 
-exports[`reasoning effort wire contract > fireworks/accounts/fireworks/routers/kimi-k3p1-pro-us responses 1`] = `
+exports[`reasoning effort wire contract > fireworks/accounts/fireworks/routers/glm-5p3-flash-us responses 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1303,7 +1339,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/routers/k
       "role": "user",
     },
   ],
-  "model": "accounts/fireworks/routers/kimi-k3p1-pro-us",
+  "model": "accounts/fireworks/routers/glm-5p3-flash-us",
   "reasoning_effort": "high",
   "stream": true,
   "stream_options": {
@@ -1504,7 +1540,7 @@ exports[`reasoning effort wire contract > groq/qwen/qwen3.8-27b responses 1`] = 
 }
 `;
 
-exports[`reasoning effort wire contract > mistral/deepseek-v4-1-flash-1017 chat 1`] = `
+exports[`reasoning effort wire contract > mistral/zai-glm-5-4 chat 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1518,13 +1554,13 @@ exports[`reasoning effort wire contract > mistral/deepseek-v4-1-flash-1017 chat 
       "role": "user",
     },
   ],
-  "model": "deepseek-v4-1-flash-1017",
+  "model": "zai-glm-5-4",
   "reasoning_effort": "high",
   "stream": true,
 }
 `;
 
-exports[`reasoning effort wire contract > mistral/deepseek-v4-1-flash-1017 responses 1`] = `
+exports[`reasoning effort wire contract > mistral/zai-glm-5-4 responses 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1538,13 +1574,13 @@ exports[`reasoning effort wire contract > mistral/deepseek-v4-1-flash-1017 respo
       "role": "user",
     },
   ],
-  "model": "deepseek-v4-1-flash-1017",
+  "model": "zai-glm-5-4",
   "reasoning_effort": "high",
   "stream": true,
 }
 `;
 
-exports[`reasoning effort wire contract > openai/gpt-6-astra-healthcare chat 1`] = `
+exports[`reasoning effort wire contract > openai/gpt-6-luna-healthcare chat 1`] = `
 {
   "input": [
     {
@@ -1558,7 +1594,7 @@ exports[`reasoning effort wire contract > openai/gpt-6-astra-healthcare chat 1`]
     },
   ],
   "max_output_tokens": 16000,
-  "model": "gpt-6-astra-healthcare",
+  "model": "gpt-6-luna-healthcare",
   "reasoning": {
     "effort": "high",
     "summary": "detailed",
@@ -1567,7 +1603,7 @@ exports[`reasoning effort wire contract > openai/gpt-6-astra-healthcare chat 1`]
 }
 `;
 
-exports[`reasoning effort wire contract > openai/gpt-6-astra-healthcare responses 1`] = `
+exports[`reasoning effort wire contract > openai/gpt-6-luna-healthcare responses 1`] = `
 {
   "input": [
     {
@@ -1581,7 +1617,7 @@ exports[`reasoning effort wire contract > openai/gpt-6-astra-healthcare response
     },
   ],
   "max_output_tokens": 16000,
-  "model": "gpt-6-astra-healthcare",
+  "model": "gpt-6-luna-healthcare",
   "reasoning": {
     "effort": "high",
     "summary": "detailed",
@@ -1590,7 +1626,7 @@ exports[`reasoning effort wire contract > openai/gpt-6-astra-healthcare response
 }
 `;
 
-exports[`reasoning effort wire contract > togetherai/Qwen/Qwen3.8-Flash chat 1`] = `
+exports[`reasoning effort wire contract > togetherai/deepseek-ai/DeepSeek-V4.1-Flash-1214 chat 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1599,7 +1635,7 @@ exports[`reasoning effort wire contract > togetherai/Qwen/Qwen3.8-Flash chat 1`]
       "role": "user",
     },
   ],
-  "model": "Qwen/Qwen3.8-Flash",
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
   "reasoning_effort": "high",
   "stream": true,
   "stream_options": {
@@ -1608,7 +1644,7 @@ exports[`reasoning effort wire contract > togetherai/Qwen/Qwen3.8-Flash chat 1`]
 }
 `;
 
-exports[`reasoning effort wire contract > togetherai/Qwen/Qwen3.8-Flash responses 1`] = `
+exports[`reasoning effort wire contract > togetherai/deepseek-ai/DeepSeek-V4.1-Flash-1214 responses 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1617,7 +1653,7 @@ exports[`reasoning effort wire contract > togetherai/Qwen/Qwen3.8-Flash response
       "role": "user",
     },
   ],
-  "model": "Qwen/Qwen3.8-Flash",
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
   "reasoning_effort": "high",
   "stream": true,
   "stream_options": {
@@ -1662,7 +1698,7 @@ exports[`reasoning effort wire contract > togetherai/nvidia/NVIDIA-Nemotron-3.5-
 }
 `;
 
-exports[`reasoning effort wire contract > togetherai/thinkingmachines/Inkling-2-Small chat 1`] = `
+exports[`reasoning effort wire contract > togetherai/zai-org/GLM-5.2 chat 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1671,7 +1707,7 @@ exports[`reasoning effort wire contract > togetherai/thinkingmachines/Inkling-2-
       "role": "user",
     },
   ],
-  "model": "thinkingmachines/Inkling-2-Small",
+  "model": "zai-org/GLM-5.2",
   "reasoning_effort": "high",
   "stream": true,
   "stream_options": {
@@ -1680,7 +1716,7 @@ exports[`reasoning effort wire contract > togetherai/thinkingmachines/Inkling-2-
 }
 `;
 
-exports[`reasoning effort wire contract > togetherai/thinkingmachines/Inkling-2-Small responses 1`] = `
+exports[`reasoning effort wire contract > togetherai/zai-org/GLM-5.2 responses 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1689,7 +1725,7 @@ exports[`reasoning effort wire contract > togetherai/thinkingmachines/Inkling-2-
       "role": "user",
     },
   ],
-  "model": "thinkingmachines/Inkling-2-Small",
+  "model": "zai-org/GLM-5.2",
   "reasoning_effort": "high",
   "stream": true,
   "stream_options": {

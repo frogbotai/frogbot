@@ -441,14 +441,18 @@ export interface User {
         | 'openai/gpt-6-astra'
         | 'openai/gpt-6-astra-healthcare'
         | 'openai/gpt-6-luna'
+        | 'openai/gpt-6-luna-healthcare'
         | 'openai/gpt-6-sol'
         | 'openai/gpt-6.1-sol'
         | 'openai/gpt-6.1-sol-healthcare'
         | 'openai/gpt-6.1-terra'
+        | 'openai/gpt-6.1-terra-healthcare'
         | 'openai/gpt-6.2-astra'
         | 'openai/gpt-6.2-astra-healthcare'
         | 'openai/gpt-6.2-sol'
         | 'openai/gpt-6.2-sol-healthcare'
+        | 'openai/gpt-6.3-astra'
+        | 'openai/gpt-6.3-astra-healthcare'
         | 'openai/text-embedding-3-large'
         | 'openai/text-embedding-3-small'
         | 'openai/text-embedding-ada-002'
@@ -1073,7 +1077,7 @@ export interface FrogBotChatArtifact {
     | number
     | boolean
     | null;
-  chat: number | Chat;
+  chat?: (number | null) | Chat;
   revision?: number | null;
   updatedBy?: ('agent' | 'person') | null;
   assets?: (number | FrogBotChatAsset)[] | null;
@@ -2094,14 +2098,18 @@ declare module 'frogbot' {
       | 'openai/gpt-6-astra'
       | 'openai/gpt-6-astra-healthcare'
       | 'openai/gpt-6-luna'
+      | 'openai/gpt-6-luna-healthcare'
       | 'openai/gpt-6-sol'
       | 'openai/gpt-6.1-sol'
       | 'openai/gpt-6.1-sol-healthcare'
       | 'openai/gpt-6.1-terra'
+      | 'openai/gpt-6.1-terra-healthcare'
       | 'openai/gpt-6.2-astra'
       | 'openai/gpt-6.2-astra-healthcare'
       | 'openai/gpt-6.2-sol'
       | 'openai/gpt-6.2-sol-healthcare'
+      | 'openai/gpt-6.3-astra'
+      | 'openai/gpt-6.3-astra-healthcare'
       | 'openai/text-embedding-3-large'
       | 'openai/text-embedding-3-small'
       | 'openai/text-embedding-ada-002'

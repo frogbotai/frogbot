@@ -18,6 +18,7 @@ import {
   AttachmentList,
   type ComposerAttachment,
   type ComposerModelInput,
+  type FileReference,
   useAttachments,
 } from '../attachments.js';
 import { useChatProvider } from '../provider.js';
@@ -41,6 +42,9 @@ import { defaultComposerFeatures } from './features.js';
 import { createComposerHistory, localStorageHistory } from './history.js';
 import { $readPrompt, $writePrompt, type ComposerPrompt, emptyPrompt } from './prompt.js';
 import { matchCommand } from './slash-menu.js';
+
+/** What `ComposerHandle.attach` takes: a file to upload, or a stored file with its preview URL. */
+export type ComposerAttachInput = File | { reference: FileReference; preview?: string };
 
 /** A prompt about to be sent, with the attachments that go with it. */
 export type ComposerSubmission = ComposerPrompt & { attachments: readonly ComposerAttachment[] };
@@ -67,6 +71,11 @@ export interface ComposerHandle {
   fill: (text: string) => void;
   /** Moves focus to the prompt, keeping what is typed. */
   focus: () => void;
+  /**
+   * Adds attachments and focuses the prompt: a `File` is uploaded, a `FileReference` names a file
+   * already stored, shown with `preview`. `false`, doing nothing, without file storage.
+   */
+  attach: (items: readonly ComposerAttachInput[]) => boolean;
 }
 
 export interface ComposerProps {
@@ -96,8 +105,11 @@ export interface ComposerProps {
   modelInputs?: readonly ComposerModelInput[];
   modelName?: string;
   onBeforeSubmit?: (prompt: ComposerSubmission) => boolean | Promise<boolean>;
-  /** Called when a send, `onBeforeSubmit` or a command fails; `source` is `'message'` for a send. */
-  onError?: (error: Error, source: 'command' | 'message') => void;
+  /**
+   * Called when a send, `onBeforeSubmit`, a command or the microphone fails; `source` is `'message'`
+   * for a send and `'dictation'` for the microphone.
+   */
+  onError?: (error: Error, source: 'command' | 'dictation' | 'message') => void;
   onFilledChange?: (filled: boolean) => void;
   /** Takes sends and `queue` commands while `queueing`; without it they wait as before. */
   onQueue?: (entry: ComposerQueued) => void;
@@ -215,7 +227,26 @@ export function Composer({
       editor?.update(() => $writePrompt({ text, mentions: [] }));
       editor?.focus();
     },
-    focus: () => editorRef.current?.focus(),
+    focus: () => {
+      editorRef.current?.getRootElement()?.focus();
+      editorRef.current?.focus();
+    },
+    attach: (items) => {
+      const { attachments: current } = state.current;
+
+      if (!current.storage) return false;
+
+      const files = items.filter((item): item is File => item instanceof File);
+
+      for (const item of items) {
+        if (!(item instanceof File)) current.addReference(item.reference, item.preview);
+      }
+
+      if (files.length) void current.add(files);
+      editorRef.current?.focus();
+
+      return true;
+    },
   }));
 
   const clearText = () => editorRef.current?.update(() => $writePrompt(emptyPrompt));
@@ -230,7 +261,7 @@ export function Composer({
     return editor ? registerStrayDictation(editor, dictation.claim) : undefined;
   }, [dictation]);
 
-  const fail = (source: 'command' | 'message') => (error: unknown) =>
+  const fail = (source: 'command' | 'dictation' | 'message') => (error: unknown) =>
     onError?.(toError(error), source);
 
   const runCommand = (command: ComposerCommand, input: string) => {
@@ -466,6 +497,7 @@ export function Composer({
     appendText,
     insertText,
     setRecording,
+    reportError: fail('dictation'),
     submitLabel: submitContent,
     stopLabel: stopContent,
   };

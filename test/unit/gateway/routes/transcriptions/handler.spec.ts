@@ -2,6 +2,7 @@ import { MockProviderV4, MockTranscriptionModelV4 } from 'ai/test';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../../../../packages/gateway/src/app.js';
+import { DEFAULT_MODEL_CATALOG } from '../../../../../packages/gateway/src/providers/catalog.data.js';
 import type { ProviderRegistry } from '../../../../../packages/gateway/src/providers/registry.js';
 
 describe('transcriptionsRoute', () => {
@@ -50,6 +51,46 @@ describe('transcriptionsRoute', () => {
         audio: new Uint8Array([1, 2, 3]),
         providerOptions: { openai: { timestampGranularities: ['segment'] } },
       }),
+    );
+  });
+
+  it('transcribes a clip with Gemini Transcribe 1 as the only allowed catalog model', async () => {
+    const doGenerate = vi.fn(() =>
+      Promise.resolve({
+        text: 'Dictated with Gemini',
+        segments: [],
+        language: 'en',
+        durationInSeconds: 2,
+        warnings: [],
+        response: { id: 'resp-1', timestamp: new Date(0), modelId: 'gemini-transcribe-1' },
+      }),
+    );
+
+    const app = createApp({
+      registry: {
+        google: new MockProviderV4({
+          transcriptionModels: {
+            'gemini-transcribe-1': new MockTranscriptionModelV4({ doGenerate }),
+          },
+        }),
+      } as unknown as ProviderRegistry,
+      catalog: DEFAULT_MODEL_CATALOG,
+      allowlists: new Map([['google', new Set(['google/gemini-transcribe-1'])]]),
+    });
+
+    const form = new FormData();
+    form.set('model', 'google/gemini-transcribe-1');
+    form.set('file', new File([new Uint8Array([4, 5, 6])], 'clip.webm', { type: 'audio/webm' }));
+
+    const res = await app.request('/v1/audio/transcriptions', {
+      method: 'POST',
+      body: form,
+    });
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ text: 'Dictated with Gemini' });
+    expect(doGenerate).toHaveBeenCalledWith(
+      expect.objectContaining({ audio: new Uint8Array([4, 5, 6]) }),
     );
   });
 

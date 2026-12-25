@@ -564,11 +564,12 @@ Every data field accepts these options. Each field type's page lists the extra o
 | `condition` | `(data, siblingData, ctx) => boolean` | — | Shows the field only when it returns `true`. The server also uses it to skip validating hidden fields. See [Conditional logic](#conditional-logic). |
 | `components` | `object` | — | Replaces the field or one of its component slots. See [Custom components](#custom-components). |
 | `description` | `string \| Record<string, string> \| (({ i18n, t }) => string)` | — | Editor guidance shown with the field and written as a comment in generated types. See [Field descriptions](#field-descriptions). |
+| `descriptionAppearance` | `'inline' \| 'tooltip'` | `'inline'` | Where the description shows: under the input, or behind an info button after the label. Not on `array`, `blocks`, `group`, `join`, `point`, `slug`, `ui` or layout fields. See [Description as a tooltip](#description-as-a-tooltip). |
 | `position` | `'main' \| 'sidebar'` | `'main'` | Places the field in the main form or the edit view's sidebar. |
 | `width` | `string \| number` | Full width | CSS width, especially within a row. |
 | `style` | `CSSProperties` | — | Inline CSS properties added to the field root. |
 | `className` | `string` | — | CSS class added to the field root. |
-| `readOnly` | `boolean` | `false`, or `true` for virtual fields | Prevents editing in the admin panel but does not restrict API writes. |
+| `readOnly` | `boolean` | `false`, or `true` for virtual fields | Prevents editing in the admin panel but does not restrict API writes. Text, textarea, number, date, select, radio, checkbox, email and relationship fields then show their value as plain text, as they do when the person's access denies `update`. |
 | `disabled` | `boolean \| { field?, column?, filter?, groupBy?, bulkEdit? }` | `false` | `true` omits the field everywhere in the admin panel. An object omits it from one area each: the edit form, list columns, list filters, list grouping or bulk editing. |
 | `hidden` | `boolean` | `false` | Hides the input while retaining its submitted value. |
 | `custom` | `Record<string, any>` | — | Metadata available on the server and in the browser. Use the field's top-level `custom` for server-only data. |
@@ -597,6 +598,45 @@ export const Articles: CollectionConfig = {
 <Warning>
   To replace the description with a custom component, set `admin.components.Description` instead. See [Description components](#description).
 </Warning>
+
+#### Description as a tooltip
+
+On a form where most fields carry help text, the text under every input makes the form long. Set `descriptionAppearance: 'tooltip'` to put the description behind a small info button after the field's label instead. Hovering, focusing or tapping the button shows it. The record panel shows the same button in its label column, and list column headers show the plain label.
+
+```ts
+{
+  name: 'priority',
+  type: 'select',
+  options: ['low', 'medium', 'high'],
+  admin: {
+    description: 'How soon this needs doing compared with the rest of the project.',
+    descriptionAppearance: 'tooltip',
+  },
+}
+```
+
+Use it for help a person reads once. Keep warnings and rules people must follow inline (the default), where nobody can miss them. A field without a description shows no button. If you set the field's own `Label` or `Description` component, FrogBot uses it as it is and fills neither slot, so showing the description is up to your component.
+
+To show every description in a collection as a tooltip, map over its fields:
+
+```ts
+import type { CollectionConfig, Field } from 'frogbot'
+
+const asTooltip = (field: Field): Field =>
+  'admin' in field && field.admin && 'description' in field.admin
+    ? ({ ...field, admin: { ...field.admin, descriptionAppearance: 'tooltip' } } as Field)
+    : field
+
+const fields: Field[] = [
+  { name: 'title', type: 'text', admin: { description: 'Shown on the board card.' } },
+  { name: 'notes', type: 'textarea' },
+]
+
+export const Tasks: CollectionConfig = {
+  slug: 'tasks',
+  fields: fields.map(asTooltip),
+}
+```
 
 #### Description functions
 
@@ -696,7 +736,7 @@ The following component options are available:
 
 | Component | Type | Default | Description |
 | --- | --- | --- | --- |
-| `Field` | `FrogBotComponent` | Built-in | The form control rendered in the Edit view. [Details](#field). |
+| `Field` | `FrogBotComponent` | Built-in | The form control rendered in the Edit view. Text, textarea, number, date, select, radio, checkbox, email and relationship fields default to `@frogbotai/ui/admin#ReadOnlyField`, the input while editable and plain text while read-only; setting your own replaces it. [Details](#field). |
 | `Cell` | `FrogBotComponent` | Built-in | The value rendered in a List view table. [Details](#cell). |
 | `Filter` | `FrogBotComponent` | Built-in | The control rendered in the List view's filter menu. [Details](#filter). |
 | `Label` | `FrogBotComponent` | Built-in | Replaces the field label. [Details](#label). |
@@ -926,7 +966,7 @@ A Filter component must be a client component. FrogBot renders it without filter
 
 ### Label
 
-The Label component is used wherever the admin panel labels a field, most commonly in Edit views.
+The Label component is used wherever the admin panel labels a field, most commonly in Edit views. The record panel draws it too, in the label column of its property rows.
 
 ```ts
 import type { Field } from 'frogbot'

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -54,6 +54,9 @@ const { NotificationsBell } =
 
 const { Inbox } =
   await import('../../../packages/plugins/plugin-notifications/src/client/Inbox.js');
+
+const { BellLink } =
+  await import('../../../packages/plugins/plugin-notifications/src/client/BellLink.js');
 
 const options = { notify: vi.fn(), slug: 'notifications', userSlug: 'users' };
 
@@ -116,6 +119,96 @@ describe('NotificationsBell', () => {
         user: { collection: 'users', id: 1 },
       }),
     ).toBe('');
+  });
+});
+
+describe('BellLink', () => {
+  const fetchMock = vi.fn();
+  const count = (totalDocs: number) => new Response(JSON.stringify({ totalDocs }));
+  const badgeText = () => document.querySelector('.fb-bell__badge')?.textContent ?? null;
+  const tick = () => act(() => vi.advanceTimersByTimeAsync(30_000));
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+  });
+
+  it('checks the unread count every 30 seconds while the page stays open', async () => {
+    fetchMock.mockResolvedValueOnce(count(5)).mockResolvedValueOnce(count(0));
+
+    render(
+      <BellLink adminRoute="/admin" slug="notifications" unread={2}>
+        bell
+      </BellLink>,
+    );
+
+    expect(badgeText()).toBe('2');
+
+    await act(() => vi.advanceTimersByTimeAsync(29_000));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/notifications/count?where[readAt][exists]=false', {
+      credentials: 'include',
+    });
+    expect(badgeText()).toBe('5');
+    expect(screen.getByRole('link').getAttribute('aria-label')).toBe('Notifications, 5 unread');
+
+    await tick();
+
+    expect(badgeText()).toBeNull();
+  });
+
+  it('skips checks while the tab is hidden and keeps the count when a check fails', async () => {
+    render(
+      <BellLink adminRoute="/admin" slug="notifications" unread={2}>
+        bell
+      </BellLink>,
+    );
+
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    await tick();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 403 }));
+    await tick();
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'));
+    await tick();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(badgeText()).toBe('2');
+  });
+
+  it('shows the server count again after a page change', async () => {
+    fetchMock.mockResolvedValueOnce(count(5));
+    const view = render(
+      <BellLink adminRoute="/admin" slug="notifications" unread={2}>
+        bell
+      </BellLink>,
+    );
+
+    await tick();
+
+    expect(badgeText()).toBe('5');
+
+    view.rerender(
+      <BellLink adminRoute="/admin" slug="notifications" unread={1}>
+        bell
+      </BellLink>,
+    );
+
+    expect(badgeText()).toBe('1');
   });
 });
 

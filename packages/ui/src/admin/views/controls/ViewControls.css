@@ -123,6 +123,67 @@
     align-items: center;
   }
 
+  /* While rows are selected, the count and bulk actions take the toolbar row's place. */
+  .view-controls :is(.list-controls__search-row, .fb-phone-tools) {
+    position: relative;
+  }
+
+  .view-controls__selection {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    background: var(--color-bg);
+  }
+
+  .view-controls__selection:empty {
+    display: none;
+  }
+
+  .view-controls
+    :is(.list-controls__search-row, .fb-phone-tools):has(> .view-controls__selection:not(:empty))
+    > :not(.view-controls__selection) {
+    visibility: hidden;
+  }
+
+  /* The collection menu stays, because its actions can apply to the selection. */
+  .view-controls
+    :is(.list-controls__search-row, .fb-phone-tools):has(> .view-controls__selection:not(:empty))
+    :is(.list-controls__popup, #view-options) {
+    position: relative;
+    z-index: 1;
+    order: 99;
+    visibility: visible;
+  }
+
+  .view-controls .fb-phone-tools:has(> .view-controls__selection:not(:empty)) #view-options > span {
+    display: none;
+  }
+
+  .list-controls__search-row:has(.list-controls__popup) > .view-controls__selection {
+    inset-inline-end: calc(2rem + var(--spacer-2));
+  }
+
+  .fb-phone-tools > .view-controls__selection {
+    inset-inline-end: calc(2.25rem + var(--spacer-2) + var(--gutter-h));
+    padding-inline-start: var(--gutter-h);
+  }
+
+  .view-controls__selection > * {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+
+  .view-controls__selection .list-selection {
+    margin-inline-start: 0;
+  }
+
+  .view-controls__selection .list-selection__count {
+    color: var(--color-text);
+    font-weight: 500;
+  }
+
   .view-controls .list-controls__left {
     flex: 0 1 15rem;
     min-width: 0;

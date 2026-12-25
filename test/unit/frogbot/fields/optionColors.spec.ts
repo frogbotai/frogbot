@@ -68,9 +68,11 @@ function findField(fields: unknown, name: string): Record<string, any> | undefin
   return findField(Object.values(record), name);
 }
 
+const READ_ONLY_FIELD = '@frogbotai/ui/admin#ReadOnlyField';
+
 const coloredAdmin = {
-  components: { Cell: FIELD_CELL },
-  custom: { frogbot: { optionColors: { done: 'green' } } },
+  components: { Cell: FIELD_CELL, Field: READ_ONLY_FIELD },
+  custom: { frogbot: { optionColors: { done: 'green' }, readOnlyField: true } },
 };
 
 describe('option colors', () => {
@@ -86,8 +88,10 @@ describe('option colors', () => {
         expect.objectContaining({
           name: 'priority',
           admin: expect.objectContaining({
-            components: { Cell: FIELD_CELL },
-            custom: { frogbot: { optionColors: { low: 'gray', high: 'red' } } },
+            components: { Cell: FIELD_CELL, Field: READ_ONLY_FIELD },
+            custom: {
+              frogbot: { optionColors: { low: 'gray', high: 'red' }, readOnlyField: true },
+            },
           }),
         }),
       ]),
@@ -143,7 +147,9 @@ describe('option colors', () => {
       status({ options: ['backlog', { label: 'Done', value: 'done', color: 'green' }, 'todo'] }),
     );
 
-    expect(result.admin?.custom).toEqual({ frogbot: { optionColors: { done: 'green' } } });
+    expect(result.admin?.custom).toEqual({
+      frogbot: { optionColors: { done: 'green' }, readOnlyField: true },
+    });
   });
 
   it('keeps a separate colour map for each field that shares an option value', () => {
@@ -163,23 +169,23 @@ describe('option colors', () => {
     expect(second.admin?.custom?.frogbot.optionColors).toEqual({ done: 'purple' });
   });
 
-  it('returns an uncoloured field as the same object without a Cell', () => {
+  it('gives an uncoloured field no Cell and no colours', () => {
     const field = status({
       options: ['todo', { label: 'Done', value: 'done', color: undefined }],
     });
 
     const result = sanitizeOne(field);
 
-    expect(result).toBe(field);
-    expect(result.admin).toBeUndefined();
+    expect(result.admin?.components).not.toHaveProperty('Cell');
+    expect(result.admin?.custom?.frogbot).not.toHaveProperty('optionColors');
   });
 
   it("keeps the developer's own Cell", () => {
     const result = sanitizeOne(status({ admin: { components: { Cell: './StatusCell#Cell' } } }));
 
     expect(result.admin).toEqual({
-      components: { Cell: './StatusCell#Cell' },
-      custom: { frogbot: { optionColors: { done: 'green' } } },
+      components: { Cell: './StatusCell#Cell', Field: READ_ONLY_FIELD },
+      custom: { frogbot: { optionColors: { done: 'green' }, readOnlyField: true } },
     });
   });
 
@@ -195,10 +201,15 @@ describe('option colors', () => {
 
     expect(result.admin).toEqual({
       description: 'Workflow state',
-      components: { Cell: FIELD_CELL },
+      components: { Cell: FIELD_CELL, Field: READ_ONLY_FIELD },
       custom: {
         team: 'ops',
-        frogbot: { kind: { type: 'channel' }, other: true, optionColors: { done: 'green' } },
+        frogbot: {
+          kind: { type: 'channel' },
+          other: true,
+          optionColors: { done: 'green' },
+          readOnlyField: true,
+        },
       },
     });
   });

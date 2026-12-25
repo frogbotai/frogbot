@@ -513,6 +513,7 @@ export async function supervise({
   watcher = watchApp({
     dir,
     ignore: () => typesFile,
+    skip: (path) => mode === 'dev' && !switchTo && current !== undefined && !isRootFile(path),
     onChange: (changed) => {
       if (mode === 'dev' && !switchTo && current) {
         const roots = changed.filter(isRootFile);

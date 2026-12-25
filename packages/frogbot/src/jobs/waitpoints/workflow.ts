@@ -1,6 +1,7 @@
 import type { WorkflowConfig as PayloadWorkflowConfig } from 'payload';
 import { dynamicImport } from 'payload';
 
+import { toPayloadWorkflow } from '../../seams/config.js';
 import { asAttachedInlineTask, asAttachedRequest } from '../../seams/request.js';
 import { getJobRunContext } from '../run.js';
 import type { JobsConfig, WorkflowHandler } from '../types.js';
@@ -30,11 +31,11 @@ export function wrapWorkflow({
   const handler = workflow.handler;
 
   if (typeof handler !== 'function' && typeof handler !== 'string') {
-    return workflow as PayloadWorkflowConfig;
+    return toPayloadWorkflow(workflow);
   }
 
   return {
-    ...workflow,
+    ...toPayloadWorkflow(workflow),
     handler: async (args) => {
       const run = typeof handler === 'string' ? await importWorkflowHandler(handler) : handler;
       const { waitFor, isWaiting, getReArm } = createWaitFor({ ...args, config });

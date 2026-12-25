@@ -54,6 +54,7 @@ const createQrCodeAction = defineAction({
 export const createQrCode = definePiece({
   slug: 'qrcode',
   label: 'QR Code',
+  icon: 'qr-code',
   admin: {
     description: 'Create QR code images from text',
     group: 'Core',

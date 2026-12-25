@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import { pressPayloadHotkey } from './__helpers/hotkey';
 import { signedOut, user } from './__helpers/signIn';
 
 const toast = (page: Page) => page.locator('[data-sonner-toast]');
@@ -33,7 +34,7 @@ test('a duplicate email shows the field error and marks the email field', async 
   await page.locator('input[name="email"]').fill(user.email);
   await page.locator('input[name="password"]').fill('another-password-1');
   await page.locator('input[name="confirm-password"]').fill('another-password-1');
-  await page.keyboard.press('ControlOrMeta+s');
+  await pressPayloadHotkey(page, 's');
 
   await expect(toast(page)).toContainText('The following field is invalid: email');
   await expect(toast(page)).not.toContainText('Bad Request');

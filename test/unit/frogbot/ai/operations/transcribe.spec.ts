@@ -154,6 +154,7 @@ describe('transcribeOperation', () => {
     ['elevenlabs/scribe_v1', { elevenlabs: { languageCode: 'fr' } }],
     ['assemblyai/best', { assemblyai: { languageCode: 'fr' } }],
     ['google/gemini-3.5-transcribe', { google: { languageCodes: ['fr'] } }],
+    ['google/gemini-transcribe-1', { google: { languageCodes: ['fr'] } }],
     ['deepgram/nova-3', { deepgram: { language: 'fr' } }],
   ])('sends language in the option %s reads', async (model, providerOptions) => {
     const { gateway, doGenerate } = makeGateway();

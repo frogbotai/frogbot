@@ -63,3 +63,12 @@ test('a + menu item inserts at the caret and gives focus back to the prompt', as
 
   await expect(page.getByRole('button', { name: 'Add files and more' })).toBeFocused();
 });
+
+test('the + button shows a pointer, like every other composer control', async ({ page }) => {
+  await renderGallery(page, { css, js, theme: 'light', admin: false });
+
+  await expect(page.getByRole('button', { name: 'Add files and more' })).toHaveCSS(
+    'cursor',
+    'pointer',
+  );
+});

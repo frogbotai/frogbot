@@ -2879,10 +2879,10 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 128000,
     },
     cost: {
-      input: 4,
-      output: 20,
-      cache_read: 0.4,
-      cache_write: 5,
+      input: 5,
+      output: 30,
+      cache_read: 0.5,
+      cache_write: 6.25,
     },
     providers: ['bedrock'],
   }),
@@ -3166,6 +3166,41 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['bedrock'],
   }),
+  model('bedrock/global.openai.gpt-6.3-astra', {
+    name: 'GPT-6.3 Astra (Global)',
+    created: '2026-12-11',
+    knowledge: '2026-05-18',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1050000,
+      output: 128000,
+    },
+    cost: {
+      input: 8,
+      output: 40,
+      cache_read: 0.4,
+      cache_write: 10,
+    },
+    providers: ['bedrock'],
+  }),
   model('bedrock/global.xai.grok-4.6', {
     name: 'Grok 4.6 (Global)',
     created: '2026-08-12',
@@ -3223,8 +3258,8 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       streaming: true,
     },
     context: {
-      input: 500000,
-      output: 500000,
+      input: 524288,
+      output: 524288,
     },
     cost: {
       input: 2,
@@ -3263,6 +3298,40 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 5.28,
       cache_read: 0.312,
       cache_write: 2.1,
+    },
+    providers: ['bedrock'],
+  }),
+  model('bedrock/global.zai.glm-5.4', {
+    name: 'GLM-5.4 (Global)',
+    created: '2026-11-23',
+    modalities: {
+      input: ['text', 'image', 'video'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1000000,
+      output: 131072,
+    },
+    cost: {
+      input: 1.4,
+      output: 4.4,
+      cache_read: 0.26,
+      cache_write: 1.75,
     },
     providers: ['bedrock'],
   }),
@@ -3884,6 +3953,41 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['bedrock'],
   }),
+  model('bedrock/jp.anthropic.claude-sonnet-5-5', {
+    name: 'Claude Sonnet 5.5 (JP)',
+    created: '2026-09-28',
+    knowledge: '2026-06',
+    modalities: {
+      input: ['text', 'image', 'pdf'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1000000,
+      output: 128000,
+    },
+    cost: {
+      input: 2.2,
+      output: 11,
+      cache_read: 0.11,
+      cache_write: 2.75,
+    },
+    providers: ['bedrock'],
+  }),
   model('bedrock/minimax.minimax-m2.5', {
     name: 'MiniMax-M2.5',
     created: '2026-02-12',
@@ -3933,78 +4037,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['bedrock'],
   }),
-  model('bedrock/mistral.ministral-3-14b-instruct', {
-    name: 'Ministral 14B 3.0',
-    created: '2025-12-02',
-    modalities: {
-      input: ['text', 'image'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      vision: true,
-      streaming: true,
-    },
-    context: {
-      input: 128000,
-      output: 4096,
-    },
-    cost: {
-      input: 0.2,
-      output: 0.2,
-    },
-    providers: ['bedrock'],
-  }),
-  model('bedrock/mistral.ministral-3-3b-instruct', {
-    name: 'Ministral 3 3B',
-    created: '2025-12-02',
-    modalities: {
-      input: ['text', 'image'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      vision: true,
-      streaming: true,
-    },
-    context: {
-      input: 256000,
-      output: 8192,
-    },
-    cost: {
-      input: 0.1,
-      output: 0.1,
-    },
-    providers: ['bedrock'],
-  }),
-  model('bedrock/mistral.ministral-3-8b-instruct', {
-    name: 'Ministral 3 8B',
-    created: '2025-12-02',
-    modalities: {
-      input: ['text', 'image'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      vision: true,
-      streaming: true,
-    },
-    context: {
-      input: 128000,
-      output: 4096,
-    },
-    cost: {
-      input: 0.15,
-      output: 0.15,
-    },
-    providers: ['bedrock'],
-  }),
   model('bedrock/mistral.mistral-large-3-675b-instruct', {
     name: 'Mistral Large 3',
     created: '2025-12-02',
@@ -4050,37 +4082,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     cost: {
       input: 2,
       output: 6,
-    },
-    providers: ['bedrock'],
-  }),
-  model('bedrock/moonshotai.kimi-k2.5', {
-    name: 'Kimi K2.5',
-    created: '2026-01-27',
-    knowledge: '2025-01',
-    modalities: {
-      input: ['text', 'image'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'toggle',
-        },
-      ],
-      vision: true,
-      streaming: true,
-    },
-    context: {
-      input: 262144,
-      output: 16384,
-    },
-    cost: {
-      input: 0.6,
-      output: 3,
     },
     providers: ['bedrock'],
   }),
@@ -4280,10 +4281,10 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 128000,
     },
     cost: {
-      input: 4.4,
-      output: 22,
-      cache_read: 0.44,
-      cache_write: 5.5,
+      input: 5.5,
+      output: 33,
+      cache_read: 0.55,
+      cache_write: 6.875,
     },
     sdk: {
       npm: '@ai-sdk/amazon-bedrock/mantle',
@@ -4604,6 +4605,46 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 11,
       cache_read: 0.11,
       cache_write: 2.75,
+    },
+    sdk: {
+      npm: '@ai-sdk/amazon-bedrock/mantle',
+      api: 'https://bedrock-mantle.${AWS_REGION}.api.aws/openai/v1',
+      shape: 'responses',
+    },
+    providers: ['bedrock'],
+  }),
+  model('bedrock/openai.gpt-6.3-astra', {
+    name: 'GPT-6.3 Astra',
+    created: '2026-12-11',
+    knowledge: '2026-05-18',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1050000,
+      output: 128000,
+    },
+    cost: {
+      input: 8.8,
+      output: 44,
+      cache_read: 0.44,
+      cache_write: 11,
     },
     sdk: {
       npm: '@ai-sdk/amazon-bedrock/mantle',
@@ -5759,6 +5800,74 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['bedrock'],
   }),
+  model('bedrock/us.openai.gpt-5.4', {
+    name: 'GPT-5.4 (US)',
+    created: '2026-03-05',
+    knowledge: '2025-08-31',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'low', 'medium', 'high', 'xhigh'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1050000,
+      output: 128000,
+    },
+    cost: {
+      input: 2.75,
+      output: 16.5,
+      cache_read: 0.275,
+    },
+    providers: ['bedrock'],
+  }),
+  model('bedrock/us.openai.gpt-5.5', {
+    name: 'GPT-5.5 (US)',
+    created: '2026-04-23',
+    knowledge: '2025-12-01',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'low', 'medium', 'high', 'xhigh'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1050000,
+      output: 128000,
+    },
+    cost: {
+      input: 5.5,
+      output: 33,
+      cache_read: 0.55,
+    },
+    providers: ['bedrock'],
+  }),
   model('bedrock/us.openai.gpt-5.6-luna', {
     name: 'GPT-5.6 Luna (US)',
     created: '2026-07-09',
@@ -5822,10 +5931,10 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 128000,
     },
     cost: {
-      input: 4.4,
-      output: 22,
-      cache_read: 0.44,
-      cache_write: 5.5,
+      input: 5.5,
+      output: 33,
+      cache_read: 0.55,
+      cache_write: 6.875,
     },
     providers: ['bedrock'],
   }),
@@ -6109,6 +6218,41 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['bedrock'],
   }),
+  model('bedrock/us.openai.gpt-6.3-astra', {
+    name: 'GPT-6.3 Astra (US)',
+    created: '2026-12-11',
+    knowledge: '2026-05-18',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1050000,
+      output: 128000,
+    },
+    cost: {
+      input: 8.8,
+      output: 44,
+      cache_read: 0.44,
+      cache_write: 11,
+    },
+    providers: ['bedrock'],
+  }),
   model('bedrock/us.xai.grok-4.6', {
     name: 'Grok 4.6 (US)',
     created: '2026-08-12',
@@ -6166,8 +6310,8 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       streaming: true,
     },
     context: {
-      input: 500000,
-      output: 500000,
+      input: 524288,
+      output: 524288,
     },
     cost: {
       input: 2.2,
@@ -6206,6 +6350,40 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 5.808,
       cache_read: 0.3432,
       cache_write: 2.31,
+    },
+    providers: ['bedrock'],
+  }),
+  model('bedrock/us.zai.glm-5.4', {
+    name: 'GLM-5.4 (US)',
+    created: '2026-11-23',
+    modalities: {
+      input: ['text', 'image', 'video'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1000000,
+      output: 131072,
+    },
+    cost: {
+      input: 1.54,
+      output: 4.84,
+      cache_read: 0.286,
+      cache_write: 1.925,
     },
     providers: ['bedrock'],
   }),
@@ -6309,35 +6487,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['bedrock'],
   }),
-  model('bedrock/zai.glm-5', {
-    name: 'GLM-5',
-    created: '2026-02-12',
-    modalities: {
-      input: ['text'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'toggle',
-        },
-      ],
-      streaming: true,
-    },
-    context: {
-      input: 202752,
-      output: 131072,
-    },
-    cost: {
-      input: 1,
-      output: 3.2,
-    },
-    providers: ['bedrock'],
-  }),
   model('cerebras/gpt-oss-120b', {
     name: 'GPT OSS 120B',
     created: '2025-08-05',
@@ -6368,6 +6517,41 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 0.35,
       output: 0.75,
       cache_read: 0.35,
+    },
+    providers: ['cerebras'],
+  }),
+  model('cerebras/inkling-2-small', {
+    name: 'Inkling 2 Small',
+    created: '2026-11-05',
+    knowledge: '2026-09',
+    status: 'beta',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 262144,
+      output: 40960,
+    },
+    cost: {
+      input: 0.19,
+      output: 1.5,
+      cache_read: 0.19,
     },
     providers: ['cerebras'],
   }),
@@ -6945,7 +7129,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 256000,
-      output: 128000,
+      output: 131072,
     },
     cost: {
       input: 0.5,
@@ -7312,6 +7496,40 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['deepinfra'],
   }),
+  model('deepinfra/deepseek-ai/DeepSeek-V4.1-Flash-1214', {
+    name: 'DeepSeek V4.1 Flash 1214',
+    created: '2026-12-14',
+    knowledge: '2025-05',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 384000,
+    },
+    cost: {
+      input: 0.098,
+      output: 0.294,
+      cache_read: 0.00294,
+    },
+    providers: ['deepinfra'],
+  }),
   model('deepinfra/google/gemma-3-12b-it', {
     name: 'Gemma 3 12B IT',
     created: '2025-03-12',
@@ -7511,40 +7729,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['deepinfra'],
   }),
-  model('deepinfra/inclusionAI/Ling-3.0-flash', {
-    name: 'Ling 3.0 Flash',
-    created: '2026-07-23',
-    modalities: {
-      input: ['text'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'toggle',
-        },
-      ],
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 131072,
-      output: 32768,
-    },
-    cost: {
-      input: 0.06,
-      output: 0.18,
-      cache_read: 0.012,
-    },
-    providers: ['deepinfra'],
-  }),
-  model('deepinfra/inclusionAI/Ling-3.0-flash-VL', {
-    name: 'Ling 3.0 Flash VL',
-    created: '2026-09-10',
+  model('deepinfra/inclusionAI/Ling-3.2-flash', {
+    name: 'Ling 3.2 Flash',
+    created: '2026-11-05',
     modalities: {
       input: ['text', 'image', 'video'],
       output: ['text'],
@@ -7564,45 +7751,13 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       streaming: true,
     },
     context: {
-      input: 131072,
+      input: 262144,
       output: 32768,
     },
     cost: {
-      input: 0.06,
-      output: 0.18,
-      cache_read: 0.012,
-    },
-    providers: ['deepinfra'],
-  }),
-  model('deepinfra/inclusionAI/LingSante-3.1-air-VL', {
-    name: 'LingSante 3.1 Air VL',
-    created: '2026-11-19',
-    modalities: {
-      input: ['text', 'image', 'video'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'toggle',
-        },
-      ],
-      vision: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 131072,
-      output: 32768,
-    },
-    cost: {
-      input: 0.06,
-      output: 0.18,
-      cache_read: 0.012,
+      input: 0.3,
+      output: 0.9,
+      cache_read: 0.06,
     },
     providers: ['deepinfra'],
   }),
@@ -7752,7 +7907,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 524288,
-      output: 512000,
+      output: 524288,
     },
     cost: {
       input: 0.28,
@@ -7881,7 +8036,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       reasoningOptions: [
         {
           type: 'effort',
-          values: ['low', 'high', 'max'],
+          values: ['none', 'low', 'high', 'max'],
         },
       ],
       vision: true,
@@ -7915,7 +8070,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       reasoningOptions: [
         {
           type: 'effort',
-          values: ['low', 'high', 'max'],
+          values: ['none', 'low', 'high', 'max'],
         },
       ],
       vision: true,
@@ -8194,6 +8349,11 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       toolCalling: true,
       structuredOutput: true,
       reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+      ],
       streaming: true,
     },
     context: {
@@ -8241,6 +8401,11 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       toolCalling: true,
       structuredOutput: true,
       reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+      ],
       streaming: true,
     },
     context: {
@@ -8265,6 +8430,11 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       toolCalling: true,
       structuredOutput: true,
       reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+      ],
       streaming: true,
     },
     context: {
@@ -8387,6 +8557,11 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       toolCalling: true,
       structuredOutput: true,
       reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+      ],
       vision: true,
       streaming: true,
     },
@@ -8413,6 +8588,11 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       toolCalling: true,
       structuredOutput: true,
       reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+      ],
       vision: true,
       promptCaching: true,
       streaming: true,
@@ -8441,6 +8621,11 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       toolCalling: true,
       structuredOutput: true,
       reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+      ],
       vision: true,
       promptCaching: true,
       streaming: true,
@@ -8468,6 +8653,11 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       toolCalling: true,
       structuredOutput: true,
       reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+      ],
       vision: true,
       streaming: true,
     },
@@ -8493,6 +8683,11 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       toolCalling: true,
       structuredOutput: true,
       reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+      ],
       vision: true,
       streaming: true,
     },
@@ -8518,6 +8713,11 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       toolCalling: true,
       structuredOutput: true,
       reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+      ],
       vision: true,
       promptCaching: true,
       streaming: true,
@@ -8643,6 +8843,39 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 1.65,
       output: 4.951,
       cache_read: 0.206,
+    },
+    providers: ['deepinfra'],
+  }),
+  model('deepinfra/Qwen/Qwen4-35B-A3B', {
+    name: 'Qwen4 35B-A3B',
+    created: '2026-12-04',
+    modalities: {
+      input: ['text', 'image', 'video'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'low', 'high', 'xhigh'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 262144,
+    },
+    cost: {
+      input: 0.06,
+      output: 0.36,
+      cache_read: 0.003,
     },
     providers: ['deepinfra'],
   }),
@@ -8784,6 +9017,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('deepinfra/thinkingmachines/Inkling-2-Mini', {
     name: 'Inkling 2 Mini',
     created: '2026-11-20',
+    knowledge: '2026-09',
     modalities: {
       input: ['text', 'image'],
       output: ['text'],
@@ -8817,6 +9051,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('deepinfra/thinkingmachines/Inkling-2-Small', {
     name: 'Inkling 2 Small',
     created: '2026-11-05',
+    knowledge: '2026-09',
     modalities: {
       input: ['text', 'image'],
       output: ['text'],
@@ -8841,15 +9076,16 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 262144,
     },
     cost: {
-      input: 0.285,
-      output: 0.95,
-      cache_read: 0.0285,
+      input: 0.24,
+      output: 0.8,
+      cache_read: 0.024,
     },
     providers: ['deepinfra'],
   }),
   model('deepinfra/thinkingmachines/Inkling-Small', {
     name: 'Inkling Small',
     created: '2026-07-30',
+    knowledge: '2026-04',
     modalities: {
       input: ['text', 'image', 'audio'],
       output: ['text'],
@@ -8859,6 +9095,12 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       toolCalling: true,
       structuredOutput: true,
       reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'minimal', 'low', 'medium', 'high', 'max'],
+        },
+      ],
       vision: true,
       promptCaching: true,
       streaming: true,
@@ -9004,7 +9246,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   }),
   model('deepinfra/zai-org/GLM-5.2', {
     name: 'GLM-5.2',
-    created: '2026-06-13',
+    created: '2026-06-16',
     modalities: {
       input: ['text'],
       output: ['text'],
@@ -9097,9 +9339,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 131072,
     },
     cost: {
-      input: 0.09,
-      output: 0.3,
-      cache_read: 0.018,
+      input: 0.15,
+      output: 0.5,
+      cache_read: 0.03,
     },
     providers: ['deepinfra'],
   }),
@@ -9174,6 +9416,43 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 0.3,
       output: 1.2,
       cache_read: 0.006,
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/models/deepseek-v4p1-flash-1214', {
+    name: 'DeepSeek V4.1 Flash 1214',
+    created: '2026-12-14',
+    knowledge: '2025-05',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 384000,
+    },
+    cost: {
+      input: 0.15,
+      output: 0.6,
+      cache_read: 0.003,
     },
     providers: ['fireworks'],
   }),
@@ -9317,6 +9596,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('fireworks/accounts/fireworks/models/inkling-2-mini', {
     name: 'Inkling 2 Mini',
     created: '2026-11-20',
+    knowledge: '2026-09',
     modalities: {
       input: ['text', 'image'],
       output: ['text'],
@@ -9350,6 +9630,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('fireworks/accounts/fireworks/models/inkling-2-small', {
     name: 'Inkling 2 Small',
     created: '2026-11-05',
+    knowledge: '2026-09',
     modalities: {
       input: ['text', 'image'],
       output: ['text'],
@@ -9508,7 +9789,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 1048576,
-      output: 512000,
+      output: 524288,
     },
     cost: {
       input: 0.15,
@@ -9548,6 +9829,71 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 1.25,
       output: 4.25,
       cache_read: 0.15,
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/models/nemotron-3-ultra-nvfp4', {
+    name: 'Nemotron 3 Ultra 550B A55B',
+    created: '2026-06-04',
+    knowledge: '2025-09',
+    modalities: {
+      input: ['text'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'medium', 'high'],
+        },
+      ],
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 262144,
+      output: 128000,
+    },
+    cost: {
+      input: 0.6,
+      output: 2.4,
+      cache_read: 0.12,
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b', {
+    name: 'Nemotron 3.5 Lightning 30B A3B',
+    created: '2026-08-11',
+    knowledge: '2025-09',
+    modalities: {
+      input: ['text'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+      ],
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 262144,
+      output: 262144,
+    },
+    cost: {
+      input: 0.05,
+      output: 0.2,
+      cache_read: 0.01,
     },
     providers: ['fireworks'],
   }),
@@ -9755,6 +10101,43 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['fireworks'],
   }),
+  model('fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1017-flex-spot', {
+    name: 'DeepSeek V4.1 Flash 1017 Flex Spot',
+    created: '2026-10-17',
+    knowledge: '2025-05',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 384000,
+    },
+    cost: {
+      input: 0.075,
+      output: 0.3,
+      cache_read: 0.0015,
+    },
+    providers: ['fireworks'],
+  }),
   model('fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1017-spot', {
     name: 'DeepSeek V4.1 Flash 1017 Spot',
     created: '2026-10-17',
@@ -9870,6 +10253,203 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['fireworks'],
   }),
+  model('fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1017-us-spot', {
+    name: 'DeepSeek V4.1 Flash 1017 Spot (US)',
+    created: '2026-10-17',
+    knowledge: '2025-05',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 384000,
+    },
+    cost: {
+      input: 0.225,
+      output: 0.9,
+      cache_read: 0.0045,
+    },
+    sdk: {
+      npm: '@ai-sdk/openai-compatible',
+      api: 'https://us.api.fireworks.ai/inference/v1',
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-spot', {
+    name: 'DeepSeek V4.1 Flash 1214 Spot',
+    created: '2026-12-14',
+    knowledge: '2025-05',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 384000,
+    },
+    cost: {
+      input: 0.075,
+      output: 0.3,
+      cache_read: 0.0015,
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast', {
+    name: 'DeepSeek V4.1 Flash 1214 Ultra-fast',
+    created: '2026-12-14',
+    knowledge: '2025-05',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 384000,
+    },
+    cost: {
+      input: 0.375,
+      output: 1.5,
+      cache_read: 0.0075,
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-us', {
+    name: 'DeepSeek V4.1 Flash 1214 (US)',
+    created: '2026-12-14',
+    knowledge: '2025-05',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 384000,
+    },
+    cost: {
+      input: 0.1875,
+      output: 0.75,
+      cache_read: 0.00375,
+    },
+    sdk: {
+      npm: '@ai-sdk/openai-compatible',
+      api: 'https://us.api.fireworks.ai/inference/v1',
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-us-spot', {
+    name: 'DeepSeek V4.1 Flash 1214 Spot (US)',
+    created: '2026-12-14',
+    knowledge: '2025-05',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 384000,
+    },
+    cost: {
+      input: 0.09375,
+      output: 0.375,
+      cache_read: 0.001875,
+    },
+    sdk: {
+      npm: '@ai-sdk/openai-compatible',
+      api: 'https://us.api.fireworks.ai/inference/v1',
+    },
+    providers: ['fireworks'],
+  }),
   model('fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-spot', {
     name: 'DeepSeek V4.1 Flash Spot',
     created: '2026-09-10',
@@ -9948,6 +10528,83 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['fireworks'],
   }),
+  model('fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-us-spot', {
+    name: 'DeepSeek V4.1 Flash Spot (US)',
+    created: '2026-09-10',
+    knowledge: '2025-05',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 384000,
+    },
+    cost: {
+      input: 0.225,
+      output: 0.9,
+      cache_read: 0.0045,
+    },
+    sdk: {
+      npm: '@ai-sdk/openai-compatible',
+      api: 'https://us.api.fireworks.ai/inference/v1',
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/routers/ember-1-spot', {
+    name: 'Ember-1 Spot',
+    created: '2026-09-22',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 131072,
+    },
+    cost: {
+      input: 1.5,
+      output: 7.5,
+      cache_read: 0.15,
+    },
+    providers: ['fireworks'],
+  }),
   model('fireworks/accounts/fireworks/routers/glm-5p3-fast', {
     name: 'GLM 5.3 Fast',
     created: '2026-08-14',
@@ -10013,6 +10670,146 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['fireworks'],
   }),
+  model('fireworks/accounts/fireworks/routers/glm-5p3-flash-flex-spot', {
+    name: 'GLM 5.3 Flash Flex Spot',
+    created: '2026-08-26',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048573,
+      output: 131072,
+    },
+    cost: {
+      input: 0.0375,
+      output: 0.125,
+      cache_read: 0.0075,
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/routers/glm-5p3-flash-spot', {
+    name: 'GLM 5.3 Flash Spot',
+    created: '2026-08-26',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048573,
+      output: 131072,
+    },
+    cost: {
+      input: 0.075,
+      output: 0.25,
+      cache_read: 0.015,
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/routers/glm-5p3-flash-us', {
+    name: 'GLM 5.3 Flash (US)',
+    created: '2026-08-26',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048573,
+      output: 131072,
+    },
+    cost: {
+      input: 0.225,
+      output: 0.75,
+      cache_read: 0.045,
+    },
+    sdk: {
+      npm: '@ai-sdk/openai-compatible',
+      api: 'https://us.api.fireworks.ai/inference/v1',
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/routers/glm-5p3-flash-us-spot', {
+    name: 'GLM 5.3 Flash Spot (US)',
+    created: '2026-08-26',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048573,
+      output: 131072,
+    },
+    cost: {
+      input: 0.1125,
+      output: 0.375,
+      cache_read: 0.0225,
+    },
+    sdk: {
+      npm: '@ai-sdk/openai-compatible',
+      api: 'https://us.api.fireworks.ai/inference/v1',
+    },
+    providers: ['fireworks'],
+  }),
   model('fireworks/accounts/fireworks/routers/glm-5p3-flex', {
     name: 'GLM 5.3 Flex',
     created: '2026-08-14',
@@ -10042,6 +10839,38 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 0.7,
       output: 2.2,
       cache_read: 0.13,
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/routers/glm-5p3-flex-spot', {
+    name: 'GLM 5.3 Flex Spot',
+    created: '2026-08-14',
+    modalities: {
+      input: ['text'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048573,
+      output: 262144,
+    },
+    cost: {
+      input: 0.35,
+      output: 1.1,
+      cache_read: 0.065,
     },
     providers: ['fireworks'],
   }),
@@ -10106,6 +10935,42 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 2.1,
       output: 6.6,
       cache_read: 0.39,
+    },
+    sdk: {
+      npm: '@ai-sdk/openai-compatible',
+      api: 'https://us.api.fireworks.ai/inference/v1',
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/routers/glm-5p3-us-spot', {
+    name: 'GLM 5.3 Spot (US)',
+    created: '2026-08-14',
+    modalities: {
+      input: ['text'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048573,
+      output: 262144,
+    },
+    cost: {
+      input: 1.05,
+      output: 3.3,
+      cache_read: 0.195,
     },
     sdk: {
       npm: '@ai-sdk/openai-compatible',
@@ -10210,6 +11075,76 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['fireworks'],
   }),
+  model('fireworks/accounts/fireworks/routers/hy4-flash-spot', {
+    name: 'Hy4 flash Spot',
+    created: '2026-11-16',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'high'],
+        },
+        {
+          type: 'budget_tokens',
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 524288,
+      output: 65536,
+    },
+    cost: {
+      input: 0.035,
+      output: 0.1405,
+      cache_read: 0.0015,
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/routers/inkling-2-mini-spot', {
+    name: 'Inkling 2 Mini Spot',
+    created: '2026-11-20',
+    knowledge: '2026-09',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 65536,
+    },
+    cost: {
+      input: 0.075,
+      output: 0.25,
+      cache_read: 0.0075,
+    },
+    providers: ['fireworks'],
+  }),
   model('fireworks/accounts/fireworks/routers/kimi-fast-latest', {
     name: 'Kimi Fast Latest',
     created: '2026-07-16',
@@ -10282,6 +11217,42 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['fireworks'],
   }),
+  model('fireworks/accounts/fireworks/routers/kimi-k3-spot', {
+    name: 'Kimi K3 Spot',
+    created: '2026-07-16',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 1048576,
+    },
+    cost: {
+      input: 1.5,
+      output: 7.5,
+      cache_read: 0.15,
+    },
+    providers: ['fireworks'],
+  }),
   model('fireworks/accounts/fireworks/routers/kimi-k3-us', {
     name: 'Kimi K3 (US)',
     created: '2026-07-16',
@@ -10319,6 +11290,82 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     sdk: {
       npm: '@ai-sdk/openai-compatible',
       api: 'https://us.api.fireworks.ai/inference/v1',
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/routers/kimi-k3-us-spot', {
+    name: 'Kimi K3 Spot (US)',
+    created: '2026-07-16',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 1048576,
+    },
+    cost: {
+      input: 2.25,
+      output: 11.25,
+      cache_read: 0.225,
+    },
+    sdk: {
+      npm: '@ai-sdk/openai-compatible',
+      api: 'https://us.api.fireworks.ai/inference/v1',
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/routers/kimi-k3p1-pro-spot', {
+    name: 'Kimi K3.1 Pro Spot',
+    created: '2026-10-23',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 1048576,
+    },
+    cost: {
+      input: 1,
+      output: 5,
+      cache_read: 0.1,
     },
     providers: ['fireworks'],
   }),
@@ -10398,6 +11445,46 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['fireworks'],
   }),
+  model('fireworks/accounts/fireworks/routers/kimi-k3p1-pro-us-spot', {
+    name: 'Kimi K3.1 Pro Spot (US)',
+    created: '2026-10-23',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 1048576,
+    },
+    cost: {
+      input: 1.25,
+      output: 6.25,
+      cache_read: 0.125,
+    },
+    sdk: {
+      npm: '@ai-sdk/openai-compatible',
+      api: 'https://us.api.fireworks.ai/inference/v1',
+    },
+    providers: ['fireworks'],
+  }),
   model('fireworks/accounts/fireworks/routers/kimi-latest', {
     name: 'Kimi Latest (Kimi K3.1 Pro)',
     created: '2026-10-23',
@@ -10466,6 +11553,105 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['fireworks'],
   }),
+  model('fireworks/accounts/fireworks/routers/muse-spark-open-spot', {
+    name: 'Muse Spark Open Spot',
+    created: '2026-10-15',
+    knowledge: '2026-01-04',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'xhigh'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 131072,
+    },
+    cost: {
+      input: 0.625,
+      output: 2.125,
+      cache_read: 0.075,
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/routers/nemotron-3-ultra-nvfp4-spot', {
+    name: 'Nemotron 3 Ultra 550B A55B Spot',
+    created: '2026-06-04',
+    knowledge: '2025-09',
+    modalities: {
+      input: ['text'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'medium', 'high'],
+        },
+      ],
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 262144,
+      output: 128000,
+    },
+    cost: {
+      input: 0.3,
+      output: 1.2,
+      cache_read: 0.06,
+    },
+    providers: ['fireworks'],
+  }),
+  model('fireworks/accounts/fireworks/routers/nemotron-lightning-3p5-30b-a3b-spot', {
+    name: 'Nemotron 3.5 Lightning 30B A3B Spot',
+    created: '2026-08-11',
+    knowledge: '2025-09',
+    modalities: {
+      input: ['text'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+      ],
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 262144,
+      output: 262144,
+    },
+    cost: {
+      input: 0.025,
+      output: 0.1,
+      cache_read: 0.005,
+    },
+    providers: ['fireworks'],
+  }),
   model('fireworks/accounts/fireworks/routers/qwen-max-latest', {
     name: 'Qwen Max Latest (Qwen3.8 Max)',
     created: '2026-08-03',
@@ -10499,10 +11685,44 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['fireworks'],
   }),
+  model('fireworks/accounts/fireworks/routers/qwen4-max-spot', {
+    name: 'Qwen4 Max Spot',
+    created: '2026-11-16',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'low', 'high', 'xhigh'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 262144,
+      output: 262144,
+    },
+    cost: {
+      input: 0.75,
+      output: 2.25,
+      cache_read: 0.0375,
+    },
+    providers: ['fireworks'],
+  }),
   model('google/deep-research-max-preview-04-2026', {
     name: 'Deep Research Max Preview (Apr-21-2026)',
     created: '2026-04-21',
     knowledge: '2025-01',
+    status: 'beta',
     modalities: {
       input: ['text', 'image', 'video', 'audio', 'pdf'],
       output: ['text', 'image'],
@@ -10530,6 +11750,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     name: 'Deep Research Preview (Apr-21-2026)',
     created: '2026-04-21',
     knowledge: '2025-01',
+    status: 'beta',
     modalities: {
       input: ['text', 'image', 'video', 'audio', 'pdf'],
       output: ['text', 'image'],
@@ -10595,6 +11816,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     name: 'Gemini 3 Flash Preview',
     created: '2025-12-17',
     knowledge: '2025-01',
+    status: 'beta',
     modalities: {
       input: ['text', 'image', 'video', 'audio', 'pdf'],
       output: ['text'],
@@ -10690,6 +11912,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     name: 'Gemini 3.1 Flash Live Preview',
     created: '2026-03-26',
     knowledge: '2025-01',
+    status: 'beta',
     modalities: {
       input: ['text', 'image', 'video', 'audio'],
       output: ['text', 'audio'],
@@ -10721,6 +11944,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     name: 'Gemini 3.1 Pro Preview',
     created: '2026-02-19',
     knowledge: '2025-01',
+    status: 'beta',
     modalities: {
       input: ['text', 'image', 'video', 'audio', 'pdf'],
       output: ['text'],
@@ -10755,6 +11979,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     name: 'Gemini 3.1 Pro Preview Custom Tools',
     created: '2026-02-19',
     knowledge: '2025-01',
+    status: 'beta',
     modalities: {
       input: ['text', 'image', 'video', 'audio', 'pdf'],
       output: ['text'],
@@ -10823,6 +12048,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     name: 'Gemini 3.5 Live Translate Preview',
     created: '2026-06-09',
     knowledge: '2025-01',
+    status: 'beta',
     modalities: {
       input: ['audio'],
       output: ['audio', 'text'],
@@ -10926,40 +12152,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 0.75,
       output: 3.75,
       cache_read: 0.075,
-    },
-    providers: ['google'],
-  }),
-  model('google/gemini-4-argon', {
-    name: 'Gemini 4 Argon',
-    created: '2026-10-13',
-    knowledge: '2026-03',
-    modalities: {
-      input: ['text', 'image', 'video', 'audio', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions', 'audio.transcriptions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'effort',
-          values: ['low', 'medium', 'high'],
-        },
-      ],
-      vision: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 1048576,
-      output: 32768,
-    },
-    cost: {
-      input: 4,
-      output: 20,
-      cache_read: 0.2,
     },
     providers: ['google'],
   }),
@@ -11189,6 +12381,27 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['google'],
   }),
+  model('google/gemini-transcribe-1', {
+    name: 'Gemini Transcribe 1',
+    created: '2026-12-10',
+    modalities: {
+      input: ['audio'],
+      output: ['text'],
+    },
+    operations: ['audio.transcriptions'],
+    capabilities: {
+      streaming: true,
+    },
+    context: {
+      input: 0,
+      output: 0,
+    },
+    cost: {
+      input: 1.25,
+      output: 7.5,
+    },
+    providers: ['google'],
+  }),
   model('google/gemma-4-26b-a4b-it', {
     name: 'Gemma 4 26B A4B IT',
     created: '2026-04-02',
@@ -11252,6 +12465,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('google/lyria-3-clip-preview', {
     name: 'Lyria 3 Clip Preview',
     created: '2026-03-25',
+    status: 'beta',
     modalities: {
       input: ['text', 'image'],
       output: ['text', 'audio'],
@@ -11270,6 +12484,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('google/lyria-3-pro-preview', {
     name: 'Lyria 3 Pro Preview',
     created: '2026-03-25',
+    status: 'beta',
     modalities: {
       input: ['text', 'image'],
       output: ['text', 'audio'],
@@ -11914,6 +13129,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     capabilities: {
       toolCalling: true,
       structuredOutput: true,
+      promptCaching: true,
       streaming: true,
     },
     context: {
@@ -11923,6 +13139,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     cost: {
       input: 0.1,
       output: 0.3,
+      cache_read: 0.01,
     },
     providers: ['mistral'],
   }),
@@ -11937,6 +13154,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     capabilities: {
       toolCalling: true,
       structuredOutput: true,
+      promptCaching: true,
       streaming: true,
     },
     context: {
@@ -11946,6 +13164,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     cost: {
       input: 0.1,
       output: 0.3,
+      cache_read: 0.01,
     },
     providers: ['mistral'],
   }),
@@ -12011,6 +13230,39 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 0.15,
       output: 0.5,
       cache_read: 0.03,
+    },
+    providers: ['mistral'],
+  }),
+  model('mistral/zai-glm-5-4', {
+    name: 'GLM-5.4',
+    created: '2026-11-23',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 128000,
+    },
+    cost: {
+      input: 1.4,
+      output: 4.4,
+      cache_read: 0.14,
     },
     providers: ['mistral'],
   }),
@@ -12526,6 +13778,41 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openai'],
   }),
+  model('openai/gpt-6-luna-healthcare', {
+    name: 'GPT-6 Luna Healthcare',
+    created: '2026-12-11',
+    knowledge: '2026-05-18',
+    modalities: {
+      input: ['text', 'image', 'pdf'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1050000,
+      output: 128000,
+    },
+    cost: {
+      input: 0.1,
+      output: 0.5,
+      cache_read: 0.01,
+      cache_write: 0.125,
+    },
+    providers: ['openai'],
+  }),
   model('openai/gpt-6-sol', {
     name: 'GPT-6 Sol',
     created: '2026-09-22',
@@ -12633,6 +13920,41 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('openai/gpt-6.1-terra', {
     name: 'GPT-6.1 Terra',
     created: '2026-10-26',
+    knowledge: '2026-06-01',
+    modalities: {
+      input: ['text', 'image', 'pdf'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1050000,
+      output: 128000,
+    },
+    cost: {
+      input: 1,
+      output: 5,
+      cache_read: 0.05,
+      cache_write: 1.25,
+    },
+    providers: ['openai'],
+  }),
+  model('openai/gpt-6.1-terra-healthcare', {
+    name: 'GPT-6.1 Terra Healthcare',
+    created: '2026-12-11',
     knowledge: '2026-06-01',
     modalities: {
       input: ['text', 'image', 'pdf'],
@@ -12802,6 +14124,76 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 10,
       cache_read: 0.1,
       cache_write: 2.5,
+    },
+    providers: ['openai'],
+  }),
+  model('openai/gpt-6.3-astra', {
+    name: 'GPT-6.3 Astra',
+    created: '2026-12-11',
+    knowledge: '2026-05-18',
+    modalities: {
+      input: ['text', 'image', 'pdf', 'audio'],
+      output: ['text'],
+    },
+    operations: ['chat.completions', 'audio.transcriptions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1050000,
+      output: 128000,
+    },
+    cost: {
+      input: 8,
+      output: 40,
+      cache_read: 0.4,
+      cache_write: 10,
+    },
+    providers: ['openai'],
+  }),
+  model('openai/gpt-6.3-astra-healthcare', {
+    name: 'GPT-6.3 Astra Healthcare',
+    created: '2026-12-11',
+    knowledge: '2026-05-18',
+    modalities: {
+      input: ['text', 'image', 'pdf', 'audio'],
+      output: ['text'],
+    },
+    operations: ['chat.completions', 'audio.transcriptions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1050000,
+      output: 128000,
+    },
+    cost: {
+      input: 8,
+      output: 40,
+      cache_read: 0.4,
+      cache_write: 10,
     },
     providers: ['openai'],
   }),
@@ -13047,12 +14439,45 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 1048576,
-      output: 384000,
+      output: 393216,
     },
     cost: {
-      input: 0.02,
-      output: 0.2,
-      cache_read: 0.001,
+      input: 0.15,
+      output: 0.6,
+      cache_read: 0.003,
+    },
+    providers: ['openrouter'],
+  }),
+  model('openrouter/~deepseek/deepseek-flash-latest:tee', {
+    name: 'DeepSeek Flash Latest (TEE)',
+    created: '2026-09-14',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 943718,
+    },
+    cost: {
+      input: 0.3,
+      output: 1.2,
+      cache_read: 0.006,
     },
     providers: ['openrouter'],
   }),
@@ -13082,9 +14507,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 393216,
     },
     cost: {
-      input: 0.0999,
-      output: 4.4,
-      cache_read: 0.0999,
+      input: 0.66,
+      output: 1.98,
+      cache_read: 0.022,
     },
     providers: ['openrouter'],
   }),
@@ -13111,12 +14536,12 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 1048576,
-      output: 943718,
+      output: 384000,
     },
     cost: {
-      input: 0.0456,
-      output: 0.27,
-      cache_read: 0.035,
+      input: 0.06,
+      output: 0.18,
+      cache_read: 0.015,
     },
     providers: ['openrouter'],
   }),
@@ -13247,7 +14672,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 1048576,
-      output: 65536,
+      output: 943718,
     },
     cost: {
       input: 3,
@@ -13319,9 +14744,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 943718,
     },
     cost: {
-      input: 0.1453,
-      output: 12.2894,
-      cache_read: 0.14,
+      input: 0.192,
+      output: 15.9,
+      cache_read: 0.182,
     },
     providers: ['openrouter'],
   }),
@@ -13349,12 +14774,12 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 1048576,
-      output: 943718,
+      output: 693000,
     },
     cost: {
-      input: 0.2403,
-      output: 8.1523,
-      cache_read: 0.2,
+      input: 0.21,
+      output: 8.1,
+      cache_read: 0.18,
     },
     providers: ['openrouter'],
   }),
@@ -13362,10 +14787,10 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     name: 'GPT Astra Latest',
     created: '2026-09-11',
     modalities: {
-      input: ['pdf', 'image', 'text'],
+      input: ['pdf', 'image', 'text', 'audio'],
       output: ['text'],
     },
-    operations: ['chat.completions'],
+    operations: ['chat.completions', 'audio.transcriptions'],
     capabilities: {
       toolCalling: true,
       structuredOutput: true,
@@ -13561,7 +14986,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 2,
       output: 6,
       cache_read: 0.5,
-      cache_write: 0,
     },
     providers: ['openrouter'],
   }),
@@ -13592,17 +15016,17 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 131072,
     },
     cost: {
-      input: 0.0356,
-      output: 0.0815,
-      cache_read: 0.03,
+      input: 0.074,
+      output: 0.24,
+      cache_read: 0.02,
     },
     providers: ['openrouter'],
   }),
-  model('openrouter/~z-ai/glm-latest', {
-    name: 'GLM Latest',
-    created: '2026-08-19',
+  model('openrouter/~z-ai/glm-flash-latest:tee', {
+    name: 'GLM Flash Latest (TEE)',
+    created: '2026-08-27',
     modalities: {
-      input: ['text'],
+      input: ['text', 'image', 'video'],
       output: ['text'],
     },
     operations: ['chat.completions'],
@@ -13616,17 +15040,51 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
           values: ['low', 'high', 'max'],
         },
       ],
+      vision: true,
       promptCaching: true,
       streaming: true,
     },
     context: {
       input: 1048576,
-      output: 131072,
+      output: 943718,
     },
     cost: {
-      input: 0.0698,
-      output: 1.32,
-      cache_read: 0.0703,
+      input: 0.08,
+      output: 0.5,
+      cache_read: 0.012,
+    },
+    providers: ['openrouter'],
+  }),
+  model('openrouter/~z-ai/glm-latest', {
+    name: 'GLM Latest',
+    created: '2026-08-19',
+    modalities: {
+      input: ['text', 'image', 'video'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 943718,
+    },
+    cost: {
+      input: 1.4,
+      output: 4.4,
+      cache_read: 0.26,
     },
     providers: ['openrouter'],
   }),
@@ -13822,6 +15280,39 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openrouter'],
   }),
+  model('openrouter/amazon/ergo-1.0:tee', {
+    name: 'Amazon Ergo (TEE)',
+    created: '2026-12-01',
+    knowledge: '2026-05',
+    modalities: {
+      input: ['text'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 131072,
+    },
+    cost: {
+      input: 0.6375,
+      output: 1.9875,
+      cache_read: 0.021356,
+    },
+    providers: ['openrouter'],
+  }),
   model('openrouter/amazon/nova-2-lite-v1', {
     name: 'Nova 2 Lite',
     created: '2025-12-02',
@@ -13847,8 +15338,8 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 65535,
     },
     cost: {
-      input: 0.3,
-      output: 2.5,
+      input: 0.33,
+      output: 2.75,
     },
     providers: ['openrouter'],
   }),
@@ -13920,31 +15411,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     cost: {
       input: 0.8,
       output: 3.2,
-    },
-    providers: ['openrouter'],
-  }),
-  model('openrouter/anthracite-org/magnum-v4-72b', {
-    name: 'Magnum v4 72B',
-    created: '2024-10-22',
-    knowledge: '2024-06-30',
-    modalities: {
-      input: ['text'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      structuredOutput: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 32768,
-      output: 4096,
-    },
-    cost: {
-      input: 2.5,
-      output: 5,
-      cache_read: 2.5,
     },
     providers: ['openrouter'],
   }),
@@ -14119,39 +15585,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 0.5,
       cache_read: 0.01,
       cache_write: 0.125,
-    },
-    providers: ['openrouter'],
-  }),
-  model('openrouter/anthropic/claude-opus-4.1', {
-    name: 'Claude Opus 4.1 (latest)',
-    created: '2025-08-05',
-    knowledge: '2025-03-31',
-    modalities: {
-      input: ['text', 'image', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'toggle',
-        },
-      ],
-      vision: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 200000,
-      output: 32000,
-    },
-    cost: {
-      input: 15,
-      output: 75,
-      cache_read: 1.5,
-      cache_write: 18.75,
     },
     providers: ['openrouter'],
   }),
@@ -14506,8 +15939,8 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openrouter'],
   }),
-  model('openrouter/baidu/ernie-5.5-flash-preview:free', {
-    name: 'ERNIE-5.5-Flash-Preview (free)',
+  model('openrouter/baidu/ernie-5.5-flash-preview', {
+    name: 'ERNIE-5.5-Flash-Preview',
     created: '2026-11-10',
     modalities: {
       input: ['text'],
@@ -14524,6 +15957,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
           values: ['none', 'low', 'medium', 'high'],
         },
       ],
+      promptCaching: true,
       streaming: true,
     },
     context: {
@@ -14531,8 +15965,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 921600,
     },
     cost: {
-      input: 0,
-      output: 0,
+      input: 0.28,
+      output: 1.13,
+      cache_read: 0.028,
     },
     providers: ['openrouter'],
   }),
@@ -14590,7 +16025,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 262144,
-      output: 256000,
+      output: 262144,
     },
     cost: {
       input: 0.5,
@@ -14928,6 +16363,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       toolCalling: true,
       structuredOutput: true,
       reasoning: true,
+      promptCaching: true,
       streaming: true,
     },
     context: {
@@ -14936,7 +16372,8 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     cost: {
       input: 0.5,
-      output: 2.18,
+      output: 2.15,
+      cache_read: 0.35,
     },
     providers: ['openrouter'],
   }),
@@ -14992,12 +16429,12 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 163840,
-      output: 64000,
+      output: 65536,
     },
     cost: {
-      input: 0.26,
-      output: 0.38,
-      cache_read: 0.13,
+      input: 0.28,
+      output: 0.42,
+      cache_read: 0.028,
     },
     providers: ['openrouter'],
   }),
@@ -15054,12 +16491,12 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 1048576,
-      output: 384000,
+      output: 393216,
     },
     cost: {
-      input: 0.12,
-      output: 0.17,
-      cache_read: 0.024,
+      input: 0.09,
+      output: 0.18,
+      cache_read: 0.018,
     },
     providers: ['openrouter'],
   }),
@@ -15090,9 +16527,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 384000,
     },
     cost: {
-      input: 0.0456,
-      output: 0.27,
-      cache_read: 0.035,
+      input: 0.06,
+      output: 0.18,
+      cache_read: 0.015,
     },
     providers: ['openrouter'],
   }),
@@ -15156,9 +16593,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 393216,
     },
     cost: {
-      input: 0.75386,
-      output: 1.5099,
-      cache_read: 0.21,
+      input: 0.49024,
+      output: 1.5027,
+      cache_read: 0.23,
     },
     providers: ['openrouter'],
   }),
@@ -15185,12 +16622,12 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 1048576,
-      output: 384000,
+      output: 393216,
     },
     cost: {
-      input: 0.111,
-      output: 4.3,
-      cache_read: 0.097,
+      input: 0.66,
+      output: 1.98,
+      cache_read: 0.022,
     },
     providers: ['openrouter'],
   }),
@@ -15222,8 +16659,8 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 384000,
     },
     cost: {
-      input: 0.051,
-      output: 0.567,
+      input: 0.05,
+      output: 0.48,
       cache_read: 0.018,
     },
     providers: ['openrouter'],
@@ -15256,9 +16693,77 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 384000,
     },
     cost: {
-      input: 0.02,
-      output: 0.2,
-      cache_read: 0.001,
+      input: 0.045,
+      output: 0.25,
+      cache_read: 0.0025,
+    },
+    providers: ['openrouter'],
+  }),
+  model('openrouter/deepseek/deepseek-v4.1-flash-1017:tee', {
+    name: 'DeepSeek V4.1 Flash 1017 (TEE)',
+    created: '2026-10-17',
+    knowledge: '2025-05',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 384000,
+    },
+    cost: {
+      input: 0.3,
+      output: 1.2,
+      cache_read: 0.006,
+    },
+    providers: ['openrouter'],
+  }),
+  model('openrouter/deepseek/deepseek-v4.1-flash-1214', {
+    name: 'DeepSeek V4.1 Flash 1214',
+    created: '2026-12-14',
+    knowledge: '2025-05',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 393216,
+    },
+    cost: {
+      input: 0.15,
+      output: 0.6,
+      cache_read: 0.003,
     },
     providers: ['openrouter'],
   }),
@@ -15327,12 +16832,12 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openrouter'],
   }),
-  model('openrouter/google/gemini-2.5-pro-preview', {
-    name: 'Gemini 2.5 Pro Preview 06-05',
-    created: '2025-06-05',
-    knowledge: '2025-01-31',
+  model('openrouter/google/gemini-2.5-flash-lite', {
+    name: 'Gemini 2.5 Flash-Lite',
+    created: '2025-07-22',
+    knowledge: '2025-01',
     modalities: {
-      input: ['pdf', 'image', 'text', 'audio'],
+      input: ['text', 'image', 'audio', 'video', 'pdf'],
       output: ['text'],
     },
     operations: ['chat.completions', 'audio.transcriptions'],
@@ -15342,9 +16847,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       reasoning: true,
       reasoningOptions: [
         {
-          type: 'budget_tokens',
-          min: 128,
-          max: 32768,
+          type: 'toggle',
         },
       ],
       vision: true,
@@ -15353,13 +16856,13 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 1048576,
-      output: 65536,
+      output: 65535,
     },
     cost: {
-      input: 1.25,
-      output: 10,
-      cache_read: 0.125,
-      cache_write: 0.375,
+      input: 0.1,
+      output: 0.4,
+      cache_read: 0.01,
+      cache_write: 0.083333,
     },
     providers: ['openrouter'],
   }),
@@ -15401,41 +16904,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('openrouter/google/gemini-3.1-flash-lite', {
     name: 'Gemini 3.1 Flash Lite',
     created: '2026-05-07',
-    knowledge: '2025-01',
-    modalities: {
-      input: ['text', 'image', 'video', 'audio', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions', 'audio.transcriptions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'effort',
-          values: ['none', 'minimal', 'low', 'medium', 'high'],
-        },
-      ],
-      vision: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 1048576,
-      output: 65536,
-    },
-    cost: {
-      input: 0.25,
-      output: 1.5,
-      cache_read: 0.025,
-      cache_write: 0.083333,
-    },
-    providers: ['openrouter'],
-  }),
-  model('openrouter/google/gemini-3.1-flash-lite-preview', {
-    name: 'Gemini 3.1 Flash Lite Preview',
-    created: '2026-03-03',
     knowledge: '2025-01',
     modalities: {
       input: ['text', 'image', 'video', 'audio', 'pdf'],
@@ -15605,76 +17073,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 2.5,
       cache_read: 0.03,
       cache_write: 0.083333,
-    },
-    providers: ['openrouter'],
-  }),
-  model('openrouter/google/gemini-3.6-flash', {
-    name: 'Gemini 3.6 Flash',
-    created: '2026-07-21',
-    knowledge: '2026-03',
-    modalities: {
-      input: ['text', 'image', 'video', 'audio', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions', 'audio.transcriptions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'effort',
-          values: ['minimal', 'low', 'medium', 'high'],
-        },
-      ],
-      vision: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 1048576,
-      output: 65536,
-    },
-    cost: {
-      input: 0.75,
-      output: 3.75,
-      cache_read: 0.075,
-      cache_write: 0.041667,
-    },
-    providers: ['openrouter'],
-  }),
-  model('openrouter/google/gemini-3.7-flash', {
-    name: 'Gemini 3.7 Flash',
-    created: '2026-08-13',
-    knowledge: '2026-03',
-    modalities: {
-      input: ['text', 'image', 'video', 'audio', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions', 'audio.transcriptions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'effort',
-          values: ['low', 'medium', 'high'],
-        },
-      ],
-      vision: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 1048576,
-      output: 65536,
-    },
-    cost: {
-      input: 0.75,
-      output: 3.75,
-      cache_read: 0.075,
-      cache_write: 0.041667,
     },
     providers: ['openrouter'],
   }),
@@ -15913,17 +17311,15 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       toolCalling: true,
       structuredOutput: true,
       vision: true,
-      promptCaching: true,
       streaming: true,
     },
     context: {
       input: 131072,
-      output: 131072,
+      output: 16384,
     },
     cost: {
       input: 0.08,
-      output: 0.45,
-      cache_read: 0.04,
+      output: 0.16,
     },
     providers: ['openrouter'],
   }),
@@ -15977,9 +17373,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 32768,
     },
     cost: {
-      input: 0.0765,
-      output: 0.255,
-      cache_read: 0.0425,
+      input: 0.09,
+      output: 0.27,
+      cache_read: 0.045,
     },
     providers: ['openrouter'],
   }),
@@ -16009,6 +17405,38 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     cost: {
       input: 0,
       output: 0,
+    },
+    providers: ['openrouter'],
+  }),
+  model('openrouter/google/gemma-4-26b-a4b-it:tee', {
+    name: 'Gemma 4 26B A4B  (TEE)',
+    created: '2026-04-02',
+    modalities: {
+      input: ['image', 'text', 'video'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 262144,
+      output: 65536,
+    },
+    cost: {
+      input: 0.032,
+      output: 0.117,
+      cache_read: 0.00864,
     },
     providers: ['openrouter'],
   }),
@@ -16073,6 +17501,39 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openrouter'],
   }),
+  model('openrouter/google/gemma-4-31b-it:tee', {
+    name: 'Gemma 4 31B (TEE)',
+    created: '2026-04-02',
+    knowledge: '2025-01',
+    modalities: {
+      input: ['image', 'text', 'video'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 131072,
+      output: 65536,
+    },
+    cost: {
+      input: 0.096,
+      output: 0.296,
+      cache_read: 0.05664,
+    },
+    providers: ['openrouter'],
+  }),
   model('openrouter/gryphe/mythomax-l2-13b', {
     name: 'MythoMax L2 13B',
     created: '2023-08-10',
@@ -16083,17 +17544,15 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     operations: ['chat.completions'],
     capabilities: {
       structuredOutput: true,
-      promptCaching: true,
       streaming: true,
     },
     context: {
-      input: 8192,
+      input: 4096,
       output: 3200,
     },
     cost: {
-      input: 0.3,
-      output: 0.5,
-      cache_read: 0.2,
+      input: 0.08,
+      output: 0.11,
     },
     providers: ['openrouter'],
   }),
@@ -16160,38 +17619,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openrouter'],
   }),
-  model('openrouter/inclusionai/ling-3.0-flash-vl', {
-    name: 'Ling 3.0 Flash VL',
-    created: '2026-09-10',
-    modalities: {
-      input: ['text', 'image', 'video'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'toggle',
-        },
-      ],
-      vision: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 131072,
-      output: 32768,
-    },
-    cost: {
-      input: 0.06,
-      output: 0.18,
-      cache_read: 0.012,
-    },
-    providers: ['openrouter'],
-  }),
   model('openrouter/inclusionai/ling-3.1-flash', {
     name: 'Ling 3.1 Flash',
     created: '2026-09-29',
@@ -16225,7 +17652,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   }),
   model('openrouter/inclusionai/ling-3.2-air', {
     name: 'Ling 3.2 Air',
-    created: '2026-11-25',
+    created: '2026-11-24',
     modalities: {
       input: ['text', 'image'],
       output: ['text'],
@@ -16276,45 +17703,13 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       streaming: true,
     },
     context: {
-      input: 1048576,
-      output: 262144,
+      input: 262144,
+      output: 32768,
     },
     cost: {
       input: 0.3,
       output: 0.9,
       cache_read: 0.06,
-    },
-    providers: ['openrouter'],
-  }),
-  model('openrouter/inclusionai/lingsante-3.1-air-vl', {
-    name: 'LingSante 3.1 Air VL',
-    created: '2026-11-19',
-    modalities: {
-      input: ['text', 'image'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'toggle',
-        },
-      ],
-      vision: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 131072,
-      output: 32768,
-    },
-    cost: {
-      input: 0.06,
-      output: 0.18,
-      cache_read: 0.012,
     },
     providers: ['openrouter'],
   }),
@@ -16425,7 +17820,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   }),
   model('openrouter/liquid/lfm-3-1.7b', {
     name: 'LFM3-1.7B',
-    created: '2026-11-06',
+    created: '2026-10-27',
     modalities: {
       input: ['text'],
       output: ['text'],
@@ -16451,7 +17846,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   }),
   model('openrouter/liquid/lfm-3-1.7b:free', {
     name: 'LFM3-1.7B (free)',
-    created: '2026-11-06',
+    created: '2026-10-27',
     modalities: {
       input: ['text'],
       output: ['text'],
@@ -16470,30 +17865,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     cost: {
       input: 0,
       output: 0,
-    },
-    providers: ['openrouter'],
-  }),
-  model('openrouter/mancer/weaver', {
-    name: 'Weaver (alpha)',
-    created: '2023-08-02',
-    knowledge: '2023-06-30',
-    modalities: {
-      input: ['text'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 8000,
-      output: 6000,
-    },
-    cost: {
-      input: 0.3,
-      output: 0.5,
-      cache_read: 0.3,
     },
     providers: ['openrouter'],
   }),
@@ -16699,7 +18070,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 0.1,
       output: 0.5,
       cache_read: 0.004,
-      cache_write: 0.125,
     },
     providers: ['openrouter'],
   }),
@@ -16728,12 +18098,12 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 131072,
-      output: 16384,
+      output: 131072,
     },
     cost: {
-      input: 0.3,
-      output: 1.2,
-      cache_read: 0.04,
+      input: 0.13,
+      output: 0.9,
+      cache_read: 0.02,
     },
     providers: ['openrouter'],
   }),
@@ -17041,12 +18411,12 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 1048576,
-      output: 262144,
+      output: 512000,
     },
     cost: {
-      input: 0.23,
-      output: 0.96,
-      cache_read: 0.05,
+      input: 0.3,
+      output: 1.2,
+      cache_read: 0.06,
     },
     providers: ['openrouter'],
   }),
@@ -17074,7 +18444,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 1048576,
-      output: 131072,
+      output: 524288,
     },
     cost: {
       input: 0.075,
@@ -17083,54 +18453,35 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openrouter'],
   }),
-  model('openrouter/mistralai/codestral-2508', {
-    name: 'Codestral 25.08',
-    created: '2025-07-30',
+  model('openrouter/minimax/minimax-m4', {
+    name: 'MiniMax-M4',
+    created: '2026-12-03',
     modalities: {
-      input: ['text', 'pdf'],
+      input: ['text', 'image', 'video'],
       output: ['text'],
     },
     operations: ['chat.completions'],
     capabilities: {
       toolCalling: true,
-      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      vision: true,
       promptCaching: true,
       streaming: true,
     },
     context: {
-      input: 256000,
-      output: 204800,
+      input: 1000000,
+      output: 524288,
     },
     cost: {
-      input: 0.3,
-      output: 0.9,
-      cache_read: 0.03,
-    },
-    providers: ['openrouter'],
-  }),
-  model('openrouter/mistralai/devstral-2512', {
-    name: 'Devstral 2',
-    created: '2025-12-09',
-    knowledge: '2025-12',
-    modalities: {
-      input: ['text', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 262144,
-      output: 209715,
-    },
-    cost: {
-      input: 0.4,
-      output: 2,
-      cache_read: 0.04,
+      input: 0.8,
+      output: 3.1,
+      cache_read: 0.05,
     },
     providers: ['openrouter'],
   }),
@@ -17209,58 +18560,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 0.15,
       output: 0.15,
       cache_read: 0.015,
-    },
-    providers: ['openrouter'],
-  }),
-  model('openrouter/mistralai/mistral-large', {
-    name: 'Mistral Large',
-    created: '2024-02-26',
-    knowledge: '2024-11-30',
-    modalities: {
-      input: ['text', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 128000,
-      output: 102400,
-    },
-    cost: {
-      input: 2,
-      output: 6,
-      cache_read: 0.2,
-    },
-    providers: ['openrouter'],
-  }),
-  model('openrouter/mistralai/mistral-large-2407', {
-    name: 'Mistral Large 2407',
-    created: '2024-07-24',
-    knowledge: '2024-03-31',
-    modalities: {
-      input: ['text', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 131072,
-      output: 104857,
-    },
-    cost: {
-      input: 2,
-      output: 6,
-      cache_read: 0.2,
     },
     providers: ['openrouter'],
   }),
@@ -17345,32 +18644,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     cost: {
       input: 0.029,
       output: 0.03,
-    },
-    providers: ['openrouter'],
-  }),
-  model('openrouter/mistralai/mistral-saba', {
-    name: 'Saba',
-    created: '2025-02-17',
-    knowledge: '2024-09-30',
-    modalities: {
-      input: ['text', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 32768,
-      output: 26214,
-    },
-    cost: {
-      input: 0.2,
-      output: 0.6,
-      cache_read: 0.02,
     },
     providers: ['openrouter'],
   }),
@@ -17472,38 +18745,12 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       streaming: true,
     },
     context: {
-      input: 256000,
+      input: 131072,
       output: 16384,
     },
     cost: {
       input: 0.075,
       output: 0.2,
-    },
-    providers: ['openrouter'],
-  }),
-  model('openrouter/mistralai/mixtral-8x22b-instruct', {
-    name: 'Mixtral 8x22B Instruct',
-    created: '2024-04-17',
-    knowledge: '2024-01-31',
-    modalities: {
-      input: ['text', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 65536,
-      output: 52428,
-    },
-    cost: {
-      input: 2,
-      output: 6,
-      cache_read: 0.2,
     },
     providers: ['openrouter'],
   }),
@@ -17573,15 +18820,17 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
         },
       ],
       vision: true,
+      promptCaching: true,
       streaming: true,
     },
     context: {
       input: 262144,
-      output: 131072,
+      output: 262144,
     },
     cost: {
-      input: 0.6,
-      output: 3,
+      input: 0.5,
+      output: 2.5,
+      cache_read: 0.15,
     },
     providers: ['openrouter'],
   }),
@@ -17674,7 +18923,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     cost: {
       input: 0.192,
-      output: 16,
+      output: 15.9,
       cache_read: 0.182,
     },
     providers: ['openrouter'],
@@ -17703,11 +18952,11 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 1048576,
-      output: 1048576,
+      output: 770000,
     },
     cost: {
-      input: 0.253,
-      output: 8.8,
+      input: 0.21,
+      output: 8.1,
       cache_read: 0.18,
     },
     providers: ['openrouter'],
@@ -17943,11 +19192,11 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 262144,
-      output: 128000,
+      output: 16384,
     },
     cost: {
       input: 0.5,
-      output: 2.15,
+      output: 2.2,
       cache_read: 0.1,
     },
     providers: ['openrouter'],
@@ -18011,9 +19260,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 262144,
     },
     cost: {
-      input: 0.05,
-      output: 0.16,
-      cache_read: 0.01,
+      input: 0.03,
+      output: 0.15,
+      cache_read: 0.006,
     },
     providers: ['openrouter'],
   }),
@@ -18108,81 +19357,10 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openrouter'],
   }),
-  model('openrouter/openai/gpt-3.5-turbo-0613', {
-    name: 'GPT-3.5 Turbo (older v0613)',
-    created: '2024-01-25',
-    knowledge: '2021-09-30',
-    modalities: {
-      input: ['text'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      streaming: true,
-    },
-    context: {
-      input: 4095,
-      output: 3685,
-    },
-    cost: {
-      input: 1,
-      output: 2,
-    },
-    providers: ['openrouter'],
-  }),
-  model('openrouter/openai/gpt-3.5-turbo-16k', {
-    name: 'GPT-3.5 Turbo 16k',
-    created: '2023-08-28',
-    knowledge: '2021-09-30',
-    modalities: {
-      input: ['text'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      streaming: true,
-    },
-    context: {
-      input: 16385,
-      output: 4096,
-    },
-    cost: {
-      input: 3,
-      output: 4,
-    },
-    providers: ['openrouter'],
-  }),
-  model('openrouter/openai/gpt-4', {
-    name: 'GPT-4',
-    created: '2023-11-06',
-    knowledge: '2023-11',
-    modalities: {
-      input: ['text'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      streaming: true,
-    },
-    context: {
-      input: 8191,
-      output: 4096,
-    },
-    cost: {
-      input: 30,
-      output: 60,
-    },
-    providers: ['openrouter'],
-  }),
   model('openrouter/openai/gpt-4.1', {
     name: 'GPT-4.1',
     created: '2025-04-14',
-    knowledge: '2024-04',
+    knowledge: '2024-06',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -18206,37 +19384,10 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openrouter'],
   }),
-  model('openrouter/openai/gpt-4.1-mini', {
-    name: 'GPT-4.1 mini',
-    created: '2025-04-14',
-    knowledge: '2024-04',
-    modalities: {
-      input: ['text', 'image', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      vision: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 1047576,
-      output: 32768,
-    },
-    cost: {
-      input: 0.4,
-      output: 1.6,
-      cache_read: 0.1,
-    },
-    providers: ['openrouter'],
-  }),
   model('openrouter/openai/gpt-4.1-nano', {
     name: 'GPT-4.1 nano',
     created: '2025-04-14',
-    knowledge: '2024-04',
+    knowledge: '2024-06',
     modalities: {
       input: ['image', 'text', 'pdf'],
       output: ['text'],
@@ -18263,7 +19414,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('openrouter/openai/gpt-4o', {
     name: 'GPT-4o',
     created: '2024-05-13',
-    knowledge: '2023-09',
+    knowledge: '2023-10',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -18287,35 +19438,10 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openrouter'],
   }),
-  model('openrouter/openai/gpt-4o-2024-05-13', {
-    name: 'GPT-4o (2024-05-13)',
-    created: '2024-05-13',
-    knowledge: '2023-09',
-    modalities: {
-      input: ['text', 'image', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      vision: true,
-      streaming: true,
-    },
-    context: {
-      input: 128000,
-      output: 4096,
-    },
-    cost: {
-      input: 5,
-      output: 15,
-    },
-    providers: ['openrouter'],
-  }),
   model('openrouter/openai/gpt-4o-2024-08-06', {
     name: 'GPT-4o (2024-08-06)',
     created: '2024-08-06',
-    knowledge: '2023-09',
+    knowledge: '2023-10',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -18342,7 +19468,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('openrouter/openai/gpt-4o-2024-11-20', {
     name: 'GPT-4o (2024-11-20)',
     created: '2024-11-20',
-    knowledge: '2023-09',
+    knowledge: '2023-10',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -18369,7 +19495,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('openrouter/openai/gpt-4o-mini', {
     name: 'GPT-4o mini',
     created: '2024-07-18',
-    knowledge: '2023-09',
+    knowledge: '2023-10',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -18396,7 +19522,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('openrouter/openai/gpt-4o-mini-2024-07-18', {
     name: 'GPT-4o-mini (2024-07-18)',
     created: '2024-07-18',
-    knowledge: '2023-09',
+    knowledge: '2023-10',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -19590,6 +20716,41 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openrouter'],
   }),
+  model('openrouter/openai/gpt-6.3-astra', {
+    name: 'GPT-6.3 Astra',
+    created: '2026-12-11',
+    knowledge: '2026-05-18',
+    modalities: {
+      input: ['text', 'image', 'pdf', 'audio'],
+      output: ['text'],
+    },
+    operations: ['chat.completions', 'audio.transcriptions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1050000,
+      output: 128000,
+    },
+    cost: {
+      input: 8,
+      output: 40,
+      cache_read: 0.4,
+      cache_write: 10,
+    },
+    providers: ['openrouter'],
+  }),
   model('openrouter/openai/gpt-chat-latest', {
     name: 'GPT Chat Latest',
     created: '2026-05-05',
@@ -19635,7 +20796,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
           values: ['low', 'medium', 'high'],
         },
       ],
-      promptCaching: true,
       streaming: true,
     },
     context: {
@@ -19643,9 +20803,8 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 131072,
     },
     cost: {
-      input: 0.03,
-      output: 0.187,
-      cache_read: 0.03,
+      input: 0.09,
+      output: 0.36,
     },
     providers: ['openrouter'],
   }),
@@ -19673,12 +20832,12 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 131072,
-      output: 65536,
+      output: 131072,
     },
     cost: {
-      input: 0.17,
-      output: 0.36,
-      cache_read: 0.09,
+      input: 0.03,
+      output: 0.13,
+      cache_read: 0.03,
     },
     providers: ['openrouter'],
   }),
@@ -19763,7 +20922,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 1048576,
-      output: 943718,
+      output: 131072,
     },
     cost: {
       input: 0.07,
@@ -20157,7 +21316,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     capabilities: {
       toolCalling: true,
       structuredOutput: true,
-      promptCaching: true,
       streaming: true,
     },
     context: {
@@ -20165,9 +21323,8 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 16384,
     },
     cost: {
-      input: 0.14,
-      output: 0.8,
-      cache_read: 0.05,
+      input: 0.09,
+      output: 0.55,
     },
     providers: ['openrouter'],
   }),
@@ -20297,8 +21454,8 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 65536,
     },
     cost: {
-      input: 0.07,
-      output: 0.28,
+      input: 0.15,
+      output: 0.6,
     },
     providers: ['openrouter'],
   }),
@@ -20363,17 +21520,15 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     capabilities: {
       toolCalling: true,
       structuredOutput: true,
-      promptCaching: true,
       streaming: true,
     },
     context: {
       input: 262144,
-      output: 32768,
+      output: 16384,
     },
     cost: {
-      input: 0.1,
+      input: 0.09,
       output: 1.1,
-      cache_read: 0.07,
     },
     providers: ['openrouter'],
   }),
@@ -20394,12 +21549,12 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 262144,
-      output: 32768,
+      output: 16384,
     },
     cost: {
-      input: 0.21,
-      output: 1.9,
-      cache_read: 0.1,
+      input: 0.2,
+      output: 0.88,
+      cache_read: 0.11,
     },
     providers: ['openrouter'],
   }),
@@ -20513,6 +21668,38 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openrouter'],
   }),
+  model('openrouter/qwen/qwen3.5-27b:tee', {
+    name: 'Qwen3.5-27B (TEE)',
+    created: '2026-02-23',
+    modalities: {
+      input: ['text', 'image', 'video'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 262144,
+      output: 65536,
+    },
+    cost: {
+      input: 0.18,
+      output: 1.5,
+      cache_read: 0.045,
+    },
+    providers: ['openrouter'],
+  }),
   model('openrouter/qwen/qwen3.5-35b-a3b', {
     name: 'Qwen3.5 35B-A3B',
     created: '2026-02-23',
@@ -20536,10 +21723,10 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 262144,
-      output: 81920,
+      output: 65536,
     },
     cost: {
-      input: 0.14,
+      input: 0.15,
       output: 1,
       cache_read: 0.05,
     },
@@ -20568,12 +21755,12 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 262144,
-      output: 65536,
+      output: 64000,
     },
     cost: {
-      input: 0.5,
+      input: 0.6,
       output: 3.6,
-      cache_read: 0.3,
+      cache_read: 0.12,
     },
     providers: ['openrouter'],
   }),
@@ -20686,6 +21873,36 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
         },
       ],
       vision: true,
+      streaming: true,
+    },
+    context: {
+      input: 262144,
+      output: 81920,
+    },
+    cost: {
+      input: 0.32,
+      output: 3.2,
+    },
+    providers: ['openrouter'],
+  }),
+  model('openrouter/qwen/qwen3.6-27b:tee', {
+    name: 'Qwen3.6 27B (TEE)',
+    created: '2026-04-22',
+    modalities: {
+      input: ['text', 'image', 'video'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+      ],
+      vision: true,
       promptCaching: true,
       streaming: true,
     },
@@ -20694,9 +21911,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 65536,
     },
     cost: {
-      input: 0.25,
-      output: 2,
-      cache_read: 0.025,
+      input: 0.249,
+      output: 2.43,
+      cache_read: 0.09462,
     },
     providers: ['openrouter'],
   }),
@@ -20726,9 +21943,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 65536,
     },
     cost: {
-      input: 0.1,
-      output: 0.89,
-      cache_read: 0.035,
+      input: 0.12,
+      output: 0.9,
+      cache_read: 0.108,
     },
     providers: ['openrouter'],
   }),
@@ -20953,9 +22170,42 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 131072,
     },
     cost: {
+      input: 0.035,
+      output: 1.5,
+      cache_read: 0.0175,
+    },
+    providers: ['openrouter'],
+  }),
+  model('openrouter/qwen/qwen3.8-27b:tee', {
+    name: 'Qwen3.8 27B (TEE)',
+    created: '2026-08-14',
+    modalities: {
+      input: ['text', 'image', 'video'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'low', 'medium', 'xhigh'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 262144,
+      output: 65536,
+    },
+    cost: {
       input: 0.06,
-      output: 1.96,
-      cache_read: 0.059,
+      output: 1.25,
+      cache_read: 0.01632,
     },
     providers: ['openrouter'],
   }),
@@ -20991,6 +22241,42 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 0.15,
       output: 0.47,
       cache_read: 0.016,
+      cache_write: 0.2,
+    },
+    providers: ['openrouter'],
+  }),
+  model('openrouter/qwen/qwen3.8-flash-next', {
+    name: 'Qwen3.8 Flash Next',
+    created: '2026-08-27',
+    modalities: {
+      input: ['text', 'image', 'video'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+        {
+          type: 'budget_tokens',
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 262144,
+      output: 32768,
+    },
+    cost: {
+      input: 0.15,
+      output: 0.5,
+      cache_read: 0.03,
     },
     providers: ['openrouter'],
   }),
@@ -21024,6 +22310,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 2,
       output: 6,
       cache_read: 0.25,
+      cache_write: 2.5,
     },
     providers: ['openrouter'],
   }),
@@ -21095,6 +22382,72 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openrouter'],
   }),
+  model('openrouter/qwen/qwen4-35b-a3b', {
+    name: 'Qwen4 35B-A3B',
+    created: '2026-12-04',
+    modalities: {
+      input: ['text', 'image', 'video'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'low', 'high', 'xhigh'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 65536,
+    },
+    cost: {
+      input: 0.024,
+      output: 0.144,
+      cache_read: 0.0012,
+    },
+    providers: ['openrouter'],
+  }),
+  model('openrouter/qwen/qwen4-35b-a3b:tee', {
+    name: 'Qwen4 35B A3B (TEE)',
+    created: '2026-12-04',
+    modalities: {
+      input: ['text', 'image', 'video'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'low', 'high', 'xhigh'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 65536,
+    },
+    cost: {
+      input: 0.029,
+      output: 0.175,
+      cache_read: 0.00145,
+    },
+    providers: ['openrouter'],
+  }),
   model('openrouter/qwen/qwen4-max', {
     name: 'Qwen4 Max',
     created: '2026-11-16',
@@ -21130,8 +22483,8 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     providers: ['openrouter'],
   }),
   model('openrouter/radixark/daisyrose-27b', {
-    name: 'DaisyRose 27B',
-    created: '2026-11-21',
+    name: 'DaisyRose-27B',
+    created: '2026-11-18',
     modalities: {
       input: ['text', 'image'],
       output: ['text'],
@@ -21153,7 +22506,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 262144,
-      output: 235929,
+      output: 262144,
     },
     cost: {
       input: 0.15,
@@ -21162,9 +22515,10 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openrouter'],
   }),
-  model('openrouter/recursive/flint-v1.0:free', {
-    name: 'Flint (free)',
-    created: '2026-10-21',
+  model('openrouter/recursive/flint-v1.1:free', {
+    name: 'Flint 1.1 (free)',
+    created: '2026-12-02',
+    knowledge: '2026-06-01',
     modalities: {
       input: ['text'],
       output: ['text'],
@@ -21212,9 +22566,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 131072,
     },
     cost: {
-      input: 0.25,
+      input: 0.3,
       output: 1,
-      cache_read: 0.05,
+      cache_read: 0.04,
     },
     providers: ['openrouter'],
   }),
@@ -21318,7 +22672,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     operations: ['chat.completions'],
     capabilities: {
-      toolCalling: true,
       structuredOutput: true,
       reasoning: true,
       reasoningOptions: [
@@ -21330,13 +22683,13 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       streaming: true,
     },
     context: {
-      input: 1048576,
+      input: 131072,
       output: 131072,
     },
     cost: {
-      input: 0.1,
-      output: 0.3,
-      cache_read: 0.025,
+      input: 0.2,
+      output: 0.6,
+      cache_read: 0.02,
     },
     providers: ['openrouter'],
   }),
@@ -21467,9 +22820,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 65536,
     },
     cost: {
-      input: 0.95,
-      output: 4,
-      cache_read: 0.15,
+      input: 1.9,
+      output: 6,
+      cache_read: 0.3,
     },
     providers: ['openrouter'],
   }),
@@ -21513,6 +22866,28 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     cost: {
       input: 0.04,
+      output: 0,
+    },
+    providers: ['openrouter'],
+  }),
+  model('openrouter/scaledown/toolcall-fast:free', {
+    name: 'Toolcall Fast (free)',
+    created: '2026-12-15',
+    modalities: {
+      input: ['text'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      streaming: true,
+    },
+    context: {
+      input: 100000,
+      output: 90000,
+    },
+    cost: {
+      input: 0,
       output: 0,
     },
     providers: ['openrouter'],
@@ -21596,41 +22971,8 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       streaming: true,
     },
     context: {
-      input: 1000000,
-      output: 64000,
-    },
-    cost: {
-      input: 1,
-      output: 2.7,
-      cache_read: 0.1,
-    },
-    providers: ['openrouter'],
-  }),
-  model('openrouter/stepfun/step-5-preview', {
-    name: 'Step 5 Preview',
-    created: '2026-09-16',
-    modalities: {
-      input: ['text', 'image', 'video'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'effort',
-          values: ['low', 'medium', 'high'],
-        },
-      ],
-      vision: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 262144,
-      output: 32768,
+      input: 1048576,
+      output: 65536,
     },
     cost: {
       input: 1,
@@ -21704,38 +23046,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openrouter'],
   }),
-  model('openrouter/tencent/hy3', {
-    name: 'Hy3',
-    created: '2026-07-06',
-    modalities: {
-      input: ['text'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'effort',
-          values: ['none', 'low', 'high'],
-        },
-      ],
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 262144,
-      output: 128000,
-    },
-    cost: {
-      input: 0.132,
-      output: 0.528,
-      cache_read: 0.033,
-    },
-    providers: ['openrouter'],
-  }),
   model('openrouter/tencent/hy4', {
     name: 'Hy4',
     created: '2026-11-04',
@@ -21798,38 +23108,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 0.07,
       output: 0.281,
       cache_read: 0.003,
-    },
-    providers: ['openrouter'],
-  }),
-  model('openrouter/tencent/hy4-preview', {
-    name: 'Hy4 preview',
-    created: '2026-08-28',
-    modalities: {
-      input: ['text'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'effort',
-          values: ['none', 'low', 'high'],
-        },
-      ],
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 1048576,
-      output: 64000,
-    },
-    cost: {
-      input: 0.834,
-      output: 2.501,
-      cache_read: 0.042,
     },
     providers: ['openrouter'],
   }),
@@ -21909,6 +23187,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('openrouter/thinkingmachines/inkling', {
     name: 'Inkling',
     created: '2026-07-15',
+    knowledge: '2026-04',
     modalities: {
       input: ['text', 'image', 'audio'],
       output: ['text'],
@@ -21929,18 +23208,19 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 1048576,
-      output: 524288,
+      output: 262144,
     },
     cost: {
-      input: 1,
-      output: 4.05,
-      cache_read: 0.17,
+      input: 1.2,
+      output: 5,
+      cache_read: 0.27,
     },
     providers: ['openrouter'],
   }),
   model('openrouter/thinkingmachines/inkling-2-mini', {
     name: 'Inkling 2 Mini',
     created: '2026-11-20',
+    knowledge: '2026-09',
     modalities: {
       input: ['text', 'image'],
       output: ['text'],
@@ -21965,15 +23245,50 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 65536,
     },
     cost: {
-      input: 0.06,
-      output: 0.24,
-      cache_read: 0.012,
+      input: 0.075,
+      output: 0.3,
+      cache_read: 0.015,
+    },
+    providers: ['openrouter'],
+  }),
+  model('openrouter/thinkingmachines/inkling-2-mini:tee', {
+    name: 'Inkling 2 Mini (TEE)',
+    created: '2026-11-20',
+    knowledge: '2026-09',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'minimal', 'low', 'medium', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 262144,
+      output: 65536,
+    },
+    cost: {
+      input: 0.0241,
+      output: 0.0965,
+      cache_read: 0.011399,
     },
     providers: ['openrouter'],
   }),
   model('openrouter/thinkingmachines/inkling-2-small', {
     name: 'Inkling 2 Small',
     created: '2026-11-05',
+    knowledge: '2026-09',
     modalities: {
       input: ['text', 'image'],
       output: ['text'],
@@ -22007,6 +23322,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('openrouter/thinkingmachines/inkling-small', {
     name: 'Inkling Small',
     created: '2026-07-30',
+    knowledge: '2026-04',
     modalities: {
       input: ['text', 'image', 'audio'],
       output: ['text'],
@@ -22061,34 +23377,10 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openrouter'],
   }),
-  model('openrouter/undi95/remm-slerp-l2-13b', {
-    name: 'ReMM SLERP 13B',
-    created: '2023-07-22',
-    knowledge: '2023-06-30',
-    modalities: {
-      input: ['text'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      structuredOutput: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 6144,
-      output: 5529,
-    },
-    cost: {
-      input: 0.3,
-      output: 0.5,
-      cache_read: 0.2,
-    },
-    providers: ['openrouter'],
-  }),
   model('openrouter/upstage/solar-mini-4-5', {
-    name: 'Solar Mini 4.5 (Preview)',
-    created: '2026-11-24',
+    name: 'Solar Mini 4.5',
+    created: '2026-12-03',
+    knowledge: '2026-08',
     modalities: {
       input: ['text'],
       output: ['text'],
@@ -22112,9 +23404,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 131072,
     },
     cost: {
-      input: 0.01,
-      output: 0.04,
-      cache_read: 0.001,
+      input: 0.03,
+      output: 0.12,
+      cache_read: 0.003,
     },
     providers: ['openrouter'],
   }),
@@ -22239,8 +23531,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   }),
   model('openrouter/x-ai/grok-4.20-multi-agent', {
     name: 'Grok 4.20 Multi-Agent',
-    created: '2026-03-31',
-    knowledge: '2025-09-01',
+    created: '2026-03-09',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -22261,7 +23552,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 2000000,
-      output: 1800000,
+      output: 30000,
     },
     cost: {
       input: 1.25,
@@ -22627,38 +23918,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openrouter'],
   }),
-  model('openrouter/z-ai/glm-4.7', {
-    name: 'GLM-4.7',
-    created: '2025-12-22',
-    knowledge: '2025-04',
-    modalities: {
-      input: ['text'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'toggle',
-        },
-      ],
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 204800,
-      output: 131072,
-    },
-    cost: {
-      input: 0.4,
-      output: 1.75,
-      cache_read: 0.08,
-    },
-    providers: ['openrouter'],
-  }),
   model('openrouter/z-ai/glm-4.7-flash', {
     name: 'GLM-4.7-Flash',
     created: '2026-01-19',
@@ -22722,7 +23981,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   }),
   model('openrouter/z-ai/glm-5-turbo', {
     name: 'GLM-5-Turbo',
-    created: '2026-03-16',
+    created: '2026-03-15',
     modalities: {
       input: ['text'],
       output: ['text'],
@@ -22775,15 +24034,46 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 131072,
     },
     cost: {
-      input: 1.4,
-      output: 4.4,
-      cache_read: 0.26,
+      input: 0.9394,
+      output: 2.9524,
+      cache_read: 0.17446,
+    },
+    providers: ['openrouter'],
+  }),
+  model('openrouter/z-ai/glm-5.1:tee', {
+    name: 'GLM 5.1 (TEE)',
+    created: '2026-04-07',
+    modalities: {
+      input: ['text'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'toggle',
+        },
+      ],
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 202752,
+      output: 65535,
+    },
+    cost: {
+      input: 0.94,
+      output: 2.95,
+      cache_read: 0.17014,
     },
     providers: ['openrouter'],
   }),
   model('openrouter/z-ai/glm-5.2', {
     name: 'GLM-5.2',
-    created: '2026-06-13',
+    created: '2026-06-16',
     modalities: {
       input: ['text'],
       output: ['text'],
@@ -22807,9 +24097,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 131072,
     },
     cost: {
-      input: 0.007,
-      output: 5.8,
-      cache_read: 0.006,
+      input: 0.62,
+      output: 2.42,
+      cache_read: 0.14,
     },
     providers: ['openrouter'],
   }),
@@ -22839,7 +24129,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 131072,
     },
     cost: {
-      input: 0.0699,
+      input: 0.0697,
       output: 1.4,
       cache_read: 0.0689,
     },
@@ -22872,9 +24162,42 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 131072,
     },
     cost: {
-      input: 0.15,
+      input: 0.074,
+      output: 0.24,
+      cache_read: 0.02,
+    },
+    providers: ['openrouter'],
+  }),
+  model('openrouter/z-ai/glm-5.3-flash:tee', {
+    name: 'GLM 5.3 Flash (TEE)',
+    created: '2026-08-26',
+    modalities: {
+      input: ['text', 'image', 'video'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 131072,
+    },
+    cost: {
+      input: 0.08,
       output: 0.5,
-      cache_read: 0.03,
+      cache_read: 0.012,
     },
     providers: ['openrouter'],
   }),
@@ -22975,9 +24298,72 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['openrouter'],
   }),
+  model('openrouter/z-ai/glm-5.3:free', {
+    name: 'GLM 5.3 (free)',
+    created: '2026-08-14',
+    modalities: {
+      input: ['text'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 131072,
+    },
+    cost: {
+      input: 0,
+      output: 0,
+    },
+    providers: ['openrouter'],
+  }),
+  model('openrouter/z-ai/glm-5.4', {
+    name: 'GLM-5.4',
+    created: '2026-11-23',
+    modalities: {
+      input: ['text', 'image', 'video'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 131072,
+    },
+    cost: {
+      input: 1.4,
+      output: 4.4,
+      cache_read: 0.26,
+    },
+    providers: ['openrouter'],
+  }),
   model('openrouter/z-ai/glm-5v-turbo', {
     name: 'GLM-5V-Turbo',
-    created: '2026-04-01',
+    created: '2026-04-02',
     modalities: {
       input: ['image', 'text', 'video'],
       output: ['text'],
@@ -23108,6 +24494,74 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['togetherai'],
   }),
+  model('togetherai/deepseek-ai/DeepSeek-V4.1-Flash-1017-spot', {
+    name: 'DeepSeek V4.1 Flash 1017 Spot',
+    created: '2026-10-17',
+    knowledge: '2025-05',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 384000,
+    },
+    cost: {
+      input: 0.2,
+      output: 0.8,
+      cache_read: 0.004,
+    },
+    providers: ['togetherai'],
+  }),
+  model('togetherai/deepseek-ai/DeepSeek-V4.1-Flash-1214', {
+    name: 'DeepSeek V4.1 Flash 1214',
+    created: '2026-12-14',
+    knowledge: '2025-05',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 384000,
+    },
+    cost: {
+      input: 0.24,
+      output: 0.96,
+      cache_read: 0.0048,
+    },
+    providers: ['togetherai'],
+  }),
   model('togetherai/elorian-labs/glimpse-1.0', {
     name: 'Glimpse 1.0',
     created: '2026-10-16',
@@ -23233,7 +24687,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 1048576,
-      output: 512000,
+      output: 524288,
     },
     cost: {
       input: 0.15,
@@ -23370,184 +24824,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['togetherai'],
   }),
-  model('togetherai/Qwen/Qwen3.6-Plus', {
-    name: 'Qwen3.6 Plus',
-    created: '2026-04-02',
-    modalities: {
-      input: ['text'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'toggle',
-        },
-      ],
-      streaming: true,
-    },
-    context: {
-      input: 1000000,
-      output: 65536,
-    },
-    cost: {
-      input: 0.5,
-      output: 3,
-    },
-    providers: ['togetherai'],
-  }),
-  model('togetherai/Qwen/Qwen3.7-Max', {
-    name: 'Qwen3.7 Max',
-    created: '2026-05-21',
-    modalities: {
-      input: ['text'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 1000000,
-      output: 131072,
-    },
-    cost: {
-      input: 2.5,
-      output: 7.5,
-      cache_read: 0.5,
-    },
-    providers: ['togetherai'],
-  }),
-  model('togetherai/Qwen/Qwen3.7-Plus', {
-    name: 'Qwen3.7 Plus',
-    created: '2026-06-02',
-    modalities: {
-      input: ['text'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'toggle',
-        },
-      ],
-      streaming: true,
-    },
-    context: {
-      input: 1000000,
-      output: 131072,
-    },
-    cost: {
-      input: 0.32,
-      output: 1.28,
-    },
-    providers: ['togetherai'],
-  }),
-  model('togetherai/Qwen/Qwen3.8-Flash', {
-    name: 'Qwen3.8 Flash',
-    created: '2026-08-26',
-    modalities: {
-      input: ['text', 'image', 'video'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'toggle',
-        },
-        {
-          type: 'effort',
-          values: ['low', 'medium', 'xhigh'],
-        },
-      ],
-      vision: true,
-      streaming: true,
-    },
-    context: {
-      input: 1000000,
-      output: 131072,
-    },
-    cost: {
-      input: 0.15,
-      output: 0.47,
-    },
-    providers: ['togetherai'],
-  }),
-  model('togetherai/Qwen/Qwen4-Max', {
-    name: 'Qwen4 Max',
-    created: '2026-11-16',
-    modalities: {
-      input: ['text', 'image', 'video', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      vision: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 1000000,
-      output: 262144,
-    },
-    cost: {
-      input: 1.5,
-      output: 4.5,
-      cache_read: 0.075,
-    },
-    providers: ['togetherai'],
-  }),
-  model('togetherai/reflection/Beam-1.0-501B-A23B', {
-    name: 'Beam 1.0 501B A23B',
-    created: '2026-10-05',
-    knowledge: '2026-06-30',
-    modalities: {
-      input: ['text'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'effort',
-          values: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
-        },
-      ],
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 1048576,
-      output: 131072,
-    },
-    cost: {
-      input: 0.4,
-      output: 1.2,
-      cache_read: 0.04,
-    },
-    providers: ['togetherai'],
-  }),
   model('togetherai/ricursive-ai/Ripple-65B-Preview', {
     name: 'Ripple 65B Preview',
     created: '2026-11-04',
@@ -23571,6 +24847,39 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 0.2,
       output: 0.6,
       cache_read: 0.02,
+    },
+    providers: ['togetherai'],
+  }),
+  model('togetherai/stepfun-ai/Step-5', {
+    name: 'Step 5',
+    created: '2026-12-01',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 65536,
+    },
+    cost: {
+      input: 1,
+      output: 2.7,
+      cache_read: 0.1,
     },
     providers: ['togetherai'],
   }),
@@ -23610,6 +24919,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('togetherai/thinkingmachines/Inkling-2-Small', {
     name: 'Inkling 2 Small',
     created: '2026-11-05',
+    knowledge: '2026-09',
     modalities: {
       input: ['text', 'image'],
       output: ['text'],
@@ -23642,7 +24952,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   }),
   model('togetherai/zai-org/GLM-5.2', {
     name: 'GLM-5.2',
-    created: '2026-06-13',
+    created: '2026-06-16',
     modalities: {
       input: ['text'],
       output: ['text'],
@@ -23701,9 +25011,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 262144,
     },
     cost: {
-      input: 1.4,
-      output: 4.4,
-      cache_read: 0.26,
+      input: 1.26,
+      output: 3.96,
+      cache_read: 0.234,
     },
     providers: ['togetherai'],
   }),
@@ -24304,9 +25614,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 131072,
     },
     cost: {
-      input: 0.06,
-      output: 1.96,
-      cache_read: 0.059,
+      input: 0.5,
+      output: 3,
+      cache_read: 0.1,
     },
     providers: ['vercel'],
   }),
@@ -24507,6 +25817,43 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['vercel'],
   }),
+  model('vercel/alibaba/qwen4-35b-a3b', {
+    name: 'Qwen 4 35B A3B',
+    created: '2026-12-04',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'low', 'high', 'xhigh'],
+        },
+        {
+          type: 'budget_tokens',
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1000000,
+      output: 262144,
+    },
+    cost: {
+      input: 0.06,
+      output: 0.36,
+      cache_read: 0.003,
+      cache_write: 0.075,
+    },
+    providers: ['vercel'],
+  }),
   model('vercel/alibaba/qwen4-max', {
     name: 'Qwen 4 Max',
     created: '2026-11-16',
@@ -24521,16 +25868,11 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       reasoning: true,
       reasoningOptions: [
         {
-          type: 'toggle',
-        },
-        {
           type: 'effort',
-          values: ['low', 'high', 'xhigh'],
+          values: ['none', 'low', 'high', 'xhigh'],
         },
         {
           type: 'budget_tokens',
-          min: 0,
-          max: 262144,
         },
       ],
       vision: true,
@@ -25382,7 +26724,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 262144,
-      output: 256000,
+      output: 262144,
     },
     cost: {
       input: 0.5,
@@ -25574,9 +26916,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
           type: 'effort',
           values: ['none', 'low', 'medium', 'high'],
         },
-        {
-          type: 'budget_tokens',
-        },
       ],
       promptCaching: true,
       streaming: true,
@@ -25748,12 +27087,12 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 1048576,
-      output: 384000,
+      output: 32768,
     },
     cost: {
       input: 0.3,
       output: 1.2,
-      cache_read: 0.006,
+      cache_read: 0.007,
     },
     providers: ['vercel'],
   }),
@@ -25854,6 +27193,40 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 1.2,
       output: 4.8,
       cache_read: 0.024,
+    },
+    providers: ['vercel'],
+  }),
+  model('vercel/deepseek/deepseek-v4.1-flash-1214', {
+    name: 'DeepSeek V4.1 Flash 1214',
+    created: '2026-12-14',
+    knowledge: '2025-05',
+    modalities: {
+      input: ['text', 'image', 'pdf'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['none', 'low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 262144,
+    },
+    cost: {
+      input: 0.3,
+      output: 1.2,
+      cache_read: 0.007,
     },
     providers: ['vercel'],
   }),
@@ -27039,6 +28412,28 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['vercel'],
   }),
+  model('vercel/meta/llama-guard-4-12b', {
+    name: 'Llama Guard 4 12B',
+    created: '2025-04-29',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      vision: true,
+      streaming: true,
+    },
+    context: {
+      input: 163840,
+      output: 163840,
+    },
+    cost: {
+      input: 0.18,
+      output: 0.18,
+    },
+    providers: ['vercel'],
+  }),
   model('vercel/meta/muse-ember', {
     name: 'Muse Ember',
     created: '2026-11-09',
@@ -27068,6 +28463,38 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 0.1,
       output: 0.5,
       cache_read: 0.004,
+    },
+    providers: ['vercel'],
+  }),
+  model('vercel/meta/muse-ember-1.1', {
+    name: 'Muse Ember 1.1',
+    created: '2026-12-08',
+    modalities: {
+      input: ['text', 'image', 'pdf'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 524288,
+    },
+    cost: {
+      input: 0.07,
+      output: 0.35,
+      cache_read: 0.002,
     },
     providers: ['vercel'],
   }),
@@ -27171,38 +28598,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['vercel'],
   }),
-  model('vercel/meta/muse-spark-1.2-contributor', {
-    name: 'Muse Spark 1.2 Contributor',
-    created: '2026-08-05',
-    modalities: {
-      input: ['text', 'image', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'effort',
-          values: ['minimal', 'low', 'medium', 'high', 'xhigh'],
-        },
-      ],
-      vision: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 1048576,
-      output: 1048576,
-    },
-    cost: {
-      input: 0.1,
-      output: 0.2,
-      cache_read: 0.002,
-    },
-    providers: ['vercel'],
-  }),
   model('vercel/meta/muse-spark-1.3', {
     name: 'Muse Spark 1.3',
     created: '2026-09-02',
@@ -27233,38 +28628,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 1.25,
       output: 4.25,
       cache_read: 0.15,
-    },
-    providers: ['vercel'],
-  }),
-  model('vercel/meta/muse-spark-1.3-contributor', {
-    name: 'Muse Spark 1.3 Contributor',
-    created: '2026-09-02',
-    modalities: {
-      input: ['text', 'image', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'effort',
-          values: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
-        },
-      ],
-      vision: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 1048576,
-      output: 1048576,
-    },
-    cost: {
-      input: 0.1,
-      output: 0.2,
-      cache_read: 0.002,
     },
     providers: ['vercel'],
   }),
@@ -27449,7 +28812,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     context: {
       input: 1000000,
-      output: 512000,
+      output: 524288,
     },
     cost: {
       input: 0.3,
@@ -27487,6 +28850,38 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       input: 0.15,
       output: 0.6,
       cache_read: 0.015,
+    },
+    providers: ['vercel'],
+  }),
+  model('vercel/minimax/minimax-m4', {
+    name: 'MiniMax M4',
+    created: '2026-12-03',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1000000,
+      output: 262144,
+    },
+    cost: {
+      input: 0.8,
+      output: 3.1,
+      cache_read: 0.05,
     },
     providers: ['vercel'],
   }),
@@ -28307,7 +29702,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('vercel/openai/gpt-4.1', {
     name: 'GPT-4.1',
     created: '2025-04-14',
-    knowledge: '2024-04',
+    knowledge: '2024-06',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -28334,7 +29729,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('vercel/openai/gpt-4.1-fast', {
     name: 'GPT-4.1 (Fast)',
     created: '2025-04-14',
-    knowledge: '2024-04',
+    knowledge: '2024-06',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -28361,7 +29756,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('vercel/openai/gpt-4.1-mini', {
     name: 'GPT-4.1 mini',
     created: '2025-04-14',
-    knowledge: '2024-04',
+    knowledge: '2024-06',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -28388,7 +29783,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('vercel/openai/gpt-4.1-mini-fast', {
     name: 'GPT-4.1 mini (Fast)',
     created: '2025-04-14',
-    knowledge: '2024-04',
+    knowledge: '2024-06',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -28415,7 +29810,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('vercel/openai/gpt-4o', {
     name: 'GPT-4o',
     created: '2024-05-13',
-    knowledge: '2023-09',
+    knowledge: '2023-10',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -28442,7 +29837,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('vercel/openai/gpt-4o-fast', {
     name: 'GPT-4o (Fast)',
     created: '2024-05-13',
-    knowledge: '2023-09',
+    knowledge: '2023-10',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -28469,7 +29864,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('vercel/openai/gpt-4o-mini', {
     name: 'GPT-4o mini',
     created: '2024-07-18',
-    knowledge: '2023-09',
+    knowledge: '2023-10',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -28496,7 +29891,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('vercel/openai/gpt-4o-mini-fast', {
     name: 'GPT-4o mini (Fast)',
     created: '2024-07-18',
-    knowledge: '2023-09',
+    knowledge: '2023-10',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -28550,7 +29945,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     cost: {
       input: 1.25,
       output: 10,
-      cache_read: 0.125,
+      cache_read: 0.13,
     },
     providers: ['vercel'],
   }),
@@ -28588,44 +29983,10 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['vercel'],
   }),
-  model('vercel/openai/gpt-5-fast', {
-    name: 'GPT-5 (Fast)',
-    created: '2025-08-07',
-    knowledge: '2024-09-30',
-    modalities: {
-      input: ['text', 'image', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'effort',
-          values: ['minimal', 'low', 'medium', 'high'],
-        },
-      ],
-      vision: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 400000,
-      output: 128000,
-    },
-    cost: {
-      input: 2.5,
-      output: 20,
-      cache_read: 0.25,
-    },
-    providers: ['vercel'],
-  }),
   model('vercel/openai/gpt-5-mini', {
     name: 'GPT-5 Mini',
     created: '2025-08-07',
-    knowledge: '2024-05-30',
+    knowledge: '2024-05-31',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -28652,48 +30013,14 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     cost: {
       input: 0.25,
       output: 2,
-      cache_read: 0.025,
-    },
-    providers: ['vercel'],
-  }),
-  model('vercel/openai/gpt-5-mini-fast', {
-    name: 'GPT-5 mini (Fast)',
-    created: '2025-08-07',
-    knowledge: '2024-05-30',
-    modalities: {
-      input: ['text', 'image', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'effort',
-          values: ['minimal', 'low', 'medium', 'high'],
-        },
-      ],
-      vision: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 400000,
-      output: 128000,
-    },
-    cost: {
-      input: 0.45,
-      output: 3.6,
-      cache_read: 0.045,
+      cache_read: 0.03,
     },
     providers: ['vercel'],
   }),
   model('vercel/openai/gpt-5-nano', {
     name: 'GPT-5 Nano',
     created: '2025-08-07',
-    knowledge: '2024-05-30',
+    knowledge: '2024-05-31',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -28720,39 +30047,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     cost: {
       input: 0.05,
       output: 0.4,
-      cache_read: 0.005,
-    },
-    providers: ['vercel'],
-  }),
-  model('vercel/openai/gpt-5-pro', {
-    name: 'GPT-5 pro',
-    created: '2025-10-06',
-    knowledge: '2024-09-30',
-    modalities: {
-      input: ['text', 'image', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'effort',
-          values: ['high'],
-        },
-      ],
-      vision: true,
-      streaming: true,
-    },
-    context: {
-      input: 400000,
-      output: 272000,
-    },
-    cost: {
-      input: 15,
-      output: 120,
+      cache_read: 0.01,
     },
     providers: ['vercel'],
   }),
@@ -29523,10 +30818,10 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 128000,
     },
     cost: {
-      input: 4,
-      output: 20,
-      cache_read: 0.4,
-      cache_write: 5,
+      input: 5,
+      output: 30,
+      cache_read: 0.5,
+      cache_write: 6.25,
     },
     providers: ['vercel'],
   }),
@@ -29558,10 +30853,10 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 128000,
     },
     cost: {
-      input: 8,
-      output: 40,
-      cache_read: 0.8,
-      cache_write: 10,
+      input: 10,
+      output: 60,
+      cache_read: 1,
+      cache_write: 12.5,
     },
     providers: ['vercel'],
   }),
@@ -30124,6 +31419,76 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['vercel'],
   }),
+  model('vercel/openai/gpt-6.3-astra', {
+    name: 'GPT-6.3 Astra',
+    created: '2026-12-11',
+    knowledge: '2026-05-18',
+    modalities: {
+      input: ['text', 'image', 'pdf'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1050000,
+      output: 128000,
+    },
+    cost: {
+      input: 8,
+      output: 40,
+      cache_read: 0.4,
+      cache_write: 10,
+    },
+    providers: ['vercel'],
+  }),
+  model('vercel/openai/gpt-6.3-astra-fast', {
+    name: 'GPT-6.3 Astra (Fast)',
+    created: '2026-12-11',
+    knowledge: '2026-05-18',
+    modalities: {
+      input: ['text', 'image', 'pdf'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'xhigh', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1050000,
+      output: 128000,
+    },
+    cost: {
+      input: 16,
+      output: 80,
+      cache_read: 0.8,
+      cache_write: 20,
+    },
+    providers: ['vercel'],
+  }),
   model('vercel/openai/gpt-oss-120b', {
     name: 'GPT OSS 120B',
     created: '2025-08-05',
@@ -30248,106 +31613,6 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['vercel'],
   }),
-  model('vercel/openai/o3', {
-    name: 'o3',
-    created: '2025-04-16',
-    knowledge: '2024-05',
-    modalities: {
-      input: ['text', 'image', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'effort',
-          values: ['low', 'medium', 'high'],
-        },
-      ],
-      vision: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 200000,
-      output: 100000,
-    },
-    cost: {
-      input: 2,
-      output: 8,
-      cache_read: 0.5,
-    },
-    providers: ['vercel'],
-  }),
-  model('vercel/openai/o3-fast', {
-    name: 'o3 (Fast)',
-    created: '2025-04-16',
-    knowledge: '2024-05',
-    modalities: {
-      input: ['text', 'image', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'effort',
-          values: ['low', 'medium', 'high'],
-        },
-      ],
-      vision: true,
-      promptCaching: true,
-      streaming: true,
-    },
-    context: {
-      input: 200000,
-      output: 100000,
-    },
-    cost: {
-      input: 3.5,
-      output: 14,
-      cache_read: 0.875,
-    },
-    providers: ['vercel'],
-  }),
-  model('vercel/openai/o3-pro', {
-    name: 'o3 Pro',
-    created: '2025-06-10',
-    knowledge: '2024-05',
-    modalities: {
-      input: ['text', 'image', 'pdf'],
-      output: ['text'],
-    },
-    operations: ['chat.completions'],
-    capabilities: {
-      toolCalling: true,
-      structuredOutput: true,
-      reasoning: true,
-      reasoningOptions: [
-        {
-          type: 'effort',
-          values: ['low', 'medium', 'high'],
-        },
-      ],
-      vision: true,
-      streaming: true,
-    },
-    context: {
-      input: 200000,
-      output: 100000,
-    },
-    cost: {
-      input: 20,
-      output: 80,
-    },
-    providers: ['vercel'],
-  }),
   model('vercel/paperinstruments/ultramarine-1-flash', {
     name: 'Ultramarine 1 Flash',
     created: '2026-11-12',
@@ -30410,9 +31675,9 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       output: 1048576,
     },
     cost: {
-      input: 0.125,
+      input: 0.07,
       output: 0.5,
-      cache_read: 0.015,
+      cache_read: 0.03,
     },
     providers: ['vercel'],
   }),
@@ -30448,9 +31713,72 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['vercel'],
   }),
-  model('vercel/recursive/flint-v1.0', {
-    name: 'Flint',
-    created: '2026-11-16',
+  model('vercel/quiverai/arrow-2.5', {
+    name: 'Arrow 2.5',
+    created: '2026-12-15',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'xhigh'],
+        },
+      ],
+      vision: true,
+      streaming: true,
+    },
+    context: {
+      input: 131072,
+      output: 65536,
+    },
+    cost: {
+      input: 0,
+      output: 0,
+    },
+    providers: ['vercel'],
+  }),
+  model('vercel/quiverai/arrow-2.5-telos', {
+    name: 'Arrow 2.5 Telos',
+    created: '2026-12-15',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'medium', 'high', 'xhigh'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 131072,
+      output: 125000,
+    },
+    cost: {
+      input: 6,
+      output: 30,
+      cache_read: 0.6,
+      cache_write: 7.5,
+    },
+    providers: ['vercel'],
+  }),
+  model('vercel/recursive/flint-v1.1', {
+    name: 'Flint v1.1',
+    created: '2026-12-02',
     modalities: {
       input: ['text'],
       output: ['text'],
@@ -30512,7 +31840,8 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   }),
   model('vercel/reflection/beam-contributor', {
     name: 'Beam 1.0 Contributor',
-    created: '2026-12-01',
+    created: '2026-10-05',
+    knowledge: '2026-06-30',
     modalities: {
       input: ['text'],
       output: ['text'],
@@ -30520,6 +31849,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     operations: ['chat.completions'],
     capabilities: {
       toolCalling: true,
+      structuredOutput: true,
       reasoning: true,
       reasoningOptions: [
         {
@@ -31198,9 +32528,40 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['vercel'],
   }),
+  model('vercel/subquadratic/subq-savant-1.4', {
+    name: 'SubQ Savant 1.4',
+    created: '2026-12-02',
+    modalities: {
+      input: ['text', 'image', 'pdf'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      streaming: true,
+    },
+    context: {
+      input: 4194304,
+      output: 4194304,
+    },
+    cost: {
+      input: 0,
+      output: 0,
+    },
+    providers: ['vercel'],
+  }),
   model('vercel/tencent/hy-mt2-lite', {
     name: 'Tencent Hy-MT2-Lite',
-    created: '2026-06-12',
+    created: '2026-05-21',
     modalities: {
       input: ['text'],
       output: ['text'],
@@ -31221,7 +32582,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   }),
   model('vercel/tencent/hy-mt2-plus', {
     name: 'Tencent Hy-MT2-Plus',
-    created: '2026-06-12',
+    created: '2026-05-21',
     modalities: {
       input: ['text'],
       output: ['text'],
@@ -31390,6 +32751,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('vercel/thinkingmachines/inkling', {
     name: 'Inkling',
     created: '2026-07-15',
+    knowledge: '2026-04',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -31422,6 +32784,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('vercel/thinkingmachines/inkling-2-mini', {
     name: 'Inkling 2 Mini',
     created: '2026-11-20',
+    knowledge: '2026-09',
     modalities: {
       input: ['text', 'image'],
       output: ['text'],
@@ -31454,6 +32817,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('vercel/thinkingmachines/inkling-2-small', {
     name: 'Inkling 2 Small',
     created: '2026-11-05',
+    knowledge: '2026-09',
     modalities: {
       input: ['text', 'image'],
       output: ['text'],
@@ -31486,6 +32850,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   model('vercel/thinkingmachines/inkling-small', {
     name: 'Inkling Small',
     created: '2026-07-30',
+    knowledge: '2026-04',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -31859,7 +33224,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   }),
   model('vercel/zai/glm-5-turbo', {
     name: 'GLM 5 Turbo',
-    created: '2026-03-16',
+    created: '2026-03-15',
     modalities: {
       input: ['text'],
       output: ['text'],
@@ -31923,7 +33288,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   }),
   model('vercel/zai/glm-5.2', {
     name: 'GLM 5.2',
-    created: '2026-06-13',
+    created: '2026-06-16',
     modalities: {
       input: ['text'],
       output: ['text'],
@@ -31955,7 +33320,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   }),
   model('vercel/zai/glm-5.2-fast', {
     name: 'GLM 5.2 Fast',
-    created: '2026-06-13',
+    created: '2026-06-16',
     modalities: {
       input: ['text'],
       output: ['text'],
@@ -32087,7 +33452,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
   }),
   model('vercel/zai/glm-5.3-flashx', {
     name: 'GLM 5.3 FlashX',
-    created: '2026-08-26',
+    created: '2026-09-18',
     modalities: {
       input: ['text', 'image'],
       output: ['text'],
@@ -32150,9 +33515,42 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
     },
     providers: ['vercel'],
   }),
+  model('vercel/zai/glm-5.4', {
+    name: 'GLM 5.4',
+    created: '2026-11-23',
+    modalities: {
+      input: ['text', 'image'],
+      output: ['text'],
+    },
+    operations: ['chat.completions'],
+    capabilities: {
+      toolCalling: true,
+      structuredOutput: true,
+      reasoning: true,
+      reasoningOptions: [
+        {
+          type: 'effort',
+          values: ['low', 'high', 'max'],
+        },
+      ],
+      vision: true,
+      promptCaching: true,
+      streaming: true,
+    },
+    context: {
+      input: 1048576,
+      output: 262144,
+    },
+    cost: {
+      input: 1.4,
+      output: 4.4,
+      cache_read: 0.18,
+    },
+    providers: ['vercel'],
+  }),
   model('vercel/zai/glm-5v-turbo', {
     name: 'GLM 5V Turbo',
-    created: '2026-04-01',
+    created: '2026-04-02',
     modalities: {
       input: ['text', 'image', 'pdf'],
       output: ['text'],
@@ -33540,7 +34938,7 @@ export const DEFAULT_MODEL_CATALOG: ModelCatalog = defineModelCatalog(
       vision: true,
     },
     context: {
-      input: 1024,
+      input: 0,
       output: 0,
     },
     providers: ['xai'],

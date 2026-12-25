@@ -23,6 +23,7 @@ type OpenAITypes = {
 export const createOpenAI = definePiece({
   slug: 'openai',
   label: 'OpenAI',
+  icon: 'brand-chat-gpt',
   admin: {
     description: 'Run AI on your own OpenAI API key or ChatGPT plan',
     group: 'AI',

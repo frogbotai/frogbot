@@ -70,6 +70,7 @@ const config: FrogBotConfig = {
     providers: { openai: true },
   },
   admin: {
+    autoLogin: {},
     components: {
       beforeDashboard: ['/components/SeedPanel#SeedPanel'],
       navSections: [
@@ -98,7 +99,6 @@ const config: FrogBotConfig = {
           ? { auth: { apiKey: process.env.BRAVE_API_KEY } }
           : undefined,
       ).searchWeb,
-      agents: process.env.BRAVE_API_KEY ? undefined : [],
     }),
     ...launchKit(launchKeys()),
   ],

@@ -6,19 +6,20 @@ import type { ClientField } from 'payload';
 import { type RefObject, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
 
+import { Tooltip } from '../../../../components/tooltip.js';
+import { copyText } from '../../../../lib/copy-text.js';
 import { type Translate } from '../../notify.js';
 import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../../panel/recordSteps.js';
+import type { RecordPanelCellEdit } from '../../panel/types.js';
 import { useRecordLabels } from '../../records/recordLabels.js';
 import { useUndoableChange } from '../../undo/useUndoableChange.js';
 import { cellChangeLabel } from './cellChangeLabel.js';
-import {
-  CellEditor,
-  type CellEditorDone,
-  type CellEditorHandle,
-  type CellEditorSaved,
-} from './CellEditor.client.js';
+import { cellCopyText, isCellCopy } from './cellCopy.js';
+import { CellEditor, type CellEditorDone, type CellEditorSaved } from './CellEditor.client.js';
 import { resolveFieldAtPath } from './fieldPath.js';
+
+const RENAME_TYPES = new Set(['text', 'textarea', 'email']);
 
 type ActiveCell = {
   cell: HTMLTableCellElement;
@@ -85,7 +86,7 @@ function focusCell(td: HTMLTableCellElement | undefined) {
  * Turns a list's editable columns into cells that edit in place. Checkbox cells toggle themselves
  * through `CellToggleProvider`, so they are left out here. Rows stay Payload's
  * server-rendered cells; only the cell being edited mounts a `CellEditor`. Click, Enter, F2 or
- * typing on a focused cell starts an edit; Tab saves and moves on, wrapping to the next row. A
+ * typing on a focused cell starts an edit, and Cmd/Ctrl+C copies its whole text; Tab saves and moves on, wrapping to the next row. A
  * saved cell keeps its editor, read-only, until the refreshed rows arrive, so the new value never
  * flashes back to the old one. Each save offers Undo, which puts the cell's old value back.
  */
@@ -118,7 +119,7 @@ export function CellEditing({
   const [titleCells, setTitleCells] = useState<HTMLTableCellElement[]>([]);
   const [refreshing, startTransition] = useTransition();
   const refreshSeen = useRef(false);
-  const handleRef = useRef<CellEditorHandle | null>(null);
+  const handleRef = useRef<RecordPanelCellEdit | null>(null);
   const activeRef = useRef(active);
   const panelRef = useRef(panel);
   const collection = getEntityConfig({ collectionSlug });
@@ -228,11 +229,14 @@ export function CellEditing({
       if (current?.rowId === next.rowId && current.column === next.column) return;
       if (current && !(await commit())) return;
 
-      panelRef.current.guard(() => {
-        activeRef.current = next;
-        setActive(next);
-        focusCell(next.cell);
-      }, next.rowId);
+      panelRef.current.guard(
+        () => {
+          activeRef.current = next;
+          setActive(next);
+          focusCell(next.cell);
+        },
+        { record: next.rowId },
+      );
     },
     [commit],
   );
@@ -263,6 +267,19 @@ export function CellEditing({
       if (activeRef.current?.cell === td) {
         event.preventDefault();
         queueKey(event);
+
+        return;
+      }
+
+      if (!activeRef.current && isCellCopy(event)) {
+        const text = cellCopyText(td);
+
+        if (!text) return;
+        event.preventDefault();
+
+        void copyText(text).then(() => {
+          if (document.activeElement !== td && td.isConnected) focusCell(td);
+        });
 
         return;
       }
@@ -400,8 +417,19 @@ export function CellEditing({
 
       activeRef.current = following;
       setActive(following);
-      if (following) focusCell(following.cell);
-      else window.requestAnimationFrame(() => focusCell(td));
+      if (following) {
+        focusCell(following.cell);
+
+        return;
+      }
+
+      focusCell(td);
+
+      window.requestAnimationFrame(() => {
+        const lost = !document.activeElement || document.activeElement === document.body;
+
+        if (lost && !activeRef.current) focusCell(td);
+      });
     },
     [containerRef],
   );
@@ -413,22 +441,27 @@ export function CellEditing({
     ...(active ? [{ cell: active, settled: false }] : []),
   ];
 
+  const titleType = title ? resolveFieldAtPath<ClientField>(fields, title)?.field.type : undefined;
+  const pencilLabel = !titleType || RENAME_TYPES.has(titleType) ? 'Rename' : 'Edit';
+
   const pencils = titleCells.map((td) =>
     createPortal(
-      <button
-        aria-label="Rename"
-        className="fb-cell-pencil fb-slide-none"
-        onClick={(event) => {
-          event.stopPropagation();
+      <Tooltip label={pencilLabel}>
+        <button
+          aria-label={pencilLabel}
+          className="fb-cell-pencil fb-slide-up-1"
+          onClick={(event) => {
+            event.stopPropagation();
 
-          const next = toActive(td);
+            const next = toActive(td);
 
-          if (next) void start(next);
-        }}
-        type="button"
-      >
-        <EditIcon />
-      </button>,
+            if (next) void start(next);
+          }}
+          type="button"
+        >
+          <EditIcon />
+        </button>
+      </Tooltip>,
       td,
       `pencil:${td.parentElement ? rowRecordId(td.parentElement) : ''}`,
     ),

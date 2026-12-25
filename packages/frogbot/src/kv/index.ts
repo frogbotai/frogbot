@@ -4,8 +4,8 @@ import type { KVAdapter } from 'payload';
 
 import { kvUnsupported } from './errors.js';
 import { runKVLock } from './lock.js';
-import type { KV, KVAtomicAdapter } from './types.js';
-import { kvAtomic } from './types.js';
+import type { KV, KVAtomicAdapter, KVPubSubAdapter } from './types.js';
+import { kvAtomic, kvPubSub } from './types.js';
 import { validateKVTTL } from './validateTTL.js';
 
 export function createKV({ adapter }: { adapter: KVAdapter }): KV {
@@ -49,4 +49,9 @@ export function createKV({ adapter }: { adapter: KVAdapter }): KV {
   };
 
   return kv;
+}
+
+/** Whether the adapter can carry messages between server instances. */
+export function isKVPubSub(adapter: KVAdapter): adapter is KVPubSubAdapter {
+  return kvPubSub in adapter && adapter[kvPubSub] === true;
 }

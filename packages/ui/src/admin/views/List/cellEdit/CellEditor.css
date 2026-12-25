@@ -37,15 +37,19 @@
     display: none;
     align-items: center;
     justify-content: center;
-    width: var(--spacer-4);
+    width: 24px;
     margin-block: auto;
-    height: var(--spacer-4);
+    height: 24px;
     padding: 0;
     border: 0;
-    border-radius: var(--fb-radius-md);
-    background: var(--color-bg);
+    border-radius: 50%;
+    background: var(--fb-list-grid-row-bg, var(--color-bg));
     color: var(--color-text-secondary);
     cursor: pointer;
+  }
+
+  .table td.cell--linked > .fb-cell-pencil {
+    min-height: 0;
   }
 
   .fb-cell-pencil svg {
@@ -54,11 +58,19 @@
   }
 
   .fb-cell-pencil:hover {
-    background: var(--color-bg-secondary);
+    --fb-cell-pencil-tint: color-mix(in srgb, var(--color-text) 8%, transparent);
+    background:
+      linear-gradient(var(--fb-cell-pencil-tint), var(--fb-cell-pencil-tint)),
+      var(--fb-list-grid-row-bg, var(--color-bg));
     color: var(--color-text);
   }
 
-  .table tr:is(:hover, :focus-within) td:not([data-cell-editing]) > .fb-cell-pencil {
+  .fb-cell-pencil:focus-visible {
+    outline: var(--accessibility-outline);
+  }
+
+  .table tr:hover td:not([data-cell-editing]) > .fb-cell-pencil,
+  .table td:not([data-cell-editing]):focus-within > .fb-cell-pencil {
     display: flex;
   }
 
@@ -119,19 +131,12 @@
     display: none;
   }
 
-  .fb-cell-editor__spinner {
+  .fb-glow-spinner.fb-cell-editor__spinner {
     position: absolute;
     z-index: 1;
     inset-block-start: 50%;
     inset-inline-end: 6px;
-    width: 12px;
-    height: 12px;
-    box-sizing: border-box;
     margin-block-start: -6px;
-    border: 2px solid var(--color-border);
-    border-radius: 50%;
-    border-block-start-color: var(--color-text-secondary);
-    animation: fb-cell-spin 700ms linear infinite;
   }
 
   .fb-cell-popover {
@@ -343,18 +348,6 @@
 
     75% {
       transform: translateX(3px);
-    }
-  }
-
-  @keyframes fb-cell-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .fb-cell-editor__spinner {
-      animation: none;
     }
   }
 }

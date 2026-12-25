@@ -27,8 +27,24 @@ const page = {
   id: 'page1',
   created_time: '2026-09-13T10:00:00.000Z',
   last_edited_time: '2026-09-13T11:00:00.000Z',
-  archived: false,
+  in_trash: false,
+  url: 'https://www.notion.so/Task-Alpha-page1',
   properties: { Name: { type: 'title', title: [{ plain_text: 'Task Alpha' }] } },
+};
+
+const dataSource = {
+  object: 'data_source',
+  id: 'source1',
+  properties: { Name: { id: 'title', type: 'title' }, Done: { id: 'a%3Bb', type: 'checkbox' } },
+};
+
+const markdown = {
+  object: 'page_markdown',
+  id: 'page1',
+  markdown:
+    '# SOP\n<page url="https://www.notion.so/Child-0123456789abcdef0123456789abcdef">Child</page>',
+  truncated: false,
+  unknown_block_ids: [],
 };
 
 const comment = { object: 'comment', id: 'comment1', created_time: '2026-09-13T10:00:00.000Z' };
@@ -67,13 +83,16 @@ function notionResponse(url: URL, init: RequestInit): Response {
     return response({ object: 'list', results: [page], has_more: false, next_cursor: null });
   }
 
-  if (url.pathname.startsWith('/v1/databases/')) {
-    return response({
-      object: 'database',
-      id: 'database1',
-      properties: { Name: { type: 'title' } },
-    });
+  if (url.pathname === '/v1/data_sources/source1') return response(dataSource);
+  if (url.pathname.startsWith('/v1/data_sources/')) {
+    return response({ object: 'error', code: 'object_not_found', message: 'missing' }, 404);
   }
+
+  if (url.pathname.startsWith('/v1/databases/')) {
+    return response({ object: 'database', id: 'database1', data_sources: [{ id: 'source1' }] });
+  }
+
+  if (url.pathname.endsWith('/markdown')) return response(markdown);
 
   if (url.pathname === '/v1/pages' || url.pathname.startsWith('/v1/pages/')) {
     return response(page);
@@ -154,7 +173,7 @@ describe('native Notion', () => {
     expect(pieceInstanceTools(piece)?.map(({ slug }) => slug)).toEqual(
       notionActions.map((slug) => `notion_${slug}`),
     );
-    expect(notionActions).toHaveLength(15);
+    expect(notionActions).toHaveLength(17);
     expect(Object.keys(piece.triggers)).toEqual(notionTriggers);
     expect(definition.oauth).toMatchObject({
       tokenEndpointAuthMethod: 'client_secret_basic',
@@ -246,15 +265,30 @@ describe('native Notion', () => {
           slug: 'retrieveDatabase',
           input: { databaseId: 'database1' },
           expect: {
-            result: {
-              object: 'database',
-              id: 'database1',
-              properties: { Name: { type: 'title' } },
-            },
+            result: dataSource,
           },
         },
         { slug: 'getPageComments', input: { pageId: 'page1' }, expect: { result: [comment] } },
         { slug: 'findPage', input: { title: 'Task' }, expect: { result: [page] } },
+        {
+          slug: 'listPages',
+          input: {},
+          expect: {
+            result: {
+              success: true,
+              data: [
+                {
+                  id: 'page1',
+                  title: 'Task Alpha',
+                  url: 'https://www.notion.so/Task-Alpha-page1',
+                  lastEditedTime: '2026-09-13T11:00:00.000Z',
+                },
+              ],
+              pagination: { count: 1, hasMore: false, nextCursor: null, limit: 25 },
+            },
+          },
+        },
+        { slug: 'getPageMarkdown', input: { pageId: 'page1' }, expect: { result: markdown } },
         {
           slug: 'customApiCall',
           input: { method: 'GET', path: '/custom' },
@@ -283,7 +317,7 @@ describe('native Notion', () => {
     expect(requests[0]?.url.href).toBe('https://api.notion.com/v1/custom');
     expect(Object.fromEntries(new Headers(requests[0]?.init.headers))).toMatchObject({
       authorization: 'Bearer secret_test',
-      'notion-version': '2022-02-22',
+      'notion-version': '2026-12-01',
     });
     await expect(
       piece.customApiCall({ input: { method: 'GET', path: '/users/../custom' }, req }),
@@ -444,7 +478,11 @@ describe('native Notion', () => {
     const boundary = '2026-09-13T09:00:00.000Z';
     const newer = { ...page, id: 'newer', created_time: '2026-09-13T10:00:00.000Z' };
     const atBoundary = { ...page, id: 'boundary', created_time: boundary };
-    const transport = vi.fn((_input: string | URL | Request, init: RequestInit = {}) => {
+    const transport = vi.fn((input: string | URL | Request, init: RequestInit = {}) => {
+      if (init.method !== 'POST') return Promise.resolve(response(dataSource));
+
+      expect(new URL(String(input)).pathname).toBe('/v1/data_sources/source1/query');
+
       const body = JSON.parse(String(init.body));
 
       return Promise.resolve(
@@ -467,7 +505,7 @@ describe('native Notion', () => {
     expect(pieceFactoryDefinition(createNotion).triggers?.[0]).toBe(newDatabaseItem);
 
     const result = await newDatabaseItem.run({
-      input: { databaseId: 'database1' },
+      input: { databaseId: 'source1' },
       cursor: Date.parse(boundary),
       client: await piece.client({ req }),
       options: {},
@@ -476,6 +514,126 @@ describe('native Notion', () => {
 
     expect(result.events).toEqual([newer]);
     expect(result.cursor).toBe(Date.parse('2026-09-13T12:00:00.000Z'));
-    expect(transport).toHaveBeenCalledTimes(2);
+    expect(transport).toHaveBeenCalledTimes(3);
+  });
+
+  it('resolves a database ID to its data source and queries it with every property', async () => {
+    const { requests } = installTransport();
+    const { piece, req } = request();
+
+    await piece.listDatabasePages({ input: { databaseId: 'database1' }, req });
+
+    await piece.createDatabaseItem({
+      input: { databaseId: 'database1', fields: { Name: 'T' } },
+      req,
+    });
+
+    await piece.archiveDatabaseItem({ input: { databaseId: 'database1', itemId: 'page1' }, req });
+    await piece.listDatabases({ input: {}, req });
+
+    const query = requests.find(({ url }) => url.pathname.endsWith('/query'));
+    const create = requests.find(({ url }) => url.pathname === '/v1/pages');
+    const archive = requests.find(({ init }) => init.method === 'PATCH');
+    const search = requests.find(({ url }) => url.pathname === '/v1/search');
+
+    expect(requests.slice(0, 3).map(({ url }) => url.pathname)).toEqual([
+      '/v1/data_sources/database1',
+      '/v1/databases/database1',
+      '/v1/data_sources/source1',
+    ]);
+    expect(query?.url.pathname).toBe('/v1/data_sources/source1/query');
+    expect(query?.url.searchParams.getAll('filter_properties')).toEqual(['title', 'a;b']);
+    expect(JSON.parse(String(create?.init.body))).toMatchObject({
+      parent: { type: 'data_source_id', data_source_id: 'source1' },
+      properties: { Name: { title: [{ text: { content: 'T' } }] } },
+    });
+    expect(JSON.parse(String(archive?.init.body))).toEqual({ in_trash: true });
+    expect(JSON.parse(String(search?.init.body))).toMatchObject({
+      filter: { property: 'object', value: 'data_source' },
+    });
+  });
+
+  it('names the data sources of a database that has several', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL | Request) =>
+        Promise.resolve(
+          new URL(String(input)).pathname.startsWith('/v1/databases/')
+            ? response({
+                object: 'database',
+                id: 'database1',
+                data_sources: [
+                  { id: 'a', name: 'Tasks' },
+                  { id: 'b', name: 'Archive' },
+                ],
+              })
+            : response({ object: 'error', code: 'object_not_found', message: 'missing' }, 404),
+        ),
+      ),
+    );
+
+    const { piece, req } = request();
+
+    await expect(
+      piece.retrieveDatabase({ input: { databaseId: 'database1' }, req }),
+    ).rejects.toThrow('pass one of their IDs instead: a (Tasks), b (Archive)');
+  });
+
+  it('does not treat a failed data source request other than not found as a database ID', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(response({ object: 'error', code: 'unauthorized', message: 'no' }, 401)),
+    );
+
+    const { piece, req } = request();
+
+    await expect(
+      piece.retrieveDatabase({ input: { databaseId: 'database1' }, req }),
+    ).rejects.toMatchObject({ status: 401, code: 'unauthorized' });
+  });
+
+  it('reads a page as v2 markdown by ID or URL and passes truncated through', async () => {
+    const transport = vi.fn((_input: string | URL | Request) =>
+      Promise.resolve(response({ ...markdown, truncated: true, unknown_block_ids: ['b1'] })),
+    );
+
+    vi.stubGlobal('fetch', transport);
+
+    const { piece, req } = request();
+    const child = 'https://www.notion.so/Child-0123456789abcdef0123456789abcdef?pvs=4';
+
+    await expect(piece.getPageMarkdown({ input: { pageId: child }, req })).resolves.toMatchObject({
+      markdown: markdown.markdown,
+      truncated: true,
+      unknown_block_ids: ['b1'],
+    });
+
+    const url = new URL(String(transport.mock.calls[0]?.[0]));
+
+    expect(url.pathname).toBe('/v1/pages/0123456789abcdef0123456789abcdef/markdown');
+    expect(url.searchParams.get('markdown_version')).toBe('v2');
+    await expect(
+      piece.getPageMarkdown({ input: { pageId: 'https://www.notion.so/no-id' }, req }),
+    ).rejects.toThrow('No Notion page ID');
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists shared pages without a title query and pages through the cursor', async () => {
+    const { requests } = installTransport();
+    const { piece, req } = request();
+
+    await piece.listPages({ input: {}, req });
+    await piece.listPages({ input: { query: 'SOP', limit: 5, cursor: 'next' }, req });
+
+    const [all, matching] = requests.map(({ init }) => JSON.parse(String(init.body)));
+
+    expect(all).toEqual({
+      filter: { property: 'object', value: 'page' },
+      sort: { direction: 'descending', timestamp: 'last_edited_time' },
+      page_size: 25,
+    });
+    expect(matching).toMatchObject({ query: 'SOP', page_size: 5, start_cursor: 'next' });
   });
 });

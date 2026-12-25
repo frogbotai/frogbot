@@ -30,7 +30,7 @@ export const PURGE_CONTEXT_KEY = 'drivePurge';
 
 export const RESTORE_CONTEXT_KEY = 'driveRestore';
 
-const RESERVED = ['share', 'owner', 'viewers', 'editors', 'everyone'];
+const RESERVED = ['share', 'owner', 'viewers', 'editors', 'everyone', 'driveStamped'];
 
 const FILE_RESERVED = ['name', 'sha256', 'text'];
 
@@ -52,7 +52,7 @@ function shareAccess(runtime: DriveRuntime, kind: DriveItemKind): FieldAccess {
 
 const SYSTEM_ONLY: FieldAccess = () => false;
 
-function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
+export function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
   const access = shareAccess(runtime, kind);
 
   return [
@@ -102,6 +102,13 @@ function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
       index: true,
       access: { create: access, update: access },
       admin: { disabled: true },
+    },
+    {
+      name: 'driveStamped',
+      type: 'checkbox',
+      index: true,
+      access: { create: SYSTEM_ONLY, update: SYSTEM_ONLY },
+      admin: { hidden: true },
     },
   ];
 }
@@ -169,13 +176,17 @@ async function syncVersions(
     req: payloadReq,
   });
 
-  for (const row of docs as { id: DocID; version: Record<string, unknown> }[]) {
+  for (const row of docs as {
+    id: DocID;
+    updatedAt: string;
+    version: Record<string, unknown>;
+  }[]) {
     if (sharingKey(runtime, row.version) === sharingKey(runtime, doc)) continue;
 
     await req.frogbot.db.updateVersion({
       collection: runtime.filesSlug,
       id: row.id,
-      versionData: { version: { ...row.version, ...sharing } },
+      versionData: { version: { ...row.version, ...sharing }, updatedAt: row.updatedAt },
       req: payloadReq,
       returning: false,
     });
@@ -205,7 +216,11 @@ async function refuseFolderWithContents(
 ): Promise<void> {
   if (req.context[PURGE_CONTEXT_KEY] === true) return;
 
-  for (const slug of [runtime.foldersSlug, runtime.filesSlug]) {
+  for (const slug of [
+    runtime.foldersSlug,
+    runtime.filesSlug,
+    ...(runtime.artifactsSlug ? [runtime.artifactsSlug] : []),
+  ]) {
     const { totalDocs } = await req.frogbot.count({
       collection: slug,
       where: { [runtime.folderField]: { equals: folder } },
@@ -253,7 +268,7 @@ function assertFree(slug: string, fields: Field[], names: string[]): void {
   }
 }
 
-function numericParent<T extends Record<string, unknown> | undefined>(
+export function numericParent<T extends Record<string, unknown> | undefined>(
   runtime: DriveRuntime,
   req: FrogBotRequest,
   data: T,
@@ -290,6 +305,9 @@ export function withDrive(
 
   return {
     ...collection,
+    ...(kind === 'file' && runtime.hideFilesCollection
+      ? { admin: { ...collection.admin, group: false as const } }
+      : {}),
     trash: true,
     ...(kind === 'file' ? { versions: collection.versions ?? true } : {}),
     access: { ...collection.access, ...access },
@@ -351,7 +369,11 @@ export function withDrive(
           }
 
           const owner = ownerOf(runtime, req, operation, data, original);
-          const next: Record<string, unknown> = { ...data, owner: relationId(owner) ?? null };
+          const next: Record<string, unknown> = {
+            ...data,
+            owner: relationId(owner) ?? null,
+            driveStamped: original ? original.driveStamped === true : true,
+          };
 
           if (kind === 'file') {
             const restoring = original !== undefined && req.context.isRestoringVersion === true;

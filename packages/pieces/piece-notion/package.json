@@ -1,6 +1,6 @@
 {
   "name": "@frogbotai/piece-notion",
-  "version": "0.44.0",
+  "version": "0.46.2",
   "description": "notion tools for FrogBot.",
   "license": "MIT",
   "author": "Colby Gilbert",
@@ -19,7 +19,7 @@
   ],
   "sideEffects": false,
   "dependencies": {
-    "zod": "4.1.5"
+    "zod": "^4.3.6"
   },
   "scripts": {
     "build": "node ../../../scripts/build-package.mjs",

@@ -12,6 +12,7 @@ import {
   updateDatabaseItem,
 } from './actions/core.js';
 import { customApiCall } from './actions/customApiCall.js';
+import { getPageMarkdown, listPages } from './actions/pages.js';
 import {
   findDatabaseItem,
   findPage,
@@ -43,6 +44,8 @@ export const notionActions = [
   'retrieveDatabase',
   'getPageComments',
   'findPage',
+  'listPages',
+  'getPageMarkdown',
   'customApiCall',
 ] as const;
 export const notionTriggers = [
@@ -55,6 +58,7 @@ export const notionTriggers = [
 export const createNotion = definePiece({
   slug: 'notion',
   label: 'Notion',
+  icon: 'brand-notion',
   admin: {
     description: 'Create, find, update, and monitor Notion pages and databases',
     group: 'Productivity',
@@ -84,6 +88,8 @@ export const createNotion = definePiece({
     retrieveDatabase,
     getPageComments,
     findPage,
+    listPages,
+    getPageMarkdown,
     customApiCall,
   ],
   triggers: [newDatabaseItem, updatedDatabaseItem, newComment, updatedPage],
