@@ -1,4 +1,4 @@
-type ApiKeyConfig<TSettings> = TSettings & { apiKey?: string; fetch?: never };
+type ApiKeyConfig<TSettings> = Omit<TSettings, 'apiKey' | 'fetch'> & { apiKey?: string };
 
 export function apiKeyProvider<TSettings extends object, TInstance>(
   create: (settings?: TSettings) => TInstance,
@@ -16,6 +16,6 @@ export function apiKeyProvider<TSettings extends object, TInstance>(
 
       return { apiKey, ...(baseURL && { baseURL }) };
     },
-    build: (config: ApiKeyConfig<TSettings>) => create(config),
+    build: create as (config: ApiKeyConfig<TSettings>) => TInstance,
   };
 }
