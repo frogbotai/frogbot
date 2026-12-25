@@ -1,5 +1,7 @@
 'use client';
 
+import './PanelMenuProperty.css';
+
 import { getTranslation } from '@payloadcms/translations';
 import { useField, useTranslation, withCondition } from '@payloadcms/ui';
 import type { ClientField } from 'payload';

@@ -1,5 +1,7 @@
 'use client';
 
+import './PanelMessage.css';
+
 import { Button, useAuth, useTranslation } from '@payloadcms/ui';
 import { useState } from 'react';
 

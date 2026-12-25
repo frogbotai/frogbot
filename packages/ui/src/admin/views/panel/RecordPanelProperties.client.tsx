@@ -1,5 +1,7 @@
 'use client';
 
+import './RecordPanelProperties.css';
+
 import type { I18nClient } from '@payloadcms/translations';
 import {
   RenderFields,

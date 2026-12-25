@@ -1,5 +1,7 @@
 'use client';
 
+import './RecordPanelHeader.css';
+
 import {
   useAuth,
   useConfig,

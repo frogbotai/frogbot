@@ -1,6 +1,7 @@
 'use client';
 
 import '../records/records.css';
+import './PanelJoinField.css';
 
 import { getTranslation } from '@payloadcms/translations';
 import { useAuth, useConfig, useDocumentInfo, useTranslation, withCondition } from '@payloadcms/ui';

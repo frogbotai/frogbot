@@ -1,5 +1,7 @@
 'use client';
 
+import './PanelUploadField.css';
+
 import { getTranslation } from '@payloadcms/translations';
 import {
   useAuth,

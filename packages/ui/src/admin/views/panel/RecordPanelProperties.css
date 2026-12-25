@@ -1,0 +1,426 @@
+@layer frogbot {
+  /*
+   * One grid for every row, so the labels share one column sized to the longest label (88-140 px,
+   * as in Asana) and rows are 36 px with no gap between them.
+   */
+  .fb-record-panel-properties {
+    border-bottom: 1px solid var(--color-border);
+    column-gap: var(--spacer-3);
+    display: grid;
+    grid-template-columns: minmax(88px, max-content) minmax(0, 1fr);
+    margin-bottom: var(--spacer-4);
+    padding-bottom: var(--spacer-2);
+  }
+
+  /*
+   * Rows line up at the top: the label is one row high and the value starts half the gap between
+   * the row and its 32 px box down, so a description falls under the value instead of pulling the
+   * label down to the middle of both. A finger needs 44 px, so rows on touch screens grow to it.
+   * Apps set --fb-panel-row-height on :root or any container; --fb-panel-row is the value in use.
+   */
+  .fb-record-panel-properties__row {
+    --fb-panel-row: var(--fb-panel-row-height, 36px);
+    --fb-panel-row-offset: calc((var(--fb-panel-row) - 32px) / 2);
+  }
+
+  @media (pointer: coarse) {
+    .fb-record-panel-properties__row {
+      --fb-panel-row: var(--fb-panel-row-height, 44px);
+    }
+  }
+
+  .fb-record-panel-properties__row,
+  .fb-record-panel-properties__row > .field-type,
+  .fb-record-panel-properties__row > * > .field-type {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  /* A property its condition hides leaves an empty row. */
+  .fb-record-panel-properties__row:empty {
+    display: none;
+  }
+
+  .fb-record-panel-properties__row > *:not(.field-type) {
+    grid-column: 1 / -1;
+  }
+
+  .fb-record-panel-properties__row > .field-type,
+  .fb-record-panel-properties__row > * > .field-type {
+    align-items: start;
+    margin: 0;
+    min-height: var(--fb-panel-row);
+    row-gap: 0;
+  }
+
+  /* Payload nests a checkbox's label deeper, so its wrappers step aside. */
+  .fb-record-panel-properties__row :is(.checkbox-input, .checkbox-input__wrap) {
+    display: contents;
+  }
+
+  /*
+   * Every value's text, pill, avatar or checkbox starts 8 px into the value column, on one line
+   * with the descriptions, whatever drew it: an input's 1 px border counts toward the 8 px.
+   */
+  .fb-record-panel-properties__row .checkbox-input__input {
+    grid-column: 2;
+    grid-row: 1;
+    margin-block: calc((var(--fb-panel-row) - var(--spacer-3)) / 2)
+      calc((32px - var(--spacer-3)) / 2);
+    margin-inline-start: var(--spacer-2);
+  }
+
+  .fb-record-panel-properties__row input:not([type="checkbox"], [type="radio"]),
+  .fb-record-panel-properties__row .rs__control {
+    padding-inline-start: calc(var(--spacer-2) - 1px);
+  }
+
+  .fb-record-panel-properties__row .field-type__wrap {
+    row-gap: 0;
+  }
+
+  /* A description sits right under its value, and leaves the same gap under every described row. */
+  .fb-record-panel-properties__row .field-description {
+    padding-block-end: var(--spacer-2);
+    padding-inline: var(--spacer-2);
+  }
+
+  .fb-record-panel-properties__row .field-type > .field-label,
+  .fb-record-panel-properties__row .field-type > label,
+  .fb-record-panel-properties__row .checkbox-input__wrap > .field-label {
+    /* A step brighter than an empty value ("No due date"), which stays --color-text-secondary. */
+    color: color-mix(in srgb, var(--color-text) 25%, var(--color-text-secondary));
+    font-size: 13px;
+    grid-column: 1;
+    grid-row: 1;
+    line-height: 32px;
+    margin: var(--fb-panel-row-offset) 0 0;
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /*
+   * A label with a description button (`admin.descriptionAppearance: 'tooltip'`) keeps the button
+   * whole and its outline unclipped, and cuts off the label text instead.
+   */
+  .fb-record-panel-properties__row .field-type > .fb-field-description-label,
+  .fb-record-panel-properties__row .checkbox-input__wrap > .fb-field-description-label {
+    overflow: visible;
+  }
+
+  .fb-record-panel-properties__row .fb-field-description-label > .field-label {
+    color: inherit;
+    display: block;
+    font-size: inherit;
+    line-height: inherit;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fb-record-panel-properties__row .field-type > :not(.field-label, label) {
+    font-size: var(--text-body-medium-font-size);
+    grid-column: 2;
+    min-width: 0;
+  }
+
+  .fb-record-panel-properties__row .field-type > :not(.field-label, label, .field-description) {
+    margin-top: var(--fb-panel-row-offset);
+  }
+
+  /* Values sit in a 32 px box inside the 36 px row, with a 6 px radius for the hover fill. */
+  .fb-record-panel-properties__row
+    :is(input:not([type="checkbox"], [type="radio"]), .form-input-group, .rs__control) {
+    border-radius: 6px;
+    min-height: 32px;
+  }
+
+  .fb-record-panel-properties__row input:not([type="checkbox"], [type="radio"]),
+  .fb-record-panel-properties__row .rs__control {
+    height: 32px;
+    padding-bottom: 0;
+    padding-top: 0;
+  }
+
+  .fb-record-panel-properties__row .rs__value-container {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* A read-only value's first line sits where an input's text would, 8 px in, centred on the label. */
+  .fb-record-panel-properties__row .fb-read-only__value {
+    padding: calc((32px - 1lh) / 2) var(--spacer-2);
+  }
+
+  .fb-record-panel-properties__more {
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    grid-column: 1 / -1;
+    justify-self: start;
+    min-height: 32px;
+    padding: 0 var(--spacer-2);
+    margin-left: calc(var(--spacer-2) * -1);
+  }
+
+  .fb-record-panel-properties__more:hover {
+    background: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+
+  .fb-record-panel-properties__more:focus-visible {
+    outline: var(--accessibility-outline);
+    outline-offset: var(--accessibility-outline-offset);
+  }
+
+  /*
+   * In a panel narrower than 420 px, and on the phone sheet at any width, labels take a fixed
+   * 96 px column and long values wrap instead of cutting off, each row growing to fit, with an open
+   * arrow beside the last line. Pill corners stop at half a one-line pill (13 px for a record,
+   * 11 px for an option), so a wrapped pill stays a rounded box and its corners cut no letters.
+   * A wrapped value starts its first line where a one-line value sits, so the label stays level
+   * with it.
+   * The same rules are written twice, in the same order: one trigger is a container query and the
+   * other an attribute, and CSS has no selector that says either.
+   */
+  @container (width < 420px) {
+    .fb-record-panel-properties {
+      grid-template-columns: 96px minmax(0, 1fr);
+    }
+
+    .fb-record-panel-properties__row
+      :is(
+        .rs__single-value,
+        .relationship--single-value__text,
+        .relationship--multi-value-label__text,
+        .multi-value-label__text,
+        .multi-value-label__text > span,
+        .fb-panel-person__name,
+        .fb-panel-select__option .fb-option-pill
+      ) {
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
+
+    .fb-record-panel-properties__row .fb-panel-person__option .fb-panel-person__name {
+      flex-shrink: 1;
+      max-width: none;
+    }
+
+    .fb-record-panel-properties__row .rs__control {
+      height: auto;
+      padding-block: 3px;
+    }
+
+    .fb-record-panel-properties__row .rs__single-value {
+      padding-block: 2px;
+    }
+
+    .fb-record-panel-properties__row
+      :is(.relationship--single-value__label-text, .relationship--multi-value-label__content) {
+      align-items: flex-end;
+    }
+
+    .fb-record-panel-properties__row
+      :is(.multi-value.rs__multi-value, .multi-value-label__drag-button) {
+      height: auto;
+    }
+
+    .fb-record-panel-properties__row .multi-value.rs__multi-value {
+      border-radius: 0.8125rem;
+    }
+
+    .fb-record-panel-properties__row .fb-option-pill {
+      border-radius: 0.6875rem;
+    }
+
+    .fb-record-panel-properties__row .multi-value-label {
+      height: auto;
+      max-width: none;
+    }
+
+    .fb-record-panel-properties__row .relationship--multi-value-label__content {
+      max-width: none;
+    }
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+
+  .fb-record-panel[data-layout="sheet"]
+    .fb-record-panel-properties__row
+    :is(
+      .rs__single-value,
+      .relationship--single-value__text,
+      .relationship--multi-value-label__text,
+      .multi-value-label__text,
+      .multi-value-label__text > span,
+      .fb-panel-person__name,
+      .fb-panel-select__option .fb-option-pill
+    ) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .fb-record-panel[data-layout="sheet"]
+    .fb-record-panel-properties__row
+    .fb-panel-person__option
+    .fb-panel-person__name {
+    flex-shrink: 1;
+    max-width: none;
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .rs__control {
+    height: auto;
+    padding-block: 3px;
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .rs__single-value {
+    padding-block: 2px;
+  }
+
+  .fb-record-panel[data-layout="sheet"]
+    .fb-record-panel-properties__row
+    :is(.relationship--single-value__label-text, .relationship--multi-value-label__content) {
+    align-items: flex-end;
+  }
+
+  .fb-record-panel[data-layout="sheet"]
+    .fb-record-panel-properties__row
+    :is(.multi-value.rs__multi-value, .multi-value-label__drag-button) {
+    height: auto;
+  }
+
+  .fb-record-panel[data-layout="sheet"]
+    .fb-record-panel-properties__row
+    .multi-value.rs__multi-value {
+    border-radius: 0.8125rem;
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .fb-option-pill {
+    border-radius: 0.6875rem;
+  }
+
+  .fb-record-panel[data-layout="sheet"] .fb-record-panel-properties__row .multi-value-label {
+    height: auto;
+    max-width: none;
+  }
+
+  .fb-record-panel[data-layout="sheet"]
+    .fb-record-panel-properties__row
+    .relationship--multi-value-label__content {
+    max-width: none;
+  }
+
+  /* Asana marks nothing as required in the panel; a missing value still shows its error. */
+  .fb-record-panel-properties__row .field-label .required {
+    display: none;
+  }
+
+  /* Property values read flat: no input chrome at rest, a rounded fill on hover and focus. */
+  .fb-record-panel-properties__row
+    :is(
+      input:not([type="checkbox"], [type="radio"]),
+      textarea,
+      .form-input-group,
+      .rs__control,
+      .rs__control--is-focused
+    ) {
+    background: transparent;
+    border-color: transparent;
+    border-radius: var(--radius-medium);
+    box-shadow: none;
+  }
+
+  .fb-record-panel-properties__row .form-input-group input.form-input {
+    background: transparent;
+  }
+
+  /* On touch, Assign to me fills the whole 44 px row, so it reaches past the value's offset. */
+  @media (pointer: coarse) {
+    .fb-record-panel-properties__row .fb-panel-person__me {
+      margin-block: calc(-1 * var(--fb-panel-row-offset));
+    }
+  }
+
+  /* An input group's border wraps its 32 px input, so it overlaps the row's padding by a pixel. */
+  .fb-record-panel-properties__row .form-input-group {
+    margin-block: -1px;
+  }
+
+  .fb-record-panel-properties__row
+    :is(input:not([type="checkbox"], [type="radio"]), textarea, .form-input-group, .rs__control):is(
+      :hover,
+      :focus,
+      :focus-within
+    ) {
+    background: var(--color-bg-hover);
+  }
+
+  .fb-record-panel-properties__row :is(.input-stepper, .date-time-picker__input-wrapper > svg) {
+    visibility: hidden;
+  }
+
+  .fb-record-panel-properties__row
+    .field-type:is(:hover, :focus-within)
+    :is(.input-stepper, .date-time-picker__input-wrapper > svg) {
+    visibility: visible;
+  }
+
+  /*
+   * Chevrons and the + button take no room at rest, so a value uses the whole line. Payload's own
+   * display rules sit outside the layers, so this takes them out of the flow instead.
+   */
+  .fb-record-panel-properties__row
+    .field-type:not(:hover, :focus-within)
+    :is(.rs__indicators, .relationship-add-new) {
+    pointer-events: none;
+    position: absolute;
+    visibility: hidden;
+  }
+
+  .fb-record-panel-properties__row
+    .field-type.error
+    :is(input:not([type="checkbox"], [type="radio"]), textarea, .form-input-group),
+  .fb-record-panel-properties__row .react-select--error .rs__control {
+    border-color: var(--field-color-border-error, var(--color-border-danger-strong));
+  }
+
+  .fb-record-panel-properties__row .field-type.error .form-input-group input.form-input {
+    border-color: transparent;
+  }
+
+  /* Long text in the body reads as flat text that becomes an input on click, as in Asana. */
+  .fb-record-panel__body .document-fields__edit .field-type.textarea textarea {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    field-sizing: content;
+    min-height: 0;
+    padding-left: var(--spacer-2);
+    padding-right: var(--spacer-2);
+    margin-left: calc(var(--spacer-2) * -1);
+    resize: none;
+    width: calc(100% + var(--spacer-2) * 2);
+  }
+
+  .fb-record-panel__body
+    .document-fields__edit
+    .field-type.textarea
+    textarea:hover:not(:read-only) {
+    border-color: var(--color-border);
+  }
+
+  .fb-record-panel__body .document-fields__edit .field-type.textarea textarea:focus {
+    background: var(--color-bg);
+    border-color: var(--color-border-selected-strong);
+  }
+}
