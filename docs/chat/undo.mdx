@@ -68,7 +68,7 @@ The check and the write run in one transaction with the record locked, using [`i
 ### Refused
 
 - [`chat.undo-forged`](/errors#chat-undo-forged): the stored change doesn't match its signature, because it was edited, copied from another chat or call, or the chat was [branched](/chat/ui-chat#message-actions) after the edit.
-- `auth.forbidden`: the user can't update the record or the field. The change stays undoable.
+- `auth.forbidden`: the user can't update the record or the field, or a hook saved another value than the old one. The change stays undoable.
 - A failed validation or a hook that throws answers with that error. The field and the change stay as they were.
 
 ### No longer available

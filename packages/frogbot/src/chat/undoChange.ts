@@ -175,7 +175,7 @@ export async function undoChange(props: UndoChangeProps): Promise<UndoChangeResu
 
     if (!sameValue(saved[change.field], change.old)) {
       throw frogbotError('auth.forbidden', {
-        detail: `This user may not change '${change.field}', so Undo left it as it is.`,
+        detail: `'${change.field}' didn't save its earlier value, so Undo left it as it is: this user may not change it, or a hook changed the value.`,
       });
     }
 
