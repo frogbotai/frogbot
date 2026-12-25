@@ -35,6 +35,28 @@ export type SourceHeld = {
   announce: boolean;
 };
 
+/** Where a record links: its edit page by `sourceHref`, and the record panel on a plain click when there is one. */
+export function useRecordLink(record: SourceRecord | undefined, label: string) {
+  const provider = useChatProvider();
+  const panel = useSidePanel();
+  const href = record && provider?.sourceHref?.(record);
+  const open =
+    record && panel && provider?.recordPanel
+      ? () => panel.open(recordEntry({ ...record, label }))
+      : undefined;
+
+  return {
+    href,
+    open,
+    onClick: (event: MouseEvent) => {
+      if (!open || !isPlainClick(event)) return;
+
+      event.preventDefault();
+      void open();
+    },
+  };
+}
+
 /**
  * One source chip. A record links to its edit page and, with a record panel, opens there. With
  * `held`, the agent's open of it was held: it reads "Open {title}", shows the reason beside it, and
@@ -47,10 +69,9 @@ export function SourcePart({
   part: SourceDocumentUIPart | SourceUrlUIPart;
   held?: SourceHeld;
 }) {
-  const provider = useChatProvider();
-  const panel = useSidePanel();
-  const sourceHref = provider?.sourceHref;
   const reasonId = useId();
+  const record = part.type === 'source-document' ? sourceRecord(part) : undefined;
+  const link = useRecordLink(record, part.title ?? '');
 
   if (part.type === 'source-url') {
     return (
@@ -66,8 +87,7 @@ export function SourcePart({
     );
   }
 
-  const record = sourceRecord(part);
-  const href = record && sourceHref?.(record);
+  const { href, open: openInPanel, onClick } = link;
   const label = (
     <>
       {held ? `Open ${part.title}` : part.title}
@@ -86,11 +106,6 @@ export function SourcePart({
       chip
     );
 
-  const openInPanel =
-    record && panel && provider?.recordPanel
-      ? () => panel.open(recordEntry({ ...record, label: part.title }))
-      : undefined;
-
   if (href) {
     return withReason(
       <a
@@ -98,12 +113,7 @@ export function SourcePart({
         data-part="source-document"
         href={href}
         className="fb-source-part fb-source-part--document fb-source-part--record"
-        onClick={(event) => {
-          if (!openInPanel || !isPlainClick(event)) return;
-
-          event.preventDefault();
-          void openInPanel();
-        }}
+        onClick={onClick}
       >
         {label}
       </a>,

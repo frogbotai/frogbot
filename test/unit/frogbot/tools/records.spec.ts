@@ -497,10 +497,9 @@ describe('recordTools', () => {
     );
   });
 
-  it('lists saved records as sources, without opening them', async () => {
+  it('lists created records as sources, without opening them, and leaves updated ones to their change card', async () => {
     const { ctx } = makeCtx();
     const creates = createRecord({ collections: ['tasks', 'clients'] });
-    const updates = updateRecords({ collections: ['tasks'] });
     const created = { id: 2, title: 'Launch post' };
 
     expect(await creates.sources?.(created, ctx, { collection: 'tasks', data: {} })).toEqual([
@@ -509,14 +508,7 @@ describe('recordTools', () => {
     expect(await creates.sources?.(created, ctx, { collection: 'clients', data: {} })).toEqual([
       { collection: 'clients', id: 2 },
     ]);
-
-    const input = { collection: 'tasks' as const, id: 1, data: { title: 'C' } };
-    const saved = await updates.execute(input, ctx);
-
-    expect(await updates.sources?.(saved, ctx, input)).toEqual([
-      { collection: 'tasks', id: 1, title: 'C' },
-    ]);
-    expect(await updates.sources?.({ docs: [], errors: [] }, ctx, input)).toEqual([]);
+    expect(updateRecords({ collections: ['tasks'] }).sources).toBeUndefined();
   });
 
   it('is answered by the browser, and refuses shown for a record the person cannot read', async () => {
@@ -635,13 +627,6 @@ describe('recordTools', () => {
     expect(
       await createRecord({ collections: ['tasks'] }).sources?.(skipped, ctx, {
         collection: 'tasks',
-        data: {},
-      }),
-    ).toEqual([]);
-    expect(
-      await updateRecords({ collections: ['tasks'] }).sources?.(skipped, ctx, {
-        collection: 'tasks',
-        id: 1,
         data: {},
       }),
     ).toEqual([]);

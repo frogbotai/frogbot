@@ -161,7 +161,7 @@ test.describe('the agent opens a saved record beside the chat', () => {
     expect(await editViewType(page)).toBe('default');
   });
 
-  test('an open side panel stays as it was, and the source chip opens the record', async ({
+  test('an open side panel stays as it was, and the change card and source chip open the record', async ({
     page,
   }) => {
     const me = await page.request.get('/api/users/me');
@@ -184,7 +184,10 @@ test.describe('the agent opens a saved record beside the chat', () => {
     await expect(page.getByText('I renamed you.')).toBeVisible();
     await expect(recordPanel(page)).toHaveCount(0);
 
-    await page.locator('[data-part="source-document"]').first().click();
+    const run = page.locator('[data-part="run"]', { hasText: /updated|Update records/i }).last();
+    await run.locator('.fb-part-run__toggle').click();
+    await run.locator('.fb-tool-card__header', { hasText: 'Update records' }).click();
+    await run.locator('.fb-record-change__title').click();
     await expect(recordPanel(page)).toBeVisible();
     await expect(iframe(page)).toHaveCount(0);
 

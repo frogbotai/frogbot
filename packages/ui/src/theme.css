@@ -252,6 +252,8 @@
     --sidebar-icon-size: 20px; /* sidebar item icons; rows stay 32px, so 16px to 20px fit */
     /* The chat composer's round buttons (send, queue, stop, add, mic); their icons stay 18px */
     --fb-composer-action-size: 1.75rem;
+    /* Lines a long value shows in a record change card before its Show all button */
+    --fb-change-clip-lines: 3;
   }
 
   /* ───── 4. Payload map: colors ───── */
