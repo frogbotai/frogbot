@@ -36,6 +36,7 @@ const BROWSER_SCRIPTS = [
   'test/browser/buildFixtures.mjs',
   'test/browser/pushSchema.ts',
   'test/browser/resetDatabase.mjs',
+  'test/browser/shardByDuration.ts',
 ];
 
 const RELATIVE_IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g;
