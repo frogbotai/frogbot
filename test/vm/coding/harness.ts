@@ -1,4 +1,4 @@
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import type { BashResult } from 'frogbot/tools';
 import { bash } from 'frogbot/tools';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
@@ -8,7 +8,7 @@ import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../../__helpers/shared/clearAndSeed/index.js';
 import { policy, ran, usersSlug } from './shared.js';
 
-export type User = NonNullable<Parameters<FrogBotInstance['vm']['get']>[0]['user']>;
+export type User = NonNullable<Parameters<FrogBot['vm']['get']>[0]['user']>;
 
 export type Ctx = Parameters<ReturnType<typeof bash>['execute']>[1];
 
@@ -25,7 +25,7 @@ export function codingHarness(dirname: string) {
   let booted: BootedFrogBot;
   let calls = 0;
 
-  const state = {} as { frogbot: FrogBotInstance; owner: User; chatId: string };
+  const state = {} as { frogbot: FrogBot; owner: User; chatId: string };
 
   async function createUser(email: string): Promise<User> {
     const user = await state.frogbot.create({

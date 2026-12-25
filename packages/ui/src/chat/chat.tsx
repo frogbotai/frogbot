@@ -35,7 +35,6 @@ import {
 } from './adapter.js';
 import { useArtifacts } from './artifacts/context.js';
 import type { ComposerAttachment, ComposerModelInput } from './attachments.js';
-import { ChannelConversationNotice } from './channel-conversation-notice.js';
 import { deriveChatTitle } from './chat-history.js';
 import { ChatMessage } from './chat-message.js';
 import { ChatShell } from './chat-shell.js';
@@ -44,6 +43,7 @@ import { todoCards, todoList } from './chat-todos.js';
 import { Composer, type ComposerAttachInput, type ComposerHandle } from './composer/composer.js';
 import type { ComposerCommand, ComposerSubmission } from './composer/context.js';
 import { composerParts, type ComposerPrompt } from './composer/prompt.js';
+import { ChannelConversationNotice } from './composer-notice.js';
 import type { ChatContextPart } from './context-parts.js';
 import { Greeting, type GreetingProps } from './greeting.js';
 import { CUT_OFF_REPLY_ERROR, interruptCalls, watchStreamEnd } from './interrupted.js';

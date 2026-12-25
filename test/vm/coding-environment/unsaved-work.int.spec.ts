@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
@@ -15,7 +15,7 @@ type Person = { id: number | string; headers: Record<string, string> };
 
 describe("the unsaved work in a chat's VM", () => {
   let booted: BootedFrogBot;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let ada: Person;
   let ben: Person;
 

@@ -44,6 +44,7 @@ import {
   insightsPath,
   labelOptions,
   messagesSlug,
+  milestonesSlug,
   modelPort,
   monthlySpendUSD,
   ownSearchAgentSlug,
@@ -321,6 +322,16 @@ export default buildConfig({
       ],
     },
     {
+      slug: milestonesSlug,
+      admin: { useAsTitle: 'title', views: [{ type: 'board', groupBy: 'status' }] },
+      fields: [
+        { name: 'title', type: 'text', required: true },
+        { name: 'status', type: 'select', options: storyStatusOptions },
+        { name: 'project', type: 'relationship', relationTo: projectsSlug, required: true },
+        { name: 'due', type: 'date', required: true },
+      ],
+    },
+    {
       slug: photosSlug,
       file: true,
       fields: [{ name: 'alt', type: 'text' }],
@@ -500,6 +511,7 @@ export default buildConfig({
           chatsSlug,
           turnsSlug,
           tasksSlug,
+          milestonesSlug,
           projectsSlug,
           tagsSlug,
           timesheetsSlug,

@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
 import { trustedHosts } from '@frogbotai/plugin-environments';
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import { fakeVMPlaceholder } from 'frogbot/vm/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,11 +18,11 @@ const NPM = 'npm_server-secret-token';
 const BOT = 'ghp_bot-secret-token';
 const BASIC = Buffer.from(`x-access-token:${GITHUB}`).toString('base64');
 
-type User = NonNullable<Parameters<FrogBotInstance['vm']['get']>[0]['user']>;
+type User = NonNullable<Parameters<FrogBot['vm']['get']>[0]['user']>;
 
 describe('environmentsPlugin', () => {
   let booted: BootedFrogBot;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   async function createUser(email: string, token?: string): Promise<User> {
     const user = await frogbot.create({

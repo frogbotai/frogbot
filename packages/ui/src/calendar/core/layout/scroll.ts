@@ -1,4 +1,4 @@
-/** The hour height's bounds and zoom step in px, and its default (logic-specs §5, FrogBot spec). */
+/** The hour height's bounds and zoom step in px, and its default. */
 export const HOUR_PX = { default: 48, max: 160, min: 24, step: 8 } as const;
 
 /** Working hours in the display zone, as hours of the day: `{ start: 9, end: 17.5 }`. */

@@ -251,7 +251,7 @@ describe('importExportPlugin', () => {
           new RegExp(
             `^\\[plugin-import-export\\] Expected ${expected} afterChange hooks on the ${kind} collection '${kind}s', found 0\\. ` +
               `Your ${option} runs after this check, so it isn't the cause: add your own hooks to the collection it returns\\. ` +
-              `The engine this plugin wraps, @payloadcms/plugin-import-export, is installed at a different version than it supports \\(.+\\): remove any override of it and reinstall @frogbotai/plugin-import-export\\.$`,
+              `The engine this plugin wraps, @payloadcms/plugin-import-export, is installed at a different version than it supports: remove any override of it and reinstall @frogbotai/plugin-import-export\\.$`,
           ),
         ),
       });

@@ -1,11 +1,11 @@
+import type { CollectionModel } from '../collection.js';
 import { getErrorCode } from './createSearchSetupError.js';
-import type { SearchModel } from './getSearchModel.js';
 
 const unsupportedCodes = new Set([224, 40324]);
 
 const rankFusionSupport = new WeakMap<object, Promise<boolean>>();
 
-export function supportsRankFusion(Model: SearchModel): Promise<boolean> {
+export function supportsRankFusion(Model: CollectionModel): Promise<boolean> {
   const connection = Model.db;
   const cached = rankFusionSupport.get(connection);
 

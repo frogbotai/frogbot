@@ -292,10 +292,11 @@ describe('release scripts', () => {
     );
   });
 
-  it('the root has 27 commands plus the git hook scripts', () => {
+  it('the root has 28 commands plus the git hook scripts', () => {
     expect(Object.keys(scripts).sort()).toEqual(
       [
         'build',
+        'build:templates',
         'typecheck',
         'lint',
         'lint:fix',

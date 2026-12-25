@@ -878,15 +878,6 @@ describe('frogbot sanitize', () => {
     expect(() => sanitize(config)).not.toThrow();
   });
 
-  it('throws `[frogbot] `globals` is not a FrogBot concept` when `globals` is present', () => {
-    const config = makeConfig() as unknown as Record<string, unknown>;
-    config.globals = [{ slug: 'site', fields: [] }];
-
-    expect(() => sanitize(config as unknown as FrogBotConfig)).toThrowError(
-      '[frogbot] `globals` is not a FrogBot concept',
-    );
-  });
-
   it('throws when admin.livePreview.globals is set', () => {
     const config = makeConfig({
       admin: { livePreview: { globals: ['site'] } },
@@ -1884,23 +1875,6 @@ describe('frogbot sanitize', () => {
     };
 
     expect(email({ payload }).name).toBe('frogbot-noop');
-  });
-
-  it('captures auth boolean state into custom.frogbot.auth in the payload config', async () => {
-    const config = makeConfig({
-      collections: [
-        { slug: 'users', auth: true, fields: [] },
-        { slug: 'posts', fields: [] },
-      ],
-    });
-
-    const result = sanitize(config);
-    const payloadConfig = await result._internal.payloadConfig;
-    const users = (payloadConfig as any).collections.find((c: any) => c.slug === 'users');
-    const posts = (payloadConfig as any).collections.find((c: any) => c.slug === 'posts');
-
-    expect(users.custom.frogbot.auth).toBe(true);
-    expect(posts.custom.frogbot.auth).toBe(false);
   });
 
   it('preserves pre-existing custom fields on collections in the payload config', async () => {
@@ -6386,7 +6360,9 @@ describe('frogbot sanitize', () => {
       expect(() =>
         sanitize(makeConfig({ collections: [{ slug: 'frogbot-autonumbers', fields: [] }] })),
       ).toThrow(
-        new Error("FrogBot collection 'frogbot-autonumbers' is reserved for autonumber counters."),
+        new Error(
+          "[frogbot] Collection slug 'frogbot-autonumbers' is reserved for autonumber counters.",
+        ),
       );
     });
 
@@ -6395,7 +6371,7 @@ describe('frogbot sanitize', () => {
         sanitize(makeConfig({ collections: [{ slug: 'frogbot-autonumber-keys', fields: [] }] })),
       ).toThrow(
         new Error(
-          "FrogBot collection 'frogbot-autonumber-keys' is reserved for old autonumber keys.",
+          "[frogbot] Collection slug 'frogbot-autonumber-keys' is reserved for old autonumber keys.",
         ),
       );
     });

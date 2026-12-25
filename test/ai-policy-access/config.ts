@@ -27,6 +27,6 @@ export default await buildTestConfig({
   },
   plugins: [
     aiPolicyPlugin({ authCollection: 'members' }),
-    apiKeysPlugin({ authCollection: 'members', collectionSlug: 'keys', tokenPrefix: 'test' }),
+    apiKeysPlugin({ authCollection: 'members', overrides: { slug: 'keys' }, tokenPrefix: 'test' }),
   ],
 });

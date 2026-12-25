@@ -16,6 +16,19 @@ import { readViewPreference } from './viewSetup.js';
 
 export type RuntimeCollectionView = CollectionView & { slug: string };
 
+type ViewOfType<TType extends CollectionView['type']> = Extract<
+  RuntimeCollectionView,
+  { type: TType }
+>;
+
+type ViewMetadata = {
+  label: string;
+  orderField?: string;
+  path: string;
+  slug: string;
+  type: string;
+};
+
 /** The route key, and so the view type, core gives a list that isn't the first view. */
 export const LIST_ROUTE_KEY = 'frogbotList';
 
@@ -46,17 +59,7 @@ export async function resolveCollectionViews(props: ViewAccessProps) {
   );
 
   const metadata = (
-    props.collectionConfig?.admin.custom?.frogbot as
-      | {
-          views?: Array<{
-            label: string;
-            orderField?: string;
-            path: string;
-            slug: string;
-            type: string;
-          }>;
-        }
-      | undefined
+    props.collectionConfig?.admin.custom?.frogbot as { views?: ViewMetadata[] } | undefined
   )?.views;
 
   return {
@@ -74,6 +77,25 @@ export function getActiveViewSlug(
   const last = segments.at(-1);
 
   return getRuntimeViews(props).some(({ slug }) => slug === last) ? last : undefined;
+}
+
+/**
+ * The view a page's address opens, or the collection's first view when it names none, with every
+ * view the person may open. `undefined` when it isn't a `type` view or they may not open it.
+ */
+export async function findActiveView<TType extends CollectionView['type']>(
+  props: AdminViewServerProps,
+  type: TType,
+): Promise<{ view: ViewOfType<TType>; views: ViewMetadata[] } | undefined> {
+  const { runtime, views } = await resolveCollectionViews(props);
+  const activeSlug = getActiveViewSlug(props) ?? runtime[0]?.slug;
+  const view = runtime.find(
+    (item): item is ViewOfType<TType> => item.slug === activeSlug && item.type === type,
+  );
+
+  if (!view || !views.some(({ slug }) => slug === activeSlug)) return undefined;
+
+  return { view, views };
 }
 
 /**

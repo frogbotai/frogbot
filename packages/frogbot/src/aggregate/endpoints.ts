@@ -1,4 +1,5 @@
 import type { Endpoint } from '../endpoints/types.js';
+import { readJSONObject } from '../utilities/request.js';
 import { aggregateInvalid } from './errors.js';
 import type { AggregateOptions } from './types.js';
 
@@ -20,28 +21,6 @@ const aggregateBodyKeys = new Set<string>([
   'where',
 ] satisfies (keyof AggregateBody)[]);
 
-async function readBody(json: (() => Promise<unknown>) | undefined): Promise<AggregateBody> {
-  let body: unknown;
-
-  try {
-    body = await json?.();
-  } catch {
-    throw aggregateInvalid('Aggregate requires a JSON request body.');
-  }
-
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    throw aggregateInvalid('Aggregate requires a JSON object request body.');
-  }
-
-  for (const key of Object.keys(body)) {
-    if (!aggregateBodyKeys.has(key)) {
-      throw aggregateInvalid(`Aggregate does not support the '${key}' option.`);
-    }
-  }
-
-  return body as AggregateBody;
-}
-
 /** `POST /api/<collection>/aggregate`, always as the signed-in user. */
 export function buildAggregateEndpoints({ collection }: { collection: string }): Endpoint[] {
   return [
@@ -49,10 +28,16 @@ export function buildAggregateEndpoints({ collection }: { collection: string }):
       method: 'post',
       path: '/aggregate',
       handler: async (req) => {
-        const body = await readBody(req.json?.bind(req));
+        const body = await readJSONObject(req);
+
+        for (const key of Object.keys(body)) {
+          if (!aggregateBodyKeys.has(key)) {
+            throw aggregateInvalid(`Aggregate does not support the '${key}' option.`);
+          }
+        }
 
         const result = await req.frogbot.aggregate({
-          ...body,
+          ...(body as AggregateBody),
           collection,
           overrideAccess: false,
           req,

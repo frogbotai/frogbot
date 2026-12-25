@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import type { BashOutputResult, BashResult } from 'frogbot/tools';
 import { bash, bashOutput } from 'frogbot/tools';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +15,7 @@ const SHOWN_BYTES = 50 * 1024 - 1024;
 describe('coding tools: bash edge cases', () => {
   const harness = codingHarness(dirname);
   const { createUser, ctxOf, chatVMs, run } = harness;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   beforeEach(() => {
     ({ frogbot } = harness.state);

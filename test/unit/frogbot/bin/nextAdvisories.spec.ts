@@ -63,10 +63,22 @@ function fakeRegistry({ advisories, missing = [], published = PUBLISHED }: Regis
 }
 
 describe('findNextFix', () => {
+  const published = [
+    '15.0.0',
+    '15.1.0',
+    ...PUBLISHED,
+    '16.4.9',
+    '16.4.10',
+    '16.5.0-canary.3',
+    '16.5.0-canary.7',
+    '17.0.0',
+  ];
+
   it('picks the first version past every advisory inside the peer range', () => {
     expect(
       findNextFix({
         peerRange: NEXT_PEER_RANGE,
+        published,
         version: '16.4.2',
         vulnerableRanges: ['>=16.0.0 <=16.4.4', '>=16.4.0 <16.4.3'],
       }),
@@ -77,6 +89,7 @@ describe('findNextFix', () => {
     expect(
       findNextFix({
         peerRange: NEXT_PEER_RANGE,
+        published,
         version: '16.9.0',
         vulnerableRanges: ['>=16.0.0 <17.0.0'],
       }),
@@ -87,6 +100,7 @@ describe('findNextFix', () => {
     expect(
       findNextFix({
         peerRange: NEXT_PEER_RANGE,
+        published,
         version: '16.4.8',
         vulnerableRanges: ['>=16.4.7 <16.4.10'],
       }),
@@ -97,6 +111,7 @@ describe('findNextFix', () => {
     expect(
       findNextFix({
         peerRange: NEXT_PEER_RANGE,
+        published,
         version: '16.4.0',
         vulnerableRanges: ['<16.4.2 || 16.4.3', '16.4.2'],
       }),
@@ -107,6 +122,7 @@ describe('findNextFix', () => {
     expect(
       findNextFix({
         peerRange: NEXT_PEER_RANGE,
+        published,
         version: '16.4.6',
         vulnerableRanges: ['>=16.4.0-canary.0 <16.4.8', '>=16.4 <16.4.7'],
       }),
@@ -115,13 +131,19 @@ describe('findNextFix', () => {
     expect(
       findNextFix({
         peerRange: NEXT_PEER_RANGE,
+        published,
         version: '16.4.2',
         vulnerableRanges: ['>=16.0.0-canary.0 <16.4.9-canary.0', '<=16.3'],
       }),
     ).toBe('16.4.9');
 
     expect(
-      findNextFix({ peerRange: '>=15.0.0 <16.0.0', version: '15.0.0', vulnerableRanges: ['15.0'] }),
+      findNextFix({
+        peerRange: '>=15.0.0 <16.0.0',
+        published,
+        version: '15.0.0',
+        vulnerableRanges: ['15.0'],
+      }),
     ).toBe('15.1.0');
   });
 
@@ -129,6 +151,7 @@ describe('findNextFix', () => {
     expect(
       findNextFix({
         peerRange: '>=16.4.0-0 <17.0.0',
+        published,
         version: '16.5.0-canary.3',
         vulnerableRanges: ['>=16.5.0-canary.0 <16.5.0'],
       }),
@@ -137,6 +160,7 @@ describe('findNextFix', () => {
     expect(
       findNextFix({
         peerRange: '>=16.4.0-0 <17.0.0',
+        published,
         version: '16.5.0-canary.3',
         vulnerableRanges: ['<16.4.8'],
       }),
@@ -145,7 +169,8 @@ describe('findNextFix', () => {
 
   it('compares prerelease identifiers the way npm audit does', () => {
     const covered = (version: string, range: string) =>
-      findNextFix({ peerRange: '>=0.0.0-0', version, vulnerableRanges: [range] }) !== version;
+      findNextFix({ peerRange: '>=0.0.0-0', published, version, vulnerableRanges: [range] }) !==
+      version;
 
     expect(covered('16.5.0-canary.3', '>=16.5.0-canary.0 <16.5.0-canary.7')).toBe(true);
     expect(covered('16.5.0-canary.12', '>=16.5.0-canary.0 <16.5.0-canary.7')).toBe(false);
@@ -161,6 +186,7 @@ describe('findNextFix', () => {
     expect(
       findNextFix({
         peerRange: '>=16.4.0-0 <17.0.0',
+        published,
         version: '16.5.0-canary.3',
         vulnerableRanges: ['>=16.5.0-canary.0 <16.5.0-canary.7'],
       }),
@@ -171,6 +197,7 @@ describe('findNextFix', () => {
     expect(
       findNextFix({
         peerRange: NEXT_PEER_RANGE,
+        published,
         version: '16.4.6',
         vulnerableRanges: ['>=16.4.6 <16.5.0-canary.7'],
       }),
@@ -181,13 +208,14 @@ describe('findNextFix', () => {
     expect(
       findNextFix({
         peerRange: NEXT_PEER_RANGE,
+        published,
         version: '16.4.4',
         vulnerableRanges: ['>= 16.4.3 < 16.4.7'],
       }),
     ).toBe('16.4.7');
   });
 
-  it('picks only published versions when given them', () => {
+  it('picks only published versions', () => {
     expect(
       findNextFix({
         peerRange: NEXT_PEER_RANGE,
@@ -209,7 +237,12 @@ describe('findNextFix', () => {
 
   it('throws on a range it cannot read', () => {
     expect(() =>
-      findNextFix({ peerRange: NEXT_PEER_RANGE, version: '16.4.2', vulnerableRanges: ['^16'] }),
+      findNextFix({
+        peerRange: NEXT_PEER_RANGE,
+        published,
+        version: '16.4.2',
+        vulnerableRanges: ['not-a-range'],
+      }),
     ).toThrow("can't read the ranges");
   });
 
@@ -331,7 +364,7 @@ describe('checkNextAdvisories', () => {
   });
 
   it('throws instead of reporting offline when a range cannot be read', async () => {
-    const fetch = fakeRegistry({ advisories: { '16.4.2': [advisory(1, '^16.0.0')] } });
+    const fetch = fakeRegistry({ advisories: { '16.4.2': [advisory(1, 'not-a-range')] } });
 
     await expect(checkNextAdvisories({ fetch, version: '16.4.2' })).rejects.toThrow(
       "can't read the ranges",

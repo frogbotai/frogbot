@@ -3,33 +3,10 @@
 import type { UploadProgressItem } from '@frogbotai/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type {
-  DriveBrowseResult,
-  DriveEntry,
-  DriveItem,
-  DriveTypeFilter,
-  DriveView,
-} from '../types.js';
+import { DRIVE_SORTS, DRIVE_VIEWS, isDriveType } from '../constants.js';
+import type { DriveBrowseResult, DriveEntry, DriveItem } from '../types.js';
 import type { DriveAdapter, DriveLocation } from './adapter.js';
 import { itemKey } from './format.js';
-
-const VIEWS = new Set<string>(['all', 'yours', 'shared', 'recent', 'starred', 'trash']);
-
-const SORTS = new Set<string>(['name', '-name', 'updatedAt', '-updatedAt']);
-
-function readType(value: string | null): DriveTypeFilter | undefined {
-  if (!value || value === 'all') return undefined;
-
-  if (value === 'file' || value === 'image' || value === 'pdf' || value === 'artifact') {
-    return value;
-  }
-
-  if (/^artifact:[a-z0-9][a-z0-9_-]{0,63}$/i.test(value)) {
-    return value as DriveTypeFilter;
-  }
-
-  return undefined;
-}
 
 /** The Drive page's place, read from `?folder=`, `?view=`, `?type=`, `?q=` and `?sort=`. */
 export function readLocation(
@@ -39,16 +16,16 @@ export function readLocation(
 ): DriveLocation {
   if (!params) return {};
 
-  const view = params.get('view') ?? '';
-  const sort = params.get('sort') ?? '';
-  const type = readType(params.get('type'));
+  const view = DRIVE_VIEWS.find((name) => name === params.get('view'));
+  const sort = DRIVE_SORTS.find((name) => name === params.get('sort'));
+  const type = params.get('type');
 
   return {
     ...(params.get('folder') ? { folder: params.get('folder') ?? undefined } : {}),
-    ...(VIEWS.has(view) ? { view: view as DriveView } : {}),
-    ...(type ? { type } : {}),
+    ...(view ? { view } : {}),
+    ...(type && type !== 'all' && isDriveType(type) ? { type } : {}),
     ...(params.get('q') ? { q: params.get('q') ?? undefined } : {}),
-    ...(SORTS.has(sort) ? { sort: sort as DriveLocation['sort'] } : {}),
+    ...(sort ? { sort } : {}),
   };
 }
 

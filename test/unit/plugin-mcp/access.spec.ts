@@ -63,11 +63,14 @@ function setup({ revoked = false } = {}) {
     },
   };
 
-  const strategy = createApiKeyStrategy({
-    authCollection: 'users',
-    collectionSlug: 'api-keys',
-    tokenPrefix: 'fb',
-  });
+  const apiKeys = {
+    collection: 'users',
+    strategy: createApiKeyStrategy({
+      authCollection: 'users',
+      collectionSlug: 'api-keys',
+      tokenPrefix: 'fb',
+    }),
+  };
 
   const request = (value: string, responseHeaders?: Headers) =>
     ({
@@ -76,7 +79,7 @@ function setup({ revoked = false } = {}) {
       frogbot,
     }) as never;
 
-  return { frogbot, request, strategy, token };
+  return { apiKeys, frogbot, request, token };
 }
 
 const tool = (type: string, collectionSlug?: string) => ({
@@ -93,12 +96,10 @@ const pluginConfig = {
 
 describe('authorizeMcp', () => {
   it('signs in the key owner and lists items without FrogBot collections, enforcing access', async () => {
-    const { request, strategy, token } = setup();
+    const { apiKeys, request, token } = setup();
     const req = request(token);
 
-    await expect(
-      authorizeMcp({ collection: 'users', strategy, pluginConfig, req }),
-    ).resolves.toEqual({
+    await expect(authorizeMcp({ apiKeys, pluginConfig, req })).resolves.toEqual({
       items: [tool('collectionTool', 'posts'), tool('tool')],
       overrideAccess: false,
     });
@@ -114,12 +115,11 @@ describe('authorizeMcp', () => {
     ['invalid key', () => setup(), 'fb_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'],
     ['plaintext lookalike', () => setup(), 'fb_plaintext'],
   ])('rejects %s', async (_name, makeSetup, replacement) => {
-    const { request, strategy, token } = makeSetup();
+    const { apiKeys, request, token } = makeSetup();
 
     await expect(
       authorizeMcp({
-        collection: 'users',
-        strategy,
+        apiKeys,
         pluginConfig,
         req: request(replacement ?? token),
       }),
@@ -127,14 +127,15 @@ describe('authorizeMcp', () => {
   });
 
   it('rejects a revoked key with 401, saying when it was revoked', async () => {
-    const { request, strategy, token } = setup({ revoked: true });
+    const { apiKeys, request, token } = setup({ revoked: true });
     const req = request(token);
     const message =
       'API key was revoked at 2026-01-01T00:00:00.000Z. Mint a new one with POST /api/api-keys/mint.';
 
-    await expect(
-      authorizeMcp({ collection: 'users', strategy, pluginConfig, req }),
-    ).rejects.toMatchObject({ message, status: 401 });
+    await expect(authorizeMcp({ apiKeys, pluginConfig, req })).rejects.toMatchObject({
+      message,
+      status: 401,
+    });
     expect((req as { responseHeaders: Headers }).responseHeaders.get('WWW-Authenticate')).toBe(
       `Bearer error="invalid_token", error_description="${message}"`,
     );
@@ -144,7 +145,7 @@ describe('authorizeMcp', () => {
     const bearer = 'oauth-access-token';
 
     it('sign in a request without an API key, keeping the user collection', async () => {
-      const { frogbot, request, strategy } = setup();
+      const { apiKeys, frogbot, request } = setup();
       const req = request(bearer);
 
       frogbot.auth.mockResolvedValue({
@@ -152,7 +153,7 @@ describe('authorizeMcp', () => {
         user: { id: 'member-1', collection: 'members', _strategy: 'oauth-bearer' },
       });
 
-      await authorizeMcp({ collection: 'users', strategy, pluginConfig, req });
+      await authorizeMcp({ apiKeys, pluginConfig, req });
 
       expect(req).toMatchObject({
         user: { id: 'member-1', collection: 'members', _strategy: 'oauth-bearer' },
@@ -164,19 +165,34 @@ describe('authorizeMcp', () => {
       expect(headers.get('DisableAutologin')).toBe('true');
     });
 
+    it('are the only sign-in when the app has no API keys', async () => {
+      const { frogbot, request, token } = setup();
+      const req = request(token);
+
+      frogbot.auth.mockResolvedValue({
+        permissions: {},
+        user: { id: 'member-1', collection: 'members' },
+      });
+
+      await authorizeMcp({ pluginConfig, req });
+
+      expect(req).toMatchObject({ user: { id: 'member-1', collection: 'members' } });
+      expect(frogbot.find).not.toHaveBeenCalled();
+    });
+
     it('leave a user without a collection without one, as REST does', async () => {
-      const { frogbot, request, strategy } = setup();
+      const { apiKeys, frogbot, request } = setup();
       const req = request(bearer);
 
       frogbot.auth.mockResolvedValue({ permissions: {}, user: { id: 'user-2' } });
 
-      await authorizeMcp({ collection: 'users', strategy, pluginConfig, req });
+      await authorizeMcp({ apiKeys, pluginConfig, req });
 
       expect(req).toHaveProperty('user', { id: 'user-2' });
     });
 
     it('run only after the API key, and not when it signs in', async () => {
-      const { frogbot, request, strategy, token } = setup();
+      const { apiKeys, frogbot, request, token } = setup();
       const req = request(token);
 
       frogbot.auth.mockResolvedValue({
@@ -184,14 +200,14 @@ describe('authorizeMcp', () => {
         user: { id: 'other', collection: 'users' },
       });
 
-      await authorizeMcp({ collection: 'users', strategy, pluginConfig, req });
+      await authorizeMcp({ apiKeys, pluginConfig, req });
 
       expect(req).toMatchObject({ user: { id: 'user-1', _strategy: 'api-key' } });
       expect(frogbot.auth).not.toHaveBeenCalled();
     });
 
     it('still sign in when the API-key strategy throws, and log the failure', async () => {
-      const { frogbot, request, strategy, token } = setup();
+      const { apiKeys, frogbot, request, token } = setup();
       const failure = new Error('key storage down');
       const req = request(token);
 
@@ -202,7 +218,7 @@ describe('authorizeMcp', () => {
         user: { id: 'user-3', collection: 'users' },
       });
 
-      await authorizeMcp({ collection: 'users', strategy, pluginConfig, req });
+      await authorizeMcp({ apiKeys, pluginConfig, req });
 
       expect(req).toMatchObject({ user: { id: 'user-3' } });
       expect(frogbot.logger.error).toHaveBeenCalledWith(
@@ -216,11 +232,11 @@ describe('authorizeMcp', () => {
     const resourceMetadataURL = 'https://app.example.com/.well-known/oauth-protected-resource';
 
     it('adds WWW-Authenticate to the 401, keeping headers already set', async () => {
-      const { request, strategy } = setup();
+      const { apiKeys, request } = setup();
       const req = request('unknown', new Headers({ 'x-kept': 'yes' }));
 
       await expect(
-        authorizeMcp({ collection: 'users', strategy, pluginConfig, req, resourceMetadataURL }),
+        authorizeMcp({ apiKeys, pluginConfig, req, resourceMetadataURL }),
       ).rejects.toThrow(UnauthorizedError);
 
       const { responseHeaders } = req as { responseHeaders: Headers };
@@ -232,17 +248,16 @@ describe('authorizeMcp', () => {
     });
 
     it('leaves the response headers alone without the option or when someone signs in', async () => {
-      const { request, strategy, token } = setup();
+      const { apiKeys, request, token } = setup();
       const rejected = request('unknown');
       const signedIn = request(token);
 
-      await expect(
-        authorizeMcp({ collection: 'users', strategy, pluginConfig, req: rejected }),
-      ).rejects.toThrow(UnauthorizedError);
+      await expect(authorizeMcp({ apiKeys, pluginConfig, req: rejected })).rejects.toThrow(
+        UnauthorizedError,
+      );
 
       await authorizeMcp({
-        collection: 'users',
-        strategy,
+        apiKeys,
         pluginConfig,
         req: signedIn,
         resourceMetadataURL,
@@ -263,11 +278,10 @@ describe('authorizeMcp', () => {
 
     async function itemsFor(access: Tool['access']) {
       const { refund: payloadTool } = toPayloadTools([{ ...refund, access }]);
-      const { request, strategy, token } = setup();
+      const { apiKeys, request, token } = setup();
       const restricted = { type: 'tool', mcpName: 'refund', tool: payloadTool };
       const { items } = await authorizeMcp({
-        collection: 'users',
-        strategy,
+        apiKeys,
         pluginConfig: { items: [tool('tool'), restricted] } as never,
         req: request(token),
       });

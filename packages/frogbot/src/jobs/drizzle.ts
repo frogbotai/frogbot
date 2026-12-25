@@ -231,12 +231,11 @@ function getJobCandidates({
 
 export function installSQLJobOperations({
   adapter: database,
-  dialect,
 }: {
   adapter: Pick<DatabaseAdapter, 'updateJobs'>;
-  dialect: JobSQLDialect;
 }): void {
   const adapter = assertDrizzleAdapter(database, feature);
+  const dialect: JobSQLDialect = adapter.name === 'postgres' ? 'postgres' : 'sqlite';
   const updateJobs = database.updateJobs;
   const inserts = new Map<string | number, Promise<void>>();
 

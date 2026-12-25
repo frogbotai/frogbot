@@ -3,12 +3,12 @@ import { parseArgs } from 'node:util';
 
 import type { SanitizedCollectionConfig } from 'payload';
 
-import { firstUser } from '../auth/firstUser.js';
+import { newUser } from '../auth/newUser.js';
 import type { FrogBotSanitizedConfig } from '../config/sanitized.js';
 import type { DatabaseAdapter } from '../database/types.js';
 import type { FrogBot } from '../frogbot.js';
 import { toPayloadRequest } from '../seams/request.js';
-import { formatCliError } from './formatCliError.js';
+import { cliErrorMessage, formatCliError } from './formatCliError.js';
 import { CliError, usageError } from './json.js';
 
 export const usersUsage = [
@@ -156,14 +156,10 @@ function fieldErrors(error: unknown): string | undefined {
   return fields?.length ? fields.join(', ') : undefined;
 }
 
-function cause(error: unknown): string {
-  return formatCliError(error).replace(/^\[frogbot\] (error: )?/, '');
-}
-
 function createError(slug: string, error: unknown): string {
   const fields = fieldErrors(error);
 
-  if (!fields) return cause(error);
+  if (!fields) return cliErrorMessage(error);
   if (fields.startsWith('email ')) return `${slug} rejected the email: ${fields}.`;
 
   return `${slug} rejected the user: ${fields}. Pass a missing field with --set <field>=<value>.`;
@@ -270,7 +266,7 @@ async function create(
   const { slug } = collection;
   const { withSessionOperation } = await import('../auth/operation.js');
 
-  const created = await withApp(config, async (instance) => {
+  return withApp(config, async (instance) => {
     const req = await instance.createRequest();
 
     return withSessionOperation({
@@ -285,28 +281,24 @@ async function create(
         });
 
         if (docs.length > 0) {
-          return fail(
+          throw fail(
             'USERS_EXIST',
             `the ${slug} collection already has users, so nothing was written. Sign in with one of them, add users in the admin, or run \`frogbot users reset-password <email>\`.`,
           );
         }
 
-        const user = firstUser({ collection, email, data });
+        const user = newUser({ collection, email, data });
 
         try {
           await instance.create({ ...user.create, req });
         } catch (error) {
-          return fail('CREATE_FAILED', createError(slug, error));
+          throw fail('CREATE_FAILED', createError(slug, error));
         }
 
         return user;
       },
     });
   });
-
-  if (created instanceof CliError) throw created;
-
-  return created;
 }
 
 async function resetPassword({ config, collection, fail }: UsersContext, email: string) {
@@ -346,7 +338,7 @@ async function resetPassword({ config, collection, fail }: UsersContext, email: 
         overrideAccess: true,
       });
     } catch (error) {
-      throw fail('RESET_FAILED', `${slug} rejected the new password: ${cause(error)}`);
+      throw fail('RESET_FAILED', `${slug} rejected the new password: ${cliErrorMessage(error)}`);
     }
 
     if (collection.auth.verify && !user._verified) {

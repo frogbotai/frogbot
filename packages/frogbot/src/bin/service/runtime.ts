@@ -46,11 +46,7 @@ const TAIL_BYTES = 32 * 1024;
 
 const lifeline = pathToFileURL(fileURLToPath(new URL('./lifeline.js', import.meta.url))).href;
 
-/**
- * A child's stdio and env with a lifeline: fd 3 is a pipe only the supervisor holds, and a preload
- * exits the child when it closes, so a supervisor killed with `SIGKILL` leaves no process behind.
- */
-export function withLifeline(env: NodeJS.ProcessEnv): {
+function withLifeline(env: NodeJS.ProcessEnv): {
   env: NodeJS.ProcessEnv;
   stdio: ['ignore', 'pipe', 'pipe', 'pipe'];
 } {
@@ -77,6 +73,11 @@ export function outputTail(child: ChildProcess): () => string {
   return () => output;
 }
 
+function pipeToLog(child: ChildProcess, toLog: (chunk: Buffer) => void) {
+  child.stdout?.on('data', toLog);
+  child.stderr?.on('data', toLog);
+}
+
 /**
  * Runs a child to its end, its output in the log under `tag` unless `quiet`; a failure carries the
  * output's tail.
@@ -92,12 +93,7 @@ export function runStep(
     const child = spawn(process.execPath, args, { cwd: app.dir, ...withLifeline(env) });
     const tail = outputTail(child);
 
-    if (!quiet) {
-      const toLog = app.log.stream(tag);
-
-      child.stdout?.on('data', toLog);
-      child.stderr?.on('data', toLog);
-    }
+    if (!quiet) pipeToLog(child, app.log.stream(tag));
 
     child.on('error', (error) =>
       reject(new StepError(`${name} could not start: ${error.message}`, tail())),
@@ -108,6 +104,34 @@ export function runStep(
       else reject(new StepError(`${name} failed (${signal ?? `exit ${code}`})`, tail()));
     });
   });
+}
+
+/**
+ * Starts `next <command>` on `127.0.0.1:<port>`, leading its own process group, its output in the
+ * log under `tag`.
+ */
+export function startNext({
+  app,
+  command,
+  port,
+  env,
+  tag,
+}: {
+  app: App;
+  command: 'dev' | 'start';
+  port: number;
+  env: NodeJS.ProcessEnv;
+  tag: string;
+}): ChildProcess {
+  const child = spawn(
+    process.execPath,
+    [resolveNextBin(app.dir), command, '-p', String(port), '-H', HOST],
+    { cwd: app.dir, detached: true, ...withLifeline(env) },
+  );
+
+  pipeToLog(child, app.log.stream(tag));
+
+  return child;
 }
 
 const TYPES_LINE = /^\[frogbot\] types (?:written to|unchanged at) (.+)$/;
@@ -195,18 +219,12 @@ export const nextRuntime: AppRuntime = {
     );
   },
 
-  start(app, slot, port) {
-    const child = spawn(
-      process.execPath,
-      [resolveNextBin(app.dir), 'start', '-p', String(port), '-H', HOST],
-      { cwd: app.dir, detached: true, ...withLifeline(productionEnv(app, slot)) },
-    );
-
-    const toLog = app.log.stream(`server ${slot}`);
-
-    child.stdout?.on('data', toLog);
-    child.stderr?.on('data', toLog);
-
-    return child;
-  },
+  start: (app, slot, port) =>
+    startNext({
+      app,
+      command: 'start',
+      port,
+      env: productionEnv(app, slot),
+      tag: `server ${slot}`,
+    }),
 };

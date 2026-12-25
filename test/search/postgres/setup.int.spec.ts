@@ -48,11 +48,8 @@ async function getVectorVersion(database: SearchDatabase) {
 
 async function linkAdapterPackages(directory: string) {
   for (const name of ['db-postgres', 'db-vercel-postgres']) {
-    const target = fileURLToPath(
-      new URL(`../../../packages/${name}/node_modules/@payloadcms/${name}`, import.meta.url),
-    );
-
-    const link = join(directory, 'node_modules', '@payloadcms', name);
+    const target = fileURLToPath(new URL(`../../../packages/${name}`, import.meta.url));
+    const link = join(directory, 'node_modules', '@frogbotai', name);
 
     await mkdir(dirname(link), { recursive: true });
     await symlink(target, link, 'dir');

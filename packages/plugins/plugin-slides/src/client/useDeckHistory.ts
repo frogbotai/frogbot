@@ -1,7 +1,7 @@
 'use client';
 
 import type { ArtifactViewProps } from '@frogbotai/ui/chat/artifacts';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { patchSlideTransition } from '../html-patch.js';
 import {
@@ -13,10 +13,10 @@ import {
   type SlideLayoutId,
 } from '../layouts.js';
 import {
+  duplicateSlide,
   extractSpeakerNotes,
   type SlideRecord,
   type SlidesDeck,
-  uniqueSlideId,
   unskipSlide,
   withSpeakerNotes,
 } from '../schema.js';
@@ -94,23 +94,17 @@ export function useDeckHistory({
     }
   }, [deck, id, onClearSelection, readOnly, revision, slideId, updatedBy]);
 
-  const applyDeck = useCallback(
-    (next: SlidesDeck) => {
-      stable.current = { id, revision, deck: next };
-      setContent(next);
-    },
-    [id, revision, setContent],
-  );
+  const applyDeck = (next: SlidesDeck) => {
+    stable.current = { id, revision, deck: next };
+    setContent(next);
+  };
 
-  const commitDeck = useCallback(
-    (nextDeck: SlidesDeck) => {
-      if (readOnly) return;
+  const commitDeck = (nextDeck: SlidesDeck) => {
+    if (readOnly) return;
 
-      setHistory((current) => remember(current, { deck, slideId, agent: false }));
-      applyDeck(nextDeck);
-    },
-    [applyDeck, deck, readOnly, slideId],
-  );
+    setHistory((current) => remember(current, { deck, slideId, agent: false }));
+    applyDeck(nextDeck);
+  };
 
   const restore = (direction: keyof History) => {
     const snapshot = history[direction].at(-1);
@@ -132,163 +126,119 @@ export function useDeckHistory({
     applyDeck(snapshot.deck);
   };
 
-  const updateCurrentSlideHtml = useCallback(
-    (nextHtml: string) => {
-      const current = deck.slides[activeIndex];
+  const updateCurrentSlideHtml = (nextHtml: string) => {
+    const current = deck.slides[activeIndex];
 
-      if (!current) return;
+    if (!current) return;
 
-      const notes = extractSpeakerNotes({ html: nextHtml });
+    const notes = extractSpeakerNotes({ html: nextHtml });
 
-      commitDeck({
-        ...deck,
-        slides: deck.slides.map((s, idx) =>
-          idx === activeIndex ? { ...s, html: nextHtml, ...(notes ? { notes } : {}) } : s,
-        ),
-      });
-    },
-    [activeIndex, commitDeck, deck],
-  );
+    commitDeck({
+      ...deck,
+      slides: deck.slides.map((s, idx) =>
+        idx === activeIndex ? { ...s, html: nextHtml, ...(notes ? { notes } : {}) } : s,
+      ),
+    });
+  };
 
-  const updateSlideMeta = useCallback(
-    (targetIdx: number, patch: Partial<SlideRecord>) => {
-      const target = deck.slides[targetIdx];
+  const updateSlideMeta = (targetIdx: number, patch: Partial<SlideRecord>) => {
+    const target = deck.slides[targetIdx];
 
-      if (!target) return;
+    if (!target) return;
 
-      let updated: SlideRecord = { ...target, ...patch };
+    let updated: SlideRecord = { ...target, ...patch };
 
-      if (patch.skipped === false) updated = unskipSlide(updated);
+    if (patch.skipped === false) updated = unskipSlide(updated);
 
-      if (patch.transition !== undefined) {
-        updated = { ...updated, html: patchSlideTransition(updated.html, patch.transition) };
-      }
+    if (patch.transition !== undefined) {
+      updated = { ...updated, html: patchSlideTransition(updated.html, patch.transition) };
+    }
 
-      if (patch.notes !== undefined) {
-        updated = withSpeakerNotes(updated, patch.notes);
-      }
+    if (patch.notes !== undefined) {
+      updated = withSpeakerNotes(updated, patch.notes);
+    }
 
-      commitDeck({
-        ...deck,
-        slides: deck.slides.map((s, idx) => (idx === targetIdx ? updated : s)),
-      });
-    },
-    [commitDeck, deck],
-  );
+    commitDeck({
+      ...deck,
+      slides: deck.slides.map((s, idx) => (idx === targetIdx ? updated : s)),
+    });
+  };
 
-  const handleAddSlide = useCallback(
-    (layoutId: SlideLayoutId = 'title-body', insertAfterIdx = activeIndex) => {
-      if (readOnly) return;
+  const handleAddSlide = (layoutId: SlideLayoutId = 'title-body', insertAfterIdx = activeIndex) => {
+    if (readOnly) return;
 
-      if (deck.slides.length === 0) {
-        commitDeck(createStarterDeck(layoutId, title ?? 'Untitled deck'));
-        onSelectIndex(0);
+    if (deck.slides.length === 0) {
+      commitDeck(createStarterDeck(layoutId, title ?? 'Untitled deck'));
+      onSelectIndex(0);
 
-        return;
-      }
+      return;
+    }
 
-      const newSlide = createSlideFromLayout(
-        layoutId,
-        deck.slides.map((s) => s.id),
-      );
+    const newSlide = createSlideFromLayout(
+      layoutId,
+      deck.slides.map((s) => s.id),
+    );
 
-      const nextSlides = [...deck.slides];
-      const insertAt = Math.min(nextSlides.length, Math.max(0, insertAfterIdx + 1));
+    const nextSlides = [...deck.slides];
+    const insertAt = Math.min(nextSlides.length, Math.max(0, insertAfterIdx + 1));
 
-      nextSlides.splice(insertAt, 0, newSlide);
+    nextSlides.splice(insertAt, 0, newSlide);
 
-      commitDeck({
-        ...deck,
-        css: deck.css ?? DEFAULT_DECK_CSS,
-        faces: deck.faces ?? { ...DEFAULT_DECK_FACES },
-        slides: nextSlides,
-      });
+    commitDeck({
+      ...deck,
+      css: deck.css ?? DEFAULT_DECK_CSS,
+      faces: deck.faces ?? { ...DEFAULT_DECK_FACES },
+      slides: nextSlides,
+    });
 
-      onSelectIndex(insertAt);
-    },
-    [activeIndex, commitDeck, deck, onSelectIndex, readOnly, title],
-  );
+    onSelectIndex(insertAt);
+  };
 
-  const handleDuplicateSlide = useCallback(
-    (idx: number) => {
-      if (readOnly) return;
+  const handleDuplicateSlide = (idx: number) => {
+    if (readOnly || !deck.slides[idx]) return;
 
-      const source = deck.slides[idx];
+    commitDeck({ ...deck, slides: duplicateSlide(deck.slides, idx) });
+    onSelectIndex(idx + 1);
+  };
 
-      if (!source) return;
+  const handleDeleteSlide = (idx: number) => {
+    if (readOnly || deck.slides.length <= 1) return;
 
-      const newId = uniqueSlideId(
-        deck.slides.map((s) => s.id),
-        `${source.id}-copy`,
-      );
+    const nextSlides = deck.slides.filter((_, at) => at !== idx);
 
-      const html = source.html.replace(/(<section\b[^>]*\bid=)(["'])[^"']*\2/i, `$1"${newId}"`);
-      const nextSlides = [...deck.slides];
+    const cover = deck.cover === deck.slides[idx]?.id ? nextSlides[0]?.id : deck.cover;
 
-      nextSlides.splice(idx + 1, 0, { ...source, id: newId, html });
-      commitDeck({ ...deck, slides: nextSlides });
-      onSelectIndex(idx + 1);
-    },
-    [commitDeck, deck, onSelectIndex, readOnly],
-  );
+    commitDeck({ ...deck, cover, slides: nextSlides });
+    onSelectIndex(Math.max(0, Math.min(idx, nextSlides.length - 1)));
+  };
 
-  const handleDeleteSlide = useCallback(
-    (idx: number) => {
-      if (readOnly || deck.slides.length <= 1) return;
+  const handleMoveSlide = (from: number, to: number) => {
+    const moved = deck.slides[from];
 
-      const nextSlides = deck.slides.filter((_, at) => at !== idx);
+    if (readOnly || from === to || !moved || !deck.slides[to]) return;
 
-      const cover = deck.cover === deck.slides[idx]?.id ? nextSlides[0]?.id : deck.cover;
+    const slides = deck.slides.filter((slide) => slide !== moved);
 
-      commitDeck({ ...deck, cover, slides: nextSlides });
-      onSelectIndex(Math.max(0, Math.min(idx, nextSlides.length - 1)));
-    },
-    [commitDeck, deck, onSelectIndex, readOnly],
-  );
+    slides.splice(to, 0, moved);
+    commitDeck({ ...deck, slides });
+    onSelectIndex(to);
+  };
 
-  const handleMoveSlide = useCallback(
-    (fromIdx: number, toIdx: number) => {
-      if (readOnly || fromIdx === toIdx) return;
+  const handleApplyLayout = (layoutId: SlideLayoutId) => {
+    const current = deck.slides[activeIndex];
 
-      if (
-        fromIdx < 0 ||
-        fromIdx >= deck.slides.length ||
-        toIdx < 0 ||
-        toIdx >= deck.slides.length
-      ) {
-        return;
-      }
+    if (!current || readOnly) return;
 
-      const nextSlides = [...deck.slides];
-      const [moved] = nextSlides.splice(fromIdx, 1);
+    const layout = getSlideLayout(layoutId);
+    const existingNotes = extractSpeakerNotes(current);
+    const replaced = withSpeakerNotes(
+      { ...current, html: layout.createHtml(current.id) },
+      existingNotes,
+    );
 
-      if (!moved) return;
-
-      nextSlides.splice(toIdx, 0, moved);
-      commitDeck({ ...deck, slides: nextSlides });
-      onSelectIndex(toIdx);
-    },
-    [commitDeck, deck, onSelectIndex, readOnly],
-  );
-
-  const handleApplyLayout = useCallback(
-    (layoutId: SlideLayoutId) => {
-      const current = deck.slides[activeIndex];
-
-      if (!current || readOnly) return;
-
-      const layout = getSlideLayout(layoutId);
-      const existingNotes = extractSpeakerNotes(current);
-      const replaced = withSpeakerNotes(
-        { ...current, html: layout.createHtml(current.id) },
-        existingNotes,
-      );
-
-      updateCurrentSlideHtml(replaced.html);
-      onClearSelection();
-    },
-    [activeIndex, deck.slides, onClearSelection, readOnly, updateCurrentSlideHtml],
-  );
+    updateCurrentSlideHtml(replaced.html);
+    onClearSelection();
+  };
 
   return {
     canRedo: !readOnly && history.redo.length > 0,

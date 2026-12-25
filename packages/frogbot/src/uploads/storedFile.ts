@@ -112,21 +112,11 @@ async function responseBytes({
 }): Promise<Uint8Array> {
   const location = response.headers.get('location');
   const redirected = response.status >= 300 && response.status < 400 && location;
-  const file = redirected ? await fetch(location, ...(signal ? [{ signal }] : [])) : response;
+  const file = redirected ? await fetch(location, { signal }) : response;
 
   if (!file.ok) throw frogbotError('chat.file-unavailable', `File '${filename}' is unavailable.`);
 
-  if (!signal) return new Uint8Array(await file.arrayBuffer());
-
-  const cancel = () => void file.body?.cancel(signal.reason).catch(() => undefined);
-
-  signal.addEventListener('abort', cancel, { once: true });
-
-  try {
-    return new Uint8Array(await abortable(file.arrayBuffer(), signal));
-  } finally {
-    signal.removeEventListener('abort', cancel);
-  }
+  return new Uint8Array(await file.arrayBuffer());
 }
 
 const READ_TIMEOUT_MS = 30_000;

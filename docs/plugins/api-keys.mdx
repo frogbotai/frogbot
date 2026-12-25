@@ -57,21 +57,21 @@ The request authenticates as the user who owns the key. Revoked, [expired](#expi
 
 A request records its time in the key's **Last Used At** about once a minute, so it can lag by up to a minute. The write touches only `lastUsedAt` (and `updatedAt`) and skips collection hooks, so it never rewrites the key's other fields and an audit log doesn't see it. Parallel requests that all find it more than a minute old can each record it. Recording it never fails the request: when the write fails, for example on a write conflict between parallel requests, the request still authenticates and the first failure is logged.
 
-When AI is configured, usage rows include an optional `apiKey` relationship identifying the key that authenticated the request. Cookie-authenticated requests omit it, and the relationship follows a custom `collectionSlug`. A key's **Total Cost (USD)** field sums its usage rows, so when [usage retention](/plugins/ai-usage#retention) is on, it covers only the rows still kept.
+When AI is configured, usage rows include an optional `apiKey` relationship identifying the key that authenticated the request. Cookie-authenticated requests omit it, and the relationship follows a custom `overrides.slug`. A key's **Total Cost (USD)** field sums its usage rows, so when [usage retention](/plugins/ai-usage#retention) is on, it covers only the rows still kept.
 
-On a key-authenticated request, `req.user` is the owner with `apiKeyId` and `apiKey`, the key document without its hash, so hooks and access functions can read fields other plugins add to keys. Other plugins find the keys collection through `plugins['plugin-api-keys'].options.collectionSlug` ([Order, slug, and options](/plugins/build-your-own#order-slug-and-options)).
+On a key-authenticated request, `req.user` is the owner with `apiKeyId` and `apiKey`, the key document without its hash or total cost, so hooks and access functions can read fields other plugins add to keys. Other plugins find the keys collection through `plugins['plugin-api-keys'].options.collectionSlug` ([Order, slug, and options](/plugins/build-your-own#order-slug-and-options)).
 
 ## Configuration options
 
 ```ts
 apiKeysPlugin({
   authCollection: 'accounts',
-  collectionSlug: 'credentials',
   tokenPrefix: 'acme',
   headerNames: ['x-service-key'],
-  collection: {
+  overrides: {
+    slug: 'credentials',
     admin: { group: 'Security' },
-    fields: [{ name: 'environment', type: 'text' }],
+    fields: ({ defaultFields }) => [...defaultFields, { name: 'environment', type: 'text' }],
   },
 })
 ```
@@ -79,13 +79,12 @@ apiKeysPlugin({
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `authCollection` | `string` | `'users'` | Auth-enabled collection whose users own the keys. The plugin throws at startup if the collection is missing or doesn't have auth enabled. |
-| `collectionSlug` | `string` | `'api-keys'` | Slug for the generated API-key collection. |
 | `tokenPrefix` | `string` | `'fb'` | Prefix placed before generated key values, joined with `_`. Only tokens with this prefix authenticate. |
 | `headerNames` | `string[]` | `['x-api-key']` | Request headers checked for a key when `Authorization` doesn't carry one. Replaces the default list. |
-| `collection` | `Partial<CollectionConfig>` | — | Collection overrides, including fields, access, hooks, endpoints, and admin configuration. |
+| `overrides` | `CollectionOverrides` | — | Changes the API-key collection: `slug` (default `'api-keys'`), `access`, `admin`, `hooks`, `endpoints`, `fields` and any other collection key. |
 | `canRevokeAnyKey` | `(req: FrogBotRequest) => boolean \| Promise<boolean>` | — | Predicate allowing a request to revoke a key it does not own. Without it, callers revoke only their own keys. Rotating always stays with the key's owner, because a rotate hands back a working key. It widens only a signed-in session's reach. A request made with a key still reaches only that key and the keys it minted. |
 
-Collection overrides merge with the generated configuration and changes made by other plugins. The collection uses the `key-round` icon in the admin sidebar; set `collection.admin.icon` to use a different one. The admin controls use the default admin components, and the token dialog ships a small stylesheet built on the admin theme variables.
+`access`, `admin` and `custom` merge over the defaults, `fields` receives the default fields, which it must keep, and returns the ones to use, and your endpoints and `beforeValidate` hooks run after the plugin's. The plugin throws at startup when the app already has a collection with the same slug. The collection uses the `key-round` icon in the admin sidebar; set `overrides.admin.icon` to use a different one. The admin controls use the default admin components, and the token dialog ships a small stylesheet built on the admin theme variables.
 
 ## Expiring keys
 
@@ -167,7 +166,7 @@ plugins: [
         (roles) => roles.includes('admin') || roles.includes('support'),
         () => false,
       ),
-    collection: {
+    overrides: {
       access: {
         read: allow('auditor', 'support', { role: 'member', own: 'owner' }),
         update: allow('support', { role: 'member', own: 'owner' }),
@@ -225,4 +224,4 @@ When a cascading revoke would take working keys, including ones below a key revo
 
 Rotating mints the new key first and revokes the old one only once the new one exists, so a refused rotation (a cap above the parent's, say) leaves the old key working. The new key keeps the old key's `mintedBy`, including when a key rotates itself, and the keys the old one minted move to the new one.
 
-In the admin, **Rotate** sits beside **Revoke** on each live key you own. It asks first, then shows the new key once, like **Create API key**. Admins who can revoke other people's keys don't see it on those keys.
+In the admin, **Rotate** sits beside **Revoke** on each live key you own. It asks first, then shows the new key once, like **Create API key**. Admins who can revoke other people's keys don't see it on those keys. The button needs each row's `owner`, so the collection's [`select`](/queries/select#entity-level-select-config) adds it to every read that lists the fields it wants (`{ name: true }`). A `select` of your own in `overrides` replaces that one, so add `owner` in it the same way.

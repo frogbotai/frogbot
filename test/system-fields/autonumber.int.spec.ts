@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { GRAPHQL_POST } from '@frogbotai/next/routes';
-import type { FrogBotInstance } from 'frogbot';
 import { findByAutonumberKey } from 'frogbot';
 import { ensureAutonumbers, FrogBot, getFrogBotPayload } from 'frogbot/test';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -50,7 +49,7 @@ type SavedDoc = { doc: Ticket };
 
 type Issue = { id: ID; title: string; project: ID; number?: number | null; key?: string | null };
 
-type Request = Awaited<ReturnType<FrogBotInstance['createRequest']>>;
+type Request = Awaited<ReturnType<FrogBot['createRequest']>>;
 
 function rejectionFor(path: string, message?: string) {
   return {
@@ -1194,7 +1193,7 @@ describe('autonumber', () => {
 });
 
 describe.skipIf(!isSQLite)('autonumber inside one SQLite transaction', () => {
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let countersAtInit: number;
 
   beforeAll(async () => {
@@ -1223,10 +1222,7 @@ describe.skipIf(!isSQLite)('autonumber inside one SQLite transaction', () => {
     await rm(transactionsDatabasePath, { force: true });
   });
 
-  async function create(
-    title: string,
-    req?: Awaited<ReturnType<FrogBotInstance['createRequest']>>,
-  ) {
+  async function create(title: string, req?: Awaited<ReturnType<FrogBot['createRequest']>>) {
     return (await frogbot.create({
       collection: ticketsSlug,
       data: { title },

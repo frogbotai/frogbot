@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import type { BashResult } from 'frogbot/tools';
 import { bash } from 'frogbot/tools';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,11 +12,11 @@ import { broken, environments, picked, usersSlug } from './shared.js';
 
 const dirname = fileURLToPath(new URL('.', import.meta.url));
 
-type User = NonNullable<Parameters<FrogBotInstance['vm']['get']>[0]['user']>;
+type User = NonNullable<Parameters<FrogBot['vm']['get']>[0]['user']>;
 
 describe("a chat's VM", () => {
   let booted: BootedFrogBot;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let owner: User;
   let calls = 0;
 

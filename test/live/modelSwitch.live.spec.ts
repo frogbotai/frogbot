@@ -4,8 +4,8 @@ import type { LanguageModel, UIMessage } from 'ai';
 import { generateText, readUIMessageStream, streamText } from 'ai';
 import { expect, it } from 'vitest';
 
+import { toAgentModelMessages } from '../../packages/frogbot/src/chat/modelInput/toAgentModelMessages.js';
 import type { FrogBotRequest } from '../../packages/frogbot/src/types/request.js';
-import { toAgentModelMessages } from '../../packages/frogbot/src/uploads/toAgentModelMessages.js';
 import { selectedEntries } from '../gateway/live/matrix.js';
 import { describeLive } from './live.js';
 

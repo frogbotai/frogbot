@@ -6,7 +6,10 @@ import { useBoardRecords } from '../../../../../packages/ui/src/admin/views/Boar
 vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({
     config: { routes: { api: '/api' } },
-    getEntityConfig: () => ({ admin: { useAsTitle: 'title' }, slug: 'tasks' }),
+    getEntityConfig: () => ({
+      admin: { custom: { frogbot: { live: true } }, useAsTitle: 'title' },
+      slug: 'tasks',
+    }),
   }),
   useListQuery: () => ({ query: {} }),
 }));

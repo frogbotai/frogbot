@@ -1,13 +1,8 @@
-import { existsSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { statSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 export function resolveSourceDir(cwd: string): string {
-  const srcDir = join(resolve(cwd), 'src');
-  try {
-    if (existsSync(srcDir) && statSync(srcDir).isDirectory()) return srcDir;
-  } catch {
-    return resolve(cwd);
-  }
+  const srcDir = resolve(cwd, 'src');
 
-  return resolve(cwd);
+  return statSync(srcDir, { throwIfNoEntry: false })?.isDirectory() ? srcDir : resolve(cwd);
 }

@@ -1,8 +1,9 @@
-import type { DocID } from '../collections/config/types.js';
 import type { Endpoint } from '../endpoints/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import type { Where } from '../types/payload.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { isId } from '../utilities/isId.js';
+import { readJSONObject } from '../utilities/request.js';
 import { unsavedChatWork } from '../vm/chatVMs.js';
 import { branchChat } from './branchChat.js';
 import { compactChat } from './compaction/compactChat.js';
@@ -15,16 +16,10 @@ export function buildChatEndpoints(): Endpoint[] {
       method: 'post',
       handler: async (req: FrogBotRequest) => {
         if (!req.user) throw frogbotError('auth.unauthenticated');
-        const body = (await req.json?.().catch(() => null)) as {
-          chatId?: DocID;
-          messageId?: DocID;
-        } | null;
 
-        if (
-          body === null ||
-          !['string', 'number'].includes(typeof body.chatId) ||
-          !['string', 'number'].includes(typeof body.messageId)
-        ) {
+        const { chatId, messageId } = await readJSONObject(req);
+
+        if (!isId(chatId) || !isId(messageId)) {
           throw frogbotError('request.invalid', {
             detail: '`chatId` and `messageId` are required.',
             fields: [
@@ -34,9 +29,7 @@ export function buildChatEndpoints(): Endpoint[] {
           });
         }
 
-        return Response.json(
-          await branchChat({ req, chatId: body.chatId!, messageId: body.messageId! }),
-        );
+        return Response.json(await branchChat({ req, chatId, messageId }));
       },
     },
     {
@@ -44,12 +37,12 @@ export function buildChatEndpoints(): Endpoint[] {
       method: 'post',
       handler: async (req: FrogBotRequest) => {
         if (!req.user) throw frogbotError('auth.unauthenticated');
-        const body = (await req.json?.().catch(() => null)) as { chatId?: DocID } | null;
-        if (body === null || !['string', 'number'].includes(typeof body.chatId)) {
-          throw chatIdRequired();
-        }
 
-        return Response.json(await compactChat({ req, chatId: body.chatId! }));
+        const { chatId } = await readJSONObject(req);
+
+        if (!isId(chatId)) throw chatIdRequired();
+
+        return Response.json(await compactChat({ req, chatId }));
       },
     },
     {
@@ -57,12 +50,12 @@ export function buildChatEndpoints(): Endpoint[] {
       method: 'post',
       handler: async (req: FrogBotRequest) => {
         if (!req.user) throw frogbotError('auth.unauthenticated');
-        const body = (await req.json?.().catch(() => null)) as { chatId?: DocID } | null;
-        if (body === null || !['string', 'number'].includes(typeof body.chatId)) {
-          throw chatIdRequired();
-        }
 
-        const suggestion = await suggestChatTitleForChat({ req, chatId: body.chatId! });
+        const { chatId } = await readJSONObject(req);
+
+        if (!isId(chatId)) throw chatIdRequired();
+
+        const suggestion = await suggestChatTitleForChat({ req, chatId });
 
         return Response.json({ suggestion: suggestion ?? null });
       },

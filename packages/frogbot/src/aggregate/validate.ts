@@ -1,5 +1,6 @@
 import type { Sort, Where } from 'payload';
 
+import { isRecord } from '../utilities/isRecord.js';
 import { aggregateInvalid, describeAggregate } from './errors.js';
 import type { AggregateDateUnit, AggregateOperation, AggregateOptions } from './types.js';
 
@@ -68,10 +69,6 @@ const operations = new Set<string>([
   'min',
   'max',
 ] satisfies AggregateOperation[]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 function isPath(value: unknown): value is string {
   return typeof value === 'string' && /^[^.\s]+(\.[^.\s]+)*$/.test(value);

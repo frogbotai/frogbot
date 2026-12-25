@@ -359,10 +359,10 @@ export default buildConfig({
 | Mode | In pickers and the manifest | A person's chat turn | A call from another agent |
 | --- | --- | --- | --- |
 | `'all'` (default) | Listed | Runs | Runs |
-| `'primary'` | Listed | Runs | Refused with [`agent.primary-only`](/errors#agent.primary-only) |
+| `'primary'` | Listed | Runs | Refused at startup when another agent lists it in `asks` |
 | `'subagent'` | Left out | Refused with [`agent.subagent-only`](/errors#agent.subagent-only) | Runs |
 
-Agents can't call each other yet. The `primary` refusal is in place so a coordinator set to `primary` never takes calls from the agents it hands work to once they can.
+To let one agent call another, see [Consult other agents](#consult-other-agents).
 
 A `hidden` agent is left out of the pickers, @mentions and the root manifest, whatever its mode, and New chat never opens it. `GET /api/agents` still lists it, flagged `hidden: true`, so its existing chats keep working, and a request that names its slug still runs. Access applies first: an agent the person can't use is left out and refused as before.
 
@@ -997,7 +997,7 @@ export const reportingAgent: AgentConfig = {
 | --- | --- | --- | --- |
 | `type` | `'schedule'` | Required | Marks a schedule trigger. |
 | `slug` | `string` | Required | URL-safe name, unique within the agent. |
-| `schedule` | `{ every } \| { cron, timezone? }` | Required | Exactly one of `every` or `cron`. See the next table. |
+| `schedule` | `{ every } \| { cron }` | Required | Exactly one of `every` or `cron`. See the next table. |
 | `prompt` | `string` | Required unless `handler` is set | Non-empty prompt sent to the owning agent in a fresh chat on each occurrence. |
 | `handler` | `(context: AgentScheduleContext) => void \| Promise<void>` | Required unless `prompt` is set | Runs on each occurrence instead of a prompt. |
 
@@ -1005,7 +1005,6 @@ export const reportingAgent: AgentConfig = {
 | --- | --- | --- | --- |
 | `every` | `` `${number}${'s' \| 'm' \| 'h' \| 'd'}` `` | Required unless `cron` is set | Interval such as `'30m'`, converted to a cron expression. |
 | `cron` | `string` | Required unless `every` is set | Cron expression in UTC, with an optional leading seconds field. Invalid expressions fail startup. |
-| `timezone` | `string` | — | Accepted by the type with `cron`, but any value fails startup because timezones are not supported yet. |
 
 A handler receives:
 

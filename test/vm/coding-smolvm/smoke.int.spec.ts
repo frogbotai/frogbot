@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import type { BashBackground, BashOutputResult, BashResult, ReadText } from 'frogbot/tools';
 import { bash, bashKill, bashOutput, edit, read, write } from 'frogbot/tools';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -15,7 +15,7 @@ type Ctx = Parameters<ReturnType<typeof bash>['execute']>[1];
 
 describe.skipIf(!process.env.SMOLVM_URL)('coding tools on a real smolvm server', () => {
   let booted: BootedFrogBot;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let user: Ctx['req']['user'];
   let calls = 0;
   let chatId: string;

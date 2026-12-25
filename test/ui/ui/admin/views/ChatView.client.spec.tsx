@@ -281,12 +281,16 @@ describe('ChatViewClient', () => {
     useManifest(agentEntry('general'));
 
     const { container } = renderChatView({
-      ChatComponent: () => (
-        <MessagePart
-          role="user"
-          part={{ type: 'text', text: '```js\nconst x = 1\n```', state: 'done' }}
-        />
-      ),
+      slots: {
+        Chat: {
+          Component: () => (
+            <MessagePart
+              role="user"
+              part={{ type: 'text', text: '```js\nconst x = 1\n```', state: 'done' }}
+            />
+          ),
+        },
+      },
     });
 
     expect(await screen.findByText('const x = 1')).toBeTruthy();
@@ -338,7 +342,7 @@ describe('ChatViewClient', () => {
     useManifest(agentEntry('general'));
     serveChat({ id: 'chat-2', title: 'Plan the launch' });
 
-    const { moveTo } = renderChatView({ ChatComponent: MountedChat });
+    const { moveTo } = renderChatView({ slots: { Chat: { Component: MountedChat } } });
 
     await waitFor(() => expect(mocks.mountChat).toHaveBeenCalledOnce());
 
@@ -1019,9 +1023,9 @@ describe('ChatViewClient', () => {
     useManifest(agentEntry('general'));
 
     renderChatView({
-      ChatComponent: CustomChat,
       chatId: 'chat-1',
       initialChat: { id: 'chat-1', agent: 'general', title: 'Quarterly plan' },
+      slots: { Chat: { Component: CustomChat } },
     });
 
     await waitFor(() => expect(CustomChat).toHaveBeenCalled());
@@ -1093,7 +1097,7 @@ describe('ChatViewClient', () => {
     const { moveTo } = renderChatView({
       agent: 'sales',
       chatId: 'chat-1',
-      ChatComponent: DraftChat,
+      slots: { Chat: { Component: DraftChat } },
       initialChat: { id: 'chat-1', agent: 'sales' },
     });
 
@@ -1117,7 +1121,10 @@ describe('ChatViewClient', () => {
 
     useManifest(agentEntry('sales'), agentEntry('general'));
 
-    const { moveTo } = renderChatView({ agent: 'sales', ChatComponent: DraftChat });
+    const { moveTo } = renderChatView({
+      agent: 'sales',
+      slots: { Chat: { Component: DraftChat } },
+    });
 
     await waitFor(() => expect(lastChatProps()).toMatchObject({ agent: 'sales' }));
 
@@ -1416,7 +1423,9 @@ describe('ChatViewClient', () => {
 
       mocks.manifest = { defaultAgent: '', agents: [] };
 
-      renderChatView({ GreetingComponent: Greeting, UserMessageActions: Actions });
+      renderChatView({
+        slots: { Greeting: { Component: Greeting }, UserMessageActions: { Component: Actions } },
+      });
 
       await waitFor(() => expect(lastChatProps()).toHaveProperty('readonlyNotice'));
 
@@ -1474,7 +1483,10 @@ describe('ChatViewClient', () => {
     it('keeps the composer placeholder an app passes with pickers: false', async () => {
       mocks.manifest = { defaultAgent: 'coordinator', agents: [coordinator], pickers: false };
 
-      renderChatView({ agent: 'coordinator', chatComponentProps: { placeholder: 'Ask Trend' } });
+      renderChatView({
+        agent: 'coordinator',
+        slots: { Chat: { Component: mocks.chat, clientProps: { placeholder: 'Ask Trend' } } },
+      });
 
       await waitFor(() => expect(lastChatProps()).toMatchObject({ placeholder: 'Ask Trend' }));
     });
@@ -1614,6 +1626,39 @@ describe('ChatViewClient', () => {
       renderChatView({ slots: { ModelPicker: { Component: OwnModels } } });
 
       expect(await screen.findByText('3 models, openai/gpt-5')).toBeTruthy();
+    });
+
+    it('keeps a slot with client props mounted when a model is picked', async () => {
+      useManifest(reasoningAgent);
+
+      const unmounted = vi.fn();
+
+      function OwnModels({
+        label,
+        onModelChange,
+        selectedModelId,
+      }: {
+        label?: string;
+        onModelChange: (id: string) => void;
+        selectedModelId: string;
+      }) {
+        useEffect(() => unmounted, []);
+
+        return (
+          <button type="button" onClick={() => onModelChange('anthropic/opus')}>
+            {label} {selectedModelId}
+          </button>
+        );
+      }
+
+      renderChatView({
+        slots: { ModelPicker: { Component: OwnModels, clientProps: { label: 'Model:' } } },
+      });
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Model: openai/gpt-5' }));
+
+      expect(await screen.findByRole('button', { name: 'Model: anthropic/opus' })).toBeTruthy();
+      expect(unmounted).not.toHaveBeenCalled();
     });
   });
 });

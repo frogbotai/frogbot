@@ -8,12 +8,11 @@ import {
   useModal,
   useTranslation,
 } from '@payloadcms/ui';
-import { formatAdminURL } from 'payload/shared';
 
 import { useNotify } from '../notify.js';
 import { ConfirmDelete } from '../records/ConfirmDelete.client.js';
 import { useRecordLabels } from '../records/recordLabels.js';
-import { SaveRecordError } from '../records/saveRecordError.js';
+import { deleteRecord } from '../records/saveRecord.js';
 import { hasVMs } from '../records/state.js';
 
 function Emphasized({ text }: { text: string }) {
@@ -49,37 +48,26 @@ export function DeleteRecord({
   const { closeModal } = useModal();
   const notify = useNotify();
   const labels = useRecordLabels();
-  const { collectionSlug = '', id } = useDocumentInfo();
+  const { collectionSlug = '', id = '' } = useDocumentInfo();
   const { title } = useDocumentTitle();
   const collectionConfig = getEntityConfig({ collectionSlug });
   const modalSlug = deleteModalSlug(collectionSlug);
   const label = getTranslation(collectionConfig.labels.singular, i18n);
 
   const confirm = async () => {
-    const response = await fetch(
-      formatAdminURL({
-        apiRoute: config.routes.api,
-        path: `/${collectionSlug}/${encodeURIComponent(String(id))}`,
-      }),
-      { credentials: 'include', method: 'DELETE' },
-    );
+    const object = labels(collectionSlug).singular;
 
-    closeModal(modalSlug);
-
-    if (!response.ok) {
-      notify.error(
-        new SaveRecordError(
-          response.statusText,
-          response.status,
-          await response.json().catch(() => undefined),
-        ),
-        { fallback: t('error:deletingTitle', { title }), object: labels(collectionSlug).singular },
-      );
+    try {
+      await deleteRecord({ api: config.routes.api, collectionSlug, id });
+    } catch (error) {
+      notify.error(error, { fallback: t('error:deletingTitle', { title }), object });
 
       return;
+    } finally {
+      closeModal(modalSlug);
     }
 
-    notify.success('frogbot:toastDeleted', { object: labels(collectionSlug).singular });
+    notify.success('frogbot:toastDeleted', { object });
     onDeleted();
   };
 
