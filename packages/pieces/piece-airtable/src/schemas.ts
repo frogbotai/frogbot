@@ -10,7 +10,7 @@ export const recordSchema = z
   .passthrough();
 export const fieldSchema = z
   .object({
-    id: z.string().optional(),
+    id: z.string(),
     name: z.string(),
     type: z.string(),
     description: z.string().optional(),

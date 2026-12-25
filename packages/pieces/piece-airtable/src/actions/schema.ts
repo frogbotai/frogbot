@@ -32,12 +32,12 @@ export const createBase = defineAction({
   description: 'Create a base with its initial table structure.',
   input: createBaseInput,
   output: z.object({ id: z.string(), tables: z.array(tableSchema) }).passthrough(),
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return client.request({
       method: 'POST',
       path: '/meta/bases',
       body: input,
-      signal: req.signal ?? undefined,
+      signal,
     });
   },
 });
@@ -64,14 +64,14 @@ export const createTable = defineAction({
   input: createTableInput,
   output: tableSchema,
   options: { baseId: baseOptions },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const { baseId, ...body } = input;
 
     return client.request({
       method: 'POST',
       path: `/meta/bases/${baseId}/tables`,
       body,
-      signal: req.signal ?? undefined,
+      signal,
     });
   },
 });
@@ -94,13 +94,8 @@ export const findBases = defineAction({
   description: 'Find bases whose names contain a keyword.',
   input: findBasesInput,
   output: z.array(baseSchema),
-  async run({ client, input, req }) {
-    const bases = await client.listAll<z.output<typeof baseSchema>>({
-      path: '/meta/bases',
-      key: 'bases',
-      signal: req.signal ?? undefined,
-    });
-
+  async run({ client, input, signal }) {
+    const bases = await client.listBases(signal);
     const term = input.name.toLowerCase();
 
     return bases.filter(({ name }) => name.toLowerCase().includes(term));
@@ -120,12 +115,8 @@ export const getBaseSchema = defineAction({
   input: baseInput,
   output: z.array(tableSchema),
   options: { baseId: baseOptions },
-  async run({ client, input, req }) {
-    return client.listAll({
-      path: `/meta/bases/${input.baseId}/tables`,
-      key: 'tables',
-      signal: req.signal ?? undefined,
-    });
+  async run({ client, input, signal }) {
+    return client.listTables(input.baseId, signal);
   },
 });
 
@@ -140,13 +131,8 @@ export const getTable = defineAction({
   input: getTableInput,
   output: tableSchema,
   options: { baseId: baseOptions, tableId: tableOptions },
-  async run({ client, input, req }) {
-    const tables = await client.listAll<z.output<typeof tableSchema>>({
-      path: `/meta/bases/${input.baseId}/tables`,
-      key: 'tables',
-      signal: req.signal ?? undefined,
-    });
-
+  async run({ client, input, signal }) {
+    const tables = await client.listTables(input.baseId, signal);
     const selected = tables.find(({ id }) => id === input.tableId);
 
     if (!selected) throw new Error(`Airtable table '${input.tableId}' was not found.`);
@@ -174,12 +160,8 @@ export const findTable = defineAction({
   input: findTableInput,
   output: tableSchema.nullable(),
   options: { baseId: baseOptions },
-  async run({ client, input, req }) {
-    const tables = await client.listAll<z.output<typeof tableSchema>>({
-      path: `/meta/bases/${input.baseId}/tables`,
-      key: 'tables',
-      signal: req.signal ?? undefined,
-    });
+  async run({ client, input, signal }) {
+    const tables = await client.listTables(input.baseId, signal);
 
     return tables.find(({ name }) => name.toLowerCase() === input.name.toLowerCase()) ?? null;
   },

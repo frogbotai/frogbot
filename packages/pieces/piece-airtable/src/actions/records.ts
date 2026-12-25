@@ -1,4 +1,3 @@
-import type { FrogBotRequest } from 'frogbot';
 import { pieceFileId, type PieceRunArgs, quoted, readPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
@@ -44,12 +43,12 @@ export const createRecord = defineAction({
   input: recordInput,
   output: recordSchema,
   options: recordsOptions,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return client.request({
       method: 'POST',
       path: `/${input.baseId}/${input.tableId}`,
       body: { fields: removeEmpty(input.fields), typecast: true },
-      signal: req.signal ?? undefined,
+      signal,
     });
   },
 });
@@ -80,17 +79,12 @@ export const findRecords = defineAction({
     searchField: fieldOptions,
     viewId: viewOptions,
   },
-  async run({ client, input, req }) {
-    const page = await client.request({
-      path: `/${input.baseId}/${input.tableId}`,
-      query: {
-        filterByFormula: `FIND(${JSON.stringify(input.searchValue)},{${input.searchField}})`,
-        view: input.viewId,
-      },
-      signal: req.signal ?? undefined,
+  async run({ client, input, signal }) {
+    return client.listRecords({
+      ...input,
+      filterByFormula: `FIND(${JSON.stringify(input.searchValue)},{${input.searchField}})`,
+      signal,
     });
-
-    return z.object({ records: z.array(recordSchema) }).parse(page).records;
   },
 });
 
@@ -101,7 +95,7 @@ const mutateRecordInput = identifiedRecordInput.extend({
 async function patchRecord({
   client,
   input,
-  req,
+  signal,
   clean,
 }: PieceRunArgs<z.output<typeof mutateRecordInput>, object, AirtableClient> & { clean: boolean }) {
   const fields = clean
@@ -117,7 +111,7 @@ async function patchRecord({
     method: 'PATCH',
     path: `/${input.baseId}/${input.tableId}/${input.recordId}`,
     body: { fields },
-    signal: req.signal ?? undefined,
+    signal,
   });
 
   return recordSchema.parse(record);
@@ -162,16 +156,14 @@ export const deleteRecord = defineAction({
   input: identifiedRecordInput,
   output: z.object({ id: z.string(), deleted: z.boolean() }).passthrough(),
   options: recordsOptions,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return client.request({
       method: 'DELETE',
       path: `/${input.baseId}/${input.tableId}/${input.recordId}`,
-      signal: req.signal ?? undefined,
+      signal,
     });
   },
 });
-
-const getRecordInput = identifiedRecordInput;
 
 export const getRecord = defineAction({
   slug: 'getRecord',
@@ -179,13 +171,13 @@ export const getRecord = defineAction({
   summary: ({ calls }) =>
     calls.length === 1 ? 'got an Airtable record' : `got ${calls.length} Airtable records`,
   description: 'Get one record by ID.',
-  input: getRecordInput,
+  input: identifiedRecordInput,
   output: recordSchema,
   options: recordsOptions,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return client.request({
       path: `/${input.baseId}/${input.tableId}/${input.recordId}`,
-      signal: req.signal ?? undefined,
+      signal,
     });
   },
 });
@@ -206,12 +198,12 @@ export const addRecordComment = defineAction({
   input: commentInput,
   output: commentSchema,
   options: recordsOptions,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return client.request({
       method: 'POST',
       path: `/${input.baseId}/${input.tableId}/${input.recordId}/comments`,
       body: { text: input.text, parentCommentId: input.parentCommentId },
-      signal: req.signal ?? undefined,
+      signal,
     });
   },
 });
@@ -224,12 +216,6 @@ const uploadInput = z.object({
   contentType: z.string().min(1).meta({ label: 'File content type' }),
   filename: z.string().optional().meta({ label: 'File name' }),
 });
-
-async function loadFile(req: FrogBotRequest, fileId: string | number, overrideAccess: boolean) {
-  const file = await readPieceFile(req, 'Airtable', { id: fileId, overrideAccess });
-
-  return { base64: file.data.toString('base64'), filename: file.filename };
-}
 
 export const uploadAttachment = defineAction({
   slug: 'uploadAttachment',
@@ -249,8 +235,8 @@ export const uploadAttachment = defineAction({
     ...recordsOptions,
     attachmentFieldId: attachmentOptions,
   },
-  async run({ client, input, req, overrideAccess }) {
-    const file = await loadFile(req, input.fileId, overrideAccess);
+  async run({ client, input, req, signal, overrideAccess }) {
+    const file = await readPieceFile(req, 'Airtable', { id: input.fileId, overrideAccess });
 
     return client.request({
       method: 'POST',
@@ -258,10 +244,10 @@ export const uploadAttachment = defineAction({
       path: `/${input.baseId}/${input.recordId}/${input.attachmentFieldId}/uploadAttachment`,
       body: {
         contentType: input.contentType,
-        file: file.base64,
+        file: file.data.toString('base64'),
         filename: input.filename ?? file.filename,
       },
-      signal: req.signal ?? undefined,
+      signal,
     });
   },
 });
