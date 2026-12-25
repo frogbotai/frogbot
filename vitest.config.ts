@@ -45,23 +45,15 @@ function packageTestResolver() {
 }
 
 export default defineConfig({
-  plugins: [packageTestResolver()],
   test: {
     watch: false,
-    retry: process.env.CI ? 2 : 0,
     projects: [
       {
         plugins: [packageTestResolver()],
         test: {
           name: 'unit',
           include: ['test/unit/**/*.spec.ts'],
-          exclude: [
-            '**/node_modules/**',
-            '**/dist/**',
-            '**/.next/**',
-            '**/*.legacy/**',
-            'test/unit/gateway/**',
-          ],
+          exclude: ['**/node_modules/**', '**/dist/**', '**/.next/**', '**/*.legacy/**'],
           environment: 'node',
           server: { deps: { inline: [/@payloadcms\/ui\/dist\/views\/CreateFirstUser\//] } },
         },
@@ -103,15 +95,6 @@ export default defineConfig({
           fileParallelism: false,
           hookTimeout: 240000,
           testTimeout: 120000,
-        },
-      },
-      {
-        plugins: [packageTestResolver()],
-        test: {
-          name: 'gateway-unit',
-          include: ['test/unit/gateway/**/*.spec.ts'],
-          exclude: ['**/node_modules/**', '**/dist/**', '**/*.legacy/**'],
-          environment: 'node',
         },
       },
       {

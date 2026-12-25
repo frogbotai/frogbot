@@ -14,7 +14,7 @@ function reason(error: unknown): string {
 }
 
 /**
- * Appends an `onInit` that makes `email`, the person who shared the app to Dojo, the first user of
+ * Appends an `onInit` that makes `email`, the person who deployed the app to Dojo, the first user of
  * `collection` when it has no documents, trashed ones included. Data the app brought is never
  * touched, and a create that fails is a warning: the app still starts, and the first sign-in makes
  * the first user as on any empty app (frogbot-237).

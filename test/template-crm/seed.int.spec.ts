@@ -8,7 +8,7 @@ import { SAMPLE_COLLECTIONS, seed } from '../../templates/crm/src/seed/index.js'
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
-import { brokenSeedError, brokenSeedPath, mediaDir, ownerCredentials } from './shared.js';
+import { mediaDir, ownerCredentials } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const today = new Date('2026-06-15T12:00:00Z');
@@ -48,15 +48,16 @@ describe('crm template seed', () => {
       ownerCredentials,
     );
 
-    return { headers: { Authorization: `JWT ${body.token}` }, id: user.id };
+    return {
+      headers: { Authorization: `JWT ${body.token}` },
+      user: { ...user, collection: 'users' as const },
+    };
   }
 
-  async function post(headers?: Record<string, string>, route = '/seed') {
-    return booted.restClient.post<{ error?: string; success?: boolean }>(
-      `/api${route}`,
-      undefined,
-      { headers },
-    );
+  async function post(headers?: Record<string, string>) {
+    return booted.restClient.post<{ error?: string; success?: boolean }>('/api/seed', undefined, {
+      headers,
+    });
   }
 
   async function counts() {
@@ -72,9 +73,9 @@ describe('crm template seed', () => {
   }
 
   it('adds 24 to 40 curated records with a logo for every company, and no QA edge case', async () => {
-    const { id } = await signUp();
+    const { user } = await signUp();
 
-    await seed({ req: await booted.frogbot.createRequest(), today });
+    await seed({ req: await booted.frogbot.createRequest({ user }), today });
 
     const { media, users, ...sample } = await counts();
     const total = Object.values(sample).reduce((sum, count) => sum + count, 0);
@@ -95,7 +96,7 @@ describe('crm template seed', () => {
 
     for (const company of companies.docs) {
       expect(company.logo).toMatchObject({ mimeType: 'image/webp' });
-      expect(company.owner).toMatchObject({ id });
+      expect(company.owner).toMatchObject({ id: user.id });
     }
 
     const titles = await Promise.all(
@@ -212,13 +213,14 @@ describe('crm template seed', () => {
     expect((await counts()).companies).toBe(0);
   });
 
-  it('answers 404 in production and changes nothing', async () => {
+  it('loads in production too, and refuses a second load there', async () => {
     const { headers } = await signUp();
 
     vi.stubEnv('NODE_ENV', 'production');
 
-    expect((await post(headers)).status).toBe(404);
-    expect((await counts()).companies).toBe(0);
+    expect((await post(headers)).body).toEqual({ success: true });
+    expect((await counts()).companies).toBe(8);
+    expect((await post(headers)).status).toBe(409);
   });
 
   function failOn(collection: string) {
@@ -231,10 +233,15 @@ describe('crm template seed', () => {
 
   it('removes what a failed seed added, so the next press loads the full sample', async () => {
     const { headers } = await signUp();
+    const errors = vi.spyOn(booted.frogbot.logger, 'error');
 
     failOn('deals');
 
     expect((await post(headers)).status).toBe(500);
+    expect(errors).toHaveBeenCalledWith(
+      { err: expect.objectContaining({ message: 'disk full' }) },
+      'Seeding the database failed',
+    );
     expect(await counts()).toMatchObject({ companies: 0, contacts: 0, media: 0 });
 
     vi.restoreAllMocks();
@@ -258,18 +265,5 @@ describe('crm template seed', () => {
 
     expect((await post(headers)).status).toBe(200);
     expect((await counts()).media).toBe((await counts()).companies);
-  });
-
-  it('logs a failing seed and answers 500', async () => {
-    const { headers } = await signUp();
-    const errors = vi.spyOn(booted.frogbot.logger, 'error');
-
-    const response = await post(headers, brokenSeedPath);
-
-    expect(response.status).toBe(500);
-    expect(errors).toHaveBeenCalledWith(
-      { err: expect.objectContaining({ message: brokenSeedError }) },
-      'Seeding the database failed',
-    );
   });
 });

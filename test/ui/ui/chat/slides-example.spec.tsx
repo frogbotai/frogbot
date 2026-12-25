@@ -127,7 +127,7 @@ describe('the slides example kind', () => {
     });
   });
 
-  it('names the slide in the composer chip and adds Present to the menu', () => {
+  it('tells the agent which slide is open and adds Present to the menu', () => {
     const setPanelContext = vi.fn();
     let actions: readonly ArtifactAction<Deck>[] = [];
 

@@ -95,7 +95,7 @@ describe('provider-free chat shell', () => {
     const offline = new Error('Offline');
     const fail = () => Promise.reject(offline);
 
-    async function choose(action: string) {
+    async function choose(action: string, exportChat: () => Promise<void> = fail) {
       const user = userEvent.setup();
       const onError = vi.fn();
       const onNewChat = vi.fn();
@@ -106,7 +106,7 @@ describe('provider-free chat shell', () => {
           adapter={{
             ...createRestChatAdapter({ chatsSlug: 'chats', fetch: vi.fn() }),
             deleteChat: fail,
-            exportChat: fail,
+            exportChat,
             renameChat: fail,
             suggestChatTitle: undefined,
           }}
@@ -136,6 +136,14 @@ describe('provider-free chat shell', () => {
 
     it('reports a failed export', async () => {
       const { onError } = await choose('Export');
+
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(offline));
+    });
+
+    it('reports an export that throws before it returns a promise', async () => {
+      const { onError } = await choose('Export', () => {
+        throw offline;
+      });
 
       await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(offline));
     });

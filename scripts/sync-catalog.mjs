@@ -287,13 +287,11 @@ export function buildCatalogs({ overlays, source }) {
 
   gateway.sort((a, b) => a.id.localeCompare(b.id));
 
-  const catalog = gateway
-    .map((entry) => ({
-      id: entry.id,
-      provider: entry.id.slice(0, entry.id.indexOf('/')),
-      mode: modeFor(entry.operations, entry.modalities),
-    }))
-    .sort((a, b) => a.id.localeCompare(b.id));
+  const catalog = gateway.map((entry) => ({
+    id: entry.id,
+    provider: entry.id.slice(0, entry.id.indexOf('/')),
+    mode: modeFor(entry.operations, entry.modalities),
+  }));
 
   for (const entry of catalog) {
     const embeddingName = /embed/i.test(entry.id) || /embed/i.test(families.get(entry.id) ?? '');
@@ -309,16 +307,11 @@ export function buildCatalogs({ overlays, source }) {
 }
 
 export function renderCatalog(catalog) {
-  return `${JSON.stringify(
-    [...catalog].sort((a, b) => a.id.localeCompare(b.id)),
-    null,
-    2,
-  )}\n`;
+  return `${JSON.stringify(catalog, null, 2)}\n`;
 }
 
 export function renderGatewayCatalog(gateway) {
-  const entries = [...gateway]
-    .sort((a, b) => a.id.localeCompare(b.id))
+  const entries = gateway
     .map(
       ({ id, ...entry }) =>
         `  model(${JSON.stringify(id)}, ${JSON.stringify(entry, null, 2).replaceAll('\n', '\n  ')}),`,
@@ -341,12 +334,8 @@ function typeName(provider) {
     .join('');
 }
 
-function union(values, indent = '  ') {
-  return values.map((value) => `${indent}| '${value}'`).join('\n');
-}
-
-function typeUnion(values, indent = '  ') {
-  return values.map((value) => `${indent}| ${value}`).join('\n');
+function union(members) {
+  return members.map((member) => `  | ${member}`).join('\n');
 }
 
 export async function renderAIModelTypes(catalog) {
@@ -357,11 +346,11 @@ export async function renderAIModelTypes(catalog) {
       .map((entry) => entry.id)
       .sort();
 
-    return `export type ${typeName(provider)}ModelId =\n${union(ids)};`;
+    return `export type ${typeName(provider)}ModelId =\n${union(ids.map((id) => `'${id}'`))};`;
   });
 
   const combined = providers.map((provider) => `${typeName(provider)}ModelId`);
-  const source = `export type ProviderSlug =\n${union(providers)};\n\n${sections.join('\n\n')}\n\nexport type CatalogModelId =\n${typeUnion(combined)};\n`;
+  const source = `export type ProviderSlug =\n${union(providers.map((provider) => `'${provider}'`))};\n\n${sections.join('\n\n')}\n\nexport type CatalogModelId =\n${union(combined)};\n`;
   const options = (await resolveConfig(typesPath)) ?? {};
 
   return format(source, { ...options, filepath: typesPath, parser: 'typescript' });
