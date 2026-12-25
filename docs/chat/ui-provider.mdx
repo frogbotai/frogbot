@@ -134,7 +134,7 @@ The browser's own speech recognition needs no server:
 
 ```ts
 const adapter: ChatPlatformAdapter = {
-  ...createRestChatAdapter(),
+  ...createRestChatAdapter({ fetch: cookieFetch() }),
   dictate: ({ signal, onText }) =>
     new Promise((resolve, reject) => {
       const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition
