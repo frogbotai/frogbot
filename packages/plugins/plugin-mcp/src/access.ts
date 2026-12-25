@@ -10,6 +10,8 @@ import {
 import type { PayloadRequest } from 'payload';
 import { UnauthorizedError } from 'payload';
 
+import { writeLikeChat } from './writes.js';
+
 type AuthorizeMcpOptions = {
   collection: string;
   strategy: AuthStrategy;
@@ -87,5 +89,5 @@ export async function authorizeMcp({
     req,
   });
 
-  return { items, overrideAccess: false };
+  return { items: items.map((item) => writeLikeChat(item, frogbotReq)), overrideAccess: false };
 }

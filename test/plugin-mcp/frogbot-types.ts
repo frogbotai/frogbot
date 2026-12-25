@@ -74,6 +74,7 @@ export interface Config {
     tickets: Ticket;
     secrets: Secret;
     'staff-notes': StaffNote;
+    articles: Article;
     'api-keys': ApiKey;
     'frogbot-waitpoints': FrogBotWaitpoint;
     'frogbot-autonumbers': FrogBotAutonumber;
@@ -86,6 +87,7 @@ export interface Config {
     tickets: TicketsSelect;
     secrets: SecretsSelect;
     'staff-notes': StaffNotesSelect;
+    articles: ArticlesSelect;
     'api-keys': ApiKeysSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
     'frogbot-autonumbers': FrogBotAutonumbersSelect;
@@ -391,6 +393,36 @@ export interface StaffNote {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "articles".
+ */
+export interface Article {
+  id: number;
+  title: string;
+  createdBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'members';
+        value: number | Member;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'members';
+        value: number | Member;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "api-keys".
  */
 export interface ApiKey {
@@ -563,6 +595,19 @@ export interface StaffNotesSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "articles_select".
+ */
+export interface ArticlesSelect {
+  title?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  deletedAt?: boolean;
+  _status?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "api-keys_select".
  */
 export interface ApiKeysSelect {
@@ -643,6 +688,7 @@ export interface CollectionQueryWidget {
       | 'tickets'
       | 'secrets'
       | 'staff-notes'
+      | 'articles'
       | 'api-keys';
     where?:
       | {
@@ -674,6 +720,7 @@ export interface ActivityWidget {
           | 'tickets'
           | 'secrets'
           | 'staff-notes'
+          | 'articles'
           | 'api-keys'
         )[]
       | null;
