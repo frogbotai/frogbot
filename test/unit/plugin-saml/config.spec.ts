@@ -127,7 +127,7 @@ describe('saml() config validation', () => {
         ),
       /idp.certificates/,
     ],
-    ['no email source', () => run(withoutEmail()), /`email` is required/],
+    ['no email source', () => run(withoutEmail()), /`email` must be/],
     [
       'a guessed email source',
       () => run(options({ email: {} as SamlPluginOptions['email'] })),

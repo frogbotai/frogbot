@@ -29,13 +29,7 @@ const samlPlugin = definePlugin<SamlPluginOptions>({
   plugin: ({ config, options }) => {
     validateOptions(options);
 
-    let server: URL | undefined;
-
-    try {
-      server = new URL(config.serverURL ?? '');
-    } catch {
-      server = undefined;
-    }
+    const server = URL.parse(config.serverURL ?? '');
 
     if (!server || !isSecureURL(server) || server.pathname !== '/' || server.search) {
       throw new Error(
