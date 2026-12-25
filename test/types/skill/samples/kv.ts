@@ -33,7 +33,7 @@ export async function lockReport(frogbot: FrogBot) {
   return result;
 }
 
-export async function takeStock(frogbot: FrogBotInstance) {
+export async function takeStock(frogbot: FrogBot) {
   const takeOne = async () => {
     const stock = (await frogbot.kv.get<number>('stock:123')) ?? 0;
 
