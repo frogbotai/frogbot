@@ -3,7 +3,7 @@
 import './index.css';
 
 import { getTranslation } from '@payloadcms/translations';
-import { DefaultCell, useField, useTranslation, withCondition } from '@payloadcms/ui';
+import { DefaultCell, useTranslation, withCondition } from '@payloadcms/ui';
 import type { DurationFormat, DurationKind } from 'frogbot/fields';
 import { formatDuration, parseDuration } from 'frogbot/fields';
 import type {
@@ -12,12 +12,12 @@ import type {
   NumberField,
   NumberFieldClientProps,
 } from 'payload';
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 
 import { Input } from '../../../components/input.js';
 import { getFieldKind, isEmptyValue, isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
-import { parsedInputValidate, useParsedInput } from '../KindFieldLayout/useParsedInput.js';
+import { useParsedInput } from '../KindFieldLayout/useParsedInput.js';
 import { ReadOnlyValue } from '../ReadOnly/ReadOnlyValue.client.js';
 
 const durationMessage = 'Enter a duration such as 1:30.';
@@ -50,25 +50,12 @@ export function DurationCell(props: DefaultCellComponentProps) {
 }
 
 function DurationFieldComponent(props: NumberFieldClientProps) {
-  const { field, path: pathFromProps, validate } = props;
+  const { field } = props;
   const readOnly = isKindReadOnly(props);
-  const { admin, max, min, required } = field;
-  const { placeholder } = (admin ?? {}) as DurationFieldAdmin;
+  const { placeholder } = (field.admin ?? {}) as DurationFieldAdmin;
 
   const { i18n } = useTranslation();
   const format = getDurationFormat(field as ClientField) ?? 'h:mm:ss';
-
-  const memoizedValidate = useMemo(
-    () => parsedInputValidate({ max, message: durationMessage, min, required, validate }),
-    [max, min, required, validate],
-  );
-
-  const { customComponents, disabled, formSubmitted, path, setValue, showError, value } = useField<
-    number | null | string
-  >({
-    potentiallyStalePath: pathFromProps,
-    validate: memoizedValidate,
-  });
 
   const formatInput = useCallback(
     (inputValue: unknown) => formatDuration({ format, value: inputValue }),
@@ -77,27 +64,28 @@ function DurationFieldComponent(props: NumberFieldClientProps) {
 
   const parseInput = useCallback((text: string) => parseDuration({ format, text }), [format]);
 
-  const { held, heldShown, onBlur, onChange, text } = useParsedInput({
-    format: formatInput,
-    parse: parseInput,
+  const {
+    customComponents,
+    disabled,
+    errorMessage,
+    onBlur,
+    onChange,
     path,
-    setValue,
-    validate: memoizedValidate,
+    showError,
+    text,
     value,
-  });
-
-  const heldError = heldShown || (held && formSubmitted);
+  } = useParsedInput({ format: formatInput, message: durationMessage, parse: parseInput, props });
 
   return (
     <KindFieldLayout
       base="number"
       className="duration-field"
       customComponents={customComponents}
-      errorMessage={heldError ? durationMessage : undefined}
+      errorMessage={errorMessage}
       field={field}
       path={path}
       readOnly={readOnly || disabled}
-      showError={showError || heldError}
+      showError={showError}
     >
       {readOnly ? (
         <ReadOnlyValue className="duration-field__value">

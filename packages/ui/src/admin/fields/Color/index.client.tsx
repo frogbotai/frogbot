@@ -1,5 +1,6 @@
 'use client';
 
+import '../inputGroup.css';
 import './index.css';
 
 import { getTranslation } from '@payloadcms/translations';
@@ -102,7 +103,7 @@ function ColorFieldComponent(props: TextFieldClientProps) {
         </ReadOnlyValue>
       ) : (
         <>
-          <div className="color-field__control">
+          <div className="fb-input-group">
             <Input
               autoComplete={autoComplete || undefined}
               dir="ltr"
@@ -115,7 +116,7 @@ function ColorFieldComponent(props: TextFieldClientProps) {
               type="text"
               value={value ?? ''}
             />
-            <label className="color-field__picker">
+            <label className="fb-input-group__addon color-field__picker">
               <input
                 aria-label={fieldLabel ? `Pick a color for ${fieldLabel}` : 'Pick a color'}
                 className="color-field__native"

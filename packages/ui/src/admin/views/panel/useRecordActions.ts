@@ -4,6 +4,7 @@ import { useConfig, useDocumentInfo, useForm } from '@payloadcms/ui';
 import { formatAdminURL } from 'payload/shared';
 import { useEffect, useRef, useState } from 'react';
 
+import { copyText } from '../../../lib/copy-text.js';
 import { setPath } from '../cells.js';
 import { type DeleteAccess, deleteAccess } from '../deleteAccess.js';
 import { sentence, useNotify, useTranslate } from '../notify.js';
@@ -170,12 +171,8 @@ export function useRecordActions(useAsDone: string | undefined): {
     const url = new URL(window.location.href);
     url.searchParams.set('record', panel.recordParam(id ?? ''));
 
-    try {
-      await navigator.clipboard.writeText(url.toString());
-      notify.success('frogbot:toastLinkCopied');
-    } catch {
-      notify.error(tr('frogbot:toastCouldNotCopy'));
-    }
+    if (await copyText(url.toString())) notify.success('frogbot:toastLinkCopied');
+    else notify.error(tr('frogbot:toastCouldNotCopy'));
   };
 
   const duplicate = async () => {

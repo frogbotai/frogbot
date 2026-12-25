@@ -294,7 +294,7 @@ describe('ChatViewClient', () => {
     });
 
     expect(await screen.findByText('const x = 1')).toBeTruthy();
-    expect(container.querySelector('.fb-code-block--user')).not.toBeNull();
+    expect(container.querySelector('.fb-code-block')).not.toBeNull();
     expect(container.querySelector('.fb-theme')).toBeNull();
     expect(document.documentElement.dataset.theme).toBeUndefined();
   });

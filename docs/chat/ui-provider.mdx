@@ -95,14 +95,14 @@ An adapter is a `ChatPlatformAdapter` object. The first five members are require
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `loadManifest` | `({ signal }) => Promise<ChatManifest \| null>` | Required | Returns `{ defaultAgent, agents, transcribe, speak?, files? }`, or `null` when chat is disabled. Each agent is an [agent manifest](/chat/manifest) entry with an optional `profile`. |
+| `loadManifest` | `({ signal }) => Promise<ChatManifest \| null>` | Required | Returns `{ defaultAgent, agents, transcribe, dictate?, speak?, files? }`, or `null` when chat is disabled. Each agent is an [agent manifest](/chat/manifest) entry with an optional `profile`. |
 | `createTransport` | `({ agent, request, onChatId }) => ChatTransport<UIMessage>` | Required | Returns the AI SDK transport for one agent. `request()` returns `{ chatId, model, reasoning }` at send time; `chatId` is `undefined` for a new chat. Call `onChatId(chatId)` for a new chat before its stream ends. The backend behind the transport stores the turn: the UI never saves messages. |
 | `listChats` | `({ agent, page, limit }) => Promise<ChatPage>` | Required | One page of chats, newest first, as `{ docs, page, totalDocs, totalPages, hasNextPage, hasPrevPage }`. |
 | `getChat` | `(chatId) => Promise<ChatDocument>` | Required | One chat's document. |
 | `loadMessages` | `(chatId) => Promise<ChatMessages>` | Required | The chat's stored messages as `{ messages, queued, summaries? }`. `summaries` holds the words of each [folded line](/chat/overview#detail-levels) by run key; the REST adapter collects them from each message's `summaries` field. Without them, lines show each tool's label and a count. |
 | `renameChat` | `(chatId, title) => Promise<ChatDocument>` | — | Without it, the Rename row action is hidden. |
 | `deleteChat` | `(chatId) => Promise<void>` | — | Without it, the Delete row action is hidden. With no rename, export or delete, rows have no menu. |
-| `exportChat` | `(chatId) => Promise<void>` | — | Shows an Export row action between Rename and Delete. The adapter saves the file; a rejected export is ignored. Without it, the Export action is hidden. |
+| `exportChat` | `(chatId) => Promise<void>` | — | Shows an Export row action between Rename and Delete. The adapter saves the file; a rejected export goes to the chat list's `onError`. Without it, the Export action is hidden. |
 | `updateChatAgent` | `(chatId, agent) => Promise<ChatDocument>` | — | Moves a chat to another agent. FrogBot's admin chat uses it when the agent selector changes. |
 | `branchChat` | `(chatId, messageId) => Promise<ChatId>` | — | Copies the chat through a message and returns the new chat's ID. Without it, the Branch actions are hidden. |
 | `compactChat` | `(chatId) => Promise<void>` | — | Summarizes the chat's older messages now; `Chat` reloads the messages after. The REST adapter calls `POST /api/frogbot/chat/compact`. Without it, the composer has no [`/compact`](/chat/ui-chat#typed-commands) command. |
@@ -116,7 +116,7 @@ An adapter is a `ChatPlatformAdapter` object. The first five members are require
 | `saveArtifact` | `(id, { content, revision }) => Promise<ArtifactSaveResult>` | — | Saves a person's edit on top of `revision`. Returns `{ saved }`, or `{ conflict: { currentRevision, updatedBy, latestContent } }` when the artifact changed since. |
 | `saveFile` | `(file: File) => Promise<void>` | — | Saves a file to the app's [files collection](/upload/files), such as a document's **Save to Files**. Used only when `manifest.files` is `true`. |
 | `transcribe` | `(file) => Promise<string>` | — | Turns a recorded clip into text after the microphone stops. The microphone shows with this and `manifest.transcribe`. |
-| `dictate` | `({ stream, signal, onText }) => Promise<void>` | — | Live dictation: words show in the prompt as the person speaks. The microphone shows with this alone, and when an adapter has both, only `dictate` runs. See [Live dictation](#live-dictation). |
+| `dictate` | `({ stream, signal, onText }) => Promise<void>` | — | Live dictation: words show in the prompt as the person speaks. The microphone calls it only when `manifest.dictate` is `true`, and then never calls `transcribe`. The REST adapter has one for a [`transcriptionModel` that streams](/ai/overview#live-dictation). See [Live dictation](#live-dictation). |
 | `speak` | `(text, { signal }) => Promise<Blob>` | — | Turns text into audio for [read aloud](/chat/ui-chat#read-aloud). AI replies show the button only with this and `manifest.speak`. |
 | `buildMetadata` | `(message: UIMessage) => Record<string, unknown> \| Promise<Record<string, unknown>>` | — | Returns metadata to attach to each message the user sends or edits. |
 | `executeClientTool` | `(name: string, input: unknown) => unknown` | — | Runs a client tool call in the browser as it arrives and submits its return value as the output. Without it, client tools wait for a [tool renderer](/chat/ui-registries#answer-client-tools) to answer. |
@@ -124,13 +124,22 @@ An adapter is a `ChatPlatformAdapter` object. The first five members are require
 
 ### Live dictation
 
-With `dictate`, the microphone passes its `MediaStream` to the adapter while it records, and the adapter calls `onText({ text, final })` as text arrives. `text` is the whole current segment, never a delta: each call with `final: false` replaces the last unsettled words, which show faded in the prompt, and a call with `final: true` settles them. Stopping the microphone ends the stream's tracks and aborts `signal`, which means "no more audio": report what is left, then resolve. The UI waits up to 8 seconds for that, showing "Finishing…", then keeps what it has. A rejection before Stop shows its message beside the microphone and drops the unsettled words; one after Stop is ignored. Sending while dictating stops dictation first and sends the words shown.
+The REST adapter's `dictate` sends the microphone to FrogBot's [live route](/ai/overview#call-over-http), and its manifest sets `dictate: true` when `ai.transcriptionModel` streams, so a model like `openai/gpt-realtime-whisper` needs no adapter code. The server keeps the vendor's key and connection, and the microphone shows "No speech detected", "Transcription is unavailable" or "Dictation failed" for a failure.
+
+For a speech service of your own, add `dictate` and set `dictate: true` in the manifest `loadManifest` returns. With `dictate`, the microphone passes its `MediaStream` to the adapter while it records, and the adapter calls `onText({ text, final })` as text arrives. `text` is the whole current segment, never a delta: each call with `final: false` replaces the last unsettled words, which show faded in the prompt, and a call with `final: true` settles them. Stopping the microphone ends the stream's tracks and aborts `signal`, which means "no more audio": report what is left, then resolve. The UI waits up to 8 seconds for that, showing "Finishing…", then keeps what it has. A rejection before Stop shows its message beside the microphone and drops the unsettled words; one after Stop is ignored. Sending while dictating stops dictation first and sends the words shown.
 
 The browser's own speech recognition needs no server:
 
 ```ts
+const rest = createRestChatAdapter()
+
 const adapter: ChatPlatformAdapter = {
-  ...createRestChatAdapter(),
+  ...rest,
+  loadManifest: async (options) => {
+    const manifest = await rest.loadManifest(options)
+
+    return manifest && { ...manifest, dictate: true }
+  },
   dictate: ({ signal, onText }) =>
     new Promise((resolve, reject) => {
       const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition
@@ -158,8 +167,15 @@ import { type ChatPlatformAdapter, pcmChunks, preparePcmChunks } from '@frogbota
 
 void preparePcmChunks({ sampleRate: 16000 })
 
+const rest = createRestChatAdapter()
+
 const adapter: ChatPlatformAdapter = {
-  ...createRestChatAdapter(),
+  ...rest,
+  loadManifest: async (options) => {
+    const manifest = await rest.loadManifest(options)
+
+    return manifest && { ...manifest, dictate: true }
+  },
   dictate: ({ stream, onText }) =>
     new Promise((resolve, reject) => {
       const audio = pcmChunks(stream, { sampleRate: 16000 })

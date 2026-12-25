@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { DefaultCellComponentProps, NumberFieldClient, NumberFieldClientProps } from 'payload';
 import type { ReactNode } from 'react';
@@ -139,6 +142,20 @@ describe('MoneyField', () => {
     translation.language = 'en';
   });
 
+  it("shares a row like Payload's own fields", () => {
+    const { container } = renderField();
+
+    expect(container.querySelector<HTMLElement>('.field-type')?.style.flex).toBe('1 1 0%');
+  });
+
+  it('keeps a set width in a row', () => {
+    const { container } = renderField({ field: moneyField('USD', { width: '30%' }) });
+    const style = container.querySelector<HTMLElement>('.field-type')?.style;
+
+    expect(style?.getPropertyValue('--field-width')).toBe('30%');
+    expect(style?.flex).toBe('');
+  });
+
   it('shows the currency symbol before a number input', () => {
     field.value = 3.25;
 
@@ -163,6 +180,30 @@ describe('MoneyField', () => {
     const { container } = renderField();
 
     expect(container.firstElementChild?.className).toBe('field-type number money-field');
+  });
+
+  it('turns red for its own error, not for one in the rich text field around it', () => {
+    const styles = readFileSync(
+      resolve(import.meta.dirname, '../../../../../packages/ui/src/admin/fields/inputGroup.css'),
+      'utf8',
+    );
+
+    const [, selector = ''] =
+      /([^{}]+)\{\s*border-color: var\(--field-color-border-error\)/.exec(styles) ?? [];
+
+    const { container } = render(
+      <div className="field-type rich-text-lexical error">
+        <div className="rich-text-lexical__wrap">
+          <MoneyField field={moneyField()} path="price" />
+        </div>
+      </div>,
+    );
+
+    expect(amountInput(container).matches(selector.trim())).toBe(false);
+
+    container.querySelector('.money-field')?.classList.add('error');
+
+    expect(amountInput(container).matches(selector.trim())).toBe(true);
   });
 
   it('saves a typed amount', () => {

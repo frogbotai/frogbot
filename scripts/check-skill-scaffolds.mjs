@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { docsFences } from './lib/markdown.mjs';
 import { ROOT } from './lib/workspace.mjs';
 
 const SKILL_DIR = 'skills/frogbot';
@@ -11,24 +12,6 @@ const SKILL_DIR = 'skills/frogbot';
 const COPY_DIR = 'test/types/skill/scaffolds';
 
 const PATH_COMMENT = /^\/\/ ((?![./])[\w./-]+\.tsx?)$/;
-
-function walk(dir, pattern) {
-  if (!existsSync(dir)) return [];
-
-  return readdirSync(dir, { withFileTypes: true })
-    .flatMap((entry) => {
-      const file = path.join(dir, entry.name);
-
-      if (entry.isDirectory()) return walk(file, pattern);
-
-      return entry.isFile() && pattern.test(entry.name) ? [file] : [];
-    })
-    .sort();
-}
-
-function relative(root, file) {
-  return path.relative(root, file).split(path.sep).join('/');
-}
 
 function stemOf(markdown) {
   return path.basename(markdown, '.md').toLowerCase();
@@ -45,68 +28,37 @@ function copyPath(stem, scaffold) {
 }
 
 export function scaffoldFences({ root = ROOT } = {}) {
-  const fences = [];
+  const scaffolds = [];
 
-  for (const file of walk(path.join(root, SKILL_DIR), /\.md$/)) {
-    const markdown = relative(root, file);
-    const lines = readFileSync(file, 'utf8').split('\n');
-    let open;
+  for (const file of globSync(`${SKILL_DIR}/**/*.md`, { cwd: root }).sort()) {
+    const { fences } = docsFences(readFileSync(path.join(root, file), 'utf8'));
 
-    lines.forEach((line, index) => {
-      const match = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    for (const { language, line, content } of fences) {
+      const scaffold = content.split('\n', 1)[0].match(PATH_COMMENT)?.[1];
 
-      if (!open) {
-        if (match) {
-          open = {
-            char: match[1][0],
-            length: match[1].length,
-            language: match[2].trim().split(/\s+/, 1)[0],
-            line: index + 1,
-            body: [],
-          };
-        }
+      if (!scaffold || !['ts', 'tsx', 'typescript'].includes(language)) continue;
 
-        return;
-      }
-
-      if (
-        match &&
-        match[1][0] === open.char &&
-        match[1].length >= open.length &&
-        match[2].trim() === ''
-      ) {
-        const scaffold = open.body[0]?.match(PATH_COMMENT)?.[1];
-
-        if (['ts', 'tsx', 'typescript'].includes(open.language) && scaffold) {
-          fences.push({
-            file: markdown,
-            line: open.line,
-            key: copyPath(stemOf(markdown), scaffold),
-            scaffold,
-            body: `${open.body.join('\n')}\n`,
-          });
-        }
-
-        open = undefined;
-
-        return;
-      }
-
-      open.body.push(line);
-    });
+      scaffolds.push({
+        file,
+        line: line - 1,
+        key: copyPath(stemOf(file), scaffold),
+        scaffold,
+        body: content,
+      });
+    }
   }
 
-  return fences;
+  return scaffolds;
 }
 
 export function scaffoldCopies({ root = ROOT } = {}) {
-  return walk(path.join(root, COPY_DIR), /\.tsx?$/)
+  return globSync(`${COPY_DIR}/**/*.{ts,tsx}`, { cwd: root })
+    .sort()
     .map((file) => {
-      const copy = relative(root, file);
-      const body = readFileSync(file, 'utf8');
+      const body = readFileSync(path.join(root, file), 'utf8');
       const declared = body.split('\n', 1)[0].match(PATH_COMMENT)?.[1];
 
-      return { file: copy, declared, body };
+      return { file, declared, body };
     })
     .filter(({ declared }) => declared);
 }

@@ -2,71 +2,26 @@ import { z } from 'zod';
 
 import { xeroAuth } from './config.js';
 
-const accountingBaseUrl = 'https://api.xero.com/api.xro/2.0';
-const projectsBaseUrl = 'https://api.xero.com/projects.xro/2.0';
-const identityBaseUrl = 'https://identity.xero.com';
-const connectionsBaseUrl = 'https://api.xero.com';
+const baseUrls = {
+  accounting: 'https://api.xero.com/api.xro/2.0/',
+  projects: 'https://api.xero.com/projects.xro/2.0/',
+  identity: 'https://identity.xero.com/',
+  connections: 'https://api.xero.com/',
+};
 
-const errorBody = z.union([
-  z.object({ ErrorNumber: z.number().optional(), Message: z.string().optional() }).passthrough(),
-  z.object({ title: z.string().optional(), detail: z.string().optional() }).passthrough(),
-  z.string(),
-]);
-
-export class XeroRequestError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly body: z.output<typeof errorBody>,
-  ) {
-    super(`Xero request failed with status ${status}.`);
-    this.name = 'XeroRequestError';
-  }
-}
-
-export type XeroJSON =
+type XeroJSON =
   boolean | null | number | string | XeroJSON[] | { [key: string]: XeroJSON | undefined };
 
 type XeroRequest = {
   path: string;
   tenantId?: string;
   method?: 'DELETE' | 'GET' | 'POST' | 'PUT';
-  body?: BodyInit | XeroJSON;
+  body?: { [key: string]: XeroJSON | undefined } | Uint8Array<ArrayBuffer>;
   headers?: Record<string, string>;
   query?: Record<string, boolean | number | string | undefined>;
   signal?: AbortSignal;
-  base?: 'accounting' | 'connections' | 'identity' | 'projects';
+  base?: keyof typeof baseUrls;
 };
-
-function requestBase(value: string): URL {
-  const url = new URL(`${value}/`);
-
-  if (url.protocol !== 'https:' || url.username || url.password) {
-    throw new Error('Xero API base URL is invalid.');
-  }
-
-  return url;
-}
-
-function requestBody(value: XeroRequest['body']): { body?: BodyInit; json: boolean } {
-  if (value === undefined) return { json: false };
-
-  if (
-    typeof value === 'string' ||
-    value instanceof Blob ||
-    value instanceof FormData ||
-    value instanceof URLSearchParams ||
-    value instanceof ArrayBuffer ||
-    value instanceof ReadableStream
-  ) {
-    return { body: value, json: false };
-  }
-
-  if (ArrayBuffer.isView(value)) {
-    return { body: new Blob([value]), json: false };
-  }
-
-  return { body: JSON.stringify(value), json: true };
-}
 
 export type XeroClient = ReturnType<typeof createXeroClient>;
 
@@ -78,16 +33,7 @@ export function createXeroClient({ auth }: { auth: unknown }) {
       throw new Error('Xero request paths must be relative.');
     }
 
-    const baseUrl =
-      input.base === 'connections'
-        ? connectionsBaseUrl
-        : input.base === 'projects'
-          ? projectsBaseUrl
-          : input.base === 'identity'
-            ? identityBaseUrl
-            : accountingBaseUrl;
-
-    const base = requestBase(baseUrl);
+    const base = new URL(baseUrls[input.base ?? 'accounting']);
     const url = new URL(input.path.slice(1), base);
 
     if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) {
@@ -98,27 +44,31 @@ export function createXeroClient({ auth }: { auth: unknown }) {
       if (value !== undefined) url.searchParams.set(key, String(value));
     });
 
-    const serialized = requestBody(input.body);
+    const { body } = input;
+    const bytes = body instanceof Uint8Array;
     const response = await fetch(url, {
       method: input.method ?? 'GET',
       headers: {
         ...input.headers,
         Accept: 'application/json',
         Authorization: `Bearer ${accessToken}`,
-        ...(serialized.json ? { 'Content-Type': 'application/json' } : {}),
+        ...(body && !bytes ? { 'Content-Type': 'application/json' } : {}),
         ...(input.tenantId ? { 'Xero-Tenant-Id': input.tenantId } : {}),
       },
-      body: serialized.body,
+      body: !body || bytes ? body : JSON.stringify(body),
       signal: input.signal,
       redirect: 'error',
     });
 
     const text = await response.text();
-    const data: unknown = text ? JSON.parse(text) : null;
 
-    if (!response.ok) throw new XeroRequestError(response.status, errorBody.parse(data));
+    if (!response.ok) {
+      throw new Error(
+        `Xero request failed (${response.status}): ${text.slice(0, 500) || response.statusText}`,
+      );
+    }
 
-    return schema.parse(data);
+    return schema.parse(text ? JSON.parse(text) : null);
   }
 
   async function listTenants(signal?: AbortSignal) {
@@ -142,4 +92,7 @@ export const xeroIdentity = z.object({
 });
 
 export const xeroRecord = z.object({}).catchall(z.json());
-export const xeroResponse = z.object({}).catchall(z.union([z.json(), z.array(z.json())]));
+
+/** A request whose reply is returned as Xero sends it. */
+export const accountingRequest = (client: XeroClient, request: XeroRequest) =>
+  client.request(request, xeroRecord);

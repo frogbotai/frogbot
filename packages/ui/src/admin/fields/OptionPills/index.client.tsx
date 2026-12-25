@@ -1,30 +1,14 @@
 'use client';
 
-import './index.css';
+import { DefaultCell } from '@payloadcms/ui';
+import type { DefaultCellComponentProps } from 'payload';
 
-import { DefaultCell, useTranslation } from '@payloadcms/ui';
-import type { DefaultCellComponentProps, Option } from 'payload';
+import { OptionsText } from '../ReadOnly/OptionsText.client.js';
 
-import { OptionPill } from '../../../components/option-pill.js';
-import { getOptionColor } from '../optionColor.js';
-import { optionLabel } from '../optionLabel.js';
-
+/** A select or radio cell with option colours, as pills in Payload's own cell. */
 export function OptionPills(props: DefaultCellComponentProps) {
   const { cellData, field } = props;
-  const { i18n } = useTranslation();
-
-  const options: Option[] = 'options' in field && Array.isArray(field.options) ? field.options : [];
-  const values: unknown[] = Array.isArray(cellData) ? cellData : [cellData];
-
-  const pills = (
-    <span className="option-pills">
-      {values.map((value) => (
-        <OptionPill color={getOptionColor({ field, value }) ?? 'gray'} key={String(value)}>
-          {optionLabel({ i18n, options, value })}
-        </OptionPill>
-      ))}
-    </span>
-  );
+  const pills = <OptionsText field={field} value={cellData} />;
 
   return (
     <DefaultCell

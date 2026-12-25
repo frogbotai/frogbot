@@ -218,10 +218,3 @@ function join(parts: Uint8Array[]): Uint8Array {
 
   return out;
 }
-
-/** What a viewer says when an Office file can't be read. */
-export function officeMessage(reason: OfficeZipError['reason'], label: string): string {
-  return reason === 'too-large'
-    ? `This ${label} file is too large to preview. Download it to open it.`
-    : `This ${label} file couldn't be read. Download it to open it.`;
-}

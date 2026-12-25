@@ -134,7 +134,7 @@ export function withDojoAI(config: FrogBotConfig, env: DojoEnv): FrogBotConfig {
     routers[slug] = { ...router, model: rename(router.model) };
   }
 
-  const { transcriptionModel, speechModel, speechVoice, ...rest } = ai;
+  const { transcriptionModel, transcriptionLanguage, speechModel, speechVoice, ...rest } = ai;
   const dropTranscription = transcriptionModel !== undefined && moved.has(transcriptionModel);
   const dropSpeech = speechModel !== undefined && moved.has(speechModel);
   const warnings = [
@@ -158,6 +158,7 @@ export function withDojoAI(config: FrogBotConfig, env: DojoEnv): FrogBotConfig {
       ...(ai.defaultModel !== undefined && { defaultModel: rename(ai.defaultModel) }),
       ...(ai.smallModel !== undefined && { smallModel: rename(ai.smallModel) }),
       ...(transcriptionModel !== undefined && !dropTranscription && { transcriptionModel }),
+      ...(transcriptionLanguage !== undefined && !dropTranscription && { transcriptionLanguage }),
       ...(speechModel !== undefined && !dropSpeech && { speechModel }),
       ...(speechVoice !== undefined && !dropSpeech && { speechVoice }),
     },

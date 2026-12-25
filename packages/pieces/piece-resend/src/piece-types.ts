@@ -43,7 +43,6 @@ export interface ResendTypes {
     getEmailStatus: {
       input: {
         email_id: string;
-        [k: string]: unknown;
       };
       output: unknown;
     };
@@ -54,7 +53,6 @@ export interface ResendTypes {
     cancelScheduledEmail: {
       input: {
         email_id: string;
-        [k: string]: unknown;
       };
       output: unknown;
     };
@@ -62,7 +60,6 @@ export interface ResendTypes {
       input: {
         email_id: string;
         scheduled_at: string;
-        [k: string]: unknown;
       };
       output: unknown;
     };
@@ -90,14 +87,12 @@ export interface ResendTypes {
       input: {
         audience_id: string;
         contact_id: string;
-        [k: string]: unknown;
       };
       output: unknown;
     };
     listContacts: {
       input: {
         audience_id: string;
-        [k: string]: unknown;
       };
       output: unknown;
     };
@@ -115,14 +110,12 @@ export interface ResendTypes {
     deleteDomain: {
       input: {
         domain_id: string;
-        [k: string]: unknown;
       };
       output: unknown;
     };
     verifyDomain: {
       input: {
         domain_id: string;
-        [k: string]: unknown;
       };
       output: unknown;
     };
@@ -139,7 +132,6 @@ export interface ResendTypes {
     deleteAudience: {
       input: {
         audience_id: string;
-        [k: string]: unknown;
       };
       output: unknown;
     };
@@ -164,14 +156,12 @@ export interface ResendTypes {
       input: {
         broadcast_id: string;
         scheduled_at?: string;
-        [k: string]: unknown;
       };
       output: unknown;
     };
     deleteBroadcast: {
       input: {
         broadcast_id: string;
-        [k: string]: unknown;
       };
       output: unknown;
     };

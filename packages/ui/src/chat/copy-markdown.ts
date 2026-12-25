@@ -1,6 +1,6 @@
 import MarkdownIt from 'markdown-it';
 
-import { copyWithTextarea } from '../lib/copy-text.js';
+import { copyText } from '../lib/copy-text.js';
 
 const markdown = new MarkdownIt({
   html: true,
@@ -20,17 +20,11 @@ const markdownPatterns = [
 ];
 
 export async function copyMarkdown(text: string): Promise<boolean> {
+  const rich = markdownPatterns.some((pattern) => pattern.test(text));
+
+  if (!rich || !navigator.clipboard || typeof ClipboardItem === 'undefined') return copyText(text);
+
   try {
-    if (!navigator.clipboard) return copyWithTextarea(text);
-    if (
-      !markdownPatterns.some((pattern) => pattern.test(text)) ||
-      typeof ClipboardItem === 'undefined'
-    ) {
-      await navigator.clipboard.writeText(text);
-
-      return true;
-    }
-
     await navigator.clipboard.write([
       new ClipboardItem({
         'text/html': new Blob([markdown.render(text)], { type: 'text/html' }),
@@ -40,16 +34,6 @@ export async function copyMarkdown(text: string): Promise<boolean> {
 
     return true;
   } catch {
-    try {
-      await navigator.clipboard.writeText(text);
-
-      return true;
-    } catch {
-      try {
-        return copyWithTextarea(text);
-      } catch {
-        return false;
-      }
-    }
+    return copyText(text);
   }
 }

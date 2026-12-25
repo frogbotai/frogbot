@@ -1,8 +1,9 @@
+import { createPieceFile, savedPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
+import { requestOptions } from './client.js';
 import { defineAction, defineCustomApiCall } from './define.js';
-import { savedFile, saveFile } from './files.js';
-import { requestOptions, sheetInput } from './shared.js';
+import { sheetInput } from './schemas.js';
 
 const exportInput = sheetInput.extend({
   format: z.enum(['csv', 'tsv']).default('csv'),
@@ -20,10 +21,10 @@ export const exportWorksheet = defineAction({
   input: exportInput,
   output: z.union([
     z.object({ text: z.string(), format: z.enum(['csv', 'tsv']) }),
-    z.object({ file: savedFile, format: z.enum(['csv', 'tsv']) }),
+    z.object({ file: savedPieceFile, format: z.enum(['csv', 'tsv']) }),
   ]),
   idempotent: true,
-  async run({ client, req, input, overrideAccess }) {
+  async run({ client, req, signal, input, overrideAccess }) {
     let url = new URL(
       `https://docs.google.com/spreadsheets/d/${encodeURIComponent(input.spreadsheetId)}/export`,
     );
@@ -36,7 +37,7 @@ export const exportWorksheet = defineAction({
 
     for (let redirects = 0; redirects <= 5; redirects++) {
       const options = {
-        ...requestOptions(req),
+        ...requestOptions(signal),
         url: url.toString(),
         method: 'GET' as const,
         responseType: 'arraybuffer' as const,
@@ -68,15 +69,15 @@ export const exportWorksheet = defineAction({
 
       const data = Buffer.from(response.data);
       if (input.returnAsText) return { text: data.toString('utf8'), format: input.format };
-      const name = `exported_sheet.${input.format}`;
 
       return {
-        file: await saveFile({
-          req,
+        file: await createPieceFile(req, 'Google Sheets', {
           overrideAccess,
-          data,
-          name,
-          mimeType: input.format === 'csv' ? 'text/csv' : 'text/tab-separated-values',
+          file: {
+            data,
+            name: `exported_sheet.${input.format}`,
+            mimeType: input.format === 'csv' ? 'text/csv' : 'text/tab-separated-values',
+          },
         }),
         format: input.format,
       };

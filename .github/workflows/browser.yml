@@ -34,80 +34,72 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Shards split by file, so a shard is never shorter than its biggest file. A project
-        # that depends on another (chat-assets-webkit after chat-assets) runs the whole chain in
-        # every shard, so chains stay in one job. Shard only lone projects.
+        # shardByDuration.ts gives each shard of a project about the same time, by the times in
+        # durations.json. A project that depends on another (chat-assets-webkit after chat-assets)
+        # runs the whole chain in every shard, so chains stay in one job. Shard only lone projects.
         include:
           - group: question
-            shard: 1/8
+            shard: 1/6
             projects: --project question
             browsers: chromium
           - group: question
-            shard: 2/8
+            shard: 2/6
             projects: --project question
             browsers: chromium
           - group: question
-            shard: 3/8
+            shard: 3/6
             projects: --project question
             browsers: chromium
           - group: question
-            shard: 4/8
+            shard: 4/6
             projects: --project question
             browsers: chromium
           - group: question
-            shard: 5/8
+            shard: 5/6
             projects: --project question
             browsers: chromium
           - group: question
-            shard: 6/8
-            projects: --project question
-            browsers: chromium
-          - group: question
-            shard: 7/8
-            projects: --project question
-            browsers: chromium
-          - group: question
-            shard: 8/8
+            shard: 6/6
             projects: --project question
             browsers: chromium
           - group: crm
-            shard: 1/4
+            shard: 1/6
             projects: --project crm
             browsers: chromium
           - group: crm
-            shard: 2/4
+            shard: 2/6
             projects: --project crm
             browsers: chromium
           - group: crm
-            shard: 3/4
+            shard: 3/6
             projects: --project crm
             browsers: chromium
           - group: crm
-            shard: 4/4
+            shard: 4/6
+            projects: --project crm
+            browsers: chromium
+          - group: crm
+            shard: 5/6
+            projects: --project crm
+            browsers: chromium
+          - group: crm
+            shard: 6/6
             projects: --project crm
             browsers: chromium
           - group: custom-field
-            shard: 1/3
+            shard: 1/2
             projects: --project custom-field
             browsers: chromium
           - group: custom-field
-            shard: 2/3
-            projects: --project custom-field
-            browsers: chromium
-          - group: custom-field
-            shard: 3/3
+            shard: 2/2
             projects: --project custom-field
             browsers: chromium
           - group: blank
-            shard: 1/3
+            shard: 1/2
             projects: --project blank
             browsers: chromium
           - group: blank
-            shard: 2/3
-            projects: --project blank
-            browsers: chromium
-          - group: blank
-            shard: 3/3
+            shard: 2/2
             projects: --project blank
             browsers: chromium
           - group: asana
@@ -130,9 +122,13 @@ jobs:
             shard: 1/1
             projects: --project ai-media --project deep-research --project forms
             browsers: chromium
+          - group: live-preview
+            shard: 1/1
+            projects: --project live-preview --project plugin-seo --project plugin-import-export
+            browsers: chromium
           - group: plugins
             shard: 1/1
-            projects: --project rich-text --project live-preview --project plugin-seo --project plugin-import-export --project header-slots --project multi-tenant
+            projects: --project rich-text --project header-slots --project multi-tenant
             browsers: chromium
           - group: sign-in
             shard: 1/1
@@ -177,23 +173,30 @@ jobs:
     name: browser (${{ matrix.group }} ${{ matrix.shard }})
     steps:
       - uses: actions/checkout@v5
+      # Runs beside the setup below instead of after it, so it can't use node_modules. The runner
+      # already has everything Chromium and Firefox need. Only WebKit fetches system packages, from
+      # an Ubuntu mirror that sometimes takes ten minutes.
+      - id: browsers
+        background: true
+        run: npx --yes "playwright@$(node -p "require('./package.json').devDependencies['@playwright/test']")" install --no-shell ${{ contains(matrix.browsers, 'webkit') && '--with-deps' || '' }} ${{ matrix.browsers }}
       - uses: ./.github/actions/setup
-      - run: pnpm exec playwright install --with-deps ${{ matrix.browsers }}
       # buildFixtures.mjs skips a fixture whose stamp matches its inputs (its files, the
       # lockfile and the built packages), so a restored older build is safe: only stale
-      # fixtures rebuild. Next's own cache is left out: it is about 1 GB a fixture.
+      # fixtures rebuild. Next's own cache is left out: it is about 1 GB a fixture. The cache
+      # action only drops a path its patterns name, so they name what is inside `.next`.
       - id: fixtures
         uses: actions/cache/restore@v4
         with:
           path: &fixtures |
-            templates/*/.next
-            test/browser/fixtures/*/.next
-            test/e2e/fixtures/*/.next
+            templates/*/.next/*
+            test/browser/fixtures/*/.next/*
+            test/e2e/fixtures/*/.next/*
             !templates/*/.next/cache
             !test/browser/fixtures/*/.next/cache
             !test/e2e/fixtures/*/.next/cache
           key: browser-fixtures-${{ runner.os }}-${{ matrix.group }}-${{ github.sha }}
           restore-keys: browser-fixtures-${{ runner.os }}-${{ matrix.group }}-
+      - wait: browsers
       - run: pnpm test:browser ${{ matrix.projects }} --shard=${{ matrix.shard }}
       - id: stamps
         if: ${{ !cancelled() }}

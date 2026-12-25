@@ -126,6 +126,7 @@ Some providers accept more options. Each row is written as `<key>.<option>` and 
 | `bedrock.secretAccessKey` | `string` | `AWS_SECRET_ACCESS_KEY` | AWS secret access key for SigV4 signing. |
 | `bedrock.sessionToken` | `string` | `AWS_SESSION_TOKEN` | AWS session token for SigV4 signing. |
 | `bedrock.credentialProvider` | `() => PromiseLike<{ accessKeyId: string; secretAccessKey: string; sessionToken?: string }>` | The AWS default credential chain | Returns AWS credentials for each request, instead of the static keys. Without `apiKey`, static keys, or this option, the gateway uses the AWS default chain (profiles, SSO, web identity, instance roles), which needs the optional `@aws-sdk/credential-providers` package. |
+| `bedrock.vocabularyName` | `string` | — | Amazon Transcribe custom vocabulary for `bedrock/transcribe`, the live transcription model that signs with the same region and keys. |
 | `black-forest-labs.pollIntervalMillis` | `number` | `500` for images, `2000` for video | Milliseconds between job status checks. |
 | `black-forest-labs.pollTimeoutMillis` | `number` | `60000` for images, `600000` for video | How long to wait for a job before failing. |
 | `cohere.generateId`, `google.generateId`, `huggingface.generateId`, `mistral.generateId` | `() => string` | AI SDK default | Generates IDs for the AI SDK's response items. |

@@ -34,18 +34,21 @@ function isRating(value: unknown, max: number): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= max;
 }
 
+function Star({ on, size }: { on: boolean; size: number }) {
+  return (
+    <StarIcon
+      aria-hidden="true"
+      className={`rating-stars__star${on ? ' rating-stars__star--on' : ''}`}
+      size={size}
+    />
+  );
+}
+
 export function RatingStars({ max, value }: RatingStarsProps) {
   return (
     <span aria-label={`${value} of ${max}`} className="rating-stars" role="img">
       {Array.from({ length: max }, (_, index) => (
-        <StarIcon
-          aria-hidden="true"
-          className={
-            index < value ? 'rating-stars__star rating-stars__star--on' : 'rating-stars__star'
-          }
-          key={index}
-          size={16}
-        />
+        <Star key={index} on={index < value} size={16} />
       ))}
     </span>
   );
@@ -133,15 +136,7 @@ function RatingFieldComponent(props: NumberFieldClientProps) {
                   type="radio"
                   value={star}
                 />
-                <StarIcon
-                  aria-hidden="true"
-                  className={
-                    typeof value === 'number' && star <= value
-                      ? 'rating-field__star rating-field__star--on'
-                      : 'rating-field__star'
-                  }
-                  size={20}
-                />
+                <Star on={typeof value === 'number' && star <= value} size={20} />
                 <span className="rating-field__text">
                   {star === 1 ? '1 star' : `${star} stars`}
                 </span>

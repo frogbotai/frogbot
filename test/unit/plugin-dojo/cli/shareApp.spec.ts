@@ -146,7 +146,7 @@ describe('frogbot deploy --app', () => {
 
     expect(result.code).toBe(2);
     expect(result.stderr().join('\n')).toContain(
-      '--app shares to an app that already exists; --workspace and --name are for a new one.',
+      '--app deploys to an app that already exists; --workspace and --name are for a new one.',
     );
     expect(dojo.requests).toEqual([]);
   });

@@ -14,7 +14,7 @@ import {
 } from 'react';
 
 import { useMediaQuery } from '../hooks/use-mobile.js';
-import { useSidePanelEscape } from './side-panel-bar.js';
+import { type SidePanelBarProps, useSidePanelEscape } from './side-panel-bar.js';
 import { clampSidePanelWidth, SIDE_PANEL_WIDTH, useResizeHandle } from './side-panel-resize.js';
 
 /** Something the side panel shows: a file, a record, an artifact or a tool's live screen. */
@@ -31,7 +31,8 @@ export type SidePanelEntry = {
   /** Content held in memory for an entry that can't be loaded again by id, such as pasted text. Such entries stay out of the URL. */
   data?: unknown;
   /**
-   * How its content shows it this time, for example `preview` for a record the agent saved. It
+   * How its content shows it this time, for example `preview` for a record the agent opened with
+   * `open_record`. It
    * stays out of the URL, so a reload shows the content's own default.
    */
   view?: string;
@@ -184,10 +185,6 @@ export function SidePanelProvider({
   const layersRef = useRef(0);
 
   useEffect(() => {
-    entryRef.current = entry;
-  });
-
-  useEffect(() => {
     const initial = param ? readParam(param) : undefined;
 
     if (!initial) return;
@@ -331,16 +328,26 @@ export function EnsureSidePanel({ children }: { children: ReactNode }) {
   return <SidePanelProvider>{children}</SidePanelProvider>;
 }
 
-/** Whether the viewport is narrow enough for the panel to cover it as a sheet. */
-export function useSidePanelSheet(): boolean {
+function useSidePanelSheet(): boolean {
   return useMediaQuery(SIDE_PANEL_SHEET_QUERY);
+}
+
+/** The Expand or Collapse button for this panel's `SidePanelBar`; none on a sheet, which already covers the page. */
+export function useSidePanelExpand(): Pick<SidePanelBarProps, 'labels' | 'onExpand'> {
+  const panel = useSidePanel();
+  const sheet = useSidePanelSheet();
+
+  if (!panel || sheet) return {};
+
+  return {
+    labels: { expand: panel.expanded ? 'Collapse' : 'Expand' },
+    onExpand: () => panel.setExpanded(!panel.expanded),
+  };
 }
 
 function readWidth(key: string): number {
   try {
-    const saved = Number(window.localStorage.getItem(key));
-
-    return saved ? clampSidePanelWidth(saved) : SIDE_PANEL_WIDTH.default;
+    return Number(window.localStorage.getItem(key)) || SIDE_PANEL_WIDTH.default;
   } catch {
     return SIDE_PANEL_WIDTH.default;
   }
@@ -381,6 +388,10 @@ function maxWidth(panel: HTMLElement | null): number {
   if (!shell) return SIDE_PANEL_WIDTH.max;
 
   return Math.max(SIDE_PANEL_WIDTH.min, Math.min(SIDE_PANEL_WIDTH.max, Math.floor(shell * 0.7)));
+}
+
+function fitWidth(panel: HTMLElement | null, width: number): number {
+  return clampSidePanelWidth(width, { max: maxWidth(panel), min: SIDE_PANEL_WIDTH.min });
 }
 
 const LAYERS = '.payload__modal-container, .payload-toast-container, [data-sonner-toaster]';
@@ -446,16 +457,9 @@ function SidePanelHostInner({
   const sheet = useSidePanelSheet();
   const ref = useRef<HTMLElement>(null);
   const [width, setWidth] = useState<number>(SIDE_PANEL_WIDTH.default);
-  const clamp = (next: number) =>
-    clampSidePanelWidth(next, { max: maxWidth(ref.current), min: SIDE_PANEL_WIDTH.min });
 
   useEffect(() => {
-    setWidth(
-      clampSidePanelWidth(readWidth(storageKey), {
-        max: maxWidth(ref.current),
-        min: SIDE_PANEL_WIDTH.min,
-      }),
-    );
+    setWidth(fitWidth(ref.current, readWidth(storageKey)));
   }, [storageKey]);
 
   useSheetFocus(ref, sheet);
@@ -465,7 +469,7 @@ function SidePanelHostInner({
   useSidePanelEscape(panel.close, escapeHeld);
 
   const resize = useResizeHandle({
-    clamp,
+    clamp: (next) => fitWidth(ref.current, next),
     onCommit: (next) => saveWidth(storageKey, next),
     onResize: setWidth,
     panelRef: ref,

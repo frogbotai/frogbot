@@ -5,8 +5,7 @@ import { parseUrl } from './actions/parseUrl.js';
 import { sendRequest } from './actions/sendRequest.js';
 import { httpOptions } from './config.js';
 
-export const httpActions = ['sendRequest', 'fetchPage', 'parseUrl'] as const;
-export const httpScopes = [] as const;
+export { sendHttpRequest } from './client.js';
 
 export const createHttp = definePiece({
   slug: 'http',

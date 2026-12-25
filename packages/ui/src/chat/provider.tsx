@@ -26,59 +26,7 @@ import { ToolViewsProvider } from './panel/tool-views.js';
 import type { SourceRecord } from './source-part.js';
 import type { ToolRenderer } from './tool-registry.js';
 
-export type ChatProviderValue = {
-  adapter: ChatPlatformAdapter;
-  manifest?: ChatManifest | null;
-  error?: Error;
-  /** The component that shows each artifact kind, so a provider inside another can pass them on. */
-  artifactKinds: ArtifactKinds;
-  loading: boolean;
-  toolRenderers: readonly ToolRenderer[];
-  dataRenderers: readonly DataRenderer[];
-  commands?: readonly ComposerCommand[];
-  mentionSources?: readonly MentionSource[];
-  /**
-   * The composer's editor features. A list replaces the defaults, and the last feature with a key
-   * wins: spread `defaultComposerFeatures` to add one, `[...defaultComposerFeatures, tabs]`.
-   */
-  composerFeatures?: readonly ComposerFeature[];
-  composerHistory?: ComposerHistoryStorage;
-  detail?: ChatDetail;
-  faviconUrl?: (pageUrl: string) => string | undefined;
-  fileViewers?: readonly FileViewer[];
-  recordPanel?: ComponentType<ChatRecordPanelProps>;
-  recordFromHref?: (href: string) => SourceRecord | undefined;
-  sourceHref?: (source: SourceRecord) => string | undefined;
-};
-
-const NO_KINDS: ArtifactKinds = {};
-
-const ChatContext = createContext<ChatProviderValue | undefined>(undefined);
-
-/**
- * Gives the chat its adapter, manifest and renderers. A provider inside another inherits the
- * side panel's props it doesn't set (`fileViewers`, `recordPanel`, `recordFromHref`, `sourceHref`,
- * `faviconUrl` and `artifactKinds`), and with the same adapter it shares the outer chat's
- * artifacts, so a custom admin `Chat` that wraps its own provider to add mention sources keeps the
- * admin's record panel, record links, file viewers and artifact kinds.
- */
-export function ChatProvider({
-  adapter: baseAdapter,
-  artifactKinds,
-  children,
-  commands,
-  composerFeatures,
-  composerHistory,
-  dataRenderers = [],
-  detail,
-  faviconUrl,
-  fileViewers,
-  mentionSources: ownMentionSources,
-  recordFromHref,
-  recordPanel,
-  sourceHref,
-  toolRenderers = [],
-}: {
+export type ChatProviderProps = {
   adapter: ChatPlatformAdapter;
   /** The component that shows each artifact kind, by slug: `{ slides: SlidesPanel }`. */
   artifactKinds?: ArtifactKinds;
@@ -108,7 +56,44 @@ export function ChatProvider({
   /** The link for a record a tool cited, such as its admin edit page; without it, sources are plain text. */
   sourceHref?: (source: SourceRecord) => string | undefined;
   toolRenderers?: readonly ToolRenderer[];
-}) {
+};
+
+/** What `useChatProvider()` returns: the provider's props with their defaults, and the loaded manifest. */
+export type ChatProviderValue = Omit<ChatProviderProps, 'children'> &
+  Required<Pick<ChatProviderProps, 'artifactKinds' | 'dataRenderers' | 'toolRenderers'>> & {
+    error?: Error;
+    loading: boolean;
+    manifest?: ChatManifest | null;
+  };
+
+const NO_KINDS: ArtifactKinds = {};
+
+const ChatContext = createContext<ChatProviderValue | undefined>(undefined);
+
+/**
+ * Gives the chat its adapter, manifest and renderers. A provider inside another inherits the
+ * side panel's props it doesn't set (`fileViewers`, `recordPanel`, `recordFromHref`, `sourceHref`,
+ * `faviconUrl` and `artifactKinds`), and with the same adapter it shares the outer chat's
+ * artifacts, so a custom admin `Chat` that wraps its own provider to add mention sources keeps the
+ * admin's record panel, record links, file viewers and artifact kinds.
+ */
+export function ChatProvider({
+  adapter: baseAdapter,
+  artifactKinds,
+  children,
+  commands,
+  composerFeatures,
+  composerHistory,
+  dataRenderers = [],
+  detail,
+  faviconUrl,
+  fileViewers,
+  mentionSources: ownMentionSources,
+  recordFromHref,
+  recordPanel,
+  sourceHref,
+  toolRenderers = [],
+}: ChatProviderProps) {
   const parent = use(ChatContext);
   const kinds = artifactKinds ?? parent?.artifactKinds ?? NO_KINDS;
   const extensions = useChatExtensions();

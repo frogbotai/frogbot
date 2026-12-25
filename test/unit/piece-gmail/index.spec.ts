@@ -8,18 +8,11 @@ vi.mock(
 );
 
 import { oauthScopes } from '../../../packages/frogbot/src/connections/oauth/scopes.js';
-import {
-  pieceFactoryDefinition,
-  pieceInstanceTools,
-} from '../../../packages/frogbot/src/pieces/definePiece.js';
-import {
-  createGmail,
-  gmailActions,
-  gmailScopes,
-  gmailTriggers,
-} from '../../../packages/pieces/piece-gmail/src/index.js';
+import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
+import { createGmailClient } from '../../../packages/pieces/piece-gmail/src/client.js';
+import { createGmail, gmailScopes } from '../../../packages/pieces/piece-gmail/src/index.js';
 
-const auth = { accessToken: 'google-test', refreshToken: 'refresh-test' };
+const auth = { accessToken: 'google-test' };
 const key = {};
 const findByID = vi.fn();
 const create = vi.fn();
@@ -145,14 +138,7 @@ beforeEach(() => {
 });
 
 describe('gmail', () => {
-  it('declares semantic actions, polling, and Google OAuth', () => {
-    const gmail = createGmail({ oauth: { clientId: 'client', clientSecret: 'secret' } });
-
-    expect(pieceInstanceTools(gmail)?.map(({ slug }) => slug)).toEqual(
-      gmailActions.map((slug) => `gmail_${slug}`),
-    );
-    expect(Object.keys(gmail.triggers)).toEqual(gmailTriggers);
-
+  it('declares Google OAuth with the Gmail scopes', () => {
     const definition = pieceFactoryDefinition(createGmail);
 
     expect(definition.oauth).toMatchObject({
@@ -170,7 +156,7 @@ describe('gmail', () => {
     ]);
     expect(
       definition.oauth?.toAuth?.({ tokens: { access_token: 'access', refresh_token: 'refresh' } }),
-    ).toEqual({ accessToken: 'access', refreshToken: 'refresh' });
+    ).toEqual({ accessToken: 'access' });
   });
 
   it('maps send and file attachments to Gmail MIME transport', async () => {
@@ -231,6 +217,15 @@ describe('gmail', () => {
 
     await expect(gmail.getEmail({ input: { messageId: 'original' }, req })).resolves.toMatchObject({
       id: 'original',
+      attachments: [
+        {
+          id: 'uploaded',
+          filename: 'download.txt',
+          mimeType: 'text/plain',
+          size: 10,
+          url: '/api/files/uploaded/download.txt',
+        },
+      ],
     });
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -341,6 +336,61 @@ describe('gmail', () => {
     const call = transport.mock.calls.find(([config]) => String(config.url).endsWith('/messages'));
 
     expect(call?.[0].params.q).toBe('from:sender@example.com after:1700000000');
+  });
+
+  it('saves the attachments of polled emails as trusted, because a poll has no signed-in user', async () => {
+    const { gmail, client, transport } = await fixture();
+    const trigger = gmail.triggers.newEmail;
+
+    transport.mockImplementationOnce((config) =>
+      Promise.resolve(response({ messages: [{ id: 'original' }] }, config)),
+    );
+
+    const { events } = await trigger.run({
+      client,
+      input: trigger.input.parse({}),
+      cursor: 1_700_000_000_000,
+      options: {},
+      req,
+    });
+
+    expect(events).toEqual([expect.objectContaining({ id: 'original' })]);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: 'files', overrideAccess: true }),
+    );
+  });
+
+  it("rejects with Google's own refusal instead of trying to refresh the token", async () => {
+    const client = createGmailClient({ auth: { ...auth, refreshToken: 'refresh-test' } });
+    const requests: string[] = [];
+
+    const network = vi.fn<typeof fetch>((url) => {
+      requests.push(new URL(url instanceof Request ? url.url : String(url)).hostname);
+
+      return Promise.resolve(
+        requests.at(-1) === 'oauth2.googleapis.com'
+          ? Response.json({ error: 'invalid_request' }, { status: 400 })
+          : Response.json(
+              {
+                error: {
+                  code: 403,
+                  message: 'Insufficient Permission',
+                  errors: [{ reason: 'insufficientPermissions' }],
+                },
+              },
+              { status: 403 },
+            ),
+      );
+    });
+
+    (client.context._options.auth as any).transporter.defaults.fetchImplementation = network;
+
+    await expect(client.users.messages.get({ userId: 'me', id: 'found' })).rejects.toMatchObject({
+      status: 403,
+      message: 'Insufficient Permission',
+    });
+    expect(requests).toEqual(['gmail.googleapis.com']);
   });
 
   it('records a baseline cursor with no Gmail call or upload when there is no cursor', async () => {

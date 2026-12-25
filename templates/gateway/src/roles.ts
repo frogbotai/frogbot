@@ -95,26 +95,6 @@ export const canRevokeAnyKey = (req: FrogBotRequest) =>
  */
 export const usageAccess = allow('admin', ({ req }) => ownRows(req, 'user'));
 
-/** Makes the first person an admin, so whoever sets up the app can add the rest. */
-export const firstUserIsAdmin: CollectionBeforeChangeHook = async ({
-  data,
-  operation,
-  req,
-}) => {
-  if (operation !== 'create') return data;
-
-  const { docs } = await req.frogbot.find({
-    collection: 'users',
-    depth: 0,
-    limit: 1,
-    overrideAccess: true,
-    pagination: false,
-    req,
-  });
-
-  return docs.length === 0 ? { ...data, roles: ['admin'] } : data;
-};
-
 const lastAdmin = new APIError(
   "This is the app's only admin. Make someone else an admin first.",
   400,
