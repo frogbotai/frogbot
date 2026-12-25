@@ -20,6 +20,7 @@ import { createPortal } from 'react-dom';
 import { useRecordDateContext } from '../../../fields/ViewerTime/index.client.js';
 import { patchPreference } from '../../preferences.js';
 import { headerAccessor } from '../grid/grid.js';
+import { LIST_TABLE } from '../tableSlot.js';
 import { useRowsChange } from '../useRowsChange.js';
 import { GroupSubtotals } from './GroupSubtotals.client.js';
 import {
@@ -56,9 +57,7 @@ export type ListSummaryProps = {
 };
 
 function findTable(container: HTMLElement | null): HTMLTableElement | null {
-  const tables = container?.querySelectorAll<HTMLTableElement>(
-    '.table:not(.table--drag-preview) table',
-  );
+  const tables = container?.querySelectorAll<HTMLTableElement>(`${LIST_TABLE} table`);
 
   return tables?.length ? tables[tables.length - 1] : null;
 }

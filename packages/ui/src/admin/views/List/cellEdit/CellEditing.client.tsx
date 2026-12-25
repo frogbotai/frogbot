@@ -12,6 +12,7 @@ import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../../panel/recordSteps.js';
 import type { RecordPanelCellEdit } from '../../panel/types.js';
 import { useRefreshNow } from '../../records/useLiveRefresh.js';
+import { LIST_TABLE } from '../tableSlot.js';
 import { cellCopyText, isCellCopy } from './cellCopy.js';
 import { CellEditor, type CellEditorDone, type CellEditorSaved } from './CellEditor.client.js';
 import { useCellUndo } from './useCellUndo.js';
@@ -27,7 +28,7 @@ type ActiveCell = {
   selectAll?: boolean;
 };
 
-const ROWS = '.table:not(.table--drag-preview) tbody > tr';
+const ROWS = `${LIST_TABLE} tbody > tr`;
 
 const EDITOR_LAYERS =
   '.fb-cell-editor, .fb-cell-popover, .rs__menu, .rs__menu-portal, .react-datepicker, .react-datepicker-popper, #date-time-picker-portal, .popup__content, [role="dialog"], [data-sonner-toaster], .payload__modal-item';

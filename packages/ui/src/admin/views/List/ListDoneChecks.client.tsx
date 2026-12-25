@@ -10,6 +10,7 @@ import { DoneCheck } from '../records/DoneCheck.client.js';
 import { getUseAsDone } from '../records/state.js';
 import { useLiveRefresh } from '../records/useLiveRefresh.js';
 import { useToggleDone } from '../records/useRecordState.js';
+import { LIST_TABLE } from './tableSlot.js';
 import { useRowsChange } from './useRowsChange.js';
 
 type Host = { element: HTMLElement; id: string };
@@ -19,23 +20,21 @@ const HOST = 'fb-list-done';
 function findHosts(container: HTMLElement, titleCell: string): Host[] {
   const hosts: Host[] = [];
 
-  container
-    .querySelectorAll<HTMLElement>('.table:not(.table--drag-preview) tbody > tr')
-    .forEach((row) => {
-      const id = rowRecordId(row);
-      const cell = row.querySelector<HTMLElement>(`:scope > td.${titleCell}`);
-      if (!id || !cell) return;
+  container.querySelectorAll<HTMLElement>(`${LIST_TABLE} tbody > tr`).forEach((row) => {
+    const id = rowRecordId(row);
+    const cell = row.querySelector<HTMLElement>(`:scope > td.${titleCell}`);
+    if (!id || !cell) return;
 
-      let element = cell.querySelector<HTMLElement>(`:scope > .${HOST}`);
+    let element = cell.querySelector<HTMLElement>(`:scope > .${HOST}`);
 
-      if (!element) {
-        element = document.createElement('span');
-        element.className = HOST;
-        cell.prepend(element);
-      }
+    if (!element) {
+      element = document.createElement('span');
+      element.className = HOST;
+      cell.prepend(element);
+    }
 
-      hosts.push({ element, id });
-    });
+    hosts.push({ element, id });
+  });
 
   return hosts;
 }

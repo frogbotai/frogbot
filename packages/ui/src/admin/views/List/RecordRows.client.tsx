@@ -9,6 +9,7 @@ import { CellEditing } from './cellEdit/CellEditing.client.js';
 import { CellToggleProvider } from './cellEdit/CellToggle.client.js';
 import { useRangeSelect } from './grid/useRangeSelect.js';
 import { ListDoneChecks } from './ListDoneChecks.client.js';
+import { LIST_TABLE } from './tableSlot.js';
 import { useRowsChange } from './useRowsChange.js';
 
 function useRecordRows(done: Set<string>) {
@@ -19,16 +20,14 @@ function useRecordRows(done: Set<string>) {
     ref,
     useCallback(
       (container) =>
-        container
-          .querySelectorAll<HTMLElement>('.table:not(.table--drag-preview) tbody > tr')
-          .forEach((row) => {
-            const id = rowRecordId(row);
-            row.toggleAttribute('data-done', id !== undefined && done.has(id));
-            row.toggleAttribute('data-selected', id !== undefined && id === openId);
+        container.querySelectorAll<HTMLElement>(`${LIST_TABLE} tbody > tr`).forEach((row) => {
+          const id = rowRecordId(row);
+          row.toggleAttribute('data-done', id !== undefined && done.has(id));
+          row.toggleAttribute('data-selected', id !== undefined && id === openId);
 
-            if (id !== undefined && id === openId) row.setAttribute('aria-current', 'true');
-            else row.removeAttribute('aria-current');
-          }),
+          if (id !== undefined && id === openId) row.setAttribute('aria-current', 'true');
+          else row.removeAttribute('aria-current');
+        }),
       [done, openId],
     ),
   );

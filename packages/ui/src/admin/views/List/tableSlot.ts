@@ -4,6 +4,9 @@ import { type RefObject, useCallback, useLayoutEffect, useState } from 'react';
 
 import { useRowsChange } from './useRowsChange.js';
 
+/** Payload's list table, without the copy it draws under the pointer while a row is dragged. */
+export const LIST_TABLE = '.table:not(.table--drag-preview)';
+
 const ORDER = ['more', 'add', 'subtotal'] as const;
 
 /** A row group FrogBot adds under Payload's rows; slots keep this order whatever mounts first. */
@@ -63,10 +66,7 @@ export function useContainerTable(
   useRowsChange(
     containerRef,
     useCallback(
-      (container) =>
-        setTable(
-          container.querySelector<HTMLTableElement>('.table:not(.table--drag-preview) table'),
-        ),
+      (container) => setTable(container.querySelector<HTMLTableElement>(`${LIST_TABLE} table`)),
       [],
     ),
   );

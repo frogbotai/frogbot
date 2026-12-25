@@ -7,7 +7,7 @@ import { type RefObject, useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useRecordDateContext } from '../../../fields/ViewerTime/index.client.js';
-import { useTableSlot } from '../tableSlot.js';
+import { LIST_TABLE, useTableSlot } from '../tableSlot.js';
 import { useRowsChange } from '../useRowsChange.js';
 import {
   buildSubtotalRequest,
@@ -32,7 +32,7 @@ function readSections(container: HTMLElement): Section[] {
     collapsed: section.classList.contains('fb-list-group--collapsed'),
     heading: section.querySelector<HTMLElement>('.fb-list-group__heading'),
     key: section.dataset.groupId ?? '',
-    table: section.querySelector<HTMLTableElement>('.table:not(.table--drag-preview) table'),
+    table: section.querySelector<HTMLTableElement>(`${LIST_TABLE} table`),
   }));
 }
 

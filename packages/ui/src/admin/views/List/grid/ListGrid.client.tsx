@@ -21,6 +21,7 @@ import { createPortal } from 'react-dom';
 
 import { rowRecordId } from '../../panel/recordSteps.js';
 import { patchPreference } from '../../preferences.js';
+import { LIST_TABLE } from '../tableSlot.js';
 import { useRowsChange } from '../useRowsChange.js';
 import { loadColumn, measureColumn } from './fitColumn.js';
 import {
@@ -142,10 +143,6 @@ export function ListGridProvider({
   return <Context value={context}>{children}</Context>;
 }
 
-const headerSelector = '.table:not(.table--drag-preview) thead th';
-
-const scrollerSelector = '.table:not(.table--drag-preview)';
-
 function markScrollEdges(scroller: HTMLElement) {
   scroller.toggleAttribute('data-scrolled', scroller.scrollLeft !== 0);
 
@@ -166,7 +163,10 @@ function useGridMeasure(ref: RefObject<HTMLElement | null>): GridMeasure {
     if (!container) return;
 
     const update = () => {
-      const headers = Array.from(container.querySelectorAll<HTMLTableCellElement>(headerSelector));
+      const headers = Array.from(
+        container.querySelectorAll<HTMLTableCellElement>(`${LIST_TABLE} thead th`),
+      );
+
       const cells = headers.filter((cell) => !CONTROL_COLUMNS.includes(headerAccessor(cell)));
       const firstRow = headers[0]?.parentElement;
       const controls = headers
@@ -174,9 +174,9 @@ function useGridMeasure(ref: RefObject<HTMLElement | null>): GridMeasure {
         .filter((cell) => CONTROL_COLUMNS.includes(headerAccessor(cell)))
         .reduce((sum, cell) => sum + cell.offsetWidth, 0);
 
-      const available = container.querySelector<HTMLElement>(scrollerSelector)?.clientWidth ?? 0;
+      const available = container.querySelector<HTMLElement>(LIST_TABLE)?.clientWidth ?? 0;
 
-      container.querySelectorAll<HTMLElement>(scrollerSelector).forEach(markScrollEdges);
+      container.querySelectorAll<HTMLElement>(LIST_TABLE).forEach(markScrollEdges);
 
       setMeasure((current) =>
         current.available === available &&
@@ -189,7 +189,7 @@ function useGridMeasure(ref: RefObject<HTMLElement | null>): GridMeasure {
     };
 
     const onScroll = (event: Event) => {
-      if (event.target instanceof HTMLElement && event.target.matches(scrollerSelector)) {
+      if (event.target instanceof HTMLElement && event.target.matches(LIST_TABLE)) {
         markScrollEdges(event.target);
       }
     };
@@ -231,7 +231,7 @@ function useRowMarks(
     useCallback(
       (container) =>
         container
-          .querySelectorAll<HTMLTableRowElement>(`${scrollerSelector} tbody > tr`)
+          .querySelectorAll<HTMLTableRowElement>(`${LIST_TABLE} tbody > tr`)
           .forEach((row) => {
             const id = rowRecordId(row);
             const color = id === undefined ? undefined : byId[id];

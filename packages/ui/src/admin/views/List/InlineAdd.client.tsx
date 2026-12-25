@@ -31,12 +31,10 @@ import { useRefreshNow } from '../records/useLiveRefresh.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { headerAccessor } from './grid/grid.js';
 import type { InlineAddSetup } from './inlineAddFields.js';
-import { useTableSlot } from './tableSlot.js';
+import { LIST_TABLE, useTableSlot } from './tableSlot.js';
 import { useRowsChange } from './useRowsChange.js';
 
 const baseClass = 'fb-list-add';
-
-const TABLE = '.table:not(.table--drag-preview) table';
 
 const LAYERS = '.fb-cell-popover, .react-datepicker, [role="dialog"], [data-sonner-toaster]';
 
@@ -59,7 +57,7 @@ function useTable(containerRef: RefObject<HTMLElement | null>, titlePath: string
     containerRef,
     useCallback(
       (container) => {
-        const table = container.querySelector<HTMLTableElement>(TABLE);
+        const table = container.querySelector<HTMLTableElement>(`${LIST_TABLE} table`);
 
         setTarget((current) => {
           if (!table) return null;
