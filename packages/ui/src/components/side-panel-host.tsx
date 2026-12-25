@@ -185,10 +185,6 @@ export function SidePanelProvider({
   const layersRef = useRef(0);
 
   useEffect(() => {
-    entryRef.current = entry;
-  });
-
-  useEffect(() => {
     const initial = param ? readParam(param) : undefined;
 
     if (!initial) return;
@@ -363,9 +359,7 @@ export function useSidePanelExpand(): Pick<SidePanelBarProps, 'labels' | 'onExpa
 
 function readWidth(key: string): number {
   try {
-    const saved = Number(window.localStorage.getItem(key));
-
-    return saved ? clampSidePanelWidth(saved) : SIDE_PANEL_WIDTH.default;
+    return Number(window.localStorage.getItem(key)) || SIDE_PANEL_WIDTH.default;
   } catch {
     return SIDE_PANEL_WIDTH.default;
   }
@@ -406,6 +400,10 @@ function maxWidth(panel: HTMLElement | null): number {
   if (!shell) return SIDE_PANEL_WIDTH.max;
 
   return Math.max(SIDE_PANEL_WIDTH.min, Math.min(SIDE_PANEL_WIDTH.max, Math.floor(shell * 0.7)));
+}
+
+function fitWidth(panel: HTMLElement | null, width: number): number {
+  return clampSidePanelWidth(width, { max: maxWidth(panel), min: SIDE_PANEL_WIDTH.min });
 }
 
 const LAYERS = '.payload__modal-container, .payload-toast-container, [data-sonner-toaster]';
@@ -471,16 +469,9 @@ function SidePanelHostInner({
   const sheet = useSidePanelSheet();
   const ref = useRef<HTMLElement>(null);
   const [width, setWidth] = useState<number>(SIDE_PANEL_WIDTH.default);
-  const clamp = (next: number) =>
-    clampSidePanelWidth(next, { max: maxWidth(ref.current), min: SIDE_PANEL_WIDTH.min });
 
   useEffect(() => {
-    setWidth(
-      clampSidePanelWidth(readWidth(storageKey), {
-        max: maxWidth(ref.current),
-        min: SIDE_PANEL_WIDTH.min,
-      }),
-    );
+    setWidth(fitWidth(ref.current, readWidth(storageKey)));
   }, [storageKey]);
 
   useSheetFocus(ref, sheet);
@@ -490,7 +481,7 @@ function SidePanelHostInner({
   useSidePanelEscape(panel.close, escapeHeld);
 
   const resize = useResizeHandle({
-    clamp,
+    clamp: (next) => fitWidth(ref.current, next),
     onCommit: (next) => saveWidth(storageKey, next),
     onResize: setWidth,
     panelRef: ref,

@@ -3,22 +3,20 @@
 import './index.css';
 
 import { Link, Thumbnail, useConfig, useIntersect, useTranslation } from '@payloadcms/ui';
-import { formatDocTitle } from '@payloadcms/ui/shared';
 import type { ClientCollectionConfig, ClientField, DefaultCellComponentProps } from 'payload';
 import { formatAdminURL, getBestFitFromSizes, isImage } from 'payload/shared';
-import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { ShimmerEffect } from '../../../components/shimmer-effect.js';
 import { toCellData } from '../../views/cells.js';
-import { useRelationshipDocuments } from './provider.client.js';
+import { type RelatedValue, useRelationshipDocuments } from './provider.client.js';
+import { useRelatedTitle } from './useRelatedTitle.js';
 
 /** Props for {@link RelationshipCell}. */
 export type RelationshipCellProps = DefaultCellComponentProps & {
   /** What a real empty renders: nothing on cards and lists, a dash in a record. */
   empty?: 'blank' | 'dash';
 };
-
-export type RelatedValue = { relationTo: string; value: number | string };
 
 type RelatedDoc = Record<string, unknown> & { id: number | string };
 
@@ -112,15 +110,15 @@ export function RelationshipCell(props: RelationshipCellProps) {
 
   const {
     config: {
-      admin: { dateFormat },
       routes: { admin: adminRoute },
     },
     getEntityConfig,
   } = useConfig();
 
-  const { i18n, t } = useTranslation();
+  const { t } = useTranslation();
   const [intersectionRef, entry] = useIntersect();
   const { documents, getRelationships } = useRelationshipDocuments();
+  const titleOf = useRelatedTitle();
   const all = toRelatedValues(field, cellData);
   const values = all.slice(0, TOTAL_TO_SHOW);
   const key = JSON.stringify(values);
@@ -157,37 +155,23 @@ export function RelationshipCell(props: RelationshipCellProps) {
     return empty === 'dash' ? <span className="fb-relationship-cell__empty">—</span> : null;
   }
 
-  const untitled = (value: number | string) => `${t('general:untitled')} - ID: ${value}`;
-
   const items = values.map(({ relationTo, value }, index) => {
     const doc = documents[relationTo]?.[value] as false | null | RelatedDoc | undefined;
+    const title = titleOf({ relationTo, value });
     const relatedCollection = getEntityConfig({ collectionSlug: relationTo });
-    let content: ReactNode;
+    const previewAllowed =
+      ('displayPreview' in field ? field.displayPreview : undefined) ??
+      relatedCollection?.upload?.displayPreview ??
+      true;
 
-    if (doc === false) content = untitled(value);
-    else if (!doc) {
-      content = <ShimmerEffect className="fb-relationship-cell__shimmer" />;
-    } else {
-      const label = formatDocTitle({
-        collectionConfig: relatedCollection,
-        data: doc,
-        dateFormat,
-        fallback: untitled(value),
-        i18n,
-      });
-
-      const previewAllowed =
-        ('displayPreview' in field ? field.displayPreview : undefined) ??
-        relatedCollection?.upload?.displayPreview ??
-        true;
-
-      content =
-        field.type === 'upload' && previewAllowed && relatedCollection ? (
-          <FilePreview collectionConfig={relatedCollection} doc={doc} label={label} />
-        ) : (
-          label
-        );
-    }
+    const content =
+      title === undefined ? (
+        <ShimmerEffect className="fb-relationship-cell__shimmer" />
+      ) : field.type === 'upload' && previewAllowed && relatedCollection && doc ? (
+        <FilePreview collectionConfig={relatedCollection} doc={doc} label={title} />
+      ) : (
+        title
+      );
 
     return (
       <Fragment key={`${relationTo}:${value}`}>

@@ -1,0 +1,46 @@
+@layer frogbot {
+  /* An input joined to a small box beside it, such as a currency, a % or a color picker. */
+  .fb-input-group {
+    display: flex;
+    align-items: stretch;
+  }
+
+  .fb-input-group > .fb-input {
+    min-width: 0;
+  }
+
+  .fb-input-group > :first-child {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .fb-input-group > :last-child {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+
+  .fb-input-group__addon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    padding: 0 0.75rem;
+    border: 1px solid var(--field-color-border);
+    border-radius: var(--fb-radius-lg);
+    background-color: var(--color-bg-secondary);
+    color: var(--color-text-secondary);
+    font-size: var(--fb-text-sm);
+    line-height: var(--fb-text-sm--line-height);
+  }
+
+  .fb-input-group__addon:first-child {
+    border-inline-end: 0;
+  }
+
+  .fb-input-group__addon:last-child {
+    border-inline-start: 0;
+  }
+
+  .field-type.error .fb-input-group > * {
+    border-color: var(--field-color-border-error);
+  }
+}

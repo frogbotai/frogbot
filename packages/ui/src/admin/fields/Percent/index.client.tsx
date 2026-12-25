@@ -1,5 +1,6 @@
 'use client';
 
+import '../inputGroup.css';
 import './index.css';
 
 import { DefaultCell, useTranslation, withCondition } from '@payloadcms/ui';
@@ -83,7 +84,7 @@ function PercentFieldComponent(props: NumberFieldClientProps) {
           })}
         </ReadOnlyValue>
       ) : (
-        <div className="percent-field__control">
+        <div className="fb-input-group">
           <Input
             disabled={disabled}
             id={`field-${path.replace(/\./g, '__')}`}
@@ -94,7 +95,7 @@ function PercentFieldComponent(props: NumberFieldClientProps) {
             type="text"
             value={text}
           />
-          <span className="percent-field__suffix">%</span>
+          <span className="fb-input-group__addon percent-field__suffix">%</span>
         </div>
       )}
     </KindFieldLayout>

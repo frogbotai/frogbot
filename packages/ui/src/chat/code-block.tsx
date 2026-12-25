@@ -1,13 +1,13 @@
 'use client';
 
 import type { CSSProperties, HTMLAttributes } from 'react';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 
 import { Tooltip } from '../components/tooltip.js';
+import { useCopy } from '../hooks/use-copy.js';
 import { useThrottled } from '../hooks/use-throttled.js';
 import CheckIcon from '../icons/icons/CheckIcon.js';
 import CopyIcon from '../icons/icons/CopyIcon.js';
-import { copyText } from '../lib/copy-text.js';
 import type { HighlightedLine } from './highlight.js';
 
 /** Props for {@link CodeBlock}. */
@@ -24,7 +24,6 @@ interface Highlighted {
   lines: HighlightedLine[];
 }
 
-const COPIED_MS = 1500;
 const HIGHLIGHT_MS = 150;
 
 const ITALIC = 1;
@@ -87,18 +86,9 @@ function useHighlighted(code: string, language: string | undefined) {
  * once its grammar loads. While a reply streams, the new text shows plain until it is highlighted.
  */
 export function CodeBlock({ className, code, language, ...props }: CodeBlockProps) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const { copy, result } = useCopy();
   const highlighted = useHighlighted(code, language);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const copy = async () => {
-    if (!(await copyText(code))) return;
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(false), COPIED_MS);
-    setCopied(true);
-  };
+  const copied = result === 'copied';
 
   return (
     <div
@@ -112,7 +102,7 @@ export function CodeBlock({ className, code, language, ...props }: CodeBlockProp
           aria-label={copied ? 'Copied' : 'Copy code'}
           className="fb-code-block__copy fb-slide-up-1"
           data-copied={copied || undefined}
-          onClick={copy}
+          onClick={() => copy(code)}
           type="button"
         >
           {copied ? (

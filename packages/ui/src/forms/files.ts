@@ -1,6 +1,10 @@
 import { formatBytes } from '../lib/format-bytes.js';
 import { matchesMimeType } from './rules.js';
-import type { FormQuestion } from './types.js';
+import type { FormQuestion, FormValue } from './types.js';
+
+export function isFiles(value: FormValue | undefined): value is File[] {
+  return Array.isArray(value) && value.some((item) => typeof item !== 'string');
+}
 
 /** What's wrong with the chosen files, checked as the server will, or nothing. */
 export function fileProblem(question: FormQuestion, files: File[]): string | undefined {
