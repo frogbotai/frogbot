@@ -3,7 +3,7 @@ import type { MultiTenantPluginConfig as PayloadMultiTenantPluginConfig } from '
 import { type CollectionSlug, definePlugin, type Plugin } from 'frogbot';
 import {
   fromPayloadConfig,
-  mapComponentPaths,
+  renamePluginComponents,
   toPayloadConfig,
   toPayloadFields,
 } from 'frogbot/internal';
@@ -23,14 +23,6 @@ declare module 'frogbot' {
   interface RegisteredPlugins {
     'plugin-multi-tenant': MultiTenantPluginOptions;
   }
-}
-
-const payloadSpecifier = '@payloadcms/plugin-multi-tenant/';
-
-function toFrogBotPath(path: string): string {
-  return path.startsWith(payloadSpecifier)
-    ? `@frogbotai/plugin-multi-tenant/${path.slice(payloadSpecifier.length)}`
-    : path;
 }
 
 function toPayloadMultiTenantConfig<S extends CollectionSlug>(
@@ -95,7 +87,7 @@ export function multiTenantPlugin<const S extends CollectionSlug>(
         toPayloadConfig(config),
       );
 
-      return fromPayloadConfig(mapComponentPaths(result, toFrogBotPath));
+      return fromPayloadConfig(renamePluginComponents(result, 'plugin-multi-tenant'));
     },
   })(options);
 }

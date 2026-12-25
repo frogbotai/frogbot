@@ -5,9 +5,7 @@ import { MemoryView } from '../../../../../packages/ui/src/admin/views/Memory/in
 import { MemoryViewClient } from '../../../../../packages/ui/src/admin/views/Memory/MemoryView.client.js';
 import type { MemoryItem } from '../../../../../packages/ui/src/admin/views/Memory/types.js';
 
-const getCachedFrogBot = vi.hoisted(() => vi.fn<() => unknown>());
-
-vi.mock('frogbot', () => ({ getCachedFrogBot }));
+vi.mock('frogbot/internal', () => ({ attachRegisteredFrogBot: (req: unknown) => req }));
 
 const tea: MemoryItem = {
   id: 'm/1',
@@ -34,7 +32,6 @@ const props = {
 const fetchMock = vi.fn();
 
 beforeEach(() => {
-  getCachedFrogBot.mockReset();
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
 });

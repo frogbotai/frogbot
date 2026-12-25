@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sqliteAdapter } from '../../../packages/db-sqlite/src/index';
 
-vi.mock('frogbot/jobs', () => import('../../../packages/frogbot/src/exports/jobs.js'));
+vi.mock('frogbot/internal', () => import('../../../packages/frogbot/src/exports/internal.js'));
 vi.mock('frogbot/aggregate', () => import('../../../packages/frogbot/src/exports/aggregate.js'));
 vi.mock('frogbot/search', () => import('../../../packages/frogbot/src/exports/search.js'));
 
@@ -53,6 +53,17 @@ describe('sqliteAdapter snapshot', () => {
 
     expect(copy!.source).toBe(join(dir, 'frogbot.db'));
     expect(await copy!.all('SELECT title FROM deals')).toEqual([{ title: 'local' }]);
+
+    await copy!.close();
+  });
+
+  it('finds a file whose URL has %-escapes', async () => {
+    app = new DatabaseSync(join(dir, 'my app.db'));
+
+    const { snapshot } = sqliteAdapter({ client: { url: 'file:./my%20app.db' } });
+    const copy = await snapshot!({ cwd: dir, to: join(dir, 'copy.db') });
+
+    expect(copy?.source).toBe(join(dir, 'my app.db'));
 
     await copy!.close();
   });

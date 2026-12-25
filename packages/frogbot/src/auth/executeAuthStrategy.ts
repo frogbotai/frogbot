@@ -3,27 +3,15 @@ import type { AuthStrategy, AuthStrategyFunctionArgs, AuthStrategyResult } from 
 export async function executeAuthStrategy({
   collection,
   strategy,
-  canSetHeaders,
-  frogbot,
-  headers,
-  isGraphQL,
-  req,
-  strategyName,
+  ...args
 }: {
   collection: string;
   strategy: AuthStrategy;
 } & AuthStrategyFunctionArgs): Promise<AuthStrategyResult> {
   try {
-    return await strategy.authenticate({
-      canSetHeaders,
-      frogbot,
-      headers,
-      isGraphQL,
-      req,
-      strategyName,
-    });
+    return await strategy.authenticate(args);
   } catch (err) {
-    frogbot.logger.error(
+    args.frogbot.logger.error(
       { err },
       `[frogbot] auth strategy '${strategy.name}' on '${collection}' failed`,
     );

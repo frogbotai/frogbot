@@ -48,7 +48,7 @@ The result is a plain `number` field, so it works anywhere a field does, includi
 | `custom` | `Record<string, any>` | — | Server-only metadata for your own code and plugins. Use `admin.custom` for data the browser also needs. |
 | `jsonSchema` | `Array<({ jsonSchema }) => JSONSchema4>` | — | Functions that modify the JSON Schema used by [type generation](/typescript/generating-types) and agents. They run after the money field's own entry. See [Agents and generated types](#agents-and-generated-types). |
 
-A money field holds one amount, so `hasMany`, `minRows` and `maxRows` are not accepted. TypeScript rejects them, and `hasMany: true` from JavaScript fails at startup.
+A money field holds one amount, so `hasMany`, `minRows` and `maxRows` are not accepted. TypeScript rejects them, and setting any of them from JavaScript fails at startup.
 
 Invalid options fail when the config is built, with an error naming the field:
 

@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util';
 import { format, resolveConfig } from 'prettier';
 
 import { generatePieceTypes } from '../pieces/generateTypes.js';
+import { commandUsage } from './help.js';
 import { CliError, usageError } from './json.js';
 
 export async function generatePieceTypesCommand(
@@ -18,9 +19,7 @@ export async function generatePieceTypesCommand(
   });
 
   if (positionals.length !== 1 || !values.export || !values.output) {
-    throw usageError(
-      '[frogbot] usage: frogbot generate:piece-types <module> --export <factory> --output <file> [--check] [--json]',
-    );
+    throw usageError(commandUsage('generate:piece-types'));
   }
 
   const module = await import(pathToFileURL(resolve(positionals[0])).href);

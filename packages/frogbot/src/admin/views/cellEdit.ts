@@ -1,5 +1,4 @@
-/** The Payload field types a list cell edits in place, when they hold one value. */
-export const CELL_EDIT_FIELD_TYPES = [
+const CELL_EDIT_FIELD_TYPES = [
   'checkbox',
   'date',
   'email',

@@ -150,28 +150,6 @@ The file imports its types and `sql` from your adapter, and its `up` and `down` 
 
 See the [flags table](#commands) for `--name`, `--file`, `--skip-empty`, and `--yes`.
 
-#### Upgrading from earlier FrogBot versions
-
-After upgrading, create the next migration from FrogBot's upgrade migration instead of the schema:
-
-```bash
-npx frogbot migrate:create upgrade --file frogbot/migrations/upgrade-0.34
-```
-
-| Database | What the upgrade migration does |
-| --- | --- |
-| Postgres and SQLite | Makes the schema change. On SQLite, it also rebuilds changed tables without losing their rows. |
-| MongoDB | Moves the `createdBy` and `lastModifiedBy` keys. Edit the map at the top of the file for other names. |
-
-Earlier versions stored authors in `createdByField()` and `lastModifiedByField()` fields. They are now the built-in `createdBy` and `updatedBy` fields.
-
-1. Remove the `createdByField()` and `lastModifiedByField()` fields first. The migration copies each old author column into `createdBy` or `updatedBy`.
-2. Check the columns that the migration can't place. They are listed in the console and at the top of the file, set to `null`. Assign each one to `'createdBy'` or `'updatedBy'`, or leave it to drop the column.
-
-The next `migrate:create` drops the old columns.
-
-Folders from earlier versions (`payload-folders`) aren't carried over: files keep everything else, and come back unfiled.
-
 #### SQL array and block row IDs (0.45)
 
 From 0.45, every SQL array and block table (including `users_sessions`, where sign-ins live) keeps its row ID in a `_uuid` column and uses a generated `id` as its primary key. Records return the same row IDs as before. MongoDB needs nothing.

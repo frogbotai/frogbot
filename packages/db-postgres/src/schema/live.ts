@@ -1,3 +1,5 @@
+import type { LiveForeignKey, LiveIndex } from 'frogbot/internal';
+
 export type LiveColumn = {
   name: string;
   /** The type as `format_type` prints it: `character varying`, `numeric`, `timestamp(3) with time zone`… */
@@ -10,21 +12,6 @@ export type LiveColumn = {
   /** The default as Postgres prints it, an SQL expression such as `'lead'::enum_deals_stage`. */
   default: string | null;
   primaryKey: boolean;
-};
-
-export type LiveForeignKey = {
-  name: string;
-  columns: string[];
-  table: string;
-  foreignColumns: string[];
-  onDelete: string;
-  onUpdate: string;
-};
-
-export type LiveIndex = {
-  name: string;
-  columns: string[];
-  unique: boolean;
 };
 
 export type LiveTable = {
@@ -115,7 +102,7 @@ export async function readLiveSchema(query: Query, schemaName: string): Promise<
 
   for (const row of await query(
     `SELECT c.relname AS table, con.conname AS name, con.contype AS type, f.relname AS foreign_table,
-       con.confdeltype AS on_delete, con.confupdtype AS on_update,
+       con.confdeltype AS on_delete,
        ${columnNames('con.conkey', 'con.conrelid')} AS columns,
        ${columnNames('con.confkey', 'con.confrelid')} AS foreign_columns
      FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid
@@ -140,7 +127,6 @@ export async function readLiveSchema(query: Query, schemaName: string): Promise<
         table: String(row.foreign_table),
         foreignColumns: strings(row.foreign_columns),
         onDelete: actions[String(row.on_delete)] ?? 'no action',
-        onUpdate: actions[String(row.on_update)] ?? 'no action',
       });
     }
   }

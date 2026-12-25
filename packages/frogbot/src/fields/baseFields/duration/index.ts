@@ -1,23 +1,17 @@
 import type { NumberField } from '../../config/types.js';
 import { applyFieldKind } from '../applyFieldKind.js';
 import { describeOptionValue, rejectFieldOptions } from '../rejectFieldOptions.js';
+import { SINGLE_VALUE_KEYS, type SingleValueArgs } from '../singleValue.js';
 import type { DurationFormat } from './formatDuration.js';
 
-export type DurationFieldArgs = Omit<
-  Extract<NumberField, { hasMany?: false | undefined }>,
-  'type' | 'hasMany' | 'minRows' | 'maxRows'
-> & {
+export type DurationFieldArgs = SingleValueArgs<NumberField> & {
   format?: DurationFormat;
 };
 
 export function durationField(args: DurationFieldArgs): NumberField {
   const { format = 'h:mm:ss', ...rest } = args;
 
-  rejectFieldOptions({
-    factory: 'durationField',
-    field: args,
-    keys: ['hasMany', 'minRows', 'maxRows'],
-  });
+  rejectFieldOptions({ factory: 'durationField', field: args, keys: SINGLE_VALUE_KEYS });
 
   if (format !== 'h:mm' && format !== 'h:mm:ss') {
     throw new Error(

@@ -1,9 +1,9 @@
 import {
   type CollectionConfig,
   definePlugin,
-  type FrogBotConfig,
   getConfiguredModelIds,
   type Plugin,
+  resolveUserSlug,
 } from 'frogbot';
 
 import { createPolicyAccess } from './access.js';
@@ -29,39 +29,6 @@ declare module 'frogbot' {
   }
 }
 
-function resolveAuthCollection(
-  config: Parameters<Plugin>[0],
-  options: AIPolicyPluginOptions,
-): string {
-  if (options.authCollection) return options.authCollection;
-
-  const authSlugs = config.collections
-    .filter((collection) => collection.auth !== undefined && collection.auth !== false)
-    .map((collection) => collection.slug);
-
-  if (authSlugs.length === 0) return 'users';
-  if (authSlugs.length === 1) return authSlugs[0];
-  if (config.admin?.user && authSlugs.includes(config.admin.user)) return config.admin.user;
-
-  throw new Error('[plugin-ai-policy] Set authCollection when multiple auth collections exist.');
-}
-
-type Admin = NonNullable<FrogBotConfig['admin']> & {
-  dependencies?: Record<string, { path: string; type: 'component' }>;
-};
-
-function withCreateFieldsImport(admin: FrogBotConfig['admin']): Admin {
-  const current: Admin | undefined = admin;
-
-  return {
-    ...current,
-    dependencies: {
-      ...current?.dependencies,
-      [keyLimitsCreateFields]: { path: keyLimitsCreateFields, type: 'component' },
-    },
-  };
-}
-
 function resolvePeriod(timeZone: unknown): Period {
   if (timeZone !== undefined && typeof timeZone !== 'string') {
     throw new Error('[plugin-ai-policy] timeZone must be an IANA time zone name, such as "UTC".');
@@ -82,7 +49,7 @@ const aiPolicy = definePlugin<AIPolicyPluginOptions>({
   plugin: ({ config, options, plugins }) => {
     if (!config.ai) throw new Error('[plugin-ai-policy] AI configuration is required.');
 
-    const authCollection = resolveAuthCollection(config, options);
+    const authCollection = options.authCollection ?? resolveUserSlug(config);
     const period = resolvePeriod(options.timeZone);
     const models = getConfiguredModelIds(config.ai);
     const fields = createPolicyFields(models);
@@ -148,7 +115,15 @@ const aiPolicy = definePlugin<AIPolicyPluginOptions>({
         ...(auth ? [] : [fallback]),
         createSpendCounters({ authCollection, keysCollection }),
       ],
-      ...(keysCollection && { admin: withCreateFieldsImport(config.admin) }),
+      ...(keysCollection && {
+        admin: {
+          ...config.admin,
+          dependencies: {
+            ...config.admin?.dependencies,
+            [keyLimitsCreateFields]: { path: keyLimitsCreateFields, type: 'component' as const },
+          },
+        },
+      }),
       jobs: {
         ...config.jobs,
         tasks: [...(config.jobs?.tasks ?? []), createResetTask(period)],

@@ -30,9 +30,6 @@ const mocks = vi.hoisted(() => ({
   migrate: vi.fn((args: string[]) =>
     Promise.resolve(mocks.calls.push(`migrate:${args.join(',')}`)),
   ),
-  piecesPort: vi.fn(() =>
-    Promise.resolve(mocks.calls.push(`piecesPort:${process.env.FROGBOT_TEST_KEY}`)),
-  ),
   runScript: vi.fn(() =>
     Promise.resolve(mocks.calls.push(`runScript:${process.env.FROGBOT_TEST_KEY}`)),
   ),
@@ -90,11 +87,6 @@ vi.mock('../../../../packages/frogbot/src/bin/generateTypes.js', () => ({
 vi.mock('../../../../packages/frogbot/src/bin/loadEnv.js', () => ({ loadEnv: mocks.loadEnv }));
 vi.mock('../../../../packages/frogbot/src/bin/jobsRun.js', () => ({ jobsRun: mocks.jobsRun }));
 vi.mock('../../../../packages/frogbot/src/bin/migrate.js', () => ({ migrate: mocks.migrate }));
-
-vi.mock('../../../../packages/frogbot/src/bin/piecesPort.js', () => ({
-  piecesPort: mocks.piecesPort,
-}));
-
 vi.mock('../../../../packages/frogbot/src/bin/start.js', () => ({ start: mocks.start }));
 vi.mock('../../../../packages/frogbot/src/bin/run.js', () => ({ runScript: mocks.runScript }));
 vi.mock('../../../../packages/frogbot/src/bin/up.js', () => ({ up: mocks.up }));
@@ -137,7 +129,6 @@ describe('frogbot bin', () => {
     ['generate:types', 'generateTypes'],
     ['generate:piece-types', 'generatePieceTypes'],
     ['generate:importmap', 'generateImportMap'],
-    ['pieces:port', 'piecesPort'],
     ['jobs:run', 'jobsRun'],
     ['channels:run', 'channelsRun'],
     ['up', 'up'],
@@ -438,10 +429,10 @@ describe('frogbot bin', () => {
   );
 
   it('logs one `[frogbot]` prefix and exits 1 when the dispatched command rejects', async () => {
-    process.argv = ['node', 'frogbot', 'pieces:port'];
+    process.argv = ['node', 'frogbot', 'generate:piece-types'];
 
-    mocks.piecesPort.mockRejectedValueOnce(
-      new Error('[frogbot] usage: frogbot pieces:port <slug>'),
+    mocks.generatePieceTypes.mockRejectedValueOnce(
+      new Error('[frogbot] usage: frogbot generate:piece-types <module>'),
     );
 
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -452,7 +443,7 @@ describe('frogbot bin', () => {
 
     await expect(bin()).rejects.toThrow('exit:1');
 
-    expect(error).toHaveBeenCalledWith('[frogbot] usage: frogbot pieces:port <slug>');
+    expect(error).toHaveBeenCalledWith('[frogbot] usage: frogbot generate:piece-types <module>');
   });
 
   it('forwards worker flags unchanged', async () => {
@@ -991,12 +982,12 @@ describe('frogbot bin', () => {
     });
 
     it('loads no config when no config file is found', async () => {
-      process.argv = ['node', 'frogbot', 'pieces:port'];
+      process.argv = ['node', 'frogbot', 'generate:piece-types'];
 
       await bin();
 
       expect(mocks.loadConfig).not.toHaveBeenCalled();
-      expect(mocks.calls).toEqual(['loadEnv', 'piecesPort:loaded']);
+      expect(mocks.calls).toEqual(['loadEnv', 'generatePieceTypes:loaded']);
     });
 
     describe('when the config fails to load', () => {
@@ -1006,11 +997,11 @@ describe('frogbot bin', () => {
       });
 
       it('still runs a built-in', async () => {
-        process.argv = ['node', 'frogbot', 'pieces:port'];
+        process.argv = ['node', 'frogbot', 'generate:piece-types'];
 
         await bin();
 
-        expect(mocks.calls).toEqual(['loadEnv', 'piecesPort:loaded']);
+        expect(mocks.calls).toEqual(['loadEnv', 'generatePieceTypes:loaded']);
       });
 
       it('exits 1 with the load error for any other name', async () => {
