@@ -60,7 +60,7 @@ jobs:
       - run: ${{ matrix.run }}
 
   gate:
-    if: always() && needs.build.result != 'skipped'
+    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
     needs: [build, suite]
     runs-on: ubuntu-latest
     timeout-minutes: 5

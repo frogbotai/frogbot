@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { globSync, readdirSync } from 'node:fs';
+import { globSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,6 +15,22 @@ const CREATE_APP = 'test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts';
 /** Projects that call paid model APIs, which only `pnpm bump` runs, with the owner's keys. */
 export const PAID_PROJECTS = ['gateway-e2e', 'gateway-zen', 'live'];
 
+/**
+ * The `pnpm bump` steps that get no job of their own: they set the machine up, change files for the
+ * release, or are split into many jobs below. Every other step gets one.
+ */
+export const STEPS_WITHOUT_JOB = [
+  'install',
+  'sync-catalog',
+  'lint',
+  'format',
+  'build',
+  'services',
+  'test',
+  'version',
+  'notes',
+];
+
 const GENERATED_APPS = {
   'sqlite-zen': [],
   'sqlite-none': [],
@@ -27,11 +43,9 @@ const quote = (arg) => (/^[\w./=:-]+$/.test(arg) ? arg : `'${arg.replaceAll("'",
 
 const command = (argv) => argv.map(quote).join(' ');
 
-const step = (name) => {
-  const found = STEPS.find((entry) => entry.name === name);
-
-  return { name, run: command(found.run), services: found.docker ?? false };
-};
+const stepJobs = STEPS.filter(({ name }) => !STEPS_WITHOUT_JOB.includes(name)).map(
+  ({ name, run, docker = false }) => ({ name, run: command(run), services: docker }),
+);
 
 const tests = (name, project, ...args) => ({
   name,
@@ -97,20 +111,17 @@ export const PROJECTS = testRun.filter((_, index) => testRun[index - 1] === '--p
 
 /**
  * The jobs the `gate` workflow runs: what `pnpm bump` builds and tests, split so no machine works
- * for more than a few minutes. A new project, template or e2e file gets a job without a change here.
+ * for more than a few minutes. A new step, project, template or e2e file gets a job without a change
+ * here.
  * @param {{ files: string[], templates: string[] }} inputs
  */
 export function gateJobs({ files, templates }) {
   return [
-    ...['check-dist-imports', 'ui-package', 'ui-next', 'test-postgres', 'test-mongodb'].map(step),
-    {
-      name: 'build examples and fixtures',
-      run: `pnpm -r --filter '!./templates/*' --filter '!./packages/**' build`,
-      services: false,
-    },
+    ...stepJobs,
+    { name: 'build examples and fixtures', run: 'pnpm build:apps', services: false },
     ...templates.map((name) => ({
       name: `build templates/${name}`,
-      run: `FROGBOT_SECRET=build-secret DATABASE_URL=file:/tmp/build.db pnpm --filter ./templates/${name} build --webpack`,
+      run: `TEMPLATE=${quote(name)} pnpm build:templates`,
       services: false,
     })),
     ...PROJECTS.filter((project) => !PAID_PROJECTS.includes(project)).flatMap((project) =>
@@ -121,14 +132,14 @@ export function gateJobs({ files, templates }) {
 
 /** The e2e files and templates in this checkout. */
 export function gateInputs() {
-  const templates = readdirSync(path.join(ROOT, 'templates'), { withFileTypes: true });
-
   return {
     files: globSync('test/e2e/**/*.e2e.spec.ts', {
       cwd: ROOT,
       exclude: (name) => name === 'node_modules',
     }).sort(),
-    templates: templates.filter((entry) => entry.isDirectory()).map((entry) => entry.name),
+    templates: globSync('templates/*/package.json', { cwd: ROOT })
+      .map((file) => path.basename(path.dirname(file)))
+      .sort(),
   };
 }
 
