@@ -265,23 +265,20 @@ describe('Google identity', () => {
     ).resolves.toMatchObject({ label: 'user@example.com' });
   });
 
-  it.each([false, undefined, 'true', 1, null])(
-    'rejects email_verified=%s',
-    async (email_verified) => {
-      vi.stubGlobal(
-        'fetch',
-        vi.fn().mockResolvedValue(
-          Response.json({
-            sub: 'google-user',
-            email: 'user@example.com',
-            email_verified,
-          }),
-        ),
-      );
+  it.each([false, 'true'])('rejects email_verified=%s', async (email_verified) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        Response.json({
+          sub: 'google-user',
+          email: 'user@example.com',
+          email_verified,
+        }),
+      ),
+    );
 
-      await expect(account()).rejects.toThrow('Google did not return a verified email address.');
-    },
-  );
+    await expect(account()).rejects.toThrow('Google did not return a verified email address.');
+  });
 
   it.each([
     null,

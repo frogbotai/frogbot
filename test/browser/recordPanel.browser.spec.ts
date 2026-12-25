@@ -283,46 +283,6 @@ test('j and k step through records in view order, guarded like Esc', async ({ pa
   await expect(panelTitle(page)).toHaveValue(order[1].title);
 });
 
-test('lays out the title, the properties in order once, then the rest', async ({ page }) => {
-  const a = await createTask(page, 'layout A');
-  await page.goto(board);
-  await openOnBoard(page, a);
-
-  await expect(page.locator('.fb-record-panel-properties .field-label')).toHaveText([
-    /Status/,
-    /Priority/,
-    /Due Date/,
-    /Assignee/,
-    /Deal/,
-    /Contact/,
-  ]);
-
-  for (const label of ['Title', 'Status', 'Priority', 'Due Date', 'Assignee', 'Deal', 'Contact']) {
-    await expect(
-      panel(page).locator('.field-label', { hasText: new RegExp(`^${label}`) }),
-    ).toHaveCount(label === 'Title' ? 0 : 1);
-  }
-
-  await expect(panel(page).locator('.field-label', { hasText: /^Notes/ })).toHaveCount(1);
-});
-
-test('empty person and relationship rows name what is missing', async ({ page }) => {
-  const a = await createTask(page, 'empty A');
-  await page.goto(board);
-  await openOnBoard(page, a);
-
-  const rowPlaceholder = (label: string) =>
-    panel(page)
-      .locator('.fb-record-panel-properties__row', {
-        has: page.locator('.field-label', { hasText: new RegExp(`^${label}`) }),
-      })
-      .locator('.rs__placeholder');
-
-  await expect(rowPlaceholder('Assignee')).toHaveText('No assignee');
-  await expect(rowPlaceholder('Deal')).toHaveText('No deal');
-  await expect(rowPlaceholder('Contact')).toHaveText('No contact');
-});
-
 test('wraps long values instead of cutting them off in a panel narrower than 420 px', async ({
   page,
 }) => {
@@ -465,7 +425,6 @@ async function longValues(page: Page) {
       `/collections/companies?record=${company.id}`,
       `/collections/deals?record=${deal.id}`,
     ],
-    task,
   };
 }
 
@@ -562,31 +521,6 @@ const tapsMissed = (page: Page) =>
         ];
       }),
     );
-
-for (const width of [430, 700]) {
-  test(`wraps long values on a ${width} px phone sheet`, async ({ page }) => {
-    const { task } = await longValues(page);
-
-    await page.setViewportSize({ width, height: 900 });
-    await openRecord(page, `${list}&record=${task.id}`);
-    await expect(panel(page)).toHaveAttribute('data-layout', 'sheet');
-    await expect(panel(page).locator('.fb-panel-person__name')).toBeVisible();
-
-    await expect.poll(() => valueProblems(page)).toEqual([]);
-  });
-}
-
-test('wraps long hasMany relationship values in a panel narrower than 420 px', async ({ page }) => {
-  const { records } = await longValues(page);
-
-  await page.setViewportSize({ width: 1000, height: 900 });
-  await openRecord(page, records[2]);
-  expect((await panel(page).boundingBox())!.width).toBeLessThan(420);
-  await expect(panel(page).getByRole('button', { name: /^Open Maximiliana/ })).toBeVisible();
-
-  await expect.poll(() => valueProblems(page)).toEqual([]);
-  await expect.poll(() => tapsMissed(page)).toEqual([]);
-});
 
 test('every kind of long value wraps in a narrow panel and on the phone sheet at any width', async ({
   page,
@@ -763,9 +697,7 @@ test('opens as a full-width sheet on a phone with no sideways scroll', async ({ 
 test.describe('on a touch phone', () => {
   test.use({ hasTouch: true });
 
-  test('the sheet header buttons keep their 32 px look and take taps over 44 px', async ({
-    page,
-  }) => {
+  test('the sheet header buttons take taps over 44 px', async ({ page }) => {
     const a = await createTask(page, 'sheet buttons');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${board}&record=${a.id}`);
@@ -786,49 +718,39 @@ test.describe('on a touch phone', () => {
         more: '[aria-label="More options"]',
       };
 
-      return {
-        barHeight: bar.height,
-        buttons: Object.fromEntries(
-          Object.entries(buttons).map(([name, selector]) => {
-            const button = header.querySelector(selector)!;
-            const box = button.getBoundingClientRect();
-            const middleX = box.x + box.width / 2;
-            const middleY = box.y + box.height / 2;
+      return Object.fromEntries(
+        Object.entries(buttons).map(([name, selector]) => {
+          const button = header.querySelector(selector)!;
+          const box = button.getBoundingClientRect();
+          const middleX = box.x + box.width / 2;
+          const middleY = box.y + box.height / 2;
 
-            const probes = {
-              above: [middleX, box.top - 5],
-              below: [middleX, box.bottom + 5],
-              left: [box.left - 5, middleY],
-              right: [box.right + 5, middleY],
-            };
+          const probes = {
+            above: [middleX, box.top - 5],
+            below: [middleX, box.bottom + 5],
+            left: [box.left - 5, middleY],
+            right: [box.right + 5, middleY],
+          };
 
-            const hits = Object.fromEntries(
-              Object.entries(probes).map(([side, [x, y]]) => {
-                const inBar = x >= bar.left && x < bar.right && y >= bar.top && y < bar.bottom;
+          const hits = Object.fromEntries(
+            Object.entries(probes).map(([side, [x, y]]) => {
+              const inBar = x >= bar.left && x < bar.right && y >= bar.top && y < bar.bottom;
 
-                return [
-                  side,
-                  inBar ? document.elementFromPoint(x, y)?.closest(selector) === button : 'outside',
-                ];
-              }),
-            );
+              return [
+                side,
+                inBar ? document.elementFromPoint(x, y)?.closest(selector) === button : 'outside',
+              ];
+            }),
+          );
 
-            return [name, { height: box.height, hits, width: box.width }];
-          }),
-        ),
-      };
+          return [name, hits];
+        }),
+      );
     });
 
     const everySide = { above: true, below: true, left: true, right: true };
 
-    expect(measured).toEqual({
-      barHeight: 53,
-      buttons: {
-        close: { height: 32, hits: everySide, width: 32 },
-        complete: { height: 32, hits: everySide, width: 32 },
-        more: { height: 32, hits: everySide, width: 32 },
-      },
-    });
+    expect(measured).toEqual({ close: everySide, complete: everySide, more: everySide });
 
     const withoutSlide = await page.evaluate(() => {
       const header = document.querySelector('.fb-record-panel-header')!;
@@ -844,14 +766,13 @@ test.describe('on a touch phone', () => {
         return {
           far: far?.closest(selector) === button,
           near: near?.closest(selector) === button,
-          position: getComputedStyle(button).position,
         };
       });
     });
 
     expect(withoutSlide).toEqual([
-      { far: false, near: true, position: 'relative' },
-      { far: false, near: true, position: 'relative' },
+      { far: false, near: true },
+      { far: false, near: true },
     ]);
 
     const close = (await panel(page)

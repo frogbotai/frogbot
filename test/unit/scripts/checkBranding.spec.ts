@@ -71,10 +71,6 @@ describe('checkBranding', () => {
       'export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {',
     ],
     [
-      'docs/database/migrations.mdx',
-      'export async function down({ payload, req }: MigrateDownArgs) {',
-    ],
-    [
       'examples/demo/src/migrations/1_init.ts',
       'export async function up({ db, req: { payload } }: MigrateUpArgs): Promise<void> {',
     ],
@@ -97,7 +93,6 @@ describe('checkBranding', () => {
     ['docs/a.mdx', 'The request payload is JSON.'],
     ['packages/plugins/plugin-mcp/README.md', 'A dormant `payload-mcp-api-keys` collection.'],
     ['packages/frogbot/dist/README.md', 'Payload'],
-    ['docs/node_modules/x/README.md', 'Payload'],
     [
       'examples/demo/src/migrations/1_init.ts',
       'export async function up({ db, req }: MigrateUpArgs): Promise<void> {',

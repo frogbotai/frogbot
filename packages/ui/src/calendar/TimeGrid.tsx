@@ -54,7 +54,10 @@ export type TimeGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
   pendingLabel?: string;
   /** Week and day pass the chip's layout; month and the all-day row pass none. */
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
-  /** Marks the calendar busy while events load; the grid opens again once, when a range's first load ends. */
+  /**
+   * Marks the calendar busy while events load. The grid opens again once, when a range's first
+   * events show, unless the person has scrolled or pressed it by then.
+   */
   refreshing?: boolean;
   /** The open record: drawn above the others and never folded into a "+N". */
   selectedId?: string | null;
@@ -146,10 +149,10 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
     };
   };
 
-  const { allDayRow, hour, onKeyDown, onScroll, scroll } = useTimeGridScroll({
+  const { allDayRow, hour, onKeyDown, onScroll, scroll, settle } = useTimeGridScroll({
     allDayPx,
     dragging: calendar.activeId !== null,
-    fetching: Boolean(props.loading || props.refreshing),
+    fetching: Boolean(props.refreshing || (props.loading && !props.events.length)),
     hourHeight: props.hourHeight,
     onZoomChange: props.onZoomChange,
     opening: `${calendar.range.start}|${props.mode}`,
@@ -249,6 +252,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
         />
         <div
           className="frog-calendar__time-scroll"
+          onPointerDownCapture={settle}
           onScroll={onScroll}
           ref={scroll.ref}
           tabIndex={-1}

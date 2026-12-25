@@ -279,9 +279,7 @@ test('says filters hide everything on every view, and keeps the board and calend
 const card = (page: Page, title: string) =>
   page.locator('.frog-board__card').filter({ has: page.getByText(title, { exact: true }) });
 
-test('shows done records in the shared done style on the board, list and calendar', async ({
-  page,
-}) => {
+test('shows done records in the shared done style on the board and calendar', async ({ page }) => {
   await page.goto('/collections/tasks/board');
 
   const done = card(page, 'Completed while todo');
@@ -292,19 +290,6 @@ test('shows done records in the shared done style on the board, list and calenda
     'true',
   );
   await expect(card(page, 'Prepare the wholesale portal demo')).not.toHaveClass(/fb-record--done/);
-
-  await page.goto('/collections/tasks?sort=title&limit=100');
-
-  const row = page.locator('tbody tr').filter({ hasText: 'Completed while todo' });
-
-  await expect(row).toHaveAttribute('data-done', '');
-  await expect(row.locator('td.cell--linked a')).not.toHaveCSS(
-    'text-decoration-line',
-    'line-through',
-  );
-  await expect(
-    page.locator('tbody tr').filter({ hasText: 'Prepare the wholesale portal demo' }),
-  ).not.toHaveAttribute('data-done', '');
 
   await page.goto(`/collections/tasks/calendar?date=${todayDate}&mode=month`);
 

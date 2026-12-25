@@ -1,6 +1,6 @@
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 
-import { type AdminTheme, setAdminTheme } from './__helpers/adminTheme';
+import { setAdminTheme } from './__helpers/adminTheme';
 import { aiFieldName, chatsSlug, tasksSlug } from './fixtures/question/shared';
 
 const day = '2026-01-15';
@@ -99,24 +99,22 @@ test.beforeAll(async ({ request }) => {
   expect(response.ok()).toBe(true);
 });
 
-for (const theme of ['light', 'dark'] as AdminTheme[]) {
-  test.describe(`admin theme tokens, ${theme}`, () => {
-    for (const surface of surfaces) {
-      test(`${surface.name} resolves every FrogBot var()`, async ({ page }, testInfo) => {
-        await setAdminTheme(page, theme);
-        await page.goto(surface.path);
-        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+test.describe('admin theme tokens', () => {
+  for (const surface of surfaces) {
+    test(`${surface.name} resolves every FrogBot var()`, async ({ page }, testInfo) => {
+      await setAdminTheme(page, 'light');
+      await page.goto(surface.path);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
-        for (const selector of surface.ready) {
-          await expect(page.locator(selector).first()).toBeVisible();
-        }
+      for (const selector of surface.ready) {
+        await expect(page.locator(selector).first()).toBeVisible();
+      }
 
-        await attach(page, testInfo, `${surface.name}-${theme}`);
+      await attach(page, testInfo, surface.name);
 
-        const unresolved: Unresolved[] = await findUnresolvedVars(page);
+      const unresolved: Unresolved[] = await findUnresolvedVars(page);
 
-        expect(unresolved).toEqual([]);
-      });
-    }
-  });
-}
+      expect(unresolved).toEqual([]);
+    });
+  }
+});

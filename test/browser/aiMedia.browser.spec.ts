@@ -107,7 +107,6 @@ test('shows the image on the step with the prompt under it, and opens it beside 
   await expect(placeholder).toContainText('Creating image…');
   await expect(placeholder.getByRole('progressbar')).toHaveAttribute('aria-valuenow', /^\d+$/);
   await expect(card.locator('.fb-media-card__prompt')).toHaveText(prompt);
-  await card.screenshot({ path: test.info().outputPath('creating.png') });
 
   release();
 
@@ -126,14 +125,6 @@ test('shows the image on the step with the prompt under it, and opens it beside 
     .toBe(320);
   expect(imageCalls).toBe(1);
   await expect(page).not.toHaveURL(/panel=/);
-  await card.screenshot({ path: test.info().outputPath('generated-1280.png') });
-  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
-  await card.screenshot({ path: test.info().outputPath('generated-1280-dark.png') });
-  await page.setViewportSize({ width: 375, height: 800 });
-  await card.screenshot({ path: test.info().outputPath('generated-375-dark.png') });
-  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
-  await card.screenshot({ path: test.info().outputPath('generated-375.png') });
-  await page.setViewportSize({ width: 1280, height: 720 });
 
   await card.getByRole('button', { name: 'Copy prompt' }).click();
   await expect(card.getByRole('button', { name: 'Copied' })).toBeVisible();
@@ -150,7 +141,6 @@ test('shows the image on the step with the prompt under it, and opens it beside 
 
   await expect(page).toHaveURL(/panel=asset/);
   await expect(page.getByRole('toolbar', { name: 'Image' })).toContainText('320 × 160');
-  await page.screenshot({ path: test.info().outputPath('opened.png') });
   expect(imageCalls).toBe(1);
 
   await page.getByRole('button', { name: 'More options' }).last().click();

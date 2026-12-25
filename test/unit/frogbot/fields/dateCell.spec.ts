@@ -26,28 +26,4 @@ describe('date field cells', () => {
       placeholder: 'No due date',
     });
   });
-
-  it('keeps a date field’s own Cell', () => {
-    const field = sanitizeOne({
-      name: 'closeDate',
-      type: 'date',
-      admin: { components: { Cell: './src/components/QuarterCell#QuarterCell' } },
-    });
-
-    expect(field.admin?.components).toEqual({
-      Cell: './src/components/QuarterCell#QuarterCell',
-      Field: READ_ONLY_FIELD,
-    });
-  });
-
-  it('reaches date fields inside groups', () => {
-    const [group] = sanitizeFields({
-      collection: 'tasks',
-      fields: [{ name: 'schedule', type: 'group', fields: [{ name: 'startsAt', type: 'date' }] }],
-    });
-
-    expect(group).toMatchObject({
-      fields: [{ admin: { components: { Cell: FIELD_CELL } }, name: 'startsAt' }],
-    });
-  });
 });

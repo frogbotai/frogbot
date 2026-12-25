@@ -13,13 +13,14 @@ import {
 } from '@payloadcms/ui';
 import type { OptionColor } from 'frogbot';
 import type { PaginatedDocs, ViewTypes, Where } from 'payload';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { OptionPill } from '../../../components/option-pill.js';
 import { useDelayedFlag } from '../../../hooks/use-delayed-flag.js';
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
 import type { DeleteAccess } from '../deleteAccess.js';
 import { toggleCollapsed } from '../groups/layout.js';
+import { onPreferenceReset } from '../preferences.js';
 import { useRefreshNow } from '../records/useLiveRefresh.js';
 import { PROGRESS_DELAY } from '../states/useViewStates.js';
 import { GroupLoadMore } from './GroupLoadMore.client.js';
@@ -94,6 +95,8 @@ export function GroupSection({
   const contentId = `${tableId}-content`;
   const contentRef = useRef<HTMLDivElement>(null);
   const [openSignal, setOpenSignal] = useState(0);
+
+  useEffect(() => onPreferenceReset(preferenceKey, () => setCollapsed(false)), [preferenceKey]);
 
   const toggle = async () => {
     const next = !collapsed;

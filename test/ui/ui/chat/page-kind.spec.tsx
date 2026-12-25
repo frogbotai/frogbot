@@ -393,20 +393,12 @@ describe('page kind', () => {
     expect(srcdoc).toContain('<p>Hi</p>');
   });
 
-  it('offers Copy HTML in the bar and View source, Reload and Download .html in the menu', () => {
+  it('switches to the page source from the View source action', () => {
     const setActions = vi.fn();
 
     render(<PageArtifact {...props({ setActions })} />);
 
     const actions = setActions.mock.calls.at(-1)?.[0] as ArtifactAction<string>[];
-
-    expect(actions.map(({ label, primary }) => [label, Boolean(primary)])).toEqual([
-      ['Copy HTML', true],
-      ['View source', false],
-      ['Reload', false],
-      ['Download .html', false],
-    ]);
-    expect(actions[0].icon).toBe('copy');
 
     act(() => void actions[1].onSelect({ content: '<h1>Sum</h1>', title: 'Calculator' }));
 

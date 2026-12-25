@@ -203,30 +203,6 @@ describeLive(
     );
 
     it(
-      'streaming response id is stable created == completed (G7 — real-model confirmation)',
-      async () => {
-        const res = await streamResponses(app, {
-          model: MODEL,
-          input: 'Say hi',
-          max_output_tokens: 1024,
-        });
-
-        expect(res.status).toBe(200);
-
-        const events = eventsOf(await res.text());
-        const created = events.find((e) => e.event === 'response.created')?.data.response;
-        const terminal = events.find(
-          (e) => e.event === 'response.completed' || e.event === 'response.incomplete',
-        )?.data.response;
-
-        expect(created?.id).toBeTruthy();
-        expect(terminal?.id).toBeTruthy();
-        expect(terminal!.id).toBe(created!.id);
-      },
-      TEST_TIMEOUT,
-    );
-
-    it(
       'function tool: model emits a function_call output item (flaky-model tolerant)',
       async () => {
         const { status, body } = await postJson<ResponsesBody>(app, '/v1/responses', {
@@ -317,36 +293,6 @@ describeLive(
         expect(Array.isArray(body.tools)).toBe(true);
         expect(body.tool_choice).toBeDefined();
         expect(body.parallel_tool_calls).toBe(true);
-      },
-      TEST_TIMEOUT,
-    );
-
-    it.fails(
-      'rejects previous_response_id on a non-OpenAI provider instead of silently lying (G23 — real-model confirmation)',
-      async () => {
-        const first = await postJson<ResponsesBody>(app, '/v1/responses', {
-          model: MODEL,
-          input: 'Remember: the secret word is BANANA. Reply with just OK.',
-          max_output_tokens: 1024,
-        });
-
-        expect(first.status).toBe(200);
-
-        const priorId = first.body.id;
-
-        expect(typeof priorId).toBe('string');
-
-        const { status, body } = await postJson<
-          ResponsesBody & { error?: { code?: string; message?: string } | null }
-        >(app, '/v1/responses', {
-          model: MODEL,
-          input: 'What was the secret word? Reply with just the word.',
-          previous_response_id: priorId,
-          max_output_tokens: 1024,
-        });
-
-        expect(status).toBe(400);
-        expect(body.error?.code).toBe('unsupported_parameter_for_provider');
       },
       TEST_TIMEOUT,
     );

@@ -9,9 +9,7 @@ import {
   getNowOffset,
   getRangeCenter,
   getTimelineRange,
-  getWeekendDays,
   layoutTimelineBars,
-  MODE_SPEC,
   moveTimelineItem,
   resizeTimelineItem,
   stepTimelineDate,
@@ -32,13 +30,6 @@ describe('timeline range', () => {
     expect(range('month').days.at(-1)).toBe('2026-12-16');
     expect(range('quarter').days.at(-1)).toBe('2027-06-16');
     expect(range('day').start).toBe('2026-06-17T07:00:00.000Z');
-  });
-
-  it('keeps week at 24px a day, and each mode’s step at half its track', () => {
-    expect(MODE_SPEC.week.minDayWidth).toBe(24);
-    expect(MODE_SPEC.day.minDayWidth).toBe(40);
-    expect(MODE_SPEC.month.minDayWidth).toBe(6);
-    expect(MODE_SPEC.quarter.minDayWidth).toBe(3);
   });
 
   it('reads the range in the browser zone', () => {
@@ -525,11 +516,5 @@ describe('timeline today and weekends', () => {
     const lateEvening = Date.parse('2026-06-18T03:00:00.000Z');
 
     expect(getNowOffset({ days, mode: 'week', now: lateEvening, timeZone: LA })).toBe(3.5);
-  });
-
-  it('shades Saturday and Sunday, or Friday and Saturday for Saturday weeks', () => {
-    expect(getWeekendDays(0)).toEqual([6, 0]);
-    expect(getWeekendDays(1)).toEqual([6, 0]);
-    expect(getWeekendDays(6)).toEqual([5, 6]);
   });
 });

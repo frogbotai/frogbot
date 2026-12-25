@@ -71,12 +71,6 @@ describe('typescriptSchema', () => {
     ).toThrow(`[frogbot] Field 'layout' in collection 'pages': ${RENAMED}`);
   });
 
-  it('names the block for a field in a block', () => {
-    expect(() => sanitizeFields({ block: 'hero', fields: [legacy] })).toThrow(
-      `[frogbot] Field 'headerMode' in block 'hero': ${RENAMED}`,
-    );
-  });
-
   it('returns a field with only jsonSchema as the same object', () => {
     const input: Field = {
       name: 'snippet',

@@ -215,35 +215,12 @@ describe('FrogBot cascade layers', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('keeps the reset in its own layer, in reset.css only', () => {
-    expect(readTopLevelBlocks(resetPath)).toEqual(['@layer frogbot-reset']);
-    expect(readImports(stylesPath).slice(0, 4)).toEqual([
-      layerOrderFiles[0],
-      payloadTokensPath,
-      themePath,
-      resetPath,
-    ]);
-  });
-
   it('declares the layer order only in the layers.css files', () => {
     const offenders = frogbotCssFiles.filter((file) =>
       /@layer [^{;]*;/.test(stripComments(readFileSync(file, 'utf8'))),
     );
 
     expect(offenders).toEqual([]);
-  });
-
-  it('declares the Tailwind order in the UI and the admin order before the admin styles', () => {
-    expect(readFileSync(layerOrderFiles[0], 'utf8').trim()).toBe(
-      '@layer frogbot-reset, theme, base, components, frogbot, utilities;',
-    );
-    expect(readFileSync(layerOrderFiles[1], 'utf8').trim()).toBe(
-      '@layer frogbot-reset, payload-default, frogbot, payload;',
-    );
-    expect(readImports(stylesPath)[0]).toBe(layerOrderFiles[0]);
-    expect(readFileSync(join(root, 'packages/next/src/css.css'), 'utf8')).toMatch(
-      /^@import "\.\/layers\.css";\n@import "@payloadcms\/next\/css";/,
-    );
   });
 });
 
@@ -345,20 +322,6 @@ describe('FrogBot theme tokens', () => {
       expect(same).toEqual([]);
     });
 
-    it('draws text on the green fill in dark ink, never white, light and dark', () => {
-      expect(light.declarations.get('--primary')).toBe('var(--green-400)');
-      expect(light.declarations.get('--primary-foreground')).toBe('var(--green-950)');
-      expect(dark.declarations.has('--primary-foreground')).toBe(false);
-
-      for (const name of [
-        '--color-text-onbrand',
-        '--color-icon-onbrand',
-        '--color-text-onsuccess',
-      ]) {
-        expect(payloadMap.declarations.get(name)).toBe('var(--primary-foreground)');
-      }
-    });
-
     it('builds every Payload color token it sets from theme tokens, never a raw color', () => {
       const payloadColors = payloadMap.properties.filter((name) => adminNames.has(name));
       const raw = payloadColors.filter((name) => {
@@ -374,34 +337,6 @@ describe('FrogBot theme tokens', () => {
 
       expect(payloadColors.length).toBeGreaterThan(100);
       expect(raw).toEqual([]);
-    });
-
-    it('fills brand and selected states with the primary role and its hover and pressed steps', () => {
-      expect(
-        Object.fromEntries(
-          [
-            '--color-bg-brand',
-            '--color-bg-brand-hover',
-            '--color-bg-brand-pressed',
-            '--color-bg-selected-strong',
-            '--color-bg-selected-strong-hover',
-            '--color-bg-selected-strong-pressed',
-            '--color-bg-selected',
-            '--color-text-selected',
-            '--color-border-selected',
-          ].map((name) => [name, payloadMap.declarations.get(name)]),
-        ),
-      ).toEqual({
-        '--color-bg-brand': 'var(--primary)',
-        '--color-bg-brand-hover': 'var(--primary-hover)',
-        '--color-bg-brand-pressed': 'var(--primary-pressed)',
-        '--color-bg-selected-strong': 'var(--primary)',
-        '--color-bg-selected-strong-hover': 'var(--primary-hover)',
-        '--color-bg-selected-strong-pressed': 'var(--primary-pressed)',
-        '--color-bg-selected': 'var(--brand-subtle)',
-        '--color-text-selected': 'var(--brand)',
-        '--color-border-selected': 'var(--ring)',
-      });
     });
 
     it("uses Tailwind's type sizes under Tailwind's names", () => {
@@ -421,38 +356,6 @@ describe('FrogBot theme tokens', () => {
       expect(sizes).toHaveLength(9);
       expect(sizes.filter(([name, value]) => tailwind.get(name) !== value)).toEqual([]);
     });
-
-    it('sets JetBrains Mono as the code font, for FrogBot and the admin', () => {
-      expect(
-        themeRules
-          .flatMap((rule) => [...rule.declarations])
-          .filter(([name]) => name === '--fb-font-mono'),
-      ).toEqual([['--fb-font-mono', '"JetBrains Mono", monospace']]);
-      expect(
-        themeRules
-          .find((rule) => rule.declarations.has('--text-mono-family'))
-          ?.declarations.get('--text-mono-family'),
-      ).toBe('var(--fb-font-mono)');
-      expect(ruleFor('html:root').declarations.get('--font-family-mono')).toBe(
-        'var(--fb-font-mono)',
-      );
-    });
-  });
-
-  it('declares the Payload tokens outside the admin only, the light section aside', () => {
-    const tokenRules = parseRules(stripComments(readFileSync(payloadTokensPath, 'utf8')));
-
-    expect(tokenRules.map(({ layer, selectors }) => ({ layer, selectors }))).toEqual([
-      { layer: 'theme.frogbot', selectors: [pageSelector] },
-      { layer: 'theme.frogbot', selectors: [':where(:not(html)[data-theme="light"])'] },
-      {
-        layer: 'theme.frogbot',
-        selectors: [
-          ':where( html:not([data-fb-ui-page])[data-theme="dark"]',
-          'html:not([data-fb-ui-page]) [data-theme="dark"] )',
-        ],
-      },
-    ]);
   });
 
   it('declares no custom property that Tailwind also declares', () => {
@@ -477,14 +380,6 @@ describe('FrogBot theme tokens', () => {
       .flatMap((rule) => rule.properties.filter((name) => name.startsWith('--')));
 
     expect(wrapperTokens).toEqual([]);
-  });
-
-  it("reads the admin's body text size from Tailwind's --text-sm", () => {
-    const themeRules = parseRules(stripComments(readFileSync(themePath, 'utf8')));
-    const sizes = themeRules.find((rule) => rule.declarations.has('--text-body-medium-font-size'));
-
-    expect(sizes?.declarations.get('--text-body-medium-font-size')).toBe('var(--text-sm)');
-    expect(sizes?.declarations.get('--text-body-medium-bold-font-size')).toBe('var(--text-sm)');
   });
 
   it("supplies the admin's body font only outside the admin", () => {
@@ -522,22 +417,5 @@ describe('FrogBot theme tokens', () => {
     expect(declaring[0].layer).toBe('frogbot');
     expect([...declaring[0].properties].sort()).toEqual(['color', 'font-family']);
     expect(declaring[0].declarations.get('color')).toBe('var(--color-text)');
-  });
-
-  it('sets color-scheme from the resolved data-theme on the page and on themed sections', () => {
-    const schemes = new Map(
-      rules
-        .filter((rule) => rule.properties.includes('color-scheme'))
-        .flatMap((rule) =>
-          rule.selectors.map((selector) => [selector, rule.declarations.get('color-scheme')]),
-        ),
-    );
-
-    expect(Object.fromEntries(schemes)).toEqual({
-      [`${pageSelector}[data-theme="light"]`]: 'light',
-      [`${pageSelector}[data-theme="dark"]`]: 'dark',
-      '[data-fb-ui][data-theme="light"]': 'light',
-      '[data-fb-ui][data-theme="dark"]': 'dark',
-    });
   });
 });

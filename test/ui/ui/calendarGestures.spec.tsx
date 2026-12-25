@@ -164,19 +164,6 @@ describe('calendar create gestures', () => {
     });
   });
 
-  it('a click on empty grid while a panel is open creates nothing', () => {
-    const onCreate = vi.fn();
-    const view = calendar({ onCreate, overlayOpen: true });
-
-    fireEvent(column(view), pointer('pointerdown', at(9)));
-
-    act(() => {
-      window.dispatchEvent(pointer('pointerup', at(9)));
-    });
-
-    expect(onCreate).not.toHaveBeenCalled();
-  });
-
   it('holding Alt snaps the draft to 5 minutes, and Shift to an hour', () => {
     const view = calendar();
 

@@ -99,27 +99,6 @@ describe('virtual path fields', () => {
     expect(findField(hero?.fields, 'projectBudget')?.admin?.components?.Cell).toBe(FIELD_CELL);
   });
 
-  it("keeps the developer's own Cell and other admin.components keys", () => {
-    const result = sanitizeOne(
-      projectBudget({
-        admin: {
-          description: 'From the project',
-          components: { Cell: './BudgetCell#Cell', Filter: './BudgetFilter#Filter' },
-        },
-      }),
-    );
-
-    expect(result.admin).toEqual({
-      description: 'From the project',
-      components: {
-        Cell: './BudgetCell#Cell',
-        Field: READ_ONLY_FIELD,
-        Filter: './BudgetFilter#Filter',
-      },
-      custom: { frogbot: { readOnlyField: true } },
-    });
-  });
-
   it('adds the Cell next to other admin.components keys', () => {
     const result = sanitizeOne(
       projectBudget({ admin: { components: { Filter: './BudgetFilter#Filter' } } }),

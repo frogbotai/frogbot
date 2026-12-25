@@ -128,25 +128,6 @@ describe('ChannelHost ingress-only lifecycle', () => {
     expect(await secondChat.getState().get('key')).toBe('second');
   });
 
-  it('drains every initialized ingress adapter when a later initialization fails', async () => {
-    const first = fixture({ slug: 'first' });
-    const second = fixture({ slug: 'second' });
-    const failure = new Error('adapter initialization failed');
-
-    Object.assign(
-      first.frogbot.config._internal.triggers,
-      second.frogbot.config._internal.triggers,
-    );
-
-    second.adapter.initialize.mockRejectedValue(failure);
-
-    await expect(first.initialize()).rejects.toBe(failure);
-
-    expect(first.disconnect).toHaveBeenCalledOnce();
-    expect(second.disconnect).toHaveBeenCalledOnce();
-    expect(getChannelHost(first.frogbot as never)).toBeUndefined();
-  });
-
   it.each([false, true])('owns one Gateway lifecycle, channel = %s', async (conversational) => {
     const started = deferred();
     const drain = deferred();

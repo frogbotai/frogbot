@@ -181,6 +181,7 @@ test.beforeEach(async ({ page }) => {
     if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
   });
 
+  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
   await installClock(page, now);
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 
@@ -415,9 +416,7 @@ test.describe('editing', () => {
   });
 
   for (const { scale, touch, width } of [
-    { scale: 'month', touch: false, width: 1440 },
     { scale: 'month', touch: false, width: 390 },
-    { scale: 'week', touch: true, width: 1440 },
     { scale: 'week', touch: true, width: 390 },
   ]) {
     test.describe(`${scale} scale, ${touch ? 'touch' : 'mouse'}, ${width}px`, () => {

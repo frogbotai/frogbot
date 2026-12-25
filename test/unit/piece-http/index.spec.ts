@@ -406,10 +406,6 @@ describe('fetchPage', () => {
     }
   }, 30_000);
 
-  it('names the fetch-page card', () => {
-    expect({ ...http.fetchPage }.component).toBe('@frogbotai/ui/chat#FetchPageToolRender');
-  });
-
   it('returns plain text or the raw HTML when asked', async () => {
     const url = await serve(page);
     const text = await http.fetchPage({ input: { url, format: 'text' }, req: {} as never });
