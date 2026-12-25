@@ -8,7 +8,6 @@ import {
   initTransaction,
   type Payload,
   type PayloadRequest,
-  type SanitizedCollectionConfig,
   type User,
 } from 'payload';
 
@@ -432,10 +431,6 @@ export const checkSessionLease: CollectionAfterOperationHook = ({ req, result })
 
   return result;
 };
-
-export function coordinatesSessions(collection: SanitizedCollectionConfig | undefined): boolean {
-  return collection?.custom?.frogbot?.signInCollection === true;
-}
 
 export async function withAuthOperation<T>({
   req,

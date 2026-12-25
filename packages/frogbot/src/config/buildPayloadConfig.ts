@@ -7,6 +7,7 @@ import { CHAT_ARTIFACTS_SLUG } from '../artifacts/collection.js';
 import { withArtifactContentStorage } from '../artifacts/contentStorage.js';
 import { withArtifactRevisionClaims } from '../artifacts/revisionClaim.js';
 import { localSignInEndpoint } from '../auth/localSignIn.js';
+import { isSignInCollection } from '../auth/signIn/isSignInCollection.js';
 import { buildChangesEndpoint } from '../changes/endpoint.js';
 import { withChangeHooks } from '../changes/hooks.js';
 import { buildManifestEndpoint } from '../chat/manifest.js';
@@ -215,7 +216,7 @@ export function buildPayloadConfig({
     out.collections = collections.map((collection) => withLocalizedRowRepair(collection, blocks));
   }
 
-  if (collections.some((collection) => collection.custom?.frogbot?.signInCollection)) {
+  if (collections.some(isSignInCollection)) {
     const adapter = config.db as PayloadConfig['db'];
     const db: PayloadConfig['db'] = {
       ...adapter,

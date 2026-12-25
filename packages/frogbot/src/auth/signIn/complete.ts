@@ -4,9 +4,10 @@ import { requireReturnTo } from '../../connections/oauth/state.js';
 import { parseSignInClaims } from '../../pieces/claims.js';
 import type { SignInClaims } from '../../pieces/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
-import { coordinatesSessions, withSessionOperation } from '../operation.js';
+import { withSessionOperation } from '../operation.js';
 import { finishSignIn } from './finish.js';
 import { resolveSignInIdentity, reusedKey } from './identity.js';
+import { isSignInCollection } from './isSignInCollection.js';
 
 /** Arguments for `completeSignIn`. The collection must have `auth.signIn` or be marked with `enableSignIn`. */
 export type CompleteSignInArgs = {
@@ -95,7 +96,7 @@ export async function completeSignIn({
 }: CompleteSignInArgs): Promise<Response> {
   const config = await req.frogbot.config._internal.payloadConfig;
   const collection = config.collections.find(({ slug }) => slug === collectionSlug);
-  if (!collection || !coordinatesSessions(collection)) {
+  if (!collection || !isSignInCollection(collection)) {
     throw new Error(
       `[frogbot] Collection '${collectionSlug}' takes no sign-in. Mark it with enableSignIn.`,
     );

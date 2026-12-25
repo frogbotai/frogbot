@@ -6,7 +6,8 @@ import {
 } from 'payload';
 
 import type { FrogBotRequest } from '../types/request.js';
-import { checkSessionLease, coordinatesSessions, withAuthOperation } from './operation.js';
+import { checkSessionLease, withAuthOperation } from './operation.js';
+import { isSignInCollection } from './signIn/isSignInCollection.js';
 
 type AuthOperation = Parameters<typeof withAuthOperation>[0]['operation'];
 
@@ -72,7 +73,7 @@ export function coordinateAuthEndpoints({
   collection: SanitizedCollectionConfig;
   attachFrogBot: (req: PayloadRequest) => Promise<FrogBotRequest>;
 }): void {
-  if (!coordinatesSessions(collection)) return;
+  if (!isSignInCollection(collection)) return;
   collection.hooks.afterOperation = [...collection.hooks.afterOperation, checkSessionLease];
   if (!collection.endpoints) return;
 

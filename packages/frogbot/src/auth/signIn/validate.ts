@@ -40,16 +40,6 @@ export function assertSignInCollection(collection: CollectionConfig): void {
   }
 }
 
-function frogbotCustom(collection: CollectionConfig): Record<string, unknown> {
-  const frogbot: unknown = collection.custom?.frogbot;
-
-  return frogbot && typeof frogbot === 'object' ? (frogbot as Record<string, unknown>) : {};
-}
-
-/** Whether a plugin marked the collection with `enableSignIn`. */
-export const enablesSignIn = (collection: CollectionConfig): boolean =>
-  frogbotCustom(collection).signInCollection === true;
-
 /**
  * Marks an auth collection as taking sign-in from a plugin's own method, such as SAML, which then
  * ends with `completeSignIn`. Core treats it as it treats a collection with `auth.signIn`: sessions
@@ -64,7 +54,7 @@ export function enableSignIn<T extends CollectionConfig>(collection: T): T {
     ...collection,
     custom: {
       ...collection.custom,
-      frogbot: { ...frogbotCustom(collection), signInCollection: true },
+      frogbot: { ...collection.custom?.frogbot, signInCollection: true },
     },
   };
 }
