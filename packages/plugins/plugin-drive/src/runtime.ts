@@ -222,6 +222,34 @@ export async function loadItem(
     .catch(() => undefined);
 }
 
+/** The folder `from` and the folders above it, nearest first, trash included. */
+export async function ancestors(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  from: DocID | undefined,
+  cache = new Map<string, DriveItemDoc | undefined>(),
+): Promise<DriveItemDoc[]> {
+  const chain: DriveItemDoc[] = [];
+  let current = from;
+
+  while (current !== undefined && !chain.some(({ id }) => String(id) === String(current))) {
+    const key = String(current);
+
+    if (!cache.has(key)) {
+      cache.set(key, await loadItem(runtime, req, { kind: 'folder', id: current }));
+    }
+
+    const doc = cache.get(key);
+
+    if (!doc) break;
+
+    chain.push(doc);
+    current = parentOf(runtime, doc);
+  }
+
+  return chain;
+}
+
 async function operationAccess(
   req: FrogBotRequest,
   slug: string,

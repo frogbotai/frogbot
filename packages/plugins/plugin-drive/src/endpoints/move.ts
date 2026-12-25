@@ -3,6 +3,7 @@ import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
 import { canEditFolder } from '../access.js';
 import { driveError } from '../errors.js';
 import {
+  ancestors,
   assertAllowed,
   collectionOf,
   type DriveItemDoc,
@@ -33,28 +34,6 @@ function items(body: Record<string, unknown>): DriveItem[] {
   return parsed;
 }
 
-async function contains(
-  runtime: DriveRuntime,
-  req: FrogBotRequest,
-  folder: DocID,
-  to: DocID,
-): Promise<boolean> {
-  const seen = new Set<string>();
-  let current: DocID | undefined = to;
-
-  while (current !== undefined && !seen.has(String(current))) {
-    if (String(current) === String(folder)) return true;
-
-    seen.add(String(current));
-
-    const doc = await loadItem(runtime, req, { kind: 'folder', id: current });
-
-    current = doc ? parentOf(runtime, doc) : undefined;
-  }
-
-  return false;
-}
-
 async function readable(
   runtime: DriveRuntime,
   req: FrogBotRequest,
@@ -79,33 +58,6 @@ type Reach = { people: Map<string, DocID>; everyone: DriveLevel | null };
 
 function higher(a: DriveLevel | null, b: DriveLevel | null): DriveLevel | null {
   return a === 'edit' || b === 'edit' ? 'edit' : (a ?? b);
-}
-
-async function ancestors(
-  runtime: DriveRuntime,
-  req: FrogBotRequest,
-  from: DocID | undefined,
-  cache: Map<string, DriveItemDoc | undefined>,
-): Promise<DriveItemDoc[]> {
-  const chain: DriveItemDoc[] = [];
-  let current = from;
-
-  while (current !== undefined && !chain.some(({ id }) => String(id) === String(current))) {
-    const key = String(current);
-
-    if (!cache.has(key)) {
-      cache.set(key, await loadItem(runtime, req, { kind: 'folder', id: current }));
-    }
-
-    const doc = cache.get(key);
-
-    if (!doc) break;
-
-    chain.push(doc);
-    current = parentOf(runtime, doc);
-  }
-
-  return chain;
 }
 
 function reach(docs: readonly DriveItemDoc[]): Reach {
@@ -139,10 +91,11 @@ export function moveEndpoint(runtime: DriveRuntime): Endpoint {
       const moving = items(body);
       const to = target(body);
 
-      for (const item of moving) {
-        if (item.kind === 'folder' && to !== null && (await contains(runtime, req, item.id, to))) {
-          throw driveError('drive.cycle');
-        }
+      const above = to === null ? [] : await ancestors(runtime, req, to);
+      const into = new Set(above.map(({ id }) => String(id)));
+
+      if (moving.some(({ kind, id }) => kind === 'folder' && into.has(String(id)))) {
+        throw driveError('drive.cycle');
       }
 
       for (const item of moving) {

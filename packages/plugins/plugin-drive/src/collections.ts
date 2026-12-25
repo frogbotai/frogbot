@@ -12,9 +12,9 @@ import { Forbidden } from 'payload';
 import { canEditFolder, driveAccess } from './access.js';
 import { driveError } from './errors.js';
 import {
+  ancestors,
   type DriveItemDoc,
   type DriveRuntime,
-  loadItem,
   parentOf,
   relationId,
   sharingOf,
@@ -239,22 +239,13 @@ async function refuseCycle(
   folder: DocID,
   target: DocID,
 ): Promise<void> {
-  const seen = new Set<string>();
-  let current: DocID | undefined = target;
+  const above = await ancestors(runtime, req, target);
 
-  while (current !== undefined && !seen.has(String(current))) {
-    if (String(current) === String(folder)) {
-      throw new ValidationError({
-        collection: runtime.foldersSlug,
-        errors: [{ path: runtime.folderField, message: "A folder can't move into itself." }],
-      });
-    }
-
-    seen.add(String(current));
-
-    const doc = await loadItem(runtime, req, { kind: 'folder', id: current });
-
-    current = doc ? parentOf(runtime, doc) : undefined;
+  if (above.some(({ id }) => String(id) === String(folder))) {
+    throw new ValidationError({
+      collection: runtime.foldersSlug,
+      errors: [{ path: runtime.folderField, message: "A folder can't move into itself." }],
+    });
   }
 }
 

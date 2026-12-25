@@ -7,6 +7,7 @@ import { driveError } from './errors.js';
 import { forgetMarks } from './marks.js';
 import {
   activeKinds,
+  ancestors,
   assertAllowed,
   collectionOf,
   type DriveItemDoc,
@@ -235,19 +236,8 @@ export async function restoreItems(
       }
     }
 
-    const seen = new Set<string>();
-    let parent = parentOf(runtime, doc);
-
-    while (parent !== undefined && !seen.has(String(parent))) {
-      seen.add(String(parent));
-
-      const folder = await loadItem(runtime, req, { kind: 'folder', id: parent });
-
-      if (!folder) break;
-
+    for (const folder of await ancestors(runtime, req, parentOf(runtime, doc))) {
       if (folder.deletedAt) restored.push({ kind: 'folder', id: folder.id });
-
-      parent = parentOf(runtime, folder);
     }
   }
 
