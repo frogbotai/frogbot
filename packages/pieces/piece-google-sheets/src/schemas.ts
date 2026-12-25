@@ -16,26 +16,22 @@ export const readInput = sheetInput.extend({
   useHeaderNames: z.boolean().default(false),
 });
 export const rowOutput = z.object({ row: rowNumber, values: z.record(z.string(), z.string()) });
-export const updateOutput = z
-  .object({
-    spreadsheetId: z.string().nullish(),
-    updatedRange: z.string().nullish(),
-    updatedRows: z.number().nullish(),
-    updatedColumns: z.number().nullish(),
-    updatedCells: z.number().nullish(),
-  })
-  .passthrough();
-export const batchOutput = z
-  .object({ spreadsheetId: z.string().nullish(), replies: z.array(z.json()).nullish() })
-  .passthrough();
-export const worksheetOutput = z
-  .object({
-    sheetId: z.number().int(),
-    title: z.string(),
-    index: z.number().nullish(),
-    gridProperties: z
-      .object({ rowCount: z.number().nullish(), columnCount: z.number().nullish() })
-      .passthrough()
-      .nullish(),
-  })
-  .passthrough();
+export const updateOutput = z.looseObject({
+  spreadsheetId: z.string().nullish(),
+  updatedRange: z.string().nullish(),
+  updatedRows: z.number().nullish(),
+  updatedColumns: z.number().nullish(),
+  updatedCells: z.number().nullish(),
+});
+export const batchOutput = z.looseObject({
+  spreadsheetId: z.string().nullish(),
+  replies: z.array(z.json()).nullish(),
+});
+export const worksheetOutput = z.looseObject({
+  sheetId: z.number().int(),
+  title: z.string(),
+  index: z.number().nullish(),
+  gridProperties: z
+    .looseObject({ rowCount: z.number().nullish(), columnCount: z.number().nullish() })
+    .nullish(),
+});

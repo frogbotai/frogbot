@@ -24,22 +24,18 @@ export const searchFields = {
   labelIds: z.array(z.string()).optional(),
   includeSpamTrash: z.boolean().default(false),
 };
-export const messageOutput = z
-  .object({
-    id: z.string().optional(),
-    threadId: z.string().optional(),
-    labelIds: z.array(z.string()).optional(),
-  })
-  .passthrough();
-export const emailOutput = z
-  .object({
-    id: z.string().optional(),
-    threadId: z.string().optional(),
-    labelIds: z.array(z.string()).optional(),
-    snippet: z.string().optional(),
-    payload: z.unknown().optional(),
-  })
-  .passthrough();
+export const messageOutput = z.looseObject({
+  id: z.string().optional(),
+  threadId: z.string().optional(),
+  labelIds: z.array(z.string()).optional(),
+});
+export const emailOutput = z.looseObject({
+  id: z.string().optional(),
+  threadId: z.string().optional(),
+  labelIds: z.array(z.string()).optional(),
+  snippet: z.string().optional(),
+  payload: z.unknown().optional(),
+});
 
 function encodedHeader(value: string) {
   return `=?UTF-8?B?${Buffer.from(value).toString('base64')}?=`;

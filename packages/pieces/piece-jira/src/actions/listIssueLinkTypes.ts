@@ -4,9 +4,12 @@ import { z } from 'zod';
 import { defineAction } from '../define.js';
 import { listOutput, pageInput, slicePage } from '../pagination.js';
 
-const item = z
-  .object({ id: z.string(), name: z.string(), inward: z.string(), outward: z.string() })
-  .passthrough();
+const item = z.looseObject({
+  id: z.string(),
+  name: z.string(),
+  inward: z.string(),
+  outward: z.string(),
+});
 
 export const listIssueLinkTypes = defineAction({
   slug: 'listIssueLinkTypes',

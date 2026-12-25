@@ -4,7 +4,7 @@ import { definePollingTrigger } from '../define.js';
 import { comment } from '../records.js';
 import { jqlInput, pollIssues } from './poll.js';
 
-const comments = z.object({ comments: z.array(comment) }).passthrough();
+const comments = z.looseObject({ comments: z.array(comment) });
 
 export const commentAdded = definePollingTrigger({
   slug: 'commentAdded',

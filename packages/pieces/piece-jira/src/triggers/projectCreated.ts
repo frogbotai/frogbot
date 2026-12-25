@@ -4,14 +4,12 @@ import { definePollingTrigger } from '../define.js';
 import { allValues } from '../pagination.js';
 import { newById } from './poll.js';
 
-const project = z
-  .object({
-    id: z.string(),
-    key: z.string(),
-    name: z.string(),
-    projectTypeKey: z.string().optional(),
-  })
-  .passthrough();
+const project = z.looseObject({
+  id: z.string(),
+  key: z.string(),
+  name: z.string(),
+  projectTypeKey: z.string().optional(),
+});
 
 export const projectCreated = definePollingTrigger({
   slug: 'projectCreated',

@@ -5,16 +5,14 @@ import { identifier } from '../config.js';
 import { defineAction } from '../define.js';
 import { listOutput, listPage, pageInput } from '../pagination.js';
 
-const folder = z
-  .object({
-    id: z.string(),
-    displayName: z.string().nullish(),
-    parentFolderId: z.string().nullish(),
-    childFolderCount: z.number().nullish(),
-    totalItemCount: z.number().nullish(),
-    unreadItemCount: z.number().nullish(),
-  })
-  .passthrough();
+const folder = z.looseObject({
+  id: z.string(),
+  displayName: z.string().nullish(),
+  parentFolderId: z.string().nullish(),
+  childFolderCount: z.number().nullish(),
+  totalItemCount: z.number().nullish(),
+  unreadItemCount: z.number().nullish(),
+});
 
 export const listMailFolders = defineAction({
   slug: 'listMailFolders',

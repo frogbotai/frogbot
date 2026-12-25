@@ -4,14 +4,12 @@ import { identifier } from '../config.js';
 import { definePollingTrigger } from '../define.js';
 import { newById } from './poll.js';
 
-const issueType = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    description: z.string().optional(),
-    hierarchyLevel: z.number().optional(),
-  })
-  .passthrough();
+const issueType = z.looseObject({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+  hierarchyLevel: z.number().optional(),
+});
 
 export const issueTypeCreated = definePollingTrigger({
   slug: 'issueTypeCreated',

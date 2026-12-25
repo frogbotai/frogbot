@@ -51,8 +51,8 @@ export const getIssue = defineAction({
         names: z.record(z.string(), z.string()).optional(),
         renderedFields: record.optional(),
         schema: record.optional(),
-        editmeta: z.object({ fields: record }).passthrough().optional(),
-        transitions: z.array(z.object({ name: z.string() }).passthrough()).optional(),
+        editmeta: z.looseObject({ fields: record }).optional(),
+        transitions: z.array(z.looseObject({ name: z.string() })).optional(),
       }),
       {
         path: issuePath(input.issueKey),

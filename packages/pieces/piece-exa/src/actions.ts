@@ -3,17 +3,15 @@ import { z } from 'zod';
 
 import { defineAction } from './define.js';
 
-const result = z
-  .object({
-    id: z.string().optional(),
-    url: z.string(),
-    title: z.string().nullable().optional(),
-    publishedDate: z.string().optional(),
-    author: z.string().optional(),
-    text: z.string().optional(),
-    favicon: z.string().nullish(),
-  })
-  .passthrough();
+const result = z.looseObject({
+  id: z.string().optional(),
+  url: z.string(),
+  title: z.string().nullable().optional(),
+  publishedDate: z.string().optional(),
+  author: z.string().optional(),
+  text: z.string().optional(),
+  favicon: z.string().nullish(),
+});
 
 const results = z.array(result);
 const dates = {

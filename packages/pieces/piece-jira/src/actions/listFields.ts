@@ -4,18 +4,15 @@ import { z } from 'zod';
 import { defineAction } from '../define.js';
 import { listOutput, offsetPage, pageInput } from '../pagination.js';
 
-const item = z
-  .object({
-    id: z.string(),
-    key: z.string().optional(),
-    name: z.string(),
-    schema: z
-      .object({ type: z.string(), items: z.string().optional(), custom: z.string().optional() })
-      .passthrough()
-      .optional(),
-    custom: z.boolean().optional(),
-  })
-  .passthrough();
+const item = z.looseObject({
+  id: z.string(),
+  key: z.string().optional(),
+  name: z.string(),
+  schema: z
+    .looseObject({ type: z.string(), items: z.string().optional(), custom: z.string().optional() })
+    .optional(),
+  custom: z.boolean().optional(),
+});
 
 export const listFields = defineAction({
   slug: 'listFields',

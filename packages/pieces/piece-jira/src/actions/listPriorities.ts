@@ -4,9 +4,11 @@ import { z } from 'zod';
 import { defineAction } from '../define.js';
 import { listOutput, offsetPage, pageInput } from '../pagination.js';
 
-const item = z
-  .object({ id: z.string(), name: z.string(), description: z.string().optional() })
-  .passthrough();
+const item = z.looseObject({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+});
 
 export const listPriorities = defineAction({
   slug: 'listPriorities',

@@ -25,10 +25,7 @@ const sinceCursor = z.object({ since: z.number(), seen: z.array(z.string()) });
 type SinceCursor = z.output<typeof sinceCursor>;
 
 export const polledIssue = issue.extend({
-  changelog: z
-    .object({ histories: z.array(changeHistory) })
-    .passthrough()
-    .optional(),
+  changelog: z.looseObject({ histories: z.array(changeHistory) }).optional(),
 });
 
 export type PolledIssue = z.output<typeof polledIssue>;

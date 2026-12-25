@@ -12,22 +12,18 @@ const endpoint = z.url().refine((value) => {
   return protocol === 'http:' || protocol === 'https:';
 }, 'URL must use HTTP or HTTPS.');
 
-const graphqlError = z
-  .object({
-    message: z.string(),
-    locations: z.array(z.object({ line: z.number().int(), column: z.number().int() })).optional(),
-    path: z.array(z.union([z.string(), z.number().int()])).optional(),
-    extensions: z.record(z.string(), z.unknown()).optional(),
-  })
-  .passthrough();
+const graphqlError = z.looseObject({
+  message: z.string(),
+  locations: z.array(z.object({ line: z.number().int(), column: z.number().int() })).optional(),
+  path: z.array(z.union([z.string(), z.number().int()])).optional(),
+  extensions: z.record(z.string(), z.unknown()).optional(),
+});
 
-const graphqlBody = z
-  .object({
-    data: z.unknown().optional(),
-    errors: z.array(graphqlError).optional(),
-    extensions: z.record(z.string(), z.unknown()).optional(),
-  })
-  .passthrough();
+const graphqlBody = z.looseObject({
+  data: z.unknown().optional(),
+  errors: z.array(graphqlError).optional(),
+  extensions: z.record(z.string(), z.unknown()).optional(),
+});
 
 const inputSchema = z.object({
   method: z.enum(['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'HEAD']).default('POST'),

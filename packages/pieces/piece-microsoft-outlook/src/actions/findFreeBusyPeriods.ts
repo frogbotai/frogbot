@@ -7,23 +7,17 @@ import { defineAction } from '../define.js';
 
 const slot = z.object({ dateTime: z.string(), timeZone: z.string().nullish() });
 
-const schedule = z
-  .object({
-    scheduleId: z.string(),
-    availabilityView: z.string().nullish(),
-    scheduleItems: z
-      .array(
-        z
-          .object({ status: z.string(), start: slot, end: slot, subject: z.string().nullish() })
-          .passthrough(),
-      )
-      .nullish(),
-    workingHours: z.object({}).passthrough().nullish(),
-    error: z
-      .object({ message: z.string().nullish(), responseCode: z.string().nullish() })
-      .nullish(),
-  })
-  .passthrough();
+const schedule = z.looseObject({
+  scheduleId: z.string(),
+  availabilityView: z.string().nullish(),
+  scheduleItems: z
+    .array(
+      z.looseObject({ status: z.string(), start: slot, end: slot, subject: z.string().nullish() }),
+    )
+    .nullish(),
+  workingHours: z.looseObject({}).nullish(),
+  error: z.object({ message: z.string().nullish(), responseCode: z.string().nullish() }).nullish(),
+});
 
 export const findFreeBusyPeriods = defineAction({
   slug: 'findFreeBusyPeriods',

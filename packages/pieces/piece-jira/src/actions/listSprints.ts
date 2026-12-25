@@ -4,18 +4,16 @@ import { z } from 'zod';
 import { defineAction } from '../define.js';
 import { listOutput, offsetPage, pageInput } from '../pagination.js';
 
-const item = z
-  .object({
-    id: z.number(),
-    name: z.string(),
-    state: z.string(),
-    startDate: z.string().optional(),
-    endDate: z.string().optional(),
-    completeDate: z.string().optional(),
-    goal: z.string().optional(),
-    originBoardId: z.number().optional(),
-  })
-  .passthrough();
+const item = z.looseObject({
+  id: z.number(),
+  name: z.string(),
+  state: z.string(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  completeDate: z.string().optional(),
+  goal: z.string().optional(),
+  originBoardId: z.number().optional(),
+});
 
 export const listSprints = defineAction({
   slug: 'listSprints',

@@ -5,14 +5,12 @@ import { defineAction } from '../define.js';
 import { listOutput, offsetPage, pageInput } from '../pagination.js';
 import { projectOptions } from './options.js';
 
-const item = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    statusCategory: z.string().optional(),
-    scope: z.unknown().optional(),
-  })
-  .passthrough();
+const item = z.looseObject({
+  id: z.string(),
+  name: z.string(),
+  statusCategory: z.string().optional(),
+  scope: z.unknown().optional(),
+});
 
 export const listStatuses = defineAction({
   slug: 'listStatuses',

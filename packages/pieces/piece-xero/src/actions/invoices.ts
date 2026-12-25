@@ -65,9 +65,7 @@ async function currentLineItems(
   const { Invoices } = await client.request(
     { path: `/Invoices/${invoiceId}`, tenantId, signal },
     z.object({
-      Invoices: z
-        .array(z.object({ LineItems: z.array(lineItem.passthrough()).default([]) }))
-        .min(1),
+      Invoices: z.array(z.object({ LineItems: z.array(lineItem.loose()).default([]) })).min(1),
     }),
   );
 

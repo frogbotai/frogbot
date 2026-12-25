@@ -154,7 +154,7 @@ export const deleteRecord = defineAction({
     calls.length === 1 ? 'deleted an Airtable record' : `deleted ${calls.length} Airtable records`,
   description: 'Delete a record from a table.',
   input: identifiedRecordInput,
-  output: z.object({ id: z.string(), deleted: z.boolean() }).passthrough(),
+  output: z.looseObject({ id: z.string(), deleted: z.boolean() }),
   options: recordsOptions,
   async run({ client, input, signal }) {
     return client.request({

@@ -138,14 +138,12 @@ const updatesInput = sheetInput.extend({
   valueInputOption,
 });
 
-export const updatesOutput = z
-  .object({
-    spreadsheetId: z.string().nullish(),
-    totalUpdatedRows: z.number().nullish(),
-    totalUpdatedCells: z.number().nullish(),
-    responses: z.array(updateOutput).nullish(),
-  })
-  .passthrough();
+export const updatesOutput = z.looseObject({
+  spreadsheetId: z.string().nullish(),
+  totalUpdatedRows: z.number().nullish(),
+  totalUpdatedCells: z.number().nullish(),
+  responses: z.array(updateOutput).nullish(),
+});
 
 export const updateRows = defineAction({
   slug: 'updateRows',

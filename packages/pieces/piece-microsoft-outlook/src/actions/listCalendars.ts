@@ -3,15 +3,13 @@ import { z } from 'zod';
 
 import { defineAction } from '../define.js';
 
-const calendar = z
-  .object({
-    id: z.string(),
-    name: z.string().nullish(),
-    isDefaultCalendar: z.boolean().nullish(),
-    canEdit: z.boolean().nullish(),
-    owner: z.object({ name: z.string().nullish(), address: z.string().nullish() }).nullish(),
-  })
-  .passthrough();
+const calendar = z.looseObject({
+  id: z.string(),
+  name: z.string().nullish(),
+  isDefaultCalendar: z.boolean().nullish(),
+  canEdit: z.boolean().nullish(),
+  owner: z.object({ name: z.string().nullish(), address: z.string().nullish() }).nullish(),
+});
 
 export const listCalendars = defineAction({
   slug: 'listCalendars',

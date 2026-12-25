@@ -5,17 +5,14 @@ import { defineAction } from '../define.js';
 import { listOutput, offsetPage, pageInput } from '../pagination.js';
 import { projectOptions } from './options.js';
 
-const item = z
-  .object({
-    id: z.number(),
-    name: z.string(),
-    type: z.string().optional(),
-    location: z
-      .object({ projectId: z.number().optional(), projectKey: z.string().optional() })
-      .passthrough()
-      .optional(),
-  })
-  .passthrough();
+const item = z.looseObject({
+  id: z.number(),
+  name: z.string(),
+  type: z.string().optional(),
+  location: z
+    .looseObject({ projectId: z.number().optional(), projectKey: z.string().optional() })
+    .optional(),
+});
 
 export const listBoards = defineAction({
   slug: 'listBoards',

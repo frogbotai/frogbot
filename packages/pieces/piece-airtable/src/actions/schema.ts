@@ -31,7 +31,7 @@ export const createBase = defineAction({
       : `created ${calls.length} Airtable bases`,
   description: 'Create a base with its initial table structure.',
   input: createBaseInput,
-  output: z.object({ id: z.string(), tables: z.array(tableSchema) }).passthrough(),
+  output: z.looseObject({ id: z.string(), tables: z.array(tableSchema) }),
   async run({ client, input, signal }) {
     return client.request({
       method: 'POST',

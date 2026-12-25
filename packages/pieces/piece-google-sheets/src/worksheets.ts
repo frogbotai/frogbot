@@ -13,15 +13,13 @@ const createSpreadsheetInput = z.object({
   folderId: z.string().min(1).optional(),
 });
 
-export const spreadsheetOutput = z
-  .object({
-    id: z.string(),
-    name: z.string().nullish(),
-    webViewLink: z.string().nullish(),
-    createdTime: z.string().nullish(),
-    modifiedTime: z.string().nullish(),
-  })
-  .passthrough();
+export const spreadsheetOutput = z.looseObject({
+  id: z.string(),
+  name: z.string().nullish(),
+  webViewLink: z.string().nullish(),
+  createdTime: z.string().nullish(),
+  modifiedTime: z.string().nullish(),
+});
 
 export const createSpreadsheet = defineAction({
   slug: 'createSpreadsheet',

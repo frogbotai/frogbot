@@ -6,15 +6,13 @@ import { listOutput, offsetPage, pageInput } from '../pagination.js';
 import { issuePath, user } from '../records.js';
 import { issueOptions } from './options.js';
 
-const item = z
-  .object({
-    id: z.string(),
-    author: user.optional(),
-    comment: z.unknown().optional(),
-    started: z.string().optional(),
-    timeSpentSeconds: z.number().optional(),
-  })
-  .passthrough();
+const item = z.looseObject({
+  id: z.string(),
+  author: user.optional(),
+  comment: z.unknown().optional(),
+  started: z.string().optional(),
+  timeSpentSeconds: z.number().optional(),
+});
 
 export const listWorklogs = defineAction({
   slug: 'listWorklogs',

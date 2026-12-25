@@ -7,29 +7,27 @@ const address = z.object({
   emailAddress: z.object({ name: z.string().nullish(), address: z.string().nullish() }).nullish(),
 });
 
-export const message = z
-  .object({
-    id: z.string(),
-    subject: z.string().nullish(),
-    from: address.nullish(),
-    sender: address.nullish(),
-    toRecipients: z.array(address).nullish(),
-    ccRecipients: z.array(address).nullish(),
-    bccRecipients: z.array(address).nullish(),
-    replyTo: z.array(address).nullish(),
-    receivedDateTime: z.string().nullish(),
-    sentDateTime: z.string().nullish(),
-    conversationId: z.string().nullish(),
-    parentFolderId: z.string().nullish(),
-    bodyPreview: z.string().nullish(),
-    body: z.object({ contentType: z.string().nullish(), content: z.string().nullish() }).nullish(),
-    categories: z.array(z.string()).nullish(),
-    hasAttachments: z.boolean().nullish(),
-    isRead: z.boolean().nullish(),
-    isDraft: z.boolean().nullish(),
-    webLink: z.string().nullish(),
-  })
-  .passthrough();
+export const message = z.looseObject({
+  id: z.string(),
+  subject: z.string().nullish(),
+  from: address.nullish(),
+  sender: address.nullish(),
+  toRecipients: z.array(address).nullish(),
+  ccRecipients: z.array(address).nullish(),
+  bccRecipients: z.array(address).nullish(),
+  replyTo: z.array(address).nullish(),
+  receivedDateTime: z.string().nullish(),
+  sentDateTime: z.string().nullish(),
+  conversationId: z.string().nullish(),
+  parentFolderId: z.string().nullish(),
+  bodyPreview: z.string().nullish(),
+  body: z.object({ contentType: z.string().nullish(), content: z.string().nullish() }).nullish(),
+  categories: z.array(z.string()).nullish(),
+  hasAttachments: z.boolean().nullish(),
+  isRead: z.boolean().nullish(),
+  isDraft: z.boolean().nullish(),
+  webLink: z.string().nullish(),
+});
 
 export type Message = z.output<typeof message>;
 

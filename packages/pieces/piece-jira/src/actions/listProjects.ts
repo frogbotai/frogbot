@@ -5,16 +5,14 @@ import { defineAction } from '../define.js';
 import { listOutput, offsetPage, pageInput } from '../pagination.js';
 import { user } from '../records.js';
 
-const item = z
-  .object({
-    id: z.string(),
-    key: z.string(),
-    name: z.string(),
-    projectTypeKey: z.string().optional(),
-    description: z.string().optional(),
-    lead: user.optional(),
-  })
-  .passthrough();
+const item = z.looseObject({
+  id: z.string(),
+  key: z.string(),
+  name: z.string(),
+  projectTypeKey: z.string().optional(),
+  description: z.string().optional(),
+  lead: user.optional(),
+});
 
 export const listProjects = defineAction({
   slug: 'listProjects',

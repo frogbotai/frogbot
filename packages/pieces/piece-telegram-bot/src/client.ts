@@ -2,14 +2,12 @@ import { z } from 'zod';
 
 import { telegramBotAuth } from './config.js';
 
-const telegramResponse = z
-  .object({
-    ok: z.boolean(),
-    result: z.unknown().optional(),
-    error_code: z.number().optional(),
-    description: z.string().optional(),
-  })
-  .passthrough();
+const telegramResponse = z.looseObject({
+  ok: z.boolean(),
+  result: z.unknown().optional(),
+  error_code: z.number().optional(),
+  description: z.string().optional(),
+});
 
 export type TelegramResponse = z.output<typeof telegramResponse>;
 

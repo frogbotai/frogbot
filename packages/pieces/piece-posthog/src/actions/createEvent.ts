@@ -15,7 +15,7 @@ const inputSchema = z.object({
   category: z.string().optional(),
 });
 
-const output = z.object({ status: z.number() }).passthrough();
+const output = z.looseObject({ status: z.number() });
 
 export const createEvent = defineAction({
   slug: 'createEvent',

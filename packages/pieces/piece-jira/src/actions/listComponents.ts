@@ -7,14 +7,12 @@ import { listOutput, offsetPage, pageInput } from '../pagination.js';
 import { user } from '../records.js';
 import { projectOptions } from './options.js';
 
-const item = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    description: z.string().optional(),
-    lead: user.optional(),
-  })
-  .passthrough();
+const item = z.looseObject({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+  lead: user.optional(),
+});
 
 export const listComponents = defineAction({
   slug: 'listComponents',

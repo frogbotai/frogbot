@@ -4,22 +4,20 @@ import { z } from 'zod';
 import { defineAction } from '../define.js';
 import { listOutput, listPage, pageInput } from '../pagination.js';
 
-const contact = z
-  .object({
-    id: z.string(),
-    displayName: z.string().nullish(),
-    givenName: z.string().nullish(),
-    surname: z.string().nullish(),
-    emailAddresses: z
-      .array(z.object({ name: z.string().nullish(), address: z.string().nullish() }))
-      .nullish(),
-    businessPhones: z.array(z.string()).nullish(),
-    mobilePhone: z.string().nullish(),
-    companyName: z.string().nullish(),
-    jobTitle: z.string().nullish(),
-    lastModifiedDateTime: z.string().nullish(),
-  })
-  .passthrough();
+const contact = z.looseObject({
+  id: z.string(),
+  displayName: z.string().nullish(),
+  givenName: z.string().nullish(),
+  surname: z.string().nullish(),
+  emailAddresses: z
+    .array(z.object({ name: z.string().nullish(), address: z.string().nullish() }))
+    .nullish(),
+  businessPhones: z.array(z.string()).nullish(),
+  mobilePhone: z.string().nullish(),
+  companyName: z.string().nullish(),
+  jobTitle: z.string().nullish(),
+  lastModifiedDateTime: z.string().nullish(),
+});
 
 export const listContacts = defineAction({
   slug: 'listContacts',

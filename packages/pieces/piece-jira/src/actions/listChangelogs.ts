@@ -5,9 +5,7 @@ import { defineAction } from '../define.js';
 import { listOutput, pageInput, tokenPage } from '../pagination.js';
 import { changeHistory } from '../records.js';
 
-const item = z
-  .object({ issueId: z.string(), changeHistories: z.array(changeHistory) })
-  .passthrough();
+const item = z.looseObject({ issueId: z.string(), changeHistories: z.array(changeHistory) });
 
 export const listChangelogs = defineAction({
   slug: 'listChangelogs',

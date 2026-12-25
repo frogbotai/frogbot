@@ -324,14 +324,12 @@ export const getChatMember = telegramAction({
 });
 
 const getFileOutput = z.object({
-  fileInfo: z
-    .object({
-      file_id: z.string(),
-      file_unique_id: z.string(),
-      file_size: z.number().optional(),
-      file_path: z.string().optional(),
-    })
-    .passthrough(),
+  fileInfo: z.looseObject({
+    file_id: z.string(),
+    file_unique_id: z.string(),
+    file_size: z.number().optional(),
+    file_path: z.string().optional(),
+  }),
   fileUrl: z.string().optional(),
   fileContentBase64: z.string().optional(),
 });

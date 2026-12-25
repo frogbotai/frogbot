@@ -10,14 +10,12 @@ const inputSchema = z.object({
   isDemo: z.boolean().optional(),
 });
 
-const output = z
-  .object({
-    id: z.number().int(),
-    uuid: z.string(),
-    name: z.string(),
-    api_token: z.string(),
-  })
-  .passthrough();
+const output = z.looseObject({
+  id: z.number().int(),
+  uuid: z.string(),
+  name: z.string(),
+  api_token: z.string(),
+});
 
 export const createProject = defineAction({
   slug: 'createProject',

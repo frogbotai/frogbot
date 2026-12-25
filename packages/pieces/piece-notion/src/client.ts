@@ -64,8 +64,7 @@ export function createNotionClient({ auth }: { auth: unknown }) {
 
     if (!response.ok) {
       const detail = z
-        .object({ message: z.string().optional(), code: z.string().optional() })
-        .passthrough()
+        .looseObject({ message: z.string().optional(), code: z.string().optional() })
         .safeParse(value);
 
       throw new NotionApiError(

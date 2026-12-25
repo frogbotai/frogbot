@@ -6,16 +6,14 @@ import { defineAction } from '../define.js';
 import { listOutput, offsetPage, pageInput } from '../pagination.js';
 import { projectOptions } from './options.js';
 
-const item = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    released: z.boolean().optional(),
-    archived: z.boolean().optional(),
-    releaseDate: z.string().optional(),
-    startDate: z.string().optional(),
-  })
-  .passthrough();
+const item = z.looseObject({
+  id: z.string(),
+  name: z.string(),
+  released: z.boolean().optional(),
+  archived: z.boolean().optional(),
+  releaseDate: z.string().optional(),
+  startDate: z.string().optional(),
+});
 
 export const listVersions = defineAction({
   slug: 'listVersions',

@@ -4,12 +4,10 @@ export const chatId = z.union([z.string(), z.number()]).meta({ label: 'Chat ID' 
 export const messageId = z.number().int().meta({ label: 'Message ID' });
 export const parseMode = z.enum(['MarkdownV2', 'HTML', 'None']).default('MarkdownV2');
 export const replyMarkup = z.record(z.string(), z.json()).optional();
-export const response = z
-  .object({
-    ok: z.literal(true),
-    result: z.unknown().optional(),
-  })
-  .passthrough();
+export const response = z.looseObject({
+  ok: z.literal(true),
+  result: z.unknown().optional(),
+});
 
 export const messageOptions = {
   messageThreadId: z.number().int().optional(),

@@ -18,15 +18,13 @@ const listPagesOutput = z.object({
   pagination,
 });
 
-const pageMarkdown = z
-  .object({
-    object: z.literal('page_markdown'),
-    id: z.string(),
-    markdown: z.string(),
-    truncated: z.boolean(),
-    unknown_block_ids: z.array(z.string()).default([]),
-  })
-  .passthrough();
+const pageMarkdown = z.looseObject({
+  object: z.literal('page_markdown'),
+  id: z.string(),
+  markdown: z.string(),
+  truncated: z.boolean(),
+  unknown_block_ids: z.array(z.string()).default([]),
+});
 
 const pageUrlId = /([0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:[?#].*)?$/i;
 

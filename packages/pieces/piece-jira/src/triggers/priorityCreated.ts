@@ -4,9 +4,11 @@ import { definePollingTrigger } from '../define.js';
 import { allValues } from '../pagination.js';
 import { newById } from './poll.js';
 
-const priority = z
-  .object({ id: z.string(), name: z.string(), description: z.string().optional() })
-  .passthrough();
+const priority = z.looseObject({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+});
 
 export const priorityCreated = definePollingTrigger({
   slug: 'priorityCreated',

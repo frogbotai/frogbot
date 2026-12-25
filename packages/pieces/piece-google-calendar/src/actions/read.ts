@@ -51,17 +51,15 @@ const listInput = z
     path: ['endDate'],
   });
 
-const listOutput = z
-  .object({
-    kind: z.string().nullish(),
-    etag: z.string().nullish(),
-    summary: z.string().nullish(),
-    timeZone: z.string().nullish(),
-    nextPageToken: z.string().nullish(),
-    nextSyncToken: z.string().nullish(),
-    items: z.array(eventOutput).optional(),
-  })
-  .passthrough();
+const listOutput = z.looseObject({
+  kind: z.string().nullish(),
+  etag: z.string().nullish(),
+  summary: z.string().nullish(),
+  timeZone: z.string().nullish(),
+  nextPageToken: z.string().nullish(),
+  nextSyncToken: z.string().nullish(),
+  items: z.array(eventOutput).optional(),
+});
 
 export const listEvents = defineAction({
   slug: 'listEvents',
@@ -115,33 +113,31 @@ const freeBusyInput = z
   });
 
 const freeBusyError = z.object({ domain: z.string().nullish(), reason: z.string().nullish() });
-const freeBusyOutput = z
-  .object({
-    kind: z.string().nullish(),
-    timeMin: z.string().nullish(),
-    timeMax: z.string().nullish(),
-    calendars: z
-      .record(
-        z.string(),
-        z.object({
-          busy: z
-            .array(z.object({ start: z.string().nullish(), end: z.string().nullish() }))
-            .optional(),
-          errors: z.array(freeBusyError).optional(),
-        }),
-      )
-      .optional(),
-    groups: z
-      .record(
-        z.string(),
-        z.object({
-          calendars: z.array(z.string()).optional(),
-          errors: z.array(freeBusyError).optional(),
-        }),
-      )
-      .optional(),
-  })
-  .passthrough();
+const freeBusyOutput = z.looseObject({
+  kind: z.string().nullish(),
+  timeMin: z.string().nullish(),
+  timeMax: z.string().nullish(),
+  calendars: z
+    .record(
+      z.string(),
+      z.object({
+        busy: z
+          .array(z.object({ start: z.string().nullish(), end: z.string().nullish() }))
+          .optional(),
+        errors: z.array(freeBusyError).optional(),
+      }),
+    )
+    .optional(),
+  groups: z
+    .record(
+      z.string(),
+      z.object({
+        calendars: z.array(z.string()).optional(),
+        errors: z.array(freeBusyError).optional(),
+      }),
+    )
+    .optional(),
+});
 
 export const findFreeBusyPeriods = defineAction({
   slug: 'findFreeBusyPeriods',

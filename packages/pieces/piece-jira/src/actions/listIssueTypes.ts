@@ -5,16 +5,14 @@ import { defineAction } from '../define.js';
 import { listOutput, pageInput, slicePage } from '../pagination.js';
 import { projectOptions } from './options.js';
 
-const item = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    description: z.string().optional(),
-    subtask: z.boolean().optional(),
-    hierarchyLevel: z.number().optional(),
-    scope: z.unknown().optional(),
-  })
-  .passthrough();
+const item = z.looseObject({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+  subtask: z.boolean().optional(),
+  hierarchyLevel: z.number().optional(),
+  scope: z.unknown().optional(),
+});
 
 export const listIssueTypes = defineAction({
   slug: 'listIssueTypes',
