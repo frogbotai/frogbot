@@ -22,7 +22,11 @@ import {
 import { canTrash } from '../trashAccess.js';
 import { buildViewColumns } from '../viewColumns.js';
 import { resolveViewSetup } from '../viewSetup.js';
-import { BoardViewClient, type BoardViewClientProps } from './BoardView.client.js';
+import {
+  type BoardCardProps,
+  type BoardColumnHeaderProps,
+  BoardViewClient,
+} from './BoardView.client.js';
 import { type BoardPreferenceValue, getBoardColumnState, resolveBoardSort } from './data.js';
 import { getInlineAdd } from './inlineAdd.js';
 
@@ -180,14 +184,8 @@ export async function BoardView(input: AdminViewServerProps) {
           ...(board.inlineAdd === false ? { inline: false } : {}),
         }}
         canUpdate={Boolean(permissions?.update && canUpdateField(permissions.fields, groupBy))}
-        Card={resolve<
-          NonNullable<BoardViewClientProps['Card']> extends ComponentType<infer P> ? P : never
-        >(board.components?.Card)}
-        ColumnHeader={resolve<
-          NonNullable<BoardViewClientProps['ColumnHeader']> extends ComponentType<infer P>
-            ? P
-            : never
-        >(board.components?.ColumnHeader)}
+        Card={resolve<BoardCardProps>(board.components?.Card)}
+        ColumnHeader={resolve<BoardColumnHeaderProps>(board.components?.ColumnHeader)}
       />
     </CollectionViewShell>
   );
