@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth, useConfig } from '@payloadcms/ui';
-import { type RefObject, useEffect, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { canUpdateField } from '../fieldPermissions.js';
@@ -10,6 +10,7 @@ import { DoneCheck } from '../records/DoneCheck.client.js';
 import { getUseAsDone } from '../records/state.js';
 import { useLiveRefresh } from '../records/useLiveRefresh.js';
 import { useToggleDone } from '../records/useRecordState.js';
+import { useRowsChange } from './useRowsChange.js';
 
 type Host = { element: HTMLElement; id: string };
 
@@ -80,23 +81,21 @@ export function ListDoneChecks({
     useAsDone,
   });
 
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container || !useAsDone) return;
+  useRowsChange(
+    containerRef,
+    useCallback(
+      (container) => {
+        if (!useAsDone) return;
 
-    const update = () =>
-      setHosts((current) => {
-        const next = findHosts(container, titleCell);
+        setHosts((current) => {
+          const next = findHosts(container, titleCell);
 
-        return sameHosts(current, next) ? current : next;
-      });
-
-    update();
-    const observer = new MutationObserver(update);
-    observer.observe(container, { childList: true, subtree: true });
-
-    return () => observer.disconnect();
-  }, [containerRef, titleCell, useAsDone]);
+          return sameHosts(current, next) ? current : next;
+        });
+      },
+      [titleCell, useAsDone],
+    ),
+  );
 
   const key = doneIds.join('\n');
 

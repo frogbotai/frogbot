@@ -1,6 +1,8 @@
 'use client';
 
-import { type RefObject, useEffect, useLayoutEffect, useState } from 'react';
+import { type RefObject, useCallback, useLayoutEffect, useState } from 'react';
+
+import { useRowsChange } from './useRowsChange.js';
 
 const ORDER = ['more', 'add', 'subtotal'] as const;
 
@@ -58,22 +60,16 @@ export function useContainerTable(
 ): HTMLTableElement | null {
   const [table, setTable] = useState<HTMLTableElement | null>(null);
 
-  useEffect(() => {
-    const container = containerRef.current;
-
-    if (!container) return;
-
-    const update = () =>
-      setTable(container.querySelector<HTMLTableElement>('.table:not(.table--drag-preview) table'));
-
-    update();
-
-    const observer = new MutationObserver(update);
-
-    observer.observe(container, { childList: true, subtree: true });
-
-    return () => observer.disconnect();
-  }, [containerRef]);
+  useRowsChange(
+    containerRef,
+    useCallback(
+      (container) =>
+        setTable(
+          container.querySelector<HTMLTableElement>('.table:not(.table--drag-preview) table'),
+        ),
+      [],
+    ),
+  );
 
   return table;
 }

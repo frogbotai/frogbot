@@ -14,12 +14,13 @@ import {
 } from '@payloadcms/ui';
 import type { SummaryOperation } from 'frogbot';
 import type { ClientField, Where } from 'payload';
-import { type RefObject, useEffect, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useRecordDateContext } from '../../../fields/ViewerTime/index.client.js';
 import { patchPreference } from '../../preferences.js';
 import { headerAccessor } from '../grid/grid.js';
+import { useRowsChange } from '../useRowsChange.js';
 import { GroupSubtotals } from './GroupSubtotals.client.js';
 import {
   buildSummaryRequest,
@@ -79,29 +80,21 @@ function readTarget(container: HTMLElement): TableTarget | null {
 function useTableTarget(containerRef: RefObject<HTMLElement | null>): TableTarget | null {
   const [target, setTarget] = useState<TableTarget | null>(null);
 
-  useEffect(() => {
-    const container = containerRef.current;
+  useRowsChange(
+    containerRef,
+    useCallback(
+      (container) =>
+        setTarget((current) => {
+          const next = readTarget(container);
 
-    if (!container) return;
-
-    const update = () =>
-      setTarget((current) => {
-        const next = readTarget(container);
-
-        return current?.table === next?.table &&
-          current?.accessors.join('\n') === next?.accessors.join('\n')
-          ? current
-          : next;
-      });
-
-    update();
-
-    const observer = new MutationObserver(update);
-
-    observer.observe(container, { childList: true, subtree: true });
-
-    return () => observer.disconnect();
-  }, [containerRef]);
+          return current?.table === next?.table &&
+            current?.accessors.join('\n') === next?.accessors.join('\n')
+            ? current
+            : next;
+        }),
+      [],
+    ),
+  );
 
   return target;
 }

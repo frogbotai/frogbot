@@ -3,11 +3,12 @@
 import { useConfig, useTranslation } from '@payloadcms/ui';
 import type { SummaryOperation } from 'frogbot';
 import type { ClientField } from 'payload';
-import { type RefObject, useEffect, useState } from 'react';
+import { type RefObject, useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useRecordDateContext } from '../../../fields/ViewerTime/index.client.js';
 import { useTableSlot } from '../tableSlot.js';
+import { useRowsChange } from '../useRowsChange.js';
 import {
   buildSubtotalRequest,
   formatSummary,
@@ -51,26 +52,18 @@ function sameSections(a: Section[], b: Section[]): boolean {
 function useSections(containerRef: RefObject<HTMLElement | null>): Section[] {
   const [sections, setSections] = useState<Section[]>([]);
 
-  useEffect(() => {
-    const container = containerRef.current;
+  useRowsChange(
+    containerRef,
+    useCallback(
+      (container) =>
+        setSections((current) => {
+          const next = readSections(container);
 
-    if (!container) return;
-
-    const update = () =>
-      setSections((current) => {
-        const next = readSections(container);
-
-        return sameSections(current, next) ? current : next;
-      });
-
-    update();
-
-    const observer = new MutationObserver(update);
-
-    observer.observe(container, { childList: true, subtree: true });
-
-    return () => observer.disconnect();
-  }, [containerRef]);
+          return sameSections(current, next) ? current : next;
+        }),
+      [],
+    ),
+  );
 
   return sections;
 }

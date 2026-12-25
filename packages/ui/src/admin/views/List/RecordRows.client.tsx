@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, type RefObject, useEffect, useMemo, useRef } from 'react';
+import { type ReactNode, type RefObject, useCallback, useMemo, useRef } from 'react';
 
 import { useRecordPanel } from '../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../panel/recordSteps.js';
@@ -9,36 +9,29 @@ import { CellEditing } from './cellEdit/CellEditing.client.js';
 import { CellToggleProvider } from './cellEdit/CellToggle.client.js';
 import { useRangeSelect } from './grid/useRangeSelect.js';
 import { ListDoneChecks } from './ListDoneChecks.client.js';
+import { useRowsChange } from './useRowsChange.js';
 
-function useRecordRows(doneIds: string[] | undefined) {
+function useRecordRows(done: Set<string>) {
   const ref = useRef<HTMLDivElement>(null);
-  const key = doneIds?.join('\n') ?? '';
   const { openId } = useRecordPanel();
 
-  useEffect(() => {
-    const container = ref.current;
-    if (!container) return;
-    const done = new Set(key ? key.split('\n') : []);
+  useRowsChange(
+    ref,
+    useCallback(
+      (container) =>
+        container
+          .querySelectorAll<HTMLElement>('.table:not(.table--drag-preview) tbody > tr')
+          .forEach((row) => {
+            const id = rowRecordId(row);
+            row.toggleAttribute('data-done', id !== undefined && done.has(id));
+            row.toggleAttribute('data-selected', id !== undefined && id === openId);
 
-    const mark = () => {
-      container
-        .querySelectorAll<HTMLElement>('.table:not(.table--drag-preview) tbody > tr')
-        .forEach((row) => {
-          const id = rowRecordId(row);
-          row.toggleAttribute('data-done', id !== undefined && done.has(id));
-          row.toggleAttribute('data-selected', id !== undefined && id === openId);
-
-          if (id !== undefined && id === openId) row.setAttribute('aria-current', 'true');
-          else row.removeAttribute('aria-current');
-        });
-    };
-
-    mark();
-    const observer = new MutationObserver(mark);
-    observer.observe(container, { childList: true, subtree: true });
-
-    return () => observer.disconnect();
-  }, [key, openId]);
+            if (id !== undefined && id === openId) row.setAttribute('aria-current', 'true');
+            else row.removeAttribute('aria-current');
+          }),
+      [done, openId],
+    ),
+  );
 
   return ref;
 }
@@ -69,11 +62,11 @@ export function RecordRows({
   footer?: (containerRef: RefObject<HTMLDivElement | null>) => ReactNode;
   cellValues?: Record<string, Record<string, unknown>>;
 }) {
-  const ref = useRecordRows(doneIds);
-
-  useRangeSelect(ref);
   const key = doneIds?.join('\n') ?? '';
   const done = useMemo(() => new Set(key ? key.split('\n') : []), [key]);
+  const ref = useRecordRows(done);
+
+  useRangeSelect(ref);
 
   return (
     <DoneRecordsProvider value={done}>

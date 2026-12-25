@@ -32,6 +32,7 @@ import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { headerAccessor } from './grid/grid.js';
 import type { InlineAddSetup } from './inlineAddFields.js';
 import { useTableSlot } from './tableSlot.js';
+import { useRowsChange } from './useRowsChange.js';
 
 const baseClass = 'fb-list-add';
 
@@ -54,35 +55,27 @@ function readColumns(table: HTMLTableElement, titlePath: string): Columns {
 function useTable(containerRef: RefObject<HTMLElement | null>, titlePath: string) {
   const [target, setTarget] = useState<{ columns: Columns; table: HTMLTableElement } | null>(null);
 
-  useEffect(() => {
-    const container = containerRef.current;
+  useRowsChange(
+    containerRef,
+    useCallback(
+      (container) => {
+        const table = container.querySelector<HTMLTableElement>(TABLE);
 
-    if (!container) return;
+        setTarget((current) => {
+          if (!table) return null;
 
-    const update = () => {
-      const table = container.querySelector<HTMLTableElement>(TABLE);
+          const columns = readColumns(table, titlePath);
 
-      setTarget((current) => {
-        if (!table) return null;
-
-        const columns = readColumns(table, titlePath);
-
-        return current?.table === table &&
-          current.columns.lead === columns.lead &&
-          current.columns.rest === columns.rest
-          ? current
-          : { columns, table };
-      });
-    };
-
-    update();
-
-    const observer = new MutationObserver(update);
-
-    observer.observe(container, { childList: true, subtree: true });
-
-    return () => observer.disconnect();
-  }, [containerRef, titlePath]);
+          return current?.table === table &&
+            current.columns.lead === columns.lead &&
+            current.columns.rest === columns.rest
+            ? current
+            : { columns, table };
+        });
+      },
+      [titlePath],
+    ),
+  );
 
   return target;
 }
