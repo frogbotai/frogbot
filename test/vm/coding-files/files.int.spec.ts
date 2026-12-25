@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import type {
   EditResult,
   GlobResult,
@@ -20,7 +20,7 @@ import { usersSlug, vmState } from './shared.js';
 
 const dirname = fileURLToPath(new URL('.', import.meta.url));
 
-type User = NonNullable<Parameters<FrogBotInstance['vm']['get']>[0]['user']>;
+type User = NonNullable<Parameters<FrogBot['vm']['get']>[0]['user']>;
 
 type Ctx = Parameters<ReturnType<typeof read>['execute']>[1];
 
@@ -30,7 +30,7 @@ let calls = 0;
 
 describe('coding tools: files', () => {
   let booted: BootedFrogBot;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let owner: User;
   let chatId: string | number;
 

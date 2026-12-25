@@ -509,12 +509,10 @@ describe('jobs:run lifecycle', () => {
     expect(error).toHaveBeenCalledWith('[frogbot] jobs:run failed: cleanup failure');
   });
 
-  it.each([['--help'], ['--limit=-1'], ['--cron=invalid']])(
+  it.each([['--limit=-1'], ['--cron=invalid']])(
     'handles %j without initializing resources',
     async (arg) => {
-      const code = arg === '--help' ? 0 : 2;
-
-      expect(await outcome(jobsRun([arg]))).toEqual(new Error(`exit:${code}`));
+      expect(await outcome(jobsRun([arg]))).toEqual(new Error('exit:2'));
 
       expect(mocks.loadConfig).not.toHaveBeenCalled();
       expect(mocks.payload.init).not.toHaveBeenCalled();

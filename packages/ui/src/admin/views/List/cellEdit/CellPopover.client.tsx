@@ -1,5 +1,7 @@
 'use client';
 
+import './CellPopover.css';
+
 import * as Popover from '@radix-ui/react-popover';
 import type { ReactNode } from 'react';
 

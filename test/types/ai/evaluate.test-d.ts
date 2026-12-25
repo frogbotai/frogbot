@@ -4,11 +4,11 @@ import type {
   EvaluateOpts,
   EvaluateResult,
   EvaluationQuestion,
-  FrogBotInstance,
+  FrogBot,
 } from 'frogbot';
 import { expectTypeOf } from 'vitest';
 
-declare const frogbot: FrogBotInstance;
+declare const frogbot: FrogBot;
 
 declare module 'frogbot' {
   export interface GeneratedTypes {

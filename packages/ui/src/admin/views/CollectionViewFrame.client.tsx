@@ -15,17 +15,18 @@ import {
 import type { ViewTypes } from 'payload';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useDelayedFlag } from '../../hooks/use-delayed-flag.js';
 import { type ViewTab, ViewTabs } from '../elements/ViewTabs/index.client.js';
 import { CreateDefaultsProvider } from './controls/createDefaults.client.js';
 import { CreateRecordButton } from './controls/CreateRecordButton.client.js';
-import type { ViewDefaults } from './controls/toolbarState.js';
 import { ViewControls, type ViewControlsProps } from './controls/ViewControls.client.js';
+import type { FrameSlots } from './frame.js';
 import { ListSkeleton } from './List/ListSkeleton.js';
 import { RecordPanel } from './panel/RecordPanel.client.js';
-import { RecordPanelProvider, useRecordPanel } from './panel/RecordPanelProvider.client.js';
+import { useRecordPanel } from './panel/recordPanelContext.client.js';
+import { RecordPanelProvider } from './panel/RecordPanelProvider.client.js';
 import { useRecordLinks } from './panel/useRecordLinks.js';
 import { SaveStatus } from './records/SaveStatus.client.js';
-import { useDelayedFlag } from './records/useViewRecords.js';
 import { PROGRESS_DELAY } from './states/useViewStates.js';
 import { ViewLoadingContext } from './states/ViewLoading.js';
 import { ViewSlotsContext } from './states/ViewSlots.js';
@@ -33,57 +34,32 @@ import { useMeasuredViewWidth, ViewWidthContext } from './viewWidth.js';
 
 const baseClass = 'collection-view';
 
-export type CollectionViewFrameProps = {
-  AfterList?: ReactNode;
-  AfterListTable?: ReactNode;
-  BeforeList?: ReactNode;
-  BeforeListTable?: ReactNode;
+export type CollectionViewFrameProps = FrameSlots & {
   children: ReactNode;
   collectionSlug: string;
   /** Payload list controls props the list view passes through, such as rendered filters. */
   controls?: Partial<ViewControlsProps>;
-  /** The collection's own `CreateButton`, in place of the create button named for the record. */
-  CreateButton?: ReactNode;
-  /** The create button's label, `New task`. */
-  createLabel: string;
-  Description?: ReactNode;
   /** The view's own choices for the toolbar's `Display` menu, such as the list's row height. */
   displayOptions?: ReactNode;
   enableColumns: boolean;
   enableSort?: boolean;
   /** Below the view, such as the list's page controls. */
   Footer?: ReactNode;
-  hasCreateButton: boolean;
   hasCreatePermission: boolean;
   hasDeletePermission: boolean;
-  /** The view's own `Loading` component, for client views to show in place of their skeleton. */
-  CustomLoading?: ReactNode;
-  /** The view's own `NoResults` component, for client views that say why they're empty. */
-  CustomNoResults?: ReactNode;
   isEmpty: boolean;
   /** Collection actions for the toolbar's menu, such as AI bulk runs. View actions go in `viewMenuItems`. */
   listMenuItems?: ReactNode[];
   manualSortField?: string;
-  newDocumentURL: string;
-  NoResults: ReactNode;
   /**
    * The bulk selection, such as the list's count and bulk actions. While it renders anything, it
    * replaces the toolbar row in place, so the tabs and rows never move.
    */
   Selection?: ReactNode;
-  tabs: ViewTab[];
   title?: string;
   /** At the end of the tabs row (beside the title in Trash), such as the list's Bulk upload. */
   TitleActions?: ReactNode[];
-  Toolbar?: ReactNode[];
   type: string;
-  /** The view's own sort and grouping, which the toolbar's clear buttons return to. */
-  viewDefaults?: ViewDefaults;
-  /**
-   * The active view's own actions, such as Reset to default, at the end of the toolbar's `More
-   * options` menu after the collection's actions.
-   */
-  viewMenuItems?: ReactNode[];
   viewType?: ViewTypes;
 };
 
@@ -107,7 +83,6 @@ export function CollectionViewFrame(props: CollectionViewFrameProps) {
 function useLoadingTab(pathname: string) {
   const { isTransitioning } = useRouteTransition();
   const [tab, setTab] = useState<ViewTab>();
-  const seen = useRef(false);
   const skeleton = useDelayedFlag(Boolean(tab?.columns) && isTransitioning, PROGRESS_DELAY);
 
   useEffect(() => {
@@ -115,11 +90,7 @@ function useLoadingTab(pathname: string) {
   }, [pathname]);
 
   useEffect(() => {
-    if (isTransitioning) seen.current = true;
-    else if (seen.current) {
-      seen.current = false;
-      setTab(undefined);
-    }
+    if (!isTransitioning) setTab(undefined);
   }, [isTransitioning]);
 
   return { skeleton: skeleton && Boolean(tab?.columns), start: setTab, tab };

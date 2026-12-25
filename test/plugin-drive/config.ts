@@ -1,5 +1,5 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import { drivePlugin } from '@frogbotai/plugin-drive';
+import { drivePlugin, driveTools } from '@frogbotai/plugin-drive';
 import type { CollectionConfig } from 'frogbot';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
@@ -41,7 +41,13 @@ export default await buildTestConfig({
   admin: { user: 'users' },
   ai: { defaultModel: 'openai/gpt-5.4-mini', providers: { openai: { apiKey: 'test-key' } } },
   agents: [
-    { slug: 'general', model: 'openai/gpt-5.4-mini', instructions: 'Help.', access: () => true },
+    {
+      slug: 'general',
+      model: 'openai/gpt-5.4-mini',
+      instructions: 'Help.',
+      tools: [...driveTools],
+      access: () => true,
+    },
   ],
   collections: [Users, Files],
   plugins: [

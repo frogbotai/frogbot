@@ -91,7 +91,9 @@ describe('ai media plugin: video', () => {
       user: { ...users[as], collection: 'users' },
     });
 
-    return (await tool(agent, slug).execute(input, {
+    const found = tool(agent, slug);
+
+    return (await found.execute(found.inputSchema.parse(input), {
       req,
       agent: { slug: agent, runId: 'run-1', ...(chatId === undefined ? {} : { chatId }) },
       overrideAccess: false,

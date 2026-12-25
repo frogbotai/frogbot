@@ -7,7 +7,10 @@ import { VIEW_RETRY_DELAY } from '../../../../../packages/ui/src/admin/views/rec
 vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({
     config: { routes: { api: '/api' } },
-    getEntityConfig: () => ({ admin: { useAsTitle: 'title' }, slug: 'tasks' }),
+    getEntityConfig: () => ({
+      admin: { custom: { frogbot: { live: true } }, useAsTitle: 'title' },
+      slug: 'tasks',
+    }),
   }),
   useListQuery: () => ({ query: {} }),
 }));

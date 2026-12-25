@@ -1,27 +1,26 @@
-import { buildConfig as payloadBuildConfig } from 'payload';
+import { buildConfig as payloadBuildConfig, type Payload } from 'payload';
 
-import { sanitizeSettings, validateAppIcon, validateFaviconUrl } from '../admin/config/sanitize.js';
+import {
+  sanitizeSettings,
+  validateAppIcon,
+  validateFaviconUrl,
+  validateWeekStartsOn,
+} from '../admin/config/sanitize.js';
 import { validateAdminIcon } from '../admin/icons.js';
 import { validateNavItems } from '../admin/navItems.js';
 import { sanitizeAgents } from '../agents/config/sanitize.js';
-import { AGENT_SCHEDULE_TASK_SLUG, resolveScheduleTasks } from '../agents/resolveScheduleTasks.js';
 import { withAggregateRuntime } from '../aggregate/runtime.js';
 import { linkAIProviders, sanitizeAI } from '../ai/config/sanitize.js';
 import { resolveUsageCollection } from '../ai/usage/collection.js';
 import { unwrapSessionPayload } from '../auth/operation.js';
+import { resolveUserSlug } from '../auth/resolveUserSlug.js';
 import { validateSignIn } from '../auth/signIn/validate.js';
 import { coreDeployTargetNames } from '../bin/deploy/names.js';
 import type { DeployTarget } from '../bin/deploy/types.js';
 import { withChangesRuntime } from '../changes/runtime.js';
 import { buildChannelGatewayEndpoints } from '../channels/endpoints.js';
-import {
-  CHANNEL_QUESTION_UPDATE_TASK_SLUG,
-  CHANNEL_TASK_SLUG,
-} from '../channels/queueChannelTask.js';
-import { resolveChannelTask } from '../channels/task.js';
 import { buildChatEndpoints } from '../chat/endpoints.js';
 import { resolveChatCollections } from '../chat/resolveChatCollections.js';
-import { resolveUserSlug } from '../chat/resolveUserSlug.js';
 import {
   resolveConnectionsCollections,
   resolveLinkedProviders,
@@ -29,7 +28,6 @@ import {
 import { buildSecretEndpoints } from '../connections/secret.js';
 import type { Endpoint } from '../endpoints/types.js';
 import { sanitizeAIFields } from '../fields/baseFields/ai/sanitize.js';
-import { resolveAIFieldTask } from '../fields/baseFields/ai/task.js';
 import {
   AUTONUMBER_KEYS_SLUG,
   AUTONUMBERS_SLUG,
@@ -38,12 +36,10 @@ import { resolveAutonumberKeys } from '../fields/baseFields/autonumber/key.js';
 import { assertRichTextEditor } from '../fields/config/assertRichTextEditor.js';
 import { initFrogBotFromPayload } from '../frogbot.js';
 import { seedFrogBotCache } from '../getFrogBot.js';
-import { ensureFrogBotInstance, getFrogBotInstance } from '../instanceRegistry.js';
-import { resolveJobsConfig } from '../jobs/config.js';
+import { ensureFrogBotInstance } from '../instanceRegistry.js';
 import { withJobsRuntime } from '../jobs/runtime.js';
 import { defaultWaitpointsCollection, WAITPOINTS_SLUG } from '../jobs/waitpoints/collection.js';
 import { databaseKVAdapter } from '../kv/adapters/DatabaseKVAdapter.js';
-import { resolveKVCleanupTask } from '../kv/resolveCleanupTask.js';
 import { sanitizeMCPServers } from '../mcp/server.js';
 import { buildMemoryEndpoints } from '../memory/endpoints.js';
 import { sanitizeMemory } from '../memory/sanitize.js';
@@ -59,9 +55,7 @@ import {
   TRIGGER_SUBSCRIPTIONS_SLUG,
 } from '../triggers/collection.js';
 import { buildTriggerEndpoints } from '../triggers/endpoints.js';
-import { resolvePollTasks, TRIGGER_POLL_TASK_SLUG } from '../triggers/poll.js';
 import { buildIngressRegistry, requiresAdapterVerification } from '../triggers/registry.js';
-import { AGENT_TRIGGER_TASK_SLUG, resolveTriggerTasks } from '../triggers/task.js';
 import { resolveFilesCollection } from '../uploads/resolveCollections.js';
 import { resolveStorageAdapters } from '../uploads/storage.js';
 import { sanitizeVM } from '../vm/sanitize.js';
@@ -71,7 +65,7 @@ import { toBuildError } from './buildError.js';
 import { buildPayloadConfig } from './buildPayloadConfig.js';
 import { declareWidgetFields } from './declareWidgetFields.js';
 import { finishBuiltConfig } from './finishBuiltConfig.js';
-import { resolveFrogBotRunner } from './resolveFrogBotRunner.js';
+import { resolveJobs } from './resolveJobs.js';
 import { rewriteComponentPaths } from './rewriteComponentPaths.js';
 import { builtRootValues, configRootValues } from './rootValues.js';
 import type {
@@ -81,56 +75,47 @@ import type {
   FrogBotSanitizedConfig,
   SanitizedCollectionMeta,
 } from './sanitized.js';
-import { assertJobs } from './sanitizeJobs.js';
 import type { FrogBotConfig, OnInit } from './types.js';
 import { getValidationMode, type ValidationMode } from './validationContext.js';
 import type { AttachFrogBot, ResolveFrogBot } from './wrapRequest.js';
 
+const RESERVED_PATHS = [
+  ['agents', 'the agent API'],
+  ['connections', 'the connections API'],
+  ['frogbot', 'the FrogBot API'],
+  ['jobs', 'the jobs API'],
+  ['v1', 'the AI gateway API'],
+  ['webhooks', 'the webhooks API'],
+] as const;
+
+const RESERVED_COLLECTIONS = [
+  ...RESERVED_PATHS,
+  [TRIGGER_SUBSCRIPTIONS_SLUG, 'trigger subscriptions'],
+  [WAITPOINTS_SLUG, 'durable waits'],
+  [AUTONUMBERS_SLUG, 'autonumber counters'],
+  [AUTONUMBER_KEYS_SLUG, 'old autonumber keys'],
+] as const;
+
 function validateInternalPathReservations(
   config: Pick<FrogBotConfig, 'collections' | 'endpoints'>,
 ): void {
-  for (const [slug, api] of [
-    ['agents', 'agent'],
-    ['connections', 'connections'],
-    ['frogbot', 'FrogBot'],
-    ['jobs', 'jobs'],
-    [TRIGGER_SUBSCRIPTIONS_SLUG, 'trigger subscriptions'],
-    ['v1', 'AI gateway'],
-    ['webhooks', 'webhook'],
-  ] as const) {
+  for (const [slug, owner] of RESERVED_COLLECTIONS) {
     if (config.collections.some((collection) => collection.slug === slug)) {
-      throw new Error(`[frogbot] Collection slug '${slug}' is reserved for the ${api} API.`);
+      throw new Error(`[frogbot] Collection slug '${slug}' is reserved for ${owner}.`);
     }
   }
 
   const endpoints = (config as { endpoints?: Endpoint[] | false }).endpoints;
+
   if (endpoints !== undefined && endpoints !== false && !Array.isArray(endpoints)) {
     throw new Error('[frogbot] `endpoints` must be an array or false.');
   }
 
-  for (const endpoint of Array.isArray(endpoints) ? endpoints : []) {
-    for (const prefix of ['connections', 'jobs', 'webhooks']) {
-      if (endpoint.path === `/${prefix}` || endpoint.path.startsWith(`/${prefix}/`)) {
-        throw new Error(
-          `[frogbot] Endpoint path '${endpoint.path}' is reserved for the ${prefix} API.`,
-        );
+  for (const { path } of endpoints || []) {
+    for (const [prefix, owner] of RESERVED_PATHS) {
+      if (path === `/${prefix}` || path.startsWith(`/${prefix}/`)) {
+        throw new Error(`[frogbot] Endpoint path '${path}' is reserved for ${owner}.`);
       }
-    }
-
-    if (endpoint.path === '/agents' || endpoint.path.startsWith('/agents/')) {
-      throw new Error(`[frogbot] Endpoint path '${endpoint.path}' is reserved for the agent API.`);
-    }
-
-    if (endpoint.path === '/frogbot' || endpoint.path.startsWith('/frogbot/')) {
-      throw new Error(
-        `[frogbot] Endpoint path '${endpoint.path}' is reserved for the FrogBot API.`,
-      );
-    }
-
-    if (endpoint.path === '/v1' || endpoint.path.startsWith('/v1/')) {
-      throw new Error(
-        `[frogbot] Endpoint path '${endpoint.path}' is reserved for the AI gateway API.`,
-      );
     }
   }
 }
@@ -189,10 +174,6 @@ export function sanitize(
   assertRichTextEditor(config);
   assertUploadOptions(config);
 
-  if ('globals' in config && config.globals !== undefined) {
-    throw new Error('[frogbot] `globals` is not a FrogBot concept. Use collections instead.');
-  }
-
   if (config.admin?.livePreview && 'globals' in config.admin.livePreview) {
     throw new Error(
       '[frogbot] `admin.livePreview.globals` is not a FrogBot concept. Use `collections` instead.',
@@ -208,45 +189,32 @@ export function sanitize(
 
   validateAppIcon(config.admin?.meta?.appIcon);
   validateFaviconUrl(config.admin?.chat?.faviconUrl);
+  validateWeekStartsOn(config.admin?.weekStartsOn);
 
   validateInternalPathReservations(config);
   validateCLICommands(config.cli?.commands);
   validateDeployTargets(config.cli?.deployTargets);
   const settings = sanitizeSettings(config.settings);
-  const sanitizedConfigRef: { current?: FrogBotSanitizedConfig } = {};
 
-  const resolveFrogBot: ResolveFrogBot = async (payload) => {
-    const registered = getFrogBotInstance(payload);
+  const resolveFrogBot: ResolveFrogBot = (payload) =>
+    ensureFrogBotInstance(payload, () => initFrogBotFromPayload(payload, sanitizedConfig));
 
-    if (registered) return registered;
-
-    const sanitizedConfig = sanitizedConfigRef.current;
-
-    if (!sanitizedConfig) {
-      throw new Error('[frogbot] FrogBot started before its config finished building.');
-    }
-
-    return ensureFrogBotInstance(payload, () => initFrogBotFromPayload(payload, sanitizedConfig));
-  };
-
-  const attachFrogBot: AttachFrogBot = async (req) => {
-    req.payload = unwrapSessionPayload(req.payload);
-
-    const sanitizedConfig = sanitizedConfigRef.current;
-
-    if (!sanitizedConfig) {
-      throw new Error('[frogbot] FrogBot started before its config finished building.');
-    }
-
+  const startFrogBot = async (payload: Payload) => {
     const frogbot = await ensureFrogBotInstance(
-      req.payload,
-      () => initFrogBotFromPayload(req.payload, sanitizedConfig),
+      payload,
+      () => initFrogBotFromPayload(payload, sanitizedConfig),
       sanitizedConfig,
     );
 
     seedFrogBotCache(frogbot, sanitizedConfig);
 
-    return attachFrogBotInstance(req, frogbot);
+    return frogbot;
+  };
+
+  const attachFrogBot: AttachFrogBot = async (req) => {
+    req.payload = unwrapSessionPayload(req.payload);
+
+    return attachFrogBotInstance(req, await startFrogBot(req.payload));
   };
 
   const linkedProviders = resolveLinkedProviders(config);
@@ -284,93 +252,8 @@ export function sanitize(
     (entry) => entry.channelAgentSlug || requiresAdapterVerification(entry),
   );
 
-  const hasScheduleTriggers = agents?.some((agent) =>
-    agent.triggers?.some((trigger) => 'type' in trigger && trigger.type === 'schedule'),
-  );
-
-  if (
-    hasScheduleTriggers &&
-    config.jobs?.tasks?.some((task) => task.slug === AGENT_SCHEDULE_TASK_SLUG)
-  ) {
-    throw new Error(
-      `[frogbot] Job task slug '${AGENT_SCHEDULE_TASK_SLUG}' is reserved for agent schedule triggers.`,
-    );
-  }
-
-  if (
-    Object.keys(triggers).length &&
-    config.jobs?.tasks?.some((task) => task.slug === AGENT_TRIGGER_TASK_SLUG)
-  ) {
-    throw new Error(
-      `[frogbot] Job task slug '${AGENT_TRIGGER_TASK_SLUG}' is reserved for agent triggers.`,
-    );
-  }
-
-  if (
-    Object.values(triggers).some(({ subscribers }) =>
-      subscribers.some(({ cron }) => cron !== undefined),
-    ) &&
-    config.jobs?.tasks?.some((task) => task.slug === TRIGGER_POLL_TASK_SLUG)
-  ) {
-    throw new Error(
-      `[frogbot] Job task slug '${TRIGGER_POLL_TASK_SLUG}' is reserved for polling triggers.`,
-    );
-  }
-
-  const reservedChannelTask = agents?.some((agent) => agent.channels?.length)
-    ? config.jobs?.tasks?.find(
-        (task) =>
-          task.slug === CHANNEL_TASK_SLUG || task.slug === CHANNEL_QUESTION_UPDATE_TASK_SLUG,
-      )
-    : undefined;
-
-  if (reservedChannelTask) {
-    throw new Error(
-      `[frogbot] Job task slug '${reservedChannelTask.slug}' is reserved for channels.`,
-    );
-  }
-
   const kv = config.kv ?? databaseKVAdapter();
-  const resolvedJobs = resolveJobsConfig(config.jobs);
-  const channelJobs = agents?.some((agent) => agent.channels?.length)
-    ? resolveChannelTask(resolvedJobs)
-    : resolvedJobs;
-
-  const resolved = resolveAIFieldTask({
-    collections: config.collections,
-    jobs: {
-      ...resolvedJobs,
-      ...resolveKVCleanupTask({
-        kv,
-        jobs: Object.keys(triggers).length
-          ? resolvePollTasks({
-              registry: triggers,
-              jobs: resolveTriggerTasks(resolveScheduleTasks({ agents, jobs: channelJobs })),
-            })
-          : resolveScheduleTasks({ agents, jobs: channelJobs }),
-      }),
-    },
-  });
-
-  assertJobs(resolved);
-
-  const jobs = resolveFrogBotRunner({ agents, jobs: resolved, triggers });
-
-  if (config.collections.some(({ slug }) => slug === WAITPOINTS_SLUG)) {
-    throw new Error(`FrogBot collection '${WAITPOINTS_SLUG}' is reserved for durable waits.`);
-  }
-
-  if (config.collections.some(({ slug }) => slug === AUTONUMBERS_SLUG)) {
-    throw new Error(
-      `FrogBot collection '${AUTONUMBERS_SLUG}' is reserved for autonumber counters.`,
-    );
-  }
-
-  if (config.collections.some(({ slug }) => slug === AUTONUMBER_KEYS_SLUG)) {
-    throw new Error(
-      `FrogBot collection '${AUTONUMBER_KEYS_SLUG}' is reserved for old autonumber keys.`,
-    );
-  }
+  const jobs = resolveJobs({ config, agents, triggers, kv });
 
   const memoryCollection = config.memory
     ? sanitizeMemory({ ...config, memory: config.memory, settings })
@@ -409,7 +292,7 @@ export function sanitize(
     ],
   });
 
-  config = { ...config, collections: resolvedCollections, onInit: normalizeOnInit(config.onInit) };
+  config = { ...config, collections: resolvedCollections };
 
   const storage = resolveStorageAdapters({
     adapters: config.storage ?? [],
@@ -484,18 +367,7 @@ export function sanitize(
       settings,
     },
     onInit: async (payload) => {
-      const sanitizedConfig = sanitizedConfigRef.current;
-      if (!sanitizedConfig) {
-        throw new Error('[frogbot] FrogBot started before its config finished building.');
-      }
-
-      const frogbot = await ensureFrogBotInstance(
-        payload,
-        () => initFrogBotFromPayload(payload, sanitizedConfig),
-        sanitizedConfig,
-      );
-
-      seedFrogBotCache(frogbot, sanitizedConfig);
+      await startFrogBot(payload);
     },
     internalEndpoints: [
       ...(chat.enabled ? buildChatEndpoints() : []),
@@ -550,7 +422,6 @@ export function sanitize(
     },
     collections: collectionsMeta,
     secret: config.secret,
-    port: (config as any).port, // eslint-disable-line @typescript-eslint/no-explicit-any -- port is not on the Payload config type
     onInit: normalizeOnInit(config.onInit),
     ai: sanitizedAI && { ...sanitizedAI, usage: { slug: usageSlug } },
     agents,
@@ -562,10 +433,7 @@ export function sanitize(
     ...(config.vm ? { vm: config.vm } : {}),
     pieces,
     settings,
-    typescript: {
-      autoGenerate:
-        (config as { typescript?: { autoGenerate?: boolean } }).typescript?.autoGenerate !== false,
-    },
+    typescript: { autoGenerate: config.typescript?.autoGenerate !== false },
     custom: config.custom ?? {},
     ...configRootValues(config),
     _internal: {
@@ -576,8 +444,6 @@ export function sanitize(
       autonumberKeys,
     },
   };
-
-  sanitizedConfigRef.current = sanitizedConfig;
 
   return sanitizedConfig;
 }

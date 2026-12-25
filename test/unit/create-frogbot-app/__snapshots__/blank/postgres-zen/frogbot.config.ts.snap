@@ -1,7 +1,7 @@
 import { postgresAdapter } from '@frogbotai/db-postgres';
 import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
 import { dojo } from '@frogbotai/plugin-dojo';
-import { drivePlugin } from '@frogbotai/plugin-drive';
+import { drivePlugin, driveTools } from '@frogbotai/plugin-drive';
 import { lexicalEditor } from '@frogbotai/richtext-lexical';
 import { sharpTransformer } from '@frogbotai/transformer-sharp';
 import type { FrogBotConfig } from 'frogbot';
@@ -20,7 +20,7 @@ const config: FrogBotConfig = {
   }),
   editor: lexicalEditor(),
   collections: [Users, Files],
-  tools: [...todoTools],
+  tools: [...todoTools, ...driveTools],
   ai: {
     defaultModel: 'zen/deepseek-v4.1-flash',
     providers: {

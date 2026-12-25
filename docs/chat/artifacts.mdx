@@ -157,6 +157,7 @@ export function ChartArtifact(props: ArtifactViewProps<Chart>) {
 | `artifact` | `{ id, kind, title, revision, updatedBy }` | The artifact as last saved. |
 | `streaming` | `boolean` | The agent is writing; keep the view read-only. |
 | `content` | `TContent`, or `ArtifactPartial<TContent> \| undefined` while `streaming` | The latest content. While streaming it is the agent's partial input, so any field may be missing; check `streaming` first and TypeScript narrows it. |
+| `readOnly` | `boolean \| undefined` | The person may view the content but not change it, such as an artifact shared view-only in Drive. Offer no edits. |
 | `setContent` | `(content: TContent) => void` | Shows the person's change and saves it after a pause. Ignored while streaming. |
 | `status` | `'idle' \| 'unsaved' \| 'saving' \| 'saved' \| 'error'` | Where the person's edits stand. `error` means the last save failed and is being retried. The panel bar already shows it. |
 | `setPanelContext` | `(context?: { label?, selection? }) => void` | Sets what the panel sends with the next message, such as the text the person selected. `Chat` sends it in any `ChatShell`, not only the admin's. It goes with every message while the panel is open, with no chip in the composer. |
@@ -170,20 +171,31 @@ A kind that saves a file calls `useSaveFile()` from `@frogbotai/ui/chat`. It ret
 
 ### Kind tools
 
-A kind's own tool that saves an artifact sets `artifact: true`. Its input names the artifact as `id`, and its result returns `{ id, revision }`:
+A kind's own tool that saves an artifact sets `artifact: true`. Its input names the artifact as `id`, and its result returns `{ id, revision }`. `updateChatArtifact` reads the artifact, passes its content to `update`, and checks and saves what `update` returns:
 
 ```ts
-const addSlide: Tool = {
-  slug: 'slides_add_slide',
+import { type Tool, updateChatArtifact } from 'frogbot'
+import { z } from 'zod'
+
+const addSlideInput = z.object({ id: z.string(), baseRevision: z.number(), title: z.string() })
+
+const addSlide: Tool<typeof addSlideInput> = {
+  slug: 'deck_add_slide',
   artifact: true,
   description: 'Add a slide to a deck.',
-  inputSchema: z.object({ id: z.string(), title: z.string() }),
-  execute: async ({ id, title }, ctx) => {
-    // save the deck with its next revision
-    return { id, revision }
-  },
+  inputSchema: addSlideInput,
+  execute: ({ id, baseRevision, title }, ctx) =>
+    updateChatArtifact(ctx, deckArtifact, {
+      id,
+      baseRevision,
+      update: ({ slides }) => ({ slides: [...slides, { title, body: '' }] }),
+    }),
 }
 ```
+
+When someone saved since `baseRevision`, `update` isn't called, and the tool returns the same [conflict](#revisions) as `artifact_write`. An `id` of another chat or another kind is refused.
+
+A tool that edits text inside the content, such as one slide, can use `replaceText(text, { find, replace, all })`. It follows the same rules as `artifact_edit`: `find` must match exactly once unless `all` is `true`.
 
 The chat draws its calls with the artifact card: the open artifact shows **Agent editing…** while the call runs, and then loads the revision it saved, so the person's next edit builds on it.
 

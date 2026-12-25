@@ -8,7 +8,14 @@ import {
   useRecordChanges,
 } from '../../../../packages/ui/src/admin/views/records/useRecordChanges';
 
-vi.mock('@payloadcms/ui', () => ({ useConfig: () => ({ config: { routes: { api: '/api' } } }) }));
+vi.mock('@payloadcms/ui', () => ({
+  useConfig: () => ({
+    config: { routes: { api: '/api' } },
+    getEntityConfig: ({ collectionSlug }: { collectionSlug: string }) => ({
+      admin: { custom: { frogbot: collectionSlug === 'usage-logs' ? {} : { live: true } } },
+    }),
+  }),
+}));
 
 class FakeEventSource {
   static all: FakeEventSource[] = [];
@@ -99,6 +106,24 @@ describe('useRecordChanges', () => {
     first.unmount();
 
     expect(open()).toHaveLength(0);
+  });
+
+  it('leaves out a collection that publishes nothing, so it never breaks the shared stream', () => {
+    const logs = renderHook(() =>
+      useRecordChanges({ collections: ['usage-logs'], onChange: () => undefined }),
+    );
+
+    expect(open()).toHaveLength(0);
+
+    const tasks = renderHook(() =>
+      useRecordChanges({ collections: ['tasks', 'usage-logs'], onChange: () => undefined }),
+    );
+
+    expect(open()).toHaveLength(1);
+    expect(open()[0]?.url).toBe('/api/frogbot/changes?collections=tasks');
+
+    logs.unmount();
+    tasks.unmount();
   });
 
   it('reconnects with a doubling backoff and asks for a resync once back', () => {

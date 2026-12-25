@@ -10,7 +10,7 @@ import {
   type Registration,
   writeRegistration,
 } from '../../../../packages/frogbot/src/bin/service/registration.js';
-import { status, statusRows } from '../../../../packages/frogbot/src/bin/status.js';
+import { appStatus, status } from '../../../../packages/frogbot/src/bin/status.js';
 
 const registration = (changes: Partial<Registration>): Registration => ({
   id: 'one',
@@ -21,6 +21,7 @@ const registration = (changes: Partial<Registration>): Registration => ({
   frogbot: '0.38.0',
   startedAt: '2026-11-01T12:00:00.000Z',
   state: 'running',
+  mode: 'production',
   log: '/apps/one/.frogbot/service.log',
   autostart: false,
   ...changes,
@@ -75,6 +76,15 @@ describe('frogbot status', () => {
     );
   });
 
+  it('shows an app FrogBot 0.42 registered, which names no mode, in production mode', () => {
+    writeRegistration(registrationFile('one'), registration({ mode: undefined }));
+
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    expect(status().apps).toEqual([expect.objectContaining({ mode: 'production' })]);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('production  running'));
+  });
+
   it('shows a failed first build and, under the table, the Next advisory with its fix', () => {
     const advisory =
       'next 16.4.2 has 7 security advisories (7 moderate); run `pnpm add next@16.4.6` (no FrogBot release needed)';
@@ -101,10 +111,8 @@ describe('frogbot status', () => {
   it('shows uptime in seconds, minutes, hours and days', () => {
     const now = Date.parse('2026-11-01T12:00:00.000Z');
     const at = (seconds: number) =>
-      statusRows(
-        [registration({ startedAt: new Date(now - seconds * 1000).toISOString() })],
-        now,
-      )[0][4];
+      appStatus(registration({ startedAt: new Date(now - seconds * 1000).toISOString() }), now)
+        .uptime;
 
     expect([at(5), at(125), at(3 * 3600 + 120), at(2 * 86_400 + 3600)]).toEqual([
       '5s',
@@ -172,12 +180,12 @@ describe('frogbot status', () => {
 
   it("says when a stopped app's server is still running", () => {
     const left = spawnSync(process.execPath, ['-e', ''], { stdio: 'ignore' });
-    const rows = statusRows([
+    const stopped = [
       registration({ pid: 2 ** 22 + 12_345, serverPid: process.pid, dir: process.cwd() }),
       registration({ pid: 2 ** 22 + 12_345, serverPid: left.pid }),
-    ]);
+    ];
 
-    expect(rows.map((row) => row[3])).toEqual([
+    expect(stopped.map((app) => appStatus(app).state)).toEqual([
       `stopped (server left running, pid ${process.pid})`,
       'stopped',
     ]);

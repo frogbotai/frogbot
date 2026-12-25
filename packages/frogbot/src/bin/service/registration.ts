@@ -23,8 +23,7 @@ export type Registration = {
   frogbot: string;
   startedAt: string;
   state: ServiceState;
-  /** Missing in a registration from before dev mode, which was `production`. */
-  mode?: ServiceMode;
+  mode: ServiceMode;
   /** The mode `frogbot up` asked to switch to, until that switch lands or fails. */
   switching?: ServiceMode;
   /** The build folder being served. */
@@ -42,9 +41,12 @@ export type Owner = Pick<Registration, 'id' | 'pid'>;
 
 export function readRegistration(file: string): Registration | undefined {
   try {
-    const value = JSON.parse(readFileSync(file, 'utf8')) as Registration;
+    const value = JSON.parse(readFileSync(file, 'utf8')) as Omit<Registration, 'mode'> &
+      Partial<Pick<Registration, 'mode'>>;
 
-    return typeof value?.id === 'string' && typeof value.pid === 'number' ? value : undefined;
+    return typeof value?.id === 'string' && typeof value.pid === 'number'
+      ? { mode: 'production', ...value }
+      : undefined;
   } catch {
     return undefined;
   }

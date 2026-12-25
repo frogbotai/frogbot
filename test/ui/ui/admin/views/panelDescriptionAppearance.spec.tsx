@@ -42,7 +42,6 @@ vi.mock('../../../../../packages/ui/src/admin/fields/ViewerTime/index.client.js'
 
 vi.mock('../../../../../packages/ui/src/admin/views/List/cellEdit/DateMenu.client.js', () => ({
   DateMenu: () => null,
-  isDateMenuField: (field: { type: string }) => field.type === 'date',
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/List/cellEdit/OptionMenu.client.js', () => ({

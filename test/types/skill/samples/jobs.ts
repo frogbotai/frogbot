@@ -1,5 +1,5 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import { buildConfig } from 'frogbot';
 import type { JobsConfig } from 'frogbot/jobs';
 
@@ -24,7 +24,7 @@ export const config = buildConfig({
   },
 });
 
-export async function queueReport(frogbot: FrogBotInstance) {
+export async function queueReport(frogbot: FrogBot) {
   await frogbot.jobs.queue({
     task: 'send-report',
     input: { reportId: 'report-123' },

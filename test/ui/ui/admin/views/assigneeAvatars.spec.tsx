@@ -2,12 +2,10 @@ import { render } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-const users = vi.hoisted(() => ({ config: {} as Record<string, unknown> }));
-
 vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({
     config: { admin: { avatar: 'default', user: 'users' } },
-    getEntityConfig: () => users.config,
+    getEntityConfig: () => ({ admin: { useAsTitle: 'name' } }),
   }),
 }));
 
@@ -38,24 +36,13 @@ function cardSrc(owner: Record<string, unknown>): null | string {
 const ada = { id: 7, name: 'Ada', thumbnailURL: '/api/users/file/ada-300.jpg', url: '/ada.jpg' };
 
 describe('AssigneeAvatars', () => {
-  it("draws the user's own upload when the users collection is an upload collection", () => {
-    users.config = { admin: { useAsTitle: 'name' }, upload: {} };
-
-    expect(cardSrc(ada)).toBe('/api/users/file/ada-300.jpg');
-    expect(cardSrc({ ...ada, thumbnailURL: null })).toBe('/ada.jpg');
-  });
-
-  it('prefers the avatarField photo over the upload', () => {
-    users.config = { admin: { useAsTitle: 'name' }, upload: {} };
-
+  it('draws the avatarField photo', () => {
     expect(cardSrc({ ...ada, avatarURL: '/api/files/file/ada-photo.jpg' })).toBe(
       '/api/files/file/ada-photo.jpg',
     );
   });
 
-  it('ignores url fields when the users collection is not an upload collection', () => {
-    users.config = { admin: { useAsTitle: 'name' } };
-
+  it('ignores url fields', () => {
     expect(cardSrc(ada)).toBe('');
   });
 });

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
 import { runKVLock } from '../../../../packages/frogbot/src/kv/lock.js';
 import type { KVLock } from '../../../../packages/frogbot/src/kv/types.js';
 
@@ -56,6 +57,74 @@ describe('runKVLock', () => {
     expect(fn).not.toHaveBeenCalled();
     expect(kv.extendLock).not.toHaveBeenCalled();
     expect(kv.releaseLock).not.toHaveBeenCalled();
+  });
+
+  it('waits for a held lock, then runs the callback once', async () => {
+    const kv = createKV();
+    const fn = vi.fn().mockReturnValue('done');
+
+    kv.acquireLock.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+
+    const result = runKVLock({ kv, key: 'job', ttl: 300, fn, wait: 1_000 });
+
+    await vi.advanceTimersByTimeAsync(150);
+
+    await expect(result).resolves.toBe('done');
+    expect(kv.acquireLock).toHaveBeenCalledTimes(3);
+    expect(fn).toHaveBeenCalledOnce();
+    expect(kv.releaseLock).toHaveBeenCalledExactlyOnceWith(lock);
+  });
+
+  it('waits longer than the ttl without losing a lease it never had', async () => {
+    const kv = createKV();
+    let held = true;
+
+    kv.acquireLock.mockImplementation(() => Promise.resolve(held ? null : lock));
+
+    const result = runKVLock({ kv, key: 'job', ttl: 100, fn: () => 'done', wait: Infinity });
+
+    await vi.advanceTimersByTimeAsync(500);
+    held = false;
+    await vi.advanceTimersByTimeAsync(75);
+
+    await expect(result).resolves.toBe('done');
+  });
+
+  it.each([NaN, -1, '1000', null])('rejects a wait of %s before trying the lock', async (wait) => {
+    const kv = createKV();
+    const fn = vi.fn();
+
+    await expect(
+      runKVLock({ kv, key: 'job', ttl: 300, fn, wait: wait as number }),
+    ).rejects.toBeInstanceOf(RangeError);
+
+    expect(kv.acquireLock).not.toHaveBeenCalled();
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('gives up when the wait runs out', async () => {
+    const kv = createKV();
+    const fn = vi.fn();
+
+    kv.acquireLock.mockResolvedValue(null);
+
+    const result = runKVLock({ kv, key: 'job', ttl: 300, fn, wait: 200 });
+    const assertion = expectDelayed(result).rejects.toMatchObject({ code: 'kv.lock-held' });
+
+    await vi.advanceTimersByTimeAsync(275);
+    await assertion;
+
+    expect(kv.acquireLock.mock.calls.length).toBeGreaterThan(1);
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('passes on a held lock inside the callback without running the callback again', async () => {
+    const kv = createKV();
+    const error = frogbotError('kv.lock-held');
+    const fn = vi.fn().mockRejectedValue(error);
+
+    await expect(runKVLock({ kv, key: 'job', ttl: 300, fn, wait: 1_000 })).rejects.toBe(error);
+    expect(fn).toHaveBeenCalledOnce();
   });
 
   it.each([0, -1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])(

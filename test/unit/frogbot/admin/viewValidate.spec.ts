@@ -3,11 +3,10 @@ import { InvalidConfiguration } from 'payload';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  didYouMean,
-  editDistance,
   findViewConfigProblems,
   reportViewConfigProblems,
 } from '../../../../packages/frogbot/src/admin/views/validate.js';
+import { didYouMean } from '../../../../packages/frogbot/src/utilities/didYouMean.js';
 
 const tasks: CollectionConfig = {
   slug: 'tasks',
@@ -32,9 +31,7 @@ const problems = (
   );
 
 describe('view config validation', () => {
-  it('counts edits and suggests only close names', () => {
-    expect(editDistance('groupBy', 'groupby')).toBe(1);
-    expect(editDistance('', 'abc')).toBe(3);
+  it('suggests only close names', () => {
     expect(didYouMean('gropBy', ['groupBy', 'filter'])).toBe(' Did you mean "groupBy"?');
     expect(didYouMean('zzzz', ['groupBy', 'filter'])).toBe('');
   });
@@ -130,13 +127,7 @@ describe('view config validation', () => {
     );
   });
 
-  it('says what replaced a retired key, and where pagination belongs', () => {
-    expect(problems({ type: 'timeline', start: 'due', scales: ['week'] })[0]).toContain(
-      'sets "scales", which is gone: it is now `modes`',
-    );
-    expect(problems({ type: 'list', searchableFields: ['title'] })[0]).toContain(
-      "search now uses the collection's `search` config",
-    );
+  it('says where pagination belongs', () => {
     expect(problems({ type: 'calendar', start: 'due', pagination: {} })[0]).toContain(
       'sets "pagination", which only list, board and gallery views use.',
     );

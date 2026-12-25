@@ -471,22 +471,20 @@ describe('dojo() badge', () => {
     const applied = apply(template({ admin: { components: { providers: [own] } } }));
 
     expect(providers(applied)).toEqual([own]);
-    expect((applied.admin as { dependencies?: unknown }).dependencies).toEqual(dojoDependencies);
+    expect(applied.admin?.dependencies).toEqual(dojoDependencies);
   });
 
   it('lists the badge for the import map too on Dojo', () => {
-    expect((apply(template()).admin as { dependencies?: unknown }).dependencies).toEqual(
-      dojoDependencies,
-    );
+    expect(apply(template()).admin?.dependencies).toEqual(dojoDependencies);
   });
 
   it("keeps the app's own import map dependencies", () => {
     vi.stubEnv('DOJO', undefined);
 
     const theirs = { './Widget#Widget': { path: './Widget#Widget', type: 'component' as const } };
-    const admin = { dependencies: theirs } as FrogBotConfig['admin'];
+    const admin = { dependencies: theirs };
 
-    expect((apply(template({ admin })).admin as { dependencies?: unknown }).dependencies).toEqual({
+    expect(apply(template({ admin })).admin?.dependencies).toEqual({
       ...theirs,
       ...dojoDependencies,
     });
@@ -502,14 +500,14 @@ describe('dojo() badge', () => {
     ) as FrogBotConfig;
 
     expect(providers(applied)).toEqual([own]);
-    expect((applied.admin as { dependencies?: unknown }).dependencies).toEqual(dojoDependencies);
+    expect(applied.admin?.dependencies).toEqual(dojoDependencies);
   });
 
   it('adds the badge once when dojo() runs twice', () => {
     const twice = apply(apply(template()));
 
     expect(providers(twice)).toEqual([badge]);
-    expect((twice.admin as { dependencies?: unknown }).dependencies).toEqual(dojoDependencies);
+    expect(twice.admin?.dependencies).toEqual(dojoDependencies);
   });
 });
 
