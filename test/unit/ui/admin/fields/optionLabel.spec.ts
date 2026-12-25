@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { optionLabel } from '../../../../../packages/ui/src/admin/fields/optionLabel';
 
-const i18n = { fallbackLanguage: 'en', language: 'de', t: (key: string) => key };
+const i18n = { fallbackLanguage: 'en', language: 'de', t: (key: string) => key } as never;
 
 const options = [
   'plain',
