@@ -42,7 +42,7 @@ export function locateTimelineDrop({
 
 /**
  * Follows an outside drag over the timeline, such as a row from the Unscheduled tray: the mode's
- * create length (310) from the day under the pointer, in the band under it. Reports each new
+ * create length from the day under the pointer, in the band under it. Reports each new
  * target, and undefined once the pointer leaves the tracks or the drag ends.
  */
 export function useTimelineDrop({

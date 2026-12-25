@@ -65,7 +65,7 @@ function CompactCell({
 }
 
 /**
- * Month on a phone (121 rule 2): all seven columns fit, each day shows its number and up to three
+ * Month on a phone: all seven columns fit, each day shows its number and up to three
  * colored dots (`+` for more), and tapping a day lists its events below the grid.
  */
 export function CompactMonth<T extends CalendarEvent>({
@@ -93,7 +93,7 @@ export function CompactMonth<T extends CalendarEvent>({
   days: Date[];
   /** The last load failed, so an empty day shows no count of 0. */
   failed?: boolean;
-  /** The records are loading, so an empty day shows no count of 0 (701). */
+  /** The records are loading, so an empty day shows no count of 0. */
   fetching?: boolean;
   isBar: (event: T) => boolean;
   locale: string;

@@ -199,7 +199,7 @@
     right: 0;
   }
   .frog-calendar__event {
-    /* The option color tinted over the base (14% light, 22% dark), full color on the left bar (125). */
+    /* The option color tinted over the base (14% light, 22% dark), full color on the left bar. */
     --frog-calendar-event-fill: var(--frog-calendar-tint);
     background: color-mix(
       in srgb,

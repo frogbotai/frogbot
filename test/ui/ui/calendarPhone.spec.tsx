@@ -55,7 +55,7 @@ const calendar = (props: Partial<Parameters<typeof Calendar<Row>>[0]>) =>
     />,
   );
 
-describe('calendar on a phone (121)', () => {
+describe('calendar on a phone', () => {
   it('draws week as 3 days from the focused date below 720 px, labelled "3 days"', () => {
     const onNavigate = vi.fn();
     const view = calendar({ onNavigate, width: 600 });
@@ -209,7 +209,7 @@ describe('calendar on a phone (121)', () => {
   });
 });
 
-describe('time zone label (118)', () => {
+describe('time zone label', () => {
   it('names the zone in the grid corner, with the long name as its tooltip', () => {
     const view = calendar({ width: 1200 });
     const corner = view.container.querySelector('.frog-calendar__zone');

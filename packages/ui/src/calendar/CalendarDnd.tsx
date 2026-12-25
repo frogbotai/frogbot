@@ -20,7 +20,7 @@ import { type BarResizeLabel, BarResizePill } from './useBarResize.js';
 
 /**
  * The grid's drag sensors: a mouse drag starts after 5 px; a finger must rest on a chip for
- * 400 ms (6 px slack) to lift it, so a swipe scrolls the grid instead (121 rule 5).
+ * 400 ms (6 px slack) to lift it, so a swipe scrolls the grid instead.
  */
 export const CALENDAR_SENSORS = {
   mouse: { activationConstraint: { distance: 5 } },

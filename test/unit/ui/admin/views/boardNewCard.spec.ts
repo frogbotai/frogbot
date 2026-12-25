@@ -17,7 +17,7 @@ const inlineAdd = (fields: Field[]) =>
     groupBy: 'status',
   });
 
-describe('pinnedValues (213)', () => {
+describe('pinnedValues', () => {
   it('pins nothing from a several-branch or, at the root or inside an and, or from a multi-value in', () => {
     expect(pinnedValues({ or: [{ project: { equals: 1 } }, { project: { equals: 2 } }] })).toEqual(
       {},
@@ -41,7 +41,7 @@ describe('pinnedValues (213)', () => {
   });
 });
 
-describe('pinnedCardValues (213)', () => {
+describe('pinnedCardValues', () => {
   const fields = [
     { name: 'title', type: 'text' },
     { name: 'project', type: 'relationship', relationTo: 'projects' },
@@ -75,7 +75,7 @@ describe('pinnedCardValues (213)', () => {
   });
 });
 
-describe('getInlineAdd + planNewCard (213)', () => {
+describe('getInlineAdd + planNewCard', () => {
   it('treats a required field with a function default as covered', () => {
     const add = inlineAdd([
       title,

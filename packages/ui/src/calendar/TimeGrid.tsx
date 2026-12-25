@@ -46,7 +46,7 @@ export type TimeGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
   onAllDayExpandedChange?: (expanded: boolean) => void;
   /** Called with the new zoom step count when the user zooms with ⇧⌘. / ⇧⌘, / ⇧⌘0. */
   onZoomChange?: (zoom: number) => void;
-  /** Whether a panel or popover is open: a click on empty grid then only closes it (§7 test 6). */
+  /** Whether a panel or popover is open: a click on empty grid then only closes it. */
   overlayOpen?: boolean;
   /** The range being created while its panel is open, drawn as a dashed chip until it closes. */
   pending?: CalendarCreate | null;

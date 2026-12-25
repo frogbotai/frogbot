@@ -111,7 +111,7 @@ function MonthCell({
 }
 
 export type MonthGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
-  /** Phone-narrow: dots per day and the picked day's list below the grid (121 rule 2). */
+  /** Phone-narrow: dots per day and the picked day's list below the grid. */
   compact?: boolean;
   /** The compact day list's count, such as `11 tasks`. */
   countLabel?: (count: number) => string;

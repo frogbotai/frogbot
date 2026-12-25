@@ -41,7 +41,7 @@ export function createCalendarRange(
 }
 
 /**
- * The range a click on an empty month or all-day cell creates (113): the whole day, `00:00 → 00:00`
+ * The range a click on an empty month or all-day cell creates: the whole day, `00:00 → 00:00`
  * in the zone, or noon UTC for date-only values.
  */
 export function createCalendarDay(

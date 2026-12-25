@@ -5,7 +5,7 @@ import { clampBandWidth } from '../../../packages/ui/src/timeline/bandWidth.js';
 import { bandHeight } from '../../../packages/ui/src/timeline/trackGeometry.js';
 import { isInWindow, stepScroll, visibleWindow } from '../../../packages/ui/src/timeline/window.js';
 
-describe('timeline visible window (313)', () => {
+describe('timeline visible window', () => {
   const viewport = { height: 600, label: 200, left: 1000, top: 2000, width: 800 };
 
   it('keeps rows within 64px above and below the screen', () => {
@@ -77,7 +77,7 @@ describe('timeline visible window (313)', () => {
   });
 });
 
-describe('timeline bands (312)', () => {
+describe('timeline bands', () => {
   it('folds to 32px, and an open band is its rows plus padding', () => {
     expect(bandHeight(4, true)).toBe(32);
     expect(bandHeight(0, false)).toBe(44);

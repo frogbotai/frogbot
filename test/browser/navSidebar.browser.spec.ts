@@ -135,7 +135,7 @@ test.describe('open sidebar (602, 604)', () => {
   });
 });
 
-test.describe('phone drawer (614)', () => {
+test.describe('phone drawer', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   const headerToggle = (page: Page) => page.locator('.app-header__sidebar-toggle');

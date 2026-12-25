@@ -12,7 +12,7 @@ import { type GesturePoint, trackGesture } from './useGesture.js';
 export type BarResizeLabel = { text: string; x: number; y: number };
 
 /**
- * Stretches multi-day bars by their ends in month view and the all-day row (128). The day under
+ * Stretches multi-day bars by their ends in month view and the all-day row. The day under
  * the pointer is read from the cell's `data-calendar-day` under the bars, so hidden or narrow days count right;
  * outside any cell the last day holds. Previews through the drop highlight and commits once.
  */

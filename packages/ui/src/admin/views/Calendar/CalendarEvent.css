@@ -44,7 +44,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* The time never shrinks: the title gives way down to nothing, and a time that still can't fit wraps out of sight whole (105 rule 3). */
+  /* The time never shrinks: the title gives way down to nothing, and a time that still can't fit wraps out of sight whole. */
   .frog-calendar__event--compact .collection-calendar__line {
     flex-wrap: wrap;
     height: 16px;

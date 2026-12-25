@@ -3,7 +3,7 @@ import { addDays } from 'date-fns';
 
 import { dateOnlyValue, dayKey, daysBetween, snapWall, wallTimeToInstant } from './index.js';
 
-/** Pixels a press must travel before it becomes a drag; less is a click (§7). */
+/** Pixels a press must travel before it becomes a drag; less is a click. */
 export const GESTURE_THRESHOLD_PX = 4;
 
 /** The step Alt (Option) snaps to while dragging, in minutes. */
@@ -33,7 +33,7 @@ export function snapStep(snap: number, keys: SnapKeys): number {
 }
 
 /**
- * The range a drag to create covers in one day column (§8.2): both ends snapped in the display
+ * The range a drag to create covers in one day column: both ends snapped in the display
  * zone, ordered, at least one step long, and kept inside the day.
  */
 export function createDraft({
@@ -60,7 +60,7 @@ export function createDraft({
   return { end, start };
 }
 
-/** The range a click creates: the snapped time, lasting `duration` minutes (113). */
+/** The range a click creates: the snapped time, lasting `duration` minutes. */
 export function clickRange({
   at,
   duration,
@@ -89,7 +89,7 @@ export function formatDuration(ms: number): string {
 }
 
 /**
- * Where a moved event starts (§8.2 rule 2): the time under the pointer, less where in the event it
+ * Where a moved event starts: the time under the pointer, less where in the event it
  * was grabbed, snapped in the display zone. The grab is kept from the press, so a chip grabbed at
  * its middle stays under the pointer at its middle.
  */
@@ -130,7 +130,7 @@ export function barDays(
 }
 
 /**
- * A multi-day bar stretched by one end to `day` (128): whole days, at least one, clamped and never
+ * A multi-day bar stretched by one end to `day`: whole days, at least one, clamped and never
  * swapped. Timed values keep their time of day and move by days in the zone; date-only values
  * save noon UTC.
  */

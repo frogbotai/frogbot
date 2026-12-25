@@ -245,7 +245,7 @@ describe('calendar create gestures (112, 113)', () => {
   });
 });
 
-describe('calendar resize labels (114)', () => {
+describe('calendar resize labels', () => {
   it('shows the moving edge time beside the chip while resizing', () => {
     const onResize = vi.fn();
     const view = calendar({ onResize });

@@ -14,7 +14,7 @@ import { useCreateDefaults } from '../controls/createDefaults.client.js';
 
 /**
  * What the timeline's New fills in: one day, today when it's in view and the middle day shown
- * otherwise, so the record lands on the timeline (DR-170). Also sets it for the frame's New.
+ * otherwise, so the record lands on the timeline. Also sets it for the frame's New.
  */
 export function useTimelineCreateDefaults({
   canCreate,
@@ -58,7 +58,7 @@ export function useTimelineCreateDefaults({
   return defaults;
 }
 
-/** An empty timeline's one light row under its header: `No tasks yet · New` (DR-170). */
+/** An empty timeline's one light row under its header: `No tasks yet · New`. */
 export function TimelineEmptyRow({ onNew, plural }: { onNew?: () => void; plural: string }) {
   return (
     <>

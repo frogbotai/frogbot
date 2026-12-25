@@ -81,7 +81,7 @@ export function DayColumn<T extends CalendarEvent>({
   workHours,
 }: {
   activeId: string | null;
-  /** Scrolls the grid while a create or resize rests near its top or bottom edge (115). */
+  /** Scrolls the grid while a create or resize rests near its top or bottom edge. */
   autoScroll?: ColumnAutoScroll;
   canCreate: boolean;
   canEdit: (event: T) => boolean;
@@ -90,7 +90,7 @@ export function DayColumn<T extends CalendarEvent>({
   /** Creates a record over a range, already snapped. */
   create: (range: CalendarDraft) => void;
   date: Date;
-  /** Minutes a click creates (113). */
+  /** Minutes a click creates. */
   defaultDuration: number;
   hourHeight: number;
   /** Whether the event is over: its chip is dimmed. */
@@ -100,7 +100,7 @@ export function DayColumn<T extends CalendarEvent>({
   now: number | null;
   /** The display zone, which says which day is today even when the grid floats on UTC days. */
   nowTimeZone: string;
-  /** Whether a panel or popover is open: a click on empty grid then only closes it (§7 test 6). */
+  /** Whether a panel or popover is open: a click on empty grid then only closes it. */
   overlayOpen: boolean;
   /** The range being created while its panel is open, drawn as a dashed chip. */
   pending: CalendarDraft | null;

@@ -24,7 +24,7 @@ export type ScheduleTarget = {
 export type ScheduleRow = { end?: string; id: string; start?: string };
 
 /**
- * The Unscheduled tray a calendar or timeline shares (116, 308): the header button, the tray
+ * The Unscheduled tray a calendar or timeline shares: the header button, the tray
  * beside the grid, the pill that follows a dragged row, and the save when it drops. `locate` turns
  * the pointer and the dragged record into a spot, or nothing off the grid. The drop shows at once, saves through the save
  * queue and offers Undo, which clears the dates (and whatever `also` set) so the record returns to
@@ -57,7 +57,7 @@ export function useScheduleTray<T extends ScheduleRow & Record<string, unknown>>
   canUpdate: boolean;
   collectionSlug: string;
   end?: string;
-  /** The first card field, drawn at the end of each row as a timeline bar draws it (116, 308). */
+  /** The first card field, drawn at the end of each row as a timeline bar draws it. */
   field?: Pick<Column, 'accessor' | 'field'>;
   filter?: Record<string, unknown>;
   formatDate: (value: string) => string;

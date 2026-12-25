@@ -45,7 +45,7 @@ describe('edge auto-scroll speed (§9)', () => {
   });
 });
 
-describe('resizeDays (128)', () => {
+describe('resizeDays', () => {
   const timed = { end: '2026-12-10T05:00:00.000Z', start: '2026-12-07T05:00:00.000Z' };
 
   it('stretches a date-only bar by its end and saves noon UTC', () => {

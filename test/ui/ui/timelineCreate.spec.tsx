@@ -76,7 +76,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('timeline create (310)', () => {
+describe('timeline create', () => {
   it('hovering empty track at Week shows a 5-day ghost from the day under the pointer', () => {
     const { container } = renderTimeline({ onCreate: vi.fn() });
 
@@ -258,7 +258,7 @@ describe('timeline create (310)', () => {
   });
 });
 
-describe('timeline drag feedback (309)', () => {
+describe('timeline drag feedback', () => {
   it('shows the new range in a chip, an outline where the bar started, and tints the day row', () => {
     const { container } = renderTimeline({ onMove: vi.fn() });
     const bar = screen.getByText('Write copy').closest('.frog-timeline__bar') as HTMLElement;

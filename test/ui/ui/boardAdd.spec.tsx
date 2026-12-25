@@ -286,7 +286,7 @@ async function typeAndEnter(input: HTMLElement, title: string) {
 const posts = (calls: Call[]) =>
   calls.filter(({ method, url }) => method === 'POST' && url.startsWith('/api/tasks?'));
 
-describe('BoardView: header "+" at the top (214)', () => {
+describe('BoardView: header "+" at the top', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     panelCreate.mockReset();
@@ -391,7 +391,7 @@ describe('BoardView: header "+" at the top (214)', () => {
   });
 });
 
-describe('BoardView: what a new card is created with (213)', () => {
+describe('BoardView: what a new card is created with', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     panelCreate.mockReset();

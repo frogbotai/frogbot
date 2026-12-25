@@ -71,7 +71,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('timeline drop from the tray (308)', () => {
+describe('timeline drop from the tray', () => {
   it('a drag over a band shows the mode’s create length there and reports the dates', () => {
     const onDropTarget = vi.fn();
     const { container } = renderTimeline({ dropping: { x: 175, y: 160 }, onDropTarget });

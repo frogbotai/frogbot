@@ -24,10 +24,9 @@ export const CHIP_METRICS = {
 export const COMPACT_WIDTH_PX = 48;
 
 /**
- * What a timed chip of `heightPx` can show, written from the saas-views logic-specs §2 (short
- * events: title lines, compact mode) with FrogBot's own metrics and one more tier for card fields.
- * Pass the chip's clear height, the space before the next chip drawn over it, so a chip under a
- * cascade sizes its text to what stays visible.
+ * What a timed chip of `heightPx` can show: its title lines, its card fields, and whether it is
+ * compact. Pass the chip's clear height, the space before the next chip drawn over it, so a chip
+ * under a cascade sizes its text to what stays visible.
  */
 export function chipMetrics(heightPx: number, { widthPx }: { widthPx?: number } = {}): ChipMetrics {
   const { fieldLine, marginBottom, padBottom, padTop, timeLine, timeMarginTop, titleLine } =

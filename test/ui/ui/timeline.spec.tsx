@@ -775,7 +775,7 @@ describe('timeline bands and windowing (312, 313)', () => {
   });
 });
 
-describe('timeline on a phone (314)', () => {
+describe('timeline on a phone', () => {
   it('sets the header ticks and the Today pill at 12px, and keeps 11px on desktop', () => {
     const css = readFileSync('packages/ui/src/timeline/timeline.css', 'utf8');
     const phoneStart = css.indexOf('@media (max-width: 767px)');

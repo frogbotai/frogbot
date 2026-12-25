@@ -47,7 +47,7 @@ export function useSnapKeys(onChange?: () => void): RefObject<SnapKeys> {
 }
 
 /**
- * Follows one press from `pointerdown` to its end (§7, §8.2): it becomes a drag once `startsDrag`
+ * Follows one press from `pointerdown` to its end: it becomes a drag once `startsDrag`
  * says so, and it is cancelled by Esc, the window losing focus, the tab hiding, a window resize,
  * `pointercancel`, or losing pointer capture without a release. `onEnd` gets whether it was a drag.
  * Only a drag captures the pointer, so a plain click still lands on what was pressed.
@@ -153,13 +153,13 @@ export function trackGesture({
 
 /**
  * Cancels the chip drag in progress. dnd-kit's pointer sensors cancel on a window
- * `visibilitychange` but not on `blur`, so switching windows sends them that event (§8.2).
+ * `visibilitychange` but not on `blur`, so switching windows sends them that event.
  */
 export function cancelDrag() {
   window.dispatchEvent(new Event('visibilitychange'));
 }
 
-/** Whether a calendar "+N" popover is open: a press on empty grid then only closes it (113 rule 1). */
+/** Whether a calendar "+N" popover is open: a press on empty grid then only closes it. */
 export function popoverOpen(): boolean {
   return (
     typeof document !== 'undefined' && document.querySelector('.frog-calendar__more-list') !== null
@@ -167,7 +167,7 @@ export function popoverOpen(): boolean {
 }
 
 /**
- * Whether a panel or "+N" popover was open when the current press began (113 rule 1). It is read
+ * Whether a panel or "+N" popover was open when the current press began. It is read
  * in a window capture listener, which runs before the panel's own outside-press handler closes it.
  */
 export function useOpenAtPress(overlayOpen: boolean): () => boolean {
@@ -189,7 +189,7 @@ export function useOpenAtPress(overlayOpen: boolean): () => boolean {
 }
 
 /**
- * Click-to-create on an empty month or all-day cell (113): a click that lands on no chip, date or
+ * Click-to-create on an empty month or all-day cell: a click that lands on no chip, date or
  * "+N" creates. When a panel or popover was open at the press, the click only closes it.
  */
 export function useCellCreate(overlayOpen: boolean, create: (() => void) | undefined) {
@@ -212,7 +212,7 @@ export function useCellCreate(overlayOpen: boolean, create: (() => void) | undef
 
 /**
  * Follows the pointer through a dnd-kit drag. dnd-kit's `delta` also counts scrolling, so once the
- * grid auto-scrolls (§9) the real pointer is the only true position. `current` is null until the
+ * grid auto-scrolls the real pointer is the only true position. `current` is null until the
  * pointer moves after `start`.
  */
 export function useLivePointer() {

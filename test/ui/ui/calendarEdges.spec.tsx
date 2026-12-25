@@ -47,7 +47,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('edge auto-scroll loop (115)', () => {
+describe('edge auto-scroll loop', () => {
   it('scrolls the grid each frame near the bottom and redraws after each scroll', () => {
     const frames: FrameRequestCallback[] = [];
 
@@ -256,7 +256,7 @@ describe('moves through auto-scroll and paging', () => {
   });
 });
 
-describe('multi-day bar resize (128)', () => {
+describe('multi-day bar resize', () => {
   const rows: Row[] = [
     {
       end: '2026-09-10T00:00:00.000Z',

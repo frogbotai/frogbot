@@ -9,7 +9,7 @@ import {
 
 /**
  * How many days a click on an empty track creates, per mode: Asana's lengths at week, month and
- * quarter, and one readable day at day (310). Snap is whole days at every mode.
+ * quarter, and one readable day at day. Snap is whole days at every mode.
  */
 export const CREATE_DAYS: Record<TimelineMode, number> = { day: 1, month: 5, quarter: 15, week: 5 };
 
@@ -39,7 +39,7 @@ export function createSpan(
 
 /**
  * The day a record made with New starts and ends on, as an index into the range: today when it is
- * in view, else the middle day shown (DR-170).
+ * in view, else the middle day shown.
  */
 export function newRecordDay(range: TimelineRange, now = Date.now()): number {
   const today = range.days.indexOf(todayKey(range.timeZone, now));

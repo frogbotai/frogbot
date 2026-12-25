@@ -25,7 +25,7 @@ export type CalendarPreferenceValue = {
 export const CALENDAR_MODES: CalendarMode[] = ['month', 'week', 'day'];
 
 /**
- * Where the calendar draws a record with an `end` and no `start` (116 rule 8): one item on the day
+ * Where the calendar draws a record with an `end` and no `start`: one item on the day
  * the timeline gives it. A timed end is a chip at that time, a minute earlier at local midnight so
  * it stays on the day before. A date-only end fills its day: noon UTC on a date-only calendar,
  * else the day's local hours, so a timed start field doesn't draw it as a chip.

@@ -55,7 +55,7 @@ export type UseCalendarProps<T extends CalendarEvent> = {
   /** Whether events can be resized. Turn it off when there is no end to save. */
   canResize?: boolean;
   date: string;
-  /** Minutes a click on empty time grid creates (113). @default 30 */
+  /** Minutes a click on empty time grid creates. @default 30 */
   defaultDuration?: number;
   /** The days week mode shows: 7, or 3 on a calendar narrower than 720 px (`shownDays`). */
   days?: number;

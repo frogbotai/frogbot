@@ -94,7 +94,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('timeline edge auto-scroll (309)', () => {
+describe('timeline edge auto-scroll', () => {
   it('a bar dragged to the right edge scrolls the track, and the move counts the scrolled days', () => {
     const onMove = vi.fn();
     const { container } = renderTimeline({ onMove });

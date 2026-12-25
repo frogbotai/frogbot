@@ -18,7 +18,7 @@ import { MonthGrid } from './MonthGrid.js';
 import { TimeGrid, type TimeGridProps } from './TimeGrid.js';
 import { useWidth } from './useWidth.js';
 
-/** Below this calendar width the header is one row with the modes in a menu (121 rule 6). */
+/** Below this calendar width the header is one row with the modes in a menu. */
 export const PHONE_CALENDAR_PX = 560;
 
 export type CalendarLabels = CalendarHeaderLabels & {

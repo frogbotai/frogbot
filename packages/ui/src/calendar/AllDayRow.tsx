@@ -74,10 +74,10 @@ export function AllDayRow<T extends CalendarEvent>({
   height: number;
   isPast: (event: T) => boolean;
   layout: WeekRowLayout;
-  /** Creates a whole-day item on a clicked empty day (113). */
+  /** Creates a whole-day item on a clicked empty day. */
   onCreate?: (day: string) => void;
   onExpandedChange: (expanded: boolean) => void;
-  /** Starts stretching a bar by one end (128). */
+  /** Starts stretching a bar by one end. */
   onResizeStart?: (event: T, edge: CalendarResizeEdge, press: PointerEvent) => void;
   overlayOpen?: boolean;
   placing: Set<string>;

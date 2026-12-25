@@ -14,7 +14,7 @@ const columns = [
   { key: 'backlog', kind: 'option' as const, label: 'Backlog', value: 'backlog' },
 ];
 
-describe('column totals (215)', () => {
+describe('column totals', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('keeps two totals of one field with different operations apart', async () => {
@@ -42,7 +42,7 @@ describe('column totals (215)', () => {
   });
 });
 
-describe('blocked columns (223)', () => {
+describe('blocked columns', () => {
   it('ignores a drop onto a card inside the blocked column', async () => {
     const onMove = vi.fn();
     const { result } = renderHook(() =>
@@ -89,7 +89,7 @@ describe('header "+" and menu (214, 215)', () => {
   });
 });
 
-describe('InlineAddCard keys (213)', () => {
+describe('InlineAddCard keys', () => {
   const renderCard = (value: string, extra: Partial<Parameters<typeof InlineAddCard>[0]> = {}) => {
     const props = { onCancel: vi.fn(), onChange: vi.fn(), onSubmit: vi.fn(), value, ...extra };
     const view = render(<InlineAddCard {...props} />);

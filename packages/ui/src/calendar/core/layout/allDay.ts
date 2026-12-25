@@ -39,9 +39,8 @@ const overlaps = (a: DayItem, b: DayItem) => a.first <= b.last && b.first <= a.l
 
 /**
  * Packs items into rows once, on their real dates, so a bar keeps its row every week it appears
- * in and "next week" never reshuffles. Own code from the saas-views `allday/VERDICT.md`
- * recommended rule (owner-approved 2026-12-07) and upgrade 108, restating logic-specs §3: each
- * item takes the lowest row no overlapping item already holds; inclusive ends overlap.
+ * in and "next week" never reshuffles: each item takes the lowest row no overlapping item already
+ * holds; inclusive ends overlap.
  */
 export function packRows(items: DayItem[]): Map<string, number> {
   const sorted = [...items].sort(compareDayItems);

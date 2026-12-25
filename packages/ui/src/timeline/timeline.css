@@ -55,7 +55,7 @@
     top: 0;
     z-index: 3;
   }
-  /* Every cell names its column: the resizer spans column 1, so nothing may auto-place (312). */
+  /* Every cell names its column: the resizer spans column 1, so nothing may auto-place. */
   .frog-timeline__corner {
     border-right: 1px solid var(--color-border);
     grid-area: 1 / 1;
@@ -65,7 +65,7 @@
   .frog-timeline__grid--unlabeled .frog-timeline__corner {
     border-right: 0;
   }
-  /* clip, not hidden: hidden would make the scale a scroll box and stop the sticky labels (304). */
+  /* clip, not hidden: hidden would make the scale a scroll box and stop the sticky labels. */
   .frog-timeline__scale {
     grid-area: 1 / 2;
     overflow: clip;
@@ -138,7 +138,7 @@
     z-index: 1;
   }
 
-  /* clip, not hidden: hidden would make the label a scroll box and stop its sticky head (312). */
+  /* clip, not hidden: hidden would make the label a scroll box and stop its sticky head. */
   .frog-timeline__band-label {
     background: var(--color-bg);
     border-bottom: 1px solid var(--color-border);
@@ -225,7 +225,7 @@
     grid-row: var(--frog-timeline-band-row) / span 2;
     position: relative;
   }
-  /* An empty timeline's one light row: its header stays, with a note and New (DR-170). */
+  /* An empty timeline's one light row: its header stays, with a note and New. */
   .frog-timeline__empty {
     align-items: center;
     border-bottom: 1px solid var(--color-border);
@@ -264,7 +264,7 @@
   .frog-timeline__track--collapsed {
     cursor: pointer;
   }
-  /* A folded band keeps its bars as 4px lines in their colour, so you still see when work happens (312). */
+  /* A folded band keeps its bars as 4px lines in their colour, so you still see when work happens. */
   .frog-timeline__density {
     background: var(--frog-timeline-bar-color, var(--color-icon-secondary));
     border-radius: 2px;
@@ -274,7 +274,7 @@
     position: absolute;
     top: 14px;
   }
-  /* One stripe per 7 days, offset so it lands on the weekend; no node per day (307). */
+  /* One stripe per 7 days, offset so it lands on the weekend; no node per day. */
   .frog-timeline__grid--weekends .frog-timeline__track {
     --frog-timeline-weekends: repeating-linear-gradient(
       to right,
@@ -284,7 +284,7 @@
       transparent 0 calc(7 * var(--frog-timeline-day))
     );
   }
-  /* A faint line every period days from offset, as one gradient: days by week, weeks by month (304). */
+  /* A faint line every period days from offset, as one gradient: days by week, weeks by month. */
   .frog-timeline__grid--minor .frog-timeline__track {
     --frog-timeline-minor-from: calc(
       (var(--frog-timeline-minor-offset) - var(--frog-timeline-minor-period)) *
@@ -327,7 +327,7 @@
 
   .frog-timeline__bar {
     align-items: center;
-    /* The option color at 16% over the base, with the full color on the 3px left edge (715). */
+    /* The option color at 16% over the base, with the full color on the 3px left edge. */
     background: color-mix(
       in srgb,
       var(--frog-timeline-bar-color, var(--color-bg-secondary)) 16%,
@@ -347,7 +347,7 @@
     user-select: none;
     z-index: 1;
   }
-  /* A mode switch slides bars to their new days, except while dragging (304). */
+  /* A mode switch slides bars to their new days, except while dragging. */
   .frog-timeline__bar:not(.frog-timeline__bar--dragging) {
     transition:
       transform 150ms ease,
@@ -388,7 +388,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* A bar too short for its title is a solid chip, with the title beside it (301, 302). */
+  /* A bar too short for its title is a solid chip, with the title beside it. */
   .frog-timeline__bar[data-label-outside] {
     background: var(--frog-timeline-bar-color, var(--color-icon-secondary));
     border: 1px solid var(--frog-timeline-bar-color, var(--color-icon-secondary));
@@ -422,7 +422,7 @@
   .frog-timeline__bar[data-label-hidden] > .frog-timeline__bar-content {
     display: none;
   }
-  /* A long bar's title stays at the visible edge while its start scrolls off, stopping 100px before its end (320).
+  /* A long bar's title stays at the visible edge while its start scrolls off, stopping 100px before its end.
      Sticky offsets ignore the bar's transform, so the bar's own x is taken off. */
   .frog-timeline__bar[data-long] > .frog-timeline__bar-content {
     left: calc(var(--frog-timeline-label-width) + 8px - var(--frog-timeline-bar-x, 0px));
@@ -475,7 +475,7 @@
   }
 
   /* Phones: no side column; each band's name is a full-width header above its track, the
-     timeline fills the screen below its top, and the page doesn't scroll behind it (314). */
+     timeline fills the screen below its top, and the page doesn't scroll behind it. */
   @media (max-width: 767px) {
     .frog-timeline {
       --frog-timeline-label-width: 0px;
@@ -519,7 +519,7 @@
     .frog-timeline__band-toggle {
       margin-left: 0;
     }
-    /* A 44px target around the 20px chevron (714); the label clips only sideways, so it fits. */
+    /* A 44px target around the 20px chevron; the label clips only sideways, so it fits. */
     .frog-timeline__band-toggle::before {
       content: "";
       inset: -12px;
@@ -528,7 +528,7 @@
     .frog-timeline__band-resizer {
       display: none;
     }
-    /* A swipe that starts on a bar scrolls the track; phones don't drag bars (314). */
+    /* A swipe that starts on a bar scrolls the track; phones don't drag bars. */
     .frog-timeline__bar--editable {
       touch-action: auto;
     }
@@ -536,7 +536,7 @@
       display: none;
       touch-action: auto;
     }
-    /* Outside titles stop at 160px on a phone (314). */
+    /* Outside titles stop at 160px on a phone. */
     .frog-timeline__bar[data-label-outside] > .frog-timeline__bar-content {
       max-width: min(var(--frog-timeline-label-room), 160px);
     }
@@ -552,7 +552,7 @@
   .frog-timeline__track--create {
     cursor: crosshair;
   }
-  /* What a click would create, a range being drawn, a create's open form, a drag's start (309, 310). */
+  /* What a click would create, a range being drawn, a create's open form, a drag's start. */
   .frog-timeline__ghost {
     align-items: center;
     border: 1px dashed var(--color-border-strong);
@@ -591,7 +591,7 @@
     white-space: nowrap;
     z-index: 6;
   }
-  /* While dragging, only the day row is tinted, over the days the drop would cover (309). */
+  /* While dragging, only the day row is tinted, over the days the drop would cover. */
   .frog-timeline__scale-hover[data-active] {
     background: color-mix(in srgb, var(--color-bg-brand) 12%, transparent);
     top: 22px;

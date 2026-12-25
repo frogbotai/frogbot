@@ -30,7 +30,7 @@ export type TimelineProps<T extends TimelineItem> = Omit<UseTimelineProps<T>, 's
   isCurrent?: (item: T) => boolean;
   /** Whether bars can be resized. Turn it off when there is no end date to save. */
   canResize?: boolean;
-  /** A phone's shorter track: one week at day instead of three (314). */
+  /** A phone's shorter track: one week at day instead of three. */
   compact?: boolean;
   /**
    * The pointer of a drag from outside the timeline, such as a tray row. The track under it shows

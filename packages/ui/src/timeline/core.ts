@@ -26,7 +26,7 @@ export type TimelineLength = { days: number } | { months: number };
 
 /**
  * Each mode's zoom: how long the track is, the narrowest a day gets in px (wider screens stretch
- * the days to fit), and how far ‹ and › move, half the track.
+ * the days to fit), and how far ‹ and › move.
  */
 export const MODE_SPEC: Record<
   TimelineMode,
@@ -38,7 +38,7 @@ export const MODE_SPEC: Record<
   week: { length: { days: 56 }, minDayWidth: 24, step: { days: 28 } },
 };
 
-/** A mode's track length: at day, a phone shows one week instead of three (314). */
+/** A mode's track length: at day, a phone shows one week instead of three. */
 export function modeLength(mode: TimelineMode, compact = false): TimelineLength {
   return compact && mode === 'day' ? { days: 7 } : MODE_SPEC[mode].length;
 }
@@ -119,7 +119,7 @@ export function getTimelineRange({
   };
 }
 
-/** The first visible day, one step (half the track) before or after `date`. */
+/** The first visible day, one step before or after `date`. */
 export function stepTimelineDate({
   date,
   direction,
@@ -171,7 +171,7 @@ export function todayKey(timeZone: string, now = Date.now()): string {
 
 /**
  * The header label for a range, such as `Jun 14 – Jun 27, 2026`, in the given locale. `compact`
- * drops the year and repeated month, `Jun 14 – 27`, for a phone's one-row header (314 rule 2).
+ * drops the year and repeated month, `Jun 14 – 27`, for a phone's one-row header.
  */
 export function formatTimelineRange(
   range: TimelineRange,

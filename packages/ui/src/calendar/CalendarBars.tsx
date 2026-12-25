@@ -44,7 +44,7 @@ export function CalendarBars<T extends CalendarEvent>({
   isBar: (event: T) => boolean;
   /** Whether the event is over: its bars are dimmed. */
   isPast: (event: T) => boolean;
-  /** Gives multi-day bars with an end a handle on each unclipped end (128). */
+  /** Gives multi-day bars with an end a handle on each unclipped end. */
   onResizeStart?: (event: T, edge: CalendarResizeEdge, press: PointerEvent) => void;
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
   selectedId?: string | null;
