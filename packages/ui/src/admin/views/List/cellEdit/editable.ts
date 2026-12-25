@@ -4,7 +4,7 @@ import type { SanitizedCollectionPermission } from 'payload';
 import { type AnyField, type FieldLookup, readField, resolveFieldAtPath } from '../../fieldPath.js';
 import { canUpdateField } from '../../fieldPermissions.js';
 
-function isPlain(field: FieldLookup): boolean {
+function isUneditable(field: FieldLookup): boolean {
   const { admin, hidden, virtual } = field;
   const disabled =
     admin?.disabled === true ||
@@ -38,7 +38,8 @@ export function getEditableColumns({
 
     const found = resolveFieldAtPath(fields, path);
 
-    if (!found || isPlain(readField(found.field)) || found.parents.some(isPlain)) return false;
+    if (!found) return false;
+    if (isUneditable(readField(found.field)) || found.parents.some(isUneditable)) return false;
 
     return getCellEditMode(found.field) === 'edit' && canUpdateField(permissions.fields, path);
   });
