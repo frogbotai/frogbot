@@ -12,7 +12,9 @@ import { Forbidden } from 'payload';
 import { canEditFolder, driveAccess } from './access.js';
 import { driveError } from './errors.js';
 import {
+  activeKinds,
   ancestors,
+  collectionOf,
   type DriveItemDoc,
   type DriveRuntime,
   parentOf,
@@ -214,13 +216,9 @@ async function refuseFolderWithContents(
 ): Promise<void> {
   if (req.context[PURGE_CONTEXT_KEY] === true) return;
 
-  for (const slug of [
-    runtime.foldersSlug,
-    runtime.filesSlug,
-    ...(runtime.artifactsSlug ? [runtime.artifactsSlug] : []),
-  ]) {
+  for (const kind of activeKinds(runtime)) {
     const { totalDocs } = await req.frogbot.count({
-      collection: slug,
+      collection: collectionOf(runtime, kind),
       where: { [runtime.folderField]: { equals: folder } },
       trash: true,
       overrideAccess: true,

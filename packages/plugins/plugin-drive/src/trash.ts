@@ -162,14 +162,11 @@ async function deleteTree(
   item: DriveItem,
   levels: DriveItem[][],
 ): Promise<number> {
+  const contentsFirst = activeKinds(runtime).reverse();
   let count = 0;
 
-  const deleteOrder: DriveItem['kind'][] = runtime.artifactsSlug
-    ? ['artifact', 'file', 'folder']
-    : ['file', 'folder'];
-
   for (const level of [...levels.reverse(), [item]]) {
-    for (const kind of deleteOrder) {
+    for (const kind of contentsFirst) {
       const ids = byKind(level, kind);
 
       if (ids.length === 0) continue;
@@ -325,11 +322,7 @@ async function deleteExpired(runtime: DriveRuntime, req: FrogBotRequest): Promis
   const before = new Date(Date.now() - TRASH_DAYS * 24 * 60 * 60 * 1000).toISOString();
   let count = 0;
 
-  const purgeOrder: DriveItem['kind'][] = runtime.artifactsSlug
-    ? ['artifact', 'file', 'folder']
-    : ['file', 'folder'];
-
-  for (const kind of purgeOrder) {
+  for (const kind of activeKinds(runtime).reverse()) {
     const collection = collectionOf(runtime, kind);
 
     for (;;) {

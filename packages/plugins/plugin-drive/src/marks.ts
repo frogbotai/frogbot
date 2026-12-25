@@ -1,5 +1,6 @@
 import type { CollectionConfig, DocID, Endpoint, FrogBotRequest } from 'frogbot';
 
+import { DRIVE_KINDS, isDriveKind } from './constants.js';
 import { asItem, driveEndpoint } from './endpoints/shared.js';
 import { driveError } from './errors.js';
 import { collectionOf, type DriveRuntime, MARKS_SLUG } from './runtime.js';
@@ -19,12 +20,9 @@ export type DriveMark = {
 export const MARK_SCAN = 200;
 
 function toMark(doc: Record<string, unknown>): DriveMark {
-  const kind: DriveItemKind =
-    doc.kind === 'folder' ? 'folder' : doc.kind === 'artifact' ? 'artifact' : 'file';
-
   return {
     id: doc.id as DocID,
-    kind,
+    kind: isDriveKind(doc.kind) ? doc.kind : 'file',
     item: String(doc.item),
     starred: doc.starred === true,
     openedAt: typeof doc.openedAt === 'string' ? doc.openedAt : null,
@@ -117,7 +115,7 @@ export async function markedItems(
 
 /** Removes every person's marks on items deleted for good. */
 export async function forgetMarks(req: FrogBotRequest, items: readonly DriveItem[]): Promise<void> {
-  for (const kind of ['file', 'folder', 'artifact'] as const) {
+  for (const kind of DRIVE_KINDS) {
     const ids = items.filter((item) => item.kind === kind).map(({ id }) => String(id));
 
     if (ids.length === 0) continue;

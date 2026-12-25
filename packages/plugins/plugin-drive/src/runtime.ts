@@ -7,6 +7,7 @@ import {
   type FrogBotRequest,
 } from 'frogbot';
 
+import { DRIVE_KINDS } from './constants.js';
 import { driveError } from './errors.js';
 import type {
   DriveCanShare,
@@ -84,7 +85,7 @@ export function collectionOf(runtime: DriveRuntime, kind: DriveItemKind): string
 
 /** The Drive item kinds active in this app (`folder`, `file`, and `artifact` when chat artifacts exist). */
 export function activeKinds(runtime: DriveRuntime): DriveItemKind[] {
-  return runtime.artifactsSlug ? ['folder', 'file', 'artifact'] : ['folder', 'file'];
+  return runtime.artifactsSlug ? [...DRIVE_KINDS] : ['folder', 'file'];
 }
 
 export function parentOf(runtime: DriveRuntime, doc: Record<string, unknown>): DocID | undefined {
