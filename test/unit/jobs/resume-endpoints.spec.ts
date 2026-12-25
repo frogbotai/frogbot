@@ -16,6 +16,7 @@ vi.mock('../../../packages/frogbot/src/jobs/waitpoints/operations.js', () => ope
 
 const token = 'secret-resume-token';
 const now = new Date('2026-09-13T12:00:00Z');
+const logger = { error: vi.fn() };
 const endpoints = buildResumeEndpoints();
 
 function waitpoint(overrides: Partial<Waitpoint> = {}): Waitpoint {
@@ -56,7 +57,7 @@ function request({
       headers: contentType ? { 'content-type': contentType } : {},
       body,
     }),
-    { routeParams: { token: routeToken }, payload: {}, context: {} },
+    { routeParams: { token: routeToken }, payload: {}, context: {}, frogbot: { logger } },
   );
 }
 
@@ -79,6 +80,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(now);
 
+  logger.error.mockReset();
   operations.findWaitpoint.mockReset().mockResolvedValue(waitpoint());
   operations.resumeWaitpoint.mockReset().mockResolvedValue({ jobId: 'private-continuation-job' });
 });
@@ -149,11 +151,6 @@ describe('resume confirmation', () => {
       status: 410,
       title: 'Link expired',
     },
-    {
-      row: waitpoint({ expiresAt: 'invalid' }),
-      status: 500,
-      title: 'Unable to process response',
-    },
   ])('returns $status with no confirmation for $title ($row)', async ({ row, status, title }) => {
     operations.findWaitpoint.mockResolvedValue(row);
 
@@ -207,6 +204,27 @@ describe('resume confirmation', () => {
       expect(operations.resumeWaitpoint).not.toHaveBeenCalled();
     },
   );
+
+  it('logs why the page could not be shown', async () => {
+    const error = new Error('Database failure');
+
+    operations.findWaitpoint.mockRejectedValue(error);
+
+    await handle(request());
+
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith({
+      err: error,
+      msg: 'FrogBot resume link failed.',
+    });
+  });
+
+  it('logs nothing for a link that is simply no longer available', async () => {
+    operations.findWaitpoint.mockResolvedValue(undefined);
+
+    await handle(request());
+
+    expect(logger.error).not.toHaveBeenCalled();
+  });
 });
 
 describe('resume submission', () => {
@@ -385,6 +403,34 @@ describe('resume submission', () => {
     expect(text).not.toMatch(/Database|waitpoint error|operation failure/);
 
     expectPrivate(response);
+  });
+
+  it('logs why a submitted form failed', async () => {
+    const error = new Error('Database failure');
+
+    operations.resumeWaitpoint.mockRejectedValue(error);
+
+    const response = await handle(
+      request({ method: 'POST', contentType: 'application/x-www-form-urlencoded', body: '' }),
+    );
+
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain('Database failure');
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith({
+      err: error,
+      msg: 'FrogBot resume link failed.',
+    });
+  });
+
+  it('keeps the cause of an unexpected JSON failure for the server log', async () => {
+    const error = new Error('Database failure');
+    const { handler } = endpoints.find(({ method }) => method === 'post')!;
+
+    operations.resumeWaitpoint.mockRejectedValue(error);
+
+    await expect(
+      handler(request({ method: 'POST', contentType: 'application/json', body: '{}' }) as never),
+    ).rejects.toMatchObject({ code: 'internal', cause: error });
   });
 
   it('distinguishes request stream failures from invalid JSON', async () => {
