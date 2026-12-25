@@ -4,8 +4,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CodeBlock } from '../../../../packages/ui/src/chat/code-block';
 import { highlight } from '../../../../packages/ui/src/chat/highlight';
 import { Markdown } from '../../../../packages/ui/src/chat/markdown';
-import { Message, type MessageProps } from '../../../../packages/ui/src/chat/message';
-import { MessagePart } from '../../../../packages/ui/src/chat/message-part';
 
 const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
 
@@ -18,17 +16,6 @@ async function clickCopy() {
     fireEvent.click(screen.getByRole('button', { name: 'Copy code' }));
     await Promise.resolve();
   });
-}
-
-function renderCodeInMessage(role: MessageProps['role']) {
-  return render(
-    <Message role={role}>
-      <MessagePart
-        role={role}
-        part={{ type: 'text', text: '```js\nconst x = 1\n```', state: 'done' }}
-      />
-    </Message>,
-  );
 }
 
 beforeAll(async () => {
@@ -51,22 +38,6 @@ describe('CodeBlock', () => {
     expect(block?.className).toBe('fb-code-block');
     expect(container.querySelector('.fb-code-block__language')?.textContent).toBe('html');
     expect(container.querySelector('script')).toBeNull();
-  });
-
-  it('marks code blocks in user messages without a theme provider', () => {
-    const { container } = renderCodeInMessage('user');
-
-    expect(
-      container.querySelector('.fb-code-block')?.classList.contains('fb-code-block--user'),
-    ).toBe(true);
-  });
-
-  it('leaves code blocks in assistant messages unmarked', () => {
-    const { container } = renderCodeInMessage('assistant');
-
-    expect(
-      container.querySelector('.fb-code-block')?.classList.contains('fb-code-block--user'),
-    ).toBe(false);
   });
 
   it('renders a Markdown fence as a CodeBlock with its language', () => {

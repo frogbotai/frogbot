@@ -25,32 +25,32 @@ src/
   client.ts
   piece-types.ts
   actions/
-    send.ts
-    listMessages.ts
+    messages.ts
+    channels.ts
   triggers/
-    messageCreated.ts
+    messages.ts
   email.ts
   channel.ts
 ```
 
-| Module                  | Owns                                                                   |
-| ----------------------- | ---------------------------------------------------------------------- |
-| `index.ts`              | The `definePiece` call, action/trigger assembly, and public exports.   |
-| `define.ts`             | The piece's typed action and trigger helpers.                          |
-| `config.ts`             | Authentication and factory-option schemas.                             |
-| `client.ts`             | The vendor client, request transport, and client type.                 |
-| `actions/<action>.ts`   | One action's schema, metadata, and `run` implementation.               |
-| `triggers/<trigger>.ts` | One trigger's schema, metadata, and lifecycle implementation.          |
-| Capability modules      | A single capability implementation such as `email.ts` or `channel.ts`. |
-| `piece-types.ts`        | Generated schema-derived types. Never edit this file.                  |
+| Module                   | Owns                                                                   |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `index.ts`               | The `definePiece` call, action/trigger assembly, and public exports.   |
+| `define.ts`              | The piece's typed action and trigger helpers.                          |
+| `config.ts`              | Authentication and factory-option schemas.                             |
+| `client.ts`              | The vendor client, request transport, and client type.                 |
+| `actions/<resource>.ts`  | The actions for one vendor resource, with their schemas.               |
+| `triggers/<resource>.ts` | The triggers for one vendor resource, with their schemas.              |
+| Capability modules       | A single capability implementation such as `email.ts` or `channel.ts`. |
+| `piece-types.ts`         | Generated schema-derived types. Never edit this file.                  |
 
-Create an action or trigger directory when the piece has more than one of that kind. Small pieces may keep their sole action or trigger in `index.ts`.
+Keep a small piece's actions in `actions.ts`. Once they cover several vendor resources and near the 500-line cap, make an `actions/` folder with one file per resource, as `piece-hubspot` and `piece-salesforce` do. Triggers work the same way.
 
 - Define an action's input and output schemas beside that action. A reader should understand its entire vendor operation from one file.
 - Wrap each action and trigger in the [helpers from `define.ts`](#action-and-trigger-helpers). They keep its slug literal and type `run`, `options`, and trigger `state` with the piece's client and options.
 - Call `createPieceHelpers` once, in `define.ts`. Keep authoring declarative; do not add other builder callbacks.
-- Extract only genuinely shared, specifically named concerns such as `format.ts` or `pagination.ts`. Do not create catch-all `shared.ts`, `utils.ts`, or `schemas.ts` modules.
-- Keep vendor transport in `client.ts`; actions call the client rather than `fetch` directly.
+- Extract only genuinely shared, specifically named concerns such as `format.ts` or `pagination.ts`. A `schemas.ts` may hold schemas several actions share. Do not create `shared.ts`, `utils.ts` or `helpers.ts`: name the file after the one thing it holds.
+- Keep vendor transport in `client.ts`; actions call the client rather than `fetch` directly. When the vendor rate-limits, send requests with `fetchWithRetry` from `frogbot/pieces`.
 - Internal modules import each other directly. Do not import internal code through `index.ts`.
 - Add a capability module only when the piece implements that capability. Do not create empty placeholders.
 - If the piece ships generated types, run `frogbot generate:piece-types` after schema changes and ship the resulting `piece-types.ts` file.
@@ -98,7 +98,7 @@ export const getItem = defineAction({
 });
 ```
 
-- Every action has a `label` in sentence case and a `summary`: the words a folded chat line uses for its calls, lowercase and in the past tense, read from only this action's calls in the line, naming the product. One call names its subject only when the input has a readable one, through `quoted` for a title or a search, or `bare` for a key such as `OPS-12` or `owner/repo#12`, both from `frogbot/pieces`. Pass a URL through `host` first. Several calls give a count. Never put an id, a message body, a query in a query language (JQL, SOQL, GraphQL), a phone number, an amount owed, a passcode or a token in a summary. See [Detail levels](../../docs/chat/overview.mdx#detail-levels).
+- Every action has a `label` in sentence case and a `summary`: the words a folded chat line uses for its calls, lowercase and in the past tense, read from only this action's calls in the line, naming the product. One call names its subject only when the input has a readable one, through `quoted` for a title or a search, or `bare` for a key such as `OPS-12` or `owner/repo#12`, both from `frogbot/pieces`. Pass a URL through `host` first. Several calls give a count. When there is no subject to name, `summary: times('listed Example items')` says it once, then `listed Example items 3 times`. Never put an id, a message body, a query in a query language (JQL, SOQL, GraphQL), a phone number, an amount owed, a passcode or a token in a summary. See [Detail levels](../../docs/chat/overview.mdx#detail-levels).
 - `pieceConformance` and `test/unit/frogbot/pieces/summaries.spec.ts` fail an action without both. The summaries check also feeds every `z.url()` input a URL with a password and a token and fails a line that shows either; a URL typed as a plain `z.string()` isn't covered, so type URLs with `z.url()`. Check a piece's words with `pnpm test:unit test/unit/frogbot/pieces/summaries.spec.ts -t piece-example`.
 - With `output`, `run` must return that schema's output type. Without it, the result type comes from `run`'s return.
 - A webhook trigger's `state` is inferred from what `onEnable` returns. Write `onEnable` before `onDisable`, `renew`, and `run`.
@@ -126,24 +126,28 @@ There is no `req`; clients are memoized per credential.
 | `options`        | inferred options | Factory defaults needed by the action.                                              |
 | `req`            | `FrogBotRequest` | Acting user, local API, files, KV, context, and transaction.                        |
 | `overrideAccess` | `boolean`        | Whether the run is trusted. Forward it to every local API call; never hard-code it. |
+| `signal`         | `AbortSignal`    | Stops with the run or the request. Pass it to every vendor call.                    |
+| `instanceSlug`   | `string`         | Keys what the action stores, so two instances of a piece stay apart.                |
 
 ### `action.options[key]`
 
-| Argument  | Type                   | Why it earns its keep                |
-| --------- | ---------------------- | ------------------------------------ |
-| `input`   | partial inferred input | Supports dependent fields.           |
-| `client`  | client                 | Lists vendor choices.                |
-| `options` | inferred options       | Supplies factory defaults.           |
-| `req`     | `FrogBotRequest`       | Supplies user and local API context. |
+| Argument  | Type                   | Why it earns its keep                                            |
+| --------- | ---------------------- | ---------------------------------------------------------------- |
+| `input`   | partial inferred input | Supports dependent fields.                                       |
+| `client`  | client                 | Lists vendor choices.                                            |
+| `options` | inferred options       | Supplies factory defaults.                                       |
+| `req`     | `FrogBotRequest`       | Supplies user and local API context.                             |
+| `signal`  | `AbortSignal`          | Stops with the run or the request. Pass it to every vendor call. |
 
 ### `trigger.run` for `webhook` and `app`
 
-| Argument  | Type             | Why it earns its keep                       |
-| --------- | ---------------- | ------------------------------------------- |
-| `input`   | inferred input   | Filters the delivery for this subscription. |
-| `client`  | client           | Fetches missing event details.              |
-| `options` | inferred options | Supplies factory defaults.                  |
-| `req`     | `FrogBotRequest` | Carries the parsed delivery in `req.data`.  |
+| Argument  | Type             | Why it earns its keep                                            |
+| --------- | ---------------- | ---------------------------------------------------------------- |
+| `input`   | inferred input   | Filters the delivery for this subscription.                      |
+| `client`  | client           | Fetches missing event details.                                   |
+| `options` | inferred options | Supplies factory defaults.                                       |
+| `req`     | `FrogBotRequest` | Carries the parsed delivery in `req.data`.                       |
+| `signal`  | `AbortSignal`    | Stops with the run or the request. Pass it to every vendor call. |
 
 Return an array of emitted events.
 
@@ -163,37 +167,40 @@ Optional. Takes the `trigger.run` arguments plus the `events` that `run` returne
 
 ### `trigger.run` for `polling`
 
-| Argument  | Type             | Why it earns its keep                    |
-| --------- | ---------------- | ---------------------------------------- |
-| `input`   | inferred input   | Identifies what to poll.                 |
-| `cursor`  | optional cursor  | Continues from the previous poll.        |
-| `client`  | client           | Performs the poll.                       |
-| `options` | inferred options | Supplies factory defaults.               |
-| `req`     | `FrogBotRequest` | Synthetic request with local API access. |
+| Argument  | Type             | Why it earns its keep                                      |
+| --------- | ---------------- | ---------------------------------------------------------- |
+| `input`   | inferred input   | Identifies what to poll.                                   |
+| `cursor`  | optional cursor  | Continues from the previous poll.                          |
+| `client`  | client           | Performs the poll.                                         |
+| `options` | inferred options | Supplies factory defaults.                                 |
+| `req`     | `FrogBotRequest` | Synthetic request with local API access.                   |
+| `signal`  | `AbortSignal`    | Unset on a poll and at boot. Pass it to every vendor call. |
 
-Return `{ events, cursor }`.
+Return `{ events, cursor }`. A poll has no signed-in user, so pass `overrideAccess: true` to every local API call.
 
 ### `trigger.onEnable`
 
-| Argument     | Type             | Why it earns its keep                            |
-| ------------ | ---------------- | ------------------------------------------------ |
-| `input`      | inferred input   | Identifies what to subscribe to.                 |
-| `webhookUrl` | `string`         | Per-subscription URL registered with the vendor. |
-| `client`     | client           | Registers the webhook.                           |
-| `options`    | inferred options | Supplies factory defaults.                       |
-| `req`        | `FrogBotRequest` | Synthetic request with local API access.         |
+| Argument     | Type             | Why it earns its keep                                      |
+| ------------ | ---------------- | ---------------------------------------------------------- |
+| `input`      | inferred input   | Identifies what to subscribe to.                           |
+| `webhookUrl` | `string`         | Per-subscription URL registered with the vendor.           |
+| `client`     | client           | Registers the webhook.                                     |
+| `options`    | inferred options | Supplies factory defaults.                                 |
+| `req`        | `FrogBotRequest` | Synthetic request with local API access.                   |
+| `signal`     | `AbortSignal`    | Unset on a poll and at boot. Pass it to every vendor call. |
 
 Return all state needed by `onDisable`.
 
 ### `trigger.onDisable`
 
-| Argument  | Type             | Why it earns its keep                    |
-| --------- | ---------------- | ---------------------------------------- |
-| `input`   | inferred input   | Matches the enabled subscription.        |
-| `state`   | enable state     | Identifies the registered webhook.       |
-| `client`  | client           | Removes the webhook.                     |
-| `options` | inferred options | Supplies factory defaults.               |
-| `req`     | `FrogBotRequest` | Synthetic request with local API access. |
+| Argument  | Type             | Why it earns its keep                                      |
+| --------- | ---------------- | ---------------------------------------------------------- |
+| `input`   | inferred input   | Matches the enabled subscription.                          |
+| `state`   | enable state     | Identifies the registered webhook.                         |
+| `client`  | client           | Removes the webhook.                                       |
+| `options` | inferred options | Supplies factory defaults.                                 |
+| `req`     | `FrogBotRequest` | Synthetic request with local API access.                   |
+| `signal`  | `AbortSignal`    | Unset on a poll and at boot. Pass it to every vendor call. |
 
 ### `trigger.renew.run`
 
@@ -205,6 +212,8 @@ Uses the `trigger.onEnable` arguments plus the previous `state`, and returns rep
 | --------- | ---------------- | --------------------------------------------------------- |
 | `req`     | `FrogBotRequest` | Provides raw body and headers for signature verification. |
 | `options` | inferred options | Holds signing configuration outside user auth.            |
+
+Compare a signature with `hmacMatches` from `frogbot/pieces`. Use `payloadDedupeKey` for the `dedupeKey` of events whose vendor sends no delivery ID.
 
 ### `webhook.handshake`
 
@@ -311,7 +320,7 @@ Build the inventory from the upstream piece's registered `actions` and `triggers
 
 ## Property mapping
 
-Apply `required`, defaults, bounds, and labels from the source. Optional properties use `.optional()`.
+Apply `required`, defaults, bounds, and labels from the source. Optional properties use `.optional()`. A vendor object that may carry more fields than you list is `z.looseObject({ ... })`.
 
 | Property type                  | Zod/native mapping                                                                                                                                                                  |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

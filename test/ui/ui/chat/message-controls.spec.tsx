@@ -13,28 +13,24 @@ afterEach(() => {
 
 describe('message controls', () => {
   it('renders the message actions BEM inventory', () => {
-    render(<MessageActions text="Answer" onRegenerate={() => {}} onEdit={() => {}} />);
+    render(<MessageActions text="Answer" onEdit={() => {}} />);
 
     expect(screen.getByLabelText('Message actions').className).toBe('fb-message-actions');
     expect(screen.getAllByRole('button').map(({ className }: HTMLElement) => className)).toEqual([
       'fb-message-actions__button fb-slide-up-1',
       'fb-message-actions__button fb-slide-up-1',
-      'fb-message-actions__button fb-slide-up-1',
     ]);
   });
 
-  it('delegates copy, regenerate, and edit actions', () => {
+  it('delegates copy and edit actions', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-    const regenerate = vi.fn();
     const edit = vi.fn();
-    render(<MessageActions text="Answer" onRegenerate={regenerate} onEdit={edit} />);
+    render(<MessageActions text="Answer" onEdit={edit} />);
     fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
     expect(writeText).toHaveBeenCalledWith('Answer');
-    expect(regenerate).toHaveBeenCalledOnce();
     expect(edit).toHaveBeenCalledOnce();
   });
 

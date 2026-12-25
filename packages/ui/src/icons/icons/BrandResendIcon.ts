@@ -11,6 +11,6 @@ export const brandResendIcon: IconNode = [
   ],
 ];
 
-const BrandResendIcon = createLucideIcon('BrandResendIcon', brandResendIcon, 0, '0 0 24 24');
+const BrandResendIcon = createLucideIcon('BrandResendIcon', brandResendIcon, 0);
 
 export default BrandResendIcon;

@@ -21,7 +21,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from './dropdown-menu.js';
-import { sidePanelCrumbs } from './side-panel-crumbs.js';
 
 const baseClass = 'fb-side-panel-bar';
 
@@ -106,14 +105,9 @@ export function SidePanelBar({
   titleInBody = false,
   titleScrolledOut = false,
 }: SidePanelBarProps) {
-  const crumbs = sidePanelCrumbs({
-    back: Boolean(back),
-    context: Boolean(context),
-    titleInBody,
-    titleScrolledOut,
-  });
+  const showTitle =
+    (!titleInBody || titleScrolledOut) && title !== undefined && title !== null && title !== '';
 
-  const showTitle = crumbs.title && title !== undefined && title !== null && title !== '';
   const more = labels?.more ?? 'More options';
   const close = onClose ? (
     <BarButton
@@ -132,7 +126,7 @@ export function SidePanelBar({
       {closeFirst ? close : null}
       <div className={`${baseClass}__start`}>
         {lead ? <div className={`${baseClass}__lead`}>{lead}</div> : null}
-        {crumbs.lead === 'back' && back ? (
+        {back ? (
           <button
             aria-label={`Back to ${back.label}`}
             className={[
@@ -149,11 +143,10 @@ export function SidePanelBar({
             <ChevronLeftIcon aria-hidden size={16} />
             <span className={`${baseClass}__back-label`}>{back.label}</span>
           </button>
-        ) : null}
-        {crumbs.lead === 'context' ? (
+        ) : context ? (
           <span className={`${baseClass}__context`}>{context}</span>
         ) : null}
-        {crumbs.lead && showTitle ? (
+        {(back || context) && showTitle ? (
           <span aria-hidden className={`${baseClass}__separator`}>
             /
           </span>

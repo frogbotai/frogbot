@@ -39,6 +39,11 @@ describe('parseCliArgs', () => {
     expect(() => parseCliArgs(['--config='])).toThrow('--config requires a value');
   });
 
+  it('names the flag it does not know or that is missing a value', () => {
+    expect(() => parseCliArgs(['--nope'])).toThrow('--nope');
+    expect(() => parseCliArgs(['--port'])).toThrow('--port');
+  });
+
   it('prints clean help text', () => {
     expect(helpText()).toContain('Usage: frogbotai-gateway [command] [options]');
     expect(helpText()).toContain('--quiet');

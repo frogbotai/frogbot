@@ -39,6 +39,7 @@ export const logUsage: AfterOperationHook = (args) => {
           cacheWriteTokens: usage?.cacheWriteTokens,
           reasoningTokens: usage?.reasoningTokens,
           totalTokens: usage?.totalTokens ?? 0,
+          audioSeconds: usage?.audioSeconds,
           costUSD,
           finishReason: args.finishReason,
           requestedAt: new Date(args.startedAt).toISOString(),

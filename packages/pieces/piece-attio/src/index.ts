@@ -5,8 +5,6 @@ import { createAttioClient } from './client.js';
 import { attioAuth } from './config.js';
 import { attioTriggers } from './triggers.js';
 
-export const attioScopes = [] as const;
-
 export const createAttio = definePiece({
   slug: 'attio',
   label: 'Attio',

@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 export const googleCalendarAuth = z.object({
   accessToken: z.string().min(1).meta({ label: 'Access token', secret: true }),
-  refreshToken: z.string().min(1).optional().meta({ label: 'Refresh token', secret: true }),
 });
 export const googleCalendarScopes = {
   calendar: 'https://www.googleapis.com/auth/calendar',
@@ -47,73 +46,63 @@ export const eventFields = z.object({
   createMeetLink: z.boolean().optional(),
 });
 
-const eventDateTime = z
-  .object({
-    date: z.string().nullish(),
-    dateTime: z.string().nullish(),
-    timeZone: z.string().nullish(),
-  })
-  .passthrough();
+const eventDateTime = z.looseObject({
+  date: z.string().nullish(),
+  dateTime: z.string().nullish(),
+  timeZone: z.string().nullish(),
+});
 
-export const eventOutput = z
-  .object({
-    id: z.string().nullish(),
-    kind: z.string().nullish(),
-    etag: z.string().nullish(),
-    status: z.string().nullish(),
-    summary: z.string().nullish(),
-    description: z.string().nullish(),
-    location: z.string().nullish(),
-    htmlLink: z.string().nullish(),
-    hangoutLink: z.string().nullish(),
-    colorId: z.string().nullish(),
-    eventType: z.string().nullish(),
-    start: eventDateTime.optional(),
-    end: eventDateTime.optional(),
-    recurrence: z.array(z.string()).nullish(),
-    recurringEventId: z.string().nullish(),
-    attendees: z
-      .array(
-        z
-          .object({
-            email: z.string().nullish(),
-            displayName: z.string().nullish(),
-            responseStatus: z.string().nullish(),
-            optional: z.boolean().nullish(),
-            organizer: z.boolean().nullish(),
-            self: z.boolean().nullish(),
-          })
-          .passthrough(),
-      )
-      .optional(),
-    guestsCanModify: z.boolean().nullish(),
-    guestsCanInviteOthers: z.boolean().nullish(),
-    guestsCanSeeOtherGuests: z.boolean().nullish(),
-    conferenceData: z
-      .object({
-        conferenceId: z.string().nullish(),
-        createRequest: z
-          .object({
-            requestId: z.string().nullish(),
-            status: z.object({ statusCode: z.string().nullish() }).passthrough().optional(),
-          })
-          .passthrough()
-          .optional(),
-        entryPoints: z
-          .array(
-            z
-              .object({
-                entryPointType: z.string().nullish(),
-                uri: z.string().nullish(),
-              })
-              .passthrough(),
-          )
-          .optional(),
-      })
-      .passthrough()
-      .optional(),
-  })
-  .passthrough();
+export const eventOutput = z.looseObject({
+  id: z.string().nullish(),
+  kind: z.string().nullish(),
+  etag: z.string().nullish(),
+  status: z.string().nullish(),
+  summary: z.string().nullish(),
+  description: z.string().nullish(),
+  location: z.string().nullish(),
+  htmlLink: z.string().nullish(),
+  hangoutLink: z.string().nullish(),
+  colorId: z.string().nullish(),
+  eventType: z.string().nullish(),
+  start: eventDateTime.optional(),
+  end: eventDateTime.optional(),
+  recurrence: z.array(z.string()).nullish(),
+  recurringEventId: z.string().nullish(),
+  attendees: z
+    .array(
+      z.looseObject({
+        email: z.string().nullish(),
+        displayName: z.string().nullish(),
+        responseStatus: z.string().nullish(),
+        optional: z.boolean().nullish(),
+        organizer: z.boolean().nullish(),
+        self: z.boolean().nullish(),
+      }),
+    )
+    .optional(),
+  guestsCanModify: z.boolean().nullish(),
+  guestsCanInviteOthers: z.boolean().nullish(),
+  guestsCanSeeOtherGuests: z.boolean().nullish(),
+  conferenceData: z
+    .looseObject({
+      conferenceId: z.string().nullish(),
+      createRequest: z
+        .looseObject({
+          requestId: z.string().nullish(),
+          status: z.looseObject({ statusCode: z.string().nullish() }).optional(),
+        })
+        .optional(),
+      entryPoints: z
+        .array(
+          z.looseObject({
+            entryPointType: z.string().nullish(),
+            uri: z.string().nullish(),
+          }),
+        )
+        .optional(),
+    })
+    .optional(),
+});
 
 export function validRange({ start, end }: { start?: string | null; end?: string | null }) {
   return !start || !end || Date.parse(end) > Date.parse(start);

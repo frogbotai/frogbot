@@ -24,9 +24,8 @@ function ctx(user: unknown, active = 0, custom: Record<string, unknown> = instal
           count,
           create,
           jobs: { queue, runByID },
-          config: {
-            _internal: { payloadConfig: { collections: [{ slug: 'deep-research-runs', custom }] } },
-          },
+          collections: { 'deep-research-runs': { config: { custom } } },
+          config: {},
           logger: { error: vi.fn() },
         },
       },

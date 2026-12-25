@@ -9,7 +9,7 @@ import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
 import { createRestChatAdapter } from '../../../../packages/ui/src/chat/rest/adapter';
 import type { ToolPartValue } from '../../../../packages/ui/src/exports/chat-tools';
 import { QuestionToolRender } from '../../../../packages/ui/src/exports/chat-tools';
-import { press, type } from './composerEditor';
+import { composerInput, composerText, press, type } from './composerEditor';
 
 const api = 'https://frogbot.example/api';
 const agent = 'questioner';
@@ -335,6 +335,10 @@ async function queuedIndicator() {
   return label.closest<HTMLElement>('[role="status"]')!;
 }
 
+async function queuedIndicatorList() {
+  return screen.findByRole('list', { name: 'Queued messages' });
+}
+
 function renderChat(omit: string[] = []) {
   const adapter = Object.fromEntries(
     Object.entries(createRestChatAdapter({ apiBase: api, fetch: server.fetch })).filter(
@@ -500,7 +504,7 @@ describe('QuestionToolRender in Chat', () => {
     ['polls the turn state', true],
     ['reloads without polling when the adapter has no turn state', false],
   ])(
-    'hides the composer while a question waits and runs a queued message after answering; %s',
+    'keeps the question in the transcript and the composer live, and runs a queued message after answering; %s',
     async (_name, loadTurnState) => {
       const queuedMessage = {
         id: 'user-2',
@@ -553,8 +557,9 @@ describe('QuestionToolRender in Chat', () => {
 
       expect(within(queued).getByText('Also check the logs')).toBeTruthy();
       expect(within(screen.getByRole('log')).queryByText('Also check the logs')).toBeNull();
-      expect(container.querySelector('.fb-chat__dock')?.contains(staging)).toBe(true);
-      expect(container.querySelector<HTMLFormElement>('.fb-composer')?.hidden).toBe(true);
+      expect(container.querySelector('.fb-chat__dock')).toBeNull();
+      expect(screen.getByRole('log').contains(staging)).toBe(true);
+      expect(container.querySelector<HTMLFormElement>('.fb-composer')?.hidden).toBe(false);
 
       fireEvent.click(staging);
 
@@ -570,6 +575,62 @@ describe('QuestionToolRender in Chat', () => {
       );
     },
   );
+
+  it('keeps Enter and Esc in the custom answer away from the composer, and the reverse', async () => {
+    server.documents = [
+      userMessage,
+      {
+        ...pendingMessage,
+        parts: [
+          pendingMessage.parts[0],
+          { ...pendingMessage.parts[1], input: { questions: [target] } },
+        ],
+      },
+    ];
+
+    server.routes.push((url) =>
+      url.pathname === `/api/agents/${agent}` ? stream(reply('Deploying to canary.')) : undefined,
+    );
+
+    renderChat();
+
+    const custom = await screen.findByRole('textbox', { name: 'Other answer for Target' });
+
+    type('A follow-up');
+    press('Enter');
+
+    await waitFor(() => expect(composerText()).toBe(''));
+
+    expect(within(await queuedIndicatorList()).getByText('A follow-up')).toBeTruthy();
+    expect(requests(`/api/agents/${agent}`)).toHaveLength(0);
+
+    type('Draft');
+    fireEvent.change(custom, { target: { value: 'Canary' } });
+    fireEvent.keyDown(custom, { key: 'Escape' });
+
+    await waitFor(() => expect(document.activeElement).toBe(composerInput()));
+
+    expect((custom as HTMLTextAreaElement).value).toBe('Canary');
+    expect(screen.queryByText('Answered')).toBeNull();
+
+    fireEvent.keyDown(custom, { key: 'Enter' });
+
+    await waitFor(() => expect(requests(`/api/agents/${agent}`)).toHaveLength(2));
+
+    const [answer, followUp] = requests(`/api/agents/${agent}`).map((call) =>
+      (body(call) as { messages: UIMessage[] }).messages.at(-1),
+    );
+
+    expect(answer).toMatchObject({
+      role: 'assistant',
+      parts: [
+        { type: 'step-start' },
+        { state: 'output-available', output: { answers: [{ custom: 'Canary' }] } },
+      ],
+    });
+    expect(followUp?.parts).toEqual([{ type: 'text', text: 'A follow-up' }]);
+    expect(composerText()).toBe('Draft');
+  });
 
   it('does not resubmit a completed server tool step after a queued message', async () => {
     server.documents = [

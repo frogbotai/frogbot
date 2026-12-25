@@ -1,19 +1,9 @@
 import { jsonSchema, type JSONValue, tool } from 'ai';
 
-export type AnthropicToolDef = {
-  name: string;
-  description?: string | null;
-  input_schema?: Record<string, unknown> | null;
-  cache_control?: {
-    type: 'ephemeral';
-    ttl?: '5m' | '1h' | '24h' | null;
-  } | null;
-  strict?: boolean | null;
-  type?: string | null;
-};
+import type { MessagesRequest } from '../schema.js';
 
 export function toAISDKTools(
-  tools: AnthropicToolDef[] | null | undefined,
+  tools: MessagesRequest['tools'],
 ): Record<string, ReturnType<typeof tool>> | undefined {
   if (!tools || tools.length === 0) return undefined;
   const result: Record<string, ReturnType<typeof tool>> = {};

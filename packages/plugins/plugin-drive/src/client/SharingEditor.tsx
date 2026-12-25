@@ -8,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@frogbotai/ui';
-import { CloseIcon } from '@frogbotai/ui/icons';
+import { XIcon } from '@frogbotai/ui/icons';
 import { useState } from 'react';
 
 import type { DriveItem, DriveLevel } from '../types.js';
@@ -195,7 +195,7 @@ export function SharingEditor({
                     type="button"
                     variant="ghost"
                   >
-                    <CloseIcon aria-hidden />
+                    <XIcon aria-hidden />
                   </Button>
                 </>
               ) : (

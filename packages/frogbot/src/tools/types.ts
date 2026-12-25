@@ -45,6 +45,13 @@ export type BaseTool<TSchema extends z.ZodType> = {
    * `'auto'` also opens the panel when a call starts, if the panel is closed.
    */
   panel?: true | 'auto';
+  /**
+   * Where a call's card shows while it waits for a person: leave it out to keep the card in the
+   * thread with the composer still usable, or `'composer'` to show the card in the composer's
+   * place until it's answered. Once answered, the card is back in the thread. It applies to a
+   * client tool's question and to a server tool's `approval`.
+   */
+  position?: 'composer';
   slug: string;
   description: string;
   inputSchema: TSchema;
