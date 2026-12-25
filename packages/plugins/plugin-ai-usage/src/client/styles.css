@@ -30,20 +30,13 @@
     gap: 8px;
   }
 
-  .usage-reports button,
-  .usage-reports-nav-link {
+  .usage-reports button {
     background: var(--color-bg-hover);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-small);
     color: var(--color-text);
     cursor: pointer;
     padding: 9px 14px;
-  }
-
-  .usage-reports-nav-link {
-    display: block;
-    margin: 4px 8px;
-    text-decoration: none;
   }
 
   .usage-reports__tabs button.active {
